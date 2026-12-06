@@ -646,3 +646,102 @@ describe("Config Studio talent node panel", () => {
     expect(q("#page .talent-inspector").textContent).toContain("No prerequisites");
   });
 });
+
+/**
+ * The tree's attunement tiers and a node's prerequisite links are the two
+ * talent values that were still read-only. Both are plain document writes, but
+ * the tiers are steppers inside `trees[].attunement[]` and a link is a row that
+ * has to be created (or dropped) rather than typed into.
+ */
+describe("Config Studio talent attunement tiers", () => {
+  it("writes a tier's modifier value and settles it back", () => {
+    q("[data-page='talents']").click();
+    const tierValue = [
+      ...document.querySelectorAll<HTMLInputElement>("#page input[data-path]"),
+    ].find(
+      (el) =>
+        el.dataset.path?.includes(".attunement.") &&
+        el.dataset.path.endsWith(".value"),
+    );
+    const configPath = tierValue?.dataset.path ?? "";
+    if (!tierValue || !configPath) throw new Error("the attunement card has no tier value");
+    const before = tierValue.value;
+
+    clickStepper(configPath, 1);
+
+    expect(valueOf(configPath)).toBe(String(Number(before) + 1));
+    expect(dirtyFlag()).toBe("1 unsaved");
+    // The document, not just the box: the JSON drawer is the page's live file.
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(doc, configPath)).toBe(Number(before) + 1);
+    q("[data-act='json-close']").click();
+
+    clickStepper(configPath, -1);
+
+    expect(valueOf(configPath)).toBe(before);
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+});
+
+describe("Config Studio talent prerequisites", () => {
+  it("adds a prerequisite, writes it, and removes it again", () => {
+    q("[data-page='talents']").click();
+    const tree = snapshotTalents().trees[0];
+    const alone = tree?.nodes.find((entry) => !entry.requires?.length);
+    if (!tree || !alone) {
+      throw new Error("no node in the first tree is without a prerequisite");
+    }
+    q<HTMLButtonElement>(`[data-act='node'][data-id="${alone.id}"]`).click();
+    expect(
+      document.querySelector(
+        "#page .talent-inspector select[data-path$='.requires.0.node']",
+      ),
+    ).toBeNull();
+
+    q<HTMLButtonElement>("#page .talent-inspector [data-act='require-add']").click();
+
+    const select = q<HTMLSelectElement>(
+      "#page .talent-inspector select[data-path$='.requires.0.node']",
+    );
+    const configPath = select.dataset.path ?? "";
+    if (!configPath) throw new Error("the added prerequisite has no parent select");
+    const requiresPath = configPath.replace(/\.0\.node$/, "");
+    // It defaults to another node in the tree, never the node itself.
+    expect(select.value).not.toBe(alone.id);
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    const next = [...select.options]
+      .map((option) => option.value)
+      .find((id) => id !== select.value);
+    if (!next) throw new Error("the tree offers no other parent node");
+    select.value = next;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(doc, configPath)).toBe(next);
+    expect(at(doc, configPath.replace(/\.node$/, ".minRank"))).toBe(1);
+    q("[data-act='json-close']").click();
+
+    q<HTMLButtonElement>("#page .talent-inspector [data-act='require-del']").click();
+    expect(
+      document.querySelector(
+        "#page .talent-inspector select[data-path$='.requires.0.node']",
+      ),
+    ).toBeNull();
+    // An emptied list drops the key again rather than leaving `requires: []`.
+    q("[data-act='json']").click();
+    const after = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(after, requiresPath)).toBeUndefined();
+    q("[data-act='json-close']").click();
+
+    // A row add/remove stays pending until Save or Revert, like every other row.
+    q<HTMLButtonElement>("[data-act='revert']").click();
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(
+      document.querySelector("#page .talent-inspector [data-act='require-del']"),
+    ).toBeNull();
+  });
+});
