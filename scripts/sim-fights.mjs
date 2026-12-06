@@ -278,10 +278,9 @@ function snapshotsFor(data, strategy, nights, tiers, runs, behind, stratify) {
   // `gear` ranks a night's saves by the item levels the run carries, an axis
   // the win model does not read; `power` keeps the historical sample.
   const rank = (s) =>
-    stratify === "gear"
-      ? fights.saveInvestment(s.save)
-      : s.pressure.powerRatio;
-  const sorted = (n) => (byNight.get(n) ?? []).sort((a, b) => rank(a) - rank(b));
+    stratify === "gear" ? fights.saveInvestment(s.save) : s.pressure.powerRatio;
+  const sorted = (n) =>
+    (byNight.get(n) ?? []).sort((a, b) => rank(a) - rank(b));
   for (const night of nights) {
     const l = sorted(night);
     if (!l.length) continue;
@@ -713,9 +712,13 @@ function runFit(dirs) {
       won: s.won,
       predicted: fights.sampleWinChance(s, model),
     }));
-  const paired = fights.pairedDifferenceInterval(score(best.model), score(start), {
-    resamples: BOOTSTRAP(),
-  });
+  const paired = fights.pairedDifferenceInterval(
+    score(best.model),
+    score(start),
+    {
+      resamples: BOOTSTRAP(),
+    },
+  );
   const md = [
     `Fitted on ${train.length} fights (nights >= ${minNight}); held out ${held.length}.`,
     "",
