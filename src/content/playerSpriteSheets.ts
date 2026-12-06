@@ -12,8 +12,7 @@ import type { PlayerCardinal } from "./assets";
  * 64 px. The pack has no cast clip, so `cast.png` repeats the attack rows.
  * Frame counts and rates below are what the FSM plays. Clip names match the
  * player FSM: `idle` / `walk` from movement, `attack` for a melee swing and
- * `cast` for a ranged one. The `ward` enemy is cut from the same sheet, so the
- * two look alike until the ward gets art of its own (see CREDITS.md).
+ * `cast` for a ranged one.
  */
 
 /** Clip names, in registration order. */

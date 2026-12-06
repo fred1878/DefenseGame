@@ -24,9 +24,9 @@ the counts below, so a wrong row index fails instead of shipping a short clip.
 The warrior has no cast, so `cast.png` repeats the attack rows: a ranged strike
 swings the sword too. Frame rates and loop flags live in `PLAYER_ANIM_SPEC`.
 
-Every frame is centred in its cell with one shift for all clips, the same way
-`scripts/assets/pack-enemy-placeholder-sheets.py` packs `ward` from this same
-sheet, so the hero stands on the same foot line as the field's other sprites.
+Every frame is centred in its cell with one shift for all clips, the same
+centring the enemy packer uses, so the hero stands on the same foot line as the
+field's other sprites.
 
     python3 scripts/assets/pack-player-sheets.py --src <dir with warrior.png>
 
@@ -215,8 +215,8 @@ def shift_block(block: list[bytes], dy: int) -> list[bytes]:
 def center_clips(clips: dict[str, list[list[bytes]]]) -> int:
     """Centre art in its cell using one shift for every frame of every clip.
 
-    A single union bbox keeps feet from jumping between clips, and matches how
-    `ward` is packed from the same sheet.
+    A single union bbox keeps feet from jumping between clips, and matches the
+    enemy packer's centring.
     """
     tops: list[int] = []
     bottoms: list[int] = []

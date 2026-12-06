@@ -50,13 +50,15 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
   },
   {
     // Calciumtrice "Simple Knight" (CC-BY 3.0): the ward's slow armoured guard.
-    // 32 px art with a 5-frame walk, sized so the figure still reads at its old
-    // height. The pack has no idle, so the pose that opens the walk row is held;
-    // 8 fps keeps the march with the 49 wu/s it covers.
+    // 32 px art with a 5-frame walk. The knight stands 25 px tall in its cell,
+    // so 78 draws it at the 61 wu the 64 px warrior art had. The pack has no
+    // idle, so the pose that opens the walk row is held.
+    // 6 fps: the stride it draws is short, so 8 fps churned the legs against the
+    // 49 wu/s ground it covers; the lobber, which walks at the same 49, uses 6.
     id: "ward",
     cell: 32,
     displaySize: 78,
-    clips: { idle: 6, walk: 8, attack: 14 },
+    clips: { idle: 1, walk: 6, attack: 14 },
   },
   {
     // Gothul "Complete 32x32 RPG Combat Pack" (OGA-BY 4.0). Single direction:

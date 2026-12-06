@@ -416,7 +416,7 @@ def pack_ward(src: Path) -> None:
     clips["idle"] = [[block[0]] for block in clips["walk"]]
     pack(clips, cell, OUT / "ward")
     # The static `enemy_ward_<cardinal>.png` art is never drawn once the sheets
-    # exist, but keep it the same knight: its 64 px cell is 2x this pack's art.
+    # exist, but keep it the same knight: its 64 px cell is 2x this pack's 32 px one.
     for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
         write_png(
             OUT / "ward" / f"{cardinal}.png",
