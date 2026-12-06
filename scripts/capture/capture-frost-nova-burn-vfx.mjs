@@ -48,12 +48,13 @@ async function bootDefenseForSpellCapture(page, base, spellId) {
     api.setSave({ spellBar: save.spellBar });
     api.openSpellSortPanel();
   }, spellId);
-  await page.waitForFunction(
-    () => window.__DEFENSEGAME_E2E__?.api?.isSpellSortPanelOpen?.(),
+  await page.waitForFunction(() =>
+    window.__DEFENSEGAME_E2E__?.api?.isSpellSortPanelOpen?.(),
   );
   await wait(400);
   const done = await page.evaluate(
-    () => window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.["spell-sort-done"],
+    () =>
+      window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.["spell-sort-done"],
   );
   await page.touchscreen.tap(done.x, done.y);
   await wait(500);
