@@ -220,11 +220,12 @@ export function sortEntries(
 /**
  * Every shop offer as an entry (unsorted, unfiltered; key = offer index).
  *
- * A unique is one of a kind, so the shop never lists one the player already
- * has — worn or in the bag — and a stock that rolled the same unique twice
- * shows the first copy only. The stock refills those rows when it is rolled,
- * so the grid normally has no gap to hide; the rule itself lives in
- * `uniqueStockRule` so both layers read the same one.
+ * A unique is one of a kind, so neither grid lists one the player already has
+ * — worn or in the bag — and the trader's and blacksmith's grids never show
+ * the same unique at once. A stock that rolled the same unique twice shows the
+ * first copy only. The stock refills those rows when it is rolled, so the grid
+ * normally has no gap to hide; the rule itself lives in `uniqueStockRule` so
+ * both layers read the same one.
  */
 export function shopEntries(
   ctx: GearPanelContext,
@@ -234,7 +235,7 @@ export function shopEntries(
   const { id, ctx: shopCtx } = ctx.shop;
   const level = shopLevel(save, shopCtx, id);
   const offers = shopOffers(save, shopCtx, id);
-  const { hidden } = uniqueStockRule(save, offers);
+  const hidden = uniqueStockRule(save, id, offers);
   const out: PanelEntry[] = [];
   offers.forEach((offer, key) => {
     if (hidden[key]) return;

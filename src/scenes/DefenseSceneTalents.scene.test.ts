@@ -192,8 +192,6 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     const south = spawnTank(60, -34);
     h().step(1);
     const caster = defense.run.spellCaster;
-    // Every equipped spell is mid-cooldown, so the node's guard lets it through.
-    vi.spyOn(caster, "getCooldownRemaining").mockReturnValue(5000);
     const refunds = vi.spyOn(caster, "reduceCooldowns");
     e2e.tapMelee();
     h().step(90);
