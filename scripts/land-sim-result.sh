@@ -36,8 +36,10 @@ if [ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]; then
 fi
 target="refs/heads/${result_branch}"
 
-# A pull request opened with `GITHUB_TOKEN` starts its checks only after a
-# manual approval, so use the `AUTO_UPDATE_TOKEN` PAT when the secret exists.
+# A pull request opened with `GITHUB_TOKEN` starts no checks at all (GitHub
+# does not run workflows for events that token created; closing and reopening
+# the pull request starts them), so use the `AUTO_UPDATE_TOKEN` PAT when the
+# secret exists.
 token="${RESULT_TOKEN:-${GITHUB_TOKEN:-}}"
 
 # Open the pull request that lands the result branch on `branch`, and put its
@@ -70,7 +72,12 @@ open_pull_request() {
     return 0
   fi
   detail=$(jq -r '.message // empty' "$reply" 2>/dev/null || true)
-  echo "::error title=Sim result has no pull request::GitHub answered ${status:-?} for ${result_branch}: ${detail:-$(head -c 400 "$reply")}. The branch is pushed; open a pull request from it by hand."
+  detail="${detail%.}"
+  hint=""
+  if [ "$status" = "403" ]; then
+    hint=" A 403 refusing to create the pull request is this repository's workflow permission: enable 'Allow GitHub Actions to create and approve pull requests' under Settings → Actions → General → Workflow permissions."
+  fi
+  echo "::error title=Sim result has no pull request::GitHub answered ${status:-?} for ${result_branch}: ${detail:-$(head -c 400 "$reply")}.${hint} The branch is pushed; open a pull request from it by hand."
   exit 1
 }
 
