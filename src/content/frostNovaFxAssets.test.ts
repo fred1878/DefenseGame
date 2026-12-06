@@ -5,6 +5,7 @@ import {
   FROST_NOVA_FX_ASSETS,
   FROST_NOVA_FX_TEXTURE,
   frostNovaBurstFrameCount,
+  frostNovaFxPackLoaded,
   registerFrostNovaFxAnimations,
 } from "./frostNovaFxAssets";
 
@@ -28,5 +29,15 @@ describe("registerFrostNovaFxAnimations", () => {
     expect(FROST_NOVA_FX_ASSETS.map((a) => a.key).sort()).toEqual(
       Object.values(FROST_NOVA_FX_TEXTURE).sort(),
     );
+  });
+
+  it("frostNovaFxPackLoaded needs every sheet", () => {
+    const keys = FROST_NOVA_FX_ASSETS.map((a) => a.key);
+    expect(frostNovaFxPackLoaded(asScene(fakeScene({ textures: keys })))).toBe(
+      true,
+    );
+    expect(
+      frostNovaFxPackLoaded(asScene(fakeScene({ textures: keys.slice(1) }))),
+    ).toBe(false);
   });
 });

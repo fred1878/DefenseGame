@@ -4,6 +4,7 @@ import {
   BURN_STATUS_FX_ANIM,
   BURN_STATUS_FX_ASSETS,
   BURN_STATUS_FX_TEXTURE,
+  burnStatusFxPackLoaded,
   registerBurnStatusFxAnimations,
 } from "./burnStatusFxAssets";
 
@@ -27,5 +28,15 @@ describe("registerBurnStatusFxAnimations", () => {
     expect(BURN_STATUS_FX_ASSETS.map((a) => a.key).sort()).toEqual(
       Object.values(BURN_STATUS_FX_TEXTURE).sort(),
     );
+  });
+
+  it("burnStatusFxPackLoaded needs every sheet", () => {
+    const keys = BURN_STATUS_FX_ASSETS.map((a) => a.key);
+    expect(burnStatusFxPackLoaded(asScene(fakeScene({ textures: keys })))).toBe(
+      true,
+    );
+    expect(
+      burnStatusFxPackLoaded(asScene(fakeScene({ textures: keys.slice(1) }))),
+    ).toBe(false);
   });
 });

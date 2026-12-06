@@ -43,10 +43,12 @@ export function assertFrostNovaFxReady(
   scene: Phaser.Scene,
   context: string,
 ): void {
-  const missingTextures = FROST_NOVA_FX_ASSETS.filter(
-    (a) => !scene.textures.exists(a.key),
-  ).map((a) => a.key);
   registerFrostNovaFxAnimations(scene);
+  const missingTextures = frostNovaFxPackLoaded(scene)
+    ? []
+    : FROST_NOVA_FX_ASSETS.filter((a) => !scene.textures.exists(a.key)).map(
+        (a) => a.key,
+      );
   const missingAnims = Object.values(FROST_NOVA_FX_ANIM).filter(
     (key) => !(scene.anims?.exists(key) ?? false),
   );

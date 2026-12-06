@@ -178,10 +178,12 @@ export function assertBurnStatusFxReady(
   scene: Phaser.Scene,
   context: string,
 ): void {
-  const missingTextures = BURN_STATUS_FX_ASSETS.filter(
-    (a) => !scene.textures.exists(a.key),
-  ).map((a) => a.key);
   registerBurnStatusFxAnimations(scene);
+  const missingTextures = burnStatusFxPackLoaded(scene)
+    ? []
+    : BURN_STATUS_FX_ASSETS.filter((a) => !scene.textures.exists(a.key)).map(
+        (a) => a.key,
+      );
   const missingAnims = Object.values(BURN_STATUS_FX_ANIM).filter(
     (key) => !(scene.anims?.exists(key) ?? false),
   );
