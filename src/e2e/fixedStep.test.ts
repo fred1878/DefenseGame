@@ -45,16 +45,19 @@ describe("fixedStep", () => {
     expect(fixedStepActive()).toBe(true);
     expect(g.loop.sleep).toHaveBeenCalledOnce();
     const r1 = Math.random();
-    expect(stepGame(g, 3)).toBe(1030);
+    // A fresh page starts at 0, not at the 1000 ms boot clock: its scene
+    // timers otherwise fired a frame earlier or later per boot.
+    expect(stepGame(g, 3)).toBe(30);
     expect(g.steps).toEqual([
-      [1010, 10],
-      [1020, 10],
-      [1030, 10],
+      [10, 10],
+      [20, 10],
+      [30, 10],
     ]);
-    expect(g.loop).toMatchObject({ time: 1030, delta: 10, frame: 3 });
+    expect(g.loop).toMatchObject({ time: 30, delta: 10, frame: 3 });
     // Restarting reseeds and keeps going from the current game time.
     startFixedStep(g, 10, 42);
     expect(Math.random()).toBe(r1);
+    expect(stepGame(g, 1)).toBe(40);
     stopFixedStep(g);
     expect(fixedStepActive()).toBe(false);
     expect(Math.random).toBe(native);

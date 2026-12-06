@@ -50,6 +50,14 @@ export const PVFX_FX_ASSETS = [
     frameRate: 1000 / 60,
   },
   {
+    key: "fx_pvfx_lightning_impact",
+    file: "projectiles-lightning-bolt-impact.png",
+    frameWidth: 64,
+    frameHeight: 64,
+    frameCount: 10,
+    frameRate: 1000 / 60,
+  },
+  {
     key: "fx_pvfx_crit_hit",
     file: "impacts-crit-hit.png",
     frameWidth: 96,
@@ -129,6 +137,14 @@ export const PVFX_FX_ASSETS = [
     frameCount: 22,
     frameRate: 1000 / 60,
   },
+  {
+    key: "fx_pvfx_small_explosion",
+    file: "explosions-small-explosion.png",
+    frameWidth: 64,
+    frameHeight: 64,
+    frameCount: 14,
+    frameRate: 1000 / 60,
+  },
 ] as const;
 
 export const PVFX_TEXTURE = {
@@ -137,6 +153,7 @@ export const PVFX_TEXTURE = {
   arrowFlight: "fx_pvfx_arrow_flight",
   fireballFlight: "fx_pvfx_fireball_flight",
   lightningFlight: "fx_pvfx_lightning_flight",
+  lightningImpact: "fx_pvfx_lightning_impact",
   critHit: "fx_pvfx_crit_hit",
   holyCast: "fx_pvfx_holy_cast",
   shadowCast: "fx_pvfx_shadow_cast",
@@ -147,6 +164,7 @@ export const PVFX_TEXTURE = {
   regenAura: "fx_pvfx_regen_aura",
   blinkOut: "fx_pvfx_blink_out",
   blinkDash: "fx_pvfx_blink_dash",
+  smallExplosion: "fx_pvfx_small_explosion",
 } as const;
 
 export const PVFX_ANIM = {
@@ -156,6 +174,7 @@ export const PVFX_ANIM = {
   arrowFlight: "pvfx_arrow_flight",
   fireballFlight: "pvfx_fireball_flight",
   lightningFlight: "pvfx_lightning_flight",
+  lightningImpact: "pvfx_lightning_impact",
   critHit: "pvfx_crit_hit",
   holyCast: "pvfx_holy_cast",
   shadowCast: "pvfx_shadow_cast",
@@ -166,6 +185,7 @@ export const PVFX_ANIM = {
   regenAuraLoop: "pvfx_regen_aura_loop",
   blinkOut: "pvfx_blink_out",
   blinkDash: "pvfx_blink_dash",
+  smallExplosion: "pvfx_small_explosion",
 } as const;
 
 export const PVFX_ICE_SHATTER_STUN_LOOP_FRAMES = 3;
@@ -344,6 +364,11 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       key: PVFX_TEXTURE.blinkDash,
     },
     {
+      anim: PVFX_ANIM.smallExplosion,
+      texture: PVFX_TEXTURE.smallExplosion,
+      key: PVFX_TEXTURE.smallExplosion,
+    },
+    {
       anim: PVFX_ANIM.flameRing,
       texture: PVFX_TEXTURE.flameRing,
       key: PVFX_TEXTURE.flameRing,
@@ -357,6 +382,11 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       anim: PVFX_ANIM.firePillar,
       texture: PVFX_TEXTURE.firePillar,
       key: PVFX_TEXTURE.firePillar,
+    },
+    {
+      anim: PVFX_ANIM.lightningImpact,
+      texture: PVFX_TEXTURE.lightningImpact,
+      key: PVFX_TEXTURE.lightningImpact,
     },
   ] as const) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === oneShot.key)!;
