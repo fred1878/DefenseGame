@@ -78,6 +78,9 @@ const NAME_X = TEXT_X + 74;
  */
 const STAT_ICON_X = 26;
 const STAT_ICON_SIZE = 10;
+/** Widest a line's tag may take, and the air between it and the line text. */
+const TAG_MAX_W = 160;
+const TAG_GAP = 8;
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
@@ -633,17 +636,27 @@ function layoutStatLines(
     } else {
       slot.icon?.setVisible(false);
     }
-    // Absolute right edges: only a tagged line has to stop before the tag.
-    const right = line.tag ? 342 : DETAIL_RIGHT;
-    for (const t of slot.runs) t.setFontSize(line.size ?? 14);
-    layoutStatRuns(line, slot, right, y, skin);
+    // The tag is measured first so the text gets every pixel left of it: a
+    // fixed column cut a long unique ability short while its tag sat far right.
     slot.tag
       .setPosition(DETAIL_RIGHT, y)
-      .setText(line.tag)
+      .fit(line.tag, TAG_MAX_W)
       .setVisible(!!line.tag);
+    const right = detailTextRight(line.tag ? slot.tag.width() : undefined);
+    for (const t of slot.runs) t.setFontSize(line.size ?? 14);
+    layoutStatRuns(line, slot, right, y, skin);
     y += fit.pitch;
   });
   return y;
+}
+
+/**
+ * Right edge a line's text may reach: the whole content column for an
+ * untagged line, else the edge just short of its tag (fitted to TAG_MAX_W).
+ */
+export function detailTextRight(tagWidth: number | undefined): number {
+  if (tagWidth === undefined) return DETAIL_RIGHT;
+  return DETAIL_RIGHT - tagWidth - TAG_GAP;
 }
 
 /** Runs grow left to right until the line is full; a trimmed run ends it. */
