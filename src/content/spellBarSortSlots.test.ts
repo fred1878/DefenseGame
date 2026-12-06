@@ -45,6 +45,22 @@ describe("toggleSpellOnDefenseBar", () => {
     expect(normalizeBarSlots(["nova"])[0]).toBe("nova");
     expect(normalizeBarSlots(["nova"])[1]).toBe("");
   });
+
+  it("strips water_bolt from cast bars", () => {
+    expect(normalizeBarSlots(["water_bolt", "heal"])).toEqual([
+      "",
+      "heal",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
+    expect(toggleSpellOnDefenseBar(["", "", "", "", "", "", "", ""], "water_bolt")).toEqual(
+      clearAllDefenseBarSlots(),
+    );
+  });
 });
 
 describe("clearAllDefenseBarSlots", () => {

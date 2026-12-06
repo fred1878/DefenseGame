@@ -96,6 +96,7 @@ describe("GameState", () => {
     expect(save.player.hp).toBe(save.player.hpMax);
     expect(save.player).not.toHaveProperty("moveSpeed");
     expect(save.spellBar.slots).toHaveLength(SPELL_BAR.slotCount);
+    expect(save.spellBar.slots).not.toContain("water_bolt");
   });
 
   it("keeps known learned traits once, dropping junk and unknown ids", () => {

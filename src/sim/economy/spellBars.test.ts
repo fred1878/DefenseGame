@@ -44,7 +44,6 @@ describe("spell bars", () => {
       "arc_bomb",
       "flash_heal",
       "lightning_bolt",
-      "water_bolt",
       "fire_bolt",
     ]);
     expect(autoCastOrder([...SAVE, "", "fire_nova"], "ice_bolt").at(-1)).toBe(
@@ -81,7 +80,6 @@ describe("spell bars", () => {
       "chain_lightning",
       "lightning_bolt",
       ...filled,
-      "water_bolt",
       "fire_bolt",
     ]);
     // Too few slots: the element spells come first.
@@ -96,6 +94,7 @@ describe("spell bars", () => {
       "lightning_bolt",
       "heal",
       "flash_heal",
+      "fire_bolt",
     ]);
   });
 });

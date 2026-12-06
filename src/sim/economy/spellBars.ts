@@ -2,6 +2,7 @@ import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
 import {
   type SpellDefinition,
   type SpellId,
+  spellAllowedOnCastBar,
   spellById,
 } from "../../content/spells";
 
@@ -44,6 +45,7 @@ function defsOf(ids: readonly SpellId[]): SpellDefinition[] {
   const seen = new Set<SpellId>();
   const out: SpellDefinition[] = [];
   for (const id of ids) {
+    if (!spellAllowedOnCastBar(id)) continue;
     const def = spellById(id);
     if (!def || def.id === "ice_wall" || seen.has(def.id)) continue;
     seen.add(def.id);
@@ -96,7 +98,7 @@ export const ELEMENT_BARS = {
   },
   lightning: {
     spells: ["chain_lightning", "lightning_bolt"],
-    filler: undefined,
+    filler: "fire_bolt",
   },
 } as const satisfies Record<
   string,
