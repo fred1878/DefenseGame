@@ -11,6 +11,7 @@ import type { SaveSpellBar } from "../../core/save/saveTypes";
 import { clampTalentRanks, talentsLegal } from "../../talents/talentLogic";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
 import { type ElementBar, elementBar } from "./spellBars";
+import { withSpellBarSlots } from "./perturb";
 
 /**
  * School-specialised versions of a save for the real-fight harness
@@ -274,14 +275,12 @@ export function schoolSave<T extends SchoolSaveInput>(
     ...bar,
     ...Array(Math.max(0, slots.length - bar.length)).fill(""),
   ] as SpellId[];
+  // normalizeSave loads pages[activePage], not the mirrored slots alone (see
+  // perturb.withSpellBarSlots); fight replays reload the save through Town.
   return {
     ...save,
     gear: schoolGear(catalog, save.gear, school),
     talents: schoolTalents(talentCatalog, save.talents, school),
-    spellBar: {
-      ...save.spellBar,
-      slots: padded,
-      autoCastSpellIds: [...padded],
-    },
+    spellBar: withSpellBarSlots(save.spellBar, padded),
   };
 }

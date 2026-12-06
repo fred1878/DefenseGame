@@ -6,7 +6,7 @@ import {
 } from "../../content/spells";
 import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
 import { spellBarFromPages, spellBarPages } from "../../content/spellBarPages";
-import type { SaveGame } from "../../core/save/saveTypes";
+import type { SaveGame, SaveSpellBar } from "../../core/save/saveTypes";
 import { spellAreaWu2, spellCastDamage } from "./power";
 import { isFillerSpell } from "./spellBars";
 
@@ -25,17 +25,22 @@ import { isFillerSpell } from "./spellBars";
  * slot). `normalizeSave` loads the save's pages, so editing only the mirrored
  * `slots` is discarded when the save reloads.
  */
-export function withBar(save: SaveGame, slots: readonly SpellId[]): SaveGame {
-  const state = spellBarPages(save.spellBar);
+/** Active page + mirror updated so `normalizeSave` keeps these slots after reload. */
+export function withSpellBarSlots(
+  spellBar: SaveSpellBar,
+  slots: readonly SpellId[],
+): SaveSpellBar {
+  const state = spellBarPages(spellBar);
   const pages = state.pages.map((page, i) =>
     i === state.activePage
       ? { ...page, slots: [...slots], autoCastSpellIds: slots.filter(Boolean) }
       : page,
   );
-  return {
-    ...save,
-    spellBar: spellBarFromPages({ pages, activePage: state.activePage }),
-  };
+  return spellBarFromPages({ pages, activePage: state.activePage });
+}
+
+export function withBar(save: SaveGame, slots: readonly SpellId[]): SaveGame {
+  return { ...save, spellBar: withSpellBarSlots(save.spellBar, slots) };
 }
 
 /**
