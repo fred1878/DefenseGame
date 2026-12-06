@@ -5,7 +5,8 @@
 //       [--tiers p10,p50,p90] [--stratify power|gear] [--behind] [--repeats 1]
 //       [--runs 150] [--overrides candidate.json] [--out sim-output/fights/NAME]
 //       [--workers 8] [--build] [--full-cast] [--bars cooldown,frost,lightning]
-//       [--schools generic,fire,frost,lightning] [--no-auto-attack]
+//       [--schools generic,fire,frost,lightning]
+//       [--school-talents dirge-choir,requiem-choir,...] [--no-auto-attack]
 //       [--saves DIR/snapshots.json] [--resume] [--realtime] [--seed 1]
 //   npm run sim:fights -- report DIR [DIR...]   predicted vs real, with
 //       [--model a.json[,b.json]] [--bootstrap 2000]; several models are
@@ -42,7 +43,9 @@
 // --schools: replay each save once per school build: generic (the save
 // as it is, cooldown bar) or fire / frost / lightning (the same items and
 // talent points rebuilt for that school, src/sim/economy/schoolBuilds.ts).
-// Labelled strategy/school; replaces --bars.
+// `--school-talents` lists spend layouts (default dirge-choir); each
+// fire/frost/lightning copy is labelled strategy/school/preset. Generic
+// ignores presets. Replaces --bars.
 // --no-auto-attack: the bot turns the HUD auto attack off, so the
 // player never swings or shoots (only spells, bombs and potions).
 // --saves DIR/snapshots.json: replay an earlier run's saves instead of
@@ -202,25 +205,36 @@ function withBars(snaps, bars) {
   );
 }
 
-/** Copies of each snapshot per `--schools` build, labelled strategy/school. */
-function withSchools(data, snaps, schools) {
+/** Copies of each snapshot per `--schools` build (and optional talent preset). */
+function withSchools(data, snaps, schools, talentPresets) {
+  const presets =
+    talentPresets.length > 0
+      ? talentPresets
+      : [schoolBuilds.DEFAULT_SCHOOL_TALENT_PRESET];
   return interleave(
-    schools.map((school) =>
-      snaps.map((snap) => ({
-        ...snap,
-        id: snap.id.replace(snap.strategy, `${snap.strategy}/${school}`),
-        strategy: `${snap.strategy}/${school}`,
-        save:
-          school === "generic"
-            ? snap.save
-            : schoolBuilds.schoolSave(
-                data.catalog,
-                data.talents,
-                snap.save,
-                school,
-              ),
-      })),
-    ),
+    schools.map((school) => {
+      const layoutPresets = school === "generic" ? [null] : presets;
+      return layoutPresets.flatMap((preset) =>
+        snaps.map((snap) => {
+          const tag = preset ? `${school}/${preset}` : school;
+          return {
+            ...snap,
+            id: snap.id.replace(snap.strategy, `${snap.strategy}/${tag}`),
+            strategy: `${snap.strategy}/${tag}`,
+            save:
+              school === "generic"
+                ? snap.save
+                : schoolBuilds.schoolSave(
+                    data.catalog,
+                    data.talents,
+                    snap.save,
+                    school,
+                    preset,
+                  ),
+          };
+        }),
+      );
+    }),
   );
 }
 
@@ -455,7 +469,12 @@ function runFights() {
         ),
       );
   const snaps = flags.has("--schools")
-    ? withSchools(data, base, list("--schools", ""))
+    ? withSchools(
+        data,
+        base,
+        list("--schools", ""),
+        list("--school-talents", ""),
+      )
     : withBars(base, list("--bars", "cooldown"));
   fs.writeFileSync(
     path.join(out, "snapshots.json"),
