@@ -216,7 +216,13 @@ export function sortEntries(
     .map((x) => x.e);
 }
 
-/** Every shop offer as an entry (unsorted, unfiltered; key = offer index). */
+/**
+ * Every shop offer as an entry (unsorted, unfiltered; key = offer index).
+ *
+ * A unique is one of a kind, so the shop never lists one the player already
+ * has — worn or in the bag — and a stock that rolled the same unique twice
+ * shows the first copy only.
+ */
 export function shopEntries(
   ctx: GearPanelContext,
   save: SaveGame,
@@ -224,6 +230,11 @@ export function shopEntries(
   if (!ctx.shop) return [];
   const { id, ctx: shopCtx } = ctx.shop;
   const level = shopLevel(save, shopCtx, id);
+  const uniques = new Set(
+    save.gear.items
+      .map((i) => i.uniqueId)
+      .filter((u): u is string => u !== undefined),
+  );
   const out: PanelEntry[] = [];
   shopOffers(save, shopCtx, id).forEach((offer, key) => {
     const price = offerPrice(shopCtx, id, offer, level);
@@ -241,7 +252,13 @@ export function shopEntries(
       return;
     }
     const item = resolveItem(ctx.catalog, { ...offer.item, uid: 0 });
-    if (item) out.push({ kind: "item", key, item, price, qty: offer.qty });
+    if (!item) return;
+    const uniqueId = item.item.uniqueId;
+    if (uniqueId) {
+      if (uniques.has(uniqueId)) return;
+      uniques.add(uniqueId);
+    }
+    out.push({ kind: "item", key, item, price, qty: offer.qty });
   });
   return out;
 }
