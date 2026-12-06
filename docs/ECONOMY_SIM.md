@@ -887,12 +887,6 @@ knob on nights 13–20 (`crowdControl` pinned at 0, since the sweep cannot
 identify it), scores the refitted model on the same fights and commits both to
 `docs/sim-baselines/power-model-refit.json` and `.md`.
 
-On the shipped counts the checked-in model is stale: the 6 December 2026 replay
-(420 fights, nights 7–20, ten `diverse` builds) wins 88% where the refit predicts
-34% (log loss 0.998). The coefficients describe the 30 Nov content, not the
-current curve; the per-night table is in
-[sim-baselines/power-model-refit.md](./sim-baselines/power-model-refit.md).
-
 ### Calibration (November 2026)
 
 422 real fights: shipped waves (129, nights 3–20, plus `--behind` saves),
