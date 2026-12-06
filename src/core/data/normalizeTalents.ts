@@ -74,6 +74,7 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "damage",
   "fuseMs",
   "radiusWu",
+  "rangeWu",
   "pct",
   "multiplier",
   "windowMs",
@@ -272,6 +273,34 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, pct: n("pct") };
     case "critVsControlPct":
       return { kind, pct: n("pct") };
+    case "meleeCritChance":
+      return { kind, pct: n("pct") };
+    case "critDamageOnMeleeKill":
+      return {
+        kind,
+        pctPerStack: n("pctPerStack"),
+        maxStacks: whole("maxStacks"),
+        ms: whole("ms"),
+      };
+    case "meleeCritBleed":
+      return { kind, pct: n("pct"), ms: whole("ms") };
+    case "meleeHasteOnHit":
+      return {
+        kind,
+        attackSpeedPct: n("attackSpeedPct"),
+        moveSpeedPct: n("moveSpeedPct"),
+        ms: whole("ms"),
+      };
+    case "meleeDamageVsControl":
+    case "meleeDamageVsBurning":
+    case "spellDamageInMeleeRange":
+      return { kind, pct: n("pct") };
+    case "meleeCooldownRefund":
+      return { kind, ms: whole("ms") };
+    case "meleeElementalRider":
+      return { kind };
+    case "spellPhysicalRider":
+      return { kind, rangeWu: n("rangeWu") };
     case "empoweredBomb":
       return {
         kind,

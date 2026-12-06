@@ -562,6 +562,17 @@ describe("buildApi", () => {
     expect((next.player as { moveSpeed?: number }).moveSpeed).toBeUndefined();
   });
 
+  it("overrides melee knockback for harness sweeps", () => {
+    const game = makeGame({});
+    const api = buildApi(game as never);
+    const tuned = playerTuning().meleeKnockbackWu;
+    api.setMeleeKnockbackWu(0);
+    expect(game.registry.get("e2eMeleeKnockbackWu")).toBe(0);
+    expect(api.getMeleeKnockbackWu()).toBe(tuned);
+    api.setMeleeKnockbackWu(null);
+    expect(game.registry.get("e2eMeleeKnockbackWu")).toBeUndefined();
+  });
+
   it("overrides live movement speed and reports texture / fps state", async () => {
     const game = makeGame({});
     const api = buildApi(game as never);

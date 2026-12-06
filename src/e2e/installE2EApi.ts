@@ -1,7 +1,7 @@
-import { playerTuning } from "../config/player";
 import type Phaser from "phaser";
 import { SPELL_BAR, type AttackMode } from "../config";
-import { applyPlayerTuning } from "../config/player";
+import { applyPlayerTuning, playerTuning } from "../config/player";
+import { setE2EMeleeKnockbackWu } from "./meleeKnockbackOverride";
 import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
 import type { SaveGame } from "../core/save/saveTypes";
 import { spellIconTextureKey } from "../content/assets";
@@ -86,6 +86,12 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     setPlayerMoveSpeedWu(moveSpeedWu: number) {
       applyPlayerTuning({ ...playerTuning(), moveSpeedWu });
+    },
+    setMeleeKnockbackWu(wu: number | null) {
+      setE2EMeleeKnockbackWu(game.registry, wu);
+    },
+    getMeleeKnockbackWu() {
+      return playerTuning().meleeKnockbackWu;
     },
     spawnTestEnemy(x = 80, y = 0) {
       activeDefenseE2e(game)?.spawnEnemy(x, y);

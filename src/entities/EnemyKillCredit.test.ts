@@ -34,7 +34,7 @@ const KILLS: Array<[string, DamageHit, boolean]> = [
   ["ally", allyWeaponHit(1, "impact", "melee"), false],
 ];
 
-function expectCredit(credited: boolean): void {
+function expectCredit(credited: boolean, hit: DamageHit): void {
   const calls = credited ? 1 : 0;
   expect(killHooks.gearKilled).toHaveBeenCalledTimes(calls);
   expect(killHooks.talentKilled).toHaveBeenCalledTimes(calls);
@@ -50,7 +50,8 @@ function expectCredit(credited: boolean): void {
         maxHp: expect.any(Number),
       }),
     );
-    expect(killHooks.talentKilled).toHaveBeenCalledWith(0);
+    // The killing hit rides along, so a melee kill can bank its own stacks.
+    expect(killHooks.talentKilled).toHaveBeenCalledWith(0, hit);
   }
 }
 
@@ -77,7 +78,7 @@ describe("fresh spawn kill credit", () => {
     const damageable = spawn("g1");
     damageable.alive = false;
     damageable.onDeath?.(hit);
-    expectCredit(w);
+    expectCredit(w, hit);
   });
 });
 
@@ -109,7 +110,7 @@ describe("pooled spawn kill credit", () => {
       );
       shell.damageable.alive = false;
       shell.damageable.onDeath?.(hit);
-      expectCredit(w);
+      expectCredit(w, hit);
     },
   );
 });
