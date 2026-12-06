@@ -33,6 +33,11 @@ import {
   destroyPvfxProjectileFx,
   syncPvfxProjectileFx,
 } from "../../combat/fx/SpellPvfxProjectileFx";
+import { pvfxPackLoaded } from "../../content/combatPvfxAssets";
+import {
+  finishFireBoltProjectileHit,
+  FIRE_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellFireBoltImpactFx";
 import {
   finishLightningBoltProjectileHit,
   LIGHTNING_BOLT_SPELL_ID,
@@ -159,6 +164,12 @@ function stepPlayerProjectile(
   }
   const result = updateSpellProjectile(p, ctx);
   if (
+    !result.alive &&
+    p.spellId === FIRE_BOLT_SPELL_ID &&
+    (p.pvfxFlightFx || pvfxPackLoaded(host.scene))
+  ) {
+    finishFireBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+  } else if (
     !result.alive &&
     p.spellId === LIGHTNING_BOLT_SPELL_ID &&
     p.pvfxFlightFx
