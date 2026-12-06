@@ -362,7 +362,8 @@ describe("talentBuffBar", () => {
       ...scene,
       events: {
         on: (ev: string, fn: () => void) => {
-          (emits[ev] ??= []).push(fn);
+          if (!emits[ev]) emits[ev] = [];
+          emits[ev]!.push(fn);
         },
         off: (ev: string, fn: () => void) => {
           const list = emits[ev];

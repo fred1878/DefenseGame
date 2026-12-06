@@ -58,7 +58,14 @@ describe("uiIcons", () => {
       frame: "lock",
     });
     expect(tex.add).toHaveBeenCalledTimes(1);
-    expect(tex.add).toHaveBeenCalledWith("lock", 0, UI_ICON_NAMES.indexOf("lock") * 48, 0, 48, 48);
+    expect(tex.add).toHaveBeenCalledWith(
+      "lock",
+      0,
+      UI_ICON_NAMES.indexOf("lock") * 48,
+      0,
+      48,
+      48,
+    );
     expect(tex.setFilter).toHaveBeenCalledWith(0);
     uiIconFrame(scene, "bow", 40);
     expect(tex.add).toHaveBeenCalledTimes(2);
