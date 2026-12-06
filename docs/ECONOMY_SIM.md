@@ -29,8 +29,35 @@ dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
 `strategy`, `jobs` and optional `reseeds` (e.g. `2-20`, which refits the band
 tolerances for the selected strategies), and uploads `sim-output/` as the
 `economy-sim` artifact. `mode: fight-model` replays the saves in the real game
-and either sweeps one power-model knob (`task: sweep`) or refits the whole
-model on those fights (`task: refit`); see "The `crowdControl` 0".
+and then either sweeps one power-model knob (`task: sweep`), refits the whole
+model on those fights (`task: refit`) or only scores a model against them
+(`task: report`); see "The `crowdControl` 0".
+
+### Full-size replay with `fight_model`
+
+A dispatch reproduces either fight baseline without refitting anything: mode
+`fight-model`, `task: report`, `fight_strategies: all`, `fight_tiers:
+p10,p50,p90`, `fight_runs: 150`, and `nights` left at the default fourteen
+(7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights;
+with `commit_results_to: docs/sim-baselines/power-model-refit.md` and
+`fight_model: docs/sim-baselines/power-model-refit.json` the report scores the
+refit's coefficients and lands its table in that file. `fight_runs: 150`
+campaigns per strategy is the same runner budget as the default 600 over ten
+`diverse` builds; the workflow's own comment prices the 7–20 replay at about
+100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
+
+For the nights 5–12 table, leave `fight_model` blank (the shipped model) and
+set `nights: 5,6,7,8,9,10,11,12` with
+`commit_results_to: docs/sim-baselines/fights-nights-5-12.md` — 720 fights at
+the same roster and tiers. `report` writes `summary.md` (the `Fights:` line,
+then per-night, per-strategy and per-cell tables), which the commit step
+copies to `commit_results_to` and lands via `scripts/land-sim-result.sh`: on
+the branch tip, or on a `sim/results-<run id>` branch and its pull request
+when `main` rejects the push.
+
+`fight_model` changes only what the fights are scored against; `task: refit`
+is the task that replaces the coefficients. The sample is seeded (`--seed 1`,
+fixed 1/60 s fight steps), so the same inputs replay the same fights.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded. `main` requires a pull request, so when the direct push is rejected
