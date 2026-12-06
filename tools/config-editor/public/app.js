@@ -1640,6 +1640,24 @@
     return JSON.stringify(before) === JSON.stringify(after);
   }
 
+  /** A marker path neither the file nor the live page resolves, like `add.<id>`. */
+  function resolvesNowhere(pageId, path) {
+    const dataKey = dataKeyOf(pageId);
+    if (!dataKey) return false;
+    return (
+      valueAt(pageRoot(pageId), path) === undefined &&
+      valueAt(loadedDoc(dataKey), path) === undefined
+    );
+  }
+
+  /** Is the whole page back to the document its file loaded, value for value? */
+  function pageMatchesLoaded(pageId) {
+    const dataKey = dataKeyOf(pageId);
+    const loaded = dataKey ? loadedDoc(dataKey) : null;
+    if (!loaded) return false;
+    return JSON.stringify(pageRoot(pageId)) === JSON.stringify(loaded);
+  }
+
   /**
    * Forget the markers under a row that the file never had and the live tree no longer
    * has either: a row added and then removed again is not a change, but its paths
@@ -1664,12 +1682,29 @@
    */
   function reconcileEdits() {
     const pages = new Set();
+    const stuck = new Set();
     for (const entry of [...changedPaths]) {
       const cut = entry.indexOf(":");
       if (cut < 1) continue;
       const pageId = entry.slice(0, cut);
-      if (matchesLoaded(pageId, entry.slice(cut + 1))) changedPaths.delete(entry);
-      else pages.add(pageId);
+      const path = entry.slice(cut + 1);
+      if (matchesLoaded(pageId, path)) {
+        changedPaths.delete(entry);
+        continue;
+      }
+      pages.add(pageId);
+      if (resolvesNowhere(pageId, path)) stuck.add(pageId);
+    }
+    // A row added and removed again leaves markers like `add.<id>` or `groups.remove`,
+    // which name no value either document has, so no single path can settle them.
+    // When the page's whole document is back to its file, nothing on it is pending.
+    for (const pageId of stuck) {
+      if (!pageMatchesLoaded(pageId)) continue;
+      const prefix = `${pageId}:`;
+      for (const entry of [...changedPaths]) {
+        if (entry.startsWith(prefix)) changedPaths.delete(entry);
+      }
+      pages.delete(pageId);
     }
     state.dirtyPages = pages;
     state.dirty = changedPaths.size;
@@ -1916,6 +1951,13 @@
     if (!confirm(`Remove ${group.enemyId} ×${group.count} from night ${state.night}?`)) return;
     night.groups.splice(index, 1);
     state.group = Math.max(0, Math.min(index, night.groups.length - 1));
+    // An emptied list is dropped so a night the file has without groups reads like it;
+    // a night the file ships with `groups: []` keeps the key it had.
+    if (!night.groups.length) {
+      const loadedNight = loadedDoc("waves")?.[state.night];
+      if (loadedNight && Object.hasOwn(loadedNight, "groups")) night.groups = [];
+      else delete night.groups;
+    }
     buildPages();
     structural("groups.remove");
     refresh();

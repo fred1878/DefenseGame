@@ -119,6 +119,14 @@ const dirtyPages = () =>
     el.getAttribute("data-page"),
   );
 
+/** The live document as the JSON drawer shows it, parsed. */
+function readDoc(): unknown {
+  q("[data-act='json']").click();
+  const text = q("#jsonBody").textContent ?? "null";
+  q("[data-act='json-close']").click();
+  return JSON.parse(text);
+}
+
 /**
  * jsdom has no layout, so it drops scroll offsets the moment they are set. Keep
  * them in a map instead, so the editor's offset handling can be observed the
@@ -751,5 +759,68 @@ describe("Config Studio talent prerequisites", () => {
     expect(dirtyFlag()).toBe("1 unsaved");
     q<HTMLButtonElement>("[data-act='revert']").click();
     expect(dirtyFlag()).toBe("all changes saved");
+  });
+});
+
+describe("Config Studio row round trips", () => {
+  it("settles an enemy added and deleted straight away", () => {
+    const file = readDoc();
+    const listed = new Set(
+      [...document.querySelectorAll("[data-act='enemy']")].map((el) => el.dataset.id),
+    );
+
+    q("[data-act='add']").click();
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    const added = [...document.querySelectorAll("[data-act='enemy']")]
+      .map((el) => el.dataset.id)
+      .find((id) => id && !listed.has(id));
+    if (!added) throw new Error("the editor did not list the new enemy");
+    q(`[data-act='enemy-del'][data-id="${added}"]`).click();
+
+    // The row the file never had is gone again, so Save would commit nothing.
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(dirtyPages()).toEqual([]);
+    expect(readDoc()).toEqual(file);
+  });
+
+  it("settles a spawn group added and removed again", () => {
+    q("[data-page='waves']").click();
+    const file = readDoc();
+
+    q("#page [data-act='add']").click();
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    q("#page [data-act='group-del']").click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(readDoc()).toEqual(file);
+  });
+
+  it("settles a talent node added and deleted again", () => {
+    q("[data-page='talents']").click();
+    const file = readDoc();
+
+    q("#page [data-act='add']").click();
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    q("#page .talent-inspector [data-act='node-del']").click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(readDoc()).toEqual(file);
+  });
+
+  it("settles a town slot added and removed again", () => {
+    q("[data-page='town-layout']").click();
+    const file = readDoc();
+    const nextIndex = (at(file, "slots") as unknown[]).length;
+
+    q("#page [data-act='slot-add']").click();
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    q(`#page [data-act='slot-del'][data-idx="${nextIndex}"]`).click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(readDoc()).toEqual(file);
   });
 });
