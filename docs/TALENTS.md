@@ -399,10 +399,10 @@ on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile
 up at the centre; gold once the pact has a rank. Each rim tree carries its own
 attunement as a three-segment arc around its dot, plus `N PTS · ATT n/3`, so the
 pact ladder and the attunement ladder can be read in one place.
-Tapping a gem opens its card: tag, name, rank, the three gate lines, the effect
-at the current rank and, below it, what the next rank pays. A gate line says
-`R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree) until it reads
-`EARNED`.
+Tapping a gem opens its card: tag, name, rank, the three gate lines, every
+bonus of the current rank and, below it, only the lines the next rank adds. A
+gate line says `R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree)
+until it reads `EARNED`.
 
 A won night pays one vigil straight into the purse (the night-end summary shows
 no reminder line), and the town's Talents button badges any unspent vigils.
