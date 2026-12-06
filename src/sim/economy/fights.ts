@@ -88,7 +88,179 @@ export type FightOutcome = {
   variant?: string;
   /** The unperturbed save a variant was replayed from, for the paired read. */
   source?: string;
+  /** Game seconds of a fixed-step fight; wall seconds on real-time runs. */
+  seconds?: number;
+  /** Mean enemies alive over the sampled seconds; absent when nothing traced. */
+  alive?: number;
+  /** Damage the player's own weapon and spells dealt (the fight tally). */
+  damage?: number;
+  /** The fixed-step fight hit its time cap and was recorded as a loss. */
+  timedOut?: boolean;
 };
+
+/** How many fights were read, and why the others were dropped. */
+export type FightQuality = {
+  /** Rows the run recorded. */
+  total: number;
+  /** Rows scored: no invalidating telemetry. */
+  kept: number;
+  /** Rows dropped before scoring, by reason. */
+  dropped: Record<InvalidReason, number>;
+};
+
+/** Telemetry that says a recorded fight was not a fight. */
+export type InvalidReason = "timeout" | "no-enemies" | "no-damage" | "instant";
+
+/** A win this fast is a spawn or collision bug, not a fight. */
+const INSTANT_WIN_SEC = 2;
+
+/**
+ * Why a recorded row cannot be read as a fight, or null when it can. The
+ * harness records telemetry the model does not score, so a broken fight (the
+ * time cap hit, no enemies ever on the map, a win with nothing dealt, a win
+ * in under two seconds) would otherwise count as a win and inflate the real
+ * rate. Only telemetry the row carries is read: an older run without it is
+ * kept.
+ */
+export function invalidReason(r: FightOutcome): InvalidReason | null {
+  if (r.timedOut) return "timeout";
+  if (r.alive === 0) return "no-enemies";
+  if (r.won && r.damage !== undefined && r.damage <= 0) return "no-damage";
+  if (r.won && r.seconds !== undefined && r.seconds < INSTANT_WIN_SEC)
+    return "instant";
+  return null;
+}
+
+/** The rows a summary may score (drops everything `invalidReason` names). */
+export function validFights(rows: readonly FightOutcome[]): FightOutcome[] {
+  return rows.filter((r) => invalidReason(r) === null);
+}
+
+const INVALID_REASONS: InvalidReason[] = [
+  "timeout",
+  "no-enemies",
+  "no-damage",
+  "instant",
+];
+
+/** Recorded vs read fights, with a count per drop reason. */
+export function fightQuality(rows: readonly FightOutcome[]): FightQuality {
+  const dropped: Record<InvalidReason, number> = {
+    timeout: 0,
+    "no-enemies": 0,
+    "no-damage": 0,
+    instant: 0,
+  };
+  let kept = 0;
+  for (const r of rows) {
+    const why = invalidReason(r);
+    if (why) dropped[why] += 1;
+    else kept += 1;
+  }
+  return { total: rows.length, kept, dropped };
+}
+
+/** Options for a bootstrap interval; fixed defaults so a report reproduces. */
+export type IntervalOptions = {
+  resamples?: number;
+  seed?: number;
+  confidence?: number;
+};
+
+/** A percentile bootstrap interval. */
+export type Interval = {
+  lo: number;
+  hi: number;
+  confidence: number;
+};
+
+/** mulberry32: a small deterministic PRNG, so a seeded report repeats. */
+function seededRandom(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Percentile bootstrap of a statistic over rows, resampling fights with
+ * replacement. The point is to read a log-loss difference (or a residual)
+ * as sampling noise or not: 1,260 fights put a 95% interval of about ±0.03
+ * log loss around a model, so a 0.011 "win" for one knob is not one.
+ * Deterministic for a seed so a committed report can be reproduced, and
+ * `null` when there is nothing to resample.
+ */
+export function bootstrapInterval<T>(
+  rows: readonly T[],
+  stat: (sample: readonly T[]) => number,
+  opts: IntervalOptions = {},
+): Interval | null {
+  const n = rows.length;
+  const resamples = opts.resamples ?? 2000;
+  if (!n || resamples <= 0) return null;
+  const random = seededRandom(opts.seed ?? 1);
+  const confidence = opts.confidence ?? 0.95;
+  const values: number[] = [];
+  const sample = new Array<T>(n);
+  for (let b = 0; b < resamples; b++) {
+    for (let i = 0; i < n; i++) sample[i] = rows[Math.floor(random() * n)]!;
+    const v = stat(sample);
+    if (Number.isFinite(v)) values.push(v);
+  }
+  if (!values.length) return null;
+  values.sort((a, b) => a - b);
+  const at = (q: number) =>
+    values[
+      Math.min(values.length - 1, Math.max(0, Math.floor(q * values.length)))
+    ]!;
+  const tail = (1 - confidence) / 2;
+  return { lo: at(tail), hi: at(1 - tail), confidence };
+}
+
+/** Bootstrap interval of the mean log loss on these rows. */
+export function logLossInterval(
+  rows: readonly FightOutcome[],
+  opts: IntervalOptions = {},
+): Interval | null {
+  return bootstrapInterval(rows, logLoss, opts);
+}
+
+/** Bootstrap interval of the Brier score on these rows. */
+export function brierInterval(
+  rows: readonly FightOutcome[],
+  opts: IntervalOptions = {},
+): Interval | null {
+  return bootstrapInterval(rows, brierScore, opts);
+}
+
+/**
+ * Bootstrap interval of a paired difference: the same fights resampled once
+ * and scored both ways, so the intervals cover the difference itself rather
+ * than two independent intervals that happen to overlap. `first` and
+ * `second` are index-aligned (the same fights in the same order).
+ */
+export function pairedDifferenceInterval(
+  first: readonly FightOutcome[],
+  second: readonly FightOutcome[],
+  opts: IntervalOptions = {},
+): Interval | null {
+  const n = Math.min(first.length, second.length);
+  if (!n) return null;
+  const pairs = Array.from(
+    { length: n },
+    (_, i) => [first[i]!, second[i]!] as const,
+  );
+  return bootstrapInterval(
+    pairs,
+    (sample) =>
+      logLoss(sample.map(([a]) => a)) - logLoss(sample.map(([, b]) => b)),
+    opts,
+  );
+}
 
 export type FightCell = {
   fights: number;
@@ -263,21 +435,36 @@ export type FightSummary = {
   regimeShift: RegimeShift | null;
   /** Each strategy on either side of the shift, worst z first. */
   byRegime: RegimeRow[];
+  /** 95% interval of the mean log loss (null for no fights). */
+  logLossInterval: Interval | null;
+  /** 95% interval of the Brier score (null for no fights). */
+  brierInterval: Interval | null;
+  /** Recorded vs read fights, and why the rest were dropped. */
+  quality: FightQuality;
 };
 
 /** Predicted vs real win rates overall, per night, per strategy and per both. */
-export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
-  const nights = [...groupBy(rows, (r) => r.night)].sort((a, b) => a[0] - b[0]);
-  const strategies = [...groupBy(rows, (r) => r.strategy)].sort((a, b) =>
+export function summarizeFights(
+  rows: readonly FightOutcome[],
+  opts: IntervalOptions = {},
+): FightSummary {
+  // Rows whose telemetry says the fight did not happen are dropped before
+  // scoring: a bot regression or a time cap would otherwise read as a win.
+  const read = validFights(rows);
+  const nights = [...groupBy(read, (r) => r.night)].sort((a, b) => a[0] - b[0]);
+  const strategies = [...groupBy(read, (r) => r.strategy)].sort((a, b) =>
     a[0].localeCompare(b[0]),
   );
   const byNight = nights.map(([night, list]) => ({ night, ...cell(list) }));
   const shift = findRegimeShift(byNight);
   return {
-    fights: rows.length,
-    logLoss: logLoss(rows),
-    brier: brierScore(rows),
-    overall: cell(rows),
+    quality: fightQuality(rows),
+    logLossInterval: logLossInterval(read, opts),
+    brierInterval: brierInterval(read, opts),
+    fights: read.length,
+    logLoss: logLoss(read),
+    brier: brierScore(read),
+    overall: cell(read),
     byNight,
     byStrategy: strategies.map(([strategy, list]) => ({
       strategy,
@@ -323,8 +510,25 @@ export function fightSummaryMarkdown(s: FightSummary): string {
   const shift = s.regimeShift;
   const causes = s.byNight.some((c) => c.wallLosses + c.playerLosses > 0);
   const unknown = s.byNight.some((c) => c.lost > c.wallLosses + c.playerLosses);
+  const ci = (i: Interval | null) =>
+    i
+      ? ` (${Math.round(i.confidence * 100)}% CI ${i.lo.toFixed(3)}–${i.hi.toFixed(3)})`
+      : "";
+  const dropped = INVALID_REASONS.filter((why) => s.quality.dropped[why] > 0);
+  const label: Record<InvalidReason, string> = {
+    timeout: "hit the time cap",
+    "no-enemies": "had no enemies on the map",
+    "no-damage": "won without dealing damage",
+    instant: `won in under ${INSTANT_WIN_SEC} s`,
+  };
   const lines = [
-    `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.real) : "–"}. Log loss ${s.logLoss.toFixed(3)}, Brier ${s.brier.toFixed(3)}.`,
+    `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.real) : "–"}. Log loss ${s.logLoss.toFixed(3)}${ci(s.logLossInterval)}, Brier ${s.brier.toFixed(3)}${ci(s.brierInterval)}.`,
+    ...(dropped.length
+      ? [
+          `Dropped ${s.quality.total - s.quality.kept} of ${s.quality.total} recorded fights before scoring: ${dropped.map((why) => `${s.quality.dropped[why]} ${label[why]}`).join(", ")}.`,
+          "",
+        ]
+      : []),
     "",
     "| Night | Fights | Predicted | Real | Residual |",
     "|---|---|---|---|---|",
@@ -880,6 +1084,8 @@ export type KnobSweepRow = {
   logLoss: number;
   /** Log loss minus the first value's (positive = worse). */
   deltaLogLoss: number;
+  /** 95% interval of this value's log loss (null for no fights). */
+  logLossInterval: Interval | null;
   /** Mean predicted win chance. */
   predicted: number;
   /** Observed win rate. */
@@ -899,6 +1105,7 @@ export function sweepKnob(
   model: PowerModel,
   knob: NumericKnob,
   values: readonly number[],
+  opts: IntervalOptions = {},
 ): KnobSweepRow[] {
   const out: KnobSweepRow[] = [];
   let baseline: number | null = null;
@@ -919,6 +1126,7 @@ export function sweepKnob(
       fights: rows.length,
       logLoss: loss,
       deltaLogLoss: loss - baseline,
+      logLossInterval: logLossInterval(rows, opts),
       predicted: rows.length
         ? rows.reduce((a, r) => a + r.predicted, 0) / rows.length
         : 0,
@@ -926,4 +1134,51 @@ export function sweepKnob(
     });
   }
   return out;
+}
+
+/** Win chance the model gives one fight sample. */
+export function sampleWinChance(sample: FitSample, model: PowerModel): number {
+  return nightPressure(
+    sample.power,
+    sample.night,
+    sample.wallHpMax,
+    model,
+    sample.boost,
+  ).winChance;
+}
+
+/**
+ * The item levels a run carries, summed. The tier sample is usually ranked by
+ * the model's own power ratio, which is the axis the win model is read on;
+ * item levels are what the run actually found and equipped, so ranking by
+ * them samples an axis the win model does not read.
+ */
+export function saveInvestment(save: SaveGame): number {
+  return save.gear.items.reduce((a, item) => a + item.itemLevel, 0);
+}
+
+/**
+ * Start-vs-fitted coefficient table for a `fit`, so a refit's "what changed"
+ * paragraph is transcribed from the fit instead of by hand. `atBound` marks
+ * the values that sit on an edge of the search grid.
+ */
+export function fitDeltaMarkdown(
+  start: PowerModel,
+  fitted: PowerModel,
+  atBound: readonly string[] = [],
+): string {
+  const edge = new Set(atBound);
+  const num = (v: number) =>
+    Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4)));
+  const keys = (Object.keys(start) as Array<keyof PowerModel>).sort();
+  return [
+    "| Knob | Start | Fitted | Change | At edge |",
+    "|---|---|---|---|---|",
+    ...keys.map((key) => {
+      const from = start[key];
+      const to = fitted[key];
+      const delta = to - from;
+      return `| ${key} | ${num(from)} | ${num(to)} | ${delta >= 0 ? "+" : ""}${num(delta)} | ${edge.has(`${key}=${to}`) ? "yes" : ""} |`;
+    }),
+  ].join("\n");
 }

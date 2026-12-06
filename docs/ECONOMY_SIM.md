@@ -30,8 +30,9 @@ dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
 tolerances for the selected strategies), and uploads `sim-output/` as the
 `economy-sim` artifact. `mode: fight-model` replays the saves in the real game
 and then either sweeps one power-model knob (`task: sweep`), refits the whole
-model on those fights (`task: refit`) or only scores a model against them
-(`task: report`); see "The `crowdControl` 0".
+model on those fights (`task: refit`), fits one model per regime
+(`task: regimes`) or only scores a model against them (`task: report`); see
+"The `crowdControl` 0".
 
 ### Full-size replay with `fight_model`
 
@@ -58,6 +59,52 @@ when `main` rejects the push.
 `fight_model` changes only what the fights are scored against; `task: refit`
 is the task that replaces the coefficients. The sample is seeded (`--seed 1`,
 fixed 1/60 s fight steps), so the same inputs replay the same fights.
+
+The sample a dispatch plays is chosen by `fight_stratify` (default `gear`):
+`gear` ranks each night's saves by the summed item levels the run carries,
+`power` by the model's own power ratio. The historical sample used `power` —
+the axis the win model is read on — so a fresh `gear` run is not the same
+fights at the same tiers; set `power` to reproduce an older sample.
+`fight_seed` is the fight RNG seed, and `fight_corpus` names an earlier
+dispatch's run id: its artifact (kept 90 days) carries the saves, and the
+replay scores that run's fights again instead of playing the sim, which is how
+a report and a refit are compared on one sample.
+
+The run checks its inputs before the replay: a model path that does not parse,
+a malformed `nights` or `fight_tiers` list, or a corpus id that is not a run
+id fails in seconds instead of after the 100-minute replay.
+
+### What the report carries
+
+Four additions are there to read a result rather than trust it:
+
+- **Quality gates.** Rows whose telemetry says the fight did not happen are
+  dropped before scoring and counted on a `Dropped … recorded fights` line:
+  the time cap hit, no enemies ever on the map, a win that dealt no damage, a
+  win in under two seconds. A bot regression then reads as dropped fights,
+  not as a balance win. Older runs without the telemetry are kept.
+- **Intervals.** The `Fights:` line carries a 95% bootstrap interval on log
+  loss and Brier, resampling fights with a fixed seed, so a difference inside
+  the interval is not read as an effect. `--bootstrap 2000` sets the count and
+  `--bootstrap 0` turns intervals off.
+- **Model comparison.** `--model a.json,b.json` scores both models on the same
+  fights and prints a paired table: each model's log loss with its interval,
+  and the change against the first with an interval from resampling one fight
+  at a time and scoring both models on it.
+- **A content stamp.** The last line is
+  `Content: waves@… enemies@… player@… spells@… items@… model@…`.
+  `npm run check:sim-stamp` recomputes it and fails when a committed report
+  was measured on data that has since moved (reports written before the stamp
+  existed are listed as unstamped).
+
+`sweep` prints the same interval per value, so a knob's curve is read as a
+range; `fit` prints a start-vs-fitted coefficient table with the `atBound`
+edges marked, and the paired interval of the improvement on the fights it was
+fitted on — the "what changed" paragraph without the transcription.
+`task: regimes` fits one model on either side of the regime shift the report
+detects and commits `docs/sim-baselines/power-model-regimes.json` and `.md`;
+`sweep_min_night` and `fit_min_night` move the train / held-out split, which
+the two tasks used to pin at night 13.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded. `main` requires a pull request, so when the direct push is rejected

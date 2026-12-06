@@ -1,26 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
 import {
+  bootstrapInterval,
+  brierInterval,
   brierScore,
   carriedBoost,
   type FightOutcome,
   FIT_GRID,
+  fightQuality,
   fightSample,
   fightSummaryMarkdown,
   type FitSample,
   findRegimeShift,
+  fitDeltaMarkdown,
   fitPowerModel,
   fitPowerModelPerRegime,
+  invalidReason,
   logLoss,
+  logLossInterval,
   logitCoefficients,
   modelLogLoss,
   nightFor,
   nightTrend,
+  pairedDifferenceInterval,
   saveBarPower,
+  saveInvestment,
   savePressure,
   summarizeFights,
   summarizePerturbations,
   sweepKnob,
+  validFights,
   WEIGHT_GRID,
 } from "./fights";
 import { createEmptyGear } from "../../gear/saveGear";
@@ -418,5 +427,143 @@ describe("fights", () => {
     expect(partial.variants[0]!.paired).toBeNull();
     expect(summarizePerturbations([])).toBeNull();
     expect(summarizePerturbations([rows[1]!])).toBeNull();
+  });
+
+  it("drops telemetry that says the fight did not happen", () => {
+    const rows: FightOutcome[] = [
+      { night: 7, strategy: "a", tier: "p50", predicted: 0.5, won: true },
+      {
+        night: 7,
+        strategy: "a",
+        tier: "p50",
+        predicted: 0.5,
+        won: false,
+        timedOut: true,
+      },
+      {
+        night: 7,
+        strategy: "a",
+        tier: "p50",
+        predicted: 0.5,
+        won: true,
+        alive: 0,
+      },
+      {
+        night: 7,
+        strategy: "a",
+        tier: "p50",
+        predicted: 0.5,
+        won: true,
+        damage: 0,
+      },
+      {
+        night: 7,
+        strategy: "a",
+        tier: "p50",
+        predicted: 0.5,
+        won: true,
+        seconds: 0.8,
+      },
+      {
+        night: 7,
+        strategy: "a",
+        tier: "p50",
+        predicted: 0.5,
+        won: false,
+        damage: 0,
+        seconds: 40,
+      },
+    ];
+    expect(rows.map(invalidReason)).toEqual([
+      null,
+      "timeout",
+      "no-enemies",
+      "no-damage",
+      "instant",
+      null,
+    ]);
+    // A loss with nothing dealt and a long fight is still a fight.
+    expect(validFights(rows)).toHaveLength(2);
+    expect(fightQuality(rows)).toEqual({
+      total: 6,
+      kept: 2,
+      dropped: { timeout: 1, "no-enemies": 1, "no-damage": 1, instant: 1 },
+    });
+    const s = summarizeFights(rows);
+    expect(s.fights).toBe(2);
+    expect(s.overall.wins).toBe(1);
+    const md = fightSummaryMarkdown(s);
+    expect(md).toContain("Dropped 4 of 6 recorded fights before scoring");
+    expect(md).toContain("1 hit the time cap");
+    // An older run without the telemetry is kept, not dropped.
+    expect(
+      fightSummaryMarkdown(
+        summarizeFights([
+          { night: 7, strategy: "a", tier: "p50", predicted: 0.5, won: true },
+        ]),
+      ),
+    ).not.toContain("Dropped");
+  });
+
+  it("reads a log-loss difference against its own noise", () => {
+    const rows: FightOutcome[] = [];
+    for (let i = 0; i < 60; i++) {
+      rows.push({
+        night: 7 + (i % 14),
+        strategy: "a",
+        tier: "p50",
+        predicted: i % 3 === 0 ? 0.8 : 0.5,
+        won: i % 2 === 0,
+      });
+    }
+    const ci = logLossInterval(rows, { resamples: 400 });
+    expect(ci).not.toBeNull();
+    expect(ci!.lo).toBeLessThanOrEqual(logLoss(rows));
+    expect(ci!.hi).toBeGreaterThanOrEqual(logLoss(rows));
+    expect(ci!.confidence).toBe(0.95);
+    // Deterministic for a seed, so a committed report can be reproduced.
+    expect(logLossInterval(rows, { resamples: 400 })).toEqual(ci);
+    expect(logLossInterval([])).toBeNull();
+    expect(
+      bootstrapInterval(rows, (sample) => sample.length, {
+        resamples: 50,
+      }),
+    ).toMatchObject({ lo: 60, hi: 60 });
+    expect(brierInterval(rows, { resamples: 200 })).not.toBeNull();
+    // Paired: the second model is better on every fight, so the change is
+    // negative and its interval stays below zero.
+    const better = rows.map((r) => ({
+      ...r,
+      predicted: r.won ? 0.9 : 0.1,
+    }));
+    const delta = pairedDifferenceInterval(rows, better, { resamples: 300 });
+    expect(delta).not.toBeNull();
+    expect(delta!.lo).toBeGreaterThan(0);
+    expect(pairedDifferenceInterval([], [])).toBeNull();
+    const fit = summarizeFights(rows, { resamples: 200 });
+    expect(fit.logLossInterval).not.toBeNull();
+    expect(fit.brierInterval).not.toBeNull();
+    expect(fightSummaryMarkdown(fit)).toContain("Log loss 0.");
+    expect(fightSummaryMarkdown(fit)).toContain("95% CI");
+  });
+
+  it("prints a refit's coefficient changes", () => {
+    const start = { ...DEFAULT_POWER_MODEL, wallWeight: 0.1 };
+    const fitted = { ...start, wallWeight: 0.5, offenceWeight: 1.2 };
+    const md = fitDeltaMarkdown(start, fitted, ["wallWeight=0.5"]);
+    expect(md).toContain("| Knob | Start | Fitted | Change | At edge |");
+    expect(md).toContain("| wallWeight | 0.1 | 0.5 | +0.4 | yes |");
+    expect(md).toContain("| offenceWeight |");
+    // Every knob is listed, changed or not.
+    const knobs = md.split("\n").filter((l) => l.startsWith("| ")).length - 1;
+    expect(knobs).toBe(Object.keys(start).length);
+  });
+
+  it("ranks a save by what it carries, not by the model", () => {
+    expect(saveInvestment(createNewSave())).toBe(0);
+    const carried = {
+      gear: { items: [{ itemLevel: 3 }, { itemLevel: 4 }] },
+    } as unknown as Parameters<typeof saveInvestment>[0];
+    expect(saveInvestment(carried)).toBe(7);
   });
 });
