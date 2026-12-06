@@ -542,6 +542,9 @@ export function createCard(
     ensureTags();
     const flagsY = y + (tall ? FLAG_TALL_Y : FLAG_Y);
     let px = x + TEXT_X;
+    // `px` is card-absolute, so the fit check needs the card's own right edge:
+    // TEXT_R alone is card-local and hid every tag on a second-column slip.
+    const right = x + TEXT_R;
     tagLabels.forEach((label, i) => {
       const flag = flags[i];
       const on = !!flag;
@@ -551,7 +554,7 @@ export function createCard(
       const tone = FLAG_TONE[flag.tone] ?? FLAG_TONE.gold!;
       label.setText(flag.text).setColor(tone.ink);
       const w = label.width() + 8;
-      if (px + w > TEXT_R) {
+      if (px + w > right) {
         tagBoxes[i]?.g.setVisible(false);
         label.setVisible(false);
         return;

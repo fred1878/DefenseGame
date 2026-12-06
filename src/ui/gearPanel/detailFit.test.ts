@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { fitCompareRows, fitDetailLines, planCard } from "./gearPanelDetail";
+import {
+  detailTextRight,
+  fitCompareRows,
+  fitDetailLines,
+  planCard,
+} from "./gearPanelDetail";
 
 // Detail-box geometry of the two panels: lines start 90 px under the card top,
 // and a grown card may cover the panel's content up to its first row.
 const BAG = { baseTop: 838, growTop: 586, bottom: 1108, header: 90 };
 const SHOP = { baseTop: 742, growTop: 218, bottom: 1086, header: 90 };
+
+describe("detail line width", () => {
+  it("gives a tagged line all the room left of its tag", () => {
+    // Without a tag the line owns the whole content column (36..508).
+    expect(detailTextRight(undefined)).toBe(508);
+    // A 40 px tag only costs the text those 40 px and an 8 px gap: the old
+    // fixed 342 column threw 118 px away on the same line.
+    expect(detailTextRight(40)).toBe(460);
+  });
+});
 
 describe("detail line fit", () => {
   it("keeps the roomy pitch for a short roll", () => {
