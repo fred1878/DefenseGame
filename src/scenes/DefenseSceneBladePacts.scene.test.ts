@@ -224,12 +224,18 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     const slots = defense.run.save.spellBar.slots;
     for (let i = 0; i < slots.length; i++) slots[i] = "";
     slots[0] = "heal";
+    slots[1] = "fire_nova";
     caster.resetCooldowns();
-    // A real cast puts Heal on its 12 s cooldown, so every spell is cooling.
+    // A real cast puts Heal on its 12 s cooldown; Fire Nova is still ready and
+    // must not hold the refund back.
     defense.onSpellCastRequest("heal");
-    h().step(70);
+    h().step(2);
+    const armed = caster.getCooldownRemaining("heal");
+    expect(armed).toBeGreaterThan(5000);
+    h().step(68);
     const before = caster.getCooldownRemaining("heal");
-    expect(before).toBeGreaterThan(8000);
+    expect(before).toBeGreaterThan(armed - 2000);
+    expect(caster.getCooldownRemaining("fire_nova")).toBe(0);
     const refunds = vi.spyOn(caster, "reduceCooldowns");
     const north = spawnTank(60, 34);
     const east = spawnTank(60, 0);
@@ -247,9 +253,7 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     expect(refunds.mock.calls).toEqual([[300]]);
     expect(Math.abs(before - after - (300 + elapsed))).toBeLessThan(25);
 
-    // A spell with no cooldown at all is never "waiting": the refund still pays.
-    slots[1] = "fire_bolt";
-    expect(caster.getCooldownRemaining("fire_bolt")).toBe(0);
+    // Every landing swing pays, whatever else is ready.
     const beforeIdle = caster.getCooldownRemaining("heal");
     const calls = refunds.mock.calls.length;
     for (const [enemy, dy] of [
@@ -267,6 +271,30 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     const afterIdle = caster.getCooldownRemaining("heal");
     expect(refunds.mock.calls.length).toBe(calls + 1);
     expect(Math.abs(beforeIdle - afterIdle - (300 + again))).toBeLessThan(25);
+
+    // A partial reset, never a negative cooldown: a spell with less than the
+    // refund left simply goes ready, and its next cast arms its own full time.
+    caster.resetCooldowns();
+    defense.onSpellCastRequest("heal");
+    h().step(70);
+    caster.tickCooldowns(caster.getCooldownRemaining("heal") - 150);
+    expect(caster.getCooldownRemaining("heal")).toBeCloseTo(150, 0);
+    for (const [enemy, dy] of [
+      [north, 34],
+      [east, 0],
+      [south, -34],
+    ] as const) {
+      pin(enemy, 60, dy);
+    }
+    h().step(1);
+    e2e.tapMelee();
+    h().step(45);
+    expect(caster.getCooldownRemaining("heal")).toBe(0);
+    defense.onSpellCastRequest("heal");
+    h().step(3);
+    expect(caster.getCooldownRemaining("heal")).toBeGreaterThan(armed - 500);
+    // Let that cast finish, so the next test starts with the hero idle.
+    h().step(80);
   });
 
   it("Fury of Flames pays both riders on live enemies", () => {

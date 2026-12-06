@@ -92,7 +92,7 @@ import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
-import { spellById, type SpellDefinition } from "../content/spells";
+import type { SpellDefinition } from "../content/spells";
 import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
@@ -827,7 +827,7 @@ export class DefenseScene extends Phaser.Scene {
       onMeleeSwingLanded: () =>
         applyTalentMeleeSwing({
           reduceSpellCooldowns: (ms) =>
-            this.reduceSpellCooldownsIfAllCooling(ms),
+            this.run.spellCaster.reduceCooldowns(ms),
         }),
       enemyTarget: (e) => defenseEnemyTarget(e, (n) => this.wu(n)),
       enemyTargets: () => this.enemyTargets(),
@@ -1376,21 +1376,6 @@ export class DefenseScene extends Phaser.Scene {
         enemy.sprite.y,
       ) <= reach
     );
-  }
-
-  /** Second Cut: a melee hit shortens cooldowns only while all spells cool. */
-  private reduceSpellCooldownsIfAllCooling(ms: number): void {
-    // A spell with no cooldown is never waiting, so it cannot be "all on
-    // cooldown": only the cooldown-gated slots count, and every one of them has
-    // to be cooling. Otherwise a single bolt in the bar (the default bar ships
-    // two) would keep the refund off for the whole night.
-    const cooling = this.run.save.spellBar.slots.filter(
-      (id) => id !== "" && (spellById(id)?.cooldownMs ?? 0) > 0,
-    );
-    if (cooling.length === 0) return;
-    const caster = this.run.spellCaster;
-    if (!cooling.every((id) => caster.getCooldownRemaining(id) > 0)) return;
-    caster.reduceCooldowns(ms);
   }
 
   /** Ignite: a spell crit burns until the target dies. */
