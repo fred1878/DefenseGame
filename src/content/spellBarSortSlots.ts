@@ -1,14 +1,12 @@
 import { SPELL_BAR } from "../config";
-import { spellAllowedOnCastBar, type SpellId } from "./spells";
+import type { SpellId } from "./spells";
 
 /** Copy bar slots to fixed length with empty trailing slots. */
 export function normalizeBarSlots(
   slots: readonly SpellId[],
   slotCount = SPELL_BAR.slotCount,
 ): SpellId[] {
-  const next = slots
-    .slice(0, slotCount)
-    .map((id) => (spellAllowedOnCastBar(id) ? id : ""));
+  const next = slots.slice(0, slotCount);
   while (next.length < slotCount) next.push("");
   return next;
 }
@@ -22,8 +20,7 @@ export function toggleSpellOnDefenseBar(
   spellId: SpellId,
   slotCount = SPELL_BAR.slotCount,
 ): SpellId[] {
-  if (!spellId || !spellAllowedOnCastBar(spellId))
-    return normalizeBarSlots(slots, slotCount);
+  if (!spellId) return normalizeBarSlots(slots, slotCount);
   const next = normalizeBarSlots(slots, slotCount);
   const existingAt = next.indexOf(spellId);
   if (existingAt >= 0) {

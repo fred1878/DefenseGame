@@ -119,20 +119,9 @@ export function getSpellCatalog(): readonly SpellDefinition[] {
   return activeCatalog;
 }
 
-/** Spells that stay in the pool but must not sit on defense cast bars (sim or player). */
-export const SPELL_IDS_EXCLUDED_FROM_CAST_BARS: readonly SpellId[] = [
-  "water_bolt",
-];
-
-export function spellAllowedOnCastBar(spellId: SpellId): boolean {
-  return (
-    spellId !== "" && !SPELL_IDS_EXCLUDED_FROM_CAST_BARS.includes(spellId)
-  );
-}
-
 export function createDefaultSpellBarSlots(): SpellId[] {
   const castable = getSpellCatalog()
-    .filter((s) => s.castableInDefense && spellAllowedOnCastBar(s.id))
+    .filter((s) => s.castableInDefense)
     .map((s) => s.id);
   const slots: SpellId[] = castable.slice(0, SPELL_BAR.slotCount);
   while (slots.length < SPELL_BAR.slotCount) slots.push("");
