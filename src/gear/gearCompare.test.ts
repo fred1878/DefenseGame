@@ -156,6 +156,37 @@ describe("compareGear", () => {
     });
   });
 
+  it("names a gained or lost unique effect instead of a stat delta", () => {
+    const aura: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        spark_band: {
+          ...catalog.uniques.spark_band!,
+          mechanics: [{ kind: "thorns", flat: 4 }],
+        },
+      },
+    };
+    const band = item(1, "band", { rarity: "magic", uniqueId: "spark_band" });
+    const g = gear([band]);
+    const on = equipItem(aura, g, 1);
+    const gained = compareGear(aura, g, on);
+    expect(gained[0]).toMatchObject({
+      effect: true,
+      better: true,
+      keep: true,
+      delta: "GAINED",
+      label: "Unique · 4 dmg back",
+    });
+    const lost = compareGear(aura, on, g);
+    expect(lost[0]).toMatchObject({
+      effect: true,
+      better: false,
+      delta: "LOST",
+      label: "Unique · 4 dmg back",
+    });
+  });
+
   it("builds gold-after rows", () => {
     expect(goldAfterRow("Gold after purchase", 105, -100)).toEqual({
       label: "Gold after purchase",

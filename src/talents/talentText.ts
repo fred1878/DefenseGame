@@ -115,6 +115,26 @@ export function abilityLine(ability: TalentAbility): string {
       return `+${round1(ability.pct)}% damage to rooted, stunned or slowed enemies`;
     case "critVsControlPct":
       return `+${round1(ability.pct)}% crit chance against rooted or stunned enemies`;
+    case "meleeCritChance":
+      return `+${round1(ability.pct)}% crit chance with melee weapons`;
+    case "critDamageOnMeleeKill":
+      return `A melee kill adds +${round1(ability.pctPerStack)}% crit damage for ${seconds(ability.ms)} · ${ability.maxStacks} stacks max`;
+    case "meleeCritBleed":
+      return `A melee crit makes the target bleed for ${round1(ability.pct)}% of the hit over ${seconds(ability.ms)}`;
+    case "meleeHasteOnHit":
+      return `A melee hit grants +${round1(ability.attackSpeedPct)}% attack speed and +${round1(ability.moveSpeedPct)}% move speed for ${seconds(ability.ms)}`;
+    case "meleeDamageVsControl":
+      return `+${round1(ability.pct)}% melee damage to rooted, stunned or slowed enemies`;
+    case "meleeCooldownRefund":
+      return `While every spell is cooling, a melee hit shortens each cooldown by ${seconds(ability.ms)}`;
+    case "meleeDamageVsBurning":
+      return `+${round1(ability.pct)}% melee damage to enemies burning with a fire DoT`;
+    case "spellDamageInMeleeRange":
+      return `+${round1(ability.pct)}% spell damage to enemies in melee reach`;
+    case "meleeElementalRider":
+      return "Melee hits also deal fire, lightning or shadow damage, at random, worth your spell power bonus";
+    case "spellPhysicalRider":
+      return `Spells that hit an enemy within melee reach + ${round1(ability.rangeWu)} WU also deal slashing damage worth your physical damage bonus`;
     case "empoweredBomb":
       return `Every ${seconds(ability.cooldownMs)} the next bomb deals ${round1(ability.multiplier * 100)}% damage`;
     case "rewind":

@@ -555,9 +555,13 @@ export class ShopPanel {
       card.show(slots[i] ?? null);
     });
 
+    // The heading names how many of the listed pieces are uniques, so a player
+    // can tell at a glance whether gold is worth spending on a reroll.
+    const uniques =
+      entries?.filter((e) => e.kind === "item" && e.item.unique).length ?? 0;
     const sec = wants
       ? { stock: { left: "Trader wants", right: `${all.length} today` } }
-      : shopSections(ctx, save, st, all.length);
+      : shopSections(ctx, save, st, all.length, uniques);
     this.layoutHeading(sec.stock, page, pages);
     if (all.length === 0) this.stockLabel.right.setText(this.emptyNote(wants));
 

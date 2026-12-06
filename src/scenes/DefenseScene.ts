@@ -44,6 +44,7 @@ import {
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
 import {
+  applyTalentMeleeSwing,
   applyTalentWeaponHit,
   clearCrushingBlows,
 } from "./defense/talentWeaponHits";
@@ -516,6 +517,11 @@ export class DefenseScene extends Phaser.Scene {
       }),
       spawnKeg: (targetId) => this.spawnPowderKeg(targetId),
       applyBurn: (targetId, dps) => this.applyIgnite(targetId, dps),
+      applyBleed: (targetId, totalDamage, ms) =>
+        this.applyBleed(targetId, totalDamage, ms),
+      isBurning: (enemyId) => this.run.enemySpellStatus.isBurning(enemyId),
+      inMeleeRange: (enemyId, extraWu) =>
+        this.talentEnemyInMeleeRange(enemyId, extraWu),
       reflectHit: (attackerId, amount, stunMs) =>
         this.reflectTalentHit(attackerId, amount, stunMs),
       stunLine: (targetId, stunMs, widthWu, lengthWu) =>
@@ -818,6 +824,11 @@ export class DefenseScene extends Phaser.Scene {
       wu: (n) => this.wu(n),
       onWeaponHit: (enemyId, damage, source) =>
         this.onWeaponHit(enemyId, damage, source),
+      onMeleeSwingLanded: () =>
+        applyTalentMeleeSwing({
+          reduceSpellCooldowns: (ms) =>
+            this.reduceSpellCooldownsIfAllCooling(ms),
+        }),
       enemyTarget: (e) => defenseEnemyTarget(e, (n) => this.wu(n)),
       enemyTargets: () => this.enemyTargets(),
       registerWorldDraw: (go) => this.registerWorldDraw(go),
@@ -1333,6 +1344,47 @@ export class DefenseScene extends Phaser.Scene {
       if (across > halfWidth + enemy.radius) continue;
       this.run.enemySpellStatus.applyStun(enemy.id, stunMs);
     }
+  }
+
+  /**
+   * Gambler's Edge: a melee crit's bleed, spread evenly over its window as a
+   * physical DoT (so it pays lifesteal, not spell vamp). It uses the bleed
+   * channel, so it never takes the tick from a fire DoT and turns off
+   * Fury of Flames rank 1.
+   */
+  private applyBleed(targetId: string, totalDamage: number, ms: number): void {
+    if (totalDamage <= 0 || ms <= 0) return;
+    if (!this.run.enemies.some((e) => e.id === targetId)) return;
+    this.run.enemySpellStatus.applyBleed(
+      targetId,
+      (totalDamage * dotDamageMult() * 1000) / ms,
+      ms,
+      "gamblers_edge_bleed",
+    );
+  }
+
+  /** Fury of Flames: is the enemy inside melee reach plus `extraWu`? */
+  private talentEnemyInMeleeRange(enemyId: string, extraWu: number): boolean {
+    const enemy = this.run.enemies.find((e) => e.id === enemyId);
+    if (!enemy) return false;
+    const reach = this.wu(playerTuning().meleeStrikeRangeWu + extraWu);
+    return (
+      Phaser.Math.Distance.Between(
+        this.run.player.sprite.x,
+        this.run.player.sprite.y,
+        enemy.sprite.x,
+        enemy.sprite.y,
+      ) <= reach
+    );
+  }
+
+  /** Second Cut: a melee hit shortens cooldowns only while all spells cool. */
+  private reduceSpellCooldownsIfAllCooling(ms: number): void {
+    const slots = this.run.save.spellBar.slots.filter((id) => id !== "");
+    if (slots.length === 0) return;
+    const caster = this.run.spellCaster;
+    if (!slots.every((id) => caster.getCooldownRemaining(id) > 0)) return;
+    caster.reduceCooldowns(ms);
   }
 
   /** Ignite: a spell crit burns until the target dies. */

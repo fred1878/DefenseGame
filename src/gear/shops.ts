@@ -161,6 +161,39 @@ function shopAt(
   return shop === "trader" ? traderAt(ctx, level) : blacksmithAt(ctx, level);
 }
 
+/** One trader item slot at this level (before the shop knows what is owned). */
+function rollTraderItem(
+  ctx: ShopContext,
+  night: number,
+  rng: Rng,
+  level: number,
+): ItemDraft | null {
+  const t = traderAt(ctx, level);
+  return rollItem(ctx.catalog, rng, {
+    itemLevel: Math.max(
+      1,
+      night + randInt(rng, t.minItemLevelOffset, t.maxItemLevelOffset),
+    ),
+    rarityWeights: t.rarityWeights,
+    source: "trader",
+  });
+}
+
+/** One blacksmith masterwork slot at this level. */
+function rollBlacksmithItem(
+  ctx: ShopContext,
+  night: number,
+  rng: Rng,
+  level: number,
+): ItemDraft | null {
+  const b = blacksmithAt(ctx, level);
+  return rollItem(ctx.catalog, rng, {
+    itemLevel: Math.max(1, night + b.stockItemLevelOffset),
+    rarityWeights: b.stockRarityWeights,
+    source: "blacksmith",
+  });
+}
+
 /** Fresh trader stock: random items around the night's level plus consumables. */
 export function rollTraderStock(
   ctx: ShopContext,
@@ -171,15 +204,7 @@ export function rollTraderStock(
   const t = traderAt(ctx, level);
   const out: ShopOffer[] = [];
   for (let i = 0; i < t.itemCount; i++) {
-    const itemLevel = Math.max(
-      1,
-      night + randInt(rng, t.minItemLevelOffset, t.maxItemLevelOffset),
-    );
-    const item = rollItem(ctx.catalog, rng, {
-      itemLevel,
-      rarityWeights: t.rarityWeights,
-      source: "trader",
-    });
+    const item = rollTraderItem(ctx, night, rng, level);
     if (item) out.push({ kind: "item", item, qty: 1 });
   }
   for (const c of t.consumables) {
@@ -201,49 +226,145 @@ export function rollBlacksmithStock(
   const b = blacksmithAt(ctx, level);
   const out: ShopOffer[] = [];
   for (let i = 0; i < b.stockCount; i++) {
-    const item = rollItem(ctx.catalog, rng, {
-      itemLevel: Math.max(1, night + b.stockItemLevelOffset),
-      rarityWeights: b.stockRarityWeights,
-      source: "blacksmith",
-    });
+    const item = rollBlacksmithItem(ctx, night, rng, level);
     if (item) out.push({ kind: "item", item, qty: 1 });
   }
   return out;
 }
 
-/** Roll the day's trader / blacksmith stock when missing (first visit after a night). */
+/** Unique ids the save already carries (worn items stay in `gear.items`). */
+function ownedUniqueIds(save: SaveGame): Set<string> {
+  const out = new Set<string>();
+  for (const item of save.gear.items) {
+    if (item.uniqueId) out.add(item.uniqueId);
+  }
+  return out;
+}
+
+/**
+ * The one-unique rule over a stock list: a row is hidden when the save already
+ * has its unique (worn or in the bag), and a repeat of an earlier row's unique
+ * is hidden too, so a unique shows at most once. `claimed` is what the visible
+ * rows hold (owned uniques plus shown stock), which a refill has to avoid when
+ * it rolls replacements. Shared by the stock refill and the panel list so the
+ * two can never disagree about which row is hidden.
+ */
+export function uniqueStockRule(
+  save: SaveGame,
+  offers: readonly ShopOffer[],
+): { hidden: boolean[]; claimed: Set<string> } {
+  const claimed = ownedUniqueIds(save);
+  const hidden = offers.map((offer) => {
+    const uniqueId = offer.kind === "item" ? offer.item.uniqueId : undefined;
+    if (!uniqueId) return false;
+    if (claimed.has(uniqueId)) return true;
+    claimed.add(uniqueId);
+    return false;
+  });
+  return { hidden, claimed };
+}
+
+/**
+ * Rolls a hidden slot may ask for before its row is dropped. Each roll is a
+ * rejection sample: a roll that lands on an already-claimed unique is discarded
+ * and rolled again, so the replacement keeps the stock's normal odds among the
+ * items the shop can sell. Six attempts make an exhausted pool the only
+ * realistic way to run out.
+ */
+const HIDDEN_SLOT_ROLLS = 6;
+
+/** A fresh stock row at this shop's level, skipping uniques already claimed. */
+function refillStockRow(
+  ctx: ShopContext,
+  shop: ShopId,
+  night: number,
+  level: number,
+  rng: Rng,
+  claimed: Set<string>,
+): ShopOffer | null {
+  for (let i = 0; i < HIDDEN_SLOT_ROLLS; i++) {
+    const item =
+      shop === "trader"
+        ? rollTraderItem(ctx, night, rng, level)
+        : rollBlacksmithItem(ctx, night, rng, level);
+    if (!item || (item.uniqueId && claimed.has(item.uniqueId))) continue;
+    if (item.uniqueId) claimed.add(item.uniqueId);
+    return { kind: "item", item, qty: 1 };
+  }
+  return null;
+}
+
+/**
+ * Replace the stock rows the one-unique rule hides with fresh rolls, so a
+ * hidden unique fills its slot instead of shrinking the day's stock. Returns
+ * the same save when no row is hidden. A row is dropped only when every
+ * replacement roll is hidden too (an exhausted pool has nothing sellable);
+ * dropping also keeps this idempotent, since a kept hidden row would be rolled
+ * again on every visit.
+ */
+function refillHiddenStock(
+  save: SaveGame,
+  ctx: ShopContext,
+  shop: ShopId,
+  rng: Rng,
+): SaveGame {
+  const stock = save.shops[shop];
+  if (!stock || stock.length === 0) return save;
+  const { hidden, claimed } = uniqueStockRule(save, stock);
+  if (!hidden.includes(true)) return save;
+  const level = shopLevel(save, ctx, shop);
+  const rows = stock.flatMap((offer, i): ShopOffer[] => {
+    if (!hidden[i]) return [offer];
+    const row = refillStockRow(ctx, shop, save.night, level, rng, claimed);
+    return row ? [row] : [];
+  });
+  return { ...save, shops: { ...save.shops, [shop]: rows } };
+}
+
+/**
+ * Roll the day's trader / blacksmith stock when missing (first visit after a
+ * night), then refill any row hidden by the one-unique rule, so a save stocked
+ * before that rule is healed on its next visit.
+ */
 export function ensureShopStock(
   save: SaveGame,
   ctx: ShopContext,
   rng: Rng,
 ): SaveGame {
-  if (save.shops.trader && save.shops.blacksmith && save.shops.requests) {
-    return save;
-  }
   const traderLevel = shopLevel(save, ctx, "trader");
-  return {
-    ...save,
-    shops: {
-      requests:
-        save.shops.requests ??
-        rollBuyRequests(
-          ctx.catalog,
-          ctx.shops.trader.requests,
-          traderAt(ctx, traderLevel).requestCount,
-          rng,
-        ),
-      trader:
-        save.shops.trader ?? rollTraderStock(ctx, save.night, rng, traderLevel),
-      blacksmith:
-        save.shops.blacksmith ??
-        rollBlacksmithStock(
-          ctx,
-          save.night,
-          rng,
-          shopLevel(save, ctx, "blacksmith"),
-        ),
-    },
-  };
+  const stocked: SaveGame =
+    save.shops.trader && save.shops.blacksmith && save.shops.requests
+      ? save
+      : {
+          ...save,
+          shops: {
+            requests:
+              save.shops.requests ??
+              rollBuyRequests(
+                ctx.catalog,
+                ctx.shops.trader.requests,
+                traderAt(ctx, traderLevel).requestCount,
+                rng,
+              ),
+            trader:
+              save.shops.trader ??
+              rollTraderStock(ctx, save.night, rng, traderLevel),
+            blacksmith:
+              save.shops.blacksmith ??
+              rollBlacksmithStock(
+                ctx,
+                save.night,
+                rng,
+                shopLevel(save, ctx, "blacksmith"),
+              ),
+          },
+        };
+  return refillHiddenStock(
+    refillHiddenStock(stocked, ctx, "trader", rng),
+    ctx,
+    "blacksmith",
+    rng,
+  );
 }
 
 /** Sell the best matching bag item to the trader's buy request `index`. */
@@ -270,15 +391,16 @@ export function rerollTrader(
   if (!hasEnoughGold(save, cost, policy)) {
     return { save, ok: false, message: `Need ${cost}g (have ${save.gold}g)` };
   }
-  return {
-    save: {
-      ...save,
-      gold: spendGold(save.gold, cost, policy),
-      shops: {
-        ...save.shops,
-        trader: rollTraderStock(ctx, save.night, rng, level),
-      },
+  const rerolled: SaveGame = {
+    ...save,
+    gold: spendGold(save.gold, cost, policy),
+    shops: {
+      ...save.shops,
+      trader: rollTraderStock(ctx, save.night, rng, level),
     },
+  };
+  return {
+    save: refillHiddenStock(rerolled, ctx, "trader", rng),
     ok: true,
     message: `New stock for ${cost}g`,
   };

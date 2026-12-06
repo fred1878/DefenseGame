@@ -94,6 +94,42 @@ export type TalentAbility =
   | { kind: "damageVsControlPct"; pct: number }
   /** Extra crit chance against rooted or stunned enemies. */
   | { kind: "critVsControlPct"; pct: number }
+  /** Extra crit chance on melee weapon hits only. */
+  | { kind: "meleeCritChance"; pct: number }
+  /** Each melee kill adds crit damage for `ms`, up to `maxStacks`. */
+  | {
+      kind: "critDamageOnMeleeKill";
+      pctPerStack: number;
+      maxStacks: number;
+      ms: number;
+    }
+  /** A melee crit makes the target bleed for `pct` of the hit over `ms`. */
+  | { kind: "meleeCritBleed"; pct: number; ms: number }
+  /** A melee hit grants attack and move speed for `ms`. */
+  | {
+      kind: "meleeHasteOnHit";
+      attackSpeedPct: number;
+      moveSpeedPct: number;
+      ms: number;
+    }
+  /** Extra melee damage against rooted, stunned or slowed enemies. */
+  | { kind: "meleeDamageVsControl"; pct: number }
+  /** A melee hit shortens every cooling spell's cooldown by `ms`. */
+  | { kind: "meleeCooldownRefund"; ms: number }
+  /** Extra melee damage against enemies burning with a fire DoT. */
+  | { kind: "meleeDamageVsBurning"; pct: number }
+  /** Extra spell damage against enemies standing in melee reach. */
+  | { kind: "spellDamageInMeleeRange"; pct: number }
+  /**
+   * Melee hits carry extra damage in a random element out of fire, lightning
+   * and shadow, worth the build's spell power bonus.
+   */
+  | { kind: "meleeElementalRider" }
+  /**
+   * Spells that hit an enemy inside melee reach plus `rangeWu` also deal
+   * slashing damage worth the build's physical damage bonus.
+   */
+  | { kind: "spellPhysicalRider"; rangeWu: number }
   /** Every `cooldownMs` the next bomb deals `multiplier` × damage. */
   | { kind: "empoweredBomb"; cooldownMs: number; multiplier: number }
   /** A lethal hit is survived once a night and the last `windowMs` of HP returns. */
