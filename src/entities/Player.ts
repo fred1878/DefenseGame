@@ -1,24 +1,24 @@
 import { playerTuning } from "../config/player";
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type AttackMode } from "../config";
-import {
-  PLAYER_TEXTURE,
-  SPRITE_DISPLAY,
-  type PlayerCardinal,
-} from "../content/assets";
+import { PLAYER_TEXTURE, type PlayerCardinal } from "../content/assets";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import { arcHitboxHitsTarget } from "../combat/rules/Hitbox";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { applyDamage, playerWeaponHit } from "../combat/rules/DamageSystem";
 import { gearNoteWeaponMiss, gearWeaponDamageType } from "../gear/gearRuntime";
-import { reapplySpriteHitFlashIfActive } from "../combat/fx/HitFlash";
 import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
 import type { EnemyInstance } from "./Enemy";
 import { cardinalFromAngle, cardinalFromDelta } from "./playerFacing";
 import {
+  playPlayerAnim,
+  PLAYER_SPRITE_DISPLAY,
+  playerAnimDurationMs,
+  type PlayerAnimClip,
+} from "../content/playerSpriteSheets";
+import {
   enemyCollisionBodyRadius,
   playerBodyRadiusPx,
-  applyArcadeCircleCollider,
   tuneArcadeDynamicBody,
 } from "./entityPhysics";
 
@@ -38,19 +38,23 @@ export class Player {
   /** When auto-combat picks melee vs ranged for the current swing. */
   private strikeModeOverride: "melee" | "ranged" | null = null;
   private rangedShotPending = false;
+  /** Clip currently on the sprite, and the row it was started for. */
+  private animClip: PlayerAnimClip = "idle";
+  private animCardinal: PlayerCardinal = "s";
 
   constructor(scene: Phaser.Scene, x: number, y: number, hpMax: number) {
     this.sprite = scene.physics.add.sprite(x, y, PLAYER_TEXTURE.s);
     const reg = scene.registry;
-    this.sprite.setDisplaySize(
-      worldDisplayPx(SPRITE_DISPLAY.player, reg),
-      worldDisplayPx(SPRITE_DISPLAY.player, reg),
-    );
+    // The sheets are the pack's native 64 px art, so the display size is set on
+    // its own: the hero keeps the height and foot line it had before.
+    const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY, reg);
+    this.sprite.setDisplaySize(side, side);
     tuneArcadeDynamicBody(this.sprite, worldUnit(playerBodyRadiusPx(), reg), {
       pushable: false,
       worldBounds: true,
     });
     this.sprite.setDepth(DEFENSE_RENDER_DEPTH.player);
+    playPlayerAnim(this.sprite, "idle", "s", false);
 
     this.damageable = {
       id: "player",
@@ -128,6 +132,7 @@ export class Player {
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     if (rooted) {
       this.sprite.setVelocity(0, 0);
+      this.refreshAnim();
       return;
     }
     const lockMeleeAim =
@@ -144,23 +149,72 @@ export class Player {
       this.setCardinalTexture("s");
     }
     body.setVelocity(dx * speed, dy * speed);
+    this.refreshAnim();
   }
 
   private setCardinalTexture(card: PlayerCardinal): void {
     if (card === this.cardinalFacing) return;
     this.cardinalFacing = card;
-    const key = PLAYER_TEXTURE[card];
-    if (this.sprite.texture.key !== key) {
-      this.sprite.setTexture(key);
-      reapplySpriteHitFlashIfActive(this.sprite);
-      const reg = this.sprite.scene.registry;
-      const side = worldDisplayPx(SPRITE_DISPLAY.player, reg);
-      this.sprite.setDisplaySize(side, side);
-      applyArcadeCircleCollider(
-        this.sprite,
-        worldUnit(playerBodyRadiusPx(), reg),
-      );
+    this.refreshAnim();
+  }
+
+  /** Body speed is the truth: rooting, channels and a lost run all zero it. */
+  private isMoving(): boolean {
+    const body = this.sprite.body as Phaser.Physics.Arcade.Body | undefined;
+    if (!body) return false;
+    return body.velocity.x !== 0 || body.velocity.y !== 0;
+  }
+
+  /** The clip the FSM and movement currently call for. */
+  private desiredClip(): PlayerAnimClip {
+    if (this.attackPhase !== "idle") {
+      return this.strikeMode() === "ranged" ? "cast" : "attack";
     }
+    return this.isMoving() ? "walk" : "idle";
+  }
+
+  /** Windup + active + recovery of the strike in progress. */
+  private strikeTotalMs(isRanged: boolean): number {
+    const t = playerTuning();
+    return isRanged
+      ? t.rangedWindupMs + t.rangedActiveMs + t.rangedRecoveryMs
+      : t.meleeWindupMs + t.meleeActiveMs + t.meleeRecoveryMs;
+  }
+
+  /**
+   * Play the clip the FSM calls for. A swing keeps the row it started on and
+   * its `timeScale` spans the whole FSM window, so the blow lands on `active`
+   * without retiming the tuning; loops always run at 1x.
+   */
+  private refreshAnim(force = false): void {
+    const clip = this.desiredClip();
+    const swinging =
+      this.attackPhase !== "idle" &&
+      (this.animClip === "attack" || this.animClip === "cast");
+    if (!force && swinging) return;
+    if (
+      !force &&
+      clip === this.animClip &&
+      this.cardinalFacing === this.animCardinal
+    ) {
+      return;
+    }
+    this.animClip = clip;
+    this.animCardinal = this.cardinalFacing;
+    if (!playPlayerAnim(this.sprite, clip, this.cardinalFacing, true)) return;
+    const anims = this.sprite.anims;
+    if (!anims) return;
+    anims.timeScale = 1;
+    if (clip === "attack" || clip === "cast") {
+      const total = this.strikeTotalMs(clip === "cast");
+      const duration = playerAnimDurationMs(clip);
+      if (total > 0 && duration > 0) anims.timeScale = duration / total;
+    }
+  }
+
+  /** Re-read movement after a caller stops the body itself (run settled). */
+  syncAnimation(): void {
+    this.refreshAnim();
   }
 
   tryStartAttack(strikeMode?: "melee" | "ranged"): boolean {
@@ -173,6 +227,7 @@ export class Player {
     if (this.strikeMode() === "melee") {
       this.meleeSwingFacingRad = this.facing;
     }
+    this.refreshAnim(true);
     return true;
   }
 
@@ -217,6 +272,7 @@ export class Player {
       this.phaseElapsed = 0;
       this.strikeModeOverride = null;
     }
+    this.refreshAnim();
   }
 
   /** True while an active melee swing reaches a circle (structures the hero may hit). */

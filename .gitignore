@@ -26,3 +26,9 @@ dist-profile/
 .package.json.lean-backup
 .defensegame-lean-install
 .lean-install/
+
+# Third-party packs themselves (see CREDITS.md): only the cut sheets ship, so a
+# downloaded pack is never committed. `--src` defaults to artifacts/warrior.
+artifacts/anim/
+artifacts/top-down-heroes-v2.1.zip
+artifacts/warrior/

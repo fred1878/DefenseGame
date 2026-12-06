@@ -46,6 +46,10 @@ import {
   registerEnemySpriteSheetAnimations,
 } from "../../content/enemySpriteSheets";
 import {
+  PLAYER_SPRITE_SHEET_ASSETS,
+  registerPlayerSpriteSheetAnimations,
+} from "../../content/playerSpriteSheets";
+import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
   registerMeleeFxAnimations,
@@ -194,6 +198,17 @@ export function queueDefenseBootAssets(
   loader.image("player_e", `${ASSET_ROOT}/sprites/player_e.png`);
   loader.image("player_n", `${ASSET_ROOT}/sprites/player_n.png`);
   loader.image("player_w", `${ASSET_ROOT}/sprites/player_w.png`);
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of PLAYER_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
   for (const { key, file, enemyId } of ENEMY_SPRITE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/enemies/${enemyId}/${file}`);
   }
@@ -459,6 +474,7 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
   )
     .then(() => {
       registerEnemySpriteSheetAnimations(scene);
+      registerPlayerSpriteSheetAnimations(scene);
       scene.game.registry.set(DEFENSE_ASSETS_READY_KEY, true);
     })
     .catch((err) => {

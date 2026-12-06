@@ -219,6 +219,7 @@
     if (type === "bool") control = toggle(Boolean(value), full);
     else if (type === "enum") control = `<select class="select-input" data-dirty-input data-path="${esc(full)}">${(options || []).map((o) => `<option${o === value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     else if (type === "text") control = `<input class="text-input" value="${esc(value)}" data-dirty-input data-path="${esc(full)}">`;
+    else if (type === "long") control = `<textarea class="text-input textarea" rows="3" data-dirty-input data-path="${esc(full)}">${esc(value)}</textarea>`;
     else if (type === "chips") control = `<div class="chips">${(value || []).map((v) => `<span class="chip tiny">${esc(v)}</span>`).join("") || `<span class="k">—</span>`}</div>`;
     // A list of numbers is editable in place: one box per slot, keyed by its index.
     else if (type === "numbers") control = `<div class="num-array">${(value || []).map((v, i) => `<label class="num-cell">
@@ -227,7 +228,7 @@
       </label>`).join("")}</div>`;
     else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full, create);
     const u = unit ?? unitFor(key);
-    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}${isMarked(full) ? " changed" : ""}">
+    return `<div class="field${type === "chips" || type === "numbers" || type === "long" ? " wide" : ""}${isMarked(full) ? " changed" : ""}">
       <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
       ${control}
       <div class="field-key">${esc(key)}</div>
@@ -354,9 +355,6 @@
     return undefined;
   }
 
-  const modRows = (list) => (list || [])
-    .map((m) => `<div class="mod-row"><span>${esc(m.stat)}</span><b>${m.value > 0 ? "+" : ""}${m.value}</b></div>`)
-    .join("");
   function derivedField(label, value, unit = "") {
     return `<div class="field">
       <div class="field-label"><span class="name">${esc(label)}</span>${unit ? `<span class="unit">${esc(unit)}</span>` : ""}</div>
@@ -928,8 +926,46 @@
   }
 
   /* ---------------------------------------------------------------- page: talents */
-  const nodeDesc = (node) => `<div class="node-desc">${esc(node.description || "No description.")}</div>`;
-  const nodeMods = (node) => `<div class="mod-list">${modRows(node.perRank?.modifiers) || `<span class="k">No per-rank modifiers.</span>`}</div>`;
+  /** The node's own fields, all editable: the panel is the node's editor. */
+  function nodeFields(node, base) {
+    return at(base, () => `
+      ${field({ key: "name", value: node.name, type: "text", label: "Name" })}
+      ${field({ key: "icon", value: node.icon || "", type: "text", label: "Icon" })}
+      ${field({ key: "station", value: node.station, label: "Station", note: "I–V: the tree row the node sits on." })}
+      ${field({ key: "maxRank", value: node.maxRank, label: "Max rank" })}
+      ${"group" in node ? field({ key: "group", value: node.group, type: "text", label: "Pick-one group", note: "Nodes sharing a key at one station are pick-one." }) : ""}
+      ${"attunement" in node ? field({ key: "attunement", value: node.attunement, label: "Attunement tier", note: "0 opts out of the capstone rule." }) : ""}
+      ${"description" in node ? field({ key: "description", value: node.description, type: "long", label: "Description" }) : ""}
+    `);
+  }
+
+  /** Each per-rank list the node really carries, with the label for one entry. */
+  const NODE_EFFECTS = [["modifiers", "Modifier"], ["abilities", "Ability"], ["procs", "Proc"]];
+
+  function nodeEffects(node, base) {
+    const per = node.perRank || {};
+    const blocks = NODE_EFFECTS
+      .filter(([key]) => Array.isArray(per[key]) && per[key].length)
+      .map(([key, one]) => `<div class="subblock">
+        <div class="subhead">Per rank · ${key}</div>
+        ${objectList(per[key], [...base, "perRank", key], one)}
+      </div>`)
+      .join("");
+    return blocks || `<div class="k">No per-rank effect.</div>`;
+  }
+
+  /** The parent nodes a node needs, picked from its own tree. */
+  function nodeRequires(node, tree, base) {
+    const reqs = node.requires || [];
+    if (!reqs.length) return `<div class="k">No prerequisites — the station gate is the only lock.</div>`;
+    // A node cannot require itself, so it is left out of the list; a parent that
+    // is not in this tree still shows, so the loaded value is never hidden.
+    const ids = tree.nodes.map((n) => n.id).filter((id) => id !== node.id);
+    return `<div class="subhead">Requires</div>${reqs.map((req, i) => at([...base, "requires", i], () => `<div class="subblock">
+      ${field({ key: "node", value: req.node, type: "enum", options: req.node && !ids.includes(req.node) ? [req.node, ...ids] : ids, label: "Parent node" })}
+      ${field({ key: "minRank", value: req.minRank, label: "Min rank" })}
+    </div>`)).join("")}`;
+  }
 
   function renderTalents() {
     const t = D.talents;
@@ -941,6 +977,7 @@
     const node = tree.nodes.find((n) => n.id === state.node) || tree.nodes[0];
     const treeIndex = t.trees.indexOf(tree);
     const nodeIndex = tree.nodes.indexOf(node);
+    const nodeAt = ["trees", treeIndex, "nodes", nodeIndex];
 
     const treeTabs = t.trees
       .map((x) => `<button class="tab ${x.id === tree.id ? "on" : ""}" data-act="tree" data-id="${x.id}"><i class="tree-dot"></i>${esc(x.name)}<span class="n">${x.nodes.length}</span></button>`)
@@ -957,14 +994,14 @@
       .join("");
 
     const inspector = `<aside class="talent-inspector desktop-only stack">
-      ${card("Node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · ${esc(node.icon || "no icon")}</div>
-        ${nodeDesc(node)}
-        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}
-        <div class="k">Per rank</div>${nodeMods(node)}
+      ${card("Node", `<div class="node-title">${esc(node.name)}</div>
+        <div class="k">${esc(node.id)} · ${esc(node.icon || "no icon")}</div>
+        ${nodeFields(node, nodeAt)}
+        ${nodeEffects(node, nodeAt)}
+        ${nodeRequires(node, tree, nodeAt)}
         <div class="card-actions">
           <button class="btn subtle danger small" data-act="node-del" data-id="${esc(node.id)}">Delete node</button>
-          ${(node.requires || []).length ? `<span class="k">needs ${node.requires.map((r) => esc(r.node)).join(", ")}</span>` : ""}
-        </div>`, `station ${node.station}`)}
+        </div>`)}
       ${card("Attunement", `<div class="mod-list">${tree.attunement.map((a, i) => `<div class="mod-row"><span>Tier ${i + 1}</span><b>${(a.modifiers || []).map((m) => `${m.stat} +${m.value}`).join(", ")}</b></div>`).join("")}</div>`, tree.name)}
     </aside>`;
 
@@ -981,8 +1018,8 @@
         <div>${stationBlocks}</div>
         ${inspector}
       </div>
-      <div class="mobile-only spaced">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
-        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>
+      <div class="mobile-only spaced">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)}</div>
+        ${nodeFields(node, nodeAt)}${nodeEffects(node, nodeAt)}${nodeRequires(node, tree, nodeAt)}`, "tap any node")}</div>
       <div class="spaced">${card("Pacts", `<div class="grid-2">${t.pacts.map((p, i) => at(["pacts", i], () => `<div class="subblock">
           <div class="subhead">${esc(p.name || p.id)}</div>
           ${field({ key: "name", value: p.name || "", type: "text", label: "Name" })}
@@ -3040,7 +3077,7 @@
       }
       return;
     }
-    if (el.matches("input, select") && el.dataset.path) return commitInput(el);
+    if (el.matches("input, select, textarea") && el.dataset.path) return commitInput(el);
   });
 
   document.addEventListener("change", (e) => {

@@ -25,6 +25,7 @@ import {
 } from "./GameAssetLoader";
 import type { DataStore } from "../../core/data/DataStore";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
+import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
 import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
 import { SFX_ASSETS } from "../../content/audioAssets";
 
@@ -162,9 +163,10 @@ describe("GameAssetLoader queues", () => {
     // A night start needs the flat strike/projectile frames...
     expect(bootImageKeys).toContain("fx_player_melee");
     // ...and the field sheets, but none of the deferred effect sheets.
-    expect(defense.spritesheet.mock.calls.map((c) => c[0])).toEqual(
-      ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
-    );
+    expect(defense.spritesheet.mock.calls.map((c) => c[0])).toEqual([
+      ...PLAYER_SPRITE_SHEET_ASSETS.map((s) => s.key),
+      ...ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
+    ]);
 
     const fx = fakeLoader();
     queueDefenseFxAssets(

@@ -1,7 +1,7 @@
 import { tuning } from "../tuning/gameTuning";
-import Phaser from "phaser";
 import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
+import { gameplayRandom, randInt } from "../core/rng";
 
 /** South band where night waves enter (north = negative y). */
 export function pickWaveSpawnPoint(
@@ -18,9 +18,13 @@ export function pickWaveSpawnPoint(
     return { x: 0, y: southY };
   }
   const jitterY = wu(band.jitterYWu);
+  // Spawn jitter is a gameplay roll, so it draws from the run's seeded
+  // stream rather than Phaser's global RND (seeded from the wall clock at
+  // boot): a replayed save then meets the same layout, which is what the
+  // fixed-step fight harness and `?seed=` need.
   return {
-    x: Phaser.Math.Between(-halfW + marginX, halfW - marginX),
-    y: Phaser.Math.Between(southY - jitterY, southY + jitterY),
+    x: randInt(gameplayRandom, -halfW + marginX, halfW - marginX),
+    y: randInt(gameplayRandom, southY - jitterY, southY + jitterY),
   };
 }
 

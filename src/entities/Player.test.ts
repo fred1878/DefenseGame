@@ -6,12 +6,25 @@ import type { EnemyInstance } from "./Enemy";
 import { Player } from "./Player";
 
 function mockPlayer(hpMax = 100): Player {
-  const body = { setVelocity: vi.fn(), setFriction: vi.fn(), pushable: true };
+  const body = {
+    velocity: { x: 0, y: 0 },
+    setVelocity: vi.fn((x: number, y: number) => {
+      body.velocity.x = x;
+      body.velocity.y = y;
+    }),
+    setFriction: vi.fn(),
+    pushable: true,
+  };
   const sprite = {
     x: 0,
     y: 0,
     body,
-    setVelocity: vi.fn(),
+    anims: { timeScale: 1 },
+    play: vi.fn(),
+    setVelocity: vi.fn((x: number, y: number) => {
+      body.velocity.x = x;
+      body.velocity.y = y;
+    }),
     setDisplaySize: vi.fn(),
     setDepth: vi.fn(),
     setCircle: vi.fn(),
@@ -22,6 +35,7 @@ function mockPlayer(hpMax = 100): Player {
     scene: {
       registry: new Map([["worldPixelScale", 1]]),
       time: { now: 1000 },
+      anims: { exists: () => true },
     },
   };
   const scene = {
@@ -171,6 +185,65 @@ describe("Player attack mode and phases", () => {
     player.updateAttack(playerTuning().meleeRecoveryMs);
     expect(player.attackPhaseNow).toBe("idle");
     expect(player.meleeHitboxFacingRad()).toBe(player.getFacingAngle());
+  });
+});
+
+function lastPlay(player: Player): string | undefined {
+  const play = player.sprite.play as unknown as {
+    mock: { calls: [string, boolean][] };
+  };
+  return play.mock.calls.at(-1)?.[0];
+}
+
+describe("Player animation clips", () => {
+  it("starts on idle, walks while the body moves, idles when it stops", () => {
+    const player = mockPlayer();
+    expect(lastPlay(player)).toBe("player_idle_s");
+
+    player.setVelocityFromStick(1, 0, 200);
+    expect(lastPlay(player)).toBe("player_walk_e");
+
+    player.setVelocityFromStick(0, 0, 0);
+    expect(lastPlay(player)).toBe("player_idle_s");
+  });
+
+  it("plays attack for a melee swing and cast for a ranged strike", () => {
+    const player = mockPlayer();
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_attack_s");
+
+    player.updateAttack(playerTuning().meleeWindupMs);
+    player.updateAttack(playerTuning().meleeActiveMs);
+    player.updateAttack(playerTuning().meleeRecoveryMs);
+    expect(lastPlay(player)).toBe("player_idle_s");
+
+    player.setAttackMode("ranged");
+    player.tryStartAttack("ranged");
+    expect(lastPlay(player)).toBe("player_cast_s");
+  });
+
+  it("spans the swing over the FSM window and holds its row mid-swing", () => {
+    const player = mockPlayer();
+    player.tryStartAttack("melee");
+    const anims = player.sprite.anims as { timeScale: number };
+    const total =
+      playerTuning().meleeWindupMs +
+      playerTuning().meleeActiveMs +
+      playerTuning().meleeRecoveryMs;
+    expect(anims.timeScale).toBeCloseTo(((6 / 12) * 1000) / total);
+
+    player.setVelocityFromStick(1, 0, 200);
+    expect(lastPlay(player)).toBe("player_attack_s");
+  });
+
+  it("re-reads movement after a caller stops the body", () => {
+    const player = mockPlayer();
+    player.setVelocityFromStick(0, 1, 200);
+    expect(lastPlay(player)).toBe("player_walk_s");
+
+    player.sprite.setVelocity(0, 0);
+    player.syncAnimation();
+    expect(lastPlay(player)).toBe("player_idle_s");
   });
 });
 

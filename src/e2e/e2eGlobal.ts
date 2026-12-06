@@ -22,6 +22,10 @@ export type DefenseGameE2EApi = {
   setSave(partial: Partial<SaveGame>): void;
   /** Override live movement tuning via `applyPlayerTuning` / `playerTuning()`. */
   setPlayerMoveSpeedWu(moveSpeedWu: number): void;
+  /** Override melee knockback (world units); null restores gear-effective tuning. */
+  setMeleeKnockbackWu(wu: number | null): void;
+  /** Melee knockback after gear/talents (`playerTuning`). */
+  getMeleeKnockbackWu(): number;
   spawnTestEnemy(x?: number, y?: number): void;
   spawnTestEnemyByDef(defId: string, offX?: number, offY?: number): void;
   setGodMode(on: boolean): void;
