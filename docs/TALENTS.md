@@ -328,10 +328,10 @@ drawn and gated as before.
 
 | Pact | Pair | R1 (4 each) | R2 (8 each) | R3 (12 each) |
 |------|------|-------------|-------------|--------------|
-| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +25% spell damage to enemies in melee reach | Melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 30 WU also deal slashing damage worth your physical damage bonus |
+| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +10% melee damage to burning enemies, +25% spell damage to enemies in melee reach | +10% melee damage to burning enemies, +25% spell damage in melee reach, melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 30 WU also deal slashing damage worth your physical damage bonus |
 | **Bone Guard** | Blade + Bone Choir | +4 armour | +3% spell vamp, +8 max HP | +6 armour, +5% weapon damage |
-| **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | +10% melee damage to rooted, stunned or slowed enemies | While every spell is cooling, a landing melee swing shortens each cooldown by 0.3 s, once per swing however many enemies it catches |
-| **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | A melee kill adds +15% crit damage for 6 s, to 2 stacks | A melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
+| **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | That haste, plus +10% melee damage to rooted, stunned or slowed enemies | That haste and control damage, plus a landing melee swing takes 0.3 s off every cooldown that is running (never below zero), once per swing however many enemies it catches |
+| **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | +4% crit chance with melee weapons; a melee kill adds +15% crit damage for 6 s, to 2 stacks | +4% crit chance with melee weapons, the melee-kill crit damage stacks, and a melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
 | **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
 | **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
 | **Grave Fire** | Destruction + Bone Choir | +3% spell power | +12% fire damage | +5% spell power, +10% fire damage |
