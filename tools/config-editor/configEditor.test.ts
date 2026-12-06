@@ -514,3 +514,135 @@ describe("Config Studio shop levels", () => {
     expect(dirtyPages()).toEqual([]);
   });
 });
+
+/** Snapshot shape the node panel reads: a node's own keys and its tree's list. */
+type SnapshotNode = {
+  id: string;
+  description?: string;
+  requires?: { node: string }[];
+};
+type SnapshotData = { talents: { trees: { nodes: SnapshotNode[] }[] } };
+const snapshotTalents = () =>
+  (window as unknown as { CONFIG_MOCK: { data: SnapshotData } }).CONFIG_MOCK.data
+    .talents;
+
+/**
+ * Open Talents and pick the first node whose file entry has a prerequisite, so
+ * the test follows the snapshot instead of hard-coding a node id.
+ */
+function openNodeWithRequires(): {
+  select: HTMLSelectElement;
+  configPath: string;
+} {
+  q("[data-page='talents']").click();
+  const ids = [...document.querySelectorAll<HTMLButtonElement>("[data-act='node']")]
+    .map((button) => button.dataset.id)
+    .filter((id): id is string => Boolean(id));
+  if (!ids.length) throw new Error("the talents page rendered no nodes");
+  for (const id of ids) {
+    q<HTMLButtonElement>(`[data-act='node'][data-id="${id}"]`).click();
+    const select = document.querySelector<HTMLSelectElement>(
+      "#page .talent-inspector select[data-path$='.requires.0.node']",
+    );
+    if (select?.dataset.path) return { select, configPath: select.dataset.path };
+  }
+  throw new Error("no talent node in the snapshot has a prerequisite");
+}
+
+/**
+ * The node panel edits the keys a node actually carries. The description is a
+ * textarea and a prerequisite's parent is a select, so both write through code
+ * the input/stepper tests above never touch.
+ */
+describe("Config Studio talent node panel", () => {
+  it("writes a node's description from the textarea and settles back", () => {
+    q("[data-page='talents']").click();
+    const area = q<HTMLTextAreaElement>(
+      "#page .talent-inspector textarea[data-path$='.description']",
+    );
+    const configPath = area.dataset.path ?? "";
+    if (!configPath) throw new Error("the node panel has no description field");
+    const before = area.value;
+
+    area.value = "Move and swing much faster.";
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    // The document, not just the box: the JSON drawer is the page's live file.
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(doc, configPath)).toBe("Move and swing much faster.");
+    q("[data-act='json-close']").click();
+
+    const again = q<HTMLTextAreaElement>(
+      `#page .talent-inspector textarea[data-path="${configPath}"]`,
+    );
+    again.value = before;
+    again.dispatchEvent(new Event("input", { bubbles: true }));
+
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  it("writes a prerequisite's parent and rank, without offering the node itself", () => {
+    const { select, configPath } = openNodeWithRequires();
+    const segments = configPath.split(".");
+    const tree = snapshotTalents().trees[Number(segments[1])];
+    const node = tree?.nodes[Number(segments[3])];
+    if (!tree || !node) throw new Error(`the panel edited no node at ${configPath}`);
+    const before = select.value;
+
+    // A node cannot be its own parent, so it is not on the list; every other
+    // node in the tree is.
+    const options = [...select.options].map((option) => option.value);
+    expect(options).not.toContain(node.id);
+    expect(options).toHaveLength(tree.nodes.length - 1);
+
+    const next = options.find((option) => option !== before);
+    if (!next) throw new Error("the tree offers no other parent node");
+    select.value = next;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(doc, configPath)).toBe(next);
+    q("[data-act='json-close']").click();
+    // The page rebuilt on `change`; the panel must still show the picked parent.
+    expect(
+      q<HTMLSelectElement>(
+        "#page .talent-inspector select[data-path$='.requires.0.node']",
+      ).value,
+    ).toBe(next);
+
+    // The rank beside it is a stepper on the same `requires` entry.
+    const rankPath = configPath.replace(/\.node$/, ".minRank");
+    const rankBefore = Number(
+      q<HTMLInputElement>(`#page .talent-inspector input[data-path="${rankPath}"]`)
+        .value,
+    );
+    clickStepper(rankPath, 1);
+
+    expect(
+      q<HTMLInputElement>(`#page .talent-inspector input[data-path="${rankPath}"]`)
+        .value,
+    ).toBe(String(rankBefore + 1));
+    expect(dirtyFlag()).toBe("2 unsaved");
+  });
+
+  it("shows no prerequisite editor for a node the file gives none", () => {
+    q("[data-page='talents']").click();
+    const tree = snapshotTalents().trees[0];
+    const alone = tree?.nodes.find((entry) => !entry.requires?.length);
+    if (!alone) throw new Error("every node in the first tree has a prerequisite");
+
+    q<HTMLButtonElement>(`[data-act='node'][data-id="${alone.id}"]`).click();
+
+    expect(
+      document.querySelector(
+        "#page .talent-inspector select[data-path$='.requires.0.node']",
+      ),
+    ).toBeNull();
+    expect(q("#page .talent-inspector").textContent).toContain("No prerequisites");
+  });
+});
