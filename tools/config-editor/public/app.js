@@ -213,7 +213,7 @@
   }
   const toggle = (on, path) => `<button class="toggle ${on ? "on" : ""}" data-act="toggle" role="switch" aria-checked="${on}" data-path="${esc(path)}"></button>`;
 
-  function field({ key, value, label, unit, type, step, options, note: hint, path, create }) {
+  function field({ key, value, label, unit, type, step, options, labels, note: hint, path, create }) {
     const full = path || pathOf(key);
     let control;
     if (type === "bool") control = toggle(Boolean(value), full);
@@ -223,7 +223,7 @@
     else if (type === "chips") control = `<div class="chips">${(value || []).map((v) => `<span class="chip tiny">${esc(v)}</span>`).join("") || `<span class="k">—</span>`}</div>`;
     // A list of numbers is editable in place: one box per slot, keyed by its index.
     else if (type === "numbers") control = `<div class="num-array">${(value || []).map((v, i) => `<label class="num-cell">
-        <span>${esc(arraySlotLabel(key, i))}</span>
+        <span>${esc(labels?.[i] ?? arraySlotLabel(key, i))}</span>
         <input type="number" value="${fmt(v)}" step="${Number.isInteger(v) ? 1 : 0.1}" data-dirty-input data-path="${esc(`${full}.${i}`)}">
       </label>`).join("")}</div>`;
     else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full, create);
@@ -255,10 +255,11 @@
       .join("");
   }
   /** An array of small objects (modifiers, mechanics, ranks, set thresholds): scalars editable. */
-  function objectList(list, base, title) {
+  function objectList(list, base, title, actions) {
     return (list || []).map((entry, i) => `<div class="subblock">
       <div class="subhead">${esc(title)} ${i + 1}</div>
       ${rowsOf(entry || {}, [], [...base, i])}
+      ${actions ? actions(i) : ""}
     </div>`).join("");
   }
 
@@ -928,14 +929,19 @@
   /* ---------------------------------------------------------------- page: talents */
   /** The node's own fields, all editable: the panel is the node's editor. */
   function nodeFields(node, base) {
+    // `group` and `attunement` are optional in the file, so the panel creates them
+    // as well as dropping them again. Boot requires `description`, so it can be
+    // added but not removed.
+    const drop = (key, label) => `<div class="card-actions"><button class="btn subtle danger small" data-act="node-key-del" data-key="${key}">Remove ${esc(label)}</button></div>`;
+    const add = (key, label) => `<div class="card-actions"><button class="btn subtle small" data-act="node-key-add" data-key="${key}">+ ${esc(label)}</button></div>`;
     return at(base, () => `
       ${field({ key: "name", value: node.name, type: "text", label: "Name" })}
       ${field({ key: "icon", value: node.icon || "", type: "text", label: "Icon" })}
       ${field({ key: "station", value: node.station, label: "Station", note: "I–V: the tree row the node sits on." })}
       ${field({ key: "maxRank", value: node.maxRank, label: "Max rank" })}
-      ${"group" in node ? field({ key: "group", value: node.group, type: "text", label: "Pick-one group", note: "Nodes sharing a key at one station are pick-one." }) : ""}
-      ${"attunement" in node ? field({ key: "attunement", value: node.attunement, label: "Attunement tier", note: "0 opts out of the capstone rule." }) : ""}
-      ${"description" in node ? field({ key: "description", value: node.description, type: "long", label: "Description" }) : ""}
+      ${"group" in node ? field({ key: "group", value: node.group, type: "text", label: "Pick-one group", note: "Nodes sharing a key at one station are pick-one." }) + drop("group", "pick-one group") : add("group", "Pick-one group")}
+      ${"attunement" in node ? field({ key: "attunement", value: node.attunement, label: "Attunement tier", note: "0 opts out of the capstone rule." }) + drop("attunement", "attunement tier") : add("attunement", "Attunement tier")}
+      ${"description" in node ? field({ key: "description", value: node.description, type: "long", label: "Description" }) : add("description", "Description")}
     `);
   }
 
@@ -944,14 +950,15 @@
 
   function nodeEffects(node, base) {
     const per = node.perRank || {};
-    const blocks = NODE_EFFECTS
-      .filter(([key]) => Array.isArray(per[key]) && per[key].length)
-      .map(([key, one]) => `<div class="subblock">
+    return NODE_EFFECTS.map(([key, one]) => {
+      const rows = Array.isArray(per[key]) ? per[key] : [];
+      const drop = (i) => `<div class="card-actions"><button class="btn subtle danger small" data-act="node-effect-del" data-kind="${key}" data-idx="${i}">Remove</button></div>`;
+      return `<div class="subblock">
         <div class="subhead">Per rank · ${key}</div>
-        ${objectList(per[key], [...base, "perRank", key], one)}
-      </div>`)
-      .join("");
-    return blocks || `<div class="k">No per-rank effect.</div>`;
+        ${rows.length ? objectList(rows, [...base, "perRank", key], one, drop) : `<div class="k">None.</div>`}
+        <div class="card-actions"><button class="btn subtle small" data-act="node-effect-add" data-kind="${key}">+ ${one}</button></div>
+      </div>`;
+    }).join("");
   }
 
   /** The parent nodes a node needs, picked from its own tree. */
@@ -962,19 +969,29 @@
     // A node cannot require itself, so it is left out of the list; a parent that
     // is not in this tree still shows, so the loaded value is never hidden.
     const ids = tree.nodes.map((n) => n.id).filter((id) => id !== node.id);
-    return `<div class="subhead">Requires</div>${reqs.map((req, i) => at([...base, "requires", i], () => `<div class="subblock">
-      ${field({ key: "node", value: req.node, type: "enum", options: req.node && !ids.includes(req.node) ? [req.node, ...ids] : ids, label: "Parent node" })}
+    return `<div class="subhead">Requires</div>${reqs.map((req, i) => at([...base, "requires", i], () => {
+      const outside = Boolean(req.node) && !ids.includes(req.node);
+      return `<div class="subblock">
+      ${field({ key: "node", value: req.node, type: "enum", options: outside ? [req.node, ...ids] : ids, label: "Parent node" })}
       ${field({ key: "minRank", value: req.minRank, label: "Min rank" })}
+      ${outside ? `<div class="field-note">Not a node in ${esc(tree.name)} — boot rejects a prerequisite from another tree.</div>` : ""}
       <div class="card-actions"><button class="btn subtle danger small" data-act="require-del" data-idx="${i}">Remove</button></div>
-    </div>`)).join("")}${addLink}`;
+    </div>`;
+    })).join("")}${addLink}`;
+  }
+
+  /** The tree the page is showing, picked by the tree tabs. */
+  function selectedTree() {
+    const trees = D.talents.trees;
+    const tree = trees.find((x) => x.id === state.tree) || trees[0];
+    return { tree, treeIndex: trees.indexOf(tree) };
   }
 
   /** The node the inspector edits; the tree's first node stands in when none is picked. */
   function selectedNode() {
-    const trees = D.talents.trees;
-    const tree = trees.find((x) => x.id === state.tree) || trees[0];
+    const { tree, treeIndex } = selectedTree();
     const nodeIndex = Math.max(0, (tree?.nodes || []).findIndex((n) => n.id === state.node));
-    return { tree, node: tree?.nodes?.[nodeIndex], treeIndex: trees.indexOf(tree), nodeIndex };
+    return { tree, node: tree?.nodes?.[nodeIndex], treeIndex, nodeIndex };
   }
 
   function renderTalents() {
@@ -1000,11 +1017,20 @@
       </div>`)
       .join("");
 
-    const tierBlocks = (tree.attunement || []).map((tier, i) => at(["trees", treeIndex, "attunement", i], () => `<div class="subblock">
+    const tierBlocks = (tree.attunement || []).map((tier, i) => at(["trees", treeIndex, "attunement", i], () => {
+      const drop = (kind) => (row) => `<div class="card-actions"><button class="btn subtle danger small" data-act="tier-effect-del" data-kind="${kind}" data-tier="${i}" data-idx="${row}">Remove</button></div>`;
+      // Boot fixes the tier count (ATTUNEMENT_TIERS = 3), so the editor edits what
+      // a tier holds: modifier rows, proc rows, or both.
+      return `<div class="subblock">
       <div class="subhead">Tier ${i + 1}</div>
-      ${objectList(tier.modifiers, [...PATH, "modifiers"], "Modifier")}
-      ${objectList(tier.procs, [...PATH, "procs"], "Proc")}
-    </div>`)).join("");
+      ${Array.isArray(tier.modifiers) && tier.modifiers.length ? objectList(tier.modifiers, [...PATH, "modifiers"], "Modifier", drop("modifiers")) : ""}
+      ${Array.isArray(tier.procs) && tier.procs.length ? objectList(tier.procs, [...PATH, "procs"], "Proc", drop("procs")) : ""}
+      <div class="card-actions">
+        <button class="btn subtle small" data-act="tier-effect-add" data-kind="modifiers" data-tier="${i}">+ Modifier</button>
+        <button class="btn subtle small" data-act="tier-effect-add" data-kind="procs" data-tier="${i}">+ Proc</button>
+      </div>
+    </div>`;
+    })).join("");
 
     const inspector = `<aside class="talent-inspector desktop-only stack">
       ${card("Node", `<div class="node-title">${esc(node.name)}</div>
@@ -1024,10 +1050,11 @@
       <div class="grid-3 talent-config">
         ${at(["config"], () => `${field({ key: "startingPoints", value: cfg.startingPoints, label: "Starting points" })}
         ${field({ key: "pointsPerNightWon", value: cfg.pointsPerNightWon, label: "Per night won" })}
+        ${field({ key: "rowGates", value: cfg.rowGates, type: "numbers", labels: ["I", "II", "III", "IV", "V"], note: "Vigils spent in the tree to open each station." })}
         ${field({ key: "treeCap", value: cfg.treeCap, label: "Tree cap" })}`)}
       </div>
       <div class="spaced">${card("Attunement", `<div class="grid-3">${tierBlocks}</div>
-        <div class="k">A tier is one passive set the whole tree shares: modifiers, or a proc.</div>`, tree.name)}</div>
+        <div class="k">A tree ships three tiers — the passive set the whole tree shares; a tier holds modifiers, a proc, or both.</div>`, tree.name)}</div>
       <div class="talent-layout">
         <div>${stationBlocks}</div>
         ${inspector}
@@ -2064,17 +2091,20 @@
     if (tree.nodes.length <= 1) {
       return toast(`Keep at least one node in ${tree.name}`);
     }
-    const dependents = tree.nodes.filter((n) =>
-      (n.requires || []).some((r) => r.node === id),
+    // Dependents may sit in any tree: a link to a deleted node is dangling either way.
+    const dependents = D.talents.trees.flatMap((t) =>
+      (t.nodes || []).filter((n) => (n.requires || []).some((r) => r.node === id)),
     );
     const warning = dependents.length
       ? ` — ${dependents.map((n) => n.name).join(", ")} need it, their links are removed`
       : "";
     if (!confirm(`Delete ${node.name} from ${tree.name}${warning}?`)) return;
     tree.nodes = tree.nodes.filter((n) => n.id !== id);
-    for (const n of tree.nodes) {
-      if (Array.isArray(n.requires)) {
-        n.requires = n.requires.filter((r) => r.node !== id);
+    for (const t of D.talents.trees) {
+      for (const n of t.nodes || []) {
+        if (Array.isArray(n.requires)) {
+          n.requires = n.requires.filter((r) => r.node !== id);
+        }
       }
     }
     if (state.node === id) state.node = tree.nodes[0]?.id ?? null;
@@ -2094,10 +2124,13 @@
     const others = tree.nodes.filter((n) => n.id !== node.id && !taken.has(n.id));
     if (!others.length) return toast(`Every other node in ${tree.name} is already a prerequisite`);
     const station = node.station || 1;
+    // Boot allows a parent on the child's station or an earlier one, never a later
+    // one, so prefer the nearest earlier station and only then the same row.
     const earlier = others
       .filter((n) => (n.station || 1) < station)
       .sort((a, b) => (b.station || 1) - (a.station || 1))[0];
-    const parent = earlier || others[0];
+    const sameStation = others.find((n) => (n.station || 1) === station);
+    const parent = earlier || sameStation || others[0];
     if (!Array.isArray(node.requires)) node.requires = [];
     node.requires.push({ node: parent.id, minRank: 1 });
     structural(`trees.${treeIndex}.nodes.${nodeIndex}.requires`);
@@ -2118,6 +2151,109 @@
     forgetAbsentRow(state.page, path);
     refresh();
     toast(`Removed the ${link.node} prerequisite from ${node.name}`);
+  }
+
+  /** Clone the first row of a kind the document already carries, so a new row starts valid. */
+  function effectRowTemplate(kind) {
+    const seen = [];
+    const collect = (effects) => {
+      const rows = effects?.[kind];
+      if (Array.isArray(rows) && rows.length) seen.push(rows[0]);
+    };
+    for (const tree of D.talents.trees) {
+      for (const node of tree.nodes || []) collect(node.perRank);
+      for (const tier of tree.attunement || []) collect(tier);
+    }
+    for (const pact of D.talents.pacts || []) {
+      for (const rank of pact.ranks || []) collect(rank);
+    }
+    if (seen.length) return clone(seen[0]);
+    return kind === "modifiers" ? { stat: "", value: 1 } : { kind: "" };
+  }
+
+  function addNodeEffect(kind) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    if (!node) return toast("Pick a node first");
+    if (!node.perRank) node.perRank = {};
+    if (!Array.isArray(node.perRank[kind])) node.perRank[kind] = [];
+    node.perRank[kind].push(effectRowTemplate(kind));
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.perRank.${kind}`;
+    structural(path);
+    refresh();
+    focusFirstUnder(`${path}.${node.perRank[kind].length - 1}`);
+    toast(`Added a row to ${node.name} — set its fields`);
+  }
+
+  function removeNodeEffect(kind, index) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    const rows = node?.perRank?.[kind];
+    if (!Array.isArray(rows) || !rows[index]) return;
+    rows.splice(index, 1);
+    if (!rows.length) delete node.perRank[kind];
+    if (node.perRank && !Object.keys(node.perRank).length) delete node.perRank;
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.perRank.${kind}`;
+    structural(path);
+    forgetAbsentRow(state.page, path);
+    refresh();
+  }
+
+  function addTierEffect(tierIndex, kind) {
+    const { tree, treeIndex } = selectedTree();
+    const tier = tree?.attunement?.[tierIndex];
+    if (!tier) return;
+    if (!Array.isArray(tier[kind])) tier[kind] = [];
+    tier[kind].push(effectRowTemplate(kind));
+    const path = `trees.${treeIndex}.attunement.${tierIndex}.${kind}`;
+    structural(path);
+    refresh();
+    focusFirstUnder(`${path}.${tier[kind].length - 1}`);
+  }
+
+  function removeTierEffect(tierIndex, kind, index) {
+    const { tree, treeIndex } = selectedTree();
+    const tier = tree?.attunement?.[tierIndex];
+    const rows = tier?.[kind];
+    if (!Array.isArray(rows) || !rows[index]) return;
+    rows.splice(index, 1);
+    if (!rows.length) delete tier[kind];
+    const path = `trees.${treeIndex}.attunement.${tierIndex}.${kind}`;
+    structural(path);
+    forgetAbsentRow(state.page, path);
+    refresh();
+  }
+
+  /** Optional node keys: `group` and `attunement` can go back to absent. */
+  function addNodeKey(key) {
+    const { tree, node, treeIndex, nodeIndex } = selectedNode();
+    if (!node) return toast("Pick a node first");
+    if (key in node) return;
+    if (key === "group") {
+      const station = node.station || 1;
+      const sibling = (tree.nodes || []).find((n) => n !== node && n.group && (n.station || 1) === station);
+      node.group = sibling?.group || `${tree.id}_${station}`;
+    } else if (key === "attunement") {
+      node.attunement = 1;
+    } else if (key === "description") {
+      node.description = "";
+    } else {
+      return;
+    }
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.${key}`;
+    structural(path);
+    refresh();
+    focusPath(path);
+    toast(key === "description" ? `Type ${node.name}'s description` : `Added ${key} to ${node.name}`);
+  }
+
+  function removeNodeKey(key) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    if (!node || !(key in node)) return;
+    delete node[key];
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.${key}`;
+    structural(path);
+    forgetAbsentRow(state.page, path);
+    refresh();
+    toast(`Removed ${key} from ${node.name}`);
   }
 
   function addBuilding() {
@@ -3120,6 +3256,12 @@
     if (act === "node-del") return deleteNode(target.dataset.id);
     if (act === "require-add") return addRequirement();
     if (act === "require-del") return removeRequirement(Number(target.dataset.idx));
+    if (act === "node-effect-add") return addNodeEffect(target.dataset.kind);
+    if (act === "node-effect-del") return removeNodeEffect(target.dataset.kind, Number(target.dataset.idx));
+    if (act === "tier-effect-add") return addTierEffect(Number(target.dataset.tier), target.dataset.kind);
+    if (act === "tier-effect-del") return removeTierEffect(Number(target.dataset.tier), target.dataset.kind, Number(target.dataset.idx));
+    if (act === "node-key-add") return addNodeKey(target.dataset.key);
+    if (act === "node-key-del") return removeNodeKey(target.dataset.key);
     if (act === "enemy-dup") return duplicateEnemy(target.dataset.id);
     if (act === "enemy-del") return deleteEnemy(target.dataset.id);
     if (act === "group-dup") return duplicateGroup(Number(target.dataset.idx));

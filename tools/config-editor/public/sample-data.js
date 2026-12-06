@@ -9161,7 +9161,7 @@ window.CONFIG_MOCK = {
           "epic": 7,
           "legendary": 1
         },
-        "rerollCost": 1,
+        "rerollCost": 25,
         "requestCount": 3,
         "requests": {
           "payoutPct": 155,
@@ -9179,7 +9179,7 @@ window.CONFIG_MOCK = {
         "levels": [
           {
             "itemCount": 7,
-            "rerollCost": 20
+            "rerollCost": 25
           },
           {
             "itemCount": 8,
@@ -13197,7 +13197,7 @@ window.CONFIG_MOCK = {
       "pacts": [
         {
           "id": "skirmisher",
-          "name": "Skirmisher",
+          "name": "Fury of Flames",
           "icon": "wind",
           "trees": [
             "blade",
@@ -13205,30 +13205,41 @@ window.CONFIG_MOCK = {
           ],
           "ranks": [
             {
-              "modifiers": [
+              "abilities": [
                 {
-                  "stat": "attackSpeedPct",
-                  "value": 4
+                  "kind": "meleeDamageVsBurning",
+                  "pct": 10
                 }
               ]
             },
             {
-              "modifiers": [
+              "abilities": [
                 {
-                  "stat": "spellPowerPct",
-                  "value": 3
-                }
-              ]
-            },
-            {
-              "modifiers": [
-                {
-                  "stat": "attackSpeedPct",
-                  "value": 6
+                  "kind": "meleeDamageVsBurning",
+                  "pct": 10
                 },
                 {
-                  "stat": "spellPowerPct",
-                  "value": 5
+                  "kind": "spellDamageInMeleeRange",
+                  "pct": 25
+                }
+              ]
+            },
+            {
+              "abilities": [
+                {
+                  "kind": "meleeDamageVsBurning",
+                  "pct": 10
+                },
+                {
+                  "kind": "spellDamageInMeleeRange",
+                  "pct": 25
+                },
+                {
+                  "kind": "meleeElementalRider"
+                },
+                {
+                  "kind": "spellPhysicalRider",
+                  "rangeWu": 30
                 }
               ]
             }
@@ -13287,30 +13298,44 @@ window.CONFIG_MOCK = {
           ],
           "ranks": [
             {
-              "modifiers": [
+              "abilities": [
                 {
-                  "stat": "attackSpeedPct",
-                  "value": 5
+                  "kind": "meleeHasteOnHit",
+                  "attackSpeedPct": 3,
+                  "moveSpeedPct": 6,
+                  "ms": 1000
                 }
               ]
             },
             {
-              "modifiers": [
+              "abilities": [
                 {
-                  "stat": "damagePct",
-                  "value": 6
-                }
-              ]
-            },
-            {
-              "modifiers": [
-                {
-                  "stat": "attackSpeedPct",
-                  "value": 6
+                  "kind": "meleeHasteOnHit",
+                  "attackSpeedPct": 3,
+                  "moveSpeedPct": 6,
+                  "ms": 1000
                 },
                 {
-                  "stat": "cooldownPct",
-                  "value": 3
+                  "kind": "meleeDamageVsControl",
+                  "pct": 10
+                }
+              ]
+            },
+            {
+              "abilities": [
+                {
+                  "kind": "meleeHasteOnHit",
+                  "attackSpeedPct": 3,
+                  "moveSpeedPct": 6,
+                  "ms": 1000
+                },
+                {
+                  "kind": "meleeDamageVsControl",
+                  "pct": 10
+                },
+                {
+                  "kind": "meleeCooldownRefund",
+                  "ms": 300
                 }
               ]
             }
@@ -13326,30 +13351,43 @@ window.CONFIG_MOCK = {
           ],
           "ranks": [
             {
-              "modifiers": [
+              "abilities": [
                 {
-                  "stat": "critChancePct",
-                  "value": 4
+                  "kind": "meleeCritChance",
+                  "pct": 4
                 }
               ]
             },
             {
-              "modifiers": [
+              "abilities": [
                 {
-                  "stat": "critDamagePct",
-                  "value": 10
-                }
-              ]
-            },
-            {
-              "modifiers": [
-                {
-                  "stat": "critChancePct",
-                  "value": 5
+                  "kind": "meleeCritChance",
+                  "pct": 4
                 },
                 {
-                  "stat": "meleeDamage",
-                  "value": 3
+                  "kind": "critDamageOnMeleeKill",
+                  "pctPerStack": 15,
+                  "maxStacks": 2,
+                  "ms": 6000
+                }
+              ]
+            },
+            {
+              "abilities": [
+                {
+                  "kind": "meleeCritChance",
+                  "pct": 4
+                },
+                {
+                  "kind": "critDamageOnMeleeKill",
+                  "pctPerStack": 15,
+                  "maxStacks": 2,
+                  "ms": 6000
+                },
+                {
+                  "kind": "meleeCritBleed",
+                  "pct": 50,
+                  "ms": 3000
                 }
               ]
             }
@@ -14409,6 +14447,12 @@ window.CONFIG_MOCK = {
             "intervalMs": 8000
           },
           {
+            "atMs": 4000,
+            "enemyId": "grunt",
+            "count": 7,
+            "intervalMs": 8000
+          },
+          {
             "atMs": 26000,
             "enemyId": "fast_sapper_t2",
             "count": 2,
@@ -14470,7 +14514,13 @@ window.CONFIG_MOCK = {
           {
             "atMs": 0,
             "enemyId": "grunt_t2",
-            "count": 11,
+            "count": 10,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 40000,
+            "enemyId": "grunt_t2",
+            "count": 5,
             "intervalMs": 1800
           },
           {
@@ -14486,9 +14536,9 @@ window.CONFIG_MOCK = {
             "intervalMs": 1100
           },
           {
-            "atMs": 2800,
+            "atMs": 28000,
             "enemyId": "bruiser_t2",
-            "count": 2,
+            "count": 1,
             "intervalMs": 1000
           },
           {
@@ -14500,8 +14550,8 @@ window.CONFIG_MOCK = {
           {
             "atMs": 26000,
             "enemyId": "lobber",
-            "count": 1,
-            "intervalMs": 0
+            "count": 2,
+            "intervalMs": 30000
           },
           {
             "atMs": 22000,
@@ -14529,8 +14579,14 @@ window.CONFIG_MOCK = {
           {
             "atMs": 0,
             "enemyId": "grunt_t2",
-            "count": 13,
-            "intervalMs": 580
+            "count": 9,
+            "intervalMs": 5800
+          },
+          {
+            "atMs": 20000,
+            "enemyId": "grunt",
+            "count": 6,
+            "intervalMs": 5800
           },
           {
             "atMs": 2000,
@@ -14545,37 +14601,43 @@ window.CONFIG_MOCK = {
             "intervalMs": 1000
           },
           {
-            "atMs": 2600,
+            "atMs": 12000,
             "enemyId": "charger_t2",
             "count": 2,
-            "intervalMs": 900
+            "intervalMs": 2000
           },
           {
             "atMs": 2600,
             "enemyId": "bruiser_t2",
-            "count": 3,
-            "intervalMs": 950
+            "count": 4,
+            "intervalMs": 9500
           },
           {
-            "atMs": 2800,
+            "atMs": 28001,
             "enemyId": "lobber_t2",
             "count": 2,
             "intervalMs": 950
           },
           {
-            "atMs": 3000,
+            "atMs": 30000,
             "enemyId": "ward",
-            "count": 1,
+            "count": 2,
             "intervalMs": 0
           },
           {
             "atMs": 3000,
             "enemyId": "arrow_rain_archer_t2",
-            "count": 3,
-            "intervalMs": 1430
+            "count": 4,
+            "intervalMs": 14300
           },
           {
-            "atMs": 4500,
+            "atMs": 45000,
+            "enemyId": "javelineer_t2",
+            "count": 2,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 8000,
             "enemyId": "javelineer_t2",
             "count": 2,
             "intervalMs": 1800
@@ -14588,61 +14650,85 @@ window.CONFIG_MOCK = {
           {
             "atMs": 0,
             "enemyId": "grunt_t2",
-            "count": 15,
-            "intervalMs": 530
+            "count": 7,
+            "intervalMs": 1900
           },
           {
-            "atMs": 1800,
+            "atMs": 42000,
+            "enemyId": "grunt",
+            "count": 8,
+            "intervalMs": 600
+          },
+          {
+            "atMs": 8000,
             "enemyId": "fast_sapper_t2",
             "count": 3,
             "intervalMs": 720
           },
           {
-            "atMs": 2200,
+            "atMs": 22000,
             "enemyId": "slow_siege_t2",
-            "count": 2,
+            "count": 3,
             "intervalMs": 950
           },
           {
             "atMs": 2400,
             "enemyId": "charger_t2",
             "count": 2,
-            "intervalMs": 1700
+            "intervalMs": 17000
           },
           {
             "atMs": 2500,
             "enemyId": "bruiser_t2",
+            "count": 4,
+            "intervalMs": 9200
+          },
+          {
+            "atMs": 30000,
+            "enemyId": "bruiser",
             "count": 3,
-            "intervalMs": 920
+            "intervalMs": 7200
           },
           {
             "atMs": 2600,
             "enemyId": "lobber_t2",
-            "count": 2,
+            "count": 3,
             "intervalMs": 900
           },
           {
-            "atMs": 2800,
+            "atMs": 50000,
+            "enemyId": "lobber_t2",
+            "count": 3,
+            "intervalMs": 900
+          },
+          {
+            "atMs": 28000,
+            "enemyId": "ward_t2",
+            "count": 4,
+            "intervalMs": 1000
+          },
+          {
+            "atMs": 40000,
             "enemyId": "ward_t2",
             "count": 2,
             "intervalMs": 1000
           },
           {
             "atMs": 2800,
-            "enemyId": "arrow_rain_archer_t2",
+            "enemyId": "sentry_archer",
             "count": 3,
-            "intervalMs": 1380
+            "intervalMs": 13800
           },
           {
-            "atMs": 4200,
+            "atMs": 42000,
             "enemyId": "javelineer_t2",
-            "count": 3,
+            "count": 2,
             "intervalMs": 1280
           },
           {
-            "atMs": 6200,
+            "atMs": 34000,
             "enemyId": "grunt_t2",
-            "count": 3,
+            "count": 2,
             "intervalMs": 800
           }
         ]
@@ -14653,8 +14739,20 @@ window.CONFIG_MOCK = {
           {
             "atMs": 0,
             "enemyId": "grunt_t2",
-            "count": 16,
+            "count": 15,
             "intervalMs": 530
+          },
+          {
+            "atMs": 24000,
+            "enemyId": "grunt_t2",
+            "count": 12,
+            "intervalMs": 530
+          },
+          {
+            "atMs": 36000,
+            "enemyId": "grunt",
+            "count": 7,
+            "intervalMs": 451
           },
           {
             "atMs": 1700,
@@ -14669,22 +14767,28 @@ window.CONFIG_MOCK = {
             "intervalMs": 900
           },
           {
-            "atMs": 2300,
+            "atMs": 23000,
             "enemyId": "charger_t2",
             "count": 3,
-            "intervalMs": 820
+            "intervalMs": 8200
           },
           {
             "atMs": 2400,
             "enemyId": "bruiser_t2",
-            "count": 4,
-            "intervalMs": 900
+            "count": 5,
+            "intervalMs": 9000
           },
           {
             "atMs": 2500,
             "enemyId": "lobber_t2",
             "count": 3,
             "intervalMs": 850
+          },
+          {
+            "atMs": 27000,
+            "enemyId": "ward_t2",
+            "count": 2,
+            "intervalMs": 950
           },
           {
             "atMs": 2700,
@@ -14696,13 +14800,13 @@ window.CONFIG_MOCK = {
             "atMs": 2700,
             "enemyId": "arrow_rain_archer_t2",
             "count": 3,
-            "intervalMs": 1350
+            "intervalMs": 13500
           },
           {
             "atMs": 4000,
             "enemyId": "javelineer_t2",
             "count": 4,
-            "intervalMs": 1000
+            "intervalMs": 10000
           }
         ]
       },
@@ -14716,19 +14820,43 @@ window.CONFIG_MOCK = {
             "intervalMs": 540
           },
           {
+            "atMs": 10000,
+            "enemyId": "grunt_t2",
+            "count": 6,
+            "intervalMs": 540
+          },
+          {
+            "atMs": 25000,
+            "enemyId": "grunt_t2",
+            "count": 5,
+            "intervalMs": 540
+          },
+          {
+            "atMs": 37000,
+            "enemyId": "grunt_t2",
+            "count": 5,
+            "intervalMs": 540
+          },
+          {
             "atMs": 1600,
             "enemyId": "fast_sapper_t2",
             "count": 4,
             "intervalMs": 650
           },
           {
-            "atMs": 2000,
-            "enemyId": "slow_siege_t2",
-            "count": 3,
-            "intervalMs": 850
+            "atMs": 36000,
+            "enemyId": "fast_sapper_t2",
+            "count": 4,
+            "intervalMs": 650
           },
           {
-            "atMs": 2200,
+            "atMs": 20000,
+            "enemyId": "slow_siege_t2",
+            "count": 3,
+            "intervalMs": 8510
+          },
+          {
+            "atMs": 10000,
             "enemyId": "charger_t2",
             "count": 3,
             "intervalMs": 1170
@@ -14736,25 +14864,37 @@ window.CONFIG_MOCK = {
           {
             "atMs": 2400,
             "enemyId": "lobber_t2",
-            "count": 3,
+            "count": 4,
+            "intervalMs": 820
+          },
+          {
+            "atMs": 24010,
+            "enemyId": "lobber_t2",
+            "count": 4,
             "intervalMs": 820
           },
           {
             "atMs": 2500,
             "enemyId": "arrow_rain_archer_t2",
-            "count": 4,
+            "count": 6,
+            "intervalMs": 1200
+          },
+          {
+            "atMs": 36000,
+            "enemyId": "arrow_rain_archer_t2",
+            "count": 3,
             "intervalMs": 1200
           },
           {
             "atMs": 2600,
             "enemyId": "ward_t2",
-            "count": 2,
+            "count": 3,
             "intervalMs": 1800
           },
           {
             "atMs": 3500,
-            "enemyId": "bruiser_t2",
-            "count": 5,
+            "enemyId": "grunt",
+            "count": 15,
             "intervalMs": 850
           },
           {
@@ -14765,9 +14905,17 @@ window.CONFIG_MOCK = {
           },
           {
             "atMs": 7200,
-            "enemyId": "grunt_t2",
-            "count": 8,
-            "intervalMs": 460
+            "enemyId": "grunt",
+            "count": 4,
+            "intervalMs": 300
+          },
+          {
+            "enemyId": "reaver",
+            "count": 2,
+            "atMs": 28700,
+            "intervalMs": 6000,
+            "hpMul": 1,
+            "damageMul": 1
           }
         ]
       },
@@ -14778,79 +14926,79 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 13,
-            "intervalMs": 280
-          },
-          {
-            "atMs": 1500,
-            "enemyId": "fast_sapper_t2",
-            "count": 6,
-            "intervalMs": 430
-          },
-          {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t2",
-            "count": 4,
-            "intervalMs": 630
-          },
-          {
-            "atMs": 2100,
-            "enemyId": "charger_t2",
-            "count": 5,
-            "intervalMs": 610
-          },
-          {
-            "atMs": 2300,
-            "enemyId": "lobber_t2",
-            "count": 4,
-            "intervalMs": 600
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t2",
-            "count": 4,
-            "intervalMs": 660
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "arrow_rain_archer_t2",
-            "count": 6,
-            "intervalMs": 730
-          },
-          {
-            "atMs": 3400,
-            "enemyId": "bruiser_t2",
-            "count": 7,
-            "intervalMs": 600
+            "intervalMs": 1100
           },
           {
             "atMs": 4000,
-            "enemyId": "javelineer_t2",
-            "count": 7,
-            "intervalMs": 580
+            "enemyId": "fast_sapper_t2",
+            "count": 6,
+            "intervalMs": 1800
           },
           {
-            "atMs": 5000,
-            "enemyId": "reaver_t2",
-            "count": 1,
-            "intervalMs": 900
-          },
-          {
-            "atMs": 7500,
-            "enemyId": "grunt_t2",
-            "count": 11,
-            "intervalMs": 290
-          },
-          {
-            "atMs": 9000,
-            "enemyId": "bruiser_t3",
-            "count": 2,
-            "intervalMs": 750
+            "atMs": 8000,
+            "enemyId": "arrow_rain_archer_t2",
+            "count": 6,
+            "intervalMs": 2200
           },
           {
             "atMs": 12000,
+            "enemyId": "charger_t2",
+            "count": 5,
+            "intervalMs": 2000
+          },
+          {
+            "atMs": 16000,
+            "enemyId": "lobber_t2",
+            "count": 4,
+            "intervalMs": 2800
+          },
+          {
+            "atMs": 18000,
+            "enemyId": "ward_t2",
+            "count": 4,
+            "intervalMs": 2600
+          },
+          {
+            "atMs": 20000,
+            "enemyId": "slow_siege_t2",
+            "count": 4,
+            "intervalMs": 3000
+          },
+          {
+            "atMs": 22000,
+            "enemyId": "bruiser_t2",
+            "count": 7,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 26000,
+            "enemyId": "javelineer_t2",
+            "count": 7,
+            "intervalMs": 1600
+          },
+          {
+            "atMs": 32000,
+            "enemyId": "reaver_t2",
+            "count": 1,
+            "intervalMs": 1000
+          },
+          {
+            "atMs": 34000,
+            "enemyId": "grunt_t2",
+            "count": 11,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 42000,
+            "enemyId": "bruiser_t3",
+            "count": 2,
+            "intervalMs": 4000
+          },
+          {
+            "atMs": 46000,
             "enemyId": "skirmisher_t3",
             "count": 7,
-            "intervalMs": 220
+            "intervalMs": 1000
           }
         ]
       },
@@ -14861,79 +15009,79 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 14,
-            "intervalMs": 280
+            "intervalMs": 1000
           },
           {
-            "atMs": 1500,
-            "enemyId": "fast_sapper_t2",
-            "count": 6,
-            "intervalMs": 430
-          },
-          {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t2",
-            "count": 4,
-            "intervalMs": 630
-          },
-          {
-            "atMs": 2100,
+            "atMs": 3000,
             "enemyId": "charger_t2",
             "count": 6,
-            "intervalMs": 630
+            "intervalMs": 1800
           },
           {
-            "atMs": 2300,
-            "enemyId": "lobber_t2",
-            "count": 4,
-            "intervalMs": 600
+            "atMs": 7000,
+            "enemyId": "fast_sapper_t2",
+            "count": 6,
+            "intervalMs": 1600
           },
           {
-            "atMs": 2500,
-            "enemyId": "ward_t2",
-            "count": 4,
-            "intervalMs": 660
-          },
-          {
-            "atMs": 2500,
+            "atMs": 10000,
             "enemyId": "arrow_rain_archer_t2",
             "count": 5,
-            "intervalMs": 880
+            "intervalMs": 2500
           },
           {
-            "atMs": 3400,
+            "atMs": 14000,
+            "enemyId": "lobber_t2",
+            "count": 4,
+            "intervalMs": 2600
+          },
+          {
+            "atMs": 16000,
+            "enemyId": "ward_t2",
+            "count": 4,
+            "intervalMs": 2800
+          },
+          {
+            "atMs": 18000,
+            "enemyId": "slow_siege_t2",
+            "count": 4,
+            "intervalMs": 3000
+          },
+          {
+            "atMs": 20000,
             "enemyId": "bruiser_t2",
             "count": 8,
-            "intervalMs": 630
+            "intervalMs": 1800
           },
           {
-            "atMs": 4000,
-            "enemyId": "javelineer_t2",
-            "count": 7,
-            "intervalMs": 580
-          },
-          {
-            "atMs": 5000,
+            "atMs": 24000,
             "enemyId": "reaver_t2",
             "count": 3,
-            "intervalMs": 600
+            "intervalMs": 4000
           },
           {
-            "atMs": 7500,
+            "atMs": 28000,
+            "enemyId": "javelineer_t2",
+            "count": 7,
+            "intervalMs": 2000
+          },
+          {
+            "atMs": 36000,
             "enemyId": "grunt_t2",
             "count": 12,
-            "intervalMs": 290
+            "intervalMs": 1200
           },
           {
-            "atMs": 9000,
+            "atMs": 46000,
             "enemyId": "bruiser_t3",
             "count": 2,
-            "intervalMs": 750
+            "intervalMs": 4000
           },
           {
-            "atMs": 12000,
+            "atMs": 49000,
             "enemyId": "skirmisher_t3",
             "count": 8,
-            "intervalMs": 230
+            "intervalMs": 1000
           }
         ]
       },
@@ -14944,85 +15092,85 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 15,
-            "intervalMs": 260
+            "intervalMs": 900
           },
           {
-            "atMs": 1500,
+            "atMs": 2000,
             "enemyId": "fast_sapper_t2",
             "count": 8,
-            "intervalMs": 400
+            "intervalMs": 1400
           },
           {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t2",
-            "count": 6,
-            "intervalMs": 560
-          },
-          {
-            "atMs": 2100,
-            "enemyId": "charger_t2",
-            "count": 7,
-            "intervalMs": 540
-          },
-          {
-            "atMs": 2300,
-            "enemyId": "lobber_t2",
-            "count": 4,
-            "intervalMs": 600
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t2",
-            "count": 4,
-            "intervalMs": 660
-          },
-          {
-            "atMs": 2500,
+            "atMs": 8000,
             "enemyId": "arrow_rain_archer_t2",
             "count": 6,
-            "intervalMs": 730
+            "intervalMs": 2000
           },
           {
-            "atMs": 3400,
+            "atMs": 11000,
+            "enemyId": "charger_t2",
+            "count": 7,
+            "intervalMs": 1600
+          },
+          {
+            "atMs": 15000,
+            "enemyId": "lobber_t2",
+            "count": 4,
+            "intervalMs": 2500
+          },
+          {
+            "atMs": 17000,
+            "enemyId": "slow_siege_t2",
+            "count": 6,
+            "intervalMs": 2200
+          },
+          {
+            "atMs": 20000,
+            "enemyId": "ward_t2",
+            "count": 4,
+            "intervalMs": 2800
+          },
+          {
+            "atMs": 23000,
             "enemyId": "bruiser_t2",
             "count": 9,
-            "intervalMs": 560
+            "intervalMs": 1600
           },
           {
-            "atMs": 4000,
+            "atMs": 28000,
             "enemyId": "javelineer_t2",
             "count": 9,
-            "intervalMs": 530
+            "intervalMs": 1600
           },
           {
-            "atMs": 5000,
+            "atMs": 32000,
             "enemyId": "reaver_t2",
             "count": 3,
-            "intervalMs": 600
+            "intervalMs": 3500
           },
           {
-            "atMs": 7500,
+            "atMs": 38000,
             "enemyId": "grunt_t2",
             "count": 13,
-            "intervalMs": 270
+            "intervalMs": 1100
           },
           {
-            "atMs": 9000,
+            "atMs": 44000,
             "enemyId": "bruiser_t3",
             "count": 4,
-            "intervalMs": 750
+            "intervalMs": 2000
           },
           {
-            "atMs": 10500,
+            "atMs": 50000,
             "enemyId": "charger_t3",
             "count": 2,
-            "intervalMs": 600
+            "intervalMs": 4000
           },
           {
-            "atMs": 12000,
+            "atMs": 53000,
             "enemyId": "skirmisher_t3",
             "count": 8,
-            "intervalMs": 230
+            "intervalMs": 1000
           }
         ]
       },
@@ -15033,85 +15181,85 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 17,
-            "intervalMs": 250
+            "intervalMs": 800
           },
           {
-            "atMs": 1500,
-            "enemyId": "fast_sapper_t2",
-            "count": 9,
-            "intervalMs": 360
-          },
-          {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t3",
-            "count": 5,
-            "intervalMs": 670
-          },
-          {
-            "atMs": 2100,
-            "enemyId": "charger_t3",
-            "count": 7,
-            "intervalMs": 650
-          },
-          {
-            "atMs": 2300,
-            "enemyId": "lobber_t2",
-            "count": 6,
-            "intervalMs": 530
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t3",
-            "count": 4,
-            "intervalMs": 880
-          },
-          {
-            "atMs": 2500,
+            "atMs": 2000,
             "enemyId": "arrow_rain_archer_t2",
             "count": 8,
-            "intervalMs": 660
+            "intervalMs": 1600
           },
           {
-            "atMs": 3400,
+            "atMs": 6000,
+            "enemyId": "fast_sapper_t2",
+            "count": 9,
+            "intervalMs": 1200
+          },
+          {
+            "atMs": 10000,
+            "enemyId": "charger_t3",
+            "count": 7,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 14000,
+            "enemyId": "lobber_t2",
+            "count": 6,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 17000,
+            "enemyId": "slow_siege_t3",
+            "count": 5,
+            "intervalMs": 2500
+          },
+          {
+            "atMs": 20000,
+            "enemyId": "ward_t3",
+            "count": 4,
+            "intervalMs": 3000
+          },
+          {
+            "atMs": 23000,
             "enemyId": "bruiser_t3",
             "count": 9,
-            "intervalMs": 650
+            "intervalMs": 1800
           },
           {
-            "atMs": 4000,
+            "atMs": 30000,
             "enemyId": "javelineer_t2",
             "count": 10,
-            "intervalMs": 480
+            "intervalMs": 1500
           },
           {
-            "atMs": 5000,
+            "atMs": 34000,
             "enemyId": "reaver_t3",
             "count": 4,
-            "intervalMs": 680
+            "intervalMs": 2500
           },
           {
-            "atMs": 7500,
+            "atMs": 40000,
             "enemyId": "grunt_t2",
             "count": 15,
-            "intervalMs": 260
+            "intervalMs": 1000
           },
           {
-            "atMs": 9000,
+            "atMs": 48000,
             "enemyId": "bruiser_t3",
             "count": 4,
-            "intervalMs": 750
+            "intervalMs": 2000
           },
           {
-            "atMs": 10500,
+            "atMs": 54000,
             "enemyId": "charger_t3",
             "count": 2,
-            "intervalMs": 600
+            "intervalMs": 3500
           },
           {
-            "atMs": 12000,
+            "atMs": 55000,
             "enemyId": "skirmisher_t3",
             "count": 10,
-            "intervalMs": 210
+            "intervalMs": 1000
           }
         ]
       },
@@ -15122,91 +15270,91 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t3",
             "count": 17,
-            "intervalMs": 250
+            "intervalMs": 900
           },
           {
-            "atMs": 1500,
+            "atMs": 3000,
             "enemyId": "fast_sapper_t3",
             "count": 8,
-            "intervalMs": 400
+            "intervalMs": 1500
           },
           {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t3",
-            "count": 6,
-            "intervalMs": 560
-          },
-          {
-            "atMs": 2100,
+            "atMs": 8000,
             "enemyId": "charger_t3",
             "count": 8,
-            "intervalMs": 570
-          },
-          {
-            "atMs": 2300,
-            "enemyId": "lobber_t3",
-            "count": 5,
-            "intervalMs": 640
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t3",
-            "count": 5,
-            "intervalMs": 700
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "arrow_rain_archer_t3",
-            "count": 6,
-            "intervalMs": 880
-          },
-          {
-            "atMs": 3400,
-            "enemyId": "bruiser_t3",
-            "count": 10,
-            "intervalMs": 590
-          },
-          {
-            "atMs": 4000,
-            "enemyId": "javelineer_t3",
-            "count": 8,
-            "intervalMs": 600
-          },
-          {
-            "atMs": 5000,
-            "enemyId": "reaver_t3",
-            "count": 4,
-            "intervalMs": 680
-          },
-          {
-            "atMs": 7500,
-            "enemyId": "grunt_t3",
-            "count": 14,
-            "intervalMs": 270
-          },
-          {
-            "atMs": 9000,
-            "enemyId": "bruiser_t3",
-            "count": 5,
-            "intervalMs": 600
-          },
-          {
-            "atMs": 10500,
-            "enemyId": "charger_t3",
-            "count": 4,
-            "intervalMs": 600
-          },
-          {
-            "atMs": 11500,
-            "enemyId": "ward_t3",
-            "count": 2,
-            "intervalMs": 700
+            "intervalMs": 1600
           },
           {
             "atMs": 12000,
+            "enemyId": "lobber_t3",
+            "count": 5,
+            "intervalMs": 2000
+          },
+          {
+            "atMs": 15000,
+            "enemyId": "arrow_rain_archer_t3",
+            "count": 6,
+            "intervalMs": 2200
+          },
+          {
+            "atMs": 18000,
+            "enemyId": "slow_siege_t3",
+            "count": 6,
+            "intervalMs": 2000
+          },
+          {
+            "atMs": 22000,
+            "enemyId": "ward_t3",
+            "count": 5,
+            "intervalMs": 2200
+          },
+          {
+            "atMs": 25000,
+            "enemyId": "bruiser_t3",
+            "count": 10,
+            "intervalMs": 1500
+          },
+          {
+            "atMs": 32000,
+            "enemyId": "javelineer_t3",
+            "count": 8,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 36000,
+            "enemyId": "reaver_t3",
+            "count": 4,
+            "intervalMs": 2500
+          },
+          {
+            "atMs": 42000,
+            "enemyId": "grunt_t3",
+            "count": 14,
+            "intervalMs": 1100
+          },
+          {
+            "atMs": 50000,
+            "enemyId": "bruiser_t3",
+            "count": 5,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 54000,
+            "enemyId": "charger_t3",
+            "count": 4,
+            "intervalMs": 2000
+          },
+          {
+            "atMs": 57000,
             "enemyId": "skirmisher_t3",
             "count": 12,
-            "intervalMs": 170
+            "intervalMs": 1000
+          },
+          {
+            "atMs": 58000,
+            "enemyId": "ward_t3",
+            "count": 2,
+            "intervalMs": 3000
           }
         ]
       },
@@ -15217,97 +15365,97 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t3",
             "count": 20,
-            "intervalMs": 230
+            "intervalMs": 700
           },
           {
             "atMs": 1500,
             "enemyId": "fast_sapper_t3",
             "count": 11,
-            "intervalMs": 350
+            "intervalMs": 1200
           },
           {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t3",
-            "count": 8,
-            "intervalMs": 530
-          },
-          {
-            "atMs": 2100,
+            "atMs": 6000,
             "enemyId": "charger_t3",
             "count": 10,
-            "intervalMs": 530
+            "intervalMs": 1400
           },
           {
-            "atMs": 2300,
-            "enemyId": "lobber_t3",
-            "count": 6,
-            "intervalMs": 530
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t3",
-            "count": 5,
-            "intervalMs": 700
-          },
-          {
-            "atMs": 2500,
+            "atMs": 10000,
             "enemyId": "arrow_rain_archer_t3",
             "count": 7,
-            "intervalMs": 750
+            "intervalMs": 1800
           },
           {
-            "atMs": 3400,
+            "atMs": 14000,
+            "enemyId": "lobber_t3",
+            "count": 6,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 16000,
+            "enemyId": "slow_siege_t3",
+            "count": 8,
+            "intervalMs": 1600
+          },
+          {
+            "atMs": 20000,
+            "enemyId": "ward_t3",
+            "count": 5,
+            "intervalMs": 2200
+          },
+          {
+            "atMs": 24000,
             "enemyId": "bruiser_t3",
             "count": 13,
-            "intervalMs": 520
+            "intervalMs": 1400
           },
           {
-            "atMs": 4000,
+            "atMs": 30000,
             "enemyId": "javelineer_t3",
             "count": 10,
-            "intervalMs": 540
+            "intervalMs": 1500
           },
           {
-            "atMs": 5000,
+            "atMs": 34000,
             "enemyId": "reaver_t3",
             "count": 6,
-            "intervalMs": 600
+            "intervalMs": 1800
           },
           {
-            "atMs": 7500,
+            "atMs": 42000,
             "enemyId": "grunt_t3",
             "count": 17,
-            "intervalMs": 240
+            "intervalMs": 900
           },
           {
-            "atMs": 9000,
+            "atMs": 48000,
             "enemyId": "bruiser_t3",
             "count": 8,
-            "intervalMs": 560
+            "intervalMs": 1400
           },
           {
-            "atMs": 10500,
+            "atMs": 52000,
             "enemyId": "charger_t3",
             "count": 5,
-            "intervalMs": 480
+            "intervalMs": 1600
           },
           {
-            "atMs": 11500,
+            "atMs": 56000,
             "enemyId": "ward_t3",
             "count": 2,
-            "intervalMs": 700
+            "intervalMs": 3000
           },
           {
-            "atMs": 12000,
+            "atMs": 56000,
             "enemyId": "skirmisher_t3",
             "count": 14,
-            "intervalMs": 170
+            "intervalMs": 900
           },
           {
-            "atMs": 13000,
+            "atMs": 64000,
             "enemyId": "slow_siege_t3",
             "count": 5,
-            "intervalMs": 440
+            "intervalMs": 2000
           }
         ]
       },
@@ -15318,97 +15466,97 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t3",
             "count": 22,
-            "intervalMs": 200
+            "intervalMs": 650
           },
           {
-            "atMs": 1500,
+            "atMs": 2000,
             "enemyId": "fast_sapper_t3",
             "count": 12,
-            "intervalMs": 320
+            "intervalMs": 1100
           },
           {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t3",
-            "count": 9,
-            "intervalMs": 470
-          },
-          {
-            "atMs": 2100,
-            "enemyId": "charger_t3",
-            "count": 11,
-            "intervalMs": 480
-          },
-          {
-            "atMs": 2300,
-            "enemyId": "lobber_t3",
-            "count": 7,
-            "intervalMs": 460
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t3",
-            "count": 6,
-            "intervalMs": 590
-          },
-          {
-            "atMs": 2500,
+            "atMs": 6000,
             "enemyId": "arrow_rain_archer_t3",
             "count": 8,
-            "intervalMs": 660
-          },
-          {
-            "atMs": 3400,
-            "enemyId": "bruiser_t3",
-            "count": 15,
-            "intervalMs": 450
-          },
-          {
-            "atMs": 4000,
-            "enemyId": "javelineer_t3",
-            "count": 12,
-            "intervalMs": 450
-          },
-          {
-            "atMs": 5000,
-            "enemyId": "reaver_t3",
-            "count": 7,
-            "intervalMs": 510
-          },
-          {
-            "atMs": 7500,
-            "enemyId": "grunt_t3",
-            "count": 19,
-            "intervalMs": 220
+            "intervalMs": 1600
           },
           {
             "atMs": 9000,
-            "enemyId": "bruiser_t3",
-            "count": 9,
-            "intervalMs": 500
-          },
-          {
-            "atMs": 10500,
             "enemyId": "charger_t3",
-            "count": 8,
-            "intervalMs": 450
-          },
-          {
-            "atMs": 11500,
-            "enemyId": "ward_t3",
-            "count": 5,
-            "intervalMs": 560
-          },
-          {
-            "atMs": 12000,
-            "enemyId": "skirmisher_t3",
-            "count": 16,
-            "intervalMs": 150
+            "count": 11,
+            "intervalMs": 1300
           },
           {
             "atMs": 13000,
+            "enemyId": "lobber_t3",
+            "count": 7,
+            "intervalMs": 1600
+          },
+          {
+            "atMs": 16000,
+            "enemyId": "slow_siege_t3",
+            "count": 9,
+            "intervalMs": 1600
+          },
+          {
+            "atMs": 20000,
+            "enemyId": "ward_t3",
+            "count": 6,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 24000,
+            "enemyId": "bruiser_t3",
+            "count": 15,
+            "intervalMs": 1200
+          },
+          {
+            "atMs": 30000,
+            "enemyId": "javelineer_t3",
+            "count": 12,
+            "intervalMs": 1300
+          },
+          {
+            "atMs": 34000,
+            "enemyId": "reaver_t3",
+            "count": 7,
+            "intervalMs": 1500
+          },
+          {
+            "atMs": 40000,
+            "enemyId": "grunt_t3",
+            "count": 19,
+            "intervalMs": 900
+          },
+          {
+            "atMs": 46000,
+            "enemyId": "bruiser_t3",
+            "count": 9,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 52000,
+            "enemyId": "charger_t3",
+            "count": 8,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 56000,
             "enemyId": "slow_siege_t3",
             "count": 8,
-            "intervalMs": 410
+            "intervalMs": 1200
+          },
+          {
+            "atMs": 61000,
+            "enemyId": "skirmisher_t3",
+            "count": 16,
+            "intervalMs": 1000
+          },
+          {
+            "atMs": 62000,
+            "enemyId": "ward_t3",
+            "count": 5,
+            "intervalMs": 1600
           }
         ]
       },
@@ -15419,103 +15567,103 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t3",
             "count": 27,
-            "intervalMs": 180
+            "intervalMs": 600
           },
           {
             "atMs": 1500,
             "enemyId": "fast_sapper_t3",
             "count": 14,
-            "intervalMs": 270
-          },
-          {
-            "atMs": 1900,
-            "enemyId": "slow_siege_t3",
-            "count": 10,
-            "intervalMs": 420
-          },
-          {
-            "atMs": 2100,
-            "enemyId": "charger_t3",
-            "count": 14,
-            "intervalMs": 430
-          },
-          {
-            "atMs": 2300,
-            "enemyId": "lobber_t3",
-            "count": 9,
-            "intervalMs": 440
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "ward_t3",
-            "count": 8,
-            "intervalMs": 550
-          },
-          {
-            "atMs": 2500,
-            "enemyId": "arrow_rain_archer_t3",
-            "count": 10,
-            "intervalMs": 620
-          },
-          {
-            "atMs": 3400,
-            "enemyId": "bruiser_t3",
-            "count": 18,
-            "intervalMs": 420
+            "intervalMs": 1000
           },
           {
             "atMs": 4000,
-            "enemyId": "javelineer_t3",
-            "count": 13,
-            "intervalMs": 420
-          },
-          {
-            "atMs": 5000,
-            "enemyId": "reaver_t3",
-            "count": 9,
-            "intervalMs": 500
-          },
-          {
-            "atMs": 7500,
-            "enemyId": "grunt_t3",
-            "count": 23,
-            "intervalMs": 190
-          },
-          {
-            "atMs": 9000,
-            "enemyId": "bruiser_t3",
+            "enemyId": "arrow_rain_archer_t3",
             "count": 10,
-            "intervalMs": 450
+            "intervalMs": 1400
           },
           {
-            "atMs": 10500,
+            "atMs": 8000,
             "enemyId": "charger_t3",
-            "count": 9,
-            "intervalMs": 400
-          },
-          {
-            "atMs": 11500,
-            "enemyId": "ward_t3",
-            "count": 5,
-            "intervalMs": 560
+            "count": 14,
+            "intervalMs": 1000
           },
           {
             "atMs": 12000,
-            "enemyId": "skirmisher_t3",
-            "count": 20,
-            "intervalMs": 130
-          },
-          {
-            "atMs": 13000,
-            "enemyId": "slow_siege_t3",
-            "count": 13,
-            "intervalMs": 340
+            "enemyId": "lobber_t3",
+            "count": 9,
+            "intervalMs": 1400
           },
           {
             "atMs": 15000,
+            "enemyId": "slow_siege_t3",
+            "count": 10,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 18000,
+            "enemyId": "ward_t3",
+            "count": 8,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 22000,
+            "enemyId": "bruiser_t3",
+            "count": 18,
+            "intervalMs": 1100
+          },
+          {
+            "atMs": 28000,
+            "enemyId": "javelineer_t3",
+            "count": 13,
+            "intervalMs": 1200
+          },
+          {
+            "atMs": 32000,
+            "enemyId": "reaver_t3",
+            "count": 9,
+            "intervalMs": 1300
+          },
+          {
+            "atMs": 40000,
+            "enemyId": "grunt_t3",
+            "count": 23,
+            "intervalMs": 800
+          },
+          {
+            "atMs": 46000,
+            "enemyId": "bruiser_t3",
+            "count": 10,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 52000,
+            "enemyId": "charger_t3",
+            "count": 9,
+            "intervalMs": 1400
+          },
+          {
+            "atMs": 56000,
+            "enemyId": "ward_t3",
+            "count": 5,
+            "intervalMs": 1800
+          },
+          {
+            "atMs": 58000,
+            "enemyId": "skirmisher_t3",
+            "count": 20,
+            "intervalMs": 700
+          },
+          {
+            "atMs": 62000,
+            "enemyId": "slow_siege_t3",
+            "count": 13,
+            "intervalMs": 1000
+          },
+          {
+            "atMs": 64000,
             "enemyId": "bruiser_t3",
             "count": 11,
-            "intervalMs": 550
+            "intervalMs": 1600
           }
         ]
       }
