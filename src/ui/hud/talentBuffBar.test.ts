@@ -7,6 +7,7 @@ import {
   buffStackText,
   buffStatusText,
   createTalentBuffBar,
+  prewarmTalentBuffIcons,
   sortedBuffEntries,
   stripEntries,
   talentBuffBarLayout,
@@ -352,6 +353,36 @@ describe("talentBuffBar", () => {
     expect(shown()).toBe(true);
     bar.update([]);
     expect(shown()).toBe(false);
+  });
+
+  it("prewarms rounded art one icon per postrender", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const emits: Record<string, Array<() => void>> = {};
+    const phaserScene = asScene({
+      ...scene,
+      events: {
+        on: (ev: string, fn: () => void) => {
+          (emits[ev] ??= []).push(fn);
+        },
+        off: (ev: string, fn: () => void) => {
+          const list = emits[ev];
+          if (!list) return;
+          const at = list.indexOf(fn);
+          if (at >= 0) list.splice(at, 1);
+        },
+      },
+    } as never);
+    const stop = prewarmTalentBuffIcons(phaserScene, [
+      { sheet: "talent", name: "armadillo" },
+      { sheet: "talent", name: "spears" },
+    ]);
+    expect(emits.postrender).toHaveLength(1);
+    const tick = () => emits.postrender![0]!();
+    tick();
+    tick();
+    tick();
+    expect(emits.postrender).toHaveLength(0);
+    stop();
   });
 
   it("bakes a rounded black tile behind the art, so no mask filter is needed", () => {

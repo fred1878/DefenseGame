@@ -87,7 +87,7 @@ describe("talent icons", () => {
       key: TALENT_ICON_SHEET.key,
       frame: "hourglass",
     });
-    expect(tex.add).toHaveBeenCalledTimes(TALENT_ICON_NAMES.length);
+    expect(tex.add).toHaveBeenCalledTimes(1);
     expect(tex.add).toHaveBeenCalledWith(
       "hourglass",
       0,
@@ -98,8 +98,8 @@ describe("talent icons", () => {
     );
     expect(tex.setFilter).toHaveBeenCalledWith(0);
 
-    // A second call reuses the frames; an unknown name keeps a real icon.
+    // A second call reuses the frame; an unknown name maps to the fallback cell.
     expect(talentIconFrame(scene, "nope")?.frame).toBe(TALENT_ICON_FALLBACK);
-    expect(tex.add).toHaveBeenCalledTimes(TALENT_ICON_NAMES.length);
+    expect(tex.add).toHaveBeenCalledTimes(2);
   });
 });

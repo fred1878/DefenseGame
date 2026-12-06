@@ -189,6 +189,17 @@ export function stripEntries(
 /** Cache key prefix for the rounded copies baked from the source art. */
 const ROUNDED_PREFIX = "buff_round_";
 
+/** Texture key (+ optional frame) the buff bar draws for one entry icon. */
+export function talentBuffIconArt(
+  scene: Phaser.Scene,
+  icon: TalentBuffIcon,
+): { key: string; frame?: string } | null {
+  if (icon.sheet === "spell") {
+    return scene.textures.exists(icon.key) ? { key: icon.key } : null;
+  }
+  return talentIconFrame(scene, icon.name);
+}
+
 /**
  * A rounded-corner copy of one icon frame, baked once into a canvas texture.
  * Clipping at draw time needs a mask filter per tile (and the defence UI
@@ -196,6 +207,37 @@ const ROUNDED_PREFIX = "buff_round_";
  * with no per-frame cost. Returns the source key (and its frame) when the art
  * or the canvas API is unavailable, e.g. under the test fakes.
  */
+export function bakeTalentBuffRoundedIcon(
+  scene: Phaser.Scene,
+  icon: TalentBuffIcon,
+): void {
+  const art = talentBuffIconArt(scene, icon);
+  if (!art) return;
+  roundedIconTexture(scene, art.key, art.frame);
+}
+
+/**
+ * Bake rounded buff tiles across frames so the first live buff does not hitch
+ * combat. Stops early if `stop` is called (same pattern as shader prewarm).
+ */
+export function prewarmTalentBuffIcons(
+  scene: Phaser.Scene,
+  icons: readonly TalentBuffIcon[],
+): () => void {
+  let next = 0;
+  const stop = () => scene.events.off("postrender", step);
+  function step(): void {
+    if (next >= icons.length) {
+      stop();
+      return;
+    }
+    bakeTalentBuffRoundedIcon(scene, icons[next]!);
+    next++;
+  }
+  if (icons.length > 0) scene.events.on("postrender", step);
+  return stop;
+}
+
 function roundedIconTexture(
   scene: Phaser.Scene,
   key: string,
@@ -410,14 +452,8 @@ export function createTalentBuffBar(
 
   const iconArt = (
     entry: TalentBuffEntry,
-  ): { key: string; frame?: string } | null => {
-    const icon = entry.icon;
-    if (!icon) return null;
-    if (icon.sheet === "spell") {
-      return scene.textures.exists(icon.key) ? { key: icon.key } : null;
-    }
-    return talentIconFrame(scene, icon.name);
-  };
+  ): { key: string; frame?: string } | null =>
+    entry.icon ? talentBuffIconArt(scene, entry.icon) : null;
 
   const setIcon = (cell: Cell, entry: TalentBuffEntry) => {
     const art = iconArt(entry);

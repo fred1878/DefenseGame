@@ -657,6 +657,30 @@ export function talentBuffViews(): TalentBuffView[] {
   ].filter((view): view is TalentBuffView => view !== null);
 }
 
+/** Icons the HUD may need this night — baked during load, not on first hit. */
+export function talentBuffWarmIcons(): TalentBuffIcon[] {
+  const icons: TalentBuffIcon[] = [];
+  if (abilities.armourStacks) {
+    icons.push({ sheet: "talent", name: "armadillo" });
+  }
+  if (abilities.gritStacks) {
+    icons.push({ sheet: "spell", key: "spell_icon_rend" });
+  }
+  if (abilities.holdTheLine) {
+    icons.push({ sheet: "talent", name: "spears" });
+  }
+  if (abilities.thunderousRebuke) {
+    icons.push({ sheet: "spell", key: "spell_icon_chain_lightning" });
+  }
+  if (abilities.rewind || abilities.refuseDeath || abilities.fateRoll) {
+    icons.push({ sheet: "talent", name: "templar-shield", tint: 0xf2c96b });
+  }
+  if (abilities.coin) {
+    icons.push({ sheet: "talent", name: "coinflip", tint: 0xe8c46a });
+  }
+  return icons;
+}
+
 /** A ramp's HUD title and icon, keyed by the stat it raises. */
 function rampBuffLook(stat: StatModifier["stat"]): {
   label: string;

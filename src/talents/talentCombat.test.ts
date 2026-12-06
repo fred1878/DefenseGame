@@ -32,6 +32,7 @@ import {
   holdTheLineRing,
   nineLivesState,
   talentBuffViews,
+  talentBuffWarmIcons,
   crushingBlowKnockbackMul,
   lifestealMultiplier,
   meleeHitMultiplier,
@@ -375,6 +376,27 @@ describe("adaptive armor", () => {
     noteTalentPlayerHitTaken();
     noteTalentPlayerHitTaken();
     expect(adaptiveArmourBonus()).toBe(27);
+  });
+});
+
+describe("talentBuffWarmIcons", () => {
+  it("lists only icons for talents learned this night", () => {
+    install({ armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 } });
+    expect(talentBuffWarmIcons()).toEqual([
+      { sheet: "talent", name: "armadillo" },
+    ]);
+    install({
+      armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 },
+      gritStacks: { perStack: 0.75, maxStacks: 4, holdMs: 6000 },
+      coin: { winChancePct: 50, payoutMs: 2000, penaltyMs: 2000 },
+    });
+    expect(talentBuffWarmIcons()).toEqual(
+      expect.arrayContaining([
+        { sheet: "talent", name: "armadillo" },
+        { sheet: "spell", key: "spell_icon_rend" },
+        { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
+      ]),
+    );
   });
 });
 
