@@ -1857,7 +1857,7 @@
           "name": "Loaded Dice",
           "icon": "dice-six-faces-six",
           "station": 1,
-          "maxRank": 1,
+          "maxRank": 2,
           "description": "The dice remember who holds them.",
           "perRank": {
             "modifiers": [
@@ -3060,6 +3060,10 @@
         {
           "abilities": [
             {
+              "kind": "meleeDamageVsBurning",
+              "pct": 10
+            },
+            {
               "kind": "spellDamageInMeleeRange",
               "pct": 25
             }
@@ -3067,6 +3071,14 @@
         },
         {
           "abilities": [
+            {
+              "kind": "meleeDamageVsBurning",
+              "pct": 10
+            },
+            {
+              "kind": "spellDamageInMeleeRange",
+              "pct": 25
+            },
             {
               "kind": "meleeElementalRider"
             },
@@ -3143,6 +3155,12 @@
         {
           "abilities": [
             {
+              "kind": "meleeHasteOnHit",
+              "attackSpeedPct": 3,
+              "moveSpeedPct": 6,
+              "ms": 1000
+            },
+            {
               "kind": "meleeDamageVsControl",
               "pct": 10
             }
@@ -3150,6 +3168,16 @@
         },
         {
           "abilities": [
+            {
+              "kind": "meleeHasteOnHit",
+              "attackSpeedPct": 3,
+              "moveSpeedPct": 6,
+              "ms": 1000
+            },
+            {
+              "kind": "meleeDamageVsControl",
+              "pct": 10
+            },
             {
               "kind": "meleeCooldownRefund",
               "ms": 300
@@ -3178,6 +3206,10 @@
         {
           "abilities": [
             {
+              "kind": "meleeCritChance",
+              "pct": 4
+            },
+            {
               "kind": "critDamageOnMeleeKill",
               "pctPerStack": 15,
               "maxStacks": 2,
@@ -3187,6 +3219,16 @@
         },
         {
           "abilities": [
+            {
+              "kind": "meleeCritChance",
+              "pct": 4
+            },
+            {
+              "kind": "critDamageOnMeleeKill",
+              "pctPerStack": 15,
+              "maxStacks": 2,
+              "ms": 6000
+            },
             {
               "kind": "meleeCritBleed",
               "pct": 50,

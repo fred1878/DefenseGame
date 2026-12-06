@@ -30,7 +30,7 @@ export type TalentWeaponHitHost = {
 
 /** What the once-per-swing talent step needs. */
 export type TalentMeleeSwingHost = {
-  /** Takes `ms` off every cooling spell (Second Cut), when all are cooling. */
+  /** Takes `ms` off every cooling spell (Second Cut). */
   reduceSpellCooldowns: (ms: number) => void;
 };
 
