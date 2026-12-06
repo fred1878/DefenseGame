@@ -11,6 +11,7 @@ import {
   sortedBuffEntries,
   stripEntries,
   talentBuffBarLayout,
+  talentBuffIconArt,
   type TalentBuffEntry,
 } from "./talentBuffBar";
 
@@ -353,6 +354,16 @@ describe("talentBuffBar", () => {
     expect(shown()).toBe(true);
     bar.update([]);
     expect(shown()).toBe(false);
+  });
+
+  it("resolves spell art only when the texture exists", () => {
+    const scene = asScene(fakeScene({ textures: ["spell_icon_rend"] }));
+    expect(
+      talentBuffIconArt(scene, { sheet: "spell", key: "spell_icon_rend" }),
+    ).toEqual({ key: "spell_icon_rend" });
+    expect(
+      talentBuffIconArt(scene, { sheet: "spell", key: "spell_icon_missing" }),
+    ).toBeNull();
   });
 
   it("prewarms rounded art one icon per postrender", () => {

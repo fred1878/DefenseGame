@@ -388,15 +388,31 @@ describe("talentBuffWarmIcons", () => {
     install({
       armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 },
       gritStacks: { perStack: 0.75, maxStacks: 4, holdMs: 6000 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 3 },
+      thunderousRebuke: {
+        hits: 4,
+        weaponDamagePct: 40,
+        maxHpPct: 5,
+        knockbackWu: 1,
+        radiusWu: 3,
+      },
+      rewind: { windowMs: 3000, wardMs: 1000 },
       coin: { winChancePct: 50, payoutMs: 2000, penaltyMs: 2000 },
     });
-    expect(talentBuffWarmIcons()).toEqual(
-      expect.arrayContaining([
-        { sheet: "talent", name: "armadillo" },
-        { sheet: "spell", key: "spell_icon_rend" },
-        { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
-      ]),
-    );
+    expect(talentBuffWarmIcons()).toEqual([
+      { sheet: "talent", name: "armadillo" },
+      { sheet: "spell", key: "spell_icon_rend" },
+      { sheet: "talent", name: "spears" },
+      { sheet: "spell", key: "spell_icon_chain_lightning" },
+      { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
+      { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
+    ]);
+    install({ refuseDeath: { hpFloor: 1, wardMs: 1000 } });
+    expect(talentBuffWarmIcons()).toContainEqual({
+      sheet: "talent",
+      name: "templar-shield",
+      tint: 0xf2c96b,
+    });
   });
 });
 
