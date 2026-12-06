@@ -123,6 +123,7 @@ export function tickDefensePlayer(
     }
     run.castBar.setVisible(false);
     run.player.sprite.setVelocity(0, 0);
+    run.player.syncAnimation();
     return { px, py };
   }
   const dir = run.stick.getDirection();
