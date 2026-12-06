@@ -100,9 +100,10 @@ concurrency:
 
 env:
   # The result steps commit and, on a protected branch, open a pull request. A
-  # pull request opened with `GITHUB_TOKEN` starts its checks only after an
-  # approval; `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull requests write)
-  # starts them like any other pull request.
+  # pull request opened with `GITHUB_TOKEN` starts no checks at all (GitHub does
+  # not run workflows for events that token created; close and reopen the pull
+  # request to start them), so `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull
+  # requests write) starts them like any other pull request.
   GITHUB_TOKEN: ${{ github.token }}
   RESULT_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN }}
 
