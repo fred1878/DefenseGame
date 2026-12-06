@@ -21,7 +21,7 @@ export const DG_THEME = {
   statePositive: "#4ADE80",
   stateNegative: "#F87171",
   rarityCommon: "#D4D4D8",
-  rarityMagic: "#60A5FA",
+  rarityMagic: "#93C5FD",
   rarityRare: "#FACC15",
   rarityEpic: "#C084FC",
   rarityLegendary: "#FB923C",

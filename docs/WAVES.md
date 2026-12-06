@@ -2,30 +2,30 @@
 
 Night keys match `save.night` when defense starts. Winning a night increments `save.night`.
 
-Counts below are per-night totals (grunt groups summed). Nights **1–2** are a gentler intro (**grunts** and **skirmishers** only). From night **3** onward, the prior campaign ramp applies: skirmishers, sentry cover, and escalating **slow_siege**, **fast_sapper**, **charger**, **lobber**, and **ward** alongside the core grunt/bruiser/archer/javelineer mix through night **12**. Nights **5–12** field the **tier-2** bodies of each line (`grunt_t2`, `skirmisher_t2`, …); nights **13–20** are the late campaign: bigger versions of the night-12 mix plus reavers and skirmishers, tier-2 / tier-3 bodies chosen by composition (the heavies tier up first). No campaign night carries `hpMul` / `damageMul`: the ramp is authored into the tier rows, and each night's priced challenge (see [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md)) was held at its old value when the tiers replaced the multipliers — measured in real fights since, it did not hold difficulty (below). Recorded real-fight win rates for nights 13–20 are in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
+Totals below are per night and sum every group the night fields; HP is each group's `enemies.json` HP times its count, with any group `hpMul` folded in. Nights **1–2** are a gentler intro (**grunts** and **skirmishers** only). From night **3** onward, the prior campaign ramp applies: skirmishers, sentry cover, and escalating **slow_siege**, **fast_sapper**, **charger**, **lobber**, and **ward** alongside the core grunt/bruiser/archer/javelineer mix through night **12**. Nights **5–12** field the **tier-2** bodies of each line (`grunt_t2`, `skirmisher_t2`, …); nights **13–20** are the late campaign: bigger versions of the night-12 mix plus reavers and skirmishers, tier-2 / tier-3 bodies chosen by composition (the heavies tier up first). No campaign night scales bodies with `hpMul` / `damageMul` (the night-12 reaver group carries a no-op ×1): the ramp is authored into the tier rows, and each night's priced challenge (see [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md)) was held at its old value when the tiers replaced the multipliers — measured in real fights since, it did not hold difficulty (below). Recorded real-fight win rates for nights 13–20 are in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
 | Night | rewardGold | Summary |
 |------:|-----------:|---------|
-| 1 | 70 | Intro: 4× grunt |
-| 2 | 100 | 4× grunt, 3× skirmisher |
-| 3 | 140 | 5× grunt, 6× skirmisher; ward; sentry + arrow-rain archers |
-| 4 | 170 | 6× grunt, 8× skirmisher; bruiser, siege, sentry, archer |
-| 5 | 200 | 27 bodies (22 tier-2): 9× grunt (5 tier-1, 4 tier-2), 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
-| 6 | 220 | 25 bodies (24 tier-2): 10× grunt, 2 bruisers (+1 tier-1 bruiser); sapper×4, siege, charger, lobber×3; archer×3 |
-| 7 | 240 | 23 tier-2 bodies: 10× grunt, 2 bruisers; sapper×2, siege×2, charger, lobber, ward; archer×2, javelineer×2 |
-| 8 | 240 | 28 tier-2 bodies: 11× grunt, 2 bruisers; sapper×2, siege×2; lobber×2, ward×2; archer×2, javelineer×5 |
-| 9 | 300 | 31 tier-2 bodies: 13× grunt, 3 bruisers; sapper×3, siege×2, charger×2, lobber×2, ward |
-| 10 | 320 | 38 tier-2 bodies: 18× grunt, 3 bruisers; full specialist ramp + grunt reinforcement |
-| 11 | 340 | 42 tier-2 bodies: 16× grunt, 4 bruisers; specialist counts peak before milestone |
-| 12 | 370 | Milestone: 43 tier-2 bodies: 14× grunt, 5 bruisers, 4 archers, 5 javelineers; 3 siege, 3 charger, 3 lobber, 2 ward, 4 sapper |
-| 13 | 400 | 63 enemies, 7,266 HP: night-12 mix + 6 skirmishers, reaver; HP ×1.42, damage ×1.69; 1 elite bruiser |
-| 14 | 500 | 69 enemies, 9,598 HP; HP ×1.69, damage ×1.96; 1 elite bruiser |
-| 15 | 600 | 74 enemies, 12,613 HP; HP ×1.87, damage ×2.25; elite bruisers ×2, elite charger |
-| 16 | 700 | 83 enemies, 16,063 HP; HP ×2.16, damage ×2.56; elite bruisers ×2, elite charger |
-| 17 | 800 | 85 enemies, 19,467 HP; HP ×2.47, damage ×2.98; elite bruisers ×2, chargers ×2, ward |
-| 18 | 1000 | 97 enemies, 26,699 HP; HP ×2.79, damage ×3.33; elite bruisers ×3, chargers ×2, ward, siege ×2 |
-| 19 | 1500 | 100 enemies, 33,091 HP; HP ×3.27, damage ×3.8; elite bruisers ×3, chargers ×3, wards ×2, siege ×3 |
-| 20 | 2000 | Finale: 113 enemies, 50,618 HP; HP ×3.78, damage ×4.2; 6 elite bruisers (3 at ×9.8 HP), chargers ×3, wards ×2, siege ×4 |
+| 1 | 70 | Intro, 4 bodies, 220 HP: 4× grunt |
+| 2 | 100 | 7 bodies, 322 HP: 4× grunt, 3× skirmisher |
+| 3 | 140 | 17 bodies, 795 HP: 5× grunt, 6× skirmisher; ward×2; sentry×2, arrow-rain archer×2 |
+| 4 | 170 | 19 bodies, 1,081 HP: 6× grunt, 8× skirmisher; bruiser, siege; sentry×2, archer |
+| 5 | 200 | 27 bodies (19 tier-2), 1,529 HP: 9× grunt (5 tier-1, 4 tier-2), 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
+| 6 | 220 | 25 bodies (22 tier-2), 2,428 HP: 10× grunt, 3× bruiser (2 tier-2); sapper×4, siege, charger, lobber×3; archer×3 |
+| 7 | 240 | 30 bodies (18 tier-2), 2,542 HP: 17× grunt (10 tier-2), 2× bruiser; sapper×2, siege×2, charger, lobber, ward; archer×2, javelineer×2 |
+| 8 | 240 | 32 bodies (27 tier-2), 2,407 HP: 15× grunt, bruiser; sapper×2, siege×2; lobber×3, ward×2; archer×2, javelineer×5 |
+| 9 | 300 | 38 bodies (30 tier-2), 3,727 HP: 15× grunt (9 tier-2), 4× bruiser; sapper×3, siege×2, charger×2, lobber×2, ward×2; archer×4, javelineer×4 |
+| 10 | 320 | 49 bodies (35 tier-2), 5,489 HP: 17× grunt (9 tier-2), 7× bruiser (4 tier-2); sapper×3, siege×3, charger×2; lobber×6, ward×6; sentry×3, javelineer×2 |
+| 11 | 340 | 63 bodies (56 tier-2), 6,160 HP: 34× grunt (27 tier-2), 5× bruiser; sapper×4, siege×3, charger×3, lobber×3, ward×4; archer×3, javelineer×4 |
+| 12 | 370 | Milestone: 82 bodies (61 tier-2), 5,239 HP: 41× grunt (22 tier-2), 9× archer, 8× sapper, 8× lobber, 5× javelineer; 3 siege, 3 charger, 3 ward; reaver×2 |
+| 13 | 400 | 77 bodies, 8,475 HP: 68 tier-2 and 9 tier-3 bodies (7 skirmishers, 2 bruisers); last spawn 52 s |
+| 14 | 500 | 83 bodies, 9,284 HP: 73 tier-2 and 10 tier-3 bodies (8 skirmishers, 2 bruisers); last spawn 56 s |
+| 15 | 600 | 98 bodies, 11,713 HP: 84 tier-2 and 14 tier-3 bodies (8 skirmishers, 4 bruisers, 2 chargers); last spawn 60 s |
+| 16 | 700 | 110 bodies, 14,471 HP: 65 tier-2 and 45 tier-3 bodies; last spawn 64 s |
+| 17 | 800 | 114 bodies, 17,353 HP: all 114 tier-3; last spawn 68 s |
+| 18 | 1000 | 147 bodies, 23,559 HP: all 147 tier-3; last spawn 72 s |
+| 19 | 1500 | 174 bodies, 28,098 HP: all 174 tier-3; last spawn 76 s |
+| 20 | 2000 | Finale: 223 bodies, 39,698 HP, all tier-3; last spawn 80 s |
 
 **Spawn timing, nights 13–20.** The groups and counts stay as authored. Each group's `atMs` and `intervalMs` are spread so the mix changes across the night instead of arriving as one pile: fodder opens, sappers and ranged cut through, then chargers, siege and wards, then bruisers and javelineers, then a second push and a closer that is different each night (skirmishers, a siege coda, or the night-20 bruiser pack). The last enemy spawns at 52 / 56 / 60 / 64 / 68 / 72 / 76 / 80 seconds. Nights 1–12 are untouched.
 

@@ -66,10 +66,10 @@ describe("createDetailBox rarity ink", () => {
     const detail = createDetailBox(kit, 500, 900, null, 500, SHOP_SKINS.trader);
     const d = emptyDetail();
     d.name = "Cinder Blade";
-    d.nameColor = "#60a5fa";
-    d.tile = { icon: "sword", color: "#60a5fa", badge: "2" };
+    d.nameColor = "#93c5fd";
+    d.tile = { icon: "sword", color: "#93c5fd", badge: "2" };
     d.against = "Rusty Sword";
-    d.againstColor = "#60a5fa";
+    d.againstColor = "#93c5fd";
     d.compareTitle = "COMPARED WITH EQUIPPED";
     d.rows = [
       { label: "Damage", from: "1", to: "2", delta: "▲1", better: true },
@@ -77,7 +77,7 @@ describe("createDetailBox rarity ink", () => {
     detail.show(d, "");
     const jewel = scene
       .made("image")
-      .find((img) => img.last("setTint")?.[0] === 0x1e40af);
+      .find((img) => img.last("setTint")?.[0] === 0x3b82f6);
     expect(jewel).toBeDefined();
   });
 });
