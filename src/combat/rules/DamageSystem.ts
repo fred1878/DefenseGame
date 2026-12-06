@@ -23,6 +23,8 @@ import {
   talentRefuseLethal,
   talentWeaponFlatDamage,
   talentFrostShadowRiderPct,
+  talentMeleeElementalRiderPct,
+  talentSpellPhysicalRiderPct,
 } from "./talentHooks";
 import { applyLifeStealFromHit } from "./lifeSteal";
 import { applySpellVampFromHit } from "./spellVamp";
@@ -294,7 +296,7 @@ const NO_CRIT: CritRoll = { crit: false, double: false, chancePct: 0 };
 function rollCrit(target: Damageable, hit: DamageHit): CritRoll {
   if (target.team !== "enemy" || !hitCansCrit(hit)) return NO_CRIT;
   const chancePct =
-    playerTuning().critChancePct + talentCritChanceBonusPct(target.id);
+    playerTuning().critChancePct + talentCritChanceBonusPct(target.id, hit);
   if (chancePct <= 0) return NO_CRIT;
   const rollAtChance = () => gameplayRandom() * 100 < chancePct;
   const doubleRoll = talentDoubleCritBonusPct() > 0;
@@ -385,9 +387,13 @@ function guardPlayerHit(
  * The coin's tails cut never turns a hit that would land into nothing: a hit
  * the cut would zero deals 1 instead.
  */
-function talentScaledDamage(target: Damageable, dealt: number): number {
+function talentScaledDamage(
+  target: Damageable,
+  hit: DamageHit,
+  dealt: number,
+): number {
   if (target.team !== "enemy") return dealt;
-  const scaled = dealt * talentDamageDealtMult(target.id);
+  const scaled = dealt * talentDamageDealtMult(target.id, hit);
   return dealt > 0 && scaled < 1 ? 1 : scaled;
 }
 
@@ -451,6 +457,65 @@ function resolvePlayerHit(
   return { damage: dealt, stopped: false };
 }
 
+/** Elements Fury of Flames' melee rider picks between. */
+const MELEE_RIDER_ELEMENTS: readonly DamageType[] = [
+  "fire",
+  "lightning",
+  "shadow",
+];
+
+/**
+ * Repeat a share of a landed hit as a talent hit in `element`. A rider is a
+ * talent hit, so it never feeds a rider of its own.
+ */
+function applyTalentRider(
+  target: Damageable,
+  hit: DamageHit,
+  dealt: number,
+  element: DamageType,
+  pct: number,
+): void {
+  if (pct <= 0 || dealt <= 0 || !target.alive) return;
+  applyDamage(
+    target,
+    playerTalentHit((dealt * pct) / 100, element, hit.delivery, {
+      sourceId: hit.sourceId,
+    }),
+  );
+}
+
+/**
+ * Fury of Flames' two riders: a melee hit carries extra damage in a random
+ * element worth the build's spell power, and a spell landing inside melee
+ * reach also deals slashing damage worth its physical damage bonus.
+ */
+function applyTalentRiders(
+  target: Damageable,
+  hit: DamageHit,
+  dealt: number,
+): void {
+  if (hit.origin !== "player" || target.team !== "enemy") return;
+  if (hit.cause === "weapon" && hit.delivery === "melee") {
+    // Read the share before rolling: no rider means no random draw.
+    const pct = talentMeleeElementalRiderPct();
+    if (pct <= 0) return;
+    const element =
+      MELEE_RIDER_ELEMENTS[
+        Math.floor(gameplayRandom() * MELEE_RIDER_ELEMENTS.length)
+      ] ?? "fire";
+    applyTalentRider(target, hit, dealt, element, pct);
+    return;
+  }
+  if (hit.cause !== "spell") return;
+  applyTalentRider(
+    target,
+    hit,
+    dealt,
+    "slashing",
+    talentSpellPhysicalRiderPct(target.id),
+  );
+}
+
 /**
  * Post-hit bookkeeping for an enemy: the wraith's held target, sustain routed
  * by the hit's derived class, and Necrotic Bloom's shadow rider (which is
@@ -478,16 +543,10 @@ function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
   // A split hit is one step deep: it pays its class's sustain but never feeds
   // an on-type rider, so a frost gain cannot chain a shadow rider.
   if (hit.gain === true) return;
-  if (hit.cause !== "spell" || hit.type !== "frost" || !target.alive) return;
-  const riderPct = talentFrostShadowRiderPct();
-  if (riderPct > 0) {
-    applyDamage(
-      target,
-      playerTalentHit((dealt * riderPct) / 100, "shadow", hit.delivery, {
-        sourceId: hit.sourceId,
-      }),
-    );
+  if (hit.cause === "spell" && hit.type === "frost" && target.alive) {
+    applyTalentRider(target, hit, dealt, "shadow", talentFrostShadowRiderPct());
   }
+  applyTalentRiders(target, hit, dealt);
 }
 
 /**
@@ -589,7 +648,7 @@ function playerHitAmount(
     // Sharp Edge: flat weapon damage bought by the player's crit chance.
     dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
   }
-  if (!fromAlly && !fromSplit) dealt = talentScaledDamage(target, dealt);
+  if (!fromAlly && !fromSplit) dealt = talentScaledDamage(target, hit, dealt);
   if (!fromSplit) dealt = meleeDamageScaled(target, hit, dealt);
   return mitigateAllyHit(target, dealt);
 }
@@ -615,7 +674,14 @@ function applyCrit(
   let scaled = dealt * (1 + critDamagePct / 100);
   // Oddsmaker: a double crit adds a share of the crit's own damage.
   if (roll.double) scaled *= 1 + talentDoubleCritBonusPct() / 100;
-  noteTalentCrit(target.id, hit.cause, roll.chancePct, critDamagePct);
+  noteTalentCrit(
+    target.id,
+    hit.cause,
+    roll.chancePct,
+    critDamagePct,
+    scaled,
+    hit.delivery,
+  );
   return scaled;
 }
 

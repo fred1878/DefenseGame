@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyDamage,
   enemyHit,
+  playerWeaponHit,
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
@@ -12,6 +13,7 @@ import {
   talentPlayerWarding,
   talentRefuseLethal,
   talentAoeRadiusMult,
+  talentCritDamageBonusPct,
   talentDamageDealtMult,
   talentFlatReductionBonus,
   talentIncomingDamageMult,
@@ -414,6 +416,20 @@ describe("talentBuffWarmIcons", () => {
       tint: 0xf2c96b,
     });
   });
+
+  it("warms the Second Cut and Gambler's Edge icons", () => {
+    install({
+      meleeHaste: { attackSpeedPct: 3, moveSpeedPct: 6, ms: 1000 },
+      critDamageOnMeleeKill: { pctPerStack: 15, maxStacks: 2, ms: 6000 },
+    });
+    expect(talentBuffWarmIcons()).toEqual([
+      { sheet: "talent", name: "windy-stripes" },
+      { sheet: "talent", name: "bloody-sword" },
+    ]);
+    // Without the node the kill stacks are cleared, not kept for a later night.
+    install({});
+    expect(talentCritDamageBonusPct()).toBe(0);
+  });
 });
 
 describe("winds and regeneration", () => {
@@ -625,6 +641,9 @@ function installSceneHooks(
     controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
     spawnKeg: () => undefined,
     applyBurn: () => undefined,
+    applyBleed: () => undefined,
+    isBurning: () => false,
+    inMeleeRange: () => false,
     reflectHit: patch.reflectHit ?? (() => undefined),
     stunLine: patch.stunLine ?? (() => undefined),
     coinFlip: patch.coinFlip ?? (() => undefined),
@@ -754,6 +773,38 @@ describe("hud state", () => {
     ]);
     noteTalentMovement(2000, false);
     expect(talentBuffViews()).toEqual([]);
+  });
+
+  it("shows Second Cut's haste and Gambler's Edge's kill stacks", () => {
+    install({
+      meleeHaste: { attackSpeedPct: 3, moveSpeedPct: 6, ms: 1000 },
+      critDamageOnMeleeKill: { pctPerStack: 15, maxStacks: 2, ms: 6000 },
+    });
+    noteTalentMovement(1000, false);
+    noteMeleeHit(1000);
+    noteTalentKill(1000, playerWeaponHit(10, "slashing", "melee"));
+    const byId = new Map(talentBuffViews().map((view) => [view.id, view]));
+    expect(byId.get("meleeHaste")).toMatchObject({
+      label: "Second Cut",
+      remainingMs: 1000,
+      durationMs: 1000,
+    });
+    expect(byId.get("critDamageOnMeleeKill")).toMatchObject({
+      label: "Gambler's Edge",
+      stacks: 1,
+      stacksMax: 2,
+      remainingMs: 6000,
+      durationMs: 6000,
+    });
+    // Each window drops out on its own clock instead of showing zero seconds.
+    noteTalentMovement(2000, false);
+    expect(talentBuffViews().map((view) => view.id)).not.toContain(
+      "meleeHaste",
+    );
+    noteTalentMovement(7001, false);
+    expect(talentBuffViews().map((view) => view.id)).not.toContain(
+      "critDamageOnMeleeKill",
+    );
   });
 
   it("reports a gear ramp's stacks and decay clock", () => {

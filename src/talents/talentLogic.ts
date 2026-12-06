@@ -409,6 +409,34 @@ export type TalentAbilities = {
   powderKeg: { damage: number; fuseMs: number; radiusWu: number } | null;
   damageVsControlPct: number;
   critVsControlPct: number;
+  /** Extra crit chance on melee weapon hits (Gambler's Edge). */
+  meleeCritChancePct: number;
+  /** Crit damage banked by melee kills, decaying (Gambler's Edge). */
+  critDamageOnMeleeKill: {
+    pctPerStack: number;
+    maxStacks: number;
+    ms: number;
+  } | null;
+  /** A melee crit's bleed share and window (Gambler's Edge). */
+  meleeCritBleed: { pct: number; ms: number } | null;
+  /** Attack and move speed after a melee hit (Second Cut). */
+  meleeHaste: {
+    attackSpeedPct: number;
+    moveSpeedPct: number;
+    ms: number;
+  } | null;
+  /** Extra melee damage against controlled enemies (Second Cut). */
+  meleeDamageVsControlPct: number;
+  /** Melee hits shorten cooling spells by this much (Second Cut). */
+  meleeCooldownRefund: { ms: number } | null;
+  /** Extra melee damage against fire-DoT enemies (Fury of Flames). */
+  meleeDamageVsBurningPct: number;
+  /** Extra spell damage against enemies in melee reach (Fury of Flames). */
+  spellDamageInMeleeRangePct: number;
+  /** Melee hits carry a random elemental rider worth the spell power bonus. */
+  meleeElementalRider: boolean;
+  /** Spells on a close target also deal slashing damage (Fury of Flames). */
+  spellPhysicalRider: { rangeWu: number } | null;
   empoweredBomb: { cooldownMs: number; multiplier: number } | null;
   rewind: { windowMs: number; wardMs: number } | null;
   refuseDeath: { hpFloor: number; wardMs: number } | null;
@@ -572,6 +600,16 @@ export function emptyAbilities(): TalentAbilities {
     powderKeg: null,
     damageVsControlPct: 0,
     critVsControlPct: 0,
+    meleeCritChancePct: 0,
+    critDamageOnMeleeKill: null,
+    meleeCritBleed: null,
+    meleeHaste: null,
+    meleeDamageVsControlPct: 0,
+    meleeCooldownRefund: null,
+    meleeDamageVsBurningPct: 0,
+    spellDamageInMeleeRangePct: 0,
+    meleeElementalRider: false,
+    spellPhysicalRider: null,
     empoweredBomb: null,
     rewind: null,
     refuseDeath: null,
@@ -818,6 +856,44 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "critVsControlPct":
       out.critVsControlPct = a.pct;
+      return true;
+    case "meleeCritChance":
+      out.meleeCritChancePct += a.pct;
+      return true;
+    case "critDamageOnMeleeKill":
+      out.critDamageOnMeleeKill = {
+        pctPerStack: a.pctPerStack,
+        maxStacks: a.maxStacks,
+        ms: a.ms,
+      };
+      return true;
+    case "meleeCritBleed":
+      out.meleeCritBleed = { pct: a.pct, ms: a.ms };
+      return true;
+    case "meleeHasteOnHit":
+      out.meleeHaste = {
+        attackSpeedPct: a.attackSpeedPct,
+        moveSpeedPct: a.moveSpeedPct,
+        ms: a.ms,
+      };
+      return true;
+    case "meleeDamageVsControl":
+      out.meleeDamageVsControlPct += a.pct;
+      return true;
+    case "meleeCooldownRefund":
+      out.meleeCooldownRefund = { ms: a.ms };
+      return true;
+    case "meleeDamageVsBurning":
+      out.meleeDamageVsBurningPct += a.pct;
+      return true;
+    case "spellDamageInMeleeRange":
+      out.spellDamageInMeleeRangePct += a.pct;
+      return true;
+    case "meleeElementalRider":
+      out.meleeElementalRider = true;
+      return true;
+    case "spellPhysicalRider":
+      out.spellPhysicalRider = { rangeWu: a.rangeWu };
       return true;
     case "empoweredBomb":
       out.empoweredBomb = {
