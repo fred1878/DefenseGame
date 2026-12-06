@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { useTuning } from "../../test/tuningFixture";
 import {
   resolveAutoCastGroundAim,
   resolveManualDefaultGroundAim,
 } from "./spellGroundAim";
+
+/** Distinctive pinned fraction so the tests catch a hard-coded facing range. */
+const FACING_RANGE_FRAC = 0.37;
+useTuning("spellInput", { groundAimFacingRangeFrac: FACING_RANGE_FRAC });
 
 const enemies = [
   { id: "near", x: 80, y: 0, radius: 10, alive: true },
@@ -121,7 +126,7 @@ describe("resolveAutoCastGroundAim", () => {
       80,
       groundMax,
     );
-    expect(aim.x).toBeCloseTo(groundMax * 0.55);
+    expect(aim.x).toBeCloseTo(groundMax * FACING_RANGE_FRAC);
     expect(aim.y).toBeCloseTo(0);
   });
 
@@ -167,6 +172,6 @@ describe("resolveManualDefaultGroundAim", () => {
       groundMax,
     );
     expect(aim.x).toBeCloseTo(0);
-    expect(aim.y).toBeCloseTo(groundMax * 0.55);
+    expect(aim.y).toBeCloseTo(groundMax * FACING_RANGE_FRAC);
   });
 });
