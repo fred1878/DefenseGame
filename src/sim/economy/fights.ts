@@ -1146,6 +1146,21 @@ export function sweepKnob(
   return out;
 }
 
+/**
+ * How far a sweep's predictions moved, in win-chance units, from its least to
+ * its most favourable value. A knob can leave log loss flat and still be
+ * alive: a small nudge to an already-calibrated prediction costs almost
+ * nothing, so the spread is the honest read on the knob's strength. Zero (or a
+ * fraction of a point) means the knob barely reaches the win chance — which is
+ * what every defence-side knob does at `defenceWeight: 0`, where the defence
+ * ratio enters the power ratio as `defenceRatio ** 0`.
+ */
+export function sweepPredictionSpread(rows: readonly KnobSweepRow[]): number {
+  if (!rows.length) return 0;
+  const chances = rows.map((r) => r.predicted);
+  return Math.max(...chances) - Math.min(...chances);
+}
+
 /** Win chance the model gives one fight sample. */
 export function sampleWinChance(sample: FitSample, model: PowerModel): number {
   return nightPressure(

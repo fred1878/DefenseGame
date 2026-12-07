@@ -1235,6 +1235,27 @@ ranged line is cheaper to answer than the melee it replaces. The default is
 zero. It sits in the interior of its grid, so a fitted 0 means "the sample
 cannot see it" rather than "the search started at the floor".
 
+The `rangedThreat` isolation sweep
+([sim-baselines/sweeps/rangedThreat-15-20.md](./sim-baselines/sweeps/rangedThreat-15-20.md))
+reads identically at 1, 1.5, 2 and 2.5, and that is a property of the model it
+was pinned at, not of the sample. The nights it played do carry a ranged mix —
+`rangedDamageShare` is 0.135 / 0.147 / 0.148 on nights 20 / 19 / 18 and 0.11–0.25
+across 8–20 — and the knob is read: 19% more threat (1 → 2.5 on night 18) moves
+that night's `threatDamage`. But `threatDamage` reaches the win chance through
+the defence ratio (`incoming`, `refuseHp`, the survivor heals) and, on a build
+carrying Stolen Frame, the reflected DPS added to the offence side. The sweep
+pinned `DEFAULT_POWER_MODEL`, whose `defenceWeight` is 0, so the defence ratio
+entered as `defenceRatio ** 0` and the whole defence channel was multiplied
+away: predictions across all 180 fights moved 0.7 points end to end and log loss
+by 0.00004 — identical at three decimals. Log loss cannot see a shift that small
+on a sample whose prediction is already level with its real rate (76.6% vs
+76.7%), so a flat curve is "this model cannot identify the knob", not "the knob
+does nothing". Sweep a defence-side knob (`rangedThreat`, `threatScale`,
+`crowdControl`, `exposure`, the survivor terms) on a model with
+`defenceWeight` > 0, and read the prediction spread: `sweep` now names the model
+it pinned and prints a **Flat curve** note when no value moves the prediction by a
+full win point.
+
 `sim:fights report` (and so the refit Markdown) now prints a **residual**
 column next to predicted and real, per night, per strategy and per cell, plus
 the overall bias and the mean absolute residual: the sign of the miss is what
