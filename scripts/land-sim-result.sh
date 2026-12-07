@@ -69,6 +69,17 @@ is_code_branch() {
 # loser re-reads it, merges it and retries.
 land_on_result_branch() {
   local attempt
+  # `actions/checkout` clones one commit by default. A shallow clone cannot see
+  # that the result branch and `main` share history, so the merge below looks
+  # like an unrelated history and refuses. Deepen the clone once.
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+    # Name every branch: `--unshallow origin` alone asks for the remote HEAD,
+    # which a bare mirror without one (or a deleted default) does not have.
+    if ! git fetch --quiet --unshallow origin "+refs/heads/*:refs/remotes/origin/*"; then
+      echo "::error title=Sim result not landed::the shallow checkout could not be deepened to merge ${result_branch}"
+      exit 1
+    fi
+  fi
   for attempt in 1 2 3; do
     if git fetch --quiet origin "${target}" 2>/dev/null; then
       if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
