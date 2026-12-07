@@ -44,11 +44,12 @@ function mirrorRoadTile(
   hash: number,
   edge: RoadEdge,
 ): void {
-  if (edge === "right") {
-    tile.setFlipX(true);
+  if (edge !== "none") {
+    if (edge === "right") tile.setFlipX(true);
+    // Flip the shoulder's ragged fringe too, so its shape does not repeat.
+    if (hash & 32) tile.setFlipY(true);
     return;
   }
-  if (edge !== "none") return;
   if (hash & 16) tile.setFlipX(true);
   if (hash & 32) tile.setFlipY(true);
 }

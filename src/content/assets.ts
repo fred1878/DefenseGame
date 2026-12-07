@@ -89,8 +89,8 @@ export const GROUND_NIGHT_ROAD_TEXTURES = [
 ] as const;
 
 /**
- * Night-road shoulder: grass and dirt in one ragged edge tile. The right side
- * draws it mirrored, so the lane's edges are not ruled straight.
+ * Night-road shoulder: dirt fading through a dithered grass fringe. The right
+ * side draws it mirrored, so the lane's edges are not ruled straight.
  */
 export const GROUND_NIGHT_ROAD_EDGE_TEXTURE = "ground_night_road_edge";
 
