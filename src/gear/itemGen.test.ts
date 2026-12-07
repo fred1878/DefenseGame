@@ -89,6 +89,22 @@ describe("itemGen", () => {
     expect(agedOut.rarity).toBe("legendary");
   });
 
+  it("leaves claimed uniques out of the pool and keeps the rarity", () => {
+    // Legendary is 100% unique here and Flamebrand is its only unique, so a
+    // save that already owns one still rolls a legendary — just a plain one.
+    const item = rollItem(catalog, createRng(11), {
+      itemLevel: 6,
+      rarity: "legendary",
+      claimedUniques: new Set(["flamebrand"]),
+    })!;
+    expect(item.uniqueId).toBeUndefined();
+    expect(item.rarity).toBe("legendary");
+    expect(
+      rollItem(catalog, createRng(11), { itemLevel: 6, rarity: "legendary" })
+        ?.uniqueId,
+    ).toBe("flamebrand");
+  });
+
   it("gates rarities by item level and weight", () => {
     const seen = new Set<string>();
     const rng = createRng(7);
