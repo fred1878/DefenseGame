@@ -23,6 +23,7 @@ import { SpellBarSortPanel } from "./SpellBarSortPanel";
 import { ShopPanel } from "./ShopPanel";
 import { TalentPanel } from "./TalentPanel";
 import { WavePlannerPanel } from "./WavePlannerPanel";
+import { SaveMenuPanel } from "./SaveMenuPanel";
 import {
   gateProblems,
   lowerCounters,
@@ -290,6 +291,49 @@ function spellSortMenu(): MenuSpec {
           go.kind === "image" && String(go.args[2]).startsWith("spell_icon_"),
       ).length;
       return countBuild(scene, panel, icons);
+    },
+  };
+}
+
+function installSaveSlotStorage(): () => void {
+  const items = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      items.set(k, v);
+    },
+    removeItem: (k: string) => {
+      items.delete(k);
+    },
+  };
+  const g = globalThis as typeof globalThis & { localStorage?: Storage };
+  const before = g.localStorage;
+  g.localStorage = storage as Storage;
+  return () => {
+    if (before === undefined) delete g.localStorage;
+    else g.localStorage = before;
+  };
+}
+
+function saveMenu(): MenuSpec {
+  return {
+    menu: "saveMenu",
+    from: "Daylit Market",
+    build: () => {
+      const restore = installSaveSlotStorage();
+      try {
+        const scene = fakeScene({ bitmapFont: true });
+        const save = createNewSave();
+        const panel = new SaveMenuPanel(
+          asScene(scene),
+          () => save,
+          () => undefined,
+          () => undefined,
+        );
+        return countBuild(scene, panel);
+      } finally {
+        restore();
+      }
     },
   };
 }
@@ -1041,6 +1085,7 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
       endlessMenu(LATE_ROSTER, "endlessLate"),
       wavePlannerMenu(LATE_ROSTER, "wavePlannerLate"),
       bagMenu(),
+      saveMenu(),
       talentsMenu(),
       spellSortMenu(),
       nightReportMenu("overview"),

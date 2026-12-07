@@ -7,6 +7,7 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import {
   deleteSaveSlot,
   formatSaveSlotMeta,
+  formatSaveSlotMetaLines,
   listSaveSlots,
   loadSaveSlot,
   type SaveSlotView,
@@ -44,8 +45,8 @@ type SlotRow = {
   plate: Box;
   number: CardLabel;
   title: CardLabel;
-  /** Canvas Text: the meta line sets its own line spacing. */
-  meta: Phaser.GameObjects.Text;
+  metaPrimary: CardLabel;
+  metaSecondary: CardLabel;
   badgeBox: Box;
   badge: CardLabel;
   tap: Tap;
@@ -74,7 +75,8 @@ export class SaveMenuPanel {
   private readonly closeTap: Tap;
   private readonly slotsLabel: ReturnType<DgKit["section"]>;
   private readonly rows: SlotRow[] = [];
-  private readonly promptText: Phaser.GameObjects.Text;
+  private readonly promptText: CardLabel;
+  private readonly hintText: CardLabel;
   private readonly saveBtn: Button;
   private readonly loadBtn: Button;
   private readonly deleteBtn: Button;
@@ -87,6 +89,7 @@ export class SaveMenuPanel {
   private readonly onDismiss: (() => void) | undefined;
   private readonly getSave: () => SaveGame;
   private state: SaveMenuState;
+  private readonly layout: ReturnType<typeof saveMenuLayout>;
   private tornDown = false;
 
   constructor(
@@ -116,6 +119,7 @@ export class SaveMenuPanel {
     this.closeTap = head.close;
 
     const l = saveMenuLayout();
+    this.layout = l;
     this.slotsLabel = kit.section(l.sectionY);
     this.slotsLabel.left.setText("SAVE SLOTS");
 
@@ -154,12 +158,13 @@ export class SaveMenuPanel {
         title: true,
         originY: 0.5,
       });
-      // Canvas Text: a multi-line meta block sets its own line spacing.
-      const meta = kit.text(textX, cy + l.rowMetaOffsetY, "", {
+      const metaPrimary = kit.label(textX, cy + l.rowMetaLine1OffsetY, "", {
         size: l.rowMetaFontPx,
-        color: DG_THEME.textSecondary,
         originY: 0.5,
-        lineSpacing: l.rowMetaLineSpacing,
+      });
+      const metaSecondary = kit.label(textX, cy + l.rowMetaLine2OffsetY, "", {
+        size: l.rowMetaFontPx,
+        originY: 0.5,
       });
       const badgeX = x + l.rowW - l.rowBadgeInsetX - l.rowBadgeW;
       const badgeBox = kit.box(
@@ -194,38 +199,35 @@ export class SaveMenuPanel {
         plate,
         number,
         title,
-        meta,
+        metaPrimary,
+        metaSecondary,
         badgeBox,
         badge,
         tap,
       });
     }
 
-    // Canvas Text: the prompt wraps and is centre-aligned.
-    this.promptText = kit
-      .text(GAME.width / 2, l.promptY, "", {
-        size: l.promptFontPx,
-        color: DG_THEME.accentGoldBright,
+    this.promptText = kit.label(GAME.width / 2, l.promptY, "", {
+      size: l.promptFontPx,
+      color: DG_THEME.accentGoldBright,
+      originX: 0.5,
+      originY: 0.5,
+    });
+    this.hintText = kit.label(
+      GAME.width / 2,
+      l.hintY,
+      "Save copies this run to another slot. Load replaces it.",
+      {
+        size: l.hintFontPx,
+        color: DG_THEME.textMuted,
         originX: 0.5,
         originY: 0.5,
-        wrap: l.promptWrapW,
-      })
-      .setAlign("center");
-    // Canvas Text: the hint wraps and is centre-aligned.
-    kit
-      .text(
-        GAME.width / 2,
-        l.hintY,
-        "Save copies this run to another slot. Load replaces it.",
-        {
-          size: l.hintFontPx,
-          color: DG_THEME.textMuted,
-          originX: 0.5,
-          originY: 0.5,
-          wrap: l.promptWrapW,
-        },
-      )
-      .setAlign("center");
+      },
+    );
+    this.hintText.fit(
+      "Save copies this run to another slot. Load replaces it.",
+      l.promptWrapW,
+    );
 
     const onTap: Record<SaveMenuButtonId, () => void> = {
       save: () => this.dispatch({ type: "requestSave" }),
@@ -355,20 +357,25 @@ export class SaveMenuPanel {
       .setColor(
         slot.empty && !live ? DG_THEME.textSecondary : DG_THEME.textPrimary,
       );
-    row.meta
-      .setText(formatSaveSlotMeta(slot))
-      .setColor(slot.empty ? DG_THEME.textMuted : DG_THEME.textSecondary);
+    const [metaLine1, metaLine2] = formatSaveSlotMetaLines(slot);
+    const metaColor = slot.empty ? DG_THEME.textMuted : DG_THEME.textSecondary;
+    row.metaPrimary.setText(metaLine1).setColor(metaColor);
+    row.metaSecondary
+      .setText(metaLine2)
+      .setColor(metaColor)
+      .setVisible(metaLine2.length > 0);
     row.badgeBox.g.setVisible(live);
     row.badge.setVisible(live);
   }
 
   private refreshActions(): void {
     const confirming = this.state.confirm !== null;
-    this.promptText
-      .setText(saveMenuPrompt(this.state))
-      .setColor(
-        confirming ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-      );
+    const prompt = saveMenuPrompt(this.state);
+    const promptColor = confirming
+      ? DG_THEME.accentGoldBright
+      : DG_THEME.textSecondary;
+    this.promptText.setText(prompt).setColor(promptColor);
+    this.promptText.fit(prompt, this.layout.promptWrapW);
     // A blank slot has nothing to save over or load: offer to start a new save there.
     const blank = isBlankSlotSelected(this.state);
     const showSlotActions = !confirming && !blank;

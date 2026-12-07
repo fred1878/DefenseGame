@@ -7,6 +7,7 @@ import {
   SAVE_SLOT_COUNT,
   deleteSaveSlot,
   formatSaveSlotMeta,
+  formatSaveSlotMetaLines,
   formatSaveSlotTimestamp,
   isNewerVersionSlot,
   listSaveSlots,
@@ -145,6 +146,16 @@ describe("saveSlots", () => {
         savedAt: ms,
       }),
     ).toBe("Night 3 · 120g\n25 Nov 2026, 23:15");
+    expect(
+      formatSaveSlotMetaLines({
+        index: 0,
+        name: "Slot 1",
+        empty: false,
+        night: 3,
+        gold: 120,
+        savedAt: ms,
+      }),
+    ).toEqual(["Night 3 · 120g", "25 Nov 2026, 23:15"]);
   });
 
   it("normalizes a same-version slot with legacy fields instead of deleting it", () => {
