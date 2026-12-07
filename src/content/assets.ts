@@ -381,6 +381,9 @@ export const DEFENSE_OBSTACLE_ASSETS = [
   { key: "obstacle_boulder_med", file: "obstacle_boulder_med.png" },
   { key: "obstacle_rubble_low", file: "obstacle_rubble_low.png" },
   { key: "obstacle_boulder_sm", file: "obstacle_boulder_sm.png" },
+  { key: "obstacle_dead_tree", file: "obstacle_dead_tree.png" },
+  { key: "obstacle_stump", file: "obstacle_stump.png" },
+  { key: "obstacle_mossy_boulder", file: "obstacle_mossy_boulder.png" },
 ] as const;
 
 export const OBSTACLE_TEXTURE = {
@@ -389,6 +392,9 @@ export const OBSTACLE_TEXTURE = {
   boulderMed: "obstacle_boulder_med",
   rubbleLow: "obstacle_rubble_low",
   boulderSm: "obstacle_boulder_sm",
+  deadTree: "obstacle_dead_tree",
+  stump: "obstacle_stump",
+  mossyBoulder: "obstacle_mossy_boulder",
 } as const;
 
 export type ObstacleTextureKey =
@@ -404,6 +410,9 @@ export const OBSTACLE_SPRITE_CROP: Record<
   obstacle_boulder_med: { x: 14, y: 11, w: 36, h: 35 },
   obstacle_rubble_low: { x: 32, y: 12, w: 36, h: 26 },
   obstacle_boulder_sm: { x: 13, y: 16, w: 28, h: 24 },
+  obstacle_dead_tree: { x: 0, y: 0, w: 48, h: 54 },
+  obstacle_stump: { x: 0, y: 0, w: 50, h: 49 },
+  obstacle_mossy_boulder: { x: 0, y: 0, w: 50, h: 42 },
 };
 
 /** Tighter gameplay blockers — opaque stone mass only (≤ crop), not transparent halo. */
@@ -416,4 +425,7 @@ export const OBSTACLE_BLOCKER_FOOTPRINT: Record<
   obstacle_boulder_med: { w: 30, h: 28 },
   obstacle_rubble_low: { w: 28, h: 18 },
   obstacle_boulder_sm: { w: 22, h: 18 },
+  obstacle_dead_tree: { w: 14, h: 12 },
+  obstacle_stump: { w: 34, h: 20 },
+  obstacle_mossy_boulder: { w: 34, h: 26 },
 };
