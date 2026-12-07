@@ -40,7 +40,7 @@ on:
         type: boolean
         default: false
       model:
-        description: Model JSON to score with - economy mode passes it as --model, the fight report scores against it (blank keeps the shipped model)
+        description: Model JSON to pin or score with - economy mode passes it as --model, a fight sweep pins every other knob at it, the fight report scores against it (blank keeps the shipped model)
         default: ""
       sets:
         description: Economy mode - comma-separated --set overrides, e.g. waves.20.rewardGold=200 (blank keeps the shipped data)
@@ -478,13 +478,24 @@ jobs:
           KNOB: ${{ inputs.knob }}
           VALUES: ${{ inputs.values }}
           MIN_NIGHT: ${{ inputs.sweep_min_night }}
+          MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
+          # `model` pins every other knob at that fit, which a defence-side
+          # knob needs: on the shipped model `defenceWeight` is 0, so the
+          # defence ratio the knob enters is raised to the zeroth power and
+          # its curve reads flat (docs/ECONOMY_SIM.md, "The `rangedThreat`
+          # isolation sweep"). Blank sweeps on the shipped model as before.
+          model_args=()
+          if [ -n "${MODEL:-}" ]; then
+            model_args=(--model "$MODEL")
+          fi
           mkdir -p sim-output/sweep
           node scripts/sim-fights.mjs sweep sim-output/fights/sweep \
             --knob "$KNOB" \
             --values "$VALUES" \
             --min-night "$MIN_NIGHT" \
+            "${model_args[@]}" \
             --out sim-output/sweep/result.json | tee sim-output/sweep/result.md
           { echo '```'; cat sim-output/sweep/result.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
@@ -493,6 +504,7 @@ jobs:
         env:
           OUT: ${{ inputs.commit_results_to }}
           KNOB: ${{ inputs.knob }}
+          NIGHTS: ${{ inputs.nights }}
         run: |
           set -euo pipefail
           out="${OUT:-docs/sim-baselines/${KNOB}-sweep.json}"
@@ -500,7 +512,7 @@ jobs:
           cp sim-output/sweep/result.json "$out"
           cp sim-output/sweep/result.md "${out%.json}.md"
           bash scripts/land-sim-result.sh \
-            "Record ${KNOB} isolation sweep (all strategies, nights 7-20)" \
+            "Record ${KNOB} isolation sweep (nights ${NIGHTS})" \
             "$out" "${out%.json}.md"
 
       # Report only: the shipped model on these nights, no new fit. The summary
