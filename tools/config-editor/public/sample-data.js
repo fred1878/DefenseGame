@@ -2126,7 +2126,7 @@ window.CONFIG_MOCK = {
     },
     "enemy-ai": {
       "playerAggroRadiusWu": 320,
-      "playerChaseMemoryMs": 2000,
+      "playerChaseMemoryMs": 1500,
       "wallVelocityBlendMs": 420,
       "northWallMeleeStandoffWu": 32,
       "pathing": {
@@ -9431,7 +9431,7 @@ window.CONFIG_MOCK = {
     "spell_input": {
       "castInterruptStickAngleDeg": 35,
       "stickMovingMagnitudeEps": 0.12,
-      "groundAimFacingRangeFrac": 0.55,
+      "groundAimFacingRangeFrac": 1,
       "groundAimEnemyRadiusFrac": 0.25,
       "instantTargetFallbackPx": 40,
       "enemyTapRadiusWu": 26,
@@ -13265,6 +13265,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
                   "stat": "spellVampPct",
                   "value": 3
                 },
@@ -13276,6 +13280,18 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
+                  "stat": "spellVampPct",
+                  "value": 3
+                },
+                {
+                  "stat": "maxHp",
+                  "value": 8
+                },
                 {
                   "stat": "armour",
                   "value": 6
@@ -13413,6 +13429,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "maxHp",
+                  "value": 10
+                },
+                {
                   "stat": "armour",
                   "value": 5
                 }
@@ -13420,6 +13440,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "maxHp",
+                  "value": 10
+                },
+                {
+                  "stat": "armour",
+                  "value": 5
+                },
                 {
                   "stat": "maxHp",
                   "value": 12
@@ -13452,6 +13480,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "armour",
+                  "value": 3
+                },
+                {
                   "stat": "flatDamageReduction",
                   "value": 1
                 }
@@ -13459,6 +13491,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "armour",
+                  "value": 3
+                },
+                {
+                  "stat": "flatDamageReduction",
+                  "value": 1
+                },
                 {
                   "stat": "armour",
                   "value": 5
@@ -13491,6 +13531,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "spellPowerPct",
+                  "value": 3
+                },
+                {
                   "stat": "elementDamagePct",
                   "value": 12,
                   "element": "fire"
@@ -13499,6 +13543,15 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "spellPowerPct",
+                  "value": 3
+                },
+                {
+                  "stat": "elementDamagePct",
+                  "value": 12,
+                  "element": "fire"
+                },
                 {
                   "stat": "spellPowerPct",
                   "value": 5
@@ -13530,6 +13583,12 @@ window.CONFIG_MOCK = {
               ]
             },
             {
+              "modifiers": [
+                {
+                  "stat": "spellPowerPct",
+                  "value": 4
+                }
+              ],
               "procs": [
                 {
                   "kind": "slow",
@@ -13543,11 +13602,23 @@ window.CONFIG_MOCK = {
               "modifiers": [
                 {
                   "stat": "spellPowerPct",
+                  "value": 4
+                },
+                {
+                  "stat": "spellPowerPct",
                   "value": 8
                 },
                 {
                   "stat": "cooldownPct",
                   "value": 4
+                }
+              ],
+              "procs": [
+                {
+                  "kind": "slow",
+                  "chancePct": 20,
+                  "slowPct": 25,
+                  "ms": 1200
                 }
               ]
             }
@@ -13573,6 +13644,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
                   "stat": "critDamagePct",
                   "value": 10
                 }
@@ -13580,6 +13655,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
+                  "stat": "critDamagePct",
+                  "value": 10
+                },
                 {
                   "stat": "critChancePct",
                   "value": 5
@@ -13612,6 +13695,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "maxHp",
+                  "value": 8
+                },
+                {
                   "stat": "spellPowerPct",
                   "value": 3
                 },
@@ -13623,6 +13710,18 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "maxHp",
+                  "value": 8
+                },
+                {
+                  "stat": "spellPowerPct",
+                  "value": 3
+                },
+                {
+                  "stat": "armour",
+                  "value": 3
+                },
                 {
                   "stat": "maxHp",
                   "value": 10
@@ -13655,6 +13754,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
                   "stat": "spellPowerPct",
                   "value": 4
                 },
@@ -13667,12 +13770,20 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
                   "stat": "spellPowerPct",
-                  "value": 5
+                  "value": 4
                 },
                 {
                   "stat": "armour",
-                  "value": 4
+                  "value": 3
+                },
+                {
+                  "stat": "spellPowerPct",
+                  "value": 5
                 }
               ]
             }
@@ -13698,6 +13809,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "cooldownPct",
+                  "value": 4
+                },
+                {
                   "stat": "elementDamagePct",
                   "value": 12,
                   "element": "frost"
@@ -13706,6 +13821,15 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "cooldownPct",
+                  "value": 4
+                },
+                {
+                  "stat": "elementDamagePct",
+                  "value": 12,
+                  "element": "frost"
+                },
                 {
                   "stat": "cooldownPct",
                   "value": 5
@@ -13738,6 +13862,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
                   "stat": "spellPowerPct",
                   "value": 6
                 },
@@ -13749,6 +13877,18 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
+                  "stat": "spellPowerPct",
+                  "value": 6
+                },
+                {
+                  "stat": "critDamagePct",
+                  "value": 8
+                },
                 {
                   "stat": "critChancePct",
                   "value": 5
@@ -13782,6 +13922,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "maxHp",
+                  "value": 10
+                },
+                {
                   "stat": "spellVampPct",
                   "value": 4
                 }
@@ -13789,6 +13933,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "maxHp",
+                  "value": 10
+                },
+                {
+                  "stat": "spellVampPct",
+                  "value": 4
+                },
                 {
                   "stat": "maxHp",
                   "value": 12
@@ -13821,6 +13973,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
                   "stat": "flatDamageReduction",
                   "value": 1
                 },
@@ -13832,6 +13988,18 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
+                  "stat": "flatDamageReduction",
+                  "value": 1
+                },
+                {
+                  "stat": "spellPowerPct",
+                  "value": 5
+                },
                 {
                   "stat": "armour",
                   "value": 6
@@ -13864,6 +14032,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
                   "stat": "cooldownPct",
                   "value": 4
                 },
@@ -13875,6 +14047,18 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
+                  "stat": "cooldownPct",
+                  "value": 4
+                },
+                {
+                  "stat": "critDamagePct",
+                  "value": 8
+                },
                 {
                   "stat": "critChancePct",
                   "value": 6
@@ -13907,6 +14091,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "maxHp",
+                  "value": 10
+                },
+                {
                   "stat": "flatDamageReduction",
                   "value": 1
                 }
@@ -13914,6 +14102,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "maxHp",
+                  "value": 10
+                },
+                {
+                  "stat": "flatDamageReduction",
+                  "value": 1
+                },
                 {
                   "stat": "maxHp",
                   "value": 12
@@ -13944,6 +14140,12 @@ window.CONFIG_MOCK = {
               ]
             },
             {
+              "modifiers": [
+                {
+                  "stat": "armour",
+                  "value": 4
+                }
+              ],
               "procs": [
                 {
                   "kind": "slow",
@@ -13957,11 +14159,23 @@ window.CONFIG_MOCK = {
               "modifiers": [
                 {
                   "stat": "armour",
+                  "value": 4
+                },
+                {
+                  "stat": "armour",
                   "value": 6
                 },
                 {
                   "stat": "flatDamageReduction",
                   "value": 1
+                }
+              ],
+              "procs": [
+                {
+                  "kind": "slow",
+                  "chancePct": 20,
+                  "slowPct": 30,
+                  "ms": 1500
                 }
               ]
             }
@@ -13987,6 +14201,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
                   "stat": "critDamagePct",
                   "value": 10
                 },
@@ -13998,6 +14216,18 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "critChancePct",
+                  "value": 4
+                },
+                {
+                  "stat": "critDamagePct",
+                  "value": 10
+                },
+                {
+                  "stat": "maxHp",
+                  "value": 8
+                },
                 {
                   "stat": "critChancePct",
                   "value": 5
@@ -14030,6 +14260,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "critChancePct",
+                  "value": 3
+                },
+                {
                   "stat": "critDamagePct",
                   "value": 8
                 }
@@ -14037,6 +14271,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "critChancePct",
+                  "value": 3
+                },
+                {
+                  "stat": "critDamagePct",
+                  "value": 8
+                },
                 {
                   "stat": "critChancePct",
                   "value": 5
@@ -14069,6 +14311,10 @@ window.CONFIG_MOCK = {
             {
               "modifiers": [
                 {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
                   "stat": "maxHp",
                   "value": 10
                 }
@@ -14076,6 +14322,14 @@ window.CONFIG_MOCK = {
             },
             {
               "modifiers": [
+                {
+                  "stat": "armour",
+                  "value": 4
+                },
+                {
+                  "stat": "maxHp",
+                  "value": 10
+                },
                 {
                   "stat": "armour",
                   "value": 6
