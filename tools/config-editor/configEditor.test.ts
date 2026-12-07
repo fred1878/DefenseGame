@@ -416,6 +416,138 @@ describe("Config Studio items editor", () => {
   });
 });
 
+describe("Config Studio affix bands", () => {
+  /** Open Items → Affixes and select one affix's inspector. */
+  function selectAffix(id: string): void {
+    q("[data-page='items']").click();
+    q("[data-act='item-tab'][data-tab='affixes']").click();
+    q(`[data-act='affix'][data-id="${id}"]`).click();
+  }
+
+  it("authors a fractional band end on a value param", () => {
+    selectAffix("of_haste_gen2");
+    const base = "affixes.of_haste_gen2.effect.ramp.perStack";
+
+    typeInto(`${base}.min`, "2.5");
+    typeInto(`${base}.max`, "3.5");
+
+    expect(valueOf(`${base}.min`)).toBe("2.5");
+    expect(valueOf(`${base}.max`)).toBe("3.5");
+    expect(fieldOf(`${base}.min`).classList.contains("changed")).toBe(true);
+    expect(dirtyFlag()).toBe("2 unsaved");
+    expect(dirtyPages()).toEqual(["items"]);
+
+    const doc = readDoc();
+    expect(at(doc, base)).toEqual({ min: 2.5, max: 3.5 });
+    // A value param may carry fractional ends: boot accepts it, so no issue.
+    expect(q("#schemaPill").textContent).toContain("schema ok");
+  });
+
+  it("marks a fractional end on a count param invalid", () => {
+    selectAffix("of_haste_gen2");
+    const path = "affixes.of_haste_gen2.effect.ramp.maxStacks.max";
+
+    typeInto(path, "6.5");
+
+    expect(q(`input[data-path="${path}"]`).getAttribute("aria-invalid")).toBe("true");
+    expect(q("#schemaPill").textContent).toContain("issue");
+    expect(
+      q("#schemaPill").getAttribute("title") ?? "",
+    ).toContain("must be a whole number");
+  });
+
+  it("keeps a base's price box focused instead of selecting that row", () => {
+    q("[data-page='items']").click();
+    q("[data-act='item-tab'][data-tab='bases']").click();
+    const selected = q("[data-act='item'].on").dataset.id ?? "";
+    const priceBoxes = [...document.querySelectorAll<HTMLInputElement>(
+      'input[data-path^="bases."][data-path$=".price"]',
+    )];
+    const other = priceBoxes.find(
+      (el) => el.dataset.path !== `bases.${selected}.price`,
+    );
+    if (!other) throw new Error("the bases table needs a second price box");
+
+    other.focus();
+    other.click();
+
+    // The row behind the box keeps its selection, so the box keeps its caret.
+    expect(other.isConnected).toBe(true);
+    expect(document.activeElement).toBe(other);
+    expect(
+      q(`[data-act='item'][data-id="${selected}"]`).classList.contains("on"),
+    ).toBe(true);
+  });
+
+  it("keeps a weight edit in the table instead of selecting that row", () => {
+    selectAffix("sturdy");
+    const weight = q<HTMLInputElement>(
+      'input[data-path="affixes.of_haste_gen2.weight"]',
+    );
+
+    weight.focus();
+    weight.click();
+
+    // Clicking into the box leaves sturdy selected, so the box keeps its caret
+    // instead of being re-rendered out from under it.
+    expect(q('input[data-path="affixes.sturdy.tiers.0.min"]')).toBeTruthy();
+    expect(weight.isConnected).toBe(true);
+    expect(document.activeElement).toBe(weight);
+  });
+
+  it("does not repeat a unit the param label already ends with", () => {
+    selectAffix("of_haste_gen2");
+    const field = q(
+      'input[data-path="affixes.of_haste_gen2.effect.ramp.decayMs.min"]',
+    ).closest(".field");
+
+    // Without the guard this reads "Decay msms": the label spells the unit and
+    // the chip adds it again.
+    expect(field?.querySelector(".field-label")?.textContent).toBe("Decay ms");
+  });
+
+  it("edits a tier's range and item level in place", () => {
+    selectAffix("sturdy");
+
+    typeInto("affixes.sturdy.tiers.0.max", "4.5");
+    typeInto("affixes.sturdy.tiers.1.minItemLevel", "5");
+
+    const doc = readDoc();
+    expect(at(doc, "affixes.sturdy.tiers.0.max")).toBe(4.5);
+    expect(at(doc, "affixes.sturdy.tiers.1.minItemLevel")).toBe(5);
+    expect(dirtyFlag()).toBe("2 unsaved");
+  });
+
+  it("grows a plain param into a fractional band and collapses it again", () => {
+    selectAffix("of_embers");
+    const base = "affixes.of_embers.effect.chancePct";
+
+    q(`[data-act='param-band'][data-path="${base}"]`).click();
+    expect(at(readDoc(), base)).toEqual({ min: 25, max: 25 });
+
+    typeInto(`${base}.max`, "27.5");
+    expect(at(readDoc(), base)).toEqual({ min: 25, max: 27.5 });
+    expect(q("#schemaPill").textContent).toContain("schema ok");
+
+    q(`[data-act='param-fixed'][data-path="${base}"]`).click();
+    // Back to the authored 25, so the tab has nothing to commit again.
+    expect(at(readDoc(), base)).toBe(25);
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  it("edits a plain-number param through the stepper", () => {
+    selectAffix("of_embers");
+    const path = "affixes.of_embers.effect.chancePct";
+    const before = Number(valueOf(path));
+
+    clickStepper(path, 1);
+
+    // A value param steps by 0.1, so it can land on a fractional percent.
+    expect(Number(valueOf(path))).toBeCloseTo(before + 0.1, 5);
+    expect(at(readDoc(), path)).toBeCloseTo(before + 0.1, 5);
+  });
+});
+
 describe("Config Studio night selector", () => {
   it("keeps the list where it was when a night is picked", () => {
     q("[data-page='waves']").click();
