@@ -52,7 +52,7 @@ export function buildFortifyWorld(
   const worldLayer = scene.add.layer();
   uiCam.ignore(worldLayer);
   const art = defenseMapArt();
-  const ground = buildGroundLayer(scene, halfW, halfH, art?.floorTextureKey);
+  const ground = buildGroundLayer(scene, halfW, halfH, art?.floorTextureKeys);
   const decor = buildGroundDecorLayer(scene, halfW, halfH, save.night);
   worldLayer.add([ground, decor]);
   if (art?.roadTextureKey) {
@@ -64,6 +64,7 @@ export function buildFortifyWorld(
         art.roadTextureKey,
         art.roadTilesWide ?? 4,
         art.roadEdgeTextureKey,
+        art.roadTracksTextureKey,
       ),
     );
   }

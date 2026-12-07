@@ -17,10 +17,13 @@ let activeMapArt: DefenseMapArt | null = null;
 
 /** Optional floor / road / gate art authored per map in `defense-maps.json`. */
 export type DefenseMapArt = {
-  floorTextureKey?: GroundTextureKey;
+  /** One or more floor tiles, scattered and rotated to hide the repeat. */
+  floorTextureKeys?: readonly GroundTextureKey[];
   roadTextureKey?: GroundTextureKey;
   /** Optional ragged shoulder tile; the right side is mirrored. */
   roadEdgeTextureKey?: GroundTextureKey;
+  /** Optional transparent rut / hoof-print overlay for the lane centre. */
+  roadTracksTextureKey?: GroundTextureKey;
   roadTilesWide?: number;
   gateTextureKey?: WallGateSetKey;
   gateTilesWide?: number;

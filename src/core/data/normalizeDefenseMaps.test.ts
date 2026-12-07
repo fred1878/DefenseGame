@@ -122,9 +122,10 @@ describe("normalizeDefenseMaps validation", () => {
             field: { cols: 10, rows: 12 },
             obstacles: [],
             art: {
-              floorTextureKey: "ground_night_grass",
+              floorTextureKeys: ["ground_night_grass", "ground_night_grass_b"],
               roadTextureKey: "ground_night_road",
               roadEdgeTextureKey: "ground_night_road_edge",
+              roadTracksTextureKey: "ground_night_road_tracks",
               roadTilesWide: 4,
               gateTextureKey: "wall_gate_night",
               gateTilesWide: 4,
@@ -134,9 +135,10 @@ describe("normalizeDefenseMaps validation", () => {
       }),
     );
     expect(reg.maps[0]!.art).toEqual({
-      floorTextureKey: "ground_night_grass",
+      floorTextureKeys: ["ground_night_grass", "ground_night_grass_b"],
       roadTextureKey: "ground_night_road",
       roadEdgeTextureKey: "ground_night_road_edge",
+      roadTracksTextureKey: "ground_night_road_tracks",
       roadTilesWide: 4,
       gateTextureKey: "wall_gate_night",
       gateTilesWide: 4,
@@ -149,8 +151,11 @@ describe("normalizeDefenseMaps validation", () => {
         maps: [{ id: "a", field: { cols: 10, rows: 12 }, obstacles: [], art }],
       });
     expect(() =>
-      normalizeDefenseMaps(withArt({ floorTextureKey: "not_a_floor" })),
+      normalizeDefenseMaps(withArt({ floorTextureKeys: ["not_a_floor"] })),
     ).toThrow(/texture key/);
+    expect(() =>
+      normalizeDefenseMaps(withArt({ floorTextureKeys: [] })),
+    ).toThrow(/floor texture keys/);
     expect(() =>
       normalizeDefenseMaps(withArt({ gateTextureKey: "not_a_gate" })),
     ).toThrow(/gate key/);
@@ -160,6 +165,11 @@ describe("normalizeDefenseMaps validation", () => {
     expect(() =>
       normalizeDefenseMaps(
         withArt({ roadEdgeTextureKey: "ground_night_road_edge" }),
+      ),
+    ).toThrow(/requires roadTextureKey/);
+    expect(() =>
+      normalizeDefenseMaps(
+        withArt({ roadTracksTextureKey: "ground_night_road_tracks" }),
       ),
     ).toThrow(/requires roadTextureKey/);
   });

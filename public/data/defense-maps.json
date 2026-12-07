@@ -6,9 +6,15 @@
       "field": { "cols": 9, "rows": 22 },
       "obstacles": [],
       "art": {
-        "floorTextureKey": "ground_night_grass",
+        "floorTextureKeys": [
+          "ground_night_grass",
+          "ground_night_grass_b",
+          "ground_night_grass_c",
+          "ground_night_grass_d"
+        ],
         "roadTextureKey": "ground_night_road",
         "roadEdgeTextureKey": "ground_night_road_edge",
+        "roadTracksTextureKey": "ground_night_road_tracks",
         "roadTilesWide": 4,
         "gateTextureKey": "wall_gate_night",
         "gateTilesWide": 4

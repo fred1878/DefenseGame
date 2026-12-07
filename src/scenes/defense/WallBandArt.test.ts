@@ -12,6 +12,7 @@ import {
   wallBandLook,
   wallBandTileCutColumns,
   wallBandTileTexture,
+  wallGateCutColumns,
   wallGateCutPx,
 } from "./WallBandArt";
 
@@ -279,10 +280,10 @@ describe("wall band gate", () => {
   }
 
   it("spans four middle wall tiles as left / middle / middle / right", () => {
-    const { made, band } = gateBand();
+    const { band } = gateBand();
     expect(band.gate?.sections).toHaveLength(4);
     const set = WALL_GATE_SETS.wall_gate_night;
-    expect(made.slice(-4).map((piece) => piece.texture.key)).toEqual([
+    expect(band.gate!.sections.map((s) => s.whole.texture.key)).toEqual([
       set.left,
       set.middle,
       set.middle,
@@ -290,38 +291,62 @@ describe("wall band gate", () => {
     ]);
   });
 
-  it("centres the gate on the band", () => {
+  it("centres the gate on the band and starts intact", () => {
     const { band } = gateBand();
-    const images = band.gate!.sections as unknown as ImageStub[];
+    const wholes = band.gate!.sections.map((s) => s.whole);
     // 10 band tiles: the four gate tiles start at index 3.
-    expect(images.map((image) => image.x)).toEqual([-90, -30, 30, 90]);
-    expect(images.map((image) => image.y)).toEqual([30, 30, 30, 30]);
-    expect(images.map((image) => image.scale)).toEqual([
+    expect(wholes.map((image) => image.x)).toEqual([-90, -30, 30, 90]);
+    expect(wholes.map((image) => image.y)).toEqual([30, 30, 30, 30]);
+    expect(wholes.map((image) => image.scale)).toEqual([
       60 / WALL_BAND_TILE_SOURCE_PX,
       60 / WALL_BAND_TILE_SOURCE_PX,
       60 / WALL_BAND_TILE_SOURCE_PX,
       60 / WALL_BAND_TILE_SOURCE_PX,
     ]);
+    expect(wholes.every((image) => image.visible)).toBe(true);
+    expect(
+      band.gate!.sections.every((s) => s.columns.every((c) => !c.visible)),
+    ).toBe(true);
   });
 
-  it("knocks the gate's head off as the wall drops", () => {
+  it("knocks the gate's head off in ragged strips as the wall drops", () => {
     const { band } = gateBand();
-    const images = band.gate!.sections as unknown as ImageStub[];
+    const sections = band.gate!.sections as unknown as {
+      whole: ImageStub;
+      columns: ImageStub[];
+    }[];
 
     syncWallBandDamage(band, 0.5);
     expect(band.gate?.look).toBe("cracked");
-    expect(images.map((image) => image.crop!.y)).toEqual(
-      [0, 1, 2, 3].map((index) => wallGateCutPx("cracked", index)),
-    );
-    for (const image of images) {
-      expect(image.crop!.height).toBe(WALL_BAND_TILE_SOURCE_PX - image.crop!.y);
+    for (const [index, section] of sections.entries()) {
+      expect(section.whole.visible).toBe(false);
+      expect(section.columns.every((column) => column.visible)).toBe(true);
+      expect(section.columns.map((column) => column.crop!.y)).toEqual(
+        wallGateCutColumns("cracked", index),
+      );
+      for (const column of section.columns) {
+        expect(column.crop!.height).toBe(
+          WALL_BAND_TILE_SOURCE_PX - column.crop!.y,
+        );
+      }
     }
 
     syncWallBandDamage(band, 0.1);
     expect(band.gate?.look).toBe("critical");
-    for (const [index, image] of images.entries()) {
-      expect(image.crop!.y).toBe(wallGateCutPx("critical", index));
-      expect(image.crop!.y).toBeGreaterThan(wallGateCutPx("cracked", index));
+    for (const [index, section] of sections.entries()) {
+      expect(section.columns.map((column) => column.crop!.y)).toEqual(
+        wallGateCutColumns("critical", index),
+      );
+      expect(
+        Math.max(...wallGateCutColumns("critical", index)),
+      ).toBeGreaterThan(Math.max(...wallGateCutColumns("cracked", index)));
+    }
+  });
+
+  it("gives each gate tile a ragged, not level, break", () => {
+    for (const index of [0, 1, 2, 3]) {
+      const depths = wallGateCutColumns("critical", index);
+      expect(Math.max(...depths)).toBeGreaterThan(Math.min(...depths));
     }
   });
 

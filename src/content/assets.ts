@@ -60,8 +60,19 @@ export const ALLY_SPRITE_ASSETS = ALLY_SPRITE_IDS.flatMap((kind) =>
 /** Combat ground fill (`tile_00.png` — `ground-sparse-grass-night` wang_15). */
 export const GROUND_TILE_TEXTURE = "ground_0";
 
-/** Night-road map floor: CC0 grass tile, palette-graded for the night field. */
+/** Night-road map floor: four CC0 grass tiles, each with its own tuft layout. */
 export const GROUND_NIGHT_GRASS_TEXTURE = "ground_night_grass";
+export const GROUND_NIGHT_GRASS_B_TEXTURE = "ground_night_grass_b";
+export const GROUND_NIGHT_GRASS_C_TEXTURE = "ground_night_grass_c";
+export const GROUND_NIGHT_GRASS_D_TEXTURE = "ground_night_grass_d";
+
+/** All four night grass variants, for maps that want a scattered floor. */
+export const GROUND_NIGHT_GRASS_TEXTURES = [
+  GROUND_NIGHT_GRASS_TEXTURE,
+  GROUND_NIGHT_GRASS_B_TEXTURE,
+  GROUND_NIGHT_GRASS_C_TEXTURE,
+  GROUND_NIGHT_GRASS_D_TEXTURE,
+] as const;
 
 /** Night-road map lane: DCSS dirt tile, palette-graded for the night field. */
 export const GROUND_NIGHT_ROAD_TEXTURE = "ground_night_road";
@@ -72,14 +83,24 @@ export const GROUND_NIGHT_ROAD_TEXTURE = "ground_night_road";
  */
 export const GROUND_NIGHT_ROAD_EDGE_TEXTURE = "ground_night_road_edge";
 
+/** Transparent twin wheel ruts and hoof marks for the night-road lane. */
+export const GROUND_NIGHT_ROAD_TRACKS_TEXTURE = "ground_night_road_tracks";
+
 export const GROUND_TILE_SIZE = 64;
 
 /** Ground tiles loaded in Boot; `GROUND_TILE_TEXTURE` is the fallback floor. */
 export const GROUND_TILE_ASSETS = [
   { key: GROUND_TILE_TEXTURE, file: "tile_00.png" },
   { key: GROUND_NIGHT_GRASS_TEXTURE, file: "night_grass_64.png" },
+  { key: GROUND_NIGHT_GRASS_B_TEXTURE, file: "night_grass_b_64.png" },
+  { key: GROUND_NIGHT_GRASS_C_TEXTURE, file: "night_grass_c_64.png" },
+  { key: GROUND_NIGHT_GRASS_D_TEXTURE, file: "night_grass_d_64.png" },
   { key: GROUND_NIGHT_ROAD_TEXTURE, file: "night_road_64.png" },
   { key: GROUND_NIGHT_ROAD_EDGE_TEXTURE, file: "night_road_edge_64.png" },
+  {
+    key: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+    file: "night_road_tracks_128.png",
+  },
 ] as const;
 
 export type GroundTextureKey = (typeof GROUND_TILE_ASSETS)[number]["key"];

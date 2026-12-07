@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GROUND_NIGHT_ROAD_EDGE_TEXTURE,
   GROUND_NIGHT_ROAD_TEXTURE,
+  GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
   GROUND_TILE_SIZE,
 } from "../content/assets";
 import { asScene, fakeScene } from "../test/fakeScene";
@@ -61,6 +62,31 @@ describe("buildRoadLayer", () => {
     expect(images[3]?.args[2]).toBe(GROUND_NIGHT_ROAD_EDGE_TEXTURE);
     expect(images[0]?.calls).not.toContainEqual(["setFlipX", [true]]);
     expect(images[3]?.calls).toContainEqual(["setFlipX", [true]]);
+  });
+
+  it("lays the rut overlay over the lane centre in two-tile-tall rows", () => {
+    const scene = fakeScene({
+      textures: [GROUND_NIGHT_ROAD_TEXTURE, GROUND_NIGHT_ROAD_TRACKS_TEXTURE],
+    });
+    buildRoadLayer(
+      asScene(scene),
+      128,
+      128,
+      GROUND_NIGHT_ROAD_TEXTURE,
+      4,
+      undefined,
+      GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+    );
+    const images = scene.made("image");
+    // 4 rows x 4 road tiles, then a 128 px track tile over the inner 128 px
+    // every 128 px of the 256 px field.
+    expect(images).toHaveLength(18);
+    expect(images.slice(-2).map((image) => image.args[2])).toEqual([
+      GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+      GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+    ]);
+    expect(images[16]?.args[0]).toBe(0);
+    expect(images[16]?.args[1]).toBe(-64);
   });
 
   it("ignores an edge texture when the lane is narrower than three tiles", () => {

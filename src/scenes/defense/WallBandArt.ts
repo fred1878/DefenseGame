@@ -151,9 +151,16 @@ export type WallBandSection = {
   columns: Phaser.GameObjects.Image[];
 };
 
+export type WallGateSection = {
+  /** The whole gate tile, shown while the gate is intact. */
+  whole: Phaser.GameObjects.Image;
+  /** Vertical strips of the same tile, shown when its head is broken. */
+  columns: Phaser.GameObjects.Image[];
+};
+
 export type WallGate = {
   /** Left → right gate segments, each one wall tile wide. */
-  sections: Phaser.GameObjects.Image[];
+  sections: WallGateSection[];
   look: WallBandLook;
 };
 
@@ -230,17 +237,45 @@ export function wallGateCutPx(look: WallBandLook, index: number): number {
   );
 }
 
+/**
+ * Cut depth per strip of one gate segment: the head steps down across the tile
+ * so a broken gate ends in a ragged splinter line rather than a ruler cut. The
+ * high end swaps by segment so neighbouring breaks do not share a silhouette.
+ */
+export function wallGateCutColumns(
+  look: WallBandLook,
+  index: number,
+): number[] {
+  const peak = wallGateCutPx(look, index);
+  if (peak <= 0) return CUT_STRIPS.map(() => 0);
+  const offsets =
+    index % 2 === 0
+      ? [...CUT_STRIP_SPREAD_PX]
+      : [...CUT_STRIP_SPREAD_PX].reverse();
+  return offsets.map((offset) =>
+    Phaser.Math.Clamp(peak + offset, 1, WALL_BAND_TILE_SOURCE_PX - 1),
+  );
+}
+
 function layGate(gate: WallGate, look: WallBandLook): void {
   if (gate.look === look) return;
   gate.look = look;
-  gate.sections.forEach((image, index) => {
-    const depth = wallGateCutPx(look, index);
-    image.setCrop(
-      0,
-      depth,
-      WALL_BAND_TILE_SOURCE_PX,
-      WALL_BAND_TILE_SOURCE_PX - depth,
-    );
+  const intact = look === "solid";
+  gate.sections.forEach((section, index) => {
+    section.whole.setVisible(intact);
+    const depths = wallGateCutColumns(look, index);
+    section.columns.forEach((column, slot) => {
+      column.setVisible(!intact);
+      if (intact) return;
+      const strip = CUT_STRIPS[slot]!;
+      const depth = depths[slot] ?? 0;
+      column.setCrop(
+        strip.x,
+        depth,
+        strip.width,
+        WALL_BAND_TILE_SOURCE_PX - depth,
+      );
+    });
   });
 }
 
@@ -279,18 +314,21 @@ export function createWallBand(input: WallBandInput): WallBand {
       count,
     );
     const start = Math.floor((count - gateCount) / 2);
-    const sections: Phaser.GameObjects.Image[] = [];
+    const sections: WallGateSection[] = [];
     for (let i = 0; i < gateCount; i++) {
       const key =
         i === 0 ? set.left : i === gateCount - 1 ? set.right : set.middle;
-      const piece = scene.add.image(
-        leftX + tile * (start + i + 0.5),
-        topY + tile * 0.5,
-        key,
-      );
-      piece.setScale(scale);
-      registerWorldDraw?.(piece);
-      sections.push(piece);
+      const centerX = leftX + tile * (start + i + 0.5);
+      const centerY = topY + tile * 0.5;
+      const makePiece = () => {
+        const piece = scene.add.image(centerX, centerY, key);
+        piece.setScale(scale);
+        registerWorldDraw?.(piece);
+        return piece;
+      };
+      const whole = makePiece();
+      const columns = CUT_STRIPS.map(() => makePiece().setVisible(false));
+      sections.push({ whole, columns });
     }
     gate = { sections, look: "solid" };
   }

@@ -31,7 +31,7 @@ Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.a
 Floor, road and wall-gate tiles ship in `public/assets/tilesets/ground/` and `public/assets/structures/`.
 
 - **Dungeon Crawl Stone Soup tiles** ([OpenGameArt](https://opengameart.org/content/dungeon-crawl-32x32-tiles)), **CC0 1.0** (public domain; attribution not required, courtesy link given): the road lane (`night_road_64.png`, from `dirt0`) and the four-tile closed portcullis gate (`wall_gate_night_{left,middle,right}.png`, from `gate_closed_*`). The gate is arranged left / middle / middle / right across four wall tiles.
-- **Simple Tile Set Grass and Dirt Path 32x32** by GrumpyDiamond ([OpenGameArt](https://opengameart.org/content/simple-tile-set-grass-and-dirt-path-32x32)), **CC0 1.0**: the night-road floor (`night_grass_64.png`, from the grass tile) and the ragged lane shoulder (`night_road_edge_64.png`, from the left path-edge tile, with its dirt filled using the road lane's palette). Both are palette-graded to the night field's darker, cooler palette.
+- **Simple Tile Set Grass and Dirt Path 32x32** by GrumpyDiamond ([OpenGameArt](https://opengameart.org/content/simple-tile-set-grass-and-dirt-path-32x32)), **CC0 1.0**: the night-road floor (`night_grass_{,b_,c_,d_}64.png`, four tuft layouts built from the grass tile) and the ragged lane shoulder (`night_road_edge_64.png`, from the left path-edge tile, with its dirt filled using the road lane's palette). Both are palette-graded to the night field's darker, cooler palette; the floor scatters the four layouts in deterministic rotations to break up its repeat. The lane's rut and hoof-print overlay (`night_road_tracks_128.png`) is generated from the road tile's own pixels.
 
 ## Risen allies (Bone Choir)
 

@@ -84,7 +84,7 @@ export function bootstrapDefenseWorld(
     scene,
     halfW,
     halfH,
-    mapArt?.floorTextureKey,
+    mapArt?.floorTextureKeys,
   );
   const decorLayer = buildGroundDecorLayer(scene, halfW, halfH, night);
   const roadLayer = mapArt?.roadTextureKey
@@ -95,6 +95,7 @@ export function bootstrapDefenseWorld(
         mapArt.roadTextureKey,
         mapArt.roadTilesWide ?? 4,
         mapArt.roadEdgeTextureKey,
+        mapArt.roadTracksTextureKey,
       )
     : null;
 

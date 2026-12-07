@@ -31,9 +31,10 @@ export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
   "textureKey",
 ] as const;
 export const DEFENSE_MAP_ART_BOOT_KEYS = [
-  "floorTextureKey",
+  "floorTextureKeys",
   "roadTextureKey",
   "roadEdgeTextureKey",
+  "roadTracksTextureKey",
   "roadTilesWide",
   "gateTextureKey",
   "gateTilesWide",
@@ -54,9 +55,10 @@ export type DefenseMapObstacleInput = {
 };
 
 export type DefenseMapArtInput = {
-  floorTextureKey?: string;
+  floorTextureKeys?: string[];
   roadTextureKey?: string;
   roadEdgeTextureKey?: string;
+  roadTracksTextureKey?: string;
   roadTilesWide?: number;
   gateTextureKey?: string;
   gateTilesWide?: number;
@@ -103,6 +105,13 @@ function requireFloorKey(raw: unknown, path: string): GroundTextureKey {
   return raw as GroundTextureKey;
 }
 
+function requireFloorKeys(raw: unknown, path: string): GroundTextureKey[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 8) {
+    throw new ConfigLoadError(`Expected 1-8 floor texture keys at ${path}`);
+  }
+  return raw.map((key, index) => requireFloorKey(key, `${path}[${index}]`));
+}
+
 function requireGateKey(raw: unknown, path: string): WallGateSetKey {
   if (typeof raw !== "string" || !VALID_GATE_KEYS.has(raw)) {
     throw new ConfigLoadError(`Missing or invalid gate key at ${path}`);
@@ -122,10 +131,10 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
   if (raw === undefined) return undefined;
   const block = requireRecord(raw, path);
   const art: DefenseMapArt = {};
-  if (block.floorTextureKey !== undefined) {
-    art.floorTextureKey = requireFloorKey(
-      block.floorTextureKey,
-      `${path}.floorTextureKey`,
+  if (block.floorTextureKeys !== undefined) {
+    art.floorTextureKeys = requireFloorKeys(
+      block.floorTextureKeys,
+      `${path}.floorTextureKeys`,
     );
   }
   if (block.roadTextureKey !== undefined) {
@@ -147,6 +156,17 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
     art.roadEdgeTextureKey = requireFloorKey(
       block.roadEdgeTextureKey,
       `${path}.roadEdgeTextureKey`,
+    );
+  }
+  if (block.roadTracksTextureKey !== undefined) {
+    if (art.roadTextureKey === undefined) {
+      throw new ConfigLoadError(
+        `roadTracksTextureKey requires roadTextureKey at ${path}`,
+      );
+    }
+    art.roadTracksTextureKey = requireFloorKey(
+      block.roadTracksTextureKey,
+      `${path}.roadTracksTextureKey`,
     );
   }
   if (block.gateTextureKey !== undefined) {
