@@ -63,6 +63,19 @@ describe("SaveMenuPanel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("close and reopen refresh without rebuilding rows", () => {
+    stubStorage();
+    const { panel, ui, tapZone } = openPanel(createNewSave());
+    const rowsBefore = ui.rows.length;
+    panel.close();
+    expect(panel.e2eTapTargets()).toEqual({});
+    panel.reopen();
+    expect(panel.e2eTapTargets()["save-menu-close"]).toBeTruthy();
+    expect((panel as unknown as Internals).rows).toHaveLength(rowsBefore);
+    tapZone(ui.closeTap);
+    expect(panel.e2eTapTargets()).toEqual({});
+  });
+
   it("offers Start New Save on a blank slot and starts the run there", () => {
     stubStorage();
     const save = createNewSave();
@@ -199,11 +212,19 @@ describe("SaveMenuPanel leftover branches", () => {
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
   });
 
-  it("destroy skips an inactive root and is a no-op the second time", () => {
+  it("destroy dismisses once when open and is a no-op the second time", () => {
     stubStorage();
-    const { panel, ui, onDismiss } = openPanel();
-    ui.root.active = false;
+    const { panel, onDismiss } = openPanel();
     panel.destroy();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    panel.destroy();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroy after close does not dismiss again", () => {
+    stubStorage();
+    const { panel, onDismiss } = openPanel();
+    panel.close();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     panel.destroy();
     expect(onDismiss).toHaveBeenCalledTimes(1);

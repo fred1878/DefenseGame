@@ -55,6 +55,28 @@ describe("ramp rolls", () => {
     expect(params["ramp.decayMs"]).toBeLessThanOrEqual(2000);
   });
 
+  it("rolls the per-stack bonus to 2 decimals, and its counts whole", () => {
+    const withBands = defFor(RAMP_DEF);
+    const rolls = Array.from(
+      { length: 12 },
+      (_, i) =>
+        resolveAffixParams(withBands.affixes.haste_ramp!, createRng(i + 1))!,
+    );
+    for (const params of rolls) {
+      expect(params["ramp.perStack"]).toBeGreaterThanOrEqual(2);
+      expect(params["ramp.perStack"]).toBeLessThanOrEqual(3);
+      expect(Math.round(params["ramp.perStack"]! * 100) / 100).toBe(
+        params["ramp.perStack"],
+      );
+      expect(Number.isInteger(params["ramp.maxStacks"])).toBe(true);
+      expect(Number.isInteger(params["ramp.decayMs"])).toBe(true);
+    }
+    // The per-stack stat keeps fractions; stack caps and ms windows never do.
+    expect(
+      rolls.some((params) => !Number.isInteger(params["ramp.perStack"])),
+    ).toBe(true);
+  });
+
   it("is deterministic for the same seed and field order", () => {
     const withBands = defFor(RAMP_DEF);
     const a = resolveAffixParams(withBands.affixes.haste_ramp!, createRng(123));
@@ -106,8 +128,9 @@ describe("ramp rolls", () => {
       withBands,
       helm([{ id: "haste_ramp", value: 6 }]),
     )!;
+    // The per-stack stat keeps the 2-decimal midpoint; counts stay whole.
     expect(resolved.ramps[0]).toMatchObject({
-      perStack: 3,
+      perStack: 2.5,
       maxStacks: 5,
       decayMs: 1750,
     });

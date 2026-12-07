@@ -279,6 +279,28 @@ export type BandValue = { min: number; max: number };
 export type AffixParam = number | BandValue;
 
 /**
+ * Band params whose value can only be a whole number: a stack cap, a count of
+ * nearby enemies or a millisecond window. Every other band is a percentage,
+ * distance or stat value, so it rolls to 2 decimal places and its authored band
+ * may carry fractional ends. Keys are the field names a roll is saved under
+ * (`RolledAffix.params`), so boot validation and the roll share one list.
+ */
+const WHOLE_BAND_PARAM_KEYS: ReadonlySet<string> = new Set([
+  "ms",
+  "maxStacks",
+  "durationMs",
+  "rider.args.ms",
+  "rider.args.n",
+  "ramp.maxStacks",
+  "ramp.decayMs",
+]);
+
+/** True when a band param is a count or a millisecond window (whole numbers). */
+export function isWholeBandParam(key: string): boolean {
+  return WHOLE_BAND_PARAM_KEYS.has(key);
+}
+
+/**
  * Mechanics an affix can roll. Only the magnitude is rolled (the affix's tier
  * value): everything else is authored here, so the info card and the combat
  * hooks read one row either way. A fixed field may be a {@link BandValue}
@@ -898,9 +920,10 @@ export type RolledAffix = {
   roll?: AffixRoll;
   /**
    * Band params resolved at roll time, keyed by their field name (`chancePct`,
-   * `ms`, `belowPct`, `rangeWu`, `maxStacks`, `durationMs`). Absent when the
-   * affix authors no bands, and on items rolled before bands existed; stat
-   * resolution then falls back to the band midpoint.
+   * `ms`, `belowPct`, `rangeWu`, `maxStacks`, `durationMs`). Rolled to 2
+   * decimal places, except counts and millisecond windows, which stay whole.
+   * Absent when the affix authors no bands, and on items rolled before bands
+   * existed; stat resolution then falls back to the band midpoint.
    */
   params?: Record<string, number>;
 };

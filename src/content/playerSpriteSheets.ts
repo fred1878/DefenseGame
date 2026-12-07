@@ -31,6 +31,9 @@ export const PLAYER_SHEET_CELL = 64;
  */
 export const PLAYER_SPRITE_DISPLAY = 112;
 
+/** World units from `player.sprite` centre (origin 0.5) down to the foot line. */
+export const PLAYER_FEET_BELOW_CENTER_WU = 30;
+
 /** Packed row order, top to bottom: the index is the sheet row. */
 const PLAYER_ANIM_ROWS = ["n", "e", "s", "w"] as const;
 
