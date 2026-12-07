@@ -101,7 +101,8 @@ describe("rider rolls", () => {
     const withBands = defFor(RIDER_DEF);
     const item = helm([{ id: "sturdy_rider", value: 6 }]);
     const resolved = resolveItem(withBands, item)!;
-    expect(resolved.riders[0]!.modifier.value).toBe(10);
+    // The rider value is a stat, so its midpoint keeps 2 decimals.
+    expect(resolved.riders[0]!.modifier.value).toBe(9.5);
     expect(resolved.riders[0]!.args.pct).toBe(55);
   });
 

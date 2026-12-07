@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createRng } from "../rng";
 import { gearFixtureRaw } from "../../test/gearFixture";
+import { resolveAffixParams } from "../../gear/itemGen";
 import { ConfigLoadError } from "./configValidation";
 import { normalizeItems } from "./normalizeItems";
 
@@ -94,23 +96,30 @@ describe("normalizeItems ramps", () => {
     ).toThrow(/decayMs must be >= 1/);
   });
 
-  it("rejects fractional band ends and inverted bands", () => {
-    expect(() =>
-      normalizeItems(
-        withAffix({
-          stat: "attackSpeedPct",
-          ramp: { ...RAMP, perStack: { min: 1.5, max: 3 } },
-        }),
-      ),
-    ).toThrow(/whole numbers/);
-    expect(() =>
-      normalizeItems(
-        withAffix({
-          stat: "attackSpeedPct",
-          ramp: { ...RAMP, maxStacks: 3.5 },
-        }),
-      ),
-    ).toThrow(/whole numbers/);
+  it("accepts fractional ends on the per-stack stat, and rolls inside them", () => {
+    const perStack = { min: 2.5, max: 3.5 };
+    const c = normalizeItems(
+      withAffix({ stat: "attackSpeedPct", ramp: { ...RAMP, perStack } }),
+    );
+    const def = c.affixes.ramp_test!;
+    expect(def.effect).toMatchObject({ ramp: { perStack } });
+    for (let seed = 1; seed <= 8; seed++) {
+      const params = resolveAffixParams(def, createRng(seed))!;
+      expect(params["ramp.perStack"]).toBeGreaterThanOrEqual(2.5);
+      expect(params["ramp.perStack"]).toBeLessThanOrEqual(3.5);
+    }
+  });
+
+  it("rejects fractional ends on stack caps and ms windows, and inverted bands", () => {
+    for (const ramp of [
+      { ...RAMP, maxStacks: 3.5 },
+      { ...RAMP, maxStacks: { min: 4, max: 6.5 } },
+      { ...RAMP, decayMs: { min: 1500.5, max: 2000 } },
+    ]) {
+      expect(() =>
+        normalizeItems(withAffix({ stat: "attackSpeedPct", ramp })),
+      ).toThrow(/whole number/);
+    }
     expect(() =>
       normalizeItems(
         withAffix({

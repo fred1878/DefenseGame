@@ -13,7 +13,7 @@ import type {
   RarityId,
   RolledAffix,
 } from "./gearTypes";
-import { RARITY_IDS, RIDER_ARG_KEYS } from "./gearTypes";
+import { isWholeBandParam, RARITY_IDS, RIDER_ARG_KEYS } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
 import { rollTrait, traitGenerationEffects } from "./traits";
 
@@ -283,7 +283,8 @@ function bandParams(def: AffixDef): Array<[string, BandValue]> {
  * Resolve every band param of `def` from the same seeded RNG, in field order.
  * Returns undefined when the effect authors no bands, so plain-number rows keep
  * their exact previous draw sequence. The resolved numbers are persisted on the
- * roll: the item keeps what it rolled, and `itemStats` stays RNG-free.
+ * roll: the item keeps what it rolled, and `itemStats` stays RNG-free. Every
+ * param is one draw, whether it lands on a whole number or 2 decimal places.
  */
 export function resolveAffixParams(
   def: AffixDef,
@@ -293,16 +294,20 @@ export function resolveAffixParams(
   if (bands.length === 0) return undefined;
   const params: Record<string, number> = {};
   for (const [key, band] of bands) {
-    params[key] = randInt(rng, band.min, band.max);
+    params[key] = isWholeBandParam(key)
+      ? randInt(rng, band.min, band.max)
+      : rollBandValue(rng, band.min, band.max);
   }
   return params;
 }
 
 /**
  * Uniform value in `[min, max]` (inclusive), kept to 2 decimal places so a roll
- * keeps its precision instead of collapsing to a whole percent.
+ * keeps its precision instead of collapsing to a whole percent. Affix values,
+ * base implicits and every non-count band param all draw through here, so one
+ * precision rule covers the whole item.
  */
-function rollAffixValue(rng: Rng, min: number, max: number): number {
+function rollBandValue(rng: Rng, min: number, max: number): number {
   const lo = Math.min(min, max);
   const hi = Math.max(min, max);
   return Math.round((lo + rng() * (hi - lo)) * 100) / 100;
@@ -354,7 +359,7 @@ function rollAffixes(
     perPosition[affix.position] += 1;
     perPool[affix.pool] += 1;
     const tier = affixTierFor(affix, itemLevel)!;
-    const raw = rollAffixValue(rng, tier.min, tier.max);
+    const raw = rollBandValue(rng, tier.min, tier.max);
     const rolled: RolledAffix = {
       id: affix.id,
       value:
@@ -478,7 +483,8 @@ function rollPlainItem(
 
 /**
  * Rolled base implicit for a base's subtype, or undefined when that subtype has
- * none. It is not an affix: it never counts toward the rarity's affix count.
+ * none. It is not an affix: it never counts toward the rarity's affix count. It
+ * keeps the same 2-decimal precision as an affix value.
  */
 function rollImplicit(
   catalog: GearCatalog,
@@ -489,5 +495,5 @@ function rollImplicit(
     ? catalog.subtypes[base.subtype]?.implicit
     : undefined;
   if (!def) return undefined;
-  return randInt(rng, def.min, def.max);
+  return rollBandValue(rng, def.min, def.max);
 }
