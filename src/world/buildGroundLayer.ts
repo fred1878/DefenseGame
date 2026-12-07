@@ -5,13 +5,7 @@ import {
   type GroundTextureKey,
 } from "../content/assets";
 import { worldDisplayPx } from "../config/worldScale";
-
-/** Stable per-tile hash used to pick a floor variant and rotation. */
-function floorTileHash(tx: number, ty: number): number {
-  let hash = (tx * 374761393 + ty * 668265263) >>> 0;
-  hash = (hash ^ (hash >>> 13)) * 1274126177;
-  return (hash ^ (hash >>> 16)) >>> 0;
-}
+import { floorTileHash } from "./mapArtPlan";
 
 export function buildGroundLayer(
   scene: Phaser.Scene,
