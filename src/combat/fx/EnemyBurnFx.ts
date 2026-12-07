@@ -130,6 +130,47 @@ function nextRerollAtMs(
   return now + BURN_OFFSET_REROLL_MS + jitter;
 }
 
+function collectBurningEnemies(
+  enemies: Array<{
+    id: string;
+    sprite: Phaser.Physics.Arcade.Sprite;
+  }>,
+  status: EnemySpellStatusMap,
+): {
+  burningNow: Set<string>;
+  posById: Map<string, { x: number; y: number }>;
+} {
+  const burningNow = new Set<string>();
+  const posById = new Map<string, { x: number; y: number }>();
+  for (const e of enemies) {
+    if (!e.sprite.active) continue;
+    posById.set(e.id, { x: e.sprite.x, y: e.sprite.y });
+    if (status.isBurning(e.id)) burningNow.add(e.id);
+  }
+  return { burningNow, posById };
+}
+
+function maybeRerollBurnOffsets(
+  entry: EnemyBurnEntry,
+  enemyId: string,
+  now: number,
+): void {
+  if (now < entry.nextRerollAt) return;
+  entry.rerollGen += 1;
+  entry.offsets = burnOffsetsForEnemy(enemyId, entry.rerollGen);
+  entry.nextRerollAt = nextRerollAtMs(now, enemyId, entry.rerollGen);
+}
+
+function syncBurnLayerPositions(
+  entry: EnemyBurnEntry,
+  pos: { x: number; y: number },
+): void {
+  for (let i = 0; i < entry.layers.length; i++) {
+    const off = entry.offsets[i]!;
+    entry.layers[i]!.setPosition(pos.x + off.offsetX, pos.y + off.offsetY);
+  }
+}
+
 /** Small additive flame layers following burning enemies. */
 export class EnemyBurnFxController {
   private readonly entries = new Map<string, EnemyBurnEntry>();
@@ -153,47 +194,41 @@ export class EnemyBurnFxController {
     status: EnemySpellStatusMap,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
-    const burningNow = new Set<string>();
-    const posById = new Map<string, { x: number; y: number }>();
-    for (const e of enemies) {
-      if (!e.sprite.active) continue;
-      posById.set(e.id, { x: e.sprite.x, y: e.sprite.y });
-      if (status.isBurning(e.id)) burningNow.add(e.id);
-    }
-
+    const { burningNow, posById } = collectBurningEnemies(enemies, status);
     if (burningNow.size > 0) {
       assertBurnStatusFxReady(this.scene, "enemy burn FX");
     }
-
     const now = this.scene.time?.now ?? 0;
+    this.syncBurnEntries(burningNow, posById, now, registerWorldDraw);
+    this.followBurnEntries(posById, now);
+  }
 
+  private syncBurnEntries(
+    burningNow: Set<string>,
+    posById: Map<string, { x: number; y: number }>,
+    now: number,
+    registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+  ): void {
     for (const id of burningNow) {
       if (!this.prevBurning.has(id) && !this.entries.has(id)) {
         this.spawnLayers(id, posById.get(id)!, now, registerWorldDraw);
       }
     }
-
     for (const id of this.prevBurning) {
-      if (!burningNow.has(id)) {
-        this.destroyEntry(id);
-      }
+      if (!burningNow.has(id)) this.destroyEntry(id);
     }
-
     this.prevBurning = burningNow;
+  }
 
+  private followBurnEntries(
+    posById: Map<string, { x: number; y: number }>,
+    now: number,
+  ): void {
     for (const [id, entry] of this.entries) {
       const pos = posById.get(id);
       if (!pos) continue;
-      if (now >= entry.nextRerollAt) {
-        entry.rerollGen += 1;
-        entry.offsets = burnOffsetsForEnemy(id, entry.rerollGen);
-        entry.nextRerollAt = nextRerollAtMs(now, id, entry.rerollGen);
-      }
-      for (let i = 0; i < entry.layers.length; i++) {
-        const off = entry.offsets[i]!;
-        const layer = entry.layers[i]!;
-        layer.setPosition(pos.x + off.offsetX, pos.y + off.offsetY);
-      }
+      maybeRerollBurnOffsets(entry, id, now);
+      syncBurnLayerPositions(entry, pos);
     }
   }
 
