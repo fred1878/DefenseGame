@@ -33,7 +33,28 @@ const validator = (() => {
   ).CONFIG_VALIDATE;
 })();
 
-type Modifier = { stat: string; value: number };
+type Modifier = {
+  stat: string;
+  value: number;
+  element?: string;
+  class?: string;
+  spell?: string;
+  school?: string;
+};
+type Proc = {
+  kind: string;
+  chancePct?: number;
+  ms?: number;
+  dps?: number;
+  slowPct?: number;
+  damageType?: string;
+};
+type Ability = { kind: string; [key: string]: unknown };
+type Effect = {
+  modifiers?: Modifier[];
+  procs?: Proc[];
+  abilities?: Ability[];
+};
 type Node = {
   id: string;
   name: string;
@@ -44,21 +65,21 @@ type Node = {
   group?: string;
   attunement?: number;
   requires?: { node: string; minRank: number }[];
-  perRank?: { modifiers: Modifier[] };
+  perRank?: Effect;
 };
 type Tree = {
   id: string;
   name: string;
   icon: string;
   nodes: Node[];
-  attunement: { modifiers: Modifier[] }[];
+  attunement: Effect[];
 };
 type Pact = {
   id: string;
   name: string;
   icon: string;
   trees: string[];
-  ranks: object[];
+  ranks: Effect[];
 };
 type Raw = {
   config: Record<string, unknown>;
@@ -269,6 +290,108 @@ const REJECTS: {
     },
     path: "pacts.1.trees",
     message: /duplicate pact for a\+b/,
+  },
+  {
+    name: "an ability kind boot does not know",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = { abilities: [{ kind: "warpDrive" }] };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.kind",
+    message: /not an ability boot knows/,
+  },
+  {
+    name: "an ability missing a field its kind reads",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "riposte", windowMs: 400, cooldownMs: 900 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.stunMs",
+    message: /required by boot/,
+  },
+  {
+    name: "an ability duration of zero",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "riposteWard", invulnMs: 0 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.invulnMs",
+    message: /1 or more/,
+  },
+  {
+    name: "a negative ability multiplier",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "hangOn", maxMultiplier: -1 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.maxMultiplier",
+    message: /0 or more/,
+  },
+  {
+    name: "a modifier stat boot cannot resolve",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = { modifiers: [{ stat: "fireDamage", value: 2 }] };
+    },
+    path: "trees.0.nodes.0.perRank.modifiers.0.stat",
+    message: /not a stat boot knows/,
+  },
+  {
+    name: "an element modifier without its element",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        modifiers: [{ stat: "elementDamagePct", value: 5 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.modifiers.0.element",
+    message: /required when stat is elementDamagePct/,
+  },
+  {
+    name: "a proc kind boot does not resolve",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        procs: [{ kind: "burn", chancePct: 10, ms: 2000 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.procs.0.kind",
+    message: /must be one of dot, slow, stun/,
+  },
+  {
+    name: "a per-rank value list with nothing in it",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "luckySeven", every: 7, pctByRank: [] }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.pctByRank",
+    message: /at least one number/,
+  },
+  {
+    name: "a per-rank value list that misses a rank the node sells",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "luckySeven", every: 7, pctByRank: [50, 100, 777] }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.pctByRank",
+    message: /lists 3 values but the node sells 2 ranks/,
+  },
+  {
+    name: "an effect row that is not an object",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = { abilities: [5] as unknown as Ability[] };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0",
+    message: /must be an object/,
+  },
+  {
+    name: "a tier ability boot does not know",
+    mutate: (raw) => {
+      raw.trees[0].attunement[0] = { abilities: [{ kind: "warpDrive" }] };
+    },
+    path: "trees.0.attunement.0.abilities.0.kind",
+    message: /not an ability boot knows/,
   },
 ];
 
