@@ -526,6 +526,7 @@ describe("Config Studio shop levels", () => {
 /** Snapshot shape the node panel reads: a node's own keys and its tree's list. */
 type SnapshotNode = {
   id: string;
+  maxRank: number;
   group?: string;
   attunement?: number;
   description?: string;
@@ -931,6 +932,120 @@ describe("Config Studio talent structure", () => {
 
     typeInto(configPath, before);
 
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  /** The first node of the first tree that carries an ability row. */
+  function nodeWithAbility(): { node: SnapshotNode; index: number } {
+    const tree = firstTree();
+    const index = tree.nodes.findIndex((entry) => entry.perRank?.abilities?.length);
+    if (index < 0) throw new Error("no node in the first tree carries an ability");
+    return { node: nodeAt(tree, index), index };
+  }
+
+  it("shows the fields the picked ability kind reads", () => {
+    const { node, index } = nodeWithAbility();
+    const rowPath = `trees.0.nodes.${index}.perRank.abilities.0`;
+    const beforeKeys = Object.keys(
+      (node.perRank?.abilities?.[0] as Record<string, unknown> | undefined) ?? {},
+    );
+    openNode(node.id);
+
+    const select = q<HTMLSelectElement>(
+      `#page .talent-inspector select[data-path="${rowPath}.kind"]`,
+    );
+    expect([...select.options].map((option) => option.value)).toContain("riposte");
+    select.value = "riposte";
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    // Exactly the numbers boot reads for `riposte`, each at a legal value.
+    for (const key of ["windowMs", "cooldownMs", "stunMs"]) {
+      expect(
+        q<HTMLInputElement>(
+          `#page .talent-inspector input[data-path="${rowPath}.${key}"]`,
+        ).value,
+      ).toBe("1");
+    }
+    const row = at(talentDoc(), rowPath) as Record<string, unknown>;
+    expect(row.kind).toBe("riposte");
+    expect(row.windowMs).toBe(1);
+    expect(row.cooldownMs).toBe(1);
+    expect(row.stunMs).toBe(1);
+    // The previous kind's fields are dropped instead of lingering in the save.
+    for (const key of beforeKeys) {
+      if (key === "kind" || ["windowMs", "cooldownMs", "stunMs"].includes(key)) continue;
+      expect(row[key]).toBeUndefined();
+    }
+
+    q("[data-act='revert']").click();
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  /** Pick an ability kind the way a person does: set the select, then change. */
+  function pickAbilityKind(rowPath: string, kind: string): void {
+    const select = q<HTMLSelectElement>(
+      `#page .talent-inspector select[data-path="${rowPath}.kind"]`,
+    );
+    select.value = kind;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /** The rank boxes an ability row renders, in rank order. */
+  function rankInputs(): HTMLInputElement[] {
+    return [
+      ...document.querySelectorAll<HTMLInputElement>(
+        "#page .talent-inspector input[data-path]",
+      ),
+    ].filter((el) => el.dataset.path?.includes(".pctByRank."));
+  }
+
+  it("adds and drops rank values on a scaled ability", () => {
+    const { node, index } = nodeWithAbility();
+    const rowPath = `trees.0.nodes.${index}.perRank.abilities.0`;
+    // One value per rank the node sells, so a freshly picked kind is already valid.
+    const ranks = Array.from({ length: node.maxRank }, () => 0);
+    openNode(node.id);
+
+    pickAbilityKind(rowPath, "luckySeven");
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(rankInputs()).toHaveLength(ranks.length);
+
+    q("#page .talent-inspector [data-act='ability-value-add']").click();
+    // One document read: opening the JSON drawer prints the whole file.
+    expect(at(talentDoc(), `${rowPath}.pctByRank`)).toEqual([...ranks, 0]);
+
+    q("#page .talent-inspector [data-act='ability-value-drop']").click();
+    expect(rankInputs()).toHaveLength(ranks.length);
+
+    q("[data-act='revert']").click();
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  it("drops a flag instead of writing false", () => {
+    const { node, index } = nodeWithAbility();
+    const rowPath = `trees.0.nodes.${index}.perRank.abilities.0`;
+    openNode(node.id);
+
+    // `spellEcho`'s `chain` is a flag boot only reads when it is true.
+    pickAbilityKind(rowPath, "spellEcho");
+    q("#page .talent-inspector [data-act='ability-flag'][data-key='chain']").click();
+    expect(at(talentDoc(), `${rowPath}.chain`)).toBe(true);
+
+    q<HTMLButtonElement>(
+      "#page .talent-inspector [data-act='ability-flag'][data-key='chain']",
+    ).click();
+    // The row rebuilt on the click, so ask the fresh switch, not the old node.
+    expect(
+      q<HTMLButtonElement>(
+        "#page .talent-inspector [data-act='ability-flag'][data-key='chain']",
+      ).getAttribute("aria-checked"),
+    ).toBe("false");
+
+    q("[data-act='revert']").click();
     expect(dirtyFlag()).toBe("all changes saved");
   });
 });
