@@ -63,6 +63,19 @@ describe("SaveMenuPanel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("close and reopen refresh without rebuilding rows", () => {
+    stubStorage();
+    const { panel, ui, tapZone } = openPanel(createNewSave());
+    const rowsBefore = ui.rows.length;
+    panel.close();
+    expect(panel.e2eTapTargets()).toEqual({});
+    panel.reopen();
+    expect(panel.e2eTapTargets()["save-menu-close"]).toBeTruthy();
+    expect((panel as unknown as Internals).rows).toHaveLength(rowsBefore);
+    tapZone(ui.closeTap);
+    expect(panel.e2eTapTargets()).toEqual({});
+  });
+
   it("offers Start New Save on a blank slot and starts the run there", () => {
     stubStorage();
     const save = createNewSave();

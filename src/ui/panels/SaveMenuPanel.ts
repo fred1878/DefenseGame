@@ -14,7 +14,7 @@ import {
   writeSaveSlot,
 } from "../../core/save/saveSlots";
 import { INPUT_MODALITY } from "../../input/inputModality";
-import type { ModalInputLease } from "../../input/modalBackdrop";
+import type { ModalPanel } from "../../input/modalBackdrop";
 import { createOverlayRoot } from "../gearPanel/gearPanelChrome";
 import type { Box, Button, DgKit, Tap } from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
@@ -69,8 +69,7 @@ const ROW_STYLE = {
  */
 export class SaveMenuPanel {
   private readonly kit: DgKit;
-  private readonly lease: ModalInputLease;
-  private readonly root: Phaser.GameObjects.Container;
+  private readonly modal: ModalPanel;
   private readonly subtitle: CardLabel;
   private readonly closeTap: Tap;
   private readonly slotsLabel: ReturnType<DgKit["section"]>;
@@ -90,6 +89,8 @@ export class SaveMenuPanel {
   private readonly getSave: () => SaveGame;
   private state: SaveMenuState;
   private readonly layout: ReturnType<typeof saveMenuLayout>;
+  /** Closed but kept built; the next open is `reopen()`. */
+  private closed = false;
   private tornDown = false;
 
   constructor(
@@ -108,11 +109,10 @@ export class SaveMenuPanel {
     const o = createOverlayRoot(scene, INPUT_MODALITY.townSaves);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
-    this.lease = o.lease;
-    this.root = o.root;
+    this.modal = o.modal;
     const kit = this.kit;
 
-    const head = kit.header("Saves", () => this.destroy(), "gem", {
+    const head = kit.header("Saves", () => this.close(), "gem", {
       pill: false,
     });
     this.subtitle = head.subtitle;
@@ -391,16 +391,45 @@ export class SaveMenuPanel {
     btn.set({ visible, enabled: visible && enabled });
   }
 
-  destroy(): void {
-    if (this.tornDown) return;
-    this.tornDown = true;
+  get isOpen(): boolean {
+    return !this.closed && !this.tornDown;
+  }
+
+  /**
+   * Close without destroying: hide the overlay and keep slot rows built so the
+   * next open costs a refresh, not a rebuild.
+   */
+  close(): void {
+    if (this.tornDown || this.closed) return;
+    this.closed = true;
     playUiSfx(this.kit.scene, "panelClose");
-    this.lease.release();
-    if (this.root.active) this.root.destroy();
+    this.modal.suspend();
     this.onDismiss?.();
   }
 
+  /** Show a closed panel again on the current save and slot list. */
+  reopen(): void {
+    if (this.tornDown) throw new Error("SaveMenuPanel.reopen after destroy");
+    if (!this.closed) return;
+    this.closed = false;
+    this.state = createSaveMenuState(listSaveSlots(), readActiveSaveSlot());
+    this.modal.resume();
+    playUiSfx(this.kit.scene, "panelOpen");
+    this.refresh();
+  }
+
+  destroy(): void {
+    if (this.tornDown) return;
+    const wasOpen = !this.closed;
+    this.tornDown = true;
+    if (this.modal.suspended) this.modal.resume();
+    this.modal.close();
+    if (wasOpen) playUiSfx(this.kit.scene, "panelClose");
+    if (wasOpen) this.onDismiss?.();
+  }
+
   e2eTapTargets(): E2eTapTargets {
+    if (!this.isOpen) return {};
     const out: E2eTapTargets = {};
     addTapTarget(out, "save-menu-close", this.closeTap, {
       requireVisible: true,

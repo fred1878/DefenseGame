@@ -315,6 +315,24 @@ function installSaveSlotStorage(): () => void {
   };
 }
 
+function saveMenuReopenFixture(): ReopenFixture {
+  return {
+    menu: "saveMenu",
+    build: () => {
+      installSaveSlotStorage();
+      const scene = fakeScene({ bitmapFont: true });
+      const save = createNewSave();
+      const panel = new SaveMenuPanel(
+        asScene(scene),
+        () => save,
+        () => undefined,
+        () => undefined,
+      );
+      return { panel, scene, reopen: () => panel.reopen() };
+    },
+  };
+}
+
 function saveMenu(): MenuSpec {
   return {
     menu: "saveMenu",
@@ -1114,11 +1132,12 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
       measureReopen(waveReopenFixture()),
       measureReopen(spellReopenFixture()),
       measureReopen(talentReopenFixture()),
+      measureReopen(saveMenuReopenFixture()),
     ];
     printReopen(rows);
     // Reuse is structural, so the assertion is exact rather than a timing: a
     // reopen that rebuilt the panel would create objects here.
-    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
   it("repaints a shop on a tap without building anything", () => {
