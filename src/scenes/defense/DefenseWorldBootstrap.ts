@@ -1,4 +1,4 @@
-import { defenseObstaclePlacements } from "../../config/defense";
+import { defenseMapArt, defenseObstaclePlacements } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import { recordPlayerHealed, recordPlayerHit } from "../../e2e/combatTally";
@@ -23,6 +23,7 @@ import {
 } from "../../world/defenseObstacleBlocker";
 import { buildGroundDecorLayer } from "../../world/buildGroundDecorLayer";
 import { buildGroundLayer } from "../../world/buildGroundLayer";
+import { buildRoadLayer } from "../../world/buildRoadLayer";
 import {
   setupDefenseCameraRig,
   type DefenseCameraRig,
@@ -78,8 +79,24 @@ export function bootstrapDefenseWorld(
   const halfH = defenseHalfHeight(reg);
   scene.registry.remove(DEFENSE_WORLD_LAYER_REGISTRY_KEY);
   scene.physics.world.setBounds(-halfW, -halfH, halfW * 2, halfH * 2);
-  const groundLayer = buildGroundLayer(scene, halfW, halfH);
+  const mapArt = defenseMapArt();
+  const groundLayer = buildGroundLayer(
+    scene,
+    halfW,
+    halfH,
+    mapArt?.floorTextureKey,
+  );
   const decorLayer = buildGroundDecorLayer(scene, halfW, halfH, night);
+  const roadLayer = mapArt?.roadTextureKey
+    ? buildRoadLayer(
+        scene,
+        halfW,
+        halfH,
+        mapArt.roadTextureKey,
+        mapArt.roadTilesWide ?? 4,
+        mapArt.roadEdgeTextureKey,
+      )
+    : null;
 
   const safe = readSafeInsets();
   const playArea = defensePlayAreaLayout(scene, safe);
@@ -121,6 +138,7 @@ export function bootstrapDefenseWorld(
 
   registerWorld(groundLayer);
   registerWorld(decorLayer);
+  if (roadLayer) registerWorld(roadLayer);
   registerWorld(player.sprite);
 
   let wallBand: WallBand | null = null;
@@ -135,6 +153,14 @@ export function bootstrapDefenseWorld(
       topY: wallTop,
       width: halfW * 2,
       tileSize: bandHeight,
+      ...(mapArt?.gateTextureKey
+        ? {
+            gate: {
+              setKey: mapArt.gateTextureKey,
+              tilesWide: mapArt.gateTilesWide ?? 4,
+            },
+          }
+        : {}),
       registerWorldDraw: registerWorld,
     });
   }

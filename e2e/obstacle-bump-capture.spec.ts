@@ -52,7 +52,9 @@ const CARDINALS: Array<{
 
 test.describe("obstacle bump — player stays outside blocker rect", () => {
   test.beforeEach(async ({ page }) => {
-    await gotoE2E(page);
+    // The default map is the open night-road field; obstacle physics needs the
+    // rocky night-field layout.
+    await gotoE2E(page, { mapId: "night-field" });
     await startDefense(page);
     const api = e2eApi(page);
     await api.eval<void>("api.setShowEnemyPaths(true)");

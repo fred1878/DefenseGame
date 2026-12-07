@@ -1,15 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { WALL_BAND_TEXTURE } from "../../content/assets";
+import { WALL_BAND_TEXTURE, WALL_GATE_SETS } from "../../content/assets";
 import type { WallBand } from "./WallBandArt";
 import {
   WALL_BAND_CRACKED_AT,
   WALL_BAND_CRITICAL_AT,
   WALL_BAND_TILE_SOURCE_PX,
+  WALL_GATE_CRACKED_CUT_PX,
+  WALL_GATE_CRITICAL_CUT_PX,
   createWallBand,
   syncWallBandDamage,
   wallBandLook,
   wallBandTileCutColumns,
   wallBandTileTexture,
+  wallGateCutPx,
 } from "./WallBandArt";
 
 type Crop = { x: number; y: number; width: number; height: number };
@@ -258,6 +261,80 @@ describe("createWallBand", () => {
       tileSize: 39.6,
     });
     expect(made[0]!.scale).toBe(40 / WALL_BAND_TILE_SOURCE_PX);
+  });
+});
+
+describe("wall band gate", () => {
+  function gateBand() {
+    const { made, scene } = fakeScene();
+    const band = createWallBand({
+      scene: scene as never,
+      leftX: -300,
+      topY: 0,
+      width: 600,
+      tileSize: 60,
+      gate: { setKey: "wall_gate_night", tilesWide: 4 },
+    });
+    return { made, scene, band, sections: stubSections(band) };
+  }
+
+  it("spans four middle wall tiles as left / middle / middle / right", () => {
+    const { made, band } = gateBand();
+    expect(band.gate?.sections).toHaveLength(4);
+    const set = WALL_GATE_SETS.wall_gate_night;
+    expect(made.slice(-4).map((piece) => piece.texture.key)).toEqual([
+      set.left,
+      set.middle,
+      set.middle,
+      set.right,
+    ]);
+  });
+
+  it("centres the gate on the band", () => {
+    const { band } = gateBand();
+    const images = band.gate!.sections as unknown as ImageStub[];
+    // 10 band tiles: the four gate tiles start at index 3.
+    expect(images.map((image) => image.x)).toEqual([-90, -30, 30, 90]);
+    expect(images.map((image) => image.y)).toEqual([30, 30, 30, 30]);
+    expect(images.map((image) => image.scale)).toEqual([
+      60 / WALL_BAND_TILE_SOURCE_PX,
+      60 / WALL_BAND_TILE_SOURCE_PX,
+      60 / WALL_BAND_TILE_SOURCE_PX,
+      60 / WALL_BAND_TILE_SOURCE_PX,
+    ]);
+  });
+
+  it("knocks the gate's head off as the wall drops", () => {
+    const { band } = gateBand();
+    const images = band.gate!.sections as unknown as ImageStub[];
+
+    syncWallBandDamage(band, 0.5);
+    expect(band.gate?.look).toBe("cracked");
+    expect(images.map((image) => image.crop!.y)).toEqual(
+      [0, 1, 2, 3].map((index) => wallGateCutPx("cracked", index)),
+    );
+    for (const image of images) {
+      expect(image.crop!.height).toBe(WALL_BAND_TILE_SOURCE_PX - image.crop!.y);
+    }
+
+    syncWallBandDamage(band, 0.1);
+    expect(band.gate?.look).toBe("critical");
+    for (const [index, image] of images.entries()) {
+      expect(image.crop!.y).toBe(wallGateCutPx("critical", index));
+      expect(image.crop!.y).toBeGreaterThan(wallGateCutPx("cracked", index));
+    }
+  });
+
+  it("reads the same damage thresholds as the wall", () => {
+    expect(wallGateCutPx("solid", 0)).toBe(0);
+    expect(wallGateCutPx("cracked", 0)).toBeGreaterThan(0);
+    expect(wallGateCutPx("cracked", 0)).toBeLessThanOrEqual(
+      WALL_GATE_CRACKED_CUT_PX + 2,
+    );
+    expect(wallGateCutPx("critical", 0)).toBeGreaterThanOrEqual(
+      WALL_GATE_CRITICAL_CUT_PX - 2,
+    );
+    expect(WALL_BAND_CRACKED_AT).toBeGreaterThan(WALL_BAND_CRITICAL_AT);
   });
 });
 

@@ -68,7 +68,7 @@ describe("normalizeDefenseMaps validation", () => {
     ).toThrow(/textureKey/);
   });
 
-  it("rejects a blank map id, a zero-size field, and empty obstacles", () => {
+  it("rejects a blank map id and a zero-size field, and accepts an empty obstacle list", () => {
     expect(() =>
       normalizeDefenseMaps(
         validMaps({
@@ -95,13 +95,73 @@ describe("normalizeDefenseMaps validation", () => {
         }),
       ),
     ).toThrow(/field/);
+    const open = normalizeDefenseMaps(
+      validMaps({
+        maps: [{ id: "a", field: { cols: 10, rows: 12 }, obstacles: [] }],
+      }),
+    );
+    expect(open.maps[0]!.obstacles).toEqual([]);
+  });
+
+  it("rejects a map with no obstacles array", () => {
     expect(() =>
       normalizeDefenseMaps(
         validMaps({
-          maps: [{ id: "a", field: { cols: 10, rows: 12 }, obstacles: [] }],
+          maps: [{ id: "a", field: { cols: 10, rows: 12 } }],
         }),
       ),
     ).toThrow(/obstacles/);
+  });
+
+  it("normalizes optional floor, road and gate art", () => {
+    const reg = normalizeDefenseMaps(
+      validMaps({
+        maps: [
+          {
+            id: "a",
+            field: { cols: 10, rows: 12 },
+            obstacles: [],
+            art: {
+              floorTextureKey: "ground_night_grass",
+              roadTextureKey: "ground_night_road",
+              roadEdgeTextureKey: "ground_night_road_edge",
+              roadTilesWide: 4,
+              gateTextureKey: "wall_gate_night",
+              gateTilesWide: 4,
+            },
+          },
+        ],
+      }),
+    );
+    expect(reg.maps[0]!.art).toEqual({
+      floorTextureKey: "ground_night_grass",
+      roadTextureKey: "ground_night_road",
+      roadEdgeTextureKey: "ground_night_road_edge",
+      roadTilesWide: 4,
+      gateTextureKey: "wall_gate_night",
+      gateTilesWide: 4,
+    });
+  });
+
+  it("rejects unknown art keys and a road without a tile width", () => {
+    const withArt = (art: Record<string, unknown>) =>
+      validMaps({
+        maps: [{ id: "a", field: { cols: 10, rows: 12 }, obstacles: [], art }],
+      });
+    expect(() =>
+      normalizeDefenseMaps(withArt({ floorTextureKey: "not_a_floor" })),
+    ).toThrow(/texture key/);
+    expect(() =>
+      normalizeDefenseMaps(withArt({ gateTextureKey: "not_a_gate" })),
+    ).toThrow(/gate key/);
+    expect(() =>
+      normalizeDefenseMaps(withArt({ roadTextureKey: "ground_night_road" })),
+    ).toThrow(/roadTilesWide/);
+    expect(() =>
+      normalizeDefenseMaps(
+        withArt({ roadEdgeTextureKey: "ground_night_road_edge" }),
+      ),
+    ).toThrow(/requires roadTextureKey/);
   });
 
   it("rejects a missing or unknown default map id", () => {

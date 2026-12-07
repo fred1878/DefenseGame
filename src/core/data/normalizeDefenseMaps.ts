@@ -1,8 +1,15 @@
 import {
+  GROUND_TILE_ASSETS,
   OBSTACLE_TEXTURE,
+  type GroundTextureKey,
   type ObstacleTextureKey,
+  WALL_GATE_SETS,
+  type WallGateSetKey,
 } from "../../content/assets";
-import type { DefenseObstaclePlacement } from "../../config/defense";
+import type {
+  DefenseMapArt,
+  DefenseObstaclePlacement,
+} from "../../config/defense";
 import {
   ConfigLoadError,
   requireFiniteNumber,
@@ -11,15 +18,32 @@ import {
 
 /** Boot-validated keys for `public/data/defense-maps.json` (see `DATA_FIELDS.md`). */
 export const DEFENSE_MAPS_FILE_BOOT_KEYS = ["defaultMapId", "maps"] as const;
-export const DEFENSE_MAP_BOOT_KEYS = ["id", "field", "obstacles"] as const;
+export const DEFENSE_MAP_BOOT_KEYS = [
+  "id",
+  "field",
+  "obstacles",
+  "art",
+] as const;
 export const DEFENSE_MAP_FIELD_BOOT_KEYS = ["cols", "rows"] as const;
 export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
   "tileX",
   "tileY",
   "textureKey",
 ] as const;
+export const DEFENSE_MAP_ART_BOOT_KEYS = [
+  "floorTextureKey",
+  "roadTextureKey",
+  "roadEdgeTextureKey",
+  "roadTilesWide",
+  "gateTextureKey",
+  "gateTilesWide",
+] as const;
 
 const VALID_TEXTURE_KEYS = new Set<string>(Object.values(OBSTACLE_TEXTURE));
+const VALID_FLOOR_KEYS = new Set<string>(
+  GROUND_TILE_ASSETS.map((asset) => asset.key),
+);
+const VALID_GATE_KEYS = new Set<string>(Object.keys(WALL_GATE_SETS));
 
 export type DefenseMapFieldInput = { cols?: number; rows?: number };
 
@@ -29,10 +53,20 @@ export type DefenseMapObstacleInput = {
   textureKey?: string;
 };
 
+export type DefenseMapArtInput = {
+  floorTextureKey?: string;
+  roadTextureKey?: string;
+  roadEdgeTextureKey?: string;
+  roadTilesWide?: number;
+  gateTextureKey?: string;
+  gateTilesWide?: number;
+};
+
 export type DefenseMapInput = {
   id?: string;
   field?: DefenseMapFieldInput;
   obstacles?: DefenseMapObstacleInput[];
+  art?: DefenseMapArtInput;
 };
 
 export type DefenseMapsFileInput = {
@@ -46,6 +80,8 @@ export type DefenseMapDef = {
   id: string;
   field: DefenseFieldTiles;
   obstacles: DefenseObstaclePlacement[];
+  /** Optional night art; omitted maps keep the global ground and wall band. */
+  art?: DefenseMapArt;
 };
 
 export type DefenseMapsRegistry = {
@@ -58,6 +94,72 @@ function requireTextureKey(raw: unknown, path: string): ObstacleTextureKey {
     throw new ConfigLoadError(`Missing or invalid textureKey at ${path}`);
   }
   return raw as ObstacleTextureKey;
+}
+
+function requireFloorKey(raw: unknown, path: string): GroundTextureKey {
+  if (typeof raw !== "string" || !VALID_FLOOR_KEYS.has(raw)) {
+    throw new ConfigLoadError(`Missing or invalid texture key at ${path}`);
+  }
+  return raw as GroundTextureKey;
+}
+
+function requireGateKey(raw: unknown, path: string): WallGateSetKey {
+  if (typeof raw !== "string" || !VALID_GATE_KEYS.has(raw)) {
+    throw new ConfigLoadError(`Missing or invalid gate key at ${path}`);
+  }
+  return raw as WallGateSetKey;
+}
+
+function requireTileSpan(raw: unknown, path: string): number {
+  const value = requireFiniteNumber(raw, path);
+  if (!Number.isInteger(value) || value < 1) {
+    throw new ConfigLoadError(`Expected a positive tile count at ${path}`);
+  }
+  return value;
+}
+
+function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
+  if (raw === undefined) return undefined;
+  const block = requireRecord(raw, path);
+  const art: DefenseMapArt = {};
+  if (block.floorTextureKey !== undefined) {
+    art.floorTextureKey = requireFloorKey(
+      block.floorTextureKey,
+      `${path}.floorTextureKey`,
+    );
+  }
+  if (block.roadTextureKey !== undefined) {
+    art.roadTextureKey = requireFloorKey(
+      block.roadTextureKey,
+      `${path}.roadTextureKey`,
+    );
+    art.roadTilesWide = requireTileSpan(
+      block.roadTilesWide,
+      `${path}.roadTilesWide`,
+    );
+  }
+  if (block.roadEdgeTextureKey !== undefined) {
+    if (art.roadTextureKey === undefined) {
+      throw new ConfigLoadError(
+        `roadEdgeTextureKey requires roadTextureKey at ${path}`,
+      );
+    }
+    art.roadEdgeTextureKey = requireFloorKey(
+      block.roadEdgeTextureKey,
+      `${path}.roadEdgeTextureKey`,
+    );
+  }
+  if (block.gateTextureKey !== undefined) {
+    art.gateTextureKey = requireGateKey(
+      block.gateTextureKey,
+      `${path}.gateTextureKey`,
+    );
+    art.gateTilesWide = requireTileSpan(
+      block.gateTilesWide,
+      `${path}.gateTilesWide`,
+    );
+  }
+  return art;
 }
 
 function normalizePlacement(
@@ -86,19 +188,20 @@ function normalizeMap(row: DefenseMapInput, index: number): DefenseMapDef {
     throw new ConfigLoadError(`Invalid field size at ${path}.field`);
   }
   const obstaclesRaw = block.obstacles;
-  if (!Array.isArray(obstaclesRaw) || obstaclesRaw.length === 0) {
-    throw new ConfigLoadError(
-      `Expected non-empty obstacles at ${path}.obstacles`,
-    );
+  if (!Array.isArray(obstaclesRaw)) {
+    throw new ConfigLoadError(`Expected obstacles array at ${path}.obstacles`);
   }
   const obstacles = obstaclesRaw.map((o, i) =>
     normalizePlacement(o as DefenseMapObstacleInput, `${path}.obstacles[${i}]`),
   );
-  return {
+  const art = normalizeArt(block.art, `${path}.art`);
+  const map: DefenseMapDef = {
     id: idRaw.trim(),
     field: { cols, rows },
     obstacles,
   };
+  if (art) map.art = art;
+  return map;
 }
 
 export function normalizeDefenseMaps(

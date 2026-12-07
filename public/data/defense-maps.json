@@ -1,6 +1,19 @@
 {
-  "defaultMapId": "night-field",
+  "defaultMapId": "night-road",
   "maps": [
+    {
+      "id": "night-road",
+      "field": { "cols": 9, "rows": 22 },
+      "obstacles": [],
+      "art": {
+        "floorTextureKey": "ground_night_grass",
+        "roadTextureKey": "ground_night_road",
+        "roadEdgeTextureKey": "ground_night_road_edge",
+        "roadTilesWide": 4,
+        "gateTextureKey": "wall_gate_night",
+        "gateTilesWide": 4
+      }
+    },
     {
       "id": "night-field",
       "field": { "cols": 9, "rows": 22 },

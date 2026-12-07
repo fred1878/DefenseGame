@@ -3,7 +3,9 @@ import {
   GROUND_TILE_SIZE,
   OBSTACLE_BLOCKER_FOOTPRINT,
   OBSTACLE_SPRITE_CROP,
+  type GroundTextureKey,
   type ObstacleTextureKey,
+  type WallGateSetKey,
 } from "../content/assets";
 import { worldDisplayPx, worldScaleFactor, worldUnit } from "./worldScale";
 import type Phaser from "phaser";
@@ -11,6 +13,23 @@ import type Phaser from "phaser";
 let fieldTiles: { cols: number; rows: number } = { cols: 0, rows: 0 };
 let obstaclePlacements: DefenseObstaclePlacement[] = [];
 let obstacleRects: DefenseObstacleRect[] = [];
+let activeMapArt: DefenseMapArt | null = null;
+
+/** Optional floor / road / gate art authored per map in `defense-maps.json`. */
+export type DefenseMapArt = {
+  floorTextureKey?: GroundTextureKey;
+  roadTextureKey?: GroundTextureKey;
+  /** Optional ragged shoulder tile; the right side is mirrored. */
+  roadEdgeTextureKey?: GroundTextureKey;
+  roadTilesWide?: number;
+  gateTextureKey?: WallGateSetKey;
+  gateTilesWide?: number;
+};
+
+/** Art of the map Boot applied, or null for the original shared night field. */
+export function defenseMapArt(): Readonly<DefenseMapArt> | null {
+  return activeMapArt;
+}
 
 /** Playable defense footprint in 64px ground tiles (set from `defense-maps.json` at Boot). */
 export function defenseFieldTiles(): Readonly<{ cols: number; rows: number }> {
@@ -244,10 +263,12 @@ export function defenseObstacles(): readonly DefenseObstacleRect[] {
 export function applyDefenseMapLayout(
   field: { cols: number; rows: number },
   obstacles: DefenseObstaclePlacement[],
+  art?: DefenseMapArt,
 ): void {
   fieldTiles = { ...field };
   obstaclePlacements = obstacles.map((p) => ({ ...p }));
   obstacleRects = obstaclePlacements.map((p) =>
     defenseObstacleColliderFromPlacement(p),
   );
+  activeMapArt = art ? { ...art } : null;
 }
