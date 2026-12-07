@@ -12012,7 +12012,7 @@ window.CONFIG_MOCK = {
               "name": "Loaded Dice",
               "icon": "dice-six-faces-six",
               "station": 1,
-              "maxRank": 2,
+              "maxRank": 1,
               "description": "The dice remember who holds them.",
               "perRank": {
                 "modifiers": [
