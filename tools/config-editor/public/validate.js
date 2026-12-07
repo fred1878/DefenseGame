@@ -30,6 +30,36 @@ window.CONFIG_VALIDATE = (() => {
 
   const whole = (v) => Number.isInteger(v);
 
+  /** Json with sorted keys, so key order never decides whether two entries match. */
+  function stableKey(value) {
+    if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`;
+    if (value && typeof value === "object") {
+      const keys = Object.keys(value).sort();
+      return `{${keys.map((k) => `${JSON.stringify(k)}:${stableKey(value[k])}`).join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "null";
+  }
+
+  /**
+   * One comparable entry per modifier, proc and behaviour, counted rather than
+   * deduped: a rank may add a second copy of a bonus it already carries, and
+   * dropping one of the copies is still a drop.
+   */
+  function effectEntries(effect) {
+    if (!effect || typeof effect !== "object") return [];
+    const out = [];
+    for (const m of Array.isArray(effect.modifiers) ? effect.modifiers : []) {
+      out.push({ key: `modifier:${stableKey(m)}`, label: `${m?.stat} ${m?.value} (modifier)` });
+    }
+    for (const p of Array.isArray(effect.procs) ? effect.procs : []) {
+      out.push({ key: `proc:${stableKey(p)}`, label: `${p?.kind} (proc)` });
+    }
+    for (const a of Array.isArray(effect.abilities) ? effect.abilities : []) {
+      out.push({ key: `ability:${stableKey(a)}`, label: `${a?.kind} (behaviour)` });
+    }
+    return out;
+  }
+
   function walk(value, path, out) {
     if (value === null || value === undefined) {
       out.push({ path, message: "must not be null" });
@@ -460,6 +490,24 @@ window.CONFIG_VALIDATE = (() => {
       const ranks = Array.isArray(pact.ranks) ? pact.ranks : null;
       if (ranks && pactGates.length && ranks.length !== pactGates.length) {
         add(`pacts.${pi}.ranks`, `lists ${ranks.length} ranks, config.pactGates lists ${pactGates.length}`);
+      }
+      // Ranks stack: boot reads only the rank held (`pactEffectWith`), so every
+      // rank has to repeat the bonuses below it or the next gate silently
+      // un-buys them, and the pact card previews a held bonus as new.
+      if (ranks) {
+        for (let i = 1; i < ranks.length; i++) {
+          const remaining = effectEntries(ranks[i - 1]);
+          for (const entry of effectEntries(ranks[i])) {
+            const at = remaining.findIndex((e) => e.key === entry.key);
+            if (at >= 0) remaining.splice(at, 1);
+          }
+          if (remaining.length) {
+            add(
+              `pacts.${pi}.ranks.${i}`,
+              `drops ${remaining[0].label} from rank ${i}; every rank must repeat the bonuses of the ranks below it`,
+            );
+          }
+        }
       }
     });
   }

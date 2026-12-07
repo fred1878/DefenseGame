@@ -4,7 +4,8 @@
  * checked-in JSON. The talent rules mirror `normalizeTalents`
  * (`src/core/data/normalizeTalents.ts`): one attunement row per tree, unique
  * node ids, chains that point down their own tree and never loop, pick-one
- * groups inside one station, and the pact pairings.
+ * groups inside one station, the pact pairings, and pact ranks that repeat the
+ * bonuses of the rank below them.
  *
  * The fixture is deliberately small and independent of `public/data`, so a
  * failure names the rule rather than a shipped value; the last test then runs
@@ -241,6 +242,17 @@ const REJECTS: {
     },
     path: "pacts.0.ranks",
     message: /config\.pactGates lists 2/,
+  },
+  {
+    name: "a pact rank that drops a bonus from the rank below",
+    mutate: (raw) => {
+      raw.pacts[0].ranks = [
+        { modifiers: [{ stat: "armour", value: 4 }] },
+        { modifiers: [{ stat: "maxHp", value: 8 }] },
+      ];
+    },
+    path: "pacts.0.ranks.1",
+    message: /drops armour 4 \(modifier\) from rank 1/,
   },
   {
     name: "a pact pairing a tree with itself",
