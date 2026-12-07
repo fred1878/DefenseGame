@@ -69,10 +69,14 @@ save carries, worn or in the bag. Neither shop grid lists a unique you own, and
 a night drop never rolls one. Both shop stocks are claimed against one set
 before they refill (owned first, then the trader's rows, then the blacksmith's),
 and a night's drops are claimed as they land, so one night cannot hand out two
-copies either. A roll that lands on a claimed unique is rerolled in full —
-rarity included, not steered to a different unique. If six full rerolls all land
-on claimed uniques, the roll gives up on being unique and returns a plain item
-of the rarity it ended on, so the stock row or the drop never disappears.
+copies either. A claimed unique is simply left out of the pool a roll picks
+from: the roll keeps its rarity, base and affixes and comes back as a plain
+item, so the stock row or the drop never disappears and a duplicate is never
+handed out. Buying an offer is checked against the same set, so a stale
+selection cannot hand out a second copy either, and buying a unique takes its
+row out of the shop. Selling or salvaging an item frees its unique id again. A paid trader reroll rolls against the uniques the save owns and the
+forge is showing, and heals only its own rows, so it can neither duplicate one
+nor hide or reroll the forge's copy.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
@@ -450,11 +454,14 @@ one of (`requests.kindWeights`):
 | `type` | 35 | any item of a slot at or above a rarity (magic 45 / rare 40 / epic 15, `minRarityWeights`), e.g. "Rare+ Ring" |
 | `unique` | 15 | that one unique |
 
-Requests are rolled from **every** base and unique in `items.json`, ignoring
-the night and what you own, so most nights nothing in your bag matches. Only
-bag items count (unequip gear first). Each request takes one item and is then
-gone. They reroll with the trader stock after each night (and with a paid
-reroll) and are kept in the save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
+Base and type requests are rolled from every base in `items.json`, ignoring
+what you own, so most nights nothing in your bag matches. A `unique` request
+only names a unique you do not already carry and whose band is still open at
+tonight's level, so it never asks for the copy you are wearing and never asks
+for one the shops and drops can no longer produce. Only bag items count
+(unequip gear first). Each request takes one item and is then
+gone. They reroll with the trader stock after each night and are kept in the
+save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
 is enabled when a bag item matches (best payout first). In the sim, a median
 balanced run fills about 2 requests for about 500g over the campaign.
 
