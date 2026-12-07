@@ -5,7 +5,8 @@
  * tools/config-editor/public/validate.js is what the editor refuses to commit
  * with: boot parity for enemies/structures/buildings, plus the references
  * between files (waves -> enemies, shops -> consumables, town -> shops and
- * buildings, pacts -> talents) and the shop-level/building-cost drift that
+ * buildings, pacts -> talents, the talent chains and station gates) and the
+ * shop-level/building-cost drift that
  * only shows up across two documents. A hand-edited PR never goes through the
  * editor, so this runs the same rules over the checked-in JSON and fails with
  * the file, path and message the editor would have shown.

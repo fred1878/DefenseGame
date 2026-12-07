@@ -132,6 +132,11 @@ jobs:
       # PR should go red in seconds rather than after the install.
       - name: Config data (public/data references and level counts)
         run: npm run check:data
+      # The editor's offline fallback is generated from public/data; a config
+      # change that forgets to regenerate it leaves the snapshot describing the
+      # old files. No install needed, so it runs with the check above.
+      - name: Config Studio snapshot in sync
+        run: node tools/config-editor/scripts/make-snapshot.mjs --check
       - run: npm ci --include=dev
       - name: Lean install lock in sync (package-lock.lean.json)
         run: node scripts/write-lean-lock.mjs --check
