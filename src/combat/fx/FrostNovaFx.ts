@@ -2,6 +2,9 @@ import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   assertFrostNovaFxReady,
   FROST_NOVA_BURST_ALPHA,
+  FROST_NOVA_BURST_ORIGIN_X,
+  FROST_NOVA_BURST_ORIGIN_Y,
+  FROST_NOVA_BURST_TIME_SCALE,
   FROST_NOVA_FX_ANIM,
   FROST_NOVA_FX_TEXTURE,
   frostNovaBurstDisplaySize,
@@ -10,7 +13,7 @@ import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
-/** Autosprite frost nova burst at blast centre (replaces MRPG shockwave flash). */
+/** PVFX `ice/frost-nova` burst at blast centre (no MRPG shockwave flash). */
 export function playFrostNovaBurstFx(
   scene: Phaser.Scene,
   centerX: number,
@@ -20,7 +23,7 @@ export function playFrostNovaBurstFx(
 ): void {
   assertFrostNovaFxReady(scene, "frost_nova");
   const { width, height } = frostNovaBurstDisplaySize(blastRadiusPx);
-  spawnOneShotSpriteFx(
+  const sprite = spawnOneShotSpriteFx(
     scene,
     {
       texture: FROST_NOVA_FX_TEXTURE.burst,
@@ -31,9 +34,10 @@ export function playFrostNovaBurstFx(
       alpha: FROST_NOVA_BURST_ALPHA,
       width,
       height,
-      originX: 0.5,
-      originY: 0.5,
+      originX: FROST_NOVA_BURST_ORIGIN_X,
+      originY: FROST_NOVA_BURST_ORIGIN_Y,
     },
     registerWorldDraw,
   );
+  sprite.anims.timeScale = FROST_NOVA_BURST_TIME_SCALE;
 }

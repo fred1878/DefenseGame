@@ -26,6 +26,14 @@ export const PVFX_FX_ASSETS = [
     frameRate: 1000 / 70,
   },
   {
+    key: "fx_pvfx_frost_nova",
+    file: "ice-frost-nova.png",
+    frameWidth: 120,
+    frameHeight: 76,
+    frameCount: 18,
+    frameRate: 1000 / 80,
+  },
+  {
     key: "fx_pvfx_arrow_flight",
     file: "projectiles-arrow-flight.png",
     frameWidth: 51,
@@ -158,6 +166,7 @@ export const PVFX_FX_ASSETS = [
 export const PVFX_TEXTURE = {
   meteorStrike: "fx_pvfx_meteor_strike",
   iceShatter: "fx_pvfx_ice_shatter",
+  frostNova: "fx_pvfx_frost_nova",
   arrowFlight: "fx_pvfx_arrow_flight",
   fireballFlight: "fx_pvfx_fireball_flight",
   fireballImpact: "fx_pvfx_fireball_impact",
@@ -180,6 +189,7 @@ export const PVFX_ANIM = {
   meteorStrike: "pvfx_meteor_strike",
   iceShatterStunLoop: "pvfx_ice_shatter_stun_loop",
   iceShatterRelease: "pvfx_ice_shatter_release",
+  frostNovaBurst: "pvfx_frost_nova_burst",
   arrowFlight: "pvfx_arrow_flight",
   fireballFlight: "pvfx_fireball_flight",
   fireballImpact: "pvfx_fireball_impact",

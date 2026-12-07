@@ -18,7 +18,7 @@ import {
 } from "./lib/capture-preview.mjs";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const DATE_TAG = "2026-12-06";
+const DATE_TAG = "2026-12-07";
 const VERSION = "v1";
 const OUT_DIR =
   process.env.FROST_BURN_VFX_DEMO_OUT_DIR ?? "/opt/cursor/artifacts";
@@ -156,7 +156,7 @@ try {
       [150, -20],
       [180, -20],
     ],
-    `frost-nova-autosprite-demo-${DATE_TAG}-${VERSION}.webm`,
+    `frost-nova-streak-demo-${DATE_TAG}-${VERSION}.webm`,
     2800,
   );
 
