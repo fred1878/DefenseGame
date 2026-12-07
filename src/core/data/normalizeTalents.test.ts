@@ -151,6 +151,38 @@ describe("normalizeTalents", () => {
       /pactGates lists 3/,
     ],
     [
+      "pact rank that drops a bonus from the rank below",
+      (r: Raw) => {
+        r.pacts[0]!.ranks = [
+          { modifiers: [{ stat: "armour", value: 4 }] },
+          {
+            modifiers: [
+              { stat: "armour", value: 4 },
+              { stat: "maxHp", value: 8 },
+            ],
+          },
+          { modifiers: [{ stat: "maxHp", value: 8 }] },
+        ];
+      },
+      /rank 3 drops armour 4 \(modifier\) from rank 2/,
+    ],
+    [
+      "pact rank that drops one copy of a repeated bonus",
+      (r: Raw) => {
+        r.pacts[0]!.ranks = [
+          { modifiers: [{ stat: "armour", value: 4 }] },
+          {
+            modifiers: [
+              { stat: "armour", value: 4 },
+              { stat: "armour", value: 4 },
+            ],
+          },
+          { modifiers: [{ stat: "armour", value: 4 }] },
+        ];
+      },
+      /rank 3 drops armour 4 \(modifier\) from rank 2/,
+    ],
+    [
       "negative config",
       (r: Raw) => {
         r.config.startingPoints = -1;
@@ -229,6 +261,60 @@ describe("normalizeTalents structural guards", () => {
     ],
   ])("rejects %s", (_name, fn) => {
     expect(() => normalizeTalents(mutate(fn))).toThrow(ConfigLoadError);
+  });
+
+  it("accepts a stack that repeats its bonuses and appends a second copy", () => {
+    const cat = normalizeTalents(
+      mutate((r: Raw) => {
+        r.pacts[0]!.ranks = [
+          { modifiers: [{ stat: "armour", value: 4 }] },
+          {
+            modifiers: [
+              { stat: "armour", value: 4 },
+              { stat: "armour", value: 4 },
+            ],
+          },
+          {
+            modifiers: [
+              { stat: "armour", value: 4 },
+              { stat: "armour", value: 4 },
+              { stat: "armour", value: 4 },
+            ],
+          },
+        ];
+      }),
+    );
+    expect(cat.pacts[0]!.ranks[2]!.modifiers).toHaveLength(3);
+  });
+
+  it("accepts a rank whose entries were written in another order", () => {
+    const cat = normalizeTalents(
+      mutate((r: Raw) => {
+        r.pacts[0]!.ranks = [
+          {
+            modifiers: [
+              { stat: "armour", value: 4 },
+              { stat: "maxHp", value: 8 },
+            ],
+          },
+          {
+            modifiers: [
+              { stat: "maxHp", value: 8 },
+              { stat: "armour", value: 4 },
+              { stat: "damagePct", value: 5 },
+            ],
+          },
+          {
+            modifiers: [
+              { stat: "damagePct", value: 5 },
+              { stat: "maxHp", value: 8 },
+              { stat: "armour", value: 4 },
+            ],
+          },
+        ];
+      }),
+    );
+    expect(cat.pacts[0]!.ranks).toHaveLength(3);
   });
 
   it("treats an absent attunement entry as an empty effect", () => {

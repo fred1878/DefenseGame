@@ -39,7 +39,9 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
   pays its rank 1, rank 2 and rank 3 effects together. The data carries the
   whole stack at each rank — `pactEffectWith` reads only the current rank's
-  entry — so a new rank repeats the bonuses of the ranks below it.
+  entry — so a new rank repeats the bonuses of the ranks below it, and the
+  loader rejects a rank that drops one, so `check:data` catches it instead of
+  a player silently losing a bonus at the next gate.
 - **Reset is free, always** — no gold, no cap, no cooldown. It needs a confirm
   tap. With `freeResetAfterLoss` on, a lost night also refunds every vigil, so
   a build is never punished twice.

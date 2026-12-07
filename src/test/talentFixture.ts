@@ -121,11 +121,20 @@ export function talentFixtureRaw(): Record<string, unknown> {
         name: "Pact One",
         icon: "chained-heart",
         trees: ["a", "b"],
+        // Ranks stack like the shipped pacts: each entry repeats the bonuses
+        // already unlocked and appends the ones the new gate pays for.
         ranks: [
           { modifiers: [{ stat: "attackSpeedPct", value: 4 }] },
-          { modifiers: [{ stat: "damagePct", value: 4 }] },
           {
             modifiers: [
+              { stat: "attackSpeedPct", value: 4 },
+              { stat: "damagePct", value: 4 },
+            ],
+          },
+          {
+            modifiers: [
+              { stat: "attackSpeedPct", value: 4 },
+              { stat: "damagePct", value: 4 },
               { stat: "damagePct", value: 6 },
               { stat: "attackSpeedPct", value: 8 },
             ],
