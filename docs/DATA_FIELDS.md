@@ -1127,7 +1127,8 @@ Each map:
 | `field` | Nested object describing playable tile grid size. |
 | `cols` | Tile column count for defense field (>= 1). |
 | `rows` | Tile row count for defense field (>= 1). |
-| `obstacles` | Array of static obstacle placements on the field. |
+| `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
+| `art` | Optional floor, road and north-wall gate art for this map. Omitted maps use the shared ground and wall band. |
 
 Each obstacle:
 
@@ -1136,6 +1137,18 @@ Each obstacle:
 | `tileX` | Obstacle tile column index on defense grid. |
 | `tileY` | Obstacle tile row index on defense grid. |
 | `textureKey` | Obstacle texture key validated against OBSTACLE_TEXTURE in assets. |
+
+Each map `art` entry:
+
+| Field | Meaning |
+|-------|---------|
+| `floorTextureKeys` | Array of 1-8 ground tile keys validated against GROUND_TILE_ASSETS; the floor scatters and rotates them deterministically to hide repetition. |
+| `roadTextureKeys` | Array of 1-8 road tile keys validated against GROUND_TILE_ASSETS; the lane scatters them so the 64 px repeat is hidden. Omitted means no road. |
+| `roadEdgeTextureKeys` | Array of 1-8 ragged shoulder tiles with a dithered grass fringe, validated against GROUND_TILE_ASSETS and scattered; the right side is mirrored. Requires `roadTextureKeys`. |
+| `roadTracksTextureKey` | Optional full-lane transparent rut / hoof-print overlay, drawn once over the centre. Requires `roadTextureKeys`. |
+| `roadTilesWide` | Road width in ground tiles (positive integer, required with `roadTextureKeys`). |
+| `gateTextureKey` | Wall gate set key validated against WALL_GATE_SETS in assets; omitted means no gate. |
+| `gateTilesWide` | Gate width in wall tiles (positive integer, required with `gateTextureKey`; the `night-road` gate spans 4). |
 
 ---
 

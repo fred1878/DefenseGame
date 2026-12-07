@@ -15,6 +15,7 @@ import {
   GROUND_DECOR_ASSETS,
   GROUND_TILE_ASSETS,
   WALL_BAND_ASSETS,
+  WALL_GATE_ASSETS,
   SPELL_ICON_ASSETS,
   SPELL_ICON_ROOT,
   UI_ASSET_ROOT,
@@ -238,6 +239,9 @@ export function queueDefenseBootAssets(
     loader.image(key, `${ASSET_ROOT}/tilesets/ground/${file}`);
   }
   for (const { key, file } of WALL_BAND_ASSETS) {
+    loader.image(key, `${ASSET_ROOT}/structures/${file}`);
+  }
+  for (const { key, file } of WALL_GATE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/structures/${file}`);
   }
   for (const { key, file } of GROUND_DECOR_ASSETS) {

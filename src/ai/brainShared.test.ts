@@ -27,6 +27,9 @@ import {
   wallPathingPlayerClearancePx,
   wallTargetPoint,
 } from "./brainShared";
+import { useDefenseMap } from "../test/defenseMapFixture";
+
+useDefenseMap();
 
 describe("player aggro probe", () => {
   const grid = buildNavGrid(

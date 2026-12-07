@@ -214,7 +214,7 @@ export class DataStore {
     this.waves = waves;
     this.spells = normalizeSpellCatalog(spellsFile);
     setSpellCatalog(this.spells);
-    applyDefenseMaps(defenseMaps);
+    applyDefenseMaps(defenseMaps, requestedDefenseMapId());
     applyEntityPhysics(normalizeEntityPhysics(entityPhysics));
     for (const [id, row] of Object.entries(this.enemies)) {
       assertEnemyResolvedCombat(id, row);
@@ -266,6 +266,13 @@ export class DataStore {
     this.defenseDataReady = false;
     this.defenseDataPromise = null;
   }
+}
+
+/** `?map=<id>` replays a named night map (e.g. `?map=night-field`); default otherwise. */
+function requestedDefenseMapId(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const id = new URLSearchParams(window.location.search).get("map")?.trim();
+  return id || undefined;
 }
 
 /** A dropped request, a 429 or an edge 5xx gets two more tries before Boot gives up. */

@@ -18,6 +18,9 @@ import {
 } from "./grid";
 import { findPath } from "./astar";
 import { hasLineOfSight } from "./los";
+import { useDefenseMap } from "../test/defenseMapFixture";
+
+useDefenseMap();
 
 describe("nav scratch", () => {
   it("restarts the call stamp when the 32-bit counter wraps", () => {

@@ -16,6 +16,9 @@ import {
   readArcadeStaticBodyWorldAabb,
   separateCircleFromBlockerAabb,
 } from "./defenseObstacleBlocker";
+import { useDefenseMap } from "../test/defenseMapFixture";
+
+useDefenseMap();
 
 const BLOCKER: DefenseObstacleRect = {
   x: 0,

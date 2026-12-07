@@ -8,6 +8,7 @@ import { isTownReachableReady } from "./loading/GameAssetLoader";
 import { fortifyCardView } from "./fortify/fortifySceneView";
 import { defenseFieldTiles } from "../config/defense";
 import { rockReservedTiles, tileKey } from "../structures/placement";
+import { applyDefenseMapFixture } from "../test/defenseMapFixture";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import {
   bootToTown,
@@ -48,6 +49,10 @@ describe("FortifyScene (real Phaser)", () => {
       () => isTownReachableReady(h().game, getDataStore(town.registry)),
       { maxFrames: 3000 },
     );
+    // The shipped default map is open; these placement checks need the rocky
+    // fixture layout (rocks at 4,2 and 4,8). Apply it after the prefetch has
+    // loaded and applied the shipped data, so it is not overwritten.
+    applyDefenseMapFixture();
   });
 
   afterAll(async () => {
