@@ -430,6 +430,43 @@ describe("fights", () => {
     expect(summarizePerturbations([rows[1]!])).toBeNull();
   });
 
+  it("pairs the source run with each build, not just its night and tier", () => {
+    // Two builds share every night and tier, and in each cell one won the
+    // fight the other lost. Keyed by night and tier alone the second row stood
+    // for both, so half the saves "reproduced" only by being read against the
+    // other build's outcome.
+    const rows: FightOutcome[] = [];
+    const source: FightOutcome[] = [];
+    for (const night of [18, 19]) {
+      for (const tier of ["p10", "p90"]) {
+        for (const strategy of ["balanced", "tank"]) {
+          const won = strategy === "balanced";
+          source.push({ night, strategy, tier, predicted: 0, won });
+          rows.push({
+            night,
+            strategy,
+            tier,
+            predicted: 0,
+            won,
+            variant: "baseline",
+            source: `${strategy}/${tier}/${night}`,
+          });
+        }
+      }
+    }
+    const s = summarizePerturbations(rows, "baseline", source)!;
+    expect(s.reproduced).toEqual({ agree: 8, total: 8 });
+    // One source fight flipped: exactly one save is reported as not repeated.
+    const flipped = source.map((r) =>
+      r.night === 19 && r.strategy === "tank" && r.tier === "p90"
+        ? { ...r, won: !r.won }
+        : r,
+    );
+    expect(
+      summarizePerturbations(rows, "baseline", flipped)!.reproduced,
+    ).toEqual({ agree: 7, total: 8 });
+  });
+
   it("drops telemetry that says the fight did not happen", () => {
     const rows: FightOutcome[] = [
       { night: 7, strategy: "a", tier: "p50", predicted: 0.5, won: true },

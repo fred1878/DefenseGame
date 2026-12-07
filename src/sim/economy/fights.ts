@@ -737,6 +737,16 @@ export type PerturbationSummary = {
  * as a different fight makes the paired slope a comparison of two fights.
  * Returns null when no baseline rows are present.
  */
+/**
+ * The save a row played, as both the source run and its replay label it: the
+ * night, the build and the power tier. The build has to be in the key, because
+ * a run with more than one strategy has several fights per night and tier:
+ * keyed by night and tier alone, the last row written stood for all of them and
+ * every other build was scored against a stranger's outcome.
+ */
+const sourceKey = (r: FightOutcome): string =>
+  `${r.night}/${r.strategy}/${r.tier}`;
+
 export function summarizePerturbations(
   rows: readonly FightOutcome[],
   baseline = "baseline",
@@ -766,10 +776,10 @@ export function summarizePerturbations(
     };
   };
   const sourceWins = new Map<string, boolean>();
-  for (const r of source) sourceWins.set(`${r.night}/${r.tier}`, r.won);
+  for (const r of source) sourceWins.set(sourceKey(r), r.won);
   const reproduced = { agree: 0, total: 0 };
   for (const r of base) {
-    const won = sourceWins.get(`${r.night}/${r.tier}`);
+    const won = sourceWins.get(sourceKey(r));
     if (won === undefined) continue;
     reproduced.total += 1;
     if (won === r.won) reproduced.agree += 1;
