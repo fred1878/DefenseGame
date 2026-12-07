@@ -1144,7 +1144,7 @@ Each map `art` entry:
 |-------|---------|
 | `floorTextureKeys` | Array of 1-8 ground tile keys validated against GROUND_TILE_ASSETS; the floor scatters and rotates them deterministically to hide repetition. |
 | `roadTextureKeys` | Array of 1-8 road tile keys validated against GROUND_TILE_ASSETS; the lane scatters them so the 64 px repeat is hidden. Omitted means no road. |
-| `roadEdgeTextureKey` | Optional ragged shoulder tile with a dithered grass fringe, validated against GROUND_TILE_ASSETS; the right side is mirrored. Requires `roadTextureKeys`. |
+| `roadEdgeTextureKeys` | Array of 1-8 ragged shoulder tiles with a dithered grass fringe, validated against GROUND_TILE_ASSETS and scattered; the right side is mirrored. Requires `roadTextureKeys`. |
 | `roadTracksTextureKey` | Optional full-lane transparent rut / hoof-print overlay, drawn once over the centre. Requires `roadTextureKeys`. |
 | `roadTilesWide` | Road width in ground tiles (positive integer, required with `roadTextureKeys`). |
 | `gateTextureKey` | Wall gate set key validated against WALL_GATE_SETS in assets; omitted means no gate. |

@@ -33,7 +33,7 @@ export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
 export const DEFENSE_MAP_ART_BOOT_KEYS = [
   "floorTextureKeys",
   "roadTextureKeys",
-  "roadEdgeTextureKey",
+  "roadEdgeTextureKeys",
   "roadTracksTextureKey",
   "roadTilesWide",
   "gateTextureKey",
@@ -57,7 +57,7 @@ export type DefenseMapObstacleInput = {
 export type DefenseMapArtInput = {
   floorTextureKeys?: string[];
   roadTextureKeys?: string[];
-  roadEdgeTextureKey?: string;
+  roadEdgeTextureKeys?: string[];
   roadTracksTextureKey?: string;
   roadTilesWide?: number;
   gateTextureKey?: string;
@@ -147,15 +147,15 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
       `${path}.roadTilesWide`,
     );
   }
-  if (block.roadEdgeTextureKey !== undefined) {
+  if (block.roadEdgeTextureKeys !== undefined) {
     if (art.roadTextureKeys === undefined) {
       throw new ConfigLoadError(
-        `roadEdgeTextureKey requires roadTextureKeys at ${path}`,
+        `roadEdgeTextureKeys requires roadTextureKeys at ${path}`,
       );
     }
-    art.roadEdgeTextureKey = requireFloorKey(
-      block.roadEdgeTextureKey,
-      `${path}.roadEdgeTextureKey`,
+    art.roadEdgeTextureKeys = requireFloorKeys(
+      block.roadEdgeTextureKeys,
+      `${path}.roadEdgeTextureKeys`,
     );
   }
   if (block.roadTracksTextureKey !== undefined) {

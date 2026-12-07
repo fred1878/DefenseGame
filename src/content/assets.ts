@@ -89,10 +89,13 @@ export const GROUND_NIGHT_ROAD_TEXTURES = [
 ] as const;
 
 /**
- * Night-road shoulder: dirt fading through a dithered grass fringe. The right
- * side draws it mirrored, so the lane's edges are not ruled straight.
+ * Night-road shoulder variants: dirt fading through a dithered grass fringe.
+ * They scatter so the fringe silhouette does not repeat; the right side draws
+ * each mirrored, so the lane's edges are not ruled straight.
  */
 export const GROUND_NIGHT_ROAD_EDGE_TEXTURE = "ground_night_road_edge";
+export const GROUND_NIGHT_ROAD_EDGE_B_TEXTURE = "ground_night_road_edge_b";
+export const GROUND_NIGHT_ROAD_EDGE_C_TEXTURE = "ground_night_road_edge_c";
 
 /** Full-lane transparent wheel ruts and hoof marks, drawn once per lane. */
 export const GROUND_NIGHT_ROAD_TRACKS_TEXTURE = "ground_night_road_tracks";
@@ -111,6 +114,8 @@ export const GROUND_TILE_ASSETS = [
   { key: GROUND_NIGHT_ROAD_C_TEXTURE, file: "night_road_c_64.png" },
   { key: GROUND_NIGHT_ROAD_D_TEXTURE, file: "night_road_d_64.png" },
   { key: GROUND_NIGHT_ROAD_EDGE_TEXTURE, file: "night_road_edge_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_B_TEXTURE, file: "night_road_edge_b_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_C_TEXTURE, file: "night_road_edge_c_64.png" },
   {
     key: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
     file: "night_road_tracks_1408.png",

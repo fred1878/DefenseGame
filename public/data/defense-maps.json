@@ -18,7 +18,11 @@
           "ground_night_road_c",
           "ground_night_road_d"
         ],
-        "roadEdgeTextureKey": "ground_night_road_edge",
+        "roadEdgeTextureKeys": [
+          "ground_night_road_edge",
+          "ground_night_road_edge_b",
+          "ground_night_road_edge_c"
+        ],
         "roadTracksTextureKey": "ground_night_road_tracks",
         "roadTilesWide": 4,
         "gateTextureKey": "wall_gate_night",

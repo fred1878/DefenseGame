@@ -21,8 +21,8 @@ export type DefenseMapArt = {
   floorTextureKeys?: readonly GroundTextureKey[];
   /** One or more road tiles, scattered across the lane to hide the repeat. */
   roadTextureKeys?: readonly GroundTextureKey[];
-  /** Optional ragged shoulder tile; the right side is mirrored. */
-  roadEdgeTextureKey?: GroundTextureKey;
+  /** Optional ragged shoulder tiles, scattered; the right side is mirrored. */
+  roadEdgeTextureKeys?: readonly GroundTextureKey[];
   /** Optional full-lane rut / hoof-print overlay, drawn once. */
   roadTracksTextureKey?: GroundTextureKey;
   roadTilesWide?: number;

@@ -16,7 +16,7 @@ type RoadTilesInput = {
   scene: Phaser.Scene;
   layer: Phaser.GameObjects.Container;
   keys: readonly GroundTextureKey[];
-  edgeTextureKey?: GroundTextureKey | undefined;
+  edgeTextureKeys?: readonly GroundTextureKey[] | undefined;
   cols: number;
   rows: number;
   tileSize: number;
@@ -27,12 +27,8 @@ type RoadTilesInput = {
 
 type RoadEdge = "none" | "left" | "right";
 
-function roadEdgeAt(
-  tx: number,
-  cols: number,
-  edgeTextureKey?: GroundTextureKey,
-): RoadEdge {
-  if (!edgeTextureKey) return "none";
+function roadEdgeAt(tx: number, cols: number, hasEdge: boolean): RoadEdge {
+  if (!hasEdge) return "none";
   if (tx === 0) return "left";
   if (tx === cols - 1) return "right";
   return "none";
@@ -60,7 +56,7 @@ function layRoadTiles(input: RoadTilesInput): void {
     scene,
     layer,
     keys,
-    edgeTextureKey,
+    edgeTextureKeys,
     cols,
     rows,
     tileSize,
@@ -68,13 +64,17 @@ function layRoadTiles(input: RoadTilesInput): void {
     startY,
     worldHalfWidth,
   } = input;
+  const edgeKeys = edgeTextureKeys ?? [];
   for (let ty = 0; ty < rows; ty++) {
     for (let tx = 0; tx < cols; tx++) {
       const columnX = startX + tx * tileSize;
       if (columnX >= worldHalfWidth) continue;
-      const edge = roadEdgeAt(tx, cols, edgeTextureKey);
+      const edge = roadEdgeAt(tx, cols, edgeKeys.length > 0);
       const hash = roadTileHash(tx, ty);
-      const key = edge === "none" ? keys[hash % keys.length]! : edgeTextureKey!;
+      const key =
+        edge === "none"
+          ? keys[hash % keys.length]!
+          : edgeKeys[hash % edgeKeys.length]!;
       const tile = scene.add
         .image(
           columnX + tileSize / 2,
@@ -108,10 +108,10 @@ function layRoadTracks(
  * and running the full height. Floor and decor still draw underneath, so decor
  * only shows outside the lane.
  *
- * With `edgeTextureKey`, the outer columns use a shoulder tile that carries
- * grass into the dirt; the right shoulder is mirrored so its grass stays on the
- * outside. The lane keeps its width, but its edges read as worn rather than
- * ruled. `roadTextureKeys` scatter the lane surface between several dirt
+ * With `roadEdgeTextureKeys`, the outer columns scatter shoulder variants that
+ * carry grass into the dirt; the right shoulder is mirrored so its grass stays
+ * on the outside. The lane keeps its width, but its edges read as worn rather
+ * than ruled. `roadTextureKeys` scatter the lane surface between several dirt
  * variants so the 64 px tile repeat is hard to spot; a full-lane
  * `tracksTextureKey` adds ruts that wander and fade in and out.
  */
@@ -121,7 +121,7 @@ export function buildRoadLayer(
   worldHalfHeight: number,
   roadTextureKeys: readonly GroundTextureKey[],
   tilesWide: number,
-  edgeTextureKey?: GroundTextureKey,
+  roadEdgeTextureKeys?: readonly GroundTextureKey[],
   tracksTextureKey?: GroundTextureKey,
 ): Phaser.GameObjects.Container {
   const layer = scene.add.container(0, 0).setDepth(ROAD_LAYER_DEPTH);
@@ -133,8 +133,10 @@ export function buildRoadLayer(
   const rows = Math.ceil((worldHalfHeight * 2) / tileSize);
   const startX = -(cols * tileSize) / 2;
   const startY = -worldHalfHeight;
-  const useEdges =
-    cols >= 3 && !!edgeTextureKey && scene.textures.exists(edgeTextureKey);
+  const edgeKeys = (roadEdgeTextureKeys ?? []).filter((key) =>
+    scene.textures.exists(key),
+  );
+  const useEdges = cols >= 3 && edgeKeys.length > 0;
   const useTracks =
     cols >= 3 && !!tracksTextureKey && scene.textures.exists(tracksTextureKey);
 
@@ -142,7 +144,7 @@ export function buildRoadLayer(
     scene,
     layer,
     keys,
-    edgeTextureKey: useEdges ? edgeTextureKey : undefined,
+    edgeTextureKeys: useEdges ? edgeKeys : undefined,
     cols,
     rows,
     tileSize,

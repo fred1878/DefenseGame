@@ -63,7 +63,7 @@ export function buildFortifyWorld(
         halfH,
         art.roadTextureKeys,
         art.roadTilesWide ?? 4,
-        art.roadEdgeTextureKey,
+        art.roadEdgeTextureKeys,
         art.roadTracksTextureKey,
       ),
     );

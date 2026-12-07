@@ -124,7 +124,10 @@ describe("normalizeDefenseMaps validation", () => {
             art: {
               floorTextureKeys: ["ground_night_grass", "ground_night_grass_b"],
               roadTextureKeys: ["ground_night_road"],
-              roadEdgeTextureKey: "ground_night_road_edge",
+              roadEdgeTextureKeys: [
+                "ground_night_road_edge",
+                "ground_night_road_edge_b",
+              ],
               roadTracksTextureKey: "ground_night_road_tracks",
               roadTilesWide: 4,
               gateTextureKey: "wall_gate_night",
@@ -137,7 +140,10 @@ describe("normalizeDefenseMaps validation", () => {
     expect(reg.maps[0]!.art).toEqual({
       floorTextureKeys: ["ground_night_grass", "ground_night_grass_b"],
       roadTextureKeys: ["ground_night_road"],
-      roadEdgeTextureKey: "ground_night_road_edge",
+      roadEdgeTextureKeys: [
+        "ground_night_road_edge",
+        "ground_night_road_edge_b",
+      ],
       roadTracksTextureKey: "ground_night_road_tracks",
       roadTilesWide: 4,
       gateTextureKey: "wall_gate_night",
@@ -164,7 +170,7 @@ describe("normalizeDefenseMaps validation", () => {
     ).toThrow(/roadTilesWide/);
     expect(() =>
       normalizeDefenseMaps(
-        withArt({ roadEdgeTextureKey: "ground_night_road_edge" }),
+        withArt({ roadEdgeTextureKeys: ["ground_night_road_edge"] }),
       ),
     ).toThrow(/requires roadTextureKeys/);
     expect(() =>

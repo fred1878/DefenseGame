@@ -94,7 +94,7 @@ export function bootstrapDefenseWorld(
         halfH,
         mapArt.roadTextureKeys,
         mapArt.roadTilesWide ?? 4,
-        mapArt.roadEdgeTextureKey,
+        mapArt.roadEdgeTextureKeys,
         mapArt.roadTracksTextureKey,
       )
     : null;
