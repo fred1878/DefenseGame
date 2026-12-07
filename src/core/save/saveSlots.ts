@@ -68,10 +68,21 @@ export function formatSaveSlotTimestamp(ms: number): string {
   return `${d.getDate()} ${month} ${d.getFullYear()}, ${hh}:${mm}`;
 }
 
+/** Two atlas-friendly meta lines (title row above, detail below). */
+export function formatSaveSlotMetaLines(
+  slot: SaveSlotView,
+): readonly [string, string] {
+  if (isNewerVersionSlot(slot)) return ["Saved by a newer version", ""];
+  if (slot.empty) return ["Empty", ""];
+  return [
+    `Night ${slot.night} · ${slot.gold}g`,
+    formatSaveSlotTimestamp(slot.savedAt),
+  ];
+}
+
 export function formatSaveSlotMeta(slot: SaveSlotView): string {
-  if (isNewerVersionSlot(slot)) return "Saved by a newer version";
-  if (slot.empty) return "Empty";
-  return `Night ${slot.night} · ${slot.gold}g\n${formatSaveSlotTimestamp(slot.savedAt)}`;
+  const [line1, line2] = formatSaveSlotMetaLines(slot);
+  return line2 ? `${line1}\n${line2}` : line1;
 }
 
 function slotView(index: number): SaveSlotView {

@@ -33,7 +33,7 @@
  *   --cpu <rate>           CDP CPU throttling (default 4 ≈ mid-range phone)
  *   --dpr <n>              device pixel ratio (default 1; Text renders at DPR)
  *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith,
- *                          spellSort,nightReport,nightReportDamage,
+ *                          spellSort,saveMenu,nightReport,nightReportDamage,
  *                          nightReportSpells,nightReportField
  *   --early                also open Endless / Wave Planner / spell bar before
  *                          the Town prefetch settles (a player who taps
@@ -171,6 +171,11 @@ const MENUS = {
     building: "town-building-town_special_witchlight_beacon_daylit",
     ready: ["spell-sort-slot-0"],
     close: "spell-sort-done",
+  },
+  saveMenu: {
+    building: "town-building-town_market_stall_daylit",
+    ready: ["save-menu-close", "save-menu-slot-0"],
+    close: "save-menu-close",
   },
   nightReport: {
     target: "defense-night-report-link",
