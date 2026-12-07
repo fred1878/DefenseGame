@@ -701,7 +701,7 @@ function runFit(dirs) {
           `### ${label}\n\n${fights.fitDeltaMarkdown(start, side.model, side.atBound)}`,
       );
     if (tables.length) {
-      const md = `${tables.join("\n\n")}\n`;
+      const md = `${tables.join("\n\n")}\n\n${contentStamp(root, modelFiles()[0] ?? "").text}\n`;
       if (out) fs.writeFileSync(`${out}.md`, md);
       console.log(md);
     }
@@ -747,6 +747,8 @@ function runFit(dirs) {
     "",
     `Train log loss ${result.startLogLoss.toFixed(3)} → ${result.logLoss.toFixed(3)}, change ${(result.logLoss - result.startLogLoss).toFixed(3)}${paired ? ` (95% CI ${paired.lo.toFixed(3)}–${paired.hi.toFixed(3)})` : ""}. Positive change = worse; the interval is paired over the same fights.`,
     "",
+    contentStamp(root, modelFiles()[0] ?? "").text,
+    "",
   ].join("\n");
   if (out) fs.writeFileSync(`${out}.md`, md);
   console.log(md);
@@ -788,7 +790,7 @@ function sweepTable(knob, rows) {
 }
 
 /** The whole sweep as Markdown: train first, then the held-out nights. */
-function sweepMarkdown(result) {
+function sweepMarkdown(result, modelFile = "") {
   return [
     `# ${result.knob} isolation sweep`,
     "",
@@ -801,6 +803,8 @@ function sweepMarkdown(result) {
     "## Held out (earlier nights)",
     "",
     ...sweepTable(result.knob, result.heldOut),
+    "",
+    contentStamp(root, modelFile).text,
     "",
   ].join("\n");
 }
@@ -830,7 +834,7 @@ function sweepKnob(dirs) {
       resamples: BOOTSTRAP(),
     }),
   };
-  console.log(sweepMarkdown(result));
+  console.log(sweepMarkdown(result, modelFiles()[0] ?? ""));
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, `${JSON.stringify(result, null, 1)}\n`);
 }
@@ -1148,6 +1152,8 @@ function perturbReport(dirs, sourceDir) {
       });
       return `| ${n.night} | ${cells.join(" | ")} |`;
     }),
+    "",
+    contentStamp(root, modelFiles()[0] ?? "").text,
     "",
   ];
   const text = `${lines.join("\n")}\n`;
