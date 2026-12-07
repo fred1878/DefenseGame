@@ -6,6 +6,7 @@ export async function gotoE2E(
   {
     waitForAssets = true,
     waitUntil = "networkidle",
+    mapId,
   }: {
     /**
      * Wait for the whole Town prefetch (including the deferred effect sheets
@@ -15,6 +16,8 @@ export async function gotoE2E(
      */
     waitForAssets?: boolean;
     waitUntil?: "load" | "domcontentloaded" | "networkidle";
+    /** `defense-maps.json` map to boot (the default map has no obstacles). */
+    mapId?: string;
   } = {},
 ): Promise<void> {
   await page.addInitScript(() => {
@@ -23,7 +26,8 @@ export async function gotoE2E(
       localStorage.removeItem(`defensegame-e2e-save-slot-${i}`);
     }
   });
-  await page.goto("/?e2e=1", { waitUntil });
+  const mapQuery = mapId ? `&map=${encodeURIComponent(mapId)}` : "";
+  await page.goto(`/?e2e=1${mapQuery}`, { waitUntil });
   await expect
     .poll(
       async () =>

@@ -15,6 +15,9 @@ import {
   worldUnit,
   WORLD_PIXEL_SCALE_REGISTRY_KEY,
 } from "../../config/worldScale";
+import { useDefenseMap } from "../../test/defenseMapFixture";
+
+useDefenseMap();
 
 function fakeRegistry(
   store: Record<string, unknown> = {},

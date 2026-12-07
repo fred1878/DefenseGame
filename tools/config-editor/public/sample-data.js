@@ -311,8 +311,39 @@ window.CONFIG_MOCK = {
       }
     },
     "defense-maps": {
-      "defaultMapId": "night-field",
+      "defaultMapId": "night-road",
       "maps": [
+        {
+          "id": "night-road",
+          "field": {
+            "cols": 9,
+            "rows": 22
+          },
+          "obstacles": [],
+          "art": {
+            "floorTextureKeys": [
+              "ground_night_grass",
+              "ground_night_grass_b",
+              "ground_night_grass_c",
+              "ground_night_grass_d"
+            ],
+            "roadTextureKeys": [
+              "ground_night_road",
+              "ground_night_road_b",
+              "ground_night_road_c",
+              "ground_night_road_d"
+            ],
+            "roadEdgeTextureKeys": [
+              "ground_night_road_edge",
+              "ground_night_road_edge_b",
+              "ground_night_road_edge_c"
+            ],
+            "roadTracksTextureKey": "ground_night_road_tracks",
+            "roadTilesWide": 4,
+            "gateTextureKey": "wall_gate_night",
+            "gateTilesWide": 4
+          }
+        },
         {
           "id": "night-field",
           "field": {

@@ -60,12 +60,61 @@ export const ALLY_SPRITE_ASSETS = ALLY_SPRITE_IDS.flatMap((kind) =>
 /** Combat ground fill (`tile_00.png` — `ground-sparse-grass-night` wang_15). */
 export const GROUND_TILE_TEXTURE = "ground_0";
 
+/** Night-road map floor: four CC0 grass tiles, each with its own tuft layout. */
+export const GROUND_NIGHT_GRASS_TEXTURE = "ground_night_grass";
+export const GROUND_NIGHT_GRASS_B_TEXTURE = "ground_night_grass_b";
+export const GROUND_NIGHT_GRASS_C_TEXTURE = "ground_night_grass_c";
+export const GROUND_NIGHT_GRASS_D_TEXTURE = "ground_night_grass_d";
+
+/** All four night grass variants, for maps that want a scattered floor. */
+export const GROUND_NIGHT_GRASS_TEXTURES = [
+  GROUND_NIGHT_GRASS_TEXTURE,
+  GROUND_NIGHT_GRASS_B_TEXTURE,
+  GROUND_NIGHT_GRASS_C_TEXTURE,
+  GROUND_NIGHT_GRASS_D_TEXTURE,
+] as const;
+
+/** Night-road map lane: DCSS dirt tile, palette-graded for the night field. */
+export const GROUND_NIGHT_ROAD_TEXTURE = "ground_night_road";
+export const GROUND_NIGHT_ROAD_B_TEXTURE = "ground_night_road_b";
+export const GROUND_NIGHT_ROAD_C_TEXTURE = "ground_night_road_c";
+export const GROUND_NIGHT_ROAD_D_TEXTURE = "ground_night_road_d";
+
+/**
+ * Night-road shoulder variants: dirt fading through a dithered grass fringe.
+ * They scatter so the fringe silhouette does not repeat; the right side draws
+ * each mirrored, so the lane's edges are not ruled straight.
+ */
+export const GROUND_NIGHT_ROAD_EDGE_TEXTURE = "ground_night_road_edge";
+export const GROUND_NIGHT_ROAD_EDGE_B_TEXTURE = "ground_night_road_edge_b";
+export const GROUND_NIGHT_ROAD_EDGE_C_TEXTURE = "ground_night_road_edge_c";
+
+/** Full-lane transparent wheel ruts and hoof marks, drawn once per lane. */
+export const GROUND_NIGHT_ROAD_TRACKS_TEXTURE = "ground_night_road_tracks";
+
 export const GROUND_TILE_SIZE = 64;
 
-/** Ground tiles loaded in Boot; combat repeats `GROUND_TILE_TEXTURE` only. */
+/** Ground tiles loaded in Boot; `GROUND_TILE_TEXTURE` is the fallback floor. */
 export const GROUND_TILE_ASSETS = [
-  { key: "ground_0", file: "tile_00.png" },
+  { key: GROUND_TILE_TEXTURE, file: "tile_00.png" },
+  { key: GROUND_NIGHT_GRASS_TEXTURE, file: "night_grass_64.png" },
+  { key: GROUND_NIGHT_GRASS_B_TEXTURE, file: "night_grass_b_64.png" },
+  { key: GROUND_NIGHT_GRASS_C_TEXTURE, file: "night_grass_c_64.png" },
+  { key: GROUND_NIGHT_GRASS_D_TEXTURE, file: "night_grass_d_64.png" },
+  { key: GROUND_NIGHT_ROAD_TEXTURE, file: "night_road_64.png" },
+  { key: GROUND_NIGHT_ROAD_B_TEXTURE, file: "night_road_b_64.png" },
+  { key: GROUND_NIGHT_ROAD_C_TEXTURE, file: "night_road_c_64.png" },
+  { key: GROUND_NIGHT_ROAD_D_TEXTURE, file: "night_road_d_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_TEXTURE, file: "night_road_edge_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_B_TEXTURE, file: "night_road_edge_b_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_C_TEXTURE, file: "night_road_edge_c_64.png" },
+  {
+    key: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+    file: "night_road_tracks_1408.png",
+  },
 ] as const;
+
+export type GroundTextureKey = (typeof GROUND_TILE_ASSETS)[number]["key"];
 
 /** Sparse transparent 16×16 props over `ground_0` (no nav blocking). */
 export const GROUND_DECOR_ASSETS = [
@@ -291,6 +340,36 @@ export const WALL_BAND_TEXTURE = {
 export const WALL_BAND_ASSETS = [
   { key: WALL_BAND_TEXTURE.stone, file: "wall_band_stone.png" },
   { key: WALL_BAND_TEXTURE.stoneB, file: "wall_band_stone_b.png" },
+] as const;
+
+/**
+ * North-wall gate sets (`public/assets/structures/`). One set is left + middle
+ * + right segments from Dungeon Crawl Stone Soup's CC0 closed portcullis, so a
+ * gate can span four wall tiles as left / middle / middle / right.
+ */
+export const WALL_GATE_SETS = {
+  wall_gate_night: {
+    left: "wall_gate_night_left",
+    middle: "wall_gate_night_middle",
+    right: "wall_gate_night_right",
+  },
+} as const;
+
+export type WallGateSetKey = keyof typeof WALL_GATE_SETS;
+
+export const WALL_GATE_ASSETS = [
+  {
+    key: WALL_GATE_SETS.wall_gate_night.left,
+    file: "wall_gate_night_left.png",
+  },
+  {
+    key: WALL_GATE_SETS.wall_gate_night.middle,
+    file: "wall_gate_night_middle.png",
+  },
+  {
+    key: WALL_GATE_SETS.wall_gate_night.right,
+    file: "wall_gate_night_right.png",
+  },
 ] as const;
 
 export const UI_ASSET_ROOT = "assets/ui/gothic";
