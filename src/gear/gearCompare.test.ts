@@ -230,6 +230,27 @@ describe("compareGear", () => {
     });
   });
 
+  it("shows a knockback row for impact gear", () => {
+    const impact: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        heavy_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [{ stat: "knockbackPct", value: 10 }],
+        },
+      },
+    };
+    const g = gear([
+      item(1, "band", { rarity: "magic", uniqueId: "heavy_band" }),
+    ]);
+    expect(
+      compareGear(impact, g, equipItem(impact, g, 1)).find(
+        (r) => r.label === "Knockback",
+      ),
+    ).toMatchObject({ from: "0%", to: "10%", delta: "▲10%", better: true });
+  });
+
   it("shows projectile speed when equipping a ranged weapon", () => {
     const bow = item(1, "bow", { itemLevel: 2 });
     const g = gear([bow]);

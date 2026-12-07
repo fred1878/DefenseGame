@@ -83,6 +83,12 @@ const MEASURES: Measure[] = [
   { label: "Ranged range", value: ({ t }) => t.rangedMaxRangeWu },
   { label: "Projectile speed", value: ({ t }) => t.projectileSpeedWu },
   {
+    label: "Knockback",
+    value: ({ s }) => s.flat.knockbackPct,
+    digits: 2,
+    suffix: "%",
+  },
+  {
     label: "Attack speed",
     value: ({ s }) => s.flat.attackSpeedPct,
     digits: 2,

@@ -561,6 +561,29 @@ describe("gear diffs", () => {
     ).toMatchObject({ text: "−9% Spell cooldowns", better: true });
   });
 
+  it("lists a knockback row for impact gear", () => {
+    const impact: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        heavy_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [{ stat: "knockbackPct", value: 10 }],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [inst(1, "band", { rarity: "magic", uniqueId: "heavy_band" })],
+      equipped: {},
+      nextUid: 2,
+    };
+    expect(
+      Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))[
+        "Knockback"
+      ],
+    ).toMatchObject({ text: "+10% Knockback", better: true });
+  });
+
   it("formats ranged shot time in whole tenths", () => {
     const gear: SaveGear = {
       items: [inst(1, "bow", { itemLevel: 2 })],
