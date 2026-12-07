@@ -212,11 +212,19 @@ describe("SaveMenuPanel leftover branches", () => {
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
   });
 
-  it("destroy skips an inactive root and is a no-op the second time", () => {
+  it("destroy dismisses once when open and is a no-op the second time", () => {
     stubStorage();
-    const { panel, ui, onDismiss } = openPanel();
-    ui.root.active = false;
+    const { panel, onDismiss } = openPanel();
     panel.destroy();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    panel.destroy();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroy after close does not dismiss again", () => {
+    stubStorage();
+    const { panel, onDismiss } = openPanel();
+    panel.close();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     panel.destroy();
     expect(onDismiss).toHaveBeenCalledTimes(1);
