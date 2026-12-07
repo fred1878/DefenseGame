@@ -213,9 +213,16 @@ jobs:
           tail -n 1 sim-output/sim/console.txt
 
       - name: Per-night curve
+        env:
+          MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
-          node scripts/sim-night-table.mjs sim-output/sim/summary.json > sim-output/sim/curve.md
+          # The curve carries the same Content stamp as the fight reports, so
+          # the copy committed under docs/sim-baselines is checked against the
+          # data it was measured on (`npm run check:sim-stamp`).
+          stamp_args=()
+          if [ -n "${MODEL:-}" ]; then stamp_args=(--model "$MODEL"); fi
+          node scripts/sim-night-table.mjs sim-output/sim/summary.json --stamp "${stamp_args[@]}" > sim-output/sim/curve.md
           cat sim-output/sim/curve.md
           # Also lands in the run summary, where the curve is readable without
           # paging through the strategy tables.
