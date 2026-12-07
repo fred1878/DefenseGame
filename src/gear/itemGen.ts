@@ -95,14 +95,19 @@ export function affixDisplayName(
   return affixTierName(def, rolled.roll?.tier) ?? def.label;
 }
 
-/** Uniques of `rarity` whose roll level is reached and whose base fits `types`. */
+/**
+ * Uniques of `rarity` whose roll level is reached, whose base fits `types` and
+ * which `claimed` does not already hold.
+ */
 function eligibleUniques(
   catalog: GearCatalog,
   itemLevel: number,
   rarity: RarityId,
   types: readonly ItemType[] | undefined,
+  claimed?: ReadonlySet<string>,
 ) {
   return Object.values(catalog.uniques).filter((u) => {
+    if (claimed?.has(u.id)) return false;
     if (u.rarity !== rarity) return false;
     if (u.itemLevel > itemLevel) return false;
     // Bands, not widening: a unique that has aged out stops rolling rather
@@ -203,6 +208,7 @@ function rollUniqueFor(
   itemLevel: number,
   types: readonly ItemType[] | undefined,
   source: ItemRollSource | undefined,
+  claimed: ReadonlySet<string> | undefined,
 ) {
   const chance = uniqueChanceFor(catalog, rarity, source);
   if (chance <= 0) return null;
@@ -210,7 +216,7 @@ function rollUniqueFor(
   return (
     pickWeighted(
       rng,
-      eligibleUniques(catalog, itemLevel, rarity, types),
+      eligibleUniques(catalog, itemLevel, rarity, types, claimed),
       () => 1,
     ) ?? null
   );
@@ -383,27 +389,19 @@ export type RollItemOptions = {
   source?: ItemRollSource;
   /**
    * Uniques the save already carries, plus any another stock row or shop is
-   * already showing. A roll that lands on one is rerolled in full — rarity
-   * included — so the replacement is whatever the source normally rolls, not
-   * necessarily another unique. If all `CLAIMED_UNIQUE_REROLLS` attempts land
-   * on claimed uniques, the roll keeps the rarity it ended on as a plain item
-   * rather than hand out a duplicate.
+   * already showing. They are removed from the unique pool before it is drawn
+   * from, so a roll never hands one out a second time and never has to be
+   * repeated: a hit with nothing left to pick stays a plain item of the rolled
+   * rarity.
    */
   claimedUniques?: ReadonlySet<string>;
 };
 
 /**
- * Full rerolls one item may take when it keeps landing on a claimed unique.
- * Rejection sampling keeps the roll's normal odds among the items that are
- * still available.
- */
-const CLAIMED_UNIQUE_REROLLS = 6;
-
-/**
- * Random item at `itemLevel`: rarity, base and affixes from the catalog. A roll
- * that lands on a claimed unique rerolls the whole item, so a unique the player
- * already owns can never be rolled again; when every attempt lands on one, the
- * roll keeps the rarity it ended on as a plain item instead of vanishing.
+ * Random item at `itemLevel`: rarity, base and affixes from the catalog.
+ * `claimedUniques` are taken out of the unique pool first, so a unique the
+ * player already owns can never be rolled again; when every fitting unique is
+ * claimed, the roll keeps its rarity as a plain item instead of vanishing.
  */
 export function rollItem(
   catalog: GearCatalog,
@@ -411,25 +409,6 @@ export function rollItem(
   opts: RollItemOptions,
 ): ItemDraft | null {
   const itemLevel = Math.max(1, Math.floor(opts.itemLevel));
-  for (let attempt = 0; ; attempt++) {
-    const draft = rollItemOnce(catalog, rng, opts, itemLevel);
-    if (!draft?.uniqueId || !opts.claimedUniques?.has(draft.uniqueId)) {
-      return draft;
-    }
-    if (attempt + 1 >= CLAIMED_UNIQUE_REROLLS) {
-      // Every fitting unique is claimed. Keep the rarity the last attempt
-      // rolled, but as a plain item, so the stock row or drop still exists.
-      return rollPlainItem(catalog, rng, opts, itemLevel, draft.rarity);
-    }
-  }
-}
-
-function rollItemOnce(
-  catalog: GearCatalog,
-  rng: Rng,
-  opts: RollItemOptions,
-  itemLevel: number,
-): ItemDraft | null {
   const rarity =
     opts.rarity ?? rollRarity(catalog, rng, itemLevel, opts.rarityWeights);
   const unique = rollUniqueFor(
@@ -439,6 +418,7 @@ function rollItemOnce(
     itemLevel,
     opts.types,
     opts.source,
+    opts.claimedUniques,
   );
   if (unique) return createUniqueItem(catalog, unique.id, itemLevel);
   return rollPlainItem(catalog, rng, opts, itemLevel, rarity);
@@ -453,8 +433,9 @@ function rollPlainItem(
   rarity: RarityId,
 ): ItemDraft | null {
   // A miss keeps the rarity it rolled — including a guaranteed-unique rarity
-  // whose unique does not fit, or whose source modifier made the roll miss.
-  // Uniqueness is a bonus on top of the rarity, never a reason to trade it down.
+  // whose unique does not fit, whose source modifier made the roll miss, or
+  // whose fitting uniques the save already carries. Uniqueness is a bonus on
+  // top of the rarity, never a reason to trade it down.
   const rarityDef = catalog.rarities[rarity];
   const base = pickWeighted(rng, Object.values(catalog.bases), (b) => {
     if (b.minItemLevel > itemLevel) return 0;
