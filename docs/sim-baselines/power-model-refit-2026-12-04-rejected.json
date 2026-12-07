@@ -26,6 +26,9 @@
   "holdLineUptime": 0.5,
   "enemyCritDamageShare": 0.1
  },
+ "rejected": "4 December 2026",
+ "reason": "offenceWeight landed on 0, the bottom of its search grid: the model prices no damage at all, so it reads every fight as pure attrition. It was never applied to DEFAULT_POWER_MODEL.",
+ "supersededBy": "DEFAULT_POWER_MODEL in src/sim/economy/power.ts (the 30 November 2026 refit)",
  "logLoss": 0.5398082668962578,
  "startLogLoss": 0.6873619885119849,
  "coefficients": {

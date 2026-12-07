@@ -706,6 +706,14 @@ function runFit(dirs) {
     const out = flag("--out", "");
     if (out) fs.writeFileSync(out, text);
     console.log(text);
+    failUnshippable(
+      "offenceWeight" in fixed
+        ? ""
+        : ([split.before, split.after]
+            .filter(Boolean)
+            .map((side) => unshippableFit(side.model))
+            .find(Boolean) ?? ""),
+    );
     const tables = [
       ["Before the shift", split.before],
       ["From the shift on", split.after],
@@ -727,6 +735,7 @@ function runFit(dirs) {
   const train = rows.filter((r) => r.night >= minNight).map(sample);
   const held = rows.filter((r) => r.night < minNight).map(sample);
   const best = fights.fitPowerModel(train, start, grid);
+  const blocked = "offenceWeight" in fixed ? "" : unshippableFit(best.model);
   const result = {
     ...best,
     trainFights: train.length,
@@ -738,6 +747,7 @@ function runFit(dirs) {
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, text);
   console.log(text);
+  failUnshippable(blocked);
   // What changed, transcribed from the fit instead of by hand, plus the
   // paired interval of the improvement on the fights it was fitted on.
   const score = (model) =>
@@ -790,6 +800,32 @@ function sweepSettings() {
   return { knob, values, minNight: Number(flag("--min-night", "13")) };
 }
 
+/**
+ * Why a fitted model cannot be shipped, or "" when it can. A fit that lands
+ * `offenceWeight` on the bottom of its grid prices no damage at all: every
+ * strike, spell and bomb becomes free, so the model reads a fight as pure
+ * attrition. That is a collinearity failure of the sample (offence, defence
+ * and wall all move with gear), not a model to ship.
+ */
+function unshippableFit(model) {
+  return model.offenceWeight === 0
+    ? "offenceWeight=0 (the bottom of its grid): the model prices no damage at all"
+    : "";
+}
+
+/**
+ * Fail the workflow step (not the process's output) with the reason, so the
+ * commit step does not run: a fit that cannot be shipped is not recorded as
+ * the current model.
+ */
+function failUnshippable(reason) {
+  if (!reason) return;
+  console.error(
+    `refit is not shippable: ${reason}. The fit above is kept for inspection; nothing was committed and DEFAULT_POWER_MODEL is unchanged. Replay more fights, or pin the weight with --fix offenceWeight=<value>, and run it again.`,
+  );
+  process.exitCode = 1;
+}
+
 /** One knob's sweep rows as a Markdown table. */
 function sweepTable(knob, rows) {
   const pct = (x) => `${Math.round(100 * x)}%`;
@@ -809,7 +845,7 @@ function sweepMarkdown(result, modelFile = "") {
   return [
     `# ${result.knob} isolation sweep`,
     "",
-    `Every other knob pinned at the refit. Training: nights >= ${result.minNight} (${result.trainFights} fights); held out: earlier nights (${result.heldOutFights} fights). Change is against the first value.`,
+    `Every other knob pinned at the model under test (\`--model\`; default: the shipped model). Training: nights >= ${result.minNight} (${result.trainFights} fights); held out: earlier nights (${result.heldOutFights} fights). Change is against the first value.`,
     "",
     `## Train (nights >= ${result.minNight})`,
     "",

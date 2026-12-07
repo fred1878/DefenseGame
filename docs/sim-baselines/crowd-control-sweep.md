@@ -1,6 +1,6 @@
 # crowdControl isolation sweep
 
-Every other knob pinned at the refit. Training: nights >= 13 (240 fights); held out: earlier nights (180 fights). Change is against the first value.
+Every other knob pinned at the model under test (`--model`; default: the shipped model). Training: nights >= 13 (240 fights); held out: earlier nights (180 fights). Change is against the first value.
 
 ## Train (nights >= 13)
 

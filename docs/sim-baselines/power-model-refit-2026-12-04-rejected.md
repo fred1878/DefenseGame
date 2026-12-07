@@ -1,3 +1,11 @@
+This table is the **rejected 4 December 2026 refit** scored on its own replay
+(offence 0 / defence 0.3 / wall 0.8): its `offenceWeight` landed on the bottom
+of the search grid, so it prices no damage and was never applied to
+`DEFAULT_POWER_MODEL`. It is kept unedited as history; the shipped model is the
+constant in `src/sim/economy/power.ts`, which is what a report scores with
+`model` blank (see `crowd-control-sweep.md` and `fights-nights-5-12.md`).
+Machine-readable form: `docs/sim-baselines/power-model-refit-2026-12-04-rejected.json`.
+
 Fights: 1259. Predicted 37%, real 83%. Log loss 0.923 (95% CI 0.904–0.942), Brier 0.355 (95% CI 0.347–0.364).
 Dropped 1 of 1260 recorded fights before scoring: 1 hit the time cap.
 
