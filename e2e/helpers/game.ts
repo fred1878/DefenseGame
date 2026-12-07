@@ -16,7 +16,7 @@ export async function gotoE2E(
      */
     waitForAssets?: boolean;
     waitUntil?: "load" | "domcontentloaded" | "networkidle";
-    /** `defense-maps.json` map to boot (the default map has no obstacles). */
+    /** `defense-maps.json` map to boot (the default road map's rocks sit at the shoulders). */
     mapId?: string;
   } = {},
 ): Promise<void> {

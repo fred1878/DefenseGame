@@ -1547,6 +1547,308 @@
   }
 
   /* ---------------------------------------------------------------- page: maps */
+  // `map-art-preview.js` is the browser twin of src/world/mapArtPlan.ts; the
+  // catalog and plan are pinned to the game by mapArtPreview.test.ts.
+  const MAP_ART = window.MAP_ART_PREVIEW || {
+    groundTiles: [],
+    gateSets: [],
+    plan: () => ({ ground: [], features: [] }),
+    groundFile: () => null,
+  };
+  const GROUND_KEYS = MAP_ART.groundTiles.map((tile) => tile.key);
+
+  function artTextureOptions(value) {
+    return GROUND_KEYS.map(
+      (key) =>
+        `<option value="${esc(key)}"${key === value ? " selected" : ""}>${esc(key)}</option>`,
+    ).join("");
+  }
+
+  function artKeyList(mapIndex, layerIndex, listKey, values, label, min) {
+    const path = `maps.${mapIndex}.art.layers.${layerIndex}.${listKey}`;
+    const rows = values.length
+      ? values
+          .map(
+            (value, i) => `<div class="art-row">
+          <select class="select-input" data-dirty-input data-path="${path}.${i}">
+            ${artTextureOptions(value)}
+          </select>
+          ${
+            values.length > min
+              ? `<button class="mini-btn" data-act="art-key-del" data-map="${mapIndex}" data-layer="${layerIndex}" data-list="${listKey}" data-idx="${i}" aria-label="Remove ${esc(value)}">×</button>`
+              : `<span class="k">required</span>`
+          }
+        </div>`,
+          )
+          .join("")
+      : `<div class="k">none</div>`;
+    return `<div class="art-field">
+      <div class="field-label"><span class="name">${esc(label)}</span><span class="unit">${values.length}/8</span></div>
+      <div class="art-list">${rows}</div>
+      ${
+        values.length < 8
+          ? `<button class="btn subtle small" data-act="art-key-add" data-map="${mapIndex}" data-layer="${layerIndex}" data-list="${listKey}">+ tile</button>`
+          : ""
+      }
+    </div>`;
+  }
+
+  function optionalArtSelect(mapIndex, layerIndex, key, label, options, current) {
+    return `<div class="field wide">
+      <div class="field-label"><span class="name">${esc(label)}</span></div>
+      <select class="select-input" data-art-layer-select="${key}" data-map="${mapIndex}" data-layer="${layerIndex}">
+        <option value="">— none —</option>
+        ${options
+          .map(
+            (value) =>
+              `<option value="${esc(value)}"${value === current ? " selected" : ""}>${esc(value)}</option>`,
+          )
+          .join("")}
+      </select>
+      <div class="field-key">${esc(key)}</div>
+    </div>`;
+  }
+
+  function artNum(mapIndex, layerIndex, key, value, label, step = 1) {
+    return field({
+      key,
+      value,
+      label,
+      unit: "tiles",
+      step,
+      path: `maps.${mapIndex}.art.layers.${layerIndex}.${key}`,
+    });
+  }
+
+  function artLayerFields(mapIndex, layerIndex, layer) {
+    const base = `maps.${mapIndex}.art.layers.${layerIndex}`;
+    if (layer.kind === "scatter") {
+      return `<div class="art-numbers">
+          ${artNum(mapIndex, layerIndex, "area.x", layer.area.x, "Area X")}
+          ${artNum(mapIndex, layerIndex, "area.y", layer.area.y, "Area Y")}
+          ${artNum(mapIndex, layerIndex, "area.w", layer.area.w, "Area width")}
+          ${artNum(mapIndex, layerIndex, "area.h", layer.area.h, "Area height")}
+        </div>
+        ${artKeyList(mapIndex, layerIndex, "textureKeys", layer.textureKeys || [], "Floor tiles", 1)}`;
+    }
+    if (layer.kind === "strip") {
+      return `<div class="field wide">
+          <div class="field-label"><span class="name">Axis</span></div>
+          <select class="select-input" data-dirty-input data-path="${base}.axis">
+            <option value="v"${layer.axis === "v" ? " selected" : ""}>vertical</option>
+            <option value="h"${layer.axis === "h" ? " selected" : ""}>horizontal</option>
+          </select>
+          <div class="field-key">axis</div>
+        </div>
+        <div class="art-numbers">
+          ${artNum(mapIndex, layerIndex, "x", layer.x, "X", 0.5)}
+          ${artNum(mapIndex, layerIndex, "y", layer.y, "Y")}
+          ${artNum(mapIndex, layerIndex, "lengthTiles", layer.lengthTiles, "Length")}
+          ${artNum(mapIndex, layerIndex, "widthTiles", layer.widthTiles, "Width")}
+        </div>
+        ${artKeyList(mapIndex, layerIndex, "textureKeys", layer.textureKeys || [], "Surface tiles", 1)}
+        ${artKeyList(mapIndex, layerIndex, "edgeTextureKeys", layer.edgeTextureKeys || [], "Shoulder tiles", 0)}
+        ${optionalArtSelect(mapIndex, layerIndex, "tracksTextureKey", "Tracks overlay", GROUND_KEYS, layer.tracksTextureKey || "")}`;
+    }
+    const tiles = layer.tiles || [];
+    const rows = tiles
+      .map(
+        (tile, tileIndex) => `<div class="art-tile-row">
+          <input class="cell-input" type="number" value="${fmt(tile.x)}" step="0.5" data-dirty-input data-path="${base}.tiles.${tileIndex}.x" aria-label="tile x">
+          <input class="cell-input" type="number" value="${fmt(tile.y)}" step="0.5" data-dirty-input data-path="${base}.tiles.${tileIndex}.y" aria-label="tile y">
+          <select class="select-input" data-dirty-input data-path="${base}.tiles.${tileIndex}.textureKey">${artTextureOptions(tile.textureKey)}</select>
+          <select class="select-input" data-art-tile-angle="${mapIndex}" data-map="${mapIndex}" data-layer="${layerIndex}" data-tile="${tileIndex}" aria-label="tile angle">
+            ${[0, 90, 180, 270]
+              .map(
+                (angle) =>
+                  `<option value="${angle}"${(tile.angle ?? 0) === angle ? " selected" : ""}>${angle}°</option>`,
+              )
+              .join("")}
+          </select>
+          <button class="toggle ${tile.flipX ? "on" : ""}" data-act="art-tile-flip" data-axis="x" data-map="${mapIndex}" data-layer="${layerIndex}" data-tile="${tileIndex}" role="switch" aria-checked="${Boolean(tile.flipX)}" aria-label="flip x"></button>
+          <button class="toggle ${tile.flipY ? "on" : ""}" data-act="art-tile-flip" data-axis="y" data-map="${mapIndex}" data-layer="${layerIndex}" data-tile="${tileIndex}" role="switch" aria-checked="${Boolean(tile.flipY)}" aria-label="flip y"></button>
+          <button class="mini-btn" data-act="art-tile-del" data-map="${mapIndex}" data-layer="${layerIndex}" data-tile="${tileIndex}" aria-label="Remove tile">×</button>
+        </div>`,
+      )
+      .join("");
+    return `<div class="art-tile-head k"><span>x</span><span>y</span><span>texture</span><span>angle</span><span>fx</span><span>fy</span><span></span></div>
+      <div class="art-tiles">${rows || `<div class="k">No tiles yet.</div>`}</div>
+      <button class="btn subtle small" data-act="art-tile-add" data-map="${mapIndex}" data-layer="${layerIndex}">+ tile</button>`;
+  }
+
+  function artLayerCard(mapIndex, layer, layerIndex, count) {
+    const hint =
+      layer.kind === "scatter"
+        ? "under decor"
+        : layer.kind === "strip"
+          ? `${layer.lengthTiles} × ${layer.widthTiles}`
+          : `${(layer.tiles || []).length} tiles`;
+    return `<section class="card art-layer" data-layer="${layerIndex}">
+      <header class="card-head">
+        <span class="card-title">Layer ${layerIndex + 1} · ${esc(layer.kind)}</span>
+        <span class="hint">${esc(hint)}</span>
+      </header>
+      <div class="card-body">
+        <div class="art-layer-tools">
+          <button class="mini-btn" data-act="art-layer-move" data-dir="-1" data-map="${mapIndex}" data-layer="${layerIndex}"${layerIndex === 0 ? " disabled" : ""} aria-label="Move layer up">↑</button>
+          <button class="mini-btn" data-act="art-layer-move" data-dir="1" data-map="${mapIndex}" data-layer="${layerIndex}"${layerIndex === count - 1 ? " disabled" : ""} aria-label="Move layer down">↓</button>
+          <button class="btn subtle danger small" data-act="art-layer-del" data-map="${mapIndex}" data-layer="${layerIndex}">Remove</button>
+        </div>
+        ${artLayerFields(mapIndex, layerIndex, layer)}
+      </div>
+    </section>`;
+  }
+
+  function defaultArtLayer(kind, fieldSpec) {
+    const floor = ["ground_night_grass", "ground_night_grass_b", "ground_night_grass_c", "ground_night_grass_d"].filter((key) => MAP_ART.groundFile(key));
+    const road = ["ground_night_road", "ground_night_road_b", "ground_night_road_c", "ground_night_road_d"].filter((key) => MAP_ART.groundFile(key));
+    const cols = Math.max(1, fieldSpec.cols);
+    const rows = Math.max(1, fieldSpec.rows);
+    const width = Math.min(4, cols);
+    if (kind === "scatter") {
+      return {
+        kind: "scatter",
+        area: { x: 0, y: 0, w: cols, h: rows },
+        textureKeys: floor.length ? floor : GROUND_KEYS.slice(0, 1),
+      };
+    }
+    if (kind === "place") {
+      return {
+        kind: "place",
+        tiles: [
+          { x: 0, y: 0, textureKey: GROUND_KEYS[0] || "ground_0", angle: 0 },
+        ],
+      };
+    }
+    return {
+      kind: "strip",
+      axis: "v",
+      x: (cols - width) / 2,
+      y: 0,
+      lengthTiles: rows,
+      widthTiles: width,
+      textureKeys: road.length ? road : floor.slice(0, 1),
+    };
+  }
+
+  function artDefaults(map) {
+    return {
+      layers: [
+        defaultArtLayer("scatter", map.field),
+        defaultArtLayer("strip", map.field),
+      ],
+    };
+  }
+
+  function applyLayerSelect(el) {
+    const layer =
+      D["defense-maps"].maps[Number(el.dataset.map)]?.art?.layers?.[
+        Number(el.dataset.layer)
+      ];
+    if (!layer) return;
+    const key = el.dataset.artLayerSelect;
+    if (el.value) layer[key] = el.value;
+    else delete layer[key];
+    structural(
+      `maps.${el.dataset.map}.art.layers.${el.dataset.layer}.${key}`,
+    );
+    refresh();
+  }
+
+  function applyGate(el) {
+    const art = D["defense-maps"].maps[Number(el.dataset.artGate)]?.art;
+    if (!art) return;
+    if (!el.value) delete art.gate;
+    else
+      art.gate = {
+        textureKey: el.value,
+        tilesWide: art.gate?.tilesWide ?? 4,
+      };
+    structural(`maps.${el.dataset.artGate}.art.gate`);
+    refresh();
+  }
+
+  function applyTileAngle(el) {
+    const tile =
+      D["defense-maps"].maps[Number(el.dataset.map)]?.art?.layers?.[
+        Number(el.dataset.layer)
+      ]?.tiles?.[Number(el.dataset.tile)];
+    if (!tile) return;
+    tile.angle = Number(el.value);
+    structural(
+      `maps.${el.dataset.map}.art.layers.${el.dataset.layer}.tiles.${el.dataset.tile}.angle`,
+    );
+    refresh();
+  }
+
+  /** The art preview: the same layer plan the game draws. */
+  function mapArtPreview(map, mapIndex) {
+    const art = map.art;
+    if (!art) {
+      return `<div class="lane-preview map-art-preview"><div class="lane-title">Art preview</div>
+        ${note("This map has no <b>art</b> block: it uses the shared ground and wall band.")}
+        <button class="btn" data-act="art-create" data-map="${mapIndex}">Add map art</button></div>`;
+    }
+    const { cols, rows } = map.field;
+    const layers = art.layers || [];
+    const plan = MAP_ART.plan({
+      layers,
+      cols,
+      rows,
+      textureExists: (key) => Boolean(MAP_ART.groundFile(key)),
+    });
+    // Shipped beside the editor (and checked byte-for-byte against
+    // public/assets by mapArtPreview.test.ts), because Config Studio is served
+    // with public/ as its root, where a repo-relative path would not resolve.
+    const base = "assets/tilesets/ground/";
+    const fileOf = (key) => {
+      const file = MAP_ART.groundFile(key);
+      return file ? `${base}${file}` : null;
+    };
+    const hue = (key) =>
+      [...String(key)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
+    const sharedFloor = plan.ground.length === 0;
+    const fallbackFloor = sharedFloor ? fileOf("ground_0") : null;
+    const tileHtml = (tile) => {
+      const file = fileOf(tile.textureKey);
+      const fallback =
+        tile.role === "edge"
+          ? `hsl(${78 + (hue(tile.textureKey) % 24)} 14% 23%)`
+          : tile.role === "scatter"
+            ? `hsl(88 9% ${15 + (hue(tile.textureKey) % 10)}%)`
+            : `hsl(30 16% ${16 + (hue(tile.textureKey) % 14)}%)`;
+      const transform = `rotate(${tile.angle}deg) scale(${tile.flipX ? -1 : 1},${tile.flipY ? -1 : 1})`;
+      return `<div class="map-art-tile" data-role="${tile.role}" data-layer="${tile.layer}" title="${esc(tile.textureKey)}" style="left:calc(var(--map-cell) * ${tile.x});top:calc(var(--map-cell) * ${tile.y});background:${fallback}">${
+        file
+          ? `<img src="${esc(file)}" alt="" loading="lazy" style="transform:${transform}" onerror="this.remove()">`
+          : ""
+      }</div>`;
+    };
+    const features = plan.features
+      .map((item) => {
+        if (item.kind === "tile") return tileHtml(item.tile);
+        const o = item.overlay;
+        const file = fileOf(o.textureKey);
+        return `<div class="map-art-tile map-art-overlay" data-role="overlay" data-layer="${o.layer}" title="${esc(o.textureKey)}" style="left:calc(var(--map-cell) * ${o.cx - o.widthTiles / 2});top:calc(var(--map-cell) * ${o.cy - o.heightTiles / 2});width:calc(var(--map-cell) * ${o.widthTiles});height:calc(var(--map-cell) * ${o.heightTiles});transform:rotate(${o.angle}deg)">${
+          file
+            ? `<img src="${esc(file)}" alt="" loading="lazy" onerror="this.remove()">`
+            : ""
+        }</div>`;
+      })
+      .join("");
+    const featureTiles = plan.features.filter(
+      (item) => item.kind === "tile",
+    ).length;
+    return `<div class="lane-preview map-art-preview">
+      <div class="lane-title">Art preview <span class="k">${layers.length} layers · ${sharedFloor ? "shared floor" : `${plan.ground.length} floor`} · ${featureTiles} feature tiles</span></div>
+      <div class="map-art-board" style="width:calc(var(--map-cell) * ${cols});height:calc(var(--map-cell) * ${rows})${fallbackFloor ? `;background-image:url('${fallbackFloor}');background-size:calc(var(--map-cell)) calc(var(--map-cell))` : ""}">
+        ${plan.ground.map(tileHtml).join("")}
+        ${features}
+      </div>
+      <div class="lane-legend"><span><i class="legend-field"></i>scatter / floor</span><span><i class="legend-road"></i>strip</span><span><i class="legend-shoulder"></i>shoulder</span><span><i class="legend-place"></i>place</span></div>
+    </div>`;
+  }
+
   function renderMaps() {
     const maps = D["defense-maps"].maps;
     const map = maps.find((m) => m.id === state.map) || maps[0];
@@ -1566,9 +1868,9 @@
       <div class="map-layout">
         <div class="stack">
           <div class="map-stage"><div>
-            <div class="map-grid" style="grid-template-columns:repeat(${cols},19px)">${cells}</div>
+            <div class="map-grid" style="grid-template-columns:repeat(${cols}, var(--map-cell))">${cells}</div>
             <div class="map-legend"><span><i class="legend-field"></i>field</span><span><i class="legend-rock"></i>obstacle</span><span class="k">${cols} × ${rows} tiles</span></div>
-          </div></div>
+          </div>${mapArtPreview(map, mapIndex)}</div>
           <div class="table-wrap"><table>
             <thead><tr><th class="num">Column</th><th class="num">Row</th><th>Texture</th><th></th></tr></thead>
             <tbody>${obstacles.map((o) => `<tr>
@@ -1582,6 +1884,23 @@
         <div class="stack">
           ${card("Field", at(["maps", mapIndex, "field"], () => `${field({ key: "cols", value: cols, label: "Columns" })}${field({ key: "rows", value: rows, label: "Rows" })}`), "tile grid")}
           ${card("Default", field({ key: "defaultMapId", value: D["defense-maps"].defaultMapId, type: "enum", options: maps.map((m) => m.id), label: "Default map" }), "boot")}
+          ${map.art
+            ? card("Art layers", `
+                <div class="art-actions">
+                  ${["scatter", "strip", "place"].map((kind) => `<button class="btn subtle small" data-act="art-layer-add" data-map="${mapIndex}" data-kind="${kind}">+ ${kind}</button>`).join("")}
+                </div>
+                <div class="field wide">
+                  <div class="field-label"><span class="name">Gate set</span></div>
+                  <select class="select-input" data-art-gate="${mapIndex}">
+                    <option value="">— none —</option>
+                    ${MAP_ART.gateSets.map((key) => `<option value="${esc(key)}"${key === map.art.gate?.textureKey ? " selected" : ""}>${esc(key)}</option>`).join("")}
+                  </select>
+                  <div class="field-key">gate.textureKey</div>
+                </div>
+                ${map.art.gate ? field({ key: "gate.tilesWide", value: map.art.gate.tilesWide, path: `maps.${mapIndex}.art.gate.tilesWide`, label: "Gate width", unit: "wall tiles" }) : ""}
+                <div class="art-layers">${(map.art.layers || []).map((layer, layerIndex) => artLayerCard(mapIndex, layer, layerIndex, (map.art.layers || []).length)).join("")}</div>
+                ${note("Scatter layers draw under ground decor; strip and place layers draw over it, in this order. A bend or fork is two overlapping strips: a shoulder is skipped where another strip covers the tile outside it.")}`, "ordered")
+            : card("Art layers", `${note("This map draws the shared ground and wall band.")}<button class="btn" data-act="art-create" data-map="${mapIndex}">Add map art</button>`, "optional")}
           ${note("Tiles are one WU-grid cell. Obstacles block pathing; hero and spawn bands are derived from the field in code.")}
         </div>
       </div>`;
@@ -3499,6 +3818,128 @@
     if (act === "group-dup") return duplicateGroup(Number(target.dataset.idx));
     if (act === "group-del") return removeGroup(Number(target.dataset.idx));
     if (act === "obstacle-del") return removeObstacle(Number(target.dataset.idx));
+    if (act === "art-create") {
+      const map = D["defense-maps"].maps[Number(target.dataset.map)];
+      if (!map) return;
+      map.art = artDefaults(map);
+      structural(`maps.${target.dataset.map}.art`);
+      refresh();
+      toast("Map art added — add scatter, strip and place layers");
+      return;
+    }
+    if (act === "art-layer-add") {
+      const mapIndex = Number(target.dataset.map);
+      const map = D["defense-maps"].maps[mapIndex];
+      if (!map?.art) return;
+      map.art.layers = map.art.layers || [];
+      map.art.layers.push(defaultArtLayer(target.dataset.kind, map.field));
+      structural(`maps.${mapIndex}.art.layers`);
+      refresh();
+      return;
+    }
+    if (act === "art-layer-del") {
+      const mapIndex = Number(target.dataset.map);
+      const layerIndex = Number(target.dataset.layer);
+      const layers = D["defense-maps"].maps[mapIndex]?.art?.layers;
+      if (!Array.isArray(layers)) return;
+      layers.splice(layerIndex, 1);
+      structural(`maps.${mapIndex}.art.layers`);
+      refresh();
+      return;
+    }
+    if (act === "art-layer-move") {
+      const mapIndex = Number(target.dataset.map);
+      const from = Number(target.dataset.layer);
+      const to = from + Number(target.dataset.dir);
+      const layers = D["defense-maps"].maps[mapIndex]?.art?.layers;
+      if (!Array.isArray(layers) || to < 0 || to >= layers.length) return;
+      const [layer] = layers.splice(from, 1);
+      layers.splice(to, 0, layer);
+      structural(`maps.${mapIndex}.art.layers`);
+      refresh();
+      return;
+    }
+    if (act === "art-key-add") {
+      const mapIndex = Number(target.dataset.map);
+      const layerIndex = Number(target.dataset.layer);
+      const list = target.dataset.list;
+      const layer =
+        D["defense-maps"].maps[mapIndex]?.art?.layers?.[layerIndex];
+      if (!layer || !list) return;
+      const values = Array.isArray(layer[list])
+        ? layer[list]
+        : (layer[list] = []);
+      const used = new Set(values);
+      const next = MAP_ART.groundTiles.find((tile) => !used.has(tile.key));
+      if (!next) return toast("Every ground tile is already in this list");
+      values.push(next.key);
+      structural(`maps.${mapIndex}.art.layers.${layerIndex}.${list}`);
+      refresh();
+      return;
+    }
+    if (act === "art-key-del") {
+      const mapIndex = Number(target.dataset.map);
+      const layerIndex = Number(target.dataset.layer);
+      const list = target.dataset.list;
+      const layer =
+        D["defense-maps"].maps[mapIndex]?.art?.layers?.[layerIndex];
+      const values = layer?.[list];
+      if (!Array.isArray(values)) return;
+      if (list === "textureKeys" && values.length <= 1) {
+        return toast("Keep at least one tile in this list");
+      }
+      values.splice(Number(target.dataset.idx), 1);
+      if (list === "edgeTextureKeys" && values.length === 0) delete layer[list];
+      structural(`maps.${mapIndex}.art.layers.${layerIndex}.${list}`);
+      refresh();
+      return;
+    }
+    if (act === "art-tile-add") {
+      const mapIndex = Number(target.dataset.map);
+      const layerIndex = Number(target.dataset.layer);
+      const layer =
+        D["defense-maps"].maps[mapIndex]?.art?.layers?.[layerIndex];
+      if (!layer?.tiles) return;
+      layer.tiles.push({
+        x: 0,
+        y: 0,
+        textureKey: GROUND_KEYS[0] || "ground_0",
+        angle: 0,
+      });
+      structural(`maps.${mapIndex}.art.layers.${layerIndex}.tiles`);
+      refresh();
+      return;
+    }
+    if (act === "art-tile-del") {
+      const mapIndex = Number(target.dataset.map);
+      const layerIndex = Number(target.dataset.layer);
+      const tileIndex = Number(target.dataset.tile);
+      const layer =
+        D["defense-maps"].maps[mapIndex]?.art?.layers?.[layerIndex];
+      if (!Array.isArray(layer?.tiles)) return;
+      layer.tiles.splice(tileIndex, 1);
+      structural(`maps.${mapIndex}.art.layers.${layerIndex}.tiles`);
+      refresh();
+      return;
+    }
+    if (act === "art-tile-flip") {
+      const mapIndex = Number(target.dataset.map);
+      const layerIndex = Number(target.dataset.layer);
+      const tileIndex = Number(target.dataset.tile);
+      const tile =
+        D["defense-maps"].maps[mapIndex]?.art?.layers?.[layerIndex]?.tiles?.[
+          tileIndex
+        ];
+      if (!tile) return;
+      const key = target.dataset.axis === "x" ? "flipX" : "flipY";
+      if (tile[key]) delete tile[key];
+      else tile[key] = true;
+      structural(
+        `maps.${mapIndex}.art.layers.${layerIndex}.tiles.${tileIndex}.${key}`,
+      );
+      refresh();
+      return;
+    }
     if (act === "elite") {
       const group = D.waves[state.night]?.groups?.[Number(target.dataset.idx)];
       if (!group) return;
@@ -3580,6 +4021,11 @@
       }
       return;
     }
+    // Optional art keys are cleared by deleting the property, which `setPath`
+    // cannot express (it only writes keys that already exist).
+    if (el.dataset.artLayerSelect !== undefined) return applyLayerSelect(el);
+    if (el.dataset.artGate !== undefined) return applyGate(el);
+    if (el.dataset.artTileAngle !== undefined) return applyTileAngle(el);
     // The ability kind is not a plain write: `setAbilityKind` reshapes the row on
     // `change`, so committing the pick first would leave the old keys for a moment.
     if (el.dataset.abilityKind !== undefined) return undefined;
