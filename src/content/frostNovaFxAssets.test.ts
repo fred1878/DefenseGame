@@ -2,12 +2,27 @@ import { describe, expect, it } from "vitest";
 import { asScene, fakeScene } from "../test/fakeScene";
 import {
   FROST_NOVA_BURST_FRAME_INDICES,
+  FROST_NOVA_BURST_PIVOT_Y_PX,
+  FROST_NOVA_BURST_RING_TRIM_BOTTOM_PX,
   FROST_NOVA_FX_ANIM,
   FROST_NOVA_FX_TEXTURE,
+  frostNovaBurstAnchorY,
   frostNovaBurstFrameCount,
   frostNovaFxPackLoaded,
   registerFrostNovaFxAnimations,
 } from "./frostNovaFxAssets";
+
+describe("frostNovaBurstAnchorY", () => {
+  it("offsets caster body centre to the foot line", () => {
+    expect(frostNovaBurstAnchorY(200, 30)).toBe(230);
+  });
+
+  it("documents manifest ring ground extent below pivot", () => {
+    expect(
+      FROST_NOVA_BURST_RING_TRIM_BOTTOM_PX - FROST_NOVA_BURST_PIVOT_Y_PX,
+    ).toBe(25);
+  });
+});
 
 describe("registerFrostNovaFxAnimations", () => {
   it("creates the PVFX burst anim (16 visible frames, one-shot)", () => {

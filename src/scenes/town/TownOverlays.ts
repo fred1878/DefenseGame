@@ -67,6 +67,8 @@ export type TownOverlaysHost = {
 export class TownOverlays {
   spellSortPanel: SpellBarSortPanel | null = null;
   saveMenuPanel: SaveMenuPanel | null = null;
+  /** Closed save menu, kept built so reopening costs a refresh. */
+  private keptSaveMenu: SaveMenuPanel | null = null;
   gearPanel: ShopPanel | InventoryPanel | null = null;
   /** Closed shop panels, kept built so reopening costs a refresh. */
   private readonly shopPanels = new Map<ShopId, ShopPanel>();
@@ -128,22 +130,35 @@ export class TownOverlays {
   }
 
   openSaveMenuPanel(): void {
-    if (this.saveMenuPanel) return;
-    this.saveMenuPanel = new SaveMenuPanel(
+    if (this.saveMenuPanel?.isOpen) return;
+    if (this.keptSaveMenu) {
+      this.saveMenuPanel = this.keptSaveMenu;
+      this.keptSaveMenu.reopen();
+      return;
+    }
+    const panel = new SaveMenuPanel(
       this.scene,
       () => this.host.getSave(),
       (save, slotIndex) => {
-        this.saveMenuPanel = null;
+        this.clearSaveMenu();
         this.host.onLoadSaveSlot(save, slotIndex);
       },
       (slotIndex) => {
-        this.saveMenuPanel = null;
+        this.clearSaveMenu();
         this.host.onStartNewSaveSlot(slotIndex);
       },
       () => {
         this.saveMenuPanel = null;
       },
     );
+    this.keptSaveMenu = panel;
+    this.saveMenuPanel = panel;
+  }
+
+  private clearSaveMenu(): void {
+    this.keptSaveMenu?.destroy();
+    this.keptSaveMenu = null;
+    this.saveMenuPanel = null;
   }
 
   /** Inventory (town Gear button), or a shop (trader / blacksmith) with Buy + Sell tabs. */
@@ -282,8 +297,7 @@ export class TownOverlays {
     this.talentPanel = null;
     this.traitwrightPanel?.destroy();
     this.traitwrightPanel = null;
-    this.saveMenuPanel?.destroy();
-    this.saveMenuPanel = null;
+    this.clearSaveMenu();
     this.spellSortPanel?.destroy();
     this.spellSortPanel = null;
     this.defenseLoadingOverlay?.destroy();

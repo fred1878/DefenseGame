@@ -208,8 +208,12 @@ this pass.
   and a kill mechanic without `trigger: "kill"`.
 - **Value:** each affix has tiers with a `minItemLevel`. The item uses the
   **highest tier unlocked at its ilvl** and rolls a value in that tier's range,
-  kept to 2 decimal places (6.37, not 6). Most affixes unlock tiers at
-  ilvl 1/4/7/10/13/16/19;
+  kept to 2 decimal places (6.37, not 6). An effect's own band params (a
+  proc's `chancePct`, an execute's `belowPct`, a ramp's per-stack bonus, a
+  rider's value) keep those 2 decimals too, and their bands may carry
+  fractional ends (`perStack` 2.5–3.5); counts and millisecond windows (stack
+  caps, `ms`, `durationMs`, a ramp's `decayMs`) need whole ends and roll whole
+  numbers. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
 - **Roll quality.** Every rolled value is graded by where it sits inside its
@@ -262,8 +266,9 @@ this pass.
 ### Implicits
 
 A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
-item of that subtype then gets one value in that range, never removable, and
-it reads the same everywhere: the first line of the detail box in the shop, the
+item of that subtype then gets one value in that range, at 2 decimal places
+like an affix value, never removable, and it reads the same everywhere: the
+first line of the detail box in the shop, the
 bag and the inventory, tagged `Implicit` in gold, and an `Implicit` heading of
 its own in the item info card (stat, roll, range). One helper,
 `implicitDetailLine`, builds that line for all three panels. It is not an affix: it does not count

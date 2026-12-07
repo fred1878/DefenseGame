@@ -1,0 +1,120 @@
+{
+ "knob": "defenceWeight",
+ "minNight": 18,
+ "model": {
+  "castStillShare": 0.1,
+  "castMovingShare": 0.25,
+  "meleeUptime": 0.5,
+  "rangedUptime": 0.15,
+  "weaponCrowd": 0,
+  "graceSec": 45,
+  "threatScale": 1,
+  "steepness": 1,
+  "offenceWeight": 1.3,
+  "defenceWeight": 0,
+  "wallWeight": 0.4,
+  "crowdAreaWu2": 640000,
+  "meleePackAreaWu2": 80000,
+  "exposure": 0,
+  "lifestealUptime": 1,
+  "crowdControl": 0,
+  "knockbackSpeedWu": 75,
+  "moveSpeedAvoidance": 0.5,
+  "nearWallShare": 0.5,
+  "rangedThreat": 0,
+  "talentStackShare": 0.5,
+  "lowHpShare": 0.2,
+  "outOfCombatShare": 0.3,
+  "holdLineUptime": 0.5,
+  "enemyCritDamageShare": 0.1
+ },
+ "values": [
+  0.1,
+  0.3,
+  0.5
+ ],
+ "trainFights": 90,
+ "heldOutFights": 90,
+ "train": [
+  {
+   "value": 0.1,
+   "fights": 90,
+   "logLoss": 0.623363119959494,
+   "deltaLogLoss": 0,
+   "logLossInterval": {
+    "lo": 0.461221504402239,
+    "hi": 0.8114887202638523,
+    "confidence": 0.95
+   },
+   "predicted": 0.7800059167918049,
+   "real": 0.7555555555555555
+  },
+  {
+   "value": 0.3,
+   "fights": 90,
+   "logLoss": 0.6624075070507763,
+   "deltaLogLoss": 0.03904438709128233,
+   "logLossInterval": {
+    "lo": 0.4897627511436516,
+    "hi": 0.8507533558307647,
+    "confidence": 0.95
+   },
+   "predicted": 0.8023374161364052,
+   "real": 0.7555555555555555
+  },
+  {
+   "value": 0.5,
+   "fights": 90,
+   "logLoss": 0.7207814084425374,
+   "deltaLogLoss": 0.09741828848304335,
+   "logLossInterval": {
+    "lo": 0.5252359484323048,
+    "hi": 0.9281206125984015,
+    "confidence": 0.95
+   },
+   "predicted": 0.8134223453169486,
+   "real": 0.7555555555555555
+  }
+ ],
+ "heldOut": [
+  {
+   "value": 0.1,
+   "fights": 90,
+   "logLoss": 0.4722441036862643,
+   "deltaLogLoss": 0,
+   "logLossInterval": {
+    "lo": 0.35255502474204736,
+    "hi": 0.6183756261655554,
+    "confidence": 0.95
+   },
+   "predicted": 0.7872485577697339,
+   "real": 0.8222222222222222
+  },
+  {
+   "value": 0.3,
+   "fights": 90,
+   "logLoss": 0.46925066027569273,
+   "deltaLogLoss": -0.0029934434105715613,
+   "logLossInterval": {
+    "lo": 0.34050372387470385,
+    "hi": 0.6149501886053804,
+    "confidence": 0.95
+   },
+   "predicted": 0.8075018710530324,
+   "real": 0.8222222222222222
+  },
+  {
+   "value": 0.5,
+   "fights": 90,
+   "logLoss": 0.4846060956556355,
+   "deltaLogLoss": 0.012361991969371211,
+   "logLossInterval": {
+    "lo": 0.3417591232058399,
+    "hi": 0.6476998068955037,
+    "confidence": 0.95
+   },
+   "predicted": 0.8165899498392035,
+   "real": 0.8222222222222222
+  }
+ ]
+}

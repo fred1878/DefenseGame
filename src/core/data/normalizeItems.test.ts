@@ -1031,9 +1031,9 @@ describe("normalizeItems defaulting and cross-checks", () => {
         }),
       ],
       [
-        "fractional band end",
+        "fractional ms band end",
         withPatch((raw) => {
-          raw.affixes.of_burning.effect.chancePct = { min: 18.5, max: 22 };
+          raw.affixes.of_burning.effect.ms = { min: 1000.5, max: 2000 };
         }),
       ],
       [

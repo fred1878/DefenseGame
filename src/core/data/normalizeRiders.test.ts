@@ -96,15 +96,29 @@ describe("normalizeItems riders", () => {
     ).toThrow(/only valid on stat effects/);
   });
 
-  it("rejects fractional band ends", () => {
-    expect(() =>
-      normalizeItems(
-        withAffix({
-          stat: "armour",
-          rider: { condition: "whileMoving", value: { min: 1.5, max: 3 } },
-        }),
-      ),
-    ).toThrow(/whole numbers/);
+  it("accepts fractional ends on a rider's value and percent args", () => {
+    const rider = {
+      condition: "whileBelowHpPct",
+      args: { pct: { min: 49.5, max: 59.5 } },
+      value: { min: 1.5, max: 3 },
+    };
+    const c = normalizeItems(withAffix({ stat: "armour", rider }));
+    expect(c.affixes.rider_test!.effect).toMatchObject({ rider });
+  });
+
+  it("rejects fractional ends on a rider's ms and enemy-count args", () => {
+    for (const rider of [
+      {
+        condition: "whileStationaryMs",
+        args: { ms: { min: 1000.5, max: 2000 } },
+        value: 8,
+      },
+      { condition: "nearbyEnemiesMin", args: { n: 2.5 }, value: 8 },
+    ]) {
+      expect(() =>
+        normalizeItems(withAffix({ stat: "armour", rider })),
+      ).toThrow(/whole number/);
+    }
   });
 
   it("rejects an inverted band", () => {
