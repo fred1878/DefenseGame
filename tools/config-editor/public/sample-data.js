@@ -9723,8 +9723,6 @@ window.CONFIG_MOCK = {
           "channelMs": 0,
           "baseDamage": 35,
           "blastRadiusWu": 50,
-          "blastTextureKey": "fx_spell_shockwave",
-          "blastFile": "shockwave-mrpg-64.png",
           "iconFile": "fire_blast.png",
           "damageType": "fire",
           "targetMode": "ground",
