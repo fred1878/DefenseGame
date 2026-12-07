@@ -879,12 +879,12 @@ and moves only control:
 
 | `crowdControl` | 0 | 0.1 | 0.3 | 0.5 | 1 |
 |---|---|---|---|---|---|
-| Log loss, nights 13–20 | 0.581 | 0.581 | 0.581 | 0.582 | 0.583 |
-| Log loss, nights 7–12 | 0.372 | 0.372 | 0.372 | 0.372 | 0.372 |
+| Log loss, nights 13–20 | 0.504 | 0.504 | 0.504 | 0.505 | 0.505 |
+| Log loss, nights 7–12 | 0.502 | 0.502 | 0.502 | 0.502 | 0.502 |
 | Mean predicted, nights 13–20 | 77% | 77% | 77% | 77% | 77% |
 
 Sweeping it alone moves the training log loss by less than 0.001 from 0 to
-0.3 and by 0.002 at 1; held out, every value is flat to three decimals. That is
+0.3 and by 0.001 at 1; held out, every value is flat to three decimals. That is
 a tie, not a resolution: the whole range is a fraction of the log loss, the
 curve has no peak, and the covariate is near zero for most builds (pricing
 control in full leaves the mean predicted chance unchanged at the table's
@@ -892,12 +892,12 @@ one-point precision). So `crowdControl` stays **unidentified** — the sample
 cannot separate 0 from about 0.3, and it is not evidence that control is worth
 nothing.
 
-On this content the pinned model is calibrated on the nights the sweep trains
-on (77% predicted, 78% won) and under-reads the held-out early nights (81%
-predicted, 91% won), so read the sweep as a shape check, not as absolute win
+On this content the pinned model is close on the nights the sweep trains on
+(77% predicted, 82% won) and under-reads the held-out early nights (81%
+predicted, 86% won), so read the sweep as a shape check, not as absolute win
 chances. These numbers are the 7 Dec 2026 replay on the current waves,
-enemies, player, spells and items: 10 `diverse` builds at p10/p50/p90, 600
-campaigns each. Re-run it with
+enemies, player, spells and items, after the fight watchdog stopped dropping
+the long fights: 10 `diverse` builds at p10/p50/p90, 600 campaigns each. Re-run it with
 `npm run sim:fights -- sweep DIR [DIR...]` or Actions → **Simulation sweeps**,
 mode `fight-model`; that step writes the JSON and its `.md` table.
 
