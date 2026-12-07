@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ensureDebugMenuScene,
   ensureEndlessModeSetupScene,
+  ensureFortifyScene,
   ensureWavePlannerSetupScene,
   resetLazyScenesForTests,
 } from "./lazyScenes";
@@ -16,6 +17,10 @@ vi.mock("../EndlessModeSetupScene", () => ({
 
 vi.mock("../WavePlannerSetupScene", () => ({
   WavePlannerSetupScene: class WavePlannerSetupScene {},
+}));
+
+vi.mock("../FortifyScene", () => ({
+  FortifyScene: class FortifyScene {},
 }));
 
 describe("ensureDebugMenuScene", () => {
@@ -135,6 +140,37 @@ describe("ensureWavePlannerSetupScene", () => {
   });
 });
 
+describe("ensureFortifyScene", () => {
+  beforeEach(() => {
+    resetLazyScenesForTests();
+  });
+
+  // Regression: the Yard's tap opens Fortify through this chunk. A failed fetch
+  // (offline blip, stale cached chunk after an update) used to be memoised, so
+  // every later tap awaited a promise that could only reject: the Yard stayed
+  // dead for the session while the rest of the town kept working.
+  it("retries the chunk after a failure instead of caching the rejection", async () => {
+    let attempts = 0;
+    const add = vi.fn(() => {
+      attempts++;
+      if (attempts === 1) throw new Error("chunk failed");
+    });
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+
+    await expect(ensureFortifyScene(game)).rejects.toThrow("chunk failed");
+    await ensureFortifyScene(game);
+
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(add).toHaveBeenLastCalledWith(
+      "TownFortify",
+      expect.any(Function),
+      false,
+    );
+  });
+});
+
 describe("lazy setup scene leftover branches", () => {
   beforeEach(() => {
     resetLazyScenesForTests();
@@ -183,5 +219,61 @@ describe("lazy setup scene leftover branches", () => {
     const second = ensureDebugMenuScene(game);
     await Promise.all([first, second]);
     expect(add).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ensureFortifyScene when the chunk stalls", () => {
+  // Regression: a chunk fetch that neither resolves nor rejects (a WebView that
+  // loses the network mid-request) used to be memoised forever. Every later
+  // Yard tap then awaited that dead promise, so the button stayed a silent
+  // no-op for the session. The attempt must end at the stall deadline and the
+  // next call must fetch the chunk again.
+  it("ends the attempt at the stall deadline and retries on the next call", async () => {
+    vi.resetModules();
+    let openChunk: () => void = () => {};
+    const chunk = new Promise<void>((resolve) => {
+      openChunk = resolve;
+    });
+    vi.doMock("../FortifyScene", async () => {
+      await chunk;
+      return { FortifyScene: class FortifyScene {} };
+    });
+    const { ensureFortifyScene, resetLazyScenesForTests, LAZY_SCENE_STALL_MS } =
+      await import("./lazyScenes");
+    resetLazyScenesForTests();
+
+    let registered: unknown = null;
+    const add = vi.fn((_key: string, scene: unknown) => {
+      registered = scene;
+    });
+    const game = {
+      scene: { getScene: vi.fn(() => registered), add },
+    } as unknown as Phaser.Game;
+
+    vi.useFakeTimers();
+    try {
+      const stalled = ensureFortifyScene(game);
+      const rejected = expect(stalled).rejects.toThrow(
+        "Timed out loading the scene",
+      );
+      await vi.advanceTimersByTimeAsync(LAZY_SCENE_STALL_MS + 1);
+      await rejected;
+      expect(add).not.toHaveBeenCalled();
+
+      // The forgotten attempt no longer answers: the next tap fetches the
+      // chunk and registers the Yard scene once it lands.
+      const retried = ensureFortifyScene(game);
+      openChunk();
+      await vi.advanceTimersByTimeAsync(0);
+      await retried;
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith(
+        "TownFortify",
+        expect.any(Function),
+        false,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
