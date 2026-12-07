@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { FROST_NOVA_FX_ASSETS } from "../../content/frostNovaFxAssets";
+import { FROST_NOVA_FX_TEXTURE } from "../../content/frostNovaFxAssets";
 import { spellById } from "../../content/spells";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import { resolveDefenseSpellEffect } from "./DefenseSpellResolve";
 
-const frostTextures = FROST_NOVA_FX_ASSETS.map((a) => a.key);
+const frostTextures = [FROST_NOVA_FX_TEXTURE.burst];
 
 function blastHost(
   scene: ReturnType<typeof fakeScene>,
@@ -34,10 +34,10 @@ function blastHost(
 }
 
 describe("resolveDefenseSpellEffect frost_nova", () => {
-  it("plays the Autosprite burst instead of flashNova", () => {
+  it("plays the PVFX frost nova burst instead of flashNova", () => {
     const scene = fakeScene({
       textures: frostTextures,
-      anims: ["frost_nova_autosprite_burst"],
+      anims: ["pvfx_frost_nova_burst"],
     });
     const host = blastHost(scene);
     const def = spellById("frost_nova")!;

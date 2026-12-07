@@ -1491,6 +1491,14 @@ export class DefenseScene extends Phaser.Scene {
     this.transitionToTown();
   }
 
+  /**
+   * @internal Scene tests re-seed `Math.random` each case while Phaser Text
+   * canvas texture keys do not; dropping floaters avoids duplicate-key crashes.
+   */
+  damageNumbersResetForTests(): void {
+    this.damageNumbers.destroy();
+  }
+
   private transitionToTown(): void {
     transitionDefenseToTown(this);
   }

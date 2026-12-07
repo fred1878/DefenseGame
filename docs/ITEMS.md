@@ -69,10 +69,14 @@ save carries, worn or in the bag. Neither shop grid lists a unique you own, and
 a night drop never rolls one. Both shop stocks are claimed against one set
 before they refill (owned first, then the trader's rows, then the blacksmith's),
 and a night's drops are claimed as they land, so one night cannot hand out two
-copies either. A roll that lands on a claimed unique is rerolled in full —
-rarity included, not steered to a different unique. If six full rerolls all land
-on claimed uniques, the roll gives up on being unique and returns a plain item
-of the rarity it ended on, so the stock row or the drop never disappears.
+copies either. A claimed unique is simply left out of the pool a roll picks
+from: the roll keeps its rarity, base and affixes and comes back as a plain
+item, so the stock row or the drop never disappears and a duplicate is never
+handed out. Buying an offer is checked against the same set, so a stale
+selection cannot hand out a second copy either, and buying a unique takes its
+row out of the shop. Selling or salvaging an item frees its unique id again. A paid trader reroll rolls against the uniques the save owns and the
+forge is showing, and heals only its own rows, so it can neither duplicate one
+nor hide or reroll the forge's copy.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
@@ -204,8 +208,12 @@ this pass.
   and a kill mechanic without `trigger: "kill"`.
 - **Value:** each affix has tiers with a `minItemLevel`. The item uses the
   **highest tier unlocked at its ilvl** and rolls a value in that tier's range,
-  kept to 2 decimal places (6.37, not 6). Most affixes unlock tiers at
-  ilvl 1/4/7/10/13/16/19;
+  kept to 2 decimal places (6.37, not 6). An effect's own band params (a
+  proc's `chancePct`, an execute's `belowPct`, a ramp's per-stack bonus, a
+  rider's value) keep those 2 decimals too, and their bands may carry
+  fractional ends (`perStack` 2.5–3.5); counts and millisecond windows (stack
+  caps, `ms`, `durationMs`, a ramp's `decayMs`) need whole ends and roll whole
+  numbers. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
 - **Roll quality.** Every rolled value is graded by where it sits inside its
@@ -258,8 +266,9 @@ this pass.
 ### Implicits
 
 A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
-item of that subtype then gets one value in that range, never removable, and
-it reads the same everywhere: the first line of the detail box in the shop, the
+item of that subtype then gets one value in that range, at 2 decimal places
+like an affix value, never removable, and it reads the same everywhere: the
+first line of the detail box in the shop, the
 bag and the inventory, tagged `Implicit` in gold, and an `Implicit` heading of
 its own in the item info card (stat, roll, range). One helper,
 `implicitDetailLine`, builds that line for all three panels. It is not an affix: it does not count
@@ -450,11 +459,14 @@ one of (`requests.kindWeights`):
 | `type` | 35 | any item of a slot at or above a rarity (magic 45 / rare 40 / epic 15, `minRarityWeights`), e.g. "Rare+ Ring" |
 | `unique` | 15 | that one unique |
 
-Requests are rolled from **every** base and unique in `items.json`, ignoring
-the night and what you own, so most nights nothing in your bag matches. Only
-bag items count (unequip gear first). Each request takes one item and is then
-gone. They reroll with the trader stock after each night (and with a paid
-reroll) and are kept in the save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
+Base and type requests are rolled from every base in `items.json`, ignoring
+what you own, so most nights nothing in your bag matches. A `unique` request
+only names a unique you do not already carry and whose band is still open at
+tonight's level, so it never asks for the copy you are wearing and never asks
+for one the shops and drops can no longer produce. Only bag items count
+(unequip gear first). Each request takes one item and is then
+gone. They reroll with the trader stock after each night and are kept in the
+save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
 is enabled when a bag item matches (best payout first). In the sim, a median
 balanced run fills about 2 requests for about 500g over the campaign.
 

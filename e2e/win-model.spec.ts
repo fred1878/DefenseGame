@@ -70,7 +70,8 @@ const TRACE_EVERY_STEPS = Math.max(1, Math.round(1000 / STEP_MS));
  * Fixed-step fights give up after this much game time; the row is written
  * with `timedOut: true` (not won).
  */
-const MAX_GAME_MS = 20 * 60_000;
+const MAX_GAME_MS =
+  Number(process.env.WIN_MODEL_MAX_GAME_MS ?? "0") || 20 * 60_000;
 
 /** Stable 32-bit seed for a night/tier/repeat (same for every variant). */
 function fightSeed(snap: Snapshot, rep: number): number {

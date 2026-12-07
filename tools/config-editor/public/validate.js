@@ -30,6 +30,36 @@ window.CONFIG_VALIDATE = (() => {
 
   const whole = (v) => Number.isInteger(v);
 
+  /** Json with sorted keys, so key order never decides whether two entries match. */
+  function stableKey(value) {
+    if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`;
+    if (value && typeof value === "object") {
+      const keys = Object.keys(value).sort();
+      return `{${keys.map((k) => `${JSON.stringify(k)}:${stableKey(value[k])}`).join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "null";
+  }
+
+  /**
+   * One comparable entry per modifier, proc and behaviour, counted rather than
+   * deduped: a rank may add a second copy of a bonus it already carries, and
+   * dropping one of the copies is still a drop.
+   */
+  function effectEntries(effect) {
+    if (!effect || typeof effect !== "object") return [];
+    const out = [];
+    for (const m of Array.isArray(effect.modifiers) ? effect.modifiers : []) {
+      out.push({ key: `modifier:${stableKey(m)}`, label: `${m?.stat} ${m?.value} (modifier)` });
+    }
+    for (const p of Array.isArray(effect.procs) ? effect.procs : []) {
+      out.push({ key: `proc:${stableKey(p)}`, label: `${p?.kind} (proc)` });
+    }
+    for (const a of Array.isArray(effect.abilities) ? effect.abilities : []) {
+      out.push({ key: `ability:${stableKey(a)}`, label: `${a?.kind} (behaviour)` });
+    }
+    return out;
+  }
+
   function walk(value, path, out) {
     if (value === null || value === undefined) {
       out.push({ path, message: "must not be null" });
@@ -263,7 +293,459 @@ window.CONFIG_VALIDATE = (() => {
     }
   }
 
-  const BY_FILE = { "enemies.json": validateEnemies, "structures.json": validateStructures, "buildings.json": validateBuildings };
+  /** Attunement tiers per tree: `ATTUNEMENT_TIERS` in `src/talents/talentTypes.ts`. */
+  const ATTUNEMENT_TIERS = 3;
+
+  const TALENTS_CONFIG_KEYS = [
+    "pointsPerNightWon",
+    "pointsPerNightLost",
+    "startingPoints",
+    "rowGates",
+    "treeCap",
+    "capstoneAttunement",
+    "pactGates",
+    "freeResetAfterLoss",
+  ];
+  const TALENTS_TREE_KEYS = ["id", "name", "icon", "nodes", "attunement"];
+  const TALENTS_NODE_KEYS = ["id", "name", "icon", "station", "maxRank", "description"];
+
+  /* ------------------------------------------------------------------ talents
+   * The vocabulary boot resolves a talent effect against. `normalizeAbility`
+   * switches on `kind` and reads a fixed key set per kind, `normalizeStatModifier`
+   * resolves `stat` against `FLAT_STAT_IDS` (plus four stat ids that carry a
+   * companion key), and `normalizeOnHitProc` takes one of three proc kinds. A
+   * kind, key or stat name outside these lists is a load error, so a save that
+   * gets past this file has to stay inside them.
+   *
+   * `talentVocabulary.test.ts` re-derives all of it from `src/**` and fails when
+   * one side moves without the other, so this is a cache, not a second source.
+   */
+  const TALENT_STATS = [
+    "meleeDamage", "rangedDamage", "damagePct", "attackSpeedPct", "maxHp", "maxHpPct",
+    "armour", "moveSpeedPct", "spellPowerPct", "lifestealPct", "meleeArcPct",
+    "rangedRangePct", "meleeRangePct", "flatDamageReduction", "cooldownPct",
+    "critChancePct", "critDamagePct", "bombDamagePct", "bombRangePct", "bombRadiusPct",
+    "bombKnockbackPct", "blastDamagePct", "dotDamagePct", "windupPct", "recoveryPct",
+    "knockbackPct", "projectileSpeedPct", "armourPct", "spellVampPct", "allyArmour",
+    "allyArmourPct", "allyMaxHpPct", "allyFlatReduction", "allyLifeStealPct",
+    "allyDamagePct", "allyAttackSpeedPct", "allyFrostRiderPct",
+  ];
+  const DAMAGE_TYPES = ["impact", "slashing", "piercing", "bludgeoning", "fire", "frost", "lightning", "water", "shadow", "arcane"];
+  const DAMAGE_CLASSES = ["physical", "magic"];
+  const SPELL_SCHOOLS = ["physical", "fire", "frost", "lightning", "water", "shadow", "arcane", "heal"];
+  /** Stats that are not plain numbers: boot also reads the companion key. */
+  const STAT_COMPANIONS = {
+    elementDamagePct: { key: "element", oneOf: DAMAGE_TYPES },
+    classDamagePct: { key: "class", oneOf: DAMAGE_CLASSES },
+    spellDamagePct: { key: "spell" },
+    spellCooldownPct: { key: "school", oneOf: SPELL_SCHOOLS, or: "spell" },
+  };
+  const PROC_KINDS = ["dot", "slow", "stun"];
+
+  /**
+   * One entry per `case` in `normalizeAbility`: `ints` are read with
+   * `requirePositiveInt`, `nums` with `requireNonNegative`, `bools` are flags
+   * (`row.key === true`), `arrays` are number lists and `optional` keys may be
+   * absent even though they appear in `nums`.
+   */
+  const ABILITY_SPECS = {
+    wideArcStacks: { ints: ["maxStacks", "ms"], nums: ["pctPerStack"] },
+    sweepingStrikes: { nums: ["chancePct"] },
+    riposte: { ints: ["windowMs", "cooldownMs", "stunMs"] },
+    riposteWard: { ints: ["invulnMs"] },
+    hangOn: { nums: ["maxMultiplier"] },
+    heavyBlow: { nums: ["chancePct", "multiplier"] },
+    flurryStacks: { ints: ["maxStacks", "ms"], nums: ["pctPerStack"] },
+    momentumStacks: { ints: ["maxStacks", "ms"], nums: ["pctPerStack"] },
+    crushingBlow: { nums: ["knockbackPct"] },
+    bloodthirst: { ints: ["hpPerKill"] },
+    spellEcho: { nums: ["chancePct", "powerPct"], bools: ["chain"] },
+    stillness: { ints: ["rampMs"], nums: ["maxSpellDamagePct", "lightningKnockbackPct"] },
+    combustion: { nums: ["critChancePct", "critDamagePct"] },
+    spellCritBurn: { nums: ["dps"] },
+    powderKeg: { ints: ["fuseMs"], nums: ["damage", "radiusWu"] },
+    damageVsControlPct: { nums: ["pct"] },
+    critVsControlPct: { nums: ["pct"] },
+    meleeCritChance: { nums: ["pct"] },
+    critDamageOnMeleeKill: { ints: ["maxStacks", "ms"], nums: ["pctPerStack"] },
+    meleeCritBleed: { ints: ["ms"], nums: ["pct"] },
+    meleeHasteOnHit: { ints: ["ms"], nums: ["attackSpeedPct", "moveSpeedPct"] },
+    meleeDamageVsControl: { nums: ["pct"] },
+    meleeDamageVsBurning: { nums: ["pct"] },
+    spellDamageInMeleeRange: { nums: ["pct"] },
+    meleeCooldownRefund: { ints: ["ms"] },
+    meleeElementalRider: {},
+    spellPhysicalRider: { nums: ["rangeWu"] },
+    empoweredBomb: { ints: ["cooldownMs"], nums: ["multiplier"] },
+    rewind: { ints: ["windowMs", "wardMs"] },
+    refuseDeath: { ints: ["wardMs"], nums: ["hpFloor"] },
+    stillField: { ints: ["stillMs"], nums: ["multiplier"] },
+    timeStop: { ints: ["cooldownMs", "stunMs"], nums: ["radiusWu"] },
+    movingSpeed: { ints: ["rampMs"], nums: ["minPct", "maxPct"] },
+    cooldownReset: { ints: ["cooldownMs"] },
+    enemyPhase: {},
+    dodgeHit: { nums: ["chancePct"] },
+    reflectIgnoredHit: { ints: ["stunMs"] },
+    stunDurationDouble: { nums: ["chancePct", "multiplier"] },
+    slowTrail: { ints: ["dropMs", "lifeMs"], nums: ["radiusWu", "slowPct"] },
+    slowStrength: { nums: ["pctPerRank", "aoeRadiusPct"] },
+    lineStun: { ints: ["stunMs"], nums: ["chancePct", "widthWu", "lengthWu"] },
+    critReroll: { nums: ["chancePct"] },
+    coinFlip: { ints: ["payoutMs", "penaltyMs"], nums: ["winChancePct"] },
+    coinBias: { nums: ["chancePct"] },
+    coinDouble: { nums: ["multiplier"] },
+    coinGold: { ints: ["gold"] },
+    coinHeadsHaste: { nums: ["attackSpeedPct", "moveSpeedPct"] },
+    sureCrit: { ints: ["hits"] },
+    critWeaponDamage: { nums: ["damage", "perCritPct"] },
+    snakeEyes: {},
+    luckySeven: { ints: ["every"], arrays: ["pctByRank"] },
+    critDamageAtLowHp: { nums: ["maxPct"] },
+    doubleCrit: { nums: ["bonusPct"] },
+    fateRoll: { ints: ["wardMs"] },
+    holdTheLine: { ints: ["stepMs", "decayMs", "maxSteps"] },
+    lowHpReduction: { nums: ["maxBonus", "fromHpPct"] },
+    gritStacks: { ints: ["maxStacks", "holdMs"], nums: ["perStack"] },
+    windHeal: { ints: ["ms"], nums: ["hpPct", "healPct"] },
+    healingReceived: { nums: ["pct"] },
+    slashingArmour: { nums: ["armour"] },
+    outOfCombatRegen: { ints: ["delayMs"], nums: ["hpPctPerSec"] },
+    mailRangedGuard: { nums: ["reductionPct"] },
+    critIgnore: { nums: ["chancePct"] },
+    thunderousRebuke: { ints: ["hits"], nums: ["weaponDamagePct", "maxHpPct", "knockbackWu", "radiusWu"] },
+    lowHpMeleeDamage: { nums: ["maxBonusPct", "fromHpPct"] },
+    nineLives: { ints: ["hits"] },
+    cornered: { nums: ["hpPct", "damagePct", "flatReduction"] },
+    armourStacks: { ints: ["maxStacks", "ms"], nums: ["armourPerRank"] },
+    channelGuard: { nums: ["damageTakenMult"] },
+    castGuard: { nums: ["pctPerRank"] },
+    risenZombie: { ints: ["count"] },
+    risenWraith: { ints: ["count"], nums: ["lifeStealPct"], optional: ["lifeStealPct"] },
+    zombieRevive: { ints: ["kills", "allyKillsCount"], nums: ["reductionPerRank"] },
+    allyOnHitSlow: { ints: ["ms", "windowMs"], nums: ["slowPct"] },
+    spellVampOnAllyHit: { ints: ["ms"], nums: ["pct"] },
+    summonMaxHp: { ints: ["hp"] },
+    chorusSpeed: { nums: ["pctPerAlly"] },
+    frostShadowRider: { nums: ["pct"] },
+    gravePact: { ints: ["ms"], nums: ["healPct", "damageTakenMult"] },
+    deathlessShadowform: { ints: ["durationMs"], nums: ["spellDamagePct", "shadowDamagePct", "boltPowerPct"] },
+    allyDamageHeal: { nums: ["healPct"] },
+  };
+
+  /** One stat modifier row (`normalizeStatModifier`). */
+  function checkModifier(row, path, add) {
+    const stat = row.stat;
+    if (typeof stat !== "string" || !stat) {
+      add(`${path}.stat`, "must name a stat");
+      return;
+    }
+    const companion = STAT_COMPANIONS[stat];
+    if (companion) {
+      const value = row[companion.key];
+      if (companion.oneOf) {
+        if (value === undefined) add(`${path}.${companion.key}`, `is required when stat is ${stat}`);
+        else if (!companion.oneOf.includes(value)) add(`${path}.${companion.key}`, `must be one of ${companion.oneOf.join(", ")}`);
+        return;
+      }
+      if (typeof value === "string" && value.trim()) return;
+      const alt = companion.or && typeof row[companion.or] === "string" && row[companion.or].trim();
+      if (!alt) {
+        add(`${path}.${companion.key}`, `is required when stat is ${stat}${companion.or ? ` (or name a ${companion.or})` : ""}`);
+      }
+      return;
+    }
+    if (!TALENT_STATS.includes(stat)) add(`${path}.stat`, `is not a stat boot knows ("${stat}")`);
+  }
+
+  /** One on-hit proc row (`normalizeOnHitProc`). */
+  function checkProc(row, path, add) {
+    const kind = row.kind;
+    if (!PROC_KINDS.includes(kind)) {
+      add(`${path}.kind`, `must be one of ${PROC_KINDS.join(", ")}`);
+      return;
+    }
+    if (!Number.isFinite(row.chancePct)) add(`${path}.chancePct`, "must be a finite number");
+    if (!Number.isFinite(row.ms)) add(`${path}.ms`, "must be a finite number");
+    if (kind === "dot") {
+      if (!DAMAGE_TYPES.includes(row.damageType)) add(`${path}.damageType`, `must be one of ${DAMAGE_TYPES.join(", ")}`);
+      if (!Number.isFinite(row.dps)) add(`${path}.dps`, "must be a finite number");
+    }
+    if (kind === "slow" && !Number.isFinite(row.slowPct)) add(`${path}.slowPct`, "must be a finite number");
+  }
+
+  /**
+   * One ability row (`normalizeAbility`). `ranks` is the node's `maxRank` when
+   * the row sits on a node: a value list has to cover every rank the node sells,
+   * because `abilityAtRank` clamps past its end and silently repeats the last one.
+   */
+  function checkAbility(row, path, add, ranks) {
+    const spec = ABILITY_SPECS[row.kind];
+    if (!spec) {
+      add(`${path}.kind`, typeof row.kind === "string" && row.kind ? `is not an ability boot knows ("${row.kind}")` : "must name an ability kind");
+      return;
+    }
+    for (const key of spec.ints || []) {
+      if (!(key in row)) add(`${path}.${key}`, "is required by boot");
+      else if (!whole(row[key]) || row[key] < 1) add(`${path}.${key}`, "must be a whole number, 1 or more");
+    }
+    for (const key of spec.nums || []) {
+      if ((spec.optional || []).includes(key) && row[key] === undefined) continue;
+      if (!(key in row)) add(`${path}.${key}`, "is required by boot");
+      else if (!Number.isFinite(row[key]) || row[key] < 0) add(`${path}.${key}`, "must be a number, 0 or more");
+    }
+    for (const key of spec.bools || []) {
+      if (row[key] !== undefined && typeof row[key] !== "boolean") add(`${path}.${key}`, "must be true or false");
+    }
+    for (const key of spec.arrays || []) {
+      const values = row[key];
+      if (!Array.isArray(values) || values.length === 0) {
+        add(`${path}.${key}`, "must list at least one number");
+        continue;
+      }
+      values.forEach((value, i) => {
+        if (!Number.isFinite(value) || value < 0) add(`${path}.${key}.${i}`, "must be a number, 0 or more");
+      });
+      if (whole(ranks) && ranks > 0 && values.length !== ranks) {
+        add(`${path}.${key}`, `lists ${values.length} values but the node sells ${ranks} ranks`);
+      }
+    }
+  }
+
+  /** Every effect block a talent row can carry: `{ modifiers, procs, abilities }`. */
+  function checkTalentEffect(effect, path, add, ranks) {
+    if (!effect || typeof effect !== "object" || Array.isArray(effect)) return;
+    for (const key of ["modifiers", "procs", "abilities"]) {
+      const rows = effect[key];
+      if (rows === undefined) continue;
+      if (!Array.isArray(rows)) {
+        add(`${path}.${key}`, "must be an array");
+        continue;
+      }
+      rows.forEach((row, i) => {
+        const at = `${path}.${key}.${i}`;
+        if (!row || typeof row !== "object" || Array.isArray(row)) {
+          add(at, "must be an object");
+          return;
+        }
+        if (key === "modifiers") checkModifier(row, at, add);
+        else if (key === "procs") checkProc(row, at, add);
+        else checkAbility(row, at, add, ranks);
+      });
+    }
+  }
+
+  /** A ladder boot reads as non-empty, non-negative and strictly ascending (`ladder`). */
+  function checkLadder(values, path, out) {
+    if (!Array.isArray(values)) return;
+    if (values.length === 0) {
+      out.push({ path, message: "needs at least one rung" });
+      return;
+    }
+    values.forEach((v, i) => {
+      if (Number.isFinite(v) && v < 0) out.push({ path: `${path}.${i}`, message: "must be 0 or more" });
+      if (i > 0 && Number.isFinite(v) && Number.isFinite(values[i - 1]) && v <= values[i - 1]) {
+        out.push({ path: `${path}.${i}`, message: "must be above the rung before it" });
+      }
+    });
+  }
+
+  /**
+   * Mirrors `normalizeTalents` (`src/core/data/normalizeTalents.ts`): one
+   * attunement row per tree, unique node ids across every tree, chains that
+   * point down the same tree (never later, never looping), pick-one groups
+   * inside one station, and the pact pairing rules. A talent link is exactly
+   * the kind of reference a delete or a hand edit breaks at boot.
+   */
+  function validateTalents(doc, _ctx, out) {
+    const add = (path, message) => out.push({ path, message });
+    if (!doc || typeof doc !== "object") return;
+    for (const key of ["config", "trees", "pacts"]) {
+      if (!(key in doc)) add(key, "is required by boot");
+    }
+    const config = doc.config && typeof doc.config === "object" ? doc.config : null;
+    const gates = Array.isArray(config?.rowGates) ? config.rowGates : [];
+    const pactGates = Array.isArray(config?.pactGates) ? config.pactGates : [];
+    if (config) {
+      for (const key of TALENTS_CONFIG_KEYS) {
+        if (!(key in config)) add(`config.${key}`, "is required by boot");
+      }
+      checkLadder(config.rowGates, "config.rowGates", out);
+      checkLadder(config.pactGates, "config.pactGates", out);
+      if (config.treeCap !== undefined && !(whole(config.treeCap) && config.treeCap > 0)) {
+        add("config.treeCap", "must be a whole number, 1 or more");
+      }
+      const topGate = gates.length && Number.isFinite(gates[gates.length - 1]) ? gates[gates.length - 1] : null;
+      if (topGate !== null && Number.isFinite(config.treeCap) && config.treeCap < topGate) {
+        add("config.treeCap", `is below the last station gate (${topGate})`);
+      }
+    }
+
+    const trees = Array.isArray(doc.trees) ? doc.trees : [];
+    /** Node id -> where it sits, so a chain can be resolved across the file. */
+    const ids = new Map();
+    trees.forEach((tree, ti) => {
+      if (!tree || typeof tree !== "object") return;
+      const tpath = `trees.${ti}`;
+      for (const key of TALENTS_TREE_KEYS) {
+        if (!(key in tree)) add(`${tpath}.${key}`, "is required by boot");
+      }
+      const tiers = Array.isArray(tree.attunement) ? tree.attunement : null;
+      if (tiers && tiers.length !== ATTUNEMENT_TIERS) {
+        add(`${tpath}.attunement`, `lists ${tiers.length} tiers, boot expects ${ATTUNEMENT_TIERS}`);
+      }
+      (tiers || []).forEach((tier, i) => checkTalentEffect(tier, `${tpath}.attunement.${i}`, add));
+      const groups = new Map();
+      (Array.isArray(tree.nodes) ? tree.nodes : []).forEach((node, ni) => {
+        if (!node || typeof node !== "object") return;
+        const npath = `${tpath}.nodes.${ni}`;
+        for (const key of TALENTS_NODE_KEYS) {
+          if (!(key in node)) add(`${npath}.${key}`, "is required by boot");
+        }
+        if (node.station !== undefined) {
+          if (!(whole(node.station) && node.station > 0)) {
+            add(`${npath}.station`, "must be a whole number, 1 or more");
+          } else if (gates.length && node.station > gates.length) {
+            add(`${npath}.station`, `is past the last station (config.rowGates lists ${gates.length})`);
+          }
+        }
+        if (node.maxRank !== undefined && !(whole(node.maxRank) && node.maxRank > 0)) {
+          add(`${npath}.maxRank`, "must be a whole number, 1 or more");
+        }
+        checkTalentEffect(node.perRank, `${npath}.perRank`, add, node.maxRank);
+        if (node.attunement !== undefined && !whole(node.attunement)) {
+          add(`${npath}.attunement`, "must be a whole number");
+        }
+        // A pick-one group is one row of the tree, so it cannot span two stations.
+        if (typeof node.group === "string" && node.group) {
+          const station = whole(node.station) ? node.station : undefined;
+          const seen = groups.get(node.group);
+          if (seen !== undefined && seen !== station) {
+            add(`${npath}.group`, `pick-one group "${node.group}" also sits at station ${seen}`);
+          } else {
+            groups.set(node.group, station);
+          }
+        }
+        if (typeof node.id === "string" && node.id) {
+          const first = ids.get(node.id);
+          if (first) add(`${npath}.id`, `duplicate talent id "${node.id}" (also used at ${first.path})`);
+          else ids.set(node.id, { treeId: tree.id, station: node.station, path: npath });
+        }
+      });
+    });
+
+    trees.forEach((tree, ti) => {
+      if (!tree || typeof tree !== "object") return;
+      (Array.isArray(tree.nodes) ? tree.nodes : []).forEach((node, ni) => {
+        if (!node || typeof node !== "object") return;
+        (Array.isArray(node.requires) ? node.requires : []).forEach((req, ri) => {
+          if (!req || typeof req !== "object") return;
+          const rpath = `trees.${ti}.nodes.${ni}.requires.${ri}`;
+          if (req.minRank !== undefined && !(whole(req.minRank) && req.minRank > 0)) {
+            add(`${rpath}.minRank`, "must be a whole number, 1 or more");
+          }
+          if (typeof req.node !== "string" || !req.node) return;
+          const parent = ids.get(req.node);
+          if (!parent) {
+            add(`${rpath}.node`, `is not a node in talents.json ("${req.node}")`);
+            return;
+          }
+          if (parent.treeId !== tree.id) {
+            add(`${rpath}.node`, `"${req.node}" is in tree ${parent.treeId}, not ${tree.id}`);
+            return;
+          }
+          if (whole(parent.station) && whole(node.station) && parent.station > node.station) {
+            add(`${rpath}.node`, `"${req.node}" sits at a later station (${parent.station} > ${node.station})`);
+          }
+        });
+      });
+    });
+
+    // Same-station chains can loop; every tree's graph must stay acyclic.
+    trees.forEach((tree, ti) => {
+      if (!tree || !Array.isArray(tree.nodes)) return;
+      const entries = tree.nodes
+        .map((node, ni) => ({ node, path: `trees.${ti}.nodes.${ni}` }))
+        .filter((entry) => entry.node && typeof entry.node.id === "string");
+      const byId = new Map(entries.map((entry) => [entry.node.id, entry]));
+      const state = new Map();
+      let reported = false;
+      const visit = (id) => {
+        if (reported) return;
+        const seen = state.get(id);
+        if (seen === "done") return;
+        if (seen === "visiting") {
+          const entry = byId.get(id);
+          if (entry) {
+            add(`${entry.path}.requires`, "has a dependency cycle");
+            reported = true;
+          }
+          return;
+        }
+        state.set(id, "visiting");
+        const entry = byId.get(id);
+        (Array.isArray(entry?.node.requires) ? entry.node.requires : []).forEach((req) => {
+          if (req && typeof req.node === "string" && byId.has(req.node)) visit(req.node);
+        });
+        state.set(id, "done");
+      };
+      entries.forEach((entry) => visit(entry.node.id));
+    });
+
+    const treeIds = new Set(trees.map((t) => t?.id).filter((id) => typeof id === "string"));
+    const pactIds = new Set();
+    const pairs = new Set();
+    (Array.isArray(doc.pacts) ? doc.pacts : []).forEach((pact, pi) => {
+      if (!pact || typeof pact !== "object") return;
+      if (typeof pact.id === "string" && pact.id) {
+        if (pactIds.has(pact.id)) add(`pacts.${pi}.id`, `duplicate pact id "${pact.id}"`);
+        else pactIds.add(pact.id);
+      }
+      const list = Array.isArray(pact.trees) ? pact.trees : null;
+      if (list) {
+        if (list.length !== 2) {
+          add(`pacts.${pi}.trees`, `needs exactly 2 trees (lists ${list.length})`);
+        } else {
+          if (list[0] === list[1]) add(`pacts.${pi}.trees`, "pairs a tree with itself");
+          // Unknown trees are named by validateAll; only a known pair can repeat.
+          if (list.every((id) => treeIds.has(id))) {
+            const key = [...list].sort().join("+");
+            if (pairs.has(key)) add(`pacts.${pi}.trees`, `duplicate pact for ${key}`);
+            else pairs.add(key);
+          }
+        }
+      }
+      const ranks = Array.isArray(pact.ranks) ? pact.ranks : null;
+      if (ranks && pactGates.length && ranks.length !== pactGates.length) {
+        add(`pacts.${pi}.ranks`, `lists ${ranks.length} ranks, config.pactGates lists ${pactGates.length}`);
+      }
+      (ranks || []).forEach((rank, r) => checkTalentEffect(rank, `pacts.${pi}.ranks.${r}`, add));
+      // Ranks stack: boot reads only the rank held (`pactEffectWith`), so every
+      // rank has to repeat the bonuses below it or the next gate silently
+      // un-buys them, and the pact card previews a held bonus as new.
+      if (ranks) {
+        for (let i = 1; i < ranks.length; i++) {
+          const remaining = effectEntries(ranks[i - 1]);
+          for (const entry of effectEntries(ranks[i])) {
+            const at = remaining.findIndex((e) => e.key === entry.key);
+            if (at >= 0) remaining.splice(at, 1);
+          }
+          if (remaining.length) {
+            add(
+              `pacts.${pi}.ranks.${i}`,
+              `drops ${remaining[0].label} from rank ${i}; every rank must repeat the bonuses of the ranks below it`,
+            );
+          }
+        }
+      }
+    });
+  }
+
+  const BY_FILE = {
+    "enemies.json": validateEnemies,
+    "structures.json": validateStructures,
+    "buildings.json": validateBuildings,
+    "talents.json": validateTalents,
+  };
 
   /** Issues in one document: [{ path, message }]. `path` matches the editor's data-path. */
   function validate(file, doc, ctx = {}) {
@@ -386,5 +868,15 @@ window.CONFIG_VALIDATE = (() => {
     });
   }
 
-  return { validate, validateAll, MELEE_CHASE };
+  return {
+    validate,
+    validateAll,
+    MELEE_CHASE,
+    ABILITY_SPECS,
+    TALENT_STATS,
+    DAMAGE_TYPES,
+    DAMAGE_CLASSES,
+    SPELL_SCHOOLS,
+    PROC_KINDS,
+  };
 })();

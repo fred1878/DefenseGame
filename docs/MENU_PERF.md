@@ -197,7 +197,8 @@ time.
 **Tool:** `scripts/perf/menu-audit.mjs` (in-page probe
 `scripts/perf/menuProbe.js`). Serves an E2E build, boots Town in a fresh
 browser context per run with a fixed save (night 3, 5000 gold), taps each
-building on the canvas through the real input path, and records per open:
+building on the canvas through the real input path (daylit Market Stall for
+saves), and records per open:
 
 * **tap→frame** (primary): `pointerdown.timeStamp` → the first
   `requestAnimationFrame` after the menu reports its tap targets, i.e. the
@@ -591,8 +592,8 @@ cast in the first ~3 s on a shaped link) simply does not draw.
 
 `npm run perf:menus:headless` (`src/ui/panels/menuBuild.perf.test.ts`, `PERF=1`)
 builds every menu on the fake scene and ranks construction cost, so a change can
-be judged on a box without Playwright: the Town panels plus the night report's
-four boards. A report board is measured the way a player opens it — the Overview
+be judged on a box without Playwright: the Town panels (including the daylit
+Market save menu) plus the night report's four boards. A report board is measured the way a player opens it — the Overview
 is built, then the board's tab is tapped — so its row includes the report frame
 and its own layer, not just the layer. It runs 2 warm-ups then 7
 builds per menu and prints the median; `objects` / `texts` / `labels` /

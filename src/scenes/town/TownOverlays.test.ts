@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
 type Panel = {
   args: unknown[];
   reopened: number;
+  close(): void;
   destroy(): void;
   e2eTapTargets(): Record<string, { x: number; y: number }>;
 };
@@ -42,7 +43,13 @@ function panelClass(kind: string) {
       state.created.push({ kind, args, instance: this });
     }
     reopen(): void {
+      this.isOpen = true;
       this.reopened += 1;
+    }
+    close(): void {
+      this.isOpen = false;
+      const onDismiss = this.args[4] as (() => void) | undefined;
+      onDismiss?.();
     }
     destroy(): void {
       state.destroyed.push(kind);
@@ -281,29 +288,43 @@ describe("TownOverlays setup scenes", () => {
 });
 
 describe("TownOverlays panels", () => {
-  it("builds the save menu once and forwards load, new-save and close", () => {
-    const { overlays, spies } = setUp();
+  it("builds the save menu once and reopens after close", () => {
+    const { overlays } = setUp();
     overlays.openSaveMenuPanel();
     const panel = lastPanel("saveMenu");
     overlays.openSaveMenuPanel();
     expect(state.created).toHaveLength(1);
 
-    const [, getSave, onLoad, onNew, onClose] = panel.args as unknown as [
+    panel.close();
+    expect(overlays.saveMenuPanel).toBeNull();
+    overlays.openSaveMenuPanel();
+    expect(state.created.filter((c) => c.kind === "saveMenu")).toHaveLength(1);
+    expect(panel.reopened).toBe(1);
+  });
+
+  it("forwards load and new-save and tears the kept panel down", () => {
+    const { overlays, spies } = setUp();
+    overlays.openSaveMenuPanel();
+    const panel = lastPanel("saveMenu");
+    const [, getSave, onLoad, onNew] = panel.args as unknown as [
       unknown,
       () => SaveGame,
       (save: SaveGame, slot: number) => void,
       (slot: number) => void,
-      () => void,
     ];
     expect(getSave()).toBe(SAVE);
     onLoad(SAVE, 4);
     expect(spies.onLoadSaveSlot).toHaveBeenCalledWith(SAVE, 4);
     expect(overlays.saveMenuPanel).toBeNull();
+    expect(state.destroyed).toContain("saveMenu");
 
+    overlays.openSaveMenuPanel();
+    const again = lastPanel("saveMenu");
     onNew(2);
     expect(spies.onStartNewSaveSlot).toHaveBeenCalledWith(2);
-    onClose();
+    expect(state.destroyed.filter((k) => k === "saveMenu")).toHaveLength(2);
     expect(overlays.saveMenuPanel).toBeNull();
+    expect(again).not.toBe(panel);
   });
 
   it("builds the inventory, and closing it clears the reference", () => {

@@ -89,6 +89,22 @@ describe("itemGen", () => {
     expect(agedOut.rarity).toBe("legendary");
   });
 
+  it("leaves claimed uniques out of the pool and keeps the rarity", () => {
+    // Legendary is 100% unique here and Flamebrand is its only unique, so a
+    // save that already owns one still rolls a legendary — just a plain one.
+    const item = rollItem(catalog, createRng(11), {
+      itemLevel: 6,
+      rarity: "legendary",
+      claimedUniques: new Set(["flamebrand"]),
+    })!;
+    expect(item.uniqueId).toBeUndefined();
+    expect(item.rarity).toBe("legendary");
+    expect(
+      rollItem(catalog, createRng(11), { itemLevel: 6, rarity: "legendary" })
+        ?.uniqueId,
+    ).toBe("flamebrand");
+  });
+
   it("gates rarities by item level and weight", () => {
     const seen = new Set<string>();
     const rng = createRng(7);
@@ -564,7 +580,9 @@ describe("itemGen", () => {
     expect(first.chancePct).toBeLessThanOrEqual(22);
     expect(first.ms).toBeGreaterThanOrEqual(2000);
     expect(first.ms).toBeLessThanOrEqual(3000);
-    expect(Number.isInteger(first.chancePct)).toBe(true);
+    // A value band rolls to 2 decimals; a millisecond window stays whole.
+    expect(Math.round(first.chancePct! * 100) / 100).toBe(first.chancePct);
+    expect(Number.isInteger(first.ms)).toBe(true);
     expect(resolveAffixParams(plain, createRng(5))).toBeUndefined();
   });
 
@@ -590,5 +608,33 @@ describe("itemGen", () => {
     expect(params.chancePct).toBeLessThanOrEqual(22);
     expect(params.ms).toBeGreaterThanOrEqual(2000);
     expect(params.ms).toBeLessThanOrEqual(3000);
+  });
+
+  it("rolls a base implicit to 2 decimals like an affix value", () => {
+    const withImplicit: GearCatalog = {
+      ...catalog,
+      subtypes: {
+        ...catalog.subtypes,
+        leather: {
+          ...catalog.subtypes.leather!,
+          implicit: { stat: "maxHp", min: 3, max: 6 },
+        },
+      },
+    };
+    const drawn = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const item = rollItem(withImplicit, createRng(seed), {
+        itemLevel: 1,
+        rarity: "common",
+        types: ["helm"],
+      })!;
+      expect(item.implicit).toBeGreaterThanOrEqual(3);
+      expect(item.implicit).toBeLessThanOrEqual(6);
+      expect(Math.round(item.implicit! * 100) / 100).toBe(item.implicit);
+      drawn.add(item.implicit!);
+    }
+    // An implicit is a value, so it keeps fractions instead of whole numbers
+    // only.
+    expect([...drawn].some((value) => !Number.isInteger(value))).toBe(true);
   });
 });

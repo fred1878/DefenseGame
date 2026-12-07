@@ -611,7 +611,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `maxStacks` | Ramp only: most stacks the ramp can hold; may be a band. |
 | `decayMs` | Ramp only: milliseconds without a qualifying event before the whole stack set drops; may be a band. |
 
-Any numeric effect field above (`chancePct`, `ms`, `belowPct`, `rangeWu`, `maxStacks`, `durationMs`) may be a band `{ "min": n, "max": n }` instead of a number. Each item rolls one whole number from the band when it drops and keeps it, so two copies of the same affix can trigger at different rates; items saved before bands existed read the band midpoint. A rider's `value` and its `args`, and a ramp's `perStack`, `maxStacks` and `decayMs`, follow the same rule and roll in that order after the effect's own bands.
+Any numeric effect field above (`chancePct`, `ms`, `belowPct`, `rangeWu`, `maxStacks`, `durationMs`) may be a band `{ "min": n, "max": n }` instead of a number. A value field's band may carry fractional ends (a ramp's `perStack` 2.5–3.5) and rolls to 2 decimal places like an affix value (6.37, not 6); a count or millisecond window (`ms`, `durationMs`, `maxStacks`, a ramp's `decayMs`, a rider's `args.n` and `args.ms`) needs whole ends and rolls a whole number. Each item rolls a value in the band when it drops and keeps it, so two copies of the same affix can trigger at different rates; items saved before bands existed read the band midpoint. A rider's `value` and its `args`, and a ramp's `perStack`, `maxStacks` and `decayMs`, follow the same rule and roll in that order after the effect's own bands.
 
 Each unique (`name`, `price`, `modifiers` are also used here):
 
@@ -983,7 +983,7 @@ Each pact (a pair of trees):
 | `name` | Display name shown on the pact card. |
 | `icon` | Line icon name drawn on the pact's gem. |
 | `trees` | Array of exactly two tree ids; rank gates need the spend in both. |
-| `ranks` | Array with one effect per `config.pactGates` entry, in order. Ranks stack: each entry carries every bonus unlocked so far, so rank 3 pays ranks 1–3 together. Only the current rank's entry is read (`pactEffectWith`), so a new rank must repeat the bonuses of the ranks below it. |
+| `ranks` | Array with one effect per `config.pactGates` entry, in order. Ranks stack: each entry carries every bonus unlocked so far, so rank 3 pays ranks 1–3 together. Only the current rank's entry is read (`pactEffectWith`), so a new rank must repeat the bonuses of the ranks below it; the loader rejects a rank that drops one (`Pact <id> rank 3 drops … from rank 2`), so the rule fails `check:data` rather than eating a bonus in play. |
 
 ## player.json
 

@@ -268,7 +268,9 @@ describe("ramp affix generations", () => {
     const resolved = resolveItem(catalog, rolled!)!;
     expect(resolved.ramps).toHaveLength(1);
     const ramp = resolved.ramps[0]!;
-    expect(Number.isInteger(ramp.perStack)).toBe(true);
+    // The per-stack bonus is a stat, so it rolls to 2 decimals like an affix
+    // value; stack caps and ms windows stay whole.
+    expect(Math.round(ramp.perStack * 100) / 100).toBe(ramp.perStack);
     expect(Number.isInteger(ramp.maxStacks)).toBe(true);
     expect(Number.isInteger(ramp.decayMs)).toBe(true);
     expect(ramp.perStack).toBeGreaterThan(0);

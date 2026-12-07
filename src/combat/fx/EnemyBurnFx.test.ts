@@ -14,8 +14,11 @@ function mockScene() {
     destroy: ReturnType<typeof vi.fn>;
     setPosition: ReturnType<typeof vi.fn>;
     play: ReturnType<typeof vi.fn>;
+    x?: number;
+    y?: number;
   }> = [];
   const scene = {
+    time: { now: 0 },
     textures: {
       exists: (key: string) =>
         BURN_STATUS_FX_ASSETS.some((entry) => entry.key === key),
@@ -25,13 +28,15 @@ function mockScene() {
         Object.values(BURN_STATUS_FX_ANIM).includes(key as never),
     },
     add: {
-      sprite: vi.fn(() => {
+      sprite: vi.fn((x: number, y: number) => {
         const sprite: Record<string, unknown> = {
           destroy: vi.fn(),
           setPosition: vi.fn(),
           play: vi.fn(function (this: typeof sprite) {
             return this;
           }),
+          x,
+          y,
         };
         const chain = (): typeof sprite => sprite;
         sprite.setDepth = chain;
@@ -63,6 +68,9 @@ describe("EnemyBurnFxController", () => {
     status.applyDot("e1", 4, 2000, "fire");
     fx.tick([enemy], status);
     expect(sprites).toHaveLength(5);
+    const spawnPositions = sprites.map((s) => [s.x, s.y]);
+    const unique = new Set(spawnPositions.map((p) => p.join(",")));
+    expect(unique.size).toBeGreaterThan(1);
 
     status.tick(2500, () => {});
     fx.tick([enemy], status);

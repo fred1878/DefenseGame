@@ -421,13 +421,19 @@ jobs:
         env:
           NIGHTS: ${{ inputs.nights }}
           RUNS: ${{ inputs.perturb_runs }}
+          # The sample and the replay read the same strategies and tiers, so
+          # the replay is always a subset of what was played. balanced + p50
+          # (the old hard-code) left one save a night: three fights, all won,
+          # so no variant could flip a pair.
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          TIERS: ${{ inputs.fight_tiers }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fights
           npm run sim:fights -- run \
             --nights "$NIGHTS" \
-            --strategies balanced \
-            --tiers p50 \
+            --strategies "$STRATEGIES" \
+            --tiers "$TIERS" \
             --runs "$RUNS" \
             --workers 8 \
             --seed 1 \
@@ -438,14 +444,16 @@ jobs:
         env:
           WALL: ${{ inputs.wall }}
           ARMOUR: ${{ inputs.armour }}
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          TIERS: ${{ inputs.fight_tiers }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/perturb
           node scripts/sim-fights.mjs perturb sim-output/fights/perturb-source \
             --wall "$WALL" \
             --armour "$ARMOUR" \
-            --strategies balanced \
-            --tiers p50 \
+            --strategies "$STRATEGIES" \
+            --tiers "$TIERS" \
             --out sim-output/perturb/replay | tee sim-output/perturb/replay.log
           { echo '```'; cat sim-output/perturb/replay/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 

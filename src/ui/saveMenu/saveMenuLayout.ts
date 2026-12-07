@@ -39,6 +39,9 @@ export type SaveMenuLayout = {
   rowTextInsetX: number;
   rowTitleOffsetY: number;
   rowMetaOffsetY: number;
+  /** Centre y of each meta line (two atlas labels per row). */
+  rowMetaLine1OffsetY: number;
+  rowMetaLine2OffsetY: number;
   rowTitleFontPx: number;
   rowMetaFontPx: number;
   rowMetaLineSpacing: number;
@@ -98,6 +101,12 @@ export function saveMenuLayout(): SaveMenuLayout {
     fontSizePx: 18,
     style,
   });
+  const rowMetaOffsetY = 16;
+  const rowMetaFontPx = 13;
+  const rowMetaLineSpacing = 4;
+  const metaBlockHalf =
+    (rowMetaFontPx + rowMetaLineSpacing + rowMetaFontPx) / 2 -
+    rowMetaFontPx / 2;
   return {
     rowW,
     rowH,
@@ -109,10 +118,12 @@ export function saveMenuLayout(): SaveMenuLayout {
     rowPlateFontPx: 20,
     rowTextInsetX: 84,
     rowTitleOffsetY: -34,
-    rowMetaOffsetY: 16,
+    rowMetaOffsetY,
+    rowMetaLine1OffsetY: rowMetaOffsetY - metaBlockHalf,
+    rowMetaLine2OffsetY: rowMetaOffsetY + metaBlockHalf,
     rowTitleFontPx: 22,
-    rowMetaFontPx: 13,
-    rowMetaLineSpacing: 4,
+    rowMetaFontPx,
+    rowMetaLineSpacing,
     rowBadgeInsetX: 18,
     rowBadgeW: 132,
     rowBadgeH: 28,

@@ -65,6 +65,39 @@ describe("buyRequests", () => {
     }
   });
 
+  it("only requests uniques the save does not own and can still roll", () => {
+    const uniqueId = Object.keys(catalog.uniques)[0]!; // spark_band, ilvl 1..5
+    const unique = catalog.uniques[uniqueId]!;
+    const uniquesOnly: BuyRequestsConfig = {
+      ...config,
+      kindWeights: { base: 0, type: 0, unique: 1 },
+    };
+    const open = rollBuyRequests(catalog, uniquesOnly, 4, createRng(4), {
+      itemLevel: unique.itemLevel,
+    });
+    expect(open).toHaveLength(4);
+    expect(
+      open.every((r) => r.kind === "unique" && r.uniqueId === uniqueId),
+    ).toBe(true);
+    // Owned: nothing else fits this level, so the kind has no candidates and
+    // the slot is not spent on an offer the bag could never fill.
+    expect(
+      rollBuyRequests(catalog, uniquesOnly, 4, createRng(4), {
+        itemLevel: unique.itemLevel,
+        claimedUniques: new Set([uniqueId]),
+      }),
+    ).toEqual([]);
+    // Band closed: spark_band stops rolling at its maxItemLevel, so it is
+    // never requested, while the uniques still in their bands are.
+    const closed = rollBuyRequests(catalog, uniquesOnly, 4, createRng(4), {
+      itemLevel: unique.maxItemLevel,
+    });
+    expect(closed.length).toBeGreaterThan(0);
+    expect(
+      closed.every((r) => r.kind === "unique" && r.uniqueId !== uniqueId),
+    ).toBe(true);
+  });
+
   it("avoids duplicates where the pool allows and skips empty kinds", () => {
     const tiny: GearCatalog = {
       ...catalog,

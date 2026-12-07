@@ -15,6 +15,7 @@ import {
   AFFIX_POOLS,
   AFFIX_TRIGGERS,
   FLAT_STAT_IDS,
+  isWholeBandParam,
   ITEM_TYPES,
   RAMP_SOURCES,
   RARITY_IDS,
@@ -857,16 +858,8 @@ function normalizeRamp(raw: unknown, path: string): AffixRamp {
     ),
     perStack: param(row, "perStack", path, { min: 0 }),
     maxStacks: param(row, "maxStacks", path, { min: 1 }),
-    decayMs: param(row, "decayMs", path, { min: 1 }),
+    decayMs: param(row, "decayMs", path, { min: 1, wholeKey: "ramp.decayMs" }),
   };
-  // Stack counts and millisecond windows are whole numbers, in a band or not.
-  for (const key of ["perStack", "maxStacks", "decayMs"] as const) {
-    const value = ramp[key];
-    const ends = typeof value === "number" ? [value] : [value.min, value.max];
-    if (!ends.every(Number.isInteger)) {
-      throw new ConfigLoadError(`${path}.${key} must be whole numbers`);
-    }
-  }
   return ramp;
 }
 
@@ -924,6 +917,7 @@ function normalizeRider(raw: unknown, path: string): AffixRider {
     args[key] = param(rawArgs, key, `${path}.args`, {
       min: 0,
       maxPct: key === "pct",
+      wholeKey: `rider.args.${key}`,
     });
   }
   return {
@@ -1098,24 +1092,32 @@ function paramValue(
 
 /**
  * An affix effect param: a plain number, or a `{ min, max }` band that rolls
- * once per item (whole numbers only, inclusive both ends). The rolled value is
- * saved on the affix roll; items from before bands existed use the midpoint.
+ * once per item (inclusive both ends). A count or a millisecond window must be
+ * whole, in a band or not; every other field may carry fractional ends and
+ * rolls to 2 decimals. `wholeKey` names the saved param where the field's own
+ * key is not one (`ramp.decayMs`, a rider's args). The rolled value is saved
+ * on the affix roll; items from before bands existed use the midpoint.
  */
 function param(
   row: Record<string, unknown>,
   key: string,
   path: string,
-  opts: { maxPct?: boolean; min?: number } = {},
+  opts: { maxPct?: boolean; min?: number; wholeKey?: string } = {},
 ): AffixParam {
   const at = `${path}.${key}`;
+  const whole = isWholeBandParam(opts.wholeKey ?? key);
+  const checked = (value: unknown, valueAt: string): number => {
+    const n = paramValue(value, valueAt, opts);
+    if (whole && !Number.isInteger(n)) {
+      throw new ConfigLoadError(`${valueAt} must be a whole number`);
+    }
+    return n;
+  };
   const raw = row[key];
-  if (typeof raw === "number") return paramValue(raw, at, opts);
+  if (typeof raw === "number") return checked(raw, at);
   const band = requireRecord(raw, at);
-  const min = paramValue(band.min, `${at}.min`, opts);
-  const max = paramValue(band.max, `${at}.max`, opts);
-  if (!Number.isInteger(min) || !Number.isInteger(max)) {
-    throw new ConfigLoadError(`${at}: band ends must be whole numbers`);
-  }
+  const min = checked(band.min, `${at}.min`);
+  const max = checked(band.max, `${at}.max`);
   if (min > max) throw new ConfigLoadError(`${at}.max must be >= min`);
   return { min, max };
 }

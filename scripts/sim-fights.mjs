@@ -4,7 +4,8 @@
 //   npm run sim:fights -- [run] [--nights 3,5,10] [--strategies all|diverse|balanced,no-spend]
 //       [--tiers p10,p50,p90] [--stratify power|gear] [--behind] [--repeats 1]
 //       [--runs 150] [--overrides candidate.json] [--out sim-output/fights/NAME]
-//       [--workers 8] [--build] [--full-cast] [--bars cooldown,frost,lightning]
+//       [--workers 8] [--fight-timeout 900000] [--max-game-ms 300000] [--build]
+//       [--full-cast] [--bars cooldown,frost,lightning]
 //       [--schools generic,fire,frost,lightning]
 //       [--school-talents dirge-choir,requiem-choir,...] [--no-auto-attack]
 //       [--saves DIR/snapshots.json] [--resume] [--realtime] [--seed 1]
@@ -55,6 +56,13 @@
 // machine load does not change them and a replay repeats the fight;
 // --seed N changes the seed, --realtime uses the old real-time loop
 // (results then depend on the machine's frame rate).
+// --max-game-ms caps a fight at that much game time (default 300000, 5 min):
+// a night still running then counts as not won, as MAX_GAME_MS always has.
+// --fight-timeout is the wall clock Playwright gives one fight (default
+// 900000, 15 min), which has to cover the cap above on a loaded runner: at the
+// old 90 s default every fight that ran past it was killed and dropped from
+// the sample, and the fights it killed were the long ones - the stalemates
+// that end as losses - so a sweep scored a sample with its losses deleted.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -544,6 +552,11 @@ function playFights({
   repeats,
   done = () => report([out]),
 }) {
+  // A fight the watchdog kills is dropped from the sample, and the fights it
+  // kills are the long ones (the stalemates that end as losses), so the
+  // sample keeps its losses only if the wall clock covers the game-time cap.
+  const fightTimeout = flag("--fight-timeout", "900000");
+  const maxGameMs = flag("--max-game-ms", "300000");
   const p = spawnSync(
     "npx",
     [
@@ -552,6 +565,7 @@ function playFights({
       "e2e/win-model.spec.ts",
       "--project=chromium",
       "--reporter=dot",
+      `--timeout=${fightTimeout}`,
     ],
     {
       cwd: root,
@@ -562,6 +576,7 @@ function playFights({
         // harness is the one caller that wants it on a CI machine.
         CI: "",
         E2E_WORKERS: flag("--workers", "8"),
+        WIN_MODEL_MAX_GAME_MS: maxGameMs,
         WIN_MODEL_FULL_CAST: flags.has("--full-cast") ? "1" : "",
         WIN_MODEL_AUTO_ATTACK: flags.has("--no-auto-attack") ? "0" : "1",
         WIN_MODEL_REALTIME: flags.has("--realtime") ? "1" : "",

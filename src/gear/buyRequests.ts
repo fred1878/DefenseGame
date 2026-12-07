@@ -14,8 +14,9 @@ import { pickWeighted, type Rng } from "../core/rng";
 
 /**
  * A trader "buy request": the trader pays `payoutPct` of an item's value for
- * one matching item. Requests are rolled from the whole item pool, so the
- * player may never own (or be able to get) a match.
+ * one matching item. A request can name something the bag does not have; a
+ * unique request is limited to one the save does not carry and whose band is
+ * still open at tonight's level.
  */
 export type BuyRequest =
   /** One specific base item (any rarity, uniques on that base too). */
@@ -38,8 +39,36 @@ export type BuyRequestsConfig = {
   minRarityWeights: RarityWeights;
 };
 
+/** What the request roll must respect beyond the item pool itself. */
+export type BuyRequestPool = {
+  /** Level the night is rolled at; a unique whose band closed never appears. */
+  itemLevel?: number;
+  /** Uniques the save already carries are never requested. */
+  claimedUniques?: ReadonlySet<string>;
+};
+
 /** How many times a duplicate request is rerolled before it is kept. */
 const DUPLICATE_RETRIES = 6;
+
+/**
+ * Uniques a request may name: not owned, and still inside the band a roll at
+ * `itemLevel` can pick from. A closed band would ask for an item the shops and
+ * drops can no longer produce, which no bag can ever answer.
+ */
+function requestableUniqueIds(
+  catalog: GearCatalog,
+  pool: BuyRequestPool,
+): string[] {
+  const { itemLevel, claimedUniques } = pool;
+  return Object.values(catalog.uniques)
+    .filter((u) => !claimedUniques?.has(u.id))
+    .filter(
+      (u) =>
+        itemLevel === undefined ||
+        (u.itemLevel <= itemLevel && itemLevel < u.maxItemLevel),
+    )
+    .map((u) => u.id);
+}
 
 function sameRequest(a: BuyRequest, b: BuyRequest): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -49,9 +78,10 @@ function rollOne(
   catalog: GearCatalog,
   config: BuyRequestsConfig,
   rng: Rng,
+  pool: BuyRequestPool,
 ): BuyRequest | null {
   const baseIds = Object.keys(catalog.bases);
-  const uniqueIds = Object.keys(catalog.uniques);
+  const uniqueIds = requestableUniqueIds(catalog, pool);
   const types = ITEM_TYPES.filter((t) =>
     Object.values(catalog.bases).some((b) => b.type === t),
   );
@@ -94,10 +124,11 @@ export function rollBuyRequests(
   config: BuyRequestsConfig,
   count: number,
   rng: Rng,
+  pool: BuyRequestPool = {},
 ): BuyRequest[] {
   const out: BuyRequest[] = [];
   for (let i = 0; i < count; i++) {
-    let pick = rollOne(catalog, config, rng);
+    let pick = rollOne(catalog, config, rng, pool);
     for (
       let retry = 0;
       pick &&
@@ -105,7 +136,7 @@ export function rollBuyRequests(
       out.some((r) => sameRequest(r, pick!));
       retry++
     ) {
-      pick = rollOne(catalog, config, rng);
+      pick = rollOne(catalog, config, rng, pool);
     }
     if (pick) out.push(pick);
   }

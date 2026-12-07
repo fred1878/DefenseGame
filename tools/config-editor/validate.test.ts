@@ -1,0 +1,433 @@
+/**
+ * `windows.CONFIG_VALIDATE` is what stops Config Studio committing a document
+ * boot cannot load, and `npm run check:data` runs the same file over the
+ * checked-in JSON. The talent rules mirror `normalizeTalents`
+ * (`src/core/data/normalizeTalents.ts`): one attunement row per tree, unique
+ * node ids, chains that point down their own tree and never loop, pick-one
+ * groups inside one station, the pact pairings, and pact ranks that repeat the
+ * bonuses of the rank below them.
+ *
+ * The fixture is deliberately small and independent of `public/data`, so a
+ * failure names the rule rather than a shipped value; the last test then runs
+ * the same rules over the shipped file to catch a rule that is stricter than
+ * boot.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+type Issue = { file: string; path: string; message: string };
+type Validator = {
+  validateAll: (docs: Record<string, unknown>, ctx?: object) => Issue[];
+};
+
+const VALIDATOR_PATH = path.join(
+  process.cwd(),
+  "tools/config-editor/public/validate.js",
+);
+
+const validator = (() => {
+  new Function(fs.readFileSync(VALIDATOR_PATH, "utf8"))();
+  return (
+    window as unknown as { CONFIG_VALIDATE: Validator }
+  ).CONFIG_VALIDATE;
+})();
+
+type Modifier = {
+  stat: string;
+  value: number;
+  element?: string;
+  class?: string;
+  spell?: string;
+  school?: string;
+};
+type Proc = {
+  kind: string;
+  chancePct?: number;
+  ms?: number;
+  dps?: number;
+  slowPct?: number;
+  damageType?: string;
+};
+type Ability = { kind: string; [key: string]: unknown };
+type Effect = {
+  modifiers?: Modifier[];
+  procs?: Proc[];
+  abilities?: Ability[];
+};
+type Node = {
+  id: string;
+  name: string;
+  icon: string;
+  station: number;
+  maxRank: number;
+  description: string;
+  group?: string;
+  attunement?: number;
+  requires?: { node: string; minRank: number }[];
+  perRank?: Effect;
+};
+type Tree = {
+  id: string;
+  name: string;
+  icon: string;
+  nodes: Node[];
+  attunement: Effect[];
+};
+type Pact = {
+  id: string;
+  name: string;
+  icon: string;
+  trees: string[];
+  ranks: Effect[];
+};
+type Raw = {
+  config: Record<string, unknown>;
+  trees: Tree[];
+  pacts: Pact[];
+};
+
+/** A tier is a fresh object per tree, so a mutation cannot leak between them. */
+const tier = () => ({ modifiers: [{ stat: "armour", value: 1 }] });
+
+/** The smallest document `normalizeTalents` accepts: two trees, one pact pair. */
+function fixture(): Raw {
+  return {
+    config: {
+      pointsPerNightWon: 2,
+      pointsPerNightLost: 0,
+      startingPoints: 2,
+      rowGates: [0, 3, 6],
+      treeCap: 15,
+      capstoneAttunement: 2,
+      pactGates: [4, 8],
+      freeResetAfterLoss: true,
+    },
+    trees: [
+      {
+        id: "a",
+        name: "A",
+        icon: "a-icon",
+        attunement: [tier(), tier(), tier()],
+        nodes: [
+          {
+            id: "a1",
+            name: "A one",
+            icon: "a1-icon",
+            station: 1,
+            maxRank: 2,
+            description: "The first node.",
+            perRank: { modifiers: [{ stat: "armour", value: 1 }] },
+          },
+          {
+            id: "a2",
+            name: "A two",
+            icon: "a2-icon",
+            station: 2,
+            maxRank: 2,
+            description: "The second node.",
+          },
+        ],
+      },
+      {
+        id: "b",
+        name: "B",
+        icon: "b-icon",
+        attunement: [tier(), tier(), tier()],
+        nodes: [
+          {
+            id: "b1",
+            name: "B one",
+            icon: "b1-icon",
+            station: 1,
+            maxRank: 1,
+            description: "Another tree's node.",
+          },
+        ],
+      },
+    ],
+    pacts: [
+      {
+        id: "p1",
+        name: "A and B",
+        icon: "pact-icon",
+        trees: ["a", "b"],
+        ranks: [{}, {}],
+      },
+    ],
+  };
+}
+
+const issuesFor = (raw: Raw): Issue[] =>
+  validator
+    .validateAll({ "talents.json": raw }, {})
+    .filter((issue) => issue.file === "talents.json");
+
+function issuesAfter(mutate: (raw: Raw) => void): Issue[] {
+  const raw = fixture();
+  mutate(raw);
+  return issuesFor(raw);
+}
+
+const REJECTS: {
+  name: string;
+  mutate: (raw: Raw) => void;
+  path: string;
+  message: RegExp;
+}[] = [
+  {
+    name: "a prerequisite from no tree at all",
+    mutate: (raw) => {
+      raw.trees[0].nodes[1].requires = [{ node: "zzz", minRank: 1 }];
+    },
+    path: "trees.0.nodes.1.requires.0.node",
+    message: /not a node in talents\.json/,
+  },
+  {
+    name: "a prerequisite from another tree",
+    mutate: (raw) => {
+      raw.trees[0].nodes[1].requires = [{ node: "b1", minRank: 1 }];
+    },
+    path: "trees.0.nodes.1.requires.0.node",
+    message: /in tree b, not a/,
+  },
+  {
+    name: "a prerequisite at a later station",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].requires = [{ node: "a2", minRank: 1 }];
+    },
+    path: "trees.0.nodes.0.requires.0.node",
+    message: /later station/,
+  },
+  {
+    name: "a prerequisite rank below one",
+    mutate: (raw) => {
+      raw.trees[0].nodes[1].requires = [{ node: "a1", minRank: 0 }];
+    },
+    path: "trees.0.nodes.1.requires.0.minRank",
+    message: /1 or more/,
+  },
+  {
+    name: "a duplicate node id in another tree",
+    mutate: (raw) => {
+      raw.trees[1].nodes[0].id = "a1";
+    },
+    path: "trees.1.nodes.0.id",
+    message: /duplicate talent id/,
+  },
+  {
+    name: "a tree with two attunement tiers",
+    mutate: (raw) => {
+      raw.trees[0].attunement.pop();
+    },
+    path: "trees.0.attunement",
+    message: /boot expects 3/,
+  },
+  {
+    name: "a node past the last station gate",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].station = 9;
+    },
+    path: "trees.0.nodes.0.station",
+    message: /past the last station/,
+  },
+  {
+    name: "station gates that do not ascend",
+    mutate: (raw) => {
+      raw.config.rowGates = [0, 4, 2];
+    },
+    path: "config.rowGates.2",
+    message: /above the rung before it/,
+  },
+  {
+    name: "a pick-one group spanning two stations",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].group = "g";
+      raw.trees[0].nodes[1].group = "g";
+    },
+    path: "trees.0.nodes.1.group",
+    message: /also sits at station 1/,
+  },
+  {
+    name: "a tree cap below the last gate",
+    mutate: (raw) => {
+      raw.config.treeCap = 2;
+    },
+    path: "config.treeCap",
+    message: /below the last station gate \(6\)/,
+  },
+  {
+    name: "a pact with too few ranks",
+    mutate: (raw) => {
+      raw.pacts[0].ranks = [];
+    },
+    path: "pacts.0.ranks",
+    message: /config\.pactGates lists 2/,
+  },
+  {
+    name: "a pact rank that drops a bonus from the rank below",
+    mutate: (raw) => {
+      raw.pacts[0].ranks = [
+        { modifiers: [{ stat: "armour", value: 4 }] },
+        { modifiers: [{ stat: "maxHp", value: 8 }] },
+      ];
+    },
+    path: "pacts.0.ranks.1",
+    message: /drops armour 4 \(modifier\) from rank 1/,
+  },
+  {
+    name: "a pact pairing a tree with itself",
+    mutate: (raw) => {
+      raw.pacts[0].trees = ["a", "a"];
+    },
+    path: "pacts.0.trees",
+    message: /pairs a tree with itself/,
+  },
+  {
+    name: "a second pact for the same pair",
+    mutate: (raw) => {
+      raw.pacts.push({ ...raw.pacts[0], id: "p2" });
+    },
+    path: "pacts.1.trees",
+    message: /duplicate pact for a\+b/,
+  },
+  {
+    name: "an ability kind boot does not know",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = { abilities: [{ kind: "warpDrive" }] };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.kind",
+    message: /not an ability boot knows/,
+  },
+  {
+    name: "an ability missing a field its kind reads",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "riposte", windowMs: 400, cooldownMs: 900 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.stunMs",
+    message: /required by boot/,
+  },
+  {
+    name: "an ability duration of zero",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "riposteWard", invulnMs: 0 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.invulnMs",
+    message: /1 or more/,
+  },
+  {
+    name: "a negative ability multiplier",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "hangOn", maxMultiplier: -1 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.maxMultiplier",
+    message: /0 or more/,
+  },
+  {
+    name: "a modifier stat boot cannot resolve",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = { modifiers: [{ stat: "fireDamage", value: 2 }] };
+    },
+    path: "trees.0.nodes.0.perRank.modifiers.0.stat",
+    message: /not a stat boot knows/,
+  },
+  {
+    name: "an element modifier without its element",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        modifiers: [{ stat: "elementDamagePct", value: 5 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.modifiers.0.element",
+    message: /required when stat is elementDamagePct/,
+  },
+  {
+    name: "a proc kind boot does not resolve",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        procs: [{ kind: "burn", chancePct: 10, ms: 2000 }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.procs.0.kind",
+    message: /must be one of dot, slow, stun/,
+  },
+  {
+    name: "a per-rank value list with nothing in it",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "luckySeven", every: 7, pctByRank: [] }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.pctByRank",
+    message: /at least one number/,
+  },
+  {
+    name: "a per-rank value list that misses a rank the node sells",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = {
+        abilities: [{ kind: "luckySeven", every: 7, pctByRank: [50, 100, 777] }],
+      };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0.pctByRank",
+    message: /lists 3 values but the node sells 2 ranks/,
+  },
+  {
+    name: "an effect row that is not an object",
+    mutate: (raw) => {
+      raw.trees[0].nodes[0].perRank = { abilities: [5] as unknown as Ability[] };
+    },
+    path: "trees.0.nodes.0.perRank.abilities.0",
+    message: /must be an object/,
+  },
+  {
+    name: "a tier ability boot does not know",
+    mutate: (raw) => {
+      raw.trees[0].attunement[0] = { abilities: [{ kind: "warpDrive" }] };
+    },
+    path: "trees.0.attunement.0.abilities.0.kind",
+    message: /not an ability boot knows/,
+  },
+];
+
+describe("Config Studio talent validation", () => {
+  it("accepts the minimal fixture", () => {
+    expect(issuesFor(fixture())).toEqual([]);
+  });
+
+  it.each(REJECTS)("rejects $name", ({ mutate, path: expected, message }) => {
+    const issues = issuesAfter(mutate);
+    const hit = issues.find((issue) => issue.path === expected);
+
+    expect(hit?.message).toMatch(message);
+  });
+
+  it("rejects a dependency loop inside one station", () => {
+    const issues = issuesAfter((raw) => {
+      raw.trees[0].nodes[0].station = 1;
+      raw.trees[0].nodes[1].station = 1;
+      raw.trees[0].nodes[0].requires = [{ node: "a2", minRank: 1 }];
+      raw.trees[0].nodes[1].requires = [{ node: "a1", minRank: 1 }];
+    });
+
+    expect(issues.some((issue) => /dependency cycle/.test(issue.message))).toBe(
+      true,
+    );
+  });
+
+  it("finds nothing in the shipped talents.json", () => {
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/talents.json"),
+        "utf8",
+      ),
+    ) as Raw;
+
+    expect(issuesFor(shipped)).toEqual([]);
+  });
+});

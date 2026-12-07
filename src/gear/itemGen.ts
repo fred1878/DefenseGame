@@ -13,7 +13,7 @@ import type {
   RarityId,
   RolledAffix,
 } from "./gearTypes";
-import { RARITY_IDS, RIDER_ARG_KEYS } from "./gearTypes";
+import { isWholeBandParam, RARITY_IDS, RIDER_ARG_KEYS } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
 import { rollTrait, traitGenerationEffects } from "./traits";
 
@@ -95,14 +95,19 @@ export function affixDisplayName(
   return affixTierName(def, rolled.roll?.tier) ?? def.label;
 }
 
-/** Uniques of `rarity` whose roll level is reached and whose base fits `types`. */
+/**
+ * Uniques of `rarity` whose roll level is reached, whose base fits `types` and
+ * which `claimed` does not already hold.
+ */
 function eligibleUniques(
   catalog: GearCatalog,
   itemLevel: number,
   rarity: RarityId,
   types: readonly ItemType[] | undefined,
+  claimed?: ReadonlySet<string>,
 ) {
   return Object.values(catalog.uniques).filter((u) => {
+    if (claimed?.has(u.id)) return false;
     if (u.rarity !== rarity) return false;
     if (u.itemLevel > itemLevel) return false;
     // Bands, not widening: a unique that has aged out stops rolling rather
@@ -203,6 +208,7 @@ function rollUniqueFor(
   itemLevel: number,
   types: readonly ItemType[] | undefined,
   source: ItemRollSource | undefined,
+  claimed: ReadonlySet<string> | undefined,
 ) {
   const chance = uniqueChanceFor(catalog, rarity, source);
   if (chance <= 0) return null;
@@ -210,7 +216,7 @@ function rollUniqueFor(
   return (
     pickWeighted(
       rng,
-      eligibleUniques(catalog, itemLevel, rarity, types),
+      eligibleUniques(catalog, itemLevel, rarity, types, claimed),
       () => 1,
     ) ?? null
   );
@@ -277,7 +283,8 @@ function bandParams(def: AffixDef): Array<[string, BandValue]> {
  * Resolve every band param of `def` from the same seeded RNG, in field order.
  * Returns undefined when the effect authors no bands, so plain-number rows keep
  * their exact previous draw sequence. The resolved numbers are persisted on the
- * roll: the item keeps what it rolled, and `itemStats` stays RNG-free.
+ * roll: the item keeps what it rolled, and `itemStats` stays RNG-free. Every
+ * param is one draw, whether it lands on a whole number or 2 decimal places.
  */
 export function resolveAffixParams(
   def: AffixDef,
@@ -287,16 +294,20 @@ export function resolveAffixParams(
   if (bands.length === 0) return undefined;
   const params: Record<string, number> = {};
   for (const [key, band] of bands) {
-    params[key] = randInt(rng, band.min, band.max);
+    params[key] = isWholeBandParam(key)
+      ? randInt(rng, band.min, band.max)
+      : rollBandValue(rng, band.min, band.max);
   }
   return params;
 }
 
 /**
  * Uniform value in `[min, max]` (inclusive), kept to 2 decimal places so a roll
- * keeps its precision instead of collapsing to a whole percent.
+ * keeps its precision instead of collapsing to a whole percent. Affix values,
+ * base implicits and every non-count band param all draw through here, so one
+ * precision rule covers the whole item.
  */
-function rollAffixValue(rng: Rng, min: number, max: number): number {
+function rollBandValue(rng: Rng, min: number, max: number): number {
   const lo = Math.min(min, max);
   const hi = Math.max(min, max);
   return Math.round((lo + rng() * (hi - lo)) * 100) / 100;
@@ -348,7 +359,7 @@ function rollAffixes(
     perPosition[affix.position] += 1;
     perPool[affix.pool] += 1;
     const tier = affixTierFor(affix, itemLevel)!;
-    const raw = rollAffixValue(rng, tier.min, tier.max);
+    const raw = rollBandValue(rng, tier.min, tier.max);
     const rolled: RolledAffix = {
       id: affix.id,
       value:
@@ -383,27 +394,19 @@ export type RollItemOptions = {
   source?: ItemRollSource;
   /**
    * Uniques the save already carries, plus any another stock row or shop is
-   * already showing. A roll that lands on one is rerolled in full — rarity
-   * included — so the replacement is whatever the source normally rolls, not
-   * necessarily another unique. If all `CLAIMED_UNIQUE_REROLLS` attempts land
-   * on claimed uniques, the roll keeps the rarity it ended on as a plain item
-   * rather than hand out a duplicate.
+   * already showing. They are removed from the unique pool before it is drawn
+   * from, so a roll never hands one out a second time and never has to be
+   * repeated: a hit with nothing left to pick stays a plain item of the rolled
+   * rarity.
    */
   claimedUniques?: ReadonlySet<string>;
 };
 
 /**
- * Full rerolls one item may take when it keeps landing on a claimed unique.
- * Rejection sampling keeps the roll's normal odds among the items that are
- * still available.
- */
-const CLAIMED_UNIQUE_REROLLS = 6;
-
-/**
- * Random item at `itemLevel`: rarity, base and affixes from the catalog. A roll
- * that lands on a claimed unique rerolls the whole item, so a unique the player
- * already owns can never be rolled again; when every attempt lands on one, the
- * roll keeps the rarity it ended on as a plain item instead of vanishing.
+ * Random item at `itemLevel`: rarity, base and affixes from the catalog.
+ * `claimedUniques` are taken out of the unique pool first, so a unique the
+ * player already owns can never be rolled again; when every fitting unique is
+ * claimed, the roll keeps its rarity as a plain item instead of vanishing.
  */
 export function rollItem(
   catalog: GearCatalog,
@@ -411,25 +414,6 @@ export function rollItem(
   opts: RollItemOptions,
 ): ItemDraft | null {
   const itemLevel = Math.max(1, Math.floor(opts.itemLevel));
-  for (let attempt = 0; ; attempt++) {
-    const draft = rollItemOnce(catalog, rng, opts, itemLevel);
-    if (!draft?.uniqueId || !opts.claimedUniques?.has(draft.uniqueId)) {
-      return draft;
-    }
-    if (attempt + 1 >= CLAIMED_UNIQUE_REROLLS) {
-      // Every fitting unique is claimed. Keep the rarity the last attempt
-      // rolled, but as a plain item, so the stock row or drop still exists.
-      return rollPlainItem(catalog, rng, opts, itemLevel, draft.rarity);
-    }
-  }
-}
-
-function rollItemOnce(
-  catalog: GearCatalog,
-  rng: Rng,
-  opts: RollItemOptions,
-  itemLevel: number,
-): ItemDraft | null {
   const rarity =
     opts.rarity ?? rollRarity(catalog, rng, itemLevel, opts.rarityWeights);
   const unique = rollUniqueFor(
@@ -439,6 +423,7 @@ function rollItemOnce(
     itemLevel,
     opts.types,
     opts.source,
+    opts.claimedUniques,
   );
   if (unique) return createUniqueItem(catalog, unique.id, itemLevel);
   return rollPlainItem(catalog, rng, opts, itemLevel, rarity);
@@ -453,8 +438,9 @@ function rollPlainItem(
   rarity: RarityId,
 ): ItemDraft | null {
   // A miss keeps the rarity it rolled — including a guaranteed-unique rarity
-  // whose unique does not fit, or whose source modifier made the roll miss.
-  // Uniqueness is a bonus on top of the rarity, never a reason to trade it down.
+  // whose unique does not fit, whose source modifier made the roll miss, or
+  // whose fitting uniques the save already carries. Uniqueness is a bonus on
+  // top of the rarity, never a reason to trade it down.
   const rarityDef = catalog.rarities[rarity];
   const base = pickWeighted(rng, Object.values(catalog.bases), (b) => {
     if (b.minItemLevel > itemLevel) return 0;
@@ -497,7 +483,8 @@ function rollPlainItem(
 
 /**
  * Rolled base implicit for a base's subtype, or undefined when that subtype has
- * none. It is not an affix: it never counts toward the rarity's affix count.
+ * none. It is not an affix: it never counts toward the rarity's affix count. It
+ * keeps the same 2-decimal precision as an affix value.
  */
 function rollImplicit(
   catalog: GearCatalog,
@@ -508,5 +495,5 @@ function rollImplicit(
     ? catalog.subtypes[base.subtype]?.implicit
     : undefined;
   if (!def) return undefined;
-  return randInt(rng, def.min, def.max);
+  return rollBandValue(rng, def.min, def.max);
 }

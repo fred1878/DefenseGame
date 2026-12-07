@@ -632,8 +632,12 @@ night/tier/repeat seed, so the report's paired change is that one input's
 effect; its slope by night is the read the fit cannot give `defenceWeight`
 or `crowdControl` — an input that matters more on the harder nights moves
 the slope, while one that only shifts the level does not. `--strategies
-balanced` and `--tiers p50` are the defaults, because a full run's
-strategies would multiply every variant's fight count. The paired change
+balanced` and `--tiers p50` are the CLI defaults, because a full run's
+strategies would multiply every variant's fight count. The workflow passes
+`fight_strategies` and `fight_tiers` to the sample and the replay alike, so
+a dispatch picks its own width; balanced + p50 is a single save a night,
+three fights on nights 18-20, all of them usually won, so no variant can
+flip a pair and the replay carries no pair at all. The paired change
 is only reported when the unperturbed replay wins/loses every one of the
 source run's saves the same way (the report's `reproduced` line): a save
 that replays as a different fight makes a paired slope a comparison of two
@@ -646,7 +650,13 @@ match.
 Fights run in fixed steps: once Town has loaded the harness stops the
 browser's frame loop and drives the game itself, 1/60 s of game time per
 frame, headless and as fast as the CPU allows (`src/e2e/fixedStep.ts`,
-e2e API `startFixedStep` / `stepGame` / `stopFixedStep`). The bot acts every
+e2e API `startFixedStep` / `stepGame` / `stopFixedStep`). A fight stops after
+five minutes of game time (`--max-game-ms`, `WIN_MODEL_MAX_GAME_MS`) and a
+night still running then counts as not won, which is a loss like any other; the
+harness gives Playwright fifteen minutes per fight (`--fight-timeout`) so that
+cap, not the wall clock, decides the outcome. At Playwright's 90 s default the
+long fights were killed and dropped instead, and since those are the stalemates
+the surviving sample was the wins. The bot acts every
 9 frames (150 ms of game time), the trace is sampled every game second, and
 Math.random is seeded from the night, tier and repeat (`--seed N` changes
 the base seed), so every variant of a save meets the same rolls and the bot

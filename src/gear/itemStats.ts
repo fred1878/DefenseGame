@@ -36,6 +36,7 @@ import {
   type StatModifier,
   type UniqueDef,
 } from "./gearTypes";
+import { isWholeBandParam } from "./gearTypes";
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
@@ -140,7 +141,9 @@ function drawnValue(rolled: RolledAffix): number {
 /**
  * A resolved effect param: the number rolled onto the item, or the band's
  * midpoint when the item predates band params (old saves and crafted
- * fixtures). Plain numbers pass through untouched.
+ * fixtures). A midpoint follows the same precision rule as a roll: whole for a
+ * count or a millisecond window, 2 decimals for every other value. Plain
+ * numbers pass through untouched.
  */
 function resolvedParam(
   param: AffixParam,
@@ -150,7 +153,8 @@ function resolvedParam(
   if (typeof param === "number") return param;
   const stored = rolled?.params?.[key];
   if (stored !== undefined) return stored;
-  return Math.round((param.min + param.max) / 2);
+  const mid = (param.min + param.max) / 2;
+  return isWholeBandParam(key) ? Math.round(mid) : Math.round(mid * 100) / 100;
 }
 
 /** Band colour of one rolled affix value. */

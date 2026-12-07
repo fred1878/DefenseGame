@@ -39,7 +39,9 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
   pays its rank 1, rank 2 and rank 3 effects together. The data carries the
   whole stack at each rank — `pactEffectWith` reads only the current rank's
-  entry — so a new rank repeats the bonuses of the ranks below it.
+  entry — so a new rank repeats the bonuses of the ranks below it, and the
+  loader rejects a rank that drops one, so `check:data` catches it instead of
+  a player silently losing a bonus at the next gate.
 - **Reset is free, always** — no gold, no cap, no cooldown. It needs a confirm
   tap. With `freeResetAfterLoss` on, a lost night also refunds every vigil, so
   a build is never punished twice.
@@ -261,7 +263,7 @@ twice and pays a bonus when both land.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Loaded Dice** 2: +4% crit chance · 40% chance/rank a failed crit roll is taken again · **Copper Coin** 1: +3% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +6% crit damage |
+| I | **Loaded Dice** 1: +4% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +3% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +6% crit damage |
 | II | **Double or Nothing** 2: +10% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +5% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +5% crit chance |
 | III | **Snake Eyes** 1: +12% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +6% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Card Sharp** 2: +4% attack speed, +4% move speed · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
 | IV | **Sharp Edge** 3: +1 weapon damage per rank for every 10% crit chance · **All In** 1: up to +100% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +3% damage *(needs Copper Coin)* · **Oddsmaker** 2: +6% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
