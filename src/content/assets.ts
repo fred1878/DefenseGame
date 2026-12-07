@@ -80,14 +80,6 @@ export const GROUND_NIGHT_ROAD_B_TEXTURE = "ground_night_road_b";
 export const GROUND_NIGHT_ROAD_C_TEXTURE = "ground_night_road_c";
 export const GROUND_NIGHT_ROAD_D_TEXTURE = "ground_night_road_d";
 
-/** All four night road variants, for maps that scatter the lane surface. */
-export const GROUND_NIGHT_ROAD_TEXTURES = [
-  GROUND_NIGHT_ROAD_TEXTURE,
-  GROUND_NIGHT_ROAD_B_TEXTURE,
-  GROUND_NIGHT_ROAD_C_TEXTURE,
-  GROUND_NIGHT_ROAD_D_TEXTURE,
-] as const;
-
 /**
  * Night-road shoulder variants: dirt fading through a dithered grass fringe.
  * They scatter so the fringe silhouette does not repeat; the right side draws
