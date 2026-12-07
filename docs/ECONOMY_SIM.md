@@ -632,8 +632,12 @@ night/tier/repeat seed, so the report's paired change is that one input's
 effect; its slope by night is the read the fit cannot give `defenceWeight`
 or `crowdControl` — an input that matters more on the harder nights moves
 the slope, while one that only shifts the level does not. `--strategies
-balanced` and `--tiers p50` are the defaults, because a full run's
-strategies would multiply every variant's fight count. The paired change
+balanced` and `--tiers p50` are the CLI defaults, because a full run's
+strategies would multiply every variant's fight count. The workflow passes
+`fight_strategies` and `fight_tiers` to the sample and the replay alike, so
+a dispatch picks its own width; balanced + p50 is a single save a night,
+three fights on nights 18-20, all of them usually won, so no variant can
+flip a pair and the replay carries no pair at all. The paired change
 is only reported when the unperturbed replay wins/loses every one of the
 source run's saves the same way (the report's `reproduced` line): a save
 that replays as a different fight makes a paired slope a comparison of two
