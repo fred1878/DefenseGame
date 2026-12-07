@@ -1,4 +1,8 @@
-import { defenseMapArt, defenseObstaclePlacements } from "../../config/defense";
+import {
+  defenseFieldTiles,
+  defenseMapArt,
+  defenseObstaclePlacements,
+} from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import { recordPlayerHealed, recordPlayerHit } from "../../e2e/combatTally";
@@ -22,8 +26,7 @@ import {
   defenseObstacleBlockerRects,
 } from "../../world/defenseObstacleBlocker";
 import { buildGroundDecorLayer } from "../../world/buildGroundDecorLayer";
-import { buildGroundLayer } from "../../world/buildGroundLayer";
-import { buildRoadLayer } from "../../world/buildRoadLayer";
+import { buildGroundArtLayers } from "../../world/buildGroundArtLayers";
 import {
   setupDefenseCameraRig,
   type DefenseCameraRig,
@@ -80,24 +83,16 @@ export function bootstrapDefenseWorld(
   scene.registry.remove(DEFENSE_WORLD_LAYER_REGISTRY_KEY);
   scene.physics.world.setBounds(-halfW, -halfH, halfW * 2, halfH * 2);
   const mapArt = defenseMapArt();
-  const groundLayer = buildGroundLayer(
+  const field = defenseFieldTiles();
+  const { ground: groundLayer, features: artFeatures } = buildGroundArtLayers(
     scene,
     halfW,
     halfH,
-    mapArt?.floorTextureKeys,
+    field.cols,
+    field.rows,
+    mapArt?.layers ?? [],
   );
   const decorLayer = buildGroundDecorLayer(scene, halfW, halfH, night);
-  const roadLayer = mapArt?.roadTextureKeys
-    ? buildRoadLayer(
-        scene,
-        halfW,
-        halfH,
-        mapArt.roadTextureKeys,
-        mapArt.roadTilesWide ?? 4,
-        mapArt.roadEdgeTextureKeys,
-        mapArt.roadTracksTextureKey,
-      )
-    : null;
 
   const safe = readSafeInsets();
   const playArea = defensePlayAreaLayout(scene, safe);
@@ -139,7 +134,7 @@ export function bootstrapDefenseWorld(
 
   registerWorld(groundLayer);
   registerWorld(decorLayer);
-  if (roadLayer) registerWorld(roadLayer);
+  registerWorld(artFeatures);
   registerWorld(player.sprite);
 
   let wallBand: WallBand | null = null;
@@ -154,11 +149,11 @@ export function bootstrapDefenseWorld(
       topY: wallTop,
       width: halfW * 2,
       tileSize: bandHeight,
-      ...(mapArt?.gateTextureKey
+      ...(mapArt?.gate
         ? {
             gate: {
-              setKey: mapArt.gateTextureKey,
-              tilesWide: mapArt.gateTilesWide ?? 4,
+              setKey: mapArt.gate.textureKey,
+              tilesWide: mapArt.gate.tilesWide,
             },
           }
         : {}),

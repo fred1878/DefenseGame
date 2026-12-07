@@ -15,19 +15,69 @@ let obstaclePlacements: DefenseObstaclePlacement[] = [];
 let obstacleRects: DefenseObstacleRect[] = [];
 let activeMapArt: DefenseMapArt | null = null;
 
-/** Optional floor / road / gate art authored per map in `defense-maps.json`. */
+/** A rectangle in field tiles: `x`/`y` are the top-left tile. */
+export type DefenseArtArea = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
+/** A floor rectangle: texture variants scatter deterministically across it. */
+export type DefenseScatterLayer = {
+  kind: "scatter";
+  area: DefenseArtArea;
+  textureKeys: readonly GroundTextureKey[];
+};
+
+/**
+ * A straight, axis-aligned band of tiles with optional mirrored side tiles and
+ * one stretched overlay. Bends and forks are several strips; a plaza is a wide,
+ * short strip or a scatter layer.
+ */
+export type DefenseStripLayer = {
+  kind: "strip";
+  axis: "v" | "h";
+  /** Top-left of the band in field tiles (may be fractional to centre a lane). */
+  x: number;
+  y: number;
+  /** Length along the axis, in whole tiles. */
+  lengthTiles: number;
+  /** Width across the axis, in whole tiles. */
+  widthTiles: number;
+  textureKeys: readonly GroundTextureKey[];
+  edgeTextureKeys?: readonly GroundTextureKey[];
+  tracksTextureKey?: GroundTextureKey;
+};
+
+export type DefensePlaceTile = {
+  x: number;
+  y: number;
+  textureKey: GroundTextureKey;
+  angle?: 0 | 90 | 180 | 270;
+  flipX?: boolean;
+  flipY?: boolean;
+};
+
+/** Explicit tiles for one-off art (decals, junctions, a hand-painted plaza). */
+export type DefensePlaceLayer = {
+  kind: "place";
+  tiles: readonly DefensePlaceTile[];
+};
+
+/** Ordered ground-art layers; scatter draws under decor, strip/place above it. */
+export type DefenseMapArtLayer =
+  | DefenseScatterLayer
+  | DefenseStripLayer
+  | DefensePlaceLayer;
+
+/** Optional ground layers and north-wall gate art authored per map. */
 export type DefenseMapArt = {
-  /** One or more floor tiles, scattered and rotated to hide the repeat. */
-  floorTextureKeys?: readonly GroundTextureKey[];
-  /** One or more road tiles, scattered across the lane to hide the repeat. */
-  roadTextureKeys?: readonly GroundTextureKey[];
-  /** Optional ragged shoulder tiles, scattered; the right side is mirrored. */
-  roadEdgeTextureKeys?: readonly GroundTextureKey[];
-  /** Optional full-lane rut / hoof-print overlay, drawn once. */
-  roadTracksTextureKey?: GroundTextureKey;
-  roadTilesWide?: number;
-  gateTextureKey?: WallGateSetKey;
-  gateTilesWide?: number;
+  layers: readonly DefenseMapArtLayer[];
+  gate?: {
+    textureKey: WallGateSetKey;
+    tilesWide: number;
+  };
 };
 
 /** Art of the map Boot applied, or null for the original shared night field. */

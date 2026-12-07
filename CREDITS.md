@@ -26,6 +26,17 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 
 Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
+## Night road obstacles
+
+`public/assets/sprites/obstacles/obstacle_{dead_tree,stump,mossy_boulder}.png`
+come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)),
+CC0 1.0 (public domain): *dead tree*, *tree stump* and *mossy boulder*, from
+their 64 px sprite sheets. Only the front view ships; `scripts/assets/build-obstacle-art.py`
+cuts the cell, trims the transparent margin and grades it to the field palette
+with the same OKLab material grade as the Fortify structures. The source sheets,
+manifest and rebuild notes are in `scripts/assets/obstacles/`. Credit is not
+required; "Made with Pixor" is given with thanks.
+
 ## Night map art (defense field floor, road and gate)
 
 Floor, road and wall-gate tiles ship in `public/assets/tilesets/ground/` and `public/assets/structures/`.

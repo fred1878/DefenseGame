@@ -8,7 +8,12 @@ import {
 } from "../../content/assets";
 import type {
   DefenseMapArt,
+  DefenseMapArtLayer,
   DefenseObstaclePlacement,
+  DefensePlaceLayer,
+  DefensePlaceTile,
+  DefenseScatterLayer,
+  DefenseStripLayer,
 } from "../../config/defense";
 import {
   ConfigLoadError,
@@ -30,7 +35,33 @@ export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
   "tileY",
   "textureKey",
 ] as const;
-export const DEFENSE_MAP_ART_BOOT_KEYS = [
+export const DEFENSE_MAP_ART_BOOT_KEYS = ["layers", "gate"] as const;
+export const DEFENSE_MAP_ART_LAYER_BOOT_KEYS = [
+  "kind",
+  "area",
+  "textureKeys",
+  "axis",
+  "x",
+  "y",
+  "lengthTiles",
+  "widthTiles",
+  "edgeTextureKeys",
+  "tracksTextureKey",
+  "tiles",
+] as const;
+export const DEFENSE_MAP_ART_AREA_BOOT_KEYS = ["x", "y", "w", "h"] as const;
+export const DEFENSE_MAP_PLACE_TILE_BOOT_KEYS = [
+  "x",
+  "y",
+  "textureKey",
+  "angle",
+  "flipX",
+  "flipY",
+] as const;
+export const DEFENSE_MAP_GATE_BOOT_KEYS = ["textureKey", "tilesWide"] as const;
+
+/** Old flat road fields; rejected so a stale map cannot silently lose its art. */
+const RETIRED_ART_KEYS = [
   "floorTextureKeys",
   "roadTextureKeys",
   "roadEdgeTextureKeys",
@@ -54,14 +85,53 @@ export type DefenseMapObstacleInput = {
   textureKey?: string;
 };
 
+export type DefenseArtAreaInput = {
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+};
+
+export type DefenseScatterLayerInput = {
+  kind?: string;
+  area?: DefenseArtAreaInput;
+  textureKeys?: string[];
+};
+
+export type DefenseStripLayerInput = {
+  kind?: string;
+  axis?: string;
+  x?: number;
+  y?: number;
+  lengthTiles?: number;
+  widthTiles?: number;
+  textureKeys?: string[];
+  edgeTextureKeys?: string[];
+  tracksTextureKey?: string;
+};
+
+export type DefensePlaceTileInput = {
+  x?: number;
+  y?: number;
+  textureKey?: string;
+  angle?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+};
+
+export type DefensePlaceLayerInput = {
+  kind?: string;
+  tiles?: DefensePlaceTileInput[];
+};
+
+export type DefenseMapArtLayerInput =
+  | DefenseScatterLayerInput
+  | DefenseStripLayerInput
+  | DefensePlaceLayerInput;
+
 export type DefenseMapArtInput = {
-  floorTextureKeys?: string[];
-  roadTextureKeys?: string[];
-  roadEdgeTextureKeys?: string[];
-  roadTracksTextureKey?: string;
-  roadTilesWide?: number;
-  gateTextureKey?: string;
-  gateTilesWide?: number;
+  layers?: DefenseMapArtLayerInput[];
+  gate?: { textureKey?: string; tilesWide?: number };
 };
 
 export type DefenseMapInput = {
@@ -127,57 +197,163 @@ function requireTileSpan(raw: unknown, path: string): number {
   return value;
 }
 
+function requireTileInteger(raw: unknown, path: string): number {
+  const value = requireFiniteNumber(raw, path);
+  if (!Number.isInteger(value)) {
+    throw new ConfigLoadError(`Expected an integer tile coordinate at ${path}`);
+  }
+  return value;
+}
+
+function requireBoolean(raw: unknown, path: string): boolean {
+  if (typeof raw !== "boolean") {
+    throw new ConfigLoadError(`Expected a boolean at ${path}`);
+  }
+  return raw;
+}
+
+function requireAngle(raw: unknown, path: string): 0 | 90 | 180 | 270 {
+  if (raw !== 0 && raw !== 90 && raw !== 180 && raw !== 270) {
+    throw new ConfigLoadError(`Expected 0, 90, 180 or 270 at ${path}`);
+  }
+  return raw;
+}
+
+function normalizeScatterLayer(
+  block: Record<string, unknown>,
+  path: string,
+): DefenseScatterLayer {
+  const areaRaw = requireRecord(block.area, `${path}.area`);
+  return {
+    kind: "scatter",
+    area: {
+      x: requireTileInteger(areaRaw.x, `${path}.area.x`),
+      y: requireTileInteger(areaRaw.y, `${path}.area.y`),
+      w: requireTileSpan(areaRaw.w, `${path}.area.w`),
+      h: requireTileSpan(areaRaw.h, `${path}.area.h`),
+    },
+    textureKeys: requireFloorKeys(block.textureKeys, `${path}.textureKeys`),
+  };
+}
+
+function normalizeStripLayer(
+  block: Record<string, unknown>,
+  path: string,
+): DefenseStripLayer {
+  const axis = block.axis;
+  if (axis !== "v" && axis !== "h") {
+    throw new ConfigLoadError(`Expected "v" or "h" at ${path}.axis`);
+  }
+  const widthTiles = requireTileSpan(block.widthTiles, `${path}.widthTiles`);
+  const layer: DefenseStripLayer = {
+    kind: "strip",
+    axis,
+    x: requireFiniteNumber(block.x, `${path}.x`),
+    y: requireFiniteNumber(block.y, `${path}.y`),
+    lengthTiles: requireTileSpan(block.lengthTiles, `${path}.lengthTiles`),
+    widthTiles,
+    textureKeys: requireFloorKeys(block.textureKeys, `${path}.textureKeys`),
+  };
+  if (block.edgeTextureKeys !== undefined) {
+    if (widthTiles < 3) {
+      throw new ConfigLoadError(
+        `edgeTextureKeys needs a strip at least 3 tiles wide at ${path}`,
+      );
+    }
+    layer.edgeTextureKeys = requireFloorKeys(
+      block.edgeTextureKeys,
+      `${path}.edgeTextureKeys`,
+    );
+  }
+  if (block.tracksTextureKey !== undefined) {
+    if (widthTiles < 3) {
+      throw new ConfigLoadError(
+        `tracksTextureKey needs a strip at least 3 tiles wide at ${path}`,
+      );
+    }
+    layer.tracksTextureKey = requireFloorKey(
+      block.tracksTextureKey,
+      `${path}.tracksTextureKey`,
+    );
+  }
+  return layer;
+}
+
+function normalizePlaceTile(raw: unknown, path: string): DefensePlaceTile {
+  const block = requireRecord(raw, path);
+  const tile: DefensePlaceTile = {
+    x: requireFiniteNumber(block.x, `${path}.x`),
+    y: requireFiniteNumber(block.y, `${path}.y`),
+    textureKey: requireFloorKey(block.textureKey, `${path}.textureKey`),
+  };
+  if (block.angle !== undefined) {
+    tile.angle = requireAngle(block.angle, `${path}.angle`);
+  }
+  if (block.flipX !== undefined) {
+    tile.flipX = requireBoolean(block.flipX, `${path}.flipX`);
+  }
+  if (block.flipY !== undefined) {
+    tile.flipY = requireBoolean(block.flipY, `${path}.flipY`);
+  }
+  return tile;
+}
+
+function normalizePlaceLayer(
+  block: Record<string, unknown>,
+  path: string,
+): DefensePlaceLayer {
+  const tilesRaw = block.tiles;
+  if (!Array.isArray(tilesRaw)) {
+    throw new ConfigLoadError(`Expected a tiles array at ${path}.tiles`);
+  }
+  return {
+    kind: "place",
+    tiles: tilesRaw.map((tile, index) =>
+      normalizePlaceTile(tile, `${path}.tiles[${index}]`),
+    ),
+  };
+}
+
+function normalizeArtLayer(raw: unknown, path: string): DefenseMapArtLayer {
+  const block = requireRecord(raw, path);
+  if (block.kind === "scatter") return normalizeScatterLayer(block, path);
+  if (block.kind === "strip") return normalizeStripLayer(block, path);
+  if (block.kind === "place") return normalizePlaceLayer(block, path);
+  throw new ConfigLoadError(`Unknown art layer kind at ${path}.kind`);
+}
+
+function normalizeGate(
+  raw: unknown,
+  path: string,
+): NonNullable<DefenseMapArt["gate"]> {
+  const block = requireRecord(raw, path);
+  return {
+    textureKey: requireGateKey(block.textureKey, `${path}.textureKey`),
+    tilesWide: requireTileSpan(block.tilesWide, `${path}.tilesWide`),
+  };
+}
+
 function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
   if (raw === undefined) return undefined;
   const block = requireRecord(raw, path);
-  const art: DefenseMapArt = {};
-  if (block.floorTextureKeys !== undefined) {
-    art.floorTextureKeys = requireFloorKeys(
-      block.floorTextureKeys,
-      `${path}.floorTextureKeys`,
-    );
-  }
-  if (block.roadTextureKeys !== undefined) {
-    art.roadTextureKeys = requireFloorKeys(
-      block.roadTextureKeys,
-      `${path}.roadTextureKeys`,
-    );
-    art.roadTilesWide = requireTileSpan(
-      block.roadTilesWide,
-      `${path}.roadTilesWide`,
-    );
-  }
-  if (block.roadEdgeTextureKeys !== undefined) {
-    if (art.roadTextureKeys === undefined) {
+  for (const retired of RETIRED_ART_KEYS) {
+    if (retired in block) {
       throw new ConfigLoadError(
-        `roadEdgeTextureKeys requires roadTextureKeys at ${path}`,
+        `Retired art.${retired}; author art.layers / art.gate at ${path}`,
       );
     }
-    art.roadEdgeTextureKeys = requireFloorKeys(
-      block.roadEdgeTextureKeys,
-      `${path}.roadEdgeTextureKeys`,
-    );
   }
-  if (block.roadTracksTextureKey !== undefined) {
-    if (art.roadTextureKeys === undefined) {
-      throw new ConfigLoadError(
-        `roadTracksTextureKey requires roadTextureKeys at ${path}`,
-      );
-    }
-    art.roadTracksTextureKey = requireFloorKey(
-      block.roadTracksTextureKey,
-      `${path}.roadTracksTextureKey`,
-    );
+  const layersRaw = block.layers;
+  if (!Array.isArray(layersRaw)) {
+    throw new ConfigLoadError(`Expected a layers array at ${path}.layers`);
   }
-  if (block.gateTextureKey !== undefined) {
-    art.gateTextureKey = requireGateKey(
-      block.gateTextureKey,
-      `${path}.gateTextureKey`,
-    );
-    art.gateTilesWide = requireTileSpan(
-      block.gateTilesWide,
-      `${path}.gateTilesWide`,
-    );
+  const art: DefenseMapArt = {
+    layers: layersRaw.map((layer, index) =>
+      normalizeArtLayer(layer, `${path}.layers[${index}]`),
+    ),
+  };
+  if (block.gate !== undefined) {
+    art.gate = normalizeGate(block.gate, `${path}.gate`);
   }
   return art;
 }

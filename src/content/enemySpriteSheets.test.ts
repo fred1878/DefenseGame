@@ -135,11 +135,20 @@ describe("registerEnemySpriteSheetAnimations", () => {
 describe("playEnemyAnim", () => {
   const spritePlaying = () => {
     const played: string[] = [];
+    const anims = {
+      isPlaying: false,
+      currentAnim: null as { key: string } | null,
+    };
     const sprite = {
       scene: { anims: { exists: () => true } },
-      play: (key: string) => void played.push(key),
+      anims,
+      play: (key: string) => {
+        played.push(key);
+        anims.isPlaying = true;
+        anims.currentAnim = { key };
+      },
     } as unknown as Phaser.GameObjects.Sprite;
-    return { sprite, played };
+    return { sprite, played, anims };
   };
 
   it("plays the asked clip for the facing", () => {
@@ -156,6 +165,17 @@ describe("playEnemyAnim", () => {
     playEnemyAnim(sprite, enemySpriteSheetFor("enemy_grunt")!, "attack", "e");
 
     expect(played).toEqual(["enemy_grunt_walk_e"]);
+  });
+
+  it("holds a finished attack on its last frame instead of restarting it", () => {
+    const { sprite, played, anims } = spritePlaying();
+    const bruiser = enemySpriteSheetFor("enemy_bruiser")!;
+
+    playEnemyAnim(sprite, bruiser, "attack", "e");
+    anims.isPlaying = false; // the one-shot ran out during the swing
+    playEnemyAnim(sprite, bruiser, "attack", "e");
+
+    expect(played).toEqual(["enemy_bruiser_attack_e"]);
   });
 
   it("does nothing without a registered animation or a scene", () => {
