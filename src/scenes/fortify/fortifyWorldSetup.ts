@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { GAME } from "../../config";
 import {
   defenseFieldPx,
+  defenseFieldTiles,
   defenseHalfHeight,
   defenseHalfWidth,
   defenseMapArt,
@@ -11,9 +12,8 @@ import {
 import type { SaveGame } from "../../core/save/saveTypes";
 import { DgKit } from "../../ui/gearPanel/dgPanelKit";
 import { DG_THEME } from "../../ui/theme/dgTheme";
+import { buildGroundArtLayers } from "../../world/buildGroundArtLayers";
 import { buildGroundDecorLayer } from "../../world/buildGroundDecorLayer";
-import { buildGroundLayer } from "../../world/buildGroundLayer";
-import { buildRoadLayer } from "../../world/buildRoadLayer";
 import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
 import type { FortifyLayout } from "./FortifyUi";
 import { fortifyZoom } from "./fortifyGeometry";
@@ -52,22 +52,17 @@ export function buildFortifyWorld(
   const worldLayer = scene.add.layer();
   uiCam.ignore(worldLayer);
   const art = defenseMapArt();
-  const ground = buildGroundLayer(scene, halfW, halfH, art?.floorTextureKeys);
+  const field = defenseFieldTiles();
+  const { ground, features } = buildGroundArtLayers(
+    scene,
+    halfW,
+    halfH,
+    field.cols,
+    field.rows,
+    art?.layers ?? [],
+  );
   const decor = buildGroundDecorLayer(scene, halfW, halfH, save.night);
-  worldLayer.add([ground, decor]);
-  if (art?.roadTextureKeys) {
-    worldLayer.add(
-      buildRoadLayer(
-        scene,
-        halfW,
-        halfH,
-        art.roadTextureKeys,
-        art.roadTilesWide ?? 4,
-        art.roadEdgeTextureKeys,
-        art.roadTracksTextureKey,
-      ),
-    );
-  }
+  worldLayer.add([ground, decor, features]);
   for (const placement of defenseObstaclePlacements()) {
     const pos = defenseObstacleSpriteDisplayPosition(placement, reg);
     const rock = scene.add

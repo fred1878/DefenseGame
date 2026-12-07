@@ -321,27 +321,47 @@ window.CONFIG_MOCK = {
           },
           "obstacles": [],
           "art": {
-            "floorTextureKeys": [
-              "ground_night_grass",
-              "ground_night_grass_b",
-              "ground_night_grass_c",
-              "ground_night_grass_d"
+            "layers": [
+              {
+                "kind": "scatter",
+                "area": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 9,
+                  "h": 22
+                },
+                "textureKeys": [
+                  "ground_night_grass",
+                  "ground_night_grass_b",
+                  "ground_night_grass_c",
+                  "ground_night_grass_d"
+                ]
+              },
+              {
+                "kind": "strip",
+                "axis": "v",
+                "x": 2.5,
+                "y": 0,
+                "lengthTiles": 22,
+                "widthTiles": 4,
+                "textureKeys": [
+                  "ground_night_road",
+                  "ground_night_road_b",
+                  "ground_night_road_c",
+                  "ground_night_road_d"
+                ],
+                "edgeTextureKeys": [
+                  "ground_night_road_edge",
+                  "ground_night_road_edge_b",
+                  "ground_night_road_edge_c"
+                ],
+                "tracksTextureKey": "ground_night_road_tracks"
+              }
             ],
-            "roadTextureKeys": [
-              "ground_night_road",
-              "ground_night_road_b",
-              "ground_night_road_c",
-              "ground_night_road_d"
-            ],
-            "roadEdgeTextureKeys": [
-              "ground_night_road_edge",
-              "ground_night_road_edge_b",
-              "ground_night_road_edge_c"
-            ],
-            "roadTracksTextureKey": "ground_night_road_tracks",
-            "roadTilesWide": 4,
-            "gateTextureKey": "wall_gate_night",
-            "gateTilesWide": 4
+            "gate": {
+              "textureKey": "wall_gate_night",
+              "tilesWide": 4
+            }
           }
         },
         {
@@ -392,6 +412,174 @@ window.CONFIG_MOCK = {
               "textureKey": "obstacle_rubble_low"
             }
           ]
+        },
+        {
+          "id": "night-crossroads",
+          "field": {
+            "cols": 13,
+            "rows": 26
+          },
+          "obstacles": [
+            {
+              "tileX": 10,
+              "tileY": 7,
+              "textureKey": "obstacle_boulder_med"
+            },
+            {
+              "tileX": 1,
+              "tileY": 18,
+              "textureKey": "obstacle_boulder_sm"
+            }
+          ],
+          "art": {
+            "layers": [
+              {
+                "kind": "scatter",
+                "area": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 13,
+                  "h": 26
+                },
+                "textureKeys": [
+                  "ground_night_grass",
+                  "ground_night_grass_b",
+                  "ground_night_grass_c",
+                  "ground_night_grass_d"
+                ]
+              },
+              {
+                "kind": "strip",
+                "axis": "v",
+                "x": 4,
+                "y": 0,
+                "lengthTiles": 26,
+                "widthTiles": 5,
+                "textureKeys": [
+                  "ground_night_road",
+                  "ground_night_road_b",
+                  "ground_night_road_c",
+                  "ground_night_road_d"
+                ],
+                "edgeTextureKeys": [
+                  "ground_night_road_edge",
+                  "ground_night_road_edge_b",
+                  "ground_night_road_edge_c"
+                ],
+                "tracksTextureKey": "ground_night_road_tracks"
+              },
+              {
+                "kind": "strip",
+                "axis": "h",
+                "x": 0,
+                "y": 11,
+                "lengthTiles": 13,
+                "widthTiles": 4,
+                "textureKeys": [
+                  "ground_night_road",
+                  "ground_night_road_b",
+                  "ground_night_road_c",
+                  "ground_night_road_d"
+                ],
+                "edgeTextureKeys": [
+                  "ground_night_road_edge",
+                  "ground_night_road_edge_b",
+                  "ground_night_road_edge_c"
+                ],
+                "tracksTextureKey": "ground_night_road_tracks"
+              }
+            ],
+            "gate": {
+              "textureKey": "wall_gate_night",
+              "tilesWide": 4
+            }
+          }
+        },
+        {
+          "id": "night-plaza",
+          "field": {
+            "cols": 15,
+            "rows": 18
+          },
+          "obstacles": [
+            {
+              "tileX": 13,
+              "tileY": 6,
+              "textureKey": "obstacle_boulder_med"
+            },
+            {
+              "tileX": 1,
+              "tileY": 16,
+              "textureKey": "obstacle_boulder_sm"
+            },
+            {
+              "tileX": 13,
+              "tileY": 16,
+              "textureKey": "obstacle_rubble_low"
+            }
+          ],
+          "art": {
+            "layers": [
+              {
+                "kind": "scatter",
+                "area": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 15,
+                  "h": 18
+                },
+                "textureKeys": [
+                  "ground_night_grass",
+                  "ground_night_grass_b",
+                  "ground_night_grass_c",
+                  "ground_night_grass_d"
+                ]
+              },
+              {
+                "kind": "strip",
+                "axis": "v",
+                "x": 5,
+                "y": 0,
+                "lengthTiles": 9,
+                "widthTiles": 5,
+                "textureKeys": [
+                  "ground_night_road",
+                  "ground_night_road_b",
+                  "ground_night_road_c",
+                  "ground_night_road_d"
+                ],
+                "edgeTextureKeys": [
+                  "ground_night_road_edge",
+                  "ground_night_road_edge_b",
+                  "ground_night_road_edge_c"
+                ],
+                "tracksTextureKey": "ground_night_road_tracks"
+              },
+              {
+                "kind": "strip",
+                "axis": "h",
+                "x": 0,
+                "y": 8,
+                "lengthTiles": 15,
+                "widthTiles": 6,
+                "textureKeys": [
+                  "ground_night_road",
+                  "ground_night_road_b",
+                  "ground_night_road_c",
+                  "ground_night_road_d"
+                ],
+                "edgeTextureKeys": [
+                  "ground_night_road_edge",
+                  "ground_night_road_edge_b",
+                  "ground_night_road_edge_c"
+                ]
+              }
+            ],
+            "gate": {
+              "textureKey": "wall_gate_night",
+              "tilesWide": 4
+            }
+          }
         }
       ]
     },
