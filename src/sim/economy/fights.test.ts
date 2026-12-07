@@ -30,6 +30,7 @@ import {
   summarizeFights,
   summarizePerturbations,
   sweepKnob,
+  sweepPredictionSpread,
   validFights,
   WEIGHT_GRID,
 } from "./fights";
@@ -231,15 +232,20 @@ describe("fights", () => {
     const base = fightSample(data, save);
     // A frost bar has real control uptime, so the crowd-control term moves
     // the prediction (the starting bar has none).
+    // Control reaches the win chance only through the defence ratio, so the
+    // sweep needs a model that weights it: the shipped default fits
+    // `defenceWeight` at 0 (unidentified, not measured), where the whole
+    // defence side is multiplied away and every value would read the same.
+    const model = { ...DEFAULT_POWER_MODEL, defenceWeight: 0.5 };
     const power = playerPower(
       data.catalog,
       createEmptyGear(),
-      DEFAULT_POWER_MODEL,
+      model,
       undefined,
       emptyAbilities(),
       ["frost_nova", "deep_freeze", "cone_of_cold", "blizzard"],
     );
-    const truth = { ...DEFAULT_POWER_MODEL, crowdControl: 0 };
+    const truth = { ...model, crowdControl: 0 };
     const samples: FitSample[] = [1, 5, 10, 15, 20].map((night) => {
       const def = nightFor(data, night);
       return {
@@ -249,12 +255,7 @@ describe("fights", () => {
         won: nightPressure(power, def, base.wallHpMax, truth).winChance > 0.5,
       };
     });
-    const rows = sweepKnob(
-      samples,
-      DEFAULT_POWER_MODEL,
-      "crowdControl",
-      [0, 0.3, 1],
-    );
+    const rows = sweepKnob(samples, model, "crowdControl", [0, 0.3, 1]);
     expect(rows.map((r) => r.value)).toEqual([0, 0.3, 1]);
     expect(rows[0]!.fights).toBe(5);
     // The first value is the baseline the deltas are measured from.
@@ -267,6 +268,17 @@ describe("fights", () => {
       expect(rows[i]!.predicted).toBeGreaterThan(rows[i - 1]!.predicted);
       expect(rows[i]!.fights).toBe(rows[0]!.fights);
     }
+    // On the shipped default the same sweep cannot move a prediction at all:
+    // `defenceWeight: 0` lifts the defence ratio out of the power ratio, which
+    // is what made the rangedThreat sweep read 0.573 at every value.
+    const inert = sweepKnob(
+      samples,
+      DEFAULT_POWER_MODEL,
+      "crowdControl",
+      [0, 0.3, 1],
+    );
+    expect(sweepPredictionSpread(inert)).toBeLessThan(1e-9);
+    for (const r of inert) expect(r.logLoss).toBeCloseTo(inert[0]!.logLoss, 9);
   });
 
   it("fits the three ratios independently", () => {
@@ -611,6 +623,27 @@ describe("fights", () => {
     );
     expect(chance).toBeGreaterThan(0);
     expect(chance).toBeLessThan(1);
+  });
+
+  it("reads a sweep's prediction spread, which log loss hides", () => {
+    const row = (value: number, predicted: number) => ({
+      value,
+      fights: 2,
+      logLoss: 0.5,
+      deltaLogLoss: 0,
+      logLossInterval: { lo: 0.4, hi: 0.6, confidence: 0.95 },
+      predicted,
+      real: 0.5,
+    });
+    expect(sweepPredictionSpread([])).toBe(0);
+    expect(sweepPredictionSpread([row(1, 0.4)])).toBe(0);
+    expect(sweepPredictionSpread([row(1, 0.4), row(2, 0.4)])).toBe(0);
+    // The rangedThreat sweep's own numbers: 19% more threat moved the
+    // prediction 0.7 points and log loss 0.00004 — flat at three decimals,
+    // not inert.
+    expect(
+      sweepPredictionSpread([row(1, 0.7659), row(2.5, 0.7585)]),
+    ).toBeCloseTo(0.0074, 4);
   });
 
   it("ranks a save by what it carries, not by the model", () => {

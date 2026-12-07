@@ -804,12 +804,41 @@ function sweepTable(knob, rows) {
   ];
 }
 
+/**
+ * The note a flat sweep needs. Log loss barely moves when a knob only nudges
+ * an already-calibrated prediction, so a flat curve is not evidence the knob
+ * does nothing — and at `defenceWeight: 0` the defence ratio is lifted out of
+ * the power ratio entirely, so a defence-side knob cannot be identified at
+ * all. Silence here is how the `rangedThreat` sweep came to read 0.573 at
+ * every value without saying why.
+ */
+function sweepWarning(result, spread) {
+  // A full win point end to end: below that the curve cannot tell the values
+  // apart, however clean the table looks.
+  if (spread >= 0.01) return [];
+  const dw = result.model.defenceWeight ?? 0;
+  const why = dw
+    ? "this sample cannot resolve the knob, so the flat row is not evidence it does nothing."
+    : `this model pins defenceWeight at 0, so the defence ratio is out of the power ratio: a knob that only enters through it (rangedThreat, crowdControl, exposure, the survivor terms) cannot be identified here. Sweep it on a model with defenceWeight > 0.`;
+  return [
+    "",
+    `**Flat curve:** no value moved the predicted win chance by more than ${(100 * spread).toFixed(1)} points, and ${why}`,
+  ];
+}
+
 /** The whole sweep as Markdown: train first, then the held-out nights. */
 function sweepMarkdown(result, modelFile = "") {
+  const pinned = modelFile
+    ? `pinned at ${modelFile}`
+    : "pinned at the shipped default model (no --model)";
+  const spread = fights.sweepPredictionSpread([
+    ...result.train,
+    ...result.heldOut,
+  ]);
   return [
     `# ${result.knob} isolation sweep`,
     "",
-    `Every other knob pinned at the refit. Training: nights >= ${result.minNight} (${result.trainFights} fights); held out: earlier nights (${result.heldOutFights} fights). Change is against the first value.`,
+    `Every other knob ${pinned}. Training: nights >= ${result.minNight} (${result.trainFights} fights); held out: earlier nights (${result.heldOutFights} fights). Change is against the first value.`,
     "",
     `## Train (nights >= ${result.minNight})`,
     "",
@@ -818,6 +847,7 @@ function sweepMarkdown(result, modelFile = "") {
     "## Held out (earlier nights)",
     "",
     ...sweepTable(result.knob, result.heldOut),
+    ...sweepWarning(result, spread),
     "",
     contentStamp(root, modelFile).text,
     "",
