@@ -1,9 +1,14 @@
 {
   "castInterruptStickAngleDeg": 35,
   "stickMovingMagnitudeEps": 0.12,
-  "groundAimFacingRangeFrac": 0.55,
+  "groundAimFacingRangeFrac": 1,
   "groundAimEnemyRadiusFrac": 0.25,
   "instantTargetFallbackPx": 40,
   "enemyTapRadiusWu": 26,
-  "groundTapAutoCastSpellIds": ["blizzard", "fire_blast", "flamestrike", "meteor"]
+  "groundTapAutoCastSpellIds": [
+    "blizzard",
+    "fire_blast",
+    "flamestrike",
+    "meteor"
+  ]
 }

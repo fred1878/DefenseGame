@@ -75,11 +75,11 @@ export function rollCount(table: LootTable, rng: Rng): number {
  * Roll a loot table at `level` (night number today; adventure areas later).
  * Returns item drafts; add them with `addLootToSave`.
  *
- * A unique is one of a kind: a roll that lands on one in `claimedUniques`
- * (what the save already carries) is rerolled in full, and each accepted drop
- * joins that set, so one night can never drop the same unique twice either. If
- * nothing but claimed uniques can roll, the drop comes back as a plain item of
- * the rarity it ended on.
+ * A unique is one of a kind: the uniques in `claimedUniques` (what the save
+ * already carries) are left out of the pool a roll can pick, and each accepted
+ * drop joins that set, so one night can never drop the same unique twice
+ * either. If nothing but claimed uniques can roll, the drop comes back as a
+ * plain item of the rarity it rolled.
  */
 export function rollLoot(
   catalog: GearCatalog,

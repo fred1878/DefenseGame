@@ -173,7 +173,7 @@ describe("Blade pacts in a live night (real Phaser)", () => {
       if (!pact) throw new Error(`no pact ${id}`);
       expect(pactRank(catalog, build, pact)).toBe(3);
     }
-    // Ranks escalate, so a rank-3 pact keeps every earlier rank's effect.
+    // Ranks stack, so a rank-3 pact keeps every earlier rank's effect.
     const armed = talentCombatAbilities();
     expect(armed.meleeCritChancePct).toBe(4);
     expect(armed.critDamageOnMeleeKill).toEqual({

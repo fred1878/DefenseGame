@@ -42,6 +42,15 @@ import {
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
 import {
+  BURN_STATUS_FX_ASSETS,
+  registerBurnStatusFxAnimations,
+} from "../../content/burnStatusFxAssets";
+import {
+  FROST_NOVA_FX_ASSETS,
+  FROST_NOVA_FX_ROOT,
+  registerFrostNovaFxAnimations,
+} from "../../content/frostNovaFxAssets";
+import {
   ENEMY_SPRITE_SHEET_ASSETS,
   registerEnemySpriteSheetAnimations,
 } from "../../content/enemySpriteSheets";
@@ -288,6 +297,19 @@ export function queueDefenseFxAssets(
   for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
   for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
   for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
+  for (const entry of FROST_NOVA_FX_ASSETS) sheet(entry, FROST_NOVA_FX_ROOT);
+  for (const entry of BURN_STATUS_FX_ASSETS) {
+    if (loaded(entry.key)) continue;
+    const path = `${entry.root}/${entry.file}`;
+    if (entry.load === "spritesheet") {
+      loader.spritesheet(entry.key, path, {
+        frameWidth: entry.frameWidth,
+        frameHeight: entry.frameHeight,
+      });
+    } else {
+      loader.image(entry.key, path);
+    }
+  }
 }
 
 function afterDefenseFxLoaded(scene: Phaser.Scene): void {
@@ -296,6 +318,8 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerCombatPvfxAnimations(scene);
   registerMeleeFxAnimations(scene);
   registerSmokeFxAnimations(scene);
+  registerFrostNovaFxAnimations(scene);
+  registerBurnStatusFxAnimations(scene);
 }
 
 const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";

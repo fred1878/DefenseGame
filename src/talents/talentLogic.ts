@@ -374,7 +374,10 @@ export function earnedPacts(
   return catalog.pacts.filter((p) => pactRank(catalog, talents, p) > 0).length;
 }
 
-/** The effect a pact pays at its current rank (ranks escalate, not stack). */
+/**
+ * The effect a pact pays at its current rank. Ranks stack, so each rank entry
+ * repeats every earlier rank's abilities; only that entry is read.
+ */
 function pactEffectWith(
   catalog: TalentCatalog,
   spend: Map<string, number>,

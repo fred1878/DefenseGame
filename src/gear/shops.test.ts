@@ -5,6 +5,7 @@ import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import { shopFixture } from "../test/shopFixture";
 import { createUniqueItem } from "./itemGen";
+import { normalizeSaveGear } from "./saveGear";
 import {
   blacksmithOffers,
   buyOffer,
@@ -348,6 +349,92 @@ describe("shops", () => {
     expect(
       rows.some((o) => o.kind === "item" && o.item.uniqueId === "spark_band"),
     ).toBe(false);
+  });
+
+  it("rerolls the trader without hiding or rerolling the forge's unique", () => {
+    // Magic-only stock at a 100% unique chance: every trader row would be the
+    // forge's unique unless the reroll rolled against it, and the shared
+    // refill would then hide the forge's copy instead.
+    const onlyMagic: ShopContext = {
+      ...ctx,
+      catalog: {
+        ...catalog,
+        uniqueChanceByRarity: {
+          ...catalog.uniqueChanceByRarity,
+          magic: 100,
+        },
+      },
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          rarityWeights: {
+            common: 0,
+            magic: 1,
+            rare: 0,
+            epic: 0,
+            legendary: 0,
+          },
+          levels: [{ itemCount: 3, rerollCost: 20 }],
+        },
+      },
+    };
+    const save = richSave(3);
+    save.buildings.trader = 1;
+    const forge = [uniqueOffer("spark_band")];
+    save.shops = { trader: [], blacksmith: forge, requests: [] };
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = rerollTrader(save, onlyMagic, createRng(seed));
+      expect(r.ok).toBe(true);
+      // The forge's stock is untouched, not just unhidden.
+      expect(r.save.shops.blacksmith).toBe(forge);
+      expect(
+        r.save.shops.trader!.some(
+          (o) => o.kind === "item" && o.item.uniqueId === "spark_band",
+        ),
+      ).toBe(false);
+      expect(
+        r.save.shops.trader!.filter((o) => o.kind === "item"),
+      ).toHaveLength(traderAt(onlyMagic, 1).itemCount);
+    }
+  });
+
+  it("hides stock when a loaded save already carries two copies", () => {
+    // Loading keeps both copies (no save rewrite); the rule still keeps the
+    // unique out of the trader's grid and refills its row.
+    const save = richSave(2);
+    const copy = ownedUnique("spark_band");
+    save.gear = normalizeSaveGear(
+      { items: [copy, { ...copy, uid: 2 }], equipped: {}, nextUid: 3 },
+      catalog,
+    );
+    expect(save.gear.items).toHaveLength(2);
+    save.shops = {
+      trader: [uniqueOffer("spark_band")],
+      blacksmith: [],
+      requests: [],
+    };
+    const stocked = ensureShopStock(save, ctx, createRng(5));
+    expect(
+      stocked.shops.trader!.some(
+        (o) => o.kind === "item" && o.item.uniqueId === "spark_band",
+      ),
+    ).toBe(false);
+    expect(shopOffers(stocked, ctx, "trader")).toHaveLength(1);
+  });
+
+  it("refuses to sell a unique the save already carries", () => {
+    const save = richSave(2);
+    save.gear.items = [ownedUnique("spark_band")];
+    save.shops = {
+      trader: [uniqueOffer("spark_band")],
+      blacksmith: null,
+      requests: [],
+    };
+    const r = buyOffer(save, ctx, "trader", 0);
+    expect(r.ok).toBe(false);
+    expect(r.message).toBe("You already own that unique");
+    expect(r.save).toBe(save);
   });
 
   it("refills a forge row that repeats a unique the trader shows", () => {

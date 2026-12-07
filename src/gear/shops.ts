@@ -198,18 +198,27 @@ function rollBlacksmithItem(
   });
 }
 
-/** Fresh trader stock: random items around the night's level plus consumables. */
+/**
+ * Fresh trader stock: random items around the night's level plus consumables.
+ * `claimedUniques` (the save's uniques and the rows another shop is showing)
+ * stay out of every row, and each rolled row joins that set, so one restock
+ * can neither duplicate a unique it must not show nor hand out two copies.
+ */
 export function rollTraderStock(
   ctx: ShopContext,
   night: number,
   rng: Rng,
   level = 0,
+  claimedUniques?: ReadonlySet<string>,
 ): ShopOffer[] {
   const t = traderAt(ctx, level);
+  const claimed = claimedUniques ? new Set(claimedUniques) : undefined;
   const out: ShopOffer[] = [];
   for (let i = 0; i < t.itemCount; i++) {
-    const item = rollTraderItem(ctx, night, rng, level);
-    if (item) out.push({ kind: "item", item, qty: 1 });
+    const item = rollTraderItem(ctx, night, rng, level, claimed);
+    if (!item) continue;
+    if (item.uniqueId && claimed) claimed.add(item.uniqueId);
+    out.push({ kind: "item", item, qty: 1 });
   }
   for (const c of t.consumables) {
     if (!ctx.consumables.items[c.id]) continue;
@@ -301,6 +310,9 @@ function refillStockRow(
  * are healed together against one claimed set — the save's uniques, then the
  * trader's rows, then the blacksmith's — so a unique can sit in only one grid.
  *
+ * `only` heals just that shop's rows and leaves the other shop's stock exactly
+ * as it was (the paid trader reroll must never hide or reroll a forge row).
+ *
  * Returns the same save when no row is hidden. A hidden slot always comes back:
  * a roll whose fitting uniques are all claimed falls back to a plain item of
  * its rarity. Only a roll that finds no base at all is dropped, which also
@@ -311,6 +323,7 @@ function refillHiddenStock(
   save: SaveGame,
   ctx: ShopContext,
   rng: Rng,
+  only?: ShopId,
 ): SaveGame {
   const claimed = ownedUniqueIds(save.gear);
   // Mark both stocks before rolling any replacement: a new row may not land on
@@ -322,7 +335,9 @@ function refillHiddenStock(
     const flags = markHiddenUniques(stock, claimed);
     if (flags.includes(true)) hidden[shop] = flags;
   }
-  const healed = SHOP_IDS.filter((shop) => hidden[shop]);
+  const healed = SHOP_IDS.filter(
+    (shop) => hidden[shop] && (!only || shop === only),
+  );
   if (healed.length === 0) return save;
   const shops: SaveShops = { ...save.shops };
   for (const shop of healed) {
@@ -362,6 +377,10 @@ export function ensureShopStock(
                 ctx.shops.trader.requests,
                 traderAt(ctx, traderLevel).requestCount,
                 rng,
+                {
+                  itemLevel: save.night,
+                  claimedUniques: ownedUniqueIds(save.gear),
+                },
               ),
             trader:
               save.shops.trader ??
@@ -403,16 +422,24 @@ export function rerollTrader(
   if (!hasEnoughGold(save, cost, policy)) {
     return { save, ok: false, message: `Need ${cost}g (have ${save.gold}g)` };
   }
+  // Roll the new rows against what the save owns and what the forge is
+  // showing, then heal the trader only: a paid reroll must not silently hide
+  // or reroll a unique the forge is selling today.
+  const claimed = ownedUniqueIds(save.gear);
+  for (const offer of save.shops.blacksmith ?? []) {
+    const uniqueId = offer.kind === "item" ? offer.item.uniqueId : undefined;
+    if (uniqueId) claimed.add(uniqueId);
+  }
   const rerolled: SaveGame = {
     ...save,
     gold: spendGold(save.gold, cost, policy),
     shops: {
       ...save.shops,
-      trader: rollTraderStock(ctx, save.night, rng, level),
+      trader: rollTraderStock(ctx, save.night, rng, level, claimed),
     },
   };
   return {
-    save: refillHiddenStock(rerolled, ctx, rng),
+    save: refillHiddenStock(rerolled, ctx, rng, "trader"),
     ok: true,
     message: `New stock for ${cost}g`,
   };
@@ -521,6 +548,16 @@ export function buyOffer(
   let next: SaveGame;
   let name: string;
   if (offer.kind === "item") {
+    // The grids hide a unique the save carries, but a stale selection (or a
+    // stock row written before the rule) must not be able to hand out a
+    // second copy: the rule is enforced here too, not only when the grid reads
+    // the offer.
+    if (
+      offer.item.uniqueId &&
+      ownedUniqueIds(save.gear).has(offer.item.uniqueId)
+    ) {
+      return { save, ok: false, message: "You already own that unique" };
+    }
     if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
       return { save, ok: false, message: "Bag is full — sell something first" };
     }

@@ -40,6 +40,7 @@ export function resetDefenseRun(
   run.enemySpellStatus = new EnemySpellStatusMap();
   run.enemyIceRootFx.reset();
   run.enemyIceStunFx.reset();
+  run.enemyBurnFx.reset();
   run.iceCastWindupFx?.stop();
   run.iceCastWindupFx = null;
   run.spellChannelArea = null;
