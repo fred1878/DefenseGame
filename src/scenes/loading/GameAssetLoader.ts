@@ -45,11 +45,7 @@ import {
   BURN_STATUS_FX_ASSETS,
   registerBurnStatusFxAnimations,
 } from "../../content/burnStatusFxAssets";
-import {
-  FROST_NOVA_FX_ASSETS,
-  FROST_NOVA_FX_ROOT,
-  registerFrostNovaFxAnimations,
-} from "../../content/frostNovaFxAssets";
+import { registerFrostNovaFxAnimations } from "../../content/frostNovaFxAssets";
 import {
   ENEMY_SPRITE_SHEET_ASSETS,
   registerEnemySpriteSheetAnimations,
@@ -297,7 +293,6 @@ export function queueDefenseFxAssets(
   for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
   for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
   for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
-  for (const entry of FROST_NOVA_FX_ASSETS) sheet(entry, FROST_NOVA_FX_ROOT);
   for (const entry of BURN_STATUS_FX_ASSETS) {
     if (loaded(entry.key)) continue;
     const path = `${entry.root}/${entry.file}`;
