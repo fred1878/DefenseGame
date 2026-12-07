@@ -350,6 +350,17 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
   display: grid; place-items: center; background: #3a2c12; color: var(--amber);
 }
 
+/* an affix effect param: a stepper for a fixed number, a min–max pair for a band */
+.param { display: flex; justify-content: flex-end; align-items: center; gap: 5px; flex-wrap: wrap; }
+.param.band { align-items: flex-end; justify-content: flex-start; }
+.param .mini-btn { flex: none; }
+.param .x { font: 500 10px/1 var(--mono); color: #6d6255; padding-bottom: 9px; }
+.param-end { display: flex; flex-direction: column; gap: 2px; }
+.param-end span {
+  font: 600 8px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #756a5c;
+}
+.param-end .cell-input { width: 62px; }
+
 .stepper { display: flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: #13100d; overflow: hidden; }
 .stepper:focus-within { border-color: #5a4628; box-shadow: 0 0 0 3px rgba(212, 166, 74, 0.08); }
 .stepper button { width: 22px; height: 100%; color: #8d8172; font-size: 13px; line-height: 1; }
