@@ -863,30 +863,31 @@ to the **player** — the wall term has no control factor, though control keeps
 enemies off the wall in the game — and the covariate pools slow, root, stun and
 knockback, which do different things.
 
-The isolation sweep (`docs/sim-baselines/crowd-control-sweep.json`, 1,134
-fights: 648 on nights 13–20, 486 on 7–12) pins every other knob at the refit
+The isolation sweep (`docs/sim-baselines/crowd-control-sweep.json`, 420
+fights: 240 on nights 13–20, 180 on 7–12) pins every other knob at the refit
 and moves only control:
 
 | `crowdControl` | 0 | 0.1 | 0.3 | 0.5 | 1 |
 |---|---|---|---|---|---|
-| Log loss, nights 13–20 | 1.002 | 0.994 | 0.990 | 1.017 | 1.062 |
-| Log loss, nights 7–12 | 0.608 | 0.608 | 0.608 | 0.610 | 0.621 |
-| Mean predicted, nights 13–20 | 61% | 61% | 62% | 63% | 64% |
+| Log loss, nights 13–20 | 0.581 | 0.581 | 0.581 | 0.582 | 0.583 |
+| Log loss, nights 7–12 | 0.372 | 0.372 | 0.372 | 0.372 | 0.372 |
+| Mean predicted, nights 13–20 | 77% | 77% | 77% | 77% | 77% |
 
-Sweeping it alone lowers the training log loss by 0.011 at 0.3 and raises it
-0.060 at 1; held out, 0 through 0.3 is flat to three decimals. That is a tie,
-not a resolution: the whole range is a few percent of the log loss, the curve
-has no peak, and the covariate is near zero for most builds (pricing control
-in full moves the mean predicted chance three points). So `crowdControl` stays
-**unidentified** — the sample cannot separate 0 from about 0.3, and it is not
-evidence that control is worth nothing.
+Sweeping it alone moves the training log loss by less than 0.001 from 0 to
+0.3 and by 0.002 at 1; held out, every value is flat to three decimals. That is
+a tie, not a resolution: the whole range is a fraction of the log loss, the
+curve has no peak, and the covariate is near zero for most builds (pricing
+control in full leaves the mean predicted chance unchanged at the table's
+one-point precision). So `crowdControl` stays **unidentified** — the sample
+cannot separate 0 from about 0.3, and it is not evidence that control is worth
+nothing.
 
-The same run also shows the pinned model is poorly calibrated on those
-fights (61% predicted where 22% won on nights 13–20, 60% where 78% won on
-7–12; the power model's inputs had moved after the 29 Nov refit), so read the
-sweep as a shape check, not as absolute win chances. The content moved again
-before the 30 Nov refit above, so neither run's win rates carry over to the
-other. Re-run it with
+On this content the pinned model is calibrated on the nights the sweep trains
+on (77% predicted, 78% won) and under-reads the held-out early nights (81%
+predicted, 91% won), so read the sweep as a shape check, not as absolute win
+chances. These numbers are the 7 Dec 2026 replay on the current waves,
+enemies, player, spells and items: 10 `diverse` builds at p10/p50/p90, 600
+campaigns each. Re-run it with
 `npm run sim:fights -- sweep DIR [DIR...]` or Actions → **Simulation sweeps**,
 mode `fight-model`; that step writes the JSON and its `.md` table.
 
