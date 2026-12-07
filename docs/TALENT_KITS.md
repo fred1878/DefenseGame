@@ -143,7 +143,7 @@ special crits. A cut never takes a hit that would land below 1 damage.
 
 | Node | Station | Kit |
 |------|---------|-----|
-| Loaded Dice | I | +4% crit chance/rank, and 40%/rank chance a failed crit roll is taken again |
+| Loaded Dice | I | +4% crit chance, and 40% chance a failed crit roll is taken again |
 | Copper Coin | I | +3% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
 | Beginner's Luck | I | +6% crit damage/rank (which raises every coin payout) |
 | Double or Nothing | II | +10% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
@@ -191,7 +191,7 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   window or an unlearned node reads as zero.
 - **Loaded Dice / House Odds:** `DamageSystem.rollCrit` asks
   `talentCritRerollPct()` after a failed roll and takes the roll again at the
-  same chance. House Odds' two ranks sum to 100%.
+  same chance. House Odds' two ranks reach 70% and 100% with Loaded Dice.
 - **Oddsmaker:** `rollCrit` rolls twice whenever the node is learned; one hit is
   a normal crit, both hits add `doubleCrit.bonusPct` of the crit's damage.
 - **Sharp Edge:** `DamageSystem` adds the flat weapon damage (from the player's
