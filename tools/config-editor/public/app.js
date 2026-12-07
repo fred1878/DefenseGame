@@ -948,14 +948,96 @@
   /** Each per-rank list the node really carries, with the label for one entry. */
   const NODE_EFFECTS = [["modifiers", "Modifier"], ["abilities", "Ability"], ["procs", "Proc"]];
 
+  /** Boot's per-kind ability fields; validate.js publishes the table it checks saves with. */
+  const abilitySpecs = () => (window.CONFIG_VALIDATE && window.CONFIG_VALIDATE.ABILITY_SPECS) || {};
+
+  /**
+   * A fresh row for `kind` holding every key boot reads, at its smallest legal
+   * value. A number list gets one value per rank the node sells, because a short
+   * list silently repeats its last value past the end (`abilityAtRank`).
+   */
+  function abilityTemplate(kind, ranks) {
+    const spec = abilitySpecs()[kind] || {};
+    const length = Number.isInteger(ranks) && ranks > 0 ? ranks : 1;
+    const row = { kind };
+    for (const key of spec.ints || []) row[key] = 1;
+    for (const key of spec.nums || []) row[key] = 0;
+    for (const key of spec.arrays || []) row[key] = Array.from({ length }, () => 0);
+    return row;
+  }
+
+  /**
+   * An ability row reads a different key set per `kind` (`normalizeAbility`), so
+   * the row renders the kind picker plus exactly the fields that kind needs. A
+   * generic key walk would keep the previous kind's numbers in view and hide the
+   * ones the new kind requires.
+   */
+  function abilityList(rows, base, drop) {
+    const specs = abilitySpecs();
+    const kinds = Object.keys(specs);
+    return rows.map((row, i) => {
+      const path = [...base, i];
+      const spec = specs[row.kind];
+      const known = new Set(["kind"]);
+      const fields = [];
+      if (spec) {
+        for (const key of spec.ints || []) {
+          known.add(key);
+          fields.push(field({ key, value: row[key] ?? 1, path: pathOf(key, path), create: true }));
+        }
+        for (const key of spec.nums || []) {
+          known.add(key);
+          fields.push(field({ key, value: row[key] ?? 0, path: pathOf(key, path), create: true }));
+        }
+        for (const key of spec.bools || []) {
+          known.add(key);
+          // A flag boot only reads as `true`: switching it off drops the key, so a
+          // save never carries `chain: false` that boot and the designer disagree on.
+          fields.push(`<div class="field">
+            <div class="field-label"><span class="name">${esc(human(key))}</span></div>
+            <button class="toggle ${row[key] ? "on" : ""}" data-act="ability-flag" data-idx="${i}" data-key="${esc(key)}" role="switch" aria-checked="${Boolean(row[key])}"></button>
+            <div class="field-key">${esc(key)}</div>
+          </div>`);
+        }
+        for (const key of spec.arrays || []) {
+          known.add(key);
+          const values = Array.isArray(row[key]) ? row[key] : [];
+          fields.push(values.length
+            ? field({ key, value: values, type: "numbers", labels: values.map((_, n) => `Rank ${n + 1}`), path: pathOf(key, path), note: "One value per rank the node sells." })
+            : `<div class="field"><div class="field-label"><span class="name">${esc(human(key))}</span></div><div class="field-value">—</div><div class="field-key">${esc(key)}</div></div>`);
+          fields.push(`<div class="card-actions"><button class="btn subtle small" data-act="ability-value-add" data-idx="${i}" data-key="${esc(key)}">+ Value</button><button class="btn subtle danger small" data-act="ability-value-drop" data-idx="${i}" data-key="${esc(key)}">− Value</button></div>`);
+        }
+      }
+      const extras = Object.keys(row).filter((key) => !known.has(key));
+      const options = row.kind && !spec ? [row.kind, ...kinds] : kinds;
+      return `<div class="subblock">
+        <div class="subhead">Ability ${i + 1}</div>
+        <div class="field${isMarked(pathOf("kind", path)) ? " changed" : ""}">
+          <div class="field-label"><span class="name">Kind</span></div>
+          <select class="select-input" data-path="${esc(pathOf("kind", path))}" data-ability-kind="${i}">
+            ${options.map((kind) => `<option${kind === row.kind ? " selected" : ""}>${esc(kind)}</option>`).join("")}
+          </select>
+          <div class="field-key">kind</div>
+          <div class="field-note">${spec ? "The fields below are the ones boot reads for this kind." : "Not a kind boot knows — pick one before saving."}</div>
+        </div>
+        ${fields.join("")}
+        ${extras.length ? `<div class="field-note">Boot ignores ${esc(extras.join(", "))} on ${esc(row.kind || "this kind")}.</div>` : ""}
+        ${drop(i)}
+      </div>`;
+    }).join("");
+  }
+
   function nodeEffects(node, base) {
     const per = node.perRank || {};
     return NODE_EFFECTS.map(([key, one]) => {
       const rows = Array.isArray(per[key]) ? per[key] : [];
       const drop = (i) => `<div class="card-actions"><button class="btn subtle danger small" data-act="node-effect-del" data-kind="${key}" data-idx="${i}">Remove</button></div>`;
+      const body = rows.length
+        ? (key === "abilities" ? abilityList(rows, [...base, "perRank", key], drop) : objectList(rows, [...base, "perRank", key], one, drop))
+        : `<div class="k">None.</div>`;
       return `<div class="subblock">
         <div class="subhead">Per rank · ${key}</div>
-        ${rows.length ? objectList(rows, [...base, "perRank", key], one, drop) : `<div class="k">None.</div>`}
+        ${body}
         <div class="card-actions"><button class="btn subtle small" data-act="node-effect-add" data-kind="${key}">+ ${one}</button></div>
       </div>`;
     }).join("");
@@ -2197,6 +2279,67 @@
     refresh();
   }
 
+  /**
+   * Reshape an ability row for a newly picked kind, keeping any value the new
+   * kind also reads. Boot switches on `kind` and reads a fixed key set, so the
+   * old kind's keys would be dead weight and the new ones would be missing.
+   */
+  function setAbilityKind(index, kind) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    const rows = node?.perRank?.abilities;
+    const row = rows?.[index];
+    if (!row) return;
+    const next = abilityTemplate(kind, node.maxRank);
+    for (const key of Object.keys(next)) {
+      if (key !== "kind" && row[key] !== undefined) next[key] = clone(row[key]);
+    }
+    if (JSON.stringify(next) === JSON.stringify(row)) return;
+    rows[index] = next;
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.perRank.abilities.${index}`;
+    structural(path);
+    refresh();
+    focusFirstUnder(path);
+    toast(`${kind} reads ${Math.max(0, Object.keys(next).length - 1)} field(s)`);
+  }
+
+  /** Toggle a boolean flag on an ability row, dropping the key when it is off. */
+  function toggleAbilityFlag(index, key) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    const row = node?.perRank?.abilities?.[index];
+    if (!row) return;
+    if (row[key]) delete row[key];
+    else row[key] = true;
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.perRank.abilities.${index}`;
+    structural(path);
+    forgetAbsentRow(state.page, `${path}.${key}`);
+    refresh();
+  }
+
+  /** One more value at the end of an ability's per-rank list (copying the last). */
+  function addAbilityValue(index, key) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    const row = node?.perRank?.abilities?.[index];
+    if (!row) return;
+    const values = Array.isArray(row[key]) ? row[key] : [];
+    row[key] = [...values, values.length ? values[values.length - 1] : 0];
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.perRank.abilities.${index}.${key}`;
+    structural(path);
+    refresh();
+    focusPath(`${path}.${row[key].length - 1}`);
+  }
+
+  function dropAbilityValue(index, key) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    const row = node?.perRank?.abilities?.[index];
+    const values = row?.[key];
+    if (!Array.isArray(values) || !values.length) return;
+    values.pop();
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.perRank.abilities.${index}.${key}`;
+    structural(path);
+    forgetAbsentRow(state.page, path);
+    refresh();
+  }
+
   function addTierEffect(tierIndex, kind) {
     const { tree, treeIndex } = selectedTree();
     const tier = tree?.attunement?.[tierIndex];
@@ -3258,6 +3401,9 @@
     if (act === "require-del") return removeRequirement(Number(target.dataset.idx));
     if (act === "node-effect-add") return addNodeEffect(target.dataset.kind);
     if (act === "node-effect-del") return removeNodeEffect(target.dataset.kind, Number(target.dataset.idx));
+    if (act === "ability-flag") return toggleAbilityFlag(Number(target.dataset.idx), target.dataset.key);
+    if (act === "ability-value-add") return addAbilityValue(Number(target.dataset.idx), target.dataset.key);
+    if (act === "ability-value-drop") return dropAbilityValue(Number(target.dataset.idx), target.dataset.key);
     if (act === "tier-effect-add") return addTierEffect(Number(target.dataset.tier), target.dataset.kind);
     if (act === "tier-effect-del") return removeTierEffect(Number(target.dataset.tier), target.dataset.kind, Number(target.dataset.idx));
     if (act === "node-key-add") return addNodeKey(target.dataset.key);
@@ -3333,11 +3479,18 @@
       }
       return;
     }
+    // The ability kind is not a plain write: `setAbilityKind` reshapes the row on
+    // `change`, so committing the pick first would leave the old keys for a moment.
+    if (el.dataset.abilityKind !== undefined) return undefined;
     if (el.matches("input, select, textarea") && el.dataset.path) return commitInput(el);
   });
 
   document.addEventListener("change", (e) => {
     if (e.target.id === "itemsImport") return loadItemsFile(e.target.files?.[0]);
+    // An ability's kind decides which fields boot reads, so the row is rebuilt.
+    if (e.target.dataset.abilityKind !== undefined) {
+      return setAbilityKind(Number(e.target.dataset.abilityKind), e.target.value);
+    }
     if (e.target.matches("[data-path]")) refresh();
   });
 
