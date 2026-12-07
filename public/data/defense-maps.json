@@ -12,7 +12,12 @@
           "ground_night_grass_c",
           "ground_night_grass_d"
         ],
-        "roadTextureKey": "ground_night_road",
+        "roadTextureKeys": [
+          "ground_night_road",
+          "ground_night_road_b",
+          "ground_night_road_c",
+          "ground_night_road_d"
+        ],
         "roadEdgeTextureKey": "ground_night_road_edge",
         "roadTracksTextureKey": "ground_night_road_tracks",
         "roadTilesWide": 4,

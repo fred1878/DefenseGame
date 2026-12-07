@@ -76,6 +76,17 @@ export const GROUND_NIGHT_GRASS_TEXTURES = [
 
 /** Night-road map lane: DCSS dirt tile, palette-graded for the night field. */
 export const GROUND_NIGHT_ROAD_TEXTURE = "ground_night_road";
+export const GROUND_NIGHT_ROAD_B_TEXTURE = "ground_night_road_b";
+export const GROUND_NIGHT_ROAD_C_TEXTURE = "ground_night_road_c";
+export const GROUND_NIGHT_ROAD_D_TEXTURE = "ground_night_road_d";
+
+/** All four night road variants, for maps that scatter the lane surface. */
+export const GROUND_NIGHT_ROAD_TEXTURES = [
+  GROUND_NIGHT_ROAD_TEXTURE,
+  GROUND_NIGHT_ROAD_B_TEXTURE,
+  GROUND_NIGHT_ROAD_C_TEXTURE,
+  GROUND_NIGHT_ROAD_D_TEXTURE,
+] as const;
 
 /**
  * Night-road shoulder: grass and dirt in one ragged edge tile. The right side
@@ -83,7 +94,7 @@ export const GROUND_NIGHT_ROAD_TEXTURE = "ground_night_road";
  */
 export const GROUND_NIGHT_ROAD_EDGE_TEXTURE = "ground_night_road_edge";
 
-/** Transparent twin wheel ruts and hoof marks for the night-road lane. */
+/** Full-lane transparent wheel ruts and hoof marks, drawn once per lane. */
 export const GROUND_NIGHT_ROAD_TRACKS_TEXTURE = "ground_night_road_tracks";
 
 export const GROUND_TILE_SIZE = 64;
@@ -96,10 +107,13 @@ export const GROUND_TILE_ASSETS = [
   { key: GROUND_NIGHT_GRASS_C_TEXTURE, file: "night_grass_c_64.png" },
   { key: GROUND_NIGHT_GRASS_D_TEXTURE, file: "night_grass_d_64.png" },
   { key: GROUND_NIGHT_ROAD_TEXTURE, file: "night_road_64.png" },
+  { key: GROUND_NIGHT_ROAD_B_TEXTURE, file: "night_road_b_64.png" },
+  { key: GROUND_NIGHT_ROAD_C_TEXTURE, file: "night_road_c_64.png" },
+  { key: GROUND_NIGHT_ROAD_D_TEXTURE, file: "night_road_d_64.png" },
   { key: GROUND_NIGHT_ROAD_EDGE_TEXTURE, file: "night_road_edge_64.png" },
   {
     key: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
-    file: "night_road_tracks_128.png",
+    file: "night_road_tracks_1408.png",
   },
 ] as const;
 

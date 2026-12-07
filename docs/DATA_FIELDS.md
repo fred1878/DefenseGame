@@ -1143,10 +1143,10 @@ Each map `art` entry:
 | Field | Meaning |
 |-------|---------|
 | `floorTextureKeys` | Array of 1-8 ground tile keys validated against GROUND_TILE_ASSETS; the floor scatters and rotates them deterministically to hide repetition. |
-| `roadTextureKey` | Road tile key validated against GROUND_TILE_ASSETS; omitted means no road. |
-| `roadEdgeTextureKey` | Optional ragged shoulder tile validated against GROUND_TILE_ASSETS; the right side is mirrored. Requires `roadTextureKey`. |
-| `roadTracksTextureKey` | Optional transparent rut / hoof-print overlay tile for the lane centre. Requires `roadTextureKey`. |
-| `roadTilesWide` | Road width in ground tiles (positive integer, required with `roadTextureKey`). |
+| `roadTextureKeys` | Array of 1-8 road tile keys validated against GROUND_TILE_ASSETS; the lane scatters them so the 64 px repeat is hidden. Omitted means no road. |
+| `roadEdgeTextureKey` | Optional ragged shoulder tile validated against GROUND_TILE_ASSETS; the right side is mirrored. Requires `roadTextureKeys`. |
+| `roadTracksTextureKey` | Optional full-lane transparent rut / hoof-print overlay, drawn once over the centre. Requires `roadTextureKeys`. |
+| `roadTilesWide` | Road width in ground tiles (positive integer, required with `roadTextureKeys`). |
 | `gateTextureKey` | Wall gate set key validated against WALL_GATE_SETS in assets; omitted means no gate. |
 | `gateTilesWide` | Gate width in wall tiles (positive integer, required with `gateTextureKey`; the `night-road` gate spans 4). |
 

@@ -19,10 +19,11 @@ let activeMapArt: DefenseMapArt | null = null;
 export type DefenseMapArt = {
   /** One or more floor tiles, scattered and rotated to hide the repeat. */
   floorTextureKeys?: readonly GroundTextureKey[];
-  roadTextureKey?: GroundTextureKey;
+  /** One or more road tiles, scattered across the lane to hide the repeat. */
+  roadTextureKeys?: readonly GroundTextureKey[];
   /** Optional ragged shoulder tile; the right side is mirrored. */
   roadEdgeTextureKey?: GroundTextureKey;
-  /** Optional transparent rut / hoof-print overlay for the lane centre. */
+  /** Optional full-lane rut / hoof-print overlay, drawn once. */
   roadTracksTextureKey?: GroundTextureKey;
   roadTilesWide?: number;
   gateTextureKey?: WallGateSetKey;

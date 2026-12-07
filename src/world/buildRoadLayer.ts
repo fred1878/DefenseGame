@@ -5,24 +5,101 @@ import { worldDisplayPx } from "../config/worldScale";
 /** Road depth: over the ground (-10) and decor (-9), under the player. */
 const ROAD_LAYER_DEPTH = -8;
 
-/** Ruts and hoof marks over the lane centre, in two-tile-tall rows. */
+/** Stable per-tile hash used to pick a road variant and its mirroring. */
+function roadTileHash(tx: number, ty: number): number {
+  let hash = (tx * 2246822519 + ty * 3266489917) >>> 0;
+  hash = (hash ^ (hash >>> 15)) * 2654435761;
+  return (hash ^ (hash >>> 13)) >>> 0;
+}
+
+type RoadTilesInput = {
+  scene: Phaser.Scene;
+  layer: Phaser.GameObjects.Container;
+  keys: readonly GroundTextureKey[];
+  edgeTextureKey?: GroundTextureKey | undefined;
+  cols: number;
+  rows: number;
+  tileSize: number;
+  startX: number;
+  startY: number;
+  worldHalfWidth: number;
+};
+
+type RoadEdge = "none" | "left" | "right";
+
+function roadEdgeAt(
+  tx: number,
+  cols: number,
+  edgeTextureKey?: GroundTextureKey,
+): RoadEdge {
+  if (!edgeTextureKey) return "none";
+  if (tx === 0) return "left";
+  if (tx === cols - 1) return "right";
+  return "none";
+}
+
+/** Mirror the right shoulder and scatter the inner tiles' noise both ways. */
+function mirrorRoadTile(
+  tile: Phaser.GameObjects.Image,
+  hash: number,
+  edge: RoadEdge,
+): void {
+  if (edge === "right") {
+    tile.setFlipX(true);
+    return;
+  }
+  if (edge !== "none") return;
+  if (hash & 16) tile.setFlipX(true);
+  if (hash & 32) tile.setFlipY(true);
+}
+
+/** Lay the lane's dirt columns, scattering variants and mirroring them. */
+function layRoadTiles(input: RoadTilesInput): void {
+  const {
+    scene,
+    layer,
+    keys,
+    edgeTextureKey,
+    cols,
+    rows,
+    tileSize,
+    startX,
+    startY,
+    worldHalfWidth,
+  } = input;
+  for (let ty = 0; ty < rows; ty++) {
+    for (let tx = 0; tx < cols; tx++) {
+      const columnX = startX + tx * tileSize;
+      if (columnX >= worldHalfWidth) continue;
+      const edge = roadEdgeAt(tx, cols, edgeTextureKey);
+      const hash = roadTileHash(tx, ty);
+      const key = edge === "none" ? keys[hash % keys.length]! : edgeTextureKey!;
+      const tile = scene.add
+        .image(
+          columnX + tileSize / 2,
+          startY + ty * tileSize + tileSize / 2,
+          key,
+        )
+        .setOrigin(0.5);
+      mirrorRoadTile(tile, hash, edge);
+      tile.setDisplaySize(tileSize, tileSize);
+      layer.add(tile);
+    }
+  }
+}
+
+/** One full-lane overlay of ruts and hoof marks, drawn over the centre. */
 function layRoadTracks(
   scene: Phaser.Scene,
   layer: Phaser.GameObjects.Container,
   tracksTextureKey: GroundTextureKey,
   centerX: number,
   width: number,
-  topY: number,
   height: number,
-  rows: number,
 ): void {
-  for (let row = 0; row < rows; row++) {
-    const tracks = scene.add
-      .image(centerX, topY + row * height + height / 2, tracksTextureKey)
-      .setOrigin(0.5);
-    tracks.setDisplaySize(width, height);
-    layer.add(tracks);
-  }
+  const tracks = scene.add.image(centerX, 0, tracksTextureKey).setOrigin(0.5);
+  tracks.setDisplaySize(width, height);
+  layer.add(tracks);
 }
 
 /**
@@ -33,19 +110,22 @@ function layRoadTracks(
  * With `edgeTextureKey`, the outer columns use a shoulder tile that carries
  * grass into the dirt; the right shoulder is mirrored so its grass stays on the
  * outside. The lane keeps its width, but its edges read as worn rather than
- * ruled.
+ * ruled. `roadTextureKeys` scatter the lane surface between several dirt
+ * variants so the 64 px tile repeat is hard to spot; a full-lane
+ * `tracksTextureKey` adds ruts that wander and fade in and out.
  */
 export function buildRoadLayer(
   scene: Phaser.Scene,
   worldHalfWidth: number,
   worldHalfHeight: number,
-  roadTextureKey: GroundTextureKey,
+  roadTextureKeys: readonly GroundTextureKey[],
   tilesWide: number,
   edgeTextureKey?: GroundTextureKey,
   tracksTextureKey?: GroundTextureKey,
 ): Phaser.GameObjects.Container {
   const layer = scene.add.container(0, 0).setDepth(ROAD_LAYER_DEPTH);
-  if (!scene.textures.exists(roadTextureKey)) return layer;
+  const keys = roadTextureKeys.filter((key) => scene.textures.exists(key));
+  if (keys.length === 0) return layer;
 
   const tileSize = worldDisplayPx(GROUND_TILE_SIZE, scene.registry);
   const cols = Math.max(1, Math.floor(tilesWide));
@@ -57,41 +137,31 @@ export function buildRoadLayer(
   const useTracks =
     cols >= 3 && !!tracksTextureKey && scene.textures.exists(tracksTextureKey);
 
-  for (let ty = 0; ty < rows; ty++) {
-    for (let tx = 0; tx < cols; tx++) {
-      const columnX = startX + tx * tileSize;
-      if (columnX >= worldHalfWidth) continue;
-      const isLeftEdge = useEdges && tx === 0;
-      const isRightEdge = useEdges && tx === cols - 1;
-      const key = isLeftEdge || isRightEdge ? edgeTextureKey! : roadTextureKey;
-      const tile = scene.add
-        .image(
-          columnX + tileSize / 2,
-          startY + ty * tileSize + tileSize / 2,
-          key,
-        )
-        .setOrigin(0.5);
-      if (isRightEdge) tile.setFlipX(true);
-      tile.setDisplaySize(tileSize, tileSize);
-      layer.add(tile);
-    }
-  }
+  layRoadTiles({
+    scene,
+    layer,
+    keys,
+    edgeTextureKey: useEdges ? edgeTextureKey : undefined,
+    cols,
+    rows,
+    tileSize,
+    startX,
+    startY,
+    worldHalfWidth,
+  });
 
-  // Wheel ruts and hoof marks sit over the lane's inner columns, leaving the
-  // ragged shoulders untouched. The texture is two tiles tall so its marks do
-  // not repeat on every 64 px row.
+  // The track art is authored at the full lane size, with each pair of ruts
+  // beginning and ending at its own point, so it is drawn once rather than
+  // repeated every 64 px.
   if (useTracks) {
     const innerWidth = (cols - 2) * tileSize;
-    const trackHeight = worldDisplayPx(GROUND_TILE_SIZE * 2, scene.registry);
     layRoadTracks(
       scene,
       layer,
       tracksTextureKey!,
       startX + tileSize + innerWidth / 2,
       innerWidth,
-      startY,
-      trackHeight,
-      Math.ceil((worldHalfHeight * 2) / trackHeight),
+      worldHalfHeight * 2,
     );
   }
   return layer;

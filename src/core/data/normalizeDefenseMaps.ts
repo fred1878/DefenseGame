@@ -32,7 +32,7 @@ export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
 ] as const;
 export const DEFENSE_MAP_ART_BOOT_KEYS = [
   "floorTextureKeys",
-  "roadTextureKey",
+  "roadTextureKeys",
   "roadEdgeTextureKey",
   "roadTracksTextureKey",
   "roadTilesWide",
@@ -56,7 +56,7 @@ export type DefenseMapObstacleInput = {
 
 export type DefenseMapArtInput = {
   floorTextureKeys?: string[];
-  roadTextureKey?: string;
+  roadTextureKeys?: string[];
   roadEdgeTextureKey?: string;
   roadTracksTextureKey?: string;
   roadTilesWide?: number;
@@ -107,7 +107,7 @@ function requireFloorKey(raw: unknown, path: string): GroundTextureKey {
 
 function requireFloorKeys(raw: unknown, path: string): GroundTextureKey[] {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 8) {
-    throw new ConfigLoadError(`Expected 1-8 floor texture keys at ${path}`);
+    throw new ConfigLoadError(`Expected 1-8 texture keys at ${path}`);
   }
   return raw.map((key, index) => requireFloorKey(key, `${path}[${index}]`));
 }
@@ -137,10 +137,10 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
       `${path}.floorTextureKeys`,
     );
   }
-  if (block.roadTextureKey !== undefined) {
-    art.roadTextureKey = requireFloorKey(
-      block.roadTextureKey,
-      `${path}.roadTextureKey`,
+  if (block.roadTextureKeys !== undefined) {
+    art.roadTextureKeys = requireFloorKeys(
+      block.roadTextureKeys,
+      `${path}.roadTextureKeys`,
     );
     art.roadTilesWide = requireTileSpan(
       block.roadTilesWide,
@@ -148,9 +148,9 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
     );
   }
   if (block.roadEdgeTextureKey !== undefined) {
-    if (art.roadTextureKey === undefined) {
+    if (art.roadTextureKeys === undefined) {
       throw new ConfigLoadError(
-        `roadEdgeTextureKey requires roadTextureKey at ${path}`,
+        `roadEdgeTextureKey requires roadTextureKeys at ${path}`,
       );
     }
     art.roadEdgeTextureKey = requireFloorKey(
@@ -159,9 +159,9 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
     );
   }
   if (block.roadTracksTextureKey !== undefined) {
-    if (art.roadTextureKey === undefined) {
+    if (art.roadTextureKeys === undefined) {
       throw new ConfigLoadError(
-        `roadTracksTextureKey requires roadTextureKey at ${path}`,
+        `roadTracksTextureKey requires roadTextureKeys at ${path}`,
       );
     }
     art.roadTracksTextureKey = requireFloorKey(

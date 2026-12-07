@@ -55,13 +55,13 @@ export function buildFortifyWorld(
   const ground = buildGroundLayer(scene, halfW, halfH, art?.floorTextureKeys);
   const decor = buildGroundDecorLayer(scene, halfW, halfH, save.night);
   worldLayer.add([ground, decor]);
-  if (art?.roadTextureKey) {
+  if (art?.roadTextureKeys) {
     worldLayer.add(
       buildRoadLayer(
         scene,
         halfW,
         halfH,
-        art.roadTextureKey,
+        art.roadTextureKeys,
         art.roadTilesWide ?? 4,
         art.roadEdgeTextureKey,
         art.roadTracksTextureKey,

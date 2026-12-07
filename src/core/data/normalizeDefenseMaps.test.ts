@@ -123,7 +123,7 @@ describe("normalizeDefenseMaps validation", () => {
             obstacles: [],
             art: {
               floorTextureKeys: ["ground_night_grass", "ground_night_grass_b"],
-              roadTextureKey: "ground_night_road",
+              roadTextureKeys: ["ground_night_road"],
               roadEdgeTextureKey: "ground_night_road_edge",
               roadTracksTextureKey: "ground_night_road_tracks",
               roadTilesWide: 4,
@@ -136,7 +136,7 @@ describe("normalizeDefenseMaps validation", () => {
     );
     expect(reg.maps[0]!.art).toEqual({
       floorTextureKeys: ["ground_night_grass", "ground_night_grass_b"],
-      roadTextureKey: "ground_night_road",
+      roadTextureKeys: ["ground_night_road"],
       roadEdgeTextureKey: "ground_night_road_edge",
       roadTracksTextureKey: "ground_night_road_tracks",
       roadTilesWide: 4,
@@ -155,23 +155,23 @@ describe("normalizeDefenseMaps validation", () => {
     ).toThrow(/texture key/);
     expect(() =>
       normalizeDefenseMaps(withArt({ floorTextureKeys: [] })),
-    ).toThrow(/floor texture keys/);
+    ).toThrow(/texture keys/);
     expect(() =>
       normalizeDefenseMaps(withArt({ gateTextureKey: "not_a_gate" })),
     ).toThrow(/gate key/);
     expect(() =>
-      normalizeDefenseMaps(withArt({ roadTextureKey: "ground_night_road" })),
+      normalizeDefenseMaps(withArt({ roadTextureKeys: ["ground_night_road"] })),
     ).toThrow(/roadTilesWide/);
     expect(() =>
       normalizeDefenseMaps(
         withArt({ roadEdgeTextureKey: "ground_night_road_edge" }),
       ),
-    ).toThrow(/requires roadTextureKey/);
+    ).toThrow(/requires roadTextureKeys/);
     expect(() =>
       normalizeDefenseMaps(
         withArt({ roadTracksTextureKey: "ground_night_road_tracks" }),
       ),
-    ).toThrow(/requires roadTextureKey/);
+    ).toThrow(/requires roadTextureKeys/);
   });
 
   it("rejects a missing or unknown default map id", () => {
