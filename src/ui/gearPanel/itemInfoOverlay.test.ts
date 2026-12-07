@@ -5,6 +5,19 @@ import { createItemInfoOverlay } from "./itemInfoOverlay";
 
 const fake = (go: unknown) => go as FakeGameObject;
 
+const BLANK: ItemInfoView = {
+  title: "",
+  subtitle: "",
+  color: "#ffffff",
+  sections: [],
+};
+
+/** The panel the card covers: a root with one live hit area under it. */
+function coveredPanel() {
+  const zone = { input: { enabled: true }, list: [] as unknown[] };
+  return { zone, root: { input: { enabled: true }, list: [zone] } };
+}
+
 /** A view long enough to need several pages, plus one oversized section. */
 function longView(): ItemInfoView {
   const rows = (n: number, tag: string) =>
@@ -26,9 +39,10 @@ function longView(): ItemInfoView {
 
 function setup() {
   const scene = fakeScene();
-  const overlay = createItemInfoOverlay(asScene(scene));
+  const panel = coveredPanel();
+  const overlay = createItemInfoOverlay(asScene(scene), panel.root as never);
   // The card is built on its first open, so build it before reading its parts.
-  overlay.open({ title: "", subtitle: "", color: "#ffffff", sections: [] });
+  overlay.open(BLANK);
   overlay.close();
   // The last five rectangles are the tap zones, in creation order.
   const [backdrop, block, close, prev, next] = scene
@@ -44,6 +58,7 @@ function setup() {
   return {
     scene,
     overlay,
+    panel,
     root,
     backdrop,
     block,
@@ -63,7 +78,10 @@ const tap = (zone: FakeGameObject | undefined) => {
 describe("item info overlay", () => {
   it("builds nothing until the first open", () => {
     const scene = fakeScene();
-    const overlay = createItemInfoOverlay(asScene(scene));
+    const overlay = createItemInfoOverlay(
+      asScene(scene),
+      coveredPanel().root as never,
+    );
     // A panel that never shows a card pays for no objects at all.
     expect(scene.created).toHaveLength(0);
     overlay.close();
@@ -109,6 +127,28 @@ describe("item info overlay", () => {
     // Paging while closed does nothing.
     tap(next);
     expect(root.visible).toBe(false);
+  });
+
+  it("holds the panel's hit areas while the card is up", () => {
+    // The card's dim still shows the panel, so the panel stays drawn; its
+    // buttons must not stay hit candidates behind the card (the touch-debug
+    // overlay used to outline them).
+    const { overlay, panel } = setup();
+    overlay.open(BLANK);
+    expect(panel.zone.input.enabled).toBe(false);
+    overlay.close();
+    expect(panel.zone.input.enabled).toBe(true);
+    overlay.destroy();
+  });
+
+  it("releases the panel's hit areas when destroyed with the card up", () => {
+    // A shop closing or a scene change destroys the overlay while the card is
+    // open: the held zones must come back instead of staying unclickable.
+    const { overlay, panel } = setup();
+    overlay.open(BLANK);
+    expect(panel.zone.input.enabled).toBe(false);
+    overlay.destroy();
+    expect(panel.zone.input.enabled).toBe(true);
   });
 
   it("shows a short view on one page without page controls", () => {
