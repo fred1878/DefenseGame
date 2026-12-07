@@ -94,6 +94,7 @@
     group: 0,
     tree: null,
     node: null,
+    affix: null,
     shop: null,
     spell: null,
     map: null,
@@ -117,6 +118,7 @@
     RARITY_ORDER = Object.keys(D.items.rarities);
     state.enemy = Object.keys(D.enemies)[0];
     state.item = Object.keys(D.items.bases)[0];
+    state.affix = Object.keys(D.items.affixes)[0];
     state.night = Object.keys(D.waves)[0];
     state.tree = D.talents.trees[0].id;
     state.shop = Object.keys(D.shops)[0];
@@ -710,19 +712,103 @@
     </div>`;
   }
 
+  const effectLabel = (effect) => effect?.stat
+    || (effect?.proc ? `proc · ${effect.proc}` : "")
+    || (effect?.mechanic ? `mechanic · ${typeof effect.mechanic === "string" ? effect.mechanic : effect.mechanic.kind}` : "")
+    || (effect?.split ? `${effect.split} · ${effect.to}` : "")
+    || "—";
+
+  // Which params an effect carries comes from `V.affixParamKeys`, the same list
+  // `validate.js` checks, so the inspector and the schema pill cannot drift.
+
+  /** The value at `affixes.<id>.effect.<key>`, one segment at a time (keys hold dots). */
+  const effectAt = (id, key) => key.split(".").reduce((node, seg) => (node == null ? undefined : node[seg]), D.items.affixes[id]?.effect);
+
+  /**
+   * One effect param: a band shows an editable `min`/`max` pair, a plain number
+   * keeps the stepper. A count or a millisecond window is whole by boot's rule,
+   * so its ends step by 1; every other value may carry fractional ends (2.5–3.5).
+   */
+  function paramControl(id, key, value) {
+    const base = `affixes.${id}.effect.${key}`;
+    const whole = V.isWholeBandParam(key);
+    if (typeof value !== "object" || value === null) {
+      return `<div class="param">${stepper(value ?? 0, whole ? 1 : 0.1, base)}
+        <button class="mini-btn" data-act="param-band" data-path="${esc(base)}" title="Roll a band instead" aria-label="Make ${esc(key)} a rolled band">band</button>
+      </div>`;
+    }
+    const step = whole ? 1 : 0.1;
+    return `<div class="param band">
+      <label class="param-end"><span>min</span><input class="cell-input" type="number" step="${step}" value="${fmt(value.min)}" data-dirty-input data-path="${esc(`${base}.min`)}"></label>
+      <span class="x">–</span>
+      <label class="param-end"><span>max</span><input class="cell-input" type="number" step="${step}" value="${fmt(value.max)}" data-dirty-input data-path="${esc(`${base}.max`)}"></label>
+      <span class="chip tiny ${whole ? "amber" : "green"}">${whole ? "whole" : "2dp"}</span>
+      <button class="mini-btn" data-act="param-fixed" data-path="${esc(base)}" title="Collapse to one value (keeps min)" aria-label="Make ${esc(key)} a fixed value">fixed</button>
+    </div>`;
+  }
+
+  function paramField(id, key, value) {
+    const path = `affixes.${id}.effect.${key}`;
+    const leaf = key.split(".").pop();
+    const label = key.startsWith("rider.") ? `Rider ${human(leaf)}` : human(leaf);
+    // `human` already spells "decayMs" as "Decay ms" and "chancePct" as "Chance %",
+    // so a separate unit chip would read "Decay msms".
+    const unit = unitFor(leaf);
+    const showUnit = unit && !label.toLowerCase().endsWith(unit.toLowerCase());
+    return `<div class="field wide${isMarked(path) ? " changed" : ""}">
+      <div class="field-label"><span class="name">${esc(label)}</span>${showUnit ? `<span class="unit">${esc(unit)}</span>` : ""}</div>
+      ${paramControl(id, key, value)}
+      <div class="field-key">${esc(path)}</div>
+    </div>`;
+  }
+
+  function affixInspector(id) {
+    const a = D.items.affixes[id];
+    if (!a) return "";
+    const effectKeys = V.affixParamKeys(a.effect);
+    const effectCard = effectKeys.length
+      ? card("Effect params", effectKeys.map((key) => paramField(id, key, effectAt(id, key))).join(""), "number or band")
+      : card("Effect params", note(`${esc(effectLabel(a.effect))} carries no rolled band: boot reads its fixed fields as authored.`), "none");
+    const tiers = (a.tiers || []).map((t, i) => `<tr>
+      <td class="from"><input class="cell-input" type="number" min="1" step="1" value="${fmt(t.minItemLevel)}" data-dirty-input data-path="affixes.${id}.tiers.${i}.minItemLevel" aria-label="${esc(id)} tier ${i + 1} item level"></td>
+      <td class="num"><input class="cell-input" type="number" step="${Number.isInteger(t.min) ? 1 : 0.1}" value="${fmt(t.min)}" data-dirty-input data-path="affixes.${id}.tiers.${i}.min" aria-label="${esc(id)} tier ${i + 1} min"></td>
+      <td class="num"><input class="cell-input" type="number" step="${Number.isInteger(t.max) ? 1 : 0.1}" value="${fmt(t.max)}" data-dirty-input data-path="affixes.${id}.tiers.${i}.max" aria-label="${esc(id)} tier ${i + 1} max"></td>
+    </tr>`).join("");
+    return `<div class="stack spaced">
+      ${card(`${a.label} · ${id}`, `<div class="chips">
+        <span class="chip tiny ${a.position === "prefix" ? "gold" : "violet"}">${esc(a.position)}</span>
+        <span class="chip tiny">${esc(effectLabel(a.effect))}</span>
+        <span class="chip tiny">${(a.tiers || []).length} tiers</span>
+        ${a.pool ? `<span class="chip tiny">${esc(a.pool)} pool</span>` : ""}
+        ${a.trigger ? `<span class="chip tiny">${esc(a.trigger)}</span>` : ""}
+      </div>`, "items.json")}
+      <div class="grid-2">
+        ${effectCard}
+        ${card("Tiers", `<div class="table-wrap"><table>
+          <thead><tr><th class="from">ilvl</th><th class="num">min</th><th class="num">max</th></tr></thead>
+          <tbody>${tiers}</tbody>
+        </table></div>`, "tiers[]")}
+      </div>
+    </div>`;
+  }
+
   function renderAffixes() {
+    const ids = Object.keys(D.items.affixes);
+    if (!D.items.affixes[state.affix]) state.affix = ids[0] ?? null;
+    const selected = state.affix;
     return `<div class="table-wrap"><table>
       <thead><tr><th>Affix</th><th>Position</th><th class="hide-m">Allowed slots</th><th class="num">Weight</th><th>Effect</th><th class="num hide-m">Tiers</th></tr></thead>
-      <tbody>${Object.entries(D.items.affixes).map(([id, a]) => `<tr>
+      <tbody>${Object.entries(D.items.affixes).map(([id, a]) => `<tr class="row-click ${id === selected ? "on" : ""}" data-act="affix" data-id="${id}">
         <td><span class="row-name">${esc(a.label)}</span><span class="id block">${id}</span></td>
         <td><span class="chip tiny ${a.position === "prefix" ? "gold" : "violet"}">${esc(a.position)}</span></td>
         <td class="hide-m"><span class="k">${(a.types || []).length} slots</span></td>
         <td class="num"><input class="cell-input" type="number" value="${a.weight ?? 0}" data-dirty-input data-path="affixes.${id}.weight"></td>
-        <td>${esc(a.effect?.stat || "—")}${a.effect?.element ? ` <span class="chip tiny blue">${esc(a.effect.element)}</span>` : ""}</td>
+        <td>${esc(effectLabel(a.effect))}</td>
         <td class="num hide-m"><span class="k">${(a.tiers || []).length}</span></td>
       </tr>`).join("")}</tbody>
     </table></div>
-    ${note(`Weights are relative inside one drop band. Tier values live under <code class="k">tiers[]</code>, keyed by item level.`)}`;
+    ${note(`Weights are relative inside one drop band. Pick a row to edit its effect params and tiers; a value field takes a band (<code class="k">{ min, max }</code>) whose ends may be fractional, while a count or millisecond window stays whole.`)}
+    ${selected ? affixInspector(selected) : ""}`;
   }
 
   function renderUniques() {
@@ -3426,6 +3512,16 @@
       $("#newKeyName")?.focus();
       return;
     }
+    if (act === "param-band" || act === "param-fixed") {
+      const path = target.dataset.path;
+      const current = valueAt(dataRoot(), path);
+      const next = act === "param-band"
+        ? (typeof current === "number" ? { min: current, max: current } : undefined)
+        : (current && typeof current === "object" ? current.min : undefined);
+      if (next === undefined) return;
+      if (putPath(dataRoot(), path, next)) touchPath(path);
+      return refresh();
+    }
     if (act === "key-add") return addKey(target.dataset.target || null);
     if (act === "key-cancel") {
       state.keyTarget = null;
@@ -3437,6 +3533,7 @@
       "item-tab": () => { state.itemTab = target.dataset.tab; },
       "item-type": () => { state.itemType = target.dataset.type; },
       item: () => { state.item = target.dataset.id; },
+      affix: () => { state.affix = target.dataset.id; },
       night: () => { state.night = target.dataset.id; state.group = 0; },
       group: () => { state.group = Number(target.dataset.idx); },
       tree: () => { state.tree = target.dataset.id; state.node = null; },
@@ -3452,6 +3549,10 @@
       return rerender();
     }
     if (selections[act]) {
+      // Picking a row from one of its own inputs (a weight, an ilvl, a price)
+      // would re-render the table and take the caret out of the box the person
+      // just clicked into, so a click that starts in a form control is not a pick.
+      if (e.target.closest("input, select, textarea")) return;
       selections[act]();
       return rerender();
     }

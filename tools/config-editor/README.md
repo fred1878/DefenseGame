@@ -84,6 +84,12 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 - **Families** (Items) edit each threshold's piece count, description and its modifier/mechanic
   rows in place; **Town buildings** edit label, footprint and unlock flags; **Pacts** edit name,
   icon, the two paired trees (tap a tree to pair or swap) and each rank's modifiers/procs.
+- **Affixes** (Items) pick a row to edit its tiers (item level, `min` and `max` per rung) and
+  every effect param in place: a ramp's per-stack, cap and decay, a rider's bonus and condition
+  args, a proc's chance and window, a mechanic's threshold, range or stacks. A param is authored
+  either as one fixed number or as a `{ min, max }` band with an input per end (**band** /
+  **fixed** switches between them), so a value may roll `2.5–3.5` while a count or millisecond
+  window keeps whole ends; save validation refuses the fractional ends boot would.
 
 On a phone every control is at least ~32–36px tall (buttons, mini-buttons, table cells, steppers,
 switches), and a summary that used to be read-only either edits in place (a shop level's scalar

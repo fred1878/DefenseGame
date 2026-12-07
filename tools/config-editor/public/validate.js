@@ -740,8 +740,109 @@ window.CONFIG_VALIDATE = (() => {
     });
   }
 
+  /**
+   * Affix effect params boot reads, by effect shape: the fields `param()` parses
+   * in `normalizeItems` and `bandParams` rolls in `itemGen`. Keys with dots are
+   * nested under the effect (`rider.args.pct`).
+   */
+  function affixParamKeys(effect) {
+    if (!effect || typeof effect !== "object") return [];
+    if (effect.proc) return ["chancePct", ...("ms" in effect ? ["ms"] : [])];
+    if (effect.mechanic && typeof effect.mechanic === "object") {
+      const m = effect.mechanic;
+      if (m.kind === "execute") return ["belowPct"];
+      if (m.kind === "wallbond") return ["rangeWu"];
+      if (m.kind === "flurry" || m.kind === "momentum") return ["maxStacks", "durationMs"];
+      return [];
+    }
+    if (!effect.stat) return [];
+    const out = [];
+    if (effect.rider) out.push("rider.value", ...Object.keys(effect.rider.args || {}).map((k) => `rider.args.${k}`));
+    if (effect.ramp) out.push("ramp.perStack", "ramp.maxStacks", "ramp.decayMs");
+    return out;
+  }
+
+  /**
+   * Band params whose value can only be a whole number, mirroring
+   * `WHOLE_BAND_PARAM_KEYS` in `src/gear/gearTypes.ts`: stack caps, counts and
+   * millisecond windows. Every other param is a percentage, distance or stat
+   * value, so its band may carry fractional ends and rolls to 2 decimals.
+   */
+  const AFFIX_WHOLE_PARAMS = new Set([
+    "ms",
+    "maxStacks",
+    "durationMs",
+    "rider.args.ms",
+    "rider.args.n",
+    "ramp.maxStacks",
+    "ramp.decayMs",
+  ]);
+
+  const isWholeBandParam = (key) => AFFIX_WHOLE_PARAMS.has(key);
+
+  /** Bounds `param()` enforces for each affix param key. */
+  const AFFIX_PARAM_BOUNDS = {
+    chancePct: { maxPct: true },
+    belowPct: { maxPct: true },
+    "rider.args.pct": { maxPct: true },
+    "rider.value": { min: 0 },
+    "rider.args.ms": { min: 0 },
+    "rider.args.n": { min: 0 },
+    "rider.args.wu": { min: 0 },
+    "rider.args.value": { min: 0 },
+    "ramp.perStack": { min: 0 },
+    "ramp.maxStacks": { min: 1 },
+    "ramp.decayMs": { min: 1 },
+    ms: { min: 0 },
+    maxStacks: { min: 1 },
+    durationMs: { min: 0 },
+    rangeWu: { min: 0 },
+  };
+
+  /** One affix param value: a fixed number, or a band whose ends are values too. */
+  function affixParamValue(effect, key) {
+    return key.split(".").reduce((node, seg) => (node == null ? undefined : node[seg]), effect);
+  }
+
+  function validateAffixParam(key, value, path, out) {
+    const bounds = AFFIX_PARAM_BOUNDS[key] || {};
+    const band = value && typeof value === "object" && !Array.isArray(value);
+    const ends = band
+      ? [[`${path}.min`, value.min], [`${path}.max`, value.max]]
+      : [[path, value]];
+    for (const [at, n] of ends) {
+      if (typeof n !== "number" || !Number.isFinite(n)) continue; // walk() reports these
+      if (isWholeBandParam(key) && !Number.isInteger(n)) {
+        out.push({ path: at, message: "must be a whole number (a count or a millisecond window)" });
+      }
+      if (bounds.maxPct && (n < 0 || n > 100)) out.push({ path: at, message: "must be 0–100" });
+      if (bounds.min !== undefined && n < bounds.min) out.push({ path: at, message: `must be >= ${bounds.min}` });
+    }
+    if (band && Number.isFinite(value.min) && Number.isFinite(value.max) && value.min > value.max) {
+      out.push({ path, message: "min must be <= max" });
+    }
+  }
+
+  /** Affix tiers and effect params: the ranges boot parses and the precision it rolls. */
+  function validateItems(doc, _ctx, out) {
+    const affixes = doc?.affixes;
+    if (!affixes || typeof affixes !== "object") return;
+    for (const [id, affix] of Object.entries(affixes)) {
+      const base = `affixes.${id}`;
+      const tiers = Array.isArray(affix?.tiers) ? affix.tiers : [];
+      if (tiers.length === 0) out.push({ path: `${base}.tiers`, message: "must list at least one tier" });
+      // No tier min/max order rule: boot sorts tiers by item level and rolls the
+      // range as authored, so an inverted rung loads and the editor reports only
+      // what boot refuses.
+      for (const key of affixParamKeys(affix?.effect)) {
+        validateAffixParam(key, affixParamValue(affix.effect, key), `${base}.effect.${key}`, out);
+      }
+    }
+  }
+
   const BY_FILE = {
     "enemies.json": validateEnemies,
+    "items.json": validateItems,
     "structures.json": validateStructures,
     "buildings.json": validateBuildings,
     "talents.json": validateTalents,
@@ -871,6 +972,9 @@ window.CONFIG_VALIDATE = (() => {
   return {
     validate,
     validateAll,
+    affixParamKeys,
+    isWholeBandParam,
+    AFFIX_WHOLE_PARAMS,
     MELEE_CHASE,
     ABILITY_SPECS,
     TALENT_STATS,

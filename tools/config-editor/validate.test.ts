@@ -15,10 +15,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { isWholeBandParam } from "../../src/gear/gearTypes";
 
 type Issue = { file: string; path: string; message: string };
 type Validator = {
   validateAll: (docs: Record<string, unknown>, ctx?: object) => Issue[];
+  isWholeBandParam: (key: string) => boolean;
 };
 
 const VALIDATOR_PATH = path.join(
@@ -429,5 +431,157 @@ describe("Config Studio talent validation", () => {
     ) as Raw;
 
     expect(issuesFor(shipped)).toEqual([]);
+  });
+});
+
+type AffixRaw = {
+  affixes: Record<
+    string,
+    {
+      tiers: { minItemLevel: number; min: number; max: number }[];
+      effect: Record<string, unknown>;
+    }
+  >;
+};
+
+/** One affix per effect shape, small enough that a failure names the rule. */
+function affixFixture(): AffixRaw {
+  return {
+    affixes: {
+      haste: {
+        tiers: [{ minItemLevel: 1, min: 10, max: 16 }],
+        effect: {
+          stat: "attackSpeedPct",
+          ramp: {
+            source: "consecutiveHit",
+            perStack: { min: 2, max: 3 },
+            maxStacks: { min: 4, max: 6 },
+            decayMs: { min: 1500, max: 2000 },
+          },
+        },
+      },
+      embers: {
+        tiers: [{ minItemLevel: 1, min: 20, max: 40 }],
+        effect: { proc: "dot", damageType: "fire", chancePct: 25, ms: 2500 },
+      },
+    },
+  };
+}
+
+const affixIssues = (raw: AffixRaw): Issue[] =>
+  validator
+    .validateAll({ "items.json": raw }, {})
+    .filter((issue) => issue.file === "items.json");
+
+function affixIssuesAfter(mutate: (raw: AffixRaw) => void): Issue[] {
+  const raw = affixFixture();
+  mutate(raw);
+  return affixIssues(raw);
+}
+
+describe("Config Studio affix band validation", () => {
+  it("accepts fractional ends on a value param", () => {
+    const issues = affixIssuesAfter((raw) => {
+      const ramp = raw.affixes.haste.effect.ramp as {
+        perStack: { min: number; max: number };
+      };
+      ramp.perStack = { min: 2.5, max: 3.5 };
+    });
+
+    expect(issues).toEqual([]);
+  });
+
+  it("rejects a fractional end on a count param", () => {
+    const issues = affixIssuesAfter((raw) => {
+      const ramp = raw.affixes.haste.effect.ramp as {
+        maxStacks: { min: number; max: number };
+      };
+      ramp.maxStacks.max = 6.5;
+    });
+
+    expect(
+      issues.find(
+        (issue) => issue.path === "affixes.haste.effect.ramp.maxStacks.max",
+      )?.message,
+    ).toMatch(/whole number/);
+  });
+
+  it("rejects a fractional millisecond window", () => {
+    const issues = affixIssuesAfter((raw) => {
+      (raw.affixes.embers.effect as { ms: number }).ms = 1500.5;
+    });
+
+    expect(
+      issues.find((issue) => issue.path === "affixes.embers.effect.ms")
+        ?.message,
+    ).toMatch(/whole number/);
+  });
+
+  it("accepts a tier whose min is above its max, as boot does", () => {
+    const issues = affixIssuesAfter((raw) => {
+      raw.affixes.haste.tiers[0] = { minItemLevel: 1, min: 16, max: 10 };
+    });
+
+    expect(issues).toEqual([]);
+  });
+
+  it("rejects a band whose min is above its max", () => {
+    const issues = affixIssuesAfter((raw) => {
+      const ramp = raw.affixes.haste.effect.ramp as {
+        perStack: { min: number; max: number };
+      };
+      ramp.perStack = { min: 4, max: 2 };
+    });
+
+    expect(
+      issues.find(
+        (issue) => issue.path === "affixes.haste.effect.ramp.perStack",
+      )?.message,
+    ).toMatch(/min must be <= max/);
+  });
+
+  it("keeps a percentage param inside 0–100", () => {
+    const issues = affixIssuesAfter((raw) => {
+      (raw.affixes.embers.effect as { chancePct: number }).chancePct = 120;
+    });
+
+    expect(
+      issues.find((issue) => issue.path === "affixes.embers.effect.chancePct")
+        ?.message,
+    ).toMatch(/0–100/);
+  });
+
+  it("finds nothing in the shipped items.json", () => {
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/items.json"),
+        "utf8",
+      ),
+    ) as AffixRaw;
+
+    expect(affixIssues(shipped)).toEqual([]);
+  });
+
+  it("keeps the editor's whole-number key set in step with boot", () => {
+    for (const key of [
+      "ms",
+      "maxStacks",
+      "durationMs",
+      "rider.args.ms",
+      "rider.args.n",
+      "ramp.maxStacks",
+      "ramp.decayMs",
+      "perStack",
+      "chancePct",
+      "belowPct",
+      "rangeWu",
+      "value",
+      "rider.value",
+      "rider.args.pct",
+      "rider.args.wu",
+      "ramp.perStack",
+    ]) {
+      expect(validator.isWholeBandParam(key), key).toBe(isWholeBandParam(key));
+    }
   });
 });
