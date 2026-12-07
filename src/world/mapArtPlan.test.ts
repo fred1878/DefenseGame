@@ -12,7 +12,7 @@ import {
   type GroundTextureKey,
 } from "../content/assets";
 import type { DefenseMapArtLayer } from "../config/defense";
-import { asScene, fakeScene } from "../test/fakeScene";
+import { asScene, fakeScene, type FakeGameObject } from "../test/fakeScene";
 import { buildGroundArtLayers } from "./buildGroundArtLayers";
 import { buildGroundLayer } from "./buildGroundLayer";
 import {
@@ -121,8 +121,10 @@ describe("planMapArt", () => {
       22,
       nightRoadLayers,
     );
-    expect(art.ground.last("setDepth")).toEqual([-10]);
-    expect(art.features.last("setDepth")).toEqual([-8]);
+    const ground = art.ground as unknown as FakeGameObject;
+    const features = art.features as unknown as FakeGameObject;
+    expect(ground.last("setDepth")).toEqual([-10]);
+    expect(features.last("setDepth")).toEqual([-8]);
 
     const images = scene.made("image");
     const groundCount = 9 * 22;
@@ -199,7 +201,9 @@ describe("planMapArt", () => {
       [nightRoadLayers[1]!],
     );
     expect(art.ground.list).toHaveLength(9 * 22);
-    expect(new Set(art.ground.list.map((image) => image.args[2]))).toEqual(
+    const floor = art.ground as unknown as FakeGameObject;
+    const tiles = floor.list as FakeGameObject[];
+    expect(new Set(tiles.map((image) => image.args[2]))).toEqual(
       new Set([GROUND_TILE_TEXTURE]),
     );
     expect(art.features.list).toHaveLength(4 * 22);
