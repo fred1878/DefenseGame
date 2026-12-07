@@ -15,7 +15,7 @@ import {
   type DamageHit,
 } from "../combat/rules/DamageSystem";
 import { playerTuning } from "../config/player";
-import { seedGameplay } from "../core/rng";
+import * as rng from "../core/rng";
 import { talentCritDamageBonusPct } from "../combat/rules/talentHooks";
 import type { SaveGear } from "../gear/gearTypes";
 import { gearPhysicalDamagePct, gearSpellPowerPct } from "../gear/gearRuntime";
@@ -104,8 +104,10 @@ describe("Blade pacts in a live night (real Phaser)", () => {
    * jittered damage roll lands on the same number: two hits compare exactly.
    */
   const pinRolls = () => {
-    seedGameplay(null);
-    vi.spyOn(Math, "random").mockReturnValue(
+    // Combat rolls use gameplayRandom(); do not mock Math.random here — Phaser
+    // Text UUIDs also draw from Math.random and a constant mock collides texture
+    // keys when damage numbers spawn a second pooled Text.
+    vi.spyOn(rng, "gameplayRandom").mockReturnValue(
       (playerTuning().critChancePct + 2) / 100,
     );
   };
@@ -146,17 +148,19 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     e2e = defense.e2e as DefenseSceneE2eHost;
   });
 
-  // `restoreAllMocks` drops the seeded `Math.random`, and the tests that pin
-  // the crit roll clear the gameplay stream, so re-seed both before each test:
-  // determinism must not ride on what the previous test happened to leave.
+  // `restoreAllMocks` drops the seeded `Math.random`; re-seed both before each
+  // test. Damage-number canvas textures are cleared in `afterEach` so a fresh
+  // `Math.random` stream cannot collide with keys left from the prior case.
   beforeEach(() => {
     seedMathRandom(RUN_SEED);
-    seedGameplay(RUN_SEED);
+    rng.seedGameplay(RUN_SEED);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     setTalentAbilities(emptyAbilities());
+    defense.damageNumbersResetForTests();
+    h().step(1);
   });
 
   afterAll(async () => {
