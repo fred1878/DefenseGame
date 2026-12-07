@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gearFixture } from "../test/gearFixture";
+import { useTuning } from "../test/tuningFixture";
 import { compareGear, goldAfterRow } from "./gearCompare";
 import { equipItem } from "./inventory";
 import type {
@@ -10,6 +11,13 @@ import type {
 } from "./gearTypes";
 
 const catalog = gearFixture();
+
+// Pin the player knobs the crit and melee arc rows read, not shipped values.
+useTuning("player", {
+  critChancePct: 10,
+  critDamagePct: 50,
+  meleeArcDeg: 120,
+});
 
 const item = (
   uid: number,
@@ -143,6 +151,83 @@ describe("compareGear", () => {
     const rows = compareGear(catalog, g, equipItem(catalog, g, 1));
     expect(rows.find((r) => r.label === "On-hit effects")?.to).toBe("1");
     expect(rows.find((r) => r.label === "Lifesteal")?.to).toMatch(/%$/);
+  });
+
+  it("shows crit chance and crit damage rows (a crit unique's own stats)", () => {
+    const crit: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        hawk_visor: {
+          ...catalog.uniques.prism_cap!,
+          modifiers: [
+            { stat: "critChancePct", value: 6 },
+            { stat: "critDamagePct", value: 22 },
+          ],
+        },
+      },
+    };
+    const visor = item(1, "cap", { rarity: "epic", uniqueId: "hawk_visor" });
+    const g = gear([visor]);
+    const rows = compareGear(crit, g, equipItem(crit, g, 1));
+    const byLabel = Object.fromEntries(rows.map((r) => [r.label, r]));
+    // Base tuning (10% crit chance, 50% crit damage) plus the unique's rolls.
+    expect(byLabel["Crit chance"]).toMatchObject({
+      from: "10%",
+      to: "16%",
+      delta: "▲6%",
+      better: true,
+    });
+    expect(byLabel["Crit damage"]).toMatchObject({
+      from: "50%",
+      to: "72%",
+      delta: "▲22%",
+      better: true,
+    });
+  });
+
+  it("shows melee arc and flat spell cooldown rows", () => {
+    const wide: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        wide_blade: {
+          ...catalog.uniques.spark_band!,
+          baseId: "blade",
+          modifiers: [{ stat: "meleeArcPct", value: 100 }],
+        },
+        quick_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [{ stat: "cooldownPct", value: 9 }],
+        },
+      },
+    };
+    const g = gear([
+      item(1, "blade", { rarity: "magic", uniqueId: "wide_blade" }),
+      item(2, "band", { rarity: "magic", uniqueId: "quick_band" }),
+    ]);
+    // The fixture blade swings a 90° arc; the unique doubles it to 180°.
+    expect(
+      compareGear(wide, g, equipItem(wide, g, 1)).find(
+        (r) => r.label === "Melee arc",
+      ),
+    ).toMatchObject({
+      from: "120°",
+      to: "180°",
+      delta: "▲60°",
+      better: true,
+    });
+    // A positive cooldown roll is a shorter cooldown: −9% that helps.
+    expect(
+      compareGear(wide, g, equipItem(wide, g, 2)).find(
+        (r) => r.label === "Spell cooldowns",
+      ),
+    ).toMatchObject({
+      from: "0%",
+      to: "−9%",
+      delta: "▼9%",
+      better: true,
+    });
   });
 
   it("shows projectile speed when equipping a ranged weapon", () => {

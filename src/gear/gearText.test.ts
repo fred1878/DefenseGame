@@ -30,6 +30,7 @@ import type {
   AffixDamageSplit,
   AffixRampState,
   AffixRiderState,
+  GearCatalog,
   GearMechanic,
   ItemInstance,
   RiderCondition,
@@ -58,6 +59,7 @@ const inst = (
 useTuning("player", {
   critChancePct: 10,
   critDamagePct: 50,
+  meleeArcDeg: 120,
   rangedWindupMs: 100,
   rangedActiveMs: 50,
   rangedRecoveryMs: 380,
@@ -523,6 +525,40 @@ describe("gear diffs", () => {
       /^\+/,
     );
     expect(removeAll.find((d) => d.label === "Swing time")?.better).toBe(false);
+  });
+
+  it("lists melee arc and flat spell cooldown rows", () => {
+    const wide: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        wide_blade: {
+          ...catalog.uniques.spark_band!,
+          baseId: "blade",
+          modifiers: [{ stat: "meleeArcPct", value: 100 }],
+        },
+        quick_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [{ stat: "cooldownPct", value: 9 }],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [
+        inst(1, "blade", { rarity: "magic", uniqueId: "wide_blade" }),
+        inst(2, "band", { rarity: "magic", uniqueId: "quick_band" }),
+      ],
+      equipped: {},
+      nextUid: 3,
+    };
+    const weapon = equipDiff(wide, gear, 1);
+    expect(
+      Object.fromEntries(weapon.map((d) => [d.label, d]))["Melee arc"],
+    ).toMatchObject({ text: "+60° Melee arc", better: true });
+    const ring = equipDiff(wide, gear, 2);
+    expect(
+      Object.fromEntries(ring.map((d) => [d.label, d]))["Spell cooldowns"],
+    ).toMatchObject({ text: "−9% Spell cooldowns", better: true });
   });
 
   it("formats ranged shot time in whole tenths", () => {

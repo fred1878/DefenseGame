@@ -74,6 +74,12 @@ const MEASURES: Measure[] = [
   },
   { label: "Ranged hit", value: ({ t }) => t.rangedDamage },
   { label: "Melee reach", value: ({ t }) => t.meleeStrikeRangeWu },
+  {
+    label: "Melee arc",
+    value: ({ t }) => t.meleeArcDeg,
+    digits: 2,
+    suffix: "°",
+  },
   { label: "Ranged range", value: ({ t }) => t.rangedMaxRangeWu },
   { label: "Projectile speed", value: ({ t }) => t.projectileSpeedWu },
   {
@@ -89,6 +95,18 @@ const MEASURES: Measure[] = [
     suffix: "%",
   },
   {
+    label: "Crit chance",
+    value: ({ t }) => t.critChancePct,
+    digits: 2,
+    suffix: "%",
+  },
+  {
+    label: "Crit damage",
+    value: ({ t }) => t.critDamagePct,
+    digits: 2,
+    suffix: "%",
+  },
+  {
     label: "Move speed",
     value: ({ s }) => s.flat.moveSpeedPct,
     digits: 2,
@@ -99,6 +117,14 @@ const MEASURES: Measure[] = [
     value: ({ s }) => s.flat.spellPowerPct,
     digits: 2,
     suffix: "%",
+  },
+  // Flat cooldown gear shortens cooldowns, so it reads negated and a drop helps.
+  {
+    label: "Spell cooldowns",
+    value: ({ s }) => -s.flat.cooldownPct,
+    digits: 2,
+    suffix: "%",
+    lowerIsBetter: true,
   },
   {
     label: "Lifesteal",
