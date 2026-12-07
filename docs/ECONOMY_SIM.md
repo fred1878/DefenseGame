@@ -56,7 +56,7 @@ set `nights: 5,6,7,8,9,10,11,12` with
 the same roster and tiers. `report` writes `summary.md` (the `Fights:` line,
 then per-night, per-strategy and per-cell tables), which the commit step
 copies to `commit_results_to` and lands via `scripts/land-sim-result.sh`: on
-the branch tip, or on a `sim/results-<run id>` branch and its pull request
+the branch tip, or on the shared `sim/results` branch and its pull request
 when `main` rejects the push.
 
 `model` changes only what the fights are scored against; `task: refit`
@@ -114,13 +114,15 @@ Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
 commit at a feature pull request's head carries no checks, so that result
 lands on the shared `sim/results` branch instead. `main` requires a pull
-request, so its result takes the same branch. That branch is rebuilt on the tip
-of `main` and its pull request targets `main`, not the branch the run played
-on, so merging (then deleting) that branch leaves the result pull request open.
-The step opens the pull request that lands that branch or rewrites the one
-already open: a later run replaces the branch with its own result and updates
-the same pull request, so consecutive runs leave one result pull request rather
-than one branch each.
+request, so its result takes the same branch. That branch keeps one commit per
+landing (merging `main` in when either moved) and its pull request targets
+`main`, not the branch the run played on, so merging (then deleting) that
+branch leaves the result pull request open. The step adds this run's result
+instead of replacing the branch, so a later run never erases an earlier run's
+files: a file measured again is updated by the newest run that recorded it, and
+the step rewrites the same pull request's title and description to name that
+newest landing. Consecutive runs therefore leave one result pull request with
+every landing in its history, rather than one branch each.
 
 Output goes to `sim-output/` (gitignored):
 
@@ -1255,6 +1257,31 @@ does nothing". Sweep a defence-side knob (`rangedThreat`, `threatScale`,
 `defenceWeight` > 0, and read the prediction spread: `sweep` now names the model
 it pinned and prints a **Flat curve** note when no value moves the prediction by a
 full win point.
+
+Both sweeps were re-run that way — a `sim.yml` dispatch's `model` input now
+reaches `sweep` as `--model` — on the committed refit
+(`sim-baselines/power-model-refit.json`: `defenceWeight` 0.3, `rangedThreat` 2,
+`offenceWeight` 0), over the same nights 15-20 sample (train on nights >= 18,
+held out on 15-17; 90 fights each). The curves move:
+
+- `rangedThreat`
+  ([sim-baselines/sweeps/rangedThreat-defence0.3-15-20.md](./sim-baselines/sweeps/rangedThreat-defence0.3-15-20.md))
+  takes the predicted win chance from 29% at 0 down to 24% at 3 (train; 37% to
+  32% held out), log loss 1.333 to 1.451, so 0 is the best value tried.
+- `threatScale`
+  ([sim-baselines/sweeps/threatScale-defence0.3-15-20.md](./sim-baselines/sweeps/threatScale-defence0.3-15-20.md))
+  takes it from 39% at 0.6 down to 18% at 1.4 (47% to 25% held out), log loss
+  1.017 to 1.709, so 0.6 is the best value tried.
+
+So on a `defenceWeight` above 0 the knobs are identified: 5 and 21 prediction
+points end to end, not the 0.7 a `defenceWeight` of 0 allowed. Two caveats read
+with them. The refit has `offenceWeight` 0, which erases offence the way 0
+erases defence, so it scores this sample (which really wins 91% of nights 18-20)
+at 25-39% and therefore wants the least threat it can get: both optima are the
+bottom of the range swept (0 and 0.6), a boundary read rather than a settled
+value. A model with offence live, or a `threatScale` sweep below 0.6, would say
+where the interior optimum is. The older `-15-20` sweeps on the shipped model
+stay as the record of what that model could not see.
 
 `sim:fights report` (and so the refit Markdown) now prints a **residual**
 column next to predicted and real, per night, per strategy and per cell, plus
