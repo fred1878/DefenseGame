@@ -211,16 +211,32 @@ export function enemySpriteDisplaySize(textureKey: string): number {
   return enemySpriteSheetFor(textureKey)?.displaySize ?? SPRITE_DISPLAY.enemy;
 }
 
-/** Play the clip for a facing; a pack without attack art keeps walking. */
+/**
+ * Play the clip for a facing; a pack without attack art keeps walking. The
+ * attack clip is a one-shot (registered with `repeat: 0`), so a finished attack
+ * holds its last frame for the rest of the swing instead of restarting; looping
+ * clips are left to `ignoreIfPlaying`.
+ */
 export function playEnemyAnim(
   sprite: Phaser.GameObjects.Sprite,
   sheet: EnemySpriteSheet,
   clip: EnemyAnimClip,
   card: PlayerCardinal,
 ): void {
-  const key = enemyAnimKey(sheet, sheet.clips[clip] ? clip : "walk", card);
+  const playedClip = sheet.clips[clip] ? clip : "walk";
+  const key = enemyAnimKey(sheet, playedClip, card);
   // A pooled or destroyed sprite has no scene; nothing to play on.
   if (!sprite.scene?.anims.exists(key)) return;
+  // Completion stops playback but keeps `currentAnim`, so a finished one-shot
+  // reads as the current animation while not playing.
+  const anims = sprite.anims;
+  if (
+    playedClip === "attack" &&
+    !anims.isPlaying &&
+    anims.currentAnim?.key === key
+  ) {
+    return;
+  }
   sprite.play(key, true);
 }
 

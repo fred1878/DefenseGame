@@ -24,12 +24,16 @@ export const chargerBehavior: EnemyBehavior = (ctx) => {
 
   if (tune && extra.chargeActiveMs > 0) {
     extra.chargeActiveMs = Math.max(0, extra.chargeActiveMs - deltaMs);
-    const dashMul = tune.dashSpeedMul;
+    // A dash is forced movement, never scaled by the attack-phase movement.
+    // A swing left unfinished when the charge began stays frozen (combat does
+    // not advance while charging) at the charger's 0 melee movement, so the
+    // phase scale would hold the whole dash in place.
     applyDirectVelocity(
       enemy,
       extra.chargeDashDirX,
       extra.chargeDashDirY,
-      dashMul,
+      tune.dashSpeedMul,
+      { phaseScale: 1 },
     );
     return {
       targetX: extra.chargeAimX,
@@ -59,6 +63,13 @@ export const chargerBehavior: EnemyBehavior = (ctx) => {
       extra.chargeAimY += dy * overshootPx;
       extra.chargeActiveMs = tune.dashDurationMs;
       extra.chargeCooldownMs = tune.dashCooldownMs;
+      // Kickoff dust: the dash's first frame, not the planted windup.
+      spawnChargerChargeStartSmokeFx(
+        enemy.sprite.scene,
+        ex,
+        ey,
+        extra.chargeDashDirX < 0,
+      );
     }
     return {
       targetX: playerX,
@@ -111,10 +122,6 @@ export const chargerBehavior: EnemyBehavior = (ctx) => {
     extra.chargeAimX = playerX;
     extra.chargeAimY = playerY;
     setEnemyChaseVelocity(enemy, 0, 0);
-    const chargeScene = enemy.sprite.scene;
-    if (chargeScene) {
-      spawnChargerChargeStartSmokeFx(chargeScene, ex, ey, playerX < ex);
-    }
     return {
       targetX: playerX,
       targetY: playerY,
