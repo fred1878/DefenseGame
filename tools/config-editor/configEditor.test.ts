@@ -526,10 +526,20 @@ describe("Config Studio shop levels", () => {
 /** Snapshot shape the node panel reads: a node's own keys and its tree's list. */
 type SnapshotNode = {
   id: string;
+  group?: string;
+  attunement?: number;
   description?: string;
   requires?: { node: string }[];
+  perRank?: { modifiers?: unknown[]; abilities?: unknown[]; procs?: unknown[] };
 };
-type SnapshotData = { talents: { trees: { nodes: SnapshotNode[] }[] } };
+type SnapshotTree = {
+  id: string;
+  nodes: SnapshotNode[];
+  attunement: { modifiers?: unknown[]; procs?: unknown[] }[];
+};
+type SnapshotData = {
+  talents: { config: { rowGates: number[] }; trees: SnapshotTree[] };
+};
 const snapshotTalents = () =>
   (window as unknown as { CONFIG_MOCK: { data: SnapshotData } }).CONFIG_MOCK.data
     .talents;
@@ -758,6 +768,169 @@ describe("Config Studio talent prerequisites", () => {
     q<HTMLButtonElement>("#page .talent-inspector [data-act='require-del']").click();
     expect(dirtyFlag()).toBe("1 unsaved");
     q<HTMLButtonElement>("[data-act='revert']").click();
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+});
+
+/**
+ * The talent panel edits structure as well as values now: per-rank effect rows,
+ * a tree's attunement rows, the optional node keys and the station gates. Each
+ * of those is an add/remove pair, so the unsaved count has to settle when the
+ * row is dropped again.
+ */
+describe("Config Studio talent structure", () => {
+  /** Open one node of the first tree the way a person does: tree tab, then node. */
+  function openNode(id: string): void {
+    q("[data-page='talents']").click();
+    q("[data-act='tree']").click();
+    q(`[data-act='node'][data-id="${id}"]`).click();
+  }
+
+  /** The live talents document as the JSON drawer shows it. */
+  function talentDoc(): { trees: SnapshotTree[] } {
+    return readDoc() as { trees: SnapshotTree[] };
+  }
+
+  function firstTree(): SnapshotTree {
+    const tree = snapshotTalents().trees[0];
+    if (!tree) throw new Error("the snapshot has no talent tree");
+    return tree;
+  }
+
+  function nodeAt(tree: SnapshotTree, index: number): SnapshotNode {
+    const node = tree.nodes[index];
+    if (!node) throw new Error(`the first tree has no node at ${index}`);
+    return node;
+  }
+
+  it("adds a per-rank modifier to a node and settles when it is removed", () => {
+    const tree = firstTree();
+    const node = nodeAt(tree, 0);
+    const listPath = "trees.0.nodes.0.perRank.modifiers";
+    openNode(node.id);
+    const before = (at(talentDoc(), listPath) as unknown[]).length;
+
+    q("#page .talent-inspector [data-act='node-effect-add'][data-kind='modifiers']").click();
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    const rows = at(talentDoc(), listPath) as { stat?: string }[];
+    expect(rows).toHaveLength(before + 1);
+    // The new row is a whole modifier: it clones the shape the file already uses.
+    expect(rows[rows.length - 1]?.stat).toBeTruthy();
+
+    const removes = [
+      ...document.querySelectorAll(
+        "#page .talent-inspector [data-act='node-effect-del'][data-kind='modifiers']",
+      ),
+    ];
+    removes[removes.length - 1]?.click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(at(talentDoc(), listPath) as unknown[]).toHaveLength(before);
+  });
+
+  it("adds a per-rank ability with a kind and settles when it is removed", () => {
+    const tree = firstTree();
+    const index = tree.nodes.findIndex(
+      (entry) => (entry.perRank?.abilities ?? []).length > 0,
+    );
+    const node = nodeAt(tree, index);
+    const listPath = `trees.0.nodes.${index}.perRank.abilities`;
+    openNode(node.id);
+    const before = (at(talentDoc(), listPath) as unknown[]).length;
+
+    q("#page .talent-inspector [data-act='node-effect-add'][data-kind='abilities']").click();
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    const rows = at(talentDoc(), listPath) as { kind?: string }[];
+    expect(rows).toHaveLength(before + 1);
+    expect(rows[rows.length - 1]?.kind).toBeTruthy();
+
+    const removes = [
+      ...document.querySelectorAll(
+        "#page .talent-inspector [data-act='node-effect-del'][data-kind='abilities']",
+      ),
+    ];
+    removes[removes.length - 1]?.click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  it("adds a modifier row inside an attunement tier and settles", () => {
+    q("[data-page='talents']").click();
+    q("[data-act='tree']").click();
+    const listPath = "trees.0.attunement.0.modifiers";
+    const before = (at(talentDoc(), listPath) as unknown[]).length;
+
+    q("#page [data-act='tier-effect-add'][data-kind='modifiers'][data-tier='0']").click();
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    const rows = at(talentDoc(), listPath) as { stat?: string }[];
+    expect(rows).toHaveLength(before + 1);
+    expect(rows[rows.length - 1]?.stat).toBeTruthy();
+
+    const removes = [
+      ...document.querySelectorAll(
+        "#page [data-act='tier-effect-del'][data-kind='modifiers'][data-tier='0']",
+      ),
+    ];
+    removes[removes.length - 1]?.click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  it("adds and removes the optional pick-one group key", () => {
+    const tree = firstTree();
+    const index = tree.nodes.findIndex((entry) => !("group" in entry));
+    const node = nodeAt(tree, index);
+    const configPath = `trees.0.nodes.${index}.group`;
+    openNode(node.id);
+
+    q("#page .talent-inspector [data-act='node-key-add'][data-key='group']").click();
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(at(talentDoc(), configPath)).toContain(tree.id);
+    expect(
+      q(`#page .talent-inspector input[data-path="${configPath}"]`),
+    ).not.toBeNull();
+
+    q("#page .talent-inspector [data-act='node-key-del'][data-key='group']").click();
+
+    // Added and removed again is no change at all.
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(at(talentDoc(), configPath)).toBeUndefined();
+  });
+
+  it("adds and removes the optional attunement tier on a node", () => {
+    const tree = firstTree();
+    const index = tree.nodes.findIndex((entry) => entry.attunement === undefined);
+    const node = nodeAt(tree, index);
+    const configPath = `trees.0.nodes.${index}.attunement`;
+    openNode(node.id);
+
+    q("#page .talent-inspector [data-act='node-key-add'][data-key='attunement']").click();
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(at(talentDoc(), configPath)).toBe(1);
+
+    q("#page .talent-inspector [data-act='node-key-del'][data-key='attunement']").click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(at(talentDoc(), configPath)).toBeUndefined();
+  });
+
+  it("writes a station gate from the config card and settles back", () => {
+    q("[data-page='talents']").click();
+    const configPath = "config.rowGates.0";
+    const before = valueOf(configPath);
+
+    typeInto(configPath, String(Number(before) + 1));
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(at(talentDoc(), configPath)).toBe(Number(before) + 1);
+
+    typeInto(configPath, before);
+
     expect(dirtyFlag()).toBe("all changes saved");
   });
 });

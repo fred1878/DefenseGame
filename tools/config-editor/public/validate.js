@@ -263,7 +263,213 @@ window.CONFIG_VALIDATE = (() => {
     }
   }
 
-  const BY_FILE = { "enemies.json": validateEnemies, "structures.json": validateStructures, "buildings.json": validateBuildings };
+  /** Attunement tiers per tree: `ATTUNEMENT_TIERS` in `src/talents/talentTypes.ts`. */
+  const ATTUNEMENT_TIERS = 3;
+
+  const TALENTS_CONFIG_KEYS = [
+    "pointsPerNightWon",
+    "pointsPerNightLost",
+    "startingPoints",
+    "rowGates",
+    "treeCap",
+    "capstoneAttunement",
+    "pactGates",
+    "freeResetAfterLoss",
+  ];
+  const TALENTS_TREE_KEYS = ["id", "name", "icon", "nodes", "attunement"];
+  const TALENTS_NODE_KEYS = ["id", "name", "icon", "station", "maxRank", "description"];
+
+  /** A ladder boot reads as non-empty, non-negative and strictly ascending (`ladder`). */
+  function checkLadder(values, path, out) {
+    if (!Array.isArray(values)) return;
+    if (values.length === 0) {
+      out.push({ path, message: "needs at least one rung" });
+      return;
+    }
+    values.forEach((v, i) => {
+      if (Number.isFinite(v) && v < 0) out.push({ path: `${path}.${i}`, message: "must be 0 or more" });
+      if (i > 0 && Number.isFinite(v) && Number.isFinite(values[i - 1]) && v <= values[i - 1]) {
+        out.push({ path: `${path}.${i}`, message: "must be above the rung before it" });
+      }
+    });
+  }
+
+  /**
+   * Mirrors `normalizeTalents` (`src/core/data/normalizeTalents.ts`): one
+   * attunement row per tree, unique node ids across every tree, chains that
+   * point down the same tree (never later, never looping), pick-one groups
+   * inside one station, and the pact pairing rules. A talent link is exactly
+   * the kind of reference a delete or a hand edit breaks at boot.
+   */
+  function validateTalents(doc, _ctx, out) {
+    const add = (path, message) => out.push({ path, message });
+    if (!doc || typeof doc !== "object") return;
+    for (const key of ["config", "trees", "pacts"]) {
+      if (!(key in doc)) add(key, "is required by boot");
+    }
+    const config = doc.config && typeof doc.config === "object" ? doc.config : null;
+    const gates = Array.isArray(config?.rowGates) ? config.rowGates : [];
+    const pactGates = Array.isArray(config?.pactGates) ? config.pactGates : [];
+    if (config) {
+      for (const key of TALENTS_CONFIG_KEYS) {
+        if (!(key in config)) add(`config.${key}`, "is required by boot");
+      }
+      checkLadder(config.rowGates, "config.rowGates", out);
+      checkLadder(config.pactGates, "config.pactGates", out);
+      if (config.treeCap !== undefined && !(whole(config.treeCap) && config.treeCap > 0)) {
+        add("config.treeCap", "must be a whole number, 1 or more");
+      }
+      const topGate = gates.length && Number.isFinite(gates[gates.length - 1]) ? gates[gates.length - 1] : null;
+      if (topGate !== null && Number.isFinite(config.treeCap) && config.treeCap < topGate) {
+        add("config.treeCap", `is below the last station gate (${topGate})`);
+      }
+    }
+
+    const trees = Array.isArray(doc.trees) ? doc.trees : [];
+    /** Node id -> where it sits, so a chain can be resolved across the file. */
+    const ids = new Map();
+    trees.forEach((tree, ti) => {
+      if (!tree || typeof tree !== "object") return;
+      const tpath = `trees.${ti}`;
+      for (const key of TALENTS_TREE_KEYS) {
+        if (!(key in tree)) add(`${tpath}.${key}`, "is required by boot");
+      }
+      const tiers = Array.isArray(tree.attunement) ? tree.attunement : null;
+      if (tiers && tiers.length !== ATTUNEMENT_TIERS) {
+        add(`${tpath}.attunement`, `lists ${tiers.length} tiers, boot expects ${ATTUNEMENT_TIERS}`);
+      }
+      const groups = new Map();
+      (Array.isArray(tree.nodes) ? tree.nodes : []).forEach((node, ni) => {
+        if (!node || typeof node !== "object") return;
+        const npath = `${tpath}.nodes.${ni}`;
+        for (const key of TALENTS_NODE_KEYS) {
+          if (!(key in node)) add(`${npath}.${key}`, "is required by boot");
+        }
+        if (node.station !== undefined) {
+          if (!(whole(node.station) && node.station > 0)) {
+            add(`${npath}.station`, "must be a whole number, 1 or more");
+          } else if (gates.length && node.station > gates.length) {
+            add(`${npath}.station`, `is past the last station (config.rowGates lists ${gates.length})`);
+          }
+        }
+        if (node.maxRank !== undefined && !(whole(node.maxRank) && node.maxRank > 0)) {
+          add(`${npath}.maxRank`, "must be a whole number, 1 or more");
+        }
+        if (node.attunement !== undefined && !whole(node.attunement)) {
+          add(`${npath}.attunement`, "must be a whole number");
+        }
+        // A pick-one group is one row of the tree, so it cannot span two stations.
+        if (typeof node.group === "string" && node.group) {
+          const station = whole(node.station) ? node.station : undefined;
+          const seen = groups.get(node.group);
+          if (seen !== undefined && seen !== station) {
+            add(`${npath}.group`, `pick-one group "${node.group}" also sits at station ${seen}`);
+          } else {
+            groups.set(node.group, station);
+          }
+        }
+        if (typeof node.id === "string" && node.id) {
+          const first = ids.get(node.id);
+          if (first) add(`${npath}.id`, `duplicate talent id "${node.id}" (also used at ${first.path})`);
+          else ids.set(node.id, { treeId: tree.id, station: node.station, path: npath });
+        }
+      });
+    });
+
+    trees.forEach((tree, ti) => {
+      if (!tree || typeof tree !== "object") return;
+      (Array.isArray(tree.nodes) ? tree.nodes : []).forEach((node, ni) => {
+        if (!node || typeof node !== "object") return;
+        (Array.isArray(node.requires) ? node.requires : []).forEach((req, ri) => {
+          if (!req || typeof req !== "object") return;
+          const rpath = `trees.${ti}.nodes.${ni}.requires.${ri}`;
+          if (req.minRank !== undefined && !(whole(req.minRank) && req.minRank > 0)) {
+            add(`${rpath}.minRank`, "must be a whole number, 1 or more");
+          }
+          if (typeof req.node !== "string" || !req.node) return;
+          const parent = ids.get(req.node);
+          if (!parent) {
+            add(`${rpath}.node`, `is not a node in talents.json ("${req.node}")`);
+            return;
+          }
+          if (parent.treeId !== tree.id) {
+            add(`${rpath}.node`, `"${req.node}" is in tree ${parent.treeId}, not ${tree.id}`);
+            return;
+          }
+          if (whole(parent.station) && whole(node.station) && parent.station > node.station) {
+            add(`${rpath}.node`, `"${req.node}" sits at a later station (${parent.station} > ${node.station})`);
+          }
+        });
+      });
+    });
+
+    // Same-station chains can loop; every tree's graph must stay acyclic.
+    trees.forEach((tree, ti) => {
+      if (!tree || !Array.isArray(tree.nodes)) return;
+      const entries = tree.nodes
+        .map((node, ni) => ({ node, path: `trees.${ti}.nodes.${ni}` }))
+        .filter((entry) => entry.node && typeof entry.node.id === "string");
+      const byId = new Map(entries.map((entry) => [entry.node.id, entry]));
+      const state = new Map();
+      let reported = false;
+      const visit = (id) => {
+        if (reported) return;
+        const seen = state.get(id);
+        if (seen === "done") return;
+        if (seen === "visiting") {
+          const entry = byId.get(id);
+          if (entry) {
+            add(`${entry.path}.requires`, "has a dependency cycle");
+            reported = true;
+          }
+          return;
+        }
+        state.set(id, "visiting");
+        const entry = byId.get(id);
+        (Array.isArray(entry?.node.requires) ? entry.node.requires : []).forEach((req) => {
+          if (req && typeof req.node === "string" && byId.has(req.node)) visit(req.node);
+        });
+        state.set(id, "done");
+      };
+      entries.forEach((entry) => visit(entry.node.id));
+    });
+
+    const treeIds = new Set(trees.map((t) => t?.id).filter((id) => typeof id === "string"));
+    const pactIds = new Set();
+    const pairs = new Set();
+    (Array.isArray(doc.pacts) ? doc.pacts : []).forEach((pact, pi) => {
+      if (!pact || typeof pact !== "object") return;
+      if (typeof pact.id === "string" && pact.id) {
+        if (pactIds.has(pact.id)) add(`pacts.${pi}.id`, `duplicate pact id "${pact.id}"`);
+        else pactIds.add(pact.id);
+      }
+      const list = Array.isArray(pact.trees) ? pact.trees : null;
+      if (list) {
+        if (list.length !== 2) {
+          add(`pacts.${pi}.trees`, `needs exactly 2 trees (lists ${list.length})`);
+        } else {
+          if (list[0] === list[1]) add(`pacts.${pi}.trees`, "pairs a tree with itself");
+          // Unknown trees are named by validateAll; only a known pair can repeat.
+          if (list.every((id) => treeIds.has(id))) {
+            const key = [...list].sort().join("+");
+            if (pairs.has(key)) add(`pacts.${pi}.trees`, `duplicate pact for ${key}`);
+            else pairs.add(key);
+          }
+        }
+      }
+      const ranks = Array.isArray(pact.ranks) ? pact.ranks : null;
+      if (ranks && pactGates.length && ranks.length !== pactGates.length) {
+        add(`pacts.${pi}.ranks`, `lists ${ranks.length} ranks, config.pactGates lists ${pactGates.length}`);
+      }
+    });
+  }
+
+  const BY_FILE = {
+    "enemies.json": validateEnemies,
+    "structures.json": validateStructures,
+    "buildings.json": validateBuildings,
+    "talents.json": validateTalents,
+  };
 
   /** Issues in one document: [{ path, message }]. `path` matches the editor's data-path. */
   function validate(file, doc, ctx = {}) {

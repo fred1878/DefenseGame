@@ -23,7 +23,7 @@ damage above 0, challenge rating 0 or more, a known behaviour and damage type, a
 `combat.melee.meleeChaseStandoffWu` for melee chasers — and the structures rules boot enforces
 (three or more tiers per type, one Yard cap/tier row per level, whole-number costs and caps,
 `tierByYardLevel` inside the longest ladder, breach percentages in `(0, 1]` and
-`defaultDetourCells <= maxDetourCells`). It also checks references *between* files: a wave group's
+`defaultDetourCells <= maxDetourCells`), and the talent rules boot enforces (`rowGates` and `pactGates` non-empty and strictly ascending, `treeCap` at least the top gate, three attunement tiers per tree, node ids unique across every tree, a prerequisite from the same tree at the same or an earlier station and never a loop, a pick-one group on one station, one pact rank per gate, and the required keys on a tree, node and pact). It also checks references *between* files: a wave group's
 `enemyId`, a unique's `baseId`, a shop's consumables, a town slot's `buildingId`, a town building's
 `opensShop` (a `shops.json` id) and `upgradeId` (a `buildings.json` id), the default map and a
 pact's trees must all exist, and a shop's `levels` needs one row per `buildings.<id>.costByLevel`
@@ -53,13 +53,19 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 - **+ Map** (Defense maps) adds `map` with the first map's tile grid and no obstacles, so a new map
   starts blank; the default map is unchanged.
 - **+ Node** (Talents) clones the selected tree's first node as `new_node`, drops the clone's
-  `requires`/`group` links so it stands alone, and selects it in the inspector. The inspector is
+  `requires`/`group` links so it stands alone,   and selects it in the inspector. The inspector is
   the node's editor: name, icon, station, max rank, description, the optional pick-one `group`
-  and `attunement` tier, every `requires` entry, and every per-rank modifier, ability and proc —
+  and `attunement` tier, every `requires` entry, and the per-rank modifier, ability and proc rows —
   each one an input that writes the node's JSON path, so it saves with the rest of the file.
   **+ Add prerequisite** appends a link (the nearest earlier station by default) and each row's
-  **Remove** drops it; the tree's attunement tiers are edited in their own card under the tree
-  settings, one modifier or proc row per tier.
+  **Remove** drops it; a parent outside the tree is flagged in place, because boot rejects it.
+  **+ Modifier / + Ability / + Proc** add a per-rank row by cloning the first row of that kind the
+  document carries, each with its own **Remove**. **+ Pick-one group** and **+ Attunement tier**
+  create those optional keys and **Remove** drops them again; a node missing its description can
+  add one (boot requires it). The tree's three attunement tiers are edited in their own card under
+  the tree settings, with modifier and proc rows added and removed the same way — the count stays at
+  three because `ATTUNEMENT_TIERS` fixes it. **Station gates** (`config.rowGates`) are inputs in
+  the tree-settings card, labelled I–V.
 - A map obstacle row's **Remove** deletes that obstacle.
 - **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
   scalar to that card after a name/type/value check, so a new tuning key can be authored here and
@@ -200,4 +206,6 @@ cannot drift from the configs it stands in for. Run it before deploying and comm
 "$FREEBUFF_BUN" tools/config-editor/scripts/make-snapshot.mjs
 ```
 
-The file records `generatedAt` and the file list, and the editor only reads its `data`.
+The file records the file list, and the editor only reads its `data`. `--check` builds the same
+file without writing it and exits non-zero when the checked-in copy differs; the `verify` job runs
+it beside `check:data`, so a config change that forgot the snapshot goes red before the install.
