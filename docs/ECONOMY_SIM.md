@@ -56,7 +56,7 @@ set `nights: 5,6,7,8,9,10,11,12` with
 the same roster and tiers. `report` writes `summary.md` (the `Fights:` line,
 then per-night, per-strategy and per-cell tables), which the commit step
 copies to `commit_results_to` and lands via `scripts/land-sim-result.sh`: on
-the branch tip, or on a `sim/results-<run id>` branch and its pull request
+the branch tip, or on the shared `sim/results` branch and its pull request
 when `main` rejects the push.
 
 `model` changes only what the fights are scored against; `task: refit`
@@ -114,13 +114,15 @@ Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
 commit at a feature pull request's head carries no checks, so that result
 lands on the shared `sim/results` branch instead. `main` requires a pull
-request, so its result takes the same branch. That branch is rebuilt on the tip
-of `main` and its pull request targets `main`, not the branch the run played
-on, so merging (then deleting) that branch leaves the result pull request open.
-The step opens the pull request that lands that branch or rewrites the one
-already open: a later run replaces the branch with its own result and updates
-the same pull request, so consecutive runs leave one result pull request rather
-than one branch each.
+request, so its result takes the same branch. That branch keeps one commit per
+landing (merging `main` in when either moved) and its pull request targets
+`main`, not the branch the run played on, so merging (then deleting) that
+branch leaves the result pull request open. The step adds this run's result
+instead of replacing the branch, so a later run never erases an earlier run's
+files: a file measured again is updated by the newest run that recorded it, and
+the step rewrites the same pull request's title and description to name that
+newest landing. Consecutive runs therefore leave one result pull request with
+every landing in its history, rather than one branch each.
 
 Output goes to `sim-output/` (gitignored):
 

@@ -10,20 +10,22 @@
 # the run: this run's result files are committed on the tip of `main` and go to
 # one shared result branch (`SIM_RESULT_BRANCH`, default `sim/results`), whose
 # pull request against `main` this opens, or rewrites. Consecutive runs reuse
-# both: a landing replaces the result branch with this run's commit (built on
-# `main`'s tip) and rewrites the same pull request, so results do not leave a
-# branch and a pull request behind for every run, and merging (then deleting)
-# the branch a run played on cannot close the result pull request and lose the
+# both: each landing adds a commit on top of the result branch instead of
+# replacing it, so a later run cannot erase an earlier run's files, and the
+# same pull request collects every landing. A file a newer run records again is
+# updated by that run; every other result stays, so merging (then deleting) the
+# branch a run played on cannot close the result pull request and lose the
 # numbers.
 #
 # A code branch is never written to: a bot commit there would sit at a feature
 # pull request's head with no checks run on it, so its result takes the shared
 # branch the way a rejected push does.
 #
-# Nothing is replaced on the branch: when the branch moved away while the run
-# played (merged, then deleted) or its tip already changed one of these files
-# (a newer run, or a hand edit), the commit goes to the result branch and the
-# run summary says so.
+# The branch is never reset: when `main` and the branch have both moved since
+# the branch was built, this run's commit merges the branch (bringing every
+# earlier landing's commits and files along), so nothing landed before is
+# dropped. When the branch moved away while the run played (merged, then
+# deleted), the commit starts a new branch the same way.
 set -euo pipefail
 
 message=$1
@@ -59,22 +61,43 @@ is_code_branch() {
   esac
 }
 
-# Put this run's commit on the shared result branch in place of whatever was
-# there. The lease catches a branch that moved between the read and the push;
-# the loser re-reads it and retries, so the branch ends up holding the run that
-# landed last.
+# Add this run's commit to the shared result branch so every earlier landing
+# stays. A fast-forward push lands it when the branch is behind; a branch that
+# moved since the run started (or `main` that moved since the branch was built)
+# is merged into this run's commit first, which keeps both histories. A plain
+# push, not a force: if the branch moved between the read and the push the
+# loser re-reads it, merges it and retries.
 land_on_result_branch() {
-  local old attempt
+  local attempt
   for attempt in 1 2 3; do
-    old=$(git ls-remote origin "${target}" 2>/dev/null | awk 'NR == 1 { print $1 }')
-    if git push --quiet --force-with-lease="${target}:${old}" origin "HEAD:${target}"; then
-      echo "Landed the result on ${result_branch} (replacing the result of the run before it)."
+    if git fetch --quiet origin "${target}" 2>/dev/null; then
+      if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+        # This run's files are already committed, so dropping other uncommitted
+        # copies is safe. Untracked copies of files the branch carries (an
+        # earlier landing's files left in the worktree) would block the merge,
+        # so remove exactly those, then restore the tracked tree.
+        git ls-tree -r --name-only FETCH_HEAD | while IFS= read -r f; do
+          git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || rm -f -- "$f"
+        done
+        git reset --quiet --hard HEAD
+        # Earlier landings ride along in the merge. `-X ours` keeps this run's
+        # file where the branch recorded the same one: the newest measurement
+        # wins, and no other file is touched.
+        if ! git merge --quiet --no-edit -X ours FETCH_HEAD; then
+          git merge --abort || true
+          echo "::error title=Sim result not landed::${result_branch} could not be merged with this run's result"
+          exit 1
+        fi
+      fi
+    fi
+    if git push --quiet origin "HEAD:${target}"; then
+      echo "Landed the result on ${result_branch} (it keeps every earlier run's commit)."
       return 0
     fi
     echo "::warning title=Sim result branch moved::${result_branch} changed while this run pushed; re-reading it and retrying (attempt ${attempt}/3)"
     sleep 2
   done
-  echo "::error title=Sim result not landed::${result_branch} could not be replaced with this run's result after 3 attempts"
+  echo "::error title=Sim result not landed::${result_branch} could not be updated with this run's result after 3 attempts"
   exit 1
 }
 
@@ -114,7 +137,7 @@ open_pull_request() {
   owner="${GITHUB_REPOSITORY%%/*}"
   files=$(printf '`%s`, ' "$@")
   files=${files%, }
-  body=$(printf 'This pull request carries the shared `%s` branch, rebuilt on the tip of `%s` by every run that lands here. A simulation run whose result cannot be pushed to the branch it played on (a code branch, `%s` itself, or a branch that moved during the run) replaces this branch with its own commit and rewrites this description, so it stays the only open result pull request and merging the branch it played on cannot close it.\n\nRun: https://github.com/%s/actions/runs/%s\nFiles: %s\n' \
+  body=$(printf 'This pull request carries the shared `%s` branch, which keeps one commit per simulation landing. A simulation run whose result cannot be pushed to the branch it played on (a code branch, `%s` itself, or a branch that moved during the run) adds its commit on top of this branch, merging `%s` in when either moved, so a later run never erases an earlier landing; a file measured again is updated by the newest run that recorded it. This title and description name the newest landing.\n\nRun: https://github.com/%s/actions/runs/%s\nFiles: %s\n' \
     "${result_branch}" "${base_branch}" "${base_branch}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID:-}" "$files")
   payload=$(jq -n --arg title "$message" --arg body "$body" --arg base "${base_branch}" '{title: $title, body: $body, base: $base}')
   list=$(mktemp)
