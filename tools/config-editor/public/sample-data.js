@@ -319,7 +319,23 @@ window.CONFIG_MOCK = {
             "cols": 9,
             "rows": 22
           },
-          "obstacles": [],
+          "obstacles": [
+            {
+              "tileX": 1,
+              "tileY": 4,
+              "textureKey": "obstacle_dead_tree"
+            },
+            {
+              "tileX": 8,
+              "tileY": 7,
+              "textureKey": "obstacle_stump"
+            },
+            {
+              "tileX": 0,
+              "tileY": 15,
+              "textureKey": "obstacle_mossy_boulder"
+            }
+          ],
           "art": {
             "layers": [
               {
@@ -429,6 +445,21 @@ window.CONFIG_MOCK = {
               "tileX": 1,
               "tileY": 18,
               "textureKey": "obstacle_boulder_sm"
+            },
+            {
+              "tileX": 1,
+              "tileY": 6,
+              "textureKey": "obstacle_dead_tree"
+            },
+            {
+              "tileX": 11,
+              "tileY": 3,
+              "textureKey": "obstacle_stump"
+            },
+            {
+              "tileX": 11,
+              "tileY": 19,
+              "textureKey": "obstacle_mossy_boulder"
             }
           ],
           "art": {
@@ -516,6 +547,21 @@ window.CONFIG_MOCK = {
               "tileX": 13,
               "tileY": 16,
               "textureKey": "obstacle_rubble_low"
+            },
+            {
+              "tileX": 2,
+              "tileY": 3,
+              "textureKey": "obstacle_dead_tree"
+            },
+            {
+              "tileX": 12,
+              "tileY": 4,
+              "textureKey": "obstacle_stump"
+            },
+            {
+              "tileX": 11,
+              "tileY": 16,
+              "textureKey": "obstacle_mossy_boulder"
             }
           ],
           "art": {

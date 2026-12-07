@@ -1,0 +1,17 @@
+[
+  {
+    "file": "obstacle_dead_tree.png",
+    "source": "dead-tree-selout-64.png",
+    "mode": "material"
+  },
+  {
+    "file": "obstacle_stump.png",
+    "source": "stump-selout-64.png",
+    "mode": "material"
+  },
+  {
+    "file": "obstacle_mossy_boulder.png",
+    "source": "boulder-selout-64.png",
+    "mode": "material"
+  }
+]
