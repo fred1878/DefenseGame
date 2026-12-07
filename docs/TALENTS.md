@@ -36,8 +36,10 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
 - **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
   / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees —
   the same ladder as attunement, so one spend milestone reads everywhere.
-  Ranks escalate rather than stack — the current rank's effect is the one that
-  applies.
+  Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
+  pays its rank 1, rank 2 and rank 3 effects together. The data carries the
+  whole stack at each rank — `pactEffectWith` reads only the current rank's
+  entry — so a new rank repeats the bonuses of the ranks below it.
 - **Reset is free, always** — no gold, no cap, no cooldown. It needs a confirm
   tap. With `freeResetAfterLoss` on, a lost night also refunds every vigil, so
   a build is never punished twice.
@@ -326,12 +328,15 @@ drawn and gated as before.
 
 ### Pacts
 
-| Pact | Pair | R1 (4 each) | R2 (8 each) | R3 (12 each) |
-|------|------|-------------|-------------|--------------|
-| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +10% melee damage to burning enemies, +25% spell damage to enemies in melee reach | +10% melee damage to burning enemies, +25% spell damage in melee reach, melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 30 WU also deal slashing damage worth your physical damage bonus |
+Each cell is what that rank adds; ranks stack, so a rank-3 pact pays all three
+columns.
+
+| Pact | Pair | R1 adds (4 each) | R2 adds (8 each) | R3 adds (12 each) |
+|------|------|------------------|------------------|-------------------|
+| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +25% spell damage to enemies in melee reach | Melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 30 WU also deal slashing damage worth your physical damage bonus |
 | **Bone Guard** | Blade + Bone Choir | +4 armour | +3% spell vamp, +8 max HP | +6 armour, +5% weapon damage |
-| **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | That haste, plus +10% melee damage to rooted, stunned or slowed enemies | That haste and control damage, plus a landing melee swing takes 0.3 s off every cooldown that is running (never below zero), once per swing however many enemies it catches |
-| **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | +4% crit chance with melee weapons; a melee kill adds +15% crit damage for 6 s, to 2 stacks | +4% crit chance with melee weapons, the melee-kill crit damage stacks, and a melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
+| **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | +10% melee damage to rooted, stunned or slowed enemies | A landing melee swing takes 0.3 s off every cooldown that is running (never below zero), once per swing however many enemies it catches |
+| **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | A melee kill adds +15% crit damage for 6 s, to 2 stacks | A melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
 | **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
 | **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
 | **Grave Fire** | Destruction + Bone Choir | +3% spell power | +12% fire damage | +5% spell power, +10% fire damage |
@@ -394,10 +399,10 @@ on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile
 up at the centre; gold once the pact has a rank. Each rim tree carries its own
 attunement as a three-segment arc around its dot, plus `N PTS · ATT n/3`, so the
 pact ladder and the attunement ladder can be read in one place.
-Tapping a gem opens its card: tag, name, rank, the three gate lines, the effect
-at the current rank and, below it, what the next rank pays. A gate line says
-`R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree) until it reads
-`EARNED`.
+Tapping a gem opens its card: tag, name, rank, the three gate lines, every
+bonus of the current rank and, below it, only the lines the next rank adds. A
+gate line says `R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree)
+until it reads `EARNED`.
 
 A won night pays one vigil straight into the purse (the night-end summary shows
 no reminder line), and the town's Talents button badges any unspent vigils.

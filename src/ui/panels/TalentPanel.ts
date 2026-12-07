@@ -1406,7 +1406,9 @@ export class TalentPanel {
         DG.textMuted,
       );
     }
-    effects.slice(0, 3).forEach((line, i) => {
+    // Every line of the rank held, never a cap: a rank-3 pact carries five
+    // bonuses, so a three-line cut hid the ones the last gate paid for.
+    effects.forEach((line, i) => {
       this.layerText(
         this.sheetLayer,
         left,
@@ -1417,30 +1419,34 @@ export class TalentPanel {
       );
     });
     // What the next rank pays, so a gate is a target rather than a threshold.
+    // Ranks stack, so the block lists only the lines the gate adds; repeating
+    // the rank held would read as a second helping of what is already on it.
     const next = rank + 1;
     const nextEffect = pact.ranks[next - 1];
-    if (nextEffect) {
+    const adds = nextEffect
+      ? addedEffectLines(effects, effectLines(nextEffect))
+      : [];
+    if (adds.length > 0) {
+      const nextTop = top + 108 + effects.length * 16 + 6;
       this.layerText(
         this.sheetLayer,
         left,
-        top + 160,
+        nextTop,
         `RANK ${next} PAYS`,
         10,
         DG.gold,
         { fontFamily: PIXEL_FONT },
       );
-      effectLines(nextEffect)
-        .slice(0, 3)
-        .forEach((line, i) => {
-          this.layerText(
-            this.sheetLayer,
-            left,
-            top + 176 + i * 16,
-            line,
-            12,
-            DG.textSecondary,
-          );
-        });
+      adds.forEach((line, i) => {
+        this.layerText(
+          this.sheetLayer,
+          left,
+          nextTop + 16 + i * 16,
+          line,
+          12,
+          DG.textSecondary,
+        );
+      });
     }
   }
 
@@ -1751,6 +1757,28 @@ export class TalentPanel {
   }
 }
 type TalentNode = TalentCatalog["trees"][number]["nodes"][number];
+
+/**
+ * The effect lines `next` carries that `have` does not. Counted, not just
+ * deduped, so a rank that adds a second identical bonus still shows it.
+ */
+function addedEffectLines(
+  have: readonly string[],
+  next: readonly string[],
+): string[] {
+  const left = new Map<string, number>();
+  for (const line of have) left.set(line, (left.get(line) ?? 0) + 1);
+  const added: string[] = [];
+  for (const line of next) {
+    const count = left.get(line) ?? 0;
+    if (count > 0) {
+      left.set(line, count - 1);
+      continue;
+    }
+    added.push(line);
+  }
+  return added;
+}
 
 /** Chip icon tint: selected, part-spent, or untouched. */
 function treeChipTint(selected: boolean, spent: number): number {

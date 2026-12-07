@@ -3110,6 +3110,10 @@
         {
           "modifiers": [
             {
+              "stat": "armour",
+              "value": 4
+            },
+            {
               "stat": "spellVampPct",
               "value": 3
             },
@@ -3121,6 +3125,18 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            },
+            {
+              "stat": "spellVampPct",
+              "value": 3
+            },
+            {
+              "stat": "maxHp",
+              "value": 8
+            },
             {
               "stat": "armour",
               "value": 6
@@ -3258,6 +3274,10 @@
         {
           "modifiers": [
             {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
               "stat": "armour",
               "value": 5
             }
@@ -3265,6 +3285,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
+              "stat": "armour",
+              "value": 5
+            },
             {
               "stat": "maxHp",
               "value": 12
@@ -3297,6 +3325,10 @@
         {
           "modifiers": [
             {
+              "stat": "armour",
+              "value": 3
+            },
+            {
               "stat": "flatDamageReduction",
               "value": 1
             }
@@ -3304,6 +3336,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "armour",
+              "value": 3
+            },
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            },
             {
               "stat": "armour",
               "value": 5
@@ -3336,6 +3376,10 @@
         {
           "modifiers": [
             {
+              "stat": "spellPowerPct",
+              "value": 3
+            },
+            {
               "stat": "elementDamagePct",
               "value": 12,
               "element": "fire"
@@ -3344,6 +3388,15 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "fire"
+            },
             {
               "stat": "spellPowerPct",
               "value": 5
@@ -3375,6 +3428,12 @@
           ]
         },
         {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 4
+            }
+          ],
           "procs": [
             {
               "kind": "slow",
@@ -3388,11 +3447,23 @@
           "modifiers": [
             {
               "stat": "spellPowerPct",
+              "value": 4
+            },
+            {
+              "stat": "spellPowerPct",
               "value": 8
             },
             {
               "stat": "cooldownPct",
               "value": 4
+            }
+          ],
+          "procs": [
+            {
+              "kind": "slow",
+              "chancePct": 20,
+              "slowPct": 25,
+              "ms": 1200
             }
           ]
         }
@@ -3418,6 +3489,10 @@
         {
           "modifiers": [
             {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
               "stat": "critDamagePct",
               "value": 10
             }
@@ -3425,6 +3500,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 10
+            },
             {
               "stat": "critChancePct",
               "value": 5
@@ -3457,6 +3540,10 @@
         {
           "modifiers": [
             {
+              "stat": "maxHp",
+              "value": 8
+            },
+            {
               "stat": "spellPowerPct",
               "value": 3
             },
@@ -3468,6 +3555,18 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 8
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            },
+            {
+              "stat": "armour",
+              "value": 3
+            },
             {
               "stat": "maxHp",
               "value": 10
@@ -3500,6 +3599,10 @@
         {
           "modifiers": [
             {
+              "stat": "armour",
+              "value": 4
+            },
+            {
               "stat": "spellPowerPct",
               "value": 4
             },
@@ -3512,12 +3615,20 @@
         {
           "modifiers": [
             {
+              "stat": "armour",
+              "value": 4
+            },
+            {
               "stat": "spellPowerPct",
-              "value": 5
+              "value": 4
             },
             {
               "stat": "armour",
-              "value": 4
+              "value": 3
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
             }
           ]
         }
@@ -3543,6 +3654,10 @@
         {
           "modifiers": [
             {
+              "stat": "cooldownPct",
+              "value": 4
+            },
+            {
               "stat": "elementDamagePct",
               "value": 12,
               "element": "frost"
@@ -3551,6 +3666,15 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "cooldownPct",
+              "value": 4
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "frost"
+            },
             {
               "stat": "cooldownPct",
               "value": 5
@@ -3583,6 +3707,10 @@
         {
           "modifiers": [
             {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
               "stat": "spellPowerPct",
               "value": 6
             },
@@ -3594,6 +3722,18 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 6
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            },
             {
               "stat": "critChancePct",
               "value": 5
@@ -3627,6 +3767,10 @@
         {
           "modifiers": [
             {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
               "stat": "spellVampPct",
               "value": 4
             }
@@ -3634,6 +3778,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
+              "stat": "spellVampPct",
+              "value": 4
+            },
             {
               "stat": "maxHp",
               "value": 12
@@ -3666,6 +3818,10 @@
         {
           "modifiers": [
             {
+              "stat": "armour",
+              "value": 4
+            },
+            {
               "stat": "flatDamageReduction",
               "value": 1
             },
@@ -3677,6 +3833,18 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            },
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
+            },
             {
               "stat": "armour",
               "value": 6
@@ -3709,6 +3877,10 @@
         {
           "modifiers": [
             {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
               "stat": "cooldownPct",
               "value": 4
             },
@@ -3720,6 +3892,18 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
+              "stat": "cooldownPct",
+              "value": 4
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            },
             {
               "stat": "critChancePct",
               "value": 6
@@ -3752,6 +3936,10 @@
         {
           "modifiers": [
             {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
               "stat": "flatDamageReduction",
               "value": 1
             }
@@ -3759,6 +3947,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            },
             {
               "stat": "maxHp",
               "value": 12
@@ -3789,6 +3985,12 @@
           ]
         },
         {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ],
           "procs": [
             {
               "kind": "slow",
@@ -3802,11 +4004,23 @@
           "modifiers": [
             {
               "stat": "armour",
+              "value": 4
+            },
+            {
+              "stat": "armour",
               "value": 6
             },
             {
               "stat": "flatDamageReduction",
               "value": 1
+            }
+          ],
+          "procs": [
+            {
+              "kind": "slow",
+              "chancePct": 20,
+              "slowPct": 30,
+              "ms": 1500
             }
           ]
         }
@@ -3832,6 +4046,10 @@
         {
           "modifiers": [
             {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
               "stat": "critDamagePct",
               "value": 10
             },
@@ -3843,6 +4061,18 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 10
+            },
+            {
+              "stat": "maxHp",
+              "value": 8
+            },
             {
               "stat": "critChancePct",
               "value": 5
@@ -3875,6 +4105,10 @@
         {
           "modifiers": [
             {
+              "stat": "critChancePct",
+              "value": 3
+            },
+            {
               "stat": "critDamagePct",
               "value": 8
             }
@@ -3882,6 +4116,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 3
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            },
             {
               "stat": "critChancePct",
               "value": 5
@@ -3914,6 +4156,10 @@
         {
           "modifiers": [
             {
+              "stat": "armour",
+              "value": 4
+            },
+            {
               "stat": "maxHp",
               "value": 10
             }
@@ -3921,6 +4167,14 @@
         },
         {
           "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            },
+            {
+              "stat": "maxHp",
+              "value": 10
+            },
             {
               "stat": "armour",
               "value": 6
