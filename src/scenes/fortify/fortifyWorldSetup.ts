@@ -4,6 +4,7 @@ import {
   defenseFieldPx,
   defenseHalfHeight,
   defenseHalfWidth,
+  defenseMapArt,
   defenseObstaclePlacements,
   defenseObstacleSpriteDisplayPosition,
 } from "../../config/defense";
@@ -12,6 +13,7 @@ import { DgKit } from "../../ui/gearPanel/dgPanelKit";
 import { DG_THEME } from "../../ui/theme/dgTheme";
 import { buildGroundDecorLayer } from "../../world/buildGroundDecorLayer";
 import { buildGroundLayer } from "../../world/buildGroundLayer";
+import { buildRoadLayer } from "../../world/buildRoadLayer";
 import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
 import type { FortifyLayout } from "./FortifyUi";
 import { fortifyZoom } from "./fortifyGeometry";
@@ -49,9 +51,23 @@ export function buildFortifyWorld(
 
   const worldLayer = scene.add.layer();
   uiCam.ignore(worldLayer);
-  const ground = buildGroundLayer(scene, halfW, halfH);
+  const art = defenseMapArt();
+  const ground = buildGroundLayer(scene, halfW, halfH, art?.floorTextureKeys);
   const decor = buildGroundDecorLayer(scene, halfW, halfH, save.night);
   worldLayer.add([ground, decor]);
+  if (art?.roadTextureKeys) {
+    worldLayer.add(
+      buildRoadLayer(
+        scene,
+        halfW,
+        halfH,
+        art.roadTextureKeys,
+        art.roadTilesWide ?? 4,
+        art.roadEdgeTextureKeys,
+        art.roadTracksTextureKey,
+      ),
+    );
+  }
   for (const placement of defenseObstaclePlacements()) {
     const pos = defenseObstacleSpriteDisplayPosition(placement, reg);
     const rock = scene.add

@@ -15,6 +15,9 @@ import { waitForDefense, tapTown } from "../../test/scene/sceneFlow";
 import { structureWorldRect } from "../../structures/structureRuntime";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import { palisadeMaxHp } from "../../test/structuresFixture";
+import { applyDefenseMapFixture } from "../../test/defenseMapFixture";
+import { getDataStore } from "../../core/registryKeys";
+import { isTownReachableReady } from "../loading/GameAssetLoader";
 
 /** A palisade row across the field at tile row 12 (rocks leave a few tiles free). */
 function sealedRowSave(base: SaveGame): SaveGame {
@@ -41,6 +44,13 @@ describe("DefenseScene structures (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
     seedMathRandom(3);
     boot = await bootToTown({ save: sealedRowSave });
+    // Wait for the shipped data, then install the rocky fixture layout so the
+    // rock + structure blocker counts below stay meaningful.
+    await boot.h.stepUntil(
+      () => isTownReachableReady(boot.h.game, getDataStore(boot.town.registry)),
+      { maxFrames: 3000 },
+    );
+    applyDefenseMapFixture();
     tapTown(boot.h, boot.town, "start-night");
     defense = await waitForDefense(boot.h);
     e2e = defense.e2e as DefenseSceneE2eHost;

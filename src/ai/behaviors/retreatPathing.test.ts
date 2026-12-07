@@ -14,6 +14,9 @@ import {
   snapRetreatGoalToWalkable,
 } from "./retreatPathing";
 import * as BrainShared from "../brainShared";
+import { useDefenseMap } from "../../test/defenseMapFixture";
+
+useDefenseMap();
 
 describe("retreatPathing", () => {
   const grid = buildNavGrid(

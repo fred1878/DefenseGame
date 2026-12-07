@@ -9,7 +9,8 @@ test.describe("Fortify (Gravewright's Yard)", () => {
   test("build the Yard, place palisades, they stand in the night", async ({
     page,
   }) => {
-    await gotoE2E(page);
+    // Rocks come from the original night-field map; the default is open.
+    await gotoE2E(page, { mapId: "night-field" });
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.setSave({
         night: 3,

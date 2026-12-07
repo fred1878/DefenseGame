@@ -23,7 +23,7 @@ const STICKS: Record<Cardinal, { dx: number; dy: number }> = {
 
 test.describe("@manual obstacle bump metrics capture", () => {
   test("write obstacle-bump-metrics-2026-11-18-v2.json", async ({ page }) => {
-    await gotoE2E(page);
+    await gotoE2E(page, { mapId: "night-field" });
     await startDefense(page);
     const api = e2eApi(page);
     await api.eval<void>("api.setGodMode(false)");

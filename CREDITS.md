@@ -26,6 +26,13 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 
 Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
+## Night map art (defense field floor, road and gate)
+
+Floor, road and wall-gate tiles ship in `public/assets/tilesets/ground/` and `public/assets/structures/`.
+
+- **Dungeon Crawl Stone Soup tiles** ([OpenGameArt](https://opengameart.org/content/dungeon-crawl-32x32-tiles)), **CC0 1.0** (public domain; attribution not required, courtesy link given): the road lane (`night_road_{,b_,c_,d_}64.png`, from `dirt0`, `dirt1` and `dirt2`) and the four-tile closed portcullis gate (`wall_gate_night_{left,middle,right}.png`, from `gate_closed_*`). The gate is arranged left / middle / middle / right across four wall tiles.
+- **Simple Tile Set Grass and Dirt Path 32x32** by GrumpyDiamond ([OpenGameArt](https://opengameart.org/content/simple-tile-set-grass-and-dirt-path-32x32)), **CC0 1.0**: the night-road floor (`night_grass_{,b_,c_,d_}64.png`, four tuft layouts built from the grass tile) and the ragged lane shoulders (`night_road_edge_{,b_,c_}64.png`, from the left path-edge tile, with their dirt filled using the road lane's palette and faded through a dithered grass fringe; the three variants break up the fringe repeat). Both are palette-graded to the night field's darker, cooler palette; the floor scatters the four layouts in deterministic rotations to break up its repeat. The full-lane rut and hoof-print overlay (`night_road_tracks_1408.png`) is generated from the road tiles' own pixels, with several paired tracks that sweep through one long bend and fade in and out.
+
 ## Risen allies (Bone Choir)
 
 One 64×64 frame per direction ships in `public/assets/sprites/allies/`; the source sheets are not redistributed.

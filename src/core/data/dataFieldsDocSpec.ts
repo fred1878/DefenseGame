@@ -23,6 +23,7 @@ import {
   STRUCTURES_TYPE_OPTIONAL_KEYS,
 } from "./normalizeStructures";
 import {
+  DEFENSE_MAP_ART_BOOT_KEYS,
   DEFENSE_MAP_BOOT_KEYS,
   DEFENSE_MAP_FIELD_BOOT_KEYS,
   DEFENSE_MAP_OBSTACLE_BOOT_KEYS,
@@ -182,6 +183,7 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...DEFENSE_MAP_BOOT_KEYS,
     ...DEFENSE_MAP_FIELD_BOOT_KEYS,
     ...DEFENSE_MAP_OBSTACLE_BOOT_KEYS,
+    ...DEFENSE_MAP_ART_BOOT_KEYS,
   ]),
   "spell_input.json": [...SPELL_INPUT_BOOT_KEYS, "groundTapAutoCastSpellIds"],
   "spells.json": uniqueSorted([

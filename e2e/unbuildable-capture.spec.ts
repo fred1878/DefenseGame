@@ -36,7 +36,7 @@ test.describe("@manual unbuildable tiles capture", () => {
 
   test("Fortify: idle, armed, hover valid and invalid", async ({ page }) => {
     test.setTimeout(120_000);
-    await gotoE2E(page);
+    await gotoE2E(page, { mapId: "night-field" });
     await api(page, "api.setSave(arg)", {
       night: 4,
       gold: 300,
