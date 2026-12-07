@@ -17,6 +17,7 @@ import {
   isChanneledHealSpell,
 } from "../../combat/rules/channeledHealChannel";
 import { showFireNovaRingFx } from "../../combat/fx/FireNovaRingFx";
+import { playFireBlastFireNovaFx } from "../../combat/fx/FireBlastFireNovaFx";
 import { playFrostNovaBurstFx } from "../../combat/fx/FrostNovaFx";
 import { playFlamestrikeFirePillarBurst } from "../../combat/fx/FlamestrikePvfx";
 import { resolveBlinkLanding } from "../../combat/rules/spellMechanics";
@@ -90,6 +91,14 @@ function resolveBlast({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     showFireNovaRingFx(host.scene, bx, by, blastRadiusPx, host.maskWorldObject);
   } else if (def.id === "frost_nova") {
     playFrostNovaBurstFx(
+      host.scene,
+      bx,
+      by,
+      blastRadiusPx,
+      host.maskWorldObject,
+    );
+  } else if (def.id === "fire_blast") {
+    playFireBlastFireNovaFx(
       host.scene,
       bx,
       by,

@@ -47,6 +47,7 @@ import {
   registerBurnStatusFxAnimations,
 } from "../../content/burnStatusFxAssets";
 import { registerFrostNovaFxAnimations } from "../../content/frostNovaFxAssets";
+import { registerFireBlastFxAnimations } from "../../content/fireBlastFxAssets";
 import {
   ENEMY_SPRITE_SHEET_ASSETS,
   registerEnemySpriteSheetAnimations,
@@ -318,6 +319,7 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerMeleeFxAnimations(scene);
   registerSmokeFxAnimations(scene);
   registerFrostNovaFxAnimations(scene);
+  registerFireBlastFxAnimations(scene);
   registerBurnStatusFxAnimations(scene);
 }
 
