@@ -663,9 +663,37 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 
 /* ---------------------------------------------------------------- maps / town */
 .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: start; }
-.map-stage { background: #120f0c; border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; justify-content: center; }
-.map-grid { display: grid; gap: 2px; }
-.map-cell { width: 19px; height: 19px; border-radius: 2px; background: #211b16; border: 1px solid #2c241d; position: relative; }
+.map-stage { --map-cell: 19px; background: #120f0c; border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 18px; }
+.map-grid { display: grid; grid-auto-rows: var(--map-cell); gap: 2px; }
+.map-cell { width: var(--map-cell); height: var(--map-cell); border-radius: 2px; background: #211b16; border: 1px solid #2c241d; position: relative; }
+
+/* Map-art preview: actual tiles when the repo's public/assets is reachable,
+   otherwise the tile's variant colour shows through the empty image box. */
+.lane-preview { display: flex; flex-direction: column; gap: 8px; }
+.lane-title { display: flex; align-items: baseline; gap: 8px; font: 10px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
+.map-art-board { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background-color: #15120e; background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: var(--map-cell) var(--map-cell); image-rendering: pixelated; }
+.map-art-tile { position: absolute; width: var(--map-cell); height: var(--map-cell); overflow: hidden; }
+.map-art-tile img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.map-art-overlay { transform-origin: center; opacity: .9; }
+.lane-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 9px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.lane-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+.legend-road { background: #463726; }
+.legend-shoulder { background: #3c4a2c; }
+.legend-place { background: #4c3f5e; }
+.art-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.art-layers { display: grid; gap: 8px; }
+.art-layer { background: #171310; }
+.art-layer-tools { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
+.art-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.art-field { margin-bottom: 12px; }
+.art-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.art-row { display: grid; grid-template-columns: minmax(0, 1fr) 26px; gap: 4px; align-items: center; }
+.art-row .k { font: 8px/1 var(--mono); text-align: center; color: var(--faint); }
+.art-tile-head, .art-tile-row { display: grid; grid-template-columns: 42px 42px minmax(0, 1fr) 54px 28px 28px 22px; gap: 4px; align-items: center; }
+.art-tile-head { padding: 0 1px 4px; font: 8px/1 var(--mono); text-transform: uppercase; color: var(--faint); }
+.art-tiles { display: grid; gap: 5px; margin: 2px 0 7px; }
+.art-tile-row .cell-input, .art-tile-row .select-input { min-width: 0; }
+.art-tile-row .toggle { width: 24px; height: 24px; min-width: 0; }
 .map-cell.obstacle { background: linear-gradient(145deg, #4a3b2b, #2e2419); border-color: #5d4a33; }
 .map-cell.obstacle::after { content: ""; position: absolute; inset: 5px; border-radius: 2px; background: #a4834f66; }
 .map-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
@@ -780,7 +808,8 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .app.mobile .node .meta { font-size: 8.5px; }
 .app.mobile .drawer { width: 100%; }
 .app.mobile .dmg-preview { gap: 18px; padding: 16px 10px; }
-.app.mobile .map-cell { width: 15px; height: 15px; }
+.app.mobile .map-stage { --map-cell: 15px; }
+.app.mobile .map-cell { width: var(--map-cell); height: var(--map-cell); }
 .app.mobile .legend-hint { margin-left: 0; }
 
 /* Touch targets: phone taps need roughly 36px, not the desktop 22–26px controls. */

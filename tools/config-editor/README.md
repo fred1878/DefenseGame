@@ -201,6 +201,10 @@ checked without opening GitHub.
 - `github.js` — contents/blob/tree/commit/ref/pull API calls, parallel loads, base-branch shas.
 - `validate.js` — per-file boot parity plus cross-file references.
 - `styles.css` — the layout, including the container-driven mobile mode.
+- `assets/tilesets/ground/` — byte-identical copies of the game's ground tiles,
+  so the Defense maps layer preview renders real art whether the editor is served
+  from `public/`, the Sites deployment, or a phone. `mapArtPreview.test.ts` fails
+  when a copy drifts from `public/assets/tilesets/ground/`.
 - `sample-data.js` — offline snapshot, generated (see below).
 
 `stub/` (outside `public/`, so it is never deployed) holds the local API stub, and

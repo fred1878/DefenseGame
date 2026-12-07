@@ -1128,7 +1128,7 @@ Each map:
 | `cols` | Tile column count for defense field (>= 1). |
 | `rows` | Tile row count for defense field (>= 1). |
 | `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
-| `art` | Optional floor, road and north-wall gate art for this map. Omitted maps use the shared ground and wall band. |
+| `art` | Optional ordered ground-art layers and north-wall gate for this map. Omitted maps use the shared ground and wall band. |
 
 Each obstacle:
 
@@ -1138,17 +1138,47 @@ Each obstacle:
 | `tileY` | Obstacle tile row index on defense grid. |
 | `textureKey` | Obstacle texture key validated against OBSTACLE_TEXTURE in assets. |
 
-Each map `art` entry:
+Each map `art` entry is an ordered tile program; a map can bend, fork or widen by adding layers, with no code change:
 
 | Field | Meaning |
 |-------|---------|
-| `floorTextureKeys` | Array of 1-8 ground tile keys validated against GROUND_TILE_ASSETS; the floor scatters and rotates them deterministically to hide repetition. |
-| `roadTextureKeys` | Array of 1-8 road tile keys validated against GROUND_TILE_ASSETS; the lane scatters them so the 64 px repeat is hidden. Omitted means no road. |
-| `roadEdgeTextureKeys` | Array of 1-8 ragged shoulder tiles with a dithered grass fringe, validated against GROUND_TILE_ASSETS and scattered; the right side is mirrored. Requires `roadTextureKeys`. |
-| `roadTracksTextureKey` | Optional full-lane transparent rut / hoof-print overlay, drawn once over the centre. Requires `roadTextureKeys`. |
-| `roadTilesWide` | Road width in ground tiles (positive integer, required with `roadTextureKeys`). |
-| `gateTextureKey` | Wall gate set key validated against WALL_GATE_SETS in assets; omitted means no gate. |
-| `gateTilesWide` | Gate width in wall tiles (positive integer, required with `gateTextureKey`; the `night-road` gate spans 4). |
+| `layers` | Ordered array of `scatter`, `strip` and `place` layers. Scatter draws under ground decor; strip and place draw over decor, in array order. |
+| `gate` | Optional north-wall gate object `{ textureKey, tilesWide }`; omitted means no gate. |
+| `textureKey` | Gate set key validated against WALL_GATE_SETS in assets (inside `gate`). |
+| `tilesWide` | Gate width in wall tiles (inside `gate`); the `night-road` gate spans 4. |
+
+Each `layers` entry has a `kind` and the fields for that kind:
+
+| Kind | Fields |
+|------|--------|
+| Scatter | `area` `{ x, y, w, h }` in whole field tiles, `textureKeys` (1-8 ground keys validated against GROUND_TILE_ASSETS). Variants rotate in 90° steps when there is more than one key. Good for the floor or a dirt plaza; it hides the 64 px repeat with a deterministic per-tile hash. |
+| Strip | `axis` (`"v"` or `"h"`), top-left `x`/`y`, `lengthTiles`, `widthTiles` (whole tiles; `x`/`y` may be fractional to centre an even-width lane), `textureKeys` (1-8 ground keys). Optional `edgeTextureKeys` (1-8 ragged shoulder keys; drawn on both long sides, mirrored, and their outside grass fringe rotates with the axis) and `tracksTextureKey` (one transparent rut overlay stretched along the centre). Both optional fields need `widthTiles >= 3`. |
+| Place | `tiles`: explicit `{ x, y, textureKey, angle, flipX, flipY }` rows. `angle` is 0, 90, 180 or 270; the flips are optional booleans. Good for junctions, decals and hand-painted shapes. |
+
+A bend or fork is several overlapping strips: a shoulder tile is suppressed when the tile outside it is covered by another strip, and that cell falls back to a surface tile, so crossings and joins stay clean instead of showing grass through the lane. A plaza is a wide short strip or a scatter layer. A `place` layer's `x`/`y` may be fractional. Texture keys inside layers are validated against GROUND_TILE_ASSETS. With no scatter layer (including an empty `layers` array) the shared floor is drawn underneath the strips/places; with no `art` block the map uses the shared floor and wall band.
+
+Layer fields, by kind:
+
+| Field | Meaning |
+|-------|---------|
+| `kind` | Layer kind: `scatter` (under decor), `strip` or `place` (both over decor). |
+| `area` | Scatter rectangle object with integer tile coordinates and a positive size. |
+| `x` | Tile column of the layer's top-left corner; a strip or place tile may use a fraction. |
+| `y` | Tile row of the layer's top-left corner; a strip or place tile may use a fraction. |
+| `w` | Scatter area width in whole field tiles (positive integer). |
+| `h` | Scatter area height in whole field tiles (positive integer). |
+| `textureKeys` | Array of 1-8 ground tile keys for a scatter area or strip surface. |
+| `axis` | Strip direction, `"v"` for vertical or `"h"` for horizontal. |
+| `lengthTiles` | Strip length along its axis in whole tiles (positive integer). |
+| `widthTiles` | Strip width across its axis in whole tiles; edges and tracks need at least 3. |
+| `edgeTextureKeys` | Optional 1-8 shoulder tile keys drawn on both long sides of a strip; the outside fringe is mirrored. |
+| `tracksTextureKey` | Optional transparent rut overlay stretched once along a strip's centre. |
+| `tiles` | Place layer array of explicit tile objects with `x`, `y` and `textureKey`. |
+| `angle` | Place tile rotation in degrees: 0, 90, 180 or 270 (optional, default 0). |
+| `flipX` | Place tile optional horizontal mirror boolean. |
+| `flipY` | Place tile optional vertical mirror boolean. |
+| `textureKey` | Ground tile key for one place tile, validated against GROUND_TILE_ASSETS. |
+| `tilesWide` | Gate width in wall tiles (positive integer, inside `gate`). |
 
 ---
 
