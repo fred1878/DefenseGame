@@ -4,10 +4,17 @@ import {
   FROST_NOVA_BURST_FRAME_INDICES,
   FROST_NOVA_FX_ANIM,
   FROST_NOVA_FX_TEXTURE,
+  frostNovaBurstAnchorY,
   frostNovaBurstFrameCount,
   frostNovaFxPackLoaded,
   registerFrostNovaFxAnimations,
 } from "./frostNovaFxAssets";
+
+describe("frostNovaBurstAnchorY", () => {
+  it("offsets caster body centre to the foot line", () => {
+    expect(frostNovaBurstAnchorY(200, 30)).toBe(230);
+  });
+});
 
 describe("registerFrostNovaFxAnimations", () => {
   it("creates the PVFX burst anim (16 visible frames, one-shot)", () => {
