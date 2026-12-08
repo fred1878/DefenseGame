@@ -44,6 +44,19 @@ describe("enemyShouldShowMeleeSwipeFx", () => {
     ).toBe(true);
   });
 
+  it("skips swipe VFX for melee kits without a dedicated clip", () => {
+    expect(
+      enemyShouldShowMeleeSwipeFx(
+        mockEnemyInstance({ behavior: "wallSiege", defId: "fast_sapper" }),
+      ),
+    ).toBe(false);
+    expect(
+      enemyShouldShowMeleeSwipeFx(
+        mockEnemyInstance({ behavior: "ward", defId: "ward_t2" }),
+      ),
+    ).toBe(false);
+  });
+
   it("hybrids only swipe in melee mode; chargers not while charging", () => {
     const hybrid = mockEnemyInstance({ behavior: "rangedHybrid" });
     const state = createRangedHybridCombatState();

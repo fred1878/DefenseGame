@@ -17,6 +17,7 @@ import {
 } from "./EnemyCombat";
 import { createRangedHybridCombatState } from "./EnemyRangedCombat";
 import { shippedEnemyCombat } from "../test/shippedEnemyCombat";
+import { testMeleeCombat } from "../test/fixtures/inlineCombat";
 import { mockEnemyInstance } from "../test/testEnemyInstance";
 
 function mockEnemy(
@@ -126,6 +127,42 @@ describe("updateEnemyCombat player target", () => {
       0,
     );
     expect(hit).toBe(true);
+  });
+
+  it("a wider inline melee kit reaches farther than a narrow kit at the same offset", () => {
+    const px = 58;
+    const target = {
+      kind: "player" as const,
+      x: px,
+      y: 0,
+      radius: 14,
+      damageable: {
+        id: "p",
+        hp: 50,
+        maxHp: 50,
+        alive: true,
+        team: "player" as const,
+      },
+    };
+    const narrow = mockEnemy(0, 0, undefined, "wall_probe", "wallSiege");
+    narrow.combatTuning = {
+      ...narrow.combatTuning,
+      melee: { ...testMeleeCombat, rangeWu: 32, arcDeg: 40 },
+    };
+    narrow.combat.phase = "active";
+    narrow.combat.phaseMs = 0;
+    narrow.combat.hitThisSwing = false;
+    expect(updateEnemyCombat(narrow, target, 0)).toBe(false);
+
+    const wide = mockEnemy(0, 0, undefined, "wall_probe", "wallSiege");
+    wide.combatTuning = {
+      ...wide.combatTuning,
+      melee: { ...testMeleeCombat, rangeWu: 52, arcDeg: 90 },
+    };
+    wide.combat.phase = "active";
+    wide.combat.phaseMs = 0;
+    wide.combat.hitThisSwing = false;
+    expect(updateEnemyCombat(wide, target, 0)).toBe(true);
   });
 
   it("bruiser connects farther than grunt at the same player offset", () => {
