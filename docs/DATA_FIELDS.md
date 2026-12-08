@@ -1057,9 +1057,9 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `swingRangeWu` | WU melee swing reach for swing and tracking_swing types. |
 | `swingArcDeg` | Swing arc width in degrees. |
 | `swingFxSizePx` | Display size in px (width and height) of the swing slash sprite for swing and tracking_swing types. |
-| `baseDamage` | Damage per hit (or total channel budget for channeled) before spell damage mult; required for every damaging mechanic (projectile, projectile_aoe, tracking_projectile, swing, tracking_swing, cone, channeled_cone, blast, channeled, instant_targeted). |
-| `projectileSpeedWu` | Projectile travel speed in px/s; required for projectile, projectile_aoe and tracking_projectile rows (no hidden speed default). |
-| `projectileMaxTravelWu` | Maximum projectile travel in WU; required for projectile mechanics. Authored per spell — no player-range fallback. |
+| `baseDamage` | Damage per hit (or total channel budget for channeled) before spell damage mult; required for every damaging mechanic (projectile, projectile_aoe, tracking_projectile, swing, tracking_swing, cone, channeled_cone, blast, channeled, instant_targeted, totem). |
+| `projectileSpeedWu` | Projectile travel speed in px/s; required for projectile, projectile_aoe, tracking_projectile and totem rows (no hidden speed default). |
+| `projectileMaxTravelWu` | Maximum projectile travel in WU; required for projectile mechanics and totem bolts. Authored per spell — no player-range fallback. |
 | `groundTargetMaxRangeWu` | Cast/aim range in WU; required on every ground-target and instant_targeted row. Authored per spell — no global fallback. |
 | `healAmount` | HP restored by heal mechanic rows (channeled heals spread it over the channel). |
 | `burstBlastDamageScale` | Splash damage multiplier on instant_targeted rows that have blastRadiusWu: splash = burstDamage (or baseDamage when no burst) × this. |
@@ -1073,6 +1073,9 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `iceWallDurationMs` | Duration in ms before ice wall despawns. |
 | `iceWallBlockGapWu` | WU spacing between the three ice wall blocks. |
 | `iceWallBlockSizeWu` | WU display and collider size of each ice wall block. |
+| `totemDurationMs` | Duration in ms a summoned totem keeps firing before it despawns. |
+| `totemFireIntervalMs` | Milliseconds between the summoned totem's bolts. |
+| `totemRangeWu` | WU radius a summoned totem looks for targets in. |
 | `shadowformDurationMs` | Buff duration in ms for shadowform mechanic type. |
 | `shadowformMoveSpeedMult` | Player speed multiplier while shadowform buff is active. |
 | `shadowformDamageTakenMult` | Incoming damage multiplier in [0,1] while buffed. |
@@ -1096,7 +1099,7 @@ Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: 
 
 `poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`.
 
-Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water bolt), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
+Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 
 Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
 
@@ -1108,6 +1111,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.jso
 | cone, channeled_cone | baseDamage, coneRangeWu, coneArcDeg, knockback |
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
+| totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
 | buff | shadowformDurationMs; shadowform row also needs shadowform*Mult fields |
 | projectile | baseDamage, knockback |
 | projectile_aoe | baseDamage, knockback, blastKnockback |

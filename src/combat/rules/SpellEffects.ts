@@ -49,6 +49,7 @@ import {
 } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
 import { FIRE_BOLT_SPELL_ID } from "../fx/SpellFireBoltImpactFx";
+import { SHADOW_BOLT_SPELL_ID } from "../fx/SpellShadowBoltImpactFx";
 import {
   CHAIN_LIGHTNING_SPELL_ID,
   LIGHTNING_BOLT_SPELL_ID,
@@ -118,7 +119,8 @@ function attachSpellProjectileVisuals(
   }
   if (
     textureKey !== PVFX_TEXTURE.fireballFlight &&
-    textureKey !== PVFX_TEXTURE.lightningFlight
+    textureKey !== PVFX_TEXTURE.lightningFlight &&
+    textureKey !== PVFX_TEXTURE.shadowBoltFlight
   ) {
     return;
   }
@@ -142,6 +144,17 @@ function attachSpellProjectileVisuals(
       PVFX_TEXTURE.lightningImpact,
       PVFX_ANIM.lightningImpact,
       `${def.id} impact`,
+    );
+  }
+  if (
+    textureKey === PVFX_TEXTURE.shadowBoltFlight &&
+    def.id === SHADOW_BOLT_SPELL_ID
+  ) {
+    assertPvfxClipReady(
+      scene,
+      PVFX_TEXTURE.shadowBoltImpact,
+      PVFX_ANIM.shadowBoltImpact,
+      "shadow_bolt impact",
     );
   }
   attachPvfxProjectileFx(scene, projectile, textureKey);
@@ -195,7 +208,7 @@ export function spawnSpellProjectile(
     opts?.behavior ??
     (def.mechanicType === "projectile_aoe"
       ? "aoe_on_hit"
-      : def.id === "water_bolt"
+      : def.mechanicType === "totem"
         ? "pierce"
         : def.mechanicType === "tracking_projectile"
           ? "tracking"

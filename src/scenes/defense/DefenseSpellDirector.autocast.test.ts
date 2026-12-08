@@ -79,6 +79,7 @@ function spellDirectorTestHost(
     shadowformEndsAt: 0,
     shadowformStartedAt: 0,
     iceWallExpires: [],
+    totems: [],
     wu: (n: number) => n,
     enemyTargets: () => [],
     resolveStrikeMode: () => "ranged" as const,
@@ -196,12 +197,12 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
     expect(host.groundAim?.y).toBeCloseTo(0, 5);
   });
 
-  it("auto-casts instant water bolt toward nearest enemy in ranged band", () => {
+  it("auto-casts the water totem toward the nearest enemy in the ranged band", () => {
     const save = {
       buildings: {},
       spellBar: {
-        slots: ["water_bolt", "", "", "", "", "", "", ""],
-        autoCastSpellIds: ["water_bolt"],
+        slots: ["water_totem", "", "", "", "", "", "", ""],
+        autoCastSpellIds: ["water_totem"],
       },
     };
     const faceToward = vi.fn();
@@ -237,7 +238,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
 
     director.tryAutoCastSpells(0, 0);
 
-    expect(beginSpy).toHaveBeenCalledWith("water_bolt", "auto", 0, 0);
+    expect(beginSpy).toHaveBeenCalledWith("water_totem", "auto", 0, 0);
     expect(setFocusEnemy).toHaveBeenCalledWith("e1");
     expect(faceToward).toHaveBeenCalledWith(120, 40);
   });

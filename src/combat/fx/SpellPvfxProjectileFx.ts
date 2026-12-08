@@ -14,6 +14,7 @@ const FLIGHT_ANIM_BY_TEXTURE = new Map<string, string>([
   ["fx_pvfx_arrow_flight", PVFX_ANIM.arrowFlight],
   ["fx_pvfx_fireball_flight", PVFX_ANIM.fireballFlight],
   ["fx_pvfx_lightning_flight", PVFX_ANIM.lightningFlight],
+  ["fx_pvfx_shadow_bolt_flight", PVFX_ANIM.shadowBoltFlight],
 ]);
 
 export type PvfxProjectileFxState = {

@@ -47,6 +47,14 @@ export const SPELL_MECHANIC_TYPE_BOOT_FIELDS: Record<
     "iceWallBlockGapWu",
     "iceWallBlockSizeWu",
   ],
+  totem: [
+    "baseDamage",
+    "projectileSpeedWu",
+    "projectileMaxTravelWu",
+    "totemDurationMs",
+    "totemFireIntervalMs",
+    "totemRangeWu",
+  ],
   buff: ["shadowformDurationMs"],
 };
 
@@ -70,6 +78,7 @@ const DAMAGING_MECHANICS: ReadonlySet<SpellMechanicType> = new Set([
   "blast",
   "channeled",
   "instant_targeted",
+  "totem",
 ]);
 
 /** Extra boot fields when `id` is `shadowform`. */
@@ -212,6 +221,19 @@ function validateSpellMechanicFields(def: SpellDefinition, path: string): void {
       requireFiniteNumber(def.iceWallDistanceWu, `${path}.iceWallDistanceWu`);
       requireFiniteNumber(def.iceWallDurationMs, `${path}.iceWallDurationMs`);
       return;
+    case "totem":
+      requireFiniteNumber(def.projectileSpeedWu, `${path}.projectileSpeedWu`);
+      requireFiniteNumber(
+        def.projectileMaxTravelWu,
+        `${path}.projectileMaxTravelWu`,
+      );
+      requireFiniteNumber(def.totemDurationMs, `${path}.totemDurationMs`);
+      requireFiniteNumber(
+        def.totemFireIntervalMs,
+        `${path}.totemFireIntervalMs`,
+      );
+      requireFiniteNumber(def.totemRangeWu, `${path}.totemRangeWu`);
+      return;
     case "buff":
       requireFiniteNumber(
         def.shadowformDurationMs,
@@ -301,6 +323,9 @@ function validateSpellKnockbackFields(
       return def;
     case "channeled_area":
       requireBlastRadiusWu(def, path);
+      return def;
+    case "totem":
+      requireKnockback(def, path);
       return def;
     case "instant_targeted":
       requireKnockback(def, path);

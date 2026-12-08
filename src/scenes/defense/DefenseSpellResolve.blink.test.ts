@@ -43,6 +43,7 @@ function blinkHost(
     wu: (n: number) => n,
     obstacleBlockers: [] as Phaser.GameObjects.GameObject[],
     iceWallExpires: [],
+    totems: [],
     enemyTargets: () => [],
     maskWorldObject: vi.fn(),
     flashNova: vi.fn(),

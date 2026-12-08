@@ -22,6 +22,7 @@ vi.mock("../../entities/Projectile", async (importOriginal) => {
 });
 
 import { LIGHTNING_BOLT_SPELL_ID } from "../../combat/fx/SpellLightningBoltImpactFx";
+import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import {
   tickDefenseProjectiles,
   type DefenseProjectileTickHost,
@@ -96,6 +97,20 @@ describe("tickDefenseProjectiles PVFX impact finishes", () => {
     const impact = scene
       .made("sprite")
       .find((s) => s?.args?.[2] === PVFX_TEXTURE.fireballImpact);
+    expect(impact).toBeDefined();
+    expect(p.pvfxFlightFx).toBeUndefined();
+  });
+
+  it("plays PVFX shadow-bolt-impact when shadow_bolt ends", () => {
+    const scene = fakeScene({ textures: pvfxTextures });
+    const p = spellProjectile(SHADOW_BOLT_SPELL_ID);
+    attachPvfxProjectileFx(asScene(scene), p, PVFX_TEXTURE.shadowBoltFlight);
+
+    tickDefenseProjectiles(makeHost(scene, [p]), 16);
+
+    const impact = scene
+      .made("sprite")
+      .find((s) => s?.args?.[2] === PVFX_TEXTURE.shadowBoltImpact);
     expect(impact).toBeDefined();
     expect(p.pvfxFlightFx).toBeUndefined();
   });

@@ -34,7 +34,7 @@ const CATALOG = [
   spell("ice_bolt", "frost"),
   spell("swing", "slashing"),
   spell("arc_bomb", "lightning"),
-  spell("water_bolt", "water"),
+  spell("water_totem", "water"),
   spell("shadowform", "shadow"),
   spell("heal"),
   spell("flash_heal", undefined, 40),

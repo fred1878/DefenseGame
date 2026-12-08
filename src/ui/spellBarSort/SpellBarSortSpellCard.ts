@@ -1268,6 +1268,7 @@ const MECHANIC_LABEL: Record<string, string> = {
   channeled_cone: "Channel · cone",
   channeled: "Channel",
   ice_wall: "Wall",
+  totem: "Totem",
   buff: "Buff",
   instant_targeted: "Targeted",
   blink: "Movement",

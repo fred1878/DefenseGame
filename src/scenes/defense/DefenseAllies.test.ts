@@ -12,6 +12,8 @@ import {
   setTalentAbilities,
 } from "../../talents/talentCombat";
 import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
+import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 import { DefenseAllies, type DefenseAlliesHost } from "./DefenseAllies";
 
 const state = vi.hoisted(() => ({
@@ -328,6 +330,61 @@ describe("zombie movement", () => {
     zombie.sprite.y = 100;
     allies.tick(16);
     expect(zombie.sprite.x).toBeGreaterThan(x1);
+  });
+});
+
+describe("solid bodies", () => {
+  it("pushes two zombies that share a spot apart", () => {
+    const { allies } = setUp();
+    const first = allies.summon("zombie", 200, 200);
+    const second = allies.summon("zombie", 200, 200);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(
+        first.sprite.x - second.sprite.x,
+        first.sprite.y - second.sprite.y,
+      ),
+    ).toBeGreaterThanOrEqual(ALLY_BODY_RADIUS_WU * 2 - 0.01);
+  });
+
+  it("keeps a zombie out of the hero's body", () => {
+    const { allies, player } = setUp();
+    const zombie = allies.summon("zombie", player.x, player.y);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(zombie.sprite.x - player.x, zombie.sprite.y - player.y),
+    ).toBeGreaterThanOrEqual(playerBodyRadiusPx() + ALLY_BODY_RADIUS_WU - 0.01);
+  });
+
+  it("stands its ground when an enemy walks into it", () => {
+    const { allies, enemies } = setUp();
+    enemies.push(makeEnemy("e1", 200, 200, 5000));
+    const zombie = allies.summon("zombie", 200, 200);
+
+    allies.tick(16);
+
+    // The walking enemy yields to the zombie, never the other way round.
+    expect(zombie.sprite.x).toBe(200);
+    expect(zombie.sprite.y).toBe(200);
+  });
+
+  it("spreads twin wraiths that settle on the same spot", () => {
+    const { allies, player } = setUp();
+    const first = allies.summon("wraith", player.x, player.y - 30);
+    const second = allies.summon("wraith", player.x, player.y - 30);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(
+        first.sprite.x - second.sprite.x,
+        first.sprite.y - second.sprite.y,
+      ),
+    ).toBeGreaterThanOrEqual(ALLY_BODY_RADIUS_WU * 2 - 0.01);
   });
 });
 

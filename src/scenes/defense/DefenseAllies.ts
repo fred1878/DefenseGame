@@ -25,10 +25,19 @@ import {
 } from "../../talents/talentCombat";
 import type { TalentAbilities } from "../../talents/talentLogic";
 import type { EnemyInstance } from "../../entities/Enemy";
-import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
+import {
+  enemyCollisionBodyRadius,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
+import {
+  pushBodyOutOfAnchors,
+  separateSolidBodies,
+  type CircleBody,
+} from "../../entities/allyBodySeparation";
 import type { NavGrid } from "../../pathfinding/grid";
 import { hasLineOfSight } from "../../pathfinding/los";
 import {
+  ALLY_BODY_RADIUS_WU,
   createAlly,
   faceAlly,
   retireAlly,
@@ -232,7 +241,48 @@ export class DefenseAllies {
       else this.tickWraith(ally, deltaMs, now);
     }
     this.tickSlowAura(now);
+    this.resolveBodyOverlaps();
     this.dropDead();
+  }
+
+  /**
+   * Risen bodies are solid on the field. Allies are pushed clear of their kin,
+   * and a zombie — the solid ground body — is also pushed clear of the hero.
+   * Enemies are the exception: a zombie stands its ground and the walking enemy
+   * is the one moved out (see `blockEnemyOnZombies` in the enemy tick), so a
+   * line of zombies holds.
+   */
+  private resolveBodyOverlaps(): void {
+    const radius = this.host.wu(ALLY_BODY_RADIUS_WU);
+    const bodies = this.allies
+      .filter((ally) => ally.damageable.alive)
+      .map((ally) => ({ ally, x: ally.sprite.x, y: ally.sprite.y, radius }));
+    separateSolidBodies(bodies);
+    const zombies = bodies.filter((body) => body.ally.kind === "zombie");
+    if (zombies.length > 0) {
+      // The hero shoves a risen body aside rather than being stopped by it.
+      const hero = [this.heroBody()];
+      for (const zombie of zombies) pushBodyOutOfAnchors(zombie, hero);
+    }
+    // Write the resolved circles back through the walk's own field clamp.
+    for (const body of bodies) {
+      body.ally.sprite.x = body.x;
+      body.ally.sprite.y = body.y;
+      this.clampToField(body.ally);
+    }
+  }
+
+  /** The hero's body: a zombie may not overlap it but never stops it. */
+  private heroBody(): CircleBody {
+    const p = this.host.player();
+    return { x: p.x, y: p.y, radius: this.host.wu(playerBodyRadiusPx()) };
+  }
+
+  /** Keep an ally's body inside the night's field. */
+  private clampToField(ally: AllyInstance): void {
+    const b = this.host.bounds();
+    ally.sprite.x = Math.min(b.x + b.width, Math.max(b.x, ally.sprite.x));
+    ally.sprite.y = Math.min(b.y + b.height, Math.max(b.y, ally.sprite.y));
   }
 
   /** Grave Hour: living allies chill enemies standing near them. */
@@ -439,15 +489,9 @@ export class DefenseAllies {
     const reg = ally.sprite.scene.registry;
     const step = worldUnit(ally.spec.moveSpeedWu, reg) * (deltaMs / 1000);
     const k = Math.min(1, step / dist);
-    const b = this.host.bounds();
-    ally.sprite.x = Math.min(
-      b.x + b.width,
-      Math.max(b.x, ally.sprite.x + dx * k),
-    );
-    ally.sprite.y = Math.min(
-      b.y + b.height,
-      Math.max(b.y, ally.sprite.y + dy * k),
-    );
+    ally.sprite.x += dx * k;
+    ally.sprite.y += dy * k;
+    this.clampToField(ally);
     faceAlly(ally, dx, dy);
   }
 
