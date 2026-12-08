@@ -832,12 +832,58 @@ window.CONFIG_VALIDATE = (() => {
     }
   }
 
+  /**
+   * `loot.json` drop tables (`normalizeLoot`): `rollsByLevel` and `rollWeights`
+   * are alternatives, a band's max never sits below its min, its `fromLevel`
+   * rises down the list, and a first-item multiplier is never negative. Known
+   * rarity ids need the other files, so `validateAll` checks those.
+   */
+  function validateLoot(doc, _ctx, out) {
+    for (const [table, def] of Object.entries(doc.tables || {})) {
+      if (!def || typeof def !== "object") {
+        out.push({ path: `tables.${table}`, message: "must be an object" });
+        continue;
+      }
+      const base = `tables.${table}`;
+      if (def.rollsByLevel !== undefined && def.rollWeights !== undefined) {
+        out.push({ path: base, message: "cannot set both rollsByLevel and rollWeights" });
+      }
+      for (const [rarity, value] of Object.entries(def.firstRollRarityMul || {})) {
+        if (Number.isFinite(value) && value < 0) {
+          out.push({ path: `${base}.firstRollRarityMul.${rarity}`, message: "must be 0 or more" });
+        }
+      }
+      if (def.rollsByLevel === undefined) continue;
+      if (!Array.isArray(def.rollsByLevel) || def.rollsByLevel.length === 0) {
+        out.push({ path: `${base}.rollsByLevel`, message: "must be a non-empty array" });
+        continue;
+      }
+      def.rollsByLevel.forEach((band, i) => {
+        const at = `${base}.rollsByLevel.${i}`;
+        if (!band || typeof band !== "object") {
+          out.push({ path: at, message: "must be an object" });
+          return;
+        }
+        if (Number.isFinite(band.minRolls) && Number.isFinite(band.maxRolls) && band.maxRolls < band.minRolls) {
+          out.push({ path: `${at}.maxRolls`, message: "must be >= minRolls" });
+        }
+        // Boot sorts the bands by `fromLevel`; the editor asks for the list to be
+        // in order so the ramp reads the way it rolls.
+        const prev = def.rollsByLevel[i - 1];
+        if (Number.isFinite(band.fromLevel) && Number.isFinite(prev?.fromLevel) && band.fromLevel < prev.fromLevel) {
+          out.push({ path: `${at}.fromLevel`, message: "must not sit below the band before it" });
+        }
+      });
+    }
+  }
+
   const BY_FILE = {
     "enemies.json": validateEnemies,
     "items.json": validateItems,
     "structures.json": validateStructures,
     "buildings.json": validateBuildings,
     "talents.json": validateTalents,
+    "loot.json": validateLoot,
   };
 
   /** Issues in one document: [{ path, message }]. `path` matches the editor's data-path. */
@@ -894,6 +940,11 @@ window.CONFIG_VALIDATE = (() => {
           }
         }
       });
+      for (const rarity of Object.keys(def?.firstRollRarityMul || {})) {
+        if (rarities.size && !rarities.has(rarity)) {
+          add("loot.json", `tables.${table}.firstRollRarityMul.${rarity}`, `unknown rarity "${rarity}"`);
+        }
+      }
     }
 
     const consumables = keysOf("consumables.json", "items");
