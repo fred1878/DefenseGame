@@ -76,6 +76,7 @@ import {
   blinkAimRad,
   blinkObstacleAABBs,
   castDefenseBlink,
+  type DefenseTotem,
   resolveDefenseSpellEffect,
   spawnDefenseIceWall,
   tickDefenseIceWalls,
@@ -135,6 +136,7 @@ export type DefenseSpellDirectorHost = {
     sprite: Phaser.Physics.Arcade.Image;
     expiresAt: number;
   }>;
+  totems: DefenseTotem[];
   wu: (n: number) => number;
   enemyTargets: () => import("../../combat/rules/SpellEffects").SpellEnemyTarget[];
   resolveStrikeMode: (auto: boolean) => "melee" | "ranged";
@@ -398,7 +400,7 @@ export class DefenseSpellDirector {
     }
   }
 
-  /** Aim instant directional spells (e.g. water bolt) before resolving — windup spells already face in windup. */
+  /** Aim instant directional spells (e.g. lightning bolt) before resolving — windup spells already face in windup. */
   private aimDirectedSpellCast(def: SpellDefinition): void {
     if (!spellCastUsesEnemyAim(def)) return;
     const target = defenseAutoCastCombatTarget(this.host, def);

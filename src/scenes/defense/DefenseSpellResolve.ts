@@ -1,6 +1,11 @@
 import { tuning } from "../../tuning/gameTuning";
 import type Phaser from "phaser";
-import type { SpellDefinition, SpellMechanicType } from "../../content/spells";
+import {
+  requireSpellNumber,
+  spellById,
+  type SpellDefinition,
+  type SpellMechanicType,
+} from "../../content/spells";
 import {
   applyChanneledHeal,
   applyHealAmount,
@@ -44,7 +49,11 @@ import {
   defenseHalfWidth,
 } from "../../config";
 import { spellTargetMode } from "../../content/spellTargeting";
-import { COMBAT_FX_TEXTURE } from "../../content/assets";
+import {
+  COMBAT_FX_TEXTURE,
+  spellTotemTextureKey,
+  SPRITE_DISPLAY,
+} from "../../content/assets";
 import {
   correctPlayerObstacleBlockerOverlap,
   defenseObstacleBlockerAabb,
@@ -324,6 +333,7 @@ const SPELL_MECHANIC_HANDLERS: Record<SpellMechanicType, SpellMechanicHandler> =
     blink: (f) => castDefenseBlink(f.host, f.angle, f.def),
     buff: resolveBuff,
     ice_wall: (f) => spawnDefenseIceWall(f.host, f.angle, f.def),
+    totem: (f) => spawnDefenseTotem(f.host, f.def, f.mult, f.angle),
   };
 
 /** Apply a resolved spell (blast, projectiles, swing, cone, heal, blink, buff, ice wall). */
@@ -508,6 +518,189 @@ export function spawnDefenseIceWall(
       expiresAt: host.timeNow() + def.iceWallDurationMs!,
     });
   }
+}
+
+/** Summoned totem: a placed turret that fires its row's bolt for a while. */
+export type DefenseTotem = {
+  sprite: Phaser.GameObjects.Image;
+  spellId: string;
+  /** Spell damage multiplier captured at cast time (gear / talent power). */
+  mult: number;
+  expiresAt: number;
+  nextFireAt: number;
+  /** Resting sprite scale; the fire pulse returns to it. */
+  baseScale: number;
+};
+
+/** Totem field sprite width in WU (48 px source art, drawn a little under 1:1). */
+const TOTEM_DISPLAY_WU = 44;
+/** Space between the caster's sprite edge and the totem's edge, in WU. */
+const TOTEM_SIDE_GAP_WU = 8;
+/** Peak scale of the fire pulse, relative to the resting scale. */
+const TOTEM_PULSE_SCALE = 1.22;
+/** One-way length of the fire pulse, in ms (bumps out, then yoyos back). */
+const TOTEM_PULSE_MS = 110;
+
+/**
+ * Place a totem beside the caster, on the left of their facing. It stands for
+ * `totemDurationMs` and fires the row's own bolt (its `spells.json` damage,
+ * speed, travel and knockback) at the nearest living enemy in `totemRangeWu`
+ * every `totemFireIntervalMs`.
+ */
+export function spawnDefenseTotem(
+  host: DefenseSpellDirectorHost,
+  def: SpellDefinition,
+  mult: number,
+  facingRad: number,
+): void {
+  const size = host.wu(TOTEM_DISPLAY_WU);
+  const spot = totemSpot(host, facingRad, size);
+  const sprite = host.scene.add.image(
+    spot.x,
+    spot.y,
+    spellTotemTextureKey(def.id),
+  );
+  sprite.setDisplaySize(size, size);
+  // Placed structure: above the player and enemies so the fire pulse reads,
+  // still under projectiles and nameplates.
+  sprite.setDepth(DEFENSE_RENDER_DEPTH.structure);
+  host.maskWorldObject?.(sprite);
+  const now = host.timeNow();
+  host.totems.push({
+    sprite,
+    spellId: def.id,
+    mult,
+    expiresAt: now + requireSpellNumber(def, "totemDurationMs"),
+    nextFireAt: now,
+    baseScale: sprite.scaleX,
+  });
+}
+
+/**
+ * Distance from the caster's centre that clears both sprites, in px: half the
+ * player sprite, half the totem and a small gap.
+ */
+export function totemSideOffsetPx(
+  host: DefenseSpellDirectorHost,
+  totemSizePx: number,
+): number {
+  const playerW =
+    host.player.sprite.displayWidth || host.wu(SPRITE_DISPLAY.player);
+  return playerW / 2 + totemSizePx / 2 + host.wu(TOTEM_SIDE_GAP_WU);
+}
+
+/**
+ * Place beside the caster on their left, inside the field. At an edge the left
+ * spot can clamp back onto the caster, so the right side is tried and the spot
+ * that stays further from the player wins.
+ */
+function totemSpot(
+  host: DefenseSpellDirectorHost,
+  facingRad: number,
+  size: number,
+): { x: number; y: number } {
+  const offset = totemSideOffsetPx(host, size);
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  const reg = host.scene.registry;
+  const halfW = Math.max(defenseHalfWidth(reg) - size / 2, 0);
+  const halfH = Math.max(defenseHalfHeight(reg) - size / 2, 0);
+  // Screen left of the facing: quarter turn from the facing vector, matching
+  // the ice wall's right-side perpendicular with the opposite sign.
+  const leftX = Math.sin(facingRad);
+  const leftY = -Math.cos(facingRad);
+  const at = (sign: number) => ({
+    x: Math.min(Math.max(px + leftX * offset * sign, -halfW), halfW),
+    y: Math.min(Math.max(py + leftY * offset * sign, -halfH), halfH),
+  });
+  const left = at(1);
+  if (Math.hypot(left.x - px, left.y - py) >= offset * 0.9) return left;
+  const right = at(-1);
+  return Math.hypot(right.x - px, right.y - py) >
+    Math.hypot(left.x - px, left.y - py)
+    ? right
+    : left;
+}
+
+/** Quick scale bump so a firing totem reads at a glance. */
+function pulseTotem(host: DefenseSpellDirectorHost, totem: DefenseTotem): void {
+  const sprite = totem.sprite;
+  const peak = totem.baseScale * TOTEM_PULSE_SCALE;
+  host.scene.tweens.killTweensOf(sprite);
+  sprite.setScale(totem.baseScale);
+  host.scene.tweens.add({
+    targets: sprite,
+    scaleX: peak,
+    scaleY: peak,
+    duration: TOTEM_PULSE_MS,
+    yoyo: true,
+    ease: "Quad.easeOut",
+    onComplete: () => sprite.setScale(totem.baseScale),
+  });
+}
+
+/** Nearest living enemy within `range` of the totem, or null. */
+function totemTarget(
+  host: DefenseSpellDirectorHost,
+  x: number,
+  y: number,
+  range: number,
+): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null;
+  let bestDist = range;
+  for (const e of host.enemyTargets()) {
+    if (!e.damageable.alive) continue;
+    const dist = Math.hypot(e.x - x, e.y - y);
+    if (dist > bestDist) continue;
+    best = { x: e.x, y: e.y };
+    bestDist = dist;
+  }
+  return best;
+}
+
+function fireTotemBolt(
+  host: DefenseSpellDirectorHost,
+  totem: DefenseTotem,
+  def: SpellDefinition,
+): void {
+  const range = host.wu(requireSpellNumber(def, "totemRangeWu"));
+  const target = totemTarget(host, totem.sprite.x, totem.sprite.y, range);
+  if (!target) return;
+  pulseTotem(host, totem);
+  const angle = Math.atan2(
+    target.y - totem.sprite.y,
+    target.x - totem.sprite.x,
+  );
+  const bolt = spawnSpellProjectile(
+    host.scene,
+    totem.sprite.x,
+    totem.sprite.y,
+    angle,
+    def,
+    totem.mult,
+    `spell_proj_${host.nextProjectileId()}`,
+  );
+  host.maskWorldObject?.(bolt.sprite);
+  host.projectiles.push(bolt);
+}
+
+/** Fire every due totem bolt, then drop totems past their duration. */
+export function tickDefenseTotems(host: DefenseSpellDirectorHost): void {
+  if (host.totems.length === 0) return;
+  const now = host.timeNow();
+  host.totems = host.totems.filter((totem) => {
+    const def = spellById(totem.spellId);
+    if (!def || now >= totem.expiresAt) {
+      // A fire pulse may still be running; stop it before the sprite goes.
+      host.scene.tweens.killTweensOf(totem.sprite);
+      totem.sprite.destroy();
+      return false;
+    }
+    if (now < totem.nextFireAt) return true;
+    totem.nextFireAt = now + requireSpellNumber(def, "totemFireIntervalMs");
+    fireTotemBolt(host, totem, def);
+    return true;
+  });
 }
 
 /** Remove expired ice-wall blocks from the obstacle group. */

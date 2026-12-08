@@ -15,7 +15,7 @@ NAME_TO_ID = {
     "Fire Bolt": "fire_bolt",
     "Ice Bolt": "ice_bolt",
     "Lightning Bolt": "lightning_bolt",
-    "Water Bolt": "water_bolt",
+    "Water Bolt": "water_totem",
     "Arc Bomb": "arc_bomb",
     "Swing": "swing",
     "Rend": "rend",

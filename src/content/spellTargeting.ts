@@ -75,6 +75,8 @@ export function spellAutoCastRequiresCombatTarget(
   if (mode === "ground") return false;
   if (mode === "enemy") return true;
   if (spellAutoCastNeedsEnemyTarget(def)) return true;
+  // A summoned totem is only worth its cooldown with something to shoot at.
+  if (def.mechanicType === "totem") return true;
   return (
     def.mechanicType === "projectile" || def.mechanicType === "projectile_aoe"
   );

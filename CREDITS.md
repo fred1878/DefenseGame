@@ -26,6 +26,8 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 
 Combat spell frames under `public/assets/spells/fx/` are re-sliced from the CC0 MobileRPG atlas, except the Powder Keg talent's barrel (`powder-keg-manenwolf-48.png`): **barrel** by manenwolf ([OpenGameArt](https://opengameart.org/content/barrel)), **CC0 1.0** (public domain; attribution not required, courtesy link given), trimmed to its subject and resized to a 48 px cell.
 
+The Water Totem's field sprite (`water-totem-nicubunu-48.png`) is **"Totem" by nicubunu** ([OpenGameArt](https://opengameart.org/content/totem)), **CC0 1.0** (public domain; attribution not required, courtesy link given): the 128 px raster of their SVG, cut to its opaque silhouette and mapped onto a five-tone ramp by `scripts/assets/build-totem-art.mjs`. Every other element's totem reuses that silhouette with its own ramp; the 128 px source PNG is kept in `scripts/assets/totem/` (the SVG stays on the OpenGameArt page).
+
 ## Structure art (Fortify walls, traps and turrets)
 
 Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
