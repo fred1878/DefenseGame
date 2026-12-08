@@ -397,6 +397,143 @@ describe("NightLootSummaryPanel drops and tips", () => {
 });
 
 describe("NightLootSummaryPanel compare tooltip", () => {
+  /**
+   * Phaser hands a pointerup to every interactive object at the point, newest
+   * first, and stops when a handler calls `stopPropagation`. Mirror that here
+   * so a test fails when the tooltip leaves the row buttons live underneath.
+   */
+  function tapThrough(
+    scene: ReturnType<typeof fakeScene>,
+    point: { x: number; y: number },
+  ): boolean {
+    let stopped = false;
+    const event = {
+      stopPropagation: () => {
+        stopped = true;
+      },
+    };
+    for (const zone of [...scene.made("rectangle")].reverse()) {
+      if (stopped) return true;
+      const go = zone as unknown as FakeGameObject;
+      if (!hits(go, point)) continue;
+      go.emit("pointerup", null, point.x, point.y, event);
+    }
+    return stopped;
+  }
+
+  /** Does an interactive object cover `point` (its centre plus half its size)? */
+  function hits(go: FakeGameObject, point: { x: number; y: number }): boolean {
+    const input = go.input as { enabled?: boolean } | undefined;
+    if (input?.enabled === false) return false;
+    const [cx, cy, w, h] = go.args as [number, number, number, number];
+    if (typeof cx !== "number" || typeof cy !== "number") return false;
+    return (
+      Math.abs(point.x - cx) <= (w ?? 0) / 2 &&
+      Math.abs(point.y - cy) <= (h ?? 0) / 2
+    );
+  }
+
+  /** The exposed e2e tap point for a pinned tooltip control. */
+  function tipTarget(
+    panel: NightLootSummaryPanel,
+    id: string,
+  ): { x: number; y: number } {
+    const targets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(targets);
+    const target = targets[id];
+    if (!target) throw new Error(`missing tooltip tap target ${id}`);
+    return target;
+  }
+
+  function setupWithDrops(count: number) {
+    const worn = owned(1, "cap");
+    const drops = Array.from({ length: count }, (_, i) =>
+      owned(i + 2, "cap", { affixes: [{ id: "vital", value: 4 + i }] }),
+    );
+    let save = panelSave(3, 90, [worn, ...drops], { helm: 1 });
+    const equip = vi.fn((uid: number) => {
+      save = equipNightDrop(catalog, save, uid);
+      return save;
+    });
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        drops: {
+          catalog,
+          uids: drops.map((d) => d.uid),
+          getSave: () => save,
+          equip,
+        },
+      },
+    );
+    return { scene, panel, equip, save: () => save };
+  }
+
+  function returnVisible(panel: NightLootSummaryPanel): boolean {
+    return Boolean(
+      (panel.returnBtn.container as unknown as FakeGameObject).visible,
+    );
+  }
+
+  it("a tap outside the pinned tooltip never reaches the row's Equip button", () => {
+    const { scene, panel, equip, save } = setupWithDrops(1);
+    panel.openCompare(2);
+    expect(returnVisible(panel)).toBe(false);
+    const [row] = panel.dropTargets();
+    const openTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(openTargets);
+    expect(openTargets["defense-drop-tip-dismiss"]).toBeDefined();
+    expect(openTargets["defense-drop-tip-equip"]).toBeDefined();
+
+    // With the tooltip up, a tap on the row's Equip falls on the full-screen
+    // backdrop: it must close the tooltip and not equip the drop.
+    expect(tapThrough(scene, row?.equip ?? { x: 0, y: 0 })).toBe(true);
+    expect(equip).not.toHaveBeenCalled();
+    expect(save().gear.equipped.helm).toBe(1);
+    expect(returnVisible(panel)).toBe(true);
+    const closedTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(closedTargets);
+    expect(closedTargets["defense-drop-tip-dismiss"]).toBeUndefined();
+    expect(closedTargets["defense-drop-tip-equip"]).toBeUndefined();
+  });
+
+  it("a tap on the pinned tooltip's body stops there and keeps it open", () => {
+    const { scene, panel, equip, save } = setupWithDrops(6);
+    panel.openCompare(6);
+    const body = scene
+      .made("rectangle")
+      .find((z) => z.args[2] === 508) as unknown as FakeGameObject;
+    expect(body).toBeDefined();
+    const [bx, by, bw, bh] = body.args as [number, number, number, number];
+
+    // A row button sits under the tooltip's card body; the body takes the tap.
+    const under = panel
+      .dropTargets()
+      .find(
+        (r) =>
+          Math.abs(r.equip.x - bx) <= bw / 2 &&
+          Math.abs(r.equip.y - by) <= bh / 2,
+      );
+    expect(under).toBeDefined();
+    expect(tapThrough(scene, under?.equip ?? { x: 0, y: 0 })).toBe(true);
+    expect(equip).not.toHaveBeenCalled();
+    expect(save().gear.equipped.helm).toBe(1);
+    expect(returnVisible(panel)).toBe(false);
+  });
+
+  it("the tooltip's own Equip button still equips the drop", () => {
+    const { scene, panel, equip, save } = setupWithDrops(1);
+    panel.openCompare(2);
+    expect(tapThrough(scene, tipTarget(panel, "defense-drop-tip-equip"))).toBe(
+      true,
+    );
+    expect(equip).toHaveBeenCalledWith(2);
+    expect(save().gear.equipped.helm).toBe(2);
+  });
+
   function setup(equipped = false) {
     const worn = owned(1, "cap");
     const drop = owned(2, "cap", { affixes: [{ id: "vital", value: 4 }] });

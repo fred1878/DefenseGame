@@ -37,6 +37,8 @@ import { isE2EEnabled } from "../e2e/e2eMode";
 import { publishE2E } from "../e2e/e2eGlobal";
 import type { SpellBarSortPanel } from "../ui/panels/SpellBarSortPanel";
 import { readLayoutPick } from "../core/defenseLayoutPick";
+import { readMapPick } from "../core/defenseMapPick";
+import { applyDefenseMapById } from "../core/data/applyDefenseMaps";
 import {
   setEndlessDefenseRun,
   setNightDefenseRun,
@@ -146,6 +148,7 @@ export class TownScene extends Phaser.Scene {
       this.save.spellBar.autoCastSpellIds = createDefaultAutoCastSpellIds();
     }
     const store = getDataStore(this.registry);
+    this.applyCampaignDefenseMap(store);
     applySaveLoadout(this.save);
 
     this.hud = createTownHeader(this);
@@ -398,10 +401,29 @@ export class TownScene extends Phaser.Scene {
     this.beginDefenseRun(() => setNightDefenseRun(this.registry));
   }
 
+  /** A debug run starts on the map picked on its setup panel, not the campaign's. */
+  private applyPickedDefenseMap(): void {
+    const store = getDataStore(this.registry);
+    if (!store.defenseMaps) return;
+    const id = readMapPick(
+      this.registry,
+      store.defenseMaps.maps.map((m) => m.id),
+      store.campaignDefenseMapId,
+    );
+    if (id) applyDefenseMapById(store.defenseMaps, id);
+  }
+
+  /** Town and campaign nights always use the map Boot applied. */
+  private applyCampaignDefenseMap(store: DataStore): void {
+    if (!store.defenseMaps || !store.campaignDefenseMapId) return;
+    applyDefenseMapById(store.defenseMaps, store.campaignDefenseMapId);
+  }
+
   private beginEndlessDefense(
     selections: EndlessRunSelection[],
     infiniteHp: boolean,
   ): void {
+    this.applyPickedDefenseMap();
     this.beginDefenseRun(() =>
       setEndlessDefenseRun(
         this.registry,
@@ -413,6 +435,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   private beginWavePlannerDefense(groups: WaveGroup[]): void {
+    this.applyPickedDefenseMap();
     this.beginDefenseRun(() =>
       setWavePlannerDefenseRun(
         this.registry,

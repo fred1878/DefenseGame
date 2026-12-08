@@ -258,7 +258,7 @@ export class InventoryPanel {
       originX: 0.5,
       originY: 0.5,
     });
-    this.itemInfo = createItemInfoOverlay(scene);
+    this.itemInfo = createItemInfoOverlay(scene, this.modal.root);
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();

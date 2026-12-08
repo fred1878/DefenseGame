@@ -7,6 +7,7 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import type { ItemInfoView } from "../../gear/itemInfo";
+import { holdInputIn } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import type { CardLabel } from "./cardLabelAtlas";
 import { DgKit, type TapEvent } from "./dgPanelKit";
@@ -43,12 +44,17 @@ export type ItemInfoOverlay = {
  * The expanded-info card, built on the first `open` and then kept hidden
  * between uses. A panel that never shows one therefore pays for nothing: the
  * card's frame, labels and tap zones are a full overlay's worth of textures.
+ * `panelRoot` is the panel the card covers: its hit targets are held while the
+ * card is up, so nothing behind it answers a tap.
  */
-export function createItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
+export function createItemInfoOverlay(
+  scene: Phaser.Scene,
+  panelRoot: Phaser.GameObjects.Container,
+): ItemInfoOverlay {
   let built: ItemInfoOverlay | null = null;
   return {
     open: (view) => {
-      built ??= buildItemInfoOverlay(scene);
+      built ??= buildItemInfoOverlay(scene, panelRoot);
       built.open(view);
     },
     close: () => built?.close(),
@@ -60,7 +66,10 @@ export function createItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
 }
 
 /** Build the (hidden) overlay; it is shown with `open` and hidden with `close`. */
-function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
+function buildItemInfoOverlay(
+  scene: Phaser.Scene,
+  panelRoot: Phaser.GameObjects.Container,
+): ItemInfoOverlay {
   const root = scene.add
     .container(0, 0)
     .setDepth(DEPTH)
@@ -177,6 +186,13 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
   let pagesCache: Line[][] = [];
   /** Body labels of the page on screen, destroyed with it. */
   let bodyTexts: CardLabel[] = [];
+  /** Undo of the panel's held hit targets; null while the card is closed. */
+  let heldPanelInput: (() => void) | null = null;
+
+  const releasePanelInput = (): void => {
+    heldPanelInput?.();
+    heldPanelInput = null;
+  };
 
   /**
    * Split the sections into pages, keeping each section whole where it fits so
@@ -270,6 +286,7 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
     page = 0;
     clearBody();
     setTaps(false);
+    releasePanelInput();
     root.setVisible(false);
   };
 
@@ -336,6 +353,10 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
     page = 0;
     pagesCache = paginate(next.sections);
     root.setVisible(true);
+    // The card still shows the panel through its dim, but it answers every tap
+    // itself: hold the panel's zones so nothing behind it stays hittable.
+    releasePanelInput();
+    heldPanelInput = holdInputIn(panelRoot);
     panel.paint({
       fill: DG_THEME.bgPanel,
       stroke: next.color,

@@ -208,7 +208,7 @@ export class TraitwrightPanel {
       originY: 0.5,
       wrap: 500,
     });
-    this.itemInfo = createItemInfoOverlay(scene);
+    this.itemInfo = createItemInfoOverlay(scene, this.root);
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();

@@ -42,10 +42,12 @@ model on those fights (`task: refit`), fits one model per regime
 A dispatch reproduces either fight baseline without refitting anything: mode
 `fight-model`, `task: report`, `fight_strategies: all`, `fight_tiers:
 p10,p50,p90`, `fight_runs: 150`, and `nights` left at the default fourteen
-(7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights;
-with `commit_results_to: docs/sim-baselines/power-model-refit.md` and
-`model: docs/sim-baselines/power-model-refit.json` the report scores the
-refit's coefficients and lands its table in that file. `fight_runs: 150`
+(7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights.
+`model` takes the fit whose coefficients are scored; left blank, the report
+scores the shipped model (`DEFAULT_POWER_MODEL`), so
+`commit_results_to: docs/sim-baselines/fights-nights-7-20.md` with `model`
+blank writes the shipped model's table there — the 7–20 counterpart of
+`fights-nights-5-12.md`. `fight_runs: 150`
 campaigns per strategy is the same runner budget as the default 600 over ten
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
 100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
@@ -324,14 +326,14 @@ blast bar and bombs for Destruction, no bar otherwise. Each pair runs once on
 balanced spending and once on shop levels first, the spend plan the Kairos
 sweep found best.
 
-The pairs run with `talentTreeCap`: each tree is filled to the catalog's
-`treeCap` (15) and only then does the next tree get a point. Without it the
+The pairs run with `talentTreeCap`: each tree is filled to the last station
+gate (20) and only then does the next tree get a point. Without it the
 greedy allocator keeps picking the first tree while it has open nodes, so with
 ~21 points in a campaign the second tree never gets a point at all and every
 "X then Y" variant is just X (the first Kairos sweep's `kairos-after-blade`
 rows are exactly that: plain Blade plus Kairos' frost bar and bombs, with no
-Kairos points spent). With the cap a campaign is 15 points in the first tree
-and ~6 in the second, which is what "go into the tree second" asks about. Like
+Kairos points spent). With the cap a campaign puts its first 20 points in the
+first tree and starts the second only with what is left. Like
 the Kairos sweep it is opt-in and not part of `all`. Run
 `npm run sim:economy -- --strategy order-sweep --runs 60`, or dispatch
 `sim.yml` with `strategy: order-sweep` and `commit_results_to`
@@ -824,7 +826,7 @@ spell shares carry most of that change.
 After that refit the content moved again (tiered enemies, rebuilt waves), so
 the power model was refitted on a fresh replay of the same sample through the
 sim workflow (`task: refit`, every knob free except `crowdControl`, pinned at
-0; `docs/sim-baselines/power-model-refit.json`). Real wins on this replay:
+0). Real wins on this replay:
 37% on nights 13–20, 89% on 7–12, 59% overall.
 
 | | 29 Nov model | 30 Nov refit | Base rate |
@@ -851,6 +853,20 @@ The `atBound` list also names `steepness`, `crowdAreaWu2`, `rangedUptime`,
 Each of those was already on its bound before the search, so the refit only
 confirms the sample does not pull it away; it is not evidence for the value.
 
+A later fit (4 December 2026, 1,260 fights) landed `offenceWeight` on 0 — the
+bottom of its grid — and was never applied. With no offence term a strike, a
+spell and a bomb all price at zero, so that model reads every fight as pure
+attrition. Its coefficients are kept unedited as history in
+`docs/sim-baselines/power-model-refit-2026-12-04-rejected.json`, with its
+report next to it: re-scored on the current data that model predicts 37%
+against 97% real, worse than a constant, which is the case for keeping it out
+of the shipped model. The shipped model is not mirrored in a file:
+it is `DEFAULT_POWER_MODEL` in `src/sim/economy/power.ts`, and that is what a
+report scores when `model` is left blank. `fit` fails its step when
+`offenceWeight` lands on 0, so such a fit is never committed, and a
+`task: refit` result is a proposal until it is applied to
+`DEFAULT_POWER_MODEL`.
+
 ### The `crowdControl` 0
 
 The refit left `crowdControl` at the bottom of its search grid, and that is a
@@ -876,8 +892,8 @@ enemies off the wall in the game — and the covariate pools slow, root, stun an
 knockback, which do different things.
 
 The isolation sweep (`docs/sim-baselines/crowd-control-sweep.json`, 420
-fights: 240 on nights 13–20, 180 on 7–12) pins every other knob at the refit
-and moves only control:
+fights: 240 on nights 13–20, 180 on 7–12) pins every other knob at the shipped
+model (its stamp reads `model@shipped`) and moves only control:
 
 | `crowdControl` | 0 | 0.1 | 0.3 | 0.5 | 1 |
 |---|---|---|---|---|---|
@@ -906,7 +922,10 @@ mode `fight-model`; that step writes the JSON and its `.md` table.
 The refit rides the same replay: the same run with `task: refit` fits every
 knob on nights 13–20 (`crowdControl` pinned at 0, since the sweep cannot
 identify it), scores the refitted model on the same fights and commits both to
-`docs/sim-baselines/power-model-refit.json` and `.md`.
+`docs/sim-baselines/power-model-refit.json` and `.md` — the path a future refit
+lands at, not a file the shipped model is read from. The step fails instead of committing a fit that prices no damage
+(see "Refit (30 November 2026)"), and a committed refit is a proposal until
+`DEFAULT_POWER_MODEL` carries it.
 
 ### Calibration (November 2026)
 
@@ -1259,8 +1278,8 @@ it pinned and prints a **Flat curve** note when no value moves the prediction by
 full win point.
 
 Both sweeps were re-run that way — a `sim.yml` dispatch's `model` input now
-reaches `sweep` as `--model` — on the committed refit
-(`sim-baselines/power-model-refit.json`: `defenceWeight` 0.3, `rangedThreat` 2,
+reaches `sweep` as `--model` — on the rejected refit
+(`sim-baselines/power-model-refit-2026-12-04-rejected.json`: `defenceWeight` 0.3, `rangedThreat` 2,
 `offenceWeight` 0), over the same nights 15-20 sample (train on nights >= 18,
 held out on 15-17; 90 fights each). The curves move:
 
@@ -1275,7 +1294,7 @@ held out on 15-17; 90 fights each). The curves move:
 
 So on a `defenceWeight` above 0 the knobs are identified: 5 and 21 prediction
 points end to end, not the 0.7 a `defenceWeight` of 0 allowed. Two caveats read
-with them. The refit has `offenceWeight` 0, which erases offence the way 0
+with them. That fit has `offenceWeight` 0, which erases offence the way 0
 erases defence, so it scores this sample (which really wins 91% of nights 18-20)
 at 25-39% and therefore wants the least threat it can get: both optima are the
 bottom of the range swept (0 and 0.6), a boundary read rather than a settled
@@ -1283,10 +1302,193 @@ value. A model with offence live, or a `threatScale` sweep below 0.6, would say
 where the interior optimum is. The older `-15-20` sweeps on the shipped model
 stay as the record of what that model could not see.
 
+That is what the wide sweeps do. Both pin
+[`power-model-all-weights-15-20.json`](./sim-baselines/power-model-all-weights-15-20.json),
+the rejected refit with `offenceWeight` moved to 1.3 — the held-out best of the
+`offenceWeight` sweep above (0.484, against 0.492 at 1.0) and the shipped
+model's fitted offence weight — so offence 1.3, defence 0.3 and wall 0.8 all
+enter the power ratio and no channel is raised to the zeroth power. The file is
+not a joint refit, and says so: the 720-fight search left offence at 0, so the
+offence level, which sets the prediction level, comes from the sweep on these
+same nights. Same nights 15-20 sample, train on nights >= 18.
+
+- `threatScale` 0.05–1.5
+  ([sim-baselines/sweeps/threatScale-all-weights-15-20.md](./sim-baselines/sweeps/threatScale-all-weights-15-20.md))
+  has an interior minimum: train log loss 0.268 at 0.05, 0.235 at 0.2, 0.237 at
+  0.3, 0.290 at 1 and 0.324 at 1.5, with the predicted win chance 99% at 0.05
+  falling to 84% at 1.5 against a real 92%. Held out the minimum sits higher, at
+  0.5–0.6 (0.181 and 0.180, against 0.196 at 0.3 and 0.194 at 1), so the two
+  sides bracket 0.2–0.6 and neither optimum is on the edge of the range.
+- `rangedThreat` -2–2
+  ([sim-baselines/sweeps/rangedThreat-all-weights-15-20.md](./sim-baselines/sweeps/rangedThreat-all-weights-15-20.md))
+  is nearly flat even with every weight live: prediction 90% at -2 to 88% at 2,
+  log loss 0.279 to 0.290, the train minimum at -2 (0.279) with a small interior
+  bump at -0.25 (0.318), and held out -2 and 0 tie at 0.184. Negative values do
+  not run away, so the knob is read but the fights barely separate its values: a
+  13–25% ranged share moves only part of the threat term.
+
+So the boundary read was the `offenceWeight` 0 fit's level, not the knobs: once
+offence enters, `threatScale` has a minimum inside the range on both sides of
+the split, and `rangedThreat` is a knob this 180-fight sample cannot resolve in
+either direction — two win points and 0.011 log loss end to end.
+
+The joint refit explains the hybrid. `sim.yml`'s `refit` on the same 180 fights
+(train nights >= 18, held out 15-17), with every knob free except `crowdControl`
+pinned at 0, leaves `offenceWeight` free and records
+[`power-model-joint-refit-15-20.json`](./sim-baselines/power-model-joint-refit-15-20.json)
+(`.md` is that model scored on the same fights). Offence stays live and lands on
+the top of its grid — `offenceWeight` 1.6, `defenceWeight` 0, `wallWeight` 0.2 —
+with train log loss 0.154 against the start model's 0.404 and held out 0.266
+against 0.303. So this sample does not want offence at 0; the 720-fight fit's 0
+is that sample's collinearity, not this one's. It does not keep the ratio either:
+offence takes the whole of it, defence falls to the bottom of its grid, and
+`threatScale` follows to its floor (0.02) — where a defence-side knob goes once
+the defence ratio is raised to the zeroth power, because the fit cannot tell
+"more threat" from "less offence weight" on gear-heavy nights. Held out, the
+joint fit is worse than the pin on the same fights (0.266 against 0.194 at
+`threatScale` 1), so it buys its better train loss on the harder nights by
+fitting the level it sees there, and the pin's live defence is what keeps the
+earlier nights priced.
+
+The two sweeps re-run on that fit say how much of the ratio is left for them.
+`rangedThreat` -2–2
+([sim-baselines/sweeps/rangedThreat-joint-refit-15-20.md](./sim-baselines/sweeps/rangedThreat-joint-refit-15-20.md))
+is exactly flat: 93% predicted on train and 94% held out at every value, log
+loss 0.154 and 0.266 to three decimals, and `sweep` prints its **Flat curve**
+note — `rangedThreat` enters the win chance only through the defence ratio, and
+`defenceWeight` 0 raises that ratio to the zeroth power. `threatScale` 0.05–1.5
+([sim-baselines/sweeps/threatScale-joint-refit-15-20.md](./sim-baselines/sweeps/threatScale-joint-refit-15-20.md))
+still moves a little, because it also scales the wall term the fit keeps at 0.2:
+prediction 93% to 90% on train and 93% to 91% held out, log loss 0.159 to 0.162
+with a 0.184 bump at 0.3, held out 0.266 at 0.05 against 0.251 at 1. That is 3
+prediction points on train and 2 held out, where the pin moved 15 and 8;
+`rangedThreat` moves 0 here against 2 on the pin. The same 180 fights resolve
+the knob when defence is priced and barely see it when offence is. The joint
+fit's own `threatScale` 0.02 sits below the sweep's first value, which is where an unidentifiable knob
+ends up, not a measured optimum.
+
 `sim:fights report` (and so the refit Markdown) now prints a **residual**
 column next to predicted and real, per night, per strategy and per cell, plus
 the overall bias and the mean absolute residual: the sign of the miss is what
 says whether the model is mis-levelled or mis-shaped.
+
+## What the December runs say
+
+Four runs on this content answer most of the balance questions without another
+sim: the 420-fight `crowdControl` sweep, the Kairos sweep
+(`docs/sim-baselines/kairos-sweep.json`, 60 runs × 38 variants), the tree-order
+sweep (`order-sweep.json`, 60 runs × 27) and the 18–20 perturbation
+(`perturb-wall-18-20.md`, 54 fights). Both sweeps use the `power` win model, so
+their `win %` and `power` columns are **model output**, not observed fights;
+the loss counts and gold columns are the sim's own results.
+
+**Tree order is the biggest lever, larger than any spend choice.** The
+tree-order sweep pairs the same second tree with a different first tree, which
+is the clean comparison:
+
+| First tree | Second tree | Losses / run (p50) | Final power ratio (p50) |
+|---|---|---|---|
+| Blade | Kairos | 4 | 4.02 |
+| Bone Choir | Kairos | 12 | 1.26 |
+| Blade | Bone Choir | 3 | 5.76 |
+| Bone Choir | Blade | 4 | 5.09 |
+| Blade | Destruction | 1 | 20.8 |
+| Bone Choir | Destruction | 2 | 17.0 |
+
+Same nights, same prices: Blade ahead of Kairos loses 4 runs where Bone Choir
+ahead of it loses 12, and `order-blade-destruction` loses one run in sixty.
+Every night of that sweep is flagged too easy, i.e. those builds are stronger
+than the nights; the Kairos sweep, from weaker profiles, shows the same shape
+without the flag: `kairos-blade-*` lines lose 2–4 runs where Kairos-first lines
+lose 6–16. (Its `kairos-after-blade` / `-after-bone` rows are plain Blade or
+Bone Choir plus Kairos' bar and bombs, not a capped second tree — read order
+from the order sweep.)
+
+**Spending is mandatory; after the wall, where it goes is nearly free.**
+`kairos-frugal` never buys, earns the most of any line (21,098), ends holding
+22,230 and loses 40 runs, finishing only 83% of campaigns. Every one of the
+other 64 lines pays exactly 3,020 for walls (p50), so the wall is a flat entry
+fee, not a dial. Gear spend ranges 5,148–10,106 and does not sort the losses on
+its own (`kairos-fort` spends 5,148 and loses 6; `kairos-saver` spends 5,281 and
+loses 16); what the cheapest-loss lines share is that they bank early
+(`order-blade-destruction-investor` is short of the best upgrade on 17% of town
+visits, `kairos-blade-investor` 21%) against 49% for `kairos-saver`: income is
+the constraint, not choice.
+
+**Spell bars and gear focus are noise.** Losses by bar: fire 9, lightning 11,
+frost 11, mixed 9, no bar 10, no bombs 7 — all inside the range the gear- and
+tank-leaning Kairos lines span (12–16). No bar choice buys a night.
+
+**Losses are wall falls, and armour does not answer them.** 200 of the 209
+losses in the refit replay fell the wall (the player died 9 times), and 75–96%
+of each line's losses come in a night's last spawn group: lines lose to the
+final push, not to being overrun early. The paired nights 18–20 replay (54
+saves, all 54 reproduced) wins 93% and no covariate moves it: armour ×0.8 wins
+89% and ×1.25 93%, wall ×1.2/1.4/1.6 all 93%, every paired Δ slope +0.0. On a
+geared build those three nights are simply not lost.
+
+**`crowdControl` is unidentified** — the sweep above cannot separate 0 from
+0.3, and the paired control-swap replay points the other way (25% uptime wins
+96% against the 93% baseline; paired Δ +2.8 ± 3.2 win points, z 0.9, 2 pairs
+won and 0 lost). A null result, not evidence control is worthless.
+
+**The model does not discriminate on this content.** The rejected refit
+predicts 37% against a real 97% (1,260 fights), log loss 1.021 against the 0.13
+a constant at the real rate would score; the shipped model on the refreshed
+nights 5–12 replay predicts 79% against 98% won (720 fights), log loss 0.269
+against 0.10. Both are worse than a constant, so read the model's win chance as
+a level, not a ranking.
+Read `finalPowerRatioP50` as the state at the moment a run ended, not as a
+comparison across lines: a coin window or a live bomb multiplies it (the wager
+lines read 254–458, `order-blade-destruction` 17–28).
+
+### Nights 18–20
+
+Both night curves flag 18–20. The Kairos one — the weaker build family, so the
+honest reading — sits at ratio 1.21–1.69 through 13–17, then jumps to 2.24 at
+18, 2.53 at 19 and 2.14 at 20, with the model's win chance rising from 55–63%
+to 68–72%. The waves themselves do not get easier:
+
+| Night | Groups | Enemies | Total HP | Total damage | Spawn span | Required DPS | Gold | Elite HP share | Required DPS per gold |
+|---|---|---|---|---|---|---|---|---|---|
+| 13 | 13 | 77 | 8,475 | 935 | 52 s | 87 | 400 | 0.44 | 0.219 |
+| 14 | 13 | 83 | 9,284 | 1,026 | 56 s | 92 | 500 | 0.44 | 0.184 |
+| 15 | 14 | 98 | 11,713 | 1,226 | 60 s | 112 | 600 | 0.47 | 0.186 |
+| 16 | 14 | 110 | 14,471 | 1,431 | 64 s | 133 | 700 | 0.47 | 0.190 |
+| 17 | 15 | 114 | 17,353 | 1,772 | 68 s | 154 | 800 | 0.45 | 0.192 |
+| 18 | 16 | 147 | 23,559 | 2,292 | 72 s | 201 | 1,000 | 0.46 | 0.201 |
+| 19 | 16 | 174 | 28,098 | 2,722 | 76 s | 232 | 1,500 | 0.44 | 0.155 |
+| 20 | 17 | 223 | 39,698 | 3,529 | 80 s | 318 | 2,000 | 0.51 | 0.159 |
+
+(Total HP, damage and required DPS are `NightDifficulty`'s own sums: HP over
+the spawn span plus `graceSec` 45. Required DPS rises every night, ×1.31, ×1.15
+and ×1.37 at 18/19/20.)
+
+The reward curve is what moves out of step: 17 pays 800, 18 pays 1,000, 19
+pays 1,500 and 20 pays 2,000, so the last three nights pay 44% of the whole
+campaign's 10,210 night gold while required DPS per gold falls from 0.18–0.20
+(14–18) to 0.155 and 0.159. Night 19 is the outlier: +50% gold for +15%
+required DPS and +19% damage. That is a ~20% price cut on the two nights where
+gear power compounds hardest.
+
+What does *not* escalate is the roster. All eleven tier-3 bodies are already
+in play by night 13 and 18–20 only add count and tighten intervals (the spawn
+span grows 68 → 80 s while HP grows ×2.3); there is no boss stage and no new
+enemy. The tier-3 sentry archer exists in `enemies.json` and is in no wave at
+all, so there is an unused late-night body to spend that extra HP on.
+
+How much of the flag is real? More than the model alone. The paired 18–20
+replay wins 93% of 54 saves (94%, 89%, 94% by night) and neither armour, wall
+HP nor the control swap moves it, so a geared build clears those nights; the
+wide 4 December sample was harsher (84%, 76%, 79% over 90 fights a night), but
+both agree the last three nights are the cheapest required DPS per gold in the
+late campaign — every night from 10 to 18 sits at 0.17–0.22. The ratio jump is
+therefore a spend curve, not a wave curve, and it is testable in one dispatch:
+run the Kairos sweep with `sets: waves.19.rewardGold=1000,waves.20.rewardGold=1200`
+and see whether the ratio at 19–20 falls back into the 13–17 band. If it does,
+the lever is the reward table (19 especially, 1,500 → ~1,100 puts required DPS
+per gold back at 0.21) rather than more HP; if it does not, the waves need the
+thing they currently lack — sentry archers, elites or a boss stage at 18–20.
 
 ## Reading the output
 

@@ -25,7 +25,13 @@ function registerWideFont(scene: ReturnType<typeof fakeScene>) {
 }
 
 function makeCard(
-  opts: { wideFont?: boolean; skin?: typeof SKIN; x?: number } = {},
+  opts: {
+    wideFont?: boolean;
+    skin?: typeof SKIN;
+    x?: number;
+    /** Build an item sheet first, so the card has one to stay under. */
+    sheet?: boolean;
+  } = {},
 ) {
   const skin = opts.skin ?? SKIN;
   // The coin icon needs its strip loaded, or `kit.icon` skips the image.
@@ -44,7 +50,14 @@ function makeCard(
     root as unknown as Phaser.GameObjects.Container,
     skin,
   );
-  const card = createCard(kit, opts.x ?? 20, 40, null, { skin });
+  // The item sheet, when the test builds the card under one.
+  const sheet = opts.sheet
+    ? kit.box(0, 0, 100, 100, { fill: "#000000" })
+    : null;
+  const card = createCard(kit, opts.x ?? 20, 40, null, {
+    skin,
+    ...(sheet ? { under: sheet.g } : {}),
+  });
   // Built after the card: anything the card builds later must stay below it.
   const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
   const texts = () => [...scene.made("text"), ...scene.made("bitmapText")];
@@ -72,7 +85,17 @@ function makeCard(
     const last = writes[writes.length - 1]?.[0] as string | undefined;
     return last ?? style(text).color;
   };
-  return { card, root: kit.root, marker, texts, images, label, style, ink };
+  return {
+    card,
+    root: kit.root,
+    marker,
+    sheet,
+    texts,
+    images,
+    label,
+    style,
+    ink,
+  };
 }
 
 const view = (patch: Partial<ShopCardView> = {}): ShopCardView => ({
@@ -216,6 +239,25 @@ describe("createCard", () => {
     const lead = label("Sold out")! as unknown as Phaser.GameObjects.GameObject;
     expect(root.getIndex(lead)).toBeGreaterThanOrEqual(0);
     expect(root.getIndex(lead)).toBeLessThan(root.getIndex(marker.g));
+  });
+
+  it("keeps a slip built after the item sheet under its face", () => {
+    // The shop builds the item sheet before the grid, because the sheet grows
+    // up over the grid it covers; a slip built later still has to go under it.
+    const { card, label, root, sheet } = makeCard({ sheet: true });
+    card.show(
+      view({
+        stat: "12 damage",
+        flags: [{ text: "Honed", tone: "gold" }],
+        band: { lead: "Sold out", changes: [] },
+      }),
+    );
+    const sheetAt = root.getIndex(sheet!.g);
+    for (const part of ["12 damage", "Honed", "Sold out"]) {
+      const obj = label(part)! as unknown as Phaser.GameObjects.GameObject;
+      expect(root.getIndex(obj)).toBeGreaterThanOrEqual(0);
+      expect(root.getIndex(obj)).toBeLessThan(sheetAt);
+    }
   });
 
   it("gives a rolled-long name a second line and tightens the rows under it", () => {
