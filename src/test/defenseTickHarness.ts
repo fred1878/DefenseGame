@@ -24,7 +24,10 @@ import {
 } from "../structures/breach";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import type { BreachStructuresView } from "../scenes/defense/DefenseEnemyBreach";
-import { tickDefenseEnemies } from "../scenes/defense/DefenseEnemyTick";
+import {
+  type EnemyAggroAlly,
+  tickDefenseEnemies,
+} from "../scenes/defense/DefenseEnemyTick";
 import { asScene, fakeScene } from "./fakeScene";
 import { mockEnemyInstance } from "./testEnemyInstance";
 
@@ -134,6 +137,7 @@ export function createDefenseTickHarness(
   enemyCount: number,
   seed = 1,
   structureRects?: readonly NavStructureRect[],
+  allies?: readonly EnemyAggroAlly[],
 ): DefenseTickHarness {
   const random = createRng(seed);
   const scene = fakeScene();
@@ -277,6 +281,7 @@ export function createDefenseTickHarness(
         wallHp: state.wallHp,
         playerInvulnMs: state.playerInvulnMs,
         playerHurtbox: { x: 0, y: 120, radius: 14, damageable: player },
+        allies,
         nextProjectileId: (prefix) => `${prefix}${serial++}`,
       },
       deltaMs,

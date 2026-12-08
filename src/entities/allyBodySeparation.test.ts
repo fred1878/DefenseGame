@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   pushBodyOutOfAnchors,
   separateSolidBodies,
+  settleSolidBody,
   type CircleBody,
 } from "./allyBodySeparation";
 
@@ -88,5 +89,58 @@ describe("pushBodyOutOfAnchors", () => {
     for (const anchor of anchors) {
       expect(gap(body, anchor)).toBeGreaterThanOrEqual(29.99);
     }
+  });
+});
+
+describe("settleSolidBody", () => {
+  it("pushes a body out of a rock instead of leaving it inside", () => {
+    const body = { x: 100, y: 100, radius: 10 };
+
+    settleSolidBody(body, {
+      obstacles: [{ x: 105, y: 100, w: 40, h: 40 }],
+    });
+
+    // Centre inside the footprint: the shortest exit is the left face (x=85).
+    expect(body.x).toBeCloseTo(75);
+    expect(body.y).toBeCloseTo(100);
+  });
+
+  it("pushes a body standing beside a rock out along the near face", () => {
+    const body = { x: 100, y: 100, radius: 10 };
+
+    settleSolidBody(body, {
+      obstacles: [{ x: 125, y: 100, w: 40, h: 40 }],
+    });
+
+    expect(body.x).toBeCloseTo(95);
+    expect(body.y).toBeCloseTo(100);
+  });
+
+  it("finds a free spot when the field edge would undo the push", () => {
+    const body = { x: 4, y: 500, radius: 16 };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      blockers: [{ x: 5, y: 500, radius: 21 }],
+    });
+
+    expect(body.x).toBeGreaterThanOrEqual(0);
+    expect(body.y).toBeGreaterThanOrEqual(0);
+    expect(gap(body, { x: 5, y: 500, radius: 21 })).toBeGreaterThanOrEqual(
+      36.99,
+    );
+  });
+
+  it("keeps a body that already stands clear exactly where it is", () => {
+    const body = { x: 300, y: 300, radius: 16 };
+    const before = { ...body };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      obstacles: [{ x: 500, y: 500, w: 20, h: 20 }],
+      blockers: [{ x: 100, y: 100, radius: 20 }],
+    });
+
+    expect(body).toEqual(before);
   });
 });

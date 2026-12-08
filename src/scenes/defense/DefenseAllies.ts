@@ -30,9 +30,10 @@ import {
   playerBodyRadiusPx,
 } from "../../entities/entityPhysics";
 import {
-  pushBodyOutOfAnchors,
   separateSolidBodies,
+  settleSolidBody,
   type CircleBody,
+  type SolidRect,
 } from "../../entities/allyBodySeparation";
 import type { NavGrid } from "../../pathfinding/grid";
 import { hasLineOfSight } from "../../pathfinding/los";
@@ -82,6 +83,8 @@ export type DefenseAlliesHost = {
   /** An ally's hit landed (Requiem). */
   onAllyHit: (allyId: string) => void;
   bounds: () => { x: number; y: number; width: number; height: number };
+  /** Rocks and live structure footprints: bodies may never stand inside them. */
+  obstacles?: (() => readonly SolidRect[]) | undefined;
 };
 
 export type AllyReviveState = {
@@ -107,6 +110,8 @@ export class DefenseAllies {
   private frostWindowUntil = 0;
   /** Grave Hour: next refresh of the allies' slowing aura. */
   private nextAuraAt = 0;
+  /** Which wraith takes the next enemy the player damages. */
+  private wraithTurn = 0;
 
   constructor(private readonly host: DefenseAlliesHost) {}
 
@@ -246,29 +251,42 @@ export class DefenseAllies {
   }
 
   /**
-   * Risen bodies are solid on the field. Allies are pushed clear of their kin,
-   * and a zombie — the solid ground body — is also pushed clear of the hero.
-   * Enemies are the exception: a zombie stands its ground and the walking enemy
-   * is the one moved out (see `blockEnemyOnZombies` in the enemy tick), so a
-   * line of zombies holds.
+   * Risen bodies are solid on the field. Zombies are pushed clear of their kin
+   * and of the hero; wraiths fly, so they share space only with each other and
+   * pass over the ground bodies. Rocks and structures are solid to both: a
+   * shove never leaves a body inside one. Enemies are the exception for
+   * zombies: a zombie stands its ground and the walking enemy is the one moved
+   * out (see `settleEnemyBody` in the enemy tick), so a line of zombies holds.
    */
   private resolveBodyOverlaps(): void {
     const radius = this.host.wu(ALLY_BODY_RADIUS_WU);
-    const bodies = this.allies
-      .filter((ally) => ally.damageable.alive)
-      .map((ally) => ({ ally, x: ally.sprite.x, y: ally.sprite.y, radius }));
-    separateSolidBodies(bodies);
-    const zombies = bodies.filter((body) => body.ally.kind === "zombie");
-    if (zombies.length > 0) {
-      // The hero shoves a risen body aside rather than being stopped by it.
-      const hero = [this.heroBody()];
-      for (const zombie of zombies) pushBodyOutOfAnchors(zombie, hero);
+    const zombies: CircleBody[] = [];
+    const wraiths: CircleBody[] = [];
+    const bodies: { ally: AllyInstance; body: CircleBody }[] = [];
+    for (const ally of this.allies) {
+      if (!ally.damageable.alive) continue;
+      const body = { x: ally.sprite.x, y: ally.sprite.y, radius };
+      bodies.push({ ally, body });
+      if (ally.kind === "zombie") zombies.push(body);
+      else wraiths.push(body);
     }
-    // Write the resolved circles back through the walk's own field clamp.
-    for (const body of bodies) {
-      body.ally.sprite.x = body.x;
-      body.ally.sprite.y = body.y;
-      this.clampToField(body.ally);
+    separateSolidBodies(zombies);
+    separateSolidBodies(wraiths);
+    const field = this.host.bounds();
+    const bounds = {
+      minX: field.x,
+      maxX: field.x + field.width,
+      minY: field.y,
+      maxY: field.y + field.height,
+    };
+    const obstacles = this.host.obstacles?.() ?? [];
+    // Only the ground body yields to the hero; a wraith drifts over it.
+    const groundSpace = { bounds, obstacles, blockers: [this.heroBody()] };
+    const airSpace = { bounds, obstacles };
+    for (const { ally, body } of bodies) {
+      settleSolidBody(body, ally.kind === "zombie" ? groundSpace : airSpace);
+      ally.sprite.x = body.x;
+      ally.sprite.y = body.y;
     }
   }
 
@@ -353,22 +371,11 @@ export class DefenseAllies {
     this.pathTo(ally, p.x, p.y, deltaMs, this.host.wu(ZOMBIE_RETURN_STOP_WU));
   }
 
-  /** Any living wraith's hold id — so a body recalled on the leash still fights. */
-  private squadWraithHoldId(): string | null {
-    for (const a of this.allies) {
-      if (a.kind === "wraith" && a.damageable.alive && a.holdId) {
-        return a.holdId;
-      }
-    }
-    return null;
-  }
-
   private wraithHoldEnemy(ally: AllyInstance): EnemyInstance | undefined {
-    const holdId = ally.holdId ?? this.squadWraithHoldId();
-    if (!holdId) return undefined;
+    if (!ally.holdId) return undefined;
     return this.host
       .enemies()
-      .find((e) => e.id === holdId && e.damageable.alive);
+      .find((e) => e.id === ally.holdId && e.damageable.alive);
   }
 
   private tickWraith(ally: AllyInstance, deltaMs: number, now: number): void {
@@ -646,14 +653,22 @@ export class DefenseAllies {
     this.frostWindowUntil = now + slow.windowMs;
   }
 
-  /** The player damaged an enemy: wraiths take it as their hold target. */
+  /**
+   * The player damaged an enemy: the wraiths take turns. One hit sends one
+   * wraith, the next hit a different enemy sends the next wraith, so a squad
+   * spreads over the fight instead of all piling on the same body. A second
+   * hit on an enemy a wraith already holds adds no one.
+   */
   notePlayerDamaged(enemyId: string): void {
     if (this.abilities.wraiths <= 0) return;
-    for (const ally of this.allies) {
-      if (ally.kind === "wraith" && ally.damageable.alive) {
-        ally.holdId = enemyId;
-      }
-    }
+    const wraiths = this.allies.filter(
+      (a) => a.kind === "wraith" && a.damageable.alive,
+    );
+    if (wraiths.length === 0) return;
+    if (wraiths.some((w) => w.holdId === enemyId)) return;
+    const index = this.wraithTurn % wraiths.length;
+    this.wraithTurn = (index + 1) % wraiths.length;
+    wraiths[index]!.holdId = enemyId;
   }
 
   reviveState(): AllyReviveState {
@@ -722,6 +737,7 @@ export class DefenseAllies {
     this.allies = [];
     this.frostWindowUntil = 0;
     this.nextAuraAt = 0;
+    this.wraithTurn = 0;
     this.serial = 0;
     if (living > 0) this.host.onAlliesCleared(living);
   }
