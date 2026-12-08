@@ -247,6 +247,46 @@ describe("Player animation clips", () => {
   });
 });
 
+describe("Player spell cast animation", () => {
+  it("spans the cast clip over a spell windup, then returns to idle", () => {
+    const player = mockPlayer();
+
+    player.showSpellCast("windup", 750);
+
+    expect(lastPlay(player)).toBe("player_cast_s");
+    const anims = player.sprite.anims as { timeScale: number };
+    expect(anims.timeScale).toBeCloseTo(((7 / 10) * 1000) / 750);
+
+    player.showSpellCast(null);
+    expect(lastPlay(player)).toBe("player_idle_s");
+    expect((player.sprite.anims as { timeScale: number }).timeScale).toBe(1);
+  });
+
+  it("loops the cast clip while a channel sustains it", () => {
+    const player = mockPlayer();
+
+    player.showSpellCast("channeling", 3000);
+
+    const play = player.sprite.play as unknown as {
+      mock: { calls: [unknown, boolean][] };
+    };
+    expect(play.mock.calls.at(-1)?.[0]).toEqual({
+      key: "player_cast_s",
+      repeat: -1,
+    });
+    expect((player.sprite.anims as { timeScale: number }).timeScale).toBe(1);
+  });
+
+  it("keeps the cast pose when movement input lands during the spell", () => {
+    const player = mockPlayer();
+    player.showSpellCast("windup", 900);
+
+    player.setVelocityFromStick(1, 0, 200);
+
+    expect(lastPlay(player)).toBe("player_cast_e");
+  });
+});
+
 describe("Player weapon misses", () => {
   const ramp: AffixRampState = {
     key: "1:of_haste",

@@ -62,6 +62,12 @@ export class SpellCastController {
     return Math.min(1, this.channelElapsedMs / this.channelDurationMs);
   }
 
+  /** Length of the current windup or channel phase, in ms (0 when idle). */
+  getCastPhaseMs(): number {
+    if (!this.activeSpellId) return 0;
+    return this.inChannel ? this.channelDurationMs : this.windupDurationMs;
+  }
+
   /** Windup vs effect channel for HUD and cast bar styling. */
   getCastPhase(): "windup" | "channeling" | null {
     if (!this.activeSpellId) return null;
