@@ -6,7 +6,7 @@ import {
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
 import { getSave } from "../core/registryKeys";
-import { getSpellCatalog } from "../content/spells";
+import { getSpellCatalog, spellById } from "../content/spells";
 import {
   setShowEnemyPaths,
   setShowHitboxes,
@@ -80,6 +80,39 @@ describe("DefenseScene combat (real Phaser)", () => {
     }
     keepPlayerAlive();
     expect(defense.run.nightEnded).toBe(false);
+  });
+
+  it("holds the cast pose through a spell windup and repeats it for a channel", () => {
+    keepPlayerAlive();
+    // No swing may hold the cast in the queue: this test is about the pose.
+    defense.run.autoAttackEnabled = false;
+    h().step(40);
+    defense.run.spellCaster.resetCooldowns();
+    const sprite = defense.run.player.sprite;
+    const clip = () => sprite.anims.currentAnim?.key ?? "";
+
+    // fire_bolt's windup is shorter than the 700 ms cast clip, which spans it.
+    defense.onSpellCastRequest("fire_bolt");
+    h().step(6);
+    expect(defense.run.spellCaster.getCastPhase()).toBe("windup");
+    expect(clip().startsWith("player_cast_")).toBe(true);
+    const windupMs = spellById("fire_bolt")?.castMs ?? 0;
+    expect(sprite.anims.timeScale).toBeCloseTo(700 / windupMs);
+
+    h().step(30);
+    expect(defense.run.spellCaster.isChanneling()).toBe(false);
+    expect(clip().startsWith("player_idle_")).toBe(true);
+
+    // heal channels for a second, so the same clip repeats under the bar.
+    defense.onSpellCastRequest("heal");
+    h().step(6);
+    expect(defense.run.spellCaster.getCastPhase()).toBe("channeling");
+    expect(clip().startsWith("player_cast_")).toBe(true);
+    expect(sprite.anims.repeat).toBe(-1);
+
+    h().step(90);
+    expect(defense.run.spellCaster.isChanneling()).toBe(false);
+    expect(clip().startsWith("player_idle_")).toBe(true);
   });
 
   it("arms a ground spell from the spell bar and confirms it with a world tap", () => {

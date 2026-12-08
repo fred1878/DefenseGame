@@ -13,6 +13,17 @@ describe("SpellCastController", () => {
     expect(c.isChanneling()).toBe(true);
   });
 
+  it("reports the length of the phase the cast bar shows", () => {
+    const c = new SpellCastController();
+    expect(c.getCastPhaseMs()).toBe(0);
+    expect(c.tryBeginCast("meteor")).toBe("windup");
+    expect(c.getCastPhaseMs()).toBe(spellCastMs(spellById("meteor")!));
+
+    const channel = new SpellCastController();
+    expect(channel.tryBeginCast("heal")).toBe("channel");
+    expect(channel.getCastPhaseMs()).toBe(spellById("heal")!.channelMs);
+  });
+
   it("clears every spell cooldown on reset (Stutter)", () => {
     const c = new SpellCastController();
     // A channel arms its cooldown when the channel begins.

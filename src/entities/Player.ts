@@ -41,12 +41,17 @@ export class Player {
   /** Clip currently on the sprite, and the row it was started for. */
   private animClip: PlayerAnimClip = "idle";
   private animCardinal: PlayerCardinal = "s";
+  /** Spell windup / channel in progress: the hero is rooted and shows `cast`. */
+  private spellCastPhase: "windup" | "channeling" | null = null;
+  /** Length of that phase, so a windup pose spans the whole cast bar. */
+  private spellCastMs = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, hpMax: number) {
     this.sprite = scene.physics.add.sprite(x, y, PLAYER_TEXTURE.s);
     const reg = scene.registry;
     // The sheets are the pack's native 64 px art, so the display size is set on
-    // its own: the hero keeps the height and foot line it had before.
+    // its own: `PLAYER_SPRITE_DISPLAY` keeps the height and foot line the old
+    // warrior art had.
     const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY, reg);
     this.sprite.setDisplaySize(side, side);
     tuneArcadeDynamicBody(this.sprite, worldUnit(playerBodyRadiusPx(), reg), {
@@ -167,6 +172,9 @@ export class Player {
 
   /** The clip the FSM and movement currently call for. */
   private desiredClip(): PlayerAnimClip {
+    // A rooted spell outranks the strike FSM: it is the whole of what the
+    // player sees, and the cast bar is up over it.
+    if (this.spellCastPhase !== null) return "cast";
     if (this.attackPhase !== "idle") {
       return this.strikeMode() === "ranged" ? "cast" : "attack";
     }
@@ -182,9 +190,9 @@ export class Player {
   }
 
   /**
-   * Play the clip the FSM calls for. A swing keeps the row it started on and
-   * its `timeScale` spans the whole FSM window, so the blow lands on `active`
-   * without retiming the tuning; loops always run at 1x.
+   * Play the clip the FSM calls for. A swing or spell windup keeps the row it
+   * started on and its `timeScale` spans that window, so the blow or the release
+   * lands at the end of it without retiming the tuning; loops always run at 1x.
    */
   private refreshAnim(force = false): void {
     const clip = this.desiredClip();
@@ -201,12 +209,24 @@ export class Player {
     }
     this.animClip = clip;
     this.animCardinal = this.cardinalFacing;
-    if (!playPlayerAnim(this.sprite, clip, this.cardinalFacing, true)) return;
+    // A channel repeats the cast pose; a windup and a strike play it once.
+    const looping = clip === "cast" && this.spellCastPhase === "channeling";
+    if (
+      !playPlayerAnim(this.sprite, clip, this.cardinalFacing, !looping, {
+        loop: looping,
+      })
+    ) {
+      return;
+    }
     const anims = this.sprite.anims;
     if (!anims) return;
     anims.timeScale = 1;
+    if (looping) return;
     if (clip === "attack" || clip === "cast") {
-      const total = this.strikeTotalMs(clip === "cast");
+      const total =
+        this.spellCastPhase === "windup"
+          ? this.spellCastMs
+          : this.strikeTotalMs(clip === "cast");
       const duration = playerAnimDurationMs(clip);
       if (total > 0 && duration > 0) anims.timeScale = duration / total;
     }
@@ -215,6 +235,21 @@ export class Player {
   /** Re-read movement after a caller stops the body itself (run settled). */
   syncAnimation(): void {
     this.refreshAnim();
+  }
+
+  /**
+   * The hero is rooted for a spell. A windup stretches `cast` over the cast time
+   * so its thrust lands with the release (a long windup would otherwise freeze
+   * on the last frame); a channel repeats it, because the release already
+   * happened and the pack has no channel art. `null` — the spell finished, was
+   * interrupted, or the hero stopped casting — returns to movement. Idempotent
+   * per phase, so the frame tick can call it every frame.
+   */
+  showSpellCast(phase: "windup" | "channeling" | null, phaseMs = 0): void {
+    if (this.spellCastPhase === phase) return;
+    this.spellCastPhase = phase;
+    this.spellCastMs = phase === null ? 0 : phaseMs;
+    this.refreshAnim(true);
   }
 
   tryStartAttack(strikeMode?: "melee" | "ranged"): boolean {

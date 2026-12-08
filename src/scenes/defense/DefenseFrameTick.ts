@@ -123,6 +123,7 @@ export function tickDefensePlayer(
     }
     run.castBar.setVisible(false);
     run.player.sprite.setVelocity(0, 0);
+    run.player.showSpellCast(null);
     run.player.syncAnimation();
     return { px, py };
   }
@@ -167,10 +168,17 @@ export function tickDefensePlayer(
     (1 + meleeHaste.moveSpeedPct / 100);
 
   if (run.spellCaster.isChanneling()) {
+    // The rooted hero holds the cast pose under the cast bar: the windup spans
+    // the cast time, a channel repeats the clip for as long as it sustains.
+    run.player.showSpellCast(
+      run.spellCaster.getCastPhase(),
+      run.spellCaster.getCastPhaseMs(),
+    );
     h.spellDirector.updateChanneling(delta, dir, () =>
       h.combat.shouldLockMeleeAimFacing(),
     );
   } else {
+    run.player.showSpellCast(null);
     const lockMeleeAim = h.combat.shouldLockMeleeAimFacing();
     run.player.setVelocityFromStick(
       dir.x,
