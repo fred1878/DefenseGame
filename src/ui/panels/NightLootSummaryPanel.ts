@@ -762,7 +762,7 @@ export class NightLootSummaryPanel {
           () => this.hideTip(),
           { size: 16 },
         );
-        buttons.push({ id: "defense-drop-tip-close", tap: close.tap });
+        buttons.push({ id: "defense-drop-tip-dismiss", tap: close.tap });
       } else {
         const keep = kit.button(
           x + 24,
@@ -775,7 +775,7 @@ export class NightLootSummaryPanel {
           () => this.hideTip(),
           { size: 16 },
         );
-        buttons.push({ id: "defense-drop-tip-keep", tap: keep.tap });
+        buttons.push({ id: "defense-drop-tip-dismiss", tap: keep.tap });
         const equip = kit.button(
           x + 36 + bw,
           by,

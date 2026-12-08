@@ -413,17 +413,36 @@ describe("NightLootSummaryPanel compare tooltip", () => {
       },
     };
     for (const zone of [...scene.made("rectangle")].reverse()) {
+      if (stopped) return true;
       const go = zone as unknown as FakeGameObject;
-      const input = go.input as { enabled?: boolean } | undefined;
-      if (input?.enabled === false) continue;
-      const [cx, cy, w, h] = go.args as [number, number, number, number];
-      if (typeof cx !== "number" || typeof cy !== "number") continue;
-      if (Math.abs(point.x - cx) > (w ?? 0) / 2) continue;
-      if (Math.abs(point.y - cy) > (h ?? 0) / 2) continue;
+      if (!hits(go, point)) continue;
       go.emit("pointerup", null, point.x, point.y, event);
-      if (stopped) break;
     }
     return stopped;
+  }
+
+  /** Does an interactive object cover `point` (its centre plus half its size)? */
+  function hits(go: FakeGameObject, point: { x: number; y: number }): boolean {
+    const input = go.input as { enabled?: boolean } | undefined;
+    if (input?.enabled === false) return false;
+    const [cx, cy, w, h] = go.args as [number, number, number, number];
+    if (typeof cx !== "number" || typeof cy !== "number") return false;
+    return (
+      Math.abs(point.x - cx) <= (w ?? 0) / 2 &&
+      Math.abs(point.y - cy) <= (h ?? 0) / 2
+    );
+  }
+
+  /** The exposed e2e tap point for a pinned tooltip control. */
+  function tipTarget(
+    panel: NightLootSummaryPanel,
+    id: string,
+  ): { x: number; y: number } {
+    const targets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(targets);
+    const target = targets[id];
+    if (!target) throw new Error(`missing tooltip tap target ${id}`);
+    return target;
   }
 
   function setupWithDrops(count: number) {
@@ -466,7 +485,7 @@ describe("NightLootSummaryPanel compare tooltip", () => {
     const [row] = panel.dropTargets();
     const openTargets: Record<string, { x: number; y: number }> = {};
     panel.e2eTapTargets(openTargets);
-    expect(openTargets["defense-drop-tip-keep"]).toBeDefined();
+    expect(openTargets["defense-drop-tip-dismiss"]).toBeDefined();
     expect(openTargets["defense-drop-tip-equip"]).toBeDefined();
 
     // With the tooltip up, a tap on the row's Equip falls on the full-screen
@@ -477,7 +496,7 @@ describe("NightLootSummaryPanel compare tooltip", () => {
     expect(returnVisible(panel)).toBe(true);
     const closedTargets: Record<string, { x: number; y: number }> = {};
     panel.e2eTapTargets(closedTargets);
-    expect(closedTargets["defense-drop-tip-keep"]).toBeUndefined();
+    expect(closedTargets["defense-drop-tip-dismiss"]).toBeUndefined();
     expect(closedTargets["defense-drop-tip-equip"]).toBeUndefined();
   });
 
@@ -508,13 +527,9 @@ describe("NightLootSummaryPanel compare tooltip", () => {
   it("the tooltip's own Equip button still equips the drop", () => {
     const { scene, panel, equip, save } = setupWithDrops(1);
     panel.openCompare(2);
-    const body = scene
-      .made("rectangle")
-      .find((z) => z.args[2] === 508) as unknown as FakeGameObject;
-    const [bx, by, bw, bh] = body.args as [number, number, number, number];
-    // The tooltip's Equip button: bottom-right quarter of the card body.
-    const btn = { x: bx + bw / 4, y: by + bh / 2 - 40 };
-    expect(tapThrough(scene, btn)).toBe(true);
+    expect(tapThrough(scene, tipTarget(panel, "defense-drop-tip-equip"))).toBe(
+      true,
+    );
     expect(equip).toHaveBeenCalledWith(2);
     expect(save().gear.equipped.helm).toBe(2);
   });
