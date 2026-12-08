@@ -1778,6 +1778,33 @@ export function summonMaxHpBonus(): number {
   return abilities.summonMaxHp;
 }
 
+/** Undying: max HP each ally currently summoned adds, as a share of base max HP. */
+export function summonedMaxHpPct(): number {
+  return abilities.summonedMaxHp?.pctPerAlly ?? 0;
+}
+
+/**
+ * Roll the Bones: spell vamp while the wager coin is heads. Zero on tails, on
+ * a lapsed window, or when the coin node itself is not learned.
+ */
+export function coinHeadsSpellVampPct(): number {
+  const pct = abilities.coinHeadsSpellVampPct;
+  if (pct <= 0 || !abilities.coin || !coinHeadsUp) return 0;
+  return nowMs < coinWindowUntil ? pct : 0;
+}
+
+/**
+ * Undying: spell vamp rising from `fromHpPct` down to 0 HP, reaching `maxPct`.
+ * Full health (or above the threshold) pays nothing.
+ */
+export function lowHpSpellVampPct(hp: number, maxHp: number): number {
+  const vamp = abilities.lowHpSpellVamp;
+  if (!vamp || maxHp <= 0 || vamp.fromHpPct <= 0) return 0;
+  const hpPct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+  if (hpPct >= vamp.fromHpPct) return 0;
+  return vamp.maxPct * (1 - hpPct / vamp.fromHpPct);
+}
+
 /** Deathless: Shadowform's length, or the spell's own when not learned. */
 export function deathlessShadowformDurationMs(fallback: number): number {
   return abilities.deathlessShadowform?.durationMs ?? fallback;

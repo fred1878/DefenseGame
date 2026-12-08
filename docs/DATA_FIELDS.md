@@ -890,7 +890,7 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`; `critDamageOnMeleeKill`: crit damage percent each melee kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: most stacks that can be held at once (integer ≥ 1); `gritStacks`: most stacks Grit banks. |
 | `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches). |
@@ -911,7 +911,7 @@ Each ability entry (`abilities[]`):
 | `dps` | `spellCritBurn`: burn damage a second, applied on a spell crit and lasting until the target dies. |
 | `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
 | `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
-| `radiusWu` | `powderKeg`: blast radius of the keg; `timeStop`: reach of the stop pulse; `slowTrail`: radius of one trail dot; `elementSpellBurn`: radius of the death blast. |
+| `radiusWu` | `powderKeg`: blast radius of the keg; `timeStop`: reach of the stop pulse; `slowTrail`: radius of one trail dot; `elementSpellBurn`: radius of the death blast; `allySlowAura`: reach around each living ally. |
 | `pctPerKill` | `allyKillWeaponDamage`: weapon damage percent each ally kill adds for the rest of the fight, with no stack limit; `spellCritDamage`: spell crit damage each kill of the night adds. |
 | `burnPct` | `elementSpellBurn`: fire or shadow spell damage repeated as a fire DoT, as a share of the hit (20 = 20%). |
 | `burnMs` | `elementSpellBurn`: how long the burn takes to pay out, and the window a death detonates. |
@@ -919,7 +919,7 @@ Each ability entry (`abilities[]`):
 | `spellId` | `coinHeadsFreeSpell` / `lowHpFreeCasts`: the spell the talent casts for free. |
 | `casts` | `lowHpFreeCasts`: how many times the free spell casts in one burst. |
 | `intervalMs` | `lowHpFreeCasts`: the gap between the free casts. |
-| `pct` | `armourFromMaxHp`: armour as a share of max HP; `controlDuration`: extra duration on every control the player applies; `spellCritChance`: extra crit chance on spell hits; `spellCritDamage`: flat spell crit damage; `lifestealFromMaxHp`: lifesteal as a share of max HP; `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies; `meleeCritChance`: crit chance on melee weapon hits; `meleeDamageVsControl`: extra melee damage against controlled enemies; `meleeDamageVsBurning`: extra melee damage against enemies burning with a fire DoT; `spellDamageInMeleeRange`: extra spell damage against enemies in melee reach; `meleeCritBleed`: share of a melee crit the bleed pays. Multiplied by the node's rank. |
+| `pct` | `coinHeadsSpellVamp`: spell vamp while the coin is heads; `armourFromMaxHp`: armour as a share of max HP; `controlDuration`: extra duration on every control the player applies; `spellCritChance`: extra crit chance on spell hits; `spellCritDamage`: flat spell crit damage; `lifestealFromMaxHp`: lifesteal as a share of max HP; `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies; `meleeCritChance`: crit chance on melee weapon hits; `meleeDamageVsControl`: extra melee damage against controlled enemies; `meleeDamageVsBurning`: extra melee damage against enemies burning with a fire DoT; `spellDamageInMeleeRange`: extra spell damage against enemies in melee reach; `meleeCritBleed`: share of a melee crit the bleed pays. Multiplied by the node's rank. |
 | `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb; `stillField`: multiplier on the flat damage reduction while the player stands still; `stunDurationDouble`: how much longer the doubled stun lasts; `coinDouble`: how many times over the coin's payout and cut are on one rank (2 = ×2 per rank). |
 | `wardMs` | `refuseDeath` / `rewind` / `fateRoll`: how long player hits are ignored after the refused blow. |
 | `chancePct` (coin) | `coinBias`: extra heads chance the node adds to the coin. |
@@ -936,10 +936,10 @@ Each ability entry (`abilities[]`):
 | `kills` | `zombieRevive`: enemy kills the revive charge needs at 0 ranks. |
 | `allyKillsCount` | `zombieRevive`: charge credited when an ally lands the killing blow (2 = double). |
 | `reductionPerRank` | `zombieRevive`: kills cut from the requirement per rank (Kindred Bones). |
-| `slowPct` | `allyOnHitSlow`: slow a melee ally's hit applies inside the window. |
+| `slowPct` | `allyOnHitSlow`: slow a melee ally's hit applies inside the window; `allySlowAura`: movement slow around each living ally, in percent (40 = 40%). |
 | `windowMs` | `allyOnHitSlow`: how long after a frost cast the melee slow stays open. |
 | `hp` | `summonMaxHp`: max HP one summon adds to the player (Choir Initiate). |
-| `pctPerAlly` | `chorusSpeed`: player attack speed per living ally, per rank. |
+| `pctPerAlly` | `chorusSpeed`: player attack speed per living ally, per rank; `summonedMaxHp`: max HP per ally currently summoned, as a percent. |
 | `healPct` | `gravePact`: share of max HP healed over its window; `allyDamageHeal`: share of wraith damage the player heals. |
 | `damageTakenMult` | `gravePact`: multiplier on damage taken while the window is open (0.5 = half); `channelGuard`: multiplier on damage taken while a spell channel runs, after mitigation (0.5 = half). |
 | `durationMs` | `deathlessShadowform`: how long Shadowform lasts while the node is learned. |
@@ -948,7 +948,7 @@ Each ability entry (`abilities[]`):
 | `boltPowerPct` | `deathlessShadowform`: power of the extra fireball and shadow bolt, as a share of the cast's damage. |
 | `stillMs` | `stillField`: how long the player must stand still before the multiplier applies. |
 | `minPct` | `movingSpeed`: move speed bonus at the start of the ramp, before time spent moving. |
-| `maxPct` | `movingSpeed`: move speed bonus at the end of `rampMs`; multiplied by the node's rank. |
+| `maxPct` | `movingSpeed`: move speed bonus at the end of `rampMs`; multiplied by the node's rank; `lowHpSpellVamp`: spell vamp reached at 0 HP. |
 | `dropMs` | `slowTrail`: how often a moving player leaves another trail dot. |
 | `lifeMs` | `slowTrail`: how long each dot stays on the ground. |
 | `slowPct` | `slowTrail`: movement slow applied to enemies standing in a dot, before slow strength. |
@@ -960,11 +960,11 @@ Each ability entry (`abilities[]`):
 | `decayMs` | `holdTheLine`: how long moving takes to shed one planted step. |
 | `maxSteps` | `holdTheLine`: most planted steps; multiplied by the node's rank. |
 | `maxBonus` | `lowHpReduction`: flat reduction reached at 0 HP. |
-| `fromHpPct` | `lowHpReduction`: health percentage where the scaling starts (50 = nothing above half health). |
+| `fromHpPct` | `lowHpReduction`: health percentage where the scaling starts (50 = nothing above half health); `lowHpSpellVamp`: health percentage where spell vamp starts rising. |
 | `perStack` | `gritStacks`: flat reduction each banked hit taken adds; multiplied by the node's rank. |
 | `holdMs` | `gritStacks`: how long a stack survives after the last hit taken. |
 | `hpPct` | `cornered`: health percentage below which the bonuses apply (35 = below 35% HP). |
-| `damagePct` | `cornered`: extra damage while cornered. |
+| `damagePct` | `cornered`: extra damage while cornered; `allyCrit`: crit damage added to each ally. |
 | `flatReduction` | `cornered`: flat reduction while cornered. |
 | `armour` | `slashingArmour`: armour the node adds while the melee weapon deals slashing damage. |
 | `delayMs` | `outOfCombatRegen`: how long the player must go unhit before it ticks. |

@@ -121,6 +121,7 @@ function setUp() {
     healPlayer: vi.fn(),
     onSummon: vi.fn(),
     onAllyDeath: vi.fn(),
+    onAlliesCleared: vi.fn(),
     onAllyHit: vi.fn(),
   };
   const host: DefenseAlliesHost = {
@@ -134,6 +135,7 @@ function setUp() {
     healPlayer: spies.healPlayer,
     onSummon: spies.onSummon,
     onAllyDeath: spies.onAllyDeath,
+    onAlliesCleared: spies.onAlliesCleared,
     onAllyHit: spies.onAllyHit,
     bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
   };
@@ -162,6 +164,8 @@ beforeEach(() => {
     maxHp: 100,
     armour: 20,
     meleeDamage: 10,
+    critChancePct: 0,
+    critDamagePct: 0,
     allyFrostRiderPct: 0,
     allyLifeStealPct: 0,
     allyDamagePct: 0,
@@ -208,6 +212,72 @@ describe("summoning the choir", () => {
     expect(allies.summon("wraith", 0, 0).spec.lifeStealPct).toBeCloseTo(15);
     expect(allies.summon("zombie", 0, 0).spec.lifeStealPct).toBe(0);
     expect(allies.summon("wraith", 0, 0).spec.frostRiderPct).toBe(25);
+  });
+
+  it("reports the living roster when the night clears it", () => {
+    install({ zombies: 3 });
+    const { allies, spies } = setUp();
+    allies.spawnNight();
+    allies.killAll();
+    expect(spies.onAlliesCleared).toHaveBeenCalledWith(3);
+  });
+
+  it("reports the living roster when the controller is cleared", () => {
+    install({ zombies: 2, wraiths: 1 });
+    const { allies, spies } = setUp();
+    allies.spawnNight();
+    allies.clear();
+    expect(spies.onAlliesCleared).toHaveBeenCalledWith(3);
+  });
+
+  it("adds the pact's crit to every ally on top of its inherited share", () => {
+    state.source = {
+      ...state.source,
+      critChancePct: 20,
+      critDamagePct: 60,
+    };
+    install({ allyCrit: { chancePct: 20, damagePct: 30 } });
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 0, 0);
+    const wraith = allies.summon("wraith", 0, 0);
+    // Zombies inherit half: 10 + 20 and 30 + 30; wraiths take it whole.
+    expect(zombie.spec.critChancePct).toBeCloseTo(30);
+    expect(wraith.spec.critChancePct).toBeCloseTo(40);
+    expect(zombie.spec.critDamagePct).toBeCloseTo(60);
+    expect(wraith.spec.critDamagePct).toBeCloseTo(90);
+  });
+});
+
+describe("the allies' slow aura", () => {
+  it("slows living enemies inside the reach and refreshes on its cadence", () => {
+    install({ allySlowAura: { radiusWu: 70, slowPct: 40 } });
+    const { allies, enemies, spies, setNow } = setUp();
+    allies.summon("zombie", 100, 100);
+    enemies.push(makeEnemy("near", 150, 100), makeEnemy("far", 300, 100));
+
+    setNow(0);
+    allies.tick(16);
+    expect(spies.applySlow).toHaveBeenCalledTimes(1);
+    const [id, pct, ms] = spies.applySlow.mock.calls[0]!;
+    expect(id).toBe("near");
+    expect(pct).toBeCloseTo(0.4);
+    expect(ms).toBe(300);
+
+    // Inside the 250 ms cadence nothing is reapplied; after it, the aura lands.
+    setNow(100);
+    allies.tick(16);
+    expect(spies.applySlow).toHaveBeenCalledTimes(1);
+    setNow(300);
+    allies.tick(16);
+    expect(spies.applySlow).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing without the pact", () => {
+    const { allies, enemies, spies } = setUp();
+    allies.summon("zombie", 100, 100);
+    enemies.push(makeEnemy("near", 120, 100));
+    allies.tick(16);
+    expect(spies.applySlow).not.toHaveBeenCalled();
   });
 });
 

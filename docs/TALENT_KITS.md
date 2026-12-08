@@ -455,9 +455,9 @@ ally as a share of player DPS, up all night) and a spell-vamp term (healing
 priced as effective HP), or those four bands drift when the kit lands. Refit
 with `sim.yml` (`strategy=all`) after implementation, not before.
 
-Pacts: Bone Guard's second rank (+1% lifesteal, +1% spell vamp) and Undying Choir's second
-rank (+4% lifesteal) become spell vamp to match the tree. Burning Effigy, Grave
-Hour, Grave Gamble and Bone Rampart are unaffected. Bone Guard, Undying Choir
+Pacts: Bone Guard's second rank (+1% lifesteal, +1% spell vamp) and Undying's second
+rank (up to +4% spell vamp at low health) match the tree. Burning Effigy, Grave
+Hour, Roll the Bones and Bone Rampart keep their own shape. Bone Guard, Undying
 and Bone Rampart still push this tree at the tank role, which the ally kit now
 partly answers.
 

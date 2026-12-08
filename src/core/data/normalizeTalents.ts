@@ -556,6 +556,28 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       };
     case "allyDamageHeal":
       return { kind, healPct: n("healPct") };
+    case "allySlowAura":
+      return {
+        kind,
+        radiusWu: n("radiusWu"),
+        slowPct: n("slowPct"),
+      };
+    case "coinHeadsSpellVamp":
+      return { kind, pct: n("pct") };
+    case "lowHpSpellVamp":
+      return {
+        kind,
+        maxPct: n("maxPct"),
+        fromHpPct: n("fromHpPct"),
+      };
+    case "allyCrit":
+      return {
+        kind,
+        chancePct: n("chancePct"),
+        damagePct: n("damagePct"),
+      };
+    case "summonedMaxHp":
+      return { kind, pctPerAlly: n("pctPerAlly") };
     default:
       throw new ConfigLoadError(`Unknown talent ability "${kind}" at ${path}`);
   }

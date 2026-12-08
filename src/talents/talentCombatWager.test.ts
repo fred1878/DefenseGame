@@ -16,6 +16,7 @@ import {
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
   coinHeadsBuffPct,
+  coinHeadsSpellVampPct,
   noteTalentMovement,
   resetTalentCombat,
   setTalentAbilities,
@@ -211,6 +212,19 @@ describe("Wager coin", () => {
 });
 
 describe("The House Always Wins", () => {
+  it("gives spell vamp only while the coin is heads", () => {
+    hooks();
+    install({ coinHeadsSpellVampPct: 4 });
+    noteTalentMovement(0, false);
+    expect(coinHeadsSpellVampPct()).toBe(0);
+    install({ coin: COIN, coinHeadsSpellVampPct: 4 });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    noteTalentCrit("e1", undefined, 20, 100); // heads
+    expect(coinHeadsSpellVampPct()).toBe(4);
+    noteTalentMovement(2000, false); // the window lapsed
+    expect(coinHeadsSpellVampPct()).toBe(0);
+  });
+
   it("hastes attack and move speed only while the coin is heads", () => {
     hooks();
     install({

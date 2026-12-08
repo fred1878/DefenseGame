@@ -348,9 +348,9 @@ columns.
 | **Reckless Spellweaving** | Destruction + Wager | +4% spell crit chance, +10% spell crit damage | Flipping heads on the coin casts Fire Nova for free, without its cooldown | +1% spell crit damage for each kill this night |
 | **Last Ember** | Destruction + Survivor | +9 max HP, +25% bomb damage | +3 armour, +5% spell power; once a night below 25% HP, Chain Lightning casts 3 times, 0.2 s apart, for free | +10 max HP, +6% spell power |
 | **Wall Watch** | Destruction + Defender | +4 armour | +4% spell power, +3 armour | +5% spell power, +4 armour |
-| **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power |
-| **Grave Gamble** | Bone Choir + Wager | +4% crit chance | +6% spell power, +8% crit damage | +5% crit chance, +10% frost damage |
-| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% spell vamp | +12 max HP, +5 armour |
+| **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power; allies slow enemies within 70 WU by 40% |
+| **Roll the Bones** | Bone Choir + Wager | +1% crit chance, +1% crit damage, +5% shadow damage | +4% spell vamp while the coin is heads | Allies gain +20% crit chance and +30% crit damage |
+| **Undying** | Bone Choir + Survivor | +10 max HP | Up to +4% spell vamp as health falls from 50% to 0 | +5% max HP for each ally currently summoned |
 | **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
 | **Fate's Clock** | Kairos + Wager | +4% crit chance | −4% spell cooldowns, +8% crit damage | +6% crit chance, +5% attack speed |
 | **Borrowed Time** | Kairos + Survivor | +10 max HP | +1 damage reduction | +12 max HP, +6% move speed |
