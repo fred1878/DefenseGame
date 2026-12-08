@@ -16,6 +16,7 @@ import {
 import { applyPlayerTuning } from "../../config/player";
 import {
   normalizeDefenseMaps,
+  resolveDefenseMap,
   type DefenseMapsFileInput,
 } from "./normalizeDefenseMaps";
 import {
@@ -229,6 +230,10 @@ export class DataStore {
     this.shadowformMechanics = shadowformMechanicsFromCatalog(this.spells);
     applyShadowformMechanics(this.shadowformMechanics);
     this.defenseMaps = normalizeDefenseMaps(defenseMaps);
+    this.campaignDefenseMapId = resolveDefenseMap(
+      this.defenseMaps,
+      requestedDefenseMapId(),
+    ).id;
     this.defenseDataReady = true;
   }
 
@@ -248,6 +253,9 @@ export class DataStore {
   }
 
   defenseMaps!: ReturnType<typeof normalizeDefenseMaps>;
+
+  /** The map Boot applied: the `?map=` override or the file's default. */
+  campaignDefenseMapId = "";
 
   getWaveForNight(night: number): WaveDef | undefined {
     const direct = this.waves[String(night)];
