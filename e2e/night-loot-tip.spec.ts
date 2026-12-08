@@ -64,13 +64,15 @@ test.describe("night loot compare tooltip", () => {
       ).filter((id) => id.startsWith("defense-drop-info-")),
     );
     expect(infoIds, "no kept drop on the night-end card").not.toHaveLength(0);
-    const uid = infoIds[0].slice("defense-drop-info-".length);
+    const infoId = infoIds[0] ?? "";
+    expect(infoId, "no kept drop on the night-end card").not.toBe("");
+    const uid = infoId.slice("defense-drop-info-".length);
     const gearBefore = await page.evaluate(() =>
       JSON.stringify(window.__DEFENSEGAME_E2E__?.api?.getSave()?.gear ?? null),
     );
 
     // Pin the compare tooltip from the row's "i".
-    await tapGameButton(page, infoIds[0]);
+    await tapGameButton(page, infoId);
     await waitForTapTargets(page, [TIP_DISMISS]);
 
     // Tap where the row's own Equip button sits: the tooltip takes the tap, so
