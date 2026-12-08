@@ -243,8 +243,8 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
     if (t) {
       playCombustionIncinerateFx(
         host.scene,
-        t.x,
-        t.y,
+        t.sprite.x,
+        t.sprite.y,
         px,
         py,
         host.wu(spellBlastRadiusWu(def)),

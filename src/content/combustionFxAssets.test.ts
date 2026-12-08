@@ -11,8 +11,7 @@ describe("combustionFxAssets sizing", () => {
   it("scales splash to blast radius and target to gameplay wu", () => {
     const splash = combustionSplashDisplaySize(64);
     expect(splash.width).toBe(COMBUSTION_INCINERATE_SOURCE_SIZE * 2);
-    const scene = asScene(fakeScene({ registry: { worldScale: 1 } }));
-    const target = combustionTargetDisplaySize(scene);
+    const target = combustionTargetDisplaySize(asScene(fakeScene()));
     expect(target.width).toBeGreaterThanOrEqual(
       COMBUSTION_INCINERATE_SOURCE_SIZE * 0.7,
     );
