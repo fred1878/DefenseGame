@@ -50,6 +50,8 @@ const ZOMBIE_WAYPOINT_WU = 14;
 export const WRAITH_LEASH_WU = 420;
 /** World units: how close the wraith settles to the player when idle. */
 const WRAITH_STANDOFF_WU = 46;
+/** The ally slow aura is refreshed this often while an enemy stands in it. */
+const SLOW_AURA_REFRESH_MS = 250;
 
 export type DefenseAlliesHost = {
   scene: Phaser.Scene;
@@ -66,6 +68,8 @@ export type DefenseAlliesHost = {
   onSummon: () => void;
   /** An ally died (Grave Pact). */
   onAllyDeath: () => void;
+  /** The night cleared `count` living allies; no death procs run. */
+  onAlliesCleared: (count: number) => void;
   /** An ally's hit landed (Requiem). */
   onAllyHit: (allyId: string) => void;
   bounds: () => { x: number; y: number; width: number; height: number };
@@ -92,6 +96,8 @@ export class DefenseAllies {
 
   /** Cold Hands: melee ally hits slow until this time. */
   private frostWindowUntil = 0;
+  /** Grave Hour: next refresh of the allies' slowing aura. */
+  private nextAuraAt = 0;
 
   constructor(private readonly host: DefenseAlliesHost) {}
 
@@ -187,8 +193,10 @@ export class DefenseAllies {
       rangeWu: t.meleeStrikeRangeWu,
       arcDeg: t.meleeArcDeg,
       moveSpeedWu: t.moveSpeedWu,
-      critChancePct: share * src.critChancePct,
-      critDamagePct: share * src.critDamagePct,
+      critChancePct:
+        share * src.critChancePct + (this.abilities.allyCrit?.chancePct ?? 0),
+      critDamagePct:
+        share * src.critDamagePct + (this.abilities.allyCrit?.damagePct ?? 0),
       lifeStealPct,
       frostRiderPct: src.allyFrostRiderPct,
     };
@@ -223,7 +231,31 @@ export class DefenseAllies {
       if (ally.kind === "zombie") this.tickZombie(ally, deltaMs, now);
       else this.tickWraith(ally, deltaMs, now);
     }
+    this.tickSlowAura(now);
     this.dropDead();
+  }
+
+  /** Grave Hour: living allies chill enemies standing near them. */
+  private tickSlowAura(now: number): void {
+    const aura = this.abilities.allySlowAura;
+    if (!aura || now < this.nextAuraAt) return;
+    this.nextAuraAt = now + SLOW_AURA_REFRESH_MS;
+    const radiusPx = this.host.wu(aura.radiusWu);
+    const enemies = this.host.enemies();
+    for (const ally of this.allies) {
+      if (!ally.damageable.alive) continue;
+      for (const enemy of enemies) {
+        if (!enemy.damageable.alive) continue;
+        const dx = enemy.sprite.x - ally.sprite.x;
+        const dy = enemy.sprite.y - ally.sprite.y;
+        if (dx * dx + dy * dy > radiusPx * radiusPx) continue;
+        this.host.applySlow(
+          enemy.id,
+          aura.slowPct / 100,
+          SLOW_AURA_REFRESH_MS + 50,
+        );
+      }
+    }
   }
 
   private dropDead(): void {
@@ -627,17 +659,26 @@ export class DefenseAllies {
 
   /** Night ended: the risen dead fall where they stand, with no death procs. */
   killAll(): void {
+    let living = 0;
     for (const ally of this.allies) {
+      if (ally.damageable.alive) living++;
       ally.damageable.alive = false;
       retireAlly(ally);
     }
     this.allies = [];
+    if (living > 0) this.host.onAlliesCleared(living);
   }
 
   clear(): void {
-    for (const ally of this.allies) retireAlly(ally);
+    let living = 0;
+    for (const ally of this.allies) {
+      if (ally.damageable.alive) living++;
+      retireAlly(ally);
+    }
     this.allies = [];
     this.frostWindowUntil = 0;
+    this.nextAuraAt = 0;
     this.serial = 0;
+    if (living > 0) this.host.onAlliesCleared(living);
   }
 }

@@ -275,6 +275,16 @@ export function abilityLine(ability: TalentAbility): string {
       return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.spellDamagePct)}% spell damage and +${round1(ability.shadowDamagePct)}% shadow damage · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
     case "allyDamageHeal":
       return `You heal for ${round1(ability.healPct)}% of the damage your wraiths deal`;
+    case "allySlowAura":
+      return `Allies slow enemies within ${round1(ability.radiusWu)} WU by ${round1(ability.slowPct)}%`;
+    case "coinHeadsSpellVamp":
+      return `+${round1(ability.pct)}% spell vamp while the coin is heads`;
+    case "lowHpSpellVamp":
+      return `Up to +${round1(ability.maxPct)}% spell vamp as health falls from ${round1(ability.fromHpPct)}% to 0`;
+    case "allyCrit":
+      return `Allies gain +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage`;
+    case "summonedMaxHp":
+      return `+${round1(ability.pctPerAlly)}% max HP for each ally currently summoned`;
   }
 }
 
