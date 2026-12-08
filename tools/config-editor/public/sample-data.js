@@ -12576,12 +12576,7 @@ window.CONFIG_MOCK = {
                   }
                 ]
               },
-              "requires": [
-                {
-                  "node": "copper_coin",
-                  "minRank": 1
-                }
-              ]
+              "requires": []
             },
             {
               "id": "oddsmaker",
