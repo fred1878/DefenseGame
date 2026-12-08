@@ -625,39 +625,9 @@ export type PactChord = {
   pactId: string;
   from: { x: number; y: number };
   to: { x: number; y: number };
-  /** The pact's gem, on one of the two inner rings (chords still cross). */
+  /** The pact's gem, at its chord's midpoint so it reads on the line. */
   gem: { x: number; y: number };
 };
-
-/**
- * Gems for `count` pacts on two concentric rings inside the tree rim. With 21
- * pairs (seven trees) the chord midpoints all crowd the centre, so the gems get
- * their own rings with even spacing instead.
- */
-function pactGems(
-  count: number,
-  center: { x: number; y: number },
-  rx: number,
-  ry: number,
-): Array<{ x: number; y: number }> {
-  const outerCount = Math.ceil(count / 2);
-  return Array.from({ length: count }, (_, i) => {
-    const inner = i >= outerCount;
-    const onRing = inner ? count - outerCount : outerCount;
-    const k = inner ? i - outerCount : i;
-    // Half a step off the vertical axis, so no gem sits on top of the rim
-    // tree's own label, and the inner ring is staggered against the outer.
-    const angle =
-      -Math.PI / 2 +
-      (k * 2 * Math.PI) / Math.max(1, onRing) +
-      Math.PI / Math.max(1, onRing);
-    const scale = inner ? 0.42 : 0.72;
-    return {
-      x: center.x + Math.cos(angle) * rx * scale,
-      y: center.y + Math.sin(angle) * ry * scale,
-    };
-  });
-}
 
 /** Trees on the rim of an oval, one chord per pair, gem at each midpoint. */
 export function layoutPactRing(
@@ -683,19 +653,18 @@ export function layoutPactRing(
     };
   });
   const byTree = new Map(trees.map((t) => [t.treeId, t]));
-  const gems = pactGems(catalog.pacts.length, center, rx, ry);
   const chords: PactChord[] = [];
-  catalog.pacts.forEach((pact, i) => {
+  for (const pact of catalog.pacts) {
     const a = byTree.get(pact.trees[0]);
     const b = byTree.get(pact.trees[1]);
-    const gem = gems[i];
-    if (!a || !b || !gem) return;
+    if (!a || !b) continue;
     chords.push({
       pactId: pact.id,
       from: { x: a.x, y: a.y },
       to: { x: b.x, y: b.y },
-      gem,
+      // The gem rides the chord it belongs to, never a shared ring.
+      gem: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
     });
-  });
+  }
   return { trees, chords, center };
 }
