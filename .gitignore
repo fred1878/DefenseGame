@@ -28,7 +28,9 @@ dist-profile/
 .lean-install/
 
 # Third-party packs themselves (see CREDITS.md): only the cut sheets ship, so a
-# downloaded pack is never committed. `--src` defaults to artifacts/warrior.
+# downloaded pack is never committed. The player packer's `--src` defaults to
+# artifacts/lpc.
 artifacts/anim/
+artifacts/lpc/
 artifacts/top-down-heroes-v2.1.zip
 artifacts/warrior/

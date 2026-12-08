@@ -73,7 +73,7 @@ describe("player sprite sheet catalog", () => {
   });
 
   it("reports clip length from frames and frame rate", () => {
-    expect(playerAnimDurationMs("idle")).toBeCloseTo((12 / 6) * 1000);
+    expect(playerAnimDurationMs("idle")).toBeCloseTo((1 / 6) * 1000);
     expect(playerAnimDurationMs("attack")).toBeCloseTo((6 / 12) * 1000);
   });
 });
@@ -88,8 +88,8 @@ describe("registerPlayerSpriteSheetAnimations", () => {
     expect(
       created.find((entry) => entry.key === "player_walk_e"),
     ).toMatchObject({
-      frames: { texture: "player_walk", start: 8, end: 15 },
-      frameRate: 10,
+      frames: { texture: "player_walk", start: 9, end: 17 },
+      frameRate: 9,
       repeat: -1,
     });
     expect(
@@ -97,7 +97,7 @@ describe("registerPlayerSpriteSheetAnimations", () => {
     ).toMatchObject({ frameRate: 12, repeat: 0 });
     expect(
       created.find((entry) => entry.key === "player_cast_n"),
-    ).toMatchObject({ frameRate: 12, repeat: 0 });
+    ).toMatchObject({ frameRate: 10, repeat: 0 });
   });
 
   it("skips sheets the scene did not load", () => {
@@ -118,13 +118,18 @@ describe("registerPlayerSpriteSheetAnimations", () => {
 
 describe("playPlayerAnim", () => {
   function spritePlaying() {
-    const played: { key: string; ignoreIfPlaying: boolean }[] = [];
+    const played: {
+      key: string | { key: string; repeat: number };
+      ignoreIfPlaying: boolean;
+    }[] = [];
     const anims = { timeScale: 3 };
     const sprite = {
       scene: { anims: { exists: () => true } },
       anims,
-      play: (key: string, ignoreIfPlaying: boolean) =>
-        void played.push({ key, ignoreIfPlaying }),
+      play: (
+        key: string | { key: string; repeat: number },
+        ignoreIfPlaying: boolean,
+      ) => void played.push({ key, ignoreIfPlaying }),
     } as unknown as Phaser.GameObjects.Sprite;
     return { sprite, played, anims };
   }
@@ -136,6 +141,19 @@ describe("playPlayerAnim", () => {
 
     expect(played).toEqual([
       { key: "player_attack_w", ignoreIfPlaying: false },
+    ]);
+    expect(anims.timeScale).toBe(1);
+  });
+
+  it("repeats a once-through clip when a channel sustains it", () => {
+    const { sprite, played, anims } = spritePlaying();
+
+    expect(playPlayerAnim(sprite, "cast", "n", false, { loop: true })).toBe(
+      true,
+    );
+
+    expect(played).toEqual([
+      { key: { key: "player_cast_n", repeat: -1 }, ignoreIfPlaying: false },
     ]);
     expect(anims.timeScale).toBe(1);
   });
