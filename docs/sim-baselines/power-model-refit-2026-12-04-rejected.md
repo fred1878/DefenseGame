@@ -1,3 +1,13 @@
+This table is the **rejected 4 December 2026 refit** (offence 0 / defence 0.3 /
+wall 0.8): its `offenceWeight` landed on the bottom of the search grid, so it
+prices no damage — a strike, a spell and a bomb all cost zero — and it was never
+applied to `DEFAULT_POWER_MODEL`. Its coefficients are kept unedited as history;
+the figures below re-score that model on the current data, which is how far off a
+model with no offence term sits. The shipped model is the constant in
+`src/sim/economy/power.ts`, which is what a report scores with `model` blank (see
+`crowd-control-sweep.md` and `fights-nights-5-12.md`). Machine-readable form:
+`docs/sim-baselines/power-model-refit-2026-12-04-rejected.json`.
+
 Fights: 1260. Predicted 37%, real 97%. Log loss 1.021 (95% CI 1.003–1.039), Brier 0.399 (95% CI 0.391–0.407).
 
 | Night | Fights | Predicted | Real | Residual |

@@ -706,6 +706,10 @@ function runFit(dirs) {
     const out = flag("--out", "");
     if (out) fs.writeFileSync(out, text);
     console.log(text);
+    failUnshippable(
+      [split.before?.model, split.after?.model],
+      "offenceWeight" in fixed,
+    );
     const tables = [
       ["Before the shift", split.before],
       ["From the shift on", split.after],
@@ -738,6 +742,7 @@ function runFit(dirs) {
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, text);
   console.log(text);
+  failUnshippable([best.model], "offenceWeight" in fixed);
   // What changed, transcribed from the fit instead of by hand, plus the
   // paired interval of the improvement on the fights it was fitted on.
   const score = (model) =>
@@ -788,6 +793,37 @@ function sweepSettings() {
   if (!values.length || values.some((v) => !Number.isFinite(v)))
     throw new Error("--values needs a comma-separated list of numbers");
   return { knob, values, minNight: Number(flag("--min-night", "13")) };
+}
+
+/**
+ * Why a fitted model cannot be shipped, or "" when it can. A fit that lands
+ * `offenceWeight` on the bottom of its grid prices no damage at all: every
+ * strike, spell and bomb becomes free, so the model reads a fight as pure
+ * attrition. That is a collinearity failure of the sample (offence, defence
+ * and wall all move with gear), not a model to ship.
+ */
+function unshippableFit(model) {
+  return model.offenceWeight === 0
+    ? "offenceWeight=0 (the bottom of its grid): the model prices no damage at all"
+    : "";
+}
+
+/**
+ * Fail the workflow step (not the process's output) when any fitted model is
+ * unshippable, so the commit step does not run: a fit that cannot be shipped
+ * is not recorded as the current model. A pinned `offenceWeight` is a choice,
+ * not a fit failure, so `pinned` skips the check.
+ */
+function failUnshippable(models, pinned = false) {
+  if (pinned) return;
+  const reason = models
+    .map((model) => (model ? unshippableFit(model) : ""))
+    .find(Boolean);
+  if (!reason) return;
+  console.error(
+    `refit is not shippable: ${reason}. The fit above is kept for inspection; nothing was committed and DEFAULT_POWER_MODEL is unchanged. Replay more fights, or pin the weight with --fix offenceWeight=<value>, and run it again.`,
+  );
+  process.exitCode = 1;
 }
 
 /** One knob's sweep rows as a Markdown table. */
