@@ -6737,15 +6737,40 @@ window.CONFIG_MOCK = {
     "loot": {
       "inventoryCapacity": 40,
       "sellBackPct": 30,
-      "lostNightGoldPct": 15,
+      "lostNightGoldPct": 40,
       "tables": {
         "nightWon": {
-          "minRolls": 1,
-          "maxRolls": 2,
-          "rollWeights": [
-            80,
-            20
+          "minRolls": 2,
+          "maxRolls": 3,
+          "rollsByLevel": [
+            {
+              "fromLevel": 1,
+              "minRolls": 2,
+              "maxRolls": 3
+            },
+            {
+              "fromLevel": 6,
+              "minRolls": 2,
+              "maxRolls": 4
+            },
+            {
+              "fromLevel": 13,
+              "minRolls": 3,
+              "maxRolls": 4
+            },
+            {
+              "fromLevel": 20,
+              "minRolls": 3,
+              "maxRolls": 5
+            }
           ],
+          "firstRollRarityMul": {
+            "common": 0.5,
+            "magic": 1.5,
+            "rare": 2.5,
+            "epic": 3,
+            "legendary": 3
+          },
           "minItemLevelOffset": -1,
           "maxItemLevelOffset": 0,
           "rarityByLevel": [
