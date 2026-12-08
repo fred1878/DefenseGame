@@ -5,9 +5,11 @@ import { gearFixture } from "../test/gearFixture";
 import type { ItemDraft } from "./itemGen";
 import {
   addLootToSave,
+  firstRollWeightsAt,
   getLootConfig,
   rarityWeightsAt,
   rollCount,
+  rollCountRangeAt,
   rollLoot,
   rollNightDrops,
   setLootConfig,
@@ -85,6 +87,65 @@ describe("normalizeLoot", () => {
       "rollWeights",
     );
   });
+
+  it("parses and sorts the roll-count bands", () => {
+    const raw = lootRaw();
+    const t = (raw.tables as Record<string, Record<string, unknown>>).nightWon!;
+    t.rollsByLevel = [
+      { fromLevel: 10, minRolls: 3, maxRolls: 5 },
+      { fromLevel: 1, minRolls: 2, maxRolls: 3 },
+    ];
+    expect(normalizeLoot(raw).tables.nightWon?.rollsByLevel).toEqual([
+      { fromLevel: 1, minRolls: 2, maxRolls: 3 },
+      { fromLevel: 10, minRolls: 3, maxRolls: 5 },
+    ]);
+    expect(normalizeLoot(lootRaw()).tables.nightWon).not.toHaveProperty(
+      "rollsByLevel",
+    );
+  });
+
+  it("parses the first-roll rarity multipliers", () => {
+    const raw = lootRaw();
+    const t = (raw.tables as Record<string, Record<string, unknown>>).nightWon!;
+    t.firstRollRarityMul = { common: 0.5, magic: 2 };
+    expect(normalizeLoot(raw).tables.nightWon?.firstRollRarityMul).toEqual({
+      common: 0.5,
+      magic: 2,
+    });
+  });
+
+  it("rejects bad roll bands and rarity multipliers", () => {
+    const bad = (mut: (t: Record<string, unknown>) => void) => {
+      const raw = lootRaw();
+      mut((raw.tables as Record<string, Record<string, unknown>>).nightWon!);
+      return () => normalizeLoot(raw);
+    };
+    expect(bad((t) => (t.rollsByLevel = []))).toThrow(/rollsByLevel/);
+    expect(bad((t) => (t.rollsByLevel = "x"))).toThrow(/rollsByLevel/);
+    expect(
+      bad(
+        (t) => (t.rollsByLevel = [{ fromLevel: 1, minRolls: 3, maxRolls: 2 }]),
+      ),
+    ).toThrow(/maxRolls must be >= minRolls/);
+    expect(
+      bad(
+        (t) =>
+          (t.rollsByLevel = [{ fromLevel: 1, minRolls: "x", maxRolls: 2 }]),
+      ),
+    ).toThrow(/minRolls/);
+    expect(bad((t) => (t.firstRollRarityMul = { shiny: 2 }))).toThrow(
+      /Unknown rarity/,
+    );
+    expect(bad((t) => (t.firstRollRarityMul = { rare: -1 }))).toThrow(
+      /must be >= 0/,
+    );
+    expect(
+      bad((t) => {
+        t.rollWeights = [1, 1];
+        t.rollsByLevel = [{ fromLevel: 1, minRolls: 2, maxRolls: 2 }];
+      }),
+    ).toThrow(/cannot set both/);
+  });
 });
 
 describe("loot rolls", () => {
@@ -117,12 +178,65 @@ describe("loot rolls", () => {
       rollWeights: [0, 1, 0],
     };
     const rng = createRng(5);
-    for (let i = 0; i < 20; i++) expect(rollCount(weighted, rng)).toBe(2);
+    for (let i = 0; i < 20; i++) expect(rollCount(weighted, rng, 1)).toBe(2);
     const counts = new Set<number>();
     const uniform = { ...table, minRolls: 1, maxRolls: 3 };
-    for (let i = 0; i < 60; i++) counts.add(rollCount(uniform, rng));
+    for (let i = 0; i < 60; i++) counts.add(rollCount(uniform, rng, 1));
     expect([...counts].sort()).toEqual([1, 2, 3]);
-    expect(rollCount({ ...weighted, rollWeights: [0, 0, 0] }, rng)).toBe(0);
+    expect(rollCount({ ...weighted, rollWeights: [0, 0, 0] }, rng, 1)).toBe(0);
+  });
+
+  it("scales the roll count with the level bands", () => {
+    const ramped: LootTable = {
+      ...table,
+      minRolls: 1,
+      maxRolls: 1,
+      rollsByLevel: [
+        { fromLevel: 1, minRolls: 2, maxRolls: 3 },
+        { fromLevel: 12, minRolls: 3, maxRolls: 5 },
+      ],
+    };
+    expect(rollCountRangeAt(ramped, 0)).toEqual({ minRolls: 2, maxRolls: 3 });
+    expect(rollCountRangeAt(ramped, 11)).toEqual({ minRolls: 2, maxRolls: 3 });
+    expect(rollCountRangeAt(ramped, 12)).toEqual({ minRolls: 3, maxRolls: 5 });
+    expect(rollCountRangeAt(ramped, 40)).toEqual({ minRolls: 3, maxRolls: 5 });
+    // A table without bands keeps its flat min/maxRolls.
+    expect(rollCountRangeAt(table, 20)).toEqual({ minRolls: 2, maxRolls: 2 });
+    const rng = createRng(9);
+    for (let i = 0; i < 20; i++) {
+      expect(rollCount(ramped, rng, 1)).toBeGreaterThanOrEqual(2);
+      expect(rollCount(ramped, rng, 1)).toBeLessThanOrEqual(3);
+      expect(rollCount(ramped, rng, 20)).toBeGreaterThanOrEqual(3);
+      expect(rollCount(ramped, rng, 20)).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("boosts the first drop's odds at the better rarities", () => {
+    const boosted: LootTable = {
+      ...table,
+      minRolls: 2,
+      maxRolls: 2,
+      rarityByLevel: [{ fromLevel: 1, weights: { common: 1, magic: 1 } }],
+      firstRollRarityMul: { common: 0.5, magic: 2 },
+    };
+    expect(firstRollWeightsAt(boosted, 1)).toEqual({
+      common: 0.5,
+      magic: 2,
+      rare: 0,
+      epic: 0,
+      legendary: 0,
+    });
+    // The first item of each drop rolls the boosted weights, the second the
+    // plain band, so the first slot is magic far more often across seeds.
+    let firstMagic = 0;
+    let secondMagic = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const drops = rollLoot(catalog, boosted, 1, createRng(seed));
+      if (drops[0]?.rarity === "magic") firstMagic += 1;
+      if (drops[1]?.rarity === "magic") secondMagic += 1;
+    }
+    expect(firstMagic).toBeGreaterThan(secondMagic);
+    expect(firstMagic).toBeGreaterThan(100);
   });
 
   it("drops nothing when the base pool is empty or the table is missing", () => {
