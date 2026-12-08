@@ -370,11 +370,13 @@ the pacts nav row (`Pacts · N earned`), the node card, the attunement box and
 vigils open the next station; `N SPENT` beside the tree name is vigils spent
 in the open tree. The header pill is the vigils still available. Requirement links are parchment with a dark
 edge until the parent is learned, gold once it is, and bright gold once the
-child is learned too. The crossbar sits just under the parent orb, and a
-same-column link drops straight through the name between them. A link never
-travels through another node's orb: where one stands in the drop it steps
-beside the orb and back onto the child, so a chain reads as one line however
-much text it crosses.
+child is learned too. A chain drops straight from the parent orb through the
+name between them; when the child sits in another column the line still
+descends under its parent and only steps across in the air above the child's
+orb, so the sideways run never lands on a rank badge. A link never travels
+through another node's orb: where one stands in the drop, the line runs down a
+lane beside that column, at the edge of the name box, and steps back in above
+the child.
 
 A node can be read and learned without leaving the board: tap it once to select
 it, tap the same node again within a moment to learn one rank (the second tap

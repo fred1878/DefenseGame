@@ -62,6 +62,11 @@ export const TALENT_LAYOUT = {
    */
   connectorNeck: 5,
   /**
+   * Air above a child's orb where a sideways run steps in from its parent. Deep
+   * enough to clear the orb's glow, so a long run only crosses names.
+   */
+  connectorEntry: 18,
+  /**
    * The stack below the board. Every panel keeps the same `panelGap` of air, so
    * the screen reads as one evenly spaced column.
    */
@@ -283,61 +288,126 @@ function placeStation(
   });
 }
 
-/**
- * A same-row chain must read side by side. When another node of the row sits
- * between a parent and its child, swap the two so the link is one step rather
- * than a line through an orb. Bounded passes so two swaps cannot ping-pong.
- */
-function repairRowChains(
-  tree: TalentTreeDef,
-  placed: Map<string, { column: number; station: number }>,
-): void {
-  for (let pass = 0; pass < 4; pass++) {
-    if (!swapOneRowChain(tree, placed)) return;
+/** Every ordering of `0…n-1`, for the five-or-fewer nodes in one row. */
+function orders(n: number): number[][] {
+  if (n <= 1) return [[0]];
+  const out: number[][] = [];
+  for (const rest of orders(n - 1)) {
+    for (let at = 0; at <= rest.length; at++) {
+      const next = rest.slice();
+      next.splice(at, 0, n - 1);
+      out.push(next);
+    }
   }
+  return out;
 }
 
-/** One pass; true when a child moved beside its parent. */
-function swapOneRowChain(
+/** Orbs of the rows between a parent and this one, sitting in `column`. */
+function laneCost(
   tree: TalentTreeDef,
-  placed: Map<string, { column: number; station: number }>,
-): boolean {
-  let moved = false;
-  for (const child of tree.nodes) {
-    if (swapBesideParent(tree, placed, child)) moved = true;
-  }
-  return moved;
-}
-
-/** The column of a parent that sits on the child's own row, if any. */
-function sameRowParentColumn(
   placed: ReadonlyMap<string, { column: number; station: number }>,
-  child: TalentTreeDef["nodes"][number],
-): number | undefined {
-  for (const r of child.requires) {
-    const p = placed.get(r.node);
-    if (p && p.station === child.station) return p.column;
+  parentStation: number,
+  station: number,
+  column: number,
+): number {
+  let cost = 0;
+  for (const other of tree.nodes) {
+    const q = placed.get(other.id);
+    if (!q || q.column !== column) continue;
+    if (q.station > parentStation && q.station < station) cost += 0.5;
   }
-  return undefined;
+  return cost;
 }
 
-function swapBesideParent(
+/**
+ * How badly `node` misses its parents when it sits in `column`. `anchor` is
+ * where the greedy pass put an ungated node, which keeps the spread.
+ */
+function seatCost(
+  placed: ReadonlyMap<string, { column: number; station: number }>,
+  tree: TalentTreeDef,
+  node: TalentTreeDef["nodes"][number],
+  column: number,
+  station: number,
+  anchor: number,
+  /** Candidate columns already chosen for this row, by node id. */
+  inRow: ReadonlyMap<string, number>,
+): number {
+  let cost = 0;
+  let gated = false;
+  for (const r of node.requires) {
+    const p = placed.get(r.node);
+    if (!p) continue;
+    gated = true;
+    // A same-row parent is being placed in this same pass, so score against
+    // where this ordering puts it, not where it sat before.
+    const parentColumn = p.station === station ? inRow.get(r.node)! : p.column;
+    // Squared, so one long run costs more than two short ones. A same-row chain
+    // must end up side by side, so its distance outweighs every other pull.
+    const step = column - parentColumn;
+    cost += step * step * (p.station === station ? 40 : 1);
+    cost += laneCost(tree, placed, p.station, station, column);
+  }
+  if (gated) return cost;
+  return Math.abs(column - anchor) * 0.6;
+}
+
+/** Every way to give `k` nodes distinct columns out of `total`. */
+function columnGroups(total: number, k: number): number[][] {
+  const out: number[][] = [];
+  const pick = (start: number, chosen: number[]): void => {
+    if (chosen.length === k) {
+      out.push(chosen);
+      return;
+    }
+    for (let c = start; c < total; c++) pick(c + 1, [...chosen, c]);
+  };
+  pick(0, []);
+  return out;
+}
+
+/**
+ * Re-seat one row over any columns of the grid, picking the arrangement that
+ * puts each gated node closest to its parent. Greedy placement leaves a child
+ * two columns off, which draws a long sideways run across the board.
+ */
+function lineupStation(
   tree: TalentTreeDef,
   placed: Map<string, { column: number; station: number }>,
-  child: TalentTreeDef["nodes"][number],
-): boolean {
-  const childCol = placed.get(child.id)?.column;
-  const parentCol = sameRowParentColumn(placed, child);
-  if (childCol === undefined || parentCol === undefined) return false;
-  if (Math.abs(childCol - parentCol) <= 1) return false;
-  const step = childCol > parentCol ? parentCol + 1 : parentCol - 1;
-  const blocker = tree.nodes.find(
-    (n) => n.station === child.station && placed.get(n.id)?.column === step,
-  );
-  if (!blocker) return false;
-  placed.set(blocker.id, { column: childCol, station: child.station });
-  placed.set(child.id, { column: step, station: child.station });
-  return true;
+  station: number,
+  columns: number,
+): void {
+  const nodes = tree.nodes.filter((n) => placed.get(n.id)?.station === station);
+  if (nodes.length < 2) return;
+  const anchor = new Map(nodes.map((n) => [n.id, placed.get(n.id)!.column]));
+  let best: Array<[string, number]> | null = null;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (const group of columnGroups(columns, nodes.length)) {
+    for (const order of orders(nodes.length)) {
+      const inRow = new Map(
+        order.map((node, i) => [nodes[node]!.id, group[i]!] as const),
+      );
+      let cost = 0;
+      order.forEach((node, i) => {
+        const n = nodes[node]!;
+        cost += seatCost(
+          placed,
+          tree,
+          n,
+          group[i]!,
+          station,
+          anchor.get(n.id)!,
+          inRow,
+        );
+      });
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = order.map((node, i) => [nodes[node]!.id, group[i]!]);
+      }
+    }
+  }
+  if (!best) return;
+  for (const [id, column] of best) placed.set(id, { column, station });
 }
 
 /**
@@ -374,27 +444,29 @@ function connectorFor(
       ],
     };
   }
-  // Crossbar in the gap under the parent orb, then straight down into the child.
-  const neckY = parent.y + L.orbR + L.connectorNeck;
+  // Down the parent's column, then across just above the child's orb. The step
+  // sits in the air above the row, not in the badge-and-name band under it.
+  const entryY = childTop - L.connectorEntry;
   return {
     parentId,
     childId,
     points: [
       { x: parent.x, y: parent.y + L.orbR },
-      { x: parent.x, y: neckY },
-      { x: child.x, y: neckY },
+      { x: parent.x, y: entryY },
+      { x: child.x, y: entryY },
       { x: child.x, y: childTop },
     ],
   };
 }
 
-/** Air between a link and an orb's edge when the link has to step around it. */
-const ORB_CLEARANCE = 6;
+/** Air between a link and an orb's edge when the link has to pass beside it. */
+const ORB_CLEARANCE = 10;
 
 /**
- * Step a drop around the orbs that stand in its column. Names may be crossed;
- * nodes may not, so the line runs beside a blocking orb and then back onto the
- * child. A clear column keeps the two-point straight drop.
+ * Keep a drop out of another node's orb. Names may be crossed; nodes may not, so
+ * a drop that would pass through one is drawn in a lane beside that column — at
+ * the edge of the name box, clear of the orb and its rank badge — and steps back
+ * in above the child. A clear column keeps the plain drop.
  */
 function routeAroundOrbs(
   c: Connector,
@@ -405,47 +477,39 @@ function routeAroundOrbs(
   const parent = treeNodes.find((n) => n.id === c.parentId);
   const child = treeNodes.find((n) => n.id === c.childId);
   if (!parent || !child || parent.y === child.y) return c;
-  const dropX = child.x;
-  const blockers = treeNodes
-    .filter(
-      (n) =>
-        n.id !== c.parentId &&
-        n.id !== c.childId &&
-        n.y > parent.y &&
-        n.y < child.y &&
-        Math.abs(n.x - dropX) < L.orbR + 2,
-    )
-    .sort((a, b) => a.y - b.y);
-  if (!blockers.length) return c;
-  // One jog per cluster of orbs, so a lone orb gets a tight step around it.
-  const clusters: Array<{ top: number; bottom: number }> = [];
-  for (const n of blockers) {
-    const top = n.y - L.orbR - 4;
-    const bottom = n.y + L.orbR + 4;
-    const last = clusters.at(-1);
-    if (last && top - last.bottom <= 8) {
-      last.bottom = Math.max(last.bottom, bottom);
-    } else {
-      clusters.push({ top, bottom });
-    }
-  }
-  // Step toward the middle of the board, where there is always room.
-  const dir = dropX <= width / 2 ? 1 : -1;
-  const sideX = Math.max(
-    L.pad + 4,
-    Math.min(width - L.pad - 4, dropX + dir * (L.orbR + ORB_CLEARANCE)),
+  const blocked = treeNodes.some(
+    (n) =>
+      n.id !== c.parentId &&
+      n.id !== c.childId &&
+      n.y > parent.y &&
+      n.y < child.y &&
+      Math.abs(n.x - parent.x) < L.orbR + 2,
   );
-  const points = c.points.slice(0, -1);
-  for (const cluster of clusters) {
-    points.push(
-      { x: dropX, y: cluster.top },
-      { x: sideX, y: cluster.top },
-      { x: sideX, y: cluster.bottom },
-      { x: dropX, y: cluster.bottom },
-    );
-  }
-  points.push(c.points.at(-1)!);
-  return { ...c, points };
+  if (!blocked) return c;
+  const clearance = L.orbR + ORB_CLEARANCE;
+  // Step toward the middle of the board first; fall back to the other side.
+  const prefer = parent.x <= width / 2 ? 1 : -1;
+  const inside = (x: number) => x >= L.pad + 4 && x <= width - L.pad - 4;
+  const laneX =
+    [prefer, -prefer]
+      .map((dir) => parent.x + dir * clearance)
+      .find((x) => inside(x) && Math.abs(x - parent.x) >= clearance - 1) ??
+    parent.x;
+  const start = c.points[0]!;
+  const neckY = parent.y + L.orbR + L.connectorNeck;
+  const childTop = child.y - L.orbR;
+  const entryY = childTop - L.connectorEntry;
+  return {
+    ...c,
+    points: [
+      start,
+      { x: parent.x, y: neckY },
+      { x: laneX, y: neckY },
+      { x: laneX, y: entryY },
+      { x: child.x, y: entryY },
+      { x: child.x, y: childTop },
+    ],
+  };
 }
 
 /** Every requirement link of every tree, in catalog order. */
@@ -478,6 +542,29 @@ function buildConnectors(
   return connectors;
 }
 
+/**
+ * Seat one tree's stations, then line its rows up with their parents and settle
+ * same-row chains. Returns each node's grid column.
+ */
+function placeTree(
+  tree: TalentTreeDef,
+  stations: number,
+  columns: number,
+): Map<string, { column: number; station: number }> {
+  const placed = new Map<string, { column: number; station: number }>();
+  for (let station = 1; station <= stations; station++) {
+    const atStation = tree.nodes.filter((n) => n.station === station);
+    if (!atStation.length) continue;
+    for (const { id, column } of placeStation(atStation, placed, columns)) {
+      placed.set(id, { column, station });
+    }
+  }
+  for (let station = 1; station <= stations; station++) {
+    lineupStation(tree, placed, station, columns);
+  }
+  return placed;
+}
+
 export function layoutTalentBoard(
   catalog: TalentCatalog,
   width: number,
@@ -493,19 +580,7 @@ export function layoutTalentBoard(
   const grid = columnGrid(catalog, width);
   const boardMid = (grid.xOf(0) + grid.xOf(grid.columns - 1)) / 2;
   for (const tree of catalog.trees) {
-    const placed = new Map<string, { column: number; station: number }>();
-    for (let station = 1; station <= stations; station++) {
-      const atStation = tree.nodes.filter((n) => n.station === station);
-      if (!atStation.length) continue;
-      for (const { id, column } of placeStation(
-        atStation,
-        placed,
-        grid.columns,
-      )) {
-        placed.set(id, { column, station });
-      }
-    }
-    repairRowChains(tree, placed);
+    const placed = placeTree(tree, stations, grid.columns);
     const treeNodes: NodeSlot[] = tree.nodes.flatMap((n) => {
       const p = placed.get(n.id);
       if (!p) return [];

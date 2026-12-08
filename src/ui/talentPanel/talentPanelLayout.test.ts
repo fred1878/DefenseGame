@@ -232,7 +232,7 @@ describe("talent board layout", () => {
     const blocked = at("endure", "regrowth");
     expect(blocked.points.length).toBeGreaterThan(2);
     expect(Math.abs(blocked.points[2]!.x - blocked.points[0]!.x)).toBeCloseTo(
-      TALENT_LAYOUT.orbR + 6,
+      TALENT_LAYOUT.orbR + 10,
     );
     const byId = new Map(lay.nodes.map((n) => [n.id, n]));
     for (const c of lay.connectors) {
@@ -254,17 +254,15 @@ describe("talent board layout", () => {
         expect(c.points[0]!.x).toBe(parent.x);
         expect(c.points.at(-1)!.x).toBe(child.x);
       } else {
-        // The crossbar sits under the parent orb and above its name.
-        const neck =
-          parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
-        expect(neck).toBeLessThan(
-          parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.labelDy,
-        );
+        // The line drops down the parent's column and steps across in the air
+        // above the child's orb — not in the badge-and-name band below it.
         expect(c.points.length).toBeGreaterThanOrEqual(4);
         expect(c.points.length % 2).toBe(0);
-        expect(c.points[1]!.y).toBe(neck);
-        expect(c.points[2]!.y).toBe(neck);
-        expect(c.points[2]!.x).toBe(child.x);
+        const entry = c.points.at(-2)!;
+        expect(c.points[0]!.x).toBe(parent.x);
+        expect(entry.x).toBe(child.x);
+        expect(entry.y).toBeLessThan(child.y - TALENT_LAYOUT.orbR);
+        expect(c.points.at(-1)!.x).toBe(child.x);
       }
     }
   });
