@@ -685,6 +685,63 @@ describe("Config Studio loot table validation", () => {
     expect(issues[0]?.message).toMatch(/both rollsByLevel and rollWeights/);
   });
 
+  it("rejects a table whose maxRolls sits below its minRolls", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.minRolls = 4;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.maxRolls");
+    expect(issues[0]?.message).toMatch(/minRolls/);
+  });
+
+  it("rejects a rollWeights list that does not match minRolls..maxRolls", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [60];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollWeights");
+    expect(issues[0]?.message).toMatch(/2 weights \(minRolls\.\.maxRolls\)/);
+  });
+
+  it("accepts a rollWeights list with one weight per count", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [60, 40];
+      }),
+    );
+
+    expect(issues).toEqual([]);
+  });
+
+  it("rejects a negative rollWeight", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [60, -1];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollWeights.1");
+    expect(issues[0]?.message).toMatch(/0 or more/);
+  });
+
+  it("rejects a band missing one of its numbers", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t.rollsByLevel[0] as Partial<RollBand>).fromLevel;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel.0.fromLevel");
+    expect(issues[0]?.message).toMatch(/required/);
+  });
+
   it("rejects a negative first-item multiplier", () => {
     const issues = lootIssues(
       lootDoc((t) => {

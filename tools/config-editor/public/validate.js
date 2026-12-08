@@ -833,9 +833,11 @@ window.CONFIG_VALIDATE = (() => {
   }
 
   /**
-   * `loot.json` drop tables (`normalizeLoot`): `rollsByLevel` and `rollWeights`
-   * are alternatives, a band's max never sits below its min, its `fromLevel`
-   * rises down the list, and a first-item multiplier is never negative. Known
+   * `loot.json` drop tables (`normalizeLoot`): `maxRolls` covers `minRolls`,
+   * `rollsByLevel` and `rollWeights` are alternatives, a band carries all three
+   * of its numbers, its max never sits below its min, its `fromLevel` rises down
+   * the list, a `rollWeights` list has one weight per count from min to max and
+   * no negative weight, and a first-item multiplier is never negative. Known
    * rarity ids need the other files, so `validateAll` checks those.
    */
   function validateLoot(doc, _ctx, out) {
@@ -845,8 +847,27 @@ window.CONFIG_VALIDATE = (() => {
         continue;
       }
       const base = `tables.${table}`;
+      if (Number.isFinite(def.minRolls) && Number.isFinite(def.maxRolls) && def.maxRolls < def.minRolls) {
+        out.push({ path: `${base}.maxRolls`, message: "must be >= minRolls" });
+      }
       if (def.rollsByLevel !== undefined && def.rollWeights !== undefined) {
         out.push({ path: base, message: "cannot set both rollsByLevel and rollWeights" });
+      }
+      if (def.rollWeights !== undefined) {
+        const expected = Number.isFinite(def.minRolls) && Number.isFinite(def.maxRolls)
+          ? def.maxRolls - def.minRolls + 1
+          : null;
+        if (!Array.isArray(def.rollWeights) || (expected !== null && def.rollWeights.length !== expected)) {
+          out.push({
+            path: `${base}.rollWeights`,
+            message: expected === null ? "must list one weight per count" : `must list ${expected} weights (minRolls..maxRolls)`,
+          });
+        }
+        (Array.isArray(def.rollWeights) ? def.rollWeights : []).forEach((weight, i) => {
+          if (Number.isFinite(weight) && weight < 0) {
+            out.push({ path: `${base}.rollWeights.${i}`, message: "must be 0 or more" });
+          }
+        });
       }
       for (const [rarity, value] of Object.entries(def.firstRollRarityMul || {})) {
         if (Number.isFinite(value) && value < 0) {
@@ -863,6 +884,9 @@ window.CONFIG_VALIDATE = (() => {
         if (!band || typeof band !== "object") {
           out.push({ path: at, message: "must be an object" });
           return;
+        }
+        for (const key of ["fromLevel", "minRolls", "maxRolls"]) {
+          if (!(key in band)) out.push({ path: `${at}.${key}`, message: "is required by boot" });
         }
         if (Number.isFinite(band.minRolls) && Number.isFinite(band.maxRolls) && band.maxRolls < band.minRolls) {
           out.push({ path: `${at}.maxRolls`, message: "must be >= minRolls" });
