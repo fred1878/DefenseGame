@@ -380,10 +380,15 @@ orb, so the sideways run never lands on a rank badge. A link never travels
 through another node's orb: where one stands in the drop, the line runs down a
 lane beside that column, at the edge of the name box, and steps back in above
 the child. The lane takes the child's side where it can, so the line does not
-cross back over the column it just left. An orb that gates nothing gives the
-drop up instead: when its row has a spare column that no link drops through,
-it steps aside, so the chain above and below it hangs as one straight line
-rather than jogging around a talent that is only filling the row. The air
+cross back over the column it just left. The board seats talents so there is as
+little of that as the rows allow: when a link would jog around an orb, the
+blocking talent steps one column aside and takes the chain under it along —
+into an empty seat, or swapping with a neighbour that gates nothing — and the
+step is kept only when it clears at least one jog without pushing any link
+further from its parent. So a talent that gates another moves too, with its
+children, rather than leaving their chains to elbow around it; a talent that
+gates nothing gives up its seat the same way, which is what made Combustion
+stand over Powder Keg instead of over Shatterpoint. The air
 above an orb whose own link drops down its column belongs to that link: a run
 that would otherwise come back down that column beside it steps aside at the
 neck just under the parent orb and takes a lane of its own, since two elbows

@@ -429,8 +429,9 @@ type Point = { x: number; y: number };
 /**
  * Air two links keep from one another. Nearer than this the strokes run into a
  * single line, and two chains read as joined at an orb neither of them reaches.
+ * Keep it level with the 12 px the layout tests call a weld.
  */
-const INK_CLEARANCE = 5;
+const INK_CLEARANCE = 12;
 
 /** Sideways link between two nodes of one station, orb edge to orb edge. */
 function sameRowLink(parent: NodeSlot, child: NodeSlot): Connector {
@@ -540,6 +541,7 @@ function sameInk([a1, a2]: Segment, [b1, b2]: Segment): boolean {
   const gap =
     Math.min(Math.max(loA, hiA), Math.max(loB, hiB)) -
     Math.max(Math.min(loA, hiA), Math.min(loB, hiB));
+  // A positive gap is an overlap; a negative one is the air between the runs.
   return gap > -INK_CLEARANCE;
 }
 
@@ -576,15 +578,17 @@ function linkCandidates(
   treeNodes: readonly NodeSlot[],
   width: number,
   columnDrops: ReadonlySet<string>,
+  lanesAlways = false,
 ): Connector[] {
   const L = TALENT_LAYOUT;
   if (parent.y === child.y) return [sameRowLink(parent, child)];
   const childTop = child.y - L.orbR;
   const blocked = dropBlocked(parent, child, treeNodes, columnDrops);
-  if (!blocked && parent.x === child.x) {
+  if (!blocked && parent.x === child.x && !lanesAlways) {
     return [dropLink(parent, child, childTop, null)];
   }
-  const lanes = blocked ? laneCandidates(parent, child, width) : [null];
+  const lanes =
+    blocked || lanesAlways ? laneCandidates(parent, child, width) : [null];
   const neckY = parent.y + L.orbR + L.connectorNeck;
   const out: Connector[] = [];
   for (const track of ENTRY_TRACKS) {
@@ -634,6 +638,54 @@ function columnDropIds(
   return ids;
 }
 
+/** A link as it is being drawn, kept beside its nodes for a re-route. */
+type DrawnLink = { parent: NodeSlot; child: NodeSlot; connector: Connector };
+
+/**
+ * Two links can still land on one line, because the later one had nowhere else
+ * to go. The link drawn first gives way: it is routed again over the entry
+ * tracks and, if need be, out to a lane, keeping clear of every other link.
+ */
+function repairWelds(
+  links: DrawnLink[],
+  treeNodes: readonly NodeSlot[],
+  width: number,
+  columnDrops: ReadonlySet<string>,
+): void {
+  for (let round = 0; round < links.length; round++) {
+    let repaired = false;
+    for (let i = 0; i < links.length; i++) {
+      const link = links[i]!;
+      const others = links.filter((_, j) => j !== i);
+      if (!others.some((o) => sharesInk(link.connector, o.connector))) continue;
+      const clear = (c: Connector) =>
+        !others.some((o) => sharesInk(c, o.connector));
+      const free =
+        linkCandidates(
+          link.parent,
+          link.child,
+          treeNodes,
+          width,
+          columnDrops,
+        ).find(clear) ??
+        linkCandidates(
+          link.parent,
+          link.child,
+          treeNodes,
+          width,
+          columnDrops,
+          true,
+        ).find(clear);
+      if (free) {
+        link.connector = free;
+        repaired = true;
+        break;
+      }
+    }
+    if (!repaired) return;
+  }
+}
+
 /** Every requirement link of every tree, in catalog order. */
 function buildConnectors(
   catalog: TalentCatalog,
@@ -647,101 +699,149 @@ function buildConnectors(
       .filter((n): n is NodeSlot => n !== undefined);
     const columnDrops = columnDropIds(tree, byId);
     // One tree is on screen at a time, so only its own links have to stay clear.
-    const placed: Connector[] = [];
+    const links: DrawnLink[] = [];
     for (const node of tree.nodes) {
       const child = byId.get(node.id);
       if (!child) continue;
       for (const req of node.requires) {
         const parent = byId.get(req.node);
         if (!parent) continue;
-        placed.push(
-          routeLink(parent, child, treeNodes, placed, width, columnDrops),
-        );
+        links.push({
+          parent,
+          child,
+          connector: routeLink(
+            parent,
+            child,
+            treeNodes,
+            links.map((l) => l.connector),
+            width,
+            columnDrops,
+          ),
+        });
       }
     }
-    connectors.push(...placed);
+    repairWelds(links, treeNodes, width, columnDrops);
+    connectors.push(...links.map((l) => l.connector));
   }
   return connectors;
 }
 
-/** A link that hangs straight down its parent's column, across rows. */
-type Drop = { from: number; to: number; column: number };
-
-/** Every link of the tree that runs straight down its parent's column. */
-function chainDrops(
-  tree: TalentTreeDef,
-  placed: ReadonlyMap<string, { column: number; station: number }>,
-): Drop[] {
-  const drops: Drop[] = [];
-  for (const n of tree.nodes) {
-    for (const r of n.requires) {
-      const parent = placed.get(r.node);
-      const child = placed.get(n.id);
-      if (!parent || !child) continue;
-      if (parent.column !== child.column) continue;
-      if (parent.station >= child.station) continue;
-      drops.push({
-        from: parent.station,
-        to: child.station,
-        column: parent.column,
-      });
-    }
-  }
-  return drops;
-}
-
-/** Columns each station already fills. */
-function rowsInUse(
-  placed: ReadonlyMap<string, { column: number; station: number }>,
-): Map<number, Set<number>> {
-  const rows = new Map<number, Set<number>>();
-  for (const p of placed.values()) {
-    const row = rows.get(p.station) ?? new Set<number>();
-    row.add(p.column);
-    rows.set(p.station, row);
-  }
-  return rows;
-}
-
-/** Where a talent would rather sit: under the mean of its parents' columns. */
-function wantedColumn(
-  node: TalentTreeDef["nodes"][number],
-  placed: ReadonlyMap<string, { column: number }>,
-  fallback: number,
-): number {
-  const parents = node.requires
-    .map((r) => placed.get(r.node)?.column)
-    .filter((c): c is number => c !== undefined);
-  if (!parents.length) return fallback;
-  return Math.round(parents.reduce((a, b) => a + b, 0) / parents.length);
-}
+/** A talent's seat: its station row and the column it stands in. */
+type Seat = { column: number; station: number };
+type Seats = Map<string, Seat>;
 
 /**
- * The spare column of `station` nearest `want` that no chain drops through, or
- * -1. A spare column that is another chain's drop only trades one jog for the
- * next, so it does not count.
+ * What a tree's seating costs. `blocked` counts the links that must step around
+ * a talent: one standing in a parent's column between it and its child, or one
+ * in the child's row whose own link drops down that column. `distance` is the
+ * sideways run every link needs, a same-row chain weighted so two orbs side by
+ * side beat a long diagonal. `straight` breaks ties the way the eye reads the
+ * board: a child under the talent that gates it.
  */
-function spareColumn(
-  station: number,
-  want: number,
-  rows: ReadonlyMap<number, Set<number>>,
-  drops: readonly Drop[],
-  columns: number,
-): number {
-  const taken = rows.get(station) ?? new Set<number>();
-  let best = -1;
-  for (let column = 0; column < columns; column++) {
-    if (taken.has(column)) continue;
-    if (
-      drops.some(
-        (d) => d.column === column && d.from < station && station < d.to,
-      )
-    )
-      continue;
-    if (best < 0 || Math.abs(column - want) < Math.abs(best - want))
-      best = column;
+type SeatScore = { blocked: number; distance: number; straight: number };
+
+/** The orbs whose own link drops down their column: they own the air above. */
+function reservedIds(
+  tree: TalentTreeDef,
+  seats: ReadonlyMap<string, Seat>,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const node of tree.nodes) {
+    if (reservesColumn(tree, seats, node.id)) ids.add(node.id);
   }
-  return best;
+  return ids;
+}
+
+/** Whether a link has to step around an orb in its drop or over its entry. */
+function steppedAround(
+  tree: TalentTreeDef,
+  seats: ReadonlyMap<string, Seat>,
+  reserves: ReadonlySet<string>,
+  parentId: string,
+  childId: string,
+): boolean {
+  const parent = seats.get(parentId);
+  const child = seats.get(childId);
+  if (!parent || !child) return false;
+  return tree.nodes.some((other) => {
+    if (other.id === childId || other.id === parentId) return false;
+    const at = seats.get(other.id);
+    if (!at || at.column !== parent.column) return false;
+    if (at.station > parent.station && at.station < child.station) return true;
+    return at.station === child.station && reserves.has(other.id);
+  });
+}
+
+function seatScore(
+  tree: TalentTreeDef,
+  seats: ReadonlyMap<string, Seat>,
+): SeatScore {
+  const reserves = reservedIds(tree, seats);
+  let blocked = 0;
+  let distance = 0;
+  let straight = 0;
+  for (const node of tree.nodes) {
+    const child = seats.get(node.id);
+    if (!child) continue;
+    for (const req of node.requires) {
+      const parent = seats.get(req.node);
+      if (!parent) continue;
+      const gap = Math.abs(parent.column - child.column);
+      distance += parent.station === child.station ? 40 * gap * gap : gap * gap;
+      if (gap === 0) straight++;
+      // One link, one step-around: an orb in its drop is the same detour as an
+      // orb over its entry, so the link is counted once however many stand there.
+      if (steppedAround(tree, seats, reserves, req.node, node.id)) blocked++;
+    }
+  }
+  return { blocked, distance, straight };
+}
+
+/** Columns of the row, nearest to `from` first: a small step, not a migration. */
+function byDistance(from: number, columns: number): number[] {
+  return Array.from({ length: columns }, (_, column) => column).sort(
+    (a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b,
+  );
+}
+
+/** Whether a talent's own link drops straight down the column it stands in. */
+function reservesColumn(
+  tree: TalentTreeDef,
+  seats: ReadonlyMap<string, Seat>,
+  id: string,
+): boolean {
+  const node = tree.nodes.find((n) => n.id === id);
+  const at = seats.get(id);
+  if (!node || !at) return false;
+  return node.requires.some((r) => {
+    const parent = seats.get(r.node);
+    return (
+      !!parent && parent.column === at.column && parent.station < at.station
+    );
+  });
+}
+
+/** The orbs a link has to step around: a talent in its drop, or over its entry. */
+function linkBlockers(
+  tree: TalentTreeDef,
+  seats: ReadonlyMap<string, Seat>,
+  parentId: string,
+  childId: string,
+): string[] {
+  const parent = seats.get(parentId);
+  const child = seats.get(childId);
+  if (!parent || !child) return [];
+  const out: string[] = [];
+  for (const other of tree.nodes) {
+    if (other.id === parentId || other.id === childId) continue;
+    const at = seats.get(other.id);
+    if (!at || at.column !== parent.column) continue;
+    const between = at.station > parent.station && at.station < child.station;
+    const air =
+      at.station === child.station && reservesColumn(tree, seats, other.id);
+    if (between || air) out.push(other.id);
+  }
+  return out;
 }
 
 /** The talents some other talent requires: they gate a chain below them. */
@@ -753,53 +853,109 @@ function gatedIds(tree: TalentTreeDef): Set<string> {
   return ids;
 }
 
-/** Step one talent out of a drop it stands in, into a safe spare column. */
-function vacateDrop(
-  node: TalentTreeDef["nodes"][number],
-  drop: Drop,
-  placed: Map<string, { column: number; station: number }>,
-  rows: Map<number, Set<number>>,
-  drops: readonly Drop[],
-  columns: number,
-): void {
-  const at = placed.get(node.id);
-  if (!at || at.column !== drop.column) return;
-  if (!(drop.from < at.station && at.station < drop.to)) return;
-  const column = spareColumn(
-    at.station,
-    wantedColumn(node, placed, at.column),
-    rows,
-    drops,
-    columns,
-  );
-  if (column < 0) return;
-  const row = rows.get(at.station)!;
-  row.delete(at.column);
-  row.add(column);
-  placed.set(node.id, { column, station: at.station });
+/**
+ * Stand one talent under the talent that gates it, and its own children under
+ * it, so the chain reads as one drop. A seat held by a talent that gates
+ * nothing is given up: that talent takes the seat just vacated, which keeps one
+ * orb per column. A talent that gates another keeps its seat.
+ */
+function stack(
+  tree: TalentTreeDef,
+  seats: Seats,
+  id: string,
+  column: number,
+  gates: ReadonlySet<string>,
+): boolean {
+  const at = seats.get(id);
+  if (!at) return false;
+  if (at.column !== column) {
+    const holder = [...seats.entries()].find(
+      ([other, seat]) =>
+        other !== id && seat.station === at.station && seat.column === column,
+    );
+    if (holder) {
+      if (gates.has(holder[0])) return false;
+      seats.set(holder[0], { column: at.column, station: at.station });
+    }
+    seats.set(id, { column, station: at.station });
+  }
+  return tree.nodes
+    .filter((n) => n.requires.some((r) => r.node === id))
+    .every((child) => stack(tree, seats, child.id, column, gates));
 }
 
 /**
- * Move idle orbs out of the columns a link drops down. A talent that gates
- * nothing only fills its row, so standing directly under a parent and over its
- * child turns a straight drop into a link that has to step around it and back.
- * It steps into a free column of its own row instead, where no link drops, and
- * the chain reads as one line from parent to child.
+ * One step aside that clears a single step-around, or null. The blocker takes
+ * the nearest column that works, giving up a seat nobody gates in — that talent
+ * takes the vacated one — and the children it gates follow it down, so its own
+ * chain keeps its straight drop. A step that would only move the step-around to
+ * another link, or lengthen the board's runs, is not taken.
  */
-function clearDrops(
+/**
+ * A step aside may take an empty seat, or swap with an immediate neighbour: a
+ * talent that gates nothing gives up the seat to the blocker. Any other filled
+ * seat is left alone, so a blocker never evicts a chain's parent.
+ */
+function openSeat(seats: ReadonlyMap<string, Seat>, at: Seat, column: number) {
+  const filled = [...seats.values()].some(
+    (seat) => seat.station === at.station && seat.column === column,
+  );
+  return !filled || Math.abs(column - at.column) <= 1;
+}
+
+/** One blocker's best step aside: the nearest column that clears a jog. */
+function blockerStep(
   tree: TalentTreeDef,
-  placed: Map<string, { column: number; station: number }>,
+  seats: Seats,
+  blocker: string,
   columns: number,
-): void {
-  const drops = chainDrops(tree, placed);
-  const rows = rowsInUse(placed);
-  const gates = gatedIds(tree);
-  for (const drop of drops) {
-    for (const node of tree.nodes) {
-      if (!gates.has(node.id)) {
-        vacateDrop(node, drop, placed, rows, drops, columns);
+  gates: ReadonlySet<string>,
+  now: SeatScore,
+): Seats | null {
+  const at = seats.get(blocker);
+  if (!at) return null;
+  for (const column of byDistance(at.column, columns)) {
+    if (column === at.column || !openSeat(seats, at, column)) continue;
+    const candidate = new Map(seats);
+    if (!stack(tree, candidate, blocker, column, gates)) continue;
+    const next = seatScore(tree, candidate);
+    if (next.blocked < now.blocked && next.distance <= now.distance) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function nextClearance(
+  tree: TalentTreeDef,
+  seats: Seats,
+  columns: number,
+  gates: ReadonlySet<string>,
+): Seats | null {
+  const now = seatScore(tree, seats);
+  for (const node of tree.nodes) {
+    if (!seats.has(node.id)) continue;
+    for (const req of node.requires) {
+      for (const blocker of linkBlockers(tree, seats, req.node, node.id)) {
+        const step = blockerStep(tree, seats, blocker, columns, gates, now);
+        if (step) return step;
       }
     }
+  }
+  return null;
+}
+
+/**
+ * Clear the links that would otherwise have to step around a talent, one at a
+ * time, until no move clears one without moving it somewhere else.
+ */
+function settleJogs(tree: TalentTreeDef, seats: Seats, columns: number): void {
+  const gates = gatedIds(tree);
+  for (let moves = 0; moves < 20; moves++) {
+    const next = nextClearance(tree, seats, columns, gates);
+    if (!next) return;
+    seats.clear();
+    for (const [id, seat] of next) seats.set(id, seat);
   }
 }
 
@@ -823,7 +979,7 @@ function placeTree(
   for (let station = 1; station <= stations; station++) {
     lineupStation(tree, placed, station, columns);
   }
-  clearDrops(tree, placed, columns);
+  settleJogs(tree, placed, columns);
   return placed;
 }
 

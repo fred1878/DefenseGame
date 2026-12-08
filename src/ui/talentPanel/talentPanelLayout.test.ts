@@ -297,9 +297,9 @@ describe("talent board layout", () => {
     }
   });
 
-  it("steps aside at the neck rather than back down another link's column", () => {
+  it("stands Combustion above Powder Keg now that Shatterpoint keeps its column", () => {
     const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
-    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
     const link = (parentId: string, childId: string) => {
       const found = lay.connectors.find(
         (c) => c.parentId === parentId && c.childId === childId,
@@ -307,25 +307,40 @@ describe("talent board layout", () => {
       expect(found).toBeTruthy();
       return found!;
     };
-    const combustion = byId.get("combustion")!;
-    const shatterpoint = byId.get("shatterpoint")!;
-    // Combustion sits above Shatterpoint, so its link to Powder Keg has to get
-    // out of Shatterpoint's column. It used to come back down that column and
-    // turn right on the row's entry track, one stroke above Brittle's entry, so
-    // the board showed a chain from Combustion into Shatterpoint.
-    const keg = link("combustion", "powder_keg");
-    expect(keg.points[0]!.x).toBe(combustion.x);
-    expect(keg.points[2]!.x).toBeGreaterThan(combustion.x);
-    const entryTop = shatterpoint.y - TALENT_LAYOUT.orbR;
-    const bandTop = entryTop - TALENT_LAYOUT.connectorEntry;
-    for (const p of keg.points) {
-      if (p.x !== shatterpoint.x) continue;
-      expect(p.y).toBeLessThan(bandTop);
+    // Combustion used to sit above Shatterpoint, so its link to Powder Keg had
+    // to step around Shatterpoint's drop and could only come back down its
+    // column one stroke above Brittle's entry: the board showed a chain from
+    // Combustion into Shatterpoint. The seating pass now moves Combustion (and
+    // its chain) one column aside, so both links are plain drops.
+    expect(at("combustion").x).toBe(at("powder_keg").x);
+    expect(at("brittle").x).toBe(at("shatterpoint").x);
+    expect(link("combustion", "powder_keg").points).toHaveLength(2);
+    expect(link("brittle", "shatterpoint").points).toHaveLength(2);
+  });
+
+  it("steps aside at the neck rather than back down another link's column", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    const endure = byId.get("endure")!;
+    const regrowth = byId.get("regrowth")!;
+    const jog = lay.connectors.find(
+      (c) => c.parentId === "endure" && c.childId === "regrowth",
+    )!;
+    expect(jog.points).toHaveLength(6);
+    // The drop down Endure's column is blocked, so the link leaves that column
+    // at the neck and never comes back down it: dropping beside another link's
+    // entry is what draws a chain between two orbs that are not joined.
+    expect(jog.points[0]!.x).toBe(endure.x);
+    const neck = endure.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
+    expect(jog.points[1]!.y).toBe(neck);
+    expect(jog.points[2]!.x).not.toBe(endure.x);
+    for (const p of jog.points.slice(2)) {
+      expect(p.x).not.toBe(endure.x);
     }
-    // And Brittle's own link gets the designed track above the orb.
-    const brittleEntry = link("brittle", "shatterpoint").points.at(-2)!;
-    expect(brittleEntry.x).toBe(shatterpoint.x);
-    expect(brittleEntry.y).toBe(bandTop);
+    // And it enters over the child's orb, not through the row below it.
+    const entry = jog.points.at(-2)!;
+    expect(entry.x).toBe(regrowth.x);
+    expect(entry.y).toBeLessThan(regrowth.y - TALENT_LAYOUT.orbR);
   });
 
   it("takes the lane on the child's side of a blocked drop", () => {
