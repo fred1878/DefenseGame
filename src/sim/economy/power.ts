@@ -150,9 +150,13 @@ export type PowerModel = {
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
   // Refit 30 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
-  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md,
-  // docs/sim-baselines/power-model-refit.json. `defenceWeight` landed on the
-  // bottom of its grid, so read its 0 as unidentified, not as a measurement.
+  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md.
+  // This constant is the shipped model; there is no file mirror. `defenceWeight`
+  // landed on the bottom of its grid, so read its 0 as unidentified, not as a
+  // measurement. A later 4 Dec fit (offence 0 / defence 0.3 / wall 0.8) was
+  // rejected — offence at 0 prices no damage — and is kept as history in
+  // docs/sim-baselines/power-model-refit-2026-12-04-rejected.json. `fit` fails
+  // on that fit now, so apply a refit here before treating it as the model.
   castStillShare: 0.1,
   castMovingShare: 0.25,
   meleeUptime: 0.5,
