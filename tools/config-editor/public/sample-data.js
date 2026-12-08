@@ -10021,7 +10021,7 @@ window.CONFIG_MOCK = {
           "cooldownMs": 7000,
           "channelMs": 0,
           "baseDamage": 0,
-          "blastRadiusWu": 110,
+          "blastRadiusWu": 140,
           "blastTextureKey": "fx_spell_shockwave",
           "blastFile": "shockwave-mrpg-64.png",
           "iconFile": "frost_nova.png",
