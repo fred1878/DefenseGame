@@ -1394,17 +1394,21 @@ export class TalentPanel {
       );
     }
     // Every line of the rank held, never a cap: a rank-3 pact carries five
-    // bonuses, so a three-line cut hid the ones the last gate paid for.
-    effects.forEach((line, i) => {
-      this.layerText(
+    // bonuses, so a three-line cut hid the ones the last gate paid for. Long
+    // lines wrap to the card's width and push the lines below them down.
+    let effectTop = top + 108;
+    for (const line of effects) {
+      const label = this.layerText(
         this.sheetLayer,
         left,
-        top + 108 + i * 16,
+        effectTop,
         line,
         12,
         DG.text,
+        { wordWrap: { width: right - left } },
       );
-    });
+      effectTop += Math.max(16, label.height + 1);
+    }
     // What the next rank pays, so a gate is a target rather than a threshold.
     // Ranks stack, so the block lists only the lines the gate adds; repeating
     // the rank held would read as a second helping of what is already on it.
@@ -1414,7 +1418,7 @@ export class TalentPanel {
       ? addedEffectLines(effects, effectLines(nextEffect))
       : [];
     if (adds.length > 0) {
-      const nextTop = top + 108 + effects.length * 16 + 6;
+      const nextTop = effectTop + 6;
       this.layerText(
         this.sheetLayer,
         left,
@@ -1424,16 +1428,19 @@ export class TalentPanel {
         DG.gold,
         { fontFamily: PIXEL_FONT },
       );
-      adds.forEach((line, i) => {
-        this.layerText(
+      let addTop = nextTop + 16;
+      for (const line of adds) {
+        const label = this.layerText(
           this.sheetLayer,
           left,
-          nextTop + 16 + i * 16,
+          addTop,
           line,
           12,
           DG.textSecondary,
+          { wordWrap: { width: right - left } },
         );
-      });
+        addTop += Math.max(16, label.height + 1);
+      }
     }
   }
 
