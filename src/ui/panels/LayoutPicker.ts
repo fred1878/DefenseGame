@@ -17,12 +17,23 @@ import {
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { frameTouchButton } from "../layout/uiFrame";
 
+/** Logical widths of the pick row, shared with the map picker beside it. */
+export const LAYOUT_PICK_WIDTH = 190;
+export const LAYOUT_EDIT_WIDTH = 56;
+export const LAYOUT_PICK_GAP = 6;
+
+/** Screen y of the pick row, between the panel title and the roster. */
+export function layoutPickRowY(): number {
+  return scaleUiY(104);
+}
+
 /**
  * "Layout: Current / <name>" button plus "Edit" on the Endless and Wave
  * Planner panels (debug modes). Tapping the label cycles through the base
  * layout and the saved sandbox layouts; Edit opens that layout in Fortify's
  * Sandbox. Hidden until the Yard exists. Same zinc buttons as the rest of
- * these panels, in a row above the title.
+ * these panels, in a row above the title; `shiftX` slides the row right when a
+ * map picker shares it.
  */
 export class LayoutPicker {
   private button: TouchButtonHandle | null = null;
@@ -33,8 +44,14 @@ export class LayoutPicker {
     private readonly root: Phaser.GameObjects.Container,
     private readonly e2eId: string,
     private readonly onEdit?: () => void,
+    private readonly shiftX = 0,
   ) {
     this.refresh();
+  }
+
+  /** True once the picker has been built (the Yard exists). */
+  get isVisible(): boolean {
+    return this.button !== null;
   }
 
   /**
@@ -52,12 +69,12 @@ export class LayoutPicker {
       return;
     }
     if (yardLevel(save) < 1) return;
-    const h = scaleUiY(32);
-    const gap = scaleUiX(8);
-    const pickW = scaleUiX(210);
-    const editW = scaleUiX(64);
-    const left = (GAME.width - (pickW + gap + editW)) / 2;
-    const y = scaleUiY(24);
+    const h = scaleUiY(26);
+    const gap = scaleUiX(LAYOUT_PICK_GAP);
+    const pickW = scaleUiX(LAYOUT_PICK_WIDTH);
+    const editW = scaleUiX(LAYOUT_EDIT_WIDTH);
+    const left = (GAME.width - (pickW + gap + editW)) / 2 + this.shiftX;
+    const y = layoutPickRowY();
     const style = {
       height: h,
       depth: 510,
