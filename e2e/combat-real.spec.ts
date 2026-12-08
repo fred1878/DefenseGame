@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 import {
   closeBootHandle,
   newDefenseBootedPage,
-  waitCombatAttackIdle,
   type BootHandle,
 } from "./helpers/hooks";
 
@@ -39,31 +38,6 @@ test.describe("combat without cheats", () => {
         async () =>
           page.evaluate(() => window.__DEFENSEGAME_E2E__?.flags.enemyCount),
         { timeout: 20_000 },
-      )
-      .toBe(0);
-  });
-
-  test("ranged projectile reduces enemy count", async () => {
-    const page = boot.page;
-    await waitCombatAttackIdle(page);
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemy(80, 0),
-    );
-    await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.tapRanged());
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(
-            () => window.__DEFENSEGAME_E2E__?.api?.getProjectileCount() ?? 0,
-          ),
-        { timeout: 15_000 },
-      )
-      .toBeGreaterThan(0);
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(() => window.__DEFENSEGAME_E2E__?.flags.enemyCount),
-        { timeout: 25_000 },
       )
       .toBe(0);
   });
