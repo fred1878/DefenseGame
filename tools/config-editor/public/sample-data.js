@@ -10070,8 +10070,6 @@ window.CONFIG_MOCK = {
           "channelMs": 0,
           "baseDamage": 35,
           "blastRadiusWu": 50,
-          "blastTextureKey": "fx_spell_shockwave",
-          "blastFile": "shockwave-mrpg-64.png",
           "iconFile": "fire_blast.png",
           "damageType": "fire",
           "targetMode": "ground",
@@ -14858,14 +14856,14 @@ window.CONFIG_MOCK = {
           {
             "atMs": 0,
             "enemyId": "grunt",
-            "count": 4,
-            "intervalMs": 2200
+            "count": 5,
+            "intervalMs": 2400
           },
           {
             "atMs": 5000,
             "enemyId": "skirmisher",
             "count": 3,
-            "intervalMs": 3200
+            "intervalMs": 2000
           }
         ]
       },
@@ -14882,10 +14880,10 @@ window.CONFIG_MOCK = {
             "atMs": 3000,
             "enemyId": "skirmisher",
             "count": 6,
-            "intervalMs": 3000
+            "intervalMs": 1500
           },
           {
-            "atMs": 6000,
+            "atMs": 7000,
             "enemyId": "ward",
             "count": 2,
             "intervalMs": 2000
@@ -14900,7 +14898,7 @@ window.CONFIG_MOCK = {
             "atMs": 8900,
             "enemyId": "arrow_rain_archer",
             "count": 2,
-            "intervalMs": 4090
+            "intervalMs": 1090
           }
         ]
       },
@@ -14917,7 +14915,7 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "skirmisher",
             "count": 8,
-            "intervalMs": 4000
+            "intervalMs": 1500
           },
           {
             "atMs": 5000,
@@ -14938,7 +14936,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 0
           },
           {
-            "atMs": 15000,
+            "atMs": 12000,
             "enemyId": "sentry_archer",
             "count": 2,
             "intervalMs": 0
@@ -14958,7 +14956,7 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "skirmisher_t2",
             "count": 8,
-            "intervalMs": 6430
+            "intervalMs": 2200
           },
           {
             "atMs": 0,
@@ -14982,22 +14980,22 @@ window.CONFIG_MOCK = {
             "atMs": 10000,
             "enemyId": "charger_t2",
             "count": 2,
-            "intervalMs": 12000
+            "intervalMs": 8000
           },
           {
-            "atMs": 32000,
+            "atMs": 10000,
             "enemyId": "reaver",
             "count": 1,
             "intervalMs": 0
           },
           {
-            "atMs": 35000,
+            "atMs": 0,
             "enemyId": "slow_siege",
             "count": 1,
             "intervalMs": 0
           },
           {
-            "atMs": 29000,
+            "atMs": 6000,
             "enemyId": "fast_sapper_t2",
             "count": 2,
             "intervalMs": 0
@@ -15023,7 +15021,7 @@ window.CONFIG_MOCK = {
             "atMs": 3000,
             "enemyId": "fast_sapper_t2",
             "count": 4,
-            "intervalMs": 9000
+            "intervalMs": 6000
           },
           {
             "atMs": 3000,
@@ -15038,7 +15036,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 0
           },
           {
-            "atMs": 40000,
+            "atMs": 4000,
             "enemyId": "lobber_t2",
             "count": 1,
             "intervalMs": 0
@@ -15047,22 +15045,22 @@ window.CONFIG_MOCK = {
             "atMs": 20001,
             "enemyId": "bruiser_t2",
             "count": 2,
-            "intervalMs": 30000
+            "intervalMs": 3000
           },
           {
             "atMs": 7000,
             "enemyId": "arrow_rain_archer_t2",
             "count": 3,
-            "intervalMs": 12000
+            "intervalMs": 8000
           },
           {
-            "atMs": 32000,
+            "atMs": 15000,
             "enemyId": "charger",
             "count": 1,
             "intervalMs": 0
           },
           {
-            "atMs": 50000,
+            "atMs": 22000,
             "enemyId": "bruiser",
             "count": 1,
             "intervalMs": 0
@@ -15076,19 +15074,19 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 8,
-            "intervalMs": 8000
+            "intervalMs": 3000
           },
           {
-            "atMs": 4000,
+            "atMs": 9000,
             "enemyId": "grunt",
             "count": 7,
-            "intervalMs": 8000
+            "intervalMs": 2500
           },
           {
-            "atMs": 26000,
+            "atMs": 2600,
             "enemyId": "fast_sapper_t2",
             "count": 2,
-            "intervalMs": 8500
+            "intervalMs": 14000
           },
           {
             "atMs": 7002,
@@ -15106,7 +15104,7 @@ window.CONFIG_MOCK = {
             "atMs": 15000,
             "enemyId": "bruiser_t2",
             "count": 2,
-            "intervalMs": 1050
+            "intervalMs": 10050
           },
           {
             "atMs": 3400,
@@ -15124,10 +15122,10 @@ window.CONFIG_MOCK = {
             "atMs": 3600,
             "enemyId": "arrow_rain_archer_t2",
             "count": 2,
-            "intervalMs": 2100
+            "intervalMs": 6000
           },
           {
-            "atMs": 15600,
+            "atMs": 16500,
             "enemyId": "javelineer_t2",
             "count": 2,
             "intervalMs": 6000
@@ -15150,7 +15148,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 1800
           },
           {
-            "atMs": 40000,
+            "atMs": 25000,
             "enemyId": "grunt_t2",
             "count": 5,
             "intervalMs": 1800
@@ -15180,7 +15178,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 0
           },
           {
-            "atMs": 26000,
+            "atMs": 2600,
             "enemyId": "lobber",
             "count": 2,
             "intervalMs": 30000
@@ -15201,7 +15199,7 @@ window.CONFIG_MOCK = {
             "atMs": 4800,
             "enemyId": "javelineer_t2",
             "count": 5,
-            "intervalMs": 9000
+            "intervalMs": 7000
           }
         ]
       },
@@ -15212,10 +15210,10 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 9,
-            "intervalMs": 5800
+            "intervalMs": 4000
           },
           {
-            "atMs": 20000,
+            "atMs": 5000,
             "enemyId": "grunt",
             "count": 6,
             "intervalMs": 5800
@@ -15260,10 +15258,10 @@ window.CONFIG_MOCK = {
             "atMs": 3000,
             "enemyId": "arrow_rain_archer_t2",
             "count": 4,
-            "intervalMs": 14300
+            "intervalMs": 10000
           },
           {
-            "atMs": 45000,
+            "atMs": 22000,
             "enemyId": "javelineer_t2",
             "count": 2,
             "intervalMs": 1800
@@ -15286,7 +15284,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 1900
           },
           {
-            "atMs": 42000,
+            "atMs": 4200,
             "enemyId": "grunt",
             "count": 8,
             "intervalMs": 600
@@ -15319,7 +15317,7 @@ window.CONFIG_MOCK = {
             "atMs": 30000,
             "enemyId": "bruiser",
             "count": 3,
-            "intervalMs": 7200
+            "intervalMs": 4000
           },
           {
             "atMs": 2600,
@@ -15328,7 +15326,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 900
           },
           {
-            "atMs": 50000,
+            "atMs": 15000,
             "enemyId": "lobber_t2",
             "count": 3,
             "intervalMs": 900
@@ -15340,7 +15338,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 1000
           },
           {
-            "atMs": 40000,
+            "atMs": 2000,
             "enemyId": "ward_t2",
             "count": 2,
             "intervalMs": 1000
@@ -15352,9 +15350,9 @@ window.CONFIG_MOCK = {
             "intervalMs": 13800
           },
           {
-            "atMs": 42000,
+            "atMs": 32000,
             "enemyId": "javelineer_t2",
-            "count": 2,
+            "count": 3,
             "intervalMs": 1280
           },
           {
@@ -15488,7 +15486,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 8510
           },
           {
-            "atMs": 10000,
+            "atMs": 18000,
             "enemyId": "charger_t2",
             "count": 3,
             "intervalMs": 1170
@@ -15518,7 +15516,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 1200
           },
           {
-            "atMs": 2600,
+            "atMs": 16000,
             "enemyId": "ward_t2",
             "count": 3,
             "intervalMs": 1800

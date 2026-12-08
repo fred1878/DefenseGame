@@ -1,0 +1,363 @@
+{
+ "knob": "rangedThreat",
+ "minNight": 18,
+ "model": {
+  "castStillShare": 0.05,
+  "castMovingShare": 0.1,
+  "meleeUptime": 1,
+  "rangedUptime": 1,
+  "weaponCrowd": 1,
+  "graceSec": 10,
+  "threatScale": 1,
+  "steepness": 1,
+  "offenceWeight": 1.3,
+  "defenceWeight": 0.3,
+  "wallWeight": 0.8,
+  "crowdAreaWu2": 80000,
+  "meleePackAreaWu2": 80000,
+  "exposure": 0,
+  "lifestealUptime": 1,
+  "crowdControl": 0,
+  "knockbackSpeedWu": 75,
+  "moveSpeedAvoidance": 0.5,
+  "nearWallShare": 0.5,
+  "rangedThreat": 2,
+  "talentStackShare": 0.5,
+  "lowHpShare": 0.2,
+  "outOfCombatShare": 0.3,
+  "holdLineUptime": 0.5,
+  "enemyCritDamageShare": 0.1
+ },
+ "values": [
+  -2,
+  -1.5,
+  -1,
+  -0.75,
+  -0.5,
+  -0.25,
+  0,
+  0.25,
+  0.5,
+  1,
+  1.5,
+  2
+ ],
+ "trainFights": 90,
+ "heldOutFights": 90,
+ "train": [
+  {
+   "value": -2,
+   "fights": 90,
+   "logLoss": 0.27935050112424487,
+   "deltaLogLoss": 0,
+   "logLossInterval": {
+    "lo": 0.1402128100011888,
+    "hi": 0.4775996275760712,
+    "confidence": 0.95
+   },
+   "predicted": 0.9037972641950698,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": -1.5,
+   "fights": 90,
+   "logLoss": 0.2826071963804813,
+   "deltaLogLoss": 0.0032566952562364526,
+   "logLossInterval": {
+    "lo": 0.1446217639896227,
+    "hi": 0.48045551799407027,
+    "confidence": 0.95
+   },
+   "predicted": 0.9009040985918559,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": -1,
+   "fights": 90,
+   "logLoss": 0.28568758153138335,
+   "deltaLogLoss": 0.0063370804071384845,
+   "logLossInterval": {
+    "lo": 0.14788616003932012,
+    "hi": 0.48290352600380804,
+    "confidence": 0.95
+   },
+   "predicted": 0.8981901905037363,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": -0.75,
+   "fights": 90,
+   "logLoss": 0.2866002701159519,
+   "deltaLogLoss": 0.00724976899170704,
+   "logLossInterval": {
+    "lo": 0.14827657970751032,
+    "hi": 0.48403198608561915,
+    "confidence": 0.95
+   },
+   "predicted": 0.8974398733237063,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": -0.5,
+   "fights": 90,
+   "logLoss": 0.29595659273123054,
+   "deltaLogLoss": 0.016606091606985673,
+   "logLossInterval": {
+    "lo": 0.14950461101655244,
+    "hi": 0.49860119000011033,
+    "confidence": 0.95
+   },
+   "predicted": 0.8999281989168448,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": -0.25,
+   "fights": 90,
+   "logLoss": 0.31847714903504853,
+   "deltaLogLoss": 0.03912664791080367,
+   "logLossInterval": {
+    "lo": 0.16264947171562055,
+    "hi": 0.526765268091507,
+    "confidence": 0.95
+   },
+   "predicted": 0.904401592651631,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": 0,
+   "fights": 90,
+   "logLoss": 0.3037609011176344,
+   "deltaLogLoss": 0.02441039999338951,
+   "logLossInterval": {
+    "lo": 0.15745825380177164,
+    "hi": 0.5065018970934745,
+    "confidence": 0.95
+   },
+   "predicted": 0.9004460273837374,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": 0.25,
+   "fights": 90,
+   "logLoss": 0.2987836760767745,
+   "deltaLogLoss": 0.019433174952529608,
+   "logLossInterval": {
+    "lo": 0.1566393119313512,
+    "hi": 0.49880319860165606,
+    "confidence": 0.95
+   },
+   "predicted": 0.8967640724311701,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": 0.5,
+   "fights": 90,
+   "logLoss": 0.2956978625090359,
+   "deltaLogLoss": 0.016347361384791037,
+   "logLossInterval": {
+    "lo": 0.15646743892092277,
+    "hi": 0.4927946444534182,
+    "confidence": 0.95
+   },
+   "predicted": 0.8940968815699472,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": 1,
+   "fights": 90,
+   "logLoss": 0.292277435059056,
+   "deltaLogLoss": 0.012926933934811147,
+   "logLossInterval": {
+    "lo": 0.15738569274014028,
+    "hi": 0.48600624788778984,
+    "confidence": 0.95
+   },
+   "predicted": 0.889830589402147,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": 1.5,
+   "fights": 90,
+   "logLoss": 0.2905738326690938,
+   "deltaLogLoss": 0.011223331544848947,
+   "logLossInterval": {
+    "lo": 0.1580967574552273,
+    "hi": 0.48240172783185853,
+    "confidence": 0.95
+   },
+   "predicted": 0.8863547431630349,
+   "real": 0.9222222222222223
+  },
+  {
+   "value": 2,
+   "fights": 90,
+   "logLoss": 0.2897091288411423,
+   "deltaLogLoss": 0.01035862771689744,
+   "logLossInterval": {
+    "lo": 0.1598554899232744,
+    "hi": 0.48003279890958267,
+    "confidence": 0.95
+   },
+   "predicted": 0.8833609439895994,
+   "real": 0.9222222222222223
+  }
+ ],
+ "heldOut": [
+  {
+   "value": -2,
+   "fights": 90,
+   "logLoss": 0.18436848943750692,
+   "deltaLogLoss": 0,
+   "logLossInterval": {
+    "lo": 0.10398151168369747,
+    "hi": 0.28866822140010456,
+    "confidence": 0.95
+   },
+   "predicted": 0.9136975927313943,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": -1.5,
+   "fights": 90,
+   "logLoss": 0.18364914737110039,
+   "deltaLogLoss": -0.0007193420664065309,
+   "logLossInterval": {
+    "lo": 0.10558579478689999,
+    "hi": 0.28477355695770057,
+    "confidence": 0.95
+   },
+   "predicted": 0.9116404096084911,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": -1,
+   "fights": 90,
+   "logLoss": 0.18461415540149054,
+   "deltaLogLoss": 0.00024566596398362117,
+   "logLossInterval": {
+    "lo": 0.1086651435357749,
+    "hi": 0.2839001082935371,
+    "confidence": 0.95
+   },
+   "predicted": 0.9085487202545885,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": -0.75,
+   "fights": 90,
+   "logLoss": 0.18546956022436664,
+   "deltaLogLoss": 0.0011010707868597258,
+   "logLossInterval": {
+    "lo": 0.1099257411491576,
+    "hi": 0.28397476712313174,
+    "confidence": 0.95
+   },
+   "predicted": 0.9068371535430774,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": -0.5,
+   "fights": 90,
+   "logLoss": 0.19486811178485192,
+   "deltaLogLoss": 0.010499622347345,
+   "logLossInterval": {
+    "lo": 0.1087047210710465,
+    "hi": 0.3043872470202328,
+    "confidence": 0.95
+   },
+   "predicted": 0.9095220955216492,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": -0.25,
+   "fights": 90,
+   "logLoss": 0.18722599416506994,
+   "deltaLogLoss": 0.0028575047275630205,
+   "logLossInterval": {
+    "lo": 0.1082078848226519,
+    "hi": 0.28918683096693576,
+    "confidence": 0.95
+   },
+   "predicted": 0.907948957765011,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": 0,
+   "fights": 90,
+   "logLoss": 0.184474332029894,
+   "deltaLogLoss": 0.00010584259238707872,
+   "logLossInterval": {
+    "lo": 0.10821059556088745,
+    "hi": 0.28397817028307565,
+    "confidence": 0.95
+   },
+   "predicted": 0.9078485152434818,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": 0.25,
+   "fights": 90,
+   "logLoss": 0.18672335824769348,
+   "deltaLogLoss": 0.0023548688101865667,
+   "logLossInterval": {
+    "lo": 0.11172400890450651,
+    "hi": 0.2830773900055629,
+    "confidence": 0.95
+   },
+   "predicted": 0.9039481875729564,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": 0.5,
+   "fights": 90,
+   "logLoss": 0.1881408767048527,
+   "deltaLogLoss": 0.0037723872673457726,
+   "logLossInterval": {
+    "lo": 0.11415836995905446,
+    "hi": 0.28384761767586203,
+    "confidence": 0.95
+   },
+   "predicted": 0.9012281642591271,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": 1,
+   "fights": 90,
+   "logLoss": 0.19040645871706524,
+   "deltaLogLoss": 0.006037969279558325,
+   "logLossInterval": {
+    "lo": 0.11800490455804798,
+    "hi": 0.283926500685622,
+    "confidence": 0.95
+   },
+   "predicted": 0.8969269171912809,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": 1.5,
+   "fights": 90,
+   "logLoss": 0.19231770448959634,
+   "deltaLogLoss": 0.007949215052089426,
+   "logLossInterval": {
+    "lo": 0.12097557531458164,
+    "hi": 0.2841990717405413,
+    "confidence": 0.95
+   },
+   "predicted": 0.8934182886798453,
+   "real": 0.9333333333333333
+  },
+  {
+   "value": 2,
+   "fights": 90,
+   "logLoss": 0.19402199156161679,
+   "deltaLogLoss": 0.00965350212410987,
+   "logLossInterval": {
+    "lo": 0.12340585127482445,
+    "hi": 0.28435647179530327,
+    "confidence": 0.95
+   },
+   "predicted": 0.8903858856145035,
+   "real": 0.9333333333333333
+  }
+ ]
+}

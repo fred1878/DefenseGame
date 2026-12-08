@@ -68,15 +68,11 @@ describe("chargerBehavior", () => {
       testChargerCombat.dashTriggerRangeWu - 20,
     );
     expect(enemy.behaviorExtra.chargeAimY).toBe(0);
-    expect(spawnChargerChargeStartSmokeFx).toHaveBeenCalledWith(
-      enemy.sprite.scene,
-      0,
-      0,
-      false,
-    );
+    // The kickoff dust waits for the dash, not the planted windup.
+    expect(spawnChargerChargeStartSmokeFx).not.toHaveBeenCalled();
   });
 
-  it("spawns charge smoke with flipX when player is left of charger", () => {
+  it("spawns the charge smoke when the dash starts, not during windup", () => {
     vi.mocked(spawnChargerChargeStartSmokeFx).mockClear();
     const enemy = mockEnemyInstance({
       behavior: "charger",
@@ -98,12 +94,71 @@ describe("chargerBehavior", () => {
       playerY: 50,
       deltaMs: 16,
     });
+    expect(enemy.behaviorExtra.chargeWindupMs).toBe(
+      testChargerCombat.dashWindupMs,
+    );
+    expect(spawnChargerChargeStartSmokeFx).not.toHaveBeenCalled();
+
+    enemy.behaviorExtra.chargeWindupMs = 1;
+    chargerBehavior({
+      enemy,
+      nav: enemy.nav,
+      grid: openGrid,
+      playerX: 20,
+      playerY: 50,
+      deltaMs: 16,
+    });
     expect(spawnChargerChargeStartSmokeFx).toHaveBeenCalledWith(
       enemy.sprite.scene,
       100,
       50,
       true,
     );
+  });
+
+  it("dashes even while a melee swing still holds the body", () => {
+    const setVelocity = vi.fn();
+    const enemy = mockEnemyInstance({
+      behavior: "charger",
+      defId: "charger",
+      sprite: {
+        x: 0,
+        y: 0,
+        setVelocity,
+        scene: { registry: { get: () => undefined } },
+      } as unknown as import("../../entities/Enemy").EnemyInstance["sprite"],
+    });
+    // Shipped charger melee attackMovement holds still in every phase, and the
+    // combat clock does not advance while charging, so the phase stays put.
+    expect(enemy.combatTuning.melee!.attackMovement.windupMul).toBe(0);
+    enemy.combat.phase = "recovery";
+    enemy.nav = { ...createEnemyNav(), targetKind: "player" };
+    enemy.behaviorExtra.chargeWindupMs = 1;
+    enemy.behaviorExtra.chargeAimX = 200;
+    enemy.behaviorExtra.chargeAimY = 0;
+    chargerBehavior({
+      enemy,
+      nav: enemy.nav,
+      grid: openGrid,
+      playerX: 200,
+      playerY: 0,
+      deltaMs: 1,
+    });
+    expect(enemy.behaviorExtra.chargeActiveMs).toBe(
+      enemy.combatTuning.charger!.dashDurationMs,
+    );
+
+    setVelocity.mockClear();
+    chargerBehavior({
+      enemy,
+      nav: enemy.nav,
+      grid: openGrid,
+      playerX: 200,
+      playerY: 0,
+      deltaMs: 16,
+    });
+    const [vx] = setVelocity.mock.calls.at(-1)!;
+    expect(vx).toBeGreaterThan(0);
   });
 
   it("dashes in a fixed direction past the windup aim point", () => {

@@ -279,10 +279,34 @@ export class TownOverlays {
       launch();
       return;
     }
-    void ensureTownReachableReady(this.scene, store)
-      .then(launch)
-      // A failed load already surfaces through Town's own prefetch panel.
-      .catch(() => undefined);
+    void ensureTownReachableReady(this.scene, store).then(launch, (err) =>
+      // The debug menu's chunk rides this prefetch, so a failed (or stalled)
+      // load lands here: report it instead of leaving the button a silent
+      // no-op. Retry fetches again (the failed chunk is not memoised).
+      this.reportLoadFailure("Could not open the debug menu", err, () =>
+        this.launchDebugMenu(),
+      ),
+    );
+  }
+
+  /**
+   * Report an on-demand load failure on Town. The panel is modal and covers
+   * every touch area, so it carries a Close as well as the retry; a Town that is
+   * gone (a night started while the load ran) is left alone.
+   */
+  private reportLoadFailure(
+    title: string,
+    error: unknown,
+    retry: () => void,
+  ): void {
+    if (!this.scene.sys.isActive()) return;
+    reportFatal(this.scene, {
+      title,
+      message: "Check your connection and try again.",
+      error,
+      onRetry: retry,
+      onClose: () => {},
+    });
   }
 
   teardown(): void {
@@ -323,13 +347,9 @@ export class TownOverlays {
       .catch((err) => {
         this.defenseLoadingOverlay?.destroy();
         this.defenseLoadingOverlay = null;
-        reportFatal(this.scene, {
-          title: "Could not load defense",
-          message: "Check your connection and try again.",
-          error: err,
-          onRetry: () => this.transitionToDefense(run),
-          onClose: () => {},
-        });
+        this.reportLoadFailure("Could not load defense", err, () =>
+          this.transitionToDefense(run),
+        );
       });
   }
 
