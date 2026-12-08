@@ -3074,7 +3074,7 @@
             },
             {
               "kind": "spellPhysicalRider",
-              "rangeWu": 30
+              "rangeWu": 120
             }
           ]
         }
@@ -3090,50 +3090,57 @@
       ],
       "ranks": [
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "armour",
-              "value": 4
+              "kind": "armourPerEnemyInRange",
+              "armour": 5,
+              "rangeWu": 120
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "armour",
-              "value": 4
+              "stat": "lifestealPct",
+              "value": 1
             },
             {
               "stat": "spellVampPct",
-              "value": 3
-            },
+              "value": 1
+            }
+          ],
+          "abilities": [
             {
-              "stat": "maxHp",
-              "value": 8
+              "kind": "armourPerEnemyInRange",
+              "armour": 5,
+              "rangeWu": 120
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "armour",
-              "value": 4
+              "stat": "lifestealPct",
+              "value": 1
             },
             {
               "stat": "spellVampPct",
-              "value": 3
+              "value": 1
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "armourPerEnemyInRange",
+              "armour": 5,
+              "rangeWu": 120
             },
             {
-              "stat": "maxHp",
-              "value": 8
+              "kind": "allyKillWeaponDamage",
+              "pctPerKill": 3
             },
             {
-              "stat": "armour",
-              "value": 6
-            },
-            {
-              "stat": "damagePct",
-              "value": 5
+              "kind": "meleeKillHealAllies",
+              "healPct": 20
             }
           ]
         }
@@ -3246,7 +3253,7 @@
     },
     {
       "id": "hard_to_kill",
-      "name": "Hard to Kill",
+      "name": "Sentinel",
       "icon": "shield",
       "trees": [
         "blade",
@@ -3266,10 +3273,12 @@
             {
               "stat": "maxHp",
               "value": 10
-            },
+            }
+          ],
+          "abilities": [
             {
-              "stat": "armour",
-              "value": 5
+              "kind": "armourFromMaxHp",
+              "pct": 10
             }
           ]
         },
@@ -3278,18 +3287,16 @@
             {
               "stat": "maxHp",
               "value": 10
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "armourFromMaxHp",
+              "pct": 10
             },
             {
-              "stat": "armour",
-              "value": 5
-            },
-            {
-              "stat": "maxHp",
-              "value": 12
-            },
-            {
-              "stat": "lifestealPct",
-              "value": 3
+              "kind": "lifestealFromMaxHp",
+              "pct": 1
             }
           ]
         }
@@ -3348,7 +3355,7 @@
     },
     {
       "id": "grave_fire",
-      "name": "Grave Fire",
+      "name": "Burning Effigy",
       "icon": "flame",
       "trees": [
         "destruction",
@@ -3358,43 +3365,59 @@
         {
           "modifiers": [
             {
-              "stat": "spellPowerPct",
-              "value": 3
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "fire"
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "shadow"
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "spellPowerPct",
-              "value": 3
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "fire"
             },
             {
               "stat": "elementDamagePct",
               "value": 12,
-              "element": "fire"
+              "element": "shadow"
+            },
+            {
+              "stat": "spellVampPct",
+              "value": 2
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "spellPowerPct",
-              "value": 3
-            },
-            {
               "stat": "elementDamagePct",
               "value": 12,
               "element": "fire"
             },
             {
-              "stat": "spellPowerPct",
-              "value": 5
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "shadow"
             },
             {
-              "stat": "elementDamagePct",
-              "value": 10,
-              "element": "fire"
+              "stat": "spellVampPct",
+              "value": 2
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "elementSpellBurn",
+              "burnPct": 20,
+              "burnMs": 3000,
+              "explodePct": 50,
+              "radiusWu": 90
             }
           ]
         }
@@ -3402,7 +3425,7 @@
     },
     {
       "id": "bullet_time",
-      "name": "Bullet Time",
+      "name": "Warlock",
       "icon": "refresh",
       "trees": [
         "destruction",
@@ -3413,7 +3436,7 @@
           "modifiers": [
             {
               "stat": "spellPowerPct",
-              "value": 4
+              "value": 6
             }
           ]
         },
@@ -3421,39 +3444,33 @@
           "modifiers": [
             {
               "stat": "spellPowerPct",
-              "value": 4
-            }
-          ],
-          "procs": [
-            {
-              "kind": "slow",
-              "chancePct": 20,
-              "slowPct": 25,
-              "ms": 1200
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "spellPowerPct",
-              "value": 4
+              "value": 6
             },
             {
+              "stat": "dotDamagePct",
+              "value": 20
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
               "stat": "spellPowerPct",
-              "value": 8
+              "value": 6
+            },
+            {
+              "stat": "dotDamagePct",
+              "value": 20
             },
             {
               "stat": "cooldownPct",
-              "value": 4
+              "value": 8
             }
           ],
-          "procs": [
+          "abilities": [
             {
-              "kind": "slow",
-              "chancePct": 20,
-              "slowPct": 25,
-              "ms": 1200
+              "kind": "controlDuration",
+              "pct": 20
             }
           ]
         }
@@ -3461,7 +3478,7 @@
     },
     {
       "id": "long_odds",
-      "name": "Long Odds",
+      "name": "Reckless Spellweaving",
       "icon": "star",
       "trees": [
         "destruction",
@@ -3469,42 +3486,54 @@
       ],
       "ranks": [
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "spellCritChance",
+              "pct": 4
+            },
+            {
+              "kind": "spellCritDamage",
+              "pct": 10,
+              "pctPerKill": 0
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "spellCritChance",
+              "pct": 4
             },
             {
-              "stat": "critDamagePct",
-              "value": 10
+              "kind": "spellCritDamage",
+              "pct": 10,
+              "pctPerKill": 0
+            },
+            {
+              "kind": "coinHeadsFreeSpell",
+              "spellId": "fire_nova"
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "spellCritChance",
+              "pct": 4
             },
             {
-              "stat": "critDamagePct",
-              "value": 10
+              "kind": "spellCritDamage",
+              "pct": 10,
+              "pctPerKill": 0
             },
             {
-              "stat": "critChancePct",
-              "value": 5
+              "kind": "coinHeadsFreeSpell",
+              "spellId": "fire_nova"
             },
             {
-              "stat": "spellPowerPct",
-              "value": 4
+              "kind": "spellCritDamage",
+              "pct": 0,
+              "pctPerKill": 1
             }
           ]
         }
@@ -3523,7 +3552,11 @@
           "modifiers": [
             {
               "stat": "maxHp",
-              "value": 8
+              "value": 9
+            },
+            {
+              "stat": "bombDamagePct",
+              "value": 25
             }
           ]
         },
@@ -3531,15 +3564,28 @@
           "modifiers": [
             {
               "stat": "maxHp",
-              "value": 8
+              "value": 9
             },
             {
-              "stat": "spellPowerPct",
-              "value": 3
+              "stat": "bombDamagePct",
+              "value": 25
             },
             {
               "stat": "armour",
               "value": 3
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpFreeCasts",
+              "hpPct": 25,
+              "spellId": "chain_lightning",
+              "casts": 3,
+              "intervalMs": 200
             }
           ]
         },
@@ -3547,15 +3593,19 @@
           "modifiers": [
             {
               "stat": "maxHp",
-              "value": 8
+              "value": 9
             },
             {
-              "stat": "spellPowerPct",
-              "value": 3
+              "stat": "bombDamagePct",
+              "value": 25
             },
             {
               "stat": "armour",
               "value": 3
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
             },
             {
               "stat": "maxHp",
@@ -3564,6 +3614,15 @@
             {
               "stat": "spellPowerPct",
               "value": 6
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpFreeCasts",
+              "hpPct": 25,
+              "spellId": "chain_lightning",
+              "casts": 3,
+              "intervalMs": 200
             }
           ]
         }

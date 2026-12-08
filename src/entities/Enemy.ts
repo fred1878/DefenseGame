@@ -22,7 +22,10 @@ import {
   type ResolvedEnemyCombat,
 } from "../core/enemyTuning";
 import { gearNoteEnemyKilled } from "../gear/gearRuntime";
-import { noteTalentEnemyKilled } from "../combat/rules/talentHooks";
+import {
+  noteTalentEnemyDied,
+  noteTalentEnemyKilled,
+} from "../combat/rules/talentHooks";
 import type {
   DamageHit,
   Damageable,
@@ -353,14 +356,18 @@ function bindEnemyDeath(
       stopEnemyMeleeFx(enemy.combat);
     }
     recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
+    const now = scene.time?.now ?? 0;
+    // A death-scoped talent (Burning Effigy's blast) pays on any kill; kill
+    // talents (stacks, HP, revives) only credit the player's own blows.
+    noteTalentEnemyDied(now, enemy.id);
     if (hit.origin === "player") {
-      gearNoteEnemyKilled(scene.time?.now ?? 0, {
+      gearNoteEnemyKilled(now, {
         id: enemy.id,
         x: enemy.sprite.x,
         y: enemy.sprite.y,
         maxHp: enemy.damageable.maxHp,
       });
-      noteTalentEnemyKilled(scene.time?.now ?? 0, hit);
+      noteTalentEnemyKilled(now, hit);
     }
     onDeath();
   };

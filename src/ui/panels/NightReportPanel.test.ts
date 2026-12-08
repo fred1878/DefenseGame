@@ -163,8 +163,6 @@ describe("NightReportPanel", () => {
     expect(labels).toContain("Night 18");
     expect(labels).toContain("OVERVIEW");
     expect(labels).toContain("DAMAGE");
-    expect(labels).toContain("SPOILS OF THE NIGHT");
-    expect(labels).toContain("Warden's Cinderblade");
     expect(labels).toContain("Back to summary");
 
     const targets: Record<string, { x: number; y: number }> = {};
@@ -176,7 +174,8 @@ describe("NightReportPanel", () => {
       "defense-report-tab-overview",
       "defense-report-tab-spells",
     ]);
-    expect(labels).toContain("THE NIGHT'S SHAPE");
+    expect(labels).not.toContain("THE NIGHT'S SHAPE");
+    expect(labels).not.toContain("SPOILS OF THE NIGHT");
     expect(labels).toContain("SIGNIFICANT MOMENTS");
     expect(labels).toContain("1,180");
   });
@@ -209,7 +208,7 @@ describe("NightReportPanel", () => {
     expect(panel.board()).toBe("overview");
   });
 
-  it("draws where the damage landed and what the defences did", () => {
+  it("draws what the defences did", () => {
     const scene = fakeScene();
     const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
 
@@ -217,11 +216,8 @@ describe("NightReportPanel", () => {
     expect(panel.board()).toBe("damage");
 
     const labels = textsOf(scene);
-    expect(labels).toContain("WHERE IT LANDED");
+    expect(labels).not.toContain("WHERE IT LANDED");
     expect(labels).toContain("MITIGATION");
-    expect(labels).toContain("Hero");
-    expect(labels).toContain("Structures");
-    expect(labels).toContain("26 HP");
     expect(labels).toContain("ARMOUR");
     expect(labels).toContain("33%");
     expect(labels).toContain("LIFESTEAL");
@@ -281,14 +277,14 @@ describe("NightReportPanel", () => {
     });
     const panel = new NightReportPanel(asScene(scene), report, vi.fn());
     const overview = textsOf(scene);
-    expect(overview).toContain("NO FIXED SPAWN PLAN");
-    expect(
-      overview.some((text) => text.includes("wall was never touched")),
-    ).toBe(true);
+    expect(overview).toContain("SIGNIFICANT MOMENTS");
+    expect(overview).not.toContain("THE NIGHT'S SHAPE");
 
     tap(scene, "defense-report-tab-spells");
     expect(panel.board()).toBe("spells");
     expect(textsOf(scene)).toContain("No casts this night.");
+    // No allies raised this night, so the board skips that section entirely.
+    expect(textsOf(scene)).not.toContain("ALLIES RAISED");
 
     tap(scene, "defense-report-tab-field");
     expect(panel.board()).toBe("field");
@@ -297,7 +293,7 @@ describe("NightReportPanel", () => {
     expect(fieldLabels).toContain("No breaches or walls lost this night.");
   });
 
-  it("draws an empty spoils plate and the None row of a quiet board", () => {
+  it("draws the None row of a quiet board without a spoils plate", () => {
     const scene = fakeScene();
     const report = buildNightReport(
       summary({
@@ -321,7 +317,8 @@ describe("NightReportPanel", () => {
     tap(scene, "defense-report-tab-damage");
     expect(panel.board()).toBe("damage");
     const labels = textsOf(scene);
-    expect(labels).toContain("No loot this night.");
+    expect(labels).not.toContain("SPOILS OF THE NIGHT");
+    expect(labels).not.toContain("No loot this night.");
     expect(labels).toContain("None.");
   });
 

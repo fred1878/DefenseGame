@@ -85,24 +85,6 @@ describe("buildNightReport", () => {
       "Drops kept",
       "Total gold",
     ]);
-    expect(report.wall).toMatchObject({
-      value: "74 / 100 HP",
-      ratio: 0.74,
-      note: "Lost 2 palisades · repair 38g",
-    });
-    expect(report.wall.lines[0]).toEqual({
-      label: "Damage taken",
-      value: "−26",
-    });
-    expect(report.spoils).toEqual([
-      {
-        name: "Warden's Cinderblade",
-        rarity: "Rare",
-        color: "#facc15",
-        sold: false,
-      },
-      { name: "Ash Ring", rarity: "Magic", color: "#93c5fd", sold: true },
-    ]);
     expect(report.progressNote).toContain("next defense is night 19");
   });
 
@@ -138,11 +120,6 @@ describe("buildNightReport", () => {
     expect(report.kpis[2]).toMatchObject({ tone: "bad" });
     expect(report.kpis[5]).toMatchObject({ value: "0 kept", tone: "plain" });
     expect(report.ledger.map((l) => l.label)).not.toContain("Auto-sold");
-    expect(report.spoils).toEqual([]);
-    expect(report.emptyLootText).toBe("No loot this night.");
-    expect(report.spoilsNote).toBe("Every kept drop waits in town.");
-    expect(report.wall.note).toBeNull();
-    expect(report.wall.lines[1]).toMatchObject({ tone: "bad" });
   });
 
   it("names the player loss and the plan-less count without a spawn plan", () => {
@@ -236,27 +213,9 @@ describe("buildNightReport damage", () => {
     ]);
   });
 
-  it("shows where the damage landed and what the defences did", () => {
+  it("tallies what the defences did", () => {
     const report = buildNightReport(summary(), { ...counters, telemetry });
     const damage = report.damage;
-    expect(damage?.landed.text).toBe("5,966");
-    expect(damage?.landed.rows.map((r) => r.label)).toEqual([
-      "Hero",
-      "Allies",
-      "Structures",
-      "Wall",
-    ]);
-    expect(damage?.landed.rows.map((r) => r.amount)).toEqual([
-      1340, 620, 3980, 26,
-    ]);
-    expect(damage?.landed.rows.map((r) => r.pctText)).toEqual([
-      "22%",
-      "10%",
-      "67%",
-      "<1%",
-    ]);
-    // The wall's row is HP it lost, not damage it dealt back.
-    expect(damage?.landed.rows[3]?.text).toBe("26 HP");
     expect(damage?.mitigation).toEqual([
       { key: "Armour", value: "33%", tone: "gold" },
       { key: "Dodged", value: "4", tone: "cold" },
@@ -313,7 +272,6 @@ describe("buildNightReport damage", () => {
     });
     expect(report.damage?.sub).toBe("Night 18 · 0 dealt · 0 taken");
     expect(report.damage?.dealt.rows).toEqual([]);
-    expect(report.damage?.landed.rows).toEqual([]);
     expect(report.damage?.mitigation[0]).toMatchObject({
       key: "Armour",
       value: "—",
@@ -359,7 +317,7 @@ function manySpells(count: number) {
 }
 
 describe("buildNightReport sections", () => {
-  it("carries the shape, moments, spells and field when telemetry exists", () => {
+  it("carries the moments, spells and field when telemetry exists", () => {
     const report = buildNightReport(summary(), {
       ...counters,
       telemetry: {
@@ -402,10 +360,6 @@ describe("buildNightReport sections", () => {
         elapsedMs: 278000,
       },
     });
-    expect(report.shape?.bars).toHaveLength(2);
-    expect(report.shape?.bars[1]?.peak).toBe(true);
-    expect(report.shape?.peakText).toContain("Wave 2 peaked at 8");
-    expect(report.shape?.lowText).toContain("61 HP at 03:12");
     expect(report.moments.map((m) => m.key)).toEqual([
       "Biggest hit",
       "Closest call",
@@ -416,7 +370,8 @@ describe("buildNightReport sections", () => {
     expect(report.spells?.rows).toHaveLength(8);
     expect(report.spells?.moreNote).toBe("2 more spells this night.");
     expect(report.spells?.totalText).toBe("955 dmg");
-    expect(report.spells?.allies.text).toBe("3 / 4");
+    expect(report.spells?.allies?.text).toBe("3 / 4");
+    expect(report.spells?.sub).toContain("3 allies raised");
     expect(report.spells?.notable[2]?.value).toBe("48");
     expect(report.field?.slain.rows).toHaveLength(8);
     expect(report.field?.log).toEqual([{ at: "01:01", text: "Palisade fell" }]);
@@ -428,10 +383,10 @@ describe("buildNightReport sections", () => {
       ...counters,
       telemetry: emptyTelemetry,
     });
-    expect(quiet.shape?.bars).toEqual([]);
-    expect(quiet.shape?.peakText).toContain("came as they came");
-    expect(quiet.shape?.lowText).toBe("The wall was never touched.");
     expect(quiet.moments.map((m) => m.value)).toEqual(["—", "—", "—", "—"]);
+    // Nothing raised: the Spells board has no allies section at all.
+    expect(quiet.spells?.allies).toBeNull();
+    expect(quiet.spells?.sub).not.toContain("raised");
     expect(quiet.spells?.rows).toEqual([]);
     expect(quiet.spells?.notable[0]?.value).toBe("—");
     expect(quiet.spells?.notable[2]?.value).toBe("—");
@@ -443,7 +398,6 @@ describe("buildNightReport sections", () => {
     expect(quiet.field?.log).toEqual([]);
 
     const none = buildNightReport(summary(), counters);
-    expect(none.shape).toBeNull();
     expect(none.moments).toEqual([]);
     expect(none.spells).toBeNull();
     expect(none.field).toBeNull();
