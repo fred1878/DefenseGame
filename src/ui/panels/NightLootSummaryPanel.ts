@@ -21,6 +21,7 @@ import {
   setTextGlow,
   statLine,
   type Tap,
+  type TapEvent,
 } from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
@@ -101,6 +102,8 @@ export class NightLootSummaryPanel {
     layer: Phaser.GameObjects.Container;
     uid: number;
     pinned: boolean;
+    /** The pinned tooltip's own action buttons (e2e taps; none while hovering). */
+    buttons: { id: string; tap: Tap }[];
   } | null = null;
 
   constructor(
@@ -143,7 +146,7 @@ export class NightLootSummaryPanel {
     this.showTip(uid, true);
   }
 
-  /** e2e taps: the report link, or the open report's tabs and Back. */
+  /** e2e taps: the card's rows and report link, or the open report's tabs and Back. */
   e2eTapTargets(out: E2eTapTargets): void {
     if (this.tornDown) return;
     if (this.reportPanel) {
@@ -153,6 +156,17 @@ export class NightLootSummaryPanel {
     addTapTarget(out, "defense-night-report-link", this.reportTap, {
       requireVisible: true,
     });
+    for (const row of this.rows) {
+      addTapTarget(out, `defense-drop-info-${row.uid}`, row.info, {
+        requireVisible: true,
+      });
+      addTapTarget(out, `defense-drop-equip-${row.uid}`, row.equip.tap, {
+        requireVisible: true,
+      });
+    }
+    for (const button of this.tip?.buttons ?? []) {
+      addTapTarget(out, button.id, button.tap, { requireVisible: true });
+    }
   }
 
   /** Which report board is showing, or null when the card is up. */
@@ -604,12 +618,20 @@ export class NightLootSummaryPanel {
     const scene = this.scene;
     const layer = scene.add.container(0, 0);
     this.root.add(layer);
-    this.tip = { layer, uid, pinned };
+    const buttons: { id: string; tap: Tap }[] = [];
+    this.tip = { layer, uid, pinned, buttons };
     // Hide Back to Town (it sits above the card) while the tooltip is up.
     this.returnBtn.container.setVisible(false).disableInteractive();
     const kit = new DgKit(scene, layer);
+    // The game runs with `topOnly` off, so every zone at the pointer gets the
+    // event unless one stops it. The tooltip's own zones take the tap first:
+    // otherwise a tap meant to close/read the tooltip also reaches the row's
+    // "i" or Equip button underneath it.
     if (pinned) {
-      kit.tap(0, 0, GAME.width, GAME.height, () => this.hideTip());
+      kit.tap(0, 0, GAME.width, GAME.height, (event?: TapEvent) => {
+        event?.stopPropagation?.();
+        this.hideTip();
+      });
     }
     const shown = cmp.rows.slice(0, 10);
     const w = 508;
@@ -625,8 +647,13 @@ export class NightLootSummaryPanel {
       radius: 10,
       frame: "ornate",
     });
-    // Swallow taps on the card body so only outside taps close it.
-    if (pinned) kit.tap(x, top, w, h, () => {});
+    // Swallow taps on the card body (and keep them off the row buttons under
+    // it) so only outside taps close it.
+    if (pinned) {
+      kit.tap(x, top, w, h, (event?: TapEvent) => {
+        event?.stopPropagation?.();
+      });
+    }
     const lx = x + 120;
     const rx = x + w - 120;
     kit.label(lx, top + 22, cmp.title.toUpperCase(), {
@@ -724,7 +751,7 @@ export class NightLootSummaryPanel {
       const by = top + h - 62;
       const bw = (w - 48 - 12) / 2;
       if (row.equipped) {
-        kit.button(
+        const close = kit.button(
           x + 24,
           by,
           w - 48,
@@ -735,8 +762,9 @@ export class NightLootSummaryPanel {
           () => this.hideTip(),
           { size: 16 },
         );
+        buttons.push({ id: "defense-drop-tip-close", tap: close.tap });
       } else {
-        kit.button(
+        const keep = kit.button(
           x + 24,
           by,
           bw,
@@ -747,7 +775,8 @@ export class NightLootSummaryPanel {
           () => this.hideTip(),
           { size: 16 },
         );
-        kit.button(
+        buttons.push({ id: "defense-drop-tip-keep", tap: keep.tap });
+        const equip = kit.button(
           x + 36 + bw,
           by,
           bw,
@@ -758,6 +787,7 @@ export class NightLootSummaryPanel {
           () => this.equip(uid),
           { size: 16 },
         );
+        buttons.push({ id: "defense-drop-tip-equip", tap: equip.tap });
       }
     }
   }
