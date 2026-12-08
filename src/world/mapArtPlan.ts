@@ -205,6 +205,47 @@ function planStripTracks(
   }));
 }
 
+/** One strip tile: an edge tile when a shoulder fits and is exposed, else lane fill. */
+function planStripTile(
+  layer: DefenseStripLayer,
+  cell: StripCell,
+  index: number,
+  keys: GroundTextureKey[],
+  edgeKeys: GroundTextureKey[],
+  covered: Set<string>,
+): PlannedArtFeature {
+  const hash = stripTileHash(cell.across, cell.along);
+  const onLow = cell.across === 0;
+  const onHigh = cell.across === layer.widthTiles - 1;
+  const canEdge = layer.widthTiles >= 3 && edgeKeys.length > 0;
+  const edge =
+    canEdge && (onLow || onHigh)
+      ? planStripEdge(layer, cell, onLow, hash, edgeKeys, covered)
+      : null;
+  return {
+    kind: "tile",
+    tile: edge
+      ? {
+          x: cell.x,
+          y: cell.y,
+          ...edge,
+          flipY: (hash & 32) !== 0,
+          layer: index,
+          role: "edge",
+        }
+      : {
+          x: cell.x,
+          y: cell.y,
+          textureKey: keys[hash % keys.length]!,
+          angle: 0,
+          flipX: (hash & 16) !== 0,
+          flipY: (hash & 32) !== 0,
+          layer: index,
+          role: "strip",
+        },
+  };
+}
+
 function planStrip(
   layer: DefenseStripLayer,
   index: number,
@@ -217,42 +258,21 @@ function planStrip(
 ): PlannedArtFeature[] {
   const out: PlannedArtFeature[] = [];
   if (keys.length === 0) return out;
-  const useEdges = layer.widthTiles >= 3 && edgeKeys.length > 0;
   for (let along = 0; along < layer.lengthTiles; along++) {
     for (let across = 0; across < layer.widthTiles; across++) {
       const x = layer.axis === "v" ? layer.x + across : layer.x + along;
       const y = layer.axis === "v" ? layer.y + along : layer.y + across;
       if (!inside(x, y, cols, rows)) continue;
-      const hash = stripTileHash(across, along);
-      const onLow = across === 0;
-      const onHigh = across === layer.widthTiles - 1;
-      const cell: StripCell = { x, y, across, along };
-      const edge =
-        useEdges && (onLow || onHigh)
-          ? planStripEdge(layer, cell, onLow, hash, edgeKeys, covered)
-          : null;
-      out.push({
-        kind: "tile",
-        tile: edge
-          ? {
-              x: cell.x,
-              y: cell.y,
-              ...edge,
-              flipY: (hash & 32) !== 0,
-              layer: index,
-              role: "edge",
-            }
-          : {
-              x: cell.x,
-              y: cell.y,
-              textureKey: keys[hash % keys.length]!,
-              angle: 0,
-              flipX: (hash & 16) !== 0,
-              flipY: (hash & 32) !== 0,
-              layer: index,
-              role: "strip",
-            },
-      });
+      out.push(
+        planStripTile(
+          layer,
+          { x, y, across, along },
+          index,
+          keys,
+          edgeKeys,
+          covered,
+        ),
+      );
     }
   }
   out.push(...planStripTracks(layer, index, tracksKey));
