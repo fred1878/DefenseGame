@@ -108,8 +108,6 @@ describe("layoutNightReport", () => {
       L.verdict.y,
       L.kpis.y,
       L.ledger.y,
-      L.wall.y,
-      L.spoils.y,
       L.noteY ?? 0,
       L.button.y,
       L.hintY,
@@ -118,11 +116,11 @@ describe("layoutNightReport", () => {
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.verdict.y + L.verdict.h).toBeLessThan(L.kpis.y);
-    expect(L.spoils.y + L.spoils.h).toBeLessThan(L.button.y);
+    expect(L.ledger.y + L.ledger.h).toBeLessThan(L.button.y);
     expect(L.centerX).toBe(270);
   });
 
-  it("keeps a five-spoil won night and an empty lost night inside the card", () => {
+  it("keeps a won night and an empty lost night inside the card", () => {
     const big = layoutNightReport(
       buildNightReport(
         summary({
@@ -150,8 +148,6 @@ describe("layoutNightReport", () => {
       ),
     );
     expect(empty.cardTop + empty.cardH).toBeLessThanOrEqual(1200);
-    // The empty spoils panel still holds one row for its message.
-    expect(empty.spoils.h).toBeGreaterThan(big.spoils.h - 5 * 44);
   });
 
   it("keeps the six KPI plates on two rows of three", () => {
@@ -180,7 +176,7 @@ describe("layoutNightReport", () => {
     expect(tabbed.cardTop + tabbed.cardH).toBeLessThanOrEqual(1200);
   });
 
-  it("still fits a five-spoil won night with the tab row", () => {
+  it("still fits a full won night with the tab row", () => {
     const L = layoutNightReport(
       buildNightReport(
         summary({
@@ -195,7 +191,7 @@ describe("layoutNightReport", () => {
       ),
     );
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
-    expect(L.spoils.y + L.spoils.h).toBeLessThan(L.button.y);
+    expect(L.ledger.y + L.ledger.h).toBeLessThan(L.button.y);
   });
 
   it("stacks the Damage board's panels inside its card", () => {
@@ -212,13 +208,12 @@ describe("layoutNightReport", () => {
     expect(L.button.y).toBeGreaterThanOrEqual(overview.button.y);
     // The Damage board uses its own tighter rows, gaps and cells.
     expect(L.dealt.rowH).toBe(22);
-    expect(L.mitigation.cellH).toBe(30);
+    expect(L.mitigation.cellH).toBe(52);
     expect(L.spells.y).toBe(L.dealt.y + L.dealt.h + 8);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
     expect(L.dealt.y).toBeLessThan(L.spells.y);
     expect(L.spells.y).toBeLessThan(L.taken.y);
-    expect(L.taken.y).toBeLessThan(L.landed.y);
-    expect(L.landed.y).toBeLessThan(L.mitigation.y);
+    expect(L.taken.y).toBeLessThan(L.mitigation.y);
     expect(L.mitigation.y).toBeLessThan(L.kills.y);
     expect(L.mitigation.cellsY).toBeGreaterThan(L.mitigation.y);
     expect(L.mitigation.cellsY + L.mitigation.cellH).toBeLessThan(
@@ -236,18 +231,12 @@ describe("layoutNightReport", () => {
     expect(L.centerX).toBe(270);
   });
 
-  it("puts the night's shape and significant moments under the KPIs", () => {
+  it("puts the significant moments between the KPIs and the ledger", () => {
     const report = buildNightReport(summary(), { ...counters, telemetry });
     const L = layoutNightReport(report);
-    expect(L.shape).not.toBeNull();
     expect(L.moments).not.toBeNull();
-    expect(L.shape!.y).toBeGreaterThan(L.kpis.y + L.kpis.h);
-    expect(L.shape!.y + L.shape!.h).toBeLessThan(L.moments!.y);
+    expect(L.moments!.y).toBeGreaterThan(L.kpis.y + L.kpis.h);
     expect(L.moments!.y + L.moments!.h).toBeLessThan(L.ledger.y);
-    expect(L.shape!.barsY).toBeGreaterThan(L.shape!.y);
-    expect(L.shape!.barsY + L.shape!.barsH).toBeLessThan(L.shape!.footY);
-    expect(report.shape?.bars).toHaveLength(2);
-    expect(report.shape?.bars[1]).toMatchObject({ peak: true, pct: 1 });
     expect(report.moments).toHaveLength(4);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
   });
@@ -271,9 +260,9 @@ describe("layoutNightReport", () => {
       },
     });
     const overview = layoutNightReport(report);
-    expect(report.shape?.bars).toEqual([]);
     expect(report.moments).toHaveLength(4);
     const spells = layoutNightReportSpells(report);
+    expect(spells.allies).toBeNull();
     expect(report.spells?.moreNote).toBeNull();
     expect(spells.table.footY).toBeNull();
     const field = layoutNightReportField(report);
@@ -286,7 +275,6 @@ describe("layoutNightReport", () => {
 
     const plain = buildNightReport(summary(), counters);
     const noTabs = layoutNightReport(plain);
-    expect(noTabs.shape).toBeNull();
     expect(noTabs.moments).toBeNull();
     expect(noTabs.tabs).toBeNull();
     // The board layouts tolerate a report without that board's data.
@@ -299,7 +287,7 @@ describe("layoutNightReport", () => {
       buildNightReport(summary({ progressNote: "" }), counters),
     );
     expect(L.noteY).toBeNull();
-    expect(L.spoils.y + L.spoils.h).toBeLessThan(L.button.y);
+    expect(L.ledger.y + L.ledger.h).toBeLessThan(L.button.y);
   });
 
   it("stacks the Spells and Field boards inside the shared card", () => {
@@ -316,11 +304,11 @@ describe("layoutNightReport", () => {
     expect(spells.kpis.y).toBeGreaterThan(spells.tabs!.y + spells.tabs!.h);
     expect(spells.table.y).toBeGreaterThan(spells.kpis.y + spells.kpis.h);
     expect(spells.notable.y).toBeGreaterThan(spells.table.y + spells.table.h);
-    expect(spells.allies.y).toBeGreaterThan(
+    expect(spells.allies!.y).toBeGreaterThan(
       spells.notable.y + spells.notable.h,
     );
     expect(spells.discipline.y).toBeGreaterThan(
-      spells.allies.y + spells.allies.h,
+      spells.allies!.y + spells.allies!.h,
     );
     expect(spells.upkeep.y).toBeGreaterThan(
       spells.discipline.y + spells.discipline.h,
@@ -430,11 +418,8 @@ describe("layoutNightReport", () => {
         },
       },
     );
-    // Every row the two boards can draw: seven schools, the hero plus all
-    // three targets a hit can land on, and a five-item spoil list.
+    // Every row the two boards can draw: seven schools on the Damage board.
     expect(report.damage?.spells.rows).toHaveLength(7);
-    expect(report.damage?.landed.rows).toHaveLength(4);
-    expect(report.spoils).toHaveLength(5);
 
     const overview = layoutNightReport(report);
     const L = layoutNightReportDamage(report);
@@ -446,6 +431,6 @@ describe("layoutNightReport", () => {
     expect(L.hintY).toBeLessThanOrEqual(1200);
     // The tightened rows, gaps and cells are what buy the room.
     expect(L.dealt.rowH).toBe(22);
-    expect(L.mitigation.cellH).toBe(30);
+    expect(L.mitigation.cellH).toBe(52);
   });
 });
