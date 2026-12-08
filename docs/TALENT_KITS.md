@@ -143,24 +143,24 @@ special crits. A cut never takes a hit that would land below 1 damage.
 
 | Node | Station | Kit |
 |------|---------|-----|
-| Loaded Dice | I | +4% crit chance, and 40% chance a failed crit roll is taken again |
-| Copper Coin | I | +3% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
-| Beginner's Luck | I | +6% crit damage/rank (which raises every coin payout) |
-| Double or Nothing | II | +10% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
+| Loaded Dice | I | +3% crit chance, and 40% chance a failed crit roll is taken again |
+| Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
+| Beginner's Luck | I | +5% crit damage/rank (which raises every coin payout) |
+| Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
 | House Odds | II | +2% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
-| Lucky Coin | II | +5% crit damage; the coin is 60/40 (needs Copper Coin) |
-| Roulette | II | +5% crit chance/rank |
-| Snake Eyes | III | +12% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
-| Jackpot | III | +6% crit chance; every won flip banks 1 gold, paid only if the night is won — the pick-one pair |
+| Lucky Coin | II | +4% crit damage; the coin is 60/40 (needs Copper Coin) |
+| Roulette | II | +3% crit chance/rank |
+| Snake Eyes | III | +6% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
+| Jackpot | III | +4% crit chance; every won flip banks 1 gold, paid only if the night is won — the pick-one pair |
 | Card Sharp | III | +4% attack speed and +4% move speed per rank |
 | Lucky 7 | III | every 7th crit deals +50 / +100 / +777% crit damage at ranks 1–3 |
-| Sharp Edge | IV | +1 weapon damage per rank for every 10% crit chance |
-| All In | IV | up to +100% crit damage as health falls from 50% to 0 |
-| Wildcard | IV | +3% damage/rank |
-| Oddsmaker | IV | +6% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
+| Sharp Edge | IV | +1 weapon damage per rank for every 8% crit chance |
+| All In | IV | up to +30% crit damage as health falls from 50% to 0 |
+| Wildcard | IV | +2% damage/rank |
+| Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
 | Loaded Deck | IV | +3% crit chance and +3% crit damage per rank, 5 ranks |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
-| Fate's Favour | V | +4% crit chance, +1 damage reduction; every hit taken rolls crit and a crit halves it; a lethal crit is refused for 1 HP and 1 s ward (the shared refused-death charge) |
+| Fate's Favour | V | +4% crit chance; every hit taken rolls crit and a crit halves it; a lethal crit is refused for 1 HP and 1 s ward (the shared refused-death charge) |
 | The Twenty-First | V | +6% crit damage, +3% damage/rank; one hit in every 21 is a certain crit (16 at rank 2, 11 at rank 3) |
 
 Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).

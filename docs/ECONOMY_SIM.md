@@ -326,14 +326,14 @@ blast bar and bombs for Destruction, no bar otherwise. Each pair runs once on
 balanced spending and once on shop levels first, the spend plan the Kairos
 sweep found best.
 
-The pairs run with `talentTreeCap`: each tree is filled to the catalog's
-`treeCap` (15) and only then does the next tree get a point. Without it the
+The pairs run with `talentTreeCap`: each tree is filled to the last station
+gate (20) and only then does the next tree get a point. Without it the
 greedy allocator keeps picking the first tree while it has open nodes, so with
 ~21 points in a campaign the second tree never gets a point at all and every
 "X then Y" variant is just X (the first Kairos sweep's `kairos-after-blade`
 rows are exactly that: plain Blade plus Kairos' frost bar and bombs, with no
-Kairos points spent). With the cap a campaign is 15 points in the first tree
-and ~6 in the second, which is what "go into the tree second" asks about. Like
+Kairos points spent). With the cap a campaign puts its first 20 points in the
+first tree and starts the second only with what is left. Like
 the Kairos sweep it is opt-in and not part of `all`. Run
 `npm run sim:economy -- --strategy order-sweep --runs 60`, or dispatch
 `sim.yml` with `strategy: order-sweep` and `commit_results_to`
