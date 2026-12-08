@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import shipped from "../../public/data/talents.json";
+import fixture from "../test/fixtures/pact-ranks.json";
 import { normalizeTalents } from "../core/data/normalizeTalents";
 import {
   emptyAbilities,
@@ -9,17 +9,22 @@ import {
 } from "./talentLogic";
 import type { TalentCatalog, TalentPactDef } from "./talentTypes";
 
-type ShippedRaw = {
+type FixtureRaw = {
   trees: Array<{ attunement: unknown[]; nodes: Array<{ perRank: unknown }> }>;
 };
 
 /**
- * The shipped catalog with every node and attunement passive emptied: spend in
- * a tree still earns pact ranks, but only the pact arms anything, so a rank's
- * effect reads on its own.
+ * An inline `talents.json` (`src/test/fixtures/pact-ranks.json`): five trees
+ * with one node each and the four Destruction pacts, copied as they were
+ * written. It is a fixture, not the shipped file, so a later balance change to
+ * `public/data/talents.json` does not break these tests.
+ *
+ * Every node and attunement passive is emptied: spend in a tree still earns
+ * pact ranks, but only the pact arms anything, so a rank's effect reads on
+ * its own.
  */
 function pactCatalog(): TalentCatalog {
-  const raw = structuredClone(shipped) as unknown as ShippedRaw;
+  const raw = structuredClone(fixture) as unknown as FixtureRaw;
   for (const tree of raw.trees) {
     tree.attunement = [{}, {}, {}];
     for (const node of tree.nodes) {
@@ -33,13 +38,13 @@ const CATALOG = pactCatalog();
 
 function pactNamed(name: string): TalentPactDef {
   const pact = CATALOG.pacts.find((p) => p.name === name);
-  if (!pact) throw new Error(`talents.json has no pact named ${name}`);
+  if (!pact) throw new Error(`the fixture has no pact named ${name}`);
   return pact;
 }
 
 function firstNodeIn(treeId: string): string {
   const tree = CATALOG.trees.find((t) => t.id === treeId);
-  if (!tree?.nodes[0]) throw new Error(`talents.json has no tree ${treeId}`);
+  if (!tree?.nodes[0]) throw new Error(`the fixture has no tree ${treeId}`);
   return tree.nodes[0].id;
 }
 
@@ -53,7 +58,7 @@ function armedAbilities(abilities: TalentAbilities): Record<string, unknown> {
   );
 }
 
-/** The modifiers and abilities a pact rank arms on the shipped data. */
+/** The modifiers and abilities a pact rank arms on the fixture. */
 function armedAt(pact: TalentPactDef, rank: number) {
   const gate = CATALOG.config.pactGates[rank - 1]!;
   const [treeA, treeB] = pact.trees;
@@ -72,7 +77,7 @@ const FIRE_SHADOW = [
   { stat: "elementDamagePct", element: "shadow", value: 12 },
 ];
 
-describe("shipped Burning Effigy", () => {
+describe("Burning Effigy", () => {
   const pact = pactNamed("Burning Effigy");
 
   it("is still the Destruction–Bone Choir pact", () => {
@@ -103,7 +108,7 @@ describe("shipped Burning Effigy", () => {
   });
 });
 
-describe("shipped Warlock", () => {
+describe("Warlock", () => {
   const pact = pactNamed("Warlock");
 
   it("is still the Destruction–Kairos pact", () => {
@@ -134,7 +139,7 @@ describe("shipped Warlock", () => {
   });
 });
 
-describe("shipped Reckless Spellweaving", () => {
+describe("Reckless Spellweaving", () => {
   const pact = pactNamed("Reckless Spellweaving");
 
   it("is still the Destruction–Wager pact", () => {
@@ -167,7 +172,7 @@ describe("shipped Reckless Spellweaving", () => {
   });
 });
 
-describe("shipped Last Ember", () => {
+describe("Last Ember", () => {
   const pact = pactNamed("Last Ember");
 
   it("is still the Destruction–Survivor pact", () => {
