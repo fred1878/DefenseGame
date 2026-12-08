@@ -6,7 +6,7 @@ vi.mock("./inputModality", () => ({
 }));
 
 import { popInputModality, pushInputModality } from "./inputModality";
-import { occludeBelow, openModalPanel } from "./modalBackdrop";
+import { holdInputIn, occludeBelow, openModalPanel } from "./modalBackdrop";
 
 function fakeScene() {
   const root = {
@@ -154,6 +154,24 @@ describe("occludeBelow", () => {
     o.cameraFilter = 8;
     undo();
     expect(o.cameraFilter).toBe(8);
+  });
+});
+
+describe("holdInputIn", () => {
+  it("holds every live zone under the root and restores only those", () => {
+    const inner = { input: { enabled: true }, list: [] as unknown[] };
+    const alreadyOff = { input: { enabled: false }, list: [] as unknown[] };
+    const root = { input: { enabled: true }, list: [inner, alreadyOff] };
+    const undo = holdInputIn(root as never);
+    // The root and every zone under it stop answering.
+    expect(root.input.enabled).toBe(false);
+    expect(inner.input.enabled).toBe(false);
+    expect(alreadyOff.input.enabled).toBe(false);
+    undo();
+    expect(root.input.enabled).toBe(true);
+    expect(inner.input.enabled).toBe(true);
+    // A zone that was already off stays off.
+    expect(alreadyOff.input.enabled).toBe(false);
   });
 });
 

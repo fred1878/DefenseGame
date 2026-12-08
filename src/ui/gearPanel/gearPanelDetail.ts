@@ -94,6 +94,12 @@ export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
   /** Expanded-info button for the shown item; null when the panel has none. */
   readonly infoTap: Tap | null;
+  /**
+   * The card's own first object. A panel builds the sheet before the grid it
+   * grows over, so slips built after it pass this to `createCard` and go under
+   * the sheet's face instead of over it.
+   */
+  readonly under: Phaser.GameObjects.GameObject;
 };
 
 export type DetailLineFit = {
@@ -396,6 +402,7 @@ export function createDetailBox(
 
   return {
     infoTap,
+    under: panel.g,
     show: (d, hint) => {
       shown = d;
       shownHint = hint;

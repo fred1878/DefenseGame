@@ -91,9 +91,15 @@ export type Card = {
   show(view: ShopCardView | null): void;
 };
 
-/** Options of a card slot: the material it is drawn in. */
+/** Options of a card slot: the material it is drawn in, and what it stays under. */
 type CardOpts = {
   skin: ShopSkin;
+  /**
+   * An object built before the card that the card must stay under: the item
+   * sheet is built before the grid and grows up over it, so a slip built after
+   * the sheet would otherwise cover its face.
+   */
+  under?: Phaser.GameObjects.GameObject;
 };
 
 export const CARD_W = 246;
@@ -351,6 +357,8 @@ export function createCard(
   onTap: ((card: Card) => void) | null,
   opts: CardOpts,
 ): Card {
+  /** First object of the card's own run, for placing it under an anchor. */
+  const first = kit.root.list.length;
   const { skin } = opts;
   const paintFrame = (selected: boolean, muted: boolean): BoxStyle => ({
     fill: muted ? skin.cardMuted : skin.cardFace,
@@ -671,6 +679,16 @@ export function createCard(
     },
   };
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
+  // The sheet the slip draws under. Labels, tags and the band built later
+  // anchor behind the slip's frame (`anchor`), so they follow it down.
+  if (opts.under) {
+    const at = kit.root.getIndex(opts.under);
+    if (at >= 0) {
+      kit.root.list.slice(first).forEach((obj, i) => {
+        kit.root.moveTo(obj, at + i);
+      });
+    }
+  }
   card.show(null);
   return card;
 }
