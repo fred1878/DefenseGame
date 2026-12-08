@@ -539,7 +539,9 @@ export class DefenseAllies {
       ally.spec.damage * (crit ? 1 + ally.spec.critDamagePct / 100 : 1);
     applyDamage(
       enemy.damageable,
-      allyWeaponHit(amount, gearWeaponDamageType("melee"), "melee"),
+      allyWeaponHit(amount, gearWeaponDamageType("melee"), "melee", {
+        crit,
+      }),
     );
     this.lifeSteal(ally, amount);
     if (ally.spec.frostRiderPct > 0 && enemy.damageable.alive) {
@@ -549,6 +551,7 @@ export class DefenseAllies {
           (amount * ally.spec.frostRiderPct) / 100,
           "frost",
           "instant",
+          { crit },
         ),
       );
     }
