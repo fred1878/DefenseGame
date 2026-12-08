@@ -83,9 +83,10 @@ describe("Config Studio map art", () => {
     expect(artTiles("scatter")).toHaveLength(9 * 22);
     expect(artTiles("strip")).toHaveLength(2 * 22);
     expect(artTiles("edge")).toHaveLength(2 * 22);
+    // The rut overlay plus the night road's two stone gutters.
     expect(
       document.querySelectorAll(".map-art-preview .map-art-overlay"),
-    ).toHaveLength(1);
+    ).toHaveLength(3);
   });
 
   it("rebuilds the preview when a strip width changes", () => {
@@ -132,8 +133,13 @@ describe("Config Studio map art", () => {
     ).not.toBeNull();
     typeInto('[data-art-layer-select="tracksTextureKey"]', "");
     expect(
-      document.querySelector(".map-art-preview .map-art-overlay"),
+      document.querySelector(
+        '.map-art-preview .map-art-overlay[title="ground_night_road_tracks"]',
+      ),
     ).toBeNull();
+    expect(
+      document.querySelectorAll(".map-art-preview .map-art-overlay"),
+    ).toHaveLength(2);
 
     expect(
       document.querySelector('input[data-path="maps.0.art.gate.tilesWide"]'),

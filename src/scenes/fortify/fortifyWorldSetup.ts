@@ -60,6 +60,7 @@ export function buildFortifyWorld(
     field.cols,
     field.rows,
     art?.layers ?? [],
+    art?.overlays ?? [],
   );
   const decor = buildGroundDecorLayer(scene, halfW, halfH, save.night);
   worldLayer.add([ground, decor, features]);

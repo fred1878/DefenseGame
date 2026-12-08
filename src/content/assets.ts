@@ -82,15 +82,40 @@ export const GROUND_NIGHT_ROAD_D_TEXTURE = "ground_night_road_d";
 
 /**
  * Night-road shoulder variants: dirt fading through a dithered grass fringe.
- * They scatter so the fringe silhouette does not repeat; the right side draws
- * each mirrored, so the lane's edges are not ruled straight.
+ * The fringe is cut deeper in some variants, so hashing one per row makes the
+ * lane's width wander by up to part of a tile; the right side draws each
+ * mirrored, so the edges are not ruled straight.
  */
 export const GROUND_NIGHT_ROAD_EDGE_TEXTURE = "ground_night_road_edge";
 export const GROUND_NIGHT_ROAD_EDGE_B_TEXTURE = "ground_night_road_edge_b";
 export const GROUND_NIGHT_ROAD_EDGE_C_TEXTURE = "ground_night_road_edge_c";
+export const GROUND_NIGHT_ROAD_EDGE_D_TEXTURE = "ground_night_road_edge_d";
+export const GROUND_NIGHT_ROAD_EDGE_E_TEXTURE = "ground_night_road_edge_e";
 
 /** Full-lane transparent wheel ruts and hoof marks, drawn once per lane. */
 export const GROUND_NIGHT_ROAD_TRACKS_TEXTURE = "ground_night_road_tracks";
+/** Deeper, tighter ruts for the crossroads lanes. */
+export const GROUND_NIGHT_ROAD_TRACKS_B_TEXTURE = "ground_night_road_tracks_b";
+/** Shallow, sweeping ruts for the plaza lanes. */
+export const GROUND_NIGHT_ROAD_TRACKS_C_TEXTURE = "ground_night_road_tracks_c";
+
+/** A broken line of field stones in the roadside ditch (48 px wide). */
+export const GROUND_NIGHT_ROAD_GUTTER_TEXTURE = "ground_night_road_gutter";
+
+/** Quarter-turn rut arcs where vehicles cut a junction corner (5x5 tiles). */
+export const GROUND_NIGHT_CORNER_TRACKS_TEXTURE = "ground_night_corner_tracks";
+/** Second churned junction sweep, with its own ruts and mud clumps. */
+export const GROUND_NIGHT_CORNER_TRACKS_B_TEXTURE =
+  "ground_night_corner_tracks_b";
+
+/**
+ * Ragged disc of lane surface that rounds a junction's concave road corner,
+ * blending out through a dithered grass fringe (2x2 tiles, placed on the cell
+ * corner).
+ */
+export const GROUND_NIGHT_ROAD_CORNER_TEXTURE = "ground_night_road_corner";
+/** Second corner bay, with a wider sweep and its own rim, so turns differ. */
+export const GROUND_NIGHT_ROAD_CORNER_B_TEXTURE = "ground_night_road_corner_b";
 
 export const GROUND_TILE_SIZE = 64;
 
@@ -108,11 +133,55 @@ export const GROUND_TILE_ASSETS = [
   { key: GROUND_NIGHT_ROAD_EDGE_TEXTURE, file: "night_road_edge_64.png" },
   { key: GROUND_NIGHT_ROAD_EDGE_B_TEXTURE, file: "night_road_edge_b_64.png" },
   { key: GROUND_NIGHT_ROAD_EDGE_C_TEXTURE, file: "night_road_edge_c_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_D_TEXTURE, file: "night_road_edge_d_64.png" },
+  { key: GROUND_NIGHT_ROAD_EDGE_E_TEXTURE, file: "night_road_edge_e_64.png" },
   {
     key: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
     file: "night_road_tracks_1408.png",
   },
+  {
+    key: GROUND_NIGHT_ROAD_TRACKS_B_TEXTURE,
+    file: "night_road_tracks_b_1408.png",
+  },
+  {
+    key: GROUND_NIGHT_ROAD_TRACKS_C_TEXTURE,
+    file: "night_road_tracks_c_1408.png",
+  },
+  {
+    key: GROUND_NIGHT_ROAD_GUTTER_TEXTURE,
+    file: "night_road_gutter_1408.png",
+  },
+  {
+    key: GROUND_NIGHT_CORNER_TRACKS_TEXTURE,
+    file: "night_corner_tracks_320.png",
+  },
+  {
+    key: GROUND_NIGHT_ROAD_CORNER_TEXTURE,
+    file: "night_road_corner_128.png",
+  },
+  {
+    key: GROUND_NIGHT_ROAD_CORNER_B_TEXTURE,
+    file: "night_road_corner_b_128.png",
+  },
+  {
+    key: GROUND_NIGHT_CORNER_TRACKS_B_TEXTURE,
+    file: "night_corner_tracks_b_320.png",
+  },
 ] as const;
+
+/** Expected image size for ground keys that are ruts or decals, not 64 px tiles. */
+export const GROUND_TILE_KEY_SIZES: Partial<
+  Record<GroundTextureKey, [number, number]>
+> = {
+  [GROUND_NIGHT_ROAD_TRACKS_TEXTURE]: [128, 1408],
+  [GROUND_NIGHT_ROAD_TRACKS_B_TEXTURE]: [128, 1408],
+  [GROUND_NIGHT_ROAD_TRACKS_C_TEXTURE]: [128, 1408],
+  [GROUND_NIGHT_ROAD_GUTTER_TEXTURE]: [48, 1408],
+  [GROUND_NIGHT_CORNER_TRACKS_TEXTURE]: [320, 320],
+  [GROUND_NIGHT_ROAD_CORNER_TEXTURE]: [128, 128],
+  [GROUND_NIGHT_ROAD_CORNER_B_TEXTURE]: [128, 128],
+  [GROUND_NIGHT_CORNER_TRACKS_B_TEXTURE]: [320, 320],
+};
 
 export type GroundTextureKey = (typeof GROUND_TILE_ASSETS)[number]["key"];
 

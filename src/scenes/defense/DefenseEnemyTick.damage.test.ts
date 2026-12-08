@@ -27,6 +27,7 @@ function spriteStub(x: number, y: number) {
 function minimalTickHost(
   enemies: ReturnType<typeof mockEnemyInstance>[],
   playerHp = 100,
+  control: { rooted?: boolean; stunned?: boolean } = {},
 ) {
   const playerDamageable: Damageable = {
     id: "p",
@@ -44,8 +45,8 @@ function minimalTickHost(
     enemies,
     enemyProjectiles: [],
     enemySpellStatus: {
-      isStunned: () => false,
-      isRooted: () => false,
+      isStunned: () => control.stunned ?? false,
+      isRooted: () => control.rooted ?? false,
     } as never,
     enemyPathGoals: new Map(),
     wallHp: 100,
@@ -68,6 +69,26 @@ function beginMeleeSwing(enemy: ReturnType<typeof mockEnemyInstance>): void {
   enemy.combat.facing = 0;
   enemy.combat.slashFxShown = true;
 }
+
+describe("tickDefenseEnemies held enemies", () => {
+  it.each([
+    ["rooted", { rooted: true }],
+    ["stunned", { stunned: true }],
+  ] as const)("drops knockback on a %s enemy", (_label, control) => {
+    const enemy = mockEnemyInstance({
+      behavior: "meleeChaser",
+      sprite: spriteStub(0, 0),
+    });
+    enemy.knockbackVx = 180;
+    enemy.knockbackVy = -40;
+
+    tickDefenseEnemies(minimalTickHost([enemy], 100, control), 16);
+
+    expect(enemy.knockbackVx).toBe(0);
+    expect(enemy.knockbackVy).toBe(0);
+    expect(enemy.sprite.setVelocity).toHaveBeenCalledWith(0, 0);
+  });
+});
 
 describe("tickDefenseEnemies damage paths", () => {
   it("passes impact when a grunt melee arc hits the player", () => {

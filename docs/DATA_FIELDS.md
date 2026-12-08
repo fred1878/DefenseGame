@@ -1142,6 +1142,7 @@ Each map `art` entry is an ordered tile program; a map can bend, fork or widen b
 | Field | Meaning |
 |-------|---------|
 | `layers` | Ordered array of `scatter`, `strip` and `place` layers. Scatter draws under ground decor; strip and place draw over decor, in array order. |
+| `overlays` | Optional array of stretched decals drawn over every layer, in array order: junction corners, gutters, rut arcs. |
 | `gate` | Optional north-wall gate object `{ textureKey, tilesWide }`; omitted means no gate. |
 | `textureKey` | Gate set key validated against WALL_GATE_SETS in assets (inside `gate`). |
 | `tilesWide` | Gate width in wall tiles (inside `gate`); the `night-road` gate spans 4. |
@@ -1151,7 +1152,7 @@ Each `layers` entry has a `kind` and the fields for that kind:
 | Kind | Fields |
 |------|--------|
 | Scatter | `area` `{ x, y, w, h }` in whole field tiles, `textureKeys` (1-8 ground keys validated against GROUND_TILE_ASSETS). Variants rotate in 90° steps when there is more than one key. Good for the floor or a dirt plaza; it hides the 64 px repeat with a deterministic per-tile hash. |
-| Strip | `axis` (`"v"` or `"h"`), top-left `x`/`y`, `lengthTiles`, `widthTiles` (whole tiles; `x`/`y` may be fractional to centre an even-width lane), `textureKeys` (1-8 ground keys). Optional `edgeTextureKeys` (1-8 ragged shoulder keys; drawn on both long sides, mirrored, and their outside grass fringe rotates with the axis) and `tracksTextureKey` (one transparent rut overlay stretched along the centre). Both optional fields need `widthTiles >= 3`. |
+| Strip | `axis` (`"v"` or `"h"`), top-left `x`/`y`, `lengthTiles`, `widthTiles` (whole tiles; `x`/`y` may be fractional to centre an even-width lane), `textureKeys` (1-8 ground keys). Optional `edgeTextureKeys` (1-8 shoulder keys; drawn on both long sides, mirrored, and their outside grass fringe rotates with the axis). Each shoulder tile carries the grass fringe cut partway into the same 64 px tile, the fringe returns to the same depth at the tile's top and bottom rows, and the per-row key is hashed, so a lane's edge wanders inside the tile and joins the next row without a step or a square corner. Also `tracksTextureKey` (a transparent rut overlay stretched along the centre), `tracksSpanTiles` and `tracksGapTiles` (split the ruts into worn segments with bare gaps instead of one continuous pair). The optional edge and track fields need `widthTiles >= 3`; `tracksGapTiles` needs `tracksSpanTiles`. |
 | Place | `tiles`: explicit `{ x, y, textureKey, angle, flipX, flipY }` rows. `angle` is 0, 90, 180 or 270; the flips are optional booleans. Good for junctions, decals and hand-painted shapes. |
 
 A bend or fork is several overlapping strips: a shoulder tile is suppressed when the tile outside it is covered by another strip, and that cell falls back to a surface tile, so crossings and joins stay clean instead of showing grass through the lane. A plaza is a wide short strip or a scatter layer. A `place` layer's `x`/`y` may be fractional. Texture keys inside layers are validated against GROUND_TILE_ASSETS. With no scatter layer (including an empty `layers` array) the shared floor is drawn underneath the strips/places; with no `art` block the map uses the shared floor and wall band.
@@ -1171,13 +1172,28 @@ Layer fields, by kind:
 | `lengthTiles` | Strip length along its axis in whole tiles (positive integer). |
 | `widthTiles` | Strip width across its axis in whole tiles; edges and tracks need at least 3. |
 | `edgeTextureKeys` | Optional 1-8 shoulder tile keys drawn on both long sides of a strip; the outside fringe is mirrored. |
-| `tracksTextureKey` | Optional transparent rut overlay stretched once along a strip's centre. |
+| `tracksTextureKey` | Optional transparent rut overlay stretched along a strip's centre. |
+| `tracksSpanTiles` | Optional rut segment length in whole tiles; without it the ruts span the whole strip. |
+| `tracksGapTiles` | Optional bare gap between rut segments in whole tiles (default 0); needs `tracksSpanTiles`. |
 | `tiles` | Place layer array of explicit tile objects with `x`, `y` and `textureKey`. |
 | `angle` | Place tile rotation in degrees: 0, 90, 180 or 270 (optional, default 0). |
 | `flipX` | Place tile optional horizontal mirror boolean. |
 | `flipY` | Place tile optional vertical mirror boolean. |
 | `textureKey` | Ground tile key for one place tile, validated against GROUND_TILE_ASSETS. |
 | `tilesWide` | Gate width in wall tiles (positive integer, inside `gate`). |
+
+Each `overlays` entry is a decal stretched over the field, independent of the layer grid:
+
+| Field | Meaning |
+|-------|---------|
+| `textureKey` | Ground tile key validated against GROUND_TILE_ASSETS; its alpha shows the dirt, stones or ruts. |
+| `cx` | Decal centre column in field tiles (may be fractional). |
+| `cy` | Decal centre row in field tiles (may be fractional). |
+| `widthTiles` | Decal width in tiles (positive, may be fractional). |
+| `heightTiles` | Decal height in tiles (positive, may be fractional). |
+| `angle` | Optional rotation in degrees: 0, 90, 180 or 270 (default 0). |
+| `flipX` | Optional horizontal mirror (a gutter reuses one texture on both shoulders with `flipX`). |
+| `flipY` | Optional vertical mirror. |
 
 ---
 
