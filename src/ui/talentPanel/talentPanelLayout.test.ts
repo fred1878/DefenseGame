@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import shipped from "../../../public/data/talents.json";
+import layoutFixture from "../../test/fixtures/talent-layout.json";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
-import { getTalentCatalog } from "../../talents/talentCatalog";
 import { talentFixture } from "../../test/talentFixture";
 import {
   headerVigilBox,
@@ -9,6 +8,15 @@ import {
   layoutTalentBoard,
   TALENT_LAYOUT,
 } from "./talentPanelLayout";
+
+/**
+ * The board the layout tests run on: `src/test/fixtures/talent-layout.json`, a
+ * copy of the shipped `talents.json` as it stood when it was taken, with every
+ * effect (`perRank`, attunement, pact ranks) and description emptied because
+ * the layout only reads ids, stations, `requires`, tree ids and pact trees.
+ * Being a fixture, a later change to the shipped file cannot break these tests.
+ */
+const layoutCatalog = () => normalizeTalents(layoutFixture);
 
 type Node = ReturnType<typeof layoutTalentBoard>["nodes"][number];
 type Point = { x: number; y: number };
@@ -76,11 +84,11 @@ function welded(a: Point[], b: Point[]): boolean {
 }
 
 describe("talent board layout", () => {
-  it("fits five stations of the shipped trees inside 540×1200", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+  it("fits five stations of the fixture trees inside 540×1200", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     expect(lay.stations).toBe(5);
     expect(lay.nodes).toHaveLength(
-      getTalentCatalog().trees.reduce((n, t) => n + t.nodes.length, 0),
+      layoutCatalog().trees.reduce((n, t) => n + t.nodes.length, 0),
     );
     for (const n of lay.nodes) {
       // A five-wide row used to reach the board frame; every orb now keeps the
@@ -101,7 +109,7 @@ describe("talent board layout", () => {
   });
 
   it("hangs each chain under the node that gates it", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
     const chains: Array<[string, string]> = [
       ["necrotic_bloom", "cold_hands"],
@@ -133,7 +141,7 @@ describe("talent board layout", () => {
   });
 
   it("keeps every tree's rows five orbs wide at most and clear of each other", () => {
-    const cat = getTalentCatalog();
+    const cat = layoutCatalog();
     const lay = layoutTalentBoard(cat, 540, 1200);
     // Nothing may be dropped by the grid: a node it cannot seat would hide a
     // vigil with no error anywhere.
@@ -161,7 +169,7 @@ describe("talent board layout", () => {
   });
 
   it("draws Survivor's wind ladder and its same-row link", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const pairs = lay.connectors.map((c) => `${c.parentId}>${c.childId}`);
     for (const pair of [
       "thick_hide>second_wind",
@@ -183,10 +191,10 @@ describe("talent board layout", () => {
   });
 
   it("centres every tree as a block on the board", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     // The station gutter sits left of the orbs, so it is not part of the block.
     const edge = TALENT_LAYOUT.pad + TALENT_LAYOUT.orbR;
-    for (const tree of getTalentCatalog().trees.filter(
+    for (const tree of layoutCatalog().trees.filter(
       (t) => t.nodes.length > 0,
     )) {
       const ids = new Set(tree.nodes.map((n) => n.id));
@@ -198,7 +206,7 @@ describe("talent board layout", () => {
   });
 
   it("draws chains downward from parent to child", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const pairs = lay.connectors.map((c) => `${c.parentId}>${c.childId}`);
     expect(pairs).toContain("cold_hands>necrotic_bloom");
     expect(pairs).toContain("sand>still_hour");
@@ -261,7 +269,7 @@ describe("talent board layout", () => {
   });
 
   it("never draws two chains on one line", () => {
-    const cat = getTalentCatalog();
+    const cat = layoutCatalog();
     const lay = layoutTalentBoard(cat, 540, 1200);
     // Two runs on one line read as a single chain between the wrong orbs: on
     // Survivor, three links stepped across in one row and two drops shared a
@@ -283,7 +291,7 @@ describe("talent board layout", () => {
   });
 
   it("takes the lane on the child's side of a blocked drop", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const byId = new Map(lay.nodes.map((n) => [n.id, n]));
     const lanes = lay.connectors.filter((c) => c.points.length === 6);
     expect(lanes.length).toBeGreaterThan(0);
@@ -315,7 +323,7 @@ describe("talent board layout", () => {
 describe("talent screen vertical rhythm", () => {
   it("keeps the same air between every stacked panel", () => {
     const L = TALENT_LAYOUT;
-    const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const board = layoutTalentBoard(layoutCatalog(), 540, 1200);
     // The frame art runs 8 px above and below the board's own bounds.
     const boardTop = L.boardY - 8;
     const boardBottom = board.boardBottom + 8;
@@ -334,7 +342,7 @@ describe("talent screen vertical rhythm", () => {
 
   it("leaves a two-line name's room under the last station", () => {
     const L = TALENT_LAYOUT;
-    const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const board = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const last = board.stationCentersY.at(-1)!;
     expect(board.boardBottom).toBeGreaterThanOrEqual(
       last + L.orbR + L.labelDy + L.labelLines * L.labelLineH,
@@ -371,7 +379,7 @@ describe("talent screen vertical rhythm", () => {
   });
 
   it("never drops a link through another node's orb", () => {
-    const cat = getTalentCatalog();
+    const cat = layoutCatalog();
     const lay = layoutTalentBoard(cat, 540, 1200);
     const byId = new Map(lay.nodes.map((n) => [n.id, n]));
     for (const tree of cat.trees) {
@@ -397,7 +405,7 @@ describe("talent screen vertical rhythm", () => {
 
   it("wraps names inside their column instead of over the next orb", () => {
     const L = TALENT_LAYOUT;
-    const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const board = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const xs = [...new Set(board.nodes.map((n) => n.x))].sort((a, b) => a - b);
     const step = Math.min(...xs.slice(1).map((x, i) => x - xs[i]!));
     expect(step).toBeGreaterThan(L.labelWrapW + 4);
@@ -406,7 +414,7 @@ describe("talent screen vertical rhythm", () => {
 
 describe("pact ring layout", () => {
   it("puts every tree on the rim and one reachable gem per pact", () => {
-    const cat = normalizeTalents(shipped);
+    const cat = layoutCatalog();
     const ring = layoutPactRing(cat, 540, TALENT_LAYOUT.navY);
     expect(ring.trees).toHaveLength(cat.trees.length);
     expect(ring.chords).toHaveLength(cat.pacts.length);
