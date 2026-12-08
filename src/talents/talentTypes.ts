@@ -159,6 +159,30 @@ export type TalentAbility =
     }
   /** Every control the player applies lasts `pct` longer. */
   | { kind: "controlDuration"; pct: number }
+  /**
+   * A melee crit, and separately a direct hit spell crit, grant move speed for
+   * `ms`. A burn or ground-zone tick refreshes neither window. The two windows
+   * are tracked apart, so both can run and stack.
+   */
+  | { kind: "critMoveSpeed"; meleePct: number; spellPct: number; ms: number }
+  /** Crit damage worth `pctOfFrost`% of the build's frost damage bonus. */
+  | { kind: "frostCritDamage"; pctOfFrost: number }
+  /**
+   * Every control effect rolls the player's spell crit chance on its own, apart
+   * from the applying hit's roll. Talent crit chance rows count, so the roll
+   * matches a spell hit. A crit control lasts longer by the crit damage.
+   */
+  | { kind: "controlCrit" }
+  /**
+   * Once a night at `hpPct`, cast `spellId` for free with its blast radius
+   * multiplied by `radiusMult`.
+   */
+  | {
+      kind: "lowHpNova";
+      hpPct: number;
+      spellId: string;
+      radiusMult: number;
+    }
   /** Extra crit chance on spell hits only. */
   | { kind: "spellCritChance"; pct: number }
   /** Extra crit damage on spell hits: `pct` now, `pctPerKill` per kill. */
