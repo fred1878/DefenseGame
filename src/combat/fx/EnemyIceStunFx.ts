@@ -17,6 +17,13 @@ type StunFxEntry = {
   tinted: boolean;
 };
 
+/**
+ * Display size of the ice-shatter stun FX, in world px. Larger than the 64 px
+ * enemy body so the shatter reads clearly at defense zoom.
+ */
+const STUN_FX_DISPLAY_W = 120;
+const STUN_FX_DISPLAY_H = 76;
+
 /** Ice-shatter PVFX loop (first 3 frames) + release on stun end. */
 export class EnemyIceStunFxController {
   private readonly entries = new Map<string, StunFxEntry>();
@@ -95,7 +102,7 @@ export class EnemyIceStunFxController {
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.9)
-      .setDisplaySize(88, 56)
+      .setDisplaySize(STUN_FX_DISPLAY_W, STUN_FX_DISPLAY_H)
       .play(PVFX_ANIM.iceShatterStunLoop);
     registerWorldDraw?.(sprite);
     this.entries.set(enemyId, { sprite, mode: "loop", tinted: true });
@@ -119,7 +126,7 @@ export class EnemyIceStunFxController {
       .setDepth(DEPTH)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.9)
-      .setDisplaySize(88, 56)
+      .setDisplaySize(STUN_FX_DISPLAY_W, STUN_FX_DISPLAY_H)
       .play(PVFX_ANIM.iceShatterRelease);
     registerWorldDraw?.(sprite);
     this.entries.set(enemyId, { sprite, mode: "release", tinted: false });

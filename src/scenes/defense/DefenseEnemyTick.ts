@@ -365,6 +365,10 @@ export function tickDefenseEnemies(
     const stunned = host.enemySpellStatus.isStunned(e.id);
     if (stunned) {
       interruptEnemyAttack(e);
+      // A held body takes no push: knockback only ever moves an enemy through
+      // the velocity set below, so dropping the impulse keeps it in place.
+      e.knockbackVx = 0;
+      e.knockbackVy = 0;
       setEnemyChaseVelocity(e, 0, 0);
       decayEnemyKnockback(e, delta);
       enforceEnemyDefenseBounds(e, bodyRadiusPx);
@@ -404,6 +408,8 @@ export function tickDefenseEnemies(
     });
 
     if (host.enemySpellStatus.isRooted(e.id)) {
+      e.knockbackVx = 0;
+      e.knockbackVy = 0;
       setEnemyChaseVelocity(e, 0, 0);
     }
 
