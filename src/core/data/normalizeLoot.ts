@@ -1,5 +1,5 @@
 import { RARITY_IDS, type RarityId } from "../../gear/gearTypes";
-import type { LootConfig, LootTable } from "../../gear/loot";
+import type { LootConfig, LootTable, RollCountBand } from "../../gear/loot";
 import {
   ConfigLoadError,
   optionalFiniteNumber,
@@ -17,7 +17,9 @@ export const LOOT_FILE_BOOT_KEYS = [
 export const LOOT_TABLE_BOOT_KEYS = [
   "minRolls",
   "maxRolls",
+  "rollsByLevel",
   "rollWeights",
+  "firstRollRarityMul",
   "minItemLevelOffset",
   "maxItemLevelOffset",
   "rarityByLevel",
@@ -32,9 +34,17 @@ function normalizeTable(id: string, raw: unknown): LootTable {
     row,
     ["minRolls", "maxRolls", "minItemLevelOffset", "maxItemLevelOffset"],
     path,
-  ) as Omit<LootTable, "rarityByLevel" | "rollWeights">;
+  ) as Omit<
+    LootTable,
+    "rarityByLevel" | "rollWeights" | "rollsByLevel" | "firstRollRarityMul"
+  >;
   if (nums.maxRolls < nums.minRolls) {
     throw new ConfigLoadError(`${path}.maxRolls must be >= minRolls`);
+  }
+  if (row.rollsByLevel !== undefined && row.rollWeights !== undefined) {
+    throw new ConfigLoadError(
+      `${path} cannot set both rollsByLevel and rollWeights`,
+    );
   }
   if (!Array.isArray(row.rarityByLevel) || row.rarityByLevel.length === 0) {
     throw new ConfigLoadError(
@@ -66,9 +76,80 @@ function normalizeTable(id: string, raw: unknown): LootTable {
   });
   rarityByLevel.sort((a, b) => a.fromLevel - b.fromLevel);
   const rollWeights = normalizeRollWeights(row.rollWeights, nums, path);
-  return rollWeights
-    ? { ...nums, rollWeights, rarityByLevel }
-    : { ...nums, rarityByLevel };
+  const rollsByLevel = normalizeRollBands(row.rollsByLevel, path);
+  const firstRollRarityMul = normalizeRarityMul(row.firstRollRarityMul, path);
+  return {
+    ...nums,
+    rarityByLevel,
+    ...(rollWeights ? { rollWeights } : {}),
+    ...(rollsByLevel ? { rollsByLevel } : {}),
+    ...(firstRollRarityMul ? { firstRollRarityMul } : {}),
+  };
+}
+
+/** Optional `rollsByLevel`: per-level min/max roll-count bands, sorted. */
+function normalizeRollBands(
+  raw: unknown,
+  path: string,
+): RollCountBand[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new ConfigLoadError(`${path}.rollsByLevel must be a non-empty array`);
+  }
+  const bands = raw.map((band, i) => {
+    const row = requireRecord(band, `${path}.rollsByLevel[${i}]`);
+    const minRolls = requireFiniteNumber(
+      row.minRolls,
+      `${path}.rollsByLevel[${i}].minRolls`,
+    );
+    const maxRolls = requireFiniteNumber(
+      row.maxRolls,
+      `${path}.rollsByLevel[${i}].maxRolls`,
+    );
+    if (maxRolls < minRolls) {
+      throw new ConfigLoadError(
+        `${path}.rollsByLevel[${i}].maxRolls must be >= minRolls`,
+      );
+    }
+    return {
+      fromLevel: requireFiniteNumber(
+        row.fromLevel,
+        `${path}.rollsByLevel[${i}].fromLevel`,
+      ),
+      minRolls,
+      maxRolls,
+    };
+  });
+  bands.sort((a, b) => a.fromLevel - b.fromLevel);
+  return bands;
+}
+
+/** Optional `firstRollRarityMul`: rarity id → weight multiplier (≥ 0). */
+function normalizeRarityMul(
+  raw: unknown,
+  path: string,
+): Partial<Record<RarityId, number>> | undefined {
+  if (raw === undefined) return undefined;
+  const row = requireRecord(raw, `${path}.firstRollRarityMul`);
+  const mul: Partial<Record<RarityId, number>> = {};
+  for (const [rarity, value] of Object.entries(row)) {
+    if (!RARITY_IDS.includes(rarity as RarityId)) {
+      throw new ConfigLoadError(
+        `Unknown rarity "${rarity}" at ${path}.firstRollRarityMul`,
+      );
+    }
+    const n = requireFiniteNumber(
+      value,
+      `${path}.firstRollRarityMul.${rarity}`,
+    );
+    if (n < 0) {
+      throw new ConfigLoadError(
+        `${path}.firstRollRarityMul.${rarity} must be >= 0`,
+      );
+    }
+    mul[rarity as RarityId] = n;
+  }
+  return mul;
 }
 
 /** Optional `rollWeights`: one weight per count from minRolls to maxRolls. */

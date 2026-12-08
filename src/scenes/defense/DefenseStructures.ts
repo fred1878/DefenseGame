@@ -53,6 +53,10 @@ import {
   type EnemyBreachInfo,
   type NavBreachField,
 } from "../../structures/breach";
+import {
+  palisadeLinkMasks,
+  wallTileKey,
+} from "../../structures/wallConnections";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -122,6 +126,8 @@ export class DefenseStructures {
   private readonly hpBuckets: number[];
   /** uid -> index into `solids` (nav order). */
   private readonly solidIndex: Map<string, number>;
+  /** Palisade link masks by tile (`wallTileKey`): which sides each wall joins. */
+  private wallMasks = new Map<string, number>();
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
 
@@ -134,7 +140,18 @@ export class DefenseStructures {
     this.attackersNext = this.solids.map(() => 0);
     this.hpBuckets = this.solids.map((r) => hpBucket(r.hp, r.hpMax));
     this.solidIndex = new Map(this.solids.map((r, i) => [r.uid, i]));
+    this.wallMasks = this.computeWallMasks();
     for (const runtime of this.runtimes) this.create(runtime);
+  }
+
+  /** Link masks of the palisades still standing (a fallen wall does not join). */
+  private computeWallMasks(): Map<string, number> {
+    return palisadeLinkMasks(this.runtimes.filter((r) => r.alive));
+  }
+
+  /** Sides this wall tile joins, `0` for a tile with no palisade neighbours. */
+  private wallMask(tileX: number, tileY: number): number {
+    return this.wallMasks.get(wallTileKey(tileX, tileY)) ?? 0;
   }
 
   /** Standing structures for the minimap (ruins and destroyed ones are skipped). */
@@ -511,6 +528,7 @@ export class DefenseStructures {
       rect,
       runtime.typeId,
       runtime.level,
+      this.wallMask(runtime.tileX, runtime.tileY),
     ).setDepth(depth);
     this.input.registerWorld(art);
     const entry: StructureEntry = {
@@ -583,7 +601,22 @@ export class DefenseStructures {
       hp: runtime.hp,
       hpMax: runtime.hpMax,
       ruined: !runtime.alive,
+      connections: this.wallMask(runtime.tileX, runtime.tileY),
     });
+  }
+
+  /**
+   * A palisade fell: the walls it used to join lose that arm, so re-derive the
+   * masks and redraw every standing wall (a no-op texture-wise for the tiles
+   * whose links did not change).
+   */
+  private syncWallConnections(): void {
+    this.wallMasks = this.computeWallMasks();
+    for (const entry of this.entries.values()) {
+      if (entry.runtime.alive && entry.runtime.typeId === "palisade") {
+        this.refreshArt(entry);
+      }
+    }
   }
 
   private flash(entry: StructureEntry): void {
@@ -618,6 +651,7 @@ export class DefenseStructures {
     // A keg broken by enemies still goes off (a no-op once already spent).
     if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
     else this.spawnSmoke(entry.runtime);
+    if (entry.runtime.typeId === "palisade") this.syncWallConnections();
     if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
   }
 }

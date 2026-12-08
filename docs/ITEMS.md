@@ -9,7 +9,7 @@ and `shops.json`. The economy sim's HTML report embeds the same summary
 
 | Source | Item level | Rarity weights | Price paid |
 |---|---|---|---|
-| Night won | night − 1..0 (`nightWon.min/maxItemLevelOffset`, min 1), 1 item (80%) or 2 (20%, `rollWeights`) | `nightWon.rarityByLevel` | – |
+| Night won | night − 1..0 (`nightWon.min/maxItemLevelOffset`, min 1), 2–3 items at night 1 rising to 3–5 by night 20 (`rollsByLevel`) | `nightWon.rarityByLevel`, first item boosted by `firstRollRarityMul` | – |
 | Night lost | night − 1..0 (min 1), **0 items** (`nightLost.maxRolls` 0) | `nightLost.rarityByLevel` | – |
 | Trader | night + 0..2, 6 items per restock (L3: night + 0..3, 9 items) | `shops.trader.rarityWeights` (15/52/25/7/1; better per level) | 125% (L2 115%, L3 105%) |
 | Blacksmith | the base's own `minItemLevel` (always common, no affixes), unlocked by `unlockNight` | – | 100% (L1 90%, L2 85%, L3 80%) |
@@ -22,7 +22,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 1. **Weights.** Drops look up the `rarityByLevel` band with the highest
    `fromLevel` ≤ ilvl (bands are keyed by *item* level, not night). A rarity
-   missing from the band has weight 0. The trader and blacksmith masterworks
+   missing from the band has weight 0. A drop's **first item** multiplies the
+   band by `firstRollRarityMul` (common ×0.5, magic ×1.5, rare ×2.5, epic and
+   legendary ×3), so every drop leads with the better odds; the rest of the
+   drop uses the band unchanged. The trader and blacksmith masterworks
    use their `shops.json` weights for the shop level (missing rarities are 0
    there too). Only when no weights are given at all is the `items.json`
    rarity `weight` used (60/28/9/2.5/0.5).
@@ -141,10 +144,11 @@ Current drop bands (`loot.json`, won night, common/magic/rare/epic/legendary):
 | 9 | 42/38/15/4/1 | 25/40/25/8/2 |
 | 14 | 36/39/18/5.5/1.5 | – |
 
-Won nights also used to roll 1 or 2 items evenly at night + 0..1; now it is
-80% one item, 20% two, at night − 1..0. So drops are fewer, lower level and
-less rare, and gear mostly comes from the shops. Lost nights (unchanged):
-ilvl 1+ 80/20, 4+ 60/32/8, but they drop nothing (`maxRolls` 0).
+A won night rolls 2–3 items at night 1, 2–4 from night 6, 3–4 from night 13
+and 3–5 from night 20 (`rollsByLevel`; the bands step, they do not
+interpolate, and nights past 20 keep the last band). Every drop's first item
+rolls the boosted weights above. Lost nights (unchanged): ilvl 1+ 80/20, 4+
+60/32/8, but they drop nothing (`maxRolls` 0).
 
 ## 3. Base item
 

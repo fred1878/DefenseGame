@@ -82,13 +82,10 @@ const STAT_ICON_SIZE = 10;
 const TAG_MAX_W = 160;
 const TAG_GAP = 8;
 /** Inset of the compare table's value columns from the card's right edge. */
-const CMP_TO_INSET = 68;
+const CMP_DELTA_INSET = 68;
 const CMP_FROM_INSET = 136;
-/**
- * Widest the "compared with" name may get: a little over half the content
- * column, so it cannot run into itself or the title beside it.
- */
-const CMP_AGAINST_W = Math.round(TEXT_W * 0.55);
+/** Air between the compare title and the "against" name on its line. */
+const CMP_TITLE_AIR = 8;
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
@@ -439,7 +436,10 @@ export function planCard(input: {
 }): CardPlan {
   const cap = Math.min(input.lineCount, DETAIL_LINES);
   // The card owns DETAIL_ROWS row slots; never plan for more than it can draw.
-  const rowCount = Math.min(input.rowCount, DETAIL_ROWS);
+  // A table with no rows still prints "No stat change", so it keeps one row.
+  const rowCount = input.hasTable
+    ? Math.max(1, Math.min(input.rowCount, DETAIL_ROWS))
+    : 0;
   const table = input.hasTable ? compareBlock(rowCount) : 0;
   const full = input.header + cap * LINE_MIN_PITCH + table + CARD_PAD;
   const top = Math.max(
@@ -532,13 +532,15 @@ function ensureContent(
       originX: 1,
       originY: 0.5,
     }),
-    to: kit.label(cols.to, 0, "", {
+    // The result takes the card's right edge; the delta sits between it and
+    // the old value, so the numbers read old → change → new.
+    to: kit.label(cols.right, 0, "", {
       size: 14,
       bold: true,
       originX: 1,
       originY: 0.5,
     }),
-    delta: kit.label(cols.right, 0, "", {
+    delta: kit.label(cols.delta, 0, "", {
       size: 13,
       bold: true,
       originX: 1,
@@ -715,12 +717,12 @@ export function detailTextRight(tagWidth: number | undefined): number {
  */
 export function compareColumns(): {
   from: number;
-  to: number;
+  delta: number;
   right: number;
 } {
   return {
     from: DETAIL_RIGHT - CMP_FROM_INSET,
-    to: DETAIL_RIGHT - CMP_TO_INSET,
+    delta: DETAIL_RIGHT - CMP_DELTA_INSET,
     right: DETAIL_RIGHT,
   };
 }
@@ -819,6 +821,7 @@ function layoutCompareRows(input: {
   const { rows, detail, divider, cmpTitle, against, skin } = input;
   const good = skin?.good ?? DG_THEME.statePositive;
   const bad = skin?.bad ?? DG_THEME.stateNegative;
+  const cols = compareColumns();
   let y = input.y;
   divider.move(TEXT_X, y, TEXT_W, 1);
   divider.g.setVisible(true);
@@ -827,18 +830,23 @@ function layoutCompareRows(input: {
     .setPosition(TEXT_X, y)
     .setText(detail.compareTitle!.toUpperCase())
     .setVisible(true);
+  // The "against" name heads the old-value column the rows read from, and
+  // takes the room the title leaves on that line: a width tuned to one title
+  // would collide the day the title changes.
   against
-    .setPosition(DETAIL_RIGHT, y)
-    .setColor(skinInkOr(skin, detail.againstColor));
-  against.setVisible(true);
-  against.fit(detail.against, CMP_AGAINST_W);
+    .setPosition(cols.from, y)
+    .setColor(skinInkOr(skin, detail.againstColor))
+    .fit(detail.against, cols.from - TEXT_X - cmpTitle.width() - CMP_TITLE_AIR)
+    .setVisible(true);
   y += CMP_ROWS_GAP;
   if (detail.rows.length === 0) {
-    rows[0]!.label.setPosition(TEXT_X, y).setText("No stat change");
-    rows[0]!.label.setVisible(true);
+    rows[0]!.label
+      .setPosition(TEXT_X, y)
+      .setText("No stat change")
+      .setColor(skinInkOr(skin, DG_THEME.textSecondary))
+      .setVisible(true);
     return;
   }
-  const cols = compareColumns();
   fitCompareRows(detail.rows, Math.min(DETAIL_ROWS, input.shown)).forEach(
     (row, i) => {
       const slot = rows[i]!;
@@ -861,18 +869,23 @@ function layoutCompareRows(input: {
         y += CMP_ROW_PITCH;
         return;
       }
-      slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);
-      slot.from
-        .setPosition(cols.from, y)
-        .setText(`${row.from} →`)
+      // Slots are reused across items and rows, so the label takes the same
+      // ink as its numbers every time: a stale colour would outlive its row.
+      slot.label
+        .setPosition(TEXT_X, y)
+        .setText(row.label)
+        .setColor(color)
         .setVisible(true);
+      // No arrow between the old value and the result: the columns already
+      // read that way, and the delta carries its own ▲/▼.
+      slot.from.setPosition(cols.from, y).setText(row.from).setVisible(true);
       slot.to
-        .setPosition(cols.to, y)
+        .setPosition(cols.right, y)
         .setText(row.to)
         .setColor(color)
         .setVisible(true);
       slot.delta
-        .setPosition(cols.right, y)
+        .setPosition(cols.delta, y)
         .setText(row.delta)
         .setColor(color)
         .setVisible(true);
