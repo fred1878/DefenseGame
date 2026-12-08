@@ -69,13 +69,6 @@ export type DefenseAlliesHost = {
   /** An ally's hit landed (Requiem). */
   onAllyHit: (allyId: string) => void;
   bounds: () => { x: number; y: number; width: number; height: number };
-  /**
-   * Adopt a risen sprite into the world layer. The defense add-hook only adopts
-   * sprites on the first Defense run of a page (it is installed once per game
-   * registry), so every night after that needs this or the UI camera paints the
-   * sprite at world coordinates: a duplicate up and to the left.
-   */
-  registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
 };
 
 export type AllyReviveState = {
@@ -135,7 +128,6 @@ export class DefenseAllies {
     // crit are refreshed from the player's live stats every frame in `tick`.
     ally.damageable.damageTakenMult = 1 - gearArmourReduction(ally.spec.armour);
     ally.damageable.flatDamageTaken = ally.spec.flatReduction;
-    this.host.registerWorldDraw(ally.sprite);
     this.allies.push(ally);
     this.host.onSummon();
     return ally;

@@ -122,7 +122,6 @@ function setUp() {
     onSummon: vi.fn(),
     onAllyDeath: vi.fn(),
     onAllyHit: vi.fn(),
-    registerWorldDraw: vi.fn(),
   };
   const host: DefenseAlliesHost = {
     scene: asScene(scene),
@@ -137,7 +136,6 @@ function setUp() {
     onAllyDeath: spies.onAllyDeath,
     onAllyHit: spies.onAllyHit,
     bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
-    registerWorldDraw: spies.registerWorldDraw,
   };
   const allies = new DefenseAllies(host);
   return {
@@ -183,18 +181,6 @@ describe("summoning the choir", () => {
     expect(raised[0]!.sprite.x).toBeGreaterThan(player.x);
     expect(raised[1]!.sprite.x).toBeLessThan(player.x);
     expect(raised[2]!.sprite.x).toBeGreaterThan(player.x);
-  });
-
-  it("adopts every risen sprite into the world layer at summon", () => {
-    // The add-hook only adopts on the first Defense run of a page, so a night
-    // after the first would otherwise draw each ally twice.
-    install({ zombies: 1, wraiths: 1 });
-    const { allies, spies } = setUp();
-    allies.spawnNight();
-    const raised = allies.livingAllies();
-    expect(spies.registerWorldDraw).toHaveBeenCalledTimes(2);
-    expect(spies.registerWorldDraw.mock.calls[0]![0]).toBe(raised[0]!.sprite);
-    expect(spies.registerWorldDraw.mock.calls[1]![0]).toBe(raised[1]!.sprite);
   });
 
   it("halves the zombie's inherited melee stats and keeps the wraith whole", () => {
