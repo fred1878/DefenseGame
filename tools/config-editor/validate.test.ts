@@ -731,6 +731,56 @@ describe("Config Studio loot table validation", () => {
     expect(issues[0]?.message).toMatch(/0 or more/);
   });
 
+  it("rejects a band number written as a string", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.rollsByLevel[0]!.minRolls = "2" as unknown as number;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel.0.minRolls");
+    expect(issues[0]?.message).toMatch(/a number/);
+  });
+
+  it("rejects a rollWeight written as a string", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: unknown[] }).rollWeights = [
+          60,
+          "40",
+        ];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollWeights.1");
+    expect(issues[0]?.message).toMatch(/a number/);
+  });
+
+  it("rejects a table with no minRolls or maxRolls", () => {
+    for (const key of ["minRolls", "maxRolls"] as const) {
+      const issues = lootIssues(
+        lootDoc((t) => {
+          delete (t as Partial<LootTable>)[key];
+        }),
+      );
+
+      expect(issues[0]?.path, key).toBe(`tables.nightWon.${key}`);
+      expect(issues[0]?.message, key).toMatch(/required/);
+    }
+  });
+
+  it("rejects a table count written as a string", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.maxRolls = "3" as unknown as number;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.maxRolls");
+    expect(issues[0]?.message).toMatch(/a number/);
+  });
+
   it("rejects a band missing one of its numbers", () => {
     const issues = lootIssues(
       lootDoc((t) => {

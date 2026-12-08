@@ -833,12 +833,13 @@ window.CONFIG_VALIDATE = (() => {
   }
 
   /**
-   * `loot.json` drop tables (`normalizeLoot`): `maxRolls` covers `minRolls`,
-   * `rollsByLevel` and `rollWeights` are alternatives, a band carries all three
-   * of its numbers, its max never sits below its min, its `fromLevel` rises down
-   * the list, a `rollWeights` list has one weight per count from min to max and
-   * no negative weight, and a first-item multiplier is never negative. Known
-   * rarity ids need the other files, so `validateAll` checks those.
+   * `loot.json` drop tables (`normalizeLoot`): a table carries a numeric
+   * `minRolls`/`maxRolls` with the max on top, `rollsByLevel` and `rollWeights`
+   * are alternatives, a band carries all three of its numbers (numbers, not
+   * strings), its max never sits below its min, its `fromLevel` rises down the
+   * list, a `rollWeights` list has one weight per count from min to max with no
+   * negative weight, and a first-item multiplier is never negative. Known rarity
+   * ids need the other files, so `validateAll` checks those.
    */
   function validateLoot(doc, _ctx, out) {
     for (const [table, def] of Object.entries(doc.tables || {})) {
@@ -847,6 +848,10 @@ window.CONFIG_VALIDATE = (() => {
         continue;
       }
       const base = `tables.${table}`;
+      for (const key of ["minRolls", "maxRolls"]) {
+        if (!(key in def)) out.push({ path: `${base}.${key}`, message: "is required by boot" });
+        else if (!Number.isFinite(def[key])) out.push({ path: `${base}.${key}`, message: "must be a number" });
+      }
       if (Number.isFinite(def.minRolls) && Number.isFinite(def.maxRolls) && def.maxRolls < def.minRolls) {
         out.push({ path: `${base}.maxRolls`, message: "must be >= minRolls" });
       }
@@ -864,9 +869,8 @@ window.CONFIG_VALIDATE = (() => {
           });
         }
         (Array.isArray(def.rollWeights) ? def.rollWeights : []).forEach((weight, i) => {
-          if (Number.isFinite(weight) && weight < 0) {
-            out.push({ path: `${base}.rollWeights.${i}`, message: "must be 0 or more" });
-          }
+          if (!Number.isFinite(weight)) out.push({ path: `${base}.rollWeights.${i}`, message: "must be a number" });
+          else if (weight < 0) out.push({ path: `${base}.rollWeights.${i}`, message: "must be 0 or more" });
         });
       }
       for (const [rarity, value] of Object.entries(def.firstRollRarityMul || {})) {
@@ -887,6 +891,7 @@ window.CONFIG_VALIDATE = (() => {
         }
         for (const key of ["fromLevel", "minRolls", "maxRolls"]) {
           if (!(key in band)) out.push({ path: `${at}.${key}`, message: "is required by boot" });
+          else if (!Number.isFinite(band[key])) out.push({ path: `${at}.${key}`, message: "must be a number" });
         }
         if (Number.isFinite(band.minRolls) && Number.isFinite(band.maxRolls) && band.maxRolls < band.minRolls) {
           out.push({ path: `${at}.maxRolls`, message: "must be >= minRolls" });
