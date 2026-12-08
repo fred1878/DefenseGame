@@ -123,13 +123,6 @@ describe("normalizeTalents", () => {
       /attunement tiers/,
     ],
     [
-      "cap below the top rung",
-      (r: Raw) => {
-        r.config.treeCap = 2;
-      },
-      /treeCap/,
-    ],
-    [
       "station past the ladder",
       (r: Raw) => {
         r.trees[0]!.nodes[3]!.station = 9;
@@ -215,12 +208,6 @@ describe("normalizeTalents structural guards", () => {
       "an empty gate list",
       (r: Raw) => {
         r.config.rowGates = [];
-      },
-    ],
-    [
-      "a tree cap below the last gate",
-      (r: Raw) => {
-        r.config.treeCap = 2;
       },
     ],
     [

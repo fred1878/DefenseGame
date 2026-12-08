@@ -245,8 +245,6 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
         host.scene,
         t.sprite.x,
         t.sprite.y,
-        px,
-        py,
         host.wu(spellBlastRadiusWu(def)),
         host.maskWorldObject,
       );
