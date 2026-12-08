@@ -346,6 +346,31 @@ describe("talent board layout", () => {
     }
   });
 
+  it("moves an idle talent out of a chain's column", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const link = (parentId: string, childId: string) =>
+      lay.connectors.find(
+        (c) => c.parentId === parentId && c.childId === childId,
+      )!;
+    // Ossuary and Cold Hands sit two stations above their children, and Marrow
+    // Gift and Dirge used to stand in those columns. A link then had to run
+    // down, step aside and come back into the orb below. An orb that gates
+    // nothing only fills its row, so it steps into the row's spare column and
+    // both chains hang as one straight drop.
+    expect(at("ossuary").x).toBe(at("gravecall").x);
+    expect(link("ossuary", "gravecall").points).toHaveLength(2);
+    expect(at("marrow_gift").x).not.toBe(at("ossuary").x);
+    expect(at("cold_hands").x).toBe(at("necrotic_bloom").x);
+    expect(link("cold_hands", "necrotic_bloom").points).toHaveLength(2);
+    expect(at("dirge").x).not.toBe(at("cold_hands").x);
+    // The spare column is only used when no other chain drops through it: on
+    // Kairos, 285 is De-sync's own drop, so Winds of Change stays out of it and
+    // that chain keeps its straight line.
+    expect(at("de_sync").x).toBe(at("stolen_frame").x);
+    expect(link("de_sync", "stolen_frame").points).toHaveLength(2);
+  });
+
   it("handles a tree with no chains and an empty catalog", () => {
     const fixture = talentFixture();
     const lay = layoutTalentBoard(fixture, 540, 1200);

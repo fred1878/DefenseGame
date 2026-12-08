@@ -664,6 +664,145 @@ function buildConnectors(
   return connectors;
 }
 
+/** A link that hangs straight down its parent's column, across rows. */
+type Drop = { from: number; to: number; column: number };
+
+/** Every link of the tree that runs straight down its parent's column. */
+function chainDrops(
+  tree: TalentTreeDef,
+  placed: ReadonlyMap<string, { column: number; station: number }>,
+): Drop[] {
+  const drops: Drop[] = [];
+  for (const n of tree.nodes) {
+    for (const r of n.requires) {
+      const parent = placed.get(r.node);
+      const child = placed.get(n.id);
+      if (!parent || !child) continue;
+      if (parent.column !== child.column) continue;
+      if (parent.station >= child.station) continue;
+      drops.push({
+        from: parent.station,
+        to: child.station,
+        column: parent.column,
+      });
+    }
+  }
+  return drops;
+}
+
+/** Columns each station already fills. */
+function rowsInUse(
+  placed: ReadonlyMap<string, { column: number; station: number }>,
+): Map<number, Set<number>> {
+  const rows = new Map<number, Set<number>>();
+  for (const p of placed.values()) {
+    const row = rows.get(p.station) ?? new Set<number>();
+    row.add(p.column);
+    rows.set(p.station, row);
+  }
+  return rows;
+}
+
+/** Where a talent would rather sit: under the mean of its parents' columns. */
+function wantedColumn(
+  node: TalentTreeDef["nodes"][number],
+  placed: ReadonlyMap<string, { column: number }>,
+  fallback: number,
+): number {
+  const parents = node.requires
+    .map((r) => placed.get(r.node)?.column)
+    .filter((c): c is number => c !== undefined);
+  if (!parents.length) return fallback;
+  return Math.round(parents.reduce((a, b) => a + b, 0) / parents.length);
+}
+
+/**
+ * The spare column of `station` nearest `want` that no chain drops through, or
+ * -1. A spare column that is another chain's drop only trades one jog for the
+ * next, so it does not count.
+ */
+function spareColumn(
+  station: number,
+  want: number,
+  rows: ReadonlyMap<number, Set<number>>,
+  drops: readonly Drop[],
+  columns: number,
+): number {
+  const taken = rows.get(station) ?? new Set<number>();
+  let best = -1;
+  for (let column = 0; column < columns; column++) {
+    if (taken.has(column)) continue;
+    if (
+      drops.some(
+        (d) => d.column === column && d.from < station && station < d.to,
+      )
+    )
+      continue;
+    if (best < 0 || Math.abs(column - want) < Math.abs(best - want))
+      best = column;
+  }
+  return best;
+}
+
+/** The talents some other talent requires: they gate a chain below them. */
+function gatedIds(tree: TalentTreeDef): Set<string> {
+  const ids = new Set<string>();
+  for (const n of tree.nodes) {
+    for (const r of n.requires) ids.add(r.node);
+  }
+  return ids;
+}
+
+/** Step one talent out of a drop it stands in, into a safe spare column. */
+function vacateDrop(
+  node: TalentTreeDef["nodes"][number],
+  drop: Drop,
+  placed: Map<string, { column: number; station: number }>,
+  rows: Map<number, Set<number>>,
+  drops: readonly Drop[],
+  columns: number,
+): void {
+  const at = placed.get(node.id);
+  if (!at || at.column !== drop.column) return;
+  if (!(drop.from < at.station && at.station < drop.to)) return;
+  const column = spareColumn(
+    at.station,
+    wantedColumn(node, placed, at.column),
+    rows,
+    drops,
+    columns,
+  );
+  if (column < 0) return;
+  const row = rows.get(at.station)!;
+  row.delete(at.column);
+  row.add(column);
+  placed.set(node.id, { column, station: at.station });
+}
+
+/**
+ * Move idle orbs out of the columns a link drops down. A talent that gates
+ * nothing only fills its row, so standing directly under a parent and over its
+ * child turns a straight drop into a link that has to step around it and back.
+ * It steps into a free column of its own row instead, where no link drops, and
+ * the chain reads as one line from parent to child.
+ */
+function clearDrops(
+  tree: TalentTreeDef,
+  placed: Map<string, { column: number; station: number }>,
+  columns: number,
+): void {
+  const drops = chainDrops(tree, placed);
+  const rows = rowsInUse(placed);
+  const gates = gatedIds(tree);
+  for (const drop of drops) {
+    for (const node of tree.nodes) {
+      if (!gates.has(node.id)) {
+        vacateDrop(node, drop, placed, rows, drops, columns);
+      }
+    }
+  }
+}
+
 /**
  * Seat one tree's stations, then line its rows up with their parents and settle
  * same-row chains. Returns each node's grid column.
@@ -684,6 +823,7 @@ function placeTree(
   for (let station = 1; station <= stations; station++) {
     lineupStation(tree, placed, station, columns);
   }
+  clearDrops(tree, placed, columns);
   return placed;
 }
 

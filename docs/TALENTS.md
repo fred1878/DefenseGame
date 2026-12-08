@@ -380,11 +380,15 @@ orb, so the sideways run never lands on a rank badge. A link never travels
 through another node's orb: where one stands in the drop, the line runs down a
 lane beside that column, at the edge of the name box, and steps back in above
 the child. The lane takes the child's side where it can, so the line does not
-cross back over the column it just left. The air above an orb whose own link
-drops down its column belongs to that link: a run that would otherwise come
-back down that column beside it steps aside at the neck just under the parent
-orb and takes a lane of its own, since two elbows a stroke apart read as one
-chain into the wrong orb. No two chains are drawn on one line
+cross back over the column it just left. An orb that gates nothing gives the
+drop up instead: when its row has a spare column that no link drops through,
+it steps aside, so the chain above and below it hangs as one straight line
+rather than jogging around a talent that is only filling the row. The air
+above an orb whose own link drops down its column belongs to that link: a run
+that would otherwise come back down that column beside it steps aside at the
+neck just under the parent orb and takes a lane of its own, since two elbows
+a stroke apart read as one chain into the wrong orb. No two chains are drawn
+on one line
 and no run ends where another begins: a run that would meet another steps
 across on its own line, higher up or level with the orb, since two runs on one
 line read as a single chain between the wrong orbs. Links may cross each other
