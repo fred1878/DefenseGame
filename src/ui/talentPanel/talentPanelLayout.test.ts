@@ -108,63 +108,25 @@ describe("talent board layout", () => {
     }
   });
 
-  it("keeps one tree's station orbs clear of each other", () => {
-    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
-    const blade = getTalentCatalog().trees.find((t) => t.id === "blade")!;
-    const ids = new Set(blade.nodes.map((n) => n.id));
-    for (const station of new Set(blade.nodes.map((n) => n.station))) {
-      const row = lay.nodes
-        .filter((n) => n.station === station && ids.has(n.id))
-        .map((n) => n.x)
-        .sort((a, b) => a - b);
-      for (let i = 1; i < row.length; i++) {
-        expect(row[i]! - row[i - 1]!).toBeGreaterThanOrEqual(
-          TALENT_LAYOUT.orbR * 2,
-        );
-      }
-    }
-  });
-
-  it("keeps Survivor's rows five orbs wide at most and clear of each other", () => {
+  it("keeps every tree's rows five orbs wide at most and clear of each other", () => {
     const cat = getTalentCatalog();
     const lay = layoutTalentBoard(cat, 540, 1200);
-    const survivor = cat.trees.find((t) => t.id === "survivor")!;
-    const ids = new Set(survivor.nodes.map((n) => n.id));
-    // No node is dropped by the grid, which would silently hide a vigil.
-    expect(lay.nodes.filter((n) => ids.has(n.id))).toHaveLength(
-      survivor.nodes.length,
+    // Nothing may be dropped by the grid: a node it cannot seat would hide a
+    // vigil with no error anywhere.
+    expect(lay.nodes).toHaveLength(
+      cat.trees.reduce((n, t) => n + t.nodes.length, 0),
     );
-    const countAt = (station: number) =>
-      survivor.nodes.filter((n) => n.station === station).length;
-    for (const station of [1, 2, 3, 4, 5]) {
-      expect(countAt(station)).toBeLessThanOrEqual(5);
-      const row = lay.nodes
-        .filter((n) => n.station === station && ids.has(n.id))
-        .map((n) => n.x)
-        .sort((a, b) => a - b);
-      expect(row).toHaveLength(countAt(station));
-      for (let i = 1; i < row.length; i++) {
-        expect(row[i]! - row[i - 1]!).toBeGreaterThanOrEqual(
-          TALENT_LAYOUT.orbR * 2,
-        );
-      }
-    }
-  });
-
-  it("keeps every tree's rows clear, not just Blade's", () => {
-    const cat = getTalentCatalog();
-    const lay = layoutTalentBoard(cat, 540, 1200);
     for (const tree of cat.trees.filter((t) => t.nodes.length > 0)) {
       const ids = new Set(tree.nodes.map((n) => n.id));
       for (const station of new Set(tree.nodes.map((n) => n.station))) {
         // Five orbs is the widest row the board is designed for.
-        expect(
-          tree.nodes.filter((n) => n.station === station).length,
-        ).toBeLessThanOrEqual(5);
+        const count = tree.nodes.filter((n) => n.station === station).length;
+        expect(count).toBeLessThanOrEqual(5);
         const row = lay.nodes
           .filter((n) => n.station === station && ids.has(n.id))
           .map((n) => n.x)
           .sort((a, b) => a - b);
+        expect(row).toHaveLength(count);
         for (let i = 1; i < row.length; i++) {
           expect(row[i]! - row[i - 1]!).toBeGreaterThanOrEqual(
             TALENT_LAYOUT.orbR * 2,
@@ -232,7 +194,7 @@ describe("talent board layout", () => {
     const blocked = at("endure", "regrowth");
     expect(blocked.points.length).toBeGreaterThan(2);
     expect(Math.abs(blocked.points[2]!.x - blocked.points[0]!.x)).toBeCloseTo(
-      TALENT_LAYOUT.orbR + 10,
+      TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorLane,
     );
     const byId = new Map(lay.nodes.map((n) => [n.id, n]));
     for (const c of lay.connectors) {
@@ -247,8 +209,15 @@ describe("talent board layout", () => {
       }
       expect(c.points[0]!.y).toBe(parent.y + TALENT_LAYOUT.orbR);
       expect(c.points.at(-1)!.y).toBe(child.y - TALENT_LAYOUT.orbR);
+      // The lane a blocked drop takes always fits inside the board frame, which
+      // is why the router picks a side instead of testing for room.
+      for (const p of c.points) {
+        expect(p.x).toBeGreaterThanOrEqual(TALENT_LAYOUT.pad);
+        expect(p.x).toBeLessThanOrEqual(540 - TALENT_LAYOUT.pad);
+        expect(p.y).toBeLessThan(child.y);
+      }
       if (parent.x === child.x) {
-        // Same column: straight through the name, plus a jog per orb cluster.
+        // Same column: a plain drop, or one lane beside the orb in the way.
         expect(c.points.length).toBeGreaterThanOrEqual(2);
         expect(c.points.length % 2).toBe(0);
         expect(c.points[0]!.x).toBe(parent.x);
