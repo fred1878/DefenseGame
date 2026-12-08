@@ -17,7 +17,7 @@ import {
 } from "./EnemyCombat";
 import { createRangedHybridCombatState } from "./EnemyRangedCombat";
 import { shippedEnemyCombat } from "../test/shippedEnemyCombat";
-import { testMeleeCombat } from "../test/fixtures/inlineCombat";
+import { inlineEnemyMeleeCombat } from "../test/fixtures/inlineCombat";
 import { mockEnemyInstance } from "../test/testEnemyInstance";
 
 function mockEnemy(
@@ -147,7 +147,7 @@ describe("updateEnemyCombat player target", () => {
     const narrow = mockEnemy(0, 0, undefined, "wall_probe", "wallSiege");
     narrow.combatTuning = {
       ...narrow.combatTuning,
-      melee: { ...testMeleeCombat, rangeWu: 32, arcDeg: 40 },
+      melee: inlineEnemyMeleeCombat({ rangeWu: 32, arcDeg: 40 }),
     };
     narrow.combat.phase = "active";
     narrow.combat.phaseMs = 0;
@@ -157,7 +157,7 @@ describe("updateEnemyCombat player target", () => {
     const wide = mockEnemy(0, 0, undefined, "wall_probe", "wallSiege");
     wide.combatTuning = {
       ...wide.combatTuning,
-      melee: { ...testMeleeCombat, rangeWu: 52, arcDeg: 90 },
+      melee: inlineEnemyMeleeCombat({ rangeWu: 52, arcDeg: 90 }),
     };
     wide.combat.phase = "active";
     wide.combat.phaseMs = 0;

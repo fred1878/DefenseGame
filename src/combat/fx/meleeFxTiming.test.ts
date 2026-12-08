@@ -5,7 +5,7 @@ import {
   meleeFxRetimedStartMs,
   meleeFxStrikeWallClockMs,
 } from "./meleeFxTiming";
-import { testMeleeCombat } from "../../test/fixtures/inlineCombat";
+import { inlineEnemyMeleeCombat } from "../../test/fixtures/inlineCombat";
 
 describe("meleeFxPlaybackTimeScale", () => {
   it("uses natural speed when target omitted", () => {
@@ -69,10 +69,10 @@ describe("meleeFxRetimedStartMs", () => {
 
 describe("finalizeEnemyMeleeFxTiming", () => {
   it("realigns grunt fxStart when fxDuration is retimed", () => {
-    const melee = finalizeEnemyMeleeFxTiming("grunt", {
-      ...testMeleeCombat,
-      fxDurationMs: 300,
-    });
+    const melee = finalizeEnemyMeleeFxTiming(
+      "grunt",
+      inlineEnemyMeleeCombat({ fxDurationMs: 300 }),
+    );
     const strikeWallAfter = meleeFxStrikeWallClockMs(
       melee.fxStartMs,
       melee.fxDurationMs!,
@@ -85,7 +85,7 @@ describe("finalizeEnemyMeleeFxTiming", () => {
   });
 
   it("does not touch non-grunt kits", () => {
-    const melee = { ...testMeleeCombat, fxStartMs: 99 };
+    const melee = inlineEnemyMeleeCombat({ fxStartMs: 99 });
     expect(finalizeEnemyMeleeFxTiming("skirmisher", melee).fxStartMs).toBe(99);
   });
 });
