@@ -576,3 +576,242 @@ describe("Config Studio affix band validation", () => {
     }
   });
 });
+
+describe("Config Studio loot table validation", () => {
+  type RollBand = { fromLevel: number; minRolls: number; maxRolls: number };
+  type LootTable = {
+    minRolls: number;
+    maxRolls: number;
+    rollsByLevel: RollBand[];
+    firstRollRarityMul: Record<string, number>;
+    minItemLevelOffset: number;
+    maxItemLevelOffset: number;
+    rarityByLevel: { fromLevel: number; weights: Record<string, number> }[];
+  };
+
+  /** A table shaped like the shipped `nightWon`, so each test edits one rule. */
+  const table = (): LootTable => ({
+    minRolls: 2,
+    maxRolls: 3,
+    rollsByLevel: [
+      { fromLevel: 1, minRolls: 2, maxRolls: 3 },
+      { fromLevel: 6, minRolls: 3, maxRolls: 5 },
+    ],
+    firstRollRarityMul: { common: 0.5, epic: 3 },
+    minItemLevelOffset: -1,
+    maxItemLevelOffset: 0,
+    rarityByLevel: [{ fromLevel: 1, weights: { common: 80, magic: 20 } }],
+  });
+
+  const lootDoc = (edit: (t: LootTable) => void = () => {}) => {
+    const nightWon = table();
+    edit(nightWon);
+    return {
+      inventoryCapacity: 40,
+      sellBackPct: 30,
+      lostNightGoldPct: 40,
+      tables: { nightWon },
+    };
+  };
+
+  /** Loot issues only: the shipped documents carry other files' rules too. */
+  const lootIssues = (doc: unknown, items?: unknown) =>
+    validator
+      .validateAll({
+        "loot.json": doc,
+        ...(items ? { "items.json": items } : {}),
+      })
+      .filter((issue) => issue.file === "loot.json");
+
+  it("finds nothing in the shipped loot.json", () => {
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/loot.json"),
+        "utf8",
+      ),
+    );
+
+    expect(lootIssues(shipped)).toEqual([]);
+  });
+
+  it("accepts a table that ramps by level", () => {
+    expect(lootIssues(lootDoc())).toEqual([]);
+  });
+
+  it("rejects an empty rollsByLevel list", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.rollsByLevel = [];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel");
+    expect(issues[0]?.message).toMatch(/non-empty/);
+  });
+
+  it("rejects a band whose max sits below its min", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.rollsByLevel[1]!.minRolls = 5;
+        t.rollsByLevel[1]!.maxRolls = 4;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel.1.maxRolls");
+    expect(issues[0]?.message).toMatch(/minRolls/);
+  });
+
+  it("rejects bands out of fromLevel order", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.rollsByLevel = [
+          { fromLevel: 6, minRolls: 3, maxRolls: 5 },
+          { fromLevel: 1, minRolls: 2, maxRolls: 3 },
+        ];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel.1.fromLevel");
+  });
+
+  it("rejects a table that keeps both rollsByLevel and rollWeights", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [1, 1];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon");
+    expect(issues[0]?.message).toMatch(/both rollsByLevel and rollWeights/);
+  });
+
+  it("rejects a table whose maxRolls sits below its minRolls", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.minRolls = 4;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.maxRolls");
+    expect(issues[0]?.message).toMatch(/minRolls/);
+  });
+
+  it("rejects a rollWeights list that does not match minRolls..maxRolls", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [60];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollWeights");
+    expect(issues[0]?.message).toMatch(/2 weights \(minRolls\.\.maxRolls\)/);
+  });
+
+  it("accepts a rollWeights list with one weight per count", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [60, 40];
+      }),
+    );
+
+    expect(issues).toEqual([]);
+  });
+
+  it("rejects a negative rollWeight", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: number[] }).rollWeights = [60, -1];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollWeights.1");
+    expect(issues[0]?.message).toMatch(/0 or more/);
+  });
+
+  it("rejects a band number written as a string", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.rollsByLevel[0]!.minRolls = "2" as unknown as number;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel.0.minRolls");
+    expect(issues[0]?.message).toMatch(/a number/);
+  });
+
+  it("rejects a rollWeight written as a string", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t as Partial<LootTable>).rollsByLevel;
+        (t as LootTable & { rollWeights?: unknown[] }).rollWeights = [
+          60,
+          "40",
+        ];
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollWeights.1");
+    expect(issues[0]?.message).toMatch(/a number/);
+  });
+
+  it("rejects a table with no minRolls or maxRolls", () => {
+    for (const key of ["minRolls", "maxRolls"] as const) {
+      const issues = lootIssues(
+        lootDoc((t) => {
+          delete (t as Partial<LootTable>)[key];
+        }),
+      );
+
+      expect(issues[0]?.path, key).toBe(`tables.nightWon.${key}`);
+      expect(issues[0]?.message, key).toMatch(/required/);
+    }
+  });
+
+  it("rejects a table count written as a string", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.maxRolls = "3" as unknown as number;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.maxRolls");
+    expect(issues[0]?.message).toMatch(/a number/);
+  });
+
+  it("rejects a band missing one of its numbers", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        delete (t.rollsByLevel[0] as Partial<RollBand>).fromLevel;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.rollsByLevel.0.fromLevel");
+    expect(issues[0]?.message).toMatch(/required/);
+  });
+
+  it("rejects a negative first-item multiplier", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.firstRollRarityMul.common = -1;
+      }),
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.firstRollRarityMul.common");
+    expect(issues[0]?.message).toMatch(/0 or more/);
+  });
+
+  it("rejects a first-item rarity the game does not know", () => {
+    const issues = lootIssues(
+      lootDoc((t) => {
+        t.firstRollRarityMul = { common: 1, mythic: 2 };
+      }),
+      { rarities: { common: {}, magic: {} }, bases: {}, uniques: {} },
+    );
+
+    expect(issues[0]?.path).toBe("tables.nightWon.firstRollRarityMul.mythic");
+    expect(issues[0]?.message).toMatch(/unknown rarity/);
+  });
+});
