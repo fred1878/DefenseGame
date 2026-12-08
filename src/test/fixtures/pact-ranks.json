@@ -1,0 +1,523 @@
+{
+  "config": {
+    "pointsPerNightWon": 2,
+    "pointsPerNightLost": 0,
+    "startingPoints": 2,
+    "rowGates": [0, 3, 6],
+    "capstoneAttunement": 2,
+    "pactGates": [4, 8, 12],
+    "freeResetAfterLoss": true
+  },
+  "trees": [
+    {
+      "id": "destruction",
+      "name": "Destruction",
+      "icon": "fireball",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "destruction_n1",
+          "name": "Node",
+          "icon": "fireball",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Fixture node.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bonechoir",
+      "name": "Bonechoir",
+      "icon": "fireball",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "bonechoir_n1",
+          "name": "Node",
+          "icon": "fireball",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Fixture node.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "kairos",
+      "name": "Kairos",
+      "icon": "fireball",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "kairos_n1",
+          "name": "Node",
+          "icon": "fireball",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Fixture node.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "wager",
+      "name": "Wager",
+      "icon": "fireball",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "wager_n1",
+          "name": "Node",
+          "icon": "fireball",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Fixture node.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "survivor",
+      "name": "Survivor",
+      "icon": "fireball",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 3
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "survivor_n1",
+          "name": "Node",
+          "icon": "fireball",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Fixture node.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "pacts": [
+    {
+      "id": "grave_fire",
+      "name": "Burning Effigy",
+      "icon": "flame",
+      "trees": ["destruction", "bonechoir"],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "fire"
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "shadow"
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "fire"
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "shadow"
+            },
+            {
+              "stat": "spellVampPct",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "fire"
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "shadow"
+            },
+            {
+              "stat": "spellVampPct",
+              "value": 2
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "elementSpellBurn",
+              "burnPct": 20,
+              "burnMs": 3000,
+              "explodePct": 50,
+              "radiusWu": 90
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullet_time",
+      "name": "Warlock",
+      "icon": "refresh",
+      "trees": ["destruction", "kairos"],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 6
+            },
+            {
+              "stat": "dotDamagePct",
+              "value": 20
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 6
+            },
+            {
+              "stat": "dotDamagePct",
+              "value": 20
+            },
+            {
+              "stat": "cooldownPct",
+              "value": 8
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "controlDuration",
+              "pct": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "long_odds",
+      "name": "Reckless Spellweaving",
+      "icon": "star",
+      "trees": ["destruction", "wager"],
+      "ranks": [
+        {
+          "abilities": [
+            {
+              "kind": "spellCritChance",
+              "pct": 4
+            },
+            {
+              "kind": "spellCritDamage",
+              "pct": 10,
+              "pctPerKill": 0
+            }
+          ]
+        },
+        {
+          "abilities": [
+            {
+              "kind": "spellCritChance",
+              "pct": 4
+            },
+            {
+              "kind": "spellCritDamage",
+              "pct": 10,
+              "pctPerKill": 0
+            },
+            {
+              "kind": "coinHeadsFreeSpell",
+              "spellId": "fire_nova"
+            }
+          ]
+        },
+        {
+          "abilities": [
+            {
+              "kind": "spellCritChance",
+              "pct": 4
+            },
+            {
+              "kind": "spellCritDamage",
+              "pct": 10,
+              "pctPerKill": 0
+            },
+            {
+              "kind": "coinHeadsFreeSpell",
+              "spellId": "fire_nova"
+            },
+            {
+              "kind": "spellCritDamage",
+              "pct": 0,
+              "pctPerKill": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "last_ember",
+      "name": "Last Ember",
+      "icon": "flame",
+      "trees": ["destruction", "survivor"],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 9
+            },
+            {
+              "stat": "bombDamagePct",
+              "value": 25
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 9
+            },
+            {
+              "stat": "bombDamagePct",
+              "value": 25
+            },
+            {
+              "stat": "armour",
+              "value": 3
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpFreeCasts",
+              "hpPct": 25,
+              "spellId": "chain_lightning",
+              "casts": 3,
+              "intervalMs": 200
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 9
+            },
+            {
+              "stat": "bombDamagePct",
+              "value": 25
+            },
+            {
+              "stat": "armour",
+              "value": 3
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
+            },
+            {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 6
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpFreeCasts",
+              "hpPct": 25,
+              "spellId": "chain_lightning",
+              "casts": 3,
+              "intervalMs": 200
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

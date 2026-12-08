@@ -93,7 +93,7 @@ import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
-import type { SpellDefinition } from "../content/spells";
+import { spellById, type SpellDefinition } from "../content/spells";
 import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
@@ -523,6 +523,20 @@ export class DefenseScene extends Phaser.Scene {
       isBurning: (enemyId) => this.run.enemySpellStatus.isBurning(enemyId),
       inMeleeRange: (enemyId, extraWu) =>
         this.talentEnemyInMeleeRange(enemyId, extraWu),
+      enemiesInRange: (rangeWu) => this.talentEnemiesInRange(rangeWu),
+      healAllies: (healPct) => this.run.allies?.healAll(healPct),
+      applySpellBurn: (targetId, totalDamage, ms) =>
+        this.applySpellBurn(targetId, totalDamage, ms),
+      detonateBurn: (targetId, damage, radiusWu) =>
+        this.detonateBurn(targetId, damage, radiusWu),
+      castFreeSpell: (spellId) => this.castTalentFreeSpell(spellId),
+      castFreeSpellBurst: (spellId, casts, intervalMs) => {
+        for (let i = 0; i < casts; i++) {
+          this.time.delayedCall(i * intervalMs, () =>
+            this.castTalentFreeSpell(spellId),
+          );
+        }
+      },
       reflectHit: (attackerId, amount, stunMs) =>
         this.reflectTalentHit(attackerId, amount, stunMs),
       stunLine: (targetId, stunMs, widthWu, lengthWu) =>
@@ -1369,6 +1383,18 @@ export class DefenseScene extends Phaser.Scene {
     );
   }
 
+  /** Bone Guard: how many enemies stand within `rangeWu` of the player? */
+  private talentEnemiesInRange(rangeWu: number): number {
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const reach = this.wu(rangeWu);
+    let count = 0;
+    for (const target of this.enemyTargets()) {
+      if (Math.hypot(target.x - px, target.y - py) <= reach) count += 1;
+    }
+    return count;
+  }
+
   /** Fury of Flames: is the enemy inside melee reach plus `extraWu`? */
   private talentEnemyInMeleeRange(enemyId: string, extraWu: number): boolean {
     const enemy = this.run.enemies.find((e) => e.id === enemyId);
@@ -1382,6 +1408,81 @@ export class DefenseScene extends Phaser.Scene {
         enemy.sprite.y,
       ) <= reach
     );
+  }
+
+  /**
+   * Burning Effigy: a fire or shadow spell leaves its target burning as fire
+   * for a share of the hit, spread over the window as a DoT.
+   */
+  private applySpellBurn(
+    targetId: string,
+    totalDamage: number,
+    ms: number,
+  ): void {
+    if (totalDamage <= 0 || ms <= 0) return;
+    if (!this.run.enemies.some((e) => e.id === targetId)) return;
+    this.run.enemySpellStatus.applyDot(
+      targetId,
+      (totalDamage * dotDamageMult() * 1000) / ms,
+      ms,
+      "fire",
+      "burning_effigy",
+      "talent",
+    );
+  }
+
+  /**
+   * Burning Effigy: the burn's death blast. The damage lands at once; the
+   * procedural purple circle stays for 0.3 s and fades, so the blast is seen
+   * even though it has already been paid.
+   */
+  private detonateBurn(
+    targetId: string,
+    damage: number,
+    radiusWu: number,
+  ): void {
+    const cached = this.run.enemyTargetCache.find((e) => e.id === targetId);
+    const sprite = this.run.enemies.find((e) => e.id === targetId)?.sprite;
+    const x = cached?.x ?? sprite?.x;
+    const y = cached?.y ?? sprite?.y;
+    if (x === undefined || y === undefined) return;
+    const radius = this.wu(radiusWu);
+    const blast = this.add
+      .circle(x, y, radius, 0x8b4fd6, 0.4)
+      .setStrokeStyle(Math.max(2, radius * 0.06), 0xc79bff, 0.9)
+      .setDepth(DEFENSE_RENDER_DEPTH.projectile);
+    this.registerWorldDraw(blast);
+    this.tweens.add({
+      targets: blast,
+      alpha: 0,
+      scale: 1.15,
+      duration: 300,
+      ease: "Quad.easeOut",
+    });
+    // The scene clock owns the removal, so the circle is gone after 0.3 s even
+    // if the fade tween is paused (a scene restart mid-blast, for example).
+    this.time.delayedCall(300, () => blast.destroy());
+    if (damage <= 0) return;
+    for (const enemy of this.enemyTargets()) {
+      if (!enemy.damageable.alive) continue;
+      if (Math.hypot(enemy.x - x, enemy.y - y) > radius + enemy.radius) {
+        continue;
+      }
+      applyDamage(
+        enemy.damageable,
+        playerTalentHit(damage, "shadow", "blast", {
+          sourceId: "burning_effigy",
+        }),
+      );
+    }
+  }
+
+  /** Free-cast talents: resolve a spell with no cast, no cooldown and no cost. */
+  private castTalentFreeSpell(spellId: string): void {
+    if (this.run.nightEnded || !this.run.playerCanAct) return;
+    const def = spellById(spellId);
+    if (!def) return;
+    this.spellDirector.resolveSpellEffect(def);
   }
 
   /** Ignite: a spell crit burns until the target dies. */

@@ -38,6 +38,29 @@ const SAMPLES: TalentAbility[] = [
   { kind: "spellDamageInMeleeRange", pct: 25 },
   { kind: "meleeElementalRider" },
   { kind: "spellPhysicalRider", rangeWu: 30 },
+  { kind: "armourPerEnemyInRange", armour: 5, rangeWu: 120 },
+  { kind: "armourFromMaxHp", pct: 10 },
+  { kind: "lifestealFromMaxHp", pct: 1 },
+  { kind: "allyKillWeaponDamage", pctPerKill: 3 },
+  { kind: "meleeKillHealAllies", healPct: 20 },
+  {
+    kind: "elementSpellBurn",
+    burnPct: 20,
+    burnMs: 3000,
+    explodePct: 50,
+    radiusWu: 90,
+  },
+  { kind: "controlDuration", pct: 20 },
+  { kind: "spellCritChance", pct: 4 },
+  { kind: "spellCritDamage", pct: 10, pctPerKill: 1 },
+  { kind: "coinHeadsFreeSpell", spellId: "fire_nova" },
+  {
+    kind: "lowHpFreeCasts",
+    hpPct: 25,
+    spellId: "chain_lightning",
+    casts: 3,
+    intervalMs: 200,
+  },
   { kind: "empoweredBomb", cooldownMs: 8000, multiplier: 2 },
   { kind: "rewind", windowMs: 3000, wardMs: 1000 },
   { kind: "refuseDeath", hpFloor: 1, wardMs: 1500 },
@@ -303,6 +326,28 @@ describe("talentAbilities (every kind)", () => {
       spellDamageInMeleeRangePct: 25,
       meleeElementalRider: true,
       spellPhysicalRider: { rangeWu: 30 },
+      armourPerEnemyInRange: { armour: 5, rangeWu: 120 },
+      armourFromMaxHpPct: 10,
+      lifestealFromMaxHpPct: 1,
+      allyKillWeaponDamage: { pctPerKill: 3 },
+      meleeKillHealAlliesPct: 20,
+      elementSpellBurn: {
+        burnPct: 20,
+        burnMs: 3000,
+        explodePct: 50,
+        radiusWu: 90,
+      },
+      controlDurationPct: 20,
+      spellCritChancePct: 4,
+      spellCritDamagePct: 10,
+      spellCritDamagePerKillPct: 1,
+      coinHeadsFreeSpell: { spellId: "fire_nova" },
+      lowHpFreeCasts: {
+        hpPct: 25,
+        spellId: "chain_lightning",
+        casts: 3,
+        intervalMs: 200,
+      },
       empoweredBomb: { cooldownMs: 8000, multiplier: 2 },
       rewind: { windowMs: 3000, wardMs: 1000 },
       refuseDeath: { hpFloor: 1, wardMs: 1500 },
@@ -528,6 +573,13 @@ describe("abilityLine (every kind)", () => {
     );
     expect(abilityLine(byKind("sureCrit"))).toBe(
       "One hit in every 21 is a guaranteed crit",
+    );
+    // Reckless Spellweaving's rank 3 carries only the per-kill row.
+    expect(
+      abilityLine({ kind: "spellCritDamage", pct: 0, pctPerKill: 1 }),
+    ).toBe("+1% spell crit damage for each kill this night");
+    expect(abilityLine(byKind("spellCritDamage"))).toBe(
+      "+10% spell crit damage · +1% more for each kill this night",
     );
   });
 });

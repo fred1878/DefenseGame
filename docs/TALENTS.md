@@ -59,7 +59,10 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   `empoweredBomb`, plus the Blade pacts' melee-only kinds (`meleeCritChance`,
   `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`,
   `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`,
-  `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`).
+  `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`),
+  and the Blade/Bone Choir and Blade/Survivor pacts' kinds (`armourPerEnemyInRange`,
+  `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`,
+  `meleeKillHealAllies`).
   `talentAbilities()` collapses them into
   one runtime profile, `talentCombat` holds the per-fight state, and the melee
   hit path in the defense scene feeds them. Chances scale with rank; windows,
@@ -334,16 +337,16 @@ columns.
 
 | Pact | Pair | R1 adds (4 each) | R2 adds (8 each) | R3 adds (12 each) |
 |------|------|------------------|------------------|-------------------|
-| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +25% spell damage to enemies in melee reach | Melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 30 WU also deal slashing damage worth your physical damage bonus |
-| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% spell vamp, +8 max HP | +6 armour, +5% weapon damage |
+| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +25% spell damage to enemies in melee reach | Melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 120 WU also deal slashing damage worth your physical damage bonus |
+| **Bone Guard** | Blade + Bone Choir | +5 armour for each enemy within 120 WU | +1% lifesteal, +1% spell vamp | Each ally kill adds +3% weapon damage for the rest of the fight (no stack limit), and your melee kills heal every ally for 20% of its max HP |
 | **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | +10% melee damage to rooted, stunned or slowed enemies | A landing melee swing takes 0.3 s off every cooldown that is running (never below zero), once per swing however many enemies it catches |
 | **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | A melee kill adds +15% crit damage for 6 s, to 2 stacks | A melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
-| **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
+| **Sentinel** | Blade + Survivor | +10 max HP | Armour equal to 10% of max HP | Lifesteal equal to 1% of max HP |
 | **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
-| **Grave Fire** | Destruction + Bone Choir | +3% spell power | +12% fire damage | +5% spell power, +10% fire damage |
-| **Bullet Time** | Destruction + Kairos | +4% spell power | 20% chance to slow 25% for 1.2 s | +8% spell power, −4% spell cooldowns |
-| **Long Odds** | Destruction + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +4% spell power |
-| **Last Ember** | Destruction + Survivor | +8 max HP | +3% spell power, +3 armour | +10 max HP, +6% spell power |
+| **Burning Effigy** | Destruction + Bone Choir | +12% fire and shadow damage | +2% spell vamp | Fire and shadow spells burn for another 20% of the hit over 3 s; a death inside that window explodes for 50% of the hit in 90 WU as shadow damage |
+| **Warlock** | Destruction + Kairos | +6% spell power | Damage over time and channeled ticking effects deal +20% more damage | Control effects last 20% longer, −8% spell cooldowns |
+| **Reckless Spellweaving** | Destruction + Wager | +4% spell crit chance, +10% spell crit damage | Flipping heads on the coin casts Fire Nova for free, without its cooldown | +1% spell crit damage for each kill this night |
+| **Last Ember** | Destruction + Survivor | +9 max HP, +25% bomb damage | +3 armour, +5% spell power; once a night below 25% HP, Chain Lightning casts 3 times, 0.2 s apart, for free | +10 max HP, +6% spell power |
 | **Wall Watch** | Destruction + Defender | +4 armour | +4% spell power, +3 armour | +5% spell power, +4 armour |
 | **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power |
 | **Grave Gamble** | Bone Choir + Wager | +4% crit chance | +6% spell power, +8% crit damage | +5% crit chance, +10% frost damage |

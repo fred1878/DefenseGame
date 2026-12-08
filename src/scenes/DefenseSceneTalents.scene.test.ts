@@ -17,6 +17,7 @@ import {
   applyDamage,
   playerSpellHit,
   playerWeaponHit,
+  worldHit,
 } from "../combat/rules/DamageSystem";
 import {
   noteTalentCrit,
@@ -31,6 +32,7 @@ import {
   type TownBoot,
 } from "../test/scene/townBoot";
 import { startNightFromTown } from "../test/scene/sceneFlow";
+import { worldUnit } from "../config/worldScale";
 
 /**
  * Scene-side talent behaviours (Destruction and Kairos): the hooks the talent
@@ -231,6 +233,87 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     // 100 total over 3 s reaches the status map as a per-second rate.
     expect(bleed.mock.calls[0]?.[1]).toBeCloseTo(100 / 3);
     expect(bleed.mock.calls[0]?.[2]).toBe(3000);
+  });
+
+  it("Burning Effigy blasts nearby foes when a burning enemy dies to anything", () => {
+    quietField();
+    install({
+      elementSpellBurn: {
+        burnPct: 20,
+        burnMs: 3000,
+        explodePct: 50,
+        radiusWu: 90,
+      },
+    });
+    const victim = spawnTank(60, 0);
+    const near = spawnTank(60, 50);
+    const far = spawnTank(0, 600);
+    h().step(1);
+    // A real spell lights the burn and remembers the hit that lit it.
+    applyDamage(victim.damageable, playerSpellHit(200, "fire", "blast"));
+    expect(defense.run.enemySpellStatus.isBurning(victim.id)).toBe(true);
+    const nearHp = near.damageable.hp;
+    const farHp = far.damageable.hp;
+    const circle = vi.spyOn(defense.add, "circle");
+    // A hazard, not the player, lands the killing blow: the burn still blasts.
+    applyDamage(victim.damageable, worldHit(999_999, "impact", "instant"));
+    expect(victim.damageable.alive).toBe(false);
+    // Half of the 200 hit, as shadow, on the foe inside the 90 WU blast.
+    expect(nearHp - near.damageable.hp).toBeGreaterThan(90);
+    expect(far.damageable.hp).toBe(farHp);
+    // The procedural circle is drawn and fades out inside its 0.3 s window.
+    const at = circle.mock.calls.findIndex((call) => call[3] === 0x8b4fd6);
+    expect(at).toBeGreaterThanOrEqual(0);
+    const blast = circle.mock.results[at]!.value as { active: boolean };
+    expect(blast.active).toBe(true);
+    h().step(40);
+    expect(circle.mock.calls[at]?.[2]).toBeCloseTo(
+      worldUnit(90, defense.registry),
+    );
+    h().step(40);
+    expect(blast.active).toBe(false);
+  });
+
+  it("the coin's heads and Last Ember's low health cast their spells for free", () => {
+    quietField();
+    install({
+      coin: { winChancePct: 100, payoutMs: 2000, penaltyMs: 2000 },
+      coinHeadsFreeSpell: { spellId: "fire_nova" },
+      lowHpFreeCasts: {
+        hpPct: 25,
+        spellId: "chain_lightning",
+        casts: 3,
+        intervalMs: 200,
+      },
+    });
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const director = (
+      defense as unknown as {
+        spellDirector: { resolveSpellEffect: (def: { id: string }) => void };
+      }
+    ).spellDirector;
+    const resolve = vi.spyOn(director, "resolveSpellEffect");
+    const ids = () => resolve.mock.calls.map((call) => call[0].id);
+    const caster = defense.run.spellCaster;
+
+    // A heads flip casts Fire Nova without spending its cooldown.
+    expect(caster.getCooldownRemaining("fire_nova")).toBe(0);
+    noteTalentCrit(enemy.id, "spell", 10, 50, 100, "blast");
+    expect(ids()).toEqual(["fire_nova"]);
+    expect(caster.getCooldownRemaining("fire_nova")).toBe(0);
+
+    // Below 25% HP, Last Ember casts Chain Lightning three times, 0.2 s apart,
+    // once for the night.
+    const player = defense.run.player.damageable;
+    player.hp = player.maxHp * 0.2;
+    h().step(2);
+    h().step(30);
+    expect(ids().filter((id) => id === "chain_lightning")).toHaveLength(3);
+    expect(caster.getCooldownRemaining("chain_lightning")).toBe(0);
+    h().step(40);
+    expect(ids().filter((id) => id === "chain_lightning")).toHaveLength(3);
+    player.hp = player.maxHp;
   });
 
   it("Stopped Clock stops nearby enemies on its timer", () => {
