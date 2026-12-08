@@ -24,6 +24,25 @@
       "projectileMaxTravelWu": 500
     },
     {
+      "id": "shadow_bolt",
+      "name": "Shadow Bolt",
+      "shortLabel": "Shadow",
+      "mechanicType": "projectile",
+      "castableInDefense": true,
+      "implementationPhase": 5,
+      "cooldownMs": 0,
+      "channelMs": 0,
+      "baseDamage": 36,
+      "projectileSpeedWu": 340,
+      "iconFile": "shadow_bolt.png",
+      "projectileTextureKey": "fx_spell_shadow_bolt",
+      "projectileFile": "shadow-bolt-mrpg-16.png",
+      "damageType": "shadow",
+      "castMs": 380,
+      "knockbackWu": 50,
+      "projectileMaxTravelWu": 480
+    },
+    {
       "id": "ice_bolt",
       "name": "Ice Bolt",
       "shortLabel": "Ice",

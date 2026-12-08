@@ -66,6 +66,22 @@ export const PVFX_FX_ASSETS = [
     frameRate: 1000 / 60,
   },
   {
+    key: "fx_pvfx_shadow_bolt_flight",
+    file: "projectiles-shadow-bolt-flight.png",
+    frameWidth: 112,
+    frameHeight: 56,
+    frameCount: 8,
+    frameRate: 1000 / 70,
+  },
+  {
+    key: "fx_pvfx_shadow_bolt_impact",
+    file: "projectiles-shadow-bolt-impact.png",
+    frameWidth: 112,
+    frameHeight: 56,
+    frameCount: 10,
+    frameRate: 1000 / 70,
+  },
+  {
     key: "fx_pvfx_fireball_impact",
     file: "projectiles-fireball-impact.png",
     frameWidth: 64,
@@ -180,6 +196,8 @@ export const PVFX_TEXTURE = {
   fireballImpact: "fx_pvfx_fireball_impact",
   lightningFlight: "fx_pvfx_lightning_flight",
   lightningImpact: "fx_pvfx_lightning_impact",
+  shadowBoltFlight: "fx_pvfx_shadow_bolt_flight",
+  shadowBoltImpact: "fx_pvfx_shadow_bolt_impact",
   critHit: "fx_pvfx_crit_hit",
   holyCast: "fx_pvfx_holy_cast",
   shadowCast: "fx_pvfx_shadow_cast",
@@ -204,6 +222,8 @@ export const PVFX_ANIM = {
   fireballImpact: "pvfx_fireball_impact",
   lightningFlight: "pvfx_lightning_flight",
   lightningImpact: "pvfx_lightning_impact",
+  shadowBoltFlight: "pvfx_shadow_bolt_flight",
+  shadowBoltImpact: "pvfx_shadow_bolt_impact",
   critHit: "pvfx_crit_hit",
   holyCast: "pvfx_holy_cast",
   shadowCast: "pvfx_shadow_cast",
@@ -233,12 +253,14 @@ const PVFX_RIGHT_FACING_TEXTURES = new Set<string>([
   PVFX_TEXTURE.arrowFlight,
   PVFX_TEXTURE.fireballFlight,
   PVFX_TEXTURE.lightningFlight,
+  PVFX_TEXTURE.shadowBoltFlight,
 ]);
 
 const SPELL_PVFX_PROJECTILE_TEXTURE: Partial<Record<string, string>> = {
   fire_bolt: PVFX_TEXTURE.fireballFlight,
   lightning_bolt: PVFX_TEXTURE.lightningFlight,
   chain_lightning: PVFX_TEXTURE.lightningFlight,
+  shadow_bolt: PVFX_TEXTURE.shadowBoltFlight,
 };
 
 const ENEMY_PVFX_PROJECTILE_TEXTURE: Partial<Record<string, string>> = {
@@ -344,18 +366,17 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
     -1,
   );
 
-  for (const flightKey of [
-    PVFX_TEXTURE.arrowFlight,
-    PVFX_TEXTURE.fireballFlight,
-    PVFX_TEXTURE.lightningFlight,
-  ] as const) {
+  const FLIGHT_ANIM_BY_TEXTURE: Record<string, string> = {
+    [PVFX_TEXTURE.arrowFlight]: PVFX_ANIM.arrowFlight,
+    [PVFX_TEXTURE.fireballFlight]: PVFX_ANIM.fireballFlight,
+    [PVFX_TEXTURE.lightningFlight]: PVFX_ANIM.lightningFlight,
+    [PVFX_TEXTURE.shadowBoltFlight]: PVFX_ANIM.shadowBoltFlight,
+  };
+  for (const flightKey of Object.keys(FLIGHT_ANIM_BY_TEXTURE) as Array<
+    keyof typeof FLIGHT_ANIM_BY_TEXTURE
+  >) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === flightKey)!;
-    const animKey =
-      flightKey === PVFX_TEXTURE.arrowFlight
-        ? PVFX_ANIM.arrowFlight
-        : flightKey === PVFX_TEXTURE.fireballFlight
-          ? PVFX_ANIM.fireballFlight
-          : PVFX_ANIM.lightningFlight;
+    const animKey = FLIGHT_ANIM_BY_TEXTURE[flightKey]!;
     createFrameAnim(
       scene,
       animKey,
@@ -422,6 +443,11 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       anim: PVFX_ANIM.fireballImpact,
       texture: PVFX_TEXTURE.fireballImpact,
       key: PVFX_TEXTURE.fireballImpact,
+    },
+    {
+      anim: PVFX_ANIM.shadowBoltImpact,
+      texture: PVFX_TEXTURE.shadowBoltImpact,
+      key: PVFX_TEXTURE.shadowBoltImpact,
     },
   ] as const) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === oneShot.key)!;

@@ -46,6 +46,8 @@ describe("combatPvfxAssets", () => {
         PVFX_ANIM.fireballFlight,
         PVFX_ANIM.lightningFlight,
         PVFX_ANIM.lightningImpact,
+        PVFX_ANIM.shadowBoltFlight,
+        PVFX_ANIM.shadowBoltImpact,
         PVFX_ANIM.critHit,
         PVFX_ANIM.holyCast,
         PVFX_ANIM.shadowCast,
@@ -138,6 +140,9 @@ describe("combatPvfxAssets scene helpers", () => {
     );
     expect(spellProjectileTextureKey(loaded, "fire_bolt", "fb")).toBe(
       PVFX_TEXTURE.fireballFlight,
+    );
+    expect(spellProjectileTextureKey(loaded, "shadow_bolt", "sb")).toBe(
+      PVFX_TEXTURE.shadowBoltFlight,
     );
     expect(spellProjectileTextureKey(loaded, "chain_lightning", "x")).toBe(
       PVFX_TEXTURE.lightningFlight,
