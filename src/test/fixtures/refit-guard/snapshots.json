@@ -1,5 +1,853 @@
 [
   {
+    "id": "destruction-n17-p10",
+    "mode": "ranged",
+    "night": 17,
+    "save": {
+      "buildings": {
+        "blacksmith": 2,
+        "trader": 3,
+        "wall": 7
+      },
+      "consumables": {
+        "fire_bomb": 5,
+        "frost_bomb": 5,
+        "thunder_bomb": 5
+      },
+      "debug": {
+        "cameraRoundPixels": true,
+        "infiniteGold": false,
+        "infiniteTalentPoints": false,
+        "rendererRoundPixels": true,
+        "scaleAutoRound": true,
+        "sfxVolumePercent": 100,
+        "worldPixelScale": 2,
+        "worldTextureFilter": "nearest"
+      },
+      "defense": {
+        "layouts": [],
+        "structures": []
+      },
+      "flags": [],
+      "gear": {
+        "equipped": {
+          "boots": 30,
+          "chest": 26,
+          "hands": 24,
+          "helm": 35,
+          "legs": 29,
+          "meleeWeapon": 31,
+          "rangedWeapon": 34,
+          "ring1": 37,
+          "trinket1": 32,
+          "trinket2": 17
+        },
+        "items": [
+          {
+            "affixes": [],
+            "baseId": "ember_idol",
+            "itemLevel": 8,
+            "rarity": "common",
+            "uid": 17
+          },
+          {
+            "affixes": [
+              {
+                "id": "of_embers",
+                "roll": {
+                  "max": 12,
+                  "min": 8,
+                  "raw": 9.18,
+                  "tier": 8
+                },
+                "value": 9.18
+              }
+            ],
+            "baseId": "plated_gauntlets",
+            "implicit": 1.89,
+            "itemLevel": 11,
+            "rarity": "magic",
+            "uid": 24
+          },
+          {
+            "affixes": [],
+            "baseId": "chainmail",
+            "itemLevel": 4,
+            "rarity": "common",
+            "uid": 26
+          },
+          {
+            "affixes": [
+              {
+                "id": "sturdy",
+                "roll": {
+                  "max": 22,
+                  "min": 16,
+                  "raw": 21.42,
+                  "tier": 13
+                },
+                "value": 21.42
+              },
+              {
+                "id": "of_the_last_gate",
+                "roll": {
+                  "max": 18,
+                  "min": 13,
+                  "raw": 16.67,
+                  "tier": 10
+                },
+                "value": 16.67
+              },
+              {
+                "id": "vital",
+                "roll": {
+                  "max": 44,
+                  "min": 32,
+                  "raw": 43.83,
+                  "tier": 13
+                },
+                "value": 44
+              }
+            ],
+            "baseId": "plated_greaves",
+            "implicit": 1.02,
+            "itemLevel": 13,
+            "rarity": "rare",
+            "uid": 29
+          },
+          {
+            "affixes": [
+              {
+                "id": "sturdy",
+                "roll": {
+                  "max": 16,
+                  "min": 11,
+                  "raw": 13.34,
+                  "tier": 10
+                },
+                "value": 13.34
+              },
+              {
+                "id": "thorned",
+                "roll": {
+                  "max": 10,
+                  "min": 7,
+                  "raw": 9.78,
+                  "tier": 10
+                },
+                "value": 9.78
+              }
+            ],
+            "baseId": "warded_boots",
+            "implicit": 1.45,
+            "itemLevel": 12,
+            "rarity": "rare",
+            "uid": 30
+          },
+          {
+            "affixes": [
+              {
+                "id": "of_kindling_gen2",
+                "roll": {
+                  "max": 21,
+                  "min": 15,
+                  "raw": 17.63,
+                  "tier": 13
+                },
+                "value": 17.63
+              },
+              {
+                "id": "of_frost",
+                "roll": {
+                  "max": 55,
+                  "min": 45,
+                  "raw": 46.8,
+                  "tier": 12
+                },
+                "value": 46.8
+              },
+              {
+                "id": "of_ruin",
+                "roll": {
+                  "max": 64,
+                  "min": 52,
+                  "raw": 54.98,
+                  "tier": 13
+                },
+                "value": 54.98
+              }
+            ],
+            "baseId": "great_axe",
+            "implicit": 3.23,
+            "itemLevel": 14,
+            "rarity": "rare",
+            "uid": 31
+          },
+          {
+            "affixes": [
+              {
+                "id": "of_mastery_gen2",
+                "params": {
+                  "ramp.decayMs": 6137,
+                  "ramp.maxStacks": 4,
+                  "ramp.perStack": 3.3
+                },
+                "roll": {
+                  "max": 68,
+                  "min": 54,
+                  "raw": 61.92,
+                  "tier": 17
+                },
+                "spell": "cone_of_fire",
+                "value": 61.92
+              },
+              {
+                "id": "icy_gen3",
+                "roll": {
+                  "max": 28,
+                  "min": 20,
+                  "raw": 24.16,
+                  "tier": 17
+                },
+                "value": 24.16
+              },
+              {
+                "id": "of_ruin",
+                "roll": {
+                  "max": 78,
+                  "min": 64,
+                  "raw": 73.73,
+                  "tier": 16
+                },
+                "value": 73.73
+              }
+            ],
+            "baseId": "war_relic",
+            "itemLevel": 17,
+            "rarity": "magic",
+            "uid": 32
+          },
+          {
+            "affixes": [
+              {
+                "id": "icy_gen2",
+                "roll": {
+                  "max": 20,
+                  "min": 16,
+                  "raw": 16.7,
+                  "tier": 14
+                },
+                "value": 16.7
+              },
+              {
+                "id": "of_alacrity",
+                "roll": {
+                  "max": 15,
+                  "min": 12,
+                  "raw": 14.95,
+                  "tier": 16
+                },
+                "value": 15
+              },
+              {
+                "id": "keen",
+                "roll": {
+                  "max": 21,
+                  "min": 16,
+                  "raw": 18.09,
+                  "tier": 16
+                },
+                "value": 18.09
+              }
+            ],
+            "baseId": "war_bow",
+            "implicit": 7.76,
+            "itemLevel": 16,
+            "rarity": "magic",
+            "uid": 34
+          },
+          {
+            "affixes": [
+              {
+                "id": "arcane",
+                "roll": {
+                  "max": 33,
+                  "min": 26,
+                  "raw": 31.56,
+                  "tier": 16
+                },
+                "value": 31.56
+              },
+              {
+                "id": "plated",
+                "roll": {
+                  "max": 26,
+                  "min": 21,
+                  "raw": 22.07,
+                  "tier": 16
+                },
+                "value": 22.07
+              }
+            ],
+            "baseId": "knight_helm",
+            "implicit": 1.71,
+            "itemLevel": 17,
+            "rarity": "magic",
+            "uid": 35
+          },
+          {
+            "affixes": [
+              {
+                "id": "desperate",
+                "roll": {
+                  "max": 44,
+                  "min": 37,
+                  "raw": 37.72,
+                  "tier": 16
+                },
+                "value": 37.72
+              }
+            ],
+            "baseId": "platinum_ring",
+            "itemLevel": 18,
+            "rarity": "magic",
+            "uid": 37
+          }
+        ],
+        "nextUid": 38
+      },
+      "gold": 214,
+      "learnedTraits": [],
+      "night": 17,
+      "player": {
+        "hp": 100,
+        "hpMax": 100
+      },
+      "runSeed": 1387690715,
+      "shops": {
+        "blacksmith": [
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "precise",
+                  "roll": {
+                    "max": 13,
+                    "min": 11,
+                    "raw": 12.66,
+                    "tier": 16
+                  },
+                  "value": 12.66
+                },
+                {
+                  "id": "sharp",
+                  "roll": {
+                    "max": 21,
+                    "min": 16,
+                    "raw": 19.55,
+                    "tier": 16
+                  },
+                  "value": 19.55
+                },
+                {
+                  "id": "of_harvest",
+                  "roll": {
+                    "max": 6,
+                    "min": 5,
+                    "raw": 5.11,
+                    "tier": 18
+                  },
+                  "value": 5.11
+                }
+              ],
+              "baseId": "titan_maul",
+              "implicit": 10.23,
+              "itemLevel": 18,
+              "rarity": "rare"
+            },
+            "kind": "item",
+            "qty": 1
+          }
+        ],
+        "requests": [
+          {
+            "kind": "unique",
+            "uniqueId": "worldsplitter"
+          },
+          {
+            "baseId": "frost_totem",
+            "kind": "base"
+          },
+          {
+            "itemType": "boots",
+            "kind": "type",
+            "minRarity": "magic"
+          }
+        ],
+        "trader": [
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "keen",
+                  "roll": {
+                    "max": 21,
+                    "min": 16,
+                    "raw": 20.68,
+                    "tier": 16
+                  },
+                  "value": 20.68
+                },
+                {
+                  "id": "of_thunder",
+                  "roll": {
+                    "max": 800,
+                    "min": 600,
+                    "raw": 607.81,
+                    "tier": 12
+                  },
+                  "value": 607.81
+                },
+                {
+                  "id": "of_ruin",
+                  "roll": {
+                    "max": 78,
+                    "min": 64,
+                    "raw": 70.57,
+                    "tier": 16
+                  },
+                  "value": 70.57
+                }
+              ],
+              "baseId": "arbalest",
+              "implicit": 12.46,
+              "itemLevel": 16,
+              "rarity": "epic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "of_leeching",
+                  "roll": {
+                    "max": 10,
+                    "min": 8,
+                    "raw": 8.64,
+                    "tier": 17
+                  },
+                  "value": 8.64
+                },
+                {
+                  "id": "of_impact",
+                  "roll": {
+                    "max": 40,
+                    "min": 31,
+                    "raw": 38.8,
+                    "tier": 16
+                  },
+                  "value": 38.8
+                }
+              ],
+              "baseId": "greatsword",
+              "implicit": 3.73,
+              "itemLevel": 17,
+              "rarity": "magic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "desperate",
+                  "roll": {
+                    "max": 52,
+                    "min": 44,
+                    "raw": 45.55,
+                    "tier": 19
+                  },
+                  "value": 45.55
+                },
+                {
+                  "id": "sharp",
+                  "roll": {
+                    "max": 27,
+                    "min": 21,
+                    "raw": 22.86,
+                    "tier": 19
+                  },
+                  "value": 22.86
+                },
+                {
+                  "id": "of_ruin",
+                  "roll": {
+                    "max": 92,
+                    "min": 78,
+                    "raw": 91.15,
+                    "tier": 19
+                  },
+                  "value": 91.15
+                }
+              ],
+              "baseId": "titan_maul",
+              "implicit": 10.47,
+              "itemLevel": 20,
+              "rarity": "rare"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "of_thunder",
+                  "roll": {
+                    "max": 800,
+                    "min": 600,
+                    "raw": 774.08,
+                    "tier": 12
+                  },
+                  "value": 774.08
+                },
+                {
+                  "id": "of_frost",
+                  "roll": {
+                    "max": 55,
+                    "min": 45,
+                    "raw": 51.57,
+                    "tier": 12
+                  },
+                  "value": 51.57
+                },
+                {
+                  "id": "opportunist",
+                  "roll": {
+                    "max": 30,
+                    "min": 23,
+                    "raw": 23.74,
+                    "tier": 17
+                  },
+                  "value": 23.74
+                }
+              ],
+              "baseId": "arbalest",
+              "implicit": 17.42,
+              "itemLevel": 17,
+              "rarity": "magic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "of_recovery",
+                  "roll": {
+                    "max": 20,
+                    "min": 16,
+                    "raw": 17.03,
+                    "tier": 16
+                  },
+                  "value": 17.03
+                },
+                {
+                  "id": "sturdy",
+                  "roll": {
+                    "max": 29,
+                    "min": 22,
+                    "raw": 22.05,
+                    "tier": 16
+                  },
+                  "value": 22.05
+                },
+                {
+                  "id": "plated",
+                  "roll": {
+                    "max": 26,
+                    "min": 21,
+                    "raw": 25.7,
+                    "tier": 16
+                  },
+                  "value": 25.7
+                },
+                {
+                  "id": "vital",
+                  "roll": {
+                    "max": 58,
+                    "min": 44,
+                    "raw": 49.54,
+                    "tier": 16
+                  },
+                  "value": 49.54
+                }
+              ],
+              "baseId": "plated_greaves",
+              "implicit": 1.54,
+              "itemLevel": 16,
+              "rarity": "rare"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [],
+              "baseId": "runed_blade",
+              "implicit": 1.45,
+              "itemLevel": 16,
+              "rarity": "common"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "vital",
+                  "roll": {
+                    "max": 58,
+                    "min": 44,
+                    "raw": 52.64,
+                    "tier": 16
+                  },
+                  "value": 52.64
+                },
+                {
+                  "id": "wallbound",
+                  "roll": {
+                    "max": 26,
+                    "min": 21,
+                    "raw": 25.29,
+                    "tier": 18
+                  },
+                  "value": 25.29
+                },
+                {
+                  "id": "of_mastery_gen2",
+                  "params": {
+                    "ramp.decayMs": 6739,
+                    "ramp.maxStacks": 3,
+                    "ramp.perStack": 3.03
+                  },
+                  "roll": {
+                    "max": 68,
+                    "min": 54,
+                    "raw": 59.17,
+                    "tier": 17
+                  },
+                  "spell": "ice_bolt",
+                  "value": 59.17
+                },
+                {
+                  "id": "arcane",
+                  "roll": {
+                    "max": 33,
+                    "min": 26,
+                    "raw": 32.02,
+                    "tier": 16
+                  },
+                  "value": 32.02
+                }
+              ],
+              "baseId": "mithril_cuirass",
+              "implicit": 1.9,
+              "itemLevel": 18,
+              "rarity": "rare"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "executioner",
+                  "roll": {
+                    "max": 42,
+                    "min": 35,
+                    "raw": 41.3,
+                    "tier": 16
+                  },
+                  "value": 41.3
+                },
+                {
+                  "id": "of_haste_gen2",
+                  "params": {
+                    "ramp.decayMs": 1985,
+                    "ramp.maxStacks": 4,
+                    "ramp.perStack": 2.02
+                  },
+                  "roll": {
+                    "max": 24,
+                    "min": 20,
+                    "raw": 22.15,
+                    "tier": 16
+                  },
+                  "value": 22.15
+                },
+                {
+                  "id": "of_leeching",
+                  "roll": {
+                    "max": 10,
+                    "min": 8,
+                    "raw": 9.83,
+                    "tier": 17
+                  },
+                  "value": 9.83
+                }
+              ],
+              "baseId": "platinum_ring",
+              "itemLevel": 17,
+              "rarity": "rare"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "tidal_gen3",
+                  "roll": {
+                    "max": 32,
+                    "min": 24,
+                    "raw": 27.32,
+                    "tier": 20
+                  },
+                  "value": 27.32
+                },
+                {
+                  "id": "shocking_gen3",
+                  "roll": {
+                    "max": 22,
+                    "min": 16,
+                    "raw": 17.4,
+                    "tier": 18
+                  },
+                  "value": 17.4
+                }
+              ],
+              "baseId": "platinum_ring",
+              "itemLevel": 20,
+              "rarity": "magic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "id": "minor_healing_potion",
+            "kind": "consumable",
+            "qty": 3
+          },
+          {
+            "id": "healing_potion",
+            "kind": "consumable",
+            "qty": 2
+          },
+          {
+            "id": "frost_bomb",
+            "kind": "consumable",
+            "qty": 2
+          }
+        ]
+      },
+      "spellBar": {
+        "activePage": 0,
+        "autoCastSpellIds": [
+          "fire_nova",
+          "heal",
+          "flamestrike",
+          "combustion",
+          "cone_of_fire",
+          "arc_bomb",
+          "flash_heal",
+          "fire_bolt"
+        ],
+        "pages": [
+          {
+            "autoCastSpellIds": [
+              "fire_nova",
+              "heal",
+              "flamestrike",
+              "combustion",
+              "cone_of_fire",
+              "arc_bomb",
+              "flash_heal",
+              "fire_bolt"
+            ],
+            "name": "Ember",
+            "slots": [
+              "fire_nova",
+              "heal",
+              "flamestrike",
+              "combustion",
+              "cone_of_fire",
+              "arc_bomb",
+              "flash_heal",
+              "fire_bolt"
+            ]
+          },
+          {
+            "autoCastSpellIds": [],
+            "name": "Rime",
+            "slots": ["", "", "", "", "", "", "", ""]
+          },
+          {
+            "autoCastSpellIds": [],
+            "name": "Storm",
+            "slots": ["", "", "", "", "", "", "", ""]
+          }
+        ],
+        "slots": [
+          "fire_nova",
+          "heal",
+          "flamestrike",
+          "combustion",
+          "cone_of_fire",
+          "arc_bomb",
+          "flash_heal",
+          "fire_bolt"
+        ]
+      },
+      "talents": {
+        "earned": 34,
+        "ranks": {
+          "brittle": 2,
+          "chain_reaction": 2,
+          "combustion": 1,
+          "deep_shatter": 1,
+          "detonate": 1,
+          "frost_tips": 1,
+          "fuse_cutter": 2,
+          "hair_trigger": 2,
+          "kindling": 3,
+          "master_artificer": 3,
+          "overcharge": 3,
+          "powder_keg": 1,
+          "quick_nock": 2,
+          "shatterpoint": 2,
+          "short_fuse": 2,
+          "static_charge": 1,
+          "suppressing_fire": 1,
+          "sure_grip": 2,
+          "volatile_mix": 2
+        }
+      },
+      "townWallHp": 444,
+      "townWallHpMax": 450
+    },
+    "seed": 97,
+    "strategy": "destruction",
+    "tier": "p10"
+  },
+  {
     "id": "no-spend-n18-p10",
     "mode": "melee",
     "night": 18,

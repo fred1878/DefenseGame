@@ -9,6 +9,8 @@ import {
   GROUND_NIGHT_ROAD_EDGE_TEXTURE,
   GROUND_NIGHT_ROAD_TEXTURE,
   GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+  GROUND_NIGHT_ROAD_GUTTER_TEXTURE,
+  GROUND_NIGHT_CORNER_TRACKS_TEXTURE,
   GROUND_TILE_ASSETS,
   WALL_GATE_SETS,
 } from "../../src/content/assets";
@@ -205,6 +207,47 @@ describe("Config Studio map-art preview", () => {
         );
       }
     }
+  });
+
+  it("plans segmented ruts and authored overlays identically", () => {
+    const input = {
+      layers: [
+        {
+          kind: "strip" as const,
+          axis: "v" as const,
+          x: 2,
+          y: 0,
+          lengthTiles: 12,
+          widthTiles: 4,
+          textureKeys: [GROUND_NIGHT_ROAD_TEXTURE],
+          edgeTextureKeys: [GROUND_NIGHT_ROAD_EDGE_TEXTURE],
+          tracksTextureKey: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+          tracksSpanTiles: 4,
+          tracksGapTiles: 2,
+        },
+      ],
+      overlays: [
+        {
+          textureKey: GROUND_NIGHT_CORNER_TRACKS_TEXTURE,
+          cx: 4,
+          cy: 11,
+          widthTiles: 5,
+          heightTiles: 5,
+          angle: 270,
+        },
+        {
+          textureKey: GROUND_NIGHT_ROAD_GUTTER_TEXTURE,
+          cx: 6.5,
+          cy: 6,
+          widthTiles: 0.75,
+          heightTiles: 12,
+          flipX: true,
+        },
+      ],
+      cols: 9,
+      rows: 12,
+    };
+    expect(preview.plan(input)).toEqual(planMapArt(input));
   });
 
   it("drops missing textures and clips the field exactly like the game", () => {

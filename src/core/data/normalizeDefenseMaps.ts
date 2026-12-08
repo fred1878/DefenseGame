@@ -7,6 +7,7 @@ import {
   type WallGateSetKey,
 } from "../../content/assets";
 import type {
+  DefenseArtOverlay,
   DefenseMapArt,
   DefenseMapArtLayer,
   DefenseObstaclePlacement,
@@ -35,7 +36,11 @@ export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
   "tileY",
   "textureKey",
 ] as const;
-export const DEFENSE_MAP_ART_BOOT_KEYS = ["layers", "gate"] as const;
+export const DEFENSE_MAP_ART_BOOT_KEYS = [
+  "layers",
+  "overlays",
+  "gate",
+] as const;
 export const DEFENSE_MAP_ART_LAYER_BOOT_KEYS = [
   "kind",
   "area",
@@ -47,6 +52,8 @@ export const DEFENSE_MAP_ART_LAYER_BOOT_KEYS = [
   "widthTiles",
   "edgeTextureKeys",
   "tracksTextureKey",
+  "tracksSpanTiles",
+  "tracksGapTiles",
   "tiles",
 ] as const;
 export const DEFENSE_MAP_ART_AREA_BOOT_KEYS = ["x", "y", "w", "h"] as const;
@@ -59,6 +66,16 @@ export const DEFENSE_MAP_PLACE_TILE_BOOT_KEYS = [
   "flipY",
 ] as const;
 export const DEFENSE_MAP_GATE_BOOT_KEYS = ["textureKey", "tilesWide"] as const;
+export const DEFENSE_MAP_ART_OVERLAY_BOOT_KEYS = [
+  "textureKey",
+  "cx",
+  "cy",
+  "widthTiles",
+  "heightTiles",
+  "angle",
+  "flipX",
+  "flipY",
+] as const;
 
 /** Old flat road fields; rejected so a stale map cannot silently lose its art. */
 const RETIRED_ART_KEYS = [
@@ -108,6 +125,19 @@ export type DefenseStripLayerInput = {
   textureKeys?: string[];
   edgeTextureKeys?: string[];
   tracksTextureKey?: string;
+  tracksSpanTiles?: number;
+  tracksGapTiles?: number;
+};
+
+export type DefenseArtOverlayInput = {
+  textureKey?: string;
+  cx?: number;
+  cy?: number;
+  widthTiles?: number;
+  heightTiles?: number;
+  angle?: number;
+  flipX?: boolean;
+  flipY?: boolean;
 };
 
 export type DefensePlaceTileInput = {
@@ -131,6 +161,7 @@ export type DefenseMapArtLayerInput =
 
 export type DefenseMapArtInput = {
   layers?: DefenseMapArtLayerInput[];
+  overlays?: DefenseArtOverlayInput[];
   gate?: { textureKey?: string; tilesWide?: number };
 };
 
@@ -276,6 +307,28 @@ function normalizeStripLayer(
       `${path}.tracksTextureKey`,
     );
   }
+  if (block.tracksSpanTiles !== undefined) {
+    layer.tracksSpanTiles = requireTileSpan(
+      block.tracksSpanTiles,
+      `${path}.tracksSpanTiles`,
+    );
+  }
+  if (block.tracksGapTiles !== undefined) {
+    if (layer.tracksSpanTiles === undefined) {
+      throw new ConfigLoadError(
+        `tracksGapTiles needs tracksSpanTiles at ${path}`,
+      );
+    }
+    layer.tracksGapTiles = requireTileInteger(
+      block.tracksGapTiles,
+      `${path}.tracksGapTiles`,
+    );
+    if (layer.tracksGapTiles < 0) {
+      throw new ConfigLoadError(
+        `Expected 0 or more tiles at ${path}.tracksGapTiles`,
+      );
+    }
+  }
   return layer;
 }
 
@@ -322,6 +375,30 @@ function normalizeArtLayer(raw: unknown, path: string): DefenseMapArtLayer {
   throw new ConfigLoadError(`Unknown art layer kind at ${path}.kind`);
 }
 
+function normalizeOverlay(raw: unknown, path: string): DefenseArtOverlay {
+  const block = requireRecord(raw, path);
+  const overlay: DefenseArtOverlay = {
+    textureKey: requireFloorKey(block.textureKey, `${path}.textureKey`),
+    cx: requireFiniteNumber(block.cx, `${path}.cx`),
+    cy: requireFiniteNumber(block.cy, `${path}.cy`),
+    widthTiles: requireFiniteNumber(block.widthTiles, `${path}.widthTiles`),
+    heightTiles: requireFiniteNumber(block.heightTiles, `${path}.heightTiles`),
+  };
+  if (overlay.widthTiles <= 0 || overlay.heightTiles <= 0) {
+    throw new ConfigLoadError(`Expected positive overlay size at ${path}`);
+  }
+  if (block.angle !== undefined) {
+    overlay.angle = requireAngle(block.angle, `${path}.angle`);
+  }
+  if (block.flipX !== undefined) {
+    overlay.flipX = requireBoolean(block.flipX, `${path}.flipX`);
+  }
+  if (block.flipY !== undefined) {
+    overlay.flipY = requireBoolean(block.flipY, `${path}.flipY`);
+  }
+  return overlay;
+}
+
 function normalizeGate(
   raw: unknown,
   path: string,
@@ -352,6 +429,16 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
       normalizeArtLayer(layer, `${path}.layers[${index}]`),
     ),
   };
+  if (block.overlays !== undefined) {
+    if (!Array.isArray(block.overlays)) {
+      throw new ConfigLoadError(
+        `Expected an overlays array at ${path}.overlays`,
+      );
+    }
+    art.overlays = block.overlays.map((overlay, index) =>
+      normalizeOverlay(overlay, `${path}.overlays[${index}]`),
+    );
+  }
   if (block.gate !== undefined) {
     art.gate = normalizeGate(block.gate, `${path}.gate`);
   }
