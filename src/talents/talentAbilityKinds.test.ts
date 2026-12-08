@@ -131,7 +131,6 @@ function catalogFor(abilities: TalentAbility[]) {
       pointsPerNightLost: 0,
       startingPoints: 0,
       rowGates: [0],
-      treeCap: 200,
       capstoneAttunement: 0,
       pactGates: [1],
       freeResetAfterLoss: false,
