@@ -32,3 +32,9 @@ dist-profile/
 artifacts/anim/
 artifacts/top-down-heroes-v2.1.zip
 artifacts/warrior/
+
+# Config Studio's offline snapshot is generated from public/data (npm run
+# config-studio:snapshot; the config-editor tests and `npm run config-studio`
+# write it), so it is never committed and a config PR cannot leave it stale.
+tools/config-editor/public/sample-data.js
+tools/config-editor/public/sample-data.js.*.tmp
