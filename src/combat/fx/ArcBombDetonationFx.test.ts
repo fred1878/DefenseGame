@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   PVFX_ANIM,
   PVFX_FX_ASSETS,
@@ -39,6 +40,23 @@ describe("showArcBombDetonationFx", () => {
     const { width, height } = smallExplosionDisplaySize(blastRadiusPx);
     expect(sprite.last("setDisplaySize")).toEqual([width, height]);
     expect(sprite.last("play")).toEqual([PVFX_ANIM.smallExplosion]);
+  });
+
+  it("paints over the enemy it detonates on", () => {
+    const scene = fakeScene({
+      textures: PVFX_FX_ASSETS.map((a) => a.key),
+      anims: Object.values(PVFX_ANIM),
+    });
+
+    showArcBombDetonationFx(asScene(scene), 0, 0, 80);
+
+    const sprite = scene.made("sprite")[0]!;
+    expect(sprite.last("setDepth")![0]).toBeGreaterThan(
+      DEFENSE_RENDER_DEPTH.enemy,
+    );
+    // Normal blending: additive let the enemy's bright sprite show through.
+    expect(sprite.last("setBlendMode")).toBeUndefined();
+    expect(sprite.last("setAlpha")).toEqual([1]);
   });
 
   it("throws when small-explosion assets are missing", () => {

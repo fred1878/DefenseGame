@@ -6,6 +6,7 @@ import {
 } from "../../content/combatPvfxAssets";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
+/** Above `DEFENSE_RENDER_DEPTH.enemy`, so the burst covers the enemy it hits. */
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
 /** PVFX `explosions/small-explosion` lit grid cell (manifest `source_size`). */
@@ -21,7 +22,12 @@ export const SMALL_EXPLOSION_ORIGIN_Y = 57 / SMALL_EXPLOSION_SOURCE_H;
  */
 export const SMALL_EXPLOSION_PEAK_OUTER_RADIUS_PX = 49;
 
-const SMALL_EXPLOSION_ALPHA = 0.96;
+/**
+ * Opaque, and blended normally rather than additively: the blast lands on the
+ * enemy it detonates on, and additive blending let that enemy's bright sprite
+ * show straight through the fire, so the burst read as sitting behind it.
+ */
+const SMALL_EXPLOSION_ALPHA = 1;
 
 export function smallExplosionDisplaySize(blastRadiusPx: number): {
   width: number;
@@ -58,6 +64,7 @@ export function showArcBombDetonationFx(
       y: centerY,
       depth: DEPTH,
       alpha: SMALL_EXPLOSION_ALPHA,
+      blendMode: null,
       width,
       height,
       originX: SMALL_EXPLOSION_ORIGIN_X,
