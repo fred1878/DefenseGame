@@ -259,6 +259,34 @@ function statRows(
  * fill only what is left: one that will not fit is dropped rather than
  * squeezing the lead beside it into "vs Emp…".
  */
+/** How many of the band's changes, taken in order, fit whole in `room`. */
+function changesThatFit(
+  labels: readonly CardLabel[],
+  changes: readonly CardBandChange[],
+  room: number,
+): number {
+  let keep = 0;
+  let used = 0;
+  for (let i = 0; i < labels.length; i++) {
+    if (!changes[i]) break;
+    const w = labels[i]!.width() + (i ? BAND_GAP : 0);
+    if (used + w > room) break;
+    used += w;
+    keep++;
+  }
+  return keep;
+}
+
+/** The ink of one band change: green when better, red when worse, flat when locked. */
+function bandChangeInk(
+  skin: ShopSkin,
+  change: CardBandChange,
+  locked: boolean,
+): string {
+  if (change.better) return skin.good;
+  return locked ? skin.flat : skin.bad;
+}
+
 function paintBandChanges(
   skin: ShopSkin,
   labels: readonly CardLabel[],
@@ -274,15 +302,7 @@ function paintBandChanges(
   }
   // Take changes in order while the row holds them whole.
   const room = right - leadEdge;
-  let keep = 0;
-  let used = 0;
-  for (let i = 0; i < labels.length; i++) {
-    if (!changes[i]) break;
-    const w = labels[i]!.width() + (i ? BAND_GAP : 0);
-    if (used + w > room) break;
-    used += w;
-    keep++;
-  }
+  const keep = changesThatFit(labels, changes, room);
   // One fact still speaks when none fits whole: it is trimmed into the room
   // the lead left, because a slip with a bare band decides nothing.
   const lone = keep === 0 && changes.length > 0 && room >= BAND_LONE_MIN;
@@ -290,18 +310,19 @@ function paintBandChanges(
   for (let i = 0; i < labels.length; i++) {
     const change = changes[i];
     const label = labels[i]!;
-    if (!change || (i >= keep && !(lone && i === 0))) {
+    const trimmed = i >= keep && lone && i === 0;
+    if (!change || (i >= keep && !trimmed)) {
       label.setVisible(false);
       continue;
     }
     label
-      .setColor(change.better ? skin.good : locked ? skin.flat : skin.bad)
+      .setColor(bandChangeInk(skin, change, locked))
       .setVisible(true)
       .setPosition(px, mid);
     // A lone, trimmed fact is not followed by another: it keeps the gap for
     // the lead beside it instead of eating into the lead's own room.
-    if (i >= keep) label.fit(change.text, room);
-    px -= label.width() + (i >= keep ? 0 : BAND_GAP);
+    if (trimmed) label.fit(change.text, room);
+    px -= label.width() + (trimmed ? 0 : BAND_GAP);
   }
   return px;
 }
