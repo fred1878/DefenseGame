@@ -14,7 +14,10 @@ import {
 } from "../../content/iceFxAssets";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { playBruiserMeleeCritHitOnPlayerFx } from "./BruiserPlayerCritHitFx";
-import { playIceWallSegmentEndFx } from "./IceWallEndFx";
+import {
+  playIceWallSegmentEndFx,
+  playIceWallSegmentSpawnFx,
+} from "./IceWallEndFx";
 import { playBlinkArriveFx, playBlinkDepartFx } from "./SpellBlinkFx";
 import { playShadowformCastFx } from "./ShadowformCastFx";
 import { SpellIceCastWindupFx } from "./SpellIceCastWindupFx";
@@ -103,6 +106,26 @@ describe("playShadowformCastFx", () => {
     expect(s!.args).toEqual([7, 8, PVFX_TEXTURE.shadowCast]);
     expect(s!.last("setDisplaySize")).toEqual([72, 72]);
     expect(s!.last("play")).toEqual([PVFX_ANIM.shadowCast]);
+    expect(register).toHaveBeenCalledWith(s);
+    s!.emit("animationcomplete");
+    expect(s!.destroyed).toBe(true);
+  });
+});
+
+describe("playIceWallSegmentSpawnFx", () => {
+  it("requires the ice pack and the wall-ending animation", () => {
+    expect(() => playIceWallSegmentSpawnFx(asScene(fakeScene()), 0, 0)).toThrow(
+      /ice_wall segment spawn/,
+    );
+  });
+
+  it("plays the trimmed ending strip at segment center on spawn", () => {
+    const scene = fakeScene({ textures: iceTextures, anims: iceAnims });
+    const register = vi.fn();
+    playIceWallSegmentSpawnFx(asScene(scene), 3, 4, register);
+    const [s] = scene.made("sprite");
+    expect(s!.args).toEqual([3, 4, ICE_FX_TEXTURE.rootEnding]);
+    expect(s!.last("play")).toEqual([ICE_FX_ANIM.wallEnding]);
     expect(register).toHaveBeenCalledWith(s);
     s!.emit("animationcomplete");
     expect(s!.destroyed).toBe(true);
