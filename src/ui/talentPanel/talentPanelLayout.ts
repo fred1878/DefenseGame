@@ -963,6 +963,35 @@ function settleJogs(tree: TalentTreeDef, seats: Seats, columns: number): void {
  * Seat one tree's stations, then line its rows up with their parents and settle
  * same-row chains. Returns each node's grid column.
  */
+/** One pass: line every row up with its parents, then clear the jogs. */
+function settleOnce(
+  tree: TalentTreeDef,
+  seats: Seats,
+  stations: number,
+  columns: number,
+): void {
+  for (let station = 1; station <= stations; station++) {
+    lineupStation(tree, seats, station, columns);
+  }
+  settleJogs(tree, seats, columns);
+}
+
+/** The better of two seatings: fewer step-arounds first, then shorter runs. */
+function betterSeats(a: SeatScore, b: SeatScore): boolean {
+  if (a.blocked !== b.blocked) return a.blocked < b.blocked;
+  return a.distance < b.distance;
+}
+
+/**
+ * Seat one tree's stations, then line its rows up with their parents and settle
+ * same-row chains. Returns each node's grid column.
+ *
+ * A row lines up against where its parents sit, and clearing a jog then moves a
+ * parent, so one pass leaves a row lined up with a seat that has since moved:
+ * the right column can stay with a talent whose parent left it. Passes repeat
+ * while they score better, given up at the first pass that does not, so a tree
+ * already settled keeps the seats it had.
+ */
 function placeTree(
   tree: TalentTreeDef,
   stations: number,
@@ -976,10 +1005,16 @@ function placeTree(
       placed.set(id, { column, station });
     }
   }
-  for (let station = 1; station <= stations; station++) {
-    lineupStation(tree, placed, station, columns);
+  settleOnce(tree, placed, stations, columns);
+  for (let round = 0; round < 4; round++) {
+    const candidate = new Map(placed);
+    settleOnce(tree, candidate, stations, columns);
+    if (!betterSeats(seatScore(tree, candidate), seatScore(tree, placed))) {
+      break;
+    }
+    placed.clear();
+    for (const [id, seat] of candidate) placed.set(id, seat);
   }
-  settleJogs(tree, placed, columns);
   return placed;
 }
 

@@ -380,10 +380,18 @@ describe("talent board layout", () => {
     expect(link("cold_hands", "necrotic_bloom").points).toHaveLength(2);
     expect(at("dirge").x).not.toBe(at("cold_hands").x);
     // A spare column is only used when no other chain drops through it: on
-    // Kairos, station II is full now that Winds of Change moved up, so De-sync's
-    // chain keeps its own column and the idle station-III orbs leave it free.
+    // Kairos, De-sync's chain keeps its own column, and Long Second drops
+    // straight to Kairos' Due in the next one.
     expect(at("de_sync").x).toBe(at("stolen_frame").x);
     expect(link("de_sync", "stolen_frame").points).toHaveLength(2);
+    // The right column is where Still Hour's link lands and Rewind hangs
+    // below Second Chance, so the pair reads as one drop. Settling the jogs
+    // moves Still Hour's row partner out of it, and the row then lines up
+    // again: one pass left that column with Kairos' Due.
+    expect(at("second_chance").x).toBe(at("still_hour").x);
+    expect(link("still_hour", "second_chance").points).toHaveLength(2);
+    expect(at("rewind").x).toBe(at("second_chance").x);
+    expect(link("second_chance", "rewind").points).toHaveLength(2);
   });
 
   it("handles a tree with no chains and an empty catalog", () => {
