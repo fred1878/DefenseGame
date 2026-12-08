@@ -63,24 +63,24 @@ No number in the kit has been agreed.
 | Node | Station | Kit |
 |------|---------|-----|
 | Slowglass | I | 30% on hit: slow 20% for 0.8 s per rank |
-| Long Second | I | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun |
+| Echo Step | I, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
 | Sands of Time | I | Move speed ramps from 1% to 10% per rank over 4 s of continuous movement, reset when you stop |
 | Sandglass | I | −4% spell cooldowns per rank; moved down from IV, still needs Slowglass 2/2 |
-| Time Well | II | 10% chance per rank that any stun the player applies lasts ×2 |
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
 | Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
+| Winds of Change | II | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
-| Echo Step | III, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
-| Winds of Change | II | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
+| Long Second | III | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun; gates Kairos' Due |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
-| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
+| Time Well | IV | 10% chance per rank that any stun the player applies lasts ×2; gates Still Field |
 | Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
 | Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
+| Still Field | V | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 

@@ -686,9 +686,9 @@
           "perRank": {}
         },
         {
-          "id": "long_second",
-          "name": "Long Second",
-          "icon": "stopwatch",
+          "id": "echo_step",
+          "name": "Echo Step",
+          "icon": "boot-prints",
           "station": 1,
           "maxRank": 2,
           "description": ".",
@@ -717,15 +717,6 @@
               "minRank": 2
             }
           ]
-        },
-        {
-          "id": "time_well",
-          "name": "Time Well",
-          "icon": "pocket-watch",
-          "station": 2,
-          "maxRank": 3,
-          "description": ".",
-          "perRank": {}
         },
         {
           "id": "de_sync",
@@ -790,9 +781,9 @@
           "perRank": {}
         },
         {
-          "id": "echo_step",
-          "name": "Echo Step",
-          "icon": "boot-prints",
+          "id": "long_second",
+          "name": "Long Second",
+          "icon": "stopwatch",
           "station": 3,
           "maxRank": 2,
           "description": ".",
@@ -810,21 +801,6 @@
             {
               "node": "still_hour",
               "minRank": 1
-            }
-          ]
-        },
-        {
-          "id": "still_field",
-          "name": "Still Field",
-          "icon": "temporary-shield",
-          "station": 4,
-          "maxRank": 2,
-          "description": ".",
-          "perRank": {},
-          "requires": [
-            {
-              "node": "time_well",
-              "minRank": 3
             }
           ]
         },
@@ -857,6 +833,15 @@
               "minRank": 3
             }
           ]
+        },
+        {
+          "id": "time_well",
+          "name": "Time Well",
+          "icon": "pocket-watch",
+          "station": 4,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
         },
         {
           "id": "rewind",
@@ -892,6 +877,21 @@
           "maxRank": 3,
           "description": ".",
           "perRank": {}
+        },
+        {
+          "id": "still_field",
+          "name": "Still Field",
+          "icon": "temporary-shield",
+          "station": 5,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "time_well",
+              "minRank": 3
+            }
+          ]
         }
       ]
     },

@@ -1423,18 +1423,20 @@
           }
         },
         {
-          "id": "long_second",
-          "name": "Long Second",
-          "icon": "stopwatch",
+          "id": "echo_step",
+          "name": "Echo Step",
+          "icon": "boot-prints",
           "station": 1,
           "maxRank": 2,
-          "description": "A second stretched is a second earned.",
+          "description": "You leave your steps behind, and they hold.",
           "perRank": {
-            "procs": [
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 10,
-                "ms": 1200
+                "kind": "slowTrail",
+                "dropMs": 250,
+                "lifeMs": 1000,
+                "radiusWu": 26,
+                "slowPct": 30
               }
             ]
           }
@@ -1478,23 +1480,6 @@
               "minRank": 2
             }
           ]
-        },
-        {
-          "id": "time_well",
-          "name": "Time Well",
-          "icon": "pocket-watch",
-          "station": 2,
-          "maxRank": 3,
-          "description": "Stand in it and the moment holds.",
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "stunDurationDouble",
-                "chancePct": 10,
-                "multiplier": 2
-              }
-            ]
-          }
         },
         {
           "id": "de_sync",
@@ -1596,20 +1581,18 @@
           }
         },
         {
-          "id": "echo_step",
-          "name": "Echo Step",
-          "icon": "boot-prints",
+          "id": "long_second",
+          "name": "Long Second",
+          "icon": "stopwatch",
           "station": 3,
           "maxRank": 2,
-          "description": "You leave your steps behind, and they hold.",
+          "description": "A second stretched is a second earned.",
           "perRank": {
-            "abilities": [
+            "procs": [
               {
-                "kind": "slowTrail",
-                "dropMs": 250,
-                "lifeMs": 1000,
-                "radiusWu": 26,
-                "slowPct": 30
+                "kind": "stun",
+                "chancePct": 10,
+                "ms": 1200
               }
             ]
           }
@@ -1661,35 +1644,6 @@
           ]
         },
         {
-          "id": "still_field",
-          "name": "Still Field",
-          "icon": "temporary-shield",
-          "station": 4,
-          "maxRank": 2,
-          "description": "The field takes the edge off every blow.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 1
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "stillField",
-                "stillMs": 600,
-                "multiplier": 2
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "time_well",
-              "minRank": 3
-            }
-          ]
-        },
-        {
           "id": "kairos_due",
           "name": "Kairos' Due",
           "icon": "time-bomb",
@@ -1735,6 +1689,23 @@
               "minRank": 3
             }
           ]
+        },
+        {
+          "id": "time_well",
+          "name": "Time Well",
+          "icon": "pocket-watch",
+          "station": 4,
+          "maxRank": 3,
+          "description": "Stand in it and the moment holds.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "stunDurationDouble",
+                "chancePct": 10,
+                "multiplier": 2
+              }
+            ]
+          }
         },
         {
           "id": "rewind",
@@ -1817,6 +1788,35 @@
               }
             ]
           }
+        },
+        {
+          "id": "still_field",
+          "name": "Still Field",
+          "icon": "temporary-shield",
+          "station": 5,
+          "maxRank": 2,
+          "description": "The field takes the edge off every blow.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "stillField",
+                "stillMs": 600,
+                "multiplier": 2
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "time_well",
+              "minRank": 3
+            }
+          ]
         }
       ]
     },
