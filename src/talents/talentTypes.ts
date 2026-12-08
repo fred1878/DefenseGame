@@ -1,7 +1,14 @@
 import type { OnHitProc, StatModifier } from "../gear/gearTypes";
 
-/** Attunement tiers per tree: quarter, half and three quarters of the cap. */
+/** Attunement tiers per tree. */
 export const ATTUNEMENT_TIERS = 3;
+
+/**
+ * Vigils spent in one tree to reach each attunement tier. Fixed numbers rather
+ * than a share of the station ladder, so every tree pays the same for its
+ * passives and a ladder change never moves them.
+ */
+export const ATTUNEMENT_THRESHOLDS = [6, 12, 18] as const;
 
 /** Talent rules (`talents.json` → `config`). */
 export type TalentConfig = {
@@ -11,8 +18,6 @@ export type TalentConfig = {
   startingPoints: number;
   /** Total vigils spent needed to open each station (index 0 = station I). */
   rowGates: number[];
-  /** Most vigils one tree can hold — the ladder's top rung. */
-  treeCap: number;
   /** Attunement tier a station V capstone needs (2 = attunement II). */
   capstoneAttunement: number;
   /** Vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. */

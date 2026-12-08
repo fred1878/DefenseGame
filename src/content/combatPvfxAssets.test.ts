@@ -113,7 +113,8 @@ describe("combatPvfxAssets scene helpers", () => {
       }),
     );
     const combatRegisteredAnimCount = Object.values(PVFX_ANIM).filter(
-      (key) => key !== PVFX_ANIM.frostNovaBurst,
+      (key) =>
+        key !== PVFX_ANIM.frostNovaBurst && key !== PVFX_ANIM.fireNovaExplosion,
     ).length;
     expect(byKey.size).toBe(combatRegisteredAnimCount);
     expect(byKey.get(PVFX_ANIM.iceShatterStunLoop)).toMatchObject({
