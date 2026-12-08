@@ -761,6 +761,7 @@ export class DefenseScene extends Phaser.Scene {
       },
       onAllyHit: (allyId) => noteAllyHit(allyId),
       bounds: () => this.physics.world.bounds,
+      registerWorldDraw: (go) => this.registerWorldDraw(go),
     });
     this.run.allies.spawnNight();
     setPlayerDamagedEnemySink((enemyId) =>

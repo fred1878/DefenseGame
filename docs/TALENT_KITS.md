@@ -357,7 +357,9 @@ damage (see the table above); the crit is rolled by the ally, not by
 - **Shadow damage.** A damage type with its own `hit-flash.json` entry and
   `damage-numbers.json` style. Frost spells with Necrotic Bloom deal a second,
   separately coloured hit; Deathless' shadow bolt is a plain shadow hit.
-  `elementDamagePct:shadow` is legal in talents and gear.
+  `elementDamagePct:shadow` is legal in talents and gear. The twin bolts fly
+  from the caster to their targets as a fire bolt and a purple-tinted shadow
+  bolt; the shot is presentation only, and the hit lands instantly.
 - **Arcane damage.** The seventh type, first used by Stolen Frame's reflect:
   its own hit-flash and damage-number entries, and `elementDamagePct:arcane`.
 - **The revive charge.** A HUD action pinned to the right corner of the action
