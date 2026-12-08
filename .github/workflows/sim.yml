@@ -567,6 +567,11 @@ jobs:
           { echo '```json'; cat sim-output/fit/result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { echo '```'; cat sim-output/fit/report.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      # A refit lands as a proposal. The shipped model is the constant in
+      # src/sim/economy/power.ts, so a committed fit changes nothing until it is
+      # applied there (`model` blank scores the shipped model). The step above
+      # fails when the fit prices no damage (offenceWeight 0), so nothing is
+      # committed then.
       - name: Commit the refit
         if: inputs.task == 'refit'
         env:

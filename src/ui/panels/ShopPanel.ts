@@ -343,7 +343,8 @@ export class ShopPanel {
    * Build the grid's card slots up to `count`, the cards the current page
    * actually shows (stock first, then any locked rows that fill the page), so a
    * nine-item shop does not pay for eight slips' worth of text it never paints.
-   * A card keeps its grid position by index.
+   * A card keeps its grid position by index, and goes under the item sheet:
+   * the sheet is built first and grows up over the grid it covers.
    */
   private ensureCards(count: number): void {
     while (this.cards.length < count) {
@@ -354,7 +355,7 @@ export class ShopPanel {
           COLS_X[i % 2]!,
           GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
           this.onCardTap,
-          { skin: this.skin },
+          { skin: this.skin, under: this.detail.under },
         ),
       );
     }

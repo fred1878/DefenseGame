@@ -72,6 +72,8 @@ export default defineConfig({
         test: {
           name: "config-editor",
           include: ["tools/**/*.test.ts"],
+          // Builds the gitignored public/sample-data.js the tests boot.
+          globalSetup: ["tools/config-editor/vitestGlobalSetup.ts"],
           setupFiles: [],
           environment: "jsdom",
           environmentOptions: { jsdom: { pretendToBeVisual: true } },

@@ -314,6 +314,32 @@ describe("fights", () => {
     );
   });
 
+  it("holds a pinned ratio weight instead of searching it", () => {
+    const save = createNewSave();
+    const base = fightSample(data, save);
+    // Every fight in the sample is lost by a build whose offence ratio is well
+    // above 1, so the only way to score better is to price that offence at
+    // zero: the weight runs to the bottom of its grid. That is the degenerate
+    // corner `fit` refuses to commit.
+    const samples: FitSample[] = [7, 12, 16, 20].map((night) => ({
+      ...base,
+      power: { ...base.power, weaponDps: base.power.weaponDps * 1000 },
+      night: nightFor(data, night),
+      won: false,
+    }));
+    const free = fitPowerModel(samples, DEFAULT_POWER_MODEL, {}, 3);
+    expect(free.model.offenceWeight).toBe(0);
+    const held = fitPowerModel(samples, DEFAULT_POWER_MODEL, {}, 3, [
+      "offenceWeight",
+    ]);
+    expect(held.model.offenceWeight).toBe(DEFAULT_POWER_MODEL.offenceWeight);
+    // A pinned weight is a choice, not an edge the data failed to pull away
+    // from, so it is not reported as at-bound.
+    expect(held.atBound).not.toContain(
+      `offenceWeight=${DEFAULT_POWER_MODEL.offenceWeight}`,
+    );
+  });
+
   it("fits each regime on its own nights", () => {
     const save = createNewSave();
     const base = fightSample(data, save);
