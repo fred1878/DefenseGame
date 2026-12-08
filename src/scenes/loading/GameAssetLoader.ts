@@ -80,6 +80,7 @@ import {
   ensureDebugMenuScene,
   ensureDefenseScene,
   ensureEndlessModeSetupScene,
+  ensureFortifyScene,
   ensureWavePlannerSetupScene,
 } from "./lazyScenes";
 import {
@@ -614,10 +615,15 @@ export function ensureTownReachableReady(
     store.ensureDefenseDataLoaded(base),
     ensureDefenseScene(scene.game),
     ensureDebugMenuScene(scene.game),
-    // Warm the roster chunks too, so a tap straight after Town boots does not
-    // also wait on a scene-module fetch.
+    // Warm the roster and Yard chunks too, so a tap straight after Town boots
+    // does not also wait on a scene-module fetch. The Yard is the only town
+    // button that opens a lazily imported scene on its first tap.
     ensureEndlessModeSetupScene(scene.game),
     ensureWavePlannerSetupScene(scene.game),
+    // Best effort: a missed or stalled Yard chunk must not fail the whole
+    // prefetch. The tap fetches it again (a failed or stalled load is not
+    // memoised).
+    ensureFortifyScene(scene.game).catch(() => undefined),
   ])
     .then(() => {
       if (!isTownReachableReady(scene.game, store)) {

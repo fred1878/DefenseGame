@@ -6,22 +6,86 @@ let endlessSetupScenePromise: Promise<void> | null = null;
 let wavePlannerSetupScenePromise: Promise<void> | null = null;
 let fortifyScenePromise: Promise<void> | null = null;
 
+/**
+ * How long a scene chunk may stay unsettled before the attempt is abandoned.
+ * A request that never answers (a WebView that loses the network mid-fetch, a
+ * proxy that drops it) leaves `import()` pending with no error, and the memo
+ * below would hand every later tap that same dead promise: the button stays
+ * dead for the session and nothing is ever reported.
+ */
+export const LAZY_SCENE_STALL_MS = 20_000;
+const LAZY_SCENE_STALL_MESSAGE = "Timed out loading the scene";
+
+/**
+ * A chunk that failed to load (offline blip, cache miss after a deploy, WebView
+ * dropping the request) or stalled must stay retryable: dropping the memo makes
+ * the next call queue the module again instead of awaiting a promise that can
+ * only reject or may never settle. Without this, one bad fetch kills its button
+ * for the session.
+ *
+ * Forgetting an attempt does not cancel its import. If it lands after a retry
+ * already registered the scene, the loaders' register step sees that scene and
+ * skips it, so no duplicate is added under the same key.
+ */
+function settleOrForget(
+  load: Promise<void>,
+  forget: () => void,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (failure?: { reason: unknown }): void => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      if (!failure) {
+        resolve();
+        return;
+      }
+      // Forget the attempt before rejecting: it runs while this attempt still
+      // owns the slot, so the retry starts a module fetch, not the corpse.
+      forget();
+      reject(failure.reason);
+    };
+    timer = setTimeout(
+      () => finish({ reason: new Error(LAZY_SCENE_STALL_MESSAGE) }),
+      LAZY_SCENE_STALL_MS,
+    );
+    load.then(
+      () => finish(),
+      (reason: unknown) => finish({ reason }),
+    );
+  });
+}
+
 export async function ensureDefenseScene(game: Phaser.Game): Promise<void> {
-  if (game.scene.getScene("Defense")) return;
+  const key = "Defense";
+  if (game.scene.getScene(key)) return;
   if (!defenseScenePromise) {
-    defenseScenePromise = import("../DefenseScene").then(({ DefenseScene }) => {
-      game.scene.add("Defense", DefenseScene, false);
-    });
+    defenseScenePromise = settleOrForget(
+      import("../DefenseScene").then(({ DefenseScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, DefenseScene, false);
+      }),
+      () => {
+        defenseScenePromise = null;
+      },
+    );
   }
   await defenseScenePromise;
 }
 
 export async function ensureDebugMenuScene(game: Phaser.Game): Promise<void> {
-  if (game.scene.getScene("DebugMenu")) return;
+  const key = "DebugMenu";
+  if (game.scene.getScene(key)) return;
   if (!debugMenuScenePromise) {
-    debugMenuScenePromise = import("../DebugMenuScene").then(
-      ({ DebugMenuScene }) => {
-        game.scene.add("DebugMenu", DebugMenuScene, false);
+    debugMenuScenePromise = settleOrForget(
+      import("../DebugMenuScene").then(({ DebugMenuScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, DebugMenuScene, false);
+      }),
+      () => {
+        debugMenuScenePromise = null;
       },
     );
   }
@@ -34,9 +98,13 @@ export async function ensureEndlessModeSetupScene(
   const key = "TownEndlessSetup";
   if (game.scene.getScene(key)) return;
   if (!endlessSetupScenePromise) {
-    endlessSetupScenePromise = import("../EndlessModeSetupScene").then(
-      ({ EndlessModeSetupScene }) => {
+    endlessSetupScenePromise = settleOrForget(
+      import("../EndlessModeSetupScene").then(({ EndlessModeSetupScene }) => {
+        if (game.scene.getScene(key)) return;
         game.scene.add(key, EndlessModeSetupScene, false);
+      }),
+      () => {
+        endlessSetupScenePromise = null;
       },
     );
   }
@@ -49,9 +117,13 @@ export async function ensureWavePlannerSetupScene(
   const key = "TownWavePlannerSetup";
   if (game.scene.getScene(key)) return;
   if (!wavePlannerSetupScenePromise) {
-    wavePlannerSetupScenePromise = import("../WavePlannerSetupScene").then(
-      ({ WavePlannerSetupScene }) => {
+    wavePlannerSetupScenePromise = settleOrForget(
+      import("../WavePlannerSetupScene").then(({ WavePlannerSetupScene }) => {
+        if (game.scene.getScene(key)) return;
         game.scene.add(key, WavePlannerSetupScene, false);
+      }),
+      () => {
+        wavePlannerSetupScenePromise = null;
       },
     );
   }
@@ -62,9 +134,15 @@ export async function ensureFortifyScene(game: Phaser.Game): Promise<void> {
   const key = "TownFortify";
   if (game.scene.getScene(key)) return;
   if (!fortifyScenePromise) {
-    fortifyScenePromise = import("../FortifyScene").then(({ FortifyScene }) => {
-      game.scene.add(key, FortifyScene, false);
-    });
+    fortifyScenePromise = settleOrForget(
+      import("../FortifyScene").then(({ FortifyScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, FortifyScene, false);
+      }),
+      () => {
+        fortifyScenePromise = null;
+      },
+    );
   }
   await fortifyScenePromise;
 }

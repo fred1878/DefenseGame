@@ -4,6 +4,7 @@ import {
   ensureFortifyScene,
   ensureWavePlannerSetupScene,
 } from "../loading/lazyScenes";
+import { reportFatal } from "../../ui/panels/FatalErrorPanel";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { WaveGroup } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
@@ -84,12 +85,55 @@ function launchSetupScene(
   host.scene.bringToTop(setupKey);
 }
 
+/**
+ * Launch `key` once its chunk is there. Every building that opens a lazily
+ * imported scene goes through here: a chunk that failed (or stalled past its
+ * deadline) must not turn the tap into a silent no-op, which is how the dead
+ * Yard went unreported. The panel is modal, so it carries a Close as well as
+ * Retry: a player whose connection stays down must still get back to Town.
+ */
+function openSceneWithRecovery(
+  host: Phaser.Scene,
+  key: string,
+  title: string,
+  data: object,
+  ensure: (game: Phaser.Game) => Promise<void>,
+): void {
+  void ensure(host.game).then(
+    () => {
+      // A retried or late-landing chunk can arrive after another attempt
+      // already opened the scene: keep the panel that is up instead of
+      // restarting it (a stall makes that overlap possible).
+      if (host.game.scene.getScene(key)?.scene.isActive() === true) return;
+      launchSetupScene(host, key, data);
+    },
+    (err: unknown) => {
+      // Only the chunk fetch can fail before launchSetupScene, and Town is still
+      // interactive (the pause happens inside it): report it instead of leaving
+      // the tap as a silent no-op. A failed (or stalled) fetch is not memoised,
+      // so Retry or the next tap queues the chunk again.
+      if (!host.scene?.manager || !host.scene.isActive()) return;
+      reportFatal(host, {
+        title,
+        message: "Check your connection and try again.",
+        error: err,
+        onRetry: () => openSceneWithRecovery(host, key, title, data, ensure),
+        onClose: () => {},
+      });
+    },
+  );
+}
+
 export function openEndlessModeSetupScene(
   host: Phaser.Scene,
   data: EndlessModeSetupLaunchData,
 ): void {
-  void ensureEndlessModeSetupScene(host.game).then(() =>
-    launchSetupScene(host, TOWN_ENDLESS_SETUP_SCENE_KEY, data),
+  openSceneWithRecovery(
+    host,
+    TOWN_ENDLESS_SETUP_SCENE_KEY,
+    "Could not open the endless roster",
+    data,
+    ensureEndlessModeSetupScene,
   );
 }
 
@@ -97,8 +141,12 @@ export function openWavePlannerSetupScene(
   host: Phaser.Scene,
   data: WavePlannerSetupLaunchData,
 ): void {
-  void ensureWavePlannerSetupScene(host.game).then(() =>
-    launchSetupScene(host, TOWN_WAVE_PLANNER_SETUP_SCENE_KEY, data),
+  openSceneWithRecovery(
+    host,
+    TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
+    "Could not open the wave planner",
+    data,
+    ensureWavePlannerSetupScene,
   );
 }
 
@@ -106,8 +154,12 @@ export function openFortifyScene(
   host: Phaser.Scene,
   data: FortifyLaunchData,
 ): void {
-  void ensureFortifyScene(host.game).then(() =>
-    launchSetupScene(host, TOWN_FORTIFY_SCENE_KEY, data),
+  openSceneWithRecovery(
+    host,
+    TOWN_FORTIFY_SCENE_KEY,
+    "Could not open the Yard",
+    data,
+    ensureFortifyScene,
   );
 }
 
