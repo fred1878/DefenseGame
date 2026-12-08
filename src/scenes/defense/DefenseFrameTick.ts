@@ -35,6 +35,7 @@ import type { EnemyTarget } from "./DefenseEnemyTargets";
 import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
   coinHeadsBuffPct,
+  critMoveSpeedPct,
   crushingBlowKnockbackMul,
   meleeHastePct,
   meleeHitMultiplier,
@@ -142,6 +143,8 @@ export function tickDefensePlayer(
   const coinHaste = coinHeadsBuffPct();
   // Second Cut: a melee hit hastes attack and movement for a moment.
   const meleeHaste = meleeHastePct();
+  // Fate's Clock: a melee crit and a spell crit each open their own window.
+  const critSpeed = critMoveSpeedPct();
   gearSetTalentAttackSpeedPct(
     coinHaste.attackSpeedPct +
       meleeHaste.attackSpeedPct +
@@ -165,7 +168,9 @@ export function tickDefensePlayer(
     ) *
     movingSpeedMult() *
     (1 + coinHaste.moveSpeedPct / 100) *
-    (1 + meleeHaste.moveSpeedPct / 100);
+    (1 + meleeHaste.moveSpeedPct / 100) *
+    (1 + critSpeed.meleePct / 100) *
+    (1 + critSpeed.spellPct / 100);
 
   if (run.spellCaster.isChanneling()) {
     // The rooted hero holds the cast pose under the cast bar: the windup spans

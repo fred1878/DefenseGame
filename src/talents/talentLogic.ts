@@ -458,6 +458,18 @@ export type TalentAbilities = {
   } | null;
   /** Extra duration on every control the player applies (percent). */
   controlDurationPct: number;
+  /** Move speed after a melee crit, and after a spell crit, tracked apart. */
+  critMoveSpeed: { meleePct: number; spellPct: number; ms: number } | null;
+  /** Crit damage worth this share of the frost damage bonus (percent). */
+  frostCritDamagePct: number;
+  /** Control effects roll crit on their own and last longer on a crit. */
+  controlCrit: boolean;
+  /** Once a night below this HP: a free cast at a multiple radius. */
+  lowHpNova: {
+    hpPct: number;
+    spellId: string;
+    radiusMult: number;
+  } | null;
   /** Extra crit chance on spell hits (percent). */
   spellCritChancePct: number;
   /** Extra crit damage on spell hits (percent). */
@@ -663,6 +675,10 @@ export function emptyAbilities(): TalentAbilities {
     meleeKillHealAlliesPct: 0,
     elementSpellBurn: null,
     controlDurationPct: 0,
+    critMoveSpeed: null,
+    frostCritDamagePct: 0,
+    controlCrit: false,
+    lowHpNova: null,
     spellCritChancePct: 0,
     spellCritDamagePct: 0,
     spellCritDamagePerKillPct: 0,
@@ -1009,6 +1025,26 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "controlDuration":
       out.controlDurationPct += a.pct;
+      return true;
+    case "critMoveSpeed":
+      out.critMoveSpeed = {
+        meleePct: a.meleePct,
+        spellPct: a.spellPct,
+        ms: a.ms,
+      };
+      return true;
+    case "frostCritDamage":
+      out.frostCritDamagePct += a.pctOfFrost;
+      return true;
+    case "controlCrit":
+      out.controlCrit = true;
+      return true;
+    case "lowHpNova":
+      out.lowHpNova = {
+        hpPct: a.hpPct,
+        spellId: a.spellId,
+        radiusMult: a.radiusMult,
+      };
       return true;
     case "spellCritChance":
       out.spellCritChancePct += a.pct;

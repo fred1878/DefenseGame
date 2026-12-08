@@ -10,6 +10,7 @@ import {
   type DamageType,
 } from "./DamageSystem";
 import {
+  talentControlCritMult,
   talentControlDurationMult,
   talentSlowStrengthMult,
   talentStunDurationMs,
@@ -93,6 +94,11 @@ function advanceDot(
   return { dps: channel.dps, remainingMs, tickAccumMs };
 }
 
+/** A control's written duration, stretched by the talents that extend it. */
+function controlDurationMs(ms: number, enemyId: string): number {
+  return ms * talentControlDurationMult() * talentControlCritMult(enemyId);
+}
+
 export class EnemySpellStatusMap {
   private readonly byEnemyId = new Map<string, EnemySpellStatus>();
 
@@ -120,13 +126,15 @@ export class EnemySpellStatusMap {
 
   applyRoot(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    const ms = durationMs * talentControlDurationMult();
-    s.rootRemainingMs = Math.max(ms, s.rootRemainingMs);
+    s.rootRemainingMs = Math.max(
+      controlDurationMs(durationMs, enemyId),
+      s.rootRemainingMs,
+    );
   }
 
   applyStun(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    const ms = talentStunDurationMs(durationMs) * talentControlDurationMult();
+    const ms = controlDurationMs(talentStunDurationMs(durationMs), enemyId);
     s.stunRemainingMs = Math.max(ms, s.stunRemainingMs);
   }
 
@@ -144,9 +152,7 @@ export class EnemySpellStatusMap {
     const s = this.ensure(enemyId);
     const mult = opts?.raw ? 1 : talentSlowStrengthMult();
     const pct = Math.min(1, slowPct * mult);
-    const ms = opts?.raw
-      ? durationMs
-      : durationMs * talentControlDurationMult();
+    const ms = opts?.raw ? durationMs : controlDurationMs(durationMs, enemyId);
     s.slowPct = Math.max(pct, s.slowPct);
     s.slowRemainingMs = Math.max(ms, s.slowRemainingMs);
   }

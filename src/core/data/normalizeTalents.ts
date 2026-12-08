@@ -96,6 +96,10 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "gold",
   "attackSpeedPct",
   "moveSpeedPct",
+  "meleePct",
+  "spellPct",
+  "pctOfFrost",
+  "radiusMult",
   "count",
   "lifeStealPct",
   "kills",
@@ -315,6 +319,24 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       };
     case "controlDuration":
       return { kind, pct: n("pct") };
+    case "critMoveSpeed":
+      return {
+        kind,
+        meleePct: n("meleePct"),
+        spellPct: n("spellPct"),
+        ms: whole("ms"),
+      };
+    case "frostCritDamage":
+      return { kind, pctOfFrost: n("pctOfFrost") };
+    case "controlCrit":
+      return { kind };
+    case "lowHpNova":
+      return {
+        kind,
+        hpPct: n("hpPct"),
+        spellId: requireString(row.spellId, `${path}.spellId`),
+        radiusMult: n("radiusMult"),
+      };
     case "spellCritChance":
       return { kind, pct: n("pct") };
     case "spellCritDamage":
