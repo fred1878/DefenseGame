@@ -86,8 +86,9 @@ export function createAlly(
     // Below the hero: a wraith standing beside the player must not hide it.
     .setDepth(DEFENSE_RENDER_DEPTH.player - 1);
   // The controller owns movement, so the body is inert: it exists only so the
-  // sprite is an Arcade sprite enemy shots can address. No collider is added,
-  // so a risen body walks over obstacles and other bodies.
+  // sprite is an Arcade sprite enemy shots can address. No collider is added;
+  // overlap with other bodies is resolved by the ally controller instead (see
+  // `allyBodySeparation`).
   if (opts.kind === "wraith") sprite.setTint(0xc9b6ff);
   const body = sprite.body as Phaser.Physics.Arcade.Body | null;
   if (body) {

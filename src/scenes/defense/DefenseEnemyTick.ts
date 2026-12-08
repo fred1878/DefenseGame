@@ -43,6 +43,7 @@ import {
 } from "./DefenseEnemyBreach";
 import type { ImpactMaterial } from "../../combat/fx/ImpactDebrisFx";
 import { syncEliteAura } from "./EliteEnemyFx";
+import { pushBodyOutOfAnchors } from "../../entities/allyBodySeparation";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -130,6 +131,23 @@ export type DefenseEnemyTickResult = {
   playerInvulnMs: number;
   enemyProjectiles: EnemyProjectile[];
 };
+
+/**
+ * A standing risen zombie is a wall. An enemy that walks into one is pushed
+ * back out of it and the zombie never moves, so a line of bodies holds against
+ * the crowd. Wraiths fly and are not in `host.allies`, so only zombies block.
+ */
+function blockEnemyOnZombies(
+  enemy: EnemyInstance,
+  bodyRadiusPx: number,
+  zombies: readonly EnemyAggroAlly[] | undefined,
+): void {
+  if (!zombies?.length) return;
+  const body = { x: enemy.sprite.x, y: enemy.sprite.y, radius: bodyRadiusPx };
+  pushBodyOutOfAnchors(body, zombies);
+  if (body.x === enemy.sprite.x && body.y === enemy.sprite.y) return;
+  enemy.sprite.setPosition(body.x, body.y);
+}
 
 /** One enemy's peer rows: every other live enemy, positions refreshed. */
 function fillPeerRows(
@@ -361,6 +379,7 @@ export function tickDefenseEnemies(
       host.registry,
     );
     enforceEnemyDefenseBounds(e, bodyRadiusPx);
+    blockEnemyOnZombies(e, bodyRadiusPx, host.allies);
 
     const stunned = host.enemySpellStatus.isStunned(e.id);
     if (stunned) {
