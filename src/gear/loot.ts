@@ -4,17 +4,35 @@ import type { SaveGame } from "../core/save/saveTypes";
 import { addItem, bagItems } from "./inventory";
 import { rollItem, type ItemDraft, type RarityWeights } from "./itemGen";
 import { resolveItem, sellValue } from "./itemStats";
-import type { GearCatalog, RarityId } from "./gearTypes";
+import { RARITY_IDS, type GearCatalog, type RarityId } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
+
+/** One step of a table's roll-count ramp, keyed by the drop's level. */
+export type RollCountBand = {
+  fromLevel: number;
+  minRolls: number;
+  maxRolls: number;
+};
 
 export type LootTable = {
   minRolls: number;
   maxRolls: number;
   /**
+   * Optional roll-count bands: the highest band at or below the level sets how
+   * many items drop, so a deep night drops more than an early one. `minRolls` /
+   * `maxRolls` are the fallback for a table with no bands.
+   */
+  rollsByLevel?: RollCountBand[];
+  /**
    * Optional weight for each roll count from `minRolls` to `maxRolls`
    * (e.g. `[80, 20]` = one item 80%, two 20%); missing = all counts equal.
    */
   rollWeights?: number[];
+  /**
+   * Optional per-rarity weight multipliers for a drop's first item, so the
+   * first slot leans toward the better rarities. Rarities left out are ×1.
+   */
+  firstRollRarityMul?: Partial<Record<RarityId, number>>;
   minItemLevelOffset: number;
   maxItemLevelOffset: number;
   rarityByLevel: {
@@ -63,12 +81,51 @@ export function rarityWeightsAt(
   };
 }
 
+/**
+ * Roll-count bounds at `level`: the highest `rollsByLevel` band at or below
+ * it (the first band covers levels under it), else the flat min/maxRolls.
+ */
+export function rollCountRangeAt(
+  table: LootTable,
+  level: number,
+): { minRolls: number; maxRolls: number } {
+  const bands = table.rollsByLevel;
+  if (!bands || bands.length === 0) {
+    return { minRolls: table.minRolls, maxRolls: table.maxRolls };
+  }
+  let band = bands[0]!;
+  for (const b of bands) {
+    if (b.fromLevel <= level) band = b;
+  }
+  return { minRolls: band.minRolls, maxRolls: band.maxRolls };
+}
+
 /** How many items a table drops: weighted by `rollWeights`, else uniform. */
-export function rollCount(table: LootTable, rng: Rng): number {
+export function rollCount(table: LootTable, rng: Rng, level: number): number {
   const weights = table.rollWeights;
-  if (!weights) return randInt(rng, table.minRolls, table.maxRolls);
+  if (!weights) {
+    const { minRolls, maxRolls } = rollCountRangeAt(table, level);
+    return randInt(rng, minRolls, maxRolls);
+  }
   const counts = weights.map((_, i) => table.minRolls + i);
   return pickWeighted(rng, counts, (n) => weights[n - table.minRolls]!) ?? 0;
+}
+
+/**
+ * Rarity weights at `itemLevel` for a drop's first item: each weight scaled by
+ * `firstRollRarityMul`, so the first slot reaches the better rarities more
+ * often than the rest of the drop does.
+ */
+export function firstRollWeightsAt(
+  table: LootTable,
+  itemLevel: number,
+): RarityWeights {
+  const base = rarityWeightsAt(table, itemLevel);
+  const mul = table.firstRollRarityMul;
+  if (!mul) return base;
+  const out: RarityWeights = {};
+  for (const id of RARITY_IDS) out[id] = (base[id] ?? 0) * (mul[id] ?? 1);
+  return out;
 }
 
 /**
@@ -90,7 +147,7 @@ export function rollLoot(
 ): ItemDraft[] {
   const out: ItemDraft[] = [];
   const claimed = new Set(claimedUniques ?? []);
-  const rolls = rollCount(table, rng);
+  const rolls = rollCount(table, rng, level);
   for (let i = 0; i < rolls; i++) {
     const itemLevel = Math.max(
       1,
@@ -98,7 +155,10 @@ export function rollLoot(
     );
     const item = rollItem(catalog, rng, {
       itemLevel,
-      rarityWeights: rarityWeightsAt(table, itemLevel),
+      rarityWeights:
+        i === 0
+          ? firstRollWeightsAt(table, itemLevel)
+          : rarityWeightsAt(table, itemLevel),
       source: "loot",
       claimedUniques: claimed,
     });
