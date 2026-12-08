@@ -38,9 +38,17 @@ function requiredAmounts(
   if (m === "instant_targeted" && partial.blastRadiusWu !== undefined) {
     out.burstBlastDamageScale = 0.65;
   }
-  if (["projectile", "projectile_aoe", "tracking_projectile"].includes(m)) {
+  if (
+    ["projectile", "projectile_aoe", "tracking_projectile", "totem"].includes(m)
+  ) {
     out.projectileSpeedWu = 300;
     out.projectileMaxTravelWu = 340;
+  }
+  if (m === "totem") {
+    out.totemDurationMs = 6000;
+    out.totemFireIntervalMs = 650;
+    out.totemRangeWu = 240;
+    out.knockbackWu = 60;
   }
   if (partial.targetMode === "ground" || m === "instant_targeted") {
     out.groundTargetMaxRangeWu = 240;
@@ -264,6 +272,24 @@ describe("normalizeSpellCatalog", () => {
         ],
       }),
     ).toThrow(/unsupported spell mechanicType/);
+  });
+
+  it("requires a totem's range and fire rhythm", () => {
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [spellRow({ id: "totem", mechanicType: "totem" })],
+      }),
+    ).not.toThrow();
+    const noRange = spellRow({ id: "totem", mechanicType: "totem" });
+    delete noRange.totemRangeWu;
+    expect(() => normalizeSpellCatalog({ spells: [noRange] })).toThrow(
+      /totemRangeWu/,
+    );
+    const noInterval = spellRow({ id: "totem", mechanicType: "totem" });
+    delete noInterval.totemFireIntervalMs;
+    expect(() => normalizeSpellCatalog({ spells: [noInterval] })).toThrow(
+      /totemFireIntervalMs/,
+    );
   });
 
   it("validates shadowform bounds and catalog helpers", () => {

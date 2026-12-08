@@ -27,6 +27,7 @@ export type SpellMechanicType =
   | "channeled"
   | "channeled_area"
   | "ice_wall"
+  | "totem"
   | "buff"
   | "blink"
   | "instant_targeted"
@@ -71,6 +72,12 @@ export type SpellDefinition = {
   blinkEdgeInsetWu?: number;
   iceWallDistanceWu?: number;
   iceWallDurationMs?: number;
+  /** Summoned totem lifetime in ms; it despawns once this has passed. */
+  totemDurationMs?: number;
+  /** Delay in ms between a summoned totem's bolts. */
+  totemFireIntervalMs?: number;
+  /** WU radius a summoned totem looks for targets in. */
+  totemRangeWu?: number;
   /** Spacing (WU) between the three ice wall blocks. */
   iceWallBlockGapWu?: number;
   /** Display and collider size (WU) of each ice wall block. */

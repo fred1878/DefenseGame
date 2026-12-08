@@ -74,7 +74,7 @@ describe("power", () => {
       p.spells.reduce((a, s) => a + spellDpsFor(s, DEFAULT_POWER_MODEL), 0),
     );
     // One filler (fire bolt) closes the bar; the other fillers are dropped.
-    expect(p.spells.map((s) => s.id)).not.toContain("water_bolt");
+    expect(p.spells.map((s) => s.id)).not.toContain("water_totem");
     expect(p.spells.map((s) => s.id)).not.toContain("ice_bolt");
     // Moving: only instant spells (fire nova) fire.
     expect(
@@ -854,12 +854,13 @@ describe("power", () => {
     expect(still.get("fire_bolt")!).toBeGreaterThan(0.8);
     // Moving: cast-windup spells never fire.
     const moving = autoCastRates(
-      ["lightning_bolt", "fire_bolt", "water_bolt"],
+      ["lightning_bolt", "fire_bolt", "water_totem"],
       0,
       true,
     );
     expect(moving.get("lightning_bolt")).toBeUndefined();
-    expect(moving.get("water_bolt")).toBeCloseTo(1 / 0.15, 0);
+    // The instant totem is the only moving cast: one per 9 s cooldown.
+    expect(moving.get("water_totem")).toBeCloseTo(1 / 9, 1);
     // Cooldown reduction casts more often; an empty bar casts nothing.
     const fast = autoCastRates(["lightning_bolt", "fire_bolt"], 50, false);
     expect(fast.get("lightning_bolt")!).toBeGreaterThan(
