@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  allyWeaponHit,
   playerSpellHit,
   playerWeaponHit,
+  type Damageable,
   type DamageType,
 } from "../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
@@ -11,7 +13,9 @@ import {
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
   talentDamageDealtMult,
+  talentLifestealBonusPct,
   talentMeleeElementalRiderPct,
+  talentWeaponDamageMult,
 } from "../combat/rules/talentHooks";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
@@ -20,7 +24,9 @@ import {
   noteTalentMovement,
   resetTalentCombat,
   setTalentAbilities,
+  setTalentPlayer,
   setTalentSceneHooks,
+  talentLiveArmour,
   type TalentSceneHooks,
 } from "./talentCombat";
 
@@ -71,6 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setTalentPlayer(null);
   setTalentSceneHooks(null);
   setTalentAbilities(emptyAbilities());
 });
@@ -162,6 +169,54 @@ describe("Second Cut", () => {
     expect(talentDamageDealtMult("e", SPELL)).toBe(1);
     setTalentSceneHooks(sceneHooks());
     expect(talentDamageDealtMult("e", MELEE)).toBe(1);
+  });
+});
+
+describe("Bone Guard", () => {
+  it("pays 5 armour for each enemy inside 120 WU", () => {
+    install({ armourPerEnemyInRange: { armour: 5, rangeWu: 120 } });
+    let nearby = 0;
+    setTalentSceneHooks({ ...sceneHooks(), enemiesInRange: () => nearby });
+    expect(talentLiveArmour()).toBe(0);
+    nearby = 2;
+    expect(talentLiveArmour()).toBe(10);
+  });
+
+  it("banks weapon damage on ally kills with no stack limit", () => {
+    install({ allyKillWeaponDamage: { pctPerKill: 3 } });
+    expect(talentWeaponDamageMult()).toBe(1);
+    const allyKill = allyWeaponHit(10, "impact", "melee");
+    for (let i = 0; i < 5; i++) noteTalentEnemyKilled(1000 + i, allyKill);
+    expect(talentWeaponDamageMult()).toBeCloseTo(1.15);
+    // The player's own kills bank nothing.
+    noteTalentEnemyKilled(2000, MELEE);
+    expect(talentWeaponDamageMult()).toBeCloseTo(1.15);
+  });
+
+  it("heals every ally on a melee killing blow only", () => {
+    install({ meleeKillHealAlliesPct: 20 });
+    const healed: number[] = [];
+    setTalentSceneHooks({
+      ...sceneHooks(),
+      healAllies: (pct) => healed.push(pct),
+    });
+    noteTalentEnemyKilled(1000, SHOT);
+    expect(healed).toEqual([]);
+    noteTalentEnemyKilled(1100, MELEE);
+    expect(healed).toEqual([20]);
+  });
+});
+
+describe("Sentinel", () => {
+  it("pays armour and lifesteal as a share of max HP", () => {
+    install({ armourFromMaxHpPct: 10, lifestealFromMaxHpPct: 1 });
+    setTalentPlayer({
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+    } as unknown as Damageable);
+    expect(talentLiveArmour()).toBe(10);
+    expect(talentLifestealBonusPct()).toBe(1);
   });
 });
 

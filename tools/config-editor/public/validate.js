@@ -375,6 +375,17 @@ window.CONFIG_VALIDATE = (() => {
     meleeCooldownRefund: { ints: ["ms"] },
     meleeElementalRider: {},
     spellPhysicalRider: { nums: ["rangeWu"] },
+    armourPerEnemyInRange: { nums: ["armour", "rangeWu"] },
+    armourFromMaxHp: { nums: ["pct"] },
+    lifestealFromMaxHp: { nums: ["pct"] },
+    allyKillWeaponDamage: { nums: ["pctPerKill"] },
+    meleeKillHealAllies: { nums: ["healPct"] },
+    elementSpellBurn: { ints: ["burnMs"], nums: ["burnPct", "explodePct", "radiusWu"] },
+    controlDuration: { nums: ["pct"] },
+    spellCritChance: { nums: ["pct"] },
+    spellCritDamage: { nums: ["pct", "pctPerKill"] },
+    coinHeadsFreeSpell: { strings: ["spellId"] },
+    lowHpFreeCasts: { ints: ["casts", "intervalMs"], nums: ["hpPct"], strings: ["spellId"] },
     empoweredBomb: { ints: ["cooldownMs"], nums: ["multiplier"] },
     rewind: { ints: ["windowMs", "wardMs"] },
     refuseDeath: { ints: ["wardMs"], nums: ["hpFloor"] },
@@ -491,6 +502,10 @@ window.CONFIG_VALIDATE = (() => {
       if ((spec.optional || []).includes(key) && row[key] === undefined) continue;
       if (!(key in row)) add(`${path}.${key}`, "is required by boot");
       else if (!Number.isFinite(row[key]) || row[key] < 0) add(`${path}.${key}`, "must be a number, 0 or more");
+    }
+    for (const key of spec.strings || []) {
+      if (!(key in row)) add(`${path}.${key}`, "is required by boot");
+      else if (typeof row[key] !== "string" || !row[key].trim()) add(`${path}.${key}`, "must name one");
     }
     for (const key of spec.bools || []) {
       if (row[key] !== undefined && typeof row[key] !== "boolean") add(`${path}.${key}`, "must be true or false");

@@ -75,6 +75,7 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "radiusWu",
   "rangeWu",
   "pct",
+  "pctPerKill",
   "multiplier",
   "windowMs",
   "wardMs",
@@ -128,6 +129,12 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "shadowDamagePct",
   "boltPowerPct",
   "pctPerAlly",
+  "burnPct",
+  "burnMs",
+  "explodePct",
+  "spellId",
+  "casts",
+  "intervalMs",
 ] as const;
 export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
 export const TALENTS_PACT_BOOT_KEYS = [
@@ -289,6 +296,39 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind };
     case "spellPhysicalRider":
       return { kind, rangeWu: n("rangeWu") };
+    case "armourPerEnemyInRange":
+      return { kind, armour: n("armour"), rangeWu: n("rangeWu") };
+    case "armourFromMaxHp":
+    case "lifestealFromMaxHp":
+      return { kind, pct: n("pct") };
+    case "allyKillWeaponDamage":
+      return { kind, pctPerKill: n("pctPerKill") };
+    case "meleeKillHealAllies":
+      return { kind, healPct: n("healPct") };
+    case "elementSpellBurn":
+      return {
+        kind,
+        burnPct: n("burnPct"),
+        burnMs: whole("burnMs"),
+        explodePct: n("explodePct"),
+        radiusWu: n("radiusWu"),
+      };
+    case "controlDuration":
+      return { kind, pct: n("pct") };
+    case "spellCritChance":
+      return { kind, pct: n("pct") };
+    case "spellCritDamage":
+      return { kind, pct: n("pct"), pctPerKill: n("pctPerKill") };
+    case "coinHeadsFreeSpell":
+      return { kind, spellId: requireString(row.spellId, `${path}.spellId`) };
+    case "lowHpFreeCasts":
+      return {
+        kind,
+        hpPct: n("hpPct"),
+        spellId: requireString(row.spellId, `${path}.spellId`),
+        casts: whole("casts"),
+        intervalMs: whole("intervalMs"),
+      };
     case "empoweredBomb":
       return {
         kind,

@@ -197,6 +197,16 @@ function skinInkOr(skin: ShopSkin | undefined, color: string): string {
 }
 
 /**
+ * The card name's size: a shop's sheet names its item a step above the slips
+ * beside it, the shared DG panels keep the 24px title. The glowing
+ * (perfect-affix) name is a canvas Text drawn in place of the atlas label, so
+ * it takes its size from here too and never jumps bigger than the plain name.
+ */
+function nameSize(skin: ShopSkin | undefined): number {
+  return skin ? 17 : 24;
+}
+
+/**
  * The item sheet's face. Without a material it stays the shared dark DG card;
  * with one it is that shop's plate, so opening a slip reads as the slip made
  * bigger (oak at the stall, blued steel at the forge).
@@ -262,8 +272,7 @@ export function createDetailBox(
   // Bitmap labels from the shared atlas: the card no longer uploads a texture
   // per name/subline, and the empty card still paints them for nothing.
   const name = kit.label(NAME_X, top + 15, "", {
-    // The mockup's item sheet sets its name at 15px, not the old 24px title.
-    size: skin ? 15 : 24,
+    size: nameSize(skin),
     title: true,
     ...(skin ? { color: skin.titleInk } : {}),
   });
@@ -569,13 +578,19 @@ function resetCard(
  * The card name: the atlas label normally, replaced by a canvas Text the first
  * time an item needs the top-5% affix halo (only a canvas shadow can draw it).
  */
-function ensureName(card: DetailParts, glow: boolean): CardLabel {
+function ensureName(
+  card: DetailParts,
+  glow: boolean,
+  skin: ShopSkin | undefined,
+): CardLabel {
   if (!glow || !card.name.bitmap) return card.name;
   const { kit } = card;
   const x = card.name.obj.x;
   const y = card.name.obj.y;
   card.name.obj.setVisible(false);
-  card.name = textLabel(kit.text(x, y, "", { size: 24, title: true }));
+  card.name = textLabel(
+    kit.text(x, y, "", { size: nameSize(skin), title: true }),
+  );
   return card.name;
 }
 
@@ -590,7 +605,7 @@ function paintCard(
 ): boolean {
   const { kit, top, panel, subline } = card;
   // A glowing name stays a canvas Text; the atlas label otherwise.
-  const name = ensureName(card, !!d.glow);
+  const name = ensureName(card, !!d.glow, skin);
   const content = ensureContent(card, skin);
   const textX = d.tile ? NAME_X : TEXT_X;
   panel.paint(detailPlate(skin, d.borderColor));
