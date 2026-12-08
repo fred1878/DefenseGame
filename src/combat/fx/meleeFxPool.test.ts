@@ -51,13 +51,13 @@ describe("meleeFxPool", () => {
 
     const grunt = acquire("fx_melee_grunt");
     release(grunt);
-    const ward = acquire("fx_melee_ward");
-    expect(ward).not.toBe(grunt);
+    const reaver = acquire("fx_melee_reaver");
+    expect(reaver).not.toBe(grunt);
 
-    release(ward);
+    release(reaver);
     destroyMeleeFxPool(scene);
     expect(grunt.destroyed).toBe(true);
-    expect(ward.destroyed).toBe(true);
+    expect(reaver.destroyed).toBe(true);
 
     const fresh = acquire("fx_melee_grunt");
     expect(fresh).not.toBe(grunt);

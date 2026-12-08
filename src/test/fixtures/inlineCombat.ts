@@ -3,6 +3,7 @@ import type {
   EnemyAttackMovement,
   EnemyChargerCombat,
   EnemyCombatPartial,
+  EnemyMeleeCombat,
   EnemyHybridCombat,
   EnemyJavelineerCombat,
   EnemyLobberCombat,
@@ -45,6 +46,13 @@ export const testMeleeCombat: NonNullable<EnemyCombatPartial["melee"]> = {
   vfxOffsetWu: 26,
   attackMovement: stillAttackMovement,
 };
+
+/** Full `EnemyMeleeCombat` for tests (fixture is complete; partial type is for JSON blocks). */
+export function inlineEnemyMeleeCombat(
+  overrides: Partial<EnemyMeleeCombat> = {},
+): EnemyMeleeCombat {
+  return { ...testMeleeCombat, ...overrides } as EnemyMeleeCombat;
+}
 
 export const testChargerCombat: EnemyChargerCombat = {
   critChancePct: 0,

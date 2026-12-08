@@ -35,8 +35,8 @@ export type NightDamageTakenSource =
   (typeof NIGHT_DAMAGE_TAKEN_SOURCES)[number];
 
 /**
- * What enemy damage reached besides the hero: the report's "Where it landed"
- * rows. Hero damage is already in `taken` and is not repeated here.
+ * What enemy damage reached besides the hero. Hero damage is already in
+ * `taken` and is not repeated here.
  */
 export const NIGHT_LANDED_TARGETS = ["allies", "structures", "wall"] as const;
 

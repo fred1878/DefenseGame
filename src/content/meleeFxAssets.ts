@@ -39,8 +39,6 @@ export const MELEE_FX_ANIM_FACING: Record<
   bruiser: "eastAtZero",
   slow_siege: "eastAtZero",
   charger: "eastAtZero",
-  ward: "eastAtZero",
-  fast_sapper: "eastAtZero",
   reaver: "eastAtZero",
 };
 
@@ -97,22 +95,6 @@ export const MELEE_FX_ASSETS = [
     frameRate: 1000 / 60,
   },
   {
-    key: "fx_melee_ward",
-    file: "enemy-melee-ward-shield-bash.png",
-    frameWidth: 72,
-    frameHeight: 52,
-    frameCount: 13,
-    frameRate: 1000 / 60,
-  },
-  {
-    key: "fx_melee_fast_sapper",
-    file: "fast-sapper-smear-horizontal-1.png",
-    frameWidth: 48,
-    frameHeight: 48,
-    frameCount: 5,
-    frameRate: 12,
-  },
-  {
     key: "fx_melee_reaver",
     file: "enemy-melee-reaver-scythe-reap.png",
     frameWidth: 96,
@@ -128,8 +110,6 @@ export const MELEE_FX_ANIM = {
   bruiser: "melee_fx_bruiser",
   slow_siege: "melee_fx_slow_siege",
   charger: "melee_fx_charger",
-  ward: "melee_fx_ward",
-  fast_sapper: "melee_fx_fast_sapper",
   reaver: "melee_fx_reaver",
 } as const;
 
@@ -140,8 +120,6 @@ const ENEMY_MELEE_FX_CLIP: Partial<Record<string, keyof typeof MELEE_FX_ANIM>> =
     bruiser: "bruiser",
     slow_siege: "slow_siege",
     charger: "charger",
-    ward: "ward",
-    fast_sapper: "fast_sapper",
     reaver: "reaver",
   };
 

@@ -306,7 +306,7 @@ describe("NightLootSummaryPanel report link", () => {
     expect(damage).toContain("DAMAGE DEALT");
     expect(damage).toContain("SPELL DAMAGE BY SCHOOL");
     expect(damage).toContain("DAMAGE TAKEN");
-    expect(damage).toContain("WHERE IT LANDED");
+    expect(damage).not.toContain("WHERE IT LANDED");
     expect(damage).toContain("MITIGATION");
     expect(damage).toContain("ARMOUR");
     expect(damage).toContain("DODGED");

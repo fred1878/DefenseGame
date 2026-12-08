@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SPRITE_DISPLAY } from "./assets";
 import {
   ENEMY_SPRITE_SHEET_ASSETS,
+  enemySheetAnimCardinal,
   enemySpriteDisplaySize,
   enemySpriteSheetFor,
   enemySpriteTexture,
@@ -157,6 +158,17 @@ describe("playEnemyAnim", () => {
     playEnemyAnim(sprite, enemySpriteSheetFor("enemy_bruiser")!, "walk", "w");
 
     expect(played).toEqual(["enemy_bruiser_walk_w"]);
+  });
+
+  it("swaps east/west rows for packs whose sheet labels are reversed", () => {
+    const ward = enemySpriteSheetFor("enemy_ward")!;
+    expect(enemySheetAnimCardinal(ward, "e")).toBe("w");
+    expect(enemySheetAnimCardinal(ward, "w")).toBe("e");
+    expect(enemySheetAnimCardinal(ward, "s")).toBe("s");
+
+    const { sprite, played } = spritePlaying();
+    playEnemyAnim(sprite, ward, "attack", "e");
+    expect(played).toEqual(["enemy_ward_attack_w"]);
   });
 
   it("keeps walking when the pack has no attack art", () => {
