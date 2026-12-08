@@ -1792,6 +1792,7 @@
     const layers = art.layers || [];
     const plan = MAP_ART.plan({
       layers,
+      overlays: art.overlays || [],
       cols,
       rows,
       textureExists: (key) => Boolean(MAP_ART.groundFile(key)),
@@ -1828,7 +1829,7 @@
         if (item.kind === "tile") return tileHtml(item.tile);
         const o = item.overlay;
         const file = fileOf(o.textureKey);
-        return `<div class="map-art-tile map-art-overlay" data-role="overlay" data-layer="${o.layer}" title="${esc(o.textureKey)}" style="left:calc(var(--map-cell) * ${o.cx - o.widthTiles / 2});top:calc(var(--map-cell) * ${o.cy - o.heightTiles / 2});width:calc(var(--map-cell) * ${o.widthTiles});height:calc(var(--map-cell) * ${o.heightTiles});transform:rotate(${o.angle}deg)">${
+        return `<div class="map-art-tile map-art-overlay" data-role="overlay" data-layer="${o.layer}" title="${esc(o.textureKey)}" style="left:calc(var(--map-cell) * ${o.cx - o.widthTiles / 2});top:calc(var(--map-cell) * ${o.cy - o.heightTiles / 2});width:calc(var(--map-cell) * ${o.widthTiles});height:calc(var(--map-cell) * ${o.heightTiles});transform:rotate(${o.angle}deg) scale(${o.flipX ? -1 : 1},${o.flipY ? -1 : 1})">${
           file
             ? `<img src="${esc(file)}" alt="" loading="lazy" onerror="this.remove()">`
             : ""

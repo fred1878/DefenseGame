@@ -91,6 +91,7 @@ export function bootstrapDefenseWorld(
     field.cols,
     field.rows,
     mapArt?.layers ?? [],
+    mapArt?.overlays ?? [],
   );
   const decorLayer = buildGroundDecorLayer(scene, halfW, halfH, night);
 
