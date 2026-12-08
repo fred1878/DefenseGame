@@ -104,14 +104,39 @@ export const STRUCTURE_TEXTURE = {
   debris: "structure_debris_wood",
 } as const;
 
-/** Body texture for a structure type at a level (1..3). Every type has art. */
+/**
+ * Texture key of a connected palisade variant: the tier's own sprite plus a
+ * 4-bit link mask (`palisadeLinkMasks`), baked at runtime by
+ * `ensurePalisadeWallTexture`. Level 1 has no connection art (it is a fence row,
+ * not a wall) and an isolated tile (mask 0) keeps the plain sprite.
+ */
+export function palisadeConnectTexture(
+  level: number,
+  mask: number,
+): string | null {
+  if (!Number.isFinite(level) || level < 2) return null;
+  const links = Number.isFinite(mask) ? Math.trunc(mask) & 0b1111 : 0;
+  if (links === 0) return null;
+  const tier = Math.min(3, Math.floor(level));
+  return `structure_palisade_l${tier}_c${links}`;
+}
+
+/**
+ * Body texture for a structure type at a level (1..3). Every type has art.
+ * `connections` is the palisade link mask: a wall tile with neighbours is drawn
+ * from its connected variant instead of the bare segment.
+ */
 export function structureBodyTexture(
   typeId: StructureTypeId,
   level: number,
+  connections = 0,
 ): string {
   switch (typeId) {
     case "palisade":
-      return STRUCTURE_TEXTURE.palisade[Math.min(2, Math.max(0, level - 1))]!;
+      return (
+        palisadeConnectTexture(level, connections) ??
+        STRUCTURE_TEXTURE.palisade[Math.min(2, Math.max(0, level - 1))]!
+      );
     case "spike_trap":
       return STRUCTURE_FX.spikeSheet;
     case "tar_pit":
@@ -148,9 +173,11 @@ export function structureArtKey(s: {
   hp: number;
   hpMax: number;
   ruined: boolean;
+  /** Palisade link mask (`palisadeLinkMasks`). */
+  connections?: number | undefined;
 }): string {
   if (s.ruined) return STRUCTURE_TEXTURE.ruin;
-  const body = structureBodyTexture(s.typeId, s.level);
+  const body = structureBodyTexture(s.typeId, s.level, s.connections ?? 0);
   if (s.typeId === "palisade" && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
     return STRUCTURE_TEXTURE.damaged;
   }

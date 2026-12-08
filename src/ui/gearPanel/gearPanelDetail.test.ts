@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
+import { DG_THEME } from "../theme/dgTheme";
 import { SHOP_SKINS } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
 import { createDetailBox } from "./gearPanelDetail";
@@ -104,6 +105,69 @@ describe("createDetailBox effect rows", () => {
       texts.some((t) => t.last("setText")?.[0] === want);
     expect(shown("Unique · 4 dmg back")).toBe(true);
     expect(shown("GAINED")).toBe(true);
+  });
+});
+
+/** A card with one compare row, as an item's sheet shows it. */
+function compareView(row: {
+  label: string;
+  from: string;
+  to: string;
+  delta: string;
+  better: boolean;
+}) {
+  const d = emptyDetail();
+  d.name = "Gold Ring";
+  d.compareTitle = "COMPARED WITH EQUIPPED";
+  d.rows = [row];
+  return d;
+}
+
+describe("createDetailBox compare inks", () => {
+  it("paints a stat label in its row's ink, and repaints it on a flip", () => {
+    const { scene, detail } = makeDetail();
+    detail.show(
+      compareView({
+        label: "Fire damage",
+        from: "4",
+        to: "2",
+        delta: "▼2",
+        better: false,
+      }),
+      "",
+    );
+    const texts = scene.made("text");
+    const label = texts.find((t) => t.last("setText")?.[0] === "Fire damage");
+    expect(label?.last("setColor")).toEqual([DG_THEME.stateNegative]);
+    // The next item reuses that slot, so its label must take the better ink.
+    detail.show(
+      compareView({
+        label: "Physical damage",
+        from: "21.98",
+        to: "29.98",
+        delta: "▲8",
+        better: true,
+      }),
+      "",
+    );
+    expect(label?.last("setText")).toEqual(["Physical damage"]);
+    expect(label?.last("setColor")).toEqual([DG_THEME.statePositive]);
+  });
+});
+
+describe("createDetailBox empty compare", () => {
+  it("says so when the two items share every stat", () => {
+    const { scene, detail } = makeDetail();
+    const d = emptyDetail();
+    d.name = "Gold Ring";
+    d.compareTitle = "COMPARED WITH EQUIPPED";
+    d.against = "Empty slot";
+    d.rows = [];
+    detail.show(d, "");
+    const shown = scene
+      .made("text")
+      .some((t) => t.last("setText")?.[0] === "No stat change");
+    expect(shown).toBe(true);
   });
 });
 
