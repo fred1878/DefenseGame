@@ -1289,6 +1289,11 @@
   /* ---------------------------------------------------------------- page: loot */
   function lootMatrix(table, label, base) {
     const rows = table.rarityByLevel || [];
+    const bands = table.rollsByLevel || [];
+    // `rollsByLevel` overrides the flat min/max once it is present, so show the ramp.
+    const rolls = bands.length
+      ? `${bands.map((b, i) => `${b.minRolls}–${b.maxRolls}${i ? "" : " items"} at level ${b.fromLevel}`).join(" · ")}`
+      : `${table.minRolls}–${table.maxRolls} items`;
     return card(label, `<div class="table-wrap flush-wrap">
       <table class="matrix">
         <thead><tr><th>ilvl from</th>${RARITY_ORDER.map((r) => `<th class="num" style="color:${rarityColor(r)}">${r}</th>`).join("")}<th>mix</th></tr></thead>
@@ -1301,7 +1306,7 @@
           </tr>`;
         }).join("")}
           <tr class="total"><td class="from">rolls</td>
-            <td colspan="${RARITY_ORDER.length}">${table.minRolls}–${table.maxRolls} items · ilvl ${fmt(table.minItemLevelOffset)}…${fmt(table.maxItemLevelOffset)}</td>
+            <td colspan="${RARITY_ORDER.length}">${rolls} · ilvl ${fmt(table.minItemLevelOffset)}…${fmt(table.maxItemLevelOffset)}</td>
             <td><span class="k">${rows.length} bands</span></td></tr>
         </tbody>
       </table>
@@ -1318,7 +1323,7 @@
         ${field({ key: "lostNightGoldPct", value: l.lostNightGoldPct, label: "Gold lost on a lost night" })}
       </div>
       <div class="stack">${lootMatrix(l.tables.nightWon, "Night won", "nightWon")}${lootMatrix(l.tables.nightLost, "Night lost", "nightLost")}</div>
-      <p class="note">Rows are keyed by <b>item level</b>, not night. A rarity missing from a band has weight 0. Night lost rolls nothing today (<code class="k">maxRolls: 0</code>); its bands stay in the file for design work.</p>`;
+      <p class="note">Rows are keyed by <b>item level</b>, not night. A rarity missing from a band has weight 0. Night lost rolls nothing today (<code class="k">maxRolls: 0</code>); its bands stay in the file for design work. A table with <code class="k">rollsByLevel</code> takes its item count from those bands — each steps in at a drop level, the night number today — and only falls back to <code class="k">minRolls</code>/<code class="k">maxRolls</code> when it has none.</p>`;
   }
 
   /* ---------------------------------------------------------------- page: shops */

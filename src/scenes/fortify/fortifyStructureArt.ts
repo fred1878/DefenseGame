@@ -10,6 +10,10 @@ import {
   createStructureArt,
   type StructureArt,
 } from "../../world/structureArt";
+import {
+  palisadeLinkMasks,
+  wallTileKey,
+} from "../../structures/wallConnections";
 
 /** What the art sync reads from the editor and the scene. */
 export type StructureArtSync = {
@@ -29,6 +33,11 @@ export function syncStructureArt(
   art: Map<string, StructureArt>,
   p: StructureArtSync,
 ): void {
+  // Walls join their standing neighbours, so a moved, sold or newly placed
+  // palisade re-derives the masks of the walls around it on the next sync.
+  const masks = palisadeLinkMasks(
+    p.structures.filter((s) => s.ruined !== true),
+  );
   const live = new Set<string>();
   for (const s of p.structures) {
     live.add(s.uid);
@@ -39,9 +48,16 @@ export function syncStructureArt(
       s.tileY,
       p.registry,
     );
+    const connections = masks.get(wallTileKey(s.tileX, s.tileY)) ?? 0;
     let sprite = art.get(s.uid);
     if (!sprite) {
-      sprite = createStructureArt(scene, rect, s.typeId, s.level).setDepth(10);
+      sprite = createStructureArt(
+        scene,
+        rect,
+        s.typeId,
+        s.level,
+        connections,
+      ).setDepth(10);
       layer.add(sprite);
       art.set(s.uid, sprite);
     }
@@ -53,6 +69,7 @@ export function syncStructureArt(
       hp: s.hp,
       hpMax: levelStats(p.cfg.types[s.typeId], s.level).hp,
       ruined: s.ruined === true,
+      connections,
     });
   }
   for (const [uid, sprite] of art) {

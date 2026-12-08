@@ -661,13 +661,15 @@ Each table:
 
 | Field | Meaning |
 |-------|---------|
-| `minRolls` | Fewest items rolled per drop (integer, can be 0). |
-| `maxRolls` | Most items rolled per drop (integer, ≥ minRolls). |
-| `rollWeights` | Optional array with one weight per item count from minRolls to maxRolls (e.g. `[80, 20]` with 1–2 rolls = one item 80%, two 20%); missing = every count equally likely. |
+| `minRolls` | Fewest items rolled per drop (integer, can be 0). Fallback when the table has no `rollsByLevel` bands. |
+| `maxRolls` | Most items rolled per drop (integer, ≥ minRolls). Fallback when the table has no `rollsByLevel` bands. |
+| `rollsByLevel` | Optional array of `{ fromLevel, minRolls, maxRolls }` bands; the highest band at or below the level sets how many items drop (e.g. 2–3 at night 1 rising to 3–5 by night 20). Cannot be combined with `rollWeights`. |
+| `rollWeights` | Optional array with one weight per item count from minRolls to maxRolls (e.g. `[80, 20]` with 1–2 rolls = one item 80%, two 20%); missing = every count equally likely. Only for a table with no `rollsByLevel`. |
+| `firstRollRarityMul` | Optional object of rarity id → weight multiplier applied to a drop's first item only (e.g. `common: 0.5, magic: 1.5` halves the common weight and multiplies magic by 1.5), so the first slot reaches the better rarities more often. Rarities left out are ×1; unknown ids and negatives are rejected. |
 | `minItemLevelOffset` | Lowest offset added to the level (night) for each item's item level. |
 | `maxItemLevelOffset` | Highest offset added to the level for each item's item level. |
 | `rarityByLevel` | Array of `{ fromLevel, weights }` bands; the highest band at or below the item level applies. |
-| `fromLevel` | Item level at which a band starts. |
+| `fromLevel` | Level at which a band starts: item level for a `rarityByLevel` band, drop level for a `rollsByLevel` band. |
 | `weights` | Object of rarity id → relative weight; rarities left out never roll (rarity `minItemLevel` still applies). |
 
 ---

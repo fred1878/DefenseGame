@@ -14,9 +14,9 @@
   "structureWinWearPct": 0,
   "yardUnlockNight": 3,
   "maxStructuresByYardLevel": [
-    8,
-    14,
-    20
+    24,
+    42,
+    60
   ],
   "tierByYardLevel": [
     1,
@@ -25,7 +25,7 @@
   ],
   "maxSavedLayouts": 8,
   "layoutNameMaxLen": 24,
-  "sandboxMaxStructures": 20,
+  "sandboxMaxStructures": 60,
   "turretBoltSpeedWu": 420,
   "breach": {
     "defaultDetourCells": 30,

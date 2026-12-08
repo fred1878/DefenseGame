@@ -6,7 +6,7 @@ export const ITEM_SYSTEM_HTML = `<h2>How rarity and item level work</h2>
 <ul>
 <li><b>Item level (ilvl)</b> is set where the item is made.
 <ul>
-<li>Night drops: won night = night − 1..0, lost night = night − 1..0 (min 1). Won nights roll 1 item (80%) or 2 (20%); lost nights drop nothing (<code>nightLost.maxRolls</code> 0, <code>loot.json</code>).</li>
+<li>Night drops: won night = night − 1..0, lost night = night − 1..0 (min 1). Won nights roll 2–3 items at night 1 rising to 3–5 from night 20 (<code>rollsByLevel</code>); lost nights drop nothing (<code>nightLost.maxRolls</code> 0, <code>loot.json</code>). A drop's first item also multiplies each rarity weight by <code>firstRollRarityMul</code> (common ×0.5, magic ×1.5, rare ×2.5, epic and legendary ×3).</li>
 <li>Trader: 6 items at night + 0..2, sold at 125% (<code>shops.json</code>); upgrades raise this to 9 items at night + 0..3, 105%, better rarities and a paid reroll (20/18/15g). Each night the trader also posts 3–4 buy requests (a base, a slot at a minimum rarity, or a unique you don't already own and can still roll) that pay 150% of a matching bag item's value.</li>
 <li>Blacksmith: fixed list unlocked by night; each is a <i>common</i> with no affixes at the base's own <code>minItemLevel</code>, sold at 100%. Upgrades add 1–3 rolled <i>masterwork</i> items (magic+ at night + 0..2), a 10–20% discount and earlier unlocks.</li>
 </ul></li>
