@@ -51,6 +51,30 @@ function orbsInTheWay(
   );
 }
 
+/**
+ * Where two links would be drawn as one line: collinear runs that meet or come
+ * within a stroke's width of each other.
+ */
+function welded(a: Point[], b: Point[]): boolean {
+  const segs = (pts: Point[]) =>
+    pts.slice(1).map((p, i) => [pts[i]!, p] as const);
+  const span = (lo1: number, hi1: number, lo2: number, hi2: number) =>
+    Math.min(Math.max(lo1, hi1), Math.max(lo2, hi2)) -
+      Math.max(Math.min(lo1, hi1), Math.min(lo2, hi2)) >
+    -5;
+  for (const [a1, a2] of segs(a)) {
+    for (const [b1, b2] of segs(b)) {
+      if (a1.x === a2.x && b1.x === b2.x && Math.abs(a1.x - b1.x) < 5) {
+        if (span(a1.y, a2.y, b1.y, b2.y)) return true;
+      }
+      if (a1.y === a2.y && b1.y === b2.y && Math.abs(a1.y - b1.y) < 5) {
+        if (span(a1.x, a2.x, b1.x, b2.x)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 describe("talent board layout", () => {
   it("fits five stations of the shipped trees inside 540×1200", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
@@ -233,6 +257,46 @@ describe("talent board layout", () => {
         expect(entry.y).toBeLessThan(child.y - TALENT_LAYOUT.orbR);
         expect(c.points.at(-1)!.x).toBe(child.x);
       }
+    }
+  });
+
+  it("never draws two chains on one line", () => {
+    const cat = getTalentCatalog();
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    // Two runs on one line read as a single chain between the wrong orbs: on
+    // Survivor, three links stepped across in one row and two drops shared a
+    // gutter, so the board showed links that do not exist.
+    for (const tree of cat.trees) {
+      const ids = new Set(tree.nodes.map((n) => n.id));
+      const links = lay.connectors.filter((c) => ids.has(c.childId));
+      for (let i = 0; i < links.length; i++) {
+        for (let j = i + 1; j < links.length; j++) {
+          const a = links[i]!;
+          const b = links[j]!;
+          // One parent's chains may share its trunk: that is a fork, and the
+          // trunk belongs to the parent.
+          if (a.parentId === b.parentId) continue;
+          expect(welded(a.points, b.points)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("takes the lane on the child's side of a blocked drop", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    const lanes = lay.connectors.filter((c) => c.points.length === 6);
+    expect(lanes.length).toBeGreaterThan(0);
+    for (const c of lanes) {
+      const parent = byId.get(c.parentId)!;
+      const child = byId.get(c.childId)!;
+      // A drop in the child's own column may lane either way.
+      if (parent.x === child.x) continue;
+      // Crossing back over the blocked column is what draws a line on another
+      // chain, so a lane goes to the child's side.
+      expect(Math.sign(c.points[2]!.x - c.points[0]!.x)).toBe(
+        Math.sign(child.x - parent.x),
+      );
     }
   });
 
