@@ -1,0 +1,1659 @@
+{
+  "config": {
+    "pointsPerNightWon": 2,
+    "pointsPerNightLost": 0,
+    "startingPoints": 2,
+    "rowGates": [0, 5, 10, 15, 20],
+    "capstoneAttunement": 2,
+    "pactGates": [4, 8, 12],
+    "freeResetAfterLoss": true
+  },
+  "trees": [
+    {
+      "id": "blade",
+      "name": "Blade",
+      "icon": "crossed-swords",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "id": "sharpened_edge",
+          "name": "Sharpened Edge",
+          "icon": "sword-slice",
+          "station": 1,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "footwork",
+          "name": "Footwork",
+          "icon": "footprint",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "thick_skin",
+          "name": "Thick Skin",
+          "icon": "armoured-shell",
+          "station": 1,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "heavy_swing",
+          "name": "Heavy Swing",
+          "icon": "warhammer",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "bloodletting",
+          "name": "Bloodletting",
+          "icon": "bleeding-wound",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "blood_fury",
+          "name": "Blood Fury",
+          "icon": "bloody-sword",
+          "station": 2,
+          "maxRank": 3,
+          "requires": [
+            {
+              "node": "bloodletting",
+              "minRank": 1
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "flurry",
+          "name": "Flurry",
+          "icon": "sword-spin",
+          "station": 2,
+          "maxRank": 2,
+          "requires": [
+            {
+              "node": "footwork",
+              "minRank": 2
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "wide_arc",
+          "name": "Wide Arc",
+          "icon": "dervish-swords",
+          "station": 3,
+          "group": "blade_3",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "riposte",
+          "name": "Riposte",
+          "icon": "sword-clash",
+          "station": 3,
+          "group": "blade_3",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "weapon_mastery",
+          "name": "Weapon Mastery",
+          "icon": "crossed-swords",
+          "station": 3,
+          "maxRank": 5,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "iron_hide",
+          "name": "Iron Hide",
+          "icon": "barbute",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "crushing_blow",
+          "name": "Crushing Blow",
+          "icon": "hammer-drop",
+          "station": 4,
+          "maxRank": 1,
+          "requires": [
+            {
+              "node": "heavy_swing",
+              "minRank": 2
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "sweeping_strikes",
+          "name": "Sweeping Strikes",
+          "icon": "spinning-blades",
+          "station": 4,
+          "maxRank": 3,
+          "requires": [
+            {
+              "node": "wide_arc",
+              "minRank": 1
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "counterguard",
+          "name": "Counterguard",
+          "icon": "shield-reflect",
+          "station": 4,
+          "maxRank": 1,
+          "requires": [
+            {
+              "node": "riposte",
+              "minRank": 1
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "bloodthirsty",
+          "name": "Bloodthirsty",
+          "icon": "blood",
+          "station": 4,
+          "maxRank": 1,
+          "requires": [
+            {
+              "node": "bloodletting",
+              "minRank": 2
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "executioner",
+          "name": "Executioner",
+          "icon": "battle-axe",
+          "station": 5,
+          "group": "blade_5",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "undying",
+          "name": "Undying",
+          "icon": "life-support",
+          "station": 5,
+          "group": "blade_5",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "ironclad",
+          "name": "Ironclad",
+          "icon": "visored-helm",
+          "station": 5,
+          "attunement": 0,
+          "maxRank": 3,
+          "requires": [
+            {
+              "node": "iron_hide",
+              "minRank": 2
+            }
+          ],
+          "description": ".",
+          "perRank": {}
+        }
+      ]
+    },
+    {
+      "id": "destruction",
+      "name": "Destruction",
+      "icon": "fireball",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "id": "kindling",
+          "name": "Kindling",
+          "icon": "small-fire",
+          "station": 1,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "sure_grip",
+          "name": "Sure Grip",
+          "icon": "hand-grip",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "volatile_mix",
+          "name": "Volatile Mix",
+          "icon": "explosive-materials",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "static_charge",
+          "name": "Static Charge",
+          "icon": "static",
+          "station": 2,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "overcharge",
+          "name": "Overcharge",
+          "icon": "battery-pack",
+          "station": 2,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "brittle",
+          "name": "Brittle",
+          "icon": "skull-crack",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "short_fuse",
+          "name": "Short Fuse",
+          "icon": "unlit-bomb",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "ignite",
+          "name": "Ignite",
+          "icon": "flame",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "group": "destruction_3",
+          "perRank": {}
+        },
+        {
+          "id": "combustion",
+          "name": "Combustion",
+          "icon": "fireball",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "group": "destruction_3",
+          "perRank": {}
+        },
+        {
+          "id": "fuse_cutter",
+          "name": "Fuse Cutter",
+          "icon": "scissors",
+          "station": 3,
+          "maxRank": 2,
+          "description": ".",
+          "requires": [
+            {
+              "node": "short_fuse",
+              "minRank": 1
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "powder_keg",
+          "name": "Powder Keg",
+          "icon": "dynamite",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "requires": [
+            {
+              "node": "combustion",
+              "minRank": 1
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "chain_reaction",
+          "name": "Chain Reaction",
+          "icon": "chain-lightning",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "requires": [
+            {
+              "node": "overcharge",
+              "minRank": 2
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "shatterpoint",
+          "name": "Shatterpoint",
+          "icon": "shatter",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "requires": [
+            {
+              "node": "brittle",
+              "minRank": 2
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "hair_trigger",
+          "name": "Hair Trigger",
+          "icon": "tripwire",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "requires": [
+            {
+              "node": "sure_grip",
+              "minRank": 2
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "deep_shatter",
+          "name": "Deep Shatter",
+          "icon": "implosion",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "requires": [
+            {
+              "node": "shatterpoint",
+              "minRank": 1
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "detonate",
+          "name": "Detonate",
+          "icon": "mushroom-cloud",
+          "station": 5,
+          "maxRank": 1,
+          "description": ".",
+          "group": "destruction_5",
+          "requires": [
+            {
+              "node": "powder_keg",
+              "minRank": 1
+            }
+          ],
+          "perRank": {}
+        },
+        {
+          "id": "cascade",
+          "name": "Cascade",
+          "icon": "explosion-rays",
+          "station": 5,
+          "maxRank": 1,
+          "description": ".",
+          "group": "destruction_5",
+          "perRank": {}
+        },
+        {
+          "id": "master_artificer",
+          "name": "Master Artificer",
+          "icon": "gear-hammer",
+          "station": 5,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        }
+      ]
+    },
+    {
+      "id": "bonechoir",
+      "name": "Bone Choir",
+      "icon": "triple-skulls",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "id": "grave_touch",
+          "name": "Grave Touch",
+          "icon": "skeletal-hand",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "ossuary",
+          "name": "Ossuary",
+          "icon": "crossed-bones",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "choir_initiate",
+          "name": "Choir Initiate",
+          "icon": "skull-mask",
+          "station": 1,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "grave_gift",
+          "name": "Grave Gift",
+          "icon": "gift-of-knowledge",
+          "station": 1,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "cold_hands",
+          "name": "Cold Hands",
+          "icon": "snowflake-2",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "marrow_gift",
+          "name": "Marrow Gift",
+          "icon": "bone-knife",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "bone_armour",
+          "name": "Bone Armour",
+          "icon": "skull-shield",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "spirit_caller",
+          "name": "Spirit Caller",
+          "icon": "spark-spirit",
+          "station": 2,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "dirge",
+          "name": "Dirge",
+          "icon": "candle-flame",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "bonechoir_3"
+        },
+        {
+          "id": "requiem",
+          "name": "Requiem",
+          "icon": "candles",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "bonechoir_3"
+        },
+        {
+          "id": "chorus_master",
+          "name": "Chorus Master",
+          "icon": "crowned-skull",
+          "station": 3,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "raise-skeleton",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "ossuary",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "necrotic_bloom",
+          "name": "Necrotic Bloom",
+          "icon": "lotus-flower",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "cold_hands",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "bone_wall",
+          "name": "Bone Wall",
+          "icon": "ribcage",
+          "station": 4,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "deathless_vow",
+          "name": "Deathless Vow",
+          "icon": "chained-heart",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "spirit_caller",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "rite_of_bones",
+          "name": "Rite of Bones",
+          "icon": "magic-swirl",
+          "station": 4,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "grave_pact",
+          "name": "Grave Pact",
+          "icon": "evil-hand",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "the_choir",
+          "name": "The Choir",
+          "icon": "triple-skulls",
+          "station": 5,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "bonechoir_5"
+        },
+        {
+          "id": "deathless",
+          "name": "Deathless",
+          "icon": "crown-of-thorns",
+          "station": 5,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "bonechoir_5"
+        },
+        {
+          "id": "kindred_bones",
+          "name": "Kindred Bones",
+          "icon": "joint",
+          "station": 5,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "attunement": 0
+        }
+      ]
+    },
+    {
+      "id": "kairos",
+      "name": "Kairos",
+      "icon": "hourglass",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "id": "slowglass",
+          "name": "Slowglass",
+          "icon": "hourglass",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "long_second",
+          "name": "Long Second",
+          "icon": "stopwatch",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "sand",
+          "name": "Sands of Time",
+          "icon": "sands-of-time",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "sandglass",
+          "name": "Sandglass",
+          "icon": "empty-hourglass",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "slowglass",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "time_well",
+          "name": "Time Well",
+          "icon": "pocket-watch",
+          "station": 2,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "de_sync",
+          "name": "De-sync",
+          "icon": "time-synchronization",
+          "station": 2,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "borrowed_hour",
+          "name": "Borrowed Hour",
+          "icon": "alarm-clock",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "still_hour",
+          "name": "Still Hour",
+          "icon": "backward-time",
+          "station": 2,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "sand",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "stutter",
+          "name": "Stutter",
+          "icon": "time-trap",
+          "station": 3,
+          "group": "kairos_3",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "drift",
+          "name": "Drift",
+          "icon": "pendulum-swing",
+          "station": 3,
+          "group": "kairos_3",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "echo_step",
+          "name": "Echo Step",
+          "icon": "boot-prints",
+          "station": 3,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "winds_of_change",
+          "name": "Winds of Change",
+          "icon": "windy-stripes",
+          "station": 3,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "second_chance",
+          "name": "Second Chance",
+          "icon": "extra-time",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "still_hour",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "still_field",
+          "name": "Still Field",
+          "icon": "temporary-shield",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "time_well",
+              "minRank": 3
+            }
+          ]
+        },
+        {
+          "id": "kairos_due",
+          "name": "Kairos' Due",
+          "icon": "time-bomb",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "long_second",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "stolen_frame",
+          "name": "Stolen Frame",
+          "icon": "player-time",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "de_sync",
+              "minRank": 3
+            }
+          ]
+        },
+        {
+          "id": "rewind",
+          "name": "Rewind",
+          "icon": "anticlockwise-rotation",
+          "station": 5,
+          "group": "kairos_5",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "second_chance",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "stopped_clock",
+          "name": "Stopped Clock",
+          "icon": "clockwork",
+          "station": 5,
+          "group": "kairos_5",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "due_time",
+          "name": "Due Time",
+          "icon": "duration",
+          "station": 5,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        }
+      ]
+    },
+    {
+      "id": "wager",
+      "name": "Wager",
+      "icon": "dice-six-faces-six",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "id": "loaded_dice",
+          "name": "Loaded Dice",
+          "icon": "dice-six-faces-six",
+          "station": 1,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "copper_coin",
+          "name": "Copper Coin",
+          "icon": "coinflip",
+          "station": 1,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "beginners_luck",
+          "name": "Beginner's Luck",
+          "icon": "clover",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "sharp_edge",
+          "name": "Sharp Edge",
+          "icon": "bowie-knife",
+          "station": 4,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "double_or_nothing",
+          "name": "Double or Nothing",
+          "icon": "dice-target",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "house_odds",
+          "name": "House Odds",
+          "icon": "dice-six-faces-five",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "loaded_dice",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "lucky_coin",
+          "name": "Lucky Coin",
+          "icon": "charm",
+          "station": 2,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "copper_coin",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "snake_eyes",
+          "name": "Snake Eyes",
+          "icon": "inverted-dice-1",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "wager_3"
+        },
+        {
+          "id": "jackpot",
+          "name": "Jackpot",
+          "icon": "firework-rocket",
+          "station": 3,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "wager_3"
+        },
+        {
+          "id": "lucky_seven",
+          "name": "Lucky 7",
+          "icon": "dice-fire",
+          "station": 3,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "card_sharp",
+          "name": "Card Sharp",
+          "icon": "card-play",
+          "station": 3,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "roulette",
+          "name": "Roulette",
+          "icon": "bullseye",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "all_in",
+          "name": "All In",
+          "icon": "all-for-one",
+          "station": 4,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "double_or_nothing",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "wildcard",
+          "name": "Wildcard",
+          "icon": "card-pickup",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "oddsmaker",
+          "name": "Oddsmaker",
+          "icon": "life-in-the-balance",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "house_odds",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "loaded_deck",
+          "name": "Loaded Deck",
+          "icon": "card-draw",
+          "station": 4,
+          "maxRank": 5,
+          "description": ".",
+          "perRank": {},
+          "requires": []
+        },
+        {
+          "id": "house_always_wins",
+          "name": "The House Always Wins",
+          "icon": "crowned-heart",
+          "station": 5,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "wager_5"
+        },
+        {
+          "id": "fates_favour",
+          "name": "Fate's Favour",
+          "icon": "heart-necklace",
+          "station": 5,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "group": "wager_5"
+        },
+        {
+          "id": "the_twenty_first",
+          "name": "The Twenty-First",
+          "icon": "spade-skull",
+          "station": 5,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "requires": [],
+          "attunement": 0
+        }
+      ]
+    },
+    {
+      "id": "survivor",
+      "name": "Survivor",
+      "icon": "spartan",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "station": 1,
+          "id": "thick_hide",
+          "name": "Adaptive Armor",
+          "icon": "armadillo",
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 1,
+          "id": "second_wind",
+          "name": "Second Wind",
+          "icon": "heart-wings",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "thick_hide",
+              "minRank": 3
+            }
+          ]
+        },
+        {
+          "station": 1,
+          "id": "endure",
+          "name": "Endure",
+          "icon": "heart-plus",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 2,
+          "id": "tough",
+          "name": "Tough",
+          "icon": "bracers",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 2,
+          "id": "iron_stomach",
+          "name": "Iron Stomach",
+          "icon": "meat",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 2,
+          "id": "steady",
+          "name": "Steady",
+          "icon": "steeltoe-boots",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 2,
+          "id": "grit",
+          "name": "Grit",
+          "icon": "sharped-teeth-skull",
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 2,
+          "id": "third_wind",
+          "name": "Third Wind",
+          "icon": "heart-necklace",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "second_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 3,
+          "id": "last_stand",
+          "name": "Last Stand",
+          "icon": "spartan",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "group": "survivor_3"
+        },
+        {
+          "station": 3,
+          "id": "unbowed",
+          "name": "Unbowed",
+          "icon": "templar-shield",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "group": "survivor_3"
+        },
+        {
+          "station": 3,
+          "id": "bulwark_stance",
+          "name": "Bulwark Stance",
+          "icon": "riot-shield",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 3,
+          "id": "stubborn",
+          "name": "Stubborn",
+          "icon": "rock",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "station": 3,
+          "id": "fourth_wind",
+          "name": "Fourth Wind",
+          "icon": "chained-heart",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "third_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 4,
+          "id": "regrowth",
+          "name": "Regenerate",
+          "icon": "tree-growth",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "endure",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "station": 4,
+          "id": "shieldwall",
+          "name": "Shieldwall",
+          "icon": "crenulated-shield",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "bulwark_stance",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 4,
+          "id": "survivors_instinct",
+          "name": "Survivor's Instinct",
+          "icon": "all-seeing-eye",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "steady",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "station": 4,
+          "id": "iron_grit",
+          "name": "Iron Grit",
+          "icon": "mailed-fist",
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "iron_stomach",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "station": 4,
+          "id": "fifth_wind",
+          "name": "Fifth Wind",
+          "icon": "crowned-heart",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "fourth_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 5,
+          "id": "cheat_death",
+          "name": "Thunderous Rebuke",
+          "icon": "chain-lightning",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "group": "survivor_5"
+        },
+        {
+          "station": 5,
+          "id": "undying_will",
+          "name": "Undying Will",
+          "icon": "heart-stake",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "unbowed",
+              "minRank": 1
+            }
+          ],
+          "group": "survivor_5"
+        },
+        {
+          "station": 5,
+          "id": "hold_the_line",
+          "name": "Hold the Line",
+          "icon": "spears",
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {},
+          "attunement": 0
+        },
+        {
+          "station": 5,
+          "id": "sixth_wind",
+          "name": "Sixth Wind",
+          "icon": "life-in-the-balance",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "fifth_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 5,
+          "id": "nine_lives",
+          "name": "Nine Lives",
+          "icon": "life-support",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "sixth_wind",
+              "minRank": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "defender",
+      "name": "Defender",
+      "icon": "high-shot",
+      "attunement": [{}, {}, {}],
+      "nodes": [
+        {
+          "id": "steady_aim",
+          "name": "Steady Aim",
+          "icon": "crosshair",
+          "station": 1,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "keen_eye",
+          "name": "Keen Eye",
+          "icon": "beast-eye",
+          "station": 1,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "quick_nock",
+          "name": "Quick Nock",
+          "icon": "arrowhead",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "long_draw",
+          "name": "Long Draw",
+          "icon": "high-shot",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "frost_tips",
+          "name": "Frost Tips",
+          "icon": "frozen-arrow",
+          "station": 3,
+          "group": "defender_3",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "piercing_shot",
+          "name": "Piercing Shot",
+          "icon": "broadhead-arrow",
+          "station": 3,
+          "group": "defender_3",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "deadeye",
+          "name": "Deadeye",
+          "icon": "eye-target",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "suppressing_fire",
+          "name": "Suppressing Fire",
+          "icon": "smash-arrows",
+          "station": 4,
+          "maxRank": 2,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "volley",
+          "name": "Volley",
+          "icon": "striking-arrows",
+          "station": 5,
+          "group": "defender_5",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        },
+        {
+          "id": "hunters_mark",
+          "name": "Hunter's Mark",
+          "icon": "headshot",
+          "station": 5,
+          "group": "defender_5",
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {}
+        }
+      ]
+    }
+  ],
+  "pacts": [
+    {
+      "id": "skirmisher",
+      "name": "Fury of Flames",
+      "icon": "wind",
+      "trees": ["blade", "destruction"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "boneguard",
+      "name": "Bone Guard",
+      "icon": "shield",
+      "trees": ["blade", "bonechoir"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "second_cut",
+      "name": "Second Cut",
+      "icon": "refresh",
+      "trees": ["blade", "kairos"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "gamblers_edge",
+      "name": "Gambler's Edge",
+      "icon": "star",
+      "trees": ["blade", "wager"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "hard_to_kill",
+      "name": "Sentinel",
+      "icon": "shield",
+      "trees": ["blade", "survivor"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "shield_wall",
+      "name": "Shield Wall",
+      "icon": "hammer",
+      "trees": ["blade", "defender"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "grave_fire",
+      "name": "Burning Effigy",
+      "icon": "flame",
+      "trees": ["destruction", "bonechoir"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "bullet_time",
+      "name": "Warlock",
+      "icon": "refresh",
+      "trees": ["destruction", "kairos"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "long_odds",
+      "name": "Reckless Spellweaving",
+      "icon": "star",
+      "trees": ["destruction", "wager"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "last_ember",
+      "name": "Last Ember",
+      "icon": "flame",
+      "trees": ["destruction", "survivor"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "wall_watch",
+      "name": "Wall Watch",
+      "icon": "eye",
+      "trees": ["destruction", "defender"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "grave_hour",
+      "name": "Grave Hour",
+      "icon": "refresh",
+      "trees": ["bonechoir", "kairos"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "grave_gamble",
+      "name": "Grave Gamble",
+      "icon": "star",
+      "trees": ["bonechoir", "wager"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "undying_choir",
+      "name": "Undying Choir",
+      "icon": "sparkles",
+      "trees": ["bonechoir", "survivor"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "bone_rampart",
+      "name": "Bone Rampart",
+      "icon": "shield",
+      "trees": ["bonechoir", "defender"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "fates_clock",
+      "name": "Fate's Clock",
+      "icon": "refresh",
+      "trees": ["kairos", "wager"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "borrowed_time",
+      "name": "Borrowed Time",
+      "icon": "refresh",
+      "trees": ["kairos", "survivor"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "still_wall",
+      "name": "Still Wall",
+      "icon": "target",
+      "trees": ["kairos", "defender"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "all_in",
+      "name": "All In",
+      "icon": "flame",
+      "trees": ["wager", "survivor"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "house_edge",
+      "name": "House Edge",
+      "icon": "star",
+      "trees": ["wager", "defender"],
+      "ranks": [{}, {}, {}]
+    },
+    {
+      "id": "hold_the_line",
+      "name": "Hold the Line",
+      "icon": "shield",
+      "trees": ["survivor", "defender"],
+      "ranks": [{}, {}, {}]
+    }
+  ]
+}

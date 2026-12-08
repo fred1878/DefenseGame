@@ -1,8 +1,9 @@
 import type Phaser from "phaser";
 import { adoptDefenseWorldObject } from "./defenseWorldLayer";
 
-const INSTALLED_REGISTRY_KEY = "defenseWorldLayerHookInstalled";
 const SUPPRESS_WORLD_ADOPT_KEY = "defenseSuppressWorldAdopt";
+/** Marks a factory method this hook already wrapped, so a re-install cannot nest it. */
+const WRAPPED_FACTORY_FLAG = "defenseWorldAdoptWrapped";
 export const DEFENSE_WORLD_LAYER_REGISTRY_KEY = "defenseWorldLayer";
 
 /** HUD / overlay factories use scrollFactor 0 after create; skip auto-adopt while active. */
@@ -55,15 +56,24 @@ function adoptCreatedWorldObject(
   if (worldLayer) adoptDefenseWorldObject(go, worldLayer);
 }
 
+function isWrappedFactory(fn: unknown): boolean {
+  return (
+    typeof fn === "function" &&
+    (fn as unknown as Record<string, unknown>)[WRAPPED_FACTORY_FLAG] === true
+  );
+}
+
 function wrapFactoryMethod<T extends Phaser.GameObjects.GameObject>(
   scene: Phaser.Scene,
   original: (...args: unknown[]) => T,
 ): (...args: unknown[]) => T {
-  return (...args: unknown[]) => {
+  const wrapped = (...args: unknown[]): T => {
     const go = original(...args);
     adoptCreatedWorldObject(scene, go);
     return go;
   };
+  (wrapped as unknown as Record<string, unknown>)[WRAPPED_FACTORY_FLAG] = true;
+  return wrapped;
 }
 
 function patchFactoryRecord(
@@ -74,7 +84,9 @@ function patchFactoryRecord(
   const record = target as Record<string, unknown>;
   for (const name of methodNames) {
     const original = record[name];
-    if (typeof original !== "function") continue;
+    if (typeof original !== "function" || isWrappedFactory(original)) {
+      continue;
+    }
     const bound = (...args: unknown[]) =>
       (original as (...args: unknown[]) => Phaser.GameObjects.GameObject).apply(
         target,
@@ -95,14 +107,16 @@ export function setDefenseWorldLayerTarget(
 /**
  * New `scene.add.*` / `scene.physics.add.*` display objects are parented under the
  * defense world layer so the UI camera (one `ignore` on the layer) never draws them.
+ *
+ * Runs every Defense run, not once per game: a scene restart rebuilds the
+ * `add` / `physics.add` factories, so the previous run's wrappers are gone. Each
+ * wrapper is tagged, so patching an already-wrapped factory is a no-op.
  */
 export function installDefenseWorldLayerHook(
   scene: Phaser.Scene,
   worldLayer: Phaser.GameObjects.Layer,
 ): void {
   setDefenseWorldLayerTarget(scene, worldLayer);
-  if (scene.registry.get(INSTALLED_REGISTRY_KEY) === true) return;
-  scene.registry.set(INSTALLED_REGISTRY_KEY, true);
   patchFactoryRecord(scene, scene.add, ADD_WORLD_FACTORY_METHODS);
   patchFactoryRecord(scene, scene.physics.add, PHYSICS_ADD_WORLD_METHODS);
 }
