@@ -13,6 +13,7 @@ import {
 } from "../../talents/talentCombat";
 import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
+import type { SolidRect } from "../../entities/allyBodySeparation";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 import { DefenseAllies, type DefenseAlliesHost } from "./DefenseAllies";
 
@@ -94,7 +95,7 @@ function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
 }
 
-function setUp() {
+function setUp(obstacles: SolidRect[] = []) {
   const scene = fakeScene();
   // Arcade bodies in the fake are inert records: give them the circle setter
   // `createAlly` calls, and point each sprite back at its scene.
@@ -133,6 +134,7 @@ function setUp() {
     player: () => player,
     enemies: () => enemies,
     navGrid: () => ({}) as NavGrid,
+    obstacles: () => obstacles,
     applySlow: spies.applySlow,
     healPlayer: spies.healPlayer,
     onSummon: spies.onSummon,
@@ -148,6 +150,7 @@ function setUp() {
     enemies,
     spies,
     allies,
+    obstacles,
     setNow: (t: number) => {
       now = t;
     },
@@ -386,6 +389,44 @@ describe("solid bodies", () => {
       ),
     ).toBeGreaterThanOrEqual(ALLY_BODY_RADIUS_WU * 2 - 0.01);
   });
+
+  it("lets a wraith fly over a zombie body", () => {
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 300, 300);
+    const wraith = allies.summon("wraith", 300, 300);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(
+        zombie.sprite.x - wraith.sprite.x,
+        zombie.sprite.y - wraith.sprite.y,
+      ),
+    ).toBeLessThan(ALLY_BODY_RADIUS_WU * 2);
+  });
+
+  it("keeps a risen zombie out of a rock", () => {
+    const { allies } = setUp([{ x: 200, y: 200, w: 40, h: 40 }]);
+    const zombie = allies.summon("zombie", 200, 200);
+
+    allies.tick(16);
+
+    expect(Math.abs(zombie.sprite.x - 200)).toBeGreaterThanOrEqual(35.99);
+  });
+
+  it("finds a free spot when the field edge would push it into the hero", () => {
+    const { allies, player } = setUp();
+    player.x = 5;
+    player.y = 500;
+    const zombie = allies.summon("zombie", 4, 500);
+
+    allies.tick(16);
+
+    expect(zombie.sprite.x).toBeGreaterThanOrEqual(0);
+    expect(
+      Math.hypot(zombie.sprite.x - player.x, zombie.sprite.y - player.y),
+    ).toBeGreaterThanOrEqual(playerBodyRadiusPx() + ALLY_BODY_RADIUS_WU - 0.01);
+  });
 });
 
 describe("wraith behaviour", () => {
@@ -413,7 +454,7 @@ describe("wraith behaviour", () => {
     ).toBeLessThan(Math.hypot(0 - player.x, 0 - player.y));
   });
 
-  it("keeps the squad target when one wraith forgot the hold but another still has it", () => {
+  it("does not copy a sibling's hold onto a wraith that has none", () => {
     install({ wraiths: 2 });
     const { allies, player, enemies } = setUp();
     const near = allies.summon("wraith", player.x + 12, player.y - 40);
@@ -426,21 +467,34 @@ describe("wraith behaviour", () => {
       allies.tick(50);
     expect(enemy.damageable.hp).toBeLessThan(5000);
     expect(far.sprite.y).toBeLessThan(player.y);
+    expect(far.holdId).toBeNull();
   });
 
-  it("has both wraiths from the night start pressure the player’s target", () => {
+  it("sends one wraith per enemy the player damages, in turn", () => {
     install({ wraiths: 2 });
     const { allies, player, enemies } = setUp();
     allies.spawnNight();
-    const enemy = makeEnemy("e1", player.x, player.y - 100, 8000);
-    enemies.push(enemy);
+    const wraiths = allies.livingAllies().filter((a) => a.kind === "wraith");
+    const first = makeEnemy("e1", player.x, player.y - 100, 8000);
+    const second = makeEnemy("e2", player.x + 60, player.y - 100, 8000);
+    enemies.push(first, second);
+
     allies.notePlayerDamaged("e1");
-    const hp0 = enemy.damageable.hp;
-    for (let t = 0; t < 400 && enemy.damageable.hp === hp0; t++)
-      allies.tick(50);
-    expect(enemy.damageable.hp).toBeLessThan(hp0);
-    const moved = allies.livingAllies().filter((w) => w.sprite.y < player.y);
-    expect(moved.length).toBe(2);
+    allies.notePlayerDamaged("e2");
+
+    expect(wraiths.map((w) => w.holdId)).toEqual(["e1", "e2"]);
+  });
+
+  it("adds no second wraith when the player hits an enemy one already holds", () => {
+    install({ wraiths: 2 });
+    const { allies } = setUp();
+    allies.spawnNight();
+    const wraiths = allies.livingAllies().filter((a) => a.kind === "wraith");
+
+    allies.notePlayerDamaged("e1");
+    allies.notePlayerDamaged("e1");
+
+    expect(wraiths.filter((w) => w.holdId === "e1")).toHaveLength(1);
   });
 
   it("drops a hold target that died and settles near the player", () => {

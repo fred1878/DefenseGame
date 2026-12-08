@@ -322,6 +322,7 @@ export function tickDefenseWorld(
       maskWorldObject: (go) => h.registerWorldDraw(go),
       endlessInfiniteHp: run.endlessInfiniteHp,
       onPlayerHit: () => notePlayerHit(h.scene.time.now),
+      obstacleBlockers: run.obstacleBlockers,
       allies: run.allies
         ?.targetableAllies()
         .map((a) => allyBody(a, h.wu(ALLY_BODY_RADIUS_WU))),

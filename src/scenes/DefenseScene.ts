@@ -758,6 +758,7 @@ export class DefenseScene extends Phaser.Scene {
       }),
       enemies: () => this.run.enemies,
       navGrid: () => this.getNavGrid(),
+      obstacles: () => this.run.obstacleBlockers,
       applySlow: (id, pct, ms) =>
         this.run.enemySpellStatus.applySlow(id, pct, ms),
       healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
