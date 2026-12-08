@@ -56,9 +56,8 @@ export const TALENT_LAYOUT = {
   /** Air under the last station's names, inside the board frame. */
   boardBottomPad: 8,
   /**
-   * Drop from a parent orb's edge to the requirement crossbar. It stays in
-   * the gap above the name (`labelDy`), so the link is not drawn through the
-   * station's labels.
+   * Drop from a parent orb's edge to the sideways step a blocked link makes,
+   * short enough to stay above the name below the orb.
    */
   connectorNeck: 5,
   /**
@@ -66,6 +65,12 @@ export const TALENT_LAYOUT = {
    * enough to clear the orb's glow, so a long run only crosses names.
    */
   connectorEntry: 18,
+  /**
+   * Air between a blocked drop and the orb that stands in it. That orb's edge
+   * plus this gap is one lane's offset from the parent's column, which keeps the
+   * lane off the orb, its rank badge and the next column's orb.
+   */
+  connectorLane: 10,
   /**
    * The stack below the board. Every panel keeps the same `panelGap` of air, so
    * the screen reads as one evenly spaced column.
@@ -380,15 +385,18 @@ function lineupStation(
   const nodes = tree.nodes.filter((n) => placed.get(n.id)?.station === station);
   if (nodes.length < 2) return;
   const anchor = new Map(nodes.map((n) => [n.id, placed.get(n.id)!.column]));
+  // The orderings do not depend on which columns are in play.
+  const permutations = orders(nodes.length);
   let best: Array<[string, number]> | null = null;
   let bestCost = Number.POSITIVE_INFINITY;
   for (const group of columnGroups(columns, nodes.length)) {
-    for (const order of orders(nodes.length)) {
+    for (const order of permutations) {
+      // `order[i]` is the node seated in `group[i]`.
       const inRow = new Map(
         order.map((node, i) => [nodes[node]!.id, group[i]!] as const),
       );
       let cost = 0;
-      order.forEach((node, i) => {
+      for (const [i, node] of order.entries()) {
         const n = nodes[node]!;
         cost += seatCost(
           placed,
@@ -399,7 +407,7 @@ function lineupStation(
           anchor.get(n.id)!,
           inRow,
         );
-      });
+      }
       if (cost < bestCost) {
         bestCost = cost;
         best = order.map((node, i) => [nodes[node]!.id, group[i]!]);
@@ -459,9 +467,6 @@ function connectorFor(
   };
 }
 
-/** Air between a link and an orb's edge when the link has to pass beside it. */
-const ORB_CLEARANCE = 10;
-
 /**
  * Keep a drop out of another node's orb. Names may be crossed; nodes may not, so
  * a drop that would pass through one is drawn in a lane beside that column — at
@@ -486,15 +491,10 @@ function routeAroundOrbs(
       Math.abs(n.x - parent.x) < L.orbR + 2,
   );
   if (!blocked) return c;
-  const clearance = L.orbR + ORB_CLEARANCE;
-  // Step toward the middle of the board first; fall back to the other side.
-  const prefer = parent.x <= width / 2 ? 1 : -1;
-  const inside = (x: number) => x >= L.pad + 4 && x <= width - L.pad - 4;
+  // The grid keeps every orb clear of the frame, so a lane one orb-and-air to
+  // either side of the column always fits; take the side nearer the middle.
   const laneX =
-    [prefer, -prefer]
-      .map((dir) => parent.x + dir * clearance)
-      .find((x) => inside(x) && Math.abs(x - parent.x) >= clearance - 1) ??
-    parent.x;
+    parent.x + (parent.x <= width / 2 ? 1 : -1) * (L.orbR + L.connectorLane);
   const start = c.points[0]!;
   const neckY = parent.y + L.orbR + L.connectorNeck;
   const childTop = child.y - L.orbR;
