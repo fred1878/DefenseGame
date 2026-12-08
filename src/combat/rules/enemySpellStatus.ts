@@ -359,8 +359,11 @@ export function dotDamageHit(
   source: string | undefined,
   cause: DamageCause,
 ): DamageHit {
+  // A proc's `source` is its internal DoT channel (one per item roll or
+  // talent proc), so the hit keeps the coarse cause: the E2E tally and the
+  // logs stay grouped under `proc` instead of one key per channel.
   if (cause === "proc")
-    return playerProcHit(amount, damageType, "dot", { sourceId: source });
+    return playerProcHit(amount, damageType, "dot", { sourceId: "proc" });
   if (cause === "talent") {
     return playerTalentHit(amount, damageType, "dot", { sourceId: source });
   }

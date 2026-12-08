@@ -1270,7 +1270,7 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 
 | Field | Unit | Meaning |
 |-------|------|---------|
-| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, proc or talent) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. |
+| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, talent, or one item's roll of a proc affix) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. |
 | `minSlowSpeedMul` | dimensionless | Floor on an enemy's speed multiplier while slowed, however large `slowPct` is. |
 | `enemyKnockbackDecayMs` | ms | Exponential decay constant for an enemy's knockback slide. |
 | `knockbackWeightBaseline` | dimensionless | Enemy `weight` at which knockback is unscaled; impulse is `strength × baseline / weight`. |

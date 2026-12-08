@@ -1,5 +1,6 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { OnHitProc, StatBonus, StatModifier } from "../gear/gearTypes";
+import { withDotSource } from "../gear/gearTypes";
 import type {
   SaveTalents,
   TalentAbility,
@@ -300,9 +301,12 @@ function scaleModifier(m: StatModifier, rank: number): StatModifier {
   return { ...m, value: m.value * rank };
 }
 
-/** Procs don't stack by rank; higher ranks raise their chance. */
-function scaleProc(p: OnHitProc, rank: number): OnHitProc {
-  return { ...p, chancePct: p.chancePct * rank };
+/**
+ * Procs don't stack by rank; higher ranks raise their chance. A DoT proc keeps
+ * its own channel per `source`, so two different talents' burns tick together.
+ */
+function scaleProc(p: OnHitProc, rank: number, source: string): OnHitProc {
+  return withDotSource({ ...p, chancePct: p.chancePct * rank }, source);
 }
 
 /** Effect of `rank` ranks of one node. */
@@ -310,8 +314,15 @@ export function talentEffectAt(node: TalentNodeDef, rank: number): StatBonus {
   if (rank <= 0) return { modifiers: [], procs: [] };
   return {
     modifiers: node.perRank.modifiers.map((m) => scaleModifier(m, rank)),
-    procs: node.perRank.procs.map((p) => scaleProc(p, rank)),
+    procs: node.perRank.procs.map((p, i) =>
+      scaleProc(p, rank, nodeSource(node, i)),
+    ),
   };
+}
+
+/** DoT channel id of one talent node's `index`-th proc, unique across trees. */
+function nodeSource(node: TalentNodeDef, index: number): string {
+  return `node:${node.id}:${index}`;
 }
 
 function addEffect(
@@ -336,7 +347,12 @@ export function attunementEffect(
 function attunementTotal(tree: TalentTreeDef, tier: number): TalentEffect {
   const out: TalentEffect = { modifiers: [], procs: [] };
   for (let t = 1; t <= tier; t++) {
-    addEffect(out.modifiers, out.procs, attunementEffect(tree, t));
+    const effect = attunementEffect(tree, t);
+    out.modifiers.push(...effect.modifiers);
+    // Each tier's proc owns its DoT, so tiers stack instead of refreshing one.
+    effect.procs.forEach((p, i) => {
+      out.procs.push(withDotSource(p, `attunement:${tree.id}:${t}:${i}`));
+    });
   }
   return out;
 }
@@ -383,9 +399,15 @@ function pactEffectWith(
   pact: TalentPactDef,
 ): TalentEffect {
   const rank = pactRankWith(catalog, spend, pact);
-  return rank > 0
-    ? (pact.ranks[rank - 1] ?? { modifiers: [], procs: [] })
-    : { modifiers: [], procs: [] };
+  const effect =
+    rank > 0
+      ? (pact.ranks[rank - 1] ?? { modifiers: [], procs: [] })
+      : { modifiers: [], procs: [] };
+  return {
+    ...effect,
+    // A pact rank's procs burn on the pact's own DoT channel.
+    procs: effect.procs.map((p, i) => withDotSource(p, `pact:${pact.id}:${i}`)),
+  };
 }
 
 /** Aggregated runtime behaviours of every learned talent, attunement and pact. */
@@ -826,7 +848,9 @@ export function nodeEffectAt(node: TalentNodeDef, rank: number): TalentEffect {
   const r = Math.min(node.maxRank, Math.max(1, Math.floor(rank) || 1));
   return {
     modifiers: node.perRank.modifiers.map((m) => scaleModifier(m, r)),
-    procs: node.perRank.procs.map((p) => scaleProc(p, r)),
+    procs: node.perRank.procs.map((p, i) =>
+      scaleProc(p, r, nodeSource(node, i)),
+    ),
     abilities: (node.perRank.abilities ?? []).map((a) => abilityAtRank(a, r)),
   };
 }
@@ -1385,7 +1409,9 @@ export function talentBonus(
       for (const m of node.perRank.modifiers) {
         modifiers.push(scaleModifier(m, rank));
       }
-      for (const p of node.perRank.procs) procs.push(scaleProc(p, rank));
+      node.perRank.procs.forEach((p, i) => {
+        procs.push(scaleProc(p, rank, nodeSource(node, i)));
+      });
     }
     addEffect(
       modifiers,
