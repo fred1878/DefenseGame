@@ -21,6 +21,7 @@ import {
   type EnemyRow,
 } from "../endlessMode/EndlessModePanelBuild";
 import { LayoutPicker } from "./LayoutPicker";
+import { MapPicker } from "./MapPicker";
 import { EndlessModePanelScroll } from "../endlessMode/EndlessModePanelScroll";
 import {
   endlessPanelE2eScrollState,
@@ -42,6 +43,7 @@ export class EndlessModePanel extends RosterPanelBase {
   /** Every playable id, including tier variants that are not built until expanded. */
   private readonly rosterIds: readonly string[];
   private readonly layoutPicker: LayoutPicker;
+  private readonly mapPicker: MapPicker;
   private readonly layout: EndlessListLayout;
   private readonly caps = new Map<string, number>();
   private readonly onStart: (
@@ -103,11 +105,21 @@ export class EndlessModePanel extends RosterPanelBase {
       onClosePressed: () => this.close(),
     });
     this.root = ui.root;
+    const mapIds = store.defenseMaps?.maps.map((m) => m.id) ?? [];
     this.layoutPicker = new LayoutPicker(
       scene,
       ui.root,
       "endless-layout",
       onEditLayout,
+      mapIds.length >= 2 ? MapPicker.layoutShiftX() : 0,
+    );
+    this.mapPicker = new MapPicker(
+      scene,
+      ui.root,
+      "endless-map",
+      mapIds,
+      store.defenseMaps?.defaultMapId ?? "",
+      this.layoutPicker.isVisible,
     );
     this.modal = ui.modal;
     this.rows = ui.rows;
@@ -163,6 +175,8 @@ export class EndlessModePanel extends RosterPanelBase {
     this.skipIdle = true;
     this.scroll.applyScroll(this.scroll.scrollY);
     this.layoutPicker.refresh();
+    this.mapPicker.setSharedRow(this.layoutPicker.isVisible);
+    this.mapPicker.refresh();
   }
 
   protected challengeRows(): RosterChallengeRow[] {
@@ -267,6 +281,7 @@ export class EndlessModePanel extends RosterPanelBase {
       challengeRatingY: this.challengeRatingY,
     });
     this.layoutPicker.e2eTapTargets(out);
+    this.mapPicker.e2eTapTargets(out);
     return out;
   }
 
