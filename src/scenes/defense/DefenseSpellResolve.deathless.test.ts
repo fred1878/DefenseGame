@@ -89,10 +89,12 @@ describe("Deathless twin bolts", () => {
     expect(bolts[0]!.y).toBe(0);
     expect(scene.tweenConfigs[0]!.x).toBe(40);
     expect(scene.tweenConfigs[0]!.y).toBe(0);
-    expect(bolts[1]!.last("setTint")?.[0]).toBe(0xa77dff);
+    expect(bolts[1]!.last("setTint")?.[0]).toBe(0xf0e6ff);
+    expect(scene.made("circle")).toHaveLength(1);
     expect(scene.tweenConfigs[1]!.x).toBe(0);
     expect(scene.tweenConfigs[1]!.y).toBe(60);
-    expect(host.maskWorldObject).toHaveBeenCalledTimes(2);
+    // Fire image, shadow aura and shadow core all reach the world layer.
+    expect(host.maskWorldObject).toHaveBeenCalledTimes(3);
   });
 
   it("throws nothing without the node", () => {
