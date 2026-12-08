@@ -42,6 +42,10 @@ import {
   finishLightningBoltProjectileHit,
   LIGHTNING_BOLT_SPELL_ID,
 } from "../../combat/fx/SpellLightningBoltImpactFx";
+import {
+  finishShadowBoltProjectileHit,
+  SHADOW_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { Player } from "../../entities/Player";
 
 export type DefenseProjectileEnemyTarget = {
@@ -175,6 +179,12 @@ function stepPlayerProjectile(
     p.pvfxFlightFx
   ) {
     finishLightningBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+  } else if (
+    !result.alive &&
+    p.spellId === SHADOW_BOLT_SPELL_ID &&
+    (p.pvfxFlightFx || pvfxPackLoaded(host.scene))
+  ) {
+    finishShadowBoltProjectileHit(host.scene, p, host.registerWorldDraw);
   } else if (!result.alive && p.pvfxFlightFx) {
     destroyPvfxProjectileFx(p);
   }

@@ -246,6 +246,11 @@ export const SPELL_FX_ASSETS = [
     root: "assets/spells/fx",
   },
   {
+    key: "fx_spell_shadow_bolt",
+    file: "shadow-bolt-mrpg-16.png",
+    root: "assets/spells/fx",
+  },
+  {
     key: "fx_spell_water_bolt",
     file: "water-bolt-mrpg-16.png",
     root: "assets/spells/fx",
@@ -284,6 +289,7 @@ export const COMBAT_FX_TEXTURE = {
   spellFireBolt: "fx_spell_fire_bolt",
   spellIceBolt: "fx_spell_ice_bolt",
   spellLightningBolt: "fx_spell_lightning_bolt",
+  spellShadowBolt: "fx_spell_shadow_bolt",
   spellWaterBolt: "fx_spell_water_bolt",
   spellArcBomb: "fx_spell_arc_bomb",
   spellFireNova: "fx_spell_fire_nova",
@@ -299,6 +305,7 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_fire_bolt", file: "fire_bolt.png" },
   { key: "spell_icon_ice_bolt", file: "ice_bolt.png" },
   { key: "spell_icon_lightning_bolt", file: "lightning_bolt.png" },
+  { key: "spell_icon_shadow_bolt", file: "shadow_bolt.png" },
   { key: "spell_icon_water_bolt", file: "water_bolt.png" },
   { key: "spell_icon_arc_bomb", file: "arc_bomb.png" },
   { key: "spell_icon_swing", file: "swing.png" },
