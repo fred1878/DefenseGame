@@ -31,14 +31,14 @@ export type AttunementTierView = {
 
 /**
  * Everything the attunement box draws, computed without a scene: the header
- * label, the bar (which ends at the last tier, not the tree cap) and one column
- * per tier. Pure so the geometry can be tested.
+ * label, the bar (which ends at the last tier) and one column per tier. Pure so
+ * the geometry can be tested.
  */
 export type AttunementBoxView = {
   left: number;
   right: number;
   top: number;
-  /** "6 / 12 TO ATTUNE"; clamped at the last tier, not the tree cap. */
+  /** "12 / 18 TO ATTUNE"; clamped at the last tier. */
   label: string;
   fullTier: number;
   tier: number;
@@ -56,9 +56,9 @@ export type AttunementBoxView = {
   tiers: AttunementTierView[];
 };
 
-/** Vigils a full bar spans: the last tier's cost, never the tree cap. */
-function attunementFullTier(catalog: TalentCatalog): number {
-  return Math.max(1, attunementThreshold(catalog, ATTUNEMENT_TIERS));
+/** Vigils a full bar spans: the last tier's fixed cost. */
+function attunementFullTier(): number {
+  return Math.max(1, attunementThreshold(ATTUNEMENT_TIERS));
 }
 
 export function attunementBoxView(
@@ -67,7 +67,7 @@ export function attunementBoxView(
   tree: TalentTreeDef,
   width = GAME.width,
 ): AttunementBoxView {
-  const fullTier = attunementFullTier(catalog);
+  const fullTier = attunementFullTier();
   const spent = treePointsSpent(talents, tree);
   const tier = attunementTier(catalog, talents, tree);
   // The `btn` frame draws its border 18 design px wide (9 source px at ×2):
@@ -84,7 +84,7 @@ export function attunementBoxView(
 
   const tiers = Array.from({ length: ATTUNEMENT_TIERS }, (_, i) => {
     const t = i + 1;
-    const need = attunementThreshold(catalog, t);
+    const need = attunementThreshold(t);
     const bonus = effectLines(
       tree.attunement[t - 1] ?? { modifiers: [], procs: [] },
     ).join(" · ");

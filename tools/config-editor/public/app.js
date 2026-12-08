@@ -155,7 +155,7 @@
     inventoryCapacity: "Inventory capacity", sellBackPct: "Sell-back", lostNightGoldPct: "Gold lost on a lost night",
     itemCount: "Stock size", priceMulPct: "Price multiplier", rerollCost: "Reroll cost",
     requestCount: "Requests", startingPoints: "Starting points", pointsPerNightWon: "Points per night won",
-    pointsPerNightLost: "Points per night lost", rowGates: "Station gates", treeCap: "Tree cap",
+    pointsPerNightLost: "Points per night lost", rowGates: "Station gates",
     capstoneAttunement: "Capstone attunement", pactGates: "Pact gates", freeResetAfterLoss: "Free reset after a loss",
     baseDamage: "Base damage", playerAggroRadiusWu: "Aggro radius", playerChaseMemoryMs: "Chase memory",
     buildRowMin: "Build row min", buildRowMax: "Build row max", buildRowMinYard3: "Build row min (yard 3)",
@@ -1218,8 +1218,7 @@
       <div class="grid-3 talent-config">
         ${at(["config"], () => `${field({ key: "startingPoints", value: cfg.startingPoints, label: "Starting points" })}
         ${field({ key: "pointsPerNightWon", value: cfg.pointsPerNightWon, label: "Per night won" })}
-        ${field({ key: "rowGates", value: cfg.rowGates, type: "numbers", labels: ["I", "II", "III", "IV", "V"], note: "Vigils spent in the tree to open each station." })}
-        ${field({ key: "treeCap", value: cfg.treeCap, label: "Tree cap" })}`)}
+        ${field({ key: "rowGates", value: cfg.rowGates, type: "numbers", labels: ["I", "II", "III", "IV", "V"], note: "Vigils spent in the tree to open each station." })}`)}
       </div>
       <div class="spaced">${card("Attunement", `<div class="grid-3">${tierBlocks}</div>
         <div class="k">A tree ships three tiers — the passive set the whole tree shares; a tier holds modifiers, a proc, or both.</div>`, tree.name)}</div>

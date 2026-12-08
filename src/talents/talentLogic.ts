@@ -12,7 +12,7 @@ import type {
   TalentTreeDef,
 } from "./talentTypes";
 
-import { ATTUNEMENT_TIERS } from "./talentTypes";
+import { ATTUNEMENT_THRESHOLDS, ATTUNEMENT_TIERS } from "./talentTypes";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 
@@ -91,13 +91,13 @@ export function rowUnlocked(
   return pointsSpent(talents) >= rowGate(catalog, station);
 }
 
-/** Vigils in one tree needed for attunement tier `tier` (1-based). */
-export function attunementThreshold(
-  catalog: TalentCatalog,
-  tier: number,
-): number {
-  const cap = Math.max(1, catalog.config.treeCap);
-  return Math.ceil((cap * tier) / (ATTUNEMENT_TIERS + 1));
+/**
+ * Vigils in one tree needed for attunement tier `tier` (1-based). Fixed, so
+ * every tree pays the same for its passives.
+ */
+export function attunementThreshold(tier: number): number {
+  if (tier <= 0) return 0;
+  return ATTUNEMENT_THRESHOLDS[Math.min(tier, ATTUNEMENT_TIERS) - 1] ?? 0;
 }
 
 /** Vigils per tree id in one pass over the trees (pacts and attunement read it). */
@@ -115,14 +115,13 @@ function spendByTree(
 }
 
 function attunementTierWith(
-  catalog: TalentCatalog,
   spend: Map<string, number>,
   tree: TalentTreeDef,
 ): number {
   const spent = spend.get(tree.id) ?? 0;
   let tier = 0;
   for (let t = 1; t <= ATTUNEMENT_TIERS; t++) {
-    if (spent >= attunementThreshold(catalog, t)) tier = t;
+    if (spent >= attunementThreshold(t)) tier = t;
   }
   return tier;
 }
@@ -133,7 +132,7 @@ export function attunementTier(
   talents: SaveTalents,
   tree: TalentTreeDef,
 ): number {
-  return attunementTierWith(catalog, spendByTree(catalog, talents), tree);
+  return attunementTierWith(spendByTree(catalog, talents), tree);
 }
 
 /** Attunement of every tree, for the tree bar. */
@@ -1230,11 +1229,7 @@ export function talentAbilities(
         addAbility(out, abilityAtRank(ability, rank));
       }
     }
-    for (
-      let tier = 1;
-      tier <= attunementTierWith(catalog, spend, tree);
-      tier++
-    ) {
+    for (let tier = 1; tier <= attunementTierWith(spend, tree); tier++) {
       addEffectAbilities(out, attunementEffect(tree, tier));
     }
   }
@@ -1264,7 +1259,7 @@ export function talentBonus(
     addEffect(
       modifiers,
       procs,
-      attunementTotal(tree, attunementTierWith(catalog, spend, tree)),
+      attunementTotal(tree, attunementTierWith(spend, tree)),
     );
   }
   for (const pact of catalog.pacts) {

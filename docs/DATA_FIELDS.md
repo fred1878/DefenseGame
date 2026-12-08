@@ -855,8 +855,7 @@ Top level:
 | `pointsPerNightWon` | Vigils earned for each campaign night won (integer ≥ 0). |
 | `pointsPerNightLost` | Vigils earned for each campaign night lost (integer ≥ 0). |
 | `startingPoints` | Vigils a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
-| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 3 / 6 / 10 / 15). Rows are global: spend anywhere counts. |
-| `treeCap` | The ladder's top rung (the last `rowGates` value); attunement thresholds are ¼, ½ and ¾ of it. Not a cap on what one tree can hold. |
+| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 5 / 10 / 15 / 20). Rows are global: spend anywhere counts. |
 | `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (2 = attunement II). |
 | `pactGates` | Ascending array of vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. |
 | `freeResetAfterLoss` | Boolean: a lost night also refunds every vigil. Reset is free either way. |
@@ -869,7 +868,7 @@ Each tree:
 | `name` | Display name of the tree. |
 | `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, eye, snowflake, arrowUp, sparkles, flame, zap, refresh, link. |
 | `nodes` | Flat array of talent nodes; station numbers order the board, nothing else groups them. |
-| `attunement` | Exactly three free passives, gained at ¼, ½ and ¾ of `treeCap` vigils spent in this tree. Same effect shape as a node's `perRank`. |
+| `attunement` | Exactly three free passives, gained at 6, 12 and 18 vigils spent in this tree. Same effect shape as a node's `perRank`. |
 
 Each node:
 

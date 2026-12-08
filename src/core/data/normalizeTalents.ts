@@ -27,7 +27,6 @@ export const TALENTS_CONFIG_BOOT_KEYS = [
   "pointsPerNightLost",
   "startingPoints",
   "rowGates",
-  "treeCap",
   "capstoneAttunement",
   "pactGates",
   "freeResetAfterLoss",
@@ -163,19 +162,9 @@ function ladder(row: Record<string, unknown>, key: string): number[] {
   return values;
 }
 
-/** The ladder may never climb past the tree cap. */
-function requireCapAbove(topRung: number | undefined, treeCap: number): void {
-  if ((topRung ?? 0) <= treeCap) return;
-  throw new ConfigLoadError(
-    `config.treeCap (${treeCap}) is below the top rung (${topRung})`,
-  );
-}
-
 function normalizeConfig(raw: unknown): TalentConfig {
   const row = requireRecord(raw, "config");
   const rowGates = ladder(row, "rowGates");
-  const treeCap = requirePositiveInt(row.treeCap, "config.treeCap");
-  requireCapAbove(rowGates.at(-1), treeCap);
   return {
     pointsPerNightWon: requireNonNegative(
       row.pointsPerNightWon,
@@ -190,7 +179,6 @@ function normalizeConfig(raw: unknown): TalentConfig {
       "config.startingPoints",
     ),
     rowGates,
-    treeCap,
     capstoneAttunement: requireNonNegative(
       row.capstoneAttunement,
       "config.capstoneAttunement",

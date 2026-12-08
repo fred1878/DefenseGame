@@ -326,14 +326,14 @@ blast bar and bombs for Destruction, no bar otherwise. Each pair runs once on
 balanced spending and once on shop levels first, the spend plan the Kairos
 sweep found best.
 
-The pairs run with `talentTreeCap`: each tree is filled to the catalog's
-`treeCap` (15) and only then does the next tree get a point. Without it the
+The pairs run with `talentTreeCap`: each tree is filled to the last station
+gate (20) and only then does the next tree get a point. Without it the
 greedy allocator keeps picking the first tree while it has open nodes, so with
 ~21 points in a campaign the second tree never gets a point at all and every
 "X then Y" variant is just X (the first Kairos sweep's `kairos-after-blade`
 rows are exactly that: plain Blade plus Kairos' frost bar and bombs, with no
-Kairos points spent). With the cap a campaign is 15 points in the first tree
-and ~6 in the second, which is what "go into the tree second" asks about. Like
+Kairos points spent). With the cap a campaign puts its first 20 points in the
+first tree and starts the second only with what is left. Like
 the Kairos sweep it is opt-in and not part of `all`. Run
 `npm run sim:economy -- --strategy order-sweep --runs 60`, or dispatch
 `sim.yml` with `strategy: order-sweep` and `commit_results_to`
@@ -1331,6 +1331,41 @@ So the boundary read was the `offenceWeight` 0 fit's level, not the knobs: once
 offence enters, `threatScale` has a minimum inside the range on both sides of
 the split, and `rangedThreat` is a knob this 180-fight sample cannot resolve in
 either direction — two win points and 0.011 log loss end to end.
+
+The joint refit explains the hybrid. `sim.yml`'s `refit` on the same 180 fights
+(train nights >= 18, held out 15-17), with every knob free except `crowdControl`
+pinned at 0, leaves `offenceWeight` free and records
+[`power-model-joint-refit-15-20.json`](./sim-baselines/power-model-joint-refit-15-20.json)
+(`.md` is that model scored on the same fights). Offence stays live and lands on
+the top of its grid — `offenceWeight` 1.6, `defenceWeight` 0, `wallWeight` 0.2 —
+with train log loss 0.154 against the start model's 0.404 and held out 0.266
+against 0.303. So this sample does not want offence at 0; the 720-fight fit's 0
+is that sample's collinearity, not this one's. It does not keep the ratio either:
+offence takes the whole of it, defence falls to the bottom of its grid, and
+`threatScale` follows to its floor (0.02) — where a defence-side knob goes once
+the defence ratio is raised to the zeroth power, because the fit cannot tell
+"more threat" from "less offence weight" on gear-heavy nights. Held out, the
+joint fit is worse than the pin on the same fights (0.266 against 0.194 at
+`threatScale` 1), so it buys its better train loss on the harder nights by
+fitting the level it sees there, and the pin's live defence is what keeps the
+earlier nights priced.
+
+The two sweeps re-run on that fit say how much of the ratio is left for them.
+`rangedThreat` -2–2
+([sim-baselines/sweeps/rangedThreat-joint-refit-15-20.md](./sim-baselines/sweeps/rangedThreat-joint-refit-15-20.md))
+is exactly flat: 93% predicted on train and 94% held out at every value, log
+loss 0.154 and 0.266 to three decimals, and `sweep` prints its **Flat curve**
+note — `rangedThreat` enters the win chance only through the defence ratio, and
+`defenceWeight` 0 raises that ratio to the zeroth power. `threatScale` 0.05–1.5
+([sim-baselines/sweeps/threatScale-joint-refit-15-20.md](./sim-baselines/sweeps/threatScale-joint-refit-15-20.md))
+still moves a little, because it also scales the wall term the fit keeps at 0.2:
+prediction 93% to 90% on train and 93% to 91% held out, log loss 0.159 to 0.162
+with a 0.184 bump at 0.3, held out 0.266 at 0.05 against 0.251 at 1. That is 3
+prediction points on train and 2 held out, where the pin moved 15 and 8;
+`rangedThreat` moves 0 here against 2 on the pin. The same 180 fights resolve
+the knob when defence is priced and barely see it when offence is. The joint
+fit's own `threatScale` 0.02 sits below the sweep's first value, which is where an unidentifiable knob
+ends up, not a measured optimum.
 
 `sim:fights report` (and so the refit Markdown) now prints a **residual**
 column next to predicted and real, per night, per strategy and per cell, plus

@@ -41,7 +41,18 @@ const loc = (id: string) => findTalent(cat, id)!;
 const learnAll = (t: SaveTalents, ids: string[]) =>
   ids.reduce((acc, id) => learnTalent(cat, acc, id), t);
 const alpha = cat.trees[0]!;
-const beta = cat.trees[1]!;
+/**
+ * The fixture with both trees' station-I nodes deepened to 18 ranks, so a save
+ * can reach the fixed 6 / 12 / 18 attunement tiers.
+ */
+const deepCat = () => {
+  const c = structuredClone(talentFixture());
+  for (const tree of c.trees) {
+    const first = tree.nodes.find((n) => n.station === 1);
+    if (first) first.maxRank = 18;
+  }
+  return c;
+};
 
 describe("talentLogic", () => {
   it("reads attunement below tier 1 and past the last tier as nothing", () => {
@@ -165,25 +176,38 @@ describe("talentLogic", () => {
     expect(romanNumeral(9)).toBe("9");
   });
 
-  it("derives attunement from depth in one tree", () => {
-    expect(attunementThreshold(cat, 1)).toBe(1);
-    expect(attunementThreshold(cat, 2)).toBe(2);
-    expect(attunementThreshold(cat, 3)).toBe(3);
-    const t: SaveTalents = { ranks: { a1: 2, b1: 1 }, earned: 9 };
-    expect(attunementTier(cat, t, alpha)).toBe(2);
-    expect(attunementTier(cat, t, beta)).toBe(1);
-    expect(attunementOf(cat, t)).toEqual([
+  it("derives attunement from fixed 6 / 12 / 18 vigils in one tree", () => {
+    const deep = deepCat();
+    const [deepAlpha, deepBeta] = deep.trees;
+    expect(attunementThreshold(0)).toBe(0);
+    expect(attunementThreshold(1)).toBe(6);
+    expect(attunementThreshold(2)).toBe(12);
+    expect(attunementThreshold(3)).toBe(18);
+    const at = (spent: number): SaveTalents => ({
+      ranks: { a1: spent },
+      earned: 20,
+    });
+    expect(attunementTier(deep, at(5), deepAlpha!)).toBe(0);
+    expect(attunementTier(deep, at(6), deepAlpha!)).toBe(1);
+    expect(attunementTier(deep, at(12), deepAlpha!)).toBe(2);
+    expect(attunementTier(deep, at(18), deepAlpha!)).toBe(3);
+    expect(attunementTier(deep, at(18), deepBeta!)).toBe(0);
+    expect(
+      attunementOf(deep, { ranks: { a1: 12, b1: 6 }, earned: 20 }),
+    ).toEqual([
       { treeId: "a", tier: 2, maxTier: 3 },
       { treeId: "b", tier: 1, maxTier: 3 },
     ]);
   });
 
   it("gates a capstone on attunement II", () => {
-    const deep: SaveTalents = { ranks: { a1: 2, a2x: 1, b1: 1 }, earned: 9 };
-    expect(nodeState(cat, deep, loc("a3"))).toBe("available");
+    const deep = deepCat();
+    const a3 = findTalent(deep, "a3")!;
+    const attuned: SaveTalents = { ranks: { a1: 12 }, earned: 20 };
+    expect(nodeState(deep, attuned, a3)).toBe("available");
     const wide: SaveTalents = { ranks: { a1: 1, b1: 2, b2: 1 }, earned: 9 };
-    expect(nodeState(cat, wide, loc("a3"))).toBe("prereqLocked");
-    expect(lockReason(cat, wide, loc("a3"))).toBe("Attunement II needed");
+    expect(nodeState(deep, wide, a3)).toBe("prereqLocked");
+    expect(lockReason(deep, wide, a3)).toBe("Attunement II needed");
   });
 
   it("reads a node's own attunement gate over the capstone rule", () => {
@@ -251,25 +275,24 @@ describe("talentLogic", () => {
   });
 
   it("scales node effects by rank and adds attunement and pacts", () => {
-    expect(talentEffectAt(loc("a1").node, 0)).toEqual({
+    const deep = deepCat();
+    expect(talentEffectAt(findTalent(deep, "a1")!.node, 0)).toEqual({
       modifiers: [],
       procs: [],
     });
-    expect(talentEffectAt(loc("a2y").node, 2).procs[0]).toMatchObject({
-      kind: "stun",
-      chancePct: 20,
-    });
-    const t: SaveTalents = { ranks: { a1: 2, b1: 1 }, earned: 9 };
-    const bonus = talentBonus(cat, t);
-    // a1 2 ranks → +6 melee; attunement II → +2 armour, +4 max HP;
-    // beta attunement I → +1 ranged damage; pact rank 1 → +4% attack speed.
+    expect(
+      talentEffectAt(findTalent(deep, "a2y")!.node, 2).procs[0],
+    ).toMatchObject({ kind: "stun", chancePct: 20 });
+    const t: SaveTalents = { ranks: { a1: 12, b1: 1 }, earned: 20 };
+    const bonus = talentBonus(deep, t);
+    // a1 12 ranks → +36 melee; attunement II → +2 armour, +4 max HP;
+    // beta has no tier yet, so no ranged damage; pact rank 1 → +4% attack speed.
     expect(bonus.modifiers).toEqual([
-      { stat: "meleeDamage", value: 6 },
+      { stat: "meleeDamage", value: 36 },
       { stat: "armour", value: 2 },
       { stat: "maxHp", value: 4 },
       { stat: "elementDamagePct", element: "fire", value: 10 },
       { stat: "spellDamagePct", spell: "meteor", value: 5 },
-      { stat: "rangedDamage", value: 1 },
       { stat: "attackSpeedPct", value: 4 },
     ]);
     expect(bonus.procs).toEqual([]);

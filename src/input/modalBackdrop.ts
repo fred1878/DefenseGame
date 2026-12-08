@@ -106,8 +106,8 @@ export function openModalPanel(
   root.once("destroy", releaseOcclusion);
   let closed = false;
   let isSuspended = false;
-  /** Inputs that were live when the panel was hidden, restored on resume. */
-  let heldInput: Phaser.GameObjects.GameObject[] = [];
+  /** Undo of the input the panel held while hidden, run when it resumes. */
+  let releaseHeldInput: (() => void) | null = null;
   const panel: ModalPanel = {
     root,
     dim,
@@ -122,7 +122,7 @@ export function openModalPanel(
       isSuspended = true;
       releaseOcclusion();
       modalLease.release();
-      heldInput = disableLiveInput(root);
+      releaseHeldInput = holdInputIn(root);
       root.setVisible?.(false);
       root.setActive?.(false);
     },
@@ -130,8 +130,8 @@ export function openModalPanel(
       if (closed || !isSuspended) return;
       isSuspended = false;
       modalLease = acquireModalInput(scene, opts.token);
-      restoreLiveInput(heldInput);
-      heldInput = [];
+      releaseHeldInput?.();
+      releaseHeldInput = null;
       root.setVisible?.(true);
       root.setActive?.(true);
       applyOcclusion();
@@ -174,6 +174,18 @@ function restoreLiveInput(
     const input = (go as InputNode).input;
     if (input) input.enabled = true;
   }
+}
+
+/**
+ * Turn off every live hit target under `root`, leaving it drawn, and return the
+ * undo. A suspended panel, or an overlay that covers a panel but still shows it
+ * (a translucent dim, a framed sheet), must not leave the covered zones
+ * answering taps: the touch-debug overlay outlines exactly what Phaser could
+ * hit. The undo restores only the zones it found live.
+ */
+export function holdInputIn(root: Phaser.GameObjects.GameObject): () => void {
+  const held = disableLiveInput(root);
+  return () => restoreLiveInput(held);
 }
 
 type Occludable = {
