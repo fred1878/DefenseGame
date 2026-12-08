@@ -1,4 +1,5 @@
 import type {
+  DefenseArtOverlay,
   DefenseMapArtLayer,
   DefensePlaceLayer,
   DefenseScatterLayer,
@@ -40,6 +41,8 @@ export type PlannedArtOverlay = {
   widthTiles: number;
   heightTiles: number;
   angle: number;
+  flipX: boolean;
+  flipY: boolean;
   layer: number;
 };
 
@@ -56,6 +59,8 @@ export type MapArtPlan = {
 
 export type MapArtPlanInput = {
   layers: readonly DefenseMapArtLayer[];
+  /** Free decals over the plan, after every layer. */
+  overlays?: readonly DefenseArtOverlay[];
   cols: number;
   rows: number;
   /** Drop keys the scene has not loaded; defaults to keeping every key. */
@@ -159,7 +164,7 @@ function planStripEdge(
   return {
     textureKey: edgeKeys[hash % edgeKeys.length]!,
     angle: layer.axis === "v" ? 0 : onLow ? 90 : 270,
-    flipX: layer.axis === "v" && cell.across === layer.widthTiles - 1,
+    flipX: layer.axis === "v" && !onLow,
   };
 }
 
@@ -167,21 +172,37 @@ function planStripTracks(
   layer: DefenseStripLayer,
   index: number,
   tracksKey: GroundTextureKey | null,
-): PlannedArtFeature | null {
-  if (!tracksKey || layer.widthTiles < 3) return null;
+): PlannedArtFeature[] {
+  if (!tracksKey || layer.widthTiles < 3) return [];
   const vertical = layer.axis === "v";
-  return {
-    kind: "overlay",
+  const span = layer.tracksSpanTiles;
+  const gap = layer.tracksGapTiles ?? 0;
+  const runs: Array<{ start: number; length: number }> = [];
+  if (span === undefined) {
+    runs.push({ start: 0, length: layer.lengthTiles });
+  } else {
+    for (
+      let start = 0;
+      start + span <= layer.lengthTiles;
+      start += span + gap
+    ) {
+      runs.push({ start, length: span });
+    }
+  }
+  return runs.map(({ start, length }) => ({
+    kind: "overlay" as const,
     overlay: {
       textureKey: tracksKey,
-      cx: layer.x + (vertical ? layer.widthTiles / 2 : layer.lengthTiles / 2),
-      cy: layer.y + (vertical ? layer.lengthTiles / 2 : layer.widthTiles / 2),
+      cx: layer.x + (vertical ? layer.widthTiles / 2 : start + length / 2),
+      cy: layer.y + (vertical ? start + length / 2 : layer.widthTiles / 2),
       widthTiles: layer.widthTiles - 2,
-      heightTiles: layer.lengthTiles,
+      heightTiles: length,
       angle: vertical ? 0 : 90,
+      flipX: false,
+      flipY: false,
       layer: index,
     },
-  };
+  }));
 }
 
 function planStrip(
@@ -197,40 +218,44 @@ function planStrip(
   const out: PlannedArtFeature[] = [];
   if (keys.length === 0) return out;
   const useEdges = layer.widthTiles >= 3 && edgeKeys.length > 0;
-  for (const cell of stripCells(layer)) {
-    if (!inside(cell.x, cell.y, cols, rows)) continue;
-    const hash = stripTileHash(cell.across, cell.along);
-    const onLow = cell.across === 0;
-    const onHigh = cell.across === layer.widthTiles - 1;
-    const edge =
-      useEdges && (onLow || onHigh)
-        ? planStripEdge(layer, cell, onLow, hash, edgeKeys, covered)
-        : null;
-    out.push({
-      kind: "tile",
-      tile: edge
-        ? {
-            x: cell.x,
-            y: cell.y,
-            ...edge,
-            flipY: (hash & 32) !== 0,
-            layer: index,
-            role: "edge",
-          }
-        : {
-            x: cell.x,
-            y: cell.y,
-            textureKey: keys[hash % keys.length]!,
-            angle: 0,
-            flipX: (hash & 16) !== 0,
-            flipY: (hash & 32) !== 0,
-            layer: index,
-            role: "strip",
-          },
-    });
+  for (let along = 0; along < layer.lengthTiles; along++) {
+    for (let across = 0; across < layer.widthTiles; across++) {
+      const x = layer.axis === "v" ? layer.x + across : layer.x + along;
+      const y = layer.axis === "v" ? layer.y + along : layer.y + across;
+      if (!inside(x, y, cols, rows)) continue;
+      const hash = stripTileHash(across, along);
+      const onLow = across === 0;
+      const onHigh = across === layer.widthTiles - 1;
+      const cell: StripCell = { x, y, across, along };
+      const edge =
+        useEdges && (onLow || onHigh)
+          ? planStripEdge(layer, cell, onLow, hash, edgeKeys, covered)
+          : null;
+      out.push({
+        kind: "tile",
+        tile: edge
+          ? {
+              x: cell.x,
+              y: cell.y,
+              ...edge,
+              flipY: (hash & 32) !== 0,
+              layer: index,
+              role: "edge",
+            }
+          : {
+              x: cell.x,
+              y: cell.y,
+              textureKey: keys[hash % keys.length]!,
+              angle: 0,
+              flipX: (hash & 16) !== 0,
+              flipY: (hash & 32) !== 0,
+              layer: index,
+              role: "strip",
+            },
+      });
+    }
   }
-  const tracks = planStripTracks(layer, index, tracksKey);
-  if (tracks) out.push(tracks);
+  out.push(...planStripTracks(layer, index, tracksKey));
   return out;
 }
 
@@ -259,6 +284,33 @@ function planPlace(
       },
     });
   }
+  return out;
+}
+
+export function planArtOverlays(
+  overlays: readonly DefenseArtOverlay[] | undefined,
+  indexBase: number,
+  exists: (key: GroundTextureKey) => boolean,
+): PlannedArtFeature[] {
+  if (!overlays) return [];
+  const out: PlannedArtFeature[] = [];
+  overlays.forEach((overlay, i) => {
+    if (!exists(overlay.textureKey)) return;
+    out.push({
+      kind: "overlay",
+      overlay: {
+        textureKey: overlay.textureKey,
+        cx: overlay.cx,
+        cy: overlay.cy,
+        widthTiles: overlay.widthTiles,
+        heightTiles: overlay.heightTiles,
+        angle: overlay.angle ?? 0,
+        flipX: overlay.flipX ?? false,
+        flipY: overlay.flipY ?? false,
+        layer: indexBase + i,
+      },
+    });
+  });
   return out;
 }
 
@@ -304,6 +356,14 @@ export function planMapArt(input: MapArtPlanInput): MapArtPlan {
         break;
     }
   });
+
+  // Decals sit on the planned tiles; with no layers the shared floor is drawn
+  // instead, so there is nothing to stain.
+  if (input.layers.length > 0) {
+    features.push(
+      ...planArtOverlays(input.overlays, input.layers.length, exists),
+    );
+  }
 
   return { ground, features };
 }

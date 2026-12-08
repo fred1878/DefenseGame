@@ -287,6 +287,96 @@ describe("normalizeDefenseMaps validation", () => {
     expect(() => normalizeDefenseMaps(withArt({ layers: "floor" }))).toThrow(
       /layers/,
     );
+    expect(() =>
+      normalizeDefenseMaps(
+        withArt({ layers: [{ ...strip, tracksGapTiles: 2 }] }),
+      ),
+    ).toThrow(/tracksSpanTiles/);
+    expect(() =>
+      normalizeDefenseMaps(
+        withArt({
+          layers: [],
+          overlays: [
+            {
+              textureKey: "ground_night_road_gutter",
+              cx: 2.5,
+              cy: 2,
+              widthTiles: 0,
+              heightTiles: 4,
+            },
+          ],
+        }),
+      ),
+    ).toThrow(/overlay size/);
+  });
+
+  it("normalizes segmented ruts and authored overlays", () => {
+    const reg = normalizeDefenseMaps(
+      validMaps({
+        maps: [
+          {
+            id: "a",
+            field: { cols: 10, rows: 12 },
+            obstacles: [],
+            art: {
+              layers: [
+                {
+                  kind: "strip",
+                  axis: "v",
+                  x: 2.5,
+                  y: 0,
+                  lengthTiles: 12,
+                  widthTiles: 4,
+                  textureKeys: ["ground_night_road"],
+                  tracksTextureKey: "ground_night_road_tracks",
+                  tracksSpanTiles: 4,
+                  tracksGapTiles: 2,
+                },
+              ],
+              overlays: [
+                {
+                  textureKey: "ground_night_road_gutter",
+                  cx: 2.5,
+                  cy: 6,
+                  widthTiles: 0.75,
+                  heightTiles: 12,
+                },
+                {
+                  textureKey: "ground_night_corner_tracks",
+                  cx: 4,
+                  cy: 11,
+                  widthTiles: 5,
+                  heightTiles: 5,
+                  angle: 270,
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    const art = reg.maps[0]!.art!;
+    expect(art.layers[0]).toMatchObject({
+      tracksSpanTiles: 4,
+      tracksGapTiles: 2,
+    });
+    expect(art.overlays).toEqual([
+      {
+        textureKey: "ground_night_road_gutter",
+        cx: 2.5,
+        cy: 6,
+        widthTiles: 0.75,
+        heightTiles: 12,
+      },
+      {
+        textureKey: "ground_night_corner_tracks",
+        cx: 4,
+        cy: 11,
+        widthTiles: 5,
+        heightTiles: 5,
+        angle: 270,
+      },
+    ]);
   });
 
   it("accepts an empty layer list (a gate-only map)", () => {

@@ -369,9 +369,28 @@ window.CONFIG_MOCK = {
                 "edgeTextureKeys": [
                   "ground_night_road_edge",
                   "ground_night_road_edge_b",
-                  "ground_night_road_edge_c"
+                  "ground_night_road_edge_c",
+                  "ground_night_road_edge_d",
+                  "ground_night_road_edge_e"
                 ],
                 "tracksTextureKey": "ground_night_road_tracks"
+              }
+            ],
+            "overlays": [
+              {
+                "textureKey": "ground_night_road_gutter",
+                "cx": 2.5,
+                "cy": 11,
+                "widthTiles": 0.75,
+                "heightTiles": 22
+              },
+              {
+                "textureKey": "ground_night_road_gutter",
+                "cx": 6.5,
+                "cy": 11,
+                "widthTiles": 0.75,
+                "heightTiles": 22,
+                "flipX": true
               }
             ],
             "gate": {
@@ -495,9 +514,13 @@ window.CONFIG_MOCK = {
                 "edgeTextureKeys": [
                   "ground_night_road_edge",
                   "ground_night_road_edge_b",
-                  "ground_night_road_edge_c"
+                  "ground_night_road_edge_c",
+                  "ground_night_road_edge_d",
+                  "ground_night_road_edge_e"
                 ],
-                "tracksTextureKey": "ground_night_road_tracks"
+                "tracksTextureKey": "ground_night_road_tracks_b",
+                "tracksSpanTiles": 7,
+                "tracksGapTiles": 2
               },
               {
                 "kind": "strip",
@@ -515,9 +538,74 @@ window.CONFIG_MOCK = {
                 "edgeTextureKeys": [
                   "ground_night_road_edge",
                   "ground_night_road_edge_b",
-                  "ground_night_road_edge_c"
+                  "ground_night_road_edge_c",
+                  "ground_night_road_edge_d",
+                  "ground_night_road_edge_e"
                 ],
-                "tracksTextureKey": "ground_night_road_tracks"
+                "tracksTextureKey": "ground_night_road_tracks_b",
+                "tracksSpanTiles": 6,
+                "tracksGapTiles": 2
+              }
+            ],
+            "overlays": [
+              {
+                "textureKey": "ground_night_road_corner",
+                "cx": 4,
+                "cy": 11,
+                "widthTiles": 2,
+                "heightTiles": 2
+              },
+              {
+                "textureKey": "ground_night_road_corner_b",
+                "cx": 9,
+                "cy": 11,
+                "widthTiles": 2,
+                "heightTiles": 2
+              },
+              {
+                "textureKey": "ground_night_road_corner_b",
+                "cx": 4,
+                "cy": 15,
+                "widthTiles": 2,
+                "heightTiles": 2
+              },
+              {
+                "textureKey": "ground_night_road_corner",
+                "cx": 9,
+                "cy": 15,
+                "widthTiles": 2,
+                "heightTiles": 2
+              },
+              {
+                "textureKey": "ground_night_corner_tracks",
+                "cx": 4,
+                "cy": 11,
+                "widthTiles": 5,
+                "heightTiles": 5
+              },
+              {
+                "textureKey": "ground_night_corner_tracks_b",
+                "cx": 9,
+                "cy": 11,
+                "widthTiles": 5,
+                "heightTiles": 5,
+                "angle": 90
+              },
+              {
+                "textureKey": "ground_night_corner_tracks",
+                "cx": 4,
+                "cy": 15,
+                "widthTiles": 5,
+                "heightTiles": 5,
+                "angle": 270
+              },
+              {
+                "textureKey": "ground_night_corner_tracks_b",
+                "cx": 9,
+                "cy": 15,
+                "widthTiles": 5,
+                "heightTiles": 5,
+                "angle": 180
               }
             ],
             "gate": {
@@ -597,9 +685,13 @@ window.CONFIG_MOCK = {
                 "edgeTextureKeys": [
                   "ground_night_road_edge",
                   "ground_night_road_edge_b",
-                  "ground_night_road_edge_c"
+                  "ground_night_road_edge_c",
+                  "ground_night_road_edge_d",
+                  "ground_night_road_edge_e"
                 ],
-                "tracksTextureKey": "ground_night_road_tracks"
+                "tracksTextureKey": "ground_night_road_tracks_c",
+                "tracksSpanTiles": 3,
+                "tracksGapTiles": 2
               },
               {
                 "kind": "strip",
@@ -617,8 +709,29 @@ window.CONFIG_MOCK = {
                 "edgeTextureKeys": [
                   "ground_night_road_edge",
                   "ground_night_road_edge_b",
-                  "ground_night_road_edge_c"
-                ]
+                  "ground_night_road_edge_c",
+                  "ground_night_road_edge_d",
+                  "ground_night_road_edge_e"
+                ],
+                "tracksTextureKey": "ground_night_road_tracks_c",
+                "tracksSpanTiles": 6,
+                "tracksGapTiles": 3
+              }
+            ],
+            "overlays": [
+              {
+                "textureKey": "ground_night_road_corner",
+                "cx": 5,
+                "cy": 8,
+                "widthTiles": 2,
+                "heightTiles": 2
+              },
+              {
+                "textureKey": "ground_night_road_corner_b",
+                "cx": 10,
+                "cy": 8,
+                "widthTiles": 2,
+                "heightTiles": 2
               }
             ],
             "gate": {
