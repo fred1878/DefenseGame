@@ -175,6 +175,11 @@ describe("talentAbilities", () => {
       gravePact: null,
       deathlessShadowform: null,
       allyDamageHealPct: 0,
+      allySlowAura: null,
+      coinHeadsSpellVampPct: 0,
+      lowHpSpellVamp: null,
+      allyCrit: null,
+      summonedMaxHp: null,
     });
   });
 

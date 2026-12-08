@@ -3732,13 +3732,20 @@
               "stat": "spellPowerPct",
               "value": 6
             }
+          ],
+          "abilities": [
+            {
+              "kind": "allySlowAura",
+              "radiusWu": 70,
+              "slowPct": 40
+            }
           ]
         }
       ]
     },
     {
       "id": "grave_gamble",
-      "name": "Grave Gamble",
+      "name": "Roll the Bones",
       "icon": "star",
       "trees": [
         "bonechoir",
@@ -3749,48 +3756,67 @@
           "modifiers": [
             {
               "stat": "critChancePct",
-              "value": 4
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "critChancePct",
-              "value": 4
-            },
-            {
-              "stat": "spellPowerPct",
-              "value": 6
+              "value": 1
             },
             {
               "stat": "critDamagePct",
-              "value": 8
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "critChancePct",
-              "value": 4
-            },
-            {
-              "stat": "spellPowerPct",
-              "value": 6
-            },
-            {
-              "stat": "critDamagePct",
-              "value": 8
-            },
-            {
-              "stat": "critChancePct",
-              "value": 5
+              "value": 1
             },
             {
               "stat": "elementDamagePct",
-              "value": 10,
-              "element": "frost"
+              "value": 5,
+              "element": "shadow"
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 1
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 1
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 5,
+              "element": "shadow"
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "coinHeadsSpellVamp",
+              "pct": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 1
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 1
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 5,
+              "element": "shadow"
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "coinHeadsSpellVamp",
+              "pct": 4
+            },
+            {
+              "kind": "allyCrit",
+              "chancePct": 20,
+              "damagePct": 30
             }
           ]
         }
@@ -3798,7 +3824,7 @@
     },
     {
       "id": "undying_choir",
-      "name": "Undying Choir",
+      "name": "Undying",
       "icon": "sparkles",
       "trees": [
         "bonechoir",
@@ -3818,10 +3844,13 @@
             {
               "stat": "maxHp",
               "value": 10
-            },
+            }
+          ],
+          "abilities": [
             {
-              "stat": "spellVampPct",
-              "value": 4
+              "kind": "lowHpSpellVamp",
+              "maxPct": 4,
+              "fromHpPct": 50
             }
           ]
         },
@@ -3830,18 +3859,17 @@
             {
               "stat": "maxHp",
               "value": 10
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpSpellVamp",
+              "maxPct": 4,
+              "fromHpPct": 50
             },
             {
-              "stat": "spellVampPct",
-              "value": 4
-            },
-            {
-              "stat": "maxHp",
-              "value": 12
-            },
-            {
-              "stat": "armour",
-              "value": 5
+              "kind": "summonedMaxHp",
+              "pctPerAlly": 5
             }
           ]
         }

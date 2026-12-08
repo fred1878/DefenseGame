@@ -12,7 +12,10 @@ import {
   type TownBoot,
 } from "../../test/scene/townBoot";
 import { startNightFromTown } from "../../test/scene/sceneFlow";
+import { playerTuning } from "../../config/player";
 import { worldUnit } from "../../config/worldScale";
+import { emptyAbilities } from "../../talents/talentLogic";
+import { setTalentAbilities } from "../../talents/talentCombat";
 import { WRAITH_LEASH_WU, ZOMBIE_LEASH_WU } from "./DefenseAllies";
 
 /**
@@ -93,6 +96,33 @@ describe("DefenseAllies movement (real Phaser)", () => {
     expect(playerGap(zombie.sprite.x, zombie.sprite.y)).toBeLessThanOrEqual(
       wu(ZOMBIE_LEASH_WU) + 1,
     );
+  });
+
+  it("adds and removes Undying's max HP with the living roster", () => {
+    quietField();
+    const body = defense.run.player.damageable;
+    const before = body.maxHp;
+    setTalentAbilities({
+      ...emptyAbilities(),
+      summonedMaxHp: { pctPerAlly: 5 },
+    });
+    const perAlly = playerTuning().maxHp * 0.05;
+    const p = defense.run.player.sprite;
+
+    const zombie = defense.run.allies.summon("zombie", p.x + wu(30), p.y);
+    expect(body.maxHp).toBeCloseTo(before + perAlly);
+
+    zombie.damageable.alive = false;
+    boot.h.step(2);
+    expect(body.maxHp).toBeCloseTo(before);
+
+    defense.run.allies.summon("zombie", p.x + wu(30), p.y);
+    expect(body.maxHp).toBeCloseTo(before + perAlly);
+
+    // Night end clears the roster with no death procs; the bonus still goes.
+    defense.run.allies.killAll();
+    expect(body.maxHp).toBeCloseTo(before);
+    setTalentAbilities(emptyAbilities());
   });
 
   it("draws HP bars and leash icons above risen allies", () => {

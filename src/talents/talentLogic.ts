@@ -614,6 +614,16 @@ export type TalentAbilities = {
   } | null;
   /** Deathless Vow: share of wraith damage the player heals. */
   allyDamageHealPct: number;
+  /** Allies slow enemies near them (Grave Hour rank 3). */
+  allySlowAura: { radiusWu: number; slowPct: number } | null;
+  /** Spell vamp while the wager coin is heads (Roll the Bones rank 2). */
+  coinHeadsSpellVampPct: number;
+  /** Spell vamp rising as health falls (Undying rank 2). */
+  lowHpSpellVamp: { maxPct: number; fromHpPct: number } | null;
+  /** Allies gain crit chance and crit damage (Roll the Bones rank 3). */
+  allyCrit: { chancePct: number; damagePct: number } | null;
+  /** Max HP per ally currently summoned (Undying rank 3). */
+  summonedMaxHp: { pctPerAlly: number } | null;
 };
 
 /** Nothing learned: every behaviour off. */
@@ -713,6 +723,11 @@ export function emptyAbilities(): TalentAbilities {
     gravePact: null,
     deathlessShadowform: null,
     allyDamageHealPct: 0,
+    allySlowAura: null,
+    coinHeadsSpellVampPct: 0,
+    lowHpSpellVamp: null,
+    allyCrit: null,
+    summonedMaxHp: null,
   };
 }
 
@@ -875,6 +890,29 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "allyDamageHeal":
       out.allyDamageHealPct += a.healPct;
+      return true;
+    case "allySlowAura":
+      out.allySlowAura = { radiusWu: a.radiusWu, slowPct: a.slowPct };
+      return true;
+    case "coinHeadsSpellVamp":
+      out.coinHeadsSpellVampPct += a.pct;
+      return true;
+    case "lowHpSpellVamp":
+      out.lowHpSpellVamp = {
+        maxPct: (out.lowHpSpellVamp?.maxPct ?? 0) + a.maxPct,
+        fromHpPct: a.fromHpPct,
+      };
+      return true;
+    case "allyCrit":
+      out.allyCrit = {
+        chancePct: (out.allyCrit?.chancePct ?? 0) + a.chancePct,
+        damagePct: (out.allyCrit?.damagePct ?? 0) + a.damagePct,
+      };
+      return true;
+    case "summonedMaxHp":
+      out.summonedMaxHp = {
+        pctPerAlly: (out.summonedMaxHp?.pctPerAlly ?? 0) + a.pctPerAlly,
+      };
       return true;
     case "stillness":
       out.stillness = {
