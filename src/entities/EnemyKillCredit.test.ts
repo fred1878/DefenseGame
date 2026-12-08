@@ -14,6 +14,7 @@ import { reconfigureEnemyInstance, spawnEnemy } from "./Enemy";
 const killHooks = vi.hoisted(() => ({
   gearKilled: vi.fn(),
   talentKilled: vi.fn(),
+  talentDied: vi.fn(),
 }));
 
 vi.mock("../gear/gearRuntime", async (importOriginal) => ({
@@ -24,6 +25,7 @@ vi.mock("../gear/gearRuntime", async (importOriginal) => ({
 vi.mock("../combat/rules/talentHooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../combat/rules/talentHooks")>()),
   noteTalentEnemyKilled: killHooks.talentKilled,
+  noteTalentEnemyDied: killHooks.talentDied,
 }));
 
 /** Which killing blows bank kill-triggered gear and talents. */
@@ -34,7 +36,11 @@ const KILLS: Array<[string, DamageHit, boolean]> = [
   ["ally", allyWeaponHit(1, "impact", "melee"), false],
 ];
 
-function expectCredit(credited: boolean, hit: DamageHit): void {
+function expectCredit(
+  credited: boolean,
+  hit: DamageHit,
+  victimId: string,
+): void {
   const calls = credited ? 1 : 0;
   expect(killHooks.gearKilled).toHaveBeenCalledTimes(calls);
   expect(killHooks.talentKilled).toHaveBeenCalledTimes(calls);
@@ -53,6 +59,9 @@ function expectCredit(credited: boolean, hit: DamageHit): void {
     // The killing hit rides along, so a melee kill can bank its own stacks.
     expect(killHooks.talentKilled).toHaveBeenCalledWith(0, hit);
   }
+  // Every death reaches the death-scoped hook, whatever dealt it.
+  expect(killHooks.talentDied).toHaveBeenCalledTimes(1);
+  expect(killHooks.talentDied).toHaveBeenCalledWith(0, victimId);
 }
 
 function spawn(defId: string): Damageable {
@@ -71,6 +80,7 @@ function spawn(defId: string): Damageable {
 beforeEach(() => {
   killHooks.gearKilled.mockClear();
   killHooks.talentKilled.mockClear();
+  killHooks.talentDied.mockClear();
 });
 
 describe("fresh spawn kill credit", () => {
@@ -78,7 +88,7 @@ describe("fresh spawn kill credit", () => {
     const damageable = spawn("g1");
     damageable.alive = false;
     damageable.onDeath?.(hit);
-    expectCredit(w, hit);
+    expectCredit(w, hit, "g1");
   });
 });
 
@@ -110,7 +120,7 @@ describe("pooled spawn kill credit", () => {
       );
       shell.damageable.alive = false;
       shell.damageable.onDeath?.(hit);
-      expectCredit(w, hit);
+      expectCredit(w, hit, "new");
     },
   );
 });

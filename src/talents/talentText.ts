@@ -135,6 +135,38 @@ export function abilityLine(ability: TalentAbility): string {
       return "Melee hits also deal fire, lightning or shadow damage, at random, worth your spell power bonus";
     case "spellPhysicalRider":
       return `Spells that hit an enemy within melee reach + ${round1(ability.rangeWu)} WU also deal slashing damage worth your physical damage bonus`;
+    case "armourPerEnemyInRange":
+      return `+${round1(ability.armour)} armour for each enemy within ${round1(ability.rangeWu)} WU`;
+    case "armourFromMaxHp":
+      return `Armour equal to ${round1(ability.pct)}% of your max HP`;
+    case "lifestealFromMaxHp":
+      return `Lifesteal equal to ${round1(ability.pct)}% of your max HP`;
+    case "allyKillWeaponDamage":
+      return `Each ally kill adds +${round1(ability.pctPerKill)}% weapon damage for the rest of the fight · no stack limit`;
+    case "meleeKillHealAllies":
+      return `Your melee kills heal every ally for ${round1(ability.healPct)}% of its max HP`;
+    case "elementSpellBurn":
+      return `Fire and shadow spells burn for another ${round1(ability.burnPct)}% of the hit over ${seconds(ability.burnMs)}; a death in that window explodes for ${round1(ability.explodePct)}% of the hit in ${round1(ability.radiusWu)} WU as shadow damage`;
+    case "controlDuration":
+      return `Control effects last ${round1(ability.pct)}% longer`;
+    case "spellCritChance":
+      return `+${round1(ability.pct)}% spell crit chance`;
+    case "spellCritDamage": {
+      // A per-kill rank carries no flat value, so it prints only that clause.
+      const flat =
+        ability.pct > 0 ? `+${round1(ability.pct)}% spell crit damage` : "";
+      const perKill =
+        ability.pctPerKill > 0
+          ? `+${round1(ability.pctPerKill)}% ${
+              ability.pct > 0 ? "more" : "spell crit damage"
+            } for each kill this night`
+          : "";
+      return [flat, perKill].filter(Boolean).join(" · ");
+    }
+    case "coinHeadsFreeSpell":
+      return `Flipping heads casts ${spellLabel(ability.spellId)} for free, without its cooldown`;
+    case "lowHpFreeCasts":
+      return `Once a night below ${round1(ability.hpPct)}% HP: ${spellLabel(ability.spellId)} casts ${ability.casts} times, ${seconds(ability.intervalMs)} apart, for free`;
     case "empoweredBomb":
       return `Every ${seconds(ability.cooldownMs)} the next bomb deals ${round1(ability.multiplier * 100)}% damage`;
     case "rewind":

@@ -92,6 +92,14 @@ let nineLivesCharges = 0;
 const meleeKillAt: number[] = [];
 /** Second Cut: when the melee-hit haste window ends. */
 let meleeHasteUntil = 0;
+/** Bone Guard: ally kills banked this fight, each worth weapon damage. */
+let allyKillStacks = 0;
+/** Burning Effigy: who is burning, until when, and the hit that lit them. */
+const burnWindows = new Map<string, { until: number; initial: number }>();
+/** Reckless Spellweaving: kills this night, each adding spell crit damage. */
+let nightKills = 0;
+/** Last Ember: the low-health free cast fires once a night. */
+let lowHpCastsFired = false;
 
 /**
  * Notifications the HUD shows for a moment (wind callouts, the Nine Lives
@@ -205,6 +213,22 @@ export type TalentSceneHooks = {
    * tails).
    */
   coinFlip: (heads: boolean, jackpotGold: number) => void;
+  /** How many enemies stand within `rangeWu` of the player (Bone Guard). */
+  enemiesInRange?: (rangeWu: number) => number;
+  /** Heal every living ally for `pctOfMaxHp` of its maximum (Bone Guard). */
+  healAllies?: (pctOfMaxHp: number) => void;
+  /** Burn for `totalDamage` over `ms` as fire (Burning Effigy). */
+  applySpellBurn?: (targetId: string, totalDamage: number, ms: number) => void;
+  /** The burn's death blast: `damage` in `radiusWu` around the target. */
+  detonateBurn?: (targetId: string, damage: number, radiusWu: number) => void;
+  /** Cast a spell for free, without touching its cooldown. */
+  castFreeSpell?: (spellId: string) => void;
+  /** Cast `spellId` `casts` times, `intervalMs` apart, for free. */
+  castFreeSpellBurst?: (
+    spellId: string,
+    casts: number,
+    intervalMs: number,
+  ) => void;
   /** Thunderous Rebuke: the shockwave centred on the player. */
   rebuke?: (
     weaponDamagePct: number,
@@ -225,11 +249,14 @@ export function setTalentAbilities(next: TalentAbilities): void {
   setTalentHooks({
     lifestealScale: lifestealMultiplier,
     onEnemyKilled: noteTalentKill,
+    onEnemyDied: noteTalentEnemyDied,
+    onSpellHit: noteTalentSpellHit,
     spellEcho: () => abilities.spellEcho,
     spellDamageMult,
     lightningKnockbackPct: stillnessLightningKnockbackPct,
     critChanceBonusPct: critChanceBonus,
     critDamageBonusPct: critDamageBonus,
+    controlDurationMult,
     onPlayerCrit: noteCrit,
     onPlayerNonCrit: noteNonCrit,
     critRerollPct,
@@ -260,6 +287,8 @@ export function setTalentAbilities(next: TalentAbilities): void {
     frostShadowRiderPct: () => abilities.frostShadowRiderPct,
     meleeElementalRiderPct,
     spellPhysicalRiderPct,
+    lifestealBonusPct,
+    weaponDamageMult,
   });
 }
 
@@ -489,9 +518,93 @@ function slashingArmourBonus(): number {
   return slashing.armour;
 }
 
+/** Bone Guard: armour for every enemy standing within range of the player. */
+function armourPerEnemyBonus(): number {
+  const per = abilities.armourPerEnemyInRange;
+  if (!per) return 0;
+  return (sceneHooks?.enemiesInRange?.(per.rangeWu) ?? 0) * per.armour;
+}
+
+/** A flat stat worth `pct` of the player's max HP (Sentinel). */
+function maxHpShare(pct: number): number {
+  return playerRef && pct > 0 ? (playerRef.maxHp * pct) / 100 : 0;
+}
+
+/** Sentinel: armour worth a share of the player's max HP. */
+function armourFromMaxHpBonus(): number {
+  return maxHpShare(abilities.armourFromMaxHpPct);
+}
+
+/** Sentinel: lifesteal worth a share of the player's max HP. */
+function lifestealBonusPct(): number {
+  return maxHpShare(abilities.lifestealFromMaxHpPct);
+}
+
+/** Bone Guard: weapon damage multiplier bought by ally kills this fight. */
+function weaponDamageMult(): number {
+  const stack = abilities.allyKillWeaponDamage;
+  return stack ? 1 + (allyKillStacks * stack.pctPerKill) / 100 : 1;
+}
+
+/** Warlock: every control the player applies lasts this much longer. */
+function controlDurationMult(): number {
+  const pct = abilities.controlDurationPct;
+  return pct > 0 ? 1 + pct / 100 : 1;
+}
+
+/**
+ * Burning Effigy: a direct fire or shadow spell leaves its target burning for
+ * a share of the hit, and the window remembers the hit a death detonates.
+ */
+function noteTalentSpellHit(
+  targetId: string,
+  dealt: number,
+  type: DamageType,
+): void {
+  const burn = abilities.elementSpellBurn;
+  if (!burn || dealt <= 0) return;
+  if (type !== "fire" && type !== "shadow") return;
+  const total = (dealt * burn.burnPct) / 100;
+  if (total <= 0) return;
+  sceneHooks?.applySpellBurn?.(targetId, total, burn.burnMs);
+  burnWindows.set(targetId, {
+    until: nowMs + burn.burnMs,
+    initial: dealt,
+  });
+}
+
+/**
+ * An enemy died, whoever dealt the killing blow: a death-scoped talent such as
+ * Burning Effigy's blast pays here; kill-scoped talents use `noteTalentKill`.
+ */
+function noteTalentEnemyDied(now: number, targetId: string): void {
+  nowMs = now;
+  detonateBurn(targetId);
+}
+
+/**
+ * Burning Effigy: an enemy that dies while burning explodes for a share of the
+ * hit that lit it. Each window pays once, and only while it is still running.
+ */
+function detonateBurn(targetId: string): void {
+  const burn = abilities.elementSpellBurn;
+  const window = burnWindows.get(targetId);
+  if (!burn || !window) return;
+  burnWindows.delete(targetId);
+  if (nowMs >= window.until) return;
+  const damage = (window.initial * burn.explodePct) / 100;
+  if (damage <= 0) return;
+  sceneHooks?.detonateBurn?.(targetId, damage, burn.radiusWu);
+}
+
 /** Armour talents add live this frame (the scene pushes it into the resolver). */
 export function talentLiveArmour(): number {
-  return adaptiveArmourBonus() + slashingArmourBonus();
+  return (
+    adaptiveArmourBonus() +
+    slashingArmourBonus() +
+    armourPerEnemyBonus() +
+    armourFromMaxHpBonus()
+  );
 }
 
 /** Arm Nine Lives once the player sits at 1 HP (a refused death lands there). */
@@ -868,9 +981,27 @@ export function talentNightTick(now: number): void {
   lastTickAt = now;
   armNineLives();
   if (!playerRef?.alive) return;
+  maybeFireLowHpCasts();
   triggerWinds(now);
   tickWindHeals(now, deltaMs);
   tickRegen(now, deltaMs);
+}
+
+/**
+ * Last Ember: once a night, below its health threshold, the spell casts itself
+ * a few times in a row for free. The scene owns the spacing.
+ */
+function maybeFireLowHpCasts(): void {
+  const burst = abilities.lowHpFreeCasts;
+  if (!burst || lowHpCastsFired) return;
+  const hpPct = playerHpPct();
+  if (hpPct === null || hpPct > burst.hpPct) return;
+  lowHpCastsFired = true;
+  sceneHooks?.castFreeSpellBurst?.(
+    burst.spellId,
+    burst.casts,
+    burst.intervalMs,
+  );
 }
 
 /** Scene hook: Shadowform is up this frame (Deathless's bonuses need it). */
@@ -932,6 +1063,10 @@ export function resetTalentCombat(): void {
   nineLivesCharges = 0;
   meleeKillAt.length = 0;
   meleeHasteUntil = 0;
+  allyKillStacks = 0;
+  burnWindows.clear();
+  nightKills = 0;
+  lowHpCastsFired = false;
   hudEvents.length = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
@@ -1025,6 +1160,8 @@ export function noteMeleeHit(now: number): {
  */
 export function noteTalentKill(now: number, hit?: DamageHit): void {
   nowMs = now;
+  // Reckless Spellweaving: every kill of the night adds spell crit damage.
+  if (abilities.spellCritDamagePerKillPct > 0) nightKills += 1;
   // Gambler's Edge: a melee kill banks a crit damage stack, capped and timed.
   const stack = abilities.critDamageOnMeleeKill;
   if (stack && hit !== undefined && isMeleeWeaponHit(hit)) {
@@ -1034,6 +1171,15 @@ export function noteTalentKill(now: number, hit?: DamageHit): void {
   // Every death banks toward Gravecall's revive; an ally's killing blow adds
   // one more from `noteAllyKillingBlow`.
   if (abilities.zombieRevive) bankReviveKill(1);
+  // Bone Guard: an ally's kill banks weapon damage for the fight, and the
+  // player's own melee killing blow heals the allies.
+  if (abilities.allyKillWeaponDamage && hit?.origin === "ally") {
+    allyKillStacks += 1;
+  }
+  const allyHeal = abilities.meleeKillHealAlliesPct;
+  if (allyHeal > 0 && hit !== undefined && isMeleeWeaponHit(hit)) {
+    sceneHooks?.healAllies?.(allyHeal);
+  }
   const thirst = abilities.bloodthirst;
   const player = playerRef;
   if (!thirst || !player?.alive) return;
@@ -1132,6 +1278,10 @@ function critChanceBonus(targetId: string, hit?: DamageHit): number {
   if (hit !== undefined && isMeleeWeaponHit(hit)) {
     bonus += abilities.meleeCritChancePct;
   }
+  // Reckless Spellweaving: its crit chance is bought for spell hits only.
+  if (hit !== undefined && hit.cause === "spell") {
+    bonus += abilities.spellCritChancePct;
+  }
   // The Twenty-First: one hit in every `hits` is certain to crit.
   const sure = abilities.sureCrit;
   if (sure && sure.hits > 0) {
@@ -1141,8 +1291,14 @@ function critChanceBonus(targetId: string, hit?: DamageHit): number {
   return bonus;
 }
 
-function critDamageBonus(): number {
+function critDamageBonus(cause?: DamageCause): number {
   let bonus = stackedCritDamagePct();
+  // Reckless Spellweaving: spell crits pay its flat row plus one per kill.
+  if (cause === "spell") {
+    bonus +=
+      abilities.spellCritDamagePct +
+      nightKills * abilities.spellCritDamagePerKillPct;
+  }
   // Lucky 7: the bonus is read before the crit is counted, so test the next.
   const seven = abilities.luckySeven;
   if (seven && (critCount + 1) % seven.every === 0) bonus += seven.pct;
@@ -1525,6 +1681,9 @@ function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
   coinHeadsUp = gameplayRandom() * 100 < headsChancePct;
   coinWindowUntil = nowMs + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
   sceneHooks?.coinFlip(coinHeadsUp, coinHeadsUp ? abilities.coinGold : 0);
+  // Reckless Spellweaving: heads costs nothing and casts the spell for free.
+  const free = abilities.coinHeadsFreeSpell;
+  if (coinHeadsUp && free) sceneHooks?.castFreeSpell?.(free.spellId);
 }
 
 /** "Sweeping Strikes" chance for this build (0 = off). */
