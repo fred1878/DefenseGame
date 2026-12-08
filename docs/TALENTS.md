@@ -28,14 +28,13 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   the row gate and the chain must pass.
 - **Pick one of two.** Nodes sharing a `group` on one station are exclusive:
   learning one locks the other. Stations III and V use this in every tree.
-- **Attunement** is free and derived: at ¼, ½ and ¾ of `treeCap` vigils spent
-  in one tree (with a cap of 15: 4 / 8 / 12) the tree grants its next passive.
+- **Attunement** is free and derived: at 6, 12 and 18 vigils spent in one tree
+  the tree grants its next passive.
   A station V capstone additionally needs `capstoneAttunement` (attunement II)
   in its own tree, unless the node sets its own `attunement` (`0` opts out, as
   Ironclad does).
 - **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
-  / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees —
-  the same ladder as attunement, so one spend milestone reads everywhere.
+  / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees.
   Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
   pays its rank 1, rank 2 and rank 3 effects together. The data carries the
   whole stack at each rank — `pactEffectWith` reads only the current rank's
@@ -251,7 +250,7 @@ crit chance and crit damage feed the coin and a stat that has moved since the
 flip re-prices the open window. The cut is half the payout, so the upside is
 twice the downside, and a cut never turns a hit that would land into nothing
 (it deals at least 1). At base crit (10% / +50%) that is +10% / −5%; a full
-Wager build pays about +170% / −85%.
+Wager build pays several times that.
 
 The rest of the tree moves the coin: Lucky Coin and The House Always Wins buy
 heads, Double or Nothing doubles the whole modifier, and Jackpot pays gold per
@@ -263,11 +262,11 @@ twice and pays a bonus when both land.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Loaded Dice** 1: +4% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +3% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +6% crit damage |
-| II | **Double or Nothing** 2: +10% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +5% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +5% crit chance |
-| III | **Snake Eyes** 1: +12% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +6% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Card Sharp** 2: +4% attack speed, +4% move speed · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
-| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 10% crit chance · **All In** 1: up to +100% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +3% damage *(needs Copper Coin)* · **Oddsmaker** 2: +6% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
-| V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance, +1 damage reduction · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
+| I | **Loaded Dice** 1: +3% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
+| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance |
+| III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +4% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Card Sharp** 2: +4% attack speed, +4% move speed · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
+| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +2% damage · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
+| V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
 
@@ -381,7 +380,7 @@ not cut — and only adds its flavour description when there is room left.
 
 The attunement box says what the strip's `ATTUNED n/3` means: the bar is
 labelled `spent / last tier TO ATTUNE` and runs from nothing to the last
-tier's cost (three-quarters of `treeCap`), so it fills only when the tree is
+tier's cost (18 vigils), so it fills only when the tree is
 fully attuned, with a steel tick standing proud of the bar at each earlier
 tier boundary (visible while that tier is still empty). Each tier gets a
 column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
@@ -416,10 +415,9 @@ no reminder line), and the town's Talents button badges any unspent vigils.
 | `pointsPerNightWon` | 1 | About 13 vigils by night 12 (21 by night 20): one tree nearly full plus a second started |
 | `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
 | `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
-| `rowGates` | 0 / 3 / 6 / 10 / 15 | The station ladder and the tree cap. Attunement and pacts use the ¼ / ½ / ¾ tiers instead |
-| `treeCap` | 15 | The ladder's top rung; deliberately below what a campaign yields, so every finished build splashes |
-| `capstoneAttunement` | 2 | A capstone needs half a tree behind it, not just the row |
-| `pactGates` | 4 / 8 / 12 | Mirrors the attunement tiers, so one ladder reads everywhere |
+| `rowGates` | 0 / 5 / 10 / 15 / 20 | The station ladder: total vigils spent, wherever they went |
+| `capstoneAttunement` | 2 | A capstone needs attunement II in its own tree, not just the row |
+| `pactGates` | 4 / 8 / 12 | Vigils needed in each tree of a previewed pact pair |
 | Effect values, rank counts, descriptions | see the tables | Tuned so a full build adds roughly 15–20% power |
 
 ## Economy sim

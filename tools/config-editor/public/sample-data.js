@@ -10423,12 +10423,11 @@ window.CONFIG_MOCK = {
         "startingPoints": 2,
         "rowGates": [
           0,
-          3,
-          6,
+          5,
           10,
-          15
+          15,
+          20
         ],
-        "treeCap": 15,
         "capstoneAttunement": 2,
         "pactGates": [
           4,
@@ -12281,7 +12280,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critChancePct",
-                    "value": 4
+                    "value": 3
                   }
                 ],
                 "abilities": [
@@ -12304,7 +12303,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "damagePct",
-                    "value": 3
+                    "value": 2
                   }
                 ],
                 "abilities": [
@@ -12329,7 +12328,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critDamagePct",
-                    "value": 6
+                    "value": 5
                   }
                 ]
               },
@@ -12347,7 +12346,7 @@ window.CONFIG_MOCK = {
                   {
                     "kind": "critWeaponDamage",
                     "damage": 1,
-                    "perCritPct": 10
+                    "perCritPct": 8
                   }
                 ]
               },
@@ -12364,7 +12363,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critDamagePct",
-                    "value": 10
+                    "value": 2
                   }
                 ],
                 "abilities": [
@@ -12415,7 +12414,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critDamagePct",
-                    "value": 5
+                    "value": 4
                   }
                 ],
                 "abilities": [
@@ -12443,7 +12442,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critDamagePct",
-                    "value": 12
+                    "value": 6
                   }
                 ],
                 "abilities": [
@@ -12466,7 +12465,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critChancePct",
-                    "value": 6
+                    "value": 4
                   }
                 ],
                 "abilities": [
@@ -12533,7 +12532,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critChancePct",
-                    "value": 5
+                    "value": 3
                   }
                 ]
               },
@@ -12550,7 +12549,7 @@ window.CONFIG_MOCK = {
                 "abilities": [
                   {
                     "kind": "critDamageAtLowHp",
-                    "maxPct": 100
+                    "maxPct": 30
                   }
                 ]
               },
@@ -12572,16 +12571,11 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "damagePct",
-                    "value": 3
+                    "value": 2
                   }
                 ]
               },
-              "requires": [
-                {
-                  "node": "copper_coin",
-                  "minRank": 1
-                }
-              ]
+              "requires": []
             },
             {
               "id": "oddsmaker",
@@ -12594,7 +12588,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "critDamagePct",
-                    "value": 6
+                    "value": 5
                   }
                 ],
                 "abilities": [
@@ -12667,10 +12661,6 @@ window.CONFIG_MOCK = {
                   {
                     "stat": "critChancePct",
                     "value": 4
-                  },
-                  {
-                    "stat": "flatDamageReduction",
-                    "value": 1
                   }
                 ],
                 "abilities": [

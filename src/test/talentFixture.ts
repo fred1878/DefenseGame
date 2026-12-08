@@ -14,7 +14,6 @@ export function talentFixtureRaw(): Record<string, unknown> {
       pointsPerNightLost: 1,
       startingPoints: 1,
       rowGates: [0, 2, 4],
-      treeCap: 4,
       capstoneAttunement: 2,
       pactGates: [1, 2, 3],
       freeResetAfterLoss: true,
