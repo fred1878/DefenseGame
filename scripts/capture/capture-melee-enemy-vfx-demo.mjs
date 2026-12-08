@@ -24,9 +24,7 @@ const ENEMY_MELEE_DEFS = [
   "skirmisher",
   "bruiser",
   "slow_siege",
-  "fast_sapper",
   "charger",
-  "ward",
   "reaver",
 ];
 

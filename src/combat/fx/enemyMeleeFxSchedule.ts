@@ -36,7 +36,14 @@ export function stopEnemyMeleeFx(combat: EnemyCombatState): void {
   combat.slashFxSprites.clear();
 }
 
+const ENEMY_MELEE_WITHOUT_SWIPE_FX = new Set(["fast_sapper", "ward"]);
+const ENEMY_TIER_SUFFIX = /_t[0-9]+$/;
+
 export function enemyShouldShowMeleeSwipeFx(enemy: EnemyInstance): boolean {
+  const lineId = enemy.defId.replace(ENEMY_TIER_SUFFIX, "");
+  if (ENEMY_MELEE_WITHOUT_SWIPE_FX.has(lineId)) {
+    return false;
+  }
   if (RANGED_ONLY_MELEE_ACTIVATION_BEHAVIORS.has(enemy.behavior)) {
     return false;
   }

@@ -22,6 +22,12 @@ type EnemyAnimClip = (typeof ENEMY_ANIM_CLIPS)[number];
 type EnemySpriteSheet = {
   /** Enemy id: texture key `enemy_<id>`, art under `assets/sprites/enemies/<id>/`. */
   id: string;
+  /**
+   * Packed rows label `e`/`w` opposite combat east/west (swap sheet row on play).
+   * Calciumtrice knight ward maps left/right reversed; goblin sapper rows match
+   * that mirror convention so attacks read toward the target.
+   */
+  swapEastWestCardinal?: boolean;
   /** Square cell size in source art px. */
   cell: number;
   /**
@@ -56,6 +62,7 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
     // 6 fps: the stride it draws is short, so 8 fps churned the legs against the
     // 49 wu/s ground it covers; the lobber, which walks at the same 49, uses 6.
     id: "ward",
+    swapEastWestCardinal: true,
     cell: 32,
     displaySize: 78,
     clips: { idle: 1, walk: 6, attack: 14 },
@@ -64,6 +71,7 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
     // Gothul "Complete 32x32 RPG Combat Pack" (OGA-BY 4.0). Single direction:
     // the packer mirrors `e` and reuses it front/back.
     id: "fast_sapper",
+    swapEastWestCardinal: true,
     cell: 32,
     displaySize: 86,
     clips: { idle: 5, walk: 10, attack: 14 },
@@ -211,6 +219,17 @@ export function enemySpriteDisplaySize(textureKey: string): number {
   return enemySpriteSheetFor(textureKey)?.displaySize ?? SPRITE_DISPLAY.enemy;
 }
 
+/** Map combat east/west to the sheet row when pack east/west labels are reversed. */
+export function enemySheetAnimCardinal(
+  sheet: EnemySpriteSheet,
+  card: PlayerCardinal,
+): PlayerCardinal {
+  if (!sheet.swapEastWestCardinal) return card;
+  if (card === "e") return "w";
+  if (card === "w") return "e";
+  return card;
+}
+
 /**
  * Play the clip for a facing; a pack without attack art keeps walking. The
  * attack clip is a one-shot (registered with `repeat: 0`), so a finished attack
@@ -224,7 +243,8 @@ export function playEnemyAnim(
   card: PlayerCardinal,
 ): void {
   const playedClip = sheet.clips[clip] ? clip : "walk";
-  const key = enemyAnimKey(sheet, playedClip, card);
+  const rowCard = enemySheetAnimCardinal(sheet, card);
+  const key = enemyAnimKey(sheet, playedClip, rowCard);
   // A pooled or destroyed sprite has no scene; nothing to play on.
   if (!sprite.scene?.anims.exists(key)) return;
   // Completion stops playback but keeps `currentAnim`, so a finished one-shot

@@ -291,8 +291,9 @@ export function defenseSceneE2eKillAllEnemies(
 
 export function defenseSceneE2eSetSpawnPlanComplete(
   scene: DefenseSceneE2eDelegate,
+  complete = true,
 ): void {
-  scene.run.spawnPlanComplete = true;
+  scene.run.spawnPlanComplete = complete;
 }
 
 export function defenseSceneE2eForceWinNight(
