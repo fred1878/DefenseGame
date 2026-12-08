@@ -144,6 +144,11 @@ const SAMPLES: TalentAbility[] = [
     boltPowerPct: 100,
   },
   { kind: "allyDamageHeal", healPct: 30 },
+  { kind: "allySlowAura", radiusWu: 70, slowPct: 40 },
+  { kind: "coinHeadsSpellVamp", pct: 4 },
+  { kind: "lowHpSpellVamp", maxPct: 4, fromHpPct: 50 },
+  { kind: "allyCrit", chancePct: 20, damagePct: 30 },
+  { kind: "summonedMaxHp", pctPerAlly: 5 },
 ];
 
 /** Catalog with one node per ability (maxRank 2, all in station I). */
@@ -423,6 +428,11 @@ describe("talentAbilities (every kind)", () => {
         boltPowerPct: 100,
       },
       allyDamageHealPct: 30,
+      allySlowAura: { radiusWu: 70, slowPct: 40 },
+      coinHeadsSpellVampPct: 4,
+      lowHpSpellVamp: { maxPct: 4, fromHpPct: 50 },
+      allyCrit: { chancePct: 20, damagePct: 30 },
+      summonedMaxHp: { pctPerAlly: 5 },
     });
   });
 
@@ -570,6 +580,21 @@ describe("abilityLine (every kind)", () => {
     );
     expect(abilityLine(byKind("coinHeadsHaste"))).toBe(
       "While the coin is heads: +10% attack speed, +10% move speed",
+    );
+    expect(abilityLine(byKind("allySlowAura"))).toBe(
+      "Allies slow enemies within 70 WU by 40%",
+    );
+    expect(abilityLine(byKind("coinHeadsSpellVamp"))).toBe(
+      "+4% spell vamp while the coin is heads",
+    );
+    expect(abilityLine(byKind("lowHpSpellVamp"))).toBe(
+      "Up to +4% spell vamp as health falls from 50% to 0",
+    );
+    expect(abilityLine(byKind("allyCrit"))).toBe(
+      "Allies gain +20% crit chance and +30% crit damage",
+    );
+    expect(abilityLine(byKind("summonedMaxHp"))).toBe(
+      "+5% max HP for each ally currently summoned",
     );
     expect(abilityLine(byKind("sureCrit"))).toBe(
       "One hit in every 21 is a guaranteed crit",

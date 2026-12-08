@@ -440,6 +440,11 @@ window.CONFIG_VALIDATE = (() => {
     gravePact: { ints: ["ms"], nums: ["healPct", "damageTakenMult"] },
     deathlessShadowform: { ints: ["durationMs"], nums: ["spellDamagePct", "shadowDamagePct", "boltPowerPct"] },
     allyDamageHeal: { nums: ["healPct"] },
+    allySlowAura: { nums: ["radiusWu", "slowPct"] },
+    coinHeadsSpellVamp: { nums: ["pct"] },
+    lowHpSpellVamp: { nums: ["maxPct", "fromHpPct"] },
+    allyCrit: { nums: ["chancePct", "damagePct"] },
+    summonedMaxHp: { nums: ["pctPerAlly"] },
   };
 
   /** One stat modifier row (`normalizeStatModifier`). */
