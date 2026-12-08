@@ -297,15 +297,18 @@ export function shopSkin(id: string): ShopSkin {
  * on a light oak sheet those inks vanish. Mapping them by role keeps one view
  * model for every panel while each material keeps its own contrast.
  *
- * Magic (`#93c5fd`) and epic (`#c084fc`) are catalog colours tuned for the dark
- * panels. On the oak card the stall paints a jewel of the same hue, stepped
- * darker for magic so it stays clearly blue next to epic purple.
+ * Magic (`#93c5fd`), epic (`#c084fc`) and legendary (`#fb923c`) are catalog
+ * colours tuned for the dark panels. On the oak card the stall paints a jewel
+ * of the same hue, stepped darker as the face gets lighter: magic is stepped
+ * once so it stays clearly blue next to epic purple, and legendary drops to a
+ * burnt orange, because a light orange on the tan slip washes out entirely.
  * The map is keyed by that catalog hex, so one view model serves every panel
  * and steel keeps the catalog colour.
  */
 const OAK_RARITY_JEWEL: ReadonlyMap<string, string> = new Map([
   ["#93c5fd", "#3b82f6"],
   ["#c084fc", "#6b21a8"],
+  ["#fb923c", "#9a3412"],
 ]);
 
 type InkRole =

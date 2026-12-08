@@ -28,6 +28,7 @@ import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
   talentIncomingDamageMult,
+  talentLifestealBonusPct,
   talentRangedHitMult,
   talentSpellDamageMult,
   talentSpellEcho,
@@ -930,7 +931,7 @@ export function gearRangedProjectile(): {
  * later hits. `scale` multiplies the lifesteal rate (low-health talents).
  */
 export function takeLifestealHeal(damage: number, scale = 1): number {
-  const pct = runtime.stats.flat.lifestealPct;
+  const pct = runtime.stats.flat.lifestealPct + talentLifestealBonusPct();
   if (pct <= 0 || damage <= 0) return 0;
   lifestealCarry += (damage * pct * scale) / 100;
   const whole = Math.floor(lifestealCarry);

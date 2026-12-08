@@ -9,7 +9,11 @@ import {
   type Damageable,
   type DamageType,
 } from "./DamageSystem";
-import { talentSlowStrengthMult, talentStunDurationMs } from "./talentHooks";
+import {
+  talentControlDurationMult,
+  talentSlowStrengthMult,
+  talentStunDurationMs,
+} from "./talentHooks";
 
 export type EnemySpellStatus = {
   rootRemainingMs: number;
@@ -116,12 +120,13 @@ export class EnemySpellStatusMap {
 
   applyRoot(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    s.rootRemainingMs = Math.max(durationMs, s.rootRemainingMs);
+    const ms = durationMs * talentControlDurationMult();
+    s.rootRemainingMs = Math.max(ms, s.rootRemainingMs);
   }
 
   applyStun(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    const ms = talentStunDurationMs(durationMs);
+    const ms = talentStunDurationMs(durationMs) * talentControlDurationMult();
     s.stunRemainingMs = Math.max(ms, s.stunRemainingMs);
   }
 
@@ -139,8 +144,11 @@ export class EnemySpellStatusMap {
     const s = this.ensure(enemyId);
     const mult = opts?.raw ? 1 : talentSlowStrengthMult();
     const pct = Math.min(1, slowPct * mult);
+    const ms = opts?.raw
+      ? durationMs
+      : durationMs * talentControlDurationMult();
     s.slowPct = Math.max(pct, s.slowPct);
-    s.slowRemainingMs = Math.max(durationMs, s.slowRemainingMs);
+    s.slowRemainingMs = Math.max(ms, s.slowRemainingMs);
   }
 
   /**

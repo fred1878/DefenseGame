@@ -65,9 +65,9 @@ import {
 
 /** First row of the grid: the taller slips still leave four rows above the item sheet. */
 const GRID_TOP = 214;
-const ROW_PITCH = 126;
+const ROW_PITCH = 136;
 const COLS_X = [16, 278] as const;
-const DETAIL_TOP = 726;
+const DETAIL_TOP = 760;
 const DETAIL_BOTTOM = 1086;
 const ACTION_Y = 1100;
 /** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
@@ -89,7 +89,13 @@ const BELT_BTN_MARK = 12;
  * A belt control's caps: the mockup sets the level bar at 8.5px, and 10 in the
  * same 22px plate still leaves air above and below the line.
  */
-const BELT_BTN_TEXT = 10;
+const BELT_BTN_TEXT = 11;
+
+/**
+ * Tabs and section headings: a step above the shared DG panels' 9 px, so they
+ * sit beside the shop's larger slips instead of under them.
+ */
+const HEAD_FACE = 11;
 
 /** A button the kit built, as the belt holds the header's two. */
 type BeltButton = ReturnType<DgKit["button"]>;
@@ -190,7 +196,7 @@ export class ShopPanel {
       radius: 0,
     });
     this.levelText = kit.label(belt.x + BELT_RANK_PAD, mid, "", {
-      size: 9,
+      size: 10,
       color: skin.levelPlate.ink,
       originY: 0.5,
     });
@@ -216,28 +222,31 @@ export class ShopPanel {
       () => this.dispatch({ type: "reroll" }),
       { size: BELT_BTN_TEXT, iconPx: BELT_BTN_MARK },
     );
-    this.tabs = kit.tabs([
-      {
-        label: "Buy",
-        icon: ctx.shop.id === "blacksmith" ? "hammer" : "coins",
-        onTap: () => this.dispatch({ type: "tab", tab: "shop" }),
-      },
-      {
-        label: "Sell",
-        icon: "coins",
-        onTap: () => this.dispatch({ type: "tab", tab: "bag" }),
-      },
-      // The trader also posts nightly buy requests ("Wants").
-      ...(ctx.shop.id === "trader"
-        ? [
-            {
-              label: "Wants",
-              icon: "star" as const,
-              onTap: () => this.dispatch({ type: "tab", tab: "requests" }),
-            },
-          ]
-        : []),
-    ]);
+    this.tabs = kit.tabs(
+      [
+        {
+          label: "Buy",
+          icon: ctx.shop.id === "blacksmith" ? "hammer" : "coins",
+          onTap: () => this.dispatch({ type: "tab", tab: "shop" }),
+        },
+        {
+          label: "Sell",
+          icon: "coins",
+          onTap: () => this.dispatch({ type: "tab", tab: "bag" }),
+        },
+        // The trader also posts nightly buy requests ("Wants").
+        ...(ctx.shop.id === "trader"
+          ? [
+              {
+                label: "Wants",
+                icon: "star" as const,
+                onTap: () => this.dispatch({ type: "tab", tab: "requests" }),
+              },
+            ]
+          : []),
+      ],
+      HEAD_FACE,
+    );
 
     for (let i = 0; i < 5; i++) {
       const box = kit.box(16, CHIP_Y, 60, CHIP_H, {
@@ -249,7 +258,7 @@ export class ShopPanel {
       // The chip face carries the same grain as the tabs, clear of its underrule.
       const grain = kit.grain(16, CHIP_Y, 60, CHIP_H - 2);
       const label = kit.label(23, CHIP_Y + CHIP_H / 2, "", {
-        size: 8,
+        size: 10,
         color: skin.chipInk,
         originY: 0.5,
       });
@@ -282,7 +291,7 @@ export class ShopPanel {
       this.dispatch({ type: "sort" }),
     );
 
-    this.stockLabel = kit.section(198);
+    this.stockLabel = kit.section(198, HEAD_FACE);
     this.pager = kit.pager(442, 506, 198, (delta) =>
       this.dispatch({ type: "page", delta }),
     );
@@ -305,7 +314,7 @@ export class ShopPanel {
       3,
     );
     this.footnote = kit.label(270, 1172, "", {
-      size: 12,
+      size: 13,
       color: skin.inkSoft,
       originX: 0.5,
       originY: 0.5,

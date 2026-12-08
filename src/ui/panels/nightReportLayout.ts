@@ -28,8 +28,6 @@ export const REPORT_TYPE = {
 
 /** Row height of a label / value line (and of the report's link on the card). */
 export const REPORT_ROW_H = 22;
-/** Height of one spoil row. */
-export const REPORT_SPOIL_H = 32;
 /** Height of the report's tab bar. */
 const REPORT_TAB_H = 34;
 const REPORT_TAB_GAP = 6;
@@ -39,8 +37,6 @@ const PANEL_PAD = 8;
 const PANEL_HEAD = 20;
 const WALL_BAR_H = 20;
 const SECTION_GAP = 8;
-const SHAPE_BARS_H = 42;
-const SHAPE_FOOT_H = 16;
 const MOMENT_CELL_H = 42;
 const MINI_CELL_H = 48;
 const TABLE_HEAD_H = 18;
@@ -52,7 +48,7 @@ const LOG_ROW_H = 28;
  */
 const DAMAGE_ROW_H = 22;
 const DAMAGE_PANEL_GAP = 8;
-const MITIGATION_CELL_H = 30;
+const MITIGATION_CELL_H = 52;
 const MITIGATION_CELL_GAP = 8;
 
 type NightReportTabsLayout = {
@@ -80,15 +76,6 @@ export type NightReportHeaderLayout = {
   hintY: number;
 };
 
-/** The Overview's per-wave bars. */
-export type NightReportShapeLayout = {
-  y: number;
-  h: number;
-  barsY: number;
-  barsH: number;
-  footY: number;
-};
-
 /** The Overview's four moment cells. */
 export type NightReportMomentsLayout = {
   y: number;
@@ -101,11 +88,8 @@ export type NightReportMomentsLayout = {
 export type NightReportLayout = NightReportHeaderLayout & {
   verdict: { y: number; h: number };
   kpis: { y: number; w: number; h: number; gap: number };
-  shape: NightReportShapeLayout | null;
   moments: NightReportMomentsLayout | null;
   ledger: { y: number; h: number };
-  wall: { y: number; h: number };
-  spoils: { y: number; h: number };
   noteY: number | null;
 };
 
@@ -131,7 +115,6 @@ export type NightReportDamageLayout = NightReportHeaderLayout & {
   dealt: NightReportSharePanelLayout;
   spells: NightReportSharePanelLayout;
   taken: NightReportSharePanelLayout;
-  landed: NightReportSharePanelLayout;
   mitigation: NightReportMitigationPanelLayout;
   kills: NightReportSharePanelLayout;
 };
@@ -176,7 +159,8 @@ export type NightReportSpellsLayout = NightReportHeaderLayout & {
   kpis: NightReportCellsPanelLayout;
   table: NightReportTableLayout;
   notable: NightReportCellsPanelLayout;
-  allies: NightReportRowsPanelLayout;
+  /** Null when the night raised no allies. */
+  allies: NightReportRowsPanelLayout | null;
   discipline: NightReportMeterPanelLayout;
   upkeep: NightReportMeterPanelLayout;
 };
@@ -299,11 +283,8 @@ function cardLayout(
 type OverviewBodyLayout = {
   verdict: NightReportLayout["verdict"];
   kpis: NightReportLayout["kpis"];
-  shape: NightReportShapeLayout | null;
   moments: NightReportMomentsLayout | null;
   ledger: NightReportLayout["ledger"];
-  wall: NightReportLayout["wall"];
-  spoils: NightReportLayout["spoils"];
   noteY: number | null;
   bodyEndY: number;
 };
@@ -328,19 +309,6 @@ function overviewBody(report: NightReport, f: HeaderFrame): OverviewBodyLayout {
   };
   y += kpis.h + SECTION_GAP;
 
-  let shape: NightReportShapeLayout | null = null;
-  if (report.shape) {
-    const h = PANEL_PAD * 2 + PANEL_HEAD + SHAPE_BARS_H + SHAPE_FOOT_H;
-    shape = {
-      y,
-      h,
-      barsY: panelContentY(y),
-      barsH: SHAPE_BARS_H,
-      footY: y + h - PANEL_PAD - 2,
-    };
-    y += h + SECTION_GAP;
-  }
-
   let moments: NightReportMomentsLayout | null = null;
   if (report.moments.length > 0) {
     const h = PANEL_PAD * 2 + PANEL_HEAD + MOMENT_CELL_H;
@@ -357,37 +325,14 @@ function overviewBody(report: NightReport, f: HeaderFrame): OverviewBodyLayout {
   const ledger = { y, h: panelHeight(report.ledger.length) };
   y += ledger.h + SECTION_GAP;
 
-  const wallLines = report.wall.lines.length;
-  const wall = {
-    y,
-    h:
-      panelHeight(wallLines) +
-      WALL_BAR_H +
-      (report.wall.note === null ? 0 : 14),
-  };
-  y += wall.h + SECTION_GAP;
-
-  const spoils = {
-    y,
-    h:
-      PANEL_PAD * 2 +
-      PANEL_HEAD +
-      Math.max(1, report.spoils.length) * REPORT_SPOIL_H +
-      16,
-  };
-  y += spoils.h + SECTION_GAP;
-
   const noteY = report.progressNote ? y + 2 : null;
   if (noteY !== null) y = noteY + 34;
 
   return {
     verdict,
     kpis,
-    shape,
     moments,
     ledger,
-    wall,
-    spoils,
     noteY,
     bodyEndY: y,
   };
@@ -427,14 +372,6 @@ export function layoutNightReport(report: NightReport): NightReportLayout {
     ...header,
     verdict: { ...body.verdict, y: off(body.verdict.y) },
     kpis: { ...body.kpis, y: off(body.kpis.y) },
-    shape: body.shape
-      ? {
-          ...body.shape,
-          y: off(body.shape.y),
-          barsY: off(body.shape.barsY),
-          footY: off(body.shape.footY),
-        }
-      : null,
     moments: body.moments
       ? {
           ...body.moments,
@@ -443,8 +380,6 @@ export function layoutNightReport(report: NightReport): NightReportLayout {
         }
       : null,
     ledger: { ...body.ledger, y: off(body.ledger.y) },
-    wall: { ...body.wall, y: off(body.wall.y) },
-    spoils: { ...body.spoils, y: off(body.spoils.y) },
     noteY: body.noteY === null ? null : off(body.noteY),
   };
 }
@@ -478,7 +413,6 @@ type DamageBodyLayout = {
   dealt: NightReportSharePanelLayout;
   spells: NightReportSharePanelLayout;
   taken: NightReportSharePanelLayout;
-  landed: NightReportSharePanelLayout;
   mitigation: NightReportMitigationPanelLayout;
   kills: NightReportSharePanelLayout;
   bodyEndY: number;
@@ -495,8 +429,6 @@ function damageBody(report: NightReport, f: HeaderFrame): DamageBodyLayout {
   y += spells.h + DAMAGE_PANEL_GAP;
   const taken = sharePanel(y, Math.max(1, damage?.taken.rows.length ?? 0));
   y += taken.h + DAMAGE_PANEL_GAP;
-  const landed = sharePanel(y, Math.max(1, damage?.landed.rows.length ?? 0));
-  y += landed.h + DAMAGE_PANEL_GAP;
   const mitigation = mitigationPanel(y);
   y += mitigation.h + DAMAGE_PANEL_GAP;
   const kills = sharePanel(y, Math.max(1, damage?.kills.rows.length ?? 0));
@@ -505,7 +437,6 @@ function damageBody(report: NightReport, f: HeaderFrame): DamageBodyLayout {
     dealt,
     spells,
     taken,
-    landed,
     mitigation,
     kills,
     bodyEndY: kills.y + kills.h,
@@ -536,7 +467,6 @@ export function layoutNightReportDamage(
     dealt: place(body.dealt),
     spells: place(body.spells),
     taken: place(body.taken),
-    landed: place(body.landed),
     mitigation: {
       ...body.mitigation,
       y: off(body.mitigation.y),
@@ -625,8 +555,11 @@ function spellsBody(report: NightReport, f: HeaderFrame): SpellsBodyLayout {
   const notable = cellsPanel(y);
   y += notable.h + SECTION_GAP;
 
-  const allies = rowsPanel(y, spells?.allies.lines.length ?? 0, true);
-  y += allies.h + SECTION_GAP;
+  let allies: NightReportRowsPanelLayout | null = null;
+  if (spells?.allies) {
+    allies = rowsPanel(y, spells.allies.lines.length, true);
+    y += allies.h + SECTION_GAP;
+  }
 
   const discipline = meterPanel(y, spells?.discipline.rows.length ?? 0);
   y += discipline.h + SECTION_GAP;
@@ -662,11 +595,13 @@ export function layoutNightReportSpells(
       footY: body.table.footY === null ? null : off(body.table.footY),
     },
     notable: { ...place(body.notable), cellsY: off(body.notable.cellsY) },
-    allies: {
-      ...place(body.allies),
-      rowsY: off(body.allies.rowsY),
-      footY: body.allies.footY === null ? null : off(body.allies.footY),
-    },
+    allies: body.allies
+      ? {
+          ...place(body.allies),
+          rowsY: off(body.allies.rowsY),
+          footY: body.allies.footY === null ? null : off(body.allies.footY),
+        }
+      : null,
     discipline: {
       ...place(body.discipline),
       rowsY: off(body.discipline.rowsY),

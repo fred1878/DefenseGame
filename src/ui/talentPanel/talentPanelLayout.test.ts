@@ -413,7 +413,12 @@ describe("pact ring layout", () => {
     expect(new Set(ring.chords.map((c) => c.pactId)).size).toBe(
       cat.pacts.length,
     );
-    // Gems sit on two inner rings, so none of them overlap a touch target.
+    // Each gem rides its own chord, halfway between the two rim trees.
+    for (const chord of ring.chords) {
+      expect(chord.gem.x).toBeCloseTo((chord.from.x + chord.to.x) / 2);
+      expect(chord.gem.y).toBeCloseTo((chord.from.y + chord.to.y) / 2);
+    }
+    // No two gems share a midpoint, so none overlap a touch target.
     const gems = ring.chords.map((c) => c.gem);
     for (const gem of gems) {
       expect(gem.x).toBeGreaterThan(TALENT_LAYOUT.pad);

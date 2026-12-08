@@ -7,7 +7,6 @@ import {
   NIGHT_DAMAGE_TAKEN_SOURCES,
   type NightDamageSource,
   type NightDamageTakenSource,
-  type NightLandedTarget,
   type NightTelemetrySnapshot,
 } from "../combat/nightTelemetry";
 import {
@@ -32,14 +31,6 @@ export type NightReportLine = {
   label: string;
   value: string;
   tone?: NightReportTone;
-};
-
-/** A kept (or auto-sold) drop, as the report lists it. */
-export type NightReportSpoil = {
-  name: string;
-  rarity: string;
-  color: string;
-  sold: boolean;
 };
 
 /** Run counters the scene holds when the night ends. */
@@ -73,13 +64,6 @@ export type NightReportSpellRow = NightReportDamageRow & {
   source: PresentationFamily;
 };
 
-/** The hero plus everything else an enemy hit landed on. */
-export type NightReportLandedSource = "hero" | NightLandedTarget;
-
-export type NightReportLandedRow = NightReportDamageRow & {
-  source: NightReportLandedSource;
-};
-
 /** One cell of the Damage tab's mitigation strip. */
 export type NightReportMitigationCell = {
   key: string;
@@ -103,25 +87,8 @@ export type NightReportDamage = {
   dealt: NightReportShare<NightReportDealtRow>;
   spells: NightReportShare<NightReportSpellRow>;
   taken: NightReportShare<NightReportTakenRow>;
-  landed: NightReportShare<NightReportLandedRow>;
   mitigation: readonly NightReportMitigationCell[];
   kills: NightReportShare<NightReportDealtRow>;
-};
-
-/** One bar of the Overview's "night's shape" (a spawn group). */
-export type NightReportShapeBar = {
-  label: string;
-  pct: number;
-  peak: boolean;
-};
-
-/** The Overview's "night's shape": the wave plan and the wall's floor. */
-export type NightReportShape = {
-  title: string;
-  sub: string;
-  bars: readonly NightReportShapeBar[];
-  peakText: string;
-  lowText: string;
 };
 
 /** One cell of the Overview's "significant moments". */
@@ -167,7 +134,12 @@ export type NightReportSpells = {
   totalText: string;
   moreNote: string | null;
   notable: readonly NightReportKpi[];
-  allies: { text: string; lines: readonly NightReportLine[]; foot: string };
+  /** Null when the night raised no allies: the board hides the section. */
+  allies: {
+    text: string;
+    lines: readonly NightReportLine[];
+    foot: string;
+  } | null;
   discipline: NightReportMeter;
   upkeep: NightReportMeter;
 };
@@ -198,19 +170,8 @@ export type NightReport = {
   verdict: { title: string; body: string; lost: boolean };
   kpis: readonly NightReportKpi[];
   ledger: readonly NightReportLine[];
-  wall: {
-    value: string;
-    ratio: number;
-    fill: number;
-    lines: readonly NightReportLine[];
-    note: string | null;
-  };
-  spoils: readonly NightReportSpoil[];
-  spoilsNote: string | null;
-  emptyLootText: string;
   progressNote: string;
   damage: NightReportDamage | null;
-  shape: NightReportShape | null;
   moments: readonly NightReportMoment[];
   spells: NightReportSpells | null;
   field: NightReportField | null;
@@ -238,18 +199,6 @@ const TAKEN_LABEL: Record<NightDamageTakenSource, string> = {
   melee: "Melee",
   ranged: "Ranged",
   lingering: "Lingering",
-};
-const LANDED_ORDER = [
-  "hero",
-  "allies",
-  "structures",
-  "wall",
-] as const satisfies readonly NightReportLandedSource[];
-const LANDED_LABEL: Record<NightReportLandedSource, string> = {
-  hero: "Hero",
-  allies: "Allies",
-  structures: "Structures",
-  wall: "Wall",
 };
 const SCHOOL_LABEL: Record<PresentationFamily, string> = {
   physical: "Physical",
@@ -292,29 +241,6 @@ function shareRows<S extends string>(
   return { text: reportCount(total), rows };
 }
 
-/**
- * "Where it landed": the hero's share is the damage-taken total, and the wall's
- * share is HP it lost, not damage it dealt back.
- */
-function landedShares(
-  telemetry: NightTelemetrySnapshot,
-): NightReportShare<NightReportLandedRow> {
-  const heroTaken = NIGHT_DAMAGE_TAKEN_SOURCES.reduce(
-    (sum, key) => sum + (telemetry.taken[key] ?? 0),
-    0,
-  );
-  const landed = shareRows(LANDED_ORDER, LANDED_LABEL, {
-    hero: heroTaken,
-    allies: telemetry.landed.allies ?? 0,
-    structures: telemetry.landed.structures ?? 0,
-    wall: telemetry.landed.wall ?? 0,
-  });
-  const rows = landed.rows.map((row) =>
-    row.source === "wall" ? { ...row, text: `${row.text} HP` } : row,
-  );
-  return { ...landed, rows };
-}
-
 /** The Damage tab for a night's telemetry. */
 function buildNightDamage(
   night: number,
@@ -332,8 +258,6 @@ function buildNightDamage(
     SCHOOL_LABEL,
     telemetry.spellSchools,
   );
-  const landed = landedShares(telemetry);
-
   const mitigation = telemetry.mitigation;
   const armourPct =
     mitigation.incoming > 0
@@ -350,7 +274,6 @@ function buildNightDamage(
     dealt,
     spells,
     taken,
-    landed,
     mitigation: [
       {
         key: "Armour",
@@ -506,34 +429,6 @@ function topMeter(
   };
 }
 
-/** The Overview's per-wave bars and its two summary lines. */
-function buildShape(telemetry: NightTelemetrySnapshot): NightReportShape {
-  const waves = telemetry.waves ?? [];
-  const counts = waves.map((w) => Math.max(0, Math.floor(w.spawned)));
-  const peak = counts.length > 0 ? Math.max(...counts) : 0;
-  const peakIndex = counts.indexOf(peak);
-  const total = counts.reduce((sum, n) => sum + n, 0);
-  const low = telemetry.wallLow ?? null;
-  const at = clock(telemetry.wallLowAtMs);
-  return {
-    title: "The night's shape",
-    sub: waves.length > 0 ? "Enemies per wave" : "No fixed spawn plan",
-    bars: waves.map((wave, i) => ({
-      label: wave.label,
-      pct: peak > 0 ? counts[i]! / peak : 0,
-      peak: peak > 0 && counts[i] === peak,
-    })),
-    peakText:
-      waves.length > 0
-        ? `${waves[peakIndex]?.label ?? "Wave 1"} peaked at ${reportCount(peak)} ${peak === 1 ? "enemy" : "enemies"}.`
-        : `Enemies came as they came — ${reportCount(total)} in all.`,
-    lowText:
-      low === null
-        ? "The wall was never touched."
-        : `The wall bottomed at ${reportCount(low)} HP${at ? ` at ${at}` : ""}.`,
-  };
-}
-
 /** The strongest spell school of the night, if any damage landed. */
 function topSchool(
   telemetry: NightTelemetrySnapshot,
@@ -679,9 +574,11 @@ function buildNightSpells(
   // Interrupted casts are already inside the manual / auto counts.
   const castTotal = manual + auto;
   const { rows, moreNote } = spellRows(telemetry);
+  // No allies raised, no allies panel: the board drops the empty section.
+  const raised = allies.raised > 0;
   return {
     title: "Spells",
-    sub: `Night ${night} · ${reportCount(totals.casts)} casts · ${reportCount(allies.raised)} ${allies.raised === 1 ? "ally" : "allies"} raised`,
+    sub: `Night ${night} · ${reportCount(totals.casts)} casts${raised ? ` · ${reportCount(allies.raised)} ${allies.raised === 1 ? "ally" : "allies"} raised` : ""}`,
     kpis: spellKpis(telemetry, totals),
     rows,
     totalText: `${reportCount(damage)} dmg`,
@@ -715,19 +612,21 @@ function buildNightSpells(
         tone: "gold",
       },
     ],
-    allies: {
-      text: `${allies.raised} / ${allies.raised + allies.lost}`,
-      lines: [
-        { label: "Allies raised", value: reportCount(allies.raised) },
-        {
-          label: "Lost",
-          value: reportCount(allies.lost),
-          ...(allies.lost > 0 ? { tone: "bad" as const } : {}),
-        },
-        { label: "Kills credited", value: reportCount(allies.kills) },
-      ],
-      foot: `${reportCount(allies.damage)} damage from allies.`,
-    },
+    allies: raised
+      ? {
+          text: `${allies.raised} / ${allies.raised + allies.lost}`,
+          lines: [
+            { label: "Allies raised", value: reportCount(allies.raised) },
+            {
+              label: "Lost",
+              value: reportCount(allies.lost),
+              ...(allies.lost > 0 ? { tone: "bad" as const } : {}),
+            },
+            { label: "Kills credited", value: reportCount(allies.kills) },
+          ],
+          foot: `${reportCount(allies.damage)} damage from allies.`,
+        }
+      : null,
     discipline: {
       text: `${reportCount(telemetry.spellsCast ?? castTotal)} casts`,
       rows: [
@@ -858,7 +757,7 @@ export function buildNightReport(
   counters: NightReportCounters,
 ): NightReport {
   const t = nightTally(summary, counters);
-  const { won, slain, spawned, kept, wallHp, wallMax } = t;
+  const { won, slain, spawned, kept, wallHp } = t;
   const kpis = nightKpis(summary, t);
 
   const ledger: NightReportLine[] = [
@@ -905,33 +804,10 @@ export function buildNightReport(
     },
     kpis,
     ledger,
-    wall: {
-      value: `${wallHp} / ${wallMax} HP`,
-      ratio: summary.wallRatio,
-      fill: summary.wallFill,
-      lines: [
-        { label: "Damage taken", value: signed(summary.wallDamage, "−") },
-        {
-          label: "Wall at dawn",
-          value: `${wallHp} / ${wallMax}`,
-          ...(wallHp <= 0 ? { tone: "bad" as const } : {}),
-        },
-      ],
-      note: summary.structureNote,
-    },
-    spoils: summary.items.map((item) => ({
-      name: item.name,
-      rarity: item.rarityLabel,
-      color: item.color,
-      sold: item.sold,
-    })),
-    spoilsNote: summary.soldNote ?? "Every kept drop waits in town.",
-    emptyLootText: summary.emptyLootText ?? "No loot this night.",
     progressNote: summary.progressNote,
     damage: counters.telemetry
       ? buildNightDamage(summary.night, counters.telemetry)
       : null,
-    shape: counters.telemetry ? buildShape(counters.telemetry) : null,
     moments: counters.telemetry ? buildMoments(counters.telemetry) : [],
     spells: counters.telemetry
       ? buildNightSpells(summary.night, counters.telemetry)

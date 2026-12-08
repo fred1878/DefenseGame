@@ -133,6 +133,18 @@ export class DefenseAllies {
     return ally;
   }
 
+  /** Bone Guard: heal every living ally for a share of its maximum HP. */
+  healAll(pctOfMaxHp: number): void {
+    if (pctOfMaxHp <= 0) return;
+    for (const ally of this.allies) {
+      const body = ally.damageable;
+      if (!body.alive) continue;
+      const heal = (body.maxHp * pctOfMaxHp) / 100;
+      body.hp = Math.min(body.maxHp, body.hp + heal);
+      body.onHealed?.(heal);
+    }
+  }
+
   private specFor(kind: AllyKind, snapshot?: AllySpec): AllySpec {
     const src = gearAllySource();
     const t = playerTuning();
