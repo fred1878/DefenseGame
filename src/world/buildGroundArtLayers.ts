@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { GROUND_TILE_SIZE } from "../content/assets";
 import { worldDisplayPx } from "../config/worldScale";
-import type { DefenseMapArtLayer } from "../config/defense";
+import type { DefenseArtOverlay, DefenseMapArtLayer } from "../config/defense";
 import { buildGroundLayer } from "./buildGroundLayer";
 import type { PlannedArtOverlay, PlannedArtTile } from "./mapArtPlan";
 import { planMapArt } from "./mapArtPlan";
@@ -30,10 +30,12 @@ export function buildGroundArtLayers(
   cols: number,
   rows: number,
   layers: readonly DefenseMapArtLayer[],
+  overlays: readonly DefenseArtOverlay[] = [],
 ): GroundArtLayers {
   const features = scene.add.container(0, 0).setDepth(FEATURE_ART_DEPTH);
   const plan = planMapArt({
     layers,
+    overlays,
     cols,
     rows,
     textureExists: (key) => scene.textures.exists(key),
@@ -102,5 +104,7 @@ function addOverlay(
     .setOrigin(0.5);
   image.setDisplaySize(overlay.widthTiles * size, overlay.heightTiles * size);
   if (overlay.angle) image.setAngle(overlay.angle);
+  if (overlay.flipX) image.setFlipX(true);
+  if (overlay.flipY) image.setFlipY(true);
   container.add(image);
 }

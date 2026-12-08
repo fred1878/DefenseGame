@@ -4,9 +4,11 @@ import {
   GROUND_NIGHT_GRASS_TEXTURE,
   GROUND_NIGHT_ROAD_B_TEXTURE,
   GROUND_NIGHT_ROAD_EDGE_B_TEXTURE,
+  GROUND_NIGHT_ROAD_EDGE_D_TEXTURE,
   GROUND_NIGHT_ROAD_EDGE_TEXTURE,
   GROUND_NIGHT_ROAD_TEXTURE,
   GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+  GROUND_NIGHT_CORNER_TRACKS_TEXTURE,
   GROUND_TILE_SIZE,
   GROUND_TILE_TEXTURE,
   type GroundTextureKey,
@@ -377,6 +379,86 @@ describe("planMapArt", () => {
     expect(new Set(plan.ground.map((tile) => tile.textureKey))).toEqual(
       new Set([GROUND_NIGHT_GRASS_TEXTURE]),
     );
+  });
+
+  it("varies the shoulder key per row and splits the ruts into segments", () => {
+    const layer: DefenseMapArtLayer = {
+      kind: "strip",
+      axis: "v",
+      x: 2,
+      y: 0,
+      lengthTiles: 12,
+      widthTiles: 4,
+      textureKeys: [GROUND_NIGHT_ROAD_TEXTURE],
+      edgeTextureKeys: [
+        GROUND_NIGHT_ROAD_EDGE_TEXTURE,
+        GROUND_NIGHT_ROAD_EDGE_B_TEXTURE,
+        GROUND_NIGHT_ROAD_EDGE_D_TEXTURE,
+      ],
+      tracksTextureKey: GROUND_NIGHT_ROAD_TRACKS_TEXTURE,
+      tracksSpanTiles: 4,
+      tracksGapTiles: 2,
+    };
+    const input = { layers: [layer], cols: 9, rows: 12 };
+    const plan = planMapArt(input);
+    const tiles = featureTiles(plan.features);
+    for (let ty = 0; ty < 12; ty++) {
+      expect(
+        tiles.filter((tile) => tile.y === ty),
+        `row ${ty}`,
+      ).toHaveLength(4);
+    }
+    const shoulders = new Set(
+      tiles.filter((tile) => tile.role === "edge").map((t) => t.textureKey),
+    );
+    expect(shoulders.size).toBeGreaterThan(1);
+    for (const key of shoulders) {
+      expect([
+        GROUND_NIGHT_ROAD_EDGE_TEXTURE,
+        GROUND_NIGHT_ROAD_EDGE_B_TEXTURE,
+        GROUND_NIGHT_ROAD_EDGE_D_TEXTURE,
+      ]).toContain(key);
+    }
+
+    const overlays = plan.features.flatMap((item) =>
+      item.kind === "overlay" ? [item.overlay] : [],
+    );
+    expect(overlays.map((o) => o.cy)).toEqual([2, 8]);
+    expect(overlays.every((o) => o.heightTiles === 4)).toBe(true);
+    expect(planMapArt(input)).toEqual(plan);
+  });
+
+  it("draws authored overlays after the layers, with their angle and flips", () => {
+    const plan = planMapArt({
+      layers: [nightRoadLayers[0]!],
+      overlays: [
+        {
+          textureKey: GROUND_NIGHT_CORNER_TRACKS_TEXTURE,
+          cx: 4,
+          cy: 11,
+          widthTiles: 5,
+          heightTiles: 5,
+          angle: 270,
+          flipY: true,
+        },
+      ],
+      cols: 9,
+      rows: 22,
+    });
+    expect(plan.features.at(-1)).toEqual({
+      kind: "overlay",
+      overlay: {
+        textureKey: GROUND_NIGHT_CORNER_TRACKS_TEXTURE,
+        cx: 4,
+        cy: 11,
+        widthTiles: 5,
+        heightTiles: 5,
+        angle: 270,
+        flipX: false,
+        flipY: true,
+        layer: 1,
+      },
+    });
   });
 
   it("hashes field and strip tiles deterministically", () => {

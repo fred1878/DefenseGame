@@ -66,9 +66,11 @@ is_code_branch() {
 # moved since the run started (or `main` that moved since the branch was built)
 # is merged into this run's commit first, which keeps both histories. A plain
 # push, not a force: if the branch moved between the read and the push the
-# loser re-reads it, merges it and retries.
+# loser re-reads it, merges it and retries. A result path `main` has since
+# renamed or deleted is dropped instead of being re-added.
 land_on_result_branch() {
-  local attempt
+  local attempt f
+  local -a conflicted
   # `actions/checkout` clones one commit by default. A shallow clone cannot see
   # that the result branch and `main` share history, so the merge below looks
   # like an unrelated history and refuses. Deepen the clone once.
@@ -93,11 +95,33 @@ land_on_result_branch() {
         git reset --quiet --hard HEAD
         # Earlier landings ride along in the merge. `-X ours` keeps this run's
         # file where the branch recorded the same one: the newest measurement
-        # wins, and no other file is touched.
-        if ! git merge --quiet --no-edit -X ours FETCH_HEAD; then
-          git merge --abort || true
-          echo "::error title=Sim result not landed::${result_branch} could not be merged with this run's result"
-          exit 1
+        # wins, and no other file is touched. Rename detection is off so the
+        # merge works path by path: pairing this run's rename of a result with
+        # the branch's copy of the old path can drop the renamed file.
+        #
+        # `-X ours` settles a file both sides changed, but not a file this
+        # run's side deleted while the branch still carries it -- a result
+        # `main` renamed or retired. Resolve those leftovers the same way, in
+        # this run's favour, so a landing never re-adds a file `main` deleted.
+        if ! git -c merge.renames=false merge --quiet --no-edit -X ours FETCH_HEAD; then
+          conflicted=()
+          while IFS= read -r -d '' f; do conflicted+=("$f"); done \
+            < <(git diff --name-only -z --diff-filter=U)
+          if [ "${#conflicted[@]}" -eq 0 ]; then
+            git merge --abort || true
+            echo "::error title=Sim result not landed::${result_branch} could not be merged with this run's result"
+            exit 1
+          fi
+          for f in "${conflicted[@]}"; do
+            if git cat-file -e ":2:${f}" 2>/dev/null; then
+              git checkout --ours -- "$f"
+              git add -- "$f"
+            else
+              git rm --quiet --force -- "$f"
+            fi
+          done
+          git commit --quiet --no-edit
+          echo "::warning title=Sim result conflicts::${result_branch} conflicted on ${conflicted[*]}; resolved in favour of this run"
         fi
       fi
     fi

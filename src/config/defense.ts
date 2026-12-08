@@ -46,8 +46,17 @@ export type DefenseStripLayer = {
   /** Width across the axis, in whole tiles. */
   widthTiles: number;
   textureKeys: readonly GroundTextureKey[];
+  /**
+   * Shoulder tiles for both long sides. Each has the grass fringe cut into it,
+   * and the per-row variant is hashed, so a lane's edge wanders within the
+   * tile instead of stepping out in whole tiles.
+   */
   edgeTextureKeys?: readonly GroundTextureKey[];
   tracksTextureKey?: GroundTextureKey;
+  /** Length of one wheel-rut segment; without it the tracks span the strip. */
+  tracksSpanTiles?: number;
+  /** Gap between rut segments (default 0). */
+  tracksGapTiles?: number;
 };
 
 export type DefensePlaceTile = {
@@ -71,9 +80,28 @@ export type DefenseMapArtLayer =
   | DefenseStripLayer
   | DefensePlaceLayer;
 
+/**
+ * A transparent decal drawn over the planned tiles: a stretched texture with a
+ * centre in field tiles, so gutters, corner spill and rut arcs can be authored
+ * without cutting them into 64 px tiles.
+ */
+export type DefenseArtOverlay = {
+  textureKey: GroundTextureKey;
+  /** Centre in field tiles. */
+  cx: number;
+  cy: number;
+  widthTiles: number;
+  heightTiles: number;
+  angle?: 0 | 90 | 180 | 270;
+  flipX?: boolean;
+  flipY?: boolean;
+};
+
 /** Optional ground layers and north-wall gate art authored per map. */
 export type DefenseMapArt = {
   layers: readonly DefenseMapArtLayer[];
+  /** Decals over the layer plan, in authoring order. */
+  overlays?: readonly DefenseArtOverlay[];
   gate?: {
     textureKey: WallGateSetKey;
     tilesWide: number;
