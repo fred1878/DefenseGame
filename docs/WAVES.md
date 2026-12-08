@@ -7,7 +7,7 @@ Totals below are per night and sum every group the night fields; HP is each grou
 | Night | rewardGold | Summary |
 |------:|-----------:|---------|
 | 1 | 70 | Intro, 4 bodies, 220 HP: 4× grunt |
-| 2 | 100 | 7 bodies, 322 HP: 4× grunt, 3× skirmisher |
+| 2 | 100 | 8 bodies, 377 HP: 5× grunt, 3× skirmisher |
 | 3 | 140 | 17 bodies, 795 HP: 5× grunt, 6× skirmisher; ward×2; sentry×2, arrow-rain archer×2 |
 | 4 | 170 | 19 bodies, 1,081 HP: 6× grunt, 8× skirmisher; bruiser, siege; sentry×2, archer |
 | 5 | 200 | 27 bodies (19 tier-2), 1,529 HP: 9× grunt (5 tier-1, 4 tier-2), 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
@@ -15,7 +15,7 @@ Totals below are per night and sum every group the night fields; HP is each grou
 | 7 | 240 | 30 bodies (18 tier-2), 2,542 HP: 17× grunt (10 tier-2), 2× bruiser; sapper×2, siege×2, charger, lobber, ward; archer×2, javelineer×2 |
 | 8 | 240 | 32 bodies (27 tier-2), 2,407 HP: 15× grunt, bruiser; sapper×2, siege×2; lobber×3, ward×2; archer×2, javelineer×5 |
 | 9 | 300 | 38 bodies (30 tier-2), 3,727 HP: 15× grunt (9 tier-2), 4× bruiser; sapper×3, siege×2, charger×2, lobber×2, ward×2; archer×4, javelineer×4 |
-| 10 | 320 | 49 bodies (35 tier-2), 5,489 HP: 17× grunt (9 tier-2), 7× bruiser (4 tier-2); sapper×3, siege×3, charger×2; lobber×6, ward×6; sentry×3, javelineer×2 |
+| 10 | 320 | 50 bodies (36 tier-2), 5,521 HP: 17× grunt (9 tier-2), 7× bruiser (4 tier-2); sapper×3, siege×3, charger×2; lobber×6, ward×6; sentry×3, javelineer×3 |
 | 11 | 340 | 63 bodies (56 tier-2), 6,160 HP: 34× grunt (27 tier-2), 5× bruiser; sapper×4, siege×3, charger×3, lobber×3, ward×4; archer×3, javelineer×4 |
 | 12 | 370 | Milestone: 82 bodies (61 tier-2), 5,239 HP: 41× grunt (22 tier-2), 9× archer, 8× sapper, 8× lobber, 5× javelineer; 3 siege, 3 charger, 3 ward; reaver×2 |
 | 13 | 400 | 77 bodies, 8,475 HP: 68 tier-2 and 9 tier-3 bodies (7 skirmishers, 2 bruisers); last spawn 52 s |

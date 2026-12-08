@@ -8,15 +8,18 @@ describe("pactRingView", () => {
   const ring = layoutPactRing(catalog, 540, L.navY);
 
   it("shows each rim tree's own attunement tier", () => {
+    // Alpha's A One deepened, so 12 vigils reach the fixed attunement II.
+    const deep = structuredClone(talentFixture());
+    deep.trees[0]!.nodes[0]!.maxRank = 12;
     const view = pactRingView(
-      catalog,
-      { ranks: { a1: 2 }, earned: 4 },
-      ring,
+      deep,
+      { ranks: { a1: 12 }, earned: 12 },
+      layoutPactRing(deep, 540, L.navY),
       "p1",
     );
     const a = view.trees.find((t) => t.treeId === "a");
     const b = view.trees.find((t) => t.treeId === "b");
-    expect(a).toMatchObject({ spent: 2, tier: 2, maxTier: 3 });
+    expect(a).toMatchObject({ spent: 12, tier: 2, maxTier: 3 });
     expect(b).toMatchObject({ spent: 0, tier: 0, maxTier: 3 });
   });
 

@@ -17,7 +17,9 @@ import {
   isChanneledHealSpell,
 } from "../../combat/rules/channeledHealChannel";
 import { showFireNovaRingFx } from "../../combat/fx/FireNovaRingFx";
+import { playFireBlastFireNovaFx } from "../../combat/fx/FireBlastFireNovaFx";
 import { playFrostNovaBurstFx } from "../../combat/fx/FrostNovaFx";
+import { playCombustionIncinerateFx } from "../../combat/fx/CombustionIncinerateFx";
 import { playFlamestrikeFirePillarBurst } from "../../combat/fx/FlamestrikePvfx";
 import { resolveBlinkLanding } from "../../combat/rules/spellMechanics";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
@@ -90,6 +92,14 @@ function resolveBlast({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     showFireNovaRingFx(host.scene, bx, by, blastRadiusPx, host.maskWorldObject);
   } else if (def.id === "frost_nova") {
     playFrostNovaBurstFx(
+      host.scene,
+      bx,
+      by,
+      blastRadiusPx,
+      host.maskWorldObject,
+    );
+  } else if (def.id === "fire_blast") {
+    playFireBlastFireNovaFx(
       host.scene,
       bx,
       by,
@@ -228,6 +238,18 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
     mult,
     host.enemySpellStatus,
   );
+  if (def.id === "combustion" && hitId) {
+    const t = host.targeting.getEnemyById(hitId);
+    if (t) {
+      playCombustionIncinerateFx(
+        host.scene,
+        t.sprite.x,
+        t.sprite.y,
+        host.wu(spellBlastRadiusWu(def)),
+        host.maskWorldObject,
+      );
+    }
+  }
   if (!def.projectileTextureKey) return;
   const t = hitId ? host.targeting.getEnemyById(hitId) : null;
   const fallback = tuning("spellInput").instantTargetFallbackPx;

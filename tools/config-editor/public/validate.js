@@ -301,7 +301,6 @@ window.CONFIG_VALIDATE = (() => {
     "pointsPerNightLost",
     "startingPoints",
     "rowGates",
-    "treeCap",
     "capstoneAttunement",
     "pactGates",
     "freeResetAfterLoss",
@@ -571,13 +570,6 @@ window.CONFIG_VALIDATE = (() => {
       }
       checkLadder(config.rowGates, "config.rowGates", out);
       checkLadder(config.pactGates, "config.pactGates", out);
-      if (config.treeCap !== undefined && !(whole(config.treeCap) && config.treeCap > 0)) {
-        add("config.treeCap", "must be a whole number, 1 or more");
-      }
-      const topGate = gates.length && Number.isFinite(gates[gates.length - 1]) ? gates[gates.length - 1] : null;
-      if (topGate !== null && Number.isFinite(config.treeCap) && config.treeCap < topGate) {
-        add("config.treeCap", `is below the last station gate (${topGate})`);
-      }
     }
 
     const trees = Array.isArray(doc.trees) ? doc.trees : [];

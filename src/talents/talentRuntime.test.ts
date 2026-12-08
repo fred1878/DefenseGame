@@ -31,19 +31,21 @@ describe("talent runtime", () => {
   });
 
   it("stacks learned talents into combat stats with gear", () => {
+    // A deep A One so 12 vigils in Alpha reach the fixed attunement II.
+    const deep = structuredClone(tree);
+    deep.trees[0]!.nodes.find((n) => n.id === "a1")!.maxRank = 12;
     const save = {
       gear: createEmptyGear(),
-      talents: { ranks: { a1: 2, a2x: 1, a3: 1, b1: 1 }, earned: 9 },
+      talents: { ranks: { a1: 12, a2x: 1, a3: 1, b1: 1 }, earned: 20 },
     };
-    const stats = applySaveLoadout(save, getGearCatalog(), tree);
-    expect(stats.flat.meleeDamage).toBe(6);
+    const stats = applySaveLoadout(save, getGearCatalog(), deep);
+    expect(stats.flat.meleeDamage).toBe(36);
+    // A Three 1 rank → +5 max HP, and attunement II adds 4 more.
     expect(stats.flat.maxHp).toBe(9);
-    // +6 melee from A One. The +3% weapon damage is general physical damage
-    // and rides the hit, not the tuning value.
     expect(playerTuning().meleeDamage).toBeCloseTo(
-      basePlayerTuning().meleeDamage + 6,
+      basePlayerTuning().meleeDamage + 36,
     );
-    expect(gearDamageTypeMult("impact", "weapon")).toBeCloseTo(1.03);
+    expect(gearDamageTypeMult("impact", "weapon")).toBeCloseTo(1);
     // 10% global + 5% meteor-only cooldown.
     expect(gearSpellCooldownMul("meteor")).toBeCloseTo(0.85);
     expect(gearSpellCooldownMul("fire_bolt")).toBeCloseTo(0.9);

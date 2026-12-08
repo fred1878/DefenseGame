@@ -100,7 +100,6 @@ function fixture(): Raw {
       pointsPerNightLost: 0,
       startingPoints: 2,
       rowGates: [0, 3, 6],
-      treeCap: 15,
       capstoneAttunement: 2,
       pactGates: [4, 8],
       freeResetAfterLoss: true,
@@ -249,14 +248,6 @@ const REJECTS: {
     },
     path: "trees.0.nodes.1.group",
     message: /also sits at station 1/,
-  },
-  {
-    name: "a tree cap below the last gate",
-    mutate: (raw) => {
-      raw.config.treeCap = 2;
-    },
-    path: "config.treeCap",
-    message: /below the last station gate \(6\)/,
   },
   {
     name: "a pact with too few ranks",
