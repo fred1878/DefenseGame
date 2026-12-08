@@ -196,7 +196,7 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     expect(armed.meleeDamageVsBurningPct).toBe(10);
     expect(armed.spellDamageInMeleeRangePct).toBe(25);
     expect(armed.meleeElementalRider).toBe(true);
-    expect(armed.spellPhysicalRider).toEqual({ rangeWu: 30 });
+    expect(armed.spellPhysicalRider).toEqual({ rangeWu: 120 });
   });
 
   it("a melee crit's bleed ticks beside a live burn", () => {

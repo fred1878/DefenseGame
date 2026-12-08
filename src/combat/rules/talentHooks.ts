@@ -28,6 +28,13 @@ export type TalentHooks = {
   lifestealScale: (hp: number, maxHp: number) => number;
   /** An enemy died at `nowMs`, with the hit that killed it when known. */
   onEnemyKilled: (nowMs: number, hit?: DamageHit) => void;
+  /**
+   * An enemy died, whatever killed it (Burning Effigy's blast fires on any
+   * death inside the burn, not only a player's kill).
+   */
+  onEnemyDied: (nowMs: number, targetId: string) => void;
+  /** A player spell landed on an enemy for `dealt` in `type`. */
+  onSpellHit: (targetId: string, dealt: number, type: DamageType) => void;
   /** Echo chance and power from talents (null when none is learned). */
   spellEcho: () => TalentSpellEcho | null;
   /**
@@ -39,8 +46,10 @@ export type TalentHooks = {
   lightningKnockbackPct: () => number;
   /** Extra crit chance for one player-dealt hit (percent). */
   critChanceBonusPct: (targetId: string, hit?: DamageHit) => number;
-  /** Extra crit damage for player-dealt hits (percent). */
-  critDamageBonusPct: () => number;
+  /** Extra crit damage for player-dealt hits (percent; `cause` scopes spell-only rows). */
+  critDamageBonusPct: (cause?: DamageCause) => number;
+  /** Multiplier on every control duration the player applies (Warlock). */
+  controlDurationMult: () => number;
   /** A player-dealt hit crit, with the chance, damage and result of the roll. */
   onPlayerCrit: (
     targetId: string,
@@ -96,6 +105,10 @@ export type TalentHooks = {
   meleeElementalRiderPct: () => number;
   /** Slashing rider share on a spell landing on a close target (percent). */
   spellPhysicalRiderPct: (targetId: string) => number;
+  /** Extra lifesteal worth a share of max HP (percent; 0 = none). */
+  lifestealBonusPct: () => number;
+  /** Multiplier on the player's weapon hits (Bone Guard ally-kill stacks). */
+  weaponDamageMult: () => number;
   /** Multiplier on every slow the player applies (Winds of Change). */
   slowStrengthMult: () => number;
   /** Multiplier on the radius of every area the player casts. */
@@ -113,11 +126,14 @@ export type TalentHooks = {
 const NO_HOOKS: TalentHooks = {
   lifestealScale: () => 1,
   onEnemyKilled: () => undefined,
+  onEnemyDied: () => undefined,
+  onSpellHit: () => undefined,
   spellEcho: () => null,
   spellDamageMult: () => 1,
   lightningKnockbackPct: () => 0,
   critChanceBonusPct: () => 0,
   critDamageBonusPct: () => 0,
+  controlDurationMult: () => 1,
   onPlayerCrit: () => undefined,
   onPlayerNonCrit: () => undefined,
   critRerollPct: () => 0,
@@ -142,6 +158,8 @@ const NO_HOOKS: TalentHooks = {
   frostShadowRiderPct: () => 0,
   meleeElementalRiderPct: () => 0,
   spellPhysicalRiderPct: () => 0,
+  lifestealBonusPct: () => 0,
+  weaponDamageMult: () => 1,
   slowStrengthMult: () => 1,
   aoeRadiusMult: () => 1,
   stunDurationMs: (ms) => ms,
@@ -165,6 +183,20 @@ export function talentLifestealScale(hp: number, maxHp: number): number {
 /** Report an enemy death to the talent runtime. */
 export function noteTalentEnemyKilled(nowMs: number, hit?: DamageHit): void {
   hooks.onEnemyKilled(nowMs, hit);
+}
+
+/** Report an enemy death to the talent runtime, whoever dealt it. */
+export function noteTalentEnemyDied(nowMs: number, targetId: string): void {
+  hooks.onEnemyDied(nowMs, targetId);
+}
+
+/** Report a player spell hitting an enemy. */
+export function noteTalentSpellHit(
+  targetId: string,
+  dealt: number,
+  type: DamageType,
+): void {
+  hooks.onSpellHit(targetId, dealt, type);
 }
 
 /** Echo chance and power a learned talent adds to a cast (null = none). */
@@ -191,8 +223,13 @@ export function talentCritChanceBonusPct(
 }
 
 /** Extra crit damage percent for player-dealt hits. */
-export function talentCritDamageBonusPct(): number {
-  return hooks.critDamageBonusPct();
+export function talentCritDamageBonusPct(cause?: DamageCause): number {
+  return hooks.critDamageBonusPct(cause);
+}
+
+/** Multiplier on every control duration the player applies (Warlock). */
+export function talentControlDurationMult(): number {
+  return hooks.controlDurationMult();
 }
 
 /** Report a player-dealt crit and the chance/damage its roll used. */
@@ -296,6 +333,16 @@ export function talentRangedHitMult(): number {
 /** Multiplier on melee damage the player deals (Undying Will). */
 export function talentMeleeDamageMult(): number {
   return hooks.meleeDamageMult();
+}
+
+/** Extra lifesteal worth a share of max HP (Sentinel; percent). */
+export function talentLifestealBonusPct(): number {
+  return hooks.lifestealBonusPct();
+}
+
+/** Multiplier on the player's weapon hits (Bone Guard ally-kill stacks). */
+export function talentWeaponDamageMult(): number {
+  return hooks.weaponDamageMult();
 }
 
 /** Whether an enemy crit is ignored outright (Stubborn). */

@@ -7,6 +7,7 @@ import {
   noteTalentPlayerHitTaken,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteTalentSpellHit,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
   talentCritRerollPct,
@@ -16,6 +17,7 @@ import {
   talentIgnoreEnemyCrit,
   talentIncomingHitDamage,
   talentMeleeDamageMult,
+  talentWeaponDamageMult,
   talentNegatePlayerHit,
   talentNineLivesAbsorb,
   talentNineLivesSave,
@@ -547,6 +549,19 @@ function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
     applyTalentRider(target, hit, dealt, "shadow", talentFrostShadowRiderPct());
   }
   applyTalentRiders(target, hit, dealt);
+  // Burning Effigy: a direct fire or shadow spell burns what it hit. DoT and
+  // channel ticks are the burn itself, so they may not re-apply it.
+  if (
+    target.alive &&
+    hit.origin === "player" &&
+    hit.cause === "spell" &&
+    hit.delivery !== "dot" &&
+    hit.delivery !== "channelTick" &&
+    hit.delivery !== "channelAoeTick" &&
+    hit.delivery !== "lingerTick"
+  ) {
+    noteTalentSpellHit(target.id, dealt, hit.type);
+  }
 }
 
 /**
@@ -645,8 +660,10 @@ function playerHitAmount(
     hit.origin === "player" &&
     hit.cause === "weapon"
   ) {
-    // Sharp Edge: flat weapon damage bought by the player's crit chance.
+    // Sharp Edge: flat weapon damage bought by the player's crit chance, then
+    // Bone Guard's ally-kill weapon damage.
     dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
+    dealt *= talentWeaponDamageMult();
   }
   if (!fromAlly && !fromSplit) dealt = talentScaledDamage(target, hit, dealt);
   if (!fromSplit) dealt = meleeDamageScaled(target, hit, dealt);
@@ -670,7 +687,7 @@ function applyCrit(
   // Read the bonus before reporting the crit, so the crit that spends
   // Combustion's stacks still gets their damage.
   const critDamagePct =
-    playerTuning().critDamagePct + talentCritDamageBonusPct();
+    playerTuning().critDamagePct + talentCritDamageBonusPct(hit.cause);
   let scaled = dealt * (1 + critDamagePct / 100);
   // Oddsmaker: a double crit adds a share of the crit's own damage.
   if (roll.double) scaled *= 1 + talentDoubleCritBonusPct() / 100;

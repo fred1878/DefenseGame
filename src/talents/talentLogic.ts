@@ -439,6 +439,40 @@ export type TalentAbilities = {
   meleeElementalRider: boolean;
   /** Spells on a close target also deal slashing damage (Fury of Flames). */
   spellPhysicalRider: { rangeWu: number } | null;
+  /** Armour per enemy standing inside range (Bone Guard). */
+  armourPerEnemyInRange: { armour: number; rangeWu: number } | null;
+  /** Armour worth a share of max HP (Sentinel). */
+  armourFromMaxHpPct: number;
+  /** Lifesteal worth a share of max HP (Sentinel). */
+  lifestealFromMaxHpPct: number;
+  /** Weapon damage each ally kill adds for the fight (Bone Guard). */
+  allyKillWeaponDamage: { pctPerKill: number } | null;
+  /** Melee kills heal every living ally for this share of its max HP. */
+  meleeKillHealAlliesPct: number;
+  /** Fire and shadow spells' burn, and the blast a death in its window makes. */
+  elementSpellBurn: {
+    burnPct: number;
+    burnMs: number;
+    explodePct: number;
+    radiusWu: number;
+  } | null;
+  /** Extra duration on every control the player applies (percent). */
+  controlDurationPct: number;
+  /** Extra crit chance on spell hits (percent). */
+  spellCritChancePct: number;
+  /** Extra crit damage on spell hits (percent). */
+  spellCritDamagePct: number;
+  /** Crit damage each kill of the night adds to spell hits (percent). */
+  spellCritDamagePerKillPct: number;
+  /** The spell a heads flip casts for free (Reckless Spellweaving). */
+  coinHeadsFreeSpell: { spellId: string } | null;
+  /** The low-health free cast burst, once a night (Last Ember). */
+  lowHpFreeCasts: {
+    hpPct: number;
+    spellId: string;
+    casts: number;
+    intervalMs: number;
+  } | null;
   empoweredBomb: { cooldownMs: number; multiplier: number } | null;
   rewind: { windowMs: number; wardMs: number } | null;
   refuseDeath: { hpFloor: number; wardMs: number } | null;
@@ -612,6 +646,18 @@ export function emptyAbilities(): TalentAbilities {
     spellDamageInMeleeRangePct: 0,
     meleeElementalRider: false,
     spellPhysicalRider: null,
+    armourPerEnemyInRange: null,
+    armourFromMaxHpPct: 0,
+    lifestealFromMaxHpPct: 0,
+    allyKillWeaponDamage: null,
+    meleeKillHealAlliesPct: 0,
+    elementSpellBurn: null,
+    controlDurationPct: 0,
+    spellCritChancePct: 0,
+    spellCritDamagePct: 0,
+    spellCritDamagePerKillPct: 0,
+    coinHeadsFreeSpell: null,
+    lowHpFreeCasts: null,
     empoweredBomb: null,
     rewind: null,
     refuseDeath: null,
@@ -896,6 +942,53 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "spellPhysicalRider":
       out.spellPhysicalRider = { rangeWu: a.rangeWu };
+      return true;
+    case "armourPerEnemyInRange":
+      out.armourPerEnemyInRange = {
+        armour: a.armour,
+        rangeWu: a.rangeWu,
+      };
+      return true;
+    case "armourFromMaxHp":
+      out.armourFromMaxHpPct += a.pct;
+      return true;
+    case "lifestealFromMaxHp":
+      out.lifestealFromMaxHpPct += a.pct;
+      return true;
+    case "allyKillWeaponDamage":
+      out.allyKillWeaponDamage = { pctPerKill: a.pctPerKill };
+      return true;
+    case "meleeKillHealAllies":
+      out.meleeKillHealAlliesPct += a.healPct;
+      return true;
+    case "elementSpellBurn":
+      out.elementSpellBurn = {
+        burnPct: a.burnPct,
+        burnMs: a.burnMs,
+        explodePct: a.explodePct,
+        radiusWu: a.radiusWu,
+      };
+      return true;
+    case "controlDuration":
+      out.controlDurationPct += a.pct;
+      return true;
+    case "spellCritChance":
+      out.spellCritChancePct += a.pct;
+      return true;
+    case "spellCritDamage":
+      out.spellCritDamagePct += a.pct;
+      out.spellCritDamagePerKillPct += a.pctPerKill;
+      return true;
+    case "coinHeadsFreeSpell":
+      out.coinHeadsFreeSpell = { spellId: a.spellId };
+      return true;
+    case "lowHpFreeCasts":
+      out.lowHpFreeCasts = {
+        hpPct: a.hpPct,
+        spellId: a.spellId,
+        casts: a.casts,
+        intervalMs: a.intervalMs,
+      };
       return true;
     case "empoweredBomb":
       out.empoweredBomb = {

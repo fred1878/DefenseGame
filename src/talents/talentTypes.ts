@@ -135,6 +135,44 @@ export type TalentAbility =
    * slashing damage worth the build's physical damage bonus.
    */
   | { kind: "spellPhysicalRider"; rangeWu: number }
+  /** `armour` for every enemy standing within `rangeWu` of the player. */
+  | { kind: "armourPerEnemyInRange"; armour: number; rangeWu: number }
+  /** Armour worth `pct` of the player's max HP. */
+  | { kind: "armourFromMaxHp"; pct: number }
+  /** Lifesteal worth `pct` of the player's max HP. */
+  | { kind: "lifestealFromMaxHp"; pct: number }
+  /** Each ally kill adds `pctPerKill` weapon damage for the rest of the fight. */
+  | { kind: "allyKillWeaponDamage"; pctPerKill: number }
+  /** A melee kill heals every living ally for `healPct` of its max HP. */
+  | { kind: "meleeKillHealAllies"; healPct: number }
+  /**
+   * A fire or shadow spell burns its target for `burnPct` of the hit over
+   * `burnMs`; a death inside that window explodes for `explodePct` of the
+   * hit in `radiusWu` as shadow damage.
+   */
+  | {
+      kind: "elementSpellBurn";
+      burnPct: number;
+      burnMs: number;
+      explodePct: number;
+      radiusWu: number;
+    }
+  /** Every control the player applies lasts `pct` longer. */
+  | { kind: "controlDuration"; pct: number }
+  /** Extra crit chance on spell hits only. */
+  | { kind: "spellCritChance"; pct: number }
+  /** Extra crit damage on spell hits: `pct` now, `pctPerKill` per kill. */
+  | { kind: "spellCritDamage"; pct: number; pctPerKill: number }
+  /** A heads flip on the wager coin casts `spellId` for free. */
+  | { kind: "coinHeadsFreeSpell"; spellId: string }
+  /** Below `hpPct`, `spellId` casts `casts` times, once a night, for free. */
+  | {
+      kind: "lowHpFreeCasts";
+      hpPct: number;
+      spellId: string;
+      casts: number;
+      intervalMs: number;
+    }
   /** Every `cooldownMs` the next bomb deals `multiplier` × damage. */
   | { kind: "empoweredBomb"; cooldownMs: number; multiplier: number }
   /** A lethal hit is survived once a night and the last `windowMs` of HP returns. */

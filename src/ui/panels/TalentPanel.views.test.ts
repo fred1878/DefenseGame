@@ -235,11 +235,14 @@ describe("TalentPanel views", () => {
     expect(p.texts()).toContain("RANK 2 / 3");
     expect(p.texts()).toContain("RANK 3 PAYS");
     // The rank held, then the gate's additions, each printed once.
-    for (const line of [
-      ...effectLines(pact.ranks[1]!),
-      "+6 Armour",
-      "+5% Weapon damage",
-    ]) {
+    const added = effectLines({
+      modifiers: [],
+      procs: [],
+      abilities: (pact.ranks[2]!.abilities ?? []).filter(
+        (a) => !(pact.ranks[1]!.abilities ?? []).some((b) => b.kind === a.kind),
+      ),
+    });
+    for (const line of [...effectLines(pact.ranks[1]!), ...added]) {
       expect(p.texts().filter((t) => t === line)).toHaveLength(1);
     }
   });
