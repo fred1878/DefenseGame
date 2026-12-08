@@ -73,7 +73,7 @@ No number in the kit has been agreed.
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Echo Step | III, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
-| Winds of Change | III | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
+| Winds of Change | II | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
 | Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |

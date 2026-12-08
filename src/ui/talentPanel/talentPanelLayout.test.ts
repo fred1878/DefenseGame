@@ -379,9 +379,9 @@ describe("talent board layout", () => {
     expect(at("cold_hands").x).toBe(at("necrotic_bloom").x);
     expect(link("cold_hands", "necrotic_bloom").points).toHaveLength(2);
     expect(at("dirge").x).not.toBe(at("cold_hands").x);
-    // The spare column is only used when no other chain drops through it: on
-    // Kairos, 285 is De-sync's own drop, so Winds of Change stays out of it and
-    // that chain keeps its straight line.
+    // A spare column is only used when no other chain drops through it: on
+    // Kairos, station II is full now that Winds of Change moved up, so De-sync's
+    // chain keeps its own column and the idle station-III orbs leave it free.
     expect(at("de_sync").x).toBe(at("stolen_frame").x);
     expect(link("de_sync", "stolen_frame").points).toHaveLength(2);
   });

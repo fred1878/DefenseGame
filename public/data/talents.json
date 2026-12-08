@@ -1618,7 +1618,7 @@
           "id": "winds_of_change",
           "name": "Winds of Change",
           "icon": "windy-stripes",
-          "station": 3,
+          "station": 2,
           "maxRank": 3,
           "description": "Everything that slows now slows a little more.",
           "perRank": {

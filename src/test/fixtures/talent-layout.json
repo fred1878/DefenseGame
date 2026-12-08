@@ -761,6 +761,15 @@
           ]
         },
         {
+          "id": "winds_of_change",
+          "name": "Winds of Change",
+          "icon": "windy-stripes",
+          "station": 2,
+          "maxRank": 3,
+          "description": ".",
+          "perRank": {}
+        },
+        {
           "id": "stutter",
           "name": "Stutter",
           "icon": "time-trap",
@@ -786,15 +795,6 @@
           "icon": "boot-prints",
           "station": 3,
           "maxRank": 2,
-          "description": ".",
-          "perRank": {}
-        },
-        {
-          "id": "winds_of_change",
-          "name": "Winds of Change",
-          "icon": "windy-stripes",
-          "station": 3,
-          "maxRank": 3,
           "description": ".",
           "perRank": {}
         },
