@@ -478,18 +478,27 @@ function dropLink(
   return { parentId: parent.id, childId: child.id, points };
 }
 
-/** Whether another orb of the tree stands in the parent's column, below it. */
+/**
+ * Whether the parent's column below it already belongs to another orb: one
+ * standing in the drop, or one beside the child in the child's own row that
+ * takes its own link as a drop down this column. Either way the column is not
+ * the parent's to run down to the child's entry band — the air above that orb
+ * is where its own link steps in, so coming back down level with it lands an
+ * elbow a stroke's width above that link's entry and the two read as one chain.
+ * The drop steps aside at the neck instead.
+ */
 function dropBlocked(
   parent: NodeSlot,
   child: NodeSlot,
   treeNodes: readonly NodeSlot[],
+  columnDrops: ReadonlySet<string>,
 ): boolean {
   return treeNodes.some(
     (n) =>
       n.id !== parent.id &&
       n.id !== child.id &&
       n.y > parent.y &&
-      n.y < child.y &&
+      (n.y < child.y || (n.y === child.y && columnDrops.has(n.id))) &&
       Math.abs(n.x - parent.x) < TALENT_LAYOUT.orbR + 2,
   );
 }
@@ -566,11 +575,12 @@ function linkCandidates(
   child: NodeSlot,
   treeNodes: readonly NodeSlot[],
   width: number,
+  columnDrops: ReadonlySet<string>,
 ): Connector[] {
   const L = TALENT_LAYOUT;
   if (parent.y === child.y) return [sameRowLink(parent, child)];
   const childTop = child.y - L.orbR;
-  const blocked = dropBlocked(parent, child, treeNodes);
+  const blocked = dropBlocked(parent, child, treeNodes, columnDrops);
   if (!blocked && parent.x === child.x) {
     return [dropLink(parent, child, childTop, null)];
   }
@@ -593,11 +603,35 @@ function routeLink(
   treeNodes: readonly NodeSlot[],
   placed: readonly Connector[],
   width: number,
+  columnDrops: ReadonlySet<string>,
 ): Connector {
-  const options = linkCandidates(parent, child, treeNodes, width);
+  const options = linkCandidates(parent, child, treeNodes, width, columnDrops);
   return (
     options.find((c) => !placed.some((p) => sharesInk(c, p))) ?? options[0]!
   );
+}
+
+/**
+ * Nodes whose own link drops down their column. The air above such an orb is
+ * spoken for: another link coming back down that column would have to squeeze
+ * between the orb and its own entry, which reads as one chain.
+ */
+function columnDropIds(
+  tree: TalentTreeDef,
+  byId: ReadonlyMap<string, NodeSlot>,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const node of tree.nodes) {
+    const child = byId.get(node.id);
+    if (!child) continue;
+    for (const req of node.requires) {
+      const parent = byId.get(req.node);
+      if (parent && parent.x === child.x && parent.y < child.y) {
+        ids.add(child.id);
+      }
+    }
+  }
+  return ids;
 }
 
 /** Every requirement link of every tree, in catalog order. */
@@ -611,6 +645,7 @@ function buildConnectors(
     const treeNodes = tree.nodes
       .map((n) => byId.get(n.id))
       .filter((n): n is NodeSlot => n !== undefined);
+    const columnDrops = columnDropIds(tree, byId);
     // One tree is on screen at a time, so only its own links have to stay clear.
     const placed: Connector[] = [];
     for (const node of tree.nodes) {
@@ -619,7 +654,9 @@ function buildConnectors(
       for (const req of node.requires) {
         const parent = byId.get(req.node);
         if (!parent) continue;
-        placed.push(routeLink(parent, child, treeNodes, placed, width));
+        placed.push(
+          routeLink(parent, child, treeNodes, placed, width, columnDrops),
+        );
       }
     }
     connectors.push(...placed);

@@ -60,6 +60,13 @@ function orbsInTheWay(
 }
 
 /**
+ * Air two runs need to read as two runs. A link is drawn 4 px wide, so anything
+ * closer than this leaves the eye a gap narrower than the strokes themselves and
+ * the pair reads as one chain (Destruction used to stack two elbows 6 px apart).
+ */
+const WELD_GAP = 12;
+
+/**
  * Where two links would be drawn as one line: collinear runs that meet or come
  * within a stroke's width of each other.
  */
@@ -69,13 +76,13 @@ function welded(a: Point[], b: Point[]): boolean {
   const span = (lo1: number, hi1: number, lo2: number, hi2: number) =>
     Math.min(Math.max(lo1, hi1), Math.max(lo2, hi2)) -
       Math.max(Math.min(lo1, hi1), Math.min(lo2, hi2)) >
-    -5;
+    -WELD_GAP;
   for (const [a1, a2] of segs(a)) {
     for (const [b1, b2] of segs(b)) {
-      if (a1.x === a2.x && b1.x === b2.x && Math.abs(a1.x - b1.x) < 5) {
+      if (a1.x === a2.x && b1.x === b2.x && Math.abs(a1.x - b1.x) < WELD_GAP) {
         if (span(a1.y, a2.y, b1.y, b2.y)) return true;
       }
-      if (a1.y === a2.y && b1.y === b2.y && Math.abs(a1.y - b1.y) < 5) {
+      if (a1.y === a2.y && b1.y === b2.y && Math.abs(a1.y - b1.y) < WELD_GAP) {
         if (span(a1.x, a2.x, b1.x, b2.x)) return true;
       }
     }
@@ -288,6 +295,37 @@ describe("talent board layout", () => {
         }
       }
     }
+  });
+
+  it("steps aside at the neck rather than back down another link's column", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    const link = (parentId: string, childId: string) => {
+      const found = lay.connectors.find(
+        (c) => c.parentId === parentId && c.childId === childId,
+      );
+      expect(found).toBeTruthy();
+      return found!;
+    };
+    const combustion = byId.get("combustion")!;
+    const shatterpoint = byId.get("shatterpoint")!;
+    // Combustion sits above Shatterpoint, so its link to Powder Keg has to get
+    // out of Shatterpoint's column. It used to come back down that column and
+    // turn right on the row's entry track, one stroke above Brittle's entry, so
+    // the board showed a chain from Combustion into Shatterpoint.
+    const keg = link("combustion", "powder_keg");
+    expect(keg.points[0]!.x).toBe(combustion.x);
+    expect(keg.points[2]!.x).toBeGreaterThan(combustion.x);
+    const entryTop = shatterpoint.y - TALENT_LAYOUT.orbR;
+    const bandTop = entryTop - TALENT_LAYOUT.connectorEntry;
+    for (const p of keg.points) {
+      if (p.x !== shatterpoint.x) continue;
+      expect(p.y).toBeLessThan(bandTop);
+    }
+    // And Brittle's own link gets the designed track above the orb.
+    const brittleEntry = link("brittle", "shatterpoint").points.at(-2)!;
+    expect(brittleEntry.x).toBe(shatterpoint.x);
+    expect(brittleEntry.y).toBe(bandTop);
   });
 
   it("takes the lane on the child's side of a blocked drop", () => {
