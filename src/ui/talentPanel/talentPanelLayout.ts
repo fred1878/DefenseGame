@@ -72,6 +72,11 @@ export const TALENT_LAYOUT = {
    */
   connectorLane: 10,
   /**
+   * Step between entry tracks. A second link into one row steps across on its
+   * own line, higher up, so two runs never meet end to end and read as one.
+   */
+  connectorTrack: 6,
+  /**
    * The stack below the board. Every panel keeps the same `panelGap` of air, so
    * the screen reads as one evenly spaced column.
    */
@@ -418,98 +423,181 @@ function lineupStation(
   for (const [id, column] of best) placed.set(id, { column, station });
 }
 
+type Segment = readonly [Point, Point];
+type Point = { x: number; y: number };
+
 /**
- * Downward link from a parent orb to its child, or a sideways link in one row.
- * A same-column drop runs straight through the name between them: links may
- * cross text, never another node's orb.
+ * Air two links keep from one another. Nearer than this the strokes run into a
+ * single line, and two chains read as joined at an orb neither of them reaches.
  */
-function connectorFor(
-  parentId: string,
-  childId: string,
-  parent: NodeSlot,
-  child: NodeSlot,
-): Connector {
+const INK_CLEARANCE = 5;
+
+/** Sideways link between two nodes of one station, orb edge to orb edge. */
+function sameRowLink(parent: NodeSlot, child: NodeSlot): Connector {
   const L = TALENT_LAYOUT;
-  if (parent.y === child.y) {
-    const dir = child.x >= parent.x ? 1 : -1;
-    return {
-      parentId,
-      childId,
-      points: [
-        { x: parent.x + dir * L.orbR, y: parent.y },
-        { x: child.x - dir * L.orbR, y: child.y },
-      ],
-    };
-  }
-  const childTop = child.y - L.orbR;
-  if (parent.x === child.x) {
-    return {
-      parentId,
-      childId,
-      points: [
-        { x: parent.x, y: parent.y + L.orbR },
-        { x: child.x, y: childTop },
-      ],
-    };
-  }
-  // Down the parent's column, then across just above the child's orb. The step
-  // sits in the air above the row, not in the badge-and-name band under it.
-  const entryY = childTop - L.connectorEntry;
+  const dir = child.x >= parent.x ? 1 : -1;
   return {
-    parentId,
-    childId,
+    parentId: parent.id,
+    childId: child.id,
     points: [
-      { x: parent.x, y: parent.y + L.orbR },
-      { x: parent.x, y: entryY },
-      { x: child.x, y: entryY },
-      { x: child.x, y: childTop },
+      { x: parent.x + dir * L.orbR, y: parent.y },
+      { x: child.x - dir * L.orbR, y: child.y },
     ],
   };
 }
 
 /**
- * Keep a drop out of another node's orb. Names may be crossed; nodes may not, so
- * a drop that would pass through one is drawn in a lane beside that column — at
- * the edge of the name box, clear of the orb and its rank badge — and steps back
- * in above the child. A clear column keeps the plain drop.
+ * Downward link: from the parent's orb edge, down its column, then across in the
+ * air above the child. A drop in the child's own column is a straight line; a
+ * blocked one runs down `laneX` and steps back in above the child.
  */
-function routeAroundOrbs(
-  c: Connector,
-  treeNodes: readonly NodeSlot[],
-  width: number,
+function dropLink(
+  parent: NodeSlot,
+  child: NodeSlot,
+  entryY: number,
+  laneX: number | null,
 ): Connector {
   const L = TALENT_LAYOUT;
-  const parent = treeNodes.find((n) => n.id === c.parentId);
-  const child = treeNodes.find((n) => n.id === c.childId);
-  if (!parent || !child || parent.y === child.y) return c;
-  const blocked = treeNodes.some(
+  const childTop = child.y - L.orbR;
+  const points: Point[] = [{ x: parent.x, y: parent.y + L.orbR }];
+  if (laneX === null && parent.x === child.x) {
+    points.push({ x: child.x, y: childTop });
+  } else {
+    if (laneX !== null) {
+      const neckY = parent.y + L.orbR + L.connectorNeck;
+      points.push(
+        { x: parent.x, y: neckY },
+        { x: laneX, y: neckY },
+        { x: laneX, y: entryY },
+      );
+    } else {
+      points.push({ x: parent.x, y: entryY });
+    }
+    points.push({ x: child.x, y: entryY }, { x: child.x, y: childTop });
+  }
+  return { parentId: parent.id, childId: child.id, points };
+}
+
+/** Whether another orb of the tree stands in the parent's column, below it. */
+function dropBlocked(
+  parent: NodeSlot,
+  child: NodeSlot,
+  treeNodes: readonly NodeSlot[],
+): boolean {
+  return treeNodes.some(
     (n) =>
-      n.id !== c.parentId &&
-      n.id !== c.childId &&
+      n.id !== parent.id &&
+      n.id !== child.id &&
       n.y > parent.y &&
       n.y < child.y &&
-      Math.abs(n.x - parent.x) < L.orbR + 2,
+      Math.abs(n.x - parent.x) < TALENT_LAYOUT.orbR + 2,
   );
-  if (!blocked) return c;
-  // The grid keeps every orb clear of the frame, so a lane one orb-and-air to
-  // either side of the column always fits; take the side nearer the middle.
-  const laneX =
-    parent.x + (parent.x <= width / 2 ? 1 : -1) * (L.orbR + L.connectorLane);
-  const start = c.points[0]!;
-  const neckY = parent.y + L.orbR + L.connectorNeck;
+}
+
+/**
+ * Lanes a blocked drop can take, the child's side first: stepping back across
+ * the blocked column is what draws a line over another chain. The far side, and
+ * a second lane further out, are there for a gutter already spoken for.
+ */
+function laneCandidates(
+  parent: NodeSlot,
+  child: NodeSlot,
+  width: number,
+): number[] {
+  const L = TALENT_LAYOUT;
+  const side =
+    child.x !== parent.x
+      ? Math.sign(child.x - parent.x)
+      : parent.x <= width / 2
+        ? 1
+        : -1;
+  return [1, 2]
+    .flatMap((n) => {
+      const off = L.orbR + L.connectorLane * n;
+      return [parent.x + side * off, parent.x - side * off];
+    })
+    .filter((x) => x >= L.pad && x <= width - L.pad);
+}
+
+/** Where two runs meet on one line. */
+function sameInk([a1, a2]: Segment, [b1, b2]: Segment): boolean {
+  const vertical = a1.x === a2.x && b1.x === b2.x;
+  const horizontal = a1.y === a2.y && b1.y === b2.y;
+  if (!vertical && !horizontal) return false;
+  const apart = vertical ? Math.abs(a1.x - b1.x) : Math.abs(a1.y - b1.y);
+  if (apart >= INK_CLEARANCE) return false;
+  const [loA, hiA] = vertical ? [a1.y, a2.y] : [a1.x, a2.x];
+  const [loB, hiB] = vertical ? [b1.y, b2.y] : [b1.x, b2.x];
+  const gap =
+    Math.min(Math.max(loA, hiA), Math.max(loB, hiB)) -
+    Math.max(Math.min(loA, hiA), Math.min(loB, hiB));
+  return gap > -INK_CLEARANCE;
+}
+
+function segmentsOf(c: Connector): Segment[] {
+  return c.points.slice(1).map((p, i) => [c.points[i]!, p] as const);
+}
+
+/**
+ * Whether two links would be drawn on one another. Two chains from one parent
+ * may share their trunk — that is a fork, and it belongs to the parent — but no
+ * other pair may, or the board shows a chain that does not exist.
+ */
+function sharesInk(a: Connector, b: Connector): boolean {
+  if (a.parentId === b.parentId) return false;
+  const theirs = segmentsOf(b);
+  return segmentsOf(a).some((s) => theirs.some((t) => sameInk(s, t)));
+}
+
+/**
+ * Entry tracks above a child's orb, best first: the designed air, then higher
+ * up across the row's names, then one step down, tight to the orb. That last one
+ * is the only way past a link already dropping into the row from above.
+ */
+const ENTRY_TRACKS = [0, 1, 2, 3, -1] as const;
+
+/**
+ * Every way a link can be drawn, best first: the plain elbow, then the entry
+ * tracks a second run into the row can take, and any lane a blocked column
+ * needs. `routeLink` picks the first that is clear of every link already drawn.
+ */
+function linkCandidates(
+  parent: NodeSlot,
+  child: NodeSlot,
+  treeNodes: readonly NodeSlot[],
+  width: number,
+): Connector[] {
+  const L = TALENT_LAYOUT;
+  if (parent.y === child.y) return [sameRowLink(parent, child)];
   const childTop = child.y - L.orbR;
-  const entryY = childTop - L.connectorEntry;
-  return {
-    ...c,
-    points: [
-      start,
-      { x: parent.x, y: neckY },
-      { x: laneX, y: neckY },
-      { x: laneX, y: entryY },
-      { x: child.x, y: entryY },
-      { x: child.x, y: childTop },
-    ],
-  };
+  const blocked = dropBlocked(parent, child, treeNodes);
+  if (!blocked && parent.x === child.x) {
+    return [dropLink(parent, child, childTop, null)];
+  }
+  const lanes = blocked ? laneCandidates(parent, child, width) : [null];
+  const neckY = parent.y + L.orbR + L.connectorNeck;
+  const out: Connector[] = [];
+  for (const track of ENTRY_TRACKS) {
+    const entryY = childTop - (L.connectorEntry + track * L.connectorTrack);
+    // Never step across level with the parent's own orb.
+    if (entryY <= neckY) continue;
+    for (const laneX of lanes) out.push(dropLink(parent, child, entryY, laneX));
+  }
+  return out;
+}
+
+/** The first way to draw a link that is clear of every link already drawn. */
+function routeLink(
+  parent: NodeSlot,
+  child: NodeSlot,
+  treeNodes: readonly NodeSlot[],
+  placed: readonly Connector[],
+  width: number,
+): Connector {
+  const options = linkCandidates(parent, child, treeNodes, width);
+  return (
+    options.find((c) => !placed.some((p) => sharesInk(c, p))) ?? options[0]!
+  );
 }
 
 /** Every requirement link of every tree, in catalog order. */
@@ -523,21 +611,18 @@ function buildConnectors(
     const treeNodes = tree.nodes
       .map((n) => byId.get(n.id))
       .filter((n): n is NodeSlot => n !== undefined);
+    // One tree is on screen at a time, so only its own links have to stay clear.
+    const placed: Connector[] = [];
     for (const node of tree.nodes) {
       const child = byId.get(node.id);
       if (!child) continue;
       for (const req of node.requires) {
         const parent = byId.get(req.node);
         if (!parent) continue;
-        connectors.push(
-          routeAroundOrbs(
-            connectorFor(req.node, node.id, parent, child),
-            treeNodes,
-            width,
-          ),
-        );
+        placed.push(routeLink(parent, child, treeNodes, placed, width));
       }
     }
+    connectors.push(...placed);
   }
   return connectors;
 }

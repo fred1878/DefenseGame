@@ -376,7 +376,12 @@ descends under its parent and only steps across in the air above the child's
 orb, so the sideways run never lands on a rank badge. A link never travels
 through another node's orb: where one stands in the drop, the line runs down a
 lane beside that column, at the edge of the name box, and steps back in above
-the child.
+the child. The lane takes the child's side where it can, so the line does not
+cross back over the column it just left. No two chains are drawn on one line
+and no run ends where another begins: a run that would meet another steps
+across on its own line, higher up or level with the orb, since two runs on one
+line read as a single chain between the wrong orbs. Links may cross each other
+at a right angle, never share a line.
 
 A node can be read and learned without leaving the board: tap it once to select
 it, tap the same node again within a moment to learn one rank (the second tap
