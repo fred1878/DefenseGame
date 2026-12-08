@@ -4,20 +4,22 @@ import { TALENT_LAYOUT as L } from "./talentPanelLayout";
 import { attunementBoxView } from "./attunementBox";
 
 describe("attunementBoxView", () => {
+  // Alpha's A One deepened to 18 ranks, so a spend can reach every fixed tier.
   const catalog = talentFixture();
+  catalog.trees[0]!.nodes[0]!.maxRank = 18;
   const tree = catalog.trees[0]!;
 
   it("spans only to the last tier and clamps a deep spend", () => {
     const view = attunementBoxView(
       catalog,
-      { ranks: { a1: 3 }, earned: 9 },
+      { ranks: { a1: 30 }, earned: 30 },
       tree,
     );
-    expect(view.fullTier).toBe(3);
+    expect(view.fullTier).toBe(18);
     expect(view.tier).toBe(3);
-    expect(view.label).toBe("3 / 3 TO ATTUNE");
+    expect(view.label).toBe("18 / 18 TO ATTUNE");
     expect(view.bar.fillW).toBe(view.bar.w);
-    expect(view.tiers.map((t) => t.need)).toEqual([1, 2, 3]);
+    expect(view.tiers.map((t) => t.need)).toEqual([6, 12, 18]);
     expect(view.tiers.every((t) => t.earned)).toBe(true);
     expect(view.tiers.some((t) => t.next)).toBe(false);
   });
@@ -25,10 +27,10 @@ describe("attunementBoxView", () => {
   it("marks the next tier and keeps each tier inside the box", () => {
     const view = attunementBoxView(
       catalog,
-      { ranks: { a1: 2 }, earned: 4 },
+      { ranks: { a1: 12 }, earned: 12 },
       tree,
     );
-    expect(view.label).toBe("2 / 3 TO ATTUNE");
+    expect(view.label).toBe("12 / 18 TO ATTUNE");
     expect(view.tiers.map((t) => t.earned)).toEqual([true, true, false]);
     expect(view.tiers.map((t) => t.next)).toEqual([false, false, true]);
     // One notch per tier boundary before the last.
@@ -46,11 +48,12 @@ describe("attunementBoxView", () => {
   it("fills only as far as the spend has reached", () => {
     const view = attunementBoxView(
       catalog,
-      { ranks: { a1: 1 }, earned: 4 },
+      { ranks: { a1: 6 }, earned: 6 },
       tree,
     );
     expect(view.tier).toBe(1);
+    // The bar spans 0–18, so the first tier fills a third of it.
     expect(view.bar.fillW).toBeCloseTo(view.bar.w / 3);
-    expect(view.label).toBe("1 / 3 TO ATTUNE");
+    expect(view.label).toBe("6 / 18 TO ATTUNE");
   });
 });

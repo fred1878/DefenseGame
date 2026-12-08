@@ -311,11 +311,15 @@ export class TownScene extends Phaser.Scene {
       })
       .catch((err) => {
         if (!this.scene?.manager || !this.scene.isActive()) return;
+        // This background warm-up failure must not trap the player: the panel
+        // is modal and covers every town touch area, so it needs a Close. A
+        // night start gates its own assets separately (transitionToDefense).
         reportFatal(this, {
           title: "Could not load town assets",
           message: "Check your connection and try again.",
           error: err,
           onRetry: () => this.startTownPrefetch(store),
+          onClose: () => {},
         });
       });
   }

@@ -1,0 +1,408 @@
+[
+  {
+    "id": "no-spend-n18-p10",
+    "mode": "melee",
+    "night": 18,
+    "save": {
+      "buildings": {
+        "wall": 0
+      },
+      "consumables": {},
+      "debug": {
+        "cameraRoundPixels": true,
+        "infiniteGold": false,
+        "infiniteTalentPoints": false,
+        "rendererRoundPixels": true,
+        "scaleAutoRound": true,
+        "sfxVolumePercent": 100,
+        "worldPixelScale": 2,
+        "worldTextureFilter": "nearest"
+      },
+      "defense": {
+        "layouts": [],
+        "structures": []
+      },
+      "flags": [],
+      "gear": {
+        "equipped": {
+          "meleeWeapon": 15,
+          "rangedWeapon": 12
+        },
+        "items": [
+          {
+            "affixes": [],
+            "baseId": "heavy_crossbow",
+            "implicit": 14.06,
+            "itemLevel": 11,
+            "rarity": "common",
+            "uid": 12
+          },
+          {
+            "affixes": [
+              {
+                "id": "of_frenzy",
+                "roll": {
+                  "max": 5,
+                  "min": 4,
+                  "raw": 4.8,
+                  "tier": 11
+                },
+                "value": 4.8
+              },
+              {
+                "id": "precise",
+                "roll": {
+                  "max": 11,
+                  "min": 9,
+                  "raw": 10.73,
+                  "tier": 13
+                },
+                "value": 10.73
+              },
+              {
+                "id": "icy_gen2",
+                "roll": {
+                  "max": 20,
+                  "min": 16,
+                  "raw": 18.55,
+                  "tier": 14
+                },
+                "value": 18.55
+              }
+            ],
+            "baseId": "runed_blade",
+            "implicit": 2.38,
+            "itemLevel": 14,
+            "rarity": "magic",
+            "uid": 15
+          }
+        ],
+        "nextUid": 18
+      },
+      "gold": 7858,
+      "learnedTraits": [],
+      "night": 18,
+      "player": {
+        "hp": 100,
+        "hpMax": 100
+      },
+      "runSeed": 1387398108,
+      "shops": {
+        "blacksmith": [],
+        "requests": [
+          {
+            "kind": "unique",
+            "uniqueId": "warbanner"
+          },
+          {
+            "baseId": "leather_gloves",
+            "kind": "base"
+          },
+          {
+            "baseId": "greatsword",
+            "kind": "base"
+          }
+        ],
+        "trader": [
+          {
+            "item": {
+              "affixes": [],
+              "baseId": "arbalest",
+              "implicit": 14.35,
+              "itemLevel": 17,
+              "rarity": "common"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "of_thunder",
+                  "roll": {
+                    "max": 800,
+                    "min": 600,
+                    "raw": 770.5,
+                    "tier": 12
+                  },
+                  "value": 770.5
+                },
+                {
+                  "id": "sharp",
+                  "roll": {
+                    "max": 27,
+                    "min": 21,
+                    "raw": 21.24,
+                    "tier": 19
+                  },
+                  "value": 21.24
+                },
+                {
+                  "id": "precise",
+                  "roll": {
+                    "max": 15,
+                    "min": 13,
+                    "raw": 14.49,
+                    "tier": 19
+                  },
+                  "value": 14.49
+                }
+              ],
+              "baseId": "great_axe",
+              "implicit": 3.59,
+              "itemLevel": 19,
+              "rarity": "magic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "of_loosing",
+                  "roll": {
+                    "max": 50,
+                    "min": 40,
+                    "raw": 45.26,
+                    "tier": 18
+                  },
+                  "value": 45.26
+                },
+                {
+                  "id": "opportunist",
+                  "roll": {
+                    "max": 30,
+                    "min": 23,
+                    "raw": 29.26,
+                    "tier": 17
+                  },
+                  "value": 29.26
+                },
+                {
+                  "id": "of_embers",
+                  "roll": {
+                    "max": 30,
+                    "min": 23,
+                    "raw": 26.16,
+                    "tier": 19
+                  },
+                  "value": 26.16
+                }
+              ],
+              "baseId": "arbalest",
+              "implicit": 17.36,
+              "itemLevel": 20,
+              "rarity": "magic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "sharp",
+                  "roll": {
+                    "max": 21,
+                    "min": 16,
+                    "raw": 19.46,
+                    "tier": 16
+                  },
+                  "value": 19.46
+                },
+                {
+                  "id": "shocking_gen2",
+                  "roll": {
+                    "max": 17,
+                    "min": 14,
+                    "raw": 15.34,
+                    "tier": 15
+                  },
+                  "value": 15.34
+                },
+                {
+                  "id": "fiery_gen2",
+                  "roll": {
+                    "max": 20,
+                    "min": 16,
+                    "raw": 17.64,
+                    "tier": 16
+                  },
+                  "value": 17.64
+                }
+              ],
+              "baseId": "halberd",
+              "implicit": 4.91,
+              "itemLevel": 17,
+              "rarity": "epic"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [
+                {
+                  "id": "of_the_last_gate",
+                  "roll": {
+                    "max": 24,
+                    "min": 18,
+                    "raw": 20.52,
+                    "tier": 14
+                  },
+                  "value": 20.52
+                },
+                {
+                  "id": "vital",
+                  "roll": {
+                    "max": 58,
+                    "min": 44,
+                    "raw": 50.33,
+                    "tier": 16
+                  },
+                  "value": 50.33
+                },
+                {
+                  "id": "arcane",
+                  "roll": {
+                    "max": 33,
+                    "min": 26,
+                    "raw": 28.13,
+                    "tier": 16
+                  },
+                  "value": 28.13
+                },
+                {
+                  "id": "plated",
+                  "roll": {
+                    "max": 26,
+                    "min": 21,
+                    "raw": 23.48,
+                    "tier": 16
+                  },
+                  "value": 23.48
+                }
+              ],
+              "baseId": "mithril_cuirass",
+              "implicit": 1.67,
+              "itemLevel": 17,
+              "rarity": "rare"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "item": {
+              "affixes": [],
+              "baseId": "mithril_cuirass",
+              "implicit": 1.74,
+              "itemLevel": 19,
+              "rarity": "common"
+            },
+            "kind": "item",
+            "qty": 1
+          },
+          {
+            "id": "minor_healing_potion",
+            "kind": "consumable",
+            "qty": 3
+          },
+          {
+            "id": "healing_potion",
+            "kind": "consumable",
+            "qty": 2
+          },
+          {
+            "id": "thunder_bomb",
+            "kind": "consumable",
+            "qty": 2
+          }
+        ]
+      },
+      "spellBar": {
+        "activePage": 0,
+        "autoCastSpellIds": [
+          "fire_nova",
+          "heal",
+          "arc_bomb",
+          "flash_heal",
+          "lightning_bolt",
+          "fire_bolt"
+        ],
+        "pages": [
+          {
+            "autoCastSpellIds": [
+              "fire_nova",
+              "heal",
+              "arc_bomb",
+              "flash_heal",
+              "lightning_bolt",
+              "fire_bolt"
+            ],
+            "name": "Ember",
+            "slots": [
+              "fire_nova",
+              "heal",
+              "arc_bomb",
+              "flash_heal",
+              "lightning_bolt",
+              "fire_bolt",
+              "",
+              ""
+            ]
+          },
+          {
+            "autoCastSpellIds": [],
+            "name": "Rime",
+            "slots": ["", "", "", "", "", "", "", ""]
+          },
+          {
+            "autoCastSpellIds": [],
+            "name": "Storm",
+            "slots": ["", "", "", "", "", "", "", ""]
+          }
+        ],
+        "slots": [
+          "fire_nova",
+          "heal",
+          "arc_bomb",
+          "flash_heal",
+          "lightning_bolt",
+          "fire_bolt",
+          "",
+          ""
+        ]
+      },
+      "talents": {
+        "earned": 36,
+        "ranks": {
+          "blood_fury": 3,
+          "bloodletting": 2,
+          "deadeye": 2,
+          "executioner": 1,
+          "flurry": 2,
+          "footwork": 2,
+          "heavy_swing": 2,
+          "iron_hide": 2,
+          "piercing_shot": 1,
+          "quick_nock": 2,
+          "sharpened_edge": 3,
+          "steady_aim": 1,
+          "suppressing_fire": 2,
+          "sweeping_strikes": 3,
+          "thick_skin": 1,
+          "volley": 1,
+          "weapon_mastery": 5,
+          "wide_arc": 1
+        }
+      },
+      "townWallHp": 98,
+      "townWallHpMax": 100
+    },
+    "seed": 128,
+    "strategy": "no-spend",
+    "tier": "p10"
+  }
+]

@@ -1,0 +1,30 @@
+{
+ "model": {
+  "castStillShare": 0.05,
+  "castMovingShare": 0.1,
+  "meleeUptime": 1,
+  "rangedUptime": 1,
+  "weaponCrowd": 1,
+  "graceSec": 10,
+  "threatScale": 1,
+  "steepness": 1,
+  "offenceWeight": 1.3,
+  "defenceWeight": 0.3,
+  "wallWeight": 0.8,
+  "crowdAreaWu2": 80000,
+  "meleePackAreaWu2": 80000,
+  "exposure": 0,
+  "lifestealUptime": 1,
+  "crowdControl": 0,
+  "knockbackSpeedWu": 75,
+  "moveSpeedAvoidance": 0.5,
+  "nearWallShare": 0.5,
+  "rangedThreat": 2,
+  "talentStackShare": 0.5,
+  "lowHpShare": 0.2,
+  "outOfCombatShare": 0.3,
+  "holdLineUptime": 0.5,
+  "enemyCritDamageShare": 0.1
+ },
+ "note": "Provenance: the committed 720-fight refit (power-model-refit-2026-12-04-rejected.json) with offenceWeight moved to 1.3, the held-out best of the committed offenceWeight-15-20 isolation sweep (0.484, against 0.492 at 1.0) and the shipped model's fitted offence weight. All three ratio weights are live (offence 1.3, defence 0.3, wall 0.8), so the wide threatScale / rangedThreat sweeps pin a model that erases no channel. Not a joint refit: the 720-fight search left offenceWeight at 0, and the isolation sweep on the swept nights says the sample prefers it live, so the pin mixes the two reads and the offence level is what sets the prediction level."
+}

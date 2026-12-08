@@ -8,6 +8,12 @@ const state = vi.hoisted(() => ({
   destroyed: [] as string[],
   ready: true,
   reachable: [] as Array<() => void>,
+  reachableFails: [] as Array<(err: unknown) => void>,
+  fatalOpts: [] as Array<{
+    title?: string;
+    onRetry?: () => void;
+    onClose?: () => void;
+  }>,
   night: null as null | {
     resolve: () => void;
     reject: (err: unknown) => void;
@@ -84,9 +90,13 @@ vi.mock("./townSetupSceneLifecycle", () => ({
 vi.mock("../loading/GameAssetLoader", () => ({
   isTownReachableReady: () => state.ready,
   ensureTownReachableReady: () =>
-    new Promise<void>((resolve) => {
-      if (state.ready) resolve();
-      else state.reachable.push(() => resolve());
+    new Promise<void>((resolve, reject) => {
+      if (state.ready) {
+        resolve();
+        return;
+      }
+      state.reachable.push(() => resolve());
+      state.reachableFails.push((err) => reject(err));
     }),
   ensureNightReady: () =>
     new Promise<void>((resolve, reject) => {
@@ -101,8 +111,9 @@ vi.mock("../../debug/debugMenuLifecycle", () => ({
 }));
 
 vi.mock("../../ui/panels/FatalErrorPanel", () => ({
-  reportFatal: () => {
+  reportFatal: (_scene: unknown, opts: unknown) => {
     state.open.fatal += 1;
+    state.fatalOpts.push(opts as (typeof state.fatalOpts)[number]);
   },
 }));
 
@@ -191,6 +202,8 @@ beforeEach(() => {
   state.destroyed.length = 0;
   state.ready = true;
   state.reachable.length = 0;
+  state.reachableFails.length = 0;
+  state.fatalOpts.length = 0;
   state.night = null;
   state.stockChanges = false;
   state.open.wavePlanner = false;
@@ -451,6 +464,51 @@ describe("TownOverlays debug and night transitions", () => {
     state.reachable.shift()?.();
     await Promise.resolve();
     expect(state.open.debugLaunches).toBe(1);
+  });
+
+  // The debug menu's chunk is fetched by the same prefetch, and this used to
+  // swallow its failure: the Debug tap was the same silent no-op as the Yard.
+  it("reports a failed prefetch instead of swallowing the debug tap", async () => {
+    state.ready = false;
+    const { overlays } = setUp();
+    overlays.launchDebugMenu();
+
+    state.reachableFails.shift()?.(new Error("DebugMenu chunk 404"));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(state.open.debugLaunches).toBe(0);
+    expect(state.open.fatal).toBe(1);
+    expect(state.fatalOpts[0]).toEqual(
+      expect.objectContaining({
+        title: "Could not open the debug menu",
+        onRetry: expect.any(Function),
+        onClose: expect.any(Function),
+      }),
+    );
+
+    // Retry fetches the chunk again: the failed load is not memoised. Its
+    // resolver is the newest attempt in the queue (the first one still sits at
+    // the front, already rejected).
+    state.fatalOpts[0]!.onRetry?.();
+    state.reachable.pop()?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(state.open.debugLaunches).toBe(1);
+  });
+
+  it("stays quiet when a night starts before the prefetch fails", async () => {
+    state.ready = false;
+    const { scene, overlays } = setUp();
+    overlays.launchDebugMenu();
+
+    scene.sys.isActive = () => false;
+    state.reachableFails.shift()?.(new Error("offline"));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // The report is a modal over Town: it must not land on the night.
+    expect(state.open.fatal).toBe(0);
   });
 
   it("drops a pending debug launch when a night starts first", async () => {

@@ -1,6 +1,6 @@
 # rangedThreat isolation sweep
 
-Every other knob pinned at docs/sim-baselines/power-model-refit.json. Training: nights >= 18 (90 fights); held out: earlier nights (90 fights). Change is against the first value.
+Every other knob pinned at docs/sim-baselines/power-model-refit-2026-12-04-rejected.json. Training: nights >= 18 (90 fights); held out: earlier nights (90 fights). Change is against the first value.
 
 ## Train (nights >= 18)
 

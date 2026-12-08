@@ -325,7 +325,7 @@ export type Profile = {
    */
   talentBranches?: string[];
   /**
-   * Cap each listed tree at the catalog's `treeCap` before the next branch
+   * Fill each listed tree to the last station gate before the next branch
    * gets a point, and stop when they are all full. Without it a first tree
    * with open nodes absorbs every point, so the branch order never matters.
    */
@@ -1249,7 +1249,9 @@ class Run {
         .filter((tr) => tr.id === treeId)
         .flatMap((tr) => tr.nodes)
         .reduce((n, node) => n + talentRank(t, node.id), 0);
-    const cap = this.profile.talentTreeCap ? tree.config.treeCap : null;
+    const cap = this.profile.talentTreeCap
+      ? (tree.config.rowGates.at(-1) ?? 0)
+      : null;
     for (const branchId of this.profile.talentBranches ?? []) {
       const ids = open(idsIn(branchId));
       if (!ids.length) continue;
