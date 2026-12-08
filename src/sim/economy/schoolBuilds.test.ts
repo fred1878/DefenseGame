@@ -270,7 +270,7 @@ describe("school builds", () => {
           "fire_nova",
           "arc_bomb",
           "lightning_bolt",
-          "water_bolt",
+          "water_totem",
           "fire_bolt",
           "ice_bolt",
           "heal",
@@ -286,7 +286,7 @@ describe("school builds", () => {
               "arc_bomb",
               "flash_heal",
               "lightning_bolt",
-              "water_bolt",
+              "water_totem",
               "fire_bolt",
               "",
             ],
@@ -296,7 +296,7 @@ describe("school builds", () => {
               "arc_bomb",
               "flash_heal",
               "lightning_bolt",
-              "water_bolt",
+              "water_totem",
               "fire_bolt",
             ],
           },
@@ -310,7 +310,7 @@ describe("school builds", () => {
       ...fire,
       night: 7,
     } as SaveGame);
-    expect(loaded.spellBar.slots).not.toContain("water_bolt");
+    expect(loaded.spellBar.slots).not.toContain("water_totem");
     expect(loaded.spellBar.slots).toContain("cone_of_fire");
     expect(loaded.spellBar.slots.filter(Boolean)).toEqual(
       fire.spellBar.slots.filter(Boolean),
@@ -326,7 +326,7 @@ describe("school builds", () => {
           "fire_nova",
           "arc_bomb",
           "lightning_bolt",
-          "water_bolt",
+          "water_totem",
           "fire_bolt",
           "ice_bolt",
           "heal",

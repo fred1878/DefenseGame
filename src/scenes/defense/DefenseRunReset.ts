@@ -54,6 +54,8 @@ export function resetDefenseRun(
   syncShadowformPlayerFx(run.player, false);
   for (const wall of run.iceWallExpires) wall.sprite.destroy();
   run.iceWallExpires = [];
+  for (const totem of run.totems) totem.sprite.destroy();
+  run.totems = [];
   run.endlessSelections = null;
   run.wavePlannerMode = false;
   run.leaveEndlessBtn = null;

@@ -79,6 +79,7 @@ describe("DefenseSpellDirector cast interrupt cleanup", () => {
       shadowformEndsAt: 0,
       shadowformStartedAt: 0,
       iceWallExpires: [],
+      totems: [],
       wu: (n: number) => n,
       enemyTargets: () => [],
       resolveStrikeMode: () => "ranged" as const,

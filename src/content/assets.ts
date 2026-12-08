@@ -256,6 +256,14 @@ export const SPELL_FX_ASSETS = [
     root: "assets/spells/fx",
   },
   {
+    // Water Totem: CC0 "Totem" by nicubunu (OpenGameArt), cut and given the
+    // water ramp by `scripts/assets/build-totem-art.mjs`. The same silhouette
+    // makes every other element's totem from a different ramp.
+    key: "fx_spell_water_totem",
+    file: "water-totem-nicubunu-48.png",
+    root: "assets/spells/fx",
+  },
+  {
     key: "fx_spell_arc_bomb",
     file: "arc-bomb-mrpg-16.png",
     root: "assets/spells/fx",
@@ -291,6 +299,7 @@ export const COMBAT_FX_TEXTURE = {
   spellLightningBolt: "fx_spell_lightning_bolt",
   spellShadowBolt: "fx_spell_shadow_bolt",
   spellWaterBolt: "fx_spell_water_bolt",
+  spellWaterTotem: "fx_spell_water_totem",
   spellArcBomb: "fx_spell_arc_bomb",
   spellFireNova: "fx_spell_fire_nova",
   spellShockwave: "fx_spell_shockwave",
@@ -306,7 +315,7 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_ice_bolt", file: "ice_bolt.png" },
   { key: "spell_icon_lightning_bolt", file: "lightning_bolt.png" },
   { key: "spell_icon_shadow_bolt", file: "shadow_bolt.png" },
-  { key: "spell_icon_water_bolt", file: "water_bolt.png" },
+  { key: "spell_icon_water_totem", file: "water_bolt.png" },
   { key: "spell_icon_arc_bomb", file: "arc_bomb.png" },
   { key: "spell_icon_swing", file: "swing.png" },
   { key: "spell_icon_rend", file: "rend.png" },
@@ -332,6 +341,10 @@ export const SPELL_ICON_ROOT = "assets/spells/icons";
 
 export const spellIconTextureKey = (spellId: string): string =>
   `spell_icon_${spellId}`;
+
+/** Summoned totem art for a `totem` spell row (`fx_spell_<spellId>`). */
+export const spellTotemTextureKey = (spellId: string): string =>
+  `fx_spell_${spellId}`;
 
 /** On-screen size in world units (2× source pixels, nearest-neighbor filtered in Boot). */
 export const SPRITE_DISPLAY = {
