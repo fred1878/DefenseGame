@@ -208,7 +208,7 @@ export function spawnSpellProjectile(
     opts?.behavior ??
     (def.mechanicType === "projectile_aoe"
       ? "aoe_on_hit"
-      : def.id === "water_bolt"
+      : def.mechanicType === "totem"
         ? "pierce"
         : def.mechanicType === "tracking_projectile"
           ? "tracking"

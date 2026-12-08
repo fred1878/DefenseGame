@@ -4,6 +4,7 @@ import { updateSpellGroundAoeTelegraph } from "../../combat/fx/SpellGroundAoeTel
 import { tickSpellGroundZones } from "../../combat/rules/spellGroundZone";
 import { tickDefenseConeOfFireIncinerateFx } from "./DefenseSpellTelegraphs";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { tickDefenseTotems } from "./DefenseSpellResolve";
 
 type SpellWorldDirector = {
   spellDamageMult(): number;
@@ -65,5 +66,6 @@ export function tickDefenseSpellWorld(
     updateSpellGroundAoeTelegraph(host.lingerAoeTelegraph, delta, "channel", 1);
   }
   director.tickIceWalls();
+  tickDefenseTotems(host);
   tickDefenseConeOfFireIncinerateFx(host, delta);
 }

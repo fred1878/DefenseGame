@@ -86,7 +86,7 @@ describe("spellTargeting", () => {
   });
 
   it("uses ranged enemy pick for bolt projectiles", () => {
-    expect(spellAutoCastUsesRangedEnemyPick(def({ id: "water_bolt" }))).toBe(
+    expect(spellAutoCastUsesRangedEnemyPick(def({ id: "ice_bolt" }))).toBe(
       true,
     );
     expect(
@@ -102,7 +102,7 @@ describe("spellTargeting", () => {
   });
 
   it("flags directed spells that need enemy aim on cast", () => {
-    expect(spellCastUsesEnemyAim(def({ id: "water_bolt" }))).toBe(true);
+    expect(spellCastUsesEnemyAim(def({ id: "fire_bolt" }))).toBe(true);
     expect(
       spellCastUsesEnemyAim(def({ id: "heal", mechanicType: "heal" })),
     ).toBe(false);

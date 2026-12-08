@@ -135,15 +135,15 @@
       "targetMode": "self"
     },
     {
-      "id": "water_bolt",
-      "name": "Water Bolt",
-      "shortLabel": "Water",
-      "mechanicType": "projectile",
+      "id": "water_totem",
+      "name": "Water Totem",
+      "shortLabel": "Totem",
+      "mechanicType": "totem",
       "castableInDefense": true,
       "implementationPhase": 2,
-      "cooldownMs": 400,
+      "cooldownMs": 9000,
       "channelMs": 0,
-      "baseDamage": 6,
+      "baseDamage": 7,
       "projectileSpeedWu": 700,
       "iconFile": "water_bolt.png",
       "projectileTextureKey": "fx_spell_water_bolt",
@@ -151,7 +151,10 @@
       "damageType": "water",
       "castMs": 0,
       "knockbackWu": 60,
-      "projectileMaxTravelWu": 250
+      "projectileMaxTravelWu": 250,
+      "totemDurationMs": 6000,
+      "totemFireIntervalMs": 650,
+      "totemRangeWu": 240
     },
     {
       "id": "arc_bomb",

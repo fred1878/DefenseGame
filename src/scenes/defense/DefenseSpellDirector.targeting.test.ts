@@ -85,6 +85,7 @@ function makeHost(
     shadowformEndsAt: 0,
     shadowformStartedAt: 0,
     iceWallExpires: [],
+    totems: [],
     wu: (n: number) => n,
     enemies: [
       {

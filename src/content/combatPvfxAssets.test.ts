@@ -147,7 +147,7 @@ describe("combatPvfxAssets scene helpers", () => {
     expect(spellProjectileTextureKey(loaded, "chain_lightning", "x")).toBe(
       PVFX_TEXTURE.lightningFlight,
     );
-    expect(spellProjectileTextureKey(loaded, "water_bolt", "wb")).toBe("wb");
+    expect(spellProjectileTextureKey(loaded, "water_totem", "wb")).toBe("wb");
     expect(spellProjectileTextureKey(partial, "fire_bolt", "fb")).toBe("fb");
     expect(enemyProjectileTextureKey(loaded, "sentry_archer", "arrow")).toBe(
       PVFX_TEXTURE.arrowFlight,

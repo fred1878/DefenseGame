@@ -60,6 +60,7 @@ function makeHost(spellCaster: SpellCastController): DefenseSpellDirectorHost {
     shadowformEndsAt: 0,
     shadowformStartedAt: 0,
     iceWallExpires: [],
+    totems: [],
     wu: (n: number) => n,
     enemyTargets: () => [
       {

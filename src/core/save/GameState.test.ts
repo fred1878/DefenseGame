@@ -219,6 +219,38 @@ describe("GameState save persistence", () => {
     expect(items.get(key)).toContain("fire_nova");
     vi.unstubAllGlobals();
   });
+
+  it("moves a retired Water Bolt slot onto the Water Totem", () => {
+    const key = saveStorageKey();
+    const items = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        items.set(k, v);
+      },
+      removeItem: (k: string) => {
+        items.delete(k);
+      },
+    });
+    const base = createNewSave();
+    items.set(
+      key,
+      JSON.stringify({
+        version: SAVE_VERSION,
+        save: {
+          ...base,
+          spellBar: {
+            slots: ["water_bolt", "fire_bolt"],
+            autoCastSpellIds: [],
+          },
+        },
+      }),
+    );
+    const loaded = loadSave();
+    expect(loaded.spellBar.slots[0]).toBe("water_totem");
+    expect(loaded.spellBar.slots[1]).toBe("fire_bolt");
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("GameState bar length", () => {

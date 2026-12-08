@@ -39,10 +39,10 @@ describe("pickAutoCastSpell", () => {
   });
 
   it("skips cast-windup spells while moving", () => {
-    const boltSlots = ["", "fire_bolt", "water_bolt", "", "", "", "", ""];
-    const auto = ["fire_bolt", "water_bolt"];
+    const boltSlots = ["", "fire_bolt", "water_totem", "", "", "", "", ""];
+    const auto = ["fire_bolt", "water_totem"];
     const pick = pickAutoCastSpell(boltSlots, auto, true, () => 0, false);
-    expect(pick?.spellId).toBe("water_bolt");
+    expect(pick?.spellId).toBe("water_totem");
   });
 
   it("skips all rooted spells while moving when only windups enabled", () => {

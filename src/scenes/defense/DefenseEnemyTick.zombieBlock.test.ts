@@ -120,6 +120,29 @@ describe("tickDefenseEnemies zombie blocking", () => {
     expect(enemy.sprite.y).toBe(0);
   });
 
+  it("keeps an enemy clear of a rock it was pushed toward", () => {
+    const enemy = mockEnemyInstance({
+      defId: "grunt",
+      behavior: "meleeChaser",
+      sprite: spriteStub(100, 0),
+    });
+    const rock = { x: 130, y: 0, w: 40, h: 40 };
+
+    tickDefenseEnemies(
+      {
+        ...tickHost([enemy], new Set([enemy.id])),
+        obstacleBlockers: [rock],
+      },
+      16,
+    );
+
+    expect(Math.abs(enemy.sprite.x - rock.x)).toBeGreaterThanOrEqual(
+      rock.w / 2 +
+        worldUnit(enemyCollisionBodyRadius("grunt"), registry) -
+        0.01,
+    );
+  });
+
   it("does nothing on a field with no standing zombie", () => {
     const enemy = mockEnemyInstance({
       defId: "grunt",
