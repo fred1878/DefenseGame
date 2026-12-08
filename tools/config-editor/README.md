@@ -4,14 +4,15 @@ Browser editor for the runtime JSON in `public/data`. It runs anywhere — inclu
 because it does not need the game's dev server or a checked-out tree: it reads the configs from
 GitHub and saves by committing to a branch and opening a PR.
 
-- Local: `python -m http.server 8790 --bind 127.0.0.1` in `public/`, then open <http://127.0.0.1:8790/>.
+- Local: `npm run config-studio` (regenerates the offline snapshot, then serves `public/` on
+  <http://127.0.0.1:8790/>).
 - Preview: <https://defensegame-config-studio-da5p6g-preview.freebuff.site>
   (Sites project `d2994a99-20c6-42f0-a84e-ab37dcf82be8`, manifest `freebuff.json`).
 
 ## Modes
 
-- **Snapshot** (default, no token): renders the bundled `public/sample-data.js` (a 3 Dec 2026
-  cut of the real files) and is read-only. Edits stay in the tab and Save asks you to connect.
+- **Snapshot** (default, no token): renders `public/sample-data.js` (generated from the real files at
+  build time, see below) and is read-only. Edits stay in the tab and Save asks you to connect.
 - **GitHub**: opens every file from `public/data` at the base branch, edits the loaded document by
   JSON path, and Save commits the changed files to a fresh `config-studio/<stamp>` branch, opens a
   PR, and shows its checks with a Merge button.
@@ -210,15 +211,23 @@ checked without opening GitHub.
 `stub/` (outside `public/`, so it is never deployed) holds the local API stub, and
 `scripts/make-snapshot.mjs` regenerates the fallback.
 
-## Regenerating the offline snapshot
+## The offline snapshot
 
-`public/sample-data.js` is generated from `public/data`, not hand-copied, so the read-only fallback
-cannot drift from the configs it stands in for. Run it before deploying and commit the result:
+`public/sample-data.js` is **generated and gitignored**: it is `public/data` wrapped as
+`window.CONFIG_MOCK`, built by `scripts/make-snapshot.mjs` (the build lives in
+`scripts/snapshot.mjs`). Because it is never committed, a config change, whether made in Config
+Studio, by hand or by an agent, cannot leave it stale, and no pull request has to carry a
+400 KB generated file. (It used to be committed, and every Config Studio PR failed `verify` at
+"Config Studio snapshot in sync" because the editor only commits the JSON it edited.)
 
-```sh
-"$FREEBUFF_BUN" tools/config-editor/scripts/make-snapshot.mjs
-```
+It is written for you by:
 
-The file records the file list, and the editor only reads its `data`. `--check` builds the same
-file without writing it and exits non-zero when the checked-in copy differs; the `verify` job runs
-it beside `check:data`, so a config change that forgot the snapshot goes red before the install.
+- `npm run config-studio`, the local preview (regenerates, then serves `public/`);
+- the `config-editor` vitest project (`tools/config-editor/vitestGlobalSetup.ts`), so
+  `npm test` and CI need no extra step.
+
+Run it by hand with `npm run config-studio:snapshot`. **Run it before deploying the hosted
+editor**: the deploy uploads `public/` as it finds it, and a checkout without the file still
+works but opens on the "Connect GitHub" prompt instead of a read-only snapshot.
+`node tools/config-editor/scripts/make-snapshot.mjs --check` says whether the file on disk is
+current (exit 1 when missing or stale) without writing it.
