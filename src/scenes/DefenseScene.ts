@@ -62,6 +62,9 @@ import {
   setTalentSceneHooks,
   aoeRadiusMult,
   summonMaxHpBonus,
+  summonedMaxHpPct,
+  coinHeadsSpellVampPct,
+  lowHpSpellVampPct,
   gearRampBuffViews,
   talentBuffViews,
   talentCombatAbilities,
@@ -733,6 +736,16 @@ export class DefenseScene extends Phaser.Scene {
     this.run.allies?.clear();
     this.allyNameplates.clear();
     resetAllyTalentState();
+    // Undying: every living ally carries a share of the player's max HP. The
+    // bonus goes when the ally does, including a roster cleared by the night.
+    const dropSummonedMaxHp = (allies: number): void => {
+      const perAllyPct = summonedMaxHpPct();
+      if (perAllyPct <= 0 || allies <= 0) return;
+      const body = this.run.player.damageable;
+      const lost = ((playerTuning().maxHp * perAllyPct) / 100) * allies;
+      body.maxHp = Math.max(1, body.maxHp - lost);
+      body.hp = Math.min(body.hp, body.maxHp);
+    };
     this.run.allies = new DefenseAllies({
       scene: this,
       wu: (n) => this.wu(n),
@@ -749,7 +762,9 @@ export class DefenseScene extends Phaser.Scene {
       healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
       onSummon: () => {
         this.run.telemetry.recordAllyRaised();
-        const bonus = summonMaxHpBonus();
+        const perAllyPct = summonedMaxHpPct();
+        const bonus =
+          summonMaxHpBonus() + (playerTuning().maxHp * perAllyPct) / 100;
         if (bonus <= 0) return;
         const body = this.run.player.damageable;
         body.maxHp += bonus;
@@ -757,8 +772,10 @@ export class DefenseScene extends Phaser.Scene {
       },
       onAllyDeath: () => {
         this.run.telemetry.recordAllyLost();
+        dropSummonedMaxHp(1);
         noteAllyDeath(this.run.player.damageable.maxHp);
       },
+      onAlliesCleared: dropSummonedMaxHp,
       onAllyHit: (allyId) => noteAllyHit(allyId),
       bounds: () => this.physics.world.bounds,
     });
@@ -767,7 +784,15 @@ export class DefenseScene extends Phaser.Scene {
       this.run.allies?.notePlayerDamaged(enemyId),
     );
     setSpellVampSink({
-      ratePct: () => gearSpellVampPct() + requiemSpellVampPct(),
+      ratePct: () => {
+        const body = this.run.player.damageable;
+        return (
+          gearSpellVampPct() +
+          requiemSpellVampPct() +
+          coinHeadsSpellVampPct() +
+          lowHpSpellVampPct(body.hp, body.maxHp)
+        );
+      },
       heal: (n) => applyHealAmount(this.run.player.damageable, n),
     });
     // Physical proc damage pays lifesteal through DamageSystem, not gearProcs.

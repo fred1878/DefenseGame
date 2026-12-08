@@ -7,6 +7,7 @@ import {
   deathlessCastBolts,
   deathlessShadowformDurationMs,
   drainGravePactHeal,
+  lowHpSpellVampPct,
   noteAllyDeath,
   noteAllyHit,
   noteAllyKillingBlow,
@@ -21,6 +22,7 @@ import {
   setTalentSceneHooks,
   spendReviveCharge,
   summonMaxHpBonus,
+  summonedMaxHpPct,
 } from "./talentCombat";
 
 function install(patch: Partial<TalentAbilities>): void {
@@ -133,6 +135,21 @@ describe("the choir's flat bonuses", () => {
     expect(summonMaxHpBonus()).toBe(0);
     install({ summonMaxHp: 6 });
     expect(summonMaxHpBonus()).toBe(6);
+  });
+
+  it("adds Undying's max HP per ally currently summoned", () => {
+    expect(summonedMaxHpPct()).toBe(0);
+    install({ summonedMaxHp: { pctPerAlly: 5 } });
+    expect(summonedMaxHpPct()).toBe(5);
+  });
+
+  it("scales Undying's spell vamp as health falls below half", () => {
+    expect(lowHpSpellVampPct(25, 100)).toBe(0);
+    install({ lowHpSpellVamp: { maxPct: 4, fromHpPct: 50 } });
+    expect(lowHpSpellVampPct(100, 100)).toBe(0);
+    expect(lowHpSpellVampPct(50, 100)).toBe(0);
+    expect(lowHpSpellVampPct(25, 100)).toBeCloseTo(2);
+    expect(lowHpSpellVampPct(0, 100)).toBeCloseTo(4);
   });
 });
 

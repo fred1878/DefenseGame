@@ -342,7 +342,17 @@ export type TalentAbility =
       boltPowerPct: number;
     }
   /** Deathless Vow: the player heals for a share of the wraiths' damage. */
-  | { kind: "allyDamageHeal"; healPct: number };
+  | { kind: "allyDamageHeal"; healPct: number }
+  /** Allies slow enemies standing near them. */
+  | { kind: "allySlowAura"; radiusWu: number; slowPct: number }
+  /** Spell vamp while the wager coin is heads. */
+  | { kind: "coinHeadsSpellVamp"; pct: number }
+  /** Spell vamp rising as health falls from `fromHpPct` to 0. */
+  | { kind: "lowHpSpellVamp"; maxPct: number; fromHpPct: number }
+  /** Allies gain crit chance and crit damage. */
+  | { kind: "allyCrit"; chancePct: number; damagePct: number }
+  /** Max HP for each ally currently summoned. */
+  | { kind: "summonedMaxHp"; pctPerAlly: number };
 
 /** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {
