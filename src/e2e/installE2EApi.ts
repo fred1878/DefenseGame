@@ -273,8 +273,8 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     e2eBottomChromeTextureKey() {
       return activeDefenseE2e(game)?.bottomChromeTextureKey() ?? null;
     },
-    setSpawnPlanComplete() {
-      activeDefenseE2e(game)?.setSpawnPlanComplete();
+    setSpawnPlanComplete(complete = true) {
+      activeDefenseE2e(game)?.setSpawnPlanComplete(complete);
     },
     setPlayerPosition(x: number, y: number) {
       activeDefenseE2e(game)?.setPlayerPosition(x, y);

@@ -10,17 +10,18 @@ import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.obstacleBlock;
 
-/** Ice VFX 2 Ending on ice_wall segment timeout (trimmed strip from frame 5). */
-export function playIceWallSegmentEndFx(
+/** Ice VFX 2 Ending (from frame 6) at wall segment center — spawn and timeout share the trim. */
+function playIceWallSegmentSurfaceFx(
   scene: Phaser.Scene,
   worldX: number,
   worldY: number,
+  context: string,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  assertIceCombatFxReady(scene, "ice_wall segment end");
+  assertIceCombatFxReady(scene, context);
   if (!scene.anims.exists(ICE_FX_ANIM.wallEnding)) {
     throw new Error(
-      `Ice wall end FX: animation ${ICE_FX_ANIM.wallEnding} not registered`,
+      `Ice wall segment FX (${context}): animation ${ICE_FX_ANIM.wallEnding} not registered`,
     );
   }
   spawnOneShotSpriteFx(
@@ -35,6 +36,38 @@ export function playIceWallSegmentEndFx(
       width: ICE_FX_ROOT_DISPLAY_PX,
       height: ICE_FX_ROOT_DISPLAY_PX,
     },
+    registerWorldDraw,
+  );
+}
+
+/** Ice VFX 2 Ending when a new ice_wall obstacle block appears. */
+export function playIceWallSegmentSpawnFx(
+  scene: Phaser.Scene,
+  worldX: number,
+  worldY: number,
+  registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+): void {
+  playIceWallSegmentSurfaceFx(
+    scene,
+    worldX,
+    worldY,
+    "ice_wall segment spawn",
+    registerWorldDraw,
+  );
+}
+
+/** Ice VFX 2 Ending on ice_wall segment timeout (trimmed strip from frame 5). */
+export function playIceWallSegmentEndFx(
+  scene: Phaser.Scene,
+  worldX: number,
+  worldY: number,
+  registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+): void {
+  playIceWallSegmentSurfaceFx(
+    scene,
+    worldX,
+    worldY,
+    "ice_wall segment end",
     registerWorldDraw,
   );
 }

@@ -24,7 +24,10 @@ import { playFlamestrikeFirePillarBurst } from "../../combat/fx/FlamestrikePvfx"
 import { resolveBlinkLanding } from "../../combat/rules/spellMechanics";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import { showFlashHealPulseFx } from "../../combat/fx/SpellFlashHealFx";
-import { playIceWallSegmentEndFx } from "../../combat/fx/IceWallEndFx";
+import {
+  playIceWallSegmentEndFx,
+  playIceWallSegmentSpawnFx,
+} from "../../combat/fx/IceWallEndFx";
 import {
   meteorStrikeFxFlipX,
   playMeteorStrikeFx,
@@ -499,6 +502,7 @@ export function spawnDefenseIceWall(
     block.setDepth(DEFENSE_RENDER_DEPTH.obstacleBlock);
     block.refreshBody();
     host.obstacleGroup.add(block);
+    playIceWallSegmentSpawnFx(host.scene, x, y, host.maskWorldObject);
     host.iceWallExpires.push({
       sprite: block,
       expiresAt: host.timeNow() + def.iceWallDurationMs!,

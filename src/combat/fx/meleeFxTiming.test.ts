@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
+import {
+  finalizeEnemyMeleeFxTiming,
+  meleeFxPlaybackTimeScale,
+  meleeFxRetimedStartMs,
+  meleeFxStrikeWallClockMs,
+} from "./meleeFxTiming";
+import { inlineEnemyMeleeCombat } from "../../test/fixtures/inlineCombat";
 
 describe("meleeFxPlaybackTimeScale", () => {
   it("uses natural speed when target omitted", () => {
@@ -21,5 +27,65 @@ describe("meleeFxPlaybackTimeScale", () => {
   it("falls back to 1 for invalid durations", () => {
     expect(meleeFxPlaybackTimeScale(0, 100)).toBe(1);
     expect(meleeFxPlaybackTimeScale(750, 0)).toBe(1);
+  });
+});
+
+describe("meleeFxStrikeWallClockMs", () => {
+  it("tracks strike frame as a fraction of authored swipe length", () => {
+    expect(meleeFxStrikeWallClockMs(100, 500, 5, 2)).toBe(300);
+  });
+});
+
+describe("meleeFxRetimedStartMs", () => {
+  it("delays swipe spawn when playback is faster so strike wall-clock is unchanged", () => {
+    const frames = 5;
+    const strike = 2;
+    const priorStart = 100;
+    const priorDur = 500;
+    const fasterDur = 250;
+    const nextStart = meleeFxRetimedStartMs(
+      priorStart,
+      priorDur,
+      fasterDur,
+      frames,
+      strike,
+    );
+    const before = meleeFxStrikeWallClockMs(
+      priorStart,
+      priorDur,
+      frames,
+      strike,
+    );
+    const after = meleeFxStrikeWallClockMs(
+      nextStart,
+      fasterDur,
+      frames,
+      strike,
+    );
+    expect(after).toBeCloseTo(before);
+    expect(meleeFxPlaybackTimeScale(500, fasterDur)).toBeCloseTo(2);
+  });
+});
+
+describe("finalizeEnemyMeleeFxTiming", () => {
+  it("realigns grunt fxStart when fxDuration is retimed", () => {
+    const melee = finalizeEnemyMeleeFxTiming(
+      "grunt",
+      inlineEnemyMeleeCombat({ fxDurationMs: 300 }),
+    );
+    const strikeWallAfter = meleeFxStrikeWallClockMs(
+      melee.fxStartMs,
+      melee.fxDurationMs!,
+      5,
+      2,
+    );
+    const strikeWallBefore = meleeFxStrikeWallClockMs(160, 417, 5, 2);
+    expect(strikeWallAfter).toBeCloseTo(strikeWallBefore, 0);
+    expect(melee.fxStartMs).toBeGreaterThan(160);
+  });
+
+  it("does not touch non-grunt kits", () => {
+    const melee = inlineEnemyMeleeCombat({ fxStartMs: 99 });
+    expect(finalizeEnemyMeleeFxTiming("skirmisher", melee).fxStartMs).toBe(99);
   });
 });
