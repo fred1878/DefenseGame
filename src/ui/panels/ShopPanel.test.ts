@@ -208,6 +208,8 @@ describe("ShopPanel", () => {
     expect(h.save().buildings.blacksmith ?? 0).toBe(0);
     h.tap("shop-upgrade-confirm");
     expect(h.save().buildings.blacksmith).toBe(1);
+    // The sheet owns the taps while it is up: close it before the panel's own.
+    h.tap("shop-upgrade-done");
     h.tap("shop-close");
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
     h.panel.destroy();
@@ -556,6 +558,8 @@ describe("ShopPanel", () => {
     h.panel.reopen();
     h.tap("shop-level-upgrade");
     expect(h.ids()).toContain("shop-upgrade-confirm");
+    // The sheet holds the panel's input, so leave through the sheet first.
+    h.tap("shop-upgrade-close");
     h.tap("shop-close");
     // The overlay closed itself on the tap; closing again must not dismiss twice.
     h.panel.close();

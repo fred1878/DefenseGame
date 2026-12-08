@@ -7,11 +7,13 @@
  * every benefit is listed with the value it is in force at.
  *
  * The sheet is built on each open and torn down on close, so a panel that never
- * upgrades pays nothing for it; its tap zones are then always the newest on the
- * scene, so a tap on the sheet can never also reach a card or the belt behind.
+ * upgrades pays nothing for it. The panel under it keeps its look but not its
+ * input: while the sheet is up it holds the panel's hit targets, so no tap can
+ * also reach a card or the belt behind.
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
+import { holdInputIn } from "../../input/modalBackdrop";
 import type { ShopSkin } from "../theme/shopTheme";
 import { DgKit, type Tap, type TapEvent } from "./dgPanelKit";
 import type { ShopUpgradeView, UpgradeRow } from "./shopPanelLogic";
@@ -62,11 +64,12 @@ export function createShopUpgradeSheet(
   scene: Phaser.Scene,
   skin: ShopSkin,
   hooks: SheetHooks,
+  panelRoot: Phaser.GameObjects.Container,
 ): ShopUpgradeSheet {
   let built: Built | null = null;
   return {
     open: (view) => {
-      built ??= buildSheet(scene, skin, hooks);
+      built ??= buildSheet(scene, skin, hooks, panelRoot);
       built.open(view);
     },
     close: () => built?.close(),
@@ -87,6 +90,7 @@ function buildSheet(
   scene: Phaser.Scene,
   skin: ShopSkin,
   hooks: SheetHooks,
+  panelRoot: Phaser.GameObjects.Container,
 ): Built {
   const root = scene.add
     .container(0, 0)
@@ -108,6 +112,13 @@ function buildSheet(
   /** Everything above the backdrop is a build; closing destroys it again. */
   const base = root.list.length;
   let taps: { confirm: Tap | null; close: Tap; done?: Tap } | null = null;
+  /** Undo of the panel's held hit targets; null while the sheet is closed. */
+  let heldPanelInput: (() => void) | null = null;
+
+  const releasePanelInput = (): void => {
+    heldPanelInput?.();
+    heldPanelInput = null;
+  };
 
   /** The scene runs with `topOnly` off: stop the panel under the sheet acting. */
   const stop = (fn: () => void) => (event?: TapEvent) => {
@@ -122,6 +133,7 @@ function buildSheet(
 
   function close(): void {
     clear();
+    releasePanelInput();
     root.setVisible(false);
   }
 
@@ -383,6 +395,10 @@ function buildSheet(
   function open(view: ShopUpgradeView): void {
     clear();
     root.setVisible(true);
+    // The dim still shows the panel, but the sheet answers every tap itself:
+    // hold the panel's zones so nothing behind it stays hittable.
+    releasePanelInput();
+    heldPanelInput = holdInputIn(panelRoot);
     paint(view);
   }
 

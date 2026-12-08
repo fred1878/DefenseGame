@@ -310,12 +310,17 @@ export class ShopPanel {
       originX: 0.5,
       originY: 0.5,
     });
-    this.itemInfo = createItemInfoOverlay(scene);
+    this.itemInfo = createItemInfoOverlay(scene, this.modal.root);
     // Built on its first open: a shop that never upgrades never pays for it.
-    this.upgradeSheet = createShopUpgradeSheet(scene, this.skin, {
-      confirm: () => this.confirmUpgrade(),
-      close: () => this.upgradeSheet.close(),
-    });
+    this.upgradeSheet = createShopUpgradeSheet(
+      scene,
+      this.skin,
+      {
+        confirm: () => this.confirmUpgrade(),
+        close: () => this.upgradeSheet.close(),
+      },
+      this.modal.root,
+    );
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (this.tornDown) return;
