@@ -42,6 +42,10 @@ import {
   finishLightningBoltProjectileHit,
   LIGHTNING_BOLT_SPELL_ID,
 } from "../../combat/fx/SpellLightningBoltImpactFx";
+import {
+  finishShadowBoltProjectileHit,
+  SHADOW_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { Player } from "../../entities/Player";
 
 export type DefenseProjectileEnemyTarget = {
@@ -151,6 +155,33 @@ function tickPlayerProjectiles(
   return host.projectiles.filter((p) => stepPlayerProjectile(host, p, ctx));
 }
 
+function finishProjectileVisualsWhenShotEnds(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  shotEnded: boolean,
+): void {
+  if (!shotEnded) return;
+  if (
+    p.spellId === FIRE_BOLT_SPELL_ID &&
+    (p.pvfxFlightFx || pvfxPackLoaded(host.scene))
+  ) {
+    finishFireBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+    return;
+  }
+  if (p.spellId === LIGHTNING_BOLT_SPELL_ID && p.pvfxFlightFx) {
+    finishLightningBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+    return;
+  }
+  if (
+    p.spellId === SHADOW_BOLT_SPELL_ID &&
+    (p.pvfxFlightFx || pvfxPackLoaded(host.scene))
+  ) {
+    finishShadowBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+    return;
+  }
+  if (p.pvfxFlightFx) destroyPvfxProjectileFx(p);
+}
+
 /** One player-side projectile: flight FX, movement and what its hit does. */
 function stepPlayerProjectile(
   host: DefenseProjectileTickHost,
@@ -163,21 +194,7 @@ function stepPlayerProjectile(
     syncPvfxProjectileFx(p);
   }
   const result = updateSpellProjectile(p, ctx);
-  if (
-    !result.alive &&
-    p.spellId === FIRE_BOLT_SPELL_ID &&
-    (p.pvfxFlightFx || pvfxPackLoaded(host.scene))
-  ) {
-    finishFireBoltProjectileHit(host.scene, p, host.registerWorldDraw);
-  } else if (
-    !result.alive &&
-    p.spellId === LIGHTNING_BOLT_SPELL_ID &&
-    p.pvfxFlightFx
-  ) {
-    finishLightningBoltProjectileHit(host.scene, p, host.registerWorldDraw);
-  } else if (!result.alive && p.pvfxFlightFx) {
-    destroyPvfxProjectileFx(p);
-  }
+  finishProjectileVisualsWhenShotEnds(host, p, !result.alive);
   if (!result.alive && p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
     if (result.hitEnemyId) {
       finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
