@@ -2,7 +2,7 @@
 /**
  * Record combustion PVFX (fire/incinerate) demo clip.
  *
- *   VITE_E2E=true npm run build:app && node scripts/capture/capture-combustion-incinerate-demo.mjs
+ *   npm run build:e2e && node scripts/capture/capture-combustion-incinerate-demo.mjs
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync } from "node:fs";
@@ -20,7 +20,7 @@ import {
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const OUT_PATH =
   process.env.COMBUSTION_DEMO_OUT ??
-  "/cursor/stores/bc-231c7aa6-7e8f-4ab4-8431-454b2117da2f/media/combustion-incinerate-demo-2026-12-08-v1.webm";
+  "/cursor/stores/bc-231c7aa6-7e8f-4ab4-8431-454b2117da2f/media/combustion-incinerate-demo-2026-12-08-v2.webm";
 
 function md5File(filePath) {
   return createHash("md5").update(readFileSync(filePath)).digest("hex");
