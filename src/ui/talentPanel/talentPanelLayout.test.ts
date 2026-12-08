@@ -4,13 +4,52 @@ import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { talentFixture } from "../../test/talentFixture";
 import {
-  connectorSideX,
-  fitConnectorPoints,
   headerVigilBox,
   layoutPactRing,
   layoutTalentBoard,
   TALENT_LAYOUT,
 } from "./talentPanelLayout";
+
+type Node = ReturnType<typeof layoutTalentBoard>["nodes"][number];
+type Point = { x: number; y: number };
+
+/** Distance from a point to a line segment. */
+function segDist(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = dx * dx + dy * dy;
+  const t =
+    len === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/**
+ * The orbs a link must miss: the rows it drops through, or — for a sideways
+ * link — the orbs standing between it and its parent on the same row.
+ */
+function orbsInTheWay(
+  parent: Node,
+  child: Node,
+  nodes: readonly Node[],
+): Node[] {
+  if (parent.station === child.station) {
+    const lo = Math.min(parent.x, child.x);
+    const hi = Math.max(parent.x, child.x);
+    return nodes.filter(
+      (n) =>
+        n.station === parent.station &&
+        n.id !== parent.id &&
+        n.id !== child.id &&
+        n.x > lo &&
+        n.x < hi,
+    );
+  }
+  return nodes.filter(
+    (n) => n.station > parent.station && n.station < child.station,
+  );
+}
 
 describe("talent board layout", () => {
   it("fits five stations of the shipped trees inside 540×1200", () => {
@@ -183,6 +222,18 @@ describe("talent board layout", () => {
     expect(pairs).toContain("heavy_swing>crushing_blow");
     // A same-station chain (Blood Fury beside Bloodletting) draws sideways.
     expect(pairs).toContain("bloodletting>blood_fury");
+    const at = (parentId: string, childId: string) =>
+      lay.connectors.find(
+        (c) => c.parentId === parentId && c.childId === childId,
+      )!;
+    // A clear column keeps the straight drop; a blocked one steps around the
+    // orb instead of crossing it.
+    expect(at("copper_coin", "lucky_coin").points).toHaveLength(2);
+    const blocked = at("endure", "regrowth");
+    expect(blocked.points.length).toBeGreaterThan(2);
+    expect(Math.abs(blocked.points[2]!.x - blocked.points[0]!.x)).toBeCloseTo(
+      TALENT_LAYOUT.orbR + 6,
+    );
     const byId = new Map(lay.nodes.map((n) => [n.id, n]));
     for (const c of lay.connectors) {
       const parent = byId.get(c.parentId)!;
@@ -196,22 +247,22 @@ describe("talent board layout", () => {
       }
       expect(c.points[0]!.y).toBe(parent.y + TALENT_LAYOUT.orbR);
       expect(c.points.at(-1)!.y).toBe(child.y - TALENT_LAYOUT.orbR);
-      // The crossbar sits under the parent orb and above its name.
-      const neck = parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
-      expect(neck).toBeLessThan(
-        parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.labelDy,
-      );
-      expect(c.points[1]!.y).toBe(neck);
       if (parent.x === child.x) {
-        // Same column: the drop steps outside the name instead of through it.
-        expect(c.points).toHaveLength(6);
-        expect(Math.abs(c.points[2]!.x - parent.x)).toBeGreaterThan(
-          TALENT_LAYOUT.labelWrapW / 2,
-        );
-        expect(c.points[3]!.x).toBe(c.points[2]!.x);
-        expect(c.points[4]!.x).toBe(child.x);
+        // Same column: straight through the name, plus a jog per orb cluster.
+        expect(c.points.length).toBeGreaterThanOrEqual(2);
+        expect(c.points.length % 2).toBe(0);
+        expect(c.points[0]!.x).toBe(parent.x);
+        expect(c.points.at(-1)!.x).toBe(child.x);
       } else {
-        expect(c.points).toHaveLength(4);
+        // The crossbar sits under the parent orb and above its name.
+        const neck =
+          parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
+        expect(neck).toBeLessThan(
+          parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.labelDy,
+        );
+        expect(c.points.length).toBeGreaterThanOrEqual(4);
+        expect(c.points.length % 2).toBe(0);
+        expect(c.points[1]!.y).toBe(neck);
         expect(c.points[2]!.y).toBe(neck);
         expect(c.points[2]!.x).toBe(child.x);
       }
@@ -288,72 +339,29 @@ describe("talent screen vertical rhythm", () => {
     }
   });
 
-  it("steps a same-column link outside the measured name and stays on the card", () => {
-    const L = TALENT_LAYOUT;
-    expect(connectorSideX(200, 40, 540)).toBe(200 + 20 + 6);
-    expect(connectorSideX(200, 0, 540)).toBe(200 + L.labelWrapW / 2 + 6);
-    expect(connectorSideX(270, 600, 540)).toBe(540 - L.pad - 6);
-    expect(connectorSideX(400, 800, 540)).toBe(L.pad + 6);
-
-    const drop = {
-      parentId: "p",
-      childId: "c",
-      points: [
-        { x: 200, y: 10 },
-        { x: 200, y: 20 },
-        { x: 240, y: 20 },
-        { x: 240, y: 80 },
-        { x: 200, y: 80 },
-        { x: 200, y: 90 },
-      ],
-    };
-    const nodes = [
-      { id: "p", x: 200, y: 0 },
-      { id: "above", x: 200, y: -10 },
-      { id: "other", x: 300, y: 40 },
-      { id: "mid", x: 200, y: 40 },
-      { id: "ghost", x: 200, y: 50 },
-      { id: "c", x: 200, y: 100 },
-    ];
-    const shifted = fitConnectorPoints(
-      drop,
-      nodes,
-      new Map([
-        ["p", 30],
-        ["mid", 50],
-      ]),
-      540,
-    );
-    expect(shifted[2]!.x).toBe(connectorSideX(200, 50, 540));
-    expect(shifted[3]!.x).toBe(shifted[2]!.x);
-    expect(shifted[0]).toEqual(drop.points[0]);
-    expect(fitConnectorPoints(drop, nodes.slice(1), new Map(), 540)).toBe(
-      drop.points,
-    );
-    expect(
-      fitConnectorPoints(
-        drop,
-        nodes.map((n) => (n.id === "c" ? { ...n, id: "gone" } : n)),
-        new Map(),
-        540,
-      ),
-    ).toBe(drop.points);
-    expect(
-      fitConnectorPoints(
-        drop,
-        nodes.map((n) => (n.id === "c" ? { ...n, x: 280 } : n)),
-        new Map(),
-        540,
-      ),
-    ).toBe(drop.points);
-    expect(
-      fitConnectorPoints(
-        { ...drop, points: drop.points.slice(0, 4) },
-        nodes,
-        new Map(),
-        540,
-      ),
-    ).toHaveLength(4);
+  it("never drops a link through another node's orb", () => {
+    const cat = getTalentCatalog();
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    for (const tree of cat.trees) {
+      const ids = new Set(tree.nodes.map((n) => n.id));
+      const nodes = lay.nodes.filter((n) => ids.has(n.id));
+      for (const c of lay.connectors) {
+        if (!ids.has(c.childId)) continue;
+        const between = orbsInTheWay(
+          byId.get(c.parentId)!,
+          byId.get(c.childId)!,
+          nodes,
+        );
+        for (let i = 1; i < c.points.length; i++) {
+          for (const n of between) {
+            expect(segDist(n, c.points[i - 1]!, c.points[i]!)).toBeGreaterThan(
+              TALENT_LAYOUT.orbR,
+            );
+          }
+        }
+      }
+    }
   });
 
   it("wraps names inside their column instead of over the next orb", () => {

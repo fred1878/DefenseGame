@@ -1,4 +1,4 @@
-import type { TalentCatalog } from "../../talents/talentTypes";
+import type { TalentCatalog, TalentTreeDef } from "../../talents/talentTypes";
 
 /**
  * Talent screen geometry in game pixels (540×1200 portrait, the same frame as
@@ -138,8 +138,9 @@ export type Connector = {
   parentId: string;
   childId: string;
   /**
-   * Parent bottom → elbow → child top, drawn behind the orbs. A same-station
-   * chain has two points instead: orb edge to orb edge, straight across.
+   * Parent bottom → elbow → child top, drawn behind the orbs. A same-column or
+   * same-station chain is two points instead (orb edge to orb edge), unless an
+   * orb stands in the drop and the line steps around it.
    */
   points: Array<{ x: number; y: number }>;
 };
@@ -254,33 +255,101 @@ function placeStation(
     if (column >= 0) take(n, column);
   };
 
+  const free = atStation.filter((n) => kind(n) === "free");
+  const row = atStation.filter((n) => kind(n) === "row");
+  /** Row-local children whose parent already has a column. */
+  const settleRowChains = () => {
+    for (const n of row) {
+      if (columnOf.has(n.id)) continue;
+      if (!n.requires.some((r) => columnOf.has(r.node))) continue;
+      takeNearParent(n);
+    }
+  };
   for (const n of atStation.filter((n) => kind(n) === "earlier")) {
     takeNearParent(n);
   }
-  const free = atStation.filter((n) => kind(n) === "free");
+  // Chains claim their parent's neighbour before ungated nodes spread out, so
+  // a pair reads side by side instead of across the row.
+  settleRowChains();
   spreadCols(free.length, columns).forEach((want, i) => {
     const column = used.has(want) ? nearestColumn(want, used, columns) : want;
     if (column >= 0) take(free[i]!, column);
   });
-  // Two passes: a row-local chain needs its parent's column first.
-  for (let pass = 0; pass < 2; pass++) {
-    for (const n of atStation.filter((n) => kind(n) === "row")) {
-      if (!columnOf.has(n.id)) takeNearParent(n);
-    }
-  }
+  // A chain whose parent was itself ungated settles beside it now.
+  settleRowChains();
   return atStation.flatMap((n) => {
     const column = columnOf.get(n.id);
     return column === undefined ? [] : [{ id: n.id, column }];
   });
 }
 
-/** Downward elbow from a parent orb to its child, or a sideways link in one row. */
+/**
+ * A same-row chain must read side by side. When another node of the row sits
+ * between a parent and its child, swap the two so the link is one step rather
+ * than a line through an orb. Bounded passes so two swaps cannot ping-pong.
+ */
+function repairRowChains(
+  tree: TalentTreeDef,
+  placed: Map<string, { column: number; station: number }>,
+): void {
+  for (let pass = 0; pass < 4; pass++) {
+    if (!swapOneRowChain(tree, placed)) return;
+  }
+}
+
+/** One pass; true when a child moved beside its parent. */
+function swapOneRowChain(
+  tree: TalentTreeDef,
+  placed: Map<string, { column: number; station: number }>,
+): boolean {
+  let moved = false;
+  for (const child of tree.nodes) {
+    if (swapBesideParent(tree, placed, child)) moved = true;
+  }
+  return moved;
+}
+
+/** The column of a parent that sits on the child's own row, if any. */
+function sameRowParentColumn(
+  placed: ReadonlyMap<string, { column: number; station: number }>,
+  child: TalentTreeDef["nodes"][number],
+): number | undefined {
+  for (const r of child.requires) {
+    const p = placed.get(r.node);
+    if (p && p.station === child.station) return p.column;
+  }
+  return undefined;
+}
+
+function swapBesideParent(
+  tree: TalentTreeDef,
+  placed: Map<string, { column: number; station: number }>,
+  child: TalentTreeDef["nodes"][number],
+): boolean {
+  const childCol = placed.get(child.id)?.column;
+  const parentCol = sameRowParentColumn(placed, child);
+  if (childCol === undefined || parentCol === undefined) return false;
+  if (Math.abs(childCol - parentCol) <= 1) return false;
+  const step = childCol > parentCol ? parentCol + 1 : parentCol - 1;
+  const blocker = tree.nodes.find(
+    (n) => n.station === child.station && placed.get(n.id)?.column === step,
+  );
+  if (!blocker) return false;
+  placed.set(blocker.id, { column: childCol, station: child.station });
+  placed.set(child.id, { column: step, station: child.station });
+  return true;
+}
+
+/**
+ * Downward link from a parent orb to its child, or a sideways link in one row.
+ * A same-column drop runs straight through the name between them: links may
+ * cross text, never another node's orb.
+ */
 function connectorFor(
   parentId: string,
   childId: string,
   parent: NodeSlot,
   child: NodeSlot,
-  width: number,
 ): Connector {
   const L = TALENT_LAYOUT;
   if (parent.y === child.y) {
@@ -294,27 +363,19 @@ function connectorFor(
       ],
     };
   }
-  // Crossbar in the gap under the parent orb, above its name.
-  const neckY = parent.y + L.orbR + L.connectorNeck;
   const childTop = child.y - L.orbR;
-  // A same-column drop would bisect the name. Step it outside the name's
-  // wrap width, toward the middle of the board so it stays on the card.
   if (parent.x === child.x) {
-    const sideX = connectorSideX(parent.x, L.labelWrapW, width);
-    const approachY = childTop - L.connectorNeck;
     return {
       parentId,
       childId,
       points: [
         { x: parent.x, y: parent.y + L.orbR },
-        { x: parent.x, y: neckY },
-        { x: sideX, y: neckY },
-        { x: sideX, y: approachY },
-        { x: child.x, y: approachY },
         { x: child.x, y: childTop },
       ],
     };
   }
+  // Crossbar in the gap under the parent orb, then straight down into the child.
+  const neckY = parent.y + L.orbR + L.connectorNeck;
   return {
     parentId,
     childId,
@@ -327,45 +388,64 @@ function connectorFor(
   };
 }
 
-/**
- * X of a same-column link's side run. `nameWidth` is the drawn label (0 uses
- * the wrap width). The run stays on the card.
- */
-/**
- * Same-column links step outside the names they pass. A measured width of 0
- * (or a link that is not a same-column drop) keeps the geometry it was given.
- */
-export function fitConnectorPoints(
-  c: Connector,
-  nodes: readonly { id: string; x: number; y: number }[],
-  nameW: ReadonlyMap<string, number>,
-  screenW: number,
-): Connector["points"] {
-  if (c.points.length < 6) return c.points;
-  const parent = nodes.find((n) => n.id === c.parentId);
-  const child = nodes.find((n) => n.id === c.childId);
-  if (!parent || !child || parent.x !== child.x) return c.points;
-  let widest = 0;
-  for (const n of nodes) {
-    if (n.x !== parent.x || n.y < parent.y || n.y >= child.y) continue;
-    widest = Math.max(widest, nameW.get(n.id) ?? 0);
-  }
-  const sideX = connectorSideX(parent.x, widest, screenW);
-  return c.points.map((p, i) =>
-    i === 2 || i === 3 ? { x: sideX, y: p.y } : p,
-  );
-}
+/** Air between a link and an orb's edge when the link has to step around it. */
+const ORB_CLEARANCE = 6;
 
-export function connectorSideX(
-  parentX: number,
-  nameWidth: number,
-  screenW: number,
-): number {
+/**
+ * Step a drop around the orbs that stand in its column. Names may be crossed;
+ * nodes may not, so the line runs beside a blocking orb and then back onto the
+ * child. A clear column keeps the two-point straight drop.
+ */
+function routeAroundOrbs(
+  c: Connector,
+  treeNodes: readonly NodeSlot[],
+  width: number,
+): Connector {
   const L = TALENT_LAYOUT;
-  const half = (nameWidth > 0 ? nameWidth : L.labelWrapW) / 2;
-  const dir = parentX <= screenW / 2 ? 1 : -1;
-  const raw = parentX + dir * (half + 6);
-  return Math.max(L.pad + 6, Math.min(screenW - L.pad - 6, raw));
+  const parent = treeNodes.find((n) => n.id === c.parentId);
+  const child = treeNodes.find((n) => n.id === c.childId);
+  if (!parent || !child || parent.y === child.y) return c;
+  const dropX = child.x;
+  const blockers = treeNodes
+    .filter(
+      (n) =>
+        n.id !== c.parentId &&
+        n.id !== c.childId &&
+        n.y > parent.y &&
+        n.y < child.y &&
+        Math.abs(n.x - dropX) < L.orbR + 2,
+    )
+    .sort((a, b) => a.y - b.y);
+  if (!blockers.length) return c;
+  // One jog per cluster of orbs, so a lone orb gets a tight step around it.
+  const clusters: Array<{ top: number; bottom: number }> = [];
+  for (const n of blockers) {
+    const top = n.y - L.orbR - 4;
+    const bottom = n.y + L.orbR + 4;
+    const last = clusters.at(-1);
+    if (last && top - last.bottom <= 8) {
+      last.bottom = Math.max(last.bottom, bottom);
+    } else {
+      clusters.push({ top, bottom });
+    }
+  }
+  // Step toward the middle of the board, where there is always room.
+  const dir = dropX <= width / 2 ? 1 : -1;
+  const sideX = Math.max(
+    L.pad + 4,
+    Math.min(width - L.pad - 4, dropX + dir * (L.orbR + ORB_CLEARANCE)),
+  );
+  const points = c.points.slice(0, -1);
+  for (const cluster of clusters) {
+    points.push(
+      { x: dropX, y: cluster.top },
+      { x: sideX, y: cluster.top },
+      { x: sideX, y: cluster.bottom },
+      { x: dropX, y: cluster.bottom },
+    );
+  }
+  points.push(c.points.at(-1)!);
+  return { ...c, points };
 }
 
 /** Every requirement link of every tree, in catalog order. */
@@ -376,13 +456,22 @@ function buildConnectors(
 ): Connector[] {
   const connectors: Connector[] = [];
   for (const tree of catalog.trees) {
+    const treeNodes = tree.nodes
+      .map((n) => byId.get(n.id))
+      .filter((n): n is NodeSlot => n !== undefined);
     for (const node of tree.nodes) {
       const child = byId.get(node.id);
       if (!child) continue;
       for (const req of node.requires) {
         const parent = byId.get(req.node);
         if (!parent) continue;
-        connectors.push(connectorFor(req.node, node.id, parent, child, width));
+        connectors.push(
+          routeAroundOrbs(
+            connectorFor(req.node, node.id, parent, child),
+            treeNodes,
+            width,
+          ),
+        );
       }
     }
   }
@@ -404,22 +493,31 @@ export function layoutTalentBoard(
   const grid = columnGrid(catalog, width);
   const boardMid = (grid.xOf(0) + grid.xOf(grid.columns - 1)) / 2;
   for (const tree of catalog.trees) {
-    const placed = new Map<string, { x: number; column: number }>();
-    const treeNodes: NodeSlot[] = [];
+    const placed = new Map<string, { column: number; station: number }>();
     for (let station = 1; station <= stations; station++) {
       const atStation = tree.nodes.filter((n) => n.station === station);
       if (!atStation.length) continue;
-      const y = stationCentersY[station - 1]!;
       for (const { id, column } of placeStation(
         atStation,
         placed,
         grid.columns,
       )) {
-        const x = grid.xOf(column);
-        treeNodes.push({ id, station, x, y });
-        placed.set(id, { x, column });
+        placed.set(id, { column, station });
       }
     }
+    repairRowChains(tree, placed);
+    const treeNodes: NodeSlot[] = tree.nodes.flatMap((n) => {
+      const p = placed.get(n.id);
+      if (!p) return [];
+      return [
+        {
+          id: n.id,
+          station: n.station,
+          x: grid.xOf(p.column),
+          y: stationCentersY[n.station - 1]!,
+        },
+      ];
+    });
     // Centre the tree's used columns as a block, so a grid with a spare column
     // on one side does not leave every row hugging the other edge.
     if (treeNodes.length) {

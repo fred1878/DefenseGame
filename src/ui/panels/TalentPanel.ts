@@ -62,7 +62,6 @@ import {
   type Connector,
   HEADER_PILL,
   headerVigilBox,
-  fitConnectorPoints,
   layoutPactRing,
   layoutTalentBoard,
   type NodeSlot,
@@ -918,16 +917,9 @@ export class TalentPanel {
     // Kept inside the frame last: a wrapped name is no wider than its column,
     // but the outermost orbs still need their labels nudged in from the edge.
     this.clampBoardLabels(labels);
-    // Names are measured now, so a same-column link can step outside the
-    // glyphs. The stroke goes behind the orbs, above the open-station band.
-    const nameW = new Map(labels.map((l) => [l.id, l.text.width || 0]));
-    const links = this.drawConnectors(
-      layout.connectors,
-      ids,
-      talents,
-      layout.nodes,
-      nameW,
-    );
+    // The stroke goes behind the orbs, above the open-station band; a link
+    // crosses names rather than detouring around them.
+    const links = this.drawConnectors(layout.connectors, ids, talents);
     this.boardLayer.moveTo(links, 1);
   }
 
@@ -967,17 +959,12 @@ export class TalentPanel {
     connectors: readonly Connector[],
     ids: ReadonlySet<string>,
     talents: SaveTalents,
-    nodes: readonly NodeSlot[],
-    nameW: ReadonlyMap<string, number>,
   ): Phaser.GameObjects.Graphics {
     const links = this.scene.add.graphics();
     const drawn: Array<{ points: Connector["points"]; mark: LinkMark }> = [];
     for (const c of connectors) {
       if (!ids.has(c.childId) || !ids.has(c.parentId)) continue;
-      drawn.push({
-        points: fitConnectorPoints(c, nodes, nameW, GAME.width),
-        mark: linkMark(talents, c),
-      });
+      drawn.push({ points: c.points, mark: linkMark(talents, c) });
     }
     // Edge first, then the core, so a neighbour's outline never covers a line.
     for (const link of drawn) {
