@@ -37,6 +37,7 @@ import {
   playBlinkDepartFx,
 } from "../../combat/fx/SpellBlinkFx";
 import { playShadowformCastFx } from "../../combat/fx/ShadowformCastFx";
+import { playDeathlessBoltFx } from "../../combat/fx/DeathlessBoltFx";
 import {
   DEFENSE_RENDER_DEPTH,
   defenseHalfHeight,
@@ -371,13 +372,28 @@ function castDeathlessBolts(
     .slice(0, 2);
   const first = nearest[0];
   const second = nearest[1];
+  const from = { x: px, y: py };
   if (first) {
+    playDeathlessBoltFx(
+      host.scene,
+      from,
+      { x: first.e.x, y: first.e.y },
+      "fire",
+      host.maskWorldObject,
+    );
     applyDamage(
       first.e.damageable,
       playerTalentHit(base, "fire", "instant", { sourceId: "deathless" }),
     );
   }
   if (second) {
+    playDeathlessBoltFx(
+      host.scene,
+      from,
+      { x: second.e.x, y: second.e.y },
+      "shadow",
+      host.maskWorldObject,
+    );
     applyDamage(
       second.e.damageable,
       playerTalentHit(base, "shadow", "instant", { sourceId: "deathless" }),
