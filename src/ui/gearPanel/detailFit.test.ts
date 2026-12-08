@@ -34,8 +34,8 @@ describe("compare table geometry", () => {
     // The table is pinned to the same right edge as the stat text, so it moves
     // with the card instead of sitting on numbers written for one width.
     expect(cols.right).toBe(detailTextRight(undefined));
-    expect(cols.from).toBeLessThan(cols.to);
-    expect(cols.to).toBeLessThan(cols.right);
+    expect(cols.from).toBeLessThan(cols.delta);
+    expect(cols.delta).toBeLessThan(cols.right);
   });
 });
 
