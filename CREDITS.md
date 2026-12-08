@@ -22,6 +22,10 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 - **Traitwright's Hall** (the `traitwright_hall` frame in the lit atlas, source art in `scripts/town-iso/originals/traitwright-hall.png`, plus the workshop illustration `ui/traitwright/traitwright-workshop.jpg`) is **DefenseGame original** art, generated for this game (AI image generation prompted from the town's palette and iso angle, then keyed to transparency and downscaled to the 1x town scale). It is not from any of the packs above, so their no-resale and no-AI-training terms do not apply to it. The packer grades it exactly like the packs' buildings (`scripts/build-town-iso-assets.py`, `--add` mode needs no packs), so it shares the lit atlas's colour grading.
 - `town/iso/LICENSE-NOTE.md` describes the third-party sprites in the atlases; the hall frame is ours.
 
+## Spell effect art
+
+Combat spell frames under `public/assets/spells/fx/` are re-sliced from the CC0 MobileRPG atlas, except the Powder Keg talent's barrel (`powder-keg-manenwolf-48.png`): **barrel** by manenwolf ([OpenGameArt](https://opengameart.org/content/barrel)), **CC0 1.0** (public domain; attribution not required, courtesy link given), trimmed to its subject and resized to a 48 px cell.
+
 ## Structure art (Fortify walls, traps and turrets)
 
 Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
