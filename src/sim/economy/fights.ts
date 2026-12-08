@@ -946,11 +946,13 @@ export type FitResult = {
 function knobsAtBound(
   model: PowerModel,
   grid: Partial<Record<NumericKnob, number[]>>,
+  pinned: readonly (keyof PowerModel)[] = [],
 ): string[] {
   const out: string[] = [];
   for (const [knob, values] of Object.entries(grid) as Array<
     [NumericKnob, number[]]
   >) {
+    if (pinned.includes(knob)) continue;
     const value = model[knob];
     const lo = Math.min(...values);
     const hi = Math.max(...values);
@@ -959,6 +961,7 @@ function knobsAtBound(
   for (const knob of WEIGHT_KNOBS) {
     // Both ends of the search. The grid stops at 0, so a ratio at 0 or at 1.6
     // is an edge the data did not pull away from.
+    if (pinned.includes(knob)) continue;
     if (
       model[knob] === Math.min(...WEIGHT_GRID) ||
       model[knob] === Math.max(...WEIGHT_GRID)
@@ -969,6 +972,12 @@ function knobsAtBound(
   return out;
 }
 
+/** Ratio weights a fit searches: all of them unless the caller pinned one. */
+const searchedWeights = (
+  pinned: readonly (keyof PowerModel)[],
+): ReadonlyArray<(typeof WEIGHT_KNOBS)[number]> =>
+  WEIGHT_KNOBS.filter((knob) => !pinned.includes(knob));
+
 /**
  * Coordinate descent on the model's knobs (each over its `grid` values,
  * the three weights over a simplex), minimising log loss on real fights.
@@ -978,6 +987,12 @@ export function fitPowerModel(
   start: PowerModel,
   grid: Partial<Record<NumericKnob, number[]>> = FIT_GRID,
   passes = 3,
+  /**
+   * Knobs held at `start`'s value instead of searched (a CLI `--fix` pin).
+   * The three ratio weights are searched outside `grid`, so a pin there has
+   * to be named here or the search would move it anyway.
+   */
+  pinned: readonly (keyof PowerModel)[] = [],
 ): FitResult {
   let model = { ...start };
   const startLogLoss = modelLogLoss(samples, model);
@@ -987,7 +1002,7 @@ export function fitPowerModel(
     // Independent coefficient search (coordinate descent), not a simplex, so
     // an unused ratio (e.g. the wall) can fit to zero instead of inheriting
     // the weight left over by the others.
-    for (const knob of WEIGHT_KNOBS) {
+    for (const knob of searchedWeights(pinned)) {
       for (const v of WEIGHT_GRID) {
         const m = { ...model, [knob]: v };
         const ll = modelLogLoss(samples, m);
@@ -1018,7 +1033,7 @@ export function fitPowerModel(
     logLoss: best,
     startLogLoss,
     coefficients: logitCoefficients(model),
-    atBound: knobsAtBound(model, grid),
+    atBound: knobsAtBound(model, grid, pinned),
   };
 }
 
@@ -1072,12 +1087,15 @@ export function fitPowerModelPerRegime(
   start: PowerModel,
   grid: Partial<Record<NumericKnob, number[]>> = FIT_GRID,
   passes = 3,
+  pinned: readonly (keyof PowerModel)[] = [],
 ): RegimeFit | null {
   const shift = findRegimeShift(regimeNights(samples));
   if (!shift) return null;
   const fitSide = (keep: (s: RegimeFitSample) => boolean): FitResult | null => {
     const train = samples.filter(keep);
-    return train.length ? fitPowerModel(train, start, grid, passes) : null;
+    return train.length
+      ? fitPowerModel(train, start, grid, passes, pinned)
+      : null;
   };
   return {
     shift,

@@ -681,6 +681,8 @@ function report(dirs) {
  */
 function runFit(dirs) {
   // --fix steepness=3,exposure=1 pins knobs (set, and left out of the search).
+  // The ratio weights are held too, so `--fix offenceWeight=1.3` really fits
+  // around 1.3 instead of starting there and letting the search move it.
   const fixed = Object.fromEntries(
     list("--fix", "").map((kv) => {
       const [k, v] = kv.split("=");
@@ -688,6 +690,10 @@ function runFit(dirs) {
     }),
   );
   const start = { ...modelFlag(), ...fixed };
+  const pinned = Object.keys(fixed);
+  // A pin at a non-zero weight is a choice the fit works around; a pin at 0 is
+  // still a model that prices no damage and must not be committed.
+  const offenceHeld = "offenceWeight" in fixed && fixed.offenceWeight !== 0;
   const grid = Object.fromEntries(
     Object.entries(fights.FIT_GRID).filter(([k]) => !(k in fixed)),
   );
@@ -700,16 +706,15 @@ function runFit(dirs) {
       rows.map((r) => ({ ...r.sample, won: r.won, endedOn: r.endedOn })),
       start,
       grid,
+      3,
+      pinned,
     );
     if (!split) throw new Error("no regime shift in these fights");
     const text = `${JSON.stringify(split, null, 1)}\n`;
     const out = flag("--out", "");
     if (out) fs.writeFileSync(out, text);
     console.log(text);
-    failUnshippable(
-      [split.before?.model, split.after?.model],
-      "offenceWeight" in fixed,
-    );
+    failUnshippable([split.before?.model, split.after?.model], offenceHeld);
     const tables = [
       ["Before the shift", split.before],
       ["From the shift on", split.after],
@@ -730,7 +735,7 @@ function runFit(dirs) {
   const sample = (r) => ({ ...r.sample, won: r.won });
   const train = rows.filter((r) => r.night >= minNight).map(sample);
   const held = rows.filter((r) => r.night < minNight).map(sample);
-  const best = fights.fitPowerModel(train, start, grid);
+  const best = fights.fitPowerModel(train, start, grid, 3, pinned);
   const result = {
     ...best,
     trainFights: train.length,
@@ -742,7 +747,7 @@ function runFit(dirs) {
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, text);
   console.log(text);
-  failUnshippable([best.model], "offenceWeight" in fixed);
+  failUnshippable([best.model], offenceHeld);
   // What changed, transcribed from the fit instead of by hand, plus the
   // paired interval of the improvement on the fights it was fitted on.
   const score = (model) =>
@@ -811,11 +816,13 @@ function unshippableFit(model) {
 /**
  * Fail the workflow step (not the process's output) when any fitted model is
  * unshippable, so the commit step does not run: a fit that cannot be shipped
- * is not recorded as the current model. A pinned `offenceWeight` is a choice,
- * not a fit failure, so `pinned` skips the check.
+ * is not recorded as the current model. `held` is true only when a non-zero
+ * `offenceWeight` was pinned: a choice to fit around a value, not a degenerate
+ * fit. A pin at 0 still fails, because that model prices no damage either.
  */
-function failUnshippable(models, pinned = false) {
-  if (pinned) return;
+
+function failUnshippable(models, held = false) {
+  if (held) return;
   const reason = models
     .map((model) => (model ? unshippableFit(model) : ""))
     .find(Boolean);
