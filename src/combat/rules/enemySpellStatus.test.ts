@@ -83,15 +83,29 @@ describe("EnemySpellStatusMap", () => {
     );
   });
 
-  it("credits DOT ticks to whoever applied the strongest DOT", () => {
+  it("stacks one DOT per source and credits each tick to it", () => {
     const m = new EnemySpellStatusMap();
     m.applyDot("e1", 20, 2000, "fire", "combustion");
     m.applyDot("e1", 8, 3000, "fire", "proc");
-    const sources: (string | undefined)[] = [];
-    m.tick(250, (_id, _amount, _flavor, source) => sources.push(source));
+    const ticks: Array<{ amount: number; source: string | undefined }> = [];
+    m.tick(250, (_id, amount, _flavor, source) =>
+      ticks.push({ amount, source }),
+    );
+    expect(ticks).toEqual([
+      { amount: 5, source: "combustion" },
+      { amount: 2, source: "proc" },
+    ]);
+    // A third source stacks again instead of replacing the other two.
     m.applyDot("e1", 30, 2000, "fire", "flamestrike");
-    m.tick(250, (_id, _amount, _flavor, source) => sources.push(source));
-    expect(sources).toEqual(["combustion", "flamestrike"]);
+    ticks.length = 0;
+    m.tick(250, (_id, amount, _flavor, source) =>
+      ticks.push({ amount, source }),
+    );
+    expect(ticks).toEqual([
+      { amount: 5, source: "combustion" },
+      { amount: 2, source: "proc" },
+      { amount: 7.5, source: "flamestrike" },
+    ]);
     const onDamaged = vi.fn();
     m.applyDotTickToDamageable("e1", {
       id: "e1",
@@ -101,22 +115,30 @@ describe("EnemySpellStatusMap", () => {
       team: "enemy",
       onDamaged,
     });
+    expect(onDamaged).toHaveBeenCalledTimes(3);
     expect(onDamaged).toHaveBeenCalledWith(
-      7.5,
-      expect.objectContaining({
-        type: "fire",
-        cause: "spell",
-        sourceId: "flamestrike",
-      }),
+      5,
+      expect.objectContaining({ type: "fire", sourceId: "combustion" }),
     );
   });
 
-  it("keeps the winning DOT's type and cause when a weaker one lands", () => {
+  it("refreshes one spell's own DOT instead of stacking it with itself", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyDot("e1", 20, 1000, "fire", "fire_bolt");
+    m.applyDot("e1", 20, 2000, "fire", "fire_bolt");
+    const ticks: number[] = [];
+    m.tick(250, (_id, amount) => ticks.push(amount));
+    expect(ticks).toEqual([5]);
+    // The recast extended the window instead of adding a second instance.
+    m.tick(1000, () => undefined);
+    expect(m.isBurning("e1")).toBe(true);
+    m.tick(1000, () => undefined);
+    expect(m.isBurning("e1")).toBe(false);
+  });
+
+  it("stacks a weaker proc DOT beside the spell's burn, each on its own tick", () => {
     const m = new EnemySpellStatusMap();
     m.applyDot("e1", 20, 2000, "fire", "flamestrike", "spell");
-    // A weaker physical proc DoT must not retype the fire ticks to impact
-    // (which would pay lifesteal instead of spell vamp) or take their credit,
-    // though its longer window still extends the burn.
     m.applyDot("e1", 5, 4000, "impact", "proc", "proc");
     const ticks: Array<{
       amount: number;
@@ -127,16 +149,18 @@ describe("EnemySpellStatusMap", () => {
     m.tick(250, (_id, amount, damageType, source, cause) => {
       ticks.push({ amount, damageType, source, cause });
     });
-    expect(ticks.length).toBeGreaterThan(0);
-    for (const tick of ticks) {
-      expect(tick.amount).toBe(5);
-      expect(tick.damageType).toBe("fire");
-      expect(tick.source).toBe("flamestrike");
-      expect(tick.cause).toBe("spell");
-    }
+    expect(ticks).toEqual([
+      {
+        amount: 5,
+        damageType: "fire",
+        source: "flamestrike",
+        cause: "spell",
+      },
+      { amount: 1.25, damageType: "impact", source: "proc", cause: "proc" },
+    ]);
   });
 
-  it("hands the ticks to a stronger DOT, type and cause included", () => {
+  it("keeps a stronger proc DOT beside the spell's burn, not in place of it", () => {
     const m = new EnemySpellStatusMap();
     m.applyDot("e1", 20, 4000, "fire", "flamestrike", "spell");
     m.applyDot("e1", 30, 2000, "impact", "proc", "proc");
@@ -149,6 +173,7 @@ describe("EnemySpellStatusMap", () => {
       ticks.push({ damageType, source, cause });
     });
     expect(ticks).toEqual([
+      { damageType: "fire", source: "flamestrike", cause: "spell" },
       { damageType: "impact", source: "proc", cause: "proc" },
     ]);
   });
@@ -263,7 +288,7 @@ describe("bleeds", () => {
 });
 
 describe("applyDotTickToDamageable", () => {
-  it("applies one stored DOT tick and no-ops without a DOT", () => {
+  it("applies one tick of each stored DOT and no-ops without one", () => {
     const m = new EnemySpellStatusMap();
     const onDamaged = vi.fn();
     const damageable: Damageable = {
@@ -284,6 +309,12 @@ describe("applyDotTickToDamageable", () => {
       expect.objectContaining({ type: "fire", cause: "spell" }),
     );
     expect(damageable.hp).toBe(95);
+
+    // A second source ticks on its own, beside the first.
+    m.applyDot("e1", 10, 2000, "frost", "ice_bolt");
+    m.applyDotTickToDamageable("e1", damageable);
+    expect(onDamaged).toHaveBeenCalledTimes(3);
+    expect(damageable.hp).toBeCloseTo(87.5);
   });
 });
 

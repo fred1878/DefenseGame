@@ -1082,7 +1082,7 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 
 ### Runtime spell row fields (not in boot parity CI)
 
-Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`.
+Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves.
 
 For **channeled** and **channeled_area** ground zones, `baseDamage` is the **total damage budget over the channel** (before spell damage mult); tick damage splits that budget evenly across channel ticks (`channelMs` / `channelTickMs`, minimum one tick), with any remainder on the final tick. `burstDamage` remains a separate one-shot. Post-channel **linger** DoT uses `onHit.dotDps`, not `baseDamage`. **channeled_cone** strikes `channelMs / channelTickMs` times (minimum one).
 
@@ -1270,7 +1270,7 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 
 | Field | Unit | Meaning |
 |-------|------|---------|
-| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). |
+| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, proc or talent) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. |
 | `minSlowSpeedMul` | dimensionless | Floor on an enemy's speed multiplier while slowed, however large `slowPct` is. |
 | `enemyKnockbackDecayMs` | ms | Exponential decay constant for an enemy's knockback slide. |
 | `knockbackWeightBaseline` | dimensionless | Enemy `weight` at which knockback is unscaled; impulse is `strength × baseline / weight`. |

@@ -35,6 +35,8 @@ export class SpellCastController {
   private channelDurationMs = 0;
   private inChannel = false;
   private castInputMode: SpellCastInputMode = "auto";
+  /** Windup a stick/aim change cannot cancel (Swing). */
+  private activeUninterruptible = false;
   /** Stick deflection when windup/channel started; interrupt only on aim angle change. */
   private moveInterruptBaselineX = 0;
   private moveInterruptBaselineY = 0;
@@ -125,6 +127,7 @@ export class SpellCastController {
     }
 
     this.castInputMode = inputMode;
+    this.activeUninterruptible = def.castUninterruptible === true;
     this.moveInterruptBaselineX = stickX;
     this.moveInterruptBaselineY = stickY;
     this.activeSpellId = spellId;
@@ -145,14 +148,7 @@ export class SpellCastController {
   ): ChannelUpdateResult {
     if (!this.activeSpellId) return { type: "idle" };
 
-    if (
-      stickDeflectionInterruptsCast(
-        stickX,
-        stickY,
-        this.moveInterruptBaselineX,
-        this.moveInterruptBaselineY,
-      )
-    ) {
+    if (this.stickAimChangeCancelsCast(stickX, stickY)) {
       const id = this.activeSpellId;
       this.clearCast();
       return { type: "interrupted", spellId: id };
@@ -208,6 +204,21 @@ export class SpellCastController {
     this.clearCast();
   }
 
+  /**
+   * A stick aim change cancels a running windup or channel. An uninterruptible
+   * windup ignores the stick; a channel that follows one (no shipped row
+   * combines the two) would still be interruptible.
+   */
+  private stickAimChangeCancelsCast(stickX: number, stickY: number): boolean {
+    if (this.activeUninterruptible && !this.inChannel) return false;
+    return stickDeflectionInterruptsCast(
+      stickX,
+      stickY,
+      this.moveInterruptBaselineX,
+      this.moveInterruptBaselineY,
+    );
+  }
+
   /** Channeled spells arm CD when channeling begins, not when the channel ends. */
   private armChannelStartCooldown(
     _spellId: SpellId,
@@ -227,6 +238,7 @@ export class SpellCastController {
 
   private clearCast(): void {
     this.activeSpellId = null;
+    this.activeUninterruptible = false;
     this.windupElapsedMs = 0;
     this.windupDurationMs = 0;
     this.channelElapsedMs = 0;

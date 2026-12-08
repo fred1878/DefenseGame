@@ -42,6 +42,8 @@ export type SpellDefinition = {
   cooldownMs: number;
   /** Windup before channel or instant resolution (MobileRPG startupDuration). */
   castMs?: number;
+  /** Windup that a stick/aim change cannot cancel (Swing's 0.15 s cast). */
+  castUninterruptible?: boolean;
   channelMs: number;
   channelTickMs?: number;
   targetMode?: SpellTargetMode;

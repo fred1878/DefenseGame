@@ -192,6 +192,14 @@ describe("spellTargeting", () => {
     expect(spellRequiresStationary(def({ channelMs: 0 }))).toBe(false);
     expect(spellRequiresStationary(def({ channelMs: 500 }))).toBe(true);
     expect(spellRequiresStationary(def({ castMs: 200 }))).toBe(true);
+    expect(
+      spellRequiresStationary(def({ castMs: 150, castUninterruptible: true })),
+    ).toBe(false);
+    expect(
+      spellRequiresStationary(
+        def({ channelMs: 500, castUninterruptible: true }),
+      ),
+    ).toBe(true);
   });
 });
 
