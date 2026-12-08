@@ -1283,6 +1283,36 @@ value. A model with offence live, or a `threatScale` sweep below 0.6, would say
 where the interior optimum is. The older `-15-20` sweeps on the shipped model
 stay as the record of what that model could not see.
 
+That is what the wide sweeps do. Both pin
+[`power-model-all-weights-15-20.json`](./sim-baselines/power-model-all-weights-15-20.json),
+the committed refit with `offenceWeight` moved to 1.3 — the held-out best of the
+`offenceWeight` sweep above (0.484, against 0.492 at 1.0) and the shipped
+model's fitted offence weight — so offence 1.3, defence 0.3 and wall 0.8 all
+enter the power ratio and no channel is raised to the zeroth power. The file is
+not a joint refit, and says so: the 720-fight search left offence at 0, so the
+offence level, which sets the prediction level, comes from the sweep on these
+same nights. Same nights 15-20 sample, train on nights >= 18.
+
+- `threatScale` 0.05–1.5
+  ([sim-baselines/sweeps/threatScale-all-weights-15-20.md](./sim-baselines/sweeps/threatScale-all-weights-15-20.md))
+  has an interior minimum: train log loss 0.268 at 0.05, 0.235 at 0.2, 0.237 at
+  0.3, 0.290 at 1 and 0.324 at 1.5, with the predicted win chance 99% at 0.05
+  falling to 84% at 1.5 against a real 92%. Held out the minimum sits higher, at
+  0.5–0.6 (0.181 and 0.180, against 0.196 at 0.3 and 0.194 at 1), so the two
+  sides bracket 0.2–0.6 and neither optimum is on the edge of the range.
+- `rangedThreat` -2–2
+  ([sim-baselines/sweeps/rangedThreat-all-weights-15-20.md](./sim-baselines/sweeps/rangedThreat-all-weights-15-20.md))
+  is nearly flat even with every weight live: prediction 90% at -2 to 88% at 2,
+  log loss 0.279 to 0.290, the train minimum at -2 (0.279) with a small interior
+  bump at -0.25 (0.318), and held out -2 and 0 tie at 0.184. Negative values do
+  not run away, so the knob is read but the fights barely separate its values: a
+  13–25% ranged share moves only part of the threat term.
+
+So the boundary read was the `offenceWeight` 0 fit's level, not the knobs: once
+offence enters, `threatScale` has a minimum inside the range on both sides of
+the split, and `rangedThreat` is a knob this 180-fight sample cannot resolve in
+either direction — two win points and 0.011 log loss end to end.
+
 `sim:fights report` (and so the refit Markdown) now prints a **residual**
 column next to predicted and real, per night, per strategy and per cell, plus
 the overall bias and the mean absolute residual: the sign of the miss is what
