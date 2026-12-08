@@ -119,8 +119,8 @@ describe("createCard", () => {
     expect(texts()).toHaveLength(0);
   });
 
-  it("is the mockup's 118px slip", () => {
-    expect(CARD_H).toBe(118);
+  it("is the taller slip the larger faces need", () => {
+    expect(CARD_H).toBe(130);
   });
 
   it("puts the price on the title row with the coin beside it", () => {
@@ -129,7 +129,7 @@ describe("createCard", () => {
     const price = label("120g")!;
     // One title row: the amount and its icon share a centre line.
     expect(price.y).toBe(40 + 6);
-    const coin = images().find((i) => i.y === 40 + 6 + 7);
+    const coin = images().find((i) => i.y === 40 + 6 + 8);
     expect(coin).toBeDefined();
     // Icon sits to the left of the amount, never above it.
     expect(coin!.x).toBeLessThan(price.x);
@@ -274,13 +274,13 @@ describe("createCard", () => {
     const name = label("Sturdy Mithril Cuirass\nof Mastery")!;
     // The mockup's tall slip: two lines on the smaller face, a pixel higher.
     expect(name.kind).toBe("bitmapText");
-    expect(name.y).toBe(40 + 5);
-    expect(name.last("setFontSize")).toEqual([10]);
+    expect(name.y).toBe(40 + 4);
+    expect(name.last("setFontSize")).toEqual([12]);
     // "of" keeps its noun, and the rows beneath tighten around the name.
-    expect(label("RARE")!.y).toBe(40 + 32);
-    expect(label("12 damage")!.y).toBe(40 + 45);
-    // The tag sits 2 px down in its lozenge, as on the short slip.
-    expect(label("Honed")!.y).toBe(40 + 73 + 2);
+    expect(label("RARE")!.y).toBe(40 + 35);
+    expect(label("12 damage")!.y).toBe(40 + 51);
+    // The tag sits 3 px down in its lozenge, as on the short slip.
+    expect(label("Honed")!.y).toBe(40 + 82 + 3);
     // The price and the level tag stay on the title row.
     expect(label("10")!.y).toBe(40 + 6);
     expect(images().length).toBeGreaterThan(0);
@@ -301,10 +301,12 @@ describe("createCard", () => {
       text: `Fact ${i} is long`,
     }));
     card.show(view({ statParts: parts, stat: "" }));
-    // Two facts a line: rows at 41, 54 and 67, where the tags would sit.
-    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
-    expect(label(parts[2]!.text)!.y).toBe(40 + 54);
-    expect(label(parts[4]!.text)!.y).toBe(40 + 67);
+    // One fact a line at this face: rows at 47, 62 and 77, where the tags
+    // would sit.
+    expect(label(parts[0]!.text)!.y).toBe(40 + 47);
+    expect(label(parts[1]!.text)!.y).toBe(40 + 62);
+    expect(label(parts[2]!.text)!.y).toBe(40 + 77);
+    expect(label(parts[4]!.text)?.visible).toBe(false);
   });
 
   it("keeps two stat lines when the tags need their row", () => {
@@ -319,10 +321,10 @@ describe("createCard", () => {
         flags: [{ text: "Honed", tone: "gold" }],
       }),
     );
-    // The third line's facts are cut short on row two instead of a new row.
-    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
-    expect(label(parts[2]!.text)!.y).toBe(40 + 54);
-    expect(label(parts[4]!.text)).toBeUndefined();
-    expect(label("Honed")!.y).toBe(40 + 71 + 2);
+    // The rest of the facts are cut short on row two instead of a new row.
+    expect(label(parts[0]!.text)!.y).toBe(40 + 47);
+    expect(label(parts[1]!.text)!.y).toBe(40 + 62);
+    expect(label(parts[2]!.text)).toBeUndefined();
+    expect(label("Honed")!.y).toBe(40 + 80 + 3);
   });
 });
