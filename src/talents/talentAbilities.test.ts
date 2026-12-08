@@ -10,7 +10,6 @@ function rawCatalog(nodes: unknown[]): Record<string, unknown> {
       pointsPerNightLost: 0,
       startingPoints: 0,
       rowGates: [0, 2],
-      treeCap: 4,
       capstoneAttunement: 2,
       pactGates: [1, 2],
       freeResetAfterLoss: false,
@@ -64,7 +63,7 @@ const node = (id: string, station: number, perRank: unknown) => ({
   name: id,
   icon: "sword",
   station,
-  maxRank: 2,
+  maxRank: 6,
   description: "Test.",
   perRank,
 });
@@ -264,12 +263,11 @@ describe("talentAbilities", () => {
         node("a1", 1, { abilities: [{ kind: "riposteWard", invulnMs: 300 }] }),
       ]),
     );
-    let talents: SaveTalents = { ranks: {}, earned: 4 };
-    talents = learnTalent(catalog, talents, "a1");
-    talents = learnTalent(catalog, talents, "a1");
+    let talents: SaveTalents = { ranks: {}, earned: 6 };
+    for (let i = 0; i < 6; i++) talents = learnTalent(catalog, talents, "a1");
     const abilities = talentAbilities(catalog, talents);
     expect(abilities.riposteWardMs).toBe(300);
-    // treeCap 4 → attunement I at ceil(4 / 4) = 1 vigil in the tree.
+    // Attunement I costs a fixed 6 vigils in one tree.
     expect(abilities.hangOn).toEqual({ maxMultiplier: 1.5 });
   });
 });

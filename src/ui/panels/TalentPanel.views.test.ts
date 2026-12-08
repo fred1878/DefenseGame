@@ -328,9 +328,7 @@ describe("TalentPanel views", () => {
     p.ui.selectNode(capstone.id);
     // The attunement box explains every tier instead of the card's old line.
     expect(p.texts()).toContain("Attunement");
-    expect(p.texts()).toContain(
-      `III · ${attunementThreshold(catalog, 3)} VIGILS`,
-    );
+    expect(p.texts()).toContain(`III · ${attunementThreshold(3)} VIGILS`);
     p.ui.toggleView();
     expect(p.panel.viewName()).toBe("pacts");
     for (const pact of catalog.pacts) {
@@ -341,10 +339,9 @@ describe("TalentPanel views", () => {
   });
 
   it("a capstone with an unmet attunement gate names the tier it needs", () => {
-    // Cap 8 puts the tiers at 2 / 4 / 6; two ranks open station III and reach
-    // attunement I only, so the capstone asks for attunement II.
+    // Tiers cost 6 / 12 / 18 in a tree; two ranks open station III but reach
+    // no tier, so the capstone asks for attunement II.
     const catalog = structuredClone(talentFixture());
-    catalog.config.treeCap = 8;
     catalog.config.rowGates = [0, 2, 2];
     const p = openPanel(
       { talents: { ranks: { a1: 2 }, earned: 4 } },
@@ -356,14 +353,13 @@ describe("TalentPanel views", () => {
 
   it("the attunement box lists every tier's cost and its bonus", () => {
     const p = openPanel({ talents: { ranks: {}, earned: 4 } });
-    // Fixture Alpha caps at 4: tiers land at 1, 2 and 3 vigils, and the bar
-    // ends at the last tier rather than the tree cap.
-    expect(p.texts()).toContain("0 / 3 TO ATTUNE");
+    // Tiers cost a fixed 6, 12 and 18 vigils, and the bar ends at the last one.
+    expect(p.texts()).toContain("0 / 18 TO ATTUNE");
     expect(p.texts()).toEqual(
       expect.arrayContaining([
-        "I · 1 VIGIL",
-        "II · 2 VIGILS",
-        "III · 3 VIGILS",
+        "I · 6 VIGILS",
+        "II · 12 VIGILS",
+        "III · 18 VIGILS",
       ]),
     );
     // Each tier's bonus sits under its chevron, so nothing needs opening.
