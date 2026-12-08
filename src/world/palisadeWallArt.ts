@@ -75,12 +75,20 @@ export function opaqueBounds(
   height: number,
 ): WallCore | null {
   if (typeof ctx.getImageData !== "function") return null;
-  let data: ArrayLike<number>;
   try {
-    data = ctx.getImageData(0, 0, width, height).data;
+    const { data } = ctx.getImageData(0, 0, width, height);
+    return artBox(data, width, height);
   } catch {
     return null;
   }
+}
+
+/** The box the opaque pixels of `data` fall in, or null when there are none. */
+function artBox(
+  data: ArrayLike<number>,
+  width: number,
+  height: number,
+): WallCore | null {
   let minX = width;
   let minY = height;
   let maxX = -1;
@@ -88,10 +96,10 @@ export function opaqueBounds(
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       if ((data[(y * width + x) * 4 + 3] ?? 0) <= OPAQUE_ALPHA) continue;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
     }
   }
   if (maxX < minX || maxY < minY) return null;
