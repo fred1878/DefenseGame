@@ -103,7 +103,7 @@ type CardOpts = {
 };
 
 export const CARD_W = 246;
-export const CARD_H = 118;
+export const CARD_H = 130;
 
 /** Inner padding of a slip, and the tile it holds at its top-left. */
 const PAD = 8;
@@ -113,33 +113,38 @@ const TEXT_X = PAD + TILE + PAD;
 const TEXT_R = CARD_W - 9;
 /** Rows of the slip, top to bottom. */
 const NAME_Y = 6;
-const META_Y = 25;
-const STAT_Y = 41;
-const STAT_PITCH = 13;
-const FLAG_Y = 71;
+const META_Y = 30;
+const STAT_Y = 47;
+const STAT_PITCH = 15;
+const FLAG_Y = 80;
 /**
  * A two-line name (the mockup's `.card.n2`): it sits a pixel higher in the
  * smaller face, and the rows under it tighten so the slip keeps its six rows
  * and the compare band stays at the foot.
  */
-const NAME_TALL_Y = 5;
-const META_TALL_Y = 32;
-const STAT_TALL_Y = 45;
-const FLAG_TALL_Y = 73;
-/** Face of the name on one line, and of a name that needs two. */
-const NAME_PX = 12;
-const NAME_TALL_PX = 10;
-const BAND_Y = 90;
-const BAND_H = 22;
+const NAME_TALL_Y = 4;
+const META_TALL_Y = 35;
+const STAT_TALL_Y = 51;
+const FLAG_TALL_Y = 82;
+/**
+ * Face of the name on one line, and of a name that needs two. The slips were
+ * set at 12/10 with 9–10 px for the meta, stat and band rows, which reads as
+ * microprint on a phone; every face on the slip is a step larger now, and the
+ * rows under it are spaced (and the slip taller) to hold it.
+ */
+const NAME_PX = 14;
+const NAME_TALL_PX = 12;
+const BAND_Y = 104;
+const BAND_H = 24;
 /** Middle of the compare band: its lead and its changes share this line. */
 const BAND_MID = BAND_Y + BAND_H / 2;
 /** Gap between two changes in the band. */
 const BAND_GAP = 8;
-/** Least run the band's lead may keep before a second change is dropped. */
-const BAND_MIN_LEAD = 76;
+/** Least room a lone, trimmed change is worth showing in the band. */
+const BAND_LONE_MIN = 48;
 /** Tag row: two lozenges, the count the mockup's slips carry. */
 const TAGS = 2;
-const FLAG_H = 11;
+const FLAG_H = 13;
 /** A stat line's separator run: a dim dot with the space around it. */
 const SEPARATOR = /^[\s·]+$/;
 
@@ -250,30 +255,42 @@ function statRows(
 
 /**
  * The band's changes, right to left from the band's edge, and the x the lead
- * may use. A pair that would leave the lead nothing readable collapses to the
- * biggest change: a fact trimmed at the band's edge is worse than one fact.
+ * may use. `leadEdge` is where the lead's reserved room ends, so the facts
+ * fill only what is left: one that will not fit is dropped rather than
+ * squeezing the lead beside it into "vs Emp…".
  */
 function paintBandChanges(
   skin: ShopSkin,
   labels: readonly CardLabel[],
   changes: readonly CardBandChange[],
-  left: number,
+  leadEdge: number,
   right: number,
   mid: number,
   locked: boolean,
 ): number {
-  let total = 0;
   for (let i = 0; i < labels.length; i++) {
     const change = changes[i];
     labels[i]!.setText(change?.text ?? "").setVisible(!!change);
-    if (change) total += labels[i]!.width() + (i ? BAND_GAP : 0);
   }
-  const keep = total <= right - left - BAND_MIN_LEAD ? changes.length : 1;
+  // Take changes in order while the row holds them whole.
+  const room = right - leadEdge;
+  let keep = 0;
+  let used = 0;
+  for (let i = 0; i < labels.length; i++) {
+    if (!changes[i]) break;
+    const w = labels[i]!.width() + (i ? BAND_GAP : 0);
+    if (used + w > room) break;
+    used += w;
+    keep++;
+  }
+  // One fact still speaks when none fits whole: it is trimmed into the room
+  // the lead left, because a slip with a bare band decides nothing.
+  const lone = keep === 0 && changes.length > 0 && room >= BAND_LONE_MIN;
   let px = right;
   for (let i = 0; i < labels.length; i++) {
     const change = changes[i];
     const label = labels[i]!;
-    if (!change || i >= keep) {
+    if (!change || (i >= keep && !(lone && i === 0))) {
       label.setVisible(false);
       continue;
     }
@@ -281,7 +298,10 @@ function paintBandChanges(
       .setColor(change.better ? skin.good : locked ? skin.flat : skin.bad)
       .setVisible(true)
       .setPosition(px, mid);
-    px -= label.width() + BAND_GAP;
+    // A lone, trimmed fact is not followed by another: it keeps the gap for
+    // the lead beside it instead of eating into the lead's own room.
+    if (i >= keep) label.fit(change.text, room);
+    px -= label.width() + (i >= keep ? 0 : BAND_GAP);
   }
   return px;
 }
@@ -312,36 +332,59 @@ function paintVerdict(
     .fit(verdict.reason, right - whyX);
 }
 
+/** The band's lead, split into the quiet "vs" and the name beside it. */
+type BandLead = {
+  /** True when the lead names something ("vs Equipped" rather than "Equipped"). */
+  named: boolean;
+  /** The name on its own, already set on the lead label. */
+  name: string;
+  /** The run both labels take together, so the facts can be given the rest. */
+  width: number;
+};
+
 /**
- * The band's lead: a quiet "vs", then the name it compares against in the
- * slip's brightest ink, fitted into what the changes left of the row.
+ * Set the band's lead and measure it. The facts get what is left of the row,
+ * so the lead's run is claimed before they are packed; the two labels are
+ * shared with a bag slip's verdict, so both words are written here on every
+ * paint rather than left from the card this one replaced.
+ */
+function setBandLead(
+  labels: { vs: CardLabel; lead: CardLabel },
+  bandLead: string,
+): BandLead {
+  const named = bandLead.startsWith("vs ");
+  const name = named ? bandLead.slice(3) : bandLead;
+  labels.vs.setText(named ? "vs" : "").setVisible(named);
+  labels.lead.setText(name);
+  return {
+    named,
+    name,
+    width: (named ? labels.vs.width() + 4 : 0) + labels.lead.width(),
+  };
+}
+
+/**
+ * The band's lead painted into the room `setBandLead` reserved: the quiet "vs"
+ * in the band's lead ink, then the name in the slip's brightest ink, fitted
+ * only when that reserve had to be capped.
  */
 function paintBandLead(
   skin: ShopSkin,
   labels: { vs: CardLabel; lead: CardLabel },
-  bandLead: string,
+  bandLead: BandLead,
   locked: boolean,
   left: number,
   right: number,
   mid: number,
 ): void {
-  const named = bandLead.startsWith("vs ") ? bandLead.slice(3) : "";
   const ink = locked ? skin.accentHi : skin.bandLead;
-  // The quiet label is shared with a bag slip's verdict, so its word is set
-  // here rather than left from the card this one replaced.
-  labels.vs
-    .setText(named ? "vs" : "")
-    .setVisible(!!named)
-    .setPosition(left, mid)
-    .setColor(ink);
-  const nameX = left + (named ? labels.vs.width() + 4 : 0);
-  const name = named || bandLead;
+  labels.vs.setPosition(left, mid).setColor(ink);
+  const nameX = left + (bandLead.named ? labels.vs.width() + 4 : 0);
   labels.lead
-    .setText(name)
     .setColor(locked ? skin.accentHi : skin.bandName)
     .setVisible(true)
     .setPosition(nameX, mid);
-  labels.lead.fit(name, right - nameX - 4);
+  labels.lead.fit(bandLead.name, right - nameX - 4);
 }
 
 /**
@@ -382,7 +425,7 @@ export function createCard(
     badgeEdge: skin.lvEdge,
   };
   const tile = kit.tile(x + PAD, y + PAD, TILE, null, { skin: tileSkin });
-  const stats = statRows(kit, 10, STAT_PITCH, tile.ring);
+  const stats = statRows(kit, 12, STAT_PITCH, tile.ring);
   /** Where a lazily built part of the card goes back to: right after its frame. */
   const anchor: Phaser.GameObjects.GameObject = box.g;
   let name: CardLabel | null = null;
@@ -421,19 +464,19 @@ export function createCard(
       ...(v.glow ? { glow: true } : {}),
     });
     price = createCardLabel(kit, x + TEXT_R, y + NAME_Y, v.price, {
-      size: 12,
+      size: 14,
       title: true,
       color: priceInk(v.priceColor),
       originX: 1,
     });
-    coin = kit.icon(x + TEXT_R - 4, y + NAME_Y + 7, "coins", 12, skin.priceInk);
+    coin = kit.icon(x + TEXT_R - 4, y + NAME_Y + 8, "coins", 13, skin.priceInk);
     rarity = createCardLabel(kit, x + TEXT_X, y + META_Y, "", {
-      size: 9,
+      size: 11,
       bold: true,
       color: v.tile.color,
     });
     slot = createCardLabel(kit, x + TEXT_X, y + META_Y, "", {
-      size: 9,
+      size: 11,
       color: skin.inkSoft,
     });
   };
@@ -447,8 +490,8 @@ export function createCard(
         radius: 0,
       });
       tagBoxes.push(tagBox);
-      const tagLabel = kit.label(x + TEXT_X + 4, y + FLAG_Y + 2, "", {
-        size: 7,
+      const tagLabel = kit.label(x + TEXT_X + 4, y + FLAG_Y + 3, "", {
+        size: 9,
         bold: true,
         color: skin.ink,
       });
@@ -471,19 +514,19 @@ export function createCard(
     // The lead is two inks in the mockup: a quiet "vs", then the item's name
     // in the slip's brightest ink, so the band names what it compares against.
     bandVs = kit.label(x + PAD + 7, y + BAND_MID, "vs", {
-      size: 9,
+      size: 10,
       color: skin.bandLead,
       originY: 0.5,
     });
     bandLead = kit.label(x + PAD + 7, y + BAND_MID, "", {
-      size: 9,
+      size: 10,
       bold: true,
       color: skin.bandName,
       originY: 0.5,
     });
     bandChanges = Array.from({ length: 2 }, () =>
       kit.label(x + TEXT_R, y + BAND_MID, "", {
-        size: 9,
+        size: 10,
         bold: true,
         color: skin.good,
         originX: 1,
@@ -507,7 +550,7 @@ export function createCard(
     const pw = price.width();
     coin
       .setVisible(true)
-      .setPosition(x + TEXT_R - pw - 8, y + NAME_Y + 7)
+      .setPosition(x + TEXT_R - pw - 8, y + NAME_Y + 8)
       .setAlpha(v.locked ? 0.5 : 1);
     name
       .setColor(v.locked ? skin.inkFaint : skin.nameInk)
@@ -575,7 +618,7 @@ export function createCard(
         strokeWidth: 1,
         radius: 3,
       });
-      label.setPosition(px + 4, flagsY + 2);
+      label.setPosition(px + 4, flagsY + 3);
       px += w + 3;
     });
   };
@@ -605,20 +648,29 @@ export function createCard(
       for (const t of bandChanges) t.setVisible(false);
       return;
     }
-    const px = paintBandChanges(
-      skin,
-      bandChanges,
-      band.changes,
-      left,
-      right,
-      mid,
-      v.locked,
-    );
     if (bandVs && bandLead) {
+      // The lead names what the slip is measured against, so it is set and
+      // measured first and keeps its room; the facts fill what is left.
+      const lead = setBandLead({ vs: bandVs, lead: bandLead }, band.lead);
+      // The lead keeps its own run plus the gap that separates it from the
+      // facts, so a change cannot creep into its last pixels and trim it.
+      const reserve = Math.min(
+        lead.width + BAND_GAP,
+        Math.round((right - left) * 0.62),
+      );
+      const px = paintBandChanges(
+        skin,
+        bandChanges,
+        band.changes,
+        left + reserve,
+        right,
+        mid,
+        v.locked,
+      );
       paintBandLead(
         skin,
         { vs: bandVs, lead: bandLead },
-        band.lead,
+        lead,
         v.locked,
         left,
         px,

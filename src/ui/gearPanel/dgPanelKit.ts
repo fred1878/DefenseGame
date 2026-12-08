@@ -1523,11 +1523,19 @@ export class DgKit {
     this.icon(cx, cy, "close", 20);
   }
 
-  /** Two-tab segmented control (y 110–150): 9px caps, count pill, underrule. */
-  tabs(defs: { label: string; icon: UiIconName; onTap: () => void }[]): {
+  /**
+   * Two-tab segmented control (y 110–150): caps, count pill, underrule. The
+   * shared DG panels set the 9 px macrotabs; the shop screens pass a larger
+   * face to sit beside their bigger slips, and the count follows a pixel under.
+   */
+  tabs(
+    defs: { label: string; icon: UiIconName; onTap: () => void }[],
+    facePx = 9,
+  ): {
     set(active: number, counts: string[]): void;
     taps: Tap[];
   } {
+    const countPx = facePx - 1;
     const skin = this.skin;
     this.box(
       16,
@@ -1563,13 +1571,13 @@ export class DgKit {
       if (skin) this.grain(x, y, w, h);
       const icon = this.icon(x, y + h / 2, d.icon, TAB_ICON);
       const label = this.label(x, y + h / 2, d.label.toUpperCase(), {
-        size: 9,
+        size: facePx,
         title: true,
         originY: 0.5,
         ...(skin ? { color: skin.tabInk } : {}),
       });
       const count = this.label(x, y + h / 2, "", {
-        size: 8,
+        size: countPx,
         color: skin?.tabInk ?? DG_THEME.textSecondary,
         originY: 0.5,
       });
@@ -1646,18 +1654,21 @@ export class DgKit {
     };
   }
 
-  /** Small uppercase gold section label + optional muted right text. */
-  section(y: number): { left: CardLabel; right: CardLabel } {
+  /**
+   * Small uppercase gold section label + optional muted right text. `facePx`
+   * lifts the pair for a screen whose body text runs larger.
+   */
+  section(y: number, facePx = 9): { left: CardLabel; right: CardLabel } {
     return {
       left: this.label(16, y, "", {
-        size: 9,
+        size: facePx,
         bold: true,
         color: this.skin?.sectInk ?? DG_THEME.accentGold,
         originY: 0.5,
         letterSpacing: 1,
       }),
       right: this.label(524, y, "", {
-        size: 9,
+        size: facePx,
         color: this.skin?.inkSoft ?? DG_THEME.textSecondary,
         originX: 1,
         originY: 0.5,
