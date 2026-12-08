@@ -271,9 +271,9 @@ export const SPELL_FX_ASSETS = [
     root: "assets/spells/fx",
   },
   {
-    // Powder Keg (Destruction IV). CC0 barrel by Pixnote (pixnote.net/pixels).
+    // Powder Keg (Destruction IV). CC0 barrel by manenwolf (OpenGameArt), cut to 48 px.
     key: "fx_spell_powder_keg",
-    file: "powder-keg-pixnote-16.png",
+    file: "powder-keg-manenwolf-48.png",
     root: "assets/spells/fx",
   },
 ] as const;

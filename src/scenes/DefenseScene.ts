@@ -24,6 +24,7 @@ import type { EnemyDef } from "../core/data/DataStore";
 import { ensureNightExtras } from "./loading/GameAssetLoader";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
+import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
 import { showChainLightningFx } from "../combat/fx/ChainLightningFx";
 import {
   showGearAuraPulseFx,
@@ -1096,15 +1097,16 @@ export class DefenseScene extends Phaser.Scene {
     if (this.textures.exists(COMBAT_FX_TEXTURE.spellPowderKeg)) {
       sprite = this.add
         .image(x, y, COMBAT_FX_TEXTURE.spellPowderKeg)
-        .setDepth(DEFENSE_RENDER_DEPTH.projectile)
-        .setScale(2);
+        .setDepth(DEFENSE_RENDER_DEPTH.projectile);
       this.registerWorldDraw(sprite);
+      // One pulse every half second (250 ms out, 250 ms back).
       this.tweens.add({
         targets: sprite,
-        scale: 2.25,
-        duration: 180,
+        scale: 1.12,
+        duration: 250,
         yoyo: true,
         repeat: -1,
+        ease: "Sine.easeInOut",
       });
     }
     this.time.delayedCall(keg.fuseMs, () => {
@@ -1119,9 +1121,13 @@ export class DefenseScene extends Phaser.Scene {
         gearSpellDamageMult(def) * gearBombDamageMult(),
         this.run.enemySpellStatus,
       );
-      this.combat.flashNova(x, y, this.wu(keg.radiusWu), {
-        blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
-      });
+      showArcBombDetonationFx(
+        this,
+        x,
+        y,
+        this.wu(keg.radiusWu),
+        this.registerWorldDraw,
+      );
     });
   }
 
