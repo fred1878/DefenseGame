@@ -80,7 +80,7 @@ describe("EnemyCurseFxController", () => {
       true,
     );
     expect(
-      sprites.some((s) => s.texture === PVFX_TEXTURE.shadowBoltFlight),
+      sprites.some((s) => s.texture === PVFX_TEXTURE.shadowBoltImpact),
     ).toBe(true);
 
     status.tick(5000);

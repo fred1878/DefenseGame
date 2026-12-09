@@ -15,20 +15,20 @@ export const CURSE_ENEMY_TINT = 0x4a2c66;
 
 const SHADOW_LOOP_DISPLAY = 84;
 const SHADOW_LOOP_ALPHA = 0.82;
-const WISP_DISPLAY_W = 40;
-const WISP_DISPLAY_H = 20;
-const WISP_ALPHA = 0.72;
-const WISP_TINT = 0x6b44aa;
+const IMPACT_DISPLAY_W = 72;
+const IMPACT_DISPLAY_H = 36;
+const IMPACT_ALPHA = 0.78;
+const IMPACT_TINT = 0x8b5fcf;
 
 type CurseFxEntry = {
   shadowLoop: Phaser.GameObjects.Sprite;
-  wisp: Phaser.GameObjects.Sprite;
+  shadowBurst: Phaser.GameObjects.Sprite;
   tinted: boolean;
 };
 
 /**
  * While an enemy is cursed: purple-black body tint plus looping shadow PVFX
- * (shadow-cast aura + shadow-bolt wisp).
+ * (`shadow/shadow-cast` loop + `shadow-bolt` impact loop).
  */
 export class EnemyCurseFxController {
   private readonly entries = new Map<string, CurseFxEntry>();
@@ -38,7 +38,7 @@ export class EnemyCurseFxController {
   reset(): void {
     for (const entry of this.entries.values()) {
       entry.shadowLoop.destroy();
-      entry.wisp.destroy();
+      entry.shadowBurst.destroy();
     }
     this.entries.clear();
   }
@@ -58,7 +58,7 @@ export class EnemyCurseFxController {
     registerCombatPvfxAnimations(this.scene);
     if (
       !(this.scene.anims?.exists(PVFX_ANIM.shadowCastLoop) ?? false) ||
-      !(this.scene.anims?.exists(PVFX_ANIM.shadowBoltFlight) ?? false)
+      !(this.scene.anims?.exists(PVFX_ANIM.shadowBoltImpactLoop) ?? false)
     ) {
       return;
     }
@@ -90,7 +90,7 @@ export class EnemyCurseFxController {
     for (const [id, entry] of this.entries) {
       if (!cursedNow.has(id)) {
         entry.shadowLoop.destroy();
-        entry.wisp.destroy();
+        entry.shadowBurst.destroy();
         this.entries.delete(id);
       }
     }
@@ -99,7 +99,7 @@ export class EnemyCurseFxController {
       const pos = posById.get(id);
       if (!pos) continue;
       entry.shadowLoop.setPosition(pos.x, pos.y + 4);
-      entry.wisp.setPosition(pos.x, pos.y - 10);
+      entry.shadowBurst.setPosition(pos.x, pos.y - 6);
     }
   }
 
@@ -118,20 +118,20 @@ export class EnemyCurseFxController {
       .play(PVFX_ANIM.shadowCastLoop);
     registerWorldDraw?.(shadowLoop);
 
-    const wisp = this.scene.add
-      .sprite(pos.x, pos.y - 10, PVFX_TEXTURE.shadowBoltFlight)
+    const shadowBurst = this.scene.add
+      .sprite(pos.x, pos.y - 6, PVFX_TEXTURE.shadowBoltImpact)
       .setDepth(DEPTH + 0.1)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setTint(WISP_TINT)
-      .setAlpha(WISP_ALPHA)
+      .setTint(IMPACT_TINT)
+      .setAlpha(IMPACT_ALPHA)
       .setOrigin(0.5, 0.5)
-      .setDisplaySize(WISP_DISPLAY_W, WISP_DISPLAY_H)
-      .play(PVFX_ANIM.shadowBoltFlight);
-    registerWorldDraw?.(wisp);
+      .setDisplaySize(IMPACT_DISPLAY_W, IMPACT_DISPLAY_H)
+      .play(PVFX_ANIM.shadowBoltImpactLoop);
+    registerWorldDraw?.(shadowBurst);
 
     this.entries.set(enemyId, {
       shadowLoop,
-      wisp,
+      shadowBurst,
       tinted: true,
     });
   }
