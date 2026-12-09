@@ -192,7 +192,9 @@ describe("scheduleEnemyMeleeFx", () => {
       defId: "grunt",
     });
     swap(second);
-    expect(scene.made("sprite")).toHaveLength(1);
+    // The released swipe is reused; only the two swings' echo sprites are new.
+    expect(scene.made("sprite")).toHaveLength(3);
+    expect(second.combat.slashFxSprites.size).toBe(1);
     expect(first.combat.slashFxSprites.has(sprite as never)).toBe(true);
     expect(second.combat.slashFxSprites.has(sprite as never)).toBe(true);
 
