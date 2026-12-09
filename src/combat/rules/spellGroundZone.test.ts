@@ -6,6 +6,7 @@ import { gearFixture } from "../../test/gearFixture";
 import type { SpellDefinition } from "../../content/spells";
 import type { Damageable } from "./DamageSystem";
 import { EnemySpellStatusMap } from "./enemySpellStatus";
+import { setDotDamageMult } from "./dotDamage";
 import { spawnGroundZone, tickSpellGroundZones } from "./spellGroundZone";
 import type { EnemyHitTarget } from "./spellMechanics";
 
@@ -70,7 +71,6 @@ describe("spellGroundZone channeled damage", () => {
         tickEvery,
         [enemy],
         status,
-        mult,
       );
     }
     expect(totalDamage).toBe(43);
@@ -111,7 +111,6 @@ describe("spellGroundZone channeled damage", () => {
         zone.tickEveryMs,
         [enemy],
         new EnemySpellStatusMap(),
-        1,
       );
     }
     expect(amounts).toEqual([15, 15, 15, 15, 15, 15]);
@@ -166,7 +165,6 @@ describe("spellGroundZone channeled damage", () => {
       zone.tickEveryMs,
       [enemy],
       new EnemySpellStatusMap(),
-      1,
     );
     expect(zone.didBurst).toBe(true);
     expect(amounts).toEqual([20]);
@@ -202,7 +200,6 @@ describe("spellGroundZone channeled damage", () => {
       zone.tickEveryMs,
       [enemy],
       new EnemySpellStatusMap(),
-      1,
     );
     expect(deliveries[0]).toBe("blast");
     expect(deliveries.slice(1).every((d) => d === "lingerTick")).toBe(true);
@@ -274,7 +271,6 @@ describe("spellGroundZone channeled damage", () => {
         { id: "l", x: 0, y: 0, radius: 16, damageable: live },
       ],
       new EnemySpellStatusMap(),
-      1,
     );
     expect(live.hp).toBeLessThan(40);
     expect(zones).toEqual([]);
@@ -303,7 +299,6 @@ describe("spellGroundZone channeled damage", () => {
       500,
       [{ id: "e1", x: 0, y: 0, radius: 16, damageable }],
       new EnemySpellStatusMap(),
-      1,
     );
     expect(damageable.hp).toBe(20);
   });
@@ -327,7 +322,6 @@ describe("spellGroundZone channeled damage", () => {
       0,
       [],
       new EnemySpellStatusMap(),
-      1,
     );
     expect(destroy).toHaveBeenCalledOnce();
   });
@@ -366,9 +360,52 @@ describe("spellGroundZone channeled damage", () => {
       250,
       [enemy],
       new EnemySpellStatusMap(),
-      1,
     );
     expect(amounts[0]).toBeCloseTo(2);
     expect(zone.channelTicksDone).toBeUndefined();
+  });
+
+  it("scales the linger burn by the cast multiplier and Kindling", () => {
+    setDotDamageMult(1.5);
+    try {
+      const def: SpellDefinition = {
+        ...channeledGroundDef(0),
+        lingerMs: 1000,
+        lingerTickMs: 250,
+        onHit: { dotDps: 8, dotMs: 1000 },
+      };
+      const damageable: Damageable = {
+        id: "e1",
+        hp: 500,
+        maxHp: 500,
+        alive: true,
+        team: "enemy",
+      };
+      const amounts: number[] = [];
+      damageable.onDamaged = (a) => amounts.push(a);
+      const enemy: EnemyHitTarget & { damageable: Damageable; id: string } = {
+        id: "e1",
+        x: 0,
+        y: 0,
+        radius: 16,
+        damageable,
+      };
+      const zone = spawnGroundZone(mockScene(), def, 0, 0, 2, 0, {
+        durationMs: def.lingerMs!,
+        lingerDot: true,
+      });
+      tickSpellGroundZones(
+        mockScene(),
+        [zone],
+        250,
+        250,
+        [enemy],
+        new EnemySpellStatusMap(),
+      );
+      // 8 dps × 2 cast × 1.5 Kindling × 0.25 s.
+      expect(amounts[0]).toBeCloseTo(6);
+    } finally {
+      setDotDamageMult(1);
+    }
   });
 });

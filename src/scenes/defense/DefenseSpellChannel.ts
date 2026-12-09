@@ -108,6 +108,7 @@ export class DefenseSpellChannelTicks {
   private fireCone(def: SpellDefinition, ticksFired: number): void {
     const host = this.host;
     const mult = this.spellDamageMult(def) * dotDamageMult();
+    const onHitMult = this.spellDamageMult(def);
     const px = host.player.sprite.x;
     const py = host.player.sprite.y;
     const angle = host.player.getFacingAngle();
@@ -129,6 +130,7 @@ export class DefenseSpellChannelTicks {
           {
             showFx: true,
             registerWorldDraw: host.maskWorldObject,
+            onHitMult,
           },
         );
         if (spellPlaysFireWhooshOnChanneledConeTick(def, true)) {
@@ -144,6 +146,7 @@ export class DefenseSpellChannelTicks {
           targets,
           mult,
           host.enemySpellStatus,
+          onHitMult,
         );
       }
     }

@@ -418,6 +418,47 @@ describe("gearRuntime", () => {
     expect(player.hp).toBe(90);
   });
 
+  it("scales physical spells with the physical class bonus, not spell power", () => {
+    applyGearLoadout(LOADOUT, catalog);
+    // LOADOUT has +10% spell power and no physical class bonus.
+    expect(gearSpellDamageMult({ id: "rend", damageType: "impact" })).toBe(1);
+    expect(
+      gearSpellDamageMult({ id: "ice_bolt", damageType: "frost" }),
+    ).toBeCloseTo(1.1);
+
+    const physicalCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        physical_band: {
+          ...catalog.bases.band!,
+          name: "Physical Band",
+          modifiers: [{ stat: "classDamagePct", class: "physical", value: 20 }],
+        },
+      },
+    };
+    applyGearLoadout(
+      gearOf(
+        [
+          {
+            baseId: "physical_band",
+            rarity: "common",
+            itemLevel: 1,
+            affixes: [],
+          },
+        ],
+        ["ring1"],
+      ),
+      physicalCatalog,
+    );
+    expect(
+      gearSpellDamageMult({ id: "rend", damageType: "impact" }),
+    ).toBeCloseTo(1.2);
+    expect(gearSpellDamageMult({ id: "fire_bolt", damageType: "fire" })).toBe(
+      1,
+    );
+  });
+
   it("applies weapons, armour, spell and cooldown bonuses", () => {
     const stats = applyGearLoadout(LOADOUT, catalog);
     expect(stats.flat.armour).toBe(10);

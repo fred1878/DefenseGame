@@ -1,5 +1,10 @@
 import type Phaser from "phaser";
 import { damageClass } from "../../combat/rules/damageTypes";
+import {
+  isPhysicalSpell,
+  spellHitMult,
+  type SpellHitPercents,
+} from "../../combat/rules/spellDamageMath";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import {
@@ -14,7 +19,12 @@ import { getGearCatalog } from "../../gear/gearCatalog";
 import { modifierLabel } from "../../gear/gearText";
 import { gearStatsFor, resolveItem } from "../../gear/itemStats";
 import { getTalentCatalog } from "../../talents/talentCatalog";
-import { findTalent, talentEffectAt } from "../../talents/talentLogic";
+import {
+  findTalent,
+  talentAbilities,
+  talentEffectAt,
+  type TalentAbilities,
+} from "../../talents/talentLogic";
 import { modifierLine } from "../../talents/talentText";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -55,6 +65,8 @@ export type SpellCardModel = {
   tags: string[];
   /** True when no equipped item or learned rank touches the spell. */
   untouched: boolean;
+  /** Live talent bonuses the card cannot price (stacks and buffs). */
+  liveBonuses: string[];
 };
 
 export type SpellCardContext = {
@@ -104,6 +116,7 @@ type SpellPercents = {
   spellPower: number;
   blast: number;
   physical: number;
+  classPhysical: number;
   dot: number;
   cooldown: number;
   spell: Readonly<Record<string, number>>;
@@ -117,6 +130,7 @@ function percentsFrom(stats: ReturnType<typeof gearStatsFor>): SpellPercents {
     spellPower: stats.flat.spellPowerPct,
     blast: stats.flat.blastDamagePct,
     physical: stats.flat.damagePct,
+    classPhysical: stats.classDamagePct.physical ?? 0,
     dot: stats.flat.dotDamagePct,
     cooldown: stats.flat.cooldownPct,
     spell: stats.spellDamagePct,
@@ -131,18 +145,21 @@ function percentsFrom(stats: ReturnType<typeof gearStatsFor>): SpellPercents {
  * spell power × per-spell × blast × element (general physical for physical).
  */
 function damageMultiplier(spell: SpellDefinition, p: SpellPercents): number {
-  let mult = 1 + p.spellPower / 100;
-  mult *= 1 + (p.spell[spell.id] ?? 0) / 100;
-  if (spell.mechanicType === "blast") {
-    mult *= 1 + p.blast / 100;
-  }
-  const type = spell.damageType;
-  if (type) {
-    let element = p.element[type] ?? 0;
-    if (damageClass(type) === "physical") element += p.physical;
-    mult *= 1 + element / 100;
-  }
-  return Math.max(0, mult);
+  return spellHitMult(spell, hitPercents(spell, p));
+}
+
+function hitPercents(
+  spell: SpellDefinition,
+  p: SpellPercents,
+): SpellHitPercents {
+  return {
+    spellPower: p.spellPower,
+    classPhysical: p.classPhysical,
+    spell: p.spell[spell.id] ?? 0,
+    blast: p.blast,
+    element: spell.damageType ? (p.element[spell.damageType] ?? 0) : 0,
+    physical: p.physical,
+  };
 }
 
 function cooldownPercents(spell: SpellDefinition, p: SpellPercents): number {
@@ -193,6 +210,10 @@ export function spellCardModel(
   const gearCatalog = ctx.gearCatalog ?? getGearCatalog();
   const talentCatalog = ctx.talentCatalog ?? getTalentCatalog();
   const talentBonus = talentBonusFor(talentCatalog, ctx.talents);
+  const liveBonuses = liveBonusNotes(
+    spell,
+    talentAbilities(talentCatalog, ctx.talents),
+  );
   const gearPercents = percentsFrom(
     gearStatsFor(gearCatalog, ctx.gear, { modifiers: [], procs: [] }),
   );
@@ -220,8 +241,29 @@ export function spellCardModel(
     talents,
     description: describeSpell(spell, rows),
     tags: tagLabels(spell),
-    untouched: gear.rows.length === 0 && talents.rows.length === 0,
+    untouched:
+      gear.rows.length === 0 &&
+      talents.rows.length === 0 &&
+      liveBonuses.length === 0,
+    liveBonuses,
   };
+}
+
+/** Live talent bonuses the card cannot price: they depend on stacks or a buff. */
+function liveBonusNotes(
+  spell: SpellDefinition,
+  abilities: TalentAbilities,
+): string[] {
+  const damaging = (spell.baseDamage ?? 0) > 0 || (spell.burstDamage ?? 0) > 0;
+  if (!damaging) return [];
+  const out: string[] = [];
+  if (abilities.stillness) {
+    out.push("Static Charge: spell damage rises while you stand still.");
+  }
+  if (abilities.deathlessShadowform) {
+    out.push("Deathless: spell damage rises while Shadowform is up.");
+  }
+  return out;
 }
 
 /** Every stat the card shows, in the mockup's order. */
@@ -253,11 +295,15 @@ function statRows(
   }
   const dot = dotTotal(spell);
   if (dot > 0) {
-    // DoT ticks read `dotDamagePct` (Kindling) when the status is applied.
+    // A burn bakes the cast multiplier and `dotDamagePct` (Kindling) when it is
+    // applied; the element and class bonus still land at the sink, so the row
+    // uses the same multiplier as a hit.
+    const dotMult = (p: SpellPercents) =>
+      damageMultiplier(spell, p) * (1 + p.dot / 100);
     rows.push(
       row(
         "Damage over time",
-        multiplicationSplit(dot, 1 + gear.dot / 100, 1 + total.dot / 100),
+        multiplicationSplit(dot, dotMult(gear), dotMult(total)),
         "",
       ),
     );
@@ -302,6 +348,7 @@ function subtractPercents(
     spellPower: total.spellPower - gear.spellPower,
     blast: total.blast - gear.blast,
     physical: total.physical - gear.physical,
+    classPhysical: total.classPhysical - gear.classPhysical,
     dot: total.dot - gear.dot,
     cooldown: total.cooldown - gear.cooldown,
     spell: sub(total.spell, gear.spell),
@@ -331,7 +378,8 @@ function damageTotals(p: SpellPercents, spell: SpellDefinition): string[] {
   const push = (value: number, label: string) => {
     if (value) out.push(`${label} ${signed(value, 0)}%`);
   };
-  push(p.spellPower, "Spell power");
+  if (isPhysicalSpell(spell)) push(p.classPhysical, "Physical damage");
+  else push(p.spellPower, "Spell power");
   if (spell.mechanicType === "blast") push(p.blast, "Blast");
   const type = spell.damageType;
   if (type) push(p.element[type] ?? 0, capitalize(type));
@@ -419,7 +467,9 @@ function modifierAppliesTo(m: StatModifier, spell: SpellDefinition): boolean {
   const damaging = (spell.baseDamage ?? 0) > 0 || (spell.burstDamage ?? 0) > 0;
   switch (m.stat) {
     case "spellPowerPct":
-      return damaging;
+      return damaging && !isPhysicalSpell(spell);
+    case "classDamagePct":
+      return damaging && isPhysicalSpell(spell) && m.class === "physical";
     case "blastDamagePct":
       return damaging && spell.mechanicType === "blast";
     case "elementDamagePct":
@@ -427,11 +477,7 @@ function modifierAppliesTo(m: StatModifier, spell: SpellDefinition): boolean {
     case "spellDamagePct":
       return damaging && m.spell === spell.id;
     case "damagePct":
-      return (
-        damaging &&
-        spell.damageType !== undefined &&
-        damageClass(spell.damageType) === "physical"
-      );
+      return damaging && isPhysicalSpell(spell);
     case "dotDamagePct":
       return dotTotal(spell) > 0;
     case "cooldownPct":
@@ -669,6 +715,7 @@ export function renderSpellCard(
     table.dropped > 0
       ? renderMoreLine(draw, table.y, table.dropped, cardBottom)
       : renderTagRow(draw, table.y, card.model.tags, cardBottom);
+  y = renderLiveNotes(draw, y, card.model.liveBonuses, cardBottom);
   // Slack under the last line: a text box is tighter than its ink, and the
   // paper border eats a few pixels at the edge. The paper is clamped to the
   // band too, so a card that outgrows it ends on the band's edge rather than
@@ -912,6 +959,31 @@ function renderTagRow(
   }
   draw.layer.add(text);
   return top + text.height + scaleUiY(6);
+}
+
+/** Muted note for live bonuses the card cannot price; skipped if it overflows. */
+function renderLiveNotes(
+  draw: CardDraw,
+  top: number,
+  notes: readonly string[],
+  bottom: number = Number.POSITIVE_INFINITY,
+): number {
+  if (notes.length === 0) return top;
+  const text = draw.label(
+    draw.contentLeft,
+    top + scaleUiY(2),
+    notes.join(" "),
+    SPELL_CARD_LAYOUT.tagsFont,
+    PARCHMENT_CSS.ink3,
+    0,
+    draw.tableW,
+  );
+  if (top + scaleUiY(2) + text.height > bottom) {
+    text.destroy();
+    return top;
+  }
+  draw.layer.add(text);
+  return top + text.height + scaleUiY(4);
 }
 
 /**
