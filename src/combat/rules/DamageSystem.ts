@@ -523,6 +523,16 @@ function applyTalentRiders(
   );
 }
 
+/** Ticks of a burn, a lingering zone or a channel: the same hit landing again. */
+function isPeriodicDelivery(delivery: DamageDelivery): boolean {
+  return (
+    delivery === "dot" ||
+    delivery === "lingerTick" ||
+    delivery === "channelTick" ||
+    delivery === "channelAoeTick"
+  );
+}
+
 /**
  * Post-hit bookkeeping for an enemy: the wraith's held target, sustain routed
  * by the hit's derived class, and Necrotic Bloom's shadow rider (which is
@@ -531,8 +541,9 @@ function applyTalentRiders(
 function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
   if (target.team !== "enemy") return;
   // The wraith holds what the player hit; structure, ally and enemy damage is
-  // not the player's, so it must not retarget the wraith.
-  if (hit.origin === "player") {
+  // not the player's, so it must not retarget the wraith. A periodic tick is
+  // the same hit landing again, not a new one: only a direct hit assigns.
+  if (hit.origin === "player" && !isPeriodicDelivery(hit.delivery)) {
     notePlayerDamagedEnemy(target.id);
   }
   // Weapon hits pay their lifesteal in `gearProcs`, alongside the on-hit proc
