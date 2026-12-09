@@ -256,9 +256,15 @@ export const PVFX_FROST_ARMOR_SOURCE_H = 64;
 export const PVFX_FROST_ARMOR_ORIGIN_X = 0.5;
 /** Matches `player.sprite` origin 0.5 — manifest foot pivot (60) sits too high on the hero. */
 export const PVFX_FROST_ARMOR_ORIGIN_Y = 0.5;
+/** Authored loop width before gameplay cocoon scale (see `PLAYER_SPRITE_DISPLAY` ~77). */
 export const PVFX_FROST_ARMOR_SHELL_DISPLAY_PX = 56;
+/**
+ * Cocoon scale vs {@link PVFX_FROST_ARMOR_SHELL_DISPLAY_PX} baseline (~1.65 → ring
+ * outside LPC hitbox on all sides, not a torso overlay).
+ */
+export const PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE = 1.65;
 /** Semi-transparent overlay — hero silhouette should read through the loop. */
-export const PVFX_FROST_ARMOR_SHELL_ALPHA = 0.48;
+export const PVFX_FROST_ARMOR_SHELL_ALPHA = 0.42;
 /** Nudge shell anchor below body centre so torso/feet align with LPC art. */
 export const PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU = 5;
 

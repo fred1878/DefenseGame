@@ -6,6 +6,7 @@ import {
   PVFX_FROST_ARMOR_ORIGIN_Y,
   PVFX_FROST_ARMOR_SHELL_ALPHA,
   PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU,
+  PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE,
   PVFX_FROST_ARMOR_SHELL_DISPLAY_PX,
   PVFX_FROST_ARMOR_SOURCE_H,
   PVFX_FROST_ARMOR_SOURCE_W,
@@ -38,9 +39,10 @@ export class FrostArmorShellFx {
       "frost armor shell loop",
     );
     this.stop();
-    const widthScale =
-      worldDisplayPx(PVFX_FROST_ARMOR_SHELL_DISPLAY_PX, this.scene.registry) /
-      PVFX_FROST_ARMOR_SOURCE_W;
+    const cocoonPx =
+      worldDisplayPx(PVFX_FROST_ARMOR_SHELL_DISPLAY_PX, this.scene.registry) *
+      PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE;
+    const widthScale = cocoonPx / PVFX_FROST_ARMOR_SOURCE_W;
     const displayW = PVFX_FROST_ARMOR_SOURCE_W * widthScale;
     const displayH = PVFX_FROST_ARMOR_SOURCE_H * widthScale;
     const anchorY = this.anchorY(worldY);

@@ -10,6 +10,8 @@ import {
   PVFX_FROST_ARMOR_ORIGIN_X,
   PVFX_FROST_ARMOR_ORIGIN_Y,
   PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU,
+  PVFX_FROST_ARMOR_SHELL_DISPLAY_PX,
+  PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { asScene, fakeScene } from "../../test/fakeScene";
@@ -35,6 +37,13 @@ describe("FrostArmorShellFx", () => {
     ]);
     expect(PVFX_FROST_ARMOR_ORIGIN_X).toBe(0.5);
     expect(PVFX_FROST_ARMOR_ORIGIN_Y).toBe(0.5);
+    const expectedW =
+      PVFX_FROST_ARMOR_SHELL_DISPLAY_PX * PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE;
+    expect(sprite.last("setDisplaySize")).toEqual([
+      expectedW,
+      expectedW * (64 / 60),
+    ]);
+    expect(PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE).toBe(1.65);
     expect(register).toHaveBeenCalledOnce();
   });
 });
