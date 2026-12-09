@@ -428,41 +428,67 @@ async function bootNightEnd(page) {
     null,
     { timeout: 90_000, polling: 50 },
   );
-  await page.evaluate(async (castCount) => {
+  const casts = await page.evaluate(async () => {
     const api = window.__DEFENSEGAME_E2E__?.api;
-    api?.setGodMode(true);
-    for (let slot = 0; slot < castCount; slot++) {
-      await api?.castSpell(slot);
-      // The bar queues (and drops) a cast asked for mid-windup: let each one
-      // finish so all three spells reach the board.
-      const until = performance.now() + 5_000;
-      while (
-        api?.getSpellCastState?.().phase !== null &&
-        performance.now() < until
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
+    if (!api) throw new Error("seeded night: E2E api missing");
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const tally = () => api.getCastTally().casts;
+    const started = (id) => (tally()[id] ?? 0) > 0;
+    const waitUntil = async (done, ms) => {
+      const stop = performance.now() + ms;
+      while (!done() && performance.now() < stop) await sleep(50);
+      return done();
+    };
+    api.setGodMode(true);
+    // A press that lands while the hero is swinging only queues, and the bar's
+    // one-slot queue drops the older press when the next one arrives: a
+    // back-to-back run of presses can lose a spell for good. The seeded night
+    // is about the report panels, not the fight, so keep auto-attack off and
+    // wait for each cast to be counted before asking for the next.
+    api.setAutoAttackEnabled(false);
+    const slots = api.getSave()?.spellBar.slots ?? [];
+    const spellIds = slots.slice(0, 3).filter(Boolean);
+    if (spellIds.length < 3) {
+      throw new Error(
+        `seeded night: bar holds ${spellIds.length} spell(s), need 3`,
+      );
+    }
+    for (let slot = 0; slot < spellIds.length; slot++) {
+      const id = spellIds[slot];
+      // Still possible: the hero was mid-swing when the first press landed.
+      for (let press = 0; press < 8 && !started(id); press++) {
+        await api.castSpell(slot);
+        await waitUntil(() => started(id), 600);
       }
     }
+    // Let the last windup finish so every seeded projectile has flown before
+    // the night ends under it.
+    await waitUntil(() => api.getSpellCastState().phase === null, 5_000);
     // Field's taken / lost meters and breach log: one damaged, one destroyed.
-    api?.damageDefenseStructure("seed-palisade", 40);
-    api?.damageDefenseStructure("seed-keg", 200);
-    api?.spawnTestEnemy(80, 0);
-    api?.spawnTestEnemy(-60, 0);
-    api?.damageFirstLivingEnemy(120);
-    api?.killAllEnemies();
-    api?.damagePlayer(20);
-    api?.forceWinNight();
-  }, SEED_BAR.length);
-  // An empty Spells board would silently be the old measurement: fail if the
-  // seeded casts did not land.
-  await page.waitForFunction(
-    (n) => {
-      const casts = window.__DEFENSEGAME_E2E__?.api?.getCastTally?.().casts;
-      return Object.keys(casts ?? {}).length >= n;
-    },
-    SEED_BAR.length,
-    { timeout: 15_000, polling: 50 },
-  );
+    api.damageDefenseStructure("seed-palisade", 40);
+    api.damageDefenseStructure("seed-keg", 200);
+    api.spawnTestEnemy(80, 0);
+    api.spawnTestEnemy(-60, 0);
+    api.damageFirstLivingEnemy(120);
+    api.killAllEnemies();
+    api.damagePlayer(20);
+    api.forceWinNight();
+    // An empty Spells board would silently be the old measurement: say which
+    // cast never started and what the run looked like instead.
+    const landed = tally();
+    const missing = spellIds.filter((id) => !started(id));
+    if (missing.length) {
+      throw new Error(
+        `seeded night: no cast started for ${missing.join(", ")} ` +
+          `(cast: ${Object.keys(landed).join(", ") || "none"}; ` +
+          `phase: ${api.getSpellCastState().phase}; ` +
+          `nightEnded: ${api.nightEnded()}; ` +
+          `enemies: ${api.getEnemyCount()})`,
+      );
+    }
+    return landed;
+  });
+  console.log(`seeded casts: ${Object.keys(casts).join(", ")}`);
   await page.waitForFunction(
     () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
