@@ -50,6 +50,8 @@ export type TalentHooks = {
   critDamageBonusPct: (cause?: DamageCause) => number;
   /** Multiplier on every control duration the player applies (Warlock). */
   controlDurationMult: () => number;
+  /** Multiplier on a control's own crit roll, on `targetId` (Fate's Clock rank 3). */
+  controlCritMult: (targetId: string) => number;
   /** A player-dealt hit crit, with the chance, damage and result of the roll. */
   onPlayerCrit: (
     targetId: string,
@@ -134,6 +136,7 @@ const NO_HOOKS: TalentHooks = {
   critChanceBonusPct: () => 0,
   critDamageBonusPct: () => 0,
   controlDurationMult: () => 1,
+  controlCritMult: () => 1,
   onPlayerCrit: () => undefined,
   onPlayerNonCrit: () => undefined,
   critRerollPct: () => 0,
@@ -230,6 +233,11 @@ export function talentCritDamageBonusPct(cause?: DamageCause): number {
 /** Multiplier on every control duration the player applies (Warlock). */
 export function talentControlDurationMult(): number {
   return hooks.controlDurationMult();
+}
+
+/** Extra duration from a control's own crit roll (Fate's Clock rank 3). */
+export function talentControlCritMult(targetId: string): number {
+  return hooks.controlCritMult(targetId);
 }
 
 /** Report a player-dealt crit and the chance/damage its roll used. */

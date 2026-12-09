@@ -3944,50 +3944,43 @@
       ],
       "ranks": [
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "critMoveSpeed",
+              "meleePct": 10,
+              "spellPct": 10,
+              "ms": 4000
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "critMoveSpeed",
+              "meleePct": 10,
+              "spellPct": 10,
+              "ms": 4000
             },
             {
-              "stat": "cooldownPct",
-              "value": 4
-            },
-            {
-              "stat": "critDamagePct",
-              "value": 8
+              "kind": "frostCritDamage",
+              "pctOfFrost": 50
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "critMoveSpeed",
+              "meleePct": 10,
+              "spellPct": 10,
+              "ms": 4000
             },
             {
-              "stat": "cooldownPct",
-              "value": 4
+              "kind": "frostCritDamage",
+              "pctOfFrost": 50
             },
             {
-              "stat": "critDamagePct",
-              "value": 8
-            },
-            {
-              "stat": "critChancePct",
-              "value": 6
-            },
-            {
-              "stat": "attackSpeedPct",
-              "value": 5
+              "kind": "controlCrit"
             }
           ]
         }
@@ -4015,10 +4008,14 @@
             {
               "stat": "maxHp",
               "value": 10
-            },
+            }
+          ],
+          "abilities": [
             {
-              "stat": "flatDamageReduction",
-              "value": 1
+              "kind": "lowHpNova",
+              "hpPct": 40,
+              "spellId": "frost_nova",
+              "radiusMult": 2
             }
           ]
         },
@@ -4030,15 +4027,15 @@
             },
             {
               "stat": "flatDamageReduction",
-              "value": 1
-            },
+              "value": 5
+            }
+          ],
+          "abilities": [
             {
-              "stat": "maxHp",
-              "value": 12
-            },
-            {
-              "stat": "moveSpeedPct",
-              "value": 6
+              "kind": "lowHpNova",
+              "hpPct": 40,
+              "spellId": "frost_nova",
+              "radiusMult": 2
             }
           ]
         }

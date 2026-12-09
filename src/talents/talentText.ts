@@ -149,6 +149,14 @@ export function abilityLine(ability: TalentAbility): string {
       return `Fire and shadow spells burn for another ${round1(ability.burnPct)}% of the hit over ${seconds(ability.burnMs)}; a death in that window explodes for ${round1(ability.explodePct)}% of the hit in ${round1(ability.radiusWu)} WU as shadow damage`;
     case "controlDuration":
       return `Control effects last ${round1(ability.pct)}% longer`;
+    case "critMoveSpeed":
+      return `A melee crit grants ${round1(ability.meleePct)}% move speed for ${seconds(ability.ms)}, and a direct hit spell crit does the same on its own window; the two stack`;
+    case "frostCritDamage":
+      return `Crit damage equal to ${round1(ability.pctOfFrost)}% of your frost damage bonus`;
+    case "controlCrit":
+      return "Every control effect rolls your spell crit chance on its own, talent crit bonuses included; a crit control lasts longer by your crit damage";
+    case "lowHpNova":
+      return `Once a night when health reaches ${round1(ability.hpPct)}%: ${spellLabel(ability.spellId)} at ${round1(ability.radiusMult)}× radius, for free`;
     case "spellCritChance":
       return `+${round1(ability.pct)}% spell crit chance`;
     case "spellCritDamage": {

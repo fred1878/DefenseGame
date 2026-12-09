@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyPlayerTuning, basePlayerTuning } from "../../config/player";
 import {
+  allyWeaponHit,
   applyDamage,
   enemyHit,
   playerProcHit,
@@ -223,6 +224,43 @@ describe("applyDamage crits", () => {
     const player: Damageable = { ...makeTarget(100), team: "player" };
     applyDamage(player, playerWeaponHit(10, "impact", "melee"));
     expect(player.hp).toBe(90);
+  });
+});
+
+describe("applyDamage ally crits", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("reports the ally's crit without scaling the finished hit again", () => {
+    // A big player crit is what a double-dip would apply: the ally already
+    // multiplied its own swing, so `applyDamage` must land the amount as-is.
+    setCrit(100, 200);
+    rollOf(0);
+    const onDamaged = vi.fn();
+    const t = makeTarget(100);
+    t.onDamaged = onDamaged;
+    applyDamage(t, allyWeaponHit(15, "impact", "melee", { crit: true }));
+    expect(t.hp).toBe(85);
+    expect(onDamaged).toHaveBeenCalledWith(
+      15,
+      expect.objectContaining({ origin: "ally", cause: "weapon" }),
+      true,
+    );
+  });
+
+  it("keeps a plain ally swing at two arguments", () => {
+    const onDamaged = vi.fn();
+    const t = makeTarget(100);
+    t.onDamaged = onDamaged;
+    applyDamage(t, allyWeaponHit(10, "impact", "melee"));
+    expect(t.hp).toBe(90);
+    expect(onDamaged).toHaveBeenCalledWith(
+      10,
+      expect.objectContaining({ origin: "ally" }),
+    );
   });
 });
 

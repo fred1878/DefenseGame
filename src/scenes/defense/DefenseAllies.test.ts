@@ -534,6 +534,30 @@ describe("a landed swing", () => {
     expect(enemy.damageable.hp).toBe(985);
   });
 
+  it("reports a crit so the damage number renders as one", () => {
+    state.source = {
+      ...state.source,
+      critChancePct: 200,
+      critDamagePct: 50,
+    };
+    const test = setUp();
+    const wraith = test.allies.summon("wraith", 500, 500);
+    const enemy = makeEnemy("e1", 520, 500, 1000);
+    const onDamaged = vi.fn();
+    enemy.damageable.onDamaged = onDamaged;
+    test.enemies.push(enemy);
+    wraith.holdId = "e1";
+    for (let t = 0; t < 60 && enemy.damageable.hp === 1000; t++) {
+      test.allies.tick(50);
+    }
+    expect(enemy.damageable.hp).toBe(985);
+    expect(onDamaged).toHaveBeenCalledWith(
+      15,
+      expect.objectContaining({ origin: "ally" }),
+      true,
+    );
+  });
+
   it("slows the target with Cold Hands inside the frost window", () => {
     install({
       allyOnHitSlow: { slowPct: 40, ms: 2000, windowMs: 5000 },
