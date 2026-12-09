@@ -336,6 +336,9 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_combustion", file: "combustion.png" },
   { key: "spell_icon_heal", file: "heal.png" },
   { key: "spell_icon_flash_heal", file: "flash_heal.png" },
+  { key: "spell_icon_drain", file: "drain.png" },
+  { key: "spell_icon_curse", file: "curse.png" },
+  { key: "spell_icon_lightning_shield", file: "lightning_shield.png" },
 ] as const;
 
 export const SPELL_ICON_ROOT = "assets/spells/icons";

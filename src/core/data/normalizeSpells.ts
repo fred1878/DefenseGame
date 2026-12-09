@@ -56,6 +56,7 @@ export const SPELL_MECHANIC_TYPE_BOOT_FIELDS: Record<
     "totemRangeWu",
   ],
   buff: ["shadowformDurationMs"],
+  shield: ["shieldDurationMs", "shieldArmour", "shieldCharges", "shieldStunMs"],
 };
 
 /** Extra boot fields when `id` is `frost_armor`. */
@@ -67,6 +68,14 @@ export const SPELL_FROST_ARMOR_BOOT_FIELDS = [
 
 /** Extra boot field for `instant_targeted` rows with a `blastRadiusWu` splash. */
 export const SPELL_SPLASH_BOOT_FIELDS = ["burstBlastDamageScale"] as const;
+
+/** Optional riders: validated only when a spell row sets them. */
+export const SPELL_OPTIONAL_RIDER_BOOT_FIELDS = [
+  "drainHealPct",
+  "curseMs",
+  "curseDamageTakenPct",
+  "shieldShockDamage",
+] as const;
 
 /** Rows that must author their own cast/aim range — no global fallback. */
 export const SPELL_GROUND_RANGE_BOOT_FIELDS = [
@@ -112,6 +121,7 @@ const SPELLS_WITHOUT_KNOCKBACK: ReadonlySet<SpellMechanicType> = new Set([
   "blink",
   "channeled",
   "channeled_area",
+  "shield",
 ]);
 
 function spellPath(spellId: string, index: number): string {
@@ -169,6 +179,16 @@ function validateSpellAmounts(def: SpellDefinition, path: string): void {
   }
   if (def.mechanicType === "heal") {
     requireFiniteNumber(def.healAmount, `${path}.healAmount`);
+  }
+  if (def.drainHealPct !== undefined) {
+    requireFiniteNumber(def.drainHealPct, `${path}.drainHealPct`);
+  }
+  if (def.curseMs !== undefined || def.curseDamageTakenPct !== undefined) {
+    requireFiniteNumber(def.curseMs, `${path}.curseMs`);
+    requireFiniteNumber(def.curseDamageTakenPct, `${path}.curseDamageTakenPct`);
+  }
+  if (def.shieldShockDamage !== undefined) {
+    requireFiniteNumber(def.shieldShockDamage, `${path}.shieldShockDamage`);
   }
   if (
     def.mechanicType === "instant_targeted" &&
@@ -274,6 +294,12 @@ function validateSpellMechanicFields(def: SpellDefinition, path: string): void {
         `${path}.totemFireIntervalMs`,
       );
       requireFiniteNumber(def.totemRangeWu, `${path}.totemRangeWu`);
+      return;
+    case "shield":
+      requireFiniteNumber(def.shieldDurationMs, `${path}.shieldDurationMs`);
+      requireFiniteNumber(def.shieldArmour, `${path}.shieldArmour`);
+      requireFiniteNumber(def.shieldCharges, `${path}.shieldCharges`);
+      requireFiniteNumber(def.shieldStunMs, `${path}.shieldStunMs`);
       return;
     case "buff":
       if (def.id === "frost_armor") {

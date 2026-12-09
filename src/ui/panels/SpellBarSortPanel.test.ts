@@ -63,8 +63,19 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     ...fakePointer(x, y, 1),
     isDown,
   });
+  /**
+   * Turn the pool to the page that holds `spellId`. The shipped catalog is
+   * longer than one page, so a chip is only drawn on its own page.
+   */
+  const pageToChip = (spellId: string) => {
+    const jump = panel as unknown as { changePoolPage(d: number): void };
+    for (let i = 0; i < 8 && !targets()[`spell-sort-pool-${spellId}`]; i++) {
+      jump.changePoolPage(1);
+    }
+  };
   /** Press a pool chip, optionally drag to (x, y), release there. */
   const poolGesture = (spellId: string, to?: { x: number; y: number }) => {
+    pageToChip(spellId);
     const from = at(`spell-sort-pool-${spellId}`);
     chip(spellId).frame.emit("pointerdown", ptr(from.x, from.y));
     const end = to ?? from;
@@ -343,6 +354,23 @@ describe("SpellBarSortPanel school filter", () => {
   const firstPoolPageSize = (): number =>
     Math.min(24, getSpellCatalog().length);
 
+  /**
+   * Pin the pool to a single page so both spells the dimming test reads are
+   * drawn: the shipped catalog is longer than one, and that test is about the
+   * dimming, not the size. A and B are the fire and shadow spell, so the fake
+   * scene already holds their icon textures.
+   */
+  function withSmallPool(run: () => void) {
+    const previous = getSpellCatalog();
+    const byId = new Map(previous.map((d) => [d.id, d]));
+    setSpellCatalog([A, B, C].map((id) => byId.get(id)!));
+    try {
+      run();
+    } finally {
+      setSpellCatalog(previous);
+    }
+  }
+
   it("starts on the whole pool", () => {
     const { views } = open();
     expect(views.poolChips).toHaveLength(firstPoolPageSize());
@@ -372,12 +400,14 @@ describe("SpellBarSortPanel school filter", () => {
   });
 
   it("re-applies the on-bar dimming to the rebuilt pool", () => {
-    const { panel, views } = open([A]);
-    applyFilter(panel, "all");
-    const onBar = views.poolChips.find((c) => c.spellId === A)!;
-    expect(onBar.icon!.alpha).toBeLessThan(1);
-    const offBar = views.poolChips.find((c) => c.spellId === B)!;
-    expect(offBar.icon!.alpha).toBe(1);
+    withSmallPool(() => {
+      const { panel, views } = open([A]);
+      applyFilter(panel, "all");
+      const onBar = views.poolChips.find((c) => c.spellId === A)!;
+      expect(onBar.icon!.alpha).toBeLessThan(1);
+      const offBar = views.poolChips.find((c) => c.spellId === B)!;
+      expect(offBar.icon!.alpha).toBe(1);
+    });
   });
 });
 

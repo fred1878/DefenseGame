@@ -132,6 +132,11 @@ export type DefenseSpellDirectorHost = {
   channelAreaStarted: boolean;
   shadowformEndsAt: number;
   shadowformStartedAt: number;
+  lightningShieldEndsAt: number;
+  lightningShieldCharges: number;
+  lightningShieldArmour: number;
+  lightningShieldStunMs: number;
+  lightningShieldShockDamage: number;
   frostArmorEndsAt: number;
   frostArmorStartedAt: number;
   frostArmorChargesLeft: number;

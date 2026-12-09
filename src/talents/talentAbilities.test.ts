@@ -368,9 +368,9 @@ describe("talentAbilities", () => {
     expect(out.allySlowAura).toEqual({ radiusWu: 50, slowPct: 40 });
   });
 
-  it("adds a sharp edge only when both sources use one rate", () => {
-    // Sharp Edge ties its damage to a crit-chance rate. Adding the damage of a
-    // different rate would multiply the learned node, so that source is ignored.
+  it("restates a sharp edge at the learned rate, so it always adds", () => {
+    // Sharp Edge ties its damage to a crit-chance rate. A second rate restates
+    // its damage at the learned rate instead of being ignored.
     const learned: TalentAbility = {
       kind: "critWeaponDamage",
       damage: 10,
@@ -397,8 +397,13 @@ describe("talentAbilities", () => {
     expect(
       run({ kind: "critWeaponDamage", damage: 5, perCritPct: 10 }),
     ).toEqual({ damage: 15, perCritPct: 10 });
+    // A zero rate pays nothing, so it cannot restate any damage.
+    expect(run({ kind: "critWeaponDamage", damage: 5, perCritPct: 0 })).toEqual(
+      { damage: 10, perCritPct: 10 },
+    );
+    // 50 damage per 50% crit pays 10 per 10%, so it adds 10.
     expect(
       run({ kind: "critWeaponDamage", damage: 50, perCritPct: 50 }),
-    ).toEqual({ damage: 10, perCritPct: 10 });
+    ).toEqual({ damage: 20, perCritPct: 10 });
   });
 });

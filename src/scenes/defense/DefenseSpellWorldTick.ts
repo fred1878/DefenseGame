@@ -31,6 +31,10 @@ export function tickDefenseSpellWorld(
   );
   for (const e of host.enemies) {
     e.statusSpeedMul = host.enemySpellStatus.moveSpeedMultiplier(e.id);
+    // Curse: the enemy takes more from every source while it holds.
+    e.damageable.damageTakenMult = host.enemySpellStatus.curseDamageTakenMult(
+      e.id,
+    );
   }
   host.enemyIceRootFx.tick(
     host.enemies,
