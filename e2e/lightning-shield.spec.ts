@@ -23,10 +23,15 @@ test.describe("Lightning Shield", () => {
       const pages = save.spellBar.pages?.map((page, index) =>
         index === active ? { ...page, slots, autoCastSpellIds: [] } : page,
       );
-      api.setSave({
-        night: 1,
-        spellBar: { ...save.spellBar, slots, pages, autoCastSpellIds: [] },
-      });
+      // `pages` is optional, and exactOptionalPropertyTypes rejects an
+      // explicit `undefined`, so only set it when the save has one.
+      const next = {
+        ...save.spellBar,
+        slots,
+        autoCastSpellIds: [] as string[],
+      };
+      if (pages) next.pages = pages;
+      api.setSave({ night: 1, spellBar: next });
     });
     await startDefense(page);
 
