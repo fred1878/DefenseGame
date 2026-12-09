@@ -244,6 +244,18 @@ describe("NightLootSummaryPanel report link", () => {
     panel.e2eTapTargets(cardTargets);
     expect(panel.e2eReportBoard()).toBeNull();
     expect(cardTargets["defense-night-report-link"]).toBeDefined();
+
+    // The report stays built: reopening it shows the same screen and creates
+    // no new text or shapes, so a second open costs no build work.
+    const built = scene.made("rectangle").length + scene.made("text").length;
+    panel.openReport();
+    expect(panel.e2eReportBoard()).toBe("overview");
+    expect(scene.made("rectangle").length + scene.made("text").length).toBe(
+      built,
+    );
+    const reopened: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(reopened);
+    expect(reopened["defense-report-close"]).toBeDefined();
   });
 
   it("has no report link without run counters", () => {
@@ -319,6 +331,22 @@ describe("NightLootSummaryPanel report link", () => {
     tab("defense-report-tab-overview")?.emit("pointerup");
     expect(panel.e2eReportBoard()).toBe("overview");
     expect(textsOf(scene)).toContain("ENEMIES SLAIN");
+
+    // Back from the Damage board, then reopen: the report is kept, but it
+    // shows its cover board again, like a fresh open. The Overview layer's own
+    // Damage tab is the live one here (the Damage layer's copy is already on).
+    const overviewTab = (id: string) =>
+      scene
+        .made("rectangle")
+        .find((z) => (z as FakeGameObject).last("setData")?.[1] === id) as
+        | { emit(e: string): void }
+        | undefined;
+    overviewTab("defense-report-tab-damage")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBe("damage");
+    tab("defense-report-close")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBeNull();
+    panel.openReport();
+    expect(panel.e2eReportBoard()).toBe("overview");
   });
 });
 
