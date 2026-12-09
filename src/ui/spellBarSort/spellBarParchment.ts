@@ -263,6 +263,10 @@ export const SHEET_EDGE_TINT = 0xc0a088;
 const SHEET_EDGE_RIM_PX = 5;
 const SHEET_EDGE_RIM_ALPHA = 0.8;
 
+/** Inset of the wash's inner edge from the sheet's edge, in game px. */
+const rimInset = (edge: number): number =>
+  Math.max(0, edge - SHEET_EDGE_RIM_PX);
+
 /** Channel-wise product of two tints, for Phaser's single-tint API. */
 export function multiplyTint(a: number, b: number): number {
   let out = 0;
@@ -277,6 +281,12 @@ export function multiplyTint(a: number, b: number): number {
  * Ages a sheet's torn edge: tints `art` into the aged palette and returns the
  * rim wash that darkens the band just inside its torn line. The caller adds the
  * art, then this wash, then its own fill over the art's middle.
+ *
+ * The wash is one `Graphics` with a strip per side, not a rect over the whole
+ * surface. Only the 5 px band between the torn line and the caller's fill
+ * shows, so a blanket translucent quad would fill every pixel of the sheet on
+ * every frame just to paint that band: at phone DPR a full-screen sheet is
+ * 1620 × 3600 px.
  */
 export function ageSheetEdge(
   scene: Phaser.Scene,
@@ -286,9 +296,44 @@ export function ageSheetEdge(
   w: number,
   h: number,
   edge: number,
+): Phaser.GameObjects.Graphics {
+  art.setTint?.(SHEET_EDGE_TINT);
+  const rim = rimInset(edge);
+  const band = edge - rim;
+  const innerW = w - rim * 2;
+  const innerH = h - rim * 2;
+  const wash = scene.add.graphics();
+  // Nothing to wash: no band, or the inner area has already collapsed.
+  if (band <= 0 || innerW <= 0 || innerH <= 0) return wash;
+  wash.fillStyle(PARCHMENT.paper2, SHEET_EDGE_RIM_ALPHA);
+  wash.fillRect(x + rim, y + rim, innerW, band);
+  wash.fillRect(x + rim, y + rim + innerH - band, innerW, band);
+  // The sides stop at the top and bottom strips, so no corner is washed twice.
+  const side = innerH - band * 2;
+  if (side > 0) {
+    wash.fillRect(x + rim, y + rim + band, band, side);
+    wash.fillRect(x + rim + innerW - band, y + rim + band, band, side);
+  }
+  return wash;
+}
+
+/**
+ * The plain whole-surface edge wash. A surface that is itself translucent (a
+ * page tab's face) shows the wash through its middle, so it needs the wash over
+ * the whole surface, not the band strips {@link ageSheetEdge} draws: those are
+ * for opaque sheets, where the middle is covered and only the band shows.
+ */
+export function ageSheetEdgeBlanket(
+  scene: Phaser.Scene,
+  art: Phaser.GameObjects.NineSlice,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  edge: number,
 ): Phaser.GameObjects.Rectangle {
   art.setTint?.(SHEET_EDGE_TINT);
-  const rim = Math.max(0, edge - SHEET_EDGE_RIM_PX);
+  const rim = rimInset(edge);
   return scene.add
     .rectangle(
       x + rim,
@@ -385,29 +430,52 @@ export function addParchmentDeskSheet(
   grain: PaperGrainOptions = {},
 ): Phaser.GameObjects.GameObject[] {
   const margin = PAGE_SHEET_MARGIN_PX;
-  const parts: Phaser.GameObjects.GameObject[] = [
-    scene.add.rectangle(0, 0, width, height, PARCHMENT.desk, 1).setOrigin(0, 0),
-  ];
   const sheetX = margin;
   const sheetY = margin;
   const sheetW = Math.round(width - margin * 2);
   const sheetH = Math.round(height - margin * 2);
   const edge = PAPER_SHEET_EDGE_PX;
-  if (sheetW <= edge * 2 || sheetH <= edge * 2) return parts;
+  if (sheetW <= edge * 2 || sheetH <= edge * 2) {
+    return [
+      scene.add
+        .rectangle(0, 0, width, height, PARCHMENT.desk, 1)
+        .setOrigin(0, 0),
+    ];
+  }
+
+  // The desk is four strips around the sheet, not one viewport-sized quad: the
+  // sheet covers the middle, so a full fill would paint every pixel of the page
+  // a second time before the page itself is drawn.
+  const desk = scene.add.graphics();
+  desk.fillStyle(PARCHMENT.desk, 1);
+  desk.fillRect(0, 0, width, margin);
+  desk.fillRect(0, height - margin, width, margin);
+  desk.fillRect(0, margin, margin, height - margin * 2);
+  desk.fillRect(width - margin, margin, margin, height - margin * 2);
+  const parts: Phaser.GameObjects.GameObject[] = [desk];
 
   // The shadow the sheet casts, then a flat backing under the art: the torn
   // notches are transparent, so the desk would otherwise show through them.
+  // Only the 4 px past the sheet's right and bottom edges show, so the shadow
+  // is two strips; a sheet-sized quad would be hidden under the backing. The
+  // right strip stops where the bottom one starts, so the corner is shaded
+  // once, like the one rect it replaces.
+  const shadow = scene.add.graphics();
+  shadow.fillStyle(PARCHMENT.ink, 0.45);
+  shadow.fillRect(
+    sheetX + sheetW,
+    sheetY + PAGE_SHEET_SHADOW_PX,
+    PAGE_SHEET_SHADOW_PX,
+    sheetH - PAGE_SHEET_SHADOW_PX,
+  );
+  shadow.fillRect(
+    sheetX + PAGE_SHEET_SHADOW_PX,
+    sheetY + sheetH,
+    sheetW,
+    PAGE_SHEET_SHADOW_PX,
+  );
   parts.push(
-    scene.add
-      .rectangle(
-        sheetX + PAGE_SHEET_SHADOW_PX,
-        sheetY + PAGE_SHEET_SHADOW_PX,
-        sheetW,
-        sheetH,
-        PARCHMENT.ink,
-        0.45,
-      )
-      .setOrigin(0, 0),
+    shadow,
     scene.add
       .rectangle(sheetX, sheetY, sheetW, sheetH, PARCHMENT.paperPanel, 1)
       .setOrigin(0, 0),

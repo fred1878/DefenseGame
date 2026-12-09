@@ -339,9 +339,13 @@ describe("SpellBarSortPanel school filter", () => {
       filter,
     );
 
+  /** Town pool grid shows one page at a time (8×3 cells). */
+  const firstPoolPageSize = (): number =>
+    Math.min(24, getSpellCatalog().length);
+
   it("starts on the whole pool", () => {
     const { views } = open();
-    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+    expect(views.poolChips).toHaveLength(firstPoolPageSize());
   });
 
   it("keeps only that school's spells, and only their pool tap targets", () => {
@@ -364,7 +368,7 @@ describe("SpellBarSortPanel school filter", () => {
     applyFilter(panel, "frost");
     expect(views.poolChips.length).toBeLessThan(getSpellCatalog().length);
     applyFilter(panel, "all");
-    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+    expect(views.poolChips).toHaveLength(firstPoolPageSize());
   });
 
   it("re-applies the on-bar dimming to the rebuilt pool", () => {

@@ -88,6 +88,12 @@ export type SpellDefinition = {
   shadowformMoveSpeedMult?: number;
   shadowformDamageTakenMult?: number;
   shadowformAggroRadiusMult?: number;
+  /** Flash Freeze Guard shell duration (frost_armor buff row). */
+  frostArmorDurationMs?: number;
+  /** Charges absorbed by melee hits before Shatter (frost_armor). */
+  frostArmorCharges?: number;
+  /** Per-charge absorb as percent of max HP at cast time (frost_armor). */
+  frostArmorAbsorbMaxHpPct?: number;
   onHit?: SpellOnHitEffects;
   baseDamage?: number;
   projectileSpeedWu?: number;
