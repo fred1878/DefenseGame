@@ -75,6 +75,7 @@ function spellDirectorTestHost(
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },
+    enemyCurseFx: { tick: vi.fn(), reset: vi.fn() },
     channelAreaStarted: false,
     shadowformEndsAt: 0,
     shadowformStartedAt: 0,

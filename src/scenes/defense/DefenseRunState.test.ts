@@ -10,6 +10,9 @@ vi.mock("../../combat/fx/EnemyIceStunFx", () => ({
 vi.mock("../../combat/fx/EnemyBurnFx", () => ({
   EnemyBurnFxController: class {},
 }));
+vi.mock("../../combat/fx/EnemyCurseFx", () => ({
+  EnemyCurseFxController: class {},
+}));
 
 import { DefenseRunState, type DefenseServices } from "./DefenseRunState";
 import type { EnemyInstance } from "../../entities/Enemy";
