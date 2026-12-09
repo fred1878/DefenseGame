@@ -136,7 +136,7 @@ export function saveMenuLayout(): SaveMenuLayout {
     headerTitleFontPx: 20,
     headerSubtitleFontPx: 14,
     sectionY: 168,
-    sectionFontPx: 11,
+    sectionFontPx: 14,
     promptY: 1004,
     promptFontPx: 20,
     promptWrapW: rowW,
