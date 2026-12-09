@@ -57,7 +57,17 @@ function frameCanvas(source, frame) {
   const ctx = cell.getContext("2d");
   const { x, y, width, height } = frame.sheet;
   const trim = trimRect(frame.trim_bounds);
-  ctx.drawImage(source, x, y, width, height, trim.left, trim.top, width, height);
+  ctx.drawImage(
+    source,
+    x,
+    y,
+    width,
+    height,
+    trim.left,
+    trim.top,
+    width,
+    height,
+  );
   return cell;
 }
 
@@ -89,7 +99,9 @@ if (manifest.program !== "ice/frost-armor") {
   throw new Error(`unexpected manifest program: ${manifest.program}`);
 }
 if (manifest.frames.length < FRAME_COUNT) {
-  throw new Error(`expected ${FRAME_COUNT} frames, got ${manifest.frames.length}`);
+  throw new Error(
+    `expected ${FRAME_COUNT} frames, got ${manifest.frames.length}`,
+  );
 }
 console.log(
   `frost-armor: ${FRAME_COUNT} loop frames @ ${FRAME_MS} ms (pivot ${manifest.pivot})`,
