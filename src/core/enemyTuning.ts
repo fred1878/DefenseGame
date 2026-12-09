@@ -6,6 +6,7 @@ import { ConfigLoadError } from "./data/configValidation";
 import {
   behaviorCombatKitSections,
   requireEnemyArrowRainCombat,
+  requireEnemyStructureCastCombat,
   requireEnemyChargerCombat,
   requireEnemyHybridCombat,
   requireEnemyJavelineerCombat,
@@ -39,6 +40,34 @@ export type EnemyAttackMovement = {
   windupMul: number;
   activeMul: number;
   recoveryMul: number;
+};
+
+/** Telegraphed building cast: the `caster` cluster and the `artillery` shell. */
+type StructureCastCombatPartial = {
+  damage?: number;
+  /** Required in JSON: chance the cast crits the player (+ its damage below). */
+  critChancePct?: number;
+  /** Required in JSON: extra damage a crit adds, in percent. */
+  critDamagePct?: number;
+  preferredRangeWu?: number;
+  attackTriggerRangeWu?: number;
+  kiteBandSlackWu?: number;
+  /** Furthest WU from the caster a building may sit and still be aimed at. */
+  castRangeWu?: number;
+  /** Px radius of the telegraphed zone and the blast it lands. */
+  zoneRadiusWu?: number;
+  /** Dimensionless share of `damage` each building in the zone takes. */
+  structureDamageScale?: number;
+  windupMs?: number;
+  activeMs?: number;
+  recoveryMs?: number;
+  cooldownMs?: number;
+  /** Speed multipliers while this cast is in windup/active/recovery. */
+  attackMovement?: {
+    windupMul?: number;
+    activeMul?: number;
+    recoveryMul?: number;
+  };
 };
 
 /** Partial combat stats as authored in `public/data/enemies.json` (`combat` object). */
@@ -205,6 +234,10 @@ export type EnemyCombatPartial = {
       recoveryMul?: number;
     };
   };
+  /** Building-cluster AoE spell (`caster` behavior). */
+  caster?: StructureCastCombatPartial;
+  /** Long-range building shell (`artillery` behavior). */
+  artillery?: StructureCastCombatPartial;
   /** Bodyguard screening (`ward` behavior). */
   ward?: {
     protectRadiusWu?: number;
@@ -283,6 +316,8 @@ export const RANGED_ONLY_MELEE_ACTIVATION_BEHAVIORS = new Set([
   "javelineer",
   "stationaryRanged",
   "lobber",
+  "caster",
+  "artillery",
 ]);
 
 export function enemyBehaviorRequiresMeleeBlock(behavior: string): boolean {
@@ -367,6 +402,22 @@ export type EnemyLobberCombat = EnemyCritStats & {
   attackMovement: EnemyAttackMovement;
 };
 
+/** A kit that casts a telegraphed zone on buildings (`caster`, `artillery`). */
+export type EnemyStructureCastCombat = EnemyCritStats & {
+  damage: number;
+  preferredRangeWu: number;
+  attackTriggerRangeWu: number;
+  kiteBandSlackWu: number;
+  castRangeWu: number;
+  zoneRadiusWu: number;
+  structureDamageScale: number;
+  windupMs: number;
+  activeMs: number;
+  recoveryMs: number;
+  cooldownMs: number;
+  attackMovement: EnemyAttackMovement;
+};
+
 export type EnemyWardCombat = {
   protectRadiusWu: number;
   screenOffsetWu: number;
@@ -399,6 +450,8 @@ export type ResolvedEnemyCombat = {
   wallSiege?: EnemyWallSiegeCombat;
   charger?: EnemyChargerCombat;
   lobber?: EnemyLobberCombat;
+  caster?: EnemyStructureCastCombat;
+  artillery?: EnemyStructureCastCombat;
   ward?: EnemyWardCombat;
   hybrid?: EnemyHybridCombat;
 };
@@ -440,6 +493,57 @@ export function requireMeleeChaseStandoffWu(
  * Resolve per-enemy combat from an explicit `combat` block in `enemies.json`.
  * Missing required keys throw {@link ConfigLoadError} at boot.
  */
+/** One `combat` kit block: resolve it and store it on the resolved kit set. */
+type KitSectionWriter = (
+  combat: EnemyCombatPartial,
+  resolved: ResolvedEnemyCombat,
+  root: string,
+) => void;
+
+const KIT_SECTION_WRITERS: Partial<
+  Record<keyof EnemyCombatPartial, KitSectionWriter>
+> = {
+  arrowRain: (c, r, root) => {
+    r.arrowRain = requireEnemyArrowRainCombat(c.arrowRain, `${root}.arrowRain`);
+  },
+  javelineer: (c, r, root) => {
+    r.javelineer = requireEnemyJavelineerCombat(
+      c.javelineer,
+      `${root}.javelineer`,
+    );
+  },
+  stationaryRanged: (c, r, root) => {
+    r.stationaryRanged = requireEnemyStationaryRangedCombat(
+      c.stationaryRanged,
+      `${root}.stationaryRanged`,
+    );
+  },
+  wallSiege: (c, r, root) => {
+    r.wallSiege = requireEnemyWallSiegeCombat(c.wallSiege, `${root}.wallSiege`);
+  },
+  charger: (c, r, root) => {
+    r.charger = requireEnemyChargerCombat(c.charger, `${root}.charger`);
+  },
+  lobber: (c, r, root) => {
+    r.lobber = requireEnemyLobberCombat(c.lobber, `${root}.lobber`);
+  },
+  caster: (c, r, root) => {
+    r.caster = requireEnemyStructureCastCombat(c.caster, `${root}.caster`);
+  },
+  artillery: (c, r, root) => {
+    r.artillery = requireEnemyStructureCastCombat(
+      c.artillery,
+      `${root}.artillery`,
+    );
+  },
+  ward: (c, r, root) => {
+    r.ward = requireEnemyWardCombat(c.ward, `${root}.ward`);
+  },
+  hybrid: (c, r, root) => {
+    r.hybrid = requireEnemyHybridCombat(c.hybrid, `${root}.hybrid`);
+  },
+};
+
 export function resolveEnemyCombat(
   behavior: string,
   combat: EnemyCombatPartial | undefined,
@@ -461,44 +565,7 @@ export function resolveEnemyCombat(
     );
   }
   for (const section of behaviorCombatKitSections(behavior)) {
-    if (section === "arrowRain") {
-      resolved.arrowRain = requireEnemyArrowRainCombat(
-        combat.arrowRain,
-        `${root}.arrowRain`,
-      );
-    } else if (section === "javelineer") {
-      resolved.javelineer = requireEnemyJavelineerCombat(
-        combat.javelineer,
-        `${root}.javelineer`,
-      );
-    } else if (section === "stationaryRanged") {
-      resolved.stationaryRanged = requireEnemyStationaryRangedCombat(
-        combat.stationaryRanged,
-        `${root}.stationaryRanged`,
-      );
-    } else if (section === "wallSiege") {
-      resolved.wallSiege = requireEnemyWallSiegeCombat(
-        combat.wallSiege,
-        `${root}.wallSiege`,
-      );
-    } else if (section === "charger") {
-      resolved.charger = requireEnemyChargerCombat(
-        combat.charger,
-        `${root}.charger`,
-      );
-    } else if (section === "lobber") {
-      resolved.lobber = requireEnemyLobberCombat(
-        combat.lobber,
-        `${root}.lobber`,
-      );
-    } else if (section === "ward") {
-      resolved.ward = requireEnemyWardCombat(combat.ward, `${root}.ward`);
-    } else if (section === "hybrid") {
-      resolved.hybrid = requireEnemyHybridCombat(
-        combat.hybrid,
-        `${root}.hybrid`,
-      );
-    }
+    KIT_SECTION_WRITERS[section]?.(combat, resolved, root);
   }
   return resolved;
 }

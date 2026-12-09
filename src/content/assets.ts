@@ -21,6 +21,8 @@ export const ENEMY_SPRITE_IDS = [
   "fast_sapper",
   "charger",
   "lobber",
+  "caster",
+  "artillery",
   "ward",
   "reaver",
 ] as const;

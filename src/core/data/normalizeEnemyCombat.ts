@@ -15,6 +15,7 @@ import type {
   EnemyLobberCombat,
   EnemyMeleeCombat,
   EnemyStationaryRangedCombat,
+  EnemyStructureCastCombat,
   EnemyWallCombat,
   EnemyWallSiegeCombat,
   EnemyWardCombat,
@@ -134,6 +135,21 @@ export const ENEMY_COMBAT_LOBBER_KEYS = [
   "impactVfxBlastMul",
   "attackCreepSpeedMul",
 ] as const;
+export const ENEMY_COMBAT_STRUCTURE_CAST_KEYS = [
+  "damage",
+  "critChancePct",
+  "critDamagePct",
+  "preferredRangeWu",
+  "attackTriggerRangeWu",
+  "kiteBandSlackWu",
+  "castRangeWu",
+  "zoneRadiusWu",
+  "structureDamageScale",
+  "windupMs",
+  "activeMs",
+  "recoveryMs",
+  "cooldownMs",
+] as const;
 export const ENEMY_COMBAT_WARD_KEYS = [
   "protectRadiusWu",
   "screenOffsetWu",
@@ -161,6 +177,8 @@ export const ENEMY_COMBAT_KIT_KEY_LISTS = {
   wallSiege: ENEMY_COMBAT_WALL_SIEGE_KEYS,
   charger: ENEMY_COMBAT_CHARGER_KEYS,
   lobber: ENEMY_COMBAT_LOBBER_KEYS,
+  caster: ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
+  artillery: ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
   ward: ENEMY_COMBAT_WARD_KEYS,
   hybrid: ENEMY_COMBAT_HYBRID_KEYS,
 } as const;
@@ -172,6 +190,8 @@ const BEHAVIOR_KIT_SECTIONS: Record<string, (keyof EnemyCombatPartial)[]> = {
   wallSiege: ["wallSiege"],
   charger: ["charger"],
   lobber: ["lobber"],
+  caster: ["caster"],
+  artillery: ["artillery"],
   ward: ["ward"],
   rangedHybrid: ["stationaryRanged", "hybrid"],
 };
@@ -388,6 +408,24 @@ export function requireEnemyLobberCombat(
   if (resolved.attackCreepSpeedMul < 0) {
     throw new ConfigLoadError(`${path}.attackCreepSpeedMul must be >= 0`);
   }
+  requireCritStats(resolved, path);
+  return resolved;
+}
+
+/** `caster` and `artillery` author the same kit; only the aim rule differs. */
+export function requireEnemyStructureCastCombat(
+  raw: unknown,
+  path: string,
+): EnemyStructureCastCombat {
+  const resolved = withAttackMovement(
+    raw,
+    path,
+    section<Omit<EnemyStructureCastCombat, "attackMovement">>(
+      raw,
+      path,
+      ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
+    ),
+  );
   requireCritStats(resolved, path);
   return resolved;
 }

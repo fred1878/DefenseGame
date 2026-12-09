@@ -16,6 +16,8 @@ const SHIPPED_ID_BY_BEHAVIOR: Record<string, string> = {
   wallSiege: "slow_siege",
   charger: "charger",
   lobber: "lobber",
+  caster: "caster",
+  artillery: "artillery",
   ward: "ward",
   rangedHybrid: "reaver",
 };

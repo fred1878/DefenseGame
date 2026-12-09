@@ -97,6 +97,8 @@ describe("public data fixtures", () => {
       "javelineer",
       "stationaryRanged",
       "lobber",
+      "caster",
+      "artillery",
     ]);
     for (const [id, row] of Object.entries(enemies)) {
       if (!rangedOnly.has(row.behavior)) continue;
@@ -206,6 +208,8 @@ describe("public data fixtures", () => {
       "javelineer",
       "stationaryRanged",
       "lobber",
+      "caster",
+      "artillery",
     ]);
     for (const [id, row] of Object.entries(enemies)) {
       expectFiniteNumber(row.combat.wall.damage, `${id}.combat.wall.damage`);

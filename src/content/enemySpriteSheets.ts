@@ -142,6 +142,31 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
     clips: { idle: 1, walk: 12, attack: 9 },
   },
   {
+    // Redshrike "Four characters, my LPC entries" mage, the Suzerain
+    // (CC-BY 3.0 / OGA-BY 3.0): the caster's spell. Both sheets are one
+    // flattened LPC character on the 64 px grid, and the pack has no idle, so
+    // the stand pose that opens the walk sheet is held.
+    // 9-frame walk at 44 wu/s: 10 fps keeps the stride with the ground covered;
+    // the 7-frame cast at 8 fps fills most of the 900 ms windup.
+    id: "caster",
+    cell: 64,
+    displaySize: 79,
+    clips: { idle: 1, walk: 10, attack: 8 },
+  },
+  {
+    // bluecarrot16 "[LPC] Siege Weapons" cannon (CC-BY 4.0): the artillery.
+    // The pack draws the gun and its wheels on separate 128×256 cells so the
+    // roll animates on its own; the packer crops the top square and layers
+    // them. The walk holds the gun's first pose under the 6-frame wheel roll,
+    // because the gun's later frames are the shot (recoil and muzzle flash).
+    // 6 fps keeps the roll with the 34 wu/s ground it covers; the 5-frame
+    // recoil at 5 fps fills the 1.3 s windup.
+    id: "artillery",
+    cell: 128,
+    displaySize: 104,
+    clips: { idle: 1, walk: 6, attack: 5 },
+  },
+  {
     // wulax LPC plate-armoured archer: the sentry's bow draw. 40 wu/s over a
     // 9-frame walk: 6 fps keeps the stride with the ground covered. Its idle is
     // the walk sheet's stand pose, which keeps each facing readable.

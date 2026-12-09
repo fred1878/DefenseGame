@@ -38,8 +38,10 @@ import {
   createStationaryRangedCombatState,
   createLobberCombatState,
   createRangedHybridCombatState,
+  createStructureCastState,
   type ArrowRainCombatState,
   type JavelineerCombatState,
+  type StructureCastState,
   type LobberCombatState,
   type RangedHybridCombatState,
   type StationaryRangedCombatState,
@@ -112,6 +114,8 @@ export type EnemyInstance = {
   javelineer?: JavelineerCombatState;
   stationaryRanged?: StationaryRangedCombatState;
   lobber?: LobberCombatState;
+  caster?: StructureCastState;
+  artillery?: StructureCastState;
   rangedHybrid?: RangedHybridCombatState;
   nameplate: EnemyNameplate;
   displayName: string;
@@ -158,6 +162,8 @@ function bindEnemyBehaviorSubstate(
   delete enemy.javelineer;
   delete enemy.stationaryRanged;
   delete enemy.lobber;
+  delete enemy.caster;
+  delete enemy.artillery;
   delete enemy.rangedHybrid;
   if (behavior === "arrowRainArcher") {
     enemy.arrowRain = createArrowRainCombatState();
@@ -167,6 +173,10 @@ function bindEnemyBehaviorSubstate(
     enemy.stationaryRanged = createStationaryRangedCombatState();
   } else if (behavior === "lobber") {
     enemy.lobber = createLobberCombatState();
+  } else if (behavior === "caster") {
+    enemy.caster = createStructureCastState();
+  } else if (behavior === "artillery") {
+    enemy.artillery = createStructureCastState();
   } else if (behavior === "rangedHybrid") {
     enemy.rangedHybrid = createRangedHybridCombatState();
   }

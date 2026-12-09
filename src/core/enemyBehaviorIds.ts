@@ -8,6 +8,8 @@ export const ENEMY_BEHAVIOR_IDS = [
   "wallSiege",
   "charger",
   "lobber",
+  "caster",
+  "artillery",
   "rangedHybrid",
   "ward",
 ] as const;
