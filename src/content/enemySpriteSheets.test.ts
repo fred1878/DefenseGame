@@ -116,6 +116,9 @@ describe("registerEnemySpriteSheetAnimations", () => {
       frameRate: 12,
       repeat: -1,
     });
+    // A second boot pass keeps what the first one registered.
+    registerEnemySpriteSheetAnimations(scene);
+    expect(created).toHaveLength(ENEMY_SPRITE_SHEET_ASSETS.length * 4);
     expect(
       created.find((entry) => entry.key === "enemy_bruiser_attack_w"),
     ).toMatchObject({ frameRate: 10, repeat: 0 });

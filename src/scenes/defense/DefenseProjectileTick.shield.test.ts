@@ -146,6 +146,20 @@ describe("shield bearer blocks player shots", () => {
     expect(result.projectiles).toHaveLength(1);
   });
 
+  it("ignores a bearer with no shield kit", () => {
+    const { target } = bearer(40);
+    (
+      target.enemy as unknown as { combatTuning: { shield?: unknown } }
+    ).combatTuning.shield = undefined;
+    const { p, destroy } = shot(60);
+    const host = mockHost([p], [target]);
+
+    const result = tickDefenseProjectiles(host, 16);
+
+    expect(destroy).not.toHaveBeenCalled();
+    expect(result.projectiles).toHaveLength(1);
+  });
+
   it("checks the bearer against a shot that has not moved yet", () => {
     const { target } = bearer(60);
     const { p, destroy } = shot(60, 0);

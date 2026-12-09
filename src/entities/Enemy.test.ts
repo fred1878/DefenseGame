@@ -202,6 +202,40 @@ describe("updateEnemySpriteFacing", () => {
     };
     updateEnemySpriteFacing(enemy);
     expect(recorder.callsTo("setTexture")).toHaveLength(1);
+
+    // A turn whose texture is already loaded leaves the sprite alone.
+    enemy.cardinalFacing = "e";
+    sprite.body.velocity = { x: 0, y: 40 };
+    sprite.texture.key = "enemy_legacy_s";
+    updateEnemySpriteFacing(enemy);
+    expect(recorder.callsTo("setTexture")).toHaveLength(1);
+  });
+
+  it("has no swing window when the kit carries no melee block", () => {
+    const scene = enemySceneWithBody();
+    scene.anims.create({ key: "enemy_bruiser_attack_e" } as never);
+    const enemy = spawnEnemy(
+      asScene(scene),
+      "b2",
+      0,
+      0,
+      enemyDefFor("bruiser", "bruiser"),
+      "bruiser",
+      vi.fn(),
+    );
+    delete (enemy.combatTuning as { melee?: unknown }).melee;
+    enemy.cardinalFacing = "e";
+    enemy.combat.phase = "active";
+    const anims = enemy.sprite.anims as unknown as Record<string, unknown>;
+    anims.currentAnim = { key: "enemy_bruiser_attack_e" };
+    anims.isPlaying = true;
+
+    updateEnemySpriteFacing(enemy);
+
+    const played = enemy.sprite as unknown as {
+      last: (method: string) => unknown[];
+    };
+    expect(played.last("play")[0]).toBe("enemy_bruiser_attack_e");
   });
 
   it("keeps the current card when the body is missing or already facing that way", () => {

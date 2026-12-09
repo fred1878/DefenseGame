@@ -9,6 +9,15 @@ import {
   shouldStartBlink,
 } from "./blinkStalker";
 import type { EnemyBlinkCombat } from "../../core/enemyTuning";
+import {
+  playBlinkArriveFx,
+  playBlinkDepartFx,
+} from "../../combat/fx/SpellBlinkFx";
+
+vi.mock("../../combat/fx/SpellBlinkFx", () => ({
+  playBlinkArriveFx: vi.fn(),
+  playBlinkDepartFx: vi.fn(),
+}));
 
 const BLINK: EnemyBlinkCombat = {
   blinkMinRangeWu: 100,
@@ -204,5 +213,36 @@ describe("blinkStalkerBehavior", () => {
 
     expect(enemy.behaviorExtra.blinkWindupMs).toBe(0);
     expect(enemy.sprite.setPosition).not.toHaveBeenCalled();
+  });
+
+  it("plays the depart and arrive flashes when the PVFX pack is loaded", () => {
+    const enemy = stalker();
+    const scene = {
+      registry: { get: () => undefined },
+      textures: { exists: () => true },
+      anims: { exists: () => true },
+    };
+    enemy.sprite = {
+      x: 0,
+      y: 0,
+      setPosition: vi.fn(),
+      setVelocity: vi.fn(),
+      body: { reset: vi.fn() },
+      scene,
+    } as unknown as EnemyInstance["sprite"];
+    enemy.behaviorExtra.blinkWindupMs = 50;
+    const ctx = {
+      enemy,
+      nav: enemy.nav,
+      grid: {} as NavGrid,
+      playerX: 300,
+      playerY: 0,
+      deltaMs: 100,
+    } as unknown as EnemyBehaviorContext;
+
+    blinkStalkerBehavior(ctx);
+
+    expect(playBlinkDepartFx).toHaveBeenCalledWith(scene, 0, 0);
+    expect(playBlinkArriveFx).toHaveBeenCalledWith(scene, 260, 0);
   });
 });
