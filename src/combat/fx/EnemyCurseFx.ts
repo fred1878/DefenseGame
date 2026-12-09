@@ -20,6 +20,11 @@ const IMPACT_DISPLAY_H = 36;
 const IMPACT_ALPHA = 0.78;
 const IMPACT_TINT = 0x8b5fcf;
 
+type CurseFxEnemy = {
+  id: string;
+  sprite: Phaser.Physics.Arcade.Sprite;
+};
+
 type CurseFxEntry = {
   shadowLoop: Phaser.GameObjects.Sprite;
   shadowBurst: Phaser.GameObjects.Sprite;
@@ -44,10 +49,7 @@ export class EnemyCurseFxController {
   }
 
   tick(
-    enemies: Array<{
-      id: string;
-      sprite: Phaser.Physics.Arcade.Sprite;
-    }>,
+    enemies: CurseFxEnemy[],
     status: EnemySpellStatusMap,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
@@ -68,23 +70,14 @@ export class EnemyCurseFxController {
 
     for (const e of enemies) {
       if (!e.sprite.active) continue;
-      posById.set(e.id, { x: e.sprite.x, y: e.sprite.y });
-      const cursed = status.isCursed(e.id);
-      if (!cursed) {
-        const entry = this.entries.get(e.id);
-        if (entry?.tinted && !status.isStunned(e.id)) {
-          e.sprite.clearTint();
-        }
+      const pos = { x: e.sprite.x, y: e.sprite.y };
+      posById.set(e.id, pos);
+      if (!status.isCursed(e.id)) {
+        this.clearCurseTint(e, status);
         continue;
       }
       cursedNow.add(e.id);
-      if (!status.isStunned(e.id)) {
-        e.sprite.setTint(CURSE_ENEMY_TINT);
-      }
-      if (!this.entries.has(e.id)) {
-        this.spawnFx(e.id, posById.get(e.id)!, registerWorldDraw);
-      }
-      this.entries.get(e.id)!.tinted = true;
+      this.applyCurseLook(e, pos, status, registerWorldDraw);
     }
 
     for (const [id, entry] of this.entries) {
@@ -101,6 +94,30 @@ export class EnemyCurseFxController {
       entry.shadowLoop.setPosition(pos.x, pos.y + 4);
       entry.shadowBurst.setPosition(pos.x, pos.y - 6);
     }
+  }
+
+  /** An enemy that is no longer cursed loses the tint, unless stun owns it. */
+  private clearCurseTint(e: CurseFxEnemy, status: EnemySpellStatusMap): void {
+    const entry = this.entries.get(e.id);
+    if (entry?.tinted && !status.isStunned(e.id)) {
+      e.sprite.clearTint();
+    }
+  }
+
+  /** Tint a cursed enemy and make sure its shadow layers exist. */
+  private applyCurseLook(
+    e: CurseFxEnemy,
+    pos: { x: number; y: number },
+    status: EnemySpellStatusMap,
+    registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+  ): void {
+    if (!status.isStunned(e.id)) {
+      e.sprite.setTint(CURSE_ENEMY_TINT);
+    }
+    if (!this.entries.has(e.id)) {
+      this.spawnFx(e.id, pos, registerWorldDraw);
+    }
+    this.entries.get(e.id)!.tinted = true;
   }
 
   private spawnFx(

@@ -10,7 +10,7 @@ import { CURSE_ENEMY_TINT, EnemyCurseFxController } from "./EnemyCurseFx";
 
 (Phaser as { BlendModes?: { ADD: number } }).BlendModes = { ADD: 1 };
 
-const pvfxTextures = PVFX_FX_ASSETS.map((a) => a.key);
+const pvfxTextures: readonly string[] = PVFX_FX_ASSETS.map((a) => a.key);
 function mockScene() {
   const sprites: Array<{
     destroy: ReturnType<typeof vi.fn>;
@@ -18,6 +18,7 @@ function mockScene() {
     play: ReturnType<typeof vi.fn>;
     x?: number;
     y?: number;
+    texture: string;
   }> = [];
   const scene = {
     textures: {
@@ -111,7 +112,7 @@ describe("EnemyCurseFxController", () => {
     const bareScene = {
       ...scene,
       textures: { exists: () => false },
-    } as Phaser.Scene;
+    } as unknown as Phaser.Scene;
     const fx = new EnemyCurseFxController(bareScene);
     const status = new EnemySpellStatusMap();
     status.applyCurse("e1", 25, 4000);
