@@ -82,9 +82,6 @@ on:
           - power
           - gear
         default: power
-      fight_arms:
-        description: Fight mode - replay each save as these builds, e.g. both,gear,talents (blank plays each save once; a refit needs the arms to tell offence from defence)
-        default: ""
       fight_seed:
         description: Fight mode - fight RNG seed (fixed-step fights repeat for a seed)
         default: "1"
@@ -317,7 +314,6 @@ jobs:
           SEED: ${{ inputs.fight_seed }}
           CORPUS: ${{ inputs.fight_corpus }}
           STRATIFY: ${{ inputs.fight_stratify }}
-          ARMS_INPUT: ${{ inputs.fight_arms }}
         run: |
           set -euo pipefail
           node -e '
@@ -345,9 +341,6 @@ jobs:
               fail("fight_corpus: an Actions run id");
             if (!["gear", "power"].includes(process.env.STRATIFY))
               fail("fight_stratify: gear or power");
-            const arms = String(process.env.ARMS_INPUT || "").split(",").filter(Boolean);
-            if (arms.some((a) => !["both", "gear", "talents"].includes(a)))
-              fail("fight_arms: each arm is both, gear or talents");
             console.log(`inputs ok: ${nights.length} nights x ${tiers.length} tiers, ${process.env.RUNS} campaigns, seed ${process.env.SEED}`);
           '
 
@@ -396,7 +389,9 @@ jobs:
         # budget as 30 strategies at p10/p50/p90, but 98 fights per strategy
         # instead of 42, seven points on each night's power spread instead of
         # three, and saves sampled from four times as many campaigns. `nights`
-        # defaults to the whole campaign span the refit scores on.
+        # defaults to the whole campaign span the refit scores on. A refit and
+        # the arms report play each save three times (both, gear only, talents
+        # only), so their runs cost three times the fights.
         env:
           NIGHTS: ${{ inputs.nights }}
           STRATEGIES: ${{ inputs.fight_strategies }}
@@ -405,7 +400,6 @@ jobs:
           SEED: ${{ inputs.fight_seed }}
           STRATIFY: ${{ inputs.fight_stratify }}
           TASK: ${{ inputs.task }}
-          ARMS: ${{ inputs.fight_arms }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fights
@@ -415,14 +409,15 @@ jobs:
           saves_args=()
           if [ -n "${FIGHT_SAVES:-}" ]; then saves_args=(--saves "$FIGHT_SAVES"); fi
           # `task: arms` replays every save as each build, so the report reads
-          # gear only, talents only and both on the same saves. `fight_arms`
-          # does the same for any task: a refit on a save played as it is
-          # cannot tell offence from defence (gear, EHP and wall HP all move
-          # together), so `defenceWeight` fits to 0 out of collinearity. The
-          # gear-only and talents-only arms move them apart.
+          # gear only, talents only and both on the same saves. `task: refit`
+          # plays the same three arms: a refit on a save played as it is cannot
+          # tell offence from defence (gear, EHP and wall HP all move together),
+          # so `defenceWeight` fits to 0 out of collinearity, and the gear-only
+          # and talents-only arms are what move them apart.
           arms_args=()
-          if [ -n "${ARMS:-}" ]; then arms_args=(--arms "$ARMS")
-          elif [ "${TASK}" = "arms" ]; then arms_args=(--arms both,gear,talents); fi
+          if [ "${TASK}" = "arms" ] || [ "${TASK}" = "refit" ]; then
+            arms_args=(--arms both,gear,talents)
+          fi
           npm run sim:fights -- run \
             --nights "${NIGHTS}" \
             --strategies "${STRATEGIES}" \
