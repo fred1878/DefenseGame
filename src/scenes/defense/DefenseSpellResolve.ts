@@ -74,6 +74,8 @@ import {
   deathlessCastBolts,
   deathlessShadowformDurationMs,
 } from "../../talents/talentCombat";
+import { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
+import { syncFrostArmorFromRun } from "../../combat/rules/frostArmorRuntime";
 
 /** Per-cast values every mechanic handler reads. */
 type SpellResolveFrame = {
@@ -301,7 +303,42 @@ function resolveHeal({ host, def, px, py }: SpellResolveFrame) {
   }
 }
 
+function resolveFrostArmorBuff({ host, def, px, py }: SpellResolveFrame): void {
+  const startedAt = host.timeNow();
+  const durationMs = requireSpellNumber(def, "frostArmorDurationMs");
+  const charges = requireSpellNumber(def, "frostArmorCharges");
+  const absorbPct = requireSpellNumber(def, "frostArmorAbsorbMaxHpPct");
+  host.frostArmorStartedAt = startedAt;
+  host.frostArmorEndsAt = startedAt + durationMs;
+  host.frostArmorChargesLeft = charges;
+  host.frostArmorAbsorbPerCharge =
+    host.player.damageable.maxHp * (absorbPct / 100);
+  syncFrostArmorFromRun({
+    endsAt: host.frostArmorEndsAt,
+    chargesLeft: host.frostArmorChargesLeft,
+    absorbPerCharge: host.frostArmorAbsorbPerCharge,
+  });
+  host.frostArmorShellFx?.stop();
+  host.frostArmorShellFx = new FrostArmorShellFx(
+    host.scene,
+    host.maskWorldObject,
+  );
+  host.frostArmorShellFx.start(px, py);
+}
+
 function resolveBuff({ host, def, px, py }: SpellResolveFrame) {
+  if (def.id === "frost_armor") {
+    resolveFrostArmorBuff({
+      host,
+      def,
+      px,
+      py,
+      mult: 1,
+      angle: 0,
+      targets: host.enemyTargets(),
+    });
+    return;
+  }
   if (def.shadowformDurationMs == null) return;
   // Deathless extends Shadowform's window; the spell's own value is the floor.
   const startedAt = host.timeNow();

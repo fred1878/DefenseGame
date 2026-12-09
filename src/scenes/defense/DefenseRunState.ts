@@ -7,6 +7,7 @@ import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChanne
 import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
+import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
 import { EnemyIceStunFxController } from "../../combat/fx/EnemyIceStunFx";
@@ -172,6 +173,11 @@ export class DefenseRunState
   lightningShieldArmour = 0;
   lightningShieldStunMs = 0;
   lightningShieldShockDamage = 0;
+  frostArmorEndsAt = 0;
+  frostArmorStartedAt = 0;
+  frostArmorChargesLeft = 0;
+  frostArmorAbsorbPerCharge = 0;
+  frostArmorShellFx: FrostArmorShellFx | null = null;
   iceWallExpires: IceWallExpiry[] = [];
   totems: DefenseTotem[] = [];
   private pendingGroundCastId: string | null = null;

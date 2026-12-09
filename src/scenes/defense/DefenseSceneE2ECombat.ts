@@ -8,6 +8,8 @@ import {
   enemyHit,
   worldHit,
 } from "../../combat/rules/DamageSystem";
+import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
+import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { setShowHitboxes } from "../../debug/DebugState";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
@@ -263,6 +265,47 @@ export function defenseSceneE2eSpawnEnemy(
     "grunt",
     5,
   );
+}
+
+export function defenseSceneE2eFrostArmorState(
+  scene: DefenseSceneE2eDelegate,
+): {
+  endsAt: number;
+  chargesLeft: number;
+  absorbPerCharge: number;
+  shellFxActive: boolean;
+} {
+  const run = scene.run;
+  return {
+    endsAt: run.frostArmorEndsAt,
+    chargesLeft: run.frostArmorChargesLeft,
+    absorbPerCharge: run.frostArmorAbsorbPerCharge,
+    shellFxActive: run.frostArmorShellFx != null,
+  };
+}
+
+/** Applies a melee swing on the player (shell charges, aegis, gear) like enemy tick. */
+export function defenseSceneE2eMeleeHitPlayer(
+  scene: DefenseSceneE2eDelegate,
+  amount: number,
+  attackerId = "e2e_attacker",
+): void {
+  if (amount <= 0 || scene.run.endlessInfiniteHp) return;
+  applyDamage(
+    scene.run.player.damageable,
+    enemyHit(amount * playerIncomingDamageMult(), "impact", "weapon", "melee", {
+      attackerId,
+    }),
+  );
+  syncFrostArmorDefenseClock(scene.run, scene.time.now);
+  if (scene.run.player.damageable.hp <= 0) {
+    scene.run.player.damageable.alive = false;
+    if (scene.isEndlessMode()) {
+      scene.endEndlessRun("player");
+    } else {
+      scene.endNight(false);
+    }
+  }
 }
 
 export function defenseSceneE2eDamagePlayer(

@@ -32,6 +32,7 @@ describe("spellPoolReadiness", () => {
   it("lets Ice Wall and Shadowform be dragged onto the bar", () => {
     expect(isSpellPoolSelectable(spellById("ice_wall")!)).toBe(true);
     expect(isSpellPoolSelectable(spellById("shadowform")!)).toBe(true);
+    expect(isSpellPoolSelectable(spellById("frost_armor")!)).toBe(true);
   });
 
   it("shows a pool-ready spell bright when it is off the bar", () => {

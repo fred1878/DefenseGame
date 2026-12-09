@@ -329,6 +329,7 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_ice_wall", file: "ice_wall.png" },
   { key: "spell_icon_flamestrike", file: "flamestrike.png" },
   { key: "spell_icon_shadowform", file: "shadowform.png" },
+  { key: "spell_icon_frost_armor", file: "frost_armor.png" },
   { key: "spell_icon_deep_freeze", file: "deep_freeze.png" },
   { key: "spell_icon_chain_lightning", file: "chain_lightning.png" },
   { key: "spell_icon_blink", file: "blink.png" },

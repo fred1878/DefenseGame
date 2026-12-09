@@ -63,6 +63,7 @@ function paperScene(
     },
     add: {
       ...(options.nineslice === false ? {} : { nineslice }),
+      graphics: () => fakeGameObject("graphics"),
       image: (x: number, y: number, key: string) =>
         fakeGameObject("image", [x, y, key]),
       rectangle: (x: number, y: number, w: number, h: number, c: number) =>
@@ -204,7 +205,7 @@ describe("addPaperGrain", () => {
 });
 
 describe("addPaperBox", () => {
-  it("lays the backing, the aged art, its tone and then the grain", () => {
+  it("lays the backing, the aged art, its rim strips and then the grain", () => {
     const { scene } = paperScene();
     const parts = fakes(
       addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper),
@@ -214,9 +215,12 @@ describe("addPaperBox", () => {
     expect(backing.kind).toBe("rectangle");
     expect(backing.args[4]).toBe(PARCHMENT.paperPanel);
     expect(parts[1]!.kind).toBe("nineslice");
-    // The edge wash, then the sheet's own tone back over the art's middle.
-    expect(parts[2]!.kind).toBe("rectangle");
-    expect(parts[2]!.args[4]).toBe(PARCHMENT.paper2);
+    // The edge wash is four thin strips, then the sheet's own tone goes back
+    // over the art's middle; a wash over the whole surface would fill every
+    // pixel of the sheet to show only the band.
+    expect(parts[2]!.kind).toBe("graphics");
+    expect(parts[2]!.last("fillStyle")).toEqual([PARCHMENT.paper2, 0.8]);
+    expect(parts[2]!.callsTo("fillRect")).toHaveLength(4);
     expect(parts[3]!.args[4]).toBe(PARCHMENT.paperPanel);
     expect(parts[4]!.kind).toBe("image");
   });
@@ -255,9 +259,23 @@ describe("addParchmentDeskSheet", () => {
     const { scene, nineslice } = paperScene();
     const parts = fakes(addParchmentDeskSheet(scene, 540, 900));
 
+    // Four desk strips around the sheet, never one viewport-sized fill: the
+    // sheet covers the middle, so a full quad would paint it twice.
     const desk = parts[0]!;
-    expect(desk.kind).toBe("rectangle");
-    expect(desk.args.slice(0, 5)).toEqual([0, 0, 540, 900, PARCHMENT.desk]);
+    expect(desk.kind).toBe("graphics");
+    expect(desk.last("fillStyle")).toEqual([PARCHMENT.desk, 1]);
+    const sideH = 900 - PAGE_SHEET_MARGIN_PX * 2;
+    expect(desk.callsTo("fillRect")).toEqual([
+      [0, 0, 540, PAGE_SHEET_MARGIN_PX],
+      [0, 900 - PAGE_SHEET_MARGIN_PX, 540, PAGE_SHEET_MARGIN_PX],
+      [0, PAGE_SHEET_MARGIN_PX, PAGE_SHEET_MARGIN_PX, sideH],
+      [
+        540 - PAGE_SHEET_MARGIN_PX,
+        PAGE_SHEET_MARGIN_PX,
+        PAGE_SHEET_MARGIN_PX,
+        sideH,
+      ],
+    ]);
 
     const sheetW = 540 - PAGE_SHEET_MARGIN_PX * 2;
     const sheetH = 900 - PAGE_SHEET_MARGIN_PX * 2;
@@ -300,23 +318,32 @@ describe("addParchmentDeskSheet", () => {
     expect(String(images[0]!.args[2])).toContain("ui_parch_grain_paper_");
   });
 
-  it("washes a rim inside the torn edge, under the page", () => {
+  it("washes a rim of four strips inside the torn edge, under the page", () => {
     const { scene } = paperScene();
     const parts = fakes(addParchmentDeskSheet(scene, 540, 900));
     const rim = parts.find(
-      (part) => part.kind === "rectangle" && part.args[4] === PARCHMENT.paper2,
+      (part) =>
+        part.kind === "graphics" &&
+        part.last("fillStyle")?.[0] === PARCHMENT.paper2,
     )!;
     const page = parts.find(
       (part) => part.kind === "rectangle" && part.args[4] === PARCHMENT.paper,
     )!;
-    // The rim starts inside the sheet's torn edge and runs under the page, so
-    // only a band of it shows on each side.
-    expect(rim.args[0]).toBeGreaterThan(PAGE_SHEET_MARGIN_PX);
-    expect((page.args[0] as number) - (rim.args[0] as number)).toBeLessThan(
-      PAPER_SHEET_EDGE_PX,
-    );
-    expect(rim.args[2]).toBeGreaterThanOrEqual(page.args[2] as number);
-    expect(rim.args[3]).toBeGreaterThanOrEqual(page.args[3] as number);
+    const strips = rim.callsTo("fillRect") as number[][];
+    expect(strips).toHaveLength(4);
+    // The band starts inside the sheet's torn edge and stops where the page
+    // begins, so only the four sides show and no corner is washed twice.
+    const rimStart = PAGE_SHEET_MARGIN_PX + PAPER_SHEET_EDGE_PX - 5;
+    const pageRight = (page.args[0] as number) + (page.args[2] as number);
+    const pageBottom = (page.args[1] as number) + (page.args[3] as number);
+    expect(strips[0]![0]).toBe(rimStart);
+    expect(strips[0]![1]).toBe(rimStart);
+    expect(strips[0]![3]).toBe(5);
+    expect(strips[0]![2]).toBeGreaterThan(page.args[2] as number);
+    expect(strips[1]![1]).toBe(pageBottom);
+    expect(strips[2]![2]).toBe(5);
+    expect(strips[3]![0]).toBe(pageRight);
+    expect(strips[3]![2]).toBe(5);
   });
 
   it("falls back to the bare desk when the page is too small for a sheet", () => {

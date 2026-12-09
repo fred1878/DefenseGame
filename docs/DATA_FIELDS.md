@@ -1088,6 +1088,9 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `drainHealPct` | % | Share of the HP a channeled cone actually removes that heals the caster, so a cast that hits nothing heals nothing; 0 or omitted means no heal. |
 | `curseMs` | ms | Curse length an instant_targeted row applies on its hit; set it with `curseDamageTakenPct`. |
 | `curseDamageTakenPct` | % | Extra damage the cursed enemy takes from every hit while the curse holds, as a percent (25 = 25% more); needs `curseMs`. |
+| `frostArmorDurationMs` | Frost Armor (Flash Freeze Guard) shell duration in ms. |
+| `frostArmorCharges` | Melee hits absorbed before Shatter (frost_armor row). |
+| `frostArmorAbsorbMaxHpPct` | Per-charge absorb as percent of max HP at cast (frost_armor). |
 | `knockback` | Direct hit knockback impulse where required by mechanic. |
 | `blastKnockback` | Radial knockback on blast or AoE detonation. |
 | `chainKnockback` | First target knockback on chain_lightning. |
@@ -1120,7 +1123,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.jso
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
 | totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
-| buff | shadowformDurationMs; shadowform row also needs shadowform*Mult fields |
+| buff | shadowformDurationMs (generic buff duration); shadowform row also needs shadowform*Mult fields; frost_armor row needs frostArmor* fields plus baseDamage, blastRadiusWu, blastKnockbackWu for Shatter |
 | projectile | baseDamage, knockback |
 | projectile_aoe | baseDamage, knockback, blastKnockback |
 | tracking_projectile | baseDamage, knockback; chain_lightning row also needs chain* fields |

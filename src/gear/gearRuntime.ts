@@ -28,6 +28,7 @@ import {
 } from "../combat/rules/spellDamageMath";
 import { spellPoolSchool } from "../content/spellPoolSchools";
 import { spellById } from "../content/spells";
+import { frostArmorMitigateMelee } from "../combat/rules/frostArmorRuntime";
 import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
@@ -312,13 +313,15 @@ function installCombatHooks(): void {
     if (hit.blocked) return { damage: 0, blocked: true };
     // Melee swings carry an attacker id; shots and splash do not.
     const melee = Boolean(meleeAttackerId);
+    let mitigated = amount;
+    if (melee) mitigated = frostArmorMitigateMelee(mitigated);
     return {
       // Grave Pact halves what is left after armour and flat reduction, and
       // the Survivor talents add flat reduction on top of the gear total.
       damage:
         Math.max(
           0,
-          amount -
+          mitigated -
             defence.flatReduction * talentFlatReductionMult() -
             talentFlatReductionBonus(),
         ) *

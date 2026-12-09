@@ -406,6 +406,30 @@
       "shadowformAggroRadiusMult": 0.5
     },
     {
+      "id": "frost_armor",
+      "name": "Flash Freeze Guard",
+      "shortLabel": "Shell",
+      "mechanicType": "buff",
+      "castableInDefense": true,
+      "implementationPhase": 5,
+      "cooldownMs": 16000,
+      "channelMs": 0,
+      "castMs": 400,
+      "iconFile": "frost_armor.png",
+      "damageType": "frost",
+      "poolSchool": "frost",
+      "frostArmorDurationMs": 10000,
+      "frostArmorCharges": 3,
+      "frostArmorAbsorbMaxHpPct": 13.5,
+      "baseDamage": 16,
+      "blastRadiusWu": 62,
+      "blastKnockbackWu": 0,
+      "onHit": {
+        "slowPct": 45,
+        "slowMs": 2500
+      }
+    },
+    {
       "id": "deep_freeze",
       "name": "Deep Freeze",
       "shortLabel": "Freeze",

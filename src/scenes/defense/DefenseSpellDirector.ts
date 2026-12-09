@@ -30,6 +30,7 @@ import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChanne
 import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
+import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import type { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import type { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
 import type { EnemyIceStunFxController } from "../../combat/fx/EnemyIceStunFx";
@@ -136,6 +137,11 @@ export type DefenseSpellDirectorHost = {
   lightningShieldArmour: number;
   lightningShieldStunMs: number;
   lightningShieldShockDamage: number;
+  frostArmorEndsAt: number;
+  frostArmorStartedAt: number;
+  frostArmorChargesLeft: number;
+  frostArmorAbsorbPerCharge: number;
+  frostArmorShellFx: FrostArmorShellFx | null;
   iceWallExpires: Array<{
     sprite: Phaser.Physics.Arcade.Image;
     expiresAt: number;
