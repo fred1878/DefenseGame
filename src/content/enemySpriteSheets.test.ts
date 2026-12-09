@@ -58,6 +58,10 @@ describe("enemy sprite sheet catalog", () => {
     // Every tier has its own sheets, palette swaps of the base line.
     expect(keys).toContain("enemy_grunt_t2_idle");
     expect(keys).toContain("enemy_skirmisher_t3_attack");
+    // Every line packs the two extra tiers as well: t4/t5 are palette swaps too.
+    expect(keys).toContain("enemy_slow_siege_t5_attack");
+    expect(keys).toContain("enemy_ward_t5_idle");
+    expect(keys).toContain("enemy_reaver_t4_attack");
     // The skeleton pack has no attack art, so its tiers have none either.
     expect(keys).not.toContain("enemy_grunt_attack");
     expect(keys).not.toContain("enemy_grunt_t2_attack");
@@ -138,10 +142,13 @@ describe("playEnemyAnim", () => {
     const played: string[] = [];
     const anims = {
       isPlaying: false,
+      timeScale: 1,
       currentAnim: null as { key: string } | null,
     };
     const sprite = {
-      scene: { anims: { exists: () => true } },
+      scene: {
+        anims: { exists: () => true, get: () => ({ duration: 1000 }) },
+      },
       anims,
       play: (key: string) => {
         played.push(key);
@@ -177,6 +184,17 @@ describe("playEnemyAnim", () => {
     playEnemyAnim(sprite, enemySpriteSheetFor("enemy_grunt")!, "attack", "e");
 
     expect(played).toEqual(["enemy_grunt_walk_e"]);
+  });
+
+  it("stretches the attack clip over the swing when a length is given", () => {
+    const { sprite, anims } = spritePlaying();
+    const bruiser = enemySpriteSheetFor("enemy_bruiser")!;
+
+    playEnemyAnim(sprite, bruiser, "attack", "e", 1900);
+    expect(anims.timeScale).toBeCloseTo(1000 / 1900);
+
+    playEnemyAnim(sprite, bruiser, "walk", "e");
+    expect(anims.timeScale).toBe(1);
   });
 
   it("holds a finished attack on its last frame instead of restarting it", () => {
