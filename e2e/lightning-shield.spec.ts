@@ -41,35 +41,30 @@ test.describe("Lightning Shield", () => {
       window.__DEFENSEGAME_E2E__?.api?.setAutoAttackEnabled(false);
     });
 
-    await api.eval("api.castSpell(0)");
-    await expect
-      .poll(
-        () =>
-          api.eval<{ active: boolean; charges: number }>(
-            "api.getLightningShieldState()",
-          ),
-        { timeout: 10_000 },
-      )
-      .toMatchObject({ active: true, charges: 3 });
-
-    // The E2E night spawns no wave, so these grunts are the only attackers.
-    await page.evaluate(() => {
-      const api = window.__DEFENSEGAME_E2E__?.api;
-      for (const offX of [40, 56, 72])
-        api?.spawnTestEnemyByDef("grunt", offX, 0);
-    });
-
-    // Sample both probes at 50 ms, so a stun shorter than one poll interval
-    // cannot slip between two reads. The last charge must be spent while the
-    // buff still holds: an expired buff also reports 0 charges, and that would
-    // not prove a hit spent them.
+    // Cast, spawn the attackers and sample inside one page tick: a hit that
+    // landed between two separate calls would spend a charge before the first
+    // reading, and the run would look one short. The E2E night spawns no wave,
+    // so these grunts are the only attackers, and they walk in while the buff
+    // still holds.
     const evidence = await api.eval<{
+      castActive: boolean;
+      castCharges: number;
       chargeSteps: number[];
       peakStunMs: number;
       activeAtZero: boolean;
     }>(`(async () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
+      api.castSpell(0);
+      // Wait for the buff, but spawn nothing until it holds: the grunts must not
+      // be able to land a hit before the first charge reading.
+      const castBy = performance.now() + 3000;
+      let cast = api.getLightningShieldState();
+      while (!cast.active && performance.now() < castBy) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        cast = api.getLightningShieldState();
+      }
+      for (const offX of [40, 56, 72]) api.spawnTestEnemyByDef("grunt", offX, 0);
       const chargeSteps = [api.getLightningShieldState().charges];
       let peakStunMs = 0;
       let activeAtZero = false;
@@ -85,9 +80,17 @@ test.describe("Lightning Shield", () => {
         if (activeAtZero && peakStunMs > 0) break;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      return { chargeSteps, peakStunMs, activeAtZero };
+      return {
+        castActive: cast.active,
+        castCharges: cast.charges,
+        chargeSteps,
+        peakStunMs,
+        activeAtZero,
+      };
     })()`);
 
+    expect(evidence.castActive).toBe(true);
+    expect(evidence.castCharges).toBe(3);
     expect(evidence.chargeSteps[0]).toBe(3);
     // Charges only go down, and they reach 0: all three were spent.
     expect(evidence.chargeSteps).toEqual(
