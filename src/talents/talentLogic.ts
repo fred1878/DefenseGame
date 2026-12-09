@@ -871,6 +871,18 @@ export function nodeEffectAt(node: TalentNodeDef, rank: number): TalentEffect {
   };
 }
 
+/** Adds this source to a low-HP reduction that may already have one. */
+function stackLowHpReduction(
+  cur: TalentAbilities["lowHpReduction"],
+  a: Extract<TalentAbility, { kind: "lowHpReduction" }>,
+) {
+  return {
+    maxBonus: (cur?.maxBonus ?? 0) + a.maxBonus,
+    // The wider window starts the falloff higher, so it covers both.
+    fromHpPct: Math.max(cur?.fromHpPct ?? 0, a.fromHpPct),
+  };
+}
+
 /** Tree behaviours with combat state; true when `a` was one of them. */
 function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
   switch (a.kind) {
@@ -1107,16 +1119,10 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         maxSteps: a.maxSteps,
       };
       return true;
-    case "lowHpReduction": {
+    case "lowHpReduction":
       // Every source adds. A node and a pact that both grant this sum.
-      const cur = out.lowHpReduction;
-      out.lowHpReduction = {
-        maxBonus: (cur?.maxBonus ?? 0) + a.maxBonus,
-        // The wider window starts the falloff higher, so it covers both.
-        fromHpPct: Math.max(cur?.fromHpPct ?? 0, a.fromHpPct),
-      };
+      out.lowHpReduction = stackLowHpReduction(out.lowHpReduction, a);
       return true;
-    }
     case "gritStacks":
       out.gritStacks = {
         perStack: a.perStack,
