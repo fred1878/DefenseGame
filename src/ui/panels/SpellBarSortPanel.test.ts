@@ -339,9 +339,27 @@ describe("SpellBarSortPanel school filter", () => {
       filter,
     );
 
+  /**
+   * Pin the pool to one spell per school so it fits a single page: the shipped
+   * catalog is longer than one, and these tests are about the filter, not size.
+   */
+  function withSmallPool(run: () => void) {
+    const previous = getSpellCatalog();
+    const first = (type: string) =>
+      previous.find((d) => d.damageType === type && isSpellPoolSelectable(d))!;
+    setSpellCatalog([first("fire"), first("frost"), first("lightning")]);
+    try {
+      run();
+    } finally {
+      setSpellCatalog(previous);
+    }
+  }
+
   it("starts on the whole pool", () => {
-    const { views } = open();
-    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+    withSmallPool(() => {
+      const { views } = open();
+      expect(views.poolChips).toHaveLength(3);
+    });
   });
 
   it("keeps only that school's spells, and only their pool tap targets", () => {
@@ -360,11 +378,13 @@ describe("SpellBarSortPanel school filter", () => {
   });
 
   it("returns to the full pool when All is applied again", () => {
-    const { panel, views } = open();
-    applyFilter(panel, "frost");
-    expect(views.poolChips.length).toBeLessThan(getSpellCatalog().length);
-    applyFilter(panel, "all");
-    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+    withSmallPool(() => {
+      const { panel, views } = open();
+      applyFilter(panel, "frost");
+      expect(views.poolChips).toHaveLength(1);
+      applyFilter(panel, "all");
+      expect(views.poolChips).toHaveLength(3);
+    });
   });
 
   it("re-applies the on-bar dimming to the rebuilt pool", () => {

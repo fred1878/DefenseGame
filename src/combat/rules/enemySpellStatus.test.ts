@@ -14,6 +14,26 @@ import { useTuning } from "../../test/tuningFixture";
 useTuning("gameplay", { combat: { dotTickMs: 250 } });
 
 describe("EnemySpellStatusMap", () => {
+  it("raises damage taken while a curse holds and drops it after", () => {
+    const m = new EnemySpellStatusMap();
+    expect(m.curseDamageTakenMult("e1")).toBe(1);
+    m.applyCurse("e1", 25, 1000);
+    expect(m.curseDamageTakenMult("e1")).toBeCloseTo(1.25);
+    m.tick(1000);
+    expect(m.curseDamageTakenMult("e1")).toBe(1);
+  });
+
+  it("keeps the strongest curse and the longest timer", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyCurse("e1", 25, 1000);
+    m.applyCurse("e1", 10, 5000);
+    expect(m.curseDamageTakenMult("e1")).toBeCloseTo(1.25);
+    m.tick(2000);
+    expect(m.curseDamageTakenMult("e1")).toBeCloseTo(1.25);
+    m.tick(3000);
+    expect(m.curseDamageTakenMult("e1")).toBe(1);
+  });
+
   it("tracks stun duration independently from root", () => {
     const m = new EnemySpellStatusMap();
     m.applyStun("e1", 800);

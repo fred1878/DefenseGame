@@ -13,6 +13,7 @@ import {
   gearSetWallProximity,
   gearTick,
   gearWallbondRangeWu,
+  setGearSpellArmourBonus,
 } from "../../gear/gearRuntime";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
@@ -27,8 +28,17 @@ import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
 import type { AllyInstance } from "../../entities/Ally";
-import type { Damageable } from "../../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  playerSpellHit,
+  type Damageable,
+} from "../../combat/rules/DamageSystem";
 import { tickDefenseSpellWorld } from "./DefenseSpellWorldTick";
+import {
+  lightningShieldAnswers,
+  lightningShieldArmourBonus,
+} from "../../combat/rules/lightningShield";
+import { playLightningBoltImpactFx } from "../../combat/fx/SpellLightningBoltImpactFx";
 import { tickCrushingBlows } from "./talentWeaponHits";
 import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
@@ -105,6 +115,15 @@ export function tickDefensePlayer(
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
   run.spellCaster.tickCooldowns(delta);
   syncShadowformRuntime(run.player, run.shadowformEndsAt, h.scene.time.now);
+  // Lightning Shield adds flat armour while it holds; its charges answer
+  // melee hits in the enemy tick below.
+  setGearSpellArmourBonus(
+    lightningShieldArmourBonus(
+      run.lightningShieldEndsAt,
+      run.lightningShieldArmour,
+      h.scene.time.now,
+    ),
+  );
   noteTalentShadowform(
     shadowformActive(run.shadowformEndsAt, h.scene.time.now),
   );
@@ -314,6 +333,41 @@ export function tickDefenseWorld(
       enemies: run.enemies,
       enemyProjectiles: run.enemyProjectiles,
       enemySpellStatus: run.enemySpellStatus,
+      onPlayerMeleeHit: (enemyId) => {
+        if (
+          !lightningShieldAnswers(
+            run.lightningShieldEndsAt,
+            run.lightningShieldCharges,
+            h.scene.time.now,
+          )
+        ) {
+          return;
+        }
+        run.lightningShieldCharges -= 1;
+        const struck = run.targeting.getEnemyById(enemyId);
+        if (!struck) return;
+        if (run.lightningShieldStunMs > 0) {
+          run.enemySpellStatus.applyStun(enemyId, run.lightningShieldStunMs);
+        }
+        if (run.lightningShieldShockDamage > 0) {
+          applyDamage(
+            struck.damageable,
+            playerSpellHit(
+              run.lightningShieldShockDamage,
+              "lightning",
+              "instant",
+              { sourceId: "lightning_shield" },
+            ),
+          );
+        }
+        playLightningBoltImpactFx(
+          h.scene,
+          struck.sprite.x,
+          struck.sprite.y,
+          0,
+          (go) => h.registerWorldDraw(go),
+        );
+      },
       enemyPathGoals: run.enemyPathGoals,
       wallHp: run.wallHp,
       playerInvulnMs: run.playerInvulnMs,

@@ -166,6 +166,12 @@ export class DefenseRunState
   channelAreaStarted = false;
   shadowformEndsAt = 0;
   shadowformStartedAt = 0;
+  /** Lightning Shield window, melee hits left, and the cast's own payload. */
+  lightningShieldEndsAt = 0;
+  lightningShieldCharges = 0;
+  lightningShieldArmour = 0;
+  lightningShieldStunMs = 0;
+  lightningShieldShockDamage = 0;
   iceWallExpires: IceWallExpiry[] = [];
   totems: DefenseTotem[] = [];
   private pendingGroundCastId: string | null = null;

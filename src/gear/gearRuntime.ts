@@ -669,11 +669,22 @@ function notePlayerHitTaken(): void {
   runtime.lastPlayerHitAt = runtime.now;
 }
 
+/**
+ * Armour a spell buff grants (Lightning Shield). The scene sets it every frame
+ * from the buff row, so an expired shield never lingers in the hit path.
+ */
+let spellArmourBonus = 0;
+
+/** Set the armour the active spell buff adds; 0 when no buff holds. */
+export function setGearSpellArmourBonus(armour: number): void {
+  spellArmourBonus = Math.max(0, armour);
+}
+
 export function gearDefenceStats(
   ctx: CombatContext = livePlayerContext(),
 ): GearDefence {
   const f = runtime.stats.flat;
-  let armour = f.armour + talentArmourBonus;
+  let armour = f.armour + talentArmourBonus + spellArmourBonus;
   let armourPct = 0;
   let flatReduction = f.flatDamageReduction;
   let maxHp = 0;

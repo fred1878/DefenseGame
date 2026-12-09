@@ -31,7 +31,8 @@ export type SpellMechanicType =
   | "buff"
   | "blink"
   | "instant_targeted"
-  | "heal";
+  | "heal"
+  | "shield";
 
 export type SpellDefinition = {
   id: SpellId;
@@ -88,6 +89,22 @@ export type SpellDefinition = {
   shadowformMoveSpeedMult?: number;
   shadowformDamageTakenMult?: number;
   shadowformAggroRadiusMult?: number;
+  /** Channeled cone: share of its per-tick damage healed to the caster. */
+  drainHealPct?: number;
+  /** Target debuff duration; every hit on the cursed enemy hits harder. */
+  curseMs?: number;
+  /** Extra damage the cursed enemy takes, in percent. */
+  curseDamageTakenPct?: number;
+  /** Shield buff lifetime in ms. */
+  shieldDurationMs?: number;
+  /** Flat armour the shield buff adds while it holds. */
+  shieldArmour?: number;
+  /** Melee hits the shield answers before it stops retaliating. */
+  shieldCharges?: number;
+  /** Stun on the attacker, in ms, spent with each shield charge. */
+  shieldStunMs?: number;
+  /** Lightning damage dealt back to the attacker with each spent charge. */
+  shieldShockDamage?: number;
   onHit?: SpellOnHitEffects;
   baseDamage?: number;
   projectileSpeedWu?: number;

@@ -131,6 +131,11 @@ export type DefenseSpellDirectorHost = {
   channelAreaStarted: boolean;
   shadowformEndsAt: number;
   shadowformStartedAt: number;
+  lightningShieldEndsAt: number;
+  lightningShieldCharges: number;
+  lightningShieldArmour: number;
+  lightningShieldStunMs: number;
+  lightningShieldShockDamage: number;
   iceWallExpires: Array<{
     sprite: Phaser.Physics.Arcade.Image;
     expiresAt: number;

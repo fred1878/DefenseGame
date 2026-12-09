@@ -49,6 +49,14 @@
     "embers": { "label": "Emberwake", "bonuses": [
       { "pieces": 2, "label": "+8% fire damage", "modifiers": [{ "stat": "elementDamagePct", "element": "fire", "value": 8 }] },
       { "pieces": 3, "label": "attackers take 5 damage", "mechanics": [{ "kind": "thorns", "flat": 5 }] }
+    ] },
+    "lightning": { "label": "Stormbound", "bonuses": [
+      { "pieces": 2, "label": "+8% lightning damage", "modifiers": [{ "stat": "elementDamagePct", "element": "lightning", "value": 8 }] },
+      { "pieces": 3, "label": "every 4 hits, lightning arcs to 2 enemies within 150wu", "mechanics": [{ "kind": "stormchain", "everyHits": 4, "damage": 8, "jumps": 2, "rangeWu": 150, "damageType": "lightning" }] }
+    ] },
+    "shadow": { "label": "Nightshroud", "bonuses": [
+      { "pieces": 2, "label": "+8% shadow damage", "modifiers": [{ "stat": "elementDamagePct", "element": "shadow", "value": 8 }] },
+      { "pieces": 3, "label": "a kill bursts in shadow for 20% of its max HP", "mechanics": [{ "kind": "soulflare", "damagePctMaxHp": 20, "radiusWu": 100, "damageType": "shadow", "cooldownMs": 5000 }] }
     ] }
   },
   "sets": {
@@ -322,13 +330,13 @@
     "icy_gen3": { "label": "Frozen", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "frost", "maxItemLevel": 26, "tierBands": [{ "from": 1, "name": "Frozen" }, { "from": 2, "name": "Absolute" }, { "from": 3, "name": "Eternal" }],
       "effect": { "split": "convert", "from": "physical", "to": "frost" },
       "tiers": [{ "minItemLevel": 17, "min": 20, "max": 28 }, { "minItemLevel": 20, "min": 24, "max": 32 }, { "minItemLevel": 23, "min": 28, "max": 36 }] },
-    "shocking": { "label": "Shocking", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "maxItemLevel": 9, "tierBands": [{ "from": 1, "name": "Shocking" }, { "from": 2, "name": "Sparking" }, { "from": 3, "name": "Charged" }],
+    "shocking": { "label": "Shocking", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "lightning", "maxItemLevel": 9, "tierBands": [{ "from": 1, "name": "Shocking" }, { "from": 2, "name": "Sparking" }, { "from": 3, "name": "Charged" }],
       "effect": { "stat": "elementDamagePct", "element": "lightning" },
       "tiers": [{ "minItemLevel": 0, "min": 5, "max": 10 }, { "minItemLevel": 3, "min": 10, "max": 16 }, { "minItemLevel": 6, "min": 16, "max": 24 }] },
-    "shocking_gen2": { "label": "Thunderous", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "maxItemLevel": 18, "tierBands": [{ "from": 1, "name": "Thunderous" }, { "from": 2, "name": "Stormforged" }, { "from": 3, "name": "Tempestuous" }],
+    "shocking_gen2": { "label": "Thunderous", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "lightning", "maxItemLevel": 18, "tierBands": [{ "from": 1, "name": "Thunderous" }, { "from": 2, "name": "Stormforged" }, { "from": 3, "name": "Tempestuous" }],
       "effect": { "split": "convert", "from": "physical", "to": "lightning" },
       "tiers": [{ "minItemLevel": 9, "min": 8, "max": 11 }, { "minItemLevel": 12, "min": 11, "max": 14 }, { "minItemLevel": 15, "min": 14, "max": 17 }] },
-    "shocking_gen3": { "label": "Voltaic", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "maxItemLevel": 27, "tierBands": [{ "from": 1, "name": "Voltaic" }, { "from": 2, "name": "Thunderstruck" }, { "from": 3, "name": "Cataclysmic" }],
+    "shocking_gen3": { "label": "Voltaic", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "lightning", "maxItemLevel": 27, "tierBands": [{ "from": 1, "name": "Voltaic" }, { "from": 2, "name": "Thunderstruck" }, { "from": 3, "name": "Cataclysmic" }],
       "effect": { "split": "convert", "from": "physical", "to": "lightning" },
       "tiers": [{ "minItemLevel": 18, "min": 16, "max": 22 }, { "minItemLevel": 21, "min": 20, "max": 26 }, { "minItemLevel": 24, "min": 24, "max": 30 }] },
     "tidal": { "label": "Tidal", "position": "prefix", "types": ["helm", "ring", "trinket"], "weight": 3, "maxItemLevel": 8, "tierBands": [{ "from": 1, "name": "Tidal" }, { "from": 2, "name": "Washing" }, { "from": 3, "name": "Flooding" }],
@@ -340,6 +348,15 @@
     "tidal_gen3": { "label": "Abyssal", "position": "prefix", "types": ["helm", "ring", "trinket"], "weight": 3, "maxItemLevel": 26, "tierBands": [{ "from": 1, "name": "Abyssal" }, { "from": 2, "name": "Maelstrom" }, { "from": 3, "name": "Drowning" }],
       "effect": { "split": "convert", "from": "physical", "to": "water" },
       "tiers": [{ "minItemLevel": 17, "min": 20, "max": 28 }, { "minItemLevel": 20, "min": 24, "max": 32 }, { "minItemLevel": 23, "min": 28, "max": 36 }] },
+    "umbral": { "label": "Umbral", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "shadow", "maxItemLevel": 9, "tierBands": [{ "from": 1, "name": "Umbral" }, { "from": 2, "name": "Gloaming" }, { "from": 3, "name": "Tenebrous" }],
+      "effect": { "stat": "elementDamagePct", "element": "shadow" },
+      "tiers": [{ "minItemLevel": 0, "min": 5, "max": 10 }, { "minItemLevel": 3, "min": 10, "max": 16 }, { "minItemLevel": 6, "min": 16, "max": 24 }] },
+    "umbral_gen2": { "label": "Wraithbound", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "shadow", "maxItemLevel": 18, "tierBands": [{ "from": 1, "name": "Wraithbound" }, { "from": 2, "name": "Spectral" }, { "from": 3, "name": "Phantasmal" }],
+      "effect": { "split": "convert", "from": "physical", "to": "shadow" },
+      "tiers": [{ "minItemLevel": 9, "min": 8, "max": 11 }, { "minItemLevel": 12, "min": 11, "max": 14 }, { "minItemLevel": 15, "min": 14, "max": 17 }] },
+    "umbral_gen3": { "label": "Nether", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "shadow", "maxItemLevel": 27, "tierBands": [{ "from": 1, "name": "Nether" }, { "from": 2, "name": "Voidbound" }, { "from": 3, "name": "Unlight" }],
+      "effect": { "split": "convert", "from": "physical", "to": "shadow" },
+      "tiers": [{ "minItemLevel": 18, "min": 16, "max": 22 }, { "minItemLevel": 21, "min": 20, "max": 26 }, { "minItemLevel": 24, "min": 24, "max": 30 }] },
     "of_haste": { "label": "of Haste", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands", "ring", "trinket"], "weight": 7, "maxItemLevel": 10, "tierBands": [{ "from": 1, "name": "of Haste" }, { "from": 2, "name": "of Quickness" }, { "from": 3, "name": "of Swiftness" }],
       "effect": { "stat": "attackSpeedPct" },
       "tiers": [{ "minItemLevel": 1, "min": 3, "max": 5 }, { "minItemLevel": 4, "min": 5, "max": 8 }, { "minItemLevel": 7, "min": 8, "max": 12 }] },
@@ -364,6 +381,9 @@
     "of_thunder": { "label": "of Thunder", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon"], "weight": 3,
       "effect": { "proc": "stun", "chancePct": 12 },
       "tiers": [{ "minItemLevel": 3, "min": 250, "max": 400 }, { "minItemLevel": 7, "min": 400, "max": 600 }, { "minItemLevel": 12, "min": 600, "max": 800 }] },
+    "of_wither": { "label": "of Wither", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands"], "weight": 5, "family": "shadow",
+      "effect": { "proc": "dot", "damageType": "shadow", "chancePct": 25, "ms": 2500 },
+      "tiers": [{ "minItemLevel": 2, "min": 3, "max": 5 }, { "minItemLevel": 5, "min": 5, "max": 8 }, { "minItemLevel": 8, "min": 8, "max": 12 }, { "minItemLevel": 12, "min": 12, "max": 17 }, { "minItemLevel": 16, "min": 17, "max": 23 }, { "minItemLevel": 19, "min": 23, "max": 30 }] },
     "of_mastery": { "label": "of Mastery", "position": "suffix", "types": ["helm", "chest", "ring", "trinket"], "weight": 4, "maxItemLevel": 11, "tierBands": [{ "from": 1, "name": "of Mastery" }, { "from": 2, "name": "of Expertise" }, { "from": 3, "name": "of Aptitude" }],
       "effect": { "stat": "spellDamagePct", "spells": ["fire_bolt", "ice_bolt", "lightning_bolt", "fire_nova", "arc_bomb", "cone_of_fire", "blizzard", "meteor", "flamestrike", "chain_lightning", "combustion"] },
       "tiers": [{ "minItemLevel": 2, "min": 10, "max": 18 }, { "minItemLevel": 5, "min": 18, "max": 28 }, { "minItemLevel": 8, "min": 28, "max": 40 }] },

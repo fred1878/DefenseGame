@@ -43,7 +43,11 @@ import {
 } from "../../combat/fx/SpellBlinkFx";
 import { playShadowformCastFx } from "../../combat/fx/ShadowformCastFx";
 import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
-import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
+import { playLightningBoltImpactFx } from "../../combat/fx/SpellLightningBoltImpactFx";
+import {
+  playShadowBoltImpactFx,
+  SHADOW_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellShadowBoltImpactFx";
 import {
   DEFENSE_RENDER_DEPTH,
   defenseHalfHeight,
@@ -251,23 +255,23 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
     mult,
     host.enemySpellStatus,
   );
-  if (def.id === "combustion" && hitId) {
-    const t = host.targeting.getEnemyById(hitId);
-    if (t) {
-      playCombustionIncinerateFx(
-        host.scene,
-        t.sprite.x,
-        t.sprite.y,
-        host.wu(spellBlastRadiusWu(def)),
-        host.maskWorldObject,
-      );
-    }
+  const hitEnemy = hitId ? host.targeting.getEnemyById(hitId) : null;
+  if (def.id === "combustion" && hitEnemy) {
+    playCombustionIncinerateFx(
+      host.scene,
+      hitEnemy.sprite.x,
+      hitEnemy.sprite.y,
+      host.wu(spellBlastRadiusWu(def)),
+      host.maskWorldObject,
+    );
+  }
+  if (def.id === "curse" && hitEnemy) {
+    playShadowBoltImpactFx(host.scene, hitEnemy.sprite.x, hitEnemy.sprite.y);
   }
   if (!def.projectileTextureKey) return;
-  const t = hitId ? host.targeting.getEnemyById(hitId) : null;
   const fallback = tuning("spellInput").instantTargetFallbackPx;
-  const tx = t?.sprite.x ?? px + Math.cos(angle) * fallback;
-  const ty = t?.sprite.y ?? py + Math.sin(angle) * fallback;
+  const tx = hitEnemy?.sprite.x ?? px + Math.cos(angle) * fallback;
+  const ty = hitEnemy?.sprite.y ?? py + Math.sin(angle) * fallback;
   const aim = Math.atan2(ty - py, tx - px);
   const id = `spell_proj_${host.nextProjectileId()}`;
   const aimedProj = spawnSpellProjectile(
@@ -309,6 +313,16 @@ function resolveBuff({ host, def, px, py }: SpellResolveFrame) {
   }
 }
 
+function resolveShield({ host, def, px, py }: SpellResolveFrame) {
+  host.lightningShieldEndsAt =
+    host.timeNow() + requireSpellNumber(def, "shieldDurationMs");
+  host.lightningShieldCharges = requireSpellNumber(def, "shieldCharges");
+  host.lightningShieldArmour = def.shieldArmour ?? 0;
+  host.lightningShieldStunMs = def.shieldStunMs ?? 0;
+  host.lightningShieldShockDamage = def.shieldShockDamage ?? 0;
+  playLightningBoltImpactFx(host.scene, px, py, 0, host.maskWorldObject);
+}
+
 /** Channeled mechanics resolve per tick in `DefenseSpellChannel`, not here. */
 const resolveNothing: SpellMechanicHandler = () => {};
 
@@ -332,6 +346,7 @@ const SPELL_MECHANIC_HANDLERS: Record<SpellMechanicType, SpellMechanicHandler> =
     heal: resolveHeal,
     blink: (f) => castDefenseBlink(f.host, f.angle, f.def),
     buff: resolveBuff,
+    shield: resolveShield,
     ice_wall: (f) => spawnDefenseIceWall(f.host, f.angle, f.def),
     totem: (f) => spawnDefenseTotem(f.host, f.def, f.mult, f.angle),
   };

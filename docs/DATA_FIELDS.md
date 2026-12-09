@@ -1080,6 +1080,14 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `shadowformMoveSpeedMult` | Player speed multiplier while shadowform buff is active. |
 | `shadowformDamageTakenMult` | Incoming damage multiplier in [0,1] while buffed. |
 | `shadowformAggroRadiusMult` | Enemy aggro radius multiplier in [0,1] while buffed. |
+| `shieldDurationMs` | ms | Buff duration for the shield mechanic type (Lightning Shield); after it ends the armour and the retaliation are gone. |
+| `shieldArmour` | armour | Flat armour the shield buff adds while it holds, on the same curve as gear armour. |
+| `shieldCharges` | count | Melee hits the shield answers; each spent charge shocks and stuns the attacker. |
+| `shieldStunMs` | ms | Stun applied to the melee attacker per spent shield charge. |
+| `shieldShockDamage` | damage | Optional lightning damage the shield deals back to the attacker when a charge is spent; 0 or omitted means the charge only stuns. |
+| `drainHealPct` | % | Share of the HP a channeled cone actually removes that heals the caster, so a cast that hits nothing heals nothing; 0 or omitted means no heal. |
+| `curseMs` | ms | Curse length an instant_targeted row applies on its hit; set it with `curseDamageTakenPct`. |
+| `curseDamageTakenPct` | % | Extra damage the cursed enemy takes from every hit while the curse holds, as a percent (25 = 25% more); needs `curseMs`. |
 | `knockback` | Direct hit knockback impulse where required by mechanic. |
 | `blastKnockback` | Radial knockback on blast or AoE detonation. |
 | `chainKnockback` | First target knockback on chain_lightning. |
