@@ -175,4 +175,34 @@ describe("blinkStalkerBehavior", () => {
     expect(enemy.sprite.setPosition).toHaveBeenCalledWith(260, 0);
     expect(enemy.combat.facing).toBeCloseTo(0);
   });
+
+  it("does not teleport when the player stands on the stalker", () => {
+    const enemy = stalker();
+    enemy.sprite = {
+      x: 0,
+      y: 0,
+      setPosition: vi.fn(),
+      setVelocity: vi.fn(),
+      body: { reset: vi.fn() },
+      scene: {
+        registry: { get: () => undefined },
+        textures: { exists: () => false },
+        anims: { exists: () => false },
+      },
+    } as unknown as EnemyInstance["sprite"];
+    enemy.behaviorExtra.blinkWindupMs = 50;
+    const ctx = {
+      enemy,
+      nav: enemy.nav,
+      grid: {} as NavGrid,
+      playerX: 0,
+      playerY: 0,
+      deltaMs: 100,
+    } as unknown as EnemyBehaviorContext;
+
+    blinkStalkerBehavior(ctx);
+
+    expect(enemy.behaviorExtra.blinkWindupMs).toBe(0);
+    expect(enemy.sprite.setPosition).not.toHaveBeenCalled();
+  });
 });

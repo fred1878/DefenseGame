@@ -165,6 +165,45 @@ describe("updateEnemySpriteFacing", () => {
     expect(played.last("play")[0]).toBe("enemy_bruiser_walk_w");
   });
 
+  it("swaps the classic single texture when the body has no clip sheet", () => {
+    const scene = enemySceneWithBody();
+    const enemy = spawnEnemy(
+      asScene(scene),
+      "c",
+      0,
+      0,
+      enemyDefFor("meleeChaser", "grunt"),
+      "grunt",
+      vi.fn(),
+    );
+    // No clip sheet for this key: facing falls back to the single texture.
+    enemy.textureKey = "enemy_legacy";
+    enemy.cardinalFacing = "n";
+    const sprite = enemy.sprite as unknown as {
+      texture: { key: string };
+      body: { velocity: { x: number; y: number } };
+      getData: () => undefined;
+      last: (method: string) => unknown[] | undefined;
+    };
+    // No hit flash running: the swap must not tint the sprite.
+    sprite.getData = () => undefined;
+    sprite.texture.key = "enemy_legacy_n";
+    sprite.body.velocity = { x: 60, y: 0 };
+
+    updateEnemySpriteFacing(enemy);
+
+    expect(enemy.cardinalFacing).toBe("e");
+    expect(sprite.last("setTexture")).toEqual(["enemy_legacy_e"]);
+    expect(sprite.last("setDisplaySize")).toBeDefined();
+
+    // The next call sees the same texture and leaves it alone.
+    const recorder = sprite as unknown as {
+      callsTo: (method: string) => unknown[];
+    };
+    updateEnemySpriteFacing(enemy);
+    expect(recorder.callsTo("setTexture")).toHaveLength(1);
+  });
+
   it("keeps the current card when the body is missing or already facing that way", () => {
     const scene = enemySceneWithBody();
     const enemy = spawnEnemy(
