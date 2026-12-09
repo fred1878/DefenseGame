@@ -41,6 +41,11 @@ export function tickDefenseSpellWorld(
     host.enemySpellStatus,
     host.maskWorldObject,
   );
+  host.enemyCurseFx.tick(
+    host.enemies,
+    host.enemySpellStatus,
+    host.maskWorldObject,
+  );
   host.enemyIceStunFx.tick(
     host.enemies,
     host.enemySpellStatus,
