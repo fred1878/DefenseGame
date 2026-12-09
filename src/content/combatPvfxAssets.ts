@@ -8,6 +8,9 @@ export const PVFX_FX_ROOT = "assets/combat/fx/pvfx";
 /** Right-facing flight sprites use travel angle only (IMPORTING.md). */
 export const PVFX_RIGHT_FACING_ROT_OFFSET = 0;
 
+/** Ice shatter sheet is 100×64 source px. */
+export const PVFX_ICE_SHATTER_ASPECT = 64 / 100;
+
 export const PVFX_FX_ASSETS = [
   {
     key: "fx_pvfx_meteor_strike",
