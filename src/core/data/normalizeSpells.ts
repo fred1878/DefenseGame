@@ -58,6 +58,13 @@ export const SPELL_MECHANIC_TYPE_BOOT_FIELDS: Record<
   buff: ["shadowformDurationMs"],
 };
 
+/** Extra boot fields when `id` is `frost_armor`. */
+export const SPELL_FROST_ARMOR_BOOT_FIELDS = [
+  "frostArmorDurationMs",
+  "frostArmorCharges",
+  "frostArmorAbsorbMaxHpPct",
+] as const;
+
 /** Extra boot field for `instant_targeted` rows with a `blastRadiusWu` splash. */
 export const SPELL_SPLASH_BOOT_FIELDS = ["burstBlastDamageScale"] as const;
 
@@ -174,6 +181,40 @@ function validateSpellAmounts(def: SpellDefinition, path: string): void {
   }
 }
 
+function validateFrostArmorBuffFields(
+  def: SpellDefinition,
+  path: string,
+): void {
+  const durationMs = requireFiniteNumber(
+    def.frostArmorDurationMs,
+    `${path}.frostArmorDurationMs`,
+  );
+  const charges = requireFiniteNumber(
+    def.frostArmorCharges,
+    `${path}.frostArmorCharges`,
+  );
+  const absorbPct = requireFiniteNumber(
+    def.frostArmorAbsorbMaxHpPct,
+    `${path}.frostArmorAbsorbMaxHpPct`,
+  );
+  requireFiniteNumber(def.baseDamage, `${path}.baseDamage`);
+  requireBlastRadiusWu(def, path);
+  requireBlastKnockback(def, path);
+  if (durationMs <= 0) {
+    throw new ConfigLoadError(`${path}.frostArmorDurationMs must be > 0`);
+  }
+  if (charges <= 0 || !Number.isInteger(charges)) {
+    throw new ConfigLoadError(
+      `${path}.frostArmorCharges must be a positive integer`,
+    );
+  }
+  if (absorbPct <= 0 || absorbPct > 100) {
+    throw new ConfigLoadError(
+      `${path}.frostArmorAbsorbMaxHpPct must be in (0, 100]`,
+    );
+  }
+}
+
 function validateSpellMechanicFields(def: SpellDefinition, path: string): void {
   validateSpellAmounts(def, path);
   if (def.targetMode === "ground" || def.mechanicType === "instant_targeted") {
@@ -235,6 +276,10 @@ function validateSpellMechanicFields(def: SpellDefinition, path: string): void {
       requireFiniteNumber(def.totemRangeWu, `${path}.totemRangeWu`);
       return;
     case "buff":
+      if (def.id === "frost_armor") {
+        validateFrostArmorBuffFields(def, path);
+        return;
+      }
       requireFiniteNumber(
         def.shadowformDurationMs,
         `${path}.shadowformDurationMs`,

@@ -1080,6 +1080,9 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `shadowformMoveSpeedMult` | Player speed multiplier while shadowform buff is active. |
 | `shadowformDamageTakenMult` | Incoming damage multiplier in [0,1] while buffed. |
 | `shadowformAggroRadiusMult` | Enemy aggro radius multiplier in [0,1] while buffed. |
+| `frostArmorDurationMs` | Frost Armor (Flash Freeze Guard) shell duration in ms. |
+| `frostArmorCharges` | Melee hits absorbed before Shatter (frost_armor row). |
+| `frostArmorAbsorbMaxHpPct` | Per-charge absorb as percent of max HP at cast (frost_armor). |
 | `knockback` | Direct hit knockback impulse where required by mechanic. |
 | `blastKnockback` | Radial knockback on blast or AoE detonation. |
 | `chainKnockback` | First target knockback on chain_lightning. |
@@ -1112,7 +1115,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.jso
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
 | totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
-| buff | shadowformDurationMs; shadowform row also needs shadowform*Mult fields |
+| buff | shadowformDurationMs (generic buff duration); shadowform row also needs shadowform*Mult fields; frost_armor row needs frostArmor* fields plus baseDamage, blastRadiusWu, blastKnockbackWu for Shatter |
 | projectile | baseDamage, knockback |
 | projectile_aoe | baseDamage, knockback, blastKnockback |
 | tracking_projectile | baseDamage, knockback; chain_lightning row also needs chain* fields |
