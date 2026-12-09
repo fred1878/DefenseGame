@@ -233,8 +233,7 @@ describe("fights", () => {
     // A frost bar has real control uptime, so the crowd-control term moves
     // the prediction (the starting bar has none).
     // Control reaches the win chance only through the defence ratio, so the
-    // sweep needs a model that weights it: the shipped default fits
-    // `defenceWeight` at 0 (unidentified, not measured), where the whole
+    // sweep needs a model that weights it: at `defenceWeight` 0 the whole
     // defence side is multiplied away and every value would read the same.
     const model = { ...DEFAULT_POWER_MODEL, defenceWeight: 0.5 };
     const power = playerPower(
@@ -268,12 +267,20 @@ describe("fights", () => {
       expect(rows[i]!.predicted).toBeGreaterThan(rows[i - 1]!.predicted);
       expect(rows[i]!.fights).toBe(rows[0]!.fights);
     }
-    // On the shipped default the same sweep cannot move a prediction at all:
-    // `defenceWeight: 0` lifts the defence ratio out of the power ratio, which
-    // is what made the rangedThreat sweep read 0.573 at every value.
-    const inert = sweepKnob(
+    // The shipped default prices defence, so the same sweep moves it too.
+    const shipped = sweepKnob(
       samples,
       DEFAULT_POWER_MODEL,
+      "crowdControl",
+      [0, 0.3, 1],
+    );
+    expect(sweepPredictionSpread(shipped)).toBeGreaterThan(0.001);
+    // At `defenceWeight: 0` it cannot move a prediction at all: that lifts the
+    // defence ratio out of the power ratio, which is what made the
+    // rangedThreat sweep read 0.573 at every value.
+    const inert = sweepKnob(
+      samples,
+      { ...DEFAULT_POWER_MODEL, defenceWeight: 0 },
       "crowdControl",
       [0, 0.3, 1],
     );

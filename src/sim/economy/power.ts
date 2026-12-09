@@ -152,39 +152,42 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 30 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
-  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md.
-  // This constant is the shipped model; there is no file mirror. `defenceWeight`
-  // landed on the bottom of its grid, so read its 0 as unidentified, not as a
-  // measurement. A later 4 Dec fit (offence 0 / defence 0.3 / wall 0.8) was
-  // rejected — offence at 0 prices no damage — and is kept as history in
-  // docs/sim-baselines/power-model-refit-2026-12-04-rejected.json. `fit` fails
-  // on that fit now, so apply a refit here before treating it as the model.
+  // Refit 9 Dec 2026 on 1260 fixed-step fights replayed as three arms (both,
+  // gear only, talents only): 10 builds, nights 7–20, p10/p50/p90; train
+  // nights 13–20, held out 7–12. Earlier refits put `defenceWeight` on the
+  // bottom of its grid, because on a save played as it is gear, EHP and wall
+  // HP all move together; the arms move them apart and it fits to 1. That
+  // fit puts `wallWeight` on the bottom of its grid instead, so read its 0 as
+  // unidentified too, and `meleeUptime` / `weaponCrowd` on the top of theirs.
+  // This constant is the shipped model; there is no file mirror. Fit and its
+  // report: docs/sim-baselines/power-model-refit.json / .md. The 4 Dec fit
+  // (offence 0 / defence 0.3 / wall 0.8) stays as history in
+  // docs/sim-baselines/power-model-refit-2026-12-04-rejected.json.
   castStillShare: 0.1,
   castMovingShare: 0.25,
-  meleeUptime: 0.5,
+  meleeUptime: 1,
   rangedUptime: 0.15,
-  weaponCrowd: 0,
+  weaponCrowd: 1,
   graceSec: 45,
   threatScale: 1,
   steepness: 1,
-  offenceWeight: 1.3,
-  defenceWeight: 0,
-  wallWeight: 0.4,
+  offenceWeight: 0.7,
+  defenceWeight: 1,
+  wallWeight: 0,
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0,
-  lifestealUptime: 1,
+  lifestealUptime: 0.25,
   crowdControl: 0,
   knockbackSpeedWu: 75,
   moveSpeedAvoidance: 0.5,
   nearWallShare: 0.5,
   // Composition is visible to `nightPressure` (the night carries its ranged /
-  // siege shares) but the 30 Nov 2026 refit never scored a fight with this
-  // knob off zero, so 0 is unidentified, not a measurement. `fit` searches
-  // 0 from the interior of its grid now that the sign matters.
-  rangedThreat: 0,
-  // Survivor pricing. None of these were scored by the 30 Nov 2026 refit:
+  // siege shares). The 9 Dec 2026 refit is the first sample to score it off
+  // zero; −0.25 says the ranged line it answers is cheaper than the melee it
+  // replaces, and the value is inside the grid, not on an edge of it.
+  rangedThreat: -0.25,
+  // Survivor pricing. None of these were scored by the 9 Dec 2026 refit:
   // they are read-model assumptions, not measurements, and should be fitted
   // once a tank profile is in the sim's strategies.
   talentStackShare: 0.5,

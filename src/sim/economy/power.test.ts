@@ -465,8 +465,14 @@ describe("power", () => {
       ...night,
       composition: { rangedDamageShare: 0.6 },
     };
-    // The night carries its mix even when the model does not price it.
-    expect(nightPressure(p, rangedNight, 100).threatDamage).toBe(
+    // The night carries its mix either way; the model decides whether to read
+    // it. At `rangedThreat` 0 the two nights take the same damage.
+    const unpriced = { ...DEFAULT_POWER_MODEL, rangedThreat: 0 };
+    expect(nightPressure(p, rangedNight, 100, unpriced).threatDamage).toBe(
+      nightPressure(p, meleeNight, 100, unpriced).threatDamage,
+    );
+    // The shipped model prices range at −0.25: the same mix costs less.
+    expect(nightPressure(p, rangedNight, 100).threatDamage).toBeLessThan(
       nightPressure(p, meleeNight, 100).threatDamage,
     );
     const reach = { ...DEFAULT_POWER_MODEL, rangedThreat: 1 };

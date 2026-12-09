@@ -500,25 +500,26 @@ them.
 
 | Strategy / night | Talent ranks | Gear only | Talents only | Both | Lose gear | Lose talents |
 |---|---|---|---|---|---|---|
-| balanced / 5 | 10 | 55.92 | 44.18 | 60.36 | 7% | 27% |
-| balanced / 10 | 20 | 27.90 | 11.84 | 31.69 | 12% | 63% |
-| balanced / 15 | 30 | 27.77 | 5.51 | 38.94 | 29% | 86% |
-| balanced / 20 | 40 | 10.68 | 1.08 | 15.49 | 31% | 93% |
-| no-spend / 20 | 40 | 1.76 | 0.53 | 2.93 | 40% | 82% |
+| balanced / 5 | 10 | 8.16 | 3.92 | 10.09 | 19% | 61% |
+| balanced / 10 | 20 | 6.79 | 1.47 | 11.55 | 41% | 87% |
+| balanced / 15 | 30 | 26.02 | 1.10 | 50.24 | 48% | 98% |
+| balanced / 20 | 40 | 16.79 | 0.73 | 290.65 | 94% | 100% |
+| no-spend / 20 | 40 | 2.70 | 0.73 | 9.64 | 72% | 92% |
 
-Taken apart the same way, the night-20 balanced save has 1,177 offence DPS with
-gear alone and 480 with talents alone, but 1,491 with both. The two sum to
-1,657, so the whole is 10% under its parts: both sides cast from the same bar,
+Taken apart the same way, the night-20 balanced save has 766 offence DPS with
+gear alone and 466 with talents alone, but 1,026 with both. The two sum to
+1,232, so the whole is 17% under its parts: both sides cast from the same bar,
 and the bar's casting time does not grow when the gear adds spells. Effective
-HP is close to additive (1,086 + 178 against 1,252), so gear carries it: 87% of
-the EHP, against 14% from the talents. Read the split as **gear sets the weapon
-and the base stats, talents raise spell power and cast speed on the same bar**,
-not as two independent halves.
+HP is close to additive (1,638 + 213 against 1,722), so gear carries 95% of the
+EHP and the talents 12%. Read the split as **gear sets the weapon and the base
+stats, talents raise spell power and cast speed on the same bar**, not as two
+independent halves.
 
-Two caveats. `defenceWeight` is 0 in the shipped model, so EHP does not move
-the win chance and the EHP columns show raw power only. "Talents only" has no
-weapon, so its base damage is the unarmed base and its numbers are small by
-construction. The script reads the model; it does not play real fights.
+Two caveats. The 9 December 2026 refit prices defence (`defenceWeight` 1), so
+the win-chance columns now read EHP; the same fit puts `wallWeight` at 0, which
+drops the wall out of the power ratio. "Talents only" has no weapon, so its
+base damage is the unarmed base and its numbers are small by construction. The
+script reads the model; it does not play real fights.
 
 #### The real-fight check
 
@@ -555,10 +556,9 @@ pricing rule.
 
 The sample is 19 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
-the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84. The
-split table above is from the same model: rerun `npm run sim:gear-vs-talents`
-and it gives the night-20 balanced save 91% with gear alone, 52% with talents
-alone and 94% with both.
+the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84. The split table above is from the same model. Rerun `npm run sim:gear-vs-talents`
+after the 9 December 2026 refit and the night-20 balanced save prices at 94%
+with gear alone, 42% with talents alone and 100% with both.
 
 The report also prints real damage per second next to the model's offence DPS,
 which is how the bar gap was found:
