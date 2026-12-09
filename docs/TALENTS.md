@@ -353,8 +353,8 @@ columns.
 | **Roll the Bones** | Bone Choir + Wager | +1% crit chance, +1% crit damage, +5% shadow damage | +4% spell vamp while the coin is heads | Allies gain +20% crit chance and +30% crit damage |
 | **Undying** | Bone Choir + Survivor | +10 max HP | Up to +4% spell vamp as health falls from 50% to 0 | +5% max HP for each ally currently summoned |
 | **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
-| **Fate's Clock** | Kairos + Wager | +4% crit chance | −4% spell cooldowns, +8% crit damage | +6% crit chance, +5% attack speed |
-| **Borrowed Time** | Kairos + Survivor | +10 max HP | +1 damage reduction | +12 max HP, +6% move speed |
+| **Fate's Clock** | Kairos + Wager | A melee crit grants 10% move speed for 4 s, and a direct hit spell crit grants 10% move speed for 4 s on its own window; the two stack | Crit damage equal to half your frost damage bonus | Every control effect rolls your spell crit chance on its own, talent crit bonuses included; a crit control lasts longer by your crit damage |
+| **Borrowed Time** | Kairos + Survivor | +10 max HP | Once a night when health reaches 40%: Frost Nova at double radius, for free and without its cooldown | +5 damage reduction |
 | **Still Wall** | Kairos + Defender | +4 armour | 20% chance to slow 30% for 1.5 s | +6 armour, +1 damage reduction |
 | **All In** | Wager + Survivor | +4% crit chance | +10% crit damage, +8 max HP | +5% crit chance, +1 damage reduction |
 | **House Edge** | Wager + Defender | +3% crit chance | +8% crit damage | +5% crit chance, +5 armour |

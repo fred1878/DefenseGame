@@ -158,6 +158,8 @@ describe("NightTelemetry", () => {
     t.recordWall(70, 100, 34000);
     t.recordAllyRaised();
     t.recordAllyLost();
+    t.recordBodyRescue();
+    t.recordWraithRetarget();
     t.end(61000);
 
     const s = t.snapshot();
@@ -186,7 +188,12 @@ describe("NightTelemetry", () => {
     expect(s.spellsCast).toBe(1);
     expect(s.manualCasts).toBe(1);
     expect(s.spellsInterrupted).toBe(1);
-    expect(s.allies).toMatchObject({ raised: 1, lost: 1 });
+    expect(s.allies).toMatchObject({
+      raised: 1,
+      lost: 1,
+      rescues: 1,
+      retargets: 1,
+    });
     expect(s.biggestHit).toEqual({ amount: 100, label: "Fire Bolt · Grunt" });
     expect(s.elapsedMs).toBe(60000);
   });

@@ -22,6 +22,7 @@ import {
   type EnemyInstance,
 } from "../../entities/Enemy";
 import {
+  defensePlayBoundsInset,
   enemyCollisionBodyRadius,
   enemyPathClearancePx,
   enforceEnemyDefenseBounds,
@@ -43,6 +44,11 @@ import {
 } from "./DefenseEnemyBreach";
 import type { ImpactMaterial } from "../../combat/fx/ImpactDebrisFx";
 import { syncEliteAura } from "./EliteEnemyFx";
+import {
+  settleSolidBody,
+  type CircleBody,
+  type SolidRect,
+} from "../../entities/allyBodySeparation";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -76,12 +82,16 @@ export type DefenseEnemyTickHost = {
   onWallDamaged?: (amount: number) => void;
   /** Living zombies: an enemy takes the closer of these and the player. */
   allies?: readonly EnemyAggroAlly[] | undefined;
+  /** Rocks and live structure footprints: a body is never left inside one. */
+  obstacleBlockers?: readonly SolidRect[] | undefined;
   /** Every living body: a swing that lands also catches these in its arc. */
   swingAllies?: readonly EnemyAggroAlly[] | undefined;
   /** Land a swing on an ally (the scene applies the ally's own mitigation). */
   damageAlly?:
     | ((allyId: string, amount: number, damageType: DamageType) => void)
     | undefined;
+  /** The field edge would not hold an enemy: it took the nearest free spot. */
+  onBodyRescue?: (() => void) | undefined;
 };
 
 /** A risen body an enemy can reach. */
@@ -131,15 +141,63 @@ export type DefenseEnemyTickResult = {
   enemyProjectiles: EnemyProjectile[];
 };
 
-/** One enemy's peer rows: every other live enemy, positions refreshed. */
+/**
+ * The last place each enemy stood clear: the settle's rescue fallback when a
+ * field edge and a body pin it with no free spot in reach. Keyed by the enemy
+ * instance, so a retired enemy's entry is collected with it.
+ */
+const safeSpots = new WeakMap<EnemyInstance, { x: number; y: number }>();
+
+/**
+ * A standing risen zombie is a wall. An enemy that walks into one is pushed
+ * back out of it and the zombie never moves, so a line of bodies holds against
+ * the crowd. Wraiths fly and are not in `host.allies`, so only zombies block.
+ * The same pass keeps the enemy out of rocks and structures and finds it the
+ * nearest free spot when the field edge would clamp it back into a body.
+ */
+function settleEnemyBody(
+  host: DefenseEnemyTickHost,
+  enemy: EnemyInstance,
+  bodyRadiusPx: number,
+  blockers: readonly CircleBody[],
+): void {
+  const body = { x: enemy.sprite.x, y: enemy.sprite.y, radius: bodyRadiusPx };
+  let safe = safeSpots.get(enemy);
+  if (!safe) {
+    safe = { x: enemy.sprite.x, y: enemy.sprite.y };
+    safeSpots.set(enemy, safe);
+  }
+  const rescued = settleSolidBody(
+    body,
+    {
+      bounds: defensePlayBoundsInset(bodyRadiusPx, host.registry),
+      obstacles: host.obstacleBlockers,
+      blockers,
+    },
+    safe,
+  );
+  if (rescued) host.onBodyRescue?.();
+  if (body.x === enemy.sprite.x && body.y === enemy.sprite.y) return;
+  enemy.sprite.setPosition(body.x, body.y);
+}
+
+/** A zombie body used as a moving path obstacle, with the id that owns it. */
+type ZombiePathPeer = { id: string } & NavPeerAgent;
+
+/**
+ * One enemy's peer rows: every other live enemy, positions refreshed. The two
+ * output arrays are refilled in place, so a crowd allocates no pair per enemy.
+ */
 function fillPeerRows(
   liveEnemies: readonly EnemyInstance[],
   selfId: string,
   agentRows: NavPeerAgent[],
   allyRows: EnemyPeerAlly[],
-): { peerAgents: NavPeerAgent[]; peerAllies: EnemyPeerAlly[] } {
-  const peerAgents: NavPeerAgent[] = [];
-  const peerAllies: EnemyPeerAlly[] = [];
+  peerAgents: NavPeerAgent[],
+  peerAllies: EnemyPeerAlly[],
+): void {
+  peerAgents.length = 0;
+  peerAllies.length = 0;
   for (let i = 0; i < liveEnemies.length; i++) {
     const o = liveEnemies[i]!;
     if (o.id === selfId) continue;
@@ -150,7 +208,6 @@ function fillPeerRows(
     peerAgents.push(agent);
     peerAllies.push(ally);
   }
-  return { peerAgents, peerAllies };
 }
 
 /** The body or structure one enemy swings at this frame. */
@@ -355,6 +412,30 @@ export function tickDefenseEnemies(
     x: 0,
     y: 0,
   }));
+  // Zombie path obstacles: a body radius plus the usual path margin, refreshed
+  // once for the tick. Only bodies the enemy is not attacking go into a plan.
+  const zombieMarginPx = worldUnit(
+    tuning("entityPhysics").enemyPathClearanceMarginWu,
+    host.registry,
+  );
+  const zombiePathPeers: ZombiePathPeer[] = [];
+  for (const ally of host.allies ?? []) {
+    if (!ally.damageable.alive) continue;
+    zombiePathPeers.push({
+      id: ally.id,
+      x: ally.x,
+      y: ally.y,
+      clearancePx: ally.radius + zombieMarginPx,
+    });
+  }
+  // Bodies no enemy may overlap: every standing zombie and the hero.
+  const settleBlockers: CircleBody[] = [
+    ...(host.allies ?? []),
+    host.playerHurtbox,
+  ];
+  // One peer-array pair for the whole loop: refilled before each brain update.
+  const peerAgents: NavPeerAgent[] = [];
+  const peerAllies: EnemyPeerAlly[] = [];
   for (const e of liveEnemies) {
     const bodyRadiusPx = worldUnit(
       enemyCollisionBodyRadius(e.defId),
@@ -372,13 +453,16 @@ export function tickDefenseEnemies(
       setEnemyChaseVelocity(e, 0, 0);
       decayEnemyKnockback(e, delta);
       enforceEnemyDefenseBounds(e, bodyRadiusPx);
+      settleEnemyBody(host, e, bodyRadiusPx, settleBlockers);
       continue;
     }
-    const { peerAgents, peerAllies } = fillPeerRows(
+    fillPeerRows(
       liveEnemies,
       e.id,
       peerAgentRows,
       peerAllyRows,
+      peerAgents,
+      peerAllies,
     );
     const aggro = pickAggroTarget(
       e,
@@ -388,6 +472,11 @@ export function tickDefenseEnemies(
       playerDamageable,
       host.allies,
     );
+    // Plan around a zombie wall too, except for the body this enemy attacks:
+    // that one has to stay reachable or the enemy can never close to swing.
+    for (const zombie of zombiePathPeers) {
+      if (zombie.id !== aggro.id) peerAgents.push(zombie);
+    }
     const brain = updateEnemyBrain(
       e,
       e.nav,
@@ -469,6 +558,7 @@ export function tickDefenseEnemies(
 
     decayEnemyKnockback(e, delta);
     enforceEnemyDefenseBounds(e, bodyRadiusPx);
+    settleEnemyBody(host, e, bodyRadiusPx, settleBlockers);
   }
 
   host.structures?.endTick();

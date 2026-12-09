@@ -51,7 +51,10 @@ function sceneHooks(opts?: {
     applySpellBurn: (id, total, ms) => opts?.burns?.push({ id, total, ms }),
     detonateBurn: (id, damage, radiusWu) =>
       opts?.blasts?.push({ id, damage, radiusWu }),
-    castFreeSpell: (spellId) => opts?.freeCasts?.push(spellId),
+    castFreeSpell: (spellId) => {
+      opts?.freeCasts?.push(spellId);
+      return true;
+    },
     castFreeSpellBurst: (spellId, casts, intervalMs) =>
       opts?.bursts?.push({ spellId, casts, intervalMs }),
   };

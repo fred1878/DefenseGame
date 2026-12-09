@@ -890,10 +890,10 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `critMoveSpeed`, `frostCritDamage`, `controlCrit`, `lowHpNova`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`; `critDamageOnMeleeKill`: crit damage percent each melee kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: most stacks that can be held at once (integer ≥ 1); `gritStacks`: most stacks Grit banks. |
-| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches). |
+| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches); `critMoveSpeed`: how long the move-speed window stays up. |
 | `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: percent chance a weapon hit stuns in a line. Multiplied by the node's rank. |
 | `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled. |
 | `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken); `timeStop`: time between stop pulses; `cooldownReset`: time between full spell-cooldown resets. |
@@ -916,7 +916,11 @@ Each ability entry (`abilities[]`):
 | `burnPct` | `elementSpellBurn`: fire or shadow spell damage repeated as a fire DoT, as a share of the hit (20 = 20%). |
 | `burnMs` | `elementSpellBurn`: how long the burn takes to pay out, and the window a death detonates. |
 | `explodePct` | `elementSpellBurn`: share of the hit that lit the burn dealt as shadow damage when the target dies inside the window. |
-| `spellId` | `coinHeadsFreeSpell` / `lowHpFreeCasts`: the spell the talent casts for free. |
+| `spellId` | `coinHeadsFreeSpell` / `lowHpFreeCasts` / `lowHpNova`: the spell the talent casts for free. |
+| `meleePct` | `critMoveSpeed`: move speed a melee crit grants for the ability's `ms`. |
+| `spellPct` | `critMoveSpeed`: move speed a direct hit spell crit grants on its own window; a burn or ground-zone tick never refreshes it. The melee and spell windows are tracked apart and stack. |
+| `pctOfFrost` | `frostCritDamage`: share of the build's frost damage bonus added as crit damage (50 = half). |
+| `radiusMult` | `lowHpNova`: multiplier on the cast spell's blast radius (2 = double). |
 | `casts` | `lowHpFreeCasts`: how many times the free spell casts in one burst. |
 | `intervalMs` | `lowHpFreeCasts`: the gap between the free casts. |
 | `pct` | `coinHeadsSpellVamp`: spell vamp while the coin is heads; `armourFromMaxHp`: armour as a share of max HP; `controlDuration`: extra duration on every control the player applies; `spellCritChance`: extra crit chance on spell hits; `spellCritDamage`: flat spell crit damage; `lifestealFromMaxHp`: lifesteal as a share of max HP; `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies; `meleeCritChance`: crit chance on melee weapon hits; `meleeDamageVsControl`: extra melee damage against controlled enemies; `meleeDamageVsBurning`: extra melee damage against enemies burning with a fire DoT; `spellDamageInMeleeRange`: extra spell damage against enemies in melee reach; `meleeCritBleed`: share of a melee crit the bleed pays. Multiplied by the node's rank. |
@@ -963,7 +967,7 @@ Each ability entry (`abilities[]`):
 | `fromHpPct` | `lowHpReduction`: health percentage where the scaling starts (50 = nothing above half health); `lowHpSpellVamp`: health percentage where spell vamp starts rising. |
 | `perStack` | `gritStacks`: flat reduction each banked hit taken adds; multiplied by the node's rank. |
 | `holdMs` | `gritStacks`: how long a stack survives after the last hit taken. |
-| `hpPct` | `cornered`: health percentage below which the bonuses apply (35 = below 35% HP). |
+| `hpPct` | `cornered`: health percentage below which the bonuses apply (35 = below 35% HP); `lowHpNova`: the health percentage the free cast waits for (40 = at 40% HP). |
 | `damagePct` | `cornered`: extra damage while cornered; `allyCrit`: crit damage added to each ally. |
 | `flatReduction` | `cornered`: flat reduction while cornered. |
 | `armour` | `slashingArmour`: armour the node adds while the melee weapon deals slashing damage. |
@@ -1053,9 +1057,9 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `swingRangeWu` | WU melee swing reach for swing and tracking_swing types. |
 | `swingArcDeg` | Swing arc width in degrees. |
 | `swingFxSizePx` | Display size in px (width and height) of the swing slash sprite for swing and tracking_swing types. |
-| `baseDamage` | Damage per hit (or total channel budget for channeled) before spell damage mult; required for every damaging mechanic (projectile, projectile_aoe, tracking_projectile, swing, tracking_swing, cone, channeled_cone, blast, channeled, instant_targeted). |
-| `projectileSpeedWu` | Projectile travel speed in px/s; required for projectile, projectile_aoe and tracking_projectile rows (no hidden speed default). |
-| `projectileMaxTravelWu` | Maximum projectile travel in WU; required for projectile mechanics. Authored per spell — no player-range fallback. |
+| `baseDamage` | Damage per hit (or total channel budget for channeled) before spell damage mult; required for every damaging mechanic (projectile, projectile_aoe, tracking_projectile, swing, tracking_swing, cone, channeled_cone, blast, channeled, instant_targeted, totem). |
+| `projectileSpeedWu` | Projectile travel speed in px/s; required for projectile, projectile_aoe, tracking_projectile and totem rows (no hidden speed default). |
+| `projectileMaxTravelWu` | Maximum projectile travel in WU; required for projectile mechanics and totem bolts. Authored per spell — no player-range fallback. |
 | `groundTargetMaxRangeWu` | Cast/aim range in WU; required on every ground-target and instant_targeted row. Authored per spell — no global fallback. |
 | `healAmount` | HP restored by heal mechanic rows (channeled heals spread it over the channel). |
 | `burstBlastDamageScale` | Splash damage multiplier on instant_targeted rows that have blastRadiusWu: splash = burstDamage (or baseDamage when no burst) × this. |
@@ -1069,6 +1073,9 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `iceWallDurationMs` | Duration in ms before ice wall despawns. |
 | `iceWallBlockGapWu` | WU spacing between the three ice wall blocks. |
 | `iceWallBlockSizeWu` | WU display and collider size of each ice wall block. |
+| `totemDurationMs` | Duration in ms a summoned totem keeps firing before it despawns. |
+| `totemFireIntervalMs` | Milliseconds between the summoned totem's bolts. |
+| `totemRangeWu` | WU radius a summoned totem looks for targets in. |
 | `shadowformDurationMs` | Buff duration in ms for shadowform mechanic type. |
 | `shadowformMoveSpeedMult` | Player speed multiplier while shadowform buff is active. |
 | `shadowformDamageTakenMult` | Incoming damage multiplier in [0,1] while buffed. |
@@ -1082,7 +1089,7 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 
 ### Runtime spell row fields (not in boot parity CI)
 
-Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`.
+Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves.
 
 For **channeled** and **channeled_area** ground zones, `baseDamage` is the **total damage budget over the channel** (before spell damage mult); tick damage splits that budget evenly across channel ticks (`channelMs` / `channelTickMs`, minimum one tick), with any remainder on the final tick. `burstDamage` remains a separate one-shot. Post-channel **linger** DoT uses `onHit.dotDps`, not `baseDamage`. **channeled_cone** strikes `channelMs / channelTickMs` times (minimum one).
 
@@ -1092,7 +1099,7 @@ Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: 
 
 `poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`.
 
-Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water bolt), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
+Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 
 Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
 
@@ -1104,6 +1111,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.jso
 | cone, channeled_cone | baseDamage, coneRangeWu, coneArcDeg, knockback |
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
+| totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
 | buff | shadowformDurationMs; shadowform row also needs shadowform*Mult fields |
 | projectile | baseDamage, knockback |
 | projectile_aoe | baseDamage, knockback, blastKnockback |
@@ -1270,7 +1278,7 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 
 | Field | Unit | Meaning |
 |-------|------|---------|
-| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). |
+| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, talent, or one item's roll of a proc affix) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. |
 | `minSlowSpeedMul` | dimensionless | Floor on an enemy's speed multiplier while slowed, however large `slowPct` is. |
 | `enemyKnockbackDecayMs` | ms | Exponential decay constant for an enemy's knockback slide. |
 | `knockbackWeightBaseline` | dimensionless | Enemy `weight` at which knockback is unscaled; impulse is `strength × baseline / weight`. |

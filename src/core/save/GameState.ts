@@ -60,6 +60,8 @@ export function createNewSave(): SaveGame {
 const LEGACY_SPELL_ID: Record<string, string> = {
   nova: "fire_nova",
   fireball: "fire_bolt",
+  // Water Bolt became Water Totem; an old bar slot keeps its place.
+  water_bolt: "water_totem",
 };
 
 /** One pass: legacy ids remapped, pages built, active page mirrored. */

@@ -12,6 +12,9 @@ import {
   setTalentAbilities,
 } from "../../talents/talentCombat";
 import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
+import type { SolidRect } from "../../entities/allyBodySeparation";
+import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 import { DefenseAllies, type DefenseAlliesHost } from "./DefenseAllies";
 
 const state = vi.hoisted(() => ({
@@ -92,7 +95,7 @@ function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
 }
 
-function setUp() {
+function setUp(obstacles: SolidRect[] = []) {
   const scene = fakeScene();
   // Arcade bodies in the fake are inert records: give them the circle setter
   // `createAlly` calls, and point each sprite back at its scene.
@@ -123,6 +126,8 @@ function setUp() {
     onAllyDeath: vi.fn(),
     onAlliesCleared: vi.fn(),
     onAllyHit: vi.fn(),
+    onBodyRescue: vi.fn(),
+    onWraithRetarget: vi.fn(),
   };
   const host: DefenseAlliesHost = {
     scene: asScene(scene),
@@ -131,12 +136,15 @@ function setUp() {
     player: () => player,
     enemies: () => enemies,
     navGrid: () => ({}) as NavGrid,
+    obstacles: () => obstacles,
     applySlow: spies.applySlow,
     healPlayer: spies.healPlayer,
     onSummon: spies.onSummon,
     onAllyDeath: spies.onAllyDeath,
     onAlliesCleared: spies.onAlliesCleared,
     onAllyHit: spies.onAllyHit,
+    onBodyRescue: spies.onBodyRescue,
+    onWraithRetarget: spies.onWraithRetarget,
     bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
   };
   const allies = new DefenseAllies(host);
@@ -146,6 +154,7 @@ function setUp() {
     enemies,
     spies,
     allies,
+    obstacles,
     setNow: (t: number) => {
       now = t;
     },
@@ -331,6 +340,109 @@ describe("zombie movement", () => {
   });
 });
 
+describe("solid bodies", () => {
+  it("pushes two zombies that share a spot apart", () => {
+    const { allies } = setUp();
+    const first = allies.summon("zombie", 200, 200);
+    const second = allies.summon("zombie", 200, 200);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(
+        first.sprite.x - second.sprite.x,
+        first.sprite.y - second.sprite.y,
+      ),
+    ).toBeGreaterThanOrEqual(ALLY_BODY_RADIUS_WU * 2 - 0.01);
+  });
+
+  it("keeps a zombie out of the hero's body", () => {
+    const { allies, player } = setUp();
+    const zombie = allies.summon("zombie", player.x, player.y);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(zombie.sprite.x - player.x, zombie.sprite.y - player.y),
+    ).toBeGreaterThanOrEqual(playerBodyRadiusPx() + ALLY_BODY_RADIUS_WU - 0.01);
+  });
+
+  it("stands its ground when an enemy walks into it", () => {
+    const { allies, enemies } = setUp();
+    enemies.push(makeEnemy("e1", 200, 200, 5000));
+    const zombie = allies.summon("zombie", 200, 200);
+
+    allies.tick(16);
+
+    // The walking enemy yields to the zombie, never the other way round.
+    expect(zombie.sprite.x).toBe(200);
+    expect(zombie.sprite.y).toBe(200);
+  });
+
+  it("spreads twin wraiths that settle on the same spot", () => {
+    const { allies, player } = setUp();
+    const first = allies.summon("wraith", player.x, player.y - 30);
+    const second = allies.summon("wraith", player.x, player.y - 30);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(
+        first.sprite.x - second.sprite.x,
+        first.sprite.y - second.sprite.y,
+      ),
+    ).toBeGreaterThanOrEqual(ALLY_BODY_RADIUS_WU * 2 - 0.01);
+  });
+
+  it("lets a wraith fly over a zombie body", () => {
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 300, 300);
+    const wraith = allies.summon("wraith", 300, 300);
+
+    allies.tick(16);
+
+    expect(
+      Math.hypot(
+        zombie.sprite.x - wraith.sprite.x,
+        zombie.sprite.y - wraith.sprite.y,
+      ),
+    ).toBeLessThan(ALLY_BODY_RADIUS_WU * 2);
+  });
+
+  it("lets a wraith fly over a rock", () => {
+    const { allies } = setUp([{ x: 500, y: 500, w: 80, h: 80 }]);
+    const wraith = allies.summon("wraith", 500, 500);
+
+    allies.tick(16);
+
+    expect(wraith.sprite.x).toBeCloseTo(500);
+    expect(wraith.sprite.y).toBeCloseTo(500);
+  });
+
+  it("keeps a risen zombie out of a rock", () => {
+    const { allies } = setUp([{ x: 200, y: 200, w: 40, h: 40 }]);
+    const zombie = allies.summon("zombie", 200, 200);
+
+    allies.tick(16);
+
+    expect(Math.abs(zombie.sprite.x - 200)).toBeGreaterThanOrEqual(35.99);
+  });
+
+  it("finds a free spot when the field edge would push it into the hero", () => {
+    const { allies, player } = setUp();
+    player.x = 5;
+    player.y = 500;
+    const zombie = allies.summon("zombie", 4, 500);
+
+    allies.tick(16);
+
+    expect(zombie.sprite.x).toBeGreaterThanOrEqual(0);
+    expect(
+      Math.hypot(zombie.sprite.x - player.x, zombie.sprite.y - player.y),
+    ).toBeGreaterThanOrEqual(playerBodyRadiusPx() + ALLY_BODY_RADIUS_WU - 0.01);
+  });
+});
+
 describe("wraith behaviour", () => {
   it("flies - it never fails a line-of-sight check", () => {
     state.los = false;
@@ -356,7 +468,19 @@ describe("wraith behaviour", () => {
     ).toBeLessThan(Math.hypot(0 - player.x, 0 - player.y));
   });
 
-  it("keeps the squad target when one wraith forgot the hold but another still has it", () => {
+  it("gives up a held enemy the player has walked away from", () => {
+    const { allies, player, enemies } = setUp();
+    const wraith = allies.summon("wraith", player.x, player.y - 40);
+    enemies.push(makeEnemy("e1", player.x, player.y + 600, 8000));
+    wraith.holdId = "e1";
+
+    for (let t = 0; t < 40; t++) allies.tick(50);
+
+    expect(wraith.holdId).toBeNull();
+    expect(wraith.holdAwayMs).toBe(0);
+  });
+
+  it("does not copy a sibling's hold onto a wraith that has none", () => {
     install({ wraiths: 2 });
     const { allies, player, enemies } = setUp();
     const near = allies.summon("wraith", player.x + 12, player.y - 40);
@@ -369,21 +493,50 @@ describe("wraith behaviour", () => {
       allies.tick(50);
     expect(enemy.damageable.hp).toBeLessThan(5000);
     expect(far.sprite.y).toBeLessThan(player.y);
+    expect(far.holdId).toBeNull();
   });
 
-  it("has both wraiths from the night start pressure the player’s target", () => {
+  it("sends one wraith per enemy the player damages, in turn", () => {
     install({ wraiths: 2 });
     const { allies, player, enemies } = setUp();
     allies.spawnNight();
-    const enemy = makeEnemy("e1", player.x, player.y - 100, 8000);
-    enemies.push(enemy);
+    const wraiths = allies.livingAllies().filter((a) => a.kind === "wraith");
+    const first = makeEnemy("e1", player.x, player.y - 100, 8000);
+    const second = makeEnemy("e2", player.x + 60, player.y - 100, 8000);
+    enemies.push(first, second);
+
     allies.notePlayerDamaged("e1");
-    const hp0 = enemy.damageable.hp;
-    for (let t = 0; t < 400 && enemy.damageable.hp === hp0; t++)
-      allies.tick(50);
-    expect(enemy.damageable.hp).toBeLessThan(hp0);
-    const moved = allies.livingAllies().filter((w) => w.sprite.y < player.y);
-    expect(moved.length).toBe(2);
+    allies.notePlayerDamaged("e2");
+
+    expect(wraiths.map((w) => w.holdId)).toEqual(["e1", "e2"]);
+  });
+
+  it("adds no second wraith when the player hits an enemy one already holds", () => {
+    install({ wraiths: 2 });
+    const { allies } = setUp();
+    allies.spawnNight();
+    const wraiths = allies.livingAllies().filter((a) => a.kind === "wraith");
+
+    allies.notePlayerDamaged("e1");
+    allies.notePlayerDamaged("e1");
+
+    expect(wraiths.filter((w) => w.holdId === "e1")).toHaveLength(1);
+  });
+
+  it("keeps both holds when every wraith is busy", () => {
+    install({ wraiths: 2 });
+    const { allies, enemies } = setUp();
+    allies.spawnNight();
+    enemies.push(makeEnemy("e1", 560, 400, 8000));
+    enemies.push(makeEnemy("e2", 560, 460, 8000));
+    enemies.push(makeEnemy("e3", 560, 520, 8000));
+    const wraiths = allies.livingAllies().filter((a) => a.kind === "wraith");
+
+    allies.notePlayerDamaged("e1");
+    allies.notePlayerDamaged("e2");
+    allies.notePlayerDamaged("e3");
+
+    expect(wraiths.map((w) => w.holdId)).toEqual(["e1", "e2"]);
   });
 
   it("drops a hold target that died and settles near the player", () => {
@@ -421,6 +574,30 @@ describe("a landed swing", () => {
     const { enemy } = swing(test);
     // 10 melee + 5 frost.
     expect(enemy.damageable.hp).toBe(985);
+  });
+
+  it("reports a crit so the damage number renders as one", () => {
+    state.source = {
+      ...state.source,
+      critChancePct: 200,
+      critDamagePct: 50,
+    };
+    const test = setUp();
+    const wraith = test.allies.summon("wraith", 500, 500);
+    const enemy = makeEnemy("e1", 520, 500, 1000);
+    const onDamaged = vi.fn();
+    enemy.damageable.onDamaged = onDamaged;
+    test.enemies.push(enemy);
+    wraith.holdId = "e1";
+    for (let t = 0; t < 60 && enemy.damageable.hp === 1000; t++) {
+      test.allies.tick(50);
+    }
+    expect(enemy.damageable.hp).toBe(985);
+    expect(onDamaged).toHaveBeenCalledWith(
+      15,
+      expect.objectContaining({ origin: "ally" }),
+      true,
+    );
   });
 
   it("slows the target with Cold Hands inside the frost window", () => {
@@ -513,6 +690,25 @@ describe("hooks", () => {
     expect(wraith.holdId).toBe("e9");
     expect(dead.holdId).toBeNull();
     expect(zombie.holdId).toBeNull();
+  });
+
+  it("draws one hold line per wraith with a living target", () => {
+    const { allies, player, enemies } = setUp();
+    const wraith = allies.summon("wraith", player.x, player.y - 40);
+    const enemy = makeEnemy("e1", player.x, player.y - 80);
+    enemies.push(enemy);
+    wraith.holdId = "e1";
+
+    expect(allies.holdLines()).toEqual([
+      {
+        x: player.x,
+        y: player.y - 40,
+        targetX: player.x,
+        targetY: player.y - 80,
+      },
+    ]);
+    enemy.damageable.alive = false;
+    expect(allies.holdLines()).toEqual([]);
   });
 
   it("ignores the player's damage when no wraith is learned", () => {

@@ -39,6 +39,7 @@ import { DefenseNightEndHold } from "./DefenseNightEndHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
 import type { DefenseGroundAimHost } from "./DefenseGroundAim";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import type { DefenseTotem } from "./DefenseSpellResolve";
 import type { SpellBlastFxDef } from "./DefensePlayerCombat";
 
 export type EnemyPathGoal = {
@@ -166,6 +167,7 @@ export class DefenseRunState
   shadowformEndsAt = 0;
   shadowformStartedAt = 0;
   iceWallExpires: IceWallExpiry[] = [];
+  totems: DefenseTotem[] = [];
   private pendingGroundCastId: string | null = null;
 
   // Services (see DefenseServices).

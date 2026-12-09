@@ -1,5 +1,6 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { OnHitProc, StatBonus, StatModifier } from "../gear/gearTypes";
+import { withDotSource } from "../gear/gearTypes";
 import type {
   SaveTalents,
   TalentAbility,
@@ -300,9 +301,12 @@ function scaleModifier(m: StatModifier, rank: number): StatModifier {
   return { ...m, value: m.value * rank };
 }
 
-/** Procs don't stack by rank; higher ranks raise their chance. */
-function scaleProc(p: OnHitProc, rank: number): OnHitProc {
-  return { ...p, chancePct: p.chancePct * rank };
+/**
+ * Procs don't stack by rank; higher ranks raise their chance. A DoT proc keeps
+ * its own channel per `source`, so two different talents' burns tick together.
+ */
+function scaleProc(p: OnHitProc, rank: number, source: string): OnHitProc {
+  return withDotSource({ ...p, chancePct: p.chancePct * rank }, source);
 }
 
 /** Effect of `rank` ranks of one node. */
@@ -310,8 +314,15 @@ export function talentEffectAt(node: TalentNodeDef, rank: number): StatBonus {
   if (rank <= 0) return { modifiers: [], procs: [] };
   return {
     modifiers: node.perRank.modifiers.map((m) => scaleModifier(m, rank)),
-    procs: node.perRank.procs.map((p) => scaleProc(p, rank)),
+    procs: node.perRank.procs.map((p, i) =>
+      scaleProc(p, rank, nodeSource(node, i)),
+    ),
   };
+}
+
+/** DoT channel id of one talent node's `index`-th proc, unique across trees. */
+function nodeSource(node: TalentNodeDef, index: number): string {
+  return `node:${node.id}:${index}`;
 }
 
 function addEffect(
@@ -336,7 +347,12 @@ export function attunementEffect(
 function attunementTotal(tree: TalentTreeDef, tier: number): TalentEffect {
   const out: TalentEffect = { modifiers: [], procs: [] };
   for (let t = 1; t <= tier; t++) {
-    addEffect(out.modifiers, out.procs, attunementEffect(tree, t));
+    const effect = attunementEffect(tree, t);
+    out.modifiers.push(...effect.modifiers);
+    // Each tier's proc owns its DoT, so tiers stack instead of refreshing one.
+    effect.procs.forEach((p, i) => {
+      out.procs.push(withDotSource(p, `attunement:${tree.id}:${t}:${i}`));
+    });
   }
   return out;
 }
@@ -383,9 +399,15 @@ function pactEffectWith(
   pact: TalentPactDef,
 ): TalentEffect {
   const rank = pactRankWith(catalog, spend, pact);
-  return rank > 0
-    ? (pact.ranks[rank - 1] ?? { modifiers: [], procs: [] })
-    : { modifiers: [], procs: [] };
+  const effect =
+    rank > 0
+      ? (pact.ranks[rank - 1] ?? { modifiers: [], procs: [] })
+      : { modifiers: [], procs: [] };
+  return {
+    ...effect,
+    // A pact rank's procs burn on the pact's own DoT channel.
+    procs: effect.procs.map((p, i) => withDotSource(p, `pact:${pact.id}:${i}`)),
+  };
 }
 
 /** Aggregated runtime behaviours of every learned talent, attunement and pact. */
@@ -458,6 +480,18 @@ export type TalentAbilities = {
   } | null;
   /** Extra duration on every control the player applies (percent). */
   controlDurationPct: number;
+  /** Move speed after a melee crit, and after a spell crit, tracked apart. */
+  critMoveSpeed: { meleePct: number; spellPct: number; ms: number } | null;
+  /** Crit damage worth this share of the frost damage bonus (percent). */
+  frostCritDamagePct: number;
+  /** Control effects roll crit on their own and last longer on a crit. */
+  controlCrit: boolean;
+  /** Once a night below this HP: a free cast at a multiple radius. */
+  lowHpNova: {
+    hpPct: number;
+    spellId: string;
+    radiusMult: number;
+  } | null;
   /** Extra crit chance on spell hits (percent). */
   spellCritChancePct: number;
   /** Extra crit damage on spell hits (percent). */
@@ -663,6 +697,10 @@ export function emptyAbilities(): TalentAbilities {
     meleeKillHealAlliesPct: 0,
     elementSpellBurn: null,
     controlDurationPct: 0,
+    critMoveSpeed: null,
+    frostCritDamagePct: 0,
+    controlCrit: false,
+    lowHpNova: null,
     spellCritChancePct: 0,
     spellCritDamagePct: 0,
     spellCritDamagePerKillPct: 0,
@@ -826,7 +864,9 @@ export function nodeEffectAt(node: TalentNodeDef, rank: number): TalentEffect {
   const r = Math.min(node.maxRank, Math.max(1, Math.floor(rank) || 1));
   return {
     modifiers: node.perRank.modifiers.map((m) => scaleModifier(m, r)),
-    procs: node.perRank.procs.map((p) => scaleProc(p, r)),
+    procs: node.perRank.procs.map((p, i) =>
+      scaleProc(p, r, nodeSource(node, i)),
+    ),
     abilities: (node.perRank.abilities ?? []).map((a) => abilityAtRank(a, r)),
   };
 }
@@ -1009,6 +1049,26 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "controlDuration":
       out.controlDurationPct += a.pct;
+      return true;
+    case "critMoveSpeed":
+      out.critMoveSpeed = {
+        meleePct: a.meleePct,
+        spellPct: a.spellPct,
+        ms: a.ms,
+      };
+      return true;
+    case "frostCritDamage":
+      out.frostCritDamagePct += a.pctOfFrost;
+      return true;
+    case "controlCrit":
+      out.controlCrit = true;
+      return true;
+    case "lowHpNova":
+      out.lowHpNova = {
+        hpPct: a.hpPct,
+        spellId: a.spellId,
+        radiusMult: a.radiusMult,
+      };
       return true;
     case "spellCritChance":
       out.spellCritChancePct += a.pct;
@@ -1385,7 +1445,9 @@ export function talentBonus(
       for (const m of node.perRank.modifiers) {
         modifiers.push(scaleModifier(m, rank));
       }
-      for (const p of node.perRank.procs) procs.push(scaleProc(p, rank));
+      node.perRank.procs.forEach((p, i) => {
+        procs.push(scaleProc(p, rank, nodeSource(node, i)));
+      });
     }
     addEffect(
       modifiers,

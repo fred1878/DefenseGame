@@ -613,7 +613,7 @@ describe("spawnSpellProjectile", () => {
       0,
       0,
       0,
-      bolt({ id: "water_bolt" as SpellDefinition["id"] }),
+      bolt({ id: "water_totem", mechanicType: "totem" }),
       1,
       "w",
     );

@@ -45,7 +45,8 @@ export function spellCastMs(def: SpellDefinition): number {
 
 /** Channeled or cast-windup spells (auto-cast skips these while moving). */
 export function spellRequiresStationary(def: SpellDefinition): boolean {
-  return spellCastMs(def) > 0 || def.channelMs > 0;
+  if (def.channelMs > 0) return true;
+  return spellCastMs(def) > 0 && def.castUninterruptible !== true;
 }
 
 /** Spells that auto-cast should resolve an enemy target for (manual rules unchanged). */
@@ -75,6 +76,8 @@ export function spellAutoCastRequiresCombatTarget(
   if (mode === "ground") return false;
   if (mode === "enemy") return true;
   if (spellAutoCastNeedsEnemyTarget(def)) return true;
+  // A summoned totem is only worth its cooldown with something to shoot at.
+  if (def.mechanicType === "totem") return true;
   return (
     def.mechanicType === "projectile" || def.mechanicType === "projectile_aoe"
   );

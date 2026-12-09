@@ -59,6 +59,8 @@ export type DamageHit = {
   attackerId?: string;
   /** The attacking kit's crit stats; player-dealt hits never crit here. */
   attackerCrit?: EnemyCritStats;
+  /** The hit already rolled its crit (allies roll their own swing crit). */
+  crit?: true;
   /**
    * This hit was spawned by a conversion / gain row. It is already scaled and
    * typed, so it skips the gear modifier, talents, the crit roll, the split
@@ -68,6 +70,7 @@ export type DamageHit = {
 };
 
 type HitOptions = { sourceId?: string | undefined };
+type AllyHitOptions = HitOptions & { crit?: boolean | undefined };
 type EnemyHitOptions = HitOptions & {
   attackerId?: string | undefined;
   attackerCrit?: EnemyCritStats | undefined;
@@ -144,9 +147,11 @@ export function allyWeaponHit(
   amount: number,
   type: DamageType,
   delivery: DamageDelivery,
-  opts: HitOptions = {},
+  opts: AllyHitOptions = {},
 ): DamageHit {
-  return makeHit(amount, type, "weapon", delivery, "ally", opts);
+  const hit = makeHit(amount, type, "weapon", delivery, "ally", opts);
+  if (opts.crit === true) hit.crit = true;
+  return hit;
 }
 
 export function enemyHit(
@@ -518,6 +523,16 @@ function applyTalentRiders(
   );
 }
 
+/** Ticks of a burn, a lingering zone or a channel: the same hit landing again. */
+function isPeriodicDelivery(delivery: DamageDelivery): boolean {
+  return (
+    delivery === "dot" ||
+    delivery === "lingerTick" ||
+    delivery === "channelTick" ||
+    delivery === "channelAoeTick"
+  );
+}
+
 /**
  * Post-hit bookkeeping for an enemy: the wraith's held target, sustain routed
  * by the hit's derived class, and Necrotic Bloom's shadow rider (which is
@@ -526,8 +541,9 @@ function applyTalentRiders(
 function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
   if (target.team !== "enemy") return;
   // The wraith holds what the player hit; structure, ally and enemy damage is
-  // not the player's, so it must not retarget the wraith.
-  if (hit.origin === "player") {
+  // not the player's, so it must not retarget the wraith. A periodic tick is
+  // the same hit landing again, not a new one: only a direct hit assigns.
+  if (hit.origin === "player" && !isPeriodicDelivery(hit.delivery)) {
     notePlayerDamagedEnemy(target.id);
   }
   // Weapon hits pay their lifesteal in `gearProcs`, alongside the on-hit proc
@@ -735,7 +751,9 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   const split = resolveSplitHits(target, hit, dealt, critMult);
   if (split) dealt = split.dealt;
   target.hp = Math.max(0, target.hp - dealt);
-  if (roll.crit) target.onDamaged?.(dealt, hit, true);
+  // An ally swing arrives with its crit already rolled; still report it so the
+  // damage number renders as a crit, without re-entering the player crit path.
+  if (roll.crit || hit.crit === true) target.onDamaged?.(dealt, hit, true);
   else target.onDamaged?.(dealt, hit);
   if (target.hp <= 0) {
     target.alive = false;

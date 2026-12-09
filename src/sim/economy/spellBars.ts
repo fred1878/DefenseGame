@@ -2,6 +2,7 @@ import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
 import {
   type SpellDefinition,
   type SpellId,
+  type SpellMechanicType,
   spellById,
 } from "../../content/spells";
 
@@ -40,20 +41,24 @@ export function fillerDps(def: SpellDefinition): number {
 
 const isHeal = (def: SpellDefinition) => def.mechanicType === "heal";
 
-/** Instant water bolt on sim bars drowns school kits under the moving fight bot. */
-const SIM_CAST_BAR_EXCLUDED = new Set<SpellId>(["water_bolt"]);
-
-function simBarSpellId(id: SpellId): boolean {
-  return id !== "" && !SIM_CAST_BAR_EXCLUDED.has(id);
-}
+/**
+ * Placed objects stay off sim bars: the fight model prices a cast's own
+ * damage, not a summon that keeps firing after it (ice wall, water totem).
+ */
+const SUMMONED_MECHANICS: ReadonlySet<SpellMechanicType> = new Set([
+  "ice_wall",
+  "totem",
+]);
 
 function defsOf(ids: readonly SpellId[]): SpellDefinition[] {
   const seen = new Set<SpellId>();
   const out: SpellDefinition[] = [];
   for (const id of ids) {
-    if (!simBarSpellId(id)) continue;
+    if (id === "") continue;
     const def = spellById(id);
-    if (!def || def.id === "ice_wall" || seen.has(def.id)) continue;
+    if (!def || SUMMONED_MECHANICS.has(def.mechanicType) || seen.has(def.id)) {
+      continue;
+    }
     seen.add(def.id);
     out.push(def);
   }

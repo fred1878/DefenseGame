@@ -13,6 +13,16 @@ const BREACH_TARGET = 0xef4444;
 const BLOCKED_CELL_FILL = 0x334155;
 const BLOCKED_CELL_LINE = 0x64748b;
 const OBSTACLE_RECT_LINE = PALETTE.sky400;
+/** A wraith's held enemy: the line it is fighting along. */
+const WRAITH_HOLD = 0xc084fc;
+
+/** One wraith body and the enemy it holds, in world px. */
+export type AllyHoldLine = {
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+};
 
 export class PathDebugDraw {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -54,6 +64,13 @@ export class PathDebugDraw {
       const top = obs.y - obs.h / 2;
       this.g.strokeRect(left, top, obs.w, obs.h);
     }
+  }
+
+  /** A wraith's held target: a line from the body plus a ring on the enemy. */
+  drawAllyHold(line: AllyHoldLine): void {
+    this.g.lineStyle(2, WRAITH_HOLD, 0.9);
+    this.g.lineBetween(line.x, line.y, line.targetX, line.targetY);
+    this.g.strokeCircle(line.targetX, line.targetY, 8);
   }
 
   drawEnemy(

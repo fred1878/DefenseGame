@@ -739,6 +739,18 @@ export function gearDamageTakenMult(ctx?: CombatContext): number {
 }
 
 /**
+ * The build's bonus for one damage element in percent: the static gear row
+ * plus the live ramps that add to it.
+ */
+export function gearElementDamagePct(type: DamageType): number {
+  let pct = runtime.stats.elementDamagePct[type] ?? 0;
+  for (const m of activeRampModifiers()) {
+    if (m.stat === "elementDamagePct" && m.element === type) pct += m.value;
+  }
+  return pct;
+}
+
+/**
  * Damage bonus for one hit: `elementDamagePct[type]` plus, for physical
  * damage, the general `damagePct`, plus, for a weapon-caused hit,
  * `classDamagePct`. The percents add before they apply, so a hit takes one
@@ -752,16 +764,11 @@ export function gearDamageTypeMult(
   const s = runtime.stats;
   const cls = damageClass(type);
   let pct =
-    (s.elementDamagePct[type] ?? 0) +
+    gearElementDamagePct(type) +
     (cls === "physical" ? s.flat.damagePct : 0) +
     (cause === "weapon" ? (s.classDamagePct[cls] ?? 0) : 0);
   for (const m of activeRampModifiers()) {
-    if (m.stat === "elementDamagePct" && m.element === type) pct += m.value;
-    else if (
-      m.stat === "classDamagePct" &&
-      cause === "weapon" &&
-      m.class === cls
-    ) {
+    if (m.stat === "classDamagePct" && cause === "weapon" && m.class === cls) {
       pct += m.value;
     } else if (m.stat === "damagePct" && cls === "physical") {
       pct += m.value;

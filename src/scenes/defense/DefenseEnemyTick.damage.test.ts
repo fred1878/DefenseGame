@@ -14,14 +14,19 @@ const testNavGrid = buildNavGrid(
 );
 
 function spriteStub(x: number, y: number) {
-  return {
+  const stub = {
     x,
     y,
+    setPosition(nx: number, ny: number) {
+      stub.x = nx;
+      stub.y = ny;
+    },
     setVelocity: vi.fn(),
     scene: {
       registry: { get: () => undefined },
     },
-  } as never;
+  };
+  return stub as never;
 }
 
 function minimalTickHost(

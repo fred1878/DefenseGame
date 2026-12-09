@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import {
+  pushBodyOutOfAnchors,
+  separateSolidBodies,
+  settleSolidBody,
+  type CircleBody,
+} from "./allyBodySeparation";
+
+const gap = (a: CircleBody, b: CircleBody): number =>
+  Math.hypot(a.x - b.x, a.y - b.y);
+
+describe("separateSolidBodies", () => {
+  it("splits two overlapping bodies until they just touch", () => {
+    const a = { x: 100, y: 100, radius: 16 };
+    const b = { x: 110, y: 100, radius: 16 };
+
+    separateSolidBodies([a, b]);
+
+    expect(gap(a, b)).toBeCloseTo(32);
+    // Each body gives half the 22 px overlap, so they move symmetrically.
+    expect(a.x).toBeCloseTo(89);
+    expect(b.x).toBeCloseTo(121);
+  });
+
+  it("splits bodies sharing a center along +x", () => {
+    const a = { x: 40, y: 40, radius: 10 };
+    const b = { x: 40, y: 40, radius: 10 };
+
+    separateSolidBodies([a, b]);
+
+    expect(gap(a, b)).toBeCloseTo(20);
+    expect(a.y).toBe(40);
+    expect(b.y).toBe(40);
+  });
+
+  it("leaves bodies that already stand clear alone", () => {
+    const a = { x: 0, y: 0, radius: 12 };
+    const b = { x: 40, y: 0, radius: 12 };
+    const c = { x: 20, y: 60, radius: 12 };
+
+    separateSolidBodies([a, b, c]);
+
+    expect(a).toEqual({ x: 0, y: 0, radius: 12 });
+    expect(b).toEqual({ x: 40, y: 0, radius: 12 });
+    expect(c).toEqual({ x: 20, y: 60, radius: 12 });
+  });
+
+  it("settles a chain of bodies piled on one spot", () => {
+    const bodies = [0, 1, 2].map(() => ({ x: 50, y: 50, radius: 10 }));
+
+    separateSolidBodies(bodies);
+
+    for (let i = 0; i < bodies.length; i++) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        expect(gap(bodies[i]!, bodies[j]!)).toBeGreaterThanOrEqual(19.5);
+      }
+    }
+  });
+
+  it("does nothing for a single body", () => {
+    const body = { x: 5, y: 6, radius: 7 };
+    separateSolidBodies([body]);
+    expect(body).toEqual({ x: 5, y: 6, radius: 7 });
+  });
+});
+
+describe("pushBodyOutOfAnchors", () => {
+  it("moves the body the whole gap and leaves the anchor where it stands", () => {
+    const body = { x: 100, y: 100, radius: 16 };
+    const hero = { x: 110, y: 100, radius: 21 };
+
+    pushBodyOutOfAnchors(body, [hero]);
+
+    expect(gap(body, hero)).toBeCloseTo(37);
+    expect(body.x).toBeCloseTo(73);
+    expect(hero.x).toBe(110);
+    expect(hero.y).toBe(100);
+  });
+
+  it("walks the body out of one anchor without leaving it inside another", () => {
+    const body = { x: 100, y: 100, radius: 10 };
+    const anchors = [
+      { x: 100, y: 100, radius: 20 },
+      { x: 120, y: 100, radius: 20 },
+    ];
+
+    pushBodyOutOfAnchors(body, anchors);
+
+    for (const anchor of anchors) {
+      expect(gap(body, anchor)).toBeGreaterThanOrEqual(29.99);
+    }
+  });
+});
+
+describe("settleSolidBody", () => {
+  it("pushes a body out of a rock instead of leaving it inside", () => {
+    const body = { x: 100, y: 100, radius: 10 };
+
+    settleSolidBody(body, {
+      obstacles: [{ x: 105, y: 100, w: 40, h: 40 }],
+    });
+
+    // Centre inside the footprint: the shortest exit is the left face (x=85).
+    expect(body.x).toBeCloseTo(75);
+    expect(body.y).toBeCloseTo(100);
+  });
+
+  it("pushes a body standing beside a rock out along the near face", () => {
+    const body = { x: 100, y: 100, radius: 10 };
+
+    settleSolidBody(body, {
+      obstacles: [{ x: 125, y: 100, w: 40, h: 40 }],
+    });
+
+    expect(body.x).toBeCloseTo(95);
+    expect(body.y).toBeCloseTo(100);
+  });
+
+  it("finds a free spot when the field edge would undo the push", () => {
+    const body = { x: 4, y: 500, radius: 16 };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      blockers: [{ x: 5, y: 500, radius: 21 }],
+    });
+
+    expect(body.x).toBeGreaterThanOrEqual(0);
+    expect(body.y).toBeGreaterThanOrEqual(0);
+    expect(gap(body, { x: 5, y: 500, radius: 21 })).toBeGreaterThanOrEqual(
+      36.99,
+    );
+  });
+
+  it("returns to the last clear spot when every probe is solid", () => {
+    const body = { x: 4, y: 500, radius: 16 };
+    const safe = { x: 300, y: 300 };
+
+    settleSolidBody(
+      body,
+      {
+        bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+        // A blocker big enough that the whole ring search stays inside it.
+        blockers: [{ x: 5, y: 500, radius: 2000 }],
+      },
+      safe,
+    );
+
+    expect(body.x).toBe(300);
+    expect(body.y).toBe(300);
+  });
+
+  it("remembers the spot a clear body stands on as its fallback", () => {
+    const body = { x: 300, y: 300, radius: 16 };
+    const safe = { x: 0, y: 0 };
+
+    settleSolidBody(
+      body,
+      { bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 } },
+      safe,
+    );
+
+    expect(safe).toEqual({ x: 300, y: 300 });
+  });
+
+  it("keeps a body that already stands clear exactly where it is", () => {
+    const body = { x: 300, y: 300, radius: 16 };
+    const before = { ...body };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      obstacles: [{ x: 500, y: 500, w: 20, h: 20 }],
+      blockers: [{ x: 100, y: 100, radius: 20 }],
+    });
+
+    expect(body).toEqual(before);
+  });
+});

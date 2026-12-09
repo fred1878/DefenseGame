@@ -532,7 +532,8 @@ export class DefenseScene extends Phaser.Scene {
         this.applySpellBurn(targetId, totalDamage, ms),
       detonateBurn: (targetId, damage, radiusWu) =>
         this.detonateBurn(targetId, damage, radiusWu),
-      castFreeSpell: (spellId) => this.castTalentFreeSpell(spellId),
+      castFreeSpell: (spellId, radiusMult) =>
+        this.castTalentFreeSpell(spellId, radiusMult),
       castFreeSpellBurst: (spellId, casts, intervalMs) => {
         for (let i = 0; i < casts; i++) {
           this.time.delayedCall(i * intervalMs, () =>
@@ -757,9 +758,12 @@ export class DefenseScene extends Phaser.Scene {
       }),
       enemies: () => this.run.enemies,
       navGrid: () => this.getNavGrid(),
+      obstacles: () => this.run.obstacleBlockers,
       applySlow: (id, pct, ms) =>
         this.run.enemySpellStatus.applySlow(id, pct, ms),
       healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
+      onBodyRescue: () => this.run.telemetry.recordBodyRescue(),
+      onWraithRetarget: () => this.run.telemetry.recordWraithRetarget(),
       onSummon: () => {
         this.run.telemetry.recordAllyRaised();
         const perAllyPct = summonedMaxHpPct();
@@ -1502,12 +1506,22 @@ export class DefenseScene extends Phaser.Scene {
     }
   }
 
-  /** Free-cast talents: resolve a spell with no cast, no cooldown and no cost. */
-  private castTalentFreeSpell(spellId: string): void {
-    if (this.run.nightEnded || !this.run.playerCanAct) return;
+  /**
+   * Free-cast talents: resolve a spell with no cast, no cooldown and no cost.
+   * Returns false when nothing cast, so the caller can try again.
+   */
+  private castTalentFreeSpell(spellId: string, radiusMult = 1): boolean {
+    if (this.run.nightEnded || !this.run.playerCanAct) return false;
     const def = spellById(spellId);
-    if (!def) return;
-    this.spellDirector.resolveSpellEffect(def);
+    if (!def) return false;
+    // A widened cast (Borrowed Time's nova) is the same spell definition with a
+    // bigger blast, so the telegraph, the FX and the hit area stay in step.
+    const widened =
+      radiusMult > 1 && def.blastRadiusWu !== undefined
+        ? { ...def, blastRadiusWu: def.blastRadiusWu * radiusMult }
+        : def;
+    this.spellDirector.resolveSpellEffect(widened);
+    return true;
   }
 
   /** Ignite: a spell crit burns until the target dies. */

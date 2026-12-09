@@ -50,6 +50,7 @@ function minimalHost(
     shadowformEndsAt: 0,
     shadowformStartedAt: 0,
     iceWallExpires: [],
+    totems: [],
     wu: (n: number) => n,
     enemyTargets: () => [],
     resolveStrikeMode: () => "ranged" as const,

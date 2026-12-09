@@ -8,6 +8,7 @@ import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { DEFENSE_MAP } from "../config/defense";
 import type { EnemyInstance } from "../entities/Enemy";
 import type { EnemyProjectile } from "../entities/Projectile";
+import type { SolidRect } from "../entities/allyBodySeparation";
 import {
   createArrowRainCombatState,
   createJavelineerCombatState,
@@ -24,7 +25,10 @@ import {
 } from "../structures/breach";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import type { BreachStructuresView } from "../scenes/defense/DefenseEnemyBreach";
-import { tickDefenseEnemies } from "../scenes/defense/DefenseEnemyTick";
+import {
+  type EnemyAggroAlly,
+  tickDefenseEnemies,
+} from "../scenes/defense/DefenseEnemyTick";
 import { asScene, fakeScene } from "./fakeScene";
 import { mockEnemyInstance } from "./testEnemyInstance";
 
@@ -134,6 +138,8 @@ export function createDefenseTickHarness(
   enemyCount: number,
   seed = 1,
   structureRects?: readonly NavStructureRect[],
+  allies?: readonly EnemyAggroAlly[],
+  obstacles?: readonly SolidRect[],
 ): DefenseTickHarness {
   const random = createRng(seed);
   const scene = fakeScene();
@@ -277,6 +283,8 @@ export function createDefenseTickHarness(
         wallHp: state.wallHp,
         playerInvulnMs: state.playerInvulnMs,
         playerHurtbox: { x: 0, y: 120, radius: 14, damageable: player },
+        allies,
+        obstacleBlockers: obstacles,
         nextProjectileId: (prefix) => `${prefix}${serial++}`,
       },
       deltaMs,

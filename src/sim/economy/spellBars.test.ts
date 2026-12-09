@@ -14,7 +14,7 @@ const SAVE = [
   "fire_nova",
   "arc_bomb",
   "lightning_bolt",
-  "water_bolt",
+  "water_totem",
   "fire_bolt",
   "ice_bolt",
   "heal",
@@ -25,8 +25,8 @@ describe("spell bars", () => {
   it("treats no-cooldown damage spells as fillers", () => {
     expect(isFillerSpell(spellById("fire_bolt")!)).toBe(true);
     expect(isFillerSpell(spellById("ice_bolt")!)).toBe(true);
-    // 400 ms is above the filler cutoff, so water bolt keeps a real cooldown.
-    expect(isFillerSpell(spellById("water_bolt")!)).toBe(false);
+    // 9 s is above the filler cutoff, so the totem keeps a real cooldown.
+    expect(isFillerSpell(spellById("water_totem")!)).toBe(false);
     expect(isFillerSpell(spellById("lightning_bolt")!)).toBe(false);
     // Blizzard's 1.5 s cooldown runs out during its own 4 s channel.
     expect(isFillerSpell(spellById("blizzard")!)).toBe(true);
@@ -37,8 +37,8 @@ describe("spell bars", () => {
     expect(fillerDps(spellById("fire_bolt")!)).toBeCloseTo(145);
   });
 
-  it("drops water_bolt from sim auto-cast bars", () => {
-    expect(autoCastOrder(["water_bolt", "heal", "fire_bolt"])).toEqual([
+  it("drops the placed water totem from sim auto-cast bars", () => {
+    expect(autoCastOrder(["water_totem", "heal", "fire_bolt"])).toEqual([
       "heal",
       "fire_bolt",
     ]);

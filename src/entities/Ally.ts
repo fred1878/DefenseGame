@@ -55,6 +55,10 @@ export type AllyInstance = {
   hitThisSwing: boolean;
   /** Wraith: the enemy the player last damaged, held until it dies. */
   holdId: string | null;
+  /** Wraith: ms the held enemy has stayed beyond the player's leash. */
+  holdAwayMs: number;
+  /** Last position this body stood clear: the settle's rescue fallback. */
+  safe: { x: number; y: number };
   /** Zombie: nav-grid path to its current goal (the wraith flies straight). */
   nav: EnemyNavState;
   facing: number;
@@ -86,8 +90,9 @@ export function createAlly(
     // Below the hero: a wraith standing beside the player must not hide it.
     .setDepth(DEFENSE_RENDER_DEPTH.player - 1);
   // The controller owns movement, so the body is inert: it exists only so the
-  // sprite is an Arcade sprite enemy shots can address. No collider is added,
-  // so a risen body walks over obstacles and other bodies.
+  // sprite is an Arcade sprite enemy shots can address. No collider is added;
+  // overlap with other bodies is resolved by the ally controller instead (see
+  // `allyBodySeparation`).
   if (opts.kind === "wraith") sprite.setTint(0xc9b6ff);
   const body = sprite.body as Phaser.Physics.Arcade.Body | null;
   if (body) {
@@ -112,6 +117,8 @@ export function createAlly(
     cooldownMs: 0,
     hitThisSwing: false,
     holdId: null,
+    holdAwayMs: 0,
+    safe: { x: opts.x, y: opts.y },
     nav: createEnemyNav(),
     facing: Math.PI / 2,
     cardinal: "s",

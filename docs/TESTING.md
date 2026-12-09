@@ -339,6 +339,11 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 | After QW3 (per-frame peer rows) | 0.30 ms | 14.6 ms | 12.0 ms |
 | After A* hot-path rewrite (heap + peer mask, 2026-11-28) | 0.22 ms | 2.0 ms | 2.5 ms |
 | After aggro-probe + per-frame target list (2026-11-28) | 0.20 ms | 1.7 ms | 2.2 ms |
+| After solid-body settlement + zombie path peers (2026-12-08) | 0.20 ms | 1.80 ms | 2.2 ms |
+
+Same machine, 2026-12-08, with the change stashed: 0.18 / 1.84 / 2.62 ms. Two runs after the change gave 2.19 and 2.79 ms at 120 enemies, so the settlement passes and zombie path peers stay inside the machine's run-to-run noise. `npm run perf` also prints two crowd rows: 120 enemies beside a 13-zombie wall (2.11 / 2.23 ms plain vs walled in the same run) and the free-spot ring search for 120 bodies clamped into a zombie wall at the field edge (about 0.45 ms/frame). The wall row does little push-out work: an enemy holds melee range from the zombie it targets and the closest body stayed about 10 px clear.
+
+**The plain rows have no rocks.** A shipped map stands 17 solid blockers (8 rocks, 9 palisades) and the settle tests every enemy against each one twice a pass, so `npm run perf` gained a row with those 17 rects: on 2026-12-09, 120 enemies went from **2.26 ms plain to 4.14 ms blocked**. The settle is about half the enemy tick on a real map, still inside the 16.67 ms frame. Re-run this row after changing `obstacleBlockers`, the settle passes or the body radius. The same run reported 0.72 / 1.81 / 2.20 ms for the plain rows (the 20-enemy figure is noise on this box).
 
 At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
 
