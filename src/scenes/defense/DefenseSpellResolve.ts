@@ -268,7 +268,9 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
       host.maskWorldObject,
     );
   }
-  if (def.id === "curse" && hitTarget) {
+  // The curse is a field, not an id: SpellEffects applies it to any row that
+  // sets `curseMs`, so the impact art follows the same field.
+  if (def.curseMs !== undefined && hitTarget) {
     playShadowBoltImpactFx(host.scene, hitTarget.sprite.x, hitTarget.sprite.y);
   }
   if (def.id === "deep_freeze" && hitTarget) {
