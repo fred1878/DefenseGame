@@ -32,10 +32,6 @@ import {
 } from "../../entities/Projectile";
 import { worldUnit } from "../../config/worldScale";
 import { showPlayerMeleeSwipe } from "../fx/MeleeSwipeFx";
-import {
-  CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
-  playConeOfFireIncinerateFx,
-} from "../fx/ConeOfFireIncinerateFx";
 import { showSpellConeFx } from "../fx/SpellConeFx";
 import { showChainLightningFx } from "../fx/ChainLightningFx";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
@@ -43,10 +39,7 @@ import {
   ICE_FX_TEXTURE,
   assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
-import {
-  attachIceBoltProjectileFx,
-  playIceBoltHitFx,
-} from "../fx/SpellIceBoltProjectileFx";
+import { attachIceBoltProjectileFx } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
 import { FIRE_BOLT_SPELL_ID } from "../fx/SpellFireBoltImpactFx";
 import { SHADOW_BOLT_SPELL_ID } from "../fx/SpellShadowBoltImpactFx";
@@ -426,19 +419,12 @@ export function applySpellCone(
 ): number {
   if (opts?.showFx !== false) {
     const coneRangeWu = spellConeRangeWu(def);
-    if (def.id === "cone_of_fire") {
-      if (def.mechanicType !== "channeled_cone") {
-        playConeOfFireIncinerateFx(
-          scene,
-          playerX,
-          playerY,
-          facingRad,
-          coneRangeWu,
-          opts?.registerWorldDraw,
-          CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
-        );
-      }
-    } else {
+    // A channeled fire cone draws its own incinerate streams for the whole
+    // channel (`ConeOfFireIncinerateChannelFx`), so this one-shot cone art
+    // must not double it.
+    const channeledFire =
+      def.id === "cone_of_fire" && def.mechanicType === "channeled_cone";
+    if (!channeledFire) {
       showSpellConeFx(
         scene,
         playerX,
@@ -446,14 +432,7 @@ export function applySpellCone(
         facingRad,
         coneRangeWu,
         def.coneArcDeg!,
-      );
-    }
-    if (def.id === "cone_of_cold") {
-      playIceBoltHitFx(
-        scene,
-        playerX,
-        playerY,
-        facingRad,
+        requireSpellDamageType(def),
         opts?.registerWorldDraw,
       );
     }
