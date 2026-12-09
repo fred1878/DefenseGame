@@ -762,6 +762,8 @@ export class DefenseScene extends Phaser.Scene {
       applySlow: (id, pct, ms) =>
         this.run.enemySpellStatus.applySlow(id, pct, ms),
       healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
+      onBodyRescue: () => this.run.telemetry.recordBodyRescue(),
+      onWraithRetarget: () => this.run.telemetry.recordWraithRetarget(),
       onSummon: () => {
         this.run.telemetry.recordAllyRaised();
         const perAllyPct = summonedMaxHpPct();

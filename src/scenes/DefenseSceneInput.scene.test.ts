@@ -105,6 +105,33 @@ describe("DefenseScene input (real Phaser)", () => {
     h().step(30);
   });
 
+  it("hides ground aim reticle when drag-release is blocked on cooldown", () => {
+    hold();
+    h().step(60 * 10);
+    defense.run.spellCaster.resetCooldowns();
+    const tryBegin = vi
+      .spyOn(defense.run.spellCaster, "tryBeginCast")
+      .mockReturnValue(false);
+
+    const from = slotCenter(GROUND.indexOf("meteor"));
+    const to = screenOf(100, 0);
+    const reticle = defense.run.groundReticle;
+    h().drag(
+      [
+        from,
+        { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
+        to,
+        { x: to.x + 2, y: to.y },
+      ],
+      { holdFrames: 2 },
+    );
+
+    expect(defense.run.pendingGroundCast).toBeNull();
+    expect(reticle.worldGraphics().visible).toBe(false);
+    tryBegin.mockRestore();
+    h().step(5);
+  });
+
   it("a short tap on a ground slot casts at the auto target; long press toggles auto-cast", () => {
     hold();
     h().step(60 * 10);

@@ -109,6 +109,10 @@ export type NightAllyTally = {
   lost: number;
   kills: number;
   damage: number;
+  /** Bodies a field edge would not hold: they took the nearest free spot. */
+  rescues?: number | undefined;
+  /** Player hits that sent a wraith at an enemy. */
+  retargets?: number | undefined;
 };
 
 /** The largest single hit the hero dealt, with what landed it. */
@@ -220,6 +224,8 @@ export class NightTelemetry {
     lost: 0,
     kills: 0,
     damage: 0,
+    rescues: 0,
+    retargets: 0,
   };
   private spellsCast = 0;
   private spellsInterrupted = 0;
@@ -403,6 +409,16 @@ export class NightTelemetry {
     this.allies.lost += 1;
   }
 
+  /** A body the field edge would not hold took the nearest free spot. */
+  recordBodyRescue(): void {
+    this.allies.rescues = (this.allies.rescues ?? 0) + 1;
+  }
+
+  /** A player hit sent a wraith at an enemy. */
+  recordWraithRetarget(): void {
+    this.allies.retargets = (this.allies.retargets ?? 0) + 1;
+  }
+
   /** Copy of the totals; the live tally keeps accumulating. */
   snapshot(): NightTelemetrySnapshot {
     const elapsedMs =
@@ -452,7 +468,14 @@ export class NightTelemetry {
     this.structureByUid.clear();
     this.waves = [];
     this.moments = [];
-    this.allies = { raised: 0, lost: 0, kills: 0, damage: 0 };
+    this.allies = {
+      raised: 0,
+      lost: 0,
+      kills: 0,
+      damage: 0,
+      rescues: 0,
+      retargets: 0,
+    };
     this.spellsCast = 0;
     this.spellsInterrupted = 0;
     this.manualCasts = 0;

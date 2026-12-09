@@ -376,7 +376,13 @@ export class DefenseSpellDirector {
       stickX,
       stickY,
     );
-    if (begun === false) return;
+    if (begun === false) {
+      this.host.spellChannelArea = null;
+      this.host.pendingGroundCast = null;
+      this.host.groundAim = null;
+      this.host.groundReticle.hide();
+      return;
+    }
     this.host.telemetry?.recordCast(def, inputMode);
     const now = this.host.scene.time?.now;
     if (now !== undefined) gearNoteSkillUsed(now);

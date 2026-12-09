@@ -131,6 +131,37 @@ describe("settleSolidBody", () => {
     );
   });
 
+  it("returns to the last clear spot when every probe is solid", () => {
+    const body = { x: 4, y: 500, radius: 16 };
+    const safe = { x: 300, y: 300 };
+
+    settleSolidBody(
+      body,
+      {
+        bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+        // A blocker big enough that the whole ring search stays inside it.
+        blockers: [{ x: 5, y: 500, radius: 2000 }],
+      },
+      safe,
+    );
+
+    expect(body.x).toBe(300);
+    expect(body.y).toBe(300);
+  });
+
+  it("remembers the spot a clear body stands on as its fallback", () => {
+    const body = { x: 300, y: 300, radius: 16 };
+    const safe = { x: 0, y: 0 };
+
+    settleSolidBody(
+      body,
+      { bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 } },
+      safe,
+    );
+
+    expect(safe).toEqual({ x: 300, y: 300 });
+  });
+
   it("keeps a body that already stands clear exactly where it is", () => {
     const body = { x: 300, y: 300, radius: 16 };
     const before = { ...body };
