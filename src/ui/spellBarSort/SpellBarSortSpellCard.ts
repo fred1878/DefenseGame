@@ -265,11 +265,15 @@ function statRows(
   }
   const dot = dotTotal(spell);
   if (dot > 0) {
-    // DoT ticks read `dotDamagePct` (Kindling) when the status is applied.
+    // A burn bakes the cast multiplier and `dotDamagePct` (Kindling) when it is
+    // applied; the element and class bonus still land at the sink, so the row
+    // uses the same multiplier as a hit.
+    const dotMult = (p: SpellPercents) =>
+      damageMultiplier(spell, p) * (1 + p.dot / 100);
     rows.push(
       row(
         "Damage over time",
-        multiplicationSplit(dot, 1 + gear.dot / 100, 1 + total.dot / 100),
+        multiplicationSplit(dot, dotMult(gear), dotMult(total)),
         "",
       ),
     );

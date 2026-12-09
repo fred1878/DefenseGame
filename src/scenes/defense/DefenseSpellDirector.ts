@@ -3,7 +3,6 @@ import {
   gearSpellDamageMult,
   gearSpellEchoRoll,
 } from "../../gear/gearRuntime";
-import { dotDamageMult } from "../../combat/rules/dotDamage";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -457,18 +456,14 @@ export class DefenseSpellDirector {
   }
 
   startChanneledGroundZone(def: SpellDefinition): void {
-    startDefenseChanneledGroundZone(
-      this.host,
-      def,
-      this.spellDamageMult(def) * dotDamageMult(),
-    );
+    startDefenseChanneledGroundZone(this.host, def, this.spellDamageMult(def));
   }
 
   spawnPostChannelLinger(def: SpellDefinition): void {
     spawnDefensePostChannelLinger(
       this.host,
       def,
-      this.spellDamageMult(def) * dotDamageMult(),
+      this.spellDamageMult(def),
       () => this.clearLingerAoeTelegraph(),
     );
   }

@@ -294,7 +294,7 @@ describe("spellCardModel", () => {
     expect(row.talents).toBe("—");
   });
 
-  it("lists damage over time and scales it by the DoT stat only", () => {
+  it("lists damage over time and scales it by the cast multiplier and the DoT stat", () => {
     const plain = spellCardModel(dotSpell, {
       gear: emptyGear,
       talents: noTalents,
@@ -312,6 +312,38 @@ describe("spellCardModel", () => {
     expect(boostedRow.talents).toBe(`+${amount(numeric(plainRow.base) * 0.5)}`);
     expect(boostedRow.total).toBe(amount(numeric(plainRow.base) * 1.5));
     expect(boosted.talents.rows[0]!.name).toBe("Kindling");
+  });
+
+  it("bakes the cast multiplier and Kindling into the Damage over time row", () => {
+    const plain = spellCardModel(dotSpell, {
+      gear: emptyGear,
+      talents: noTalents,
+      gearCatalog: catalog,
+    });
+    const base = numeric(rowOf(plain.rows, "Damage over time").base);
+    const model = spellCardModel(dotSpell, {
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "band",
+            rarity: "common" as const,
+            itemLevel: 1,
+            affixes: [],
+          },
+        ],
+        equipped: { ring1: 1 },
+        nextUid: 2,
+      },
+      talents: { ranks: { kindling: 2 }, earned: 2 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    const dot = rowOf(model.rows, "Damage over time");
+    // The +10% spell power band lifts the burn, then Kindling adds 50%.
+    expect(numeric(dot.gear)).toBeCloseTo(base * 0.1, 1);
+    expect(numeric(dot.talents)).toBeCloseTo(base * 1.1 * 0.5, 1);
+    expect(numeric(dot.total)).toBeCloseTo(base * 1.1 * 1.5, 1);
   });
 
   it("writes a description and tag line from the spell's own fields", () => {

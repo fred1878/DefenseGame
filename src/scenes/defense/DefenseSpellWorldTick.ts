@@ -55,7 +55,6 @@ export function tickDefenseSpellWorld(
     delta,
     host.enemyTargets(),
     host.enemySpellStatus,
-    director.spellDamageMult(),
   );
   const hasActiveLingerGroundZone = host.spellGroundZones.some(
     (z) => (z.lingerDotDps ?? 0) > 0,
