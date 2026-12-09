@@ -3,7 +3,6 @@ import {
   gearSpellDamageMult,
   gearSpellEchoRoll,
 } from "../../gear/gearRuntime";
-import { dotDamageMult } from "../../combat/rules/dotDamage";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -31,6 +30,7 @@ import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChanne
 import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
+import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import type { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import type { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
 import type { EnemyIceStunFxController } from "../../combat/fx/EnemyIceStunFx";
@@ -132,6 +132,16 @@ export type DefenseSpellDirectorHost = {
   channelAreaStarted: boolean;
   shadowformEndsAt: number;
   shadowformStartedAt: number;
+  lightningShieldEndsAt: number;
+  lightningShieldCharges: number;
+  lightningShieldArmour: number;
+  lightningShieldStunMs: number;
+  lightningShieldShockDamage: number;
+  frostArmorEndsAt: number;
+  frostArmorStartedAt: number;
+  frostArmorChargesLeft: number;
+  frostArmorAbsorbPerCharge: number;
+  frostArmorShellFx: FrostArmorShellFx | null;
   iceWallExpires: Array<{
     sprite: Phaser.Physics.Arcade.Image;
     expiresAt: number;
@@ -457,25 +467,22 @@ export class DefenseSpellDirector {
   }
 
   startChanneledGroundZone(def: SpellDefinition): void {
-    startDefenseChanneledGroundZone(
-      this.host,
-      def,
-      this.spellDamageMult(def) * dotDamageMult(),
-    );
+    startDefenseChanneledGroundZone(this.host, def, this.spellDamageMult(def));
   }
 
   spawnPostChannelLinger(def: SpellDefinition): void {
     spawnDefensePostChannelLinger(
       this.host,
       def,
-      this.spellDamageMult(def) * dotDamageMult(),
+      this.spellDamageMult(def),
       () => this.clearLingerAoeTelegraph(),
     );
   }
 
   /**
-   * Spell power, named-spell and blast bonus, plus the talent ramp. Element
-   * and general-physical bonuses ride the hit (see `gearDamageTypeMult`).
+   * Spell power (or the physical class bonus for physical spells), named-spell
+   * and blast bonus, plus the talent ramp. Element and general-physical bonuses
+   * ride the hit (see `gearDamageTypeMult`).
    */
   spellDamageMult(def?: SpellDefinition): number {
     return gearSpellDamageMult(def);

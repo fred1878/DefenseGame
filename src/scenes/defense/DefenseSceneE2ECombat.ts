@@ -8,6 +8,8 @@ import {
   enemyHit,
   worldHit,
 } from "../../combat/rules/DamageSystem";
+import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
+import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { setShowHitboxes } from "../../debug/DebugState";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
@@ -98,6 +100,34 @@ export function defenseSceneE2eAttackMode(
   scene: DefenseSceneE2eDelegate,
 ): string {
   return scene.run.player.mode;
+}
+
+/**
+ * Lightning Shield: buff time left and the melee charges it can still answer.
+ * Charges read 0 once the buff has ended.
+ */
+export function defenseSceneE2eLightningShieldState(
+  scene: DefenseSceneE2eDelegate,
+): { active: boolean; remainingMs: number; charges: number } {
+  const remainingMs = Math.max(
+    0,
+    scene.run.lightningShieldEndsAt - scene.time.now,
+  );
+  const active = remainingMs > 0;
+  return {
+    active,
+    remainingMs,
+    charges: active ? scene.run.lightningShieldCharges : 0,
+  };
+}
+
+/** Stun time left for each living enemy, in spawn order (0 = not stunned). */
+export function defenseSceneE2eLivingEnemyStunMs(
+  scene: DefenseSceneE2eDelegate,
+): number[] {
+  return scene.run.enemies
+    .filter((e) => e.damageable.alive)
+    .map((e) => scene.run.enemySpellStatus.stunRemainingMs(e.id));
 }
 
 /** Current HP of every living enemy, in spawn order. */
@@ -235,6 +265,47 @@ export function defenseSceneE2eSpawnEnemy(
     "grunt",
     5,
   );
+}
+
+export function defenseSceneE2eFrostArmorState(
+  scene: DefenseSceneE2eDelegate,
+): {
+  endsAt: number;
+  chargesLeft: number;
+  absorbPerCharge: number;
+  shellFxActive: boolean;
+} {
+  const run = scene.run;
+  return {
+    endsAt: run.frostArmorEndsAt,
+    chargesLeft: run.frostArmorChargesLeft,
+    absorbPerCharge: run.frostArmorAbsorbPerCharge,
+    shellFxActive: run.frostArmorShellFx != null,
+  };
+}
+
+/** Applies a melee swing on the player (shell charges, aegis, gear) like enemy tick. */
+export function defenseSceneE2eMeleeHitPlayer(
+  scene: DefenseSceneE2eDelegate,
+  amount: number,
+  attackerId = "e2e_attacker",
+): void {
+  if (amount <= 0 || scene.run.endlessInfiniteHp) return;
+  applyDamage(
+    scene.run.player.damageable,
+    enemyHit(amount * playerIncomingDamageMult(), "impact", "weapon", "melee", {
+      attackerId,
+    }),
+  );
+  syncFrostArmorDefenseClock(scene.run, scene.time.now);
+  if (scene.run.player.damageable.hp <= 0) {
+    scene.run.player.damageable.alive = false;
+    if (scene.isEndlessMode()) {
+      scene.endEndlessRun("player");
+    } else {
+      scene.endNight(false);
+    }
+  }
 }
 
 export function defenseSceneE2eDamagePlayer(

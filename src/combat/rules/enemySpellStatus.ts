@@ -57,6 +57,9 @@ export type EnemySpellStatus = {
   bleedRemainingMs: number;
   bleedSource?: string | undefined;
   bleedTickAccumMs: number;
+  /** Curse: extra damage taken, as a percent, while it lasts. */
+  cursePct: number;
+  curseRemainingMs: number;
 };
 
 /** DoT damage interval (`gameplay.json` combat). */
@@ -134,6 +137,8 @@ export class EnemySpellStatusMap {
         bleedDps: 0,
         bleedRemainingMs: 0,
         bleedTickAccumMs: 0,
+        cursePct: 0,
+        curseRemainingMs: 0,
       };
       this.byEnemyId.set(enemyId, s);
     }
@@ -231,12 +236,36 @@ export class EnemySpellStatusMap {
     s.bleedRemainingMs = Math.max(durationMs, s.bleedRemainingMs);
   }
 
+  /**
+   * Curse: the enemy takes `pct` percent more damage from every source. The
+   * strongest curse holds while its timer runs; a weaker one only refreshes
+   * the timer.
+   */
+  applyCurse(enemyId: string, pct: number, durationMs: number): void {
+    if (pct <= 0 || durationMs <= 0) return;
+    const s = this.ensure(enemyId);
+    s.cursePct = Math.max(pct, s.curseRemainingMs > 0 ? s.cursePct : 0);
+    s.curseRemainingMs = Math.max(durationMs, s.curseRemainingMs);
+  }
+
+  /** Damage-taken multiplier from the curse (1 when there is no curse). */
+  curseDamageTakenMult(enemyId: string): number {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.curseRemainingMs <= 0 || s.cursePct <= 0) return 1;
+    return 1 + s.cursePct / 100;
+  }
+
   isRooted(enemyId: string): boolean {
     return (this.byEnemyId.get(enemyId)?.rootRemainingMs ?? 0) > 0;
   }
 
   isStunned(enemyId: string): boolean {
-    return (this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0) > 0;
+    return this.stunRemainingMs(enemyId) > 0;
+  }
+
+  /** Stun time left for an enemy, in ms (0 when it is not stunned). */
+  stunRemainingMs(enemyId: string): number {
+    return Math.max(0, this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0);
   }
 
   /** Drop every status for an enemy that left play (pooled or dead). */
@@ -291,6 +320,8 @@ export class EnemySpellStatusMap {
       status.stunRemainingMs = Math.max(0, status.stunRemainingMs - deltaMs);
       status.slowRemainingMs = Math.max(0, status.slowRemainingMs - deltaMs);
       if (status.slowRemainingMs <= 0) status.slowPct = 0;
+      status.curseRemainingMs = Math.max(0, status.curseRemainingMs - deltaMs);
+      if (status.curseRemainingMs <= 0) status.cursePct = 0;
 
       if (applyDotDamage) this.tickDots(id, status, deltaMs, applyDotDamage);
 
@@ -298,6 +329,7 @@ export class EnemySpellStatusMap {
         status.rootRemainingMs <= 0 &&
         status.stunRemainingMs <= 0 &&
         status.slowRemainingMs <= 0 &&
+        status.curseRemainingMs <= 0 &&
         status.dots.size === 0 &&
         status.bleedRemainingMs <= 0
       ) {

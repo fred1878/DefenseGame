@@ -108,16 +108,18 @@ export class DefenseSpellChannelTicks {
   private fireCone(def: SpellDefinition, ticksFired: number): void {
     const host = this.host;
     const mult = this.spellDamageMult(def) * dotDamageMult();
+    const onHitMult = this.spellDamageMult(def);
     const px = host.player.sprite.x;
     const py = host.player.sprite.y;
     const angle = host.player.getFacingAngle();
     const targets = host.enemyTargets();
     const firstTickIndex = this.cone.ticksDone - ticksFired;
+    let dealtThisCast = 0;
     for (let i = 0; i < ticksFired; i++) {
       const tickIndex = firstTickIndex + i;
       const isFirstTick = tickIndex === 0;
       if (isFirstTick) {
-        applySpellCone(
+        dealtThisCast += applySpellCone(
           host.scene,
           px,
           py,
@@ -129,13 +131,14 @@ export class DefenseSpellChannelTicks {
           {
             showFx: true,
             registerWorldDraw: host.maskWorldObject,
+            onHitMult,
           },
         );
         if (spellPlaysFireWhooshOnChanneledConeTick(def, true)) {
           playFireWhooshSfx(host.scene);
         }
       } else {
-        strikeSpellCone(
+        dealtThisCast += strikeSpellCone(
           host.scene,
           px,
           py,
@@ -144,8 +147,15 @@ export class DefenseSpellChannelTicks {
           targets,
           mult,
           host.enemySpellStatus,
+          onHitMult,
         );
       }
+    }
+    // Drain: the caster heals a share of the damage this tick actually dealt,
+    // so a cast that hits nothing heals nothing.
+    const healPct = def.drainHealPct ?? 0;
+    if (healPct > 0 && dealtThisCast > 0) {
+      applyHealAmount(host.player.damageable, dealtThisCast * (healPct / 100));
     }
     host.filterDeadEnemies();
   }

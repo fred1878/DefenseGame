@@ -22,8 +22,13 @@ import { planAffixSplits } from "./affixSplits";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { damageClass } from "../combat/rules/damageTypes";
+import {
+  isPhysicalSpell,
+  spellCastMult,
+} from "../combat/rules/spellDamageMath";
 import { spellPoolSchool } from "../content/spellPoolSchools";
 import { spellById } from "../content/spells";
+import { frostArmorMitigateMelee } from "../combat/rules/frostArmorRuntime";
 import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
@@ -308,13 +313,15 @@ function installCombatHooks(): void {
     if (hit.blocked) return { damage: 0, blocked: true };
     // Melee swings carry an attacker id; shots and splash do not.
     const melee = Boolean(meleeAttackerId);
+    let mitigated = amount;
+    if (melee) mitigated = frostArmorMitigateMelee(mitigated);
     return {
       // Grave Pact halves what is left after armour and flat reduction, and
       // the Survivor talents add flat reduction on top of the gear total.
       damage:
         Math.max(
           0,
-          amount -
+          mitigated -
             defence.flatReduction * talentFlatReductionMult() -
             talentFlatReductionBonus(),
         ) *
@@ -665,11 +672,22 @@ function notePlayerHitTaken(): void {
   runtime.lastPlayerHitAt = runtime.now;
 }
 
+/**
+ * Armour a spell buff grants (Lightning Shield). The scene sets it every frame
+ * from the buff row, so an expired shield never lingers in the hit path.
+ */
+let spellArmourBonus = 0;
+
+/** Set the armour the active spell buff adds; 0 when no buff holds. */
+export function setGearSpellArmourBonus(armour: number): void {
+  spellArmourBonus = Math.max(0, armour);
+}
+
 export function gearDefenceStats(
   ctx: CombatContext = livePlayerContext(),
 ): GearDefence {
   const f = runtime.stats.flat;
-  let armour = f.armour + talentArmourBonus;
+  let armour = f.armour + talentArmourBonus + spellArmourBonus;
   let armourPct = 0;
   let flatReduction = f.flatDamageReduction;
   let maxHp = 0;
@@ -807,6 +825,9 @@ function riderDamageMult(
 /**
  * Spell power × named-spell × blast bonus, plus talent ramp. Element and class
  * bonuses are not here: they ride the hit through `gearDamageTypeMult`.
+ *
+ * Physical-class spells (`Rend`, `Swing`) are melee damage: they take the
+ * physical class bonus instead of spell power.
  */
 export function gearSpellDamageMult(def?: {
   id: string;
@@ -814,21 +835,25 @@ export function gearSpellDamageMult(def?: {
   mechanicType?: string | undefined;
 }): number {
   const s = runtime.stats;
-  let mult = 1 + s.flat.spellPowerPct / 100;
-  if (def) {
-    let spellPct = s.spellDamagePct[def.id] ?? 0;
-    for (const m of activeRampModifiers()) {
-      if (m.stat === "spellDamagePct" && m.spell === def.id) {
-        spellPct += m.value;
-      }
+  const physical = isPhysicalSpell(def);
+  let spellPower = physical
+    ? (s.classDamagePct.physical ?? 0)
+    : s.flat.spellPowerPct;
+  let spellPct = def ? (s.spellDamagePct[def.id] ?? 0) : 0;
+  for (const m of activeRampModifiers()) {
+    if (physical && m.stat === "classDamagePct" && m.class === "physical") {
+      spellPower += m.value;
+    } else if (def && m.stat === "spellDamagePct" && m.spell === def.id) {
+      spellPct += m.value;
     }
-    mult *= 1 + spellPct / 100;
   }
-  if (def?.mechanicType === "blast") {
-    mult *= 1 + s.flat.blastDamagePct / 100;
-  }
-  mult *= talentSpellDamageMult(def);
-  return Math.max(0, mult);
+  const mult = spellCastMult(def, {
+    spellPower: physical ? 0 : spellPower,
+    classPhysical: physical ? spellPower : 0,
+    spell: spellPct,
+    blast: s.flat.blastDamagePct,
+  });
+  return Math.max(0, mult * talentSpellDamageMult(def));
 }
 
 /** Multiplier from one flat percent stat (1 = no bonus). */

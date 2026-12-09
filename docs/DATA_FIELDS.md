@@ -698,7 +698,7 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, spellVampPct (heal a share of spell damage dealt), meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), allyArmour / allyArmourPct / allyMaxHpPct / allyFlatReduction / allyLifeStealPct / allyDamagePct / allyAttackSpeedPct / allyFrostRiderPct (risen allies), elementDamagePct (including `shadow`), classDamagePct (weapon damage, keyed by damage class), spellDamagePct or spellCooldownPct. `damagePct` is general physical damage (all physical hits); `classDamagePct` is weapon damage only. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, spellVampPct (heal a share of spell damage dealt), meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), allyArmour / allyArmourPct / allyMaxHpPct / allyFlatReduction / allyLifeStealPct / allyDamagePct / allyAttackSpeedPct / allyFrostRiderPct (risen allies), elementDamagePct (including `shadow`), classDamagePct (weapon and physical-spell damage, keyed by damage class), spellDamagePct or spellCooldownPct. `damagePct` is general physical damage (all physical hits); `classDamagePct` is weapon damage, and physical-class spells take `classDamagePct.physical` instead of `spellPowerPct`. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage type for `elementDamagePct` (`impact`, `slashing`, `piercing`, `bludgeoning`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`); boosts damage of that type. |
 | `class` | Damage class for `classDamagePct` (`physical` or `magic`); boosts every type of that class (Obsidian Glaive's +10% physical). |
@@ -1149,6 +1149,17 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `shadowformMoveSpeedMult` | Player speed multiplier while shadowform buff is active. |
 | `shadowformDamageTakenMult` | Incoming damage multiplier in [0,1] while buffed. |
 | `shadowformAggroRadiusMult` | Enemy aggro radius multiplier in [0,1] while buffed. |
+| `shieldDurationMs` | ms | Buff duration for the shield mechanic type (Lightning Shield); after it ends the armour and the retaliation are gone. |
+| `shieldArmour` | armour | Flat armour the shield buff adds while it holds, on the same curve as gear armour. |
+| `shieldCharges` | count | Melee hits the shield answers; each spent charge shocks and stuns the attacker. |
+| `shieldStunMs` | ms | Stun applied to the melee attacker per spent shield charge. |
+| `shieldShockDamage` | damage | Optional lightning damage the shield deals back to the attacker when a charge is spent; 0 or omitted means the charge only stuns. |
+| `drainHealPct` | % | Share of the HP a channeled cone actually removes that heals the caster, so a cast that hits nothing heals nothing; 0 or omitted means no heal. |
+| `curseMs` | ms | Curse length an instant_targeted row applies on its hit; set it with `curseDamageTakenPct`. |
+| `curseDamageTakenPct` | % | Extra damage the cursed enemy takes from every hit while the curse holds, as a percent (25 = 25% more); needs `curseMs`. |
+| `frostArmorDurationMs` | Frost Armor (Flash Freeze Guard) shell duration in ms. |
+| `frostArmorCharges` | Melee hits absorbed before Shatter (frost_armor row). |
+| `frostArmorAbsorbMaxHpPct` | Per-charge absorb as percent of max HP at cast (frost_armor). |
 | `knockback` | Direct hit knockback impulse where required by mechanic. |
 | `blastKnockback` | Radial knockback on blast or AoE detonation. |
 | `chainKnockback` | First target knockback on chain_lightning. |
@@ -1181,7 +1192,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.jso
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
 | totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
-| buff | shadowformDurationMs; shadowform row also needs shadowform*Mult fields |
+| buff | shadowformDurationMs (generic buff duration); shadowform row also needs shadowform*Mult fields; frost_armor row needs frostArmor* fields plus baseDamage, blastRadiusWu, blastKnockbackWu for Shatter |
 | projectile | baseDamage, knockback |
 | projectile_aoe | baseDamage, knockback, blastKnockback |
 | tracking_projectile | baseDamage, knockback; chain_lightning row also needs chain* fields |
@@ -1347,7 +1358,7 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 
 | Field | Unit | Meaning |
 |-------|------|---------|
-| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, talent, or one item's roll of a proc affix) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. |
+| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, talent, or one item's roll of a proc affix) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. A spell's `onHit` burn is scaled by the cast's spell-power multiplier and Kindling when it is applied. |
 | `minSlowSpeedMul` | dimensionless | Floor on an enemy's speed multiplier while slowed, however large `slowPct` is. |
 | `enemyKnockbackDecayMs` | ms | Exponential decay constant for an enemy's knockback slide. |
 | `knockbackWeightBaseline` | dimensionless | Enemy `weight` at which knockback is unscaled; impulse is `strength × baseline / weight`. |

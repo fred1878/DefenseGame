@@ -56,10 +56,26 @@ export const SPELL_MECHANIC_TYPE_BOOT_FIELDS: Record<
     "totemRangeWu",
   ],
   buff: ["shadowformDurationMs"],
+  shield: ["shieldDurationMs", "shieldArmour", "shieldCharges", "shieldStunMs"],
 };
+
+/** Extra boot fields when `id` is `frost_armor`. */
+export const SPELL_FROST_ARMOR_BOOT_FIELDS = [
+  "frostArmorDurationMs",
+  "frostArmorCharges",
+  "frostArmorAbsorbMaxHpPct",
+] as const;
 
 /** Extra boot field for `instant_targeted` rows with a `blastRadiusWu` splash. */
 export const SPELL_SPLASH_BOOT_FIELDS = ["burstBlastDamageScale"] as const;
+
+/** Optional riders: validated only when a spell row sets them. */
+export const SPELL_OPTIONAL_RIDER_BOOT_FIELDS = [
+  "drainHealPct",
+  "curseMs",
+  "curseDamageTakenPct",
+  "shieldShockDamage",
+] as const;
 
 /** Rows that must author their own cast/aim range — no global fallback. */
 export const SPELL_GROUND_RANGE_BOOT_FIELDS = [
@@ -105,6 +121,7 @@ const SPELLS_WITHOUT_KNOCKBACK: ReadonlySet<SpellMechanicType> = new Set([
   "blink",
   "channeled",
   "channeled_area",
+  "shield",
 ]);
 
 function spellPath(spellId: string, index: number): string {
@@ -163,6 +180,16 @@ function validateSpellAmounts(def: SpellDefinition, path: string): void {
   if (def.mechanicType === "heal") {
     requireFiniteNumber(def.healAmount, `${path}.healAmount`);
   }
+  if (def.drainHealPct !== undefined) {
+    requireFiniteNumber(def.drainHealPct, `${path}.drainHealPct`);
+  }
+  if (def.curseMs !== undefined || def.curseDamageTakenPct !== undefined) {
+    requireFiniteNumber(def.curseMs, `${path}.curseMs`);
+    requireFiniteNumber(def.curseDamageTakenPct, `${path}.curseDamageTakenPct`);
+  }
+  if (def.shieldShockDamage !== undefined) {
+    requireFiniteNumber(def.shieldShockDamage, `${path}.shieldShockDamage`);
+  }
   if (
     def.mechanicType === "instant_targeted" &&
     def.blastRadiusWu !== undefined
@@ -170,6 +197,40 @@ function validateSpellAmounts(def: SpellDefinition, path: string): void {
     requireFiniteNumber(
       def.burstBlastDamageScale,
       `${path}.burstBlastDamageScale`,
+    );
+  }
+}
+
+function validateFrostArmorBuffFields(
+  def: SpellDefinition,
+  path: string,
+): void {
+  const durationMs = requireFiniteNumber(
+    def.frostArmorDurationMs,
+    `${path}.frostArmorDurationMs`,
+  );
+  const charges = requireFiniteNumber(
+    def.frostArmorCharges,
+    `${path}.frostArmorCharges`,
+  );
+  const absorbPct = requireFiniteNumber(
+    def.frostArmorAbsorbMaxHpPct,
+    `${path}.frostArmorAbsorbMaxHpPct`,
+  );
+  requireFiniteNumber(def.baseDamage, `${path}.baseDamage`);
+  requireBlastRadiusWu(def, path);
+  requireBlastKnockback(def, path);
+  if (durationMs <= 0) {
+    throw new ConfigLoadError(`${path}.frostArmorDurationMs must be > 0`);
+  }
+  if (charges <= 0 || !Number.isInteger(charges)) {
+    throw new ConfigLoadError(
+      `${path}.frostArmorCharges must be a positive integer`,
+    );
+  }
+  if (absorbPct <= 0 || absorbPct > 100) {
+    throw new ConfigLoadError(
+      `${path}.frostArmorAbsorbMaxHpPct must be in (0, 100]`,
     );
   }
 }
@@ -234,7 +295,17 @@ function validateSpellMechanicFields(def: SpellDefinition, path: string): void {
       );
       requireFiniteNumber(def.totemRangeWu, `${path}.totemRangeWu`);
       return;
+    case "shield":
+      requireFiniteNumber(def.shieldDurationMs, `${path}.shieldDurationMs`);
+      requireFiniteNumber(def.shieldArmour, `${path}.shieldArmour`);
+      requireFiniteNumber(def.shieldCharges, `${path}.shieldCharges`);
+      requireFiniteNumber(def.shieldStunMs, `${path}.shieldStunMs`);
+      return;
     case "buff":
+      if (def.id === "frost_armor") {
+        validateFrostArmorBuffFields(def, path);
+        return;
+      }
       requireFiniteNumber(
         def.shadowformDurationMs,
         `${path}.shadowformDurationMs`,

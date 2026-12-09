@@ -123,6 +123,31 @@ describe("applyNova", () => {
       "edge",
     ]);
   });
+
+  it("scales the burn by the cast multiplier", () => {
+    const near = target("near", 50, 0);
+    const status = fakeStatus();
+    applyNova(
+      asScene(fakeScene()),
+      0,
+      0,
+      def({
+        blastRadiusWu: 100,
+        baseDamage: 10,
+        onHit: { dotDps: 4, dotMs: 2000 },
+      }),
+      [near],
+      2,
+      status,
+    );
+    expect(status.applyDot).toHaveBeenCalledWith(
+      "near",
+      8,
+      2000,
+      "fire",
+      "test_spell",
+    );
+  });
 });
 
 describe("applySpellSwing / applySpellCone", () => {
@@ -170,6 +195,40 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(status.applyStun).toHaveBeenCalledWith("in", 1);
   });
 
+  it("strike returns the HP it removed, capped by the target's remaining HP", () => {
+    const coneDef = def({ coneRangeWu: 100, coneArcDeg: 60, baseDamage: 5 });
+    const inCone = target("in", 50, 5);
+    const low = target("low", 50, -5, 2);
+    const outside = target("out", 0, 50);
+    const dealt = strikeSpellCone(
+      asScene(fakeScene()),
+      0,
+      0,
+      0,
+      coneDef,
+      [inCone, low, outside],
+      1,
+    );
+    // 5 on the full-health target + 2 on the 2 HP target (3 overkill ignored).
+    expect(dealt).toBe(7);
+    expect(hp(inCone)).toBe(95);
+    expect(hp(low)).toBe(0);
+    expect(hp(outside)).toBe(100);
+  });
+
+  it("strike returns 0 when the cone is empty", () => {
+    const dealt = strikeSpellCone(
+      asScene(fakeScene()),
+      0,
+      0,
+      0,
+      def({ coneRangeWu: 100, coneArcDeg: 60, baseDamage: 5 }),
+      [],
+      1,
+    );
+    expect(dealt).toBe(0);
+  });
+
   it("cone of fire uses three PVFX incinerate streams instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),
@@ -193,10 +252,10 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.incinerate);
   });
 
-  it("cone of cold adds the ice hit burst on top of the cone wash", () => {
+  it("cone of cold fans ice shatter art instead of the procedural wedge", () => {
     const scene = fakeScene({
-      textures: ICE_FX_ASSETS.map((a) => a.key),
-      anims: Object.values(ICE_FX_ANIM),
+      textures: PVFX_FX_ASSETS.map((a) => a.key),
+      anims: Object.values(PVFX_ANIM),
     });
     applySpellCone(
       asScene(scene),
@@ -205,14 +264,16 @@ describe("applySpellSwing / applySpellCone", () => {
       0,
       def({
         id: "cone_of_cold" as SpellDefinition["id"],
+        damageType: "frost",
         coneRangeWu: 100,
         coneArcDeg: 60,
       }),
       [],
       1,
     );
-    expect(scene.made("graphics")).toHaveLength(1);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(ICE_FX_TEXTURE.boltHit);
+    expect(scene.made("graphics")).toHaveLength(0);
+    expect(scene.made("sprite")).toHaveLength(6);
+    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.iceShatter);
   });
 });
 

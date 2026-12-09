@@ -327,8 +327,13 @@ summed — nothing about a set is stored in the save.
   with that family counts one piece (two frost affixes on one item count two),
   and `items.json` `families.<id>.bonuses` lists what `pieces` 2 and 3 grant.
   Shipped: `frost` (Frostbound — +8% frost damage at 2, a hit ignored every 6s
-  at 3) and `embers` (Emberwake — +8% fire damage at 2, attackers take 5 damage
-  at 3).
+  at 3), `embers` (Emberwake — +8% fire damage at 2, attackers take 5 damage
+  at 3), `lightning` (Stormbound — +8% lightning damage at 2, every 4 hits
+  lightning arcs to 2 enemies within 150wu for 8 at 3) and `shadow`
+  (Nightshroud — +8% shadow damage at 2, a kill bursts in shadow for 20% of its
+  max HP within 100wu at 3). The lightning family is fed by Shocking,
+  Thunderous and Voltaic; the shadow family by Umbral, Wraithbound, Nether and
+  of Wither.
 - **Authored sets.** A unique may carry `setId`; `items.json` `sets.<id>` names
   the members and the bonuses. Pieces count once per equipped item, because each
   member is a specific unique. Shipped: `wall_of_the_north` (Stonebound Plate,

@@ -109,6 +109,13 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     damagePlayer(amount: number) {
       activeDefenseE2e(game)?.damagePlayer(amount);
     },
+    meleeHitPlayer(amount: number, attackerId?: string) {
+      activeDefenseE2e(game)?.meleeHitPlayer(amount, attackerId);
+    },
+    getFrostArmorState() {
+      const defense = activeDefenseE2e(game);
+      return defense ? defense.frostArmorState() : null;
+    },
     killAllEnemies() {
       activeDefenseE2e(game)?.killAllEnemies();
     },
@@ -509,6 +516,18 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getLivingEnemyDefIds() {
       return activeDefenseE2e(game)?.livingEnemyDefIds() ?? [];
+    },
+    getLightningShieldState() {
+      return (
+        activeDefenseE2e(game)?.lightningShieldState() ?? {
+          active: false,
+          remainingMs: 0,
+          charges: 0,
+        }
+      );
+    },
+    getLivingEnemyStunMs() {
+      return activeDefenseE2e(game)?.livingEnemyStunMs() ?? [];
     },
     getEndlessEnemyId() {
       return activeDefenseE2e(game)?.endlessEnemyId() ?? null;

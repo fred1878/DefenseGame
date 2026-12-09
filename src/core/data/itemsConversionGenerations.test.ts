@@ -13,7 +13,7 @@ import {
 import { normalizeItems } from "./normalizeItems";
 
 /**
- * Structural checks on the four conversion affixes in `public/data/items.json`.
+ * Structural checks on the five conversion affixes in `public/data/items.json`.
  * Generation 1 is the shipped flat element; generations 2 and 3 convert a share
  * of physical damage. Assertions cover the generation contract (windows,
  * ladders, names, effect shape), never the balance numbers.
@@ -49,13 +49,19 @@ const CONVERSIONS = {
     element: "lightning",
     start: 0,
     types: WEAPON_TYPES,
-    family: undefined,
+    family: "lightning",
   },
   tidal: {
     element: "water",
     start: -1,
     types: JEWELLERY_TYPES,
     family: undefined,
+  },
+  umbral: {
+    element: "shadow",
+    start: 0,
+    types: WEAPON_TYPES,
+    family: "shadow",
   },
 } as const;
 
@@ -82,12 +88,12 @@ function tierAt(def: AffixDef, itemLevel: number) {
 }
 
 describe("conversion affix generations", () => {
-  it("ships three generation rows for each of the four conversion affixes", () => {
+  it("ships three generation rows for each of the five conversion affixes", () => {
     for (const base of Object.keys(CONVERSIONS)) {
       for (const id of rows(base))
         expect(catalog.affixes[id], id).toBeDefined();
     }
-    expect(Object.keys(CONVERSIONS).flatMap(rows)).toHaveLength(12);
+    expect(Object.keys(CONVERSIONS).flatMap(rows)).toHaveLength(15);
   });
 
   it("spaces the three tiers and the window on the nine-level chain", () => {
@@ -253,16 +259,19 @@ describe("conversion affix generations", () => {
     }
     expect(rolled, "no conversion affix rolled").toBeDefined();
     const resolved = resolveItem(catalog, rolled!)!;
-    expect(resolved.splits).toHaveLength(1);
-    expect(resolved.splits[0]!.kind).toBe("convert");
+    // A second conversion affix (or a gain row) can roll on the same item, so
+    // the contract is that a conversion row exists, not that it is the only one.
+    expect(resolved.splits.some((split) => split.kind === "convert")).toBe(
+      true,
+    );
 
     expect(itemStatText(catalog, resolved)).toMatch(
-      /Convert \d+(?:\.\d+)?% (Fire|Frost|Lightning|Water)/,
+      /Convert \d+(?:\.\d+)?% (Fire|Frost|Lightning|Water|Shadow)/,
     );
     const detail = itemDetailLines(catalog, resolved).filter((l) => l.tag);
     expect(
       detail.some((l) =>
-        /% of physical damage becomes (fire|frost|lightning|water)/.test(
+        /% of physical damage becomes (fire|frost|lightning|water|shadow)/.test(
           l.text,
         ),
       ),
@@ -274,7 +283,7 @@ describe("conversion affix generations", () => {
     });
     expect(
       sheet.some((row) =>
-        /(Fire|Frost|Lightning|Water) conversion/.test(row.label),
+        /(Fire|Frost|Lightning|Water|Shadow) conversion/.test(row.label),
       ),
     ).toBe(true);
   });

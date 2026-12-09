@@ -30,6 +30,14 @@ export type DefenseGameE2EApi = {
   spawnTestEnemyByDef(defId: string, offX?: number, offY?: number): void;
   setGodMode(on: boolean): void;
   damagePlayer(amount: number): void;
+  /** Melee swing on the player (attacker id set — shell / thorns path). */
+  meleeHitPlayer(amount: number, attackerId?: string): void;
+  getFrostArmorState(): {
+    endsAt: number;
+    chargesLeft: number;
+    absorbPerCharge: number;
+    shellFxActive: boolean;
+  } | null;
   killAllEnemies(): void;
   forceWinNight(): void;
   textureLoaded(key: string): boolean;
@@ -222,6 +230,14 @@ export type DefenseGameE2EApi = {
   isWavePlannerDefense(): boolean;
   /** `defId` of every living enemy in the active Defense scene. */
   getLivingEnemyDefIds(): string[];
+  /** Lightning Shield: buff time left and the melee charges it can still answer. */
+  getLightningShieldState(): {
+    active: boolean;
+    remainingMs: number;
+    charges: number;
+  };
+  /** Stun time left for each living enemy, in spawn order (0 = not stunned). */
+  getLivingEnemyStunMs(): number[];
   getEndlessEnemyId(): string | null;
   getEndlessEnemyIds(): string[];
   hasLeaveEndlessButton(): boolean;

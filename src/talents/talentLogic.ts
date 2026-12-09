@@ -871,15 +871,35 @@ export function nodeEffectAt(node: TalentNodeDef, rank: number): TalentEffect {
   };
 }
 
+/** Adds a second source's value to the first (0 when there is no first). */
+const add = (was: number | undefined, now: number) => (was ?? 0) + now;
+/** Keeps the larger value, so a weaker source never shrinks a learned one. */
+const atLeast = (was: number | undefined, now: number) =>
+  Math.max(was ?? 0, now);
+/** Keeps the smaller value, so a slower source never slows a learned one. */
+const atMost = (was: number | undefined, now: number) =>
+  Math.min(was ?? now, now);
+/** Adds two chances, capped at 100. */
+const addChance = (was: number | undefined, now: number) =>
+  Math.min(100, (was ?? 0) + now);
+
+/** Adds this source to a low-HP crit damage that may already have one. */
+function stackCritDamageAtLowHp(
+  cur: TalentAbilities["critDamageAtLowHp"],
+  a: Extract<TalentAbility, { kind: "critDamageAtLowHp" }>,
+) {
+  return { maxPct: add(cur?.maxPct, a.maxPct) };
+}
+
 /** Adds this source to a low-HP reduction that may already have one. */
 function stackLowHpReduction(
   cur: TalentAbilities["lowHpReduction"],
   a: Extract<TalentAbility, { kind: "lowHpReduction" }>,
 ) {
   return {
-    maxBonus: (cur?.maxBonus ?? 0) + a.maxBonus,
+    maxBonus: add(cur?.maxBonus, a.maxBonus),
     // The wider window starts the falloff higher, so it covers both.
-    fromHpPct: Math.max(cur?.fromHpPct ?? 0, a.fromHpPct),
+    fromHpPct: atLeast(cur?.fromHpPct, a.fromHpPct),
   };
 }
 
@@ -895,23 +915,28 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "zombieRevive":
       out.zombieRevive = {
-        kills: a.kills,
-        allyKillsCount: a.allyKillsCount,
-        reductionPerRank:
-          (out.zombieRevive?.reductionPerRank ?? 0) + a.reductionPerRank,
+        kills: atMost(out.zombieRevive?.kills, a.kills),
+        allyKillsCount: atMost(
+          out.zombieRevive?.allyKillsCount,
+          a.allyKillsCount,
+        ),
+        reductionPerRank: add(
+          out.zombieRevive?.reductionPerRank,
+          a.reductionPerRank,
+        ),
       };
       return true;
     case "allyOnHitSlow":
       out.allyOnHitSlow = {
-        slowPct: a.slowPct,
-        ms: a.ms,
-        windowMs: a.windowMs,
+        slowPct: addChance(out.allyOnHitSlow?.slowPct, a.slowPct),
+        ms: atLeast(out.allyOnHitSlow?.ms, a.ms),
+        windowMs: atLeast(out.allyOnHitSlow?.windowMs, a.windowMs),
       };
       return true;
     case "spellVampOnAllyHit":
       out.allySpellVamp = {
-        pct: (out.allySpellVamp?.pct ?? 0) + a.pct,
-        ms: Math.max(out.allySpellVamp?.ms ?? 0, a.ms),
+        pct: add(out.allySpellVamp?.pct, a.pct),
+        ms: atLeast(out.allySpellVamp?.ms, a.ms),
       };
       return true;
     case "summonMaxHp":
@@ -919,7 +944,7 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "chorusSpeed":
       out.chorusSpeed = {
-        pctPerAlly: (out.chorusSpeed?.pctPerAlly ?? 0) + a.pctPerAlly,
+        pctPerAlly: add(out.chorusSpeed?.pctPerAlly, a.pctPerAlly),
       };
       return true;
     case "frostShadowRider":
@@ -927,99 +952,123 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "gravePact":
       out.gravePact = {
-        healPct: a.healPct,
-        ms: a.ms,
-        damageTakenMult: a.damageTakenMult,
+        healPct: add(out.gravePact?.healPct, a.healPct),
+        ms: atLeast(out.gravePact?.ms, a.ms),
+        damageTakenMult: atMost(
+          out.gravePact?.damageTakenMult,
+          a.damageTakenMult,
+        ),
       };
       return true;
     case "deathlessShadowform":
       out.deathlessShadowform = {
-        durationMs: a.durationMs,
-        spellDamagePct: a.spellDamagePct,
-        shadowDamagePct: a.shadowDamagePct,
-        boltPowerPct: a.boltPowerPct,
+        durationMs: atLeast(out.deathlessShadowform?.durationMs, a.durationMs),
+        spellDamagePct: add(
+          out.deathlessShadowform?.spellDamagePct,
+          a.spellDamagePct,
+        ),
+        shadowDamagePct: add(
+          out.deathlessShadowform?.shadowDamagePct,
+          a.shadowDamagePct,
+        ),
+        boltPowerPct: add(
+          out.deathlessShadowform?.boltPowerPct,
+          a.boltPowerPct,
+        ),
       };
       return true;
     case "allyDamageHeal":
       out.allyDamageHealPct += a.healPct;
       return true;
     case "allySlowAura":
-      out.allySlowAura = { radiusWu: a.radiusWu, slowPct: a.slowPct };
+      out.allySlowAura = {
+        radiusWu: atLeast(out.allySlowAura?.radiusWu, a.radiusWu),
+        slowPct: addChance(out.allySlowAura?.slowPct, a.slowPct),
+      };
       return true;
     case "coinHeadsSpellVamp":
       out.coinHeadsSpellVampPct += a.pct;
       return true;
     case "lowHpSpellVamp":
       out.lowHpSpellVamp = {
-        maxPct: (out.lowHpSpellVamp?.maxPct ?? 0) + a.maxPct,
-        fromHpPct: a.fromHpPct,
+        maxPct: add(out.lowHpSpellVamp?.maxPct, a.maxPct),
+        fromHpPct: atLeast(out.lowHpSpellVamp?.fromHpPct, a.fromHpPct),
       };
       return true;
     case "allyCrit":
       out.allyCrit = {
-        chancePct: (out.allyCrit?.chancePct ?? 0) + a.chancePct,
-        damagePct: (out.allyCrit?.damagePct ?? 0) + a.damagePct,
+        chancePct: addChance(out.allyCrit?.chancePct, a.chancePct),
+        damagePct: add(out.allyCrit?.damagePct, a.damagePct),
       };
       return true;
     case "summonedMaxHp":
       out.summonedMaxHp = {
-        pctPerAlly: (out.summonedMaxHp?.pctPerAlly ?? 0) + a.pctPerAlly,
+        pctPerAlly: add(out.summonedMaxHp?.pctPerAlly, a.pctPerAlly),
       };
       return true;
     case "stillness":
       out.stillness = {
-        rampMs: a.rampMs,
-        maxSpellDamagePct: a.maxSpellDamagePct,
-        lightningKnockbackPct: a.lightningKnockbackPct,
+        rampMs: atMost(out.stillness?.rampMs, a.rampMs),
+        maxSpellDamagePct: add(
+          out.stillness?.maxSpellDamagePct,
+          a.maxSpellDamagePct,
+        ),
+        lightningKnockbackPct: add(
+          out.stillness?.lightningKnockbackPct,
+          a.lightningKnockbackPct,
+        ),
       };
       return true;
     case "combustion":
       out.combustion = {
-        critChancePct: a.critChancePct,
-        critDamagePct: a.critDamagePct,
+        critChancePct: add(out.combustion?.critChancePct, a.critChancePct),
+        critDamagePct: add(out.combustion?.critDamagePct, a.critDamagePct),
       };
       return true;
     case "spellCritBurn":
-      out.spellCritBurn = { dps: a.dps };
+      out.spellCritBurn = { dps: add(out.spellCritBurn?.dps, a.dps) };
       return true;
     case "powderKeg":
       out.powderKeg = {
-        damage: a.damage,
-        fuseMs: a.fuseMs,
-        radiusWu: a.radiusWu,
+        damage: add(out.powderKeg?.damage, a.damage),
+        fuseMs: atMost(out.powderKeg?.fuseMs, a.fuseMs),
+        radiusWu: atLeast(out.powderKeg?.radiusWu, a.radiusWu),
       };
       return true;
     case "damageVsControlPct":
-      out.damageVsControlPct = a.pct;
+      out.damageVsControlPct = add(out.damageVsControlPct, a.pct);
       return true;
     case "critVsControlPct":
-      out.critVsControlPct = a.pct;
+      out.critVsControlPct = add(out.critVsControlPct, a.pct);
       return true;
     case "meleeCritChance":
       out.meleeCritChancePct += a.pct;
       return true;
     case "critDamageOnMeleeKill":
       out.critDamageOnMeleeKill = {
-        pctPerStack: a.pctPerStack,
-        maxStacks: a.maxStacks,
-        ms: a.ms,
+        pctPerStack: add(out.critDamageOnMeleeKill?.pctPerStack, a.pctPerStack),
+        maxStacks: atLeast(out.critDamageOnMeleeKill?.maxStacks, a.maxStacks),
+        ms: atLeast(out.critDamageOnMeleeKill?.ms, a.ms),
       };
       return true;
     case "meleeCritBleed":
-      out.meleeCritBleed = { pct: a.pct, ms: a.ms };
+      out.meleeCritBleed = {
+        pct: add(out.meleeCritBleed?.pct, a.pct),
+        ms: atLeast(out.meleeCritBleed?.ms, a.ms),
+      };
       return true;
     case "meleeHasteOnHit":
       out.meleeHaste = {
-        attackSpeedPct: a.attackSpeedPct,
-        moveSpeedPct: a.moveSpeedPct,
-        ms: a.ms,
+        attackSpeedPct: add(out.meleeHaste?.attackSpeedPct, a.attackSpeedPct),
+        moveSpeedPct: add(out.meleeHaste?.moveSpeedPct, a.moveSpeedPct),
+        ms: atLeast(out.meleeHaste?.ms, a.ms),
       };
       return true;
     case "meleeDamageVsControl":
       out.meleeDamageVsControlPct += a.pct;
       return true;
     case "meleeCooldownRefund":
-      out.meleeCooldownRefund = { ms: a.ms };
+      out.meleeCooldownRefund = { ms: add(out.meleeCooldownRefund?.ms, a.ms) };
       return true;
     case "meleeDamageVsBurning":
       out.meleeDamageVsBurningPct += a.pct;
@@ -1031,12 +1080,14 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.meleeElementalRider = true;
       return true;
     case "spellPhysicalRider":
-      out.spellPhysicalRider = { rangeWu: a.rangeWu };
+      out.spellPhysicalRider = {
+        rangeWu: atLeast(out.spellPhysicalRider?.rangeWu, a.rangeWu),
+      };
       return true;
     case "armourPerEnemyInRange":
       out.armourPerEnemyInRange = {
-        armour: a.armour,
-        rangeWu: a.rangeWu,
+        armour: add(out.armourPerEnemyInRange?.armour, a.armour),
+        rangeWu: atLeast(out.armourPerEnemyInRange?.rangeWu, a.rangeWu),
       };
       return true;
     case "armourFromMaxHp":
@@ -1046,17 +1097,19 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.lifestealFromMaxHpPct += a.pct;
       return true;
     case "allyKillWeaponDamage":
-      out.allyKillWeaponDamage = { pctPerKill: a.pctPerKill };
+      out.allyKillWeaponDamage = {
+        pctPerKill: add(out.allyKillWeaponDamage?.pctPerKill, a.pctPerKill),
+      };
       return true;
     case "meleeKillHealAllies":
       out.meleeKillHealAlliesPct += a.healPct;
       return true;
     case "elementSpellBurn":
       out.elementSpellBurn = {
-        burnPct: a.burnPct,
-        burnMs: a.burnMs,
-        explodePct: a.explodePct,
-        radiusWu: a.radiusWu,
+        burnPct: add(out.elementSpellBurn?.burnPct, a.burnPct),
+        burnMs: atLeast(out.elementSpellBurn?.burnMs, a.burnMs),
+        explodePct: add(out.elementSpellBurn?.explodePct, a.explodePct),
+        radiusWu: atLeast(out.elementSpellBurn?.radiusWu, a.radiusWu),
       };
       return true;
     case "controlDuration":
@@ -1064,9 +1117,9 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "critMoveSpeed":
       out.critMoveSpeed = {
-        meleePct: a.meleePct,
-        spellPct: a.spellPct,
-        ms: a.ms,
+        meleePct: add(out.critMoveSpeed?.meleePct, a.meleePct),
+        spellPct: add(out.critMoveSpeed?.spellPct, a.spellPct),
+        ms: atLeast(out.critMoveSpeed?.ms, a.ms),
       };
       return true;
     case "frostCritDamage":
@@ -1077,9 +1130,10 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "lowHpNova":
       out.lowHpNova = {
-        hpPct: a.hpPct,
-        spellId: a.spellId,
-        radiusMult: a.radiusMult,
+        hpPct: atLeast(out.lowHpNova?.hpPct, a.hpPct),
+        // Two sources cannot fire two spells; the learned one keeps the slot.
+        spellId: out.lowHpNova?.spellId ?? a.spellId,
+        radiusMult: atLeast(out.lowHpNova?.radiusMult, a.radiusMult),
       };
       return true;
     case "spellCritChance":
@@ -1090,33 +1144,42 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.spellCritDamagePerKillPct += a.pctPerKill;
       return true;
     case "coinHeadsFreeSpell":
-      out.coinHeadsFreeSpell = { spellId: a.spellId };
+      // One free spell per source; the first one keeps the slot.
+      out.coinHeadsFreeSpell = {
+        spellId: out.coinHeadsFreeSpell?.spellId ?? a.spellId,
+      };
       return true;
     case "lowHpFreeCasts":
       out.lowHpFreeCasts = {
-        hpPct: a.hpPct,
-        spellId: a.spellId,
-        casts: a.casts,
-        intervalMs: a.intervalMs,
+        hpPct: atLeast(out.lowHpFreeCasts?.hpPct, a.hpPct),
+        spellId: out.lowHpFreeCasts?.spellId ?? a.spellId,
+        casts: add(out.lowHpFreeCasts?.casts, a.casts),
+        intervalMs: atMost(out.lowHpFreeCasts?.intervalMs, a.intervalMs),
       };
       return true;
     case "empoweredBomb":
       out.empoweredBomb = {
-        cooldownMs: a.cooldownMs,
-        multiplier: a.multiplier,
+        cooldownMs: atMost(out.empoweredBomb?.cooldownMs, a.cooldownMs),
+        multiplier: atLeast(out.empoweredBomb?.multiplier, a.multiplier),
       };
       return true;
     case "rewind":
-      out.rewind = { windowMs: a.windowMs, wardMs: a.wardMs };
+      out.rewind = {
+        windowMs: atLeast(out.rewind?.windowMs, a.windowMs),
+        wardMs: atLeast(out.rewind?.wardMs, a.wardMs),
+      };
       return true;
     case "refuseDeath":
-      out.refuseDeath = { hpFloor: a.hpFloor, wardMs: a.wardMs };
+      out.refuseDeath = {
+        hpFloor: atLeast(out.refuseDeath?.hpFloor, a.hpFloor),
+        wardMs: atLeast(out.refuseDeath?.wardMs, a.wardMs),
+      };
       return true;
     case "holdTheLine":
       out.holdTheLine = {
-        stepMs: a.stepMs,
-        decayMs: a.decayMs,
-        maxSteps: a.maxSteps,
+        stepMs: atMost(out.holdTheLine?.stepMs, a.stepMs),
+        decayMs: atLeast(out.holdTheLine?.decayMs, a.decayMs),
+        maxSteps: atLeast(out.holdTheLine?.maxSteps, a.maxSteps),
       };
       return true;
     case "lowHpReduction":
@@ -1125,16 +1188,16 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "gritStacks":
       out.gritStacks = {
-        perStack: a.perStack,
-        maxStacks: a.maxStacks,
-        holdMs: a.holdMs,
+        perStack: add(out.gritStacks?.perStack, a.perStack),
+        maxStacks: atLeast(out.gritStacks?.maxStacks, a.maxStacks),
+        holdMs: atLeast(out.gritStacks?.holdMs, a.holdMs),
       };
       return true;
     case "cornered":
       out.cornered = {
-        hpPct: a.hpPct,
-        damagePct: a.damagePct,
-        flatReduction: a.flatReduction,
+        hpPct: atLeast(out.cornered?.hpPct, a.hpPct),
+        damagePct: add(out.cornered?.damagePct, a.damagePct),
+        flatReduction: add(out.cornered?.flatReduction, a.flatReduction),
       };
       return true;
     case "windHeal":
@@ -1145,129 +1208,153 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       });
       return true;
     case "healingReceived":
-      out.healingReceived = { pct: a.pct };
+      out.healingReceived = {
+        pct: add(out.healingReceived?.pct, a.pct),
+      };
       return true;
     case "slashingArmour":
-      out.slashingArmour = { armour: a.armour };
+      out.slashingArmour = {
+        armour: add(out.slashingArmour?.armour, a.armour),
+      };
       return true;
     case "outOfCombatRegen":
       out.outOfCombatRegen = {
-        hpPctPerSec: a.hpPctPerSec,
-        delayMs: a.delayMs,
+        hpPctPerSec: add(out.outOfCombatRegen?.hpPctPerSec, a.hpPctPerSec),
+        delayMs: atMost(out.outOfCombatRegen?.delayMs, a.delayMs),
       };
       return true;
     case "mailRangedGuard":
-      out.mailRangedGuard = { reductionPct: a.reductionPct };
+      out.mailRangedGuard = {
+        reductionPct: addChance(
+          out.mailRangedGuard?.reductionPct,
+          a.reductionPct,
+        ),
+      };
       return true;
     case "critIgnore":
-      out.critIgnore = { chancePct: a.chancePct };
+      out.critIgnore = {
+        chancePct: addChance(out.critIgnore?.chancePct, a.chancePct),
+      };
       return true;
     case "thunderousRebuke":
       out.thunderousRebuke = {
-        hits: a.hits,
-        weaponDamagePct: a.weaponDamagePct,
-        maxHpPct: a.maxHpPct,
-        knockbackWu: a.knockbackWu,
-        radiusWu: a.radiusWu,
+        hits: add(out.thunderousRebuke?.hits, a.hits),
+        weaponDamagePct: add(
+          out.thunderousRebuke?.weaponDamagePct,
+          a.weaponDamagePct,
+        ),
+        maxHpPct: add(out.thunderousRebuke?.maxHpPct, a.maxHpPct),
+        knockbackWu: atLeast(out.thunderousRebuke?.knockbackWu, a.knockbackWu),
+        radiusWu: atLeast(out.thunderousRebuke?.radiusWu, a.radiusWu),
       };
       return true;
     case "lowHpMeleeDamage":
       out.lowHpMeleeDamage = {
-        maxBonusPct: a.maxBonusPct,
-        fromHpPct: a.fromHpPct,
+        maxBonusPct: add(out.lowHpMeleeDamage?.maxBonusPct, a.maxBonusPct),
+        fromHpPct: atLeast(out.lowHpMeleeDamage?.fromHpPct, a.fromHpPct),
       };
       return true;
     case "nineLives":
-      out.nineLives = { hits: a.hits };
+      out.nineLives = { hits: add(out.nineLives?.hits, a.hits) };
       return true;
     case "armourStacks":
       out.armourStacks = {
-        armourPerRank: a.armourPerRank,
-        maxStacks: a.maxStacks,
-        ms: a.ms,
+        armourPerRank: add(out.armourStacks?.armourPerRank, a.armourPerRank),
+        maxStacks: atLeast(out.armourStacks?.maxStacks, a.maxStacks),
+        ms: atLeast(out.armourStacks?.ms, a.ms),
       };
       return true;
     case "channelGuard":
-      out.channelGuard = { damageTakenMult: a.damageTakenMult };
+      out.channelGuard = {
+        damageTakenMult: atMost(
+          out.channelGuard?.damageTakenMult,
+          a.damageTakenMult,
+        ),
+      };
       return true;
-    case "castGuard": {
-      const cur = out.castGuard;
-      out.castGuard = { pct: Math.max(cur?.pct ?? 0, a.pctPerRank) };
+    case "castGuard":
+      out.castGuard = { pct: atLeast(out.castGuard?.pct, a.pctPerRank) };
       return true;
-    }
     case "stillField":
-      out.stillField = { stillMs: a.stillMs, multiplier: a.multiplier };
+      out.stillField = {
+        stillMs: atMost(out.stillField?.stillMs, a.stillMs),
+        multiplier: atLeast(out.stillField?.multiplier, a.multiplier),
+      };
       return true;
     case "timeStop":
       out.timeStop = {
-        cooldownMs: a.cooldownMs,
-        radiusWu: a.radiusWu,
-        stunMs: a.stunMs,
+        cooldownMs: atMost(out.timeStop?.cooldownMs, a.cooldownMs),
+        radiusWu: atLeast(out.timeStop?.radiusWu, a.radiusWu),
+        stunMs: atLeast(out.timeStop?.stunMs, a.stunMs),
       };
       return true;
-    case "movingSpeed":
+    case "movingSpeed": {
+      const maxPct = atLeast(out.movingSpeed?.maxPct, a.maxPct);
       out.movingSpeed = {
-        rampMs: a.rampMs,
-        minPct: Math.min(a.minPct, a.maxPct),
-        maxPct: a.maxPct,
+        rampMs: atMost(out.movingSpeed?.rampMs, a.rampMs),
+        minPct: Math.min(atLeast(out.movingSpeed?.minPct, a.minPct), maxPct),
+        maxPct,
       };
       return true;
+    }
     case "cooldownReset":
-      out.cooldownReset = { cooldownMs: a.cooldownMs };
+      out.cooldownReset = {
+        cooldownMs: atMost(out.cooldownReset?.cooldownMs, a.cooldownMs),
+      };
       return true;
     case "enemyPhase":
       out.enemyPhase = true;
       return true;
     case "dodgeHit":
-      out.dodge = { chancePct: a.chancePct };
+      out.dodge = {
+        chancePct: addChance(out.dodge?.chancePct, a.chancePct),
+      };
       return true;
     case "reflectIgnoredHit":
-      out.reflectIgnoredHit = { stunMs: a.stunMs };
+      out.reflectIgnoredHit = {
+        stunMs: atLeast(out.reflectIgnoredHit?.stunMs, a.stunMs),
+      };
       return true;
     case "stunDurationDouble":
       out.stunDouble = {
-        chancePct: a.chancePct,
-        multiplier: a.multiplier,
+        chancePct: addChance(out.stunDouble?.chancePct, a.chancePct),
+        multiplier: atLeast(out.stunDouble?.multiplier, a.multiplier),
       };
       return true;
     case "slowTrail":
       out.slowTrail = {
-        dropMs: a.dropMs,
-        lifeMs: a.lifeMs,
-        radiusWu: a.radiusWu,
-        slowPct: a.slowPct,
+        dropMs: atMost(out.slowTrail?.dropMs, a.dropMs),
+        lifeMs: atLeast(out.slowTrail?.lifeMs, a.lifeMs),
+        radiusWu: atLeast(out.slowTrail?.radiusWu, a.radiusWu),
+        slowPct: addChance(out.slowTrail?.slowPct, a.slowPct),
       };
       return true;
-    case "slowStrength": {
-      const cur = out.slowStrength;
+    case "slowStrength":
       out.slowStrength = {
-        pct: (cur?.pct ?? 0) + a.pctPerRank,
-        aoeRadiusPct: Math.max(cur?.aoeRadiusPct ?? 0, a.aoeRadiusPct),
+        pct: add(out.slowStrength?.pct, a.pctPerRank),
+        aoeRadiusPct: atLeast(out.slowStrength?.aoeRadiusPct, a.aoeRadiusPct),
       };
       return true;
-    }
     case "lineStun":
       out.lineStun = {
-        chancePct: a.chancePct,
-        stunMs: a.stunMs,
-        widthWu: a.widthWu,
-        lengthWu: a.lengthWu,
+        chancePct: addChance(out.lineStun?.chancePct, a.chancePct),
+        stunMs: atLeast(out.lineStun?.stunMs, a.stunMs),
+        widthWu: atLeast(out.lineStun?.widthWu, a.widthWu),
+        lengthWu: atLeast(out.lineStun?.lengthWu, a.lengthWu),
       };
       return true;
     case "critReroll":
       out.critReroll = {
-        chancePct: Math.min(
-          100,
-          (out.critReroll?.chancePct ?? 0) + a.chancePct,
-        ),
+        chancePct: addChance(out.critReroll?.chancePct, a.chancePct),
       };
       return true;
     case "coinFlip":
-      // The first coin starts the wager; the other coin nodes adjust it after.
-      out.coin ??= {
-        winChancePct: a.winChancePct,
-        payoutMs: a.payoutMs,
-        penaltyMs: a.penaltyMs,
+      // One coin, but a second source makes it a better wager instead of
+      // being ignored.
+      out.coin = {
+        winChancePct: atLeast(out.coin?.winChancePct, a.winChancePct),
+        payoutMs: atLeast(out.coin?.payoutMs, a.payoutMs),
+        penaltyMs: atMost(out.coin?.penaltyMs, a.penaltyMs),
       };
       return true;
     case "coinBias":
@@ -1279,45 +1366,61 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "coinGold":
       out.coinGold += a.gold;
       return true;
-    case "coinHeadsHaste": {
-      const cur = out.coinHeadsHaste;
+    case "coinHeadsHaste":
       out.coinHeadsHaste = {
-        attackSpeedPct: (cur?.attackSpeedPct ?? 0) + a.attackSpeedPct,
-        moveSpeedPct: (cur?.moveSpeedPct ?? 0) + a.moveSpeedPct,
+        attackSpeedPct: add(
+          out.coinHeadsHaste?.attackSpeedPct,
+          a.attackSpeedPct,
+        ),
+        moveSpeedPct: add(out.coinHeadsHaste?.moveSpeedPct, a.moveSpeedPct),
+      };
+      return true;
+    case "sureCrit":
+      // Fewer hits between guaranteed crits is the stronger read.
+      out.sureCrit = { hits: atMost(out.sureCrit?.hits, a.hits) };
+      return true;
+    case "critWeaponDamage": {
+      // A zero rate pays nothing, so it has no damage to restate.
+      if (!(a.perCritPct > 0)) return true;
+      const cur = out.critWeaponDamage;
+      if (!cur) {
+        out.critWeaponDamage = {
+          damage: a.damage,
+          perCritPct: Math.max(1, a.perCritPct),
+        };
+        return true;
+      }
+      // Damage and rate share one formula. The learned rate stays, so a second
+      // source pays the same damage restated at that rate: it adds without
+      // compounding the learned node.
+      const rate = Math.max(1, cur.perCritPct);
+      const restated = (a.damage * rate) / Math.max(1, a.perCritPct);
+      out.critWeaponDamage = {
+        damage: Math.round((cur.damage + restated) * 10) / 10,
+        perCritPct: rate,
       };
       return true;
     }
-    case "sureCrit":
-      out.sureCrit = {
-        hits: Math.min(out.sureCrit?.hits ?? Number.POSITIVE_INFINITY, a.hits),
-      };
-      return true;
-    case "critWeaponDamage":
-      out.critWeaponDamage = {
-        damage: a.damage,
-        perCritPct: Math.max(1, a.perCritPct),
-      };
-      return true;
     case "snakeEyes":
       out.snakeEyes = true;
       return true;
     case "luckySeven":
       out.luckySeven = {
-        every: Math.max(1, a.every),
-        pct: a.pctByRank[0] ?? 0,
+        every: Math.max(1, atMost(out.luckySeven?.every, a.every)),
+        pct: atLeast(out.luckySeven?.pct, a.pctByRank[0] ?? 0),
       };
       return true;
     case "critDamageAtLowHp":
       // Every source adds. A node and a pact that both grant this sum.
-      out.critDamageAtLowHp = {
-        maxPct: (out.critDamageAtLowHp?.maxPct ?? 0) + a.maxPct,
-      };
+      out.critDamageAtLowHp = stackCritDamageAtLowHp(out.critDamageAtLowHp, a);
       return true;
     case "doubleCrit":
-      out.doubleCrit = { bonusPct: a.bonusPct };
+      out.doubleCrit = {
+        bonusPct: add(out.doubleCrit?.bonusPct, a.bonusPct),
+      };
       return true;
     case "fateRoll":
-      out.fateRoll = { wardMs: a.wardMs };
+      out.fateRoll = { wardMs: atLeast(out.fateRoll?.wardMs, a.wardMs) };
       return true;
     default:
       return false;
@@ -1344,13 +1447,13 @@ function addAbility(out: TalentAbilities, a: TalentAbility): void {
       };
       return;
     case "riposte":
-      if (!out.riposte) {
-        out.riposte = {
-          windowMs: a.windowMs,
-          cooldownMs: a.cooldownMs,
-          stunMs: a.stunMs,
-        };
-      }
+      // One parry, but every field takes its stronger reading, so a second
+      // source cannot be ignored.
+      out.riposte = {
+        windowMs: atLeast(out.riposte?.windowMs, a.windowMs),
+        cooldownMs: atMost(out.riposte?.cooldownMs, a.cooldownMs),
+        stunMs: atLeast(out.riposte?.stunMs, a.stunMs),
+      };
       return;
     case "riposteWard":
       out.riposteWardMs = Math.max(out.riposteWardMs, a.invulnMs);
