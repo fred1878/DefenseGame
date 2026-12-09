@@ -8,8 +8,9 @@ name: Simulation sweeps
 # knob on the same fights (`task: refit`), fits one model on either side of the
 # regime shift (`task: regimes`), scores a model against them (the shipped one
 # unless `model` names another), predicted vs real with residuals
-# (`task: report`) or replays a small sample with one input changed at a time
-# (`task: perturb`). See docs/ECONOMY_SIM.md, "The crowdControl 0".
+# (`task: report`), replays a small sample with one input changed at a time
+# (`task: perturb`) or replays every save as gear only / talents only / both
+# (`task: arms`). See docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
   workflow_dispatch:
     inputs:
@@ -46,7 +47,7 @@ on:
         description: Economy mode - comma-separated --set overrides, e.g. waves.20.rewardGold=200 (blank keeps the shipped data)
         default: ""
       task:
-        description: Fight mode - sweep one knob, refit the whole model, fit each regime, or only score a model
+        description: Fight mode - sweep one knob, refit the whole model, fit each regime, score a model, perturb one input, or replay each save as gear only / talents only / both
         type: choice
         options:
           - sweep
@@ -54,6 +55,7 @@ on:
           - regimes
           - report
           - perturb
+          - arms
         default: sweep
       knob:
         description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
@@ -73,9 +75,6 @@ on:
       fight_tiers:
         description: Fight mode - power quantiles replayed per night (each one is a fight)
         default: "p05,p20,p35,p50,p65,p80,p95"
-      fight_arms:
-        description: Fight mode - builds to replay each save as, comma-separated (both, gear, talents); gear drops the talent ranks, talents drops the gear
-        default: "both"
       fight_stratify:
         description: Fight mode - power ranks by the model's power ratio (the committed baselines' axis); gear ranks by summed item levels (opt-in, not the model's own axis)
         type: choice
@@ -125,7 +124,7 @@ concurrency:
   # count and the output path are left out: they do not change what is
   # measured), and `cancel-in-progress: false` keeps a queued duplicate from
   # cancelling the run it duplicates.
-  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_arms }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
+  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -398,7 +397,7 @@ jobs:
           TIERS: ${{ inputs.fight_tiers }}
           SEED: ${{ inputs.fight_seed }}
           STRATIFY: ${{ inputs.fight_stratify }}
-          ARMS: ${{ inputs.fight_arms }}
+          TASK: ${{ inputs.task }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fights
@@ -407,13 +406,17 @@ jobs:
           # subset of that run's.
           saves_args=()
           if [ -n "${FIGHT_SAVES:-}" ]; then saves_args=(--saves "$FIGHT_SAVES"); fi
+          # `task: arms` replays every save as each build, so the report reads
+          # gear only, talents only and both on the same saves.
+          arms_args=()
+          if [ "${TASK}" = "arms" ]; then arms_args=(--arms both,gear,talents); fi
           npm run sim:fights -- run \
             --nights "${NIGHTS}" \
             --strategies "${STRATEGIES}" \
             --tiers "${TIERS}" \
             --runs "${CAMPAIGNS}" \
             --stratify "${STRATIFY}" \
-            --arms "${ARMS}" \
+            "${arms_args[@]}" \
             --workers 8 \
             --seed "${SEED}" \
             "${saves_args[@]}" \
@@ -523,7 +526,7 @@ jobs:
       # Report only: the shipped model on these nights, no new fit. The summary
       # carries predicted / real / residual per night, strategy and cell.
       - name: Report predicted vs real
-        if: inputs.task == 'report'
+        if: inputs.task == 'report' || inputs.task == 'arms'
         env:
           MODEL: ${{ inputs.model }}
         run: |
@@ -540,7 +543,7 @@ jobs:
           { echo '```'; cat sim-output/report/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit the report
-        if: inputs.task == 'report'
+        if: inputs.task == 'report' || inputs.task == 'arms'
         env:
           OUT: ${{ inputs.commit_results_to }}
           NIGHTS: ${{ inputs.nights }}
