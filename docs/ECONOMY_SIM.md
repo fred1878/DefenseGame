@@ -490,18 +490,20 @@ them.
 
 | Strategy / night | Talent ranks | Gear only | Talents only | Both | Lose gear | Lose talents |
 |---|---|---|---|---|---|---|
-| balanced / 5 | 10 | 2.96 | 3.26 | 5.42 | 45% | 40% |
-| balanced / 10 | 20 | 2.07 | 1.42 | 6.65 | 69% | 79% |
-| balanced / 15 | 30 | 3.50 | 0.95 | 15.78 | 78% | 94% |
-| balanced / 20 | 40 | 2.61 | 0.20 | 12.26 | 79% | 98% |
-| no-spend / 20 | 40 | 0.21 | 0.10 | 1.10 | 81% | 91% |
+| balanced / 5 | 10 | 55.34 | 44.18 | 59.31 | 7% | 26% |
+| balanced / 10 | 20 | 25.62 | 11.74 | 29.82 | 14% | 61% |
+| balanced / 15 | 30 | 28.16 | 5.45 | 39.52 | 29% | 86% |
+| balanced / 20 | 40 | 14.83 | 1.07 | 23.48 | 37% | 95% |
+| no-spend / 20 | 40 | 1.59 | 0.52 | 2.75 | 42% | 81% |
 
-Taken apart the same way, the night-20 balanced save has 505 offence DPS with
-gear alone and 139 with talents alone, but 1,042 with both. The two sum to 644,
-so 38% of the full DPS exists only where the two sides meet. Effective HP is
-close to additive (988 + 174 against 1,188), so gear carries it: 83% of the
-EHP, against 15% from the talents. Read the split as **gear sets the base
-stats, talents multiply them**, not as two independent halves.
+Taken apart the same way, the night-20 balanced save has 1,121 offence DPS with
+gear alone and 475 with talents alone, but 1,515 with both. The two sum to
+1,596, so the whole is 5% under its parts: both sides cast from the same bar,
+and the bar's casting time does not grow when the gear adds spells. Effective
+HP is close to additive (983 + 174 against 1,172), so gear carries it: 84% of
+the EHP, against 15% from the talents. Read the split as **gear sets the weapon
+and the base stats, talents raise spell power and cast speed on the same bar**,
+not as two independent halves.
 
 Two caveats. `defenceWeight` is 0 in the shipped model, so EHP does not move
 the win chance and the EHP columns show raw power only. "Talents only" has no
@@ -530,9 +532,9 @@ busy time set its cast shares. The arm replay after that change:
 | gear only | 94% | 95% (18 of 19) |
 | talents only | 51% | 84% (16 of 19) |
 
-Gear alone wins nearly every one of those fights, so the fights do not show the
-38% interaction: on night 20 the gear-only build is enough on its own. The 13%
-talent share is the figure they contradict most.
+The model gives gear alone the same 94% it gives the whole build (96%), and the
+fights agree: on night 20 the gear-only build is enough on its own. The
+talents-only arm is where the model still falls short.
 
 The model still under-prices the talents-only arm by 33 points (51% against
 84%), though its offence DPS for that arm is now a little high (477 against 351
@@ -543,9 +545,10 @@ pricing rule.
 
 The sample is 19 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
-the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84.
-The split table above still holds the model figures from before the bar change;
-rerun `npm run sim:gear-vs-talents` to refresh it.
+the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84. The
+split table above is from the same model: rerun `npm run sim:gear-vs-talents`
+and it gives the night-20 balanced save 94% with gear alone, 52% with talents
+alone and 96% with both.
 
 The report also prints real damage per second next to the model's offence DPS,
 which is how the bar gap was found:
@@ -1667,15 +1670,16 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 29 November 2026 (main at a5e8179, the refit power model from
-the 1134 fixed-step fights, see "Refit"). On the old rules the median allowed
-drift was ±5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
-medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
-tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
-changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
-the fitted tolerances; the old rules caught 17 of those moves.
+Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
+model now prices every damaging spell on the bar at its own cycle, so seed 1's
+power ratio roughly tripled (balanced 7.10 → 22.39, walls-first 5.47 → 19.40,
+no-spend 0.54 → 2.75) and 29 of the 30 strategies now flag all 20 nights easy,
+with a median of 0 losses. The fitted medians over the 450 tolerances are
+±0 losses, ±0.39 power ratio and ±2.6 late-loss points; 199 of them are 0. The
+29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022 power ratio and
+±0.33 points, so the new bands are looser than that fit.
 
-Tolerances are sized from the 29 November 2026 refit data, not picked by hand:
+Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and
 ~20% of its final power ratio, so a band tighter than that fires on reshuffles
 instead of on balance. **Pooled** checks sit on top of the per-strategy ones:
