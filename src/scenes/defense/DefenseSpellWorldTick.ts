@@ -7,7 +7,6 @@ import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import { tickDefenseTotems } from "./DefenseSpellResolve";
 
 type SpellWorldDirector = {
-  spellDamageMult(): number;
   clearLingerAoeTelegraph(): void;
   tickIceWalls(): void;
 };

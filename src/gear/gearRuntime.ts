@@ -22,6 +22,10 @@ import { planAffixSplits } from "./affixSplits";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { damageClass } from "../combat/rules/damageTypes";
+import {
+  isPhysicalSpell,
+  spellCastMult,
+} from "../combat/rules/spellDamageMath";
 import { spellPoolSchool } from "../content/spellPoolSchools";
 import { spellById } from "../content/spells";
 import {
@@ -817,29 +821,25 @@ export function gearSpellDamageMult(def?: {
   mechanicType?: string | undefined;
 }): number {
   const s = runtime.stats;
-  const physical =
-    def?.damageType !== undefined && damageClass(def.damageType) === "physical";
-  let pct = physical ? (s.classDamagePct.physical ?? 0) : s.flat.spellPowerPct;
-  if (physical) {
-    for (const m of activeRampModifiers()) {
-      if (m.stat === "classDamagePct" && m.class === "physical") pct += m.value;
+  const physical = isPhysicalSpell(def);
+  let spellPower = physical
+    ? (s.classDamagePct.physical ?? 0)
+    : s.flat.spellPowerPct;
+  let spellPct = def ? (s.spellDamagePct[def.id] ?? 0) : 0;
+  for (const m of activeRampModifiers()) {
+    if (physical && m.stat === "classDamagePct" && m.class === "physical") {
+      spellPower += m.value;
+    } else if (def && m.stat === "spellDamagePct" && m.spell === def.id) {
+      spellPct += m.value;
     }
   }
-  let mult = 1 + pct / 100;
-  if (def) {
-    let spellPct = s.spellDamagePct[def.id] ?? 0;
-    for (const m of activeRampModifiers()) {
-      if (m.stat === "spellDamagePct" && m.spell === def.id) {
-        spellPct += m.value;
-      }
-    }
-    mult *= 1 + spellPct / 100;
-  }
-  if (def?.mechanicType === "blast") {
-    mult *= 1 + s.flat.blastDamagePct / 100;
-  }
-  mult *= talentSpellDamageMult(def);
-  return Math.max(0, mult);
+  const mult = spellCastMult(def, {
+    spellPower: physical ? 0 : spellPower,
+    classPhysical: physical ? spellPower : 0,
+    spell: spellPct,
+    blast: s.flat.blastDamagePct,
+  });
+  return Math.max(0, mult * talentSpellDamageMult(def));
 }
 
 /** Multiplier from one flat percent stat (1 = no bonus). */

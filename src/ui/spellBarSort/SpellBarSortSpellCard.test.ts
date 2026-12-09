@@ -1,10 +1,21 @@
 import type Phaser from "phaser";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Damageable } from "../../combat/rules/DamageSystem";
+import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
+import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
+import {
+  spawnGroundZone,
+  tickSpellGroundZones,
+} from "../../combat/rules/spellGroundZone";
 import { getSpellCatalog, spellById } from "../../content/spells";
+import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
 import type { GearCatalog } from "../../gear/gearTypes";
+import { createEmptyGear } from "../../gear/saveGear";
+import { talentBonus } from "../../talents/talentLogic";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
 import { asScene, fakeScene } from "../../test/fakeScene";
+import { tuning } from "../../tuning/gameTuning";
 import {
   renderSpellCard,
   spellCardModel,
@@ -72,6 +83,27 @@ const talentCatalog = {
           perRank: {
             modifiers: [{ stat: "dotDamagePct", value: 25 }],
             procs: [],
+          },
+        },
+        {
+          id: "static_charge",
+          name: "Static Charge",
+          icon: "static",
+          station: 2,
+          maxRank: 1,
+          requires: [],
+          description: "",
+          perRank: {
+            modifiers: [],
+            procs: [],
+            abilities: [
+              {
+                kind: "stillness",
+                rampMs: 2500,
+                maxSpellDamagePct: 100,
+                lightningKnockbackPct: 150,
+              },
+            ],
           },
         },
       ],
@@ -344,6 +376,19 @@ describe("spellCardModel", () => {
     expect(numeric(dot.gear)).toBeCloseTo(base * 0.1, 1);
     expect(numeric(dot.talents)).toBeCloseTo(base * 1.1 * 0.5, 1);
     expect(numeric(dot.total)).toBeCloseTo(base * 1.1 * 1.5, 1);
+  });
+
+  it("flags live talent bonuses the card cannot show", () => {
+    const model = spellCardModel(damagingSpell, {
+      gear: emptyGear,
+      talents: { ranks: { static_charge: 1 }, earned: 1 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    expect(model.liveBonuses).toEqual([
+      "Static Charge: spell damage rises while you stand still.",
+    ]);
+    expect(model.untouched).toBe(false);
   });
 
   it("writes a description and tag line from the spell's own fields", () => {
@@ -691,5 +736,124 @@ describe("renderSpellCard", () => {
     expect(labels).toContain("No gear or talent bonuses touch this spell.");
     // Only the table header carries that word; the build box is absent.
     expect(labels.filter((l) => l === "TALENTS")).toHaveLength(1);
+  });
+
+  it("draws the live bonus note", () => {
+    const model = spellCardModel(damagingSpell, {
+      gear: emptyGear,
+      talents: { ranks: { static_charge: 1 }, earned: 1 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    const { labels } = render({
+      spell: damagingSpell,
+      autoCast: false,
+      model,
+      onClear: vi.fn(),
+    });
+    expect(labels.some((l) => l.includes("Static Charge"))).toBe(true);
+  });
+});
+
+describe("spellCardModel burn cross-check", () => {
+  const gear = {
+    items: [
+      {
+        uid: 1,
+        baseId: "band",
+        rarity: "common" as const,
+        itemLevel: 1,
+        affixes: [],
+      },
+    ],
+    equipped: { ring1: 1 },
+    nextUid: 2,
+  };
+  const talents = { ranks: { kindling: 2 }, earned: 2 };
+  const scene = { registry: { get: () => 1 } } as unknown as Phaser.Scene;
+
+  beforeEach(() => {
+    applyGearLoadout(gear, catalog, talentBonus(talentCatalog, talents));
+  });
+  afterEach(() => {
+    applyGearLoadout(createEmptyGear());
+    vi.restoreAllMocks();
+  });
+
+  function cardBurnTotal(id: string): number {
+    const def = spellById(id)!;
+    const model = spellCardModel(def, {
+      gear,
+      talents,
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    return numeric(rowOf(model.rows, "Damage over time").total);
+  }
+
+  it("matches the stored burn for Fire Bolt and Rend", () => {
+    // No crit: the tick must be the plain burn, not a crit roll.
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const tickMs = tuning("gameplay").combat.dotTickMs;
+    for (const id of ["fire_bolt", "rend"]) {
+      const def = spellById(id)!;
+      const status = new EnemySpellStatusMap();
+      applySpellOnHitEffects(
+        status,
+        "e1",
+        def.onHit!,
+        def.damageType!,
+        def.id,
+        gearSpellDamageMult(def),
+      );
+      const ticks: number[] = [];
+      const damageable: Damageable = {
+        id: "e1",
+        hp: 1_000_000,
+        maxHp: 1_000_000,
+        alive: true,
+        team: "enemy",
+        onDamaged: (amount) => ticks.push(amount),
+      };
+      status.applyDotTickToDamageable("e1", damageable);
+      const runtimeTotal = ticks[0]! * ((def.onHit!.dotMs ?? 0) / tickMs);
+      expect(runtimeTotal).toBeCloseTo(cardBurnTotal(id), 1);
+    }
+  });
+
+  it("matches the linger burn for Flamestrike", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const def = spellById("flamestrike")!;
+    const zone = spawnGroundZone(
+      scene,
+      def,
+      0,
+      0,
+      gearSpellDamageMult(def),
+      0,
+      { durationMs: def.lingerMs!, lingerDot: true },
+    );
+    const ticks: number[] = [];
+    const damageable: Damageable = {
+      id: "e1",
+      hp: 1_000_000,
+      maxHp: 1_000_000,
+      alive: true,
+      team: "enemy",
+      onDamaged: (amount) => ticks.push(amount),
+    };
+    const enemy = { id: "e1", x: 0, y: 0, radius: 16, damageable };
+    for (let i = 0; i < def.lingerMs! / zone.tickEveryMs; i++) {
+      tickSpellGroundZones(
+        scene,
+        [zone],
+        (i + 1) * zone.tickEveryMs,
+        zone.tickEveryMs,
+        [enemy],
+        new EnemySpellStatusMap(),
+      );
+    }
+    const runtimeTotal = ticks.reduce((sum, amount) => sum + amount, 0);
+    expect(runtimeTotal).toBeCloseTo(cardBurnTotal("flamestrike"), 1);
   });
 });
