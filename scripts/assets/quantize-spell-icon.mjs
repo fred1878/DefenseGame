@@ -11,6 +11,9 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { medianCutPalette } from "./quantize-median-cut.mjs";
+
+export { medianCutPalette };
 
 const DEFAULT_MAX = 8;
 
@@ -49,70 +52,6 @@ export function nearestPaletteColor(r, g, b, palette) {
     }
   }
   return best;
-}
-
-/** Median-cut to grow palette up to `target` colors from opaque pixels. */
-export function medianCutPalette(imageData, target, seedPalette = []) {
-  const boxes = [];
-  const opaque = [];
-  const { data, width, height } = imageData;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const i = (y * width + x) * 4;
-      if (data[i + 3] < 128) continue;
-      opaque.push([data[i], data[i + 1], data[i + 2]]);
-    }
-  }
-  if (opaque.length === 0) return seedPalette.map((c) => [...c]);
-
-  const used = new Set(seedPalette.map((c) => rgbKey(...c)));
-  const remaining = opaque.filter((c) => !used.has(rgbKey(...c)));
-  boxes.push(remaining.length ? remaining : opaque);
-
-  const palette = seedPalette.map((c) => [...c]);
-
-  while (palette.length < target && boxes.length > 0) {
-    boxes.sort((a, b) => b.length - a.length);
-    const box = boxes.shift();
-    if (!box || box.length < 2) {
-      if (box?.length) palette.push([...box[0]]);
-      break;
-    }
-    let minR = 255;
-    let maxR = 0;
-    let minG = 255;
-    let maxG = 0;
-    let minB = 255;
-    let maxB = 0;
-    for (const [r, g, b] of box) {
-      minR = Math.min(minR, r);
-      maxR = Math.max(maxR, r);
-      minG = Math.min(minG, g);
-      maxG = Math.max(maxG, g);
-      minB = Math.min(minB, b);
-      maxB = Math.max(maxB, b);
-    }
-    const spanR = maxR - minR;
-    const spanG = maxG - minG;
-    const spanB = maxB - minB;
-    const axis = spanR >= spanG && spanR >= spanB ? 0 : spanG >= spanB ? 1 : 2;
-    box.sort((a, b) => a[axis] - b[axis]);
-    const mid = Math.floor(box.length / 2);
-    const left = box.slice(0, mid);
-    const right = box.slice(mid);
-    boxes.push(left, right);
-    const avg = box.reduce(
-      (acc, c) => [acc[0] + c[0], acc[1] + c[1], acc[2] + c[2]],
-      [0, 0, 0],
-    );
-    palette.push([
-      Math.round(avg[0] / box.length),
-      Math.round(avg[1] / box.length),
-      Math.round(avg[2] / box.length),
-    ]);
-  }
-
-  return palette.slice(0, target);
 }
 
 export function quantizeImageData(
