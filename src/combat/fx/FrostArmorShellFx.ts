@@ -2,18 +2,22 @@ import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   assertPvfxClipReady,
   PVFX_ANIM,
+  PVFX_FROST_ARMOR_ORIGIN_X,
+  PVFX_FROST_ARMOR_ORIGIN_Y,
+  PVFX_FROST_ARMOR_SHELL_ALPHA,
+  PVFX_FROST_ARMOR_SHELL_DISPLAY_PX,
+  PVFX_FROST_ARMOR_SOURCE_H,
+  PVFX_FROST_ARMOR_SOURCE_W,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
 import type Phaser from "phaser";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx - 1;
-const LOOP_DISPLAY_PX = 56;
-const LOOP_ALPHA = 0.75;
 
 /**
- * Looping ice shell on the player while Frost Armor has charges. Fails loud if
- * the PVFX ice shatter stun loop is not loaded (same policy as shadowform cast).
+ * Looping `ice/frost-armor` shell on the player while Frost Armor has charges.
+ * Fails loud if the PVFX sheet or anim is missing.
  */
 export class FrostArmorShellFx {
   private sprite: Phaser.GameObjects.Sprite | null = null;
@@ -28,21 +32,23 @@ export class FrostArmorShellFx {
   start(worldX: number, worldY: number): void {
     assertPvfxClipReady(
       this.scene,
-      PVFX_TEXTURE.iceShatter,
-      PVFX_ANIM.iceShatterStunLoop,
+      PVFX_TEXTURE.frostArmor,
+      PVFX_ANIM.frostArmorLoop,
       "frost armor shell loop",
     );
     this.stop();
-    const display = worldDisplayPx(LOOP_DISPLAY_PX, this.scene.registry);
-    const sprite = this.scene.add.sprite(
-      worldX,
-      worldY,
-      PVFX_TEXTURE.iceShatter,
-    );
-    sprite.setDisplaySize(display, display);
-    sprite.setAlpha(LOOP_ALPHA);
-    sprite.setDepth(DEPTH);
-    sprite.anims.play(PVFX_ANIM.iceShatterStunLoop, true);
+    const widthScale =
+      worldDisplayPx(PVFX_FROST_ARMOR_SHELL_DISPLAY_PX, this.scene.registry) /
+      PVFX_FROST_ARMOR_SOURCE_W;
+    const displayW = PVFX_FROST_ARMOR_SOURCE_W * widthScale;
+    const displayH = PVFX_FROST_ARMOR_SOURCE_H * widthScale;
+    const sprite = this.scene.add
+      .sprite(worldX, worldY, PVFX_TEXTURE.frostArmor)
+      .setDepth(DEPTH)
+      .setAlpha(PVFX_FROST_ARMOR_SHELL_ALPHA)
+      .setOrigin(PVFX_FROST_ARMOR_ORIGIN_X, PVFX_FROST_ARMOR_ORIGIN_Y)
+      .setDisplaySize(displayW, displayH)
+      .play(PVFX_ANIM.frostArmorLoop);
     this.registerWorldDraw?.(sprite);
     this.sprite = sprite;
   }

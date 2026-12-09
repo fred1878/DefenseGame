@@ -52,7 +52,7 @@ function hostFixture(): DefenseSpellDirectorHost {
     noteAllyFrostCast: vi.fn(),
     filterDeadEnemies: vi.fn(),
     enemyTargets: () => [],
-    wu: (n) => n,
+    wu: (n: number) => n,
     enemySpellStatus: undefined,
   } as unknown as DefenseSpellDirectorHost;
 }
