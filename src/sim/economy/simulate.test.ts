@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { emptyAbilities, talentBonus } from "../../talents/talentLogic";
+import {
+  emptyAbilities,
+  pactRank,
+  talentBonus,
+} from "../../talents/talentLogic";
 import { createEmptyGear } from "../../gear/saveGear";
 import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import {
@@ -529,6 +533,12 @@ describe("simulate", { timeout: 60_000 }, () => {
     const spentAll = (t: typeof ranged) =>
       Object.values(t.ranks).reduce((a, b) => a + b, 0);
     expect(spentAll(picks("gear-first"))).toBe(picks("gear-first").earned);
+  });
+
+  it("the wager-survivor profile turns on the All In pact", () => {
+    const run = simulateRun(data, opts({ strategy: "wager-survivor" }), 1);
+    const pact = data.talents.pacts.find((p) => p.id === "all_in")!;
+    expect(pactRank(data.talents, run.talents!, pact)).toBe(3);
   });
 
   it("never learns talents with talents off, and loses more power", () => {
