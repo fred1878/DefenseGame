@@ -2,6 +2,7 @@ import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { playFrostNovaBurstFx } from "../../combat/fx/FrostNovaFx";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import { spellById } from "../../content/spells";
+import { syncFrostArmorPlayerFx } from "../../combat/fx/frostArmorPlayerFx";
 import { frostArmorShellActive } from "../../combat/rules/frostArmor";
 import {
   pullFrostArmorRunFields,
@@ -25,6 +26,7 @@ export function wireFrostArmorDefense(
     if (!def) return;
     run.frostArmorShellFx?.stop();
     run.frostArmorShellFx = null;
+    syncFrostArmorPlayerFx(shatterHost.player, false, 0);
     run.frostArmorEndsAt = 0;
     run.frostArmorChargesLeft = 0;
     run.frostArmorAbsorbPerCharge = 0;
@@ -85,9 +87,11 @@ export function syncFrostArmorDefenseClock(
     const px = run.player.sprite.x;
     const py = run.player.sprite.y;
     if (run.frostArmorShellFx) run.frostArmorShellFx.follow(px, py);
+    syncFrostArmorPlayerFx(run.player, true, nowMs);
   } else {
     run.frostArmorShellFx?.stop();
     run.frostArmorShellFx = null;
+    syncFrostArmorPlayerFx(run.player, false, nowMs);
   }
 }
 
