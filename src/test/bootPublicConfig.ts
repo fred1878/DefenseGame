@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, vi } from "vitest";
 import { resetShadowformRuntimeMults } from "../combat/rules/shadowformRuntime";
+import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
 import { resetGearRuntime } from "../gear/gearRuntime";
 import { resetCombatTally } from "../e2e/combatTally";
@@ -97,6 +98,7 @@ export function bootPublicConfigFixtures(): void {
 function resetSharedModuleState(): void {
   resetGearRuntime();
   resetShadowformRuntimeMults();
+  resetFrostArmorRuntime();
   resetCombatTally();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);

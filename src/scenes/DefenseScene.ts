@@ -72,6 +72,11 @@ import {
 } from "../talents/talentCombat";
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
 import { shadowformBuffEntry } from "../ui/hud/shadowformBuffHud";
+import { frostArmorBuffEntry } from "../ui/hud/frostArmorBuffHud";
+import {
+  clearFrostArmorDefense,
+  wireFrostArmorDefense,
+} from "./defense/frostArmorDefense";
 import { TalentHudFx } from "./defense/TalentHudFx";
 import {
   applyHealAmount,
@@ -280,6 +285,7 @@ export class DefenseScene extends Phaser.Scene {
     setGearEnemyLookup(null);
     setGearPlayerLookup(null);
     setGearEffectHost(null);
+    clearFrostArmorDefense();
     // The ally sinks are module singletons: drop them with the run they point at.
     setPlayerDamagedEnemySink(null);
     clearSpellVampSink();
@@ -859,6 +865,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.groundReticle = new GroundTargetReticle(this);
     this.registerWorldDraw(this.run.groundReticle.worldGraphics());
     this.spellDirector = new DefenseSpellDirector(this.run);
+    wireFrostArmorDefense(this.run, this.run);
     this.frameHost = {
       scene: this,
       run: this.run,
@@ -1063,9 +1070,16 @@ export class DefenseScene extends Phaser.Scene {
       this.run.shadowformStartedAt,
       now,
     );
+    const frostArmorBuff = frostArmorBuffEntry(
+      this.run.frostArmorEndsAt,
+      this.run.frostArmorStartedAt,
+      this.run.frostArmorChargesLeft,
+      now,
+    );
     this.talentBuffBar?.update([
       ...talentBuffViews(),
       ...(shadowformBuff ? [shadowformBuff] : []),
+      ...(frostArmorBuff ? [frostArmorBuff] : []),
       ...gearRampBuffViews(now),
     ]);
   }

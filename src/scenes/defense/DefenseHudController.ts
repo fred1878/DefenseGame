@@ -299,6 +299,9 @@ function buildDefenseHudController(
   if (scene.textures.exists("spell_icon_shadowform")) {
     warmBuffIcons.push({ sheet: "spell", key: "spell_icon_shadowform" });
   }
+  if (scene.textures.exists("spell_icon_frost_armor")) {
+    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_frost_armor" });
+  }
   prewarmTalentBuffIcons(scene, warmBuffIcons);
   const debugBtn = createTouchButton(
     scene,
