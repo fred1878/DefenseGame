@@ -89,7 +89,6 @@ test.describe("Lightning Shield", () => {
       };
     })()`);
 
-    console.log(`LS_EVIDENCE ${JSON.stringify(evidence)}`);
     expect(evidence.castActive).toBe(true);
     expect(evidence.castCharges).toBe(3);
     expect(evidence.chargeSteps[0]).toBe(3);
