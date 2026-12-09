@@ -158,6 +158,7 @@ declare namespace Phaser {
 
   /** Also a type: blend modes are passed around as `Phaser.BlendModes`. */
   enum BlendModes {
+    NORMAL = 0,
     ADD = 1,
     SATURATION = 14,
   }
@@ -173,6 +174,8 @@ declare namespace Phaser {
   namespace Animations {
     namespace Events {
       const ANIMATION_COMPLETE: string;
+      const ANIMATION_START: string;
+      const ANIMATION_UPDATE: string;
     }
   }
 
