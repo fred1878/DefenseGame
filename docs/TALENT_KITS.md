@@ -78,7 +78,7 @@ No number in the kit has been agreed.
 | Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
-| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
+| Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
 | Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
 
@@ -275,17 +275,17 @@ from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
 | I | **Grave Touch** | 2 | +4% spell power per rank; allies gain +5% lifesteal per rank |
 | I | **Ossuary** | 2 | +5 armour per rank; allies gain +20% of their own armour per rank (a wraith has none of its own) |
 | I | **Choir Initiate** | 1 | +6 max HP per ally summoned this fight, counting every summon including a re-summon |
-| I | **Grave Gift** | 1 | +4 max HP; **raises the zombie at night start**. Moved here from II |
+| I | **Grave Gift** | 1 | **Raises the zombie at night start**. Moved here from II |
 | II | **Cold Hands** | 2 | +10% frost damage per rank (up from 8%); for 5 s after you cast a frost spell, melee allies' hits slow 40% |
 | II | **Marrow Gift** | 2 | +3% spell vamp per rank (was +2% lifesteal) |
-| II | **Bone Armour** | 2 | +2 flat damage reduction per rank; allies gain 1 flat damage reduction |
+| II | **Bone Armour** | 2 | +4 armour per rank; allies gain 1 flat damage reduction |
 | II | **Spirit Caller** | 1 | **New.** Raises the wraith at night start |
 | III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +5% lifesteal |
 | III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
 | III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
 | III | **Gravecall** | 1 | +6 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
 | IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; your frost spells also deal 50% / 100% of their damage as **shadow** *(needs Cold Hands 2/2)* |
-| IV | **Bone Wall** | 3 | +1 flat damage reduction per rank; allies gain +5 armour and +5% max HP per rank |
+| IV | **Bone Wall** | 3 | Allies gain +5 armour, +5% max HP and +0.5 flat damage reduction per rank |
 | IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
 | IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
 | IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |

@@ -15,6 +15,7 @@ at the bottom of the HTML report).
 ```bash
 npm run sim:economy                          # 1000 runs × every strategy, seed 1
 npm run sim:economy -- --runs 200 --strategy balanced
+npm run sim:economy -- --strategy wager-survivor --runs 60  # pact build (Wager + Survivor)
 npm run sim:economy -- --win-model fixed --win-rate 0.85
 npm run sim:economy -- --set loot.sellBackPct=30 --set waves.10.rewardGold=170
 npm run sim:economy -- --overrides my-tuning.json --out sim-output/tuning-a
@@ -432,7 +433,9 @@ House Odds repeat a failed roll, which raises the expected crit rate
 `1 − (1 − c)²`, with its double-crit bonus folded into crit damage; and The
 Twenty-First turns one hit in every 21 into a certain crit (the same
 expected-rate floor at 1/21, tightening with rank). All In is priced at a
-quarter of its cap (the average of the ramp below half health), Sharp Edge adds
+quarter of its cap: half the fight below 50% HP times the half of the cap its
+ramp averages in that zone, the same read-model assumption as `lowHpShare`
+(0.2) rather than a fit. Sharp Edge adds
 its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
 priced separately. The coin is priced in `nightPressure` from the talent
 runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
@@ -443,6 +446,12 @@ weighted by the share of the fight a window is up. Its payout is
 `crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
 Double or Nothing — so the coin reads as damage and cost from the build's own
 crit. `--strategy wager` spends in that tree.
+
+`--strategy wager-survivor` is the pact build. A pact rank needs spend in both
+of its trees, and a roster profile spends in one, so this profile keeps Wager
+and Survivor level (`talentAlternate`) and turns All In's pact on from about
+six points. Like the sweeps it is opt-in, so `all` and the band roster keep
+the strategies they were fitted for.
 
 Tree coverage today: Blade, Destruction, Kairos and Wager are the four priced
 node by node, as above. Bone Choir, Survivor and Defender ship as stat and proc

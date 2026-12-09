@@ -1083,12 +1083,16 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         maxSteps: a.maxSteps,
       };
       return true;
-    case "lowHpReduction":
+    case "lowHpReduction": {
+      // Every source adds. A node and a pact that both grant this sum.
+      const cur = out.lowHpReduction;
       out.lowHpReduction = {
-        maxBonus: a.maxBonus,
-        fromHpPct: a.fromHpPct,
+        maxBonus: (cur?.maxBonus ?? 0) + a.maxBonus,
+        // The wider window starts the falloff higher, so it covers both.
+        fromHpPct: Math.max(cur?.fromHpPct ?? 0, a.fromHpPct),
       };
       return true;
+    }
     case "gritStacks":
       out.gritStacks = {
         perStack: a.perStack,
@@ -1274,7 +1278,10 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       };
       return true;
     case "critDamageAtLowHp":
-      out.critDamageAtLowHp = { maxPct: a.maxPct };
+      // Every source adds. A node and a pact that both grant this sum.
+      out.critDamageAtLowHp = {
+        maxPct: (out.critDamageAtLowHp?.maxPct ?? 0) + a.maxPct,
+      };
       return true;
     case "doubleCrit":
       out.doubleCrit = { bonusPct: a.bonusPct };

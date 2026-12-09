@@ -35,8 +35,8 @@
         {
           "modifiers": [
             {
-              "stat": "maxHp",
-              "value": 10
+              "stat": "attackSpeedPct",
+              "value": 6
             }
           ]
         },
@@ -364,7 +364,7 @@
           "station": 5,
           "group": "blade_5",
           "maxRank": 1,
-          "description": "Brutal blows that can stun.",
+          "description": "Brutal blows finish what control starts.",
           "perRank": {
             "modifiers": [
               {
@@ -372,11 +372,10 @@
                 "value": 15
               }
             ],
-            "procs": [
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 15,
-                "ms": 500
+                "kind": "damageVsControlPct",
+                "pct": 15
               }
             ]
           }
@@ -421,12 +420,12 @@
               "minRank": 2
             }
           ],
-          "description": "Blows land softer on you.",
+          "description": "Plate, not padding.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 1
+                "stat": "armour",
+                "value": 3
               }
             ]
           }
@@ -449,8 +448,8 @@
         {
           "modifiers": [
             {
-              "stat": "cooldownPct",
-              "value": 3
+              "stat": "bombDamagePct",
+              "value": 8
             }
           ]
         },
@@ -964,12 +963,7 @@
           "maxRank": 1,
           "description": "A hand pushes up through the soil.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "maxHp",
-                "value": 4
-              }
-            ],
+            "modifiers": [],
             "abilities": [
               {
                 "kind": "risenZombie",
@@ -1032,8 +1026,8 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 2
+                "stat": "armour",
+                "value": 4
               },
               {
                 "stat": "allyFlatReduction",
@@ -1198,8 +1192,8 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 1
+                "stat": "allyFlatReduction",
+                "value": 0.5
               },
               {
                 "stat": "allyArmour",
@@ -1751,8 +1745,8 @@
                 "value": 15
               },
               {
-                "stat": "flatDamageReduction",
-                "value": 2
+                "stat": "cooldownPct",
+                "value": 5
               }
             ],
             "abilities": [
@@ -3729,8 +3723,8 @@
               "value": 5
             },
             {
-              "stat": "spellPowerPct",
-              "value": 6
+              "stat": "spellVampPct",
+              "value": 3
             }
           ],
           "abilities": [
@@ -4154,6 +4148,17 @@
             {
               "stat": "flatDamageReduction",
               "value": 1
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpReduction",
+              "maxBonus": 2,
+              "fromHpPct": 50
+            },
+            {
+              "kind": "critDamageAtLowHp",
+              "maxPct": 15
             }
           ]
         }
