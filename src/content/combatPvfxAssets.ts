@@ -250,11 +250,12 @@ export const PVFX_ANIM = {
 
 export const PVFX_ICE_SHATTER_STUN_LOOP_FRAMES = 3;
 
-/** PVFX `ice/frost-armor` lit loop + feet pivot (manifest `pivot`). */
+/** PVFX `ice/frost-armor` lit loop (manifest pivot is feet; shell follows player centre). */
 export const PVFX_FROST_ARMOR_SOURCE_W = 60;
 export const PVFX_FROST_ARMOR_SOURCE_H = 64;
-export const PVFX_FROST_ARMOR_ORIGIN_X = 30 / PVFX_FROST_ARMOR_SOURCE_W;
-export const PVFX_FROST_ARMOR_ORIGIN_Y = 60 / PVFX_FROST_ARMOR_SOURCE_H;
+export const PVFX_FROST_ARMOR_ORIGIN_X = 0.5;
+/** Matches `player.sprite` origin 0.5 — manifest foot pivot (60) sits too high on the hero. */
+export const PVFX_FROST_ARMOR_ORIGIN_Y = 0.5;
 export const PVFX_FROST_ARMOR_SHELL_DISPLAY_PX = 56;
 export const PVFX_FROST_ARMOR_SHELL_ALPHA = 0.82;
 

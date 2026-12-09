@@ -1,0 +1,32 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  PVFX_ANIM,
+  PVFX_FROST_ARMOR_ORIGIN_X,
+  PVFX_FROST_ARMOR_ORIGIN_Y,
+  PVFX_TEXTURE,
+} from "../../content/combatPvfxAssets";
+import { asScene, fakeScene } from "../../test/fakeScene";
+import { FrostArmorShellFx } from "./FrostArmorShellFx";
+
+describe("FrostArmorShellFx", () => {
+  it("anchors the loop on the player body centre like other player buff FX", () => {
+    const scene = fakeScene({
+      textures: [PVFX_TEXTURE.frostArmor],
+      anims: [PVFX_ANIM.frostArmorLoop],
+    });
+    const register = vi.fn();
+    const fx = new FrostArmorShellFx(asScene(scene), register);
+    fx.start(12, 34);
+
+    const sprite = scene.made("sprite")[0]!;
+    expect(sprite.args[0]).toBe(12);
+    expect(sprite.args[1]).toBe(34);
+    expect(sprite.last("setOrigin")).toEqual([
+      PVFX_FROST_ARMOR_ORIGIN_X,
+      PVFX_FROST_ARMOR_ORIGIN_Y,
+    ]);
+    expect(PVFX_FROST_ARMOR_ORIGIN_X).toBe(0.5);
+    expect(PVFX_FROST_ARMOR_ORIGIN_Y).toBe(0.5);
+    expect(register).toHaveBeenCalledOnce();
+  });
+});
