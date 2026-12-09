@@ -40,12 +40,31 @@ async function drawFrameReview(sheetPath, frameCount, label) {
     ctx.fillStyle = "#2a2a36";
     ctx.fillRect(x0, yCentre, CELL_W + pad, CELL_H + pad);
     ctx.fillRect(x0, yPivot, CELL_W + pad, CELL_H + pad);
-    ctx.drawImage(sheet, i * CELL_W, 0, CELL_W, CELL_H, x0, yCentre, CELL_W, CELL_H);
-    ctx.drawImage(sheet, i * CELL_W, 0, CELL_W, CELL_H, x0, yPivot, CELL_W, CELL_H);
+    ctx.drawImage(
+      sheet,
+      i * CELL_W,
+      0,
+      CELL_W,
+      CELL_H,
+      x0,
+      yCentre,
+      CELL_W,
+      CELL_H,
+    );
+    ctx.drawImage(
+      sheet,
+      i * CELL_W,
+      0,
+      CELL_W,
+      CELL_H,
+      x0,
+      yPivot,
+      CELL_W,
+      CELL_H,
+    );
 
     const cx = x0 + CELL_W / 2;
     const cyC = yCentre + CELL_H / 2;
-    const cyP = yPivot + CELL_H / 2;
     const px = x0 + PIVOT_X;
     const pyP = yPivot + PIVOT_Y;
 
@@ -71,7 +90,11 @@ async function drawFrameReview(sheetPath, frameCount, label) {
   }
 
   ctx.fillStyle = "#e8e8f0";
-  ctx.fillText(`${label} — top: centre (0.5) red · bottom: manifest pivot (${PIVOT_X},${PIVOT_Y}) green`, pad, outH - 2);
+  ctx.fillText(
+    `${label} — top: centre (0.5) red · bottom: manifest pivot (${PIVOT_X},${PIVOT_Y}) green`,
+    pad,
+    outH - 2,
+  );
   return canvas;
 }
 
