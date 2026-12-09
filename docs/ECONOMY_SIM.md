@@ -500,18 +500,18 @@ them.
 
 | Strategy / night | Talent ranks | Gear only | Talents only | Both | Lose gear | Lose talents |
 |---|---|---|---|---|---|---|
-| balanced / 5 | 10 | 55.34 | 44.18 | 59.31 | 7% | 26% |
-| balanced / 10 | 20 | 25.62 | 11.74 | 29.82 | 14% | 61% |
-| balanced / 15 | 30 | 28.16 | 5.45 | 39.52 | 29% | 86% |
-| balanced / 20 | 40 | 14.83 | 1.07 | 23.48 | 37% | 95% |
-| no-spend / 20 | 40 | 1.59 | 0.52 | 2.75 | 42% | 81% |
+| balanced / 5 | 10 | 55.92 | 44.18 | 60.36 | 7% | 27% |
+| balanced / 10 | 20 | 27.90 | 11.84 | 31.69 | 12% | 63% |
+| balanced / 15 | 30 | 27.77 | 5.51 | 38.94 | 29% | 86% |
+| balanced / 20 | 40 | 10.68 | 1.08 | 15.49 | 31% | 93% |
+| no-spend / 20 | 40 | 1.76 | 0.53 | 2.93 | 40% | 82% |
 
-Taken apart the same way, the night-20 balanced save has 1,121 offence DPS with
-gear alone and 475 with talents alone, but 1,515 with both. The two sum to
-1,596, so the whole is 5% under its parts: both sides cast from the same bar,
+Taken apart the same way, the night-20 balanced save has 1,177 offence DPS with
+gear alone and 480 with talents alone, but 1,491 with both. The two sum to
+1,657, so the whole is 10% under its parts: both sides cast from the same bar,
 and the bar's casting time does not grow when the gear adds spells. Effective
-HP is close to additive (983 + 174 against 1,172), so gear carries it: 84% of
-the EHP, against 15% from the talents. Read the split as **gear sets the weapon
+HP is close to additive (1,086 + 178 against 1,252), so gear carries it: 87% of
+the EHP, against 14% from the talents. Read the split as **gear sets the weapon
 and the base stats, talents raise spell power and cast speed on the same bar**,
 not as two independent halves.
 
@@ -542,8 +542,8 @@ busy time set its cast shares. The arm replay after that change:
 | gear only | 94% | 95% (18 of 19) |
 | talents only | 51% | 84% (16 of 19) |
 
-The model gives gear alone the same 94% it gives the whole build (96%), and the
-fights agree: on night 20 the gear-only build is enough on its own. The
+The model gives gear alone 91% and the whole build 94%, and the fights gave the
+whole build 95%: on night 20 the gear-only build is enough on its own. The
 talents-only arm is where the model still falls short.
 
 The model still under-prices the talents-only arm by 33 points (51% against
@@ -557,8 +557,8 @@ The sample is 19 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
 the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84. The
 split table above is from the same model: rerun `npm run sim:gear-vs-talents`
-and it gives the night-20 balanced save 94% with gear alone, 52% with talents
-alone and 96% with both.
+and it gives the night-20 balanced save 91% with gear alone, 52% with talents
+alone and 94% with both.
 
 The report also prints real damage per second next to the model's offence DPS,
 which is how the bar gap was found:
@@ -1682,10 +1682,10 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
 
 Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
 model now prices every damaging spell on the bar at its own cycle, so seed 1's
-power ratio roughly tripled (balanced 7.10 → 22.39, walls-first 5.47 → 19.40,
-no-spend 0.54 → 2.75) and 29 of the 30 strategies now flag all 20 nights easy,
+power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
+no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
 with a median of 0 losses. The fitted medians over the 450 tolerances are
-±0 losses, ±0.39 power ratio and ±2.6 late-loss points; 199 of them are 0. The
+±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192 of them are 0. The
 29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022 power ratio and
 ±0.33 points, so the new bands are looser than that fit.
 
