@@ -10,6 +10,11 @@ export function applySpellOnHitEffects(
   dotDamageType: DamageType,
   /** Spell id the DoT's damage is credited to. */
   source?: string,
+  /**
+   * Cast-time damage multiplier (spell power, named-spell, blast, talent).
+   * Element and class bonuses stay at the damage sink, so they are not here.
+   */
+  damageMult = 1,
 ): void {
   if (onHit.rootMs && onHit.rootMs > 0) {
     status.applyRoot(enemyId, onHit.rootMs);
@@ -23,7 +28,7 @@ export function applySpellOnHitEffects(
   if (onHit.dotDps && onHit.dotDps > 0 && onHit.dotMs && onHit.dotMs > 0) {
     status.applyDot(
       enemyId,
-      onHit.dotDps * dotDamageMult(),
+      onHit.dotDps * damageMult * dotDamageMult(),
       onHit.dotMs,
       dotDamageType,
       source,

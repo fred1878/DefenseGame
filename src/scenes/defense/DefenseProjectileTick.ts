@@ -236,6 +236,7 @@ function applyProjectileHit(
     def.onHit,
     def.damageType ?? "fire",
     def.id,
+    host.spellDamageMult(def),
   );
 }
 
