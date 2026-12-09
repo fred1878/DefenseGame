@@ -45,6 +45,32 @@ describe("interruptEnemyAttack", () => {
     expect(enemy.rangedHybrid?.shotFired).toBe(false);
   });
 
+  it("clears the building kits' telegraphs and cast flags", () => {
+    const casterTelegraph = { gfx: { destroy: vi.fn() } };
+    const artilleryTelegraph = { gfx: { destroy: vi.fn() } };
+    const enemy = mockEnemyInstance({
+      behavior: "caster",
+      combat: {
+        phase: "windup",
+        phaseMs: 40,
+        attackTargetKind: "player",
+        slashFxSprites: new Set(),
+      } as never,
+      caster: { telegraph: casterTelegraph, done: true } as never,
+      artillery: { telegraph: artilleryTelegraph, done: true } as never,
+    });
+
+    interruptEnemyAttack(enemy);
+
+    expect(casterTelegraph.gfx.destroy).toHaveBeenCalled();
+    expect(artilleryTelegraph.gfx.destroy).toHaveBeenCalled();
+    expect(enemy.caster?.telegraph).toBeUndefined();
+    expect(enemy.caster?.done).toBe(false);
+    expect(enemy.artillery?.telegraph).toBeUndefined();
+    expect(enemy.artillery?.done).toBe(false);
+    expect(enemy.combat.phase).toBe("idle");
+  });
+
   it("stops a playing swipe on stun unless the swing survives it", () => {
     const scene = fakeScene();
     const spawnTracking = (
