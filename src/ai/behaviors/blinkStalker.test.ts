@@ -10,14 +10,11 @@ import {
 } from "./blinkStalker";
 import type { EnemyBlinkCombat } from "../../core/enemyTuning";
 import {
-  playBlinkArriveFx,
-  playBlinkDepartFx,
-} from "../../combat/fx/SpellBlinkFx";
-
-vi.mock("../../combat/fx/SpellBlinkFx", () => ({
-  playBlinkArriveFx: vi.fn(),
-  playBlinkDepartFx: vi.fn(),
-}));
+  PVFX_ANIM,
+  PVFX_TEXTURE,
+  PVFX_FX_ASSETS,
+} from "../../content/combatPvfxAssets";
+import { asScene, fakeScene } from "../../test/fakeScene";
 
 const BLINK: EnemyBlinkCombat = {
   blinkMinRangeWu: 100,
@@ -185,6 +182,40 @@ describe("blinkStalkerBehavior", () => {
     expect(enemy.combat.facing).toBeCloseTo(0);
   });
 
+  it("plays the blink-out and blink-in PVFX when the pack is loaded", () => {
+    const enemy = stalker();
+    const scene = fakeScene({
+      textures: PVFX_FX_ASSETS.map((a) => a.key),
+      anims: [PVFX_ANIM.blinkOut, PVFX_ANIM.blinkDash],
+    });
+    enemy.sprite = {
+      x: 0,
+      y: 0,
+      setPosition: vi.fn(),
+      setVelocity: vi.fn(),
+      body: { reset: vi.fn() },
+      scene: asScene(scene),
+    } as unknown as EnemyInstance["sprite"];
+    enemy.behaviorExtra.blinkWindupMs = 50;
+    const ctx = {
+      enemy,
+      nav: enemy.nav,
+      grid: {} as NavGrid,
+      playerX: 300,
+      playerY: 0,
+      deltaMs: 100,
+    } as unknown as EnemyBehaviorContext;
+
+    blinkStalkerBehavior(ctx);
+
+    expect(enemy.sprite.setPosition).toHaveBeenCalledWith(260, 0);
+    const fx = scene.made("sprite");
+    expect(fx.map((s) => s.args)).toEqual([
+      [0, 0, PVFX_TEXTURE.blinkOut],
+      [260, 0, PVFX_TEXTURE.blinkDash],
+    ]);
+  });
+
   it("does not teleport when the player stands on the stalker", () => {
     const enemy = stalker();
     enemy.sprite = {
@@ -213,36 +244,5 @@ describe("blinkStalkerBehavior", () => {
 
     expect(enemy.behaviorExtra.blinkWindupMs).toBe(0);
     expect(enemy.sprite.setPosition).not.toHaveBeenCalled();
-  });
-
-  it("plays the depart and arrive flashes when the PVFX pack is loaded", () => {
-    const enemy = stalker();
-    const scene = {
-      registry: { get: () => undefined },
-      textures: { exists: () => true },
-      anims: { exists: () => true },
-    };
-    enemy.sprite = {
-      x: 0,
-      y: 0,
-      setPosition: vi.fn(),
-      setVelocity: vi.fn(),
-      body: { reset: vi.fn() },
-      scene,
-    } as unknown as EnemyInstance["sprite"];
-    enemy.behaviorExtra.blinkWindupMs = 50;
-    const ctx = {
-      enemy,
-      nav: enemy.nav,
-      grid: {} as NavGrid,
-      playerX: 300,
-      playerY: 0,
-      deltaMs: 100,
-    } as unknown as EnemyBehaviorContext;
-
-    blinkStalkerBehavior(ctx);
-
-    expect(playBlinkDepartFx).toHaveBeenCalledWith(scene, 0, 0);
-    expect(playBlinkArriveFx).toHaveBeenCalledWith(scene, 260, 0);
   });
 });

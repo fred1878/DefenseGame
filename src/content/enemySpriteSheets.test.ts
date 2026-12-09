@@ -124,6 +124,17 @@ describe("registerEnemySpriteSheetAnimations", () => {
     ).toMatchObject({ frameRate: 10, repeat: 0 });
   });
 
+  it("keeps facing animations that are already registered", () => {
+    const { scene, created } = sceneWith(allSheetWidths());
+
+    registerEnemySpriteSheetAnimations(scene);
+    const firstPass = created.length;
+    registerEnemySpriteSheetAnimations(scene);
+
+    expect(firstPass).toBeGreaterThan(0);
+    expect(created).toHaveLength(firstPass);
+  });
+
   it("skips sheets the scene did not load", () => {
     const widths = allSheetWidths();
     delete widths.enemy_grunt_idle;

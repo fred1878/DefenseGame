@@ -116,17 +116,18 @@ describe("applyEnemySupport", () => {
     expect(showFlashHealPulseFx).toHaveBeenCalledTimes(1);
   });
 
-  it("skips allies outside the heal radius", () => {
+  it("skips a wounded ally outside the heal radius", () => {
     const shaman = body(0, 0, {
-      heal: { radiusWu: 20, amount: 20, cooldownMs: 1000 },
+      heal: { radiusWu: 100, amount: 20, cooldownMs: 1000 },
     });
-    const far = body(500, 0, {}, 10, 100);
-    vi.mocked(showFlashHealPulseFx).mockClear();
+    const far = body(5000, 0, {}, 50, 100);
 
+    vi.mocked(showFlashHealPulseFx).mockClear();
     applyEnemySupport([shaman, far], scene, 16);
 
-    expect(far.damageable.hp).toBe(10);
+    expect(far.damageable.hp).toBe(50);
     expect(shaman.behaviorExtra.healCooldownMs).toBe(0);
+    expect(showFlashHealPulseFx).not.toHaveBeenCalled();
   });
 
   it("never heals itself", () => {
