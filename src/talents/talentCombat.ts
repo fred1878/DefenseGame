@@ -12,6 +12,7 @@ import { applyHealAmount } from "../combat/rules/healAmount";
 import { playerTuning } from "../config/player";
 import {
   gearArmourIsAllMail,
+  gearElementDamagePct,
   gearMeleeDamageType,
   gearPhysicalDamagePct,
   gearSpellPowerPct,
@@ -92,6 +93,11 @@ let nineLivesCharges = 0;
 const meleeKillAt: number[] = [];
 /** Second Cut: when the melee-hit haste window ends. */
 let meleeHasteUntil = 0;
+/** Fate's Clock: the melee-crit and spell-crit move-speed windows, kept apart. */
+let meleeCritSpeedUntil = 0;
+let spellCritSpeedUntil = 0;
+/** Borrowed Time: the low-health nova has already fired this night. */
+let lowHpNovaFired = false;
 /** Bone Guard: ally kills banked this fight, each worth weapon damage. */
 let allyKillStacks = 0;
 /** Burning Effigy: who is burning, until when, and the hit that lit them. */
@@ -221,8 +227,12 @@ export type TalentSceneHooks = {
   applySpellBurn?: (targetId: string, totalDamage: number, ms: number) => void;
   /** The burn's death blast: `damage` in `radiusWu` around the target. */
   detonateBurn?: (targetId: string, damage: number, radiusWu: number) => void;
-  /** Cast a spell for free, without touching its cooldown. */
-  castFreeSpell?: (spellId: string) => void;
+  /**
+   * Cast a spell for free, without touching its cooldown. Return `false` when
+   * the scene refused the cast (no night running, the player cannot act yet),
+   * so a low-health cast can wait for the next tick instead of being spent.
+   */
+  castFreeSpell?: (spellId: string, radiusMult?: number) => boolean | undefined;
   /** Cast `spellId` `casts` times, `intervalMs` apart, for free. */
   castFreeSpellBurst?: (
     spellId: string,
@@ -257,6 +267,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     critChanceBonusPct: critChanceBonus,
     critDamageBonusPct: critDamageBonus,
     controlDurationMult,
+    controlCritMult,
     onPlayerCrit: noteCrit,
     onPlayerNonCrit: noteNonCrit,
     critRerollPct,
@@ -550,6 +561,46 @@ function weaponDamageMult(): number {
 function controlDurationMult(): number {
   const pct = abilities.controlDurationPct;
   return pct > 0 ? 1 + pct / 100 : 1;
+}
+
+/**
+ * Fate's Clock rank 3: a control rolls the player's spell crit chance on its
+ * own, apart from whatever the applying ability rolled, and a crit control
+ * lasts longer by the player's bonus crit damage.
+ */
+function controlCritMult(targetId: string): number {
+  if (!abilities.controlCrit) return 1;
+  const chancePct =
+    playerTuning().critChancePct + talentCritChance(targetId, true);
+  if (chancePct <= 0) return 1;
+  if (gameplayRandom() * 100 >= chancePct) return 1;
+  // The crit damage stat, not a one-shot rider such as Lucky 7's next crit:
+  // a control that stretched by it would bank that bonus again every roll.
+  const critDamagePct = playerTuning().critDamagePct + frostCritDamageBonus();
+  return 1 + Math.max(0, critDamagePct) / 100;
+}
+
+/** Fate's Clock rank 2: crit damage worth a share of the frost bonus. */
+function frostCritDamageBonus(): number {
+  const sharePct = abilities.frostCritDamagePct;
+  if (sharePct <= 0) return 0;
+  return (gearElementDamagePct("frost") * sharePct) / 100;
+}
+
+const NO_CRIT_SPEED = { meleePct: 0, spellPct: 0 };
+
+/**
+ * Fate's Clock rank 1: move speed from the melee-crit and spell-crit windows.
+ * They are independent, so a build that lands both is faster than either alone.
+ * Read per frame by the defense scene; zeros once a window lapses.
+ */
+export function critMoveSpeedPct(): { meleePct: number; spellPct: number } {
+  const speed = abilities.critMoveSpeed;
+  if (!speed) return NO_CRIT_SPEED;
+  return {
+    meleePct: nowMs < meleeCritSpeedUntil ? speed.meleePct : 0,
+    spellPct: nowMs < spellCritSpeedUntil ? speed.spellPct : 0,
+  };
 }
 
 /**
@@ -982,6 +1033,7 @@ export function talentNightTick(now: number): void {
   armNineLives();
   if (!playerRef?.alive) return;
   maybeFireLowHpCasts();
+  maybeFireLowHpNova();
   triggerWinds(now);
   tickWindHeals(now, deltaMs);
   tickRegen(now, deltaMs);
@@ -1002,6 +1054,23 @@ function maybeFireLowHpCasts(): void {
     burst.casts,
     burst.intervalMs,
   );
+}
+
+/**
+ * Borrowed Time: the first time health reaches its threshold, a free cast goes
+ * off at a multiple radius. Once a night, and no cooldown is touched.
+ */
+function maybeFireLowHpNova(): void {
+  const nova = abilities.lowHpNova;
+  if (!nova || lowHpNovaFired) return;
+  const hpPct = playerHpPct();
+  if (hpPct === null || hpPct > nova.hpPct) return;
+  // A refused cast (mid-channel, between actions) is not spent, so the nova
+  // goes off at the first opening instead of vanishing.
+  if (sceneHooks?.castFreeSpell?.(nova.spellId, nova.radiusMult) === false) {
+    return;
+  }
+  lowHpNovaFired = true;
 }
 
 /** Scene hook: Shadowform is up this frame (Deathless's bonuses need it). */
@@ -1063,6 +1132,9 @@ export function resetTalentCombat(): void {
   nineLivesCharges = 0;
   meleeKillAt.length = 0;
   meleeHasteUntil = 0;
+  meleeCritSpeedUntil = 0;
+  spellCritSpeedUntil = 0;
+  lowHpNovaFired = false;
   allyKillStacks = 0;
   burnWindows.clear();
   nightKills = 0;
@@ -1269,20 +1341,27 @@ function stackedCritDamagePct(): number {
   return bonus;
 }
 
-function critChanceBonus(targetId: string, hit?: DamageHit): number {
+/**
+ * Crit chance talents add to one of the player's rolls, apart from the base
+ * stat. `spell` marks a spell roll, which also earns the spell-only rows.
+ */
+function talentCritChance(targetId: string, spell: boolean): number {
   let bonus = stackedCritChancePct();
   if (abilities.critVsControlPct > 0 && isHardControlled(targetId)) {
     bonus += abilities.critVsControlPct;
   }
+  if (spell) bonus += abilities.spellCritChancePct;
+  return bonus;
+}
+
+function critChanceBonus(targetId: string, hit?: DamageHit): number {
+  let bonus = talentCritChance(targetId, hit?.cause === "spell");
   // Gambler's Edge: the crit chance is bought for melee weapon hits only.
   if (hit !== undefined && isMeleeWeaponHit(hit)) {
     bonus += abilities.meleeCritChancePct;
   }
-  // Reckless Spellweaving: its crit chance is bought for spell hits only.
-  if (hit !== undefined && hit.cause === "spell") {
-    bonus += abilities.spellCritChancePct;
-  }
-  // The Twenty-First: one hit in every `hits` is certain to crit.
+  // The Twenty-First: one hit in every `hits` is certain to crit. A control's
+  // own roll does not spend one of those hits.
   const sure = abilities.sureCrit;
   if (sure && sure.hits > 0) {
     critHits += 1;
@@ -1293,6 +1372,8 @@ function critChanceBonus(targetId: string, hit?: DamageHit): number {
 
 function critDamageBonus(cause?: DamageCause): number {
   let bonus = stackedCritDamagePct();
+  // Fate's Clock rank 2: a share of the frost damage bonus is crit damage.
+  bonus += frostCritDamageBonus();
   // Reckless Spellweaving: spell crits pay its flat row plus one per kill.
   if (cause === "spell") {
     bonus +=
@@ -1335,6 +1416,11 @@ function doubleCritBonusPct(): number {
   return abilities.doubleCrit?.bonusPct ?? 0;
 }
 
+/** A burn or ground-zone tick, not the spell hit that applied it. */
+function isDamageOverTime(delivery?: DamageDelivery): boolean {
+  return delivery === "dot" || delivery === "lingerTick";
+}
+
 function noteCrit(
   targetId: string,
   cause?: DamageCause,
@@ -1352,6 +1438,16 @@ function noteCrit(
   const bleed = abilities.meleeCritBleed;
   if (bleed && cause === "weapon" && delivery === "melee" && dealt > 0) {
     sceneHooks?.applyBleed(targetId, (dealt * bleed.pct) / 100, bleed.ms);
+  }
+  // Fate's Clock rank 1: a melee crit and a direct hit spell crit each open a
+  // window. A damage-over-time tick refreshes neither.
+  const speed = abilities.critMoveSpeed;
+  if (speed) {
+    if (cause === "weapon" && delivery === "melee") {
+      meleeCritSpeedUntil = nowMs + speed.ms;
+    } else if (cause === "spell" && !isDamageOverTime(delivery)) {
+      spellCritSpeedUntil = nowMs + speed.ms;
+    }
   }
   critCount += 1;
   flipWagerCoin(critChancePct, critDamagePct);

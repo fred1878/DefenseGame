@@ -943,11 +943,60 @@ describe("applyWeaponHitEffects", () => {
       rng: () => 0.99,
     });
     expect(player.hp).toBe(55); // 50% of 10, uncapped
-    expect(dot).toHaveBeenCalledWith("e1", 4, 1000, "fire", "proc", "proc");
+    // The proc carries its own source (item uid + affix id), not a shared one.
+    expect(dot).toHaveBeenCalledWith(
+      "e1",
+      4,
+      1000,
+      "fire",
+      "1:of_burning",
+      "proc",
+    );
     expect(slow).toHaveBeenCalledWith("e1", 0.3, 900);
     // Flamebrand dot is 50%: a 0.99 roll misses it.
     expect(dot).toHaveBeenCalledTimes(1);
     expect(stun).not.toHaveBeenCalled();
+  });
+
+  it("gives each item's burn its own DoT, so two items' procs stack", () => {
+    const twoBurns = gearOf(
+      [
+        {
+          baseId: "blade",
+          rarity: "magic",
+          itemLevel: 1,
+          affixes: [{ id: "of_burning", value: 4 }],
+        },
+        {
+          baseId: "blade",
+          rarity: "magic",
+          itemLevel: 1,
+          affixes: [{ id: "of_burning", value: 8 }],
+        },
+      ],
+      ["meleeWeapon", "ring1"],
+    );
+    applyGearLoadout(twoBurns, catalog);
+    const status = new EnemySpellStatusMap();
+    const player = damageable(10);
+    // rng 0 fires every proc: both items' burns land on the same enemy.
+    for (let i = 0; i < 2; i++) {
+      applyWeaponHitEffects({
+        enemyId: "e1",
+        damage: 1,
+        status,
+        player,
+        rng: () => 0,
+      });
+    }
+    const ticks: { amount: number; source: string | undefined }[] = [];
+    status.tick(250, (_id, amount, _type, source) => {
+      ticks.push({ amount, source });
+    });
+    // 4 dps and 8 dps tick side by side (dps × 0.25) instead of one replacing
+    // the other, and each tick keeps its own item's attribution.
+    expect(ticks.map((t) => t.amount)).toEqual([1, 2]);
+    expect(ticks[0]?.source).not.toBe(ticks[1]?.source);
   });
 
   it("applies stun procs and defaults to Math.random", () => {

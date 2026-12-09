@@ -212,9 +212,25 @@ export type OnHitProc =
       chancePct: number;
       dps: number;
       ms: number;
+      /**
+       * DoT channel id, filled when the loadout resolves the proc (item uid +
+       * affix id). Two items' burns therefore stack instead of replacing each
+       * other. Absent folds the proc into the shared `proc` channel.
+       */
+      source?: string;
     }
   | { kind: "slow"; chancePct: number; slowPct: number; ms: number }
   | { kind: "stun"; chancePct: number; ms: number };
+
+/**
+ * Tag a gear or talent DoT with its own channel id, so two sources' burns tick
+ * side by side instead of refreshing one shared instance. Other proc kinds
+ * carry no channel.
+ */
+export function withDotSource(proc: OnHitProc, source: string): OnHitProc {
+  if (proc.kind !== "dot") return proc;
+  return { ...proc, source };
+}
 
 export type MeleeWeaponProfile = {
   style: string;

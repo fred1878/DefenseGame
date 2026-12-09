@@ -10,23 +10,44 @@ import {
   type DamageType,
 } from "./DamageSystem";
 import {
+  talentControlCritMult,
   talentControlDurationMult,
   talentSlowStrengthMult,
   talentStunDurationMs,
 } from "./talentHooks";
+
+/** One source's running elemental DoT. */
+export type DotInstance = {
+  dps: number;
+  remainingMs: number;
+  tickAccumMs: number;
+  damageType: DamageType;
+  cause: DamageCause;
+  source?: string | undefined;
+};
+
+/**
+ * Instances are keyed by source so every spell (and every proc or talent) owns
+ * its own tick: Fire Bolt cannot stack with itself, but it does stack with
+ * Flamestrike, Rend, Meteor and anything else that burns the same enemy. An
+ * unattributed DoT shares a channel per cause and damage type, which keeps
+ * unrelated anonymous burns apart.
+ */
+function dotKey(
+  source: string | undefined,
+  cause: DamageCause,
+  damageType: DamageType,
+): string {
+  return source ?? `${cause}:${damageType}`;
+}
 
 export type EnemySpellStatus = {
   rootRemainingMs: number;
   stunRemainingMs: number;
   slowPct: number;
   slowRemainingMs: number;
-  dotDps: number;
-  dotRemainingMs: number;
-  dotDamageType: DamageType;
-  dotCause: DamageCause;
-  /** Who applied the strongest running DoT (see applyDot). */
-  dotSource?: string | undefined;
-  dotTickAccumMs: number;
+  /** Elemental DoTs, one instance per source (see `applyDot`). */
+  dots: Map<string, DotInstance>;
   /**
    * Bleeds run on their own channel: a bleed must never replace or retype the
    * elemental DoT, which would delete the burn's damage and stop `isBurning`
@@ -93,6 +114,11 @@ function advanceDot(
   return { dps: channel.dps, remainingMs, tickAccumMs };
 }
 
+/** A control's written duration, stretched by the talents that extend it. */
+function controlDurationMs(ms: number, enemyId: string): number {
+  return ms * talentControlDurationMult() * talentControlCritMult(enemyId);
+}
+
 export class EnemySpellStatusMap {
   private readonly byEnemyId = new Map<string, EnemySpellStatus>();
 
@@ -104,11 +130,7 @@ export class EnemySpellStatusMap {
         stunRemainingMs: 0,
         slowPct: 0,
         slowRemainingMs: 0,
-        dotDps: 0,
-        dotRemainingMs: 0,
-        dotDamageType: "impact",
-        dotCause: "spell",
-        dotTickAccumMs: 0,
+        dots: new Map(),
         bleedDps: 0,
         bleedRemainingMs: 0,
         bleedTickAccumMs: 0,
@@ -120,13 +142,15 @@ export class EnemySpellStatusMap {
 
   applyRoot(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    const ms = durationMs * talentControlDurationMult();
-    s.rootRemainingMs = Math.max(ms, s.rootRemainingMs);
+    s.rootRemainingMs = Math.max(
+      controlDurationMs(durationMs, enemyId),
+      s.rootRemainingMs,
+    );
   }
 
   applyStun(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    const ms = talentStunDurationMs(durationMs) * talentControlDurationMult();
+    const ms = controlDurationMs(talentStunDurationMs(durationMs), enemyId);
     s.stunRemainingMs = Math.max(ms, s.stunRemainingMs);
   }
 
@@ -144,18 +168,16 @@ export class EnemySpellStatusMap {
     const s = this.ensure(enemyId);
     const mult = opts?.raw ? 1 : talentSlowStrengthMult();
     const pct = Math.min(1, slowPct * mult);
-    const ms = opts?.raw
-      ? durationMs
-      : durationMs * talentControlDurationMult();
+    const ms = opts?.raw ? durationMs : controlDurationMs(durationMs, enemyId);
     s.slowPct = Math.max(pct, s.slowPct);
     s.slowRemainingMs = Math.max(ms, s.slowRemainingMs);
   }
 
   /**
-   * Apply one DoT. The strongest DoT owns the tick: its DPS, source, type and
-   * cause move together, so a weaker proc or talent DoT landing later can only
-   * extend the window, never retype the surviving ticks (which would flip
-   * lifesteal to spell vamp) or take their attribution.
+   * Apply one DoT. Each source keeps its own instance: a recast of the same
+   * spell refreshes that spell's ticks (never stacking with itself), while a
+   * different spell or proc adds a separate instance that ticks beside it with
+   * its own type, cause and attribution.
    */
   applyDot(
     enemyId: string,
@@ -165,14 +187,28 @@ export class EnemySpellStatusMap {
     source?: string,
     cause: DamageCause = "spell",
   ): void {
+    if (dotDps <= 0 || durationMs <= 0) return;
     const s = this.ensure(enemyId);
-    if (dotDps >= s.dotDps) {
-      s.dotSource = source;
-      s.dotDamageType = damageType;
-      s.dotCause = cause;
+    const key = dotKey(source, cause, damageType);
+    const running = s.dots.get(key);
+    if (!running) {
+      s.dots.set(key, {
+        dps: dotDps,
+        remainingMs: durationMs,
+        tickAccumMs: 0,
+        damageType,
+        cause,
+        source,
+      });
+      return;
     }
-    s.dotDps = Math.max(dotDps, s.dotDps);
-    s.dotRemainingMs = Math.max(durationMs, s.dotRemainingMs);
+    if (dotDps >= running.dps) {
+      running.damageType = damageType;
+      running.cause = cause;
+      running.source = source;
+    }
+    running.dps = Math.max(dotDps, running.dps);
+    running.remainingMs = Math.max(durationMs, running.remainingMs);
   }
 
   /**
@@ -225,12 +261,13 @@ export class EnemySpellStatusMap {
   /** Burning: a live fire damage-over-time tick (the fire-side reaction state). */
   isBurning(enemyId: string): boolean {
     const s = this.byEnemyId.get(enemyId);
-    return (
-      s !== undefined &&
-      s.dotRemainingMs > 0 &&
-      s.dotDps > 0 &&
-      s.dotDamageType === "fire"
-    );
+    if (!s) return false;
+    for (const dot of s.dots.values()) {
+      if (dot.remainingMs > 0 && dot.dps > 0 && dot.damageType === "fire") {
+        return true;
+      }
+    }
+    return false;
   }
 
   moveSpeedMultiplier(enemyId: string): number {
@@ -261,7 +298,7 @@ export class EnemySpellStatusMap {
         status.rootRemainingMs <= 0 &&
         status.stunRemainingMs <= 0 &&
         status.slowRemainingMs <= 0 &&
-        status.dotRemainingMs <= 0 &&
+        status.dots.size === 0 &&
         status.bleedRemainingMs <= 0
       ) {
         this.byEnemyId.delete(id);
@@ -276,22 +313,13 @@ export class EnemySpellStatusMap {
     deltaMs: number,
     applyDotDamage: DotTickHandler,
   ): void {
-    const dot = advanceDot(
-      enemyId,
-      {
-        dps: status.dotDps,
-        remainingMs: status.dotRemainingMs,
-        tickAccumMs: status.dotTickAccumMs,
-        damageType: status.dotDamageType,
-        cause: status.dotCause,
-        source: status.dotSource,
-      },
-      deltaMs,
-      applyDotDamage,
-    );
-    status.dotDps = dot.dps;
-    status.dotRemainingMs = dot.remainingMs;
-    status.dotTickAccumMs = dot.tickAccumMs;
+    for (const [key, instance] of status.dots) {
+      const dot = advanceDot(enemyId, instance, deltaMs, applyDotDamage);
+      instance.dps = dot.dps;
+      instance.remainingMs = dot.remainingMs;
+      instance.tickAccumMs = dot.tickAccumMs;
+      if (dot.remainingMs <= 0) status.dots.delete(key);
+    }
 
     const bleed = advanceDot(
       enemyId,
@@ -314,13 +342,19 @@ export class EnemySpellStatusMap {
   /** Direct tick helper for unit tests. */
   applyDotTickToDamageable(enemyId: string, damageable: Damageable): void {
     const s = this.byEnemyId.get(enemyId);
-    if (!s || s.dotDps <= 0) return;
-    applyDamage(
-      damageable,
-      playerSpellHit(s.dotDps * (dotTickMs() / 1000), s.dotDamageType, "dot", {
-        sourceId: s.dotSource,
-      }),
-    );
+    if (!s) return;
+    for (const dot of s.dots.values()) {
+      if (dot.dps <= 0 || dot.remainingMs <= 0) continue;
+      applyDamage(
+        damageable,
+        dotDamageHit(
+          dot.dps * (dotTickMs() / 1000),
+          dot.damageType,
+          dot.source,
+          dot.cause,
+        ),
+      );
+    }
   }
 }
 
@@ -331,8 +365,11 @@ export function dotDamageHit(
   source: string | undefined,
   cause: DamageCause,
 ): DamageHit {
+  // A proc's `source` is its internal DoT channel (one per item roll or
+  // talent proc), so the hit keeps the coarse cause: the E2E tally and the
+  // logs stay grouped under `proc` instead of one key per channel.
   if (cause === "proc")
-    return playerProcHit(amount, damageType, "dot", { sourceId: source });
+    return playerProcHit(amount, damageType, "dot", { sourceId: "proc" });
   if (cause === "talent") {
     return playerTalentHit(amount, damageType, "dot", { sourceId: source });
   }
