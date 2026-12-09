@@ -1,35 +1,35 @@
-Fights: 57. Predicted 80%, real 91%. Log loss 0.360 (95% CI 0.230–0.525), Brier 0.112 (95% CI 0.069–0.164).
+Fights: 21. Predicted 79%, real 33%. Log loss 1.393 (95% CI 0.682–2.235), Brier 0.367 (95% CI 0.205–0.541).
 
 | Night | Fights | Predicted | Real | Residual |
 |---|---|---|---|---|
-| 20 | 57 | 80% | 91% | -11 pts |
+| 20 | 21 | 79% | 33% | +46 pts |
 
 | Night | Losses | Wall fell | Player died |
 |---|---|---|---|
-| 20 | 5 | 2 | 3 |
+| 20 | 14 | 14 | 0 |
 
 | Strategy | Fights | Predicted | Real | Residual |
 |---|---|---|---|---|
-| balanced | 19 | 96% | 95% | +1 pts |
-| balanced/gear | 19 | 94% | 95% | -1 pts |
-| balanced/talents | 19 | 51% | 84% | -33 pts |
+| balanced | 7 | 99% | 71% | +28 pts |
+| balanced/gear | 7 | 93% | 29% | +65 pts |
+| balanced/talents | 7 | 45% | 0% | +45 pts |
 
 | Night | Strategy | Fights | Predicted | Real | Residual |
 |---|---|---|---|---|---|
-| 20 | balanced | 19 | 96% | 95% | +1 pts |
-| 20 | balanced/gear | 19 | 94% | 95% | -1 pts |
-| 20 | balanced/talents | 19 | 51% | 84% | -33 pts |
+| 20 | balanced | 7 | 99% | 71% | +28 pts |
+| 20 | balanced/gear | 7 | 93% | 29% | +65 pts |
+| 20 | balanced/talents | 7 | 45% | 0% | +45 pts |
 
-Residuals (predicted minus real): -11 pts overall, mean absolute +11 pts per night and +12 pts per strategy.
+Residuals (predicted minus real): +46 pts overall, mean absolute +46 pts per night and +46 pts per strategy.
 
 
 | Strategy | Fights | Real damage/s | Model offence DPS | Real ÷ model |
 |---|---|---|---|---|
-| balanced | 19 | 1788 | 1515 | 1.18 |
-| balanced/gear | 19 | 1007 | 1103 | 0.91 |
-| balanced/talents | 19 | 351 | 477 | 0.74 |
+| balanced | 7 | 531 | 987 | 0.54 |
+| balanced/gear | 7 | 374 | 747 | 0.50 |
+| balanced/talents | 7 | 140 | 466 | 0.30 |
 
 Real damage/s is the damage the player's weapon, spells, bombs and potions dealt, over the fight's game seconds (a fight that hits the time cap counts its capped seconds).
 
-Content: waves@b542d5aa enemies@3892acca player@8c6c0688 spells@049a5072 items@0279c286 model@shipped
+Content: waves@b542d5aa enemies@3892acca player@8c6c0688 spells@fc6ddf24 items@82042449 model@shipped
 
