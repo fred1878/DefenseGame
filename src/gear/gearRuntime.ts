@@ -807,6 +807,9 @@ function riderDamageMult(
 /**
  * Spell power × named-spell × blast bonus, plus talent ramp. Element and class
  * bonuses are not here: they ride the hit through `gearDamageTypeMult`.
+ *
+ * Physical-class spells (`Rend`, `Swing`) are melee damage: they take the
+ * physical class bonus instead of spell power.
  */
 export function gearSpellDamageMult(def?: {
   id: string;
@@ -814,7 +817,15 @@ export function gearSpellDamageMult(def?: {
   mechanicType?: string | undefined;
 }): number {
   const s = runtime.stats;
-  let mult = 1 + s.flat.spellPowerPct / 100;
+  const physical =
+    def?.damageType !== undefined && damageClass(def.damageType) === "physical";
+  let pct = physical ? (s.classDamagePct.physical ?? 0) : s.flat.spellPowerPct;
+  if (physical) {
+    for (const m of activeRampModifiers()) {
+      if (m.stat === "classDamagePct" && m.class === "physical") pct += m.value;
+    }
+  }
+  let mult = 1 + pct / 100;
   if (def) {
     let spellPct = s.spellDamagePct[def.id] ?? 0;
     for (const m of activeRampModifiers()) {

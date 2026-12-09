@@ -468,8 +468,9 @@ export class DefenseSpellDirector {
   }
 
   /**
-   * Spell power, named-spell and blast bonus, plus the talent ramp. Element
-   * and general-physical bonuses ride the hit (see `gearDamageTypeMult`).
+   * Spell power (or the physical class bonus for physical spells), named-spell
+   * and blast bonus, plus the talent ramp. Element and general-physical bonuses
+   * ride the hit (see `gearDamageTypeMult`).
    */
   spellDamageMult(def?: SpellDefinition): number {
     return gearSpellDamageMult(def);

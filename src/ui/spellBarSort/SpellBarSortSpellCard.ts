@@ -104,6 +104,7 @@ type SpellPercents = {
   spellPower: number;
   blast: number;
   physical: number;
+  classPhysical: number;
   dot: number;
   cooldown: number;
   spell: Readonly<Record<string, number>>;
@@ -117,6 +118,7 @@ function percentsFrom(stats: ReturnType<typeof gearStatsFor>): SpellPercents {
     spellPower: stats.flat.spellPowerPct,
     blast: stats.flat.blastDamagePct,
     physical: stats.flat.damagePct,
+    classPhysical: stats.classDamagePct.physical ?? 0,
     dot: stats.flat.dotDamagePct,
     cooldown: stats.flat.cooldownPct,
     spell: stats.spellDamagePct,
@@ -126,12 +128,22 @@ function percentsFrom(stats: ReturnType<typeof gearStatsFor>): SpellPercents {
   };
 }
 
+/** Physical-class spells are melee damage: class bonus, not spell power. */
+function isPhysicalSpell(spell: SpellDefinition): boolean {
+  return (
+    spell.damageType !== undefined &&
+    damageClass(spell.damageType) === "physical"
+  );
+}
+
 /**
  * Damage multiplier the defense scene applies to one cast, from a percent set:
  * spell power × per-spell × blast × element (general physical for physical).
  */
 function damageMultiplier(spell: SpellDefinition, p: SpellPercents): number {
-  let mult = 1 + p.spellPower / 100;
+  let mult = isPhysicalSpell(spell)
+    ? 1 + p.classPhysical / 100
+    : 1 + p.spellPower / 100;
   mult *= 1 + (p.spell[spell.id] ?? 0) / 100;
   if (spell.mechanicType === "blast") {
     mult *= 1 + p.blast / 100;
@@ -302,6 +314,7 @@ function subtractPercents(
     spellPower: total.spellPower - gear.spellPower,
     blast: total.blast - gear.blast,
     physical: total.physical - gear.physical,
+    classPhysical: total.classPhysical - gear.classPhysical,
     dot: total.dot - gear.dot,
     cooldown: total.cooldown - gear.cooldown,
     spell: sub(total.spell, gear.spell),
@@ -331,7 +344,8 @@ function damageTotals(p: SpellPercents, spell: SpellDefinition): string[] {
   const push = (value: number, label: string) => {
     if (value) out.push(`${label} ${signed(value, 0)}%`);
   };
-  push(p.spellPower, "Spell power");
+  if (isPhysicalSpell(spell)) push(p.classPhysical, "Physical damage");
+  else push(p.spellPower, "Spell power");
   if (spell.mechanicType === "blast") push(p.blast, "Blast");
   const type = spell.damageType;
   if (type) push(p.element[type] ?? 0, capitalize(type));
@@ -419,7 +433,9 @@ function modifierAppliesTo(m: StatModifier, spell: SpellDefinition): boolean {
   const damaging = (spell.baseDamage ?? 0) > 0 || (spell.burstDamage ?? 0) > 0;
   switch (m.stat) {
     case "spellPowerPct":
-      return damaging;
+      return damaging && !isPhysicalSpell(spell);
+    case "classDamagePct":
+      return damaging && isPhysicalSpell(spell) && m.class === "physical";
     case "blastDamagePct":
       return damaging && spell.mechanicType === "blast";
     case "elementDamagePct":
@@ -427,11 +443,7 @@ function modifierAppliesTo(m: StatModifier, spell: SpellDefinition): boolean {
     case "spellDamagePct":
       return damaging && m.spell === spell.id;
     case "damagePct":
-      return (
-        damaging &&
-        spell.damageType !== undefined &&
-        damageClass(spell.damageType) === "physical"
-      );
+      return damaging && isPhysicalSpell(spell);
     case "dotDamagePct":
       return dotTotal(spell) > 0;
     case "cooldownPct":

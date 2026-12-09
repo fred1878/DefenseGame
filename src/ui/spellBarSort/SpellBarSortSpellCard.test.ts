@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { getSpellCatalog, spellById } from "../../content/spells";
+import type { GearCatalog } from "../../gear/gearTypes";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
 import { asScene, fakeScene } from "../../test/fakeScene";
@@ -199,6 +200,40 @@ describe("spellCardModel", () => {
     expect(model.talents.rows).toEqual([
       { name: "Deep Focus", text: "+5% Spell power" },
     ]);
+  });
+
+  it("scales a physical spell with the physical class bonus, not spell power", () => {
+    const physicalCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        band: {
+          ...catalog.bases.band!,
+          modifiers: [{ stat: "classDamagePct", class: "physical", value: 20 }],
+        },
+      },
+    };
+    const spell = synthetic({ baseDamage: 10, damageType: "impact" });
+    const model = spellCardModel(spell, {
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "band",
+            rarity: "common" as const,
+            itemLevel: 1,
+            affixes: [],
+          },
+        ],
+        equipped: { ring1: 1 },
+        nextUid: 2,
+      },
+      talents: noTalents,
+      gearCatalog: physicalCatalog,
+    });
+    const damage = rowOf(model.rows, "Damage per hit");
+    expect(numeric(damage.total)).toBeCloseTo(12, 5);
+    expect(model.gear.totals).toBe("Physical damage +20%");
   });
 
   it("caps the cooldown at the item cap the runtime uses", () => {

@@ -114,7 +114,7 @@ export function tickSpellGroundZones(
   return zones.filter((z) => {
     z.tickAccumMs += deltaMs;
     const inZone = enemiesInDisk(z.x, z.y, z.radiusWu, enemies);
-    burstGroundZone(z, inZone, enemies, status);
+    burstGroundZone(z, inZone, enemies, status, damageMult);
     while (z.tickAccumMs >= z.tickEveryMs) {
       z.tickAccumMs -= z.tickEveryMs;
       const tickDmg = groundZoneTickDamage(z, damageMult);
@@ -126,6 +126,7 @@ export function tickSpellGroundZones(
         inZone,
         enemies,
         status,
+        damageMult,
         !z.lingerDotDps,
         "lingerTick",
       );
@@ -142,6 +143,7 @@ function burstGroundZone(
   inZone: EnemyHitTarget[],
   enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
   status: EnemySpellStatusMap,
+  damageMult: number,
 ): void {
   if (!z.burstDamage || z.didBurst) return;
   z.didBurst = true;
@@ -152,6 +154,7 @@ function burstGroundZone(
     inZone,
     enemies,
     status,
+    damageMult,
     true,
     "blast",
   );
@@ -185,6 +188,7 @@ function damageGroundZoneEnemies(
   inZone: EnemyHitTarget[],
   enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
   status: EnemySpellStatusMap,
+  damageMult: number,
   applyOnHit: boolean,
   /** `blast` for the one-shot burst, `lingerTick` for later ticks. */
   delivery: DamageDelivery,
@@ -199,7 +203,14 @@ function damageGroundZoneEnemies(
       }),
     );
     if (!applyOnHit || !z.onHit) continue;
-    applySpellOnHitEffects(status, full.id, z.onHit, z.damageType, z.spellId);
+    applySpellOnHitEffects(
+      status,
+      full.id,
+      z.onHit,
+      z.damageType,
+      z.spellId,
+      damageMult,
+    );
   }
 }
 

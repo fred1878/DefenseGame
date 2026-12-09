@@ -123,6 +123,31 @@ describe("applyNova", () => {
       "edge",
     ]);
   });
+
+  it("scales the burn by the cast multiplier", () => {
+    const near = target("near", 50, 0);
+    const status = fakeStatus();
+    applyNova(
+      asScene(fakeScene()),
+      0,
+      0,
+      def({
+        blastRadiusWu: 100,
+        baseDamage: 10,
+        onHit: { dotDps: 4, dotMs: 2000 },
+      }),
+      [near],
+      2,
+      status,
+    );
+    expect(status.applyDot).toHaveBeenCalledWith(
+      "near",
+      8,
+      2000,
+      "fire",
+      "test_spell",
+    );
+  });
 });
 
 describe("applySpellSwing / applySpellCone", () => {

@@ -94,7 +94,14 @@ export function applyNova(
         playerSpellHit(damage, type, "blast", { sourceId: def.id }),
       );
       if (status && def.onHit) {
-        applySpellOnHitEffects(status, e.id, def.onHit, type, def.id);
+        applySpellOnHitEffects(
+          status,
+          e.id,
+          def.onHit,
+          type,
+          def.id,
+          damageMult,
+        );
       }
     }
   }
@@ -268,7 +275,14 @@ export function applySpellBlastAt(
       applyEnemyKnockbackFrom(full.enemy, centerX, centerY, knockbackPx);
     }
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
+      applySpellOnHitEffects(
+        status,
+        full.id,
+        def.onHit,
+        damageType,
+        def.id,
+        damageMult,
+      );
     }
   }
 }
@@ -317,7 +331,14 @@ export function applySpellSwing(
       worldUnit(spellDirectKnockback(def), scene.registry),
     );
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
+      applySpellOnHitEffects(
+        status,
+        full.id,
+        def.onHit,
+        damageType,
+        def.id,
+        damageMult,
+      );
     }
   }
 }
@@ -331,6 +352,8 @@ export function strikeSpellCone(
   enemies: SpellEnemyTarget[],
   damageMult: number,
   status?: EnemySpellStatusMap,
+  /** Cast multiplier for the burn; the channeled cone's strike mult also carries Kindling. */
+  onHitMult: number = damageMult,
 ): void {
   const range = worldUnit(spellConeRangeWu(def), scene.registry);
   const half = Phaser.Math.DegToRad(def.coneArcDeg! / 2);
@@ -365,7 +388,14 @@ export function strikeSpellCone(
       worldUnit(spellDirectKnockback(def), scene.registry),
     );
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
+      applySpellOnHitEffects(
+        status,
+        full.id,
+        def.onHit,
+        damageType,
+        def.id,
+        onHitMult,
+      );
     }
   }
 }
@@ -384,6 +414,8 @@ export function applySpellCone(
     registerWorldDraw?:
       | ((go: Phaser.GameObjects.GameObject) => void)
       | undefined;
+    /** Cast multiplier for the burn when it differs from the strike mult. */
+    onHitMult?: number;
   },
 ): void {
   if (opts?.showFx !== false) {
@@ -429,6 +461,7 @@ export function applySpellCone(
     enemies,
     damageMult,
     status,
+    opts?.onHitMult ?? damageMult,
   );
 }
 
@@ -521,7 +554,14 @@ export function applyInstantTargeted(
     );
   }
   if (status && def.onHit) {
-    applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
+    applySpellOnHitEffects(
+      status,
+      full.id,
+      def.onHit,
+      damageType,
+      def.id,
+      damageMult,
+    );
   }
   return full.id;
 }
@@ -554,7 +594,14 @@ export function applyChainLightning(
   const damageType = requireSpellDamageType(def);
   const applyHopHit = (enemyId: string) => {
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, enemyId, def.onHit, damageType, def.id);
+      applySpellOnHitEffects(
+        status,
+        enemyId,
+        def.onHit,
+        damageType,
+        def.id,
+        damageMult,
+      );
     }
   };
   const startFull = living.find((e) => e.id === start.id)!;
