@@ -500,26 +500,26 @@ them.
 
 | Strategy / night | Talent ranks | Gear only | Talents only | Both | Lose gear | Lose talents |
 |---|---|---|---|---|---|---|
-| balanced / 5 | 10 | 8.16 | 3.92 | 10.09 | 19% | 61% |
-| balanced / 10 | 20 | 6.79 | 1.47 | 11.55 | 41% | 87% |
-| balanced / 15 | 30 | 26.02 | 1.10 | 50.24 | 48% | 98% |
-| balanced / 20 | 40 | 16.79 | 0.73 | 290.65 | 94% | 100% |
-| no-spend / 20 | 40 | 2.70 | 0.73 | 9.64 | 72% | 92% |
+| balanced / 5 | 10 | 3.35 | 2.38 | 4.93 | 32% | 52% |
+| balanced / 10 | 20 | 3.03 | 1.49 | 6.84 | 56% | 78% |
+| balanced / 15 | 30 | 7.39 | 1.77 | 21.08 | 65% | 92% |
+| balanced / 20 | 40 | 8.25 | 1.36 | 82.70 | 90% | 98% |
+| no-spend / 20 | 40 | 1.62 | 1.04 | 6.82 | 76% | 85% |
 
-Taken apart the same way, the night-20 balanced save has 766 offence DPS with
-gear alone and 466 with talents alone, but 1,026 with both. The two sum to
-1,232, so the whole is 17% under its parts: both sides cast from the same bar,
-and the bar's casting time does not grow when the gear adds spells. Effective
-HP is close to additive (1,638 + 213 against 1,722), so gear carries 95% of the
-EHP and the talents 12%. Read the split as **gear sets the weapon and the base
-stats, talents raise spell power and cast speed on the same bar**, not as two
-independent halves.
+Taken apart the same way, the night-20 balanced save has 245 offence DPS with
+gear alone and 131 with talents alone, but 545 with both. The two sum to 376,
+so the whole is 45% above its parts: both sides cast from the same bar, and
+talents raise the damage of every cast the gear unlocked as well as adding
+casts of their own. Effective HP is close to additive (1,506 + 197 against
+1,570), so gear carries 96% of the EHP and the talents 13%. Read the split as
+**gear sets the weapon and the base stats, talents raise spell power and cast
+speed on the same bar**, not as two independent halves.
 
-Two caveats. The 9 December 2026 refit prices defence (`defenceWeight` 1), so
-the win-chance columns now read EHP; the same fit puts `wallWeight` at 0, which
-drops the wall out of the power ratio. "Talents only" has no weapon, so its
-base damage is the unarmed base and its numbers are small by construction. The
-script reads the model; it does not play real fights.
+Two caveats. The 9 December 2026 refit prices defence (`defenceWeight` 1.3), so
+the win-chance columns now read EHP; the wall carries 0.3, less than a quarter
+of the ratio's weight. "Talents only" has no weapon, so its base damage is the
+unarmed base and its numbers are small by construction. The script reads the
+model; it does not play real fights.
 
 #### The real-fight check
 
@@ -566,21 +566,29 @@ seven power tiers
 | gear only | 93% | 29% (2 of 7) |
 | talents only | 45% | 0% (0 of 7) |
 
-Read that run as a warning, not a pass. All 14 losses ended with the wall at 0
-HP and the player still standing, and the model puts `wallWeight` at 0, so it
-cannot see the channel that decides this night: it is 46 points too kind
-overall. The damage table says the same, the other way — the fights dealt 531
-damage/s with both sides where the model prices 987. The enemies, spells and
-items under this run are newer than the 19-save one above (the sim's content
-changed in between), so the two runs' real win rates are not comparable; only
-the model's own predictions are.
+That run was scored by the model before the bar fix, and it read 46 points too
+kind: every loss ended with the wall at 0 HP and the player still standing, and
+that fit put `wallWeight` at 0. On the whole 1,260-fight corpus the current
+model reads the arms level:
+
+| Arm | Model said | Real fights | Log loss |
+|---|---|---|---|
+| both | 92% | 94% | 0.232 |
+| gear only | 74% | 80% | 0.308 |
+| talents only | 48% | 39% | 0.663 |
+
+The talents-only arm is now the least accurate and already over-priced rather
+than under-priced: the model gives it 48% where 39% of those fights were won.
+The enemies, spells and items under the night-20 run are newer than the 19-save
+one above (the sim's content changed in between), so the runs' real win rates
+are not comparable; only the model's own predictions are.
 
 The sample is 7 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
 the real win rates: the first run won 100 / 100 / 79, the second 95 / 95 / 84,
 this one 71 / 29 / 0. The split table above is from the same model. Rerun
 `npm run sim:gear-vs-talents` after the 9 December 2026 refit and the night-20
-balanced save prices at 94% with gear alone, 42% with talents alone and 100%
+balanced save prices at 99% with gear alone, 65% with talents alone and 100%
 with both.
 
 The report also prints real damage per second next to the model's offence DPS,
@@ -991,6 +999,29 @@ report scores when `model` is left blank. `fit` fails its step when
 `task: refit` result is a proposal until it is applied to
 `DEFAULT_POWER_MODEL`.
 
+### The bar's casts
+
+A bar casts one spell at a time. `pickAutoCastSpell` takes the first ready
+slot, works through that cast, then picks again, so a no-cooldown filler only
+gets the time the longer cooldowns leave. It is the same queue the control
+uptime reads (`autoCastRates`).
+
+The first version priced each damaging spell on its own cycle instead, with the
+bar's busy time as the cast share. On the 1,260-fight three-arm corpus that
+gave the `fire_bolt` filler 2.7 casts a second: 151 DPS on the bars that carry
+it, against 0 damage dealt in the real fights, because auto-cast almost never
+reached it (0.005 casts/s). The talents-only bar came out at 165 spell DPS
+against 46 dealt.
+
+So the bar is priced from the queue, and the still / moving shares stay the
+model's own (0.1 / 0.25): they are the share of a fight the player can cast at
+all, not the bar's share of a rotation. Heals and buffs are out of the queue —
+the game casts them when the fight calls for them, and the model prices them
+through EHP — so a cooldown talent cannot lower a bar's damage by queueing a
+heal in front of a bolt. The fix alone refit the weights (see below); the
+talents-only bar now prices 95 DPS against 137 dealt, where it priced 262
+against 137 before.
+
 ### Refit (9 December 2026)
 
 Every earlier fit put `defenceWeight` on the bottom of its grid, and that was a
@@ -1009,24 +1040,32 @@ and `.md`; the shipped model carries it.
 
 | Knob | Start | Fitted | At an edge of the grid |
 |---|---|---|---|
-| `offenceWeight` | 1.3 | 0.7 | |
-| `defenceWeight` | 0 | 1 | |
-| `wallWeight` | 0.4 | 0 | yes |
+| `offenceWeight` | 1.3 | 1.4 | |
+| `defenceWeight` | 0 | 1.3 | |
+| `wallWeight` | 0.4 | 0.3 | |
 | `meleeUptime` | 0.5 | 1 | yes |
 | `weaponCrowd` | 0 | 1 | yes |
 | `rangedThreat` | 0 | −0.25 | |
 | `lifestealUptime` | 1 | 0.25 | |
 
-Every other knob stayed where it started. Log loss 0.671 → 0.423 on the train
-nights and 0.817 → 0.463 held out, against a start model that over-read the
-early nights. Scored on all 1,260 fights the refit predicts 71% against a real
-71%: residual +1 point overall, 4 points mean absolute per night and 16 per
-strategy.
+The fit returns those exponents at `steepness` 1. The shipped constant writes
+the same model as half the weights at twice the steepness (coefficients 1.4 /
+1.3 / 0.3), because `winChance` only reads the products: identical predictions,
+and a power ratio on the square-root scale that the tables can print.
 
-What the fit says: **defence is worth more than the wall and about as much as
-offence** (`offenceWeight` 0.7, `defenceWeight` 1, `wallWeight` 0). The wall at
-0 is the bottom of its grid, so read it as unidentified, not as "walls are
-worth nothing" — on night 20 most losses do end with the wall at 0 HP. The
+Every other knob stayed where it started. Log loss 0.418 → 0.375 on the train
+nights and 0.499 → 0.425 held out, against a start model that over-read the
+early nights. Scored on all 1,260 fights the refit predicts 70% against a real
+71%: residual −1 point overall, 4 points mean absolute per night and 15 per
+strategy (log loss 0.397).
+
+The first version of this fit ran on the same fights before the bar went to one
+cast queue (["The bar's casts"](#the-bars-casts)) and put `wallWeight` on 0, the
+bottom of its grid. With the bar priced correctly the wall holds 0.3 and the
+fit is better on both sides of the split.
+
+What the fit says: **defence is worth as much as offence, and the wall a fifth
+of that** (`offenceWeight` 1.4, `defenceWeight` 1.3, `wallWeight` 0.3). The
 knobs it moved away from the edges are the ones the arms are built to exercise:
 `defenceWeight` up from the floor, `rangedThreat` −0.25 (the ranged line is
 cheaper to answer than the melee it replaces), `lifestealUptime` 0.25.
@@ -1746,8 +1785,9 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
-model now prices every damaging spell on the bar at its own cycle, so seed 1's
+Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`) and
+the cast-queue fix that followed it: the model now prices the bar's casts from
+one queue, so seed 1's
 power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
 no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
 with a median of 0 losses. The fitted medians over the 450 tolerances are
