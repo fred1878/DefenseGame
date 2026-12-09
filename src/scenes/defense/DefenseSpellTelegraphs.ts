@@ -216,7 +216,7 @@ export function syncDefenseConeOfFireIncinerateFx(
   phase: "windup" | "channeling",
   px: number,
   py: number,
-  deltaMs: number,
+  _deltaMs: number,
 ): void {
   if (def.id !== "cone_of_fire" || def.mechanicType !== "channeled_cone") {
     return;
@@ -234,5 +234,6 @@ export function syncDefenseConeOfFireIncinerateFx(
   } else {
     host.coneOfFireIncinerateFx.follow(px, py, facingRad);
   }
-  host.coneOfFireIncinerateFx.update(deltaMs);
+  // Elapsed time advances only in {@link tickDefenseConeOfFireIncinerateFx} so the
+  // channel + tail timeline stays aligned with wall clock (double updates skip the fade).
 }
