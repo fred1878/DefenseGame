@@ -47,9 +47,10 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   cooldowns, intervals and rates that ask for fewer kills, hits or steps take
   the smaller one; a guard multiplier takes the stronger one. A trigger that
   can fire only once takes the stronger value instead of adding. A kind that
-  can hold only one spell, one coin or one parry keeps the learned slot, and
-  Sharp Edge adds damage only when both sources use the same crit-chance rate.
-  So a pact never replaces a learned node.
+  holds only one spell keeps the learned spell, while a parry or a coin takes
+  the stronger value of each field. Sharp Edge restates a second source's
+  damage at the learned crit-chance rate, so its damage adds without
+  compounding the learned node. So a pact never replaces a learned node.
 - **Reset is free, always** — no gold, no cap, no cooldown. It needs a confirm
   tap. With `freeResetAfterLoss` on, a lost night also refunds every vigil, so
   a build is never punished twice.

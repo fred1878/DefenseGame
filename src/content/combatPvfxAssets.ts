@@ -8,6 +8,15 @@ export const PVFX_FX_ROOT = "assets/combat/fx/pvfx";
 /** Right-facing flight sprites use travel angle only (IMPORTING.md). */
 export const PVFX_RIGHT_FACING_ROT_OFFSET = 0;
 
+/** PVFX `shadow/shadow-bolt` lit grid — manifest gameplay pivot in 112×56 cells. */
+export const PVFX_SHADOW_BOLT_SOURCE_W = 112;
+export const PVFX_SHADOW_BOLT_SOURCE_H = 56;
+export const PVFX_SHADOW_BOLT_ORIGIN_X = 86 / PVFX_SHADOW_BOLT_SOURCE_W;
+export const PVFX_SHADOW_BOLT_ORIGIN_Y = 30 / PVFX_SHADOW_BOLT_SOURCE_H;
+
+/** Ice shatter sheet is 100×64 source px. */
+export const PVFX_ICE_SHATTER_ASPECT = 64 / 100;
+
 export const PVFX_FX_ASSETS = [
   {
     key: "fx_pvfx_meteor_strike",
@@ -267,8 +276,8 @@ export const PVFX_FROST_ARMOR_SHELL_DISPLAY_PX = 56;
 export const PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE = 1.65;
 /** Semi-transparent overlay — hero silhouette should read through the loop. */
 export const PVFX_FROST_ARMOR_SHELL_ALPHA = 0.42;
-/** Nudge shell anchor below body centre so torso/feet align with LPC art. */
-export const PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU = 5;
+/** Vertical shell anchor vs player sprite centre (WU at 2× baseline). */
+export const PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU = 0;
 
 /** PVFX `holy/regen-aura` lit cell + gameplay pivot (manifest `pivot`). */
 export const PVFX_REGEN_AURA_SOURCE_W = 48;
