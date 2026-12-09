@@ -7,7 +7,10 @@ import {
   type SpellDefinition,
   type SpellId,
 } from "../../content/spells";
-import { spellCastMs } from "../../content/spellTargeting";
+import {
+  spellCastMs,
+  spellRequiresStationary,
+} from "../../content/spellTargeting";
 import {
   applyGearLoadout,
   gearArmourIsAllMail,
@@ -153,20 +156,17 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // gear only, talents only): 10 builds, nights 7–20, p10/p50/p90; train
   // nights 13–20, held out 7–12. Earlier refits put `defenceWeight` on the
   // bottom of its grid, because on a save played as it is gear, EHP and wall
-  // HP all move together; the arms move them apart and it fits above 1. The
-  // same fights refit after the bar went to one cast queue (`playerPower`),
-  // which is the fit here: held out 0.499 → 0.425. `meleeUptime` and
-  // `weaponCrowd` sit on the top of their grids, so read them as "at least".
+  // HP all move together; the arms move them apart and it fits to 1.2. The
+  // wall comes off 0 now that the bar's casts are priced at the fitted share
+  // (see `playerPower`): with the old busy-time share every bar was priced
+  // 1.5–2× its dealt damage, which left the wall term with nothing to say.
+  // `meleeUptime` / `weaponCrowd` still sit on the top of their grids.
+  // Steepness stays 1: the weights are the fit's own numbers, not a rescaled
+  // form of them.
   // This constant is the shipped model; there is no file mirror. Fit and its
   // report: docs/sim-baselines/power-model-refit.json / .md. The 4 Dec fit
   // (offence 0 / defence 0.3 / wall 0.8) stays as history in
   // docs/sim-baselines/power-model-refit-2026-12-04-rejected.json.
-  //
-  // The fit returned offence 1.4 / defence 1.3 / wall 0.3 at `steepness` 1;
-  // `winChance` only reads the products, so the same model is written here as
-  // half the weights at twice the steepness (coefficients 1.4 / 1.3 / 0.3,
-  // the same win chance on every fight) with a power ratio on the square-root
-  // scale, which keeps the ratio an index the tables can print.
   castStillShare: 0.1,
   castMovingShare: 0.25,
   meleeUptime: 1,
@@ -174,10 +174,10 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   weaponCrowd: 1,
   graceSec: 45,
   threatScale: 1,
-  steepness: 2,
-  offenceWeight: 0.7,
-  defenceWeight: 0.65,
-  wallWeight: 0.15,
+  steepness: 1,
+  offenceWeight: 1.2,
+  defenceWeight: 1.3,
+  wallWeight: 0.2,
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0,
@@ -628,6 +628,34 @@ export function autoCastRates(
 }
 
 /**
+ * Casts per second of every spell on a bar, each at its own cycle: a spell is
+ * ready again when its cooldown ends, and its own cast fits that cycle. Auto-
+ * cast over one slot would starve the rest of a bar of bolts, but a real bar
+ * casts what it holds, so each spell is priced on its own. A stutter pulse
+ * frees a spell sooner than its cooldown, never later.
+ */
+function spellCycleRates(
+  bar: readonly SpellId[],
+  cooldownPct: number,
+  moving: boolean,
+  resetMs: number,
+): Map<SpellId, number> {
+  const cut = 1 - Math.min(100, Math.max(0, cooldownPct)) / 100;
+  const rates = new Map<SpellId, number>();
+  for (const id of bar) {
+    const def = spellById(id);
+    if (!def) continue;
+    const castMs = spellCastMs(def) + def.channelMs;
+    const cooldownMs = def.cooldownMs * cut;
+    const freeMs = resetMs > 0 ? Math.min(cooldownMs, resetMs) : cooldownMs;
+    const cycleMs = Math.max(castMs, freeMs, 50);
+    if (moving && spellRequiresStationary(def)) continue;
+    rates.set(id, 1000 / cycleMs);
+  }
+  return rates;
+}
+
+/**
  * Control uptime one cast adds by pushing a blast's targets back: each target
  * spends `knockbackWu / knockbackSpeedWu` seconds walking in again. A single
  * target's push is not crowd control, so only area spells count.
@@ -1046,29 +1074,15 @@ export function playerPower(
   // pulse. Only the spell part changes this model's DPS; the bar replay lets
   // the pulse free the long cooldowns instead of waiting them out.
   const resetMs = abilities.cooldownReset?.cooldownMs ?? 0;
-  // The bar casts from one queue, in slot-priority order: the game picks the
-  // first ready slot and works through its cast time before picking again, so
-  // a no-cooldown filler behind longer casts only gets the time they leave.
-  // Pricing each spell on its own cycle instead (`spellCycleRates`) gave the
-  // filler a cast every 0.4 s on top of every other spell's casts: 1260 real
-  // fights replayed as both, gear only and talents only dealt 137 damage/s on
-  // the talents-only arm where that model priced 262, and the filler alone
-  // (fire_bolt, 2.7 casts/s) was 151 of them against 0 dealt.
-  // Only the damaging spells are in the queue: heals and buffs are cast when
-  // the fight calls for them, not on cooldown, and the model prices them
-  // through EHP and the survivor terms. Leaving them in made a cooldown
-  // talent lower the bar's damage, because a heal then crowded out a bolt.
-  const damaging = bar.filter((id) => {
-    const def = spellById(id);
-    return def ? spellCastDamage(def) > 0 : false;
-  });
-  const still = autoCastRates(damaging, cdPct, false, resetMs);
-  const move = autoCastRates(damaging, cdPct, true, resetMs);
-  // The fitted shares are the share of a fight the player can cast at all
-  // (standing still or moving); the queue above spreads the casts it allows
-  // across the bar. They stay the model's, not the bar's: a bar that would be
+  const still = spellCycleRates(bar, cdPct, false, resetMs);
+  const move = spellCycleRates(bar, cdPct, true, resetMs);
+  // The bar's casts are priced at the fitted still / moving shares: they are
+  // the share of a fight the player can cast at all, and a bar that would be
   // busy every second of a continuous rotation still only casts while the
-  // fight leaves the player free to.
+  // fight leaves the player free to. Letting the busy time raise the share to
+  // 1 (the previous rule) priced the no-cooldown filler at 2.7 casts a
+  // second: 151 damage/s on the unarmed rows of the three-arm corpus, where
+  // the real fights never reached it (0.005 casts/s, 0 damage).
   const stillShare = model.castStillShare;
   const movingShare = model.castMovingShare;
   // Spell-borne control counts too: a frost bar's slows, roots and stuns are

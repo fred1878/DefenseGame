@@ -8,9 +8,9 @@
   "graceSec": 45,
   "threatScale": 1,
   "steepness": 1,
-  "offenceWeight": 1.4,
+  "offenceWeight": 1.2,
   "defenceWeight": 1.3,
-  "wallWeight": 0.3,
+  "wallWeight": 0.2,
   "crowdAreaWu2": 640000,
   "meleePackAreaWu2": 80000,
   "exposure": 0,
@@ -26,12 +26,12 @@
   "holdLineUptime": 0.5,
   "enemyCritDamageShare": 0.1
  },
- "logLoss": 0.37514008481878025,
- "startLogLoss": 0.3804421566298796,
+ "logLoss": 0.3826461955438464,
+ "startLogLoss": 0.4184302728816095,
  "coefficients": {
-  "offenceWeight": 1.4,
+  "offenceWeight": 1.2,
   "defenceWeight": 1.3,
-  "wallWeight": 0.3
+  "wallWeight": 0.2
  },
  "atBound": [
   "crowdAreaWu2=640000",
@@ -44,6 +44,6 @@
  ],
  "trainFights": 720,
  "heldOutFights": 540,
- "heldOutStartLogLoss": 0.43320863001157245,
- "heldOutLogLoss": 0.4254302776321492
+ "heldOutStartLogLoss": 0.48958319357603686,
+ "heldOutLogLoss": 0.43111490552697557
 }
