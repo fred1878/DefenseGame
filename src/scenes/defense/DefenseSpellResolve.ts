@@ -42,7 +42,8 @@ import {
   playBlinkDepartFx,
 } from "../../combat/fx/SpellBlinkFx";
 import { playShadowformCastFx } from "../../combat/fx/ShadowformCastFx";
-import { playDeathlessBoltFx } from "../../combat/fx/DeathlessBoltFx";
+import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
+import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import {
   DEFENSE_RENDER_DEPTH,
   defenseHalfHeight,
@@ -65,7 +66,6 @@ import {
   spellPlaysFireWhooshOnResolve,
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
-import { applyDamage, playerTalentHit } from "../../combat/rules/DamageSystem";
 import {
   deathlessCastBolts,
   deathlessShadowformDurationMs,
@@ -382,33 +382,57 @@ function castDeathlessBolts(
     .slice(0, 2);
   const first = nearest[0];
   const second = nearest[1];
-  const from = { x: px, y: py };
   if (first) {
-    playDeathlessBoltFx(
-      host.scene,
-      from,
-      { x: first.e.x, y: first.e.y },
-      "fire",
-      host.maskWorldObject,
-    );
-    applyDamage(
-      first.e.damageable,
-      playerTalentHit(base, "fire", "instant", { sourceId: "deathless" }),
+    queueDeathlessBoltProjectile(
+      host,
+      FIRE_BOLT_SPELL_ID,
+      base,
+      first.e.x,
+      first.e.y,
+      px,
+      py,
     );
   }
   if (second) {
-    playDeathlessBoltFx(
-      host.scene,
-      from,
-      { x: second.e.x, y: second.e.y },
-      "shadow",
-      host.maskWorldObject,
-    );
-    applyDamage(
-      second.e.damageable,
-      playerTalentHit(base, "shadow", "instant", { sourceId: "deathless" }),
+    queueDeathlessBoltProjectile(
+      host,
+      SHADOW_BOLT_SPELL_ID,
+      base,
+      second.e.x,
+      second.e.y,
+      px,
+      py,
     );
   }
+}
+
+/** Deathless bolts reuse fire_bolt / shadow_bolt flight; damage stays talent-sourced. */
+function queueDeathlessBoltProjectile(
+  host: DefenseSpellDirectorHost,
+  spellId: typeof FIRE_BOLT_SPELL_ID | typeof SHADOW_BOLT_SPELL_ID,
+  damage: number,
+  tx: number,
+  ty: number,
+  px: number,
+  py: number,
+): void {
+  const boltDef = spellById(spellId);
+  if (!boltDef) return;
+  const angle = Math.atan2(ty - py, tx - px);
+  const id = `spell_proj_${host.nextProjectileId()}`;
+  const projectile = spawnSpellProjectile(
+    host.scene,
+    px,
+    py,
+    angle,
+    boltDef,
+    1,
+    id,
+  );
+  projectile.damage = damage;
+  projectile.talentHitSourceId = "deathless";
+  host.maskWorldObject?.(projectile.sprite);
+  host.projectiles.push(projectile);
 }
 
 /** Motion velocity when moving; otherwise caster facing (blink aim). */

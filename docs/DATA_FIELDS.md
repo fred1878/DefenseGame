@@ -596,7 +596,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `max` | Highest rolled value of a tier (inclusive). |
 | `proc` | Effect kind for on-hit affixes: dot, slow or stun (the rolled value fills dps, slowPct or ms). |
 | `spells` | For spellDamagePct effects: spell ids, one picked at roll time. |
-| `schools` | For spellCooldownPct effects: pool schools (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`), one picked at roll time. The roll shortens every spell in that school. |
+| `schools` | For spellCooldownPct effects: pool schools (`physical`, `fire`, `frost`, `lightning`, `shadow`, `arcane`, `heal`), one picked at roll time. The roll shortens every spell in that school. |
 | `split` | Conversion (`convert`) or gain (`gain`) effect. Convert moves a slice of the hit's physical damage into `to` (total unchanged); gain copies that slice and adds it on top, so the physical hit keeps every point. The rolled tier value is the share in percent. |
 | `to` | Damage type a split lands as: an elemental (magic) type — fire, frost, lightning, water, shadow or arcane. |
 | `scope` | Gain rows only: `weapon` fires on weapon-caused hits and `any` (the default) on every physical hit. Convert rows take no scope. |
@@ -1097,7 +1097,7 @@ For **channeled** and **channeled_area** ground zones, `baseDamage` is the **tot
 
 Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `impact` for metadata only.
 
-`poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`.
+`poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`. Water Totem sets `frost` and keeps `damageType: water`.
 
 Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 

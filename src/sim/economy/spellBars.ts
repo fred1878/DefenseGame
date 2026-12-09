@@ -86,6 +86,16 @@ export function autoCastOrder(
   return [...main, ...(chosen ? [chosen] : [])].map((d) => d.id);
 }
 
+/**
+ * Every spell on the bar, longest cooldown first, fillers last. The power
+ * model prices this bar, not `autoCastOrder`: the bot can only reach bar
+ * spells behind one filler, but the player's own bar does cast them, and a
+ * bar of bolts is four spells, not one.
+ */
+export function everySpellBar(slots: readonly SpellId[]): SpellId[] {
+  return [...defsOf(slots)].sort(byCooldown).map((d) => d.id);
+}
+
 /** Element-focused bars the fight tools can swap in for a save. */
 export const ELEMENT_BARS = {
   // Fire's five best cooldown spells by damage per cooldown second.
@@ -100,11 +110,11 @@ export const ELEMENT_BARS = {
     filler: "fire_bolt",
   },
   frost: {
-    spells: ["cone_of_cold", "deep_freeze", "frost_nova"],
+    spells: ["cone_of_cold", "deep_freeze", "frost_nova", "water_totem"],
     filler: "blizzard",
   },
   "frost-bolt": {
-    spells: ["cone_of_cold", "deep_freeze", "frost_nova"],
+    spells: ["cone_of_cold", "deep_freeze", "frost_nova", "water_totem"],
     filler: "ice_bolt",
   },
   lightning: {

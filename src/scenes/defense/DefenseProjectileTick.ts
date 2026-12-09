@@ -227,6 +227,7 @@ function applyProjectileHit(
     if (!p.sourceStructureId) host.onWeaponHit?.(enemyId, p.damage);
     return;
   }
+  if (p.talentHitSourceId) return;
   const def = spellById(p.spellId);
   if (!def?.onHit) return;
   applySpellOnHitEffects(

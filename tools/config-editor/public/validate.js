@@ -331,7 +331,7 @@ window.CONFIG_VALIDATE = (() => {
   ];
   const DAMAGE_TYPES = ["impact", "slashing", "piercing", "bludgeoning", "fire", "frost", "lightning", "water", "shadow", "arcane"];
   const DAMAGE_CLASSES = ["physical", "magic"];
-  const SPELL_SCHOOLS = ["physical", "fire", "frost", "lightning", "water", "shadow", "arcane", "heal"];
+  const SPELL_SCHOOLS = ["physical", "fire", "frost", "lightning", "shadow", "arcane", "heal"];
   /** Stats that are not plain numbers: boot also reads the companion key. */
   const STAT_COMPANIONS = {
     elementDamagePct: { key: "element", oneOf: DAMAGE_TYPES },
