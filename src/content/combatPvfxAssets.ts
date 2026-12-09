@@ -8,6 +8,12 @@ export const PVFX_FX_ROOT = "assets/combat/fx/pvfx";
 /** Right-facing flight sprites use travel angle only (IMPORTING.md). */
 export const PVFX_RIGHT_FACING_ROT_OFFSET = 0;
 
+/** PVFX `shadow/shadow-bolt` lit grid — manifest gameplay pivot in 112×56 cells. */
+export const PVFX_SHADOW_BOLT_SOURCE_W = 112;
+export const PVFX_SHADOW_BOLT_SOURCE_H = 56;
+export const PVFX_SHADOW_BOLT_ORIGIN_X = 86 / PVFX_SHADOW_BOLT_SOURCE_W;
+export const PVFX_SHADOW_BOLT_ORIGIN_Y = 30 / PVFX_SHADOW_BOLT_SOURCE_H;
+
 /** Ice shatter sheet is 100×64 source px. */
 export const PVFX_ICE_SHATTER_ASPECT = 64 / 100;
 
