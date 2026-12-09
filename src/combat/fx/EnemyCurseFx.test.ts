@@ -90,6 +90,30 @@ describe("EnemyCurseFxController", () => {
     for (const sprite of sprites) expect(sprite.destroy).toHaveBeenCalled();
   });
 
+  it("reset() destroys the shadow layers of cursed enemies", () => {
+    const { scene, sprites } = mockScene();
+    const fx = new EnemyCurseFxController(scene);
+    const status = new EnemySpellStatusMap();
+    const enemySprite = {
+      x: 0,
+      y: 0,
+      active: true,
+      setTint: vi.fn(),
+      clearTint: vi.fn(),
+    };
+    status.applyCurse("e1", 25, 4000);
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    expect(sprites).toHaveLength(2);
+
+    fx.reset();
+
+    for (const sprite of sprites)
+      expect(sprite.destroy).toHaveBeenCalledTimes(1);
+    // A later tick starts fresh instead of reusing the destroyed layers.
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    expect(sprites).toHaveLength(4);
+  });
+
   it("does not fight stun tint while stunned", () => {
     const { scene } = mockScene();
     const fx = new EnemyCurseFxController(scene);
