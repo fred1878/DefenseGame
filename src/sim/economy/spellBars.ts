@@ -110,11 +110,11 @@ export const ELEMENT_BARS = {
     filler: "fire_bolt",
   },
   frost: {
-    spells: ["cone_of_cold", "deep_freeze", "frost_nova"],
+    spells: ["cone_of_cold", "deep_freeze", "frost_nova", "water_totem"],
     filler: "blizzard",
   },
   "frost-bolt": {
-    spells: ["cone_of_cold", "deep_freeze", "frost_nova"],
+    spells: ["cone_of_cold", "deep_freeze", "frost_nova", "water_totem"],
     filler: "ice_bolt",
   },
   lightning: {

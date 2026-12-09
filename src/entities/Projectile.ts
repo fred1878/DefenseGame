@@ -8,6 +8,7 @@ import {
   applyDamage,
   enemyHit,
   playerSpellHit,
+  playerTalentHit,
   playerWeaponHit,
   structureHit,
 } from "../combat/rules/DamageSystem";
@@ -57,6 +58,11 @@ export type PlayerProjectile = {
   trackEnemyId?: string | null;
   damagedEnemyIds?: Set<string>;
   spellId?: string;
+  /**
+   * Talent proc bolts (Deathless): same flight and knockback as `spellId`, but
+   * damage is talent-sourced and spell on-hit riders are skipped.
+   */
+  talentHitSourceId?: string;
   pendingDetonation?: ProjectileDetonation;
   /** Owning enemy when spawned from `DefenseEnemyTick`. */
   sourceEnemyId?: string;
@@ -288,18 +294,25 @@ function hitProjectileTarget(
         ? structureHit(projectile.damage, projectile.damageType, "projectile", {
             sourceId: projectile.sourceStructureId,
           })
-        : projectile.spellId
-          ? playerSpellHit(
+        : projectile.talentHitSourceId
+          ? playerTalentHit(
               projectile.damage,
               projectile.damageType,
               "projectile",
-              { sourceId: projectile.spellId },
+              { sourceId: projectile.talentHitSourceId },
             )
-          : playerWeaponHit(
-              projectile.damage,
-              projectile.damageType,
-              "projectile",
-            ),
+          : projectile.spellId
+            ? playerSpellHit(
+                projectile.damage,
+                projectile.damageType,
+                "projectile",
+                { sourceId: projectile.spellId },
+              )
+            : playerWeaponHit(
+                projectile.damage,
+                projectile.damageType,
+                "projectile",
+              ),
     );
     if (behavior !== "aoe_on_hit") {
       // Push away from where the projectile struck, not from where it ended

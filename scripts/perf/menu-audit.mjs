@@ -391,11 +391,27 @@ async function bootNightEnd(page) {
       spellIds.forEach((id, i) => {
         slots[i] = id;
       });
+      // A reload rebuilds the bar from its pages, and the active page's slots
+      // win over the top-level mirror: a seed that writes only `slots` is
+      // dropped, and the night casts whatever the bar held before (in CI it
+      // did not hold the seeded spells, so their casts never started).
+      const active = save.spellBar.activePage ?? 0;
+      const pages = (save.spellBar.pages ?? []).map((page, i) =>
+        i === active
+          ? {
+              ...page,
+              slots: [...slots],
+              autoCastSpellIds: (page.autoCastSpellIds ?? []).filter((id) =>
+                slots.includes(id),
+              ),
+            }
+          : page,
+      );
       api.setSave({
         gold: 5000,
         night: 18,
         defense: { ...save.defense, structures },
-        spellBar: { ...save.spellBar, slots },
+        spellBar: { ...save.spellBar, slots, pages },
       });
     },
     { structures: SEED_STRUCTURES, spellIds: SEED_BAR },
@@ -428,41 +444,88 @@ async function bootNightEnd(page) {
     null,
     { timeout: 90_000, polling: 50 },
   );
-  await page.evaluate(async (castCount) => {
+  const casts = await page.evaluate(async (spellIds) => {
     const api = window.__DEFENSEGAME_E2E__?.api;
-    api?.setGodMode(true);
-    for (let slot = 0; slot < castCount; slot++) {
-      await api?.castSpell(slot);
-      // The bar queues (and drops) a cast asked for mid-windup: let each one
-      // finish so all three spells reach the board.
-      const until = performance.now() + 5_000;
-      while (
-        api?.getSpellCastState?.().phase !== null &&
-        performance.now() < until
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
+    if (!api) throw new Error("seeded night: E2E api missing");
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const tally = () => api.getCastTally().casts;
+    const total = () =>
+      Object.values(tally()).reduce((sum, count) => sum + count, 0);
+    const waitUntil = async (done, ms) => {
+      const stop = performance.now() + ms;
+      while (!done() && performance.now() < stop) await sleep(50);
+      return done();
+    };
+    const probe = () => ({
+      casts: tally(),
+      bar: api.getSave()?.spellBar.slots ?? null,
+      cast: api.getSpellCastState(),
+      attack: api.getAttackPhase(),
+      auto: api.getAutoAttackEnabled(),
+      nightEnded: api.nightEnded(),
+      enemies: api.getEnemyCount(),
+    });
+    api.setGodMode(true);
+    // A press that lands while the hero is swinging only queues, and the bar's
+    // one-slot queue drops the older press when the next one arrives: a
+    // back-to-back run of presses can lose a spell for good. The seeded night
+    // is about the report panels, not the fight, so keep auto-attack off,
+    // press on an idle hero and read the cast count back after each press.
+    api.setAutoAttackEnabled(false);
+    const slots = api.getSave()?.spellBar.slots ?? [];
+    // The seed has to survive the reload, or the night casts the old bar and
+    // the Spells board is not what this node measured.
+    const bar = slots.slice(0, spellIds.length);
+    if (bar.join() !== spellIds.join()) {
+      throw new Error(
+        `seeded night: bar is ${JSON.stringify(bar)}, ` +
+          `wanted ${JSON.stringify(spellIds)}`,
+      );
+    }
+    const idle = () =>
+      api.getSpellCastState().phase === null && api.getAttackPhase() === "idle";
+    const trace = [];
+    for (let slot = 0; slot < spellIds.length; slot++) {
+      const before = total();
+      for (let press = 0; press < 4 && total() === before; press++) {
+        await waitUntil(idle, 2_000);
+        await api.castSpell(slot);
+        const grew = await waitUntil(() => total() > before, 800);
+        const cast = api.getSpellCastState();
+        trace.push({
+          slot,
+          grew,
+          phase: cast.phase,
+          active: cast.activeSpellId,
+          attack: api.getAttackPhase(),
+        });
       }
     }
+    // Let the last windup finish so every seeded projectile has flown before
+    // the night ends under it.
+    await waitUntil(() => api.getSpellCastState().phase === null, 5_000);
     // Field's taken / lost meters and breach log: one damaged, one destroyed.
-    api?.damageDefenseStructure("seed-palisade", 40);
-    api?.damageDefenseStructure("seed-keg", 200);
-    api?.spawnTestEnemy(80, 0);
-    api?.spawnTestEnemy(-60, 0);
-    api?.damageFirstLivingEnemy(120);
-    api?.killAllEnemies();
-    api?.damagePlayer(20);
-    api?.forceWinNight();
-  }, SEED_BAR.length);
-  // An empty Spells board would silently be the old measurement: fail if the
-  // seeded casts did not land.
-  await page.waitForFunction(
-    (n) => {
-      const casts = window.__DEFENSEGAME_E2E__?.api?.getCastTally?.().casts;
-      return Object.keys(casts ?? {}).length >= n;
-    },
-    SEED_BAR.length,
-    { timeout: 15_000, polling: 50 },
-  );
+    api.damageDefenseStructure("seed-palisade", 40);
+    api.damageDefenseStructure("seed-keg", 200);
+    api.spawnTestEnemy(80, 0);
+    api.spawnTestEnemy(-60, 0);
+    api.damageFirstLivingEnemy(120);
+    api.killAllEnemies();
+    api.damagePlayer(20);
+    api.forceWinNight();
+    // An empty Spells board would silently be the old measurement: say what
+    // each press did and what the run looked like instead.
+    const landed = tally();
+    if (total() < spellIds.length) {
+      throw new Error(
+        `seeded night: ${total()} of ${spellIds.length} casts started ` +
+          `(presses: ${JSON.stringify(trace)}; ` +
+          `run: ${JSON.stringify(probe())})`,
+      );
+    }
+    return landed;
+  }, SEED_BAR);
+  console.log(`seeded casts: ${Object.keys(casts).join(", ")}`);
   await page.waitForFunction(
     () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
@@ -940,5 +1003,14 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
+  // On CI the job log is long: annotate the failure so it is visible on the run
+  // page, and keep the probe message (not the stack) in the annotation.
+  if (process.env.GITHUB_ACTIONS) {
+    for (const line of String(err?.message ?? err)
+      .split("\n")
+      .slice(0, 5)) {
+      console.log(`::error title=menu audit::${line}`);
+    }
+  }
   process.exit(1);
 });

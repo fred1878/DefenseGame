@@ -39,6 +39,7 @@ import {
   defaultSimOptions,
   KAIROS_SWEEP_IDS,
   ORDER_SWEEP_IDS,
+  PACT_IDS,
   simulateMany,
   STRATEGY_IDS,
   type AnyStrategyId,
@@ -54,8 +55,8 @@ npm run sim:economy -- [options]
   --runs N             campaigns per strategy (default 1000)
   --seed N             first seed; run i uses seed+i (default 1)
   --strategy S         all | kairos-sweep | order-sweep | ${STRATEGY_IDS.join(" | ")}
-                       (default all; kairos-sweep and order-sweep run the
-                       opt-in sweep variants)
+                       (default all; kairos-sweep, order-sweep and
+                       wager-survivor run the opt-in variants)
   --win-model M        power (default) | fixed
   --win-rate P         win chance per night for --win-model fixed (default 0.85)
   --nights N           nights to win (default: every night in waves.json)
@@ -156,6 +157,7 @@ const STRATEGY_NAMES = new Set<string>([
   ...STRATEGY_IDS,
   ...KAIROS_SWEEP_IDS,
   ...ORDER_SWEEP_IDS,
+  ...PACT_IDS,
 ]);
 
 /** The strategies one `--strategy` value expands to. */

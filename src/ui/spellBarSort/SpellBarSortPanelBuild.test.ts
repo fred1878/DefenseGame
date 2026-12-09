@@ -59,7 +59,6 @@ describe("renderSpellPoolSchoolChips", () => {
       "Fire",
       "Frost",
       "Lightning",
-      "Water",
       "Shadow",
       "Healing",
     ]);
