@@ -120,7 +120,9 @@ export class SaveMenuPanel {
 
     const l = saveMenuLayout();
     this.layout = l;
-    this.slotsLabel = kit.section(l.sectionY);
+    head.title.setSize(l.headerTitleFontPx);
+    this.subtitle.setSize(l.headerSubtitleFontPx);
+    this.slotsLabel = kit.section(l.sectionY, l.sectionFontPx);
     this.slotsLabel.left.setText("SAVE SLOTS");
 
     for (const slot of this.state.slots) {

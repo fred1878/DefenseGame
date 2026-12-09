@@ -51,8 +51,12 @@ export type SaveMenuLayout = {
   rowBadgeH: number;
   rowBadgeOffsetY: number;
   rowBadgeFontPx: number;
+  /** Header title / subtitle (applied after `kit.header`). */
+  headerTitleFontPx: number;
+  headerSubtitleFontPx: number;
   /** "SAVE SLOTS" label + slot count above the list. */
   sectionY: number;
+  sectionFontPx: number;
   /** Save status / confirm question under the list. */
   promptY: number;
   promptFontPx: number;
@@ -98,11 +102,11 @@ export function saveMenuLayout(): SaveMenuLayout {
     y: actionY,
     width,
     height: actionH,
-    fontSizePx: 18,
+    fontSizePx: 21,
     style,
   });
   const rowMetaOffsetY = 16;
-  const rowMetaFontPx = 13;
+  const rowMetaFontPx = 16;
   const rowMetaLineSpacing = 4;
   const metaBlockHalf =
     (rowMetaFontPx + rowMetaLineSpacing + rowMetaFontPx) / 2 -
@@ -115,26 +119,29 @@ export function saveMenuLayout(): SaveMenuLayout {
     listTop: 186,
     rowPlateInsetX: 20,
     rowPlateSize: 48,
-    rowPlateFontPx: 20,
+    rowPlateFontPx: 24,
     rowTextInsetX: 84,
     rowTitleOffsetY: -34,
     rowMetaOffsetY,
     rowMetaLine1OffsetY: rowMetaOffsetY - metaBlockHalf,
     rowMetaLine2OffsetY: rowMetaOffsetY + metaBlockHalf,
-    rowTitleFontPx: 22,
+    rowTitleFontPx: 26,
     rowMetaFontPx,
     rowMetaLineSpacing,
     rowBadgeInsetX: 18,
-    rowBadgeW: 132,
-    rowBadgeH: 28,
+    rowBadgeW: 148,
+    rowBadgeH: 30,
     rowBadgeOffsetY: -34,
-    rowBadgeFontPx: 11,
+    rowBadgeFontPx: 13,
+    headerTitleFontPx: 20,
+    headerSubtitleFontPx: 11,
     sectionY: 168,
+    sectionFontPx: 11,
     promptY: 1004,
-    promptFontPx: 14,
+    promptFontPx: 17,
     promptWrapW: rowW,
     hintY: 1038,
-    hintFontPx: 12,
+    hintFontPx: 14,
     actionY,
     actionH,
     buttons: [
