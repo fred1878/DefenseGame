@@ -102,6 +102,34 @@ export function defenseSceneE2eAttackMode(
   return scene.run.player.mode;
 }
 
+/**
+ * Lightning Shield: buff time left and the melee charges it can still answer.
+ * Charges read 0 once the buff has ended.
+ */
+export function defenseSceneE2eLightningShieldState(
+  scene: DefenseSceneE2eDelegate,
+): { active: boolean; remainingMs: number; charges: number } {
+  const remainingMs = Math.max(
+    0,
+    scene.run.lightningShieldEndsAt - scene.time.now,
+  );
+  const active = remainingMs > 0;
+  return {
+    active,
+    remainingMs,
+    charges: active ? scene.run.lightningShieldCharges : 0,
+  };
+}
+
+/** Stun time left for each living enemy, in spawn order (0 = not stunned). */
+export function defenseSceneE2eLivingEnemyStunMs(
+  scene: DefenseSceneE2eDelegate,
+): number[] {
+  return scene.run.enemies
+    .filter((e) => e.damageable.alive)
+    .map((e) => scene.run.enemySpellStatus.stunRemainingMs(e.id));
+}
+
 /** Current HP of every living enemy, in spawn order. */
 export function defenseSceneE2eLivingEnemyHps(
   scene: DefenseSceneE2eDelegate,

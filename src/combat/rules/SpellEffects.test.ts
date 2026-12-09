@@ -195,6 +195,40 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(status.applyStun).toHaveBeenCalledWith("in", 1);
   });
 
+  it("strike returns the HP it removed, capped by the target's remaining HP", () => {
+    const coneDef = def({ coneRangeWu: 100, coneArcDeg: 60, baseDamage: 5 });
+    const inCone = target("in", 50, 5);
+    const low = target("low", 50, -5, 2);
+    const outside = target("out", 0, 50);
+    const dealt = strikeSpellCone(
+      asScene(fakeScene()),
+      0,
+      0,
+      0,
+      coneDef,
+      [inCone, low, outside],
+      1,
+    );
+    // 5 on the full-health target + 2 on the 2 HP target (3 overkill ignored).
+    expect(dealt).toBe(7);
+    expect(hp(inCone)).toBe(95);
+    expect(hp(low)).toBe(0);
+    expect(hp(outside)).toBe(100);
+  });
+
+  it("strike returns 0 when the cone is empty", () => {
+    const dealt = strikeSpellCone(
+      asScene(fakeScene()),
+      0,
+      0,
+      0,
+      def({ coneRangeWu: 100, coneArcDeg: 60, baseDamage: 5 }),
+      [],
+      1,
+    );
+    expect(dealt).toBe(0);
+  });
+
   it("cone of fire uses three PVFX incinerate streams instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),

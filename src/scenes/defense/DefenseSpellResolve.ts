@@ -44,7 +44,11 @@ import {
 import { playShadowformCastFx } from "../../combat/fx/ShadowformCastFx";
 import { playIceShatterBursts } from "../../combat/fx/IceShatterBurstFx";
 import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
-import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
+import { playLightningBoltImpactFx } from "../../combat/fx/SpellLightningBoltImpactFx";
+import {
+  playShadowBoltImpactFx,
+  SHADOW_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellShadowBoltImpactFx";
 import {
   DEFENSE_RENDER_DEPTH,
   defenseHalfHeight,
@@ -264,6 +268,9 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
       host.maskWorldObject,
     );
   }
+  if (def.id === "curse" && hitTarget) {
+    playShadowBoltImpactFx(host.scene, hitTarget.sprite.x, hitTarget.sprite.y);
+  }
   if (def.id === "deep_freeze" && hitTarget) {
     playIceShatterBursts(
       host.scene,
@@ -352,6 +359,16 @@ function resolveBuff({ host, def, px, py }: SpellResolveFrame) {
   }
 }
 
+function resolveShield({ host, def, px, py }: SpellResolveFrame) {
+  host.lightningShieldEndsAt =
+    host.timeNow() + requireSpellNumber(def, "shieldDurationMs");
+  host.lightningShieldCharges = requireSpellNumber(def, "shieldCharges");
+  host.lightningShieldArmour = def.shieldArmour ?? 0;
+  host.lightningShieldStunMs = def.shieldStunMs ?? 0;
+  host.lightningShieldShockDamage = def.shieldShockDamage ?? 0;
+  playLightningBoltImpactFx(host.scene, px, py, 0, host.maskWorldObject);
+}
+
 /** Channeled mechanics resolve per tick in `DefenseSpellChannel`, not here. */
 const resolveNothing: SpellMechanicHandler = () => {};
 
@@ -375,6 +392,7 @@ const SPELL_MECHANIC_HANDLERS: Record<SpellMechanicType, SpellMechanicHandler> =
     heal: resolveHeal,
     blink: (f) => castDefenseBlink(f.host, f.angle, f.def),
     buff: resolveBuff,
+    shield: resolveShield,
     ice_wall: (f) => {
       playIceShatterBursts(f.host.scene, f.px, f.py, f.host.maskWorldObject);
       spawnDefenseIceWall(f.host, f.angle, f.def);
