@@ -391,11 +391,27 @@ async function bootNightEnd(page) {
       spellIds.forEach((id, i) => {
         slots[i] = id;
       });
+      // A reload rebuilds the bar from its pages, and the active page's slots
+      // win over the top-level mirror: a seed that writes only `slots` is
+      // dropped, and the night casts whatever the bar held before (in CI it
+      // did not hold the seeded spells, so their casts never started).
+      const active = save.spellBar.activePage ?? 0;
+      const pages = (save.spellBar.pages ?? []).map((page, i) =>
+        i === active
+          ? {
+              ...page,
+              slots: [...slots],
+              autoCastSpellIds: (page.autoCastSpellIds ?? []).filter((id) =>
+                slots.includes(id),
+              ),
+            }
+          : page,
+      );
       api.setSave({
         gold: 5000,
         night: 18,
         defense: { ...save.defense, structures },
-        spellBar: { ...save.spellBar, slots },
+        spellBar: { ...save.spellBar, slots, pages },
       });
     },
     { structures: SEED_STRUCTURES, spellIds: SEED_BAR },
@@ -428,7 +444,7 @@ async function bootNightEnd(page) {
     null,
     { timeout: 90_000, polling: 50 },
   );
-  const casts = await page.evaluate(async () => {
+  const casts = await page.evaluate(async (spellIds) => {
     const api = window.__DEFENSEGAME_E2E__?.api;
     if (!api) throw new Error("seeded night: E2E api missing");
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -447,11 +463,13 @@ async function bootNightEnd(page) {
     // wait for each cast to be counted before asking for the next.
     api.setAutoAttackEnabled(false);
     const slots = api.getSave()?.spellBar.slots ?? [];
-    const spellIds = slots.slice(0, 3).filter(Boolean);
-    if (spellIds.length < 3) {
+    // The seed has to survive the reload, or the night casts the old bar and
+    // the Spells board is not what this node measured.
+    const bar = slots.slice(0, spellIds.length);
+    if (bar.join() !== spellIds.join()) {
       throw new Error(
-        `seeded night: bar holds ${spellIds.length} spell(s), need 3 ` +
-          `(${JSON.stringify(slots)})`,
+        `seeded night: bar is ${JSON.stringify(bar)}, ` +
+          `wanted ${JSON.stringify(spellIds)}`,
       );
     }
     for (let slot = 0; slot < spellIds.length; slot++) {
@@ -488,7 +506,7 @@ async function bootNightEnd(page) {
       );
     }
     return landed;
-  });
+  }, SEED_BAR);
   console.log(`seeded casts: ${Object.keys(casts).join(", ")}`);
   await page.waitForFunction(
     () => {
