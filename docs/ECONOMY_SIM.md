@@ -547,18 +547,41 @@ The model gives gear alone 91% and the whole build 94%, and the fights gave the
 whole build 95%: on night 20 the gear-only build is enough on its own. The
 talents-only arm is where the model still falls short.
 
-The model still under-prices the talents-only arm by 33 points (51% against
-84%), though its offence DPS for that arm is now a little high (477 against 351
-real). The win chance keeps its own error: `defenceWeight` is 0 in the shipped
-model, so a build with 174 effective HP is priced as if it never takes a hit,
-and the night's pressure terms carry the rest. Fixing that is a fit, not a
-pricing rule.
+The model under-priced the talents-only arm by 33 points on that sample (51%
+against 84%), though its offence DPS for that arm was a little high (477 against
+351 real). The win chance kept its own error: `defenceWeight` was 0 in the
+shipped model, so a build with 174 effective HP was priced as if it never took
+a hit, and the night's pressure terms carried the rest. That is a fit, not a
+pricing rule. The 9 December 2026 refit prices defence
+([Refit (9 December 2026)](#refit-9-december-2026)), so the talents-only arm is
+no longer free of incoming damage.
 
-The sample is 19 saves on one night, so it cannot tell gear from gear plus
+The same arms check on the new model — night 20, `balanced`, 600 campaigns,
+seven power tiers
+([sim-baselines/gear-vs-talents-replay.md](./sim-baselines/gear-vs-talents-replay.md)):
+
+| Arm | Model said | Real fights |
+|---|---|---|
+| both | 99% | 71% (5 of 7) |
+| gear only | 93% | 29% (2 of 7) |
+| talents only | 45% | 0% (0 of 7) |
+
+Read that run as a warning, not a pass. All 14 losses ended with the wall at 0
+HP and the player still standing, and the model puts `wallWeight` at 0, so it
+cannot see the channel that decides this night: it is 46 points too kind
+overall. The damage table says the same, the other way — the fights dealt 531
+damage/s with both sides where the model prices 987. The enemies, spells and
+items under this run are newer than the 19-save one above (the sim's content
+changed in between), so the two runs' real win rates are not comparable; only
+the model's own predictions are.
+
+The sample is 7 saves on one night, so it cannot tell gear from gear plus
 talents. Real fights read the model's cast shares, so a model change also moves
-the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84. The split table above is from the same model. Rerun `npm run sim:gear-vs-talents`
-after the 9 December 2026 refit and the night-20 balanced save prices at 94%
-with gear alone, 42% with talents alone and 100% with both.
+the real win rates: the first run won 100 / 100 / 79, the second 95 / 95 / 84,
+this one 71 / 29 / 0. The split table above is from the same model. Rerun
+`npm run sim:gear-vs-talents` after the 9 December 2026 refit and the night-20
+balanced save prices at 94% with gear alone, 42% with talents alone and 100%
+with both.
 
 The report also prints real damage per second next to the model's offence DPS,
 which is how the bar gap was found:
@@ -968,6 +991,46 @@ report scores when `model` is left blank. `fit` fails its step when
 `task: refit` result is a proposal until it is applied to
 `DEFAULT_POWER_MODEL`.
 
+### Refit (9 December 2026)
+
+Every earlier fit put `defenceWeight` on the bottom of its grid, and that was a
+property of the sample, not of the game: on a save played as it is, gear, EHP
+and wall HP all move together, so the three ratio exponents cannot be told
+apart. The 9 December 2026 refit replays each save three ways instead — both
+sides, gear only (talent ranks removed) and talents only (nothing equipped) —
+which moves them apart. `sim.yml`'s `task: refit` now plays those three arms on
+every refit for that reason.
+
+1,260 fights: 10 `diverse` builds, nights 7–20, p10/p50/p90, all three arms;
+train on nights 13–20 (720 fights), held out on 7–12 (540). `crowdControl` is
+still pinned at 0 (the isolation sweep cannot resolve it). Fit and its report:
+[sim-baselines/power-model-refit.json](./sim-baselines/power-model-refit.json)
+and `.md`; the shipped model carries it.
+
+| Knob | Start | Fitted | At an edge of the grid |
+|---|---|---|---|
+| `offenceWeight` | 1.3 | 0.7 | |
+| `defenceWeight` | 0 | 1 | |
+| `wallWeight` | 0.4 | 0 | yes |
+| `meleeUptime` | 0.5 | 1 | yes |
+| `weaponCrowd` | 0 | 1 | yes |
+| `rangedThreat` | 0 | −0.25 | |
+| `lifestealUptime` | 1 | 0.25 | |
+
+Every other knob stayed where it started. Log loss 0.671 → 0.423 on the train
+nights and 0.817 → 0.463 held out, against a start model that over-read the
+early nights. Scored on all 1,260 fights the refit predicts 71% against a real
+71%: residual +1 point overall, 4 points mean absolute per night and 16 per
+strategy.
+
+What the fit says: **defence is worth more than the wall and about as much as
+offence** (`offenceWeight` 0.7, `defenceWeight` 1, `wallWeight` 0). The wall at
+0 is the bottom of its grid, so read it as unidentified, not as "walls are
+worth nothing" — on night 20 most losses do end with the wall at 0 HP. The
+knobs it moved away from the edges are the ones the arms are built to exercise:
+`defenceWeight` up from the floor, `rangedThreat` −0.25 (the ranged line is
+cheaper to answer than the melee it replaces), `lifestealUptime` 0.25.
+
 ### The `crowdControl` 0
 
 The refit left `crowdControl` at the bottom of its search grid, and that is a
@@ -1352,10 +1415,12 @@ threat = totalDamage × (1 + rangedThreat × rangedDamageShare)
 divides by, so composition reaches the win chance. `rangedThreat` is signed
 and searched by `fit` (−1 … 2): positive means reach makes a night harder than
 its bare total (ranged bodies cannot be body-blocked), negative means the
-ranged line is cheaper to answer than the melee it replaces. The default is
-0 — unidentified, not measured: no scored fight has run with the knob off
-zero. It sits in the interior of its grid, so a fitted 0 means "the sample
-cannot see it" rather than "the search started at the floor".
+ranged line is cheaper to answer than the melee it replaces. It sat at 0
+through every earlier refit — unidentified, not measured: no scored fight had
+run with the knob off zero. The 9 December 2026 refit is the first sample to
+score it, and fits −0.25 ([Refit (9 December 2026)](#refit-9-december-2026)),
+so the shipped model now prices range as the cheaper answer. The value sits in
+the interior of its grid, so it is a measurement rather than a boundary read.
 
 The `rangedThreat` isolation sweep
 ([sim-baselines/sweeps/rangedThreat-15-20.md](./sim-baselines/sweeps/rangedThreat-15-20.md))
@@ -1376,7 +1441,8 @@ does nothing". Sweep a defence-side knob (`rangedThreat`, `threatScale`,
 `crowdControl`, `exposure`, the survivor terms) on a model with
 `defenceWeight` > 0, and read the prediction spread: `sweep` now names the model
 it pinned and prints a **Flat curve** note when no value moves the prediction by a
-full win point.
+full win point. The shipped model has `defenceWeight` 1 since the 9 December
+2026 refit, so a sweep on it no longer needs a pinned model for this reason.
 
 Both sweeps were re-run that way — a `sim.yml` dispatch's `model` input now
 reaches `sweep` as `--model` — on the rejected refit
