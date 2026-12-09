@@ -34,6 +34,14 @@ export const PVFX_FX_ASSETS = [
     frameRate: 1000 / 80,
   },
   {
+    key: "fx_pvfx_frost_armor",
+    file: "ice-frost-armor.png",
+    frameWidth: 60,
+    frameHeight: 64,
+    frameCount: 16,
+    frameRate: 1000 / 75,
+  },
+  {
     key: "fx_pvfx_arrow_flight",
     file: "projectiles-arrow-flight.png",
     frameWidth: 51,
@@ -191,6 +199,7 @@ export const PVFX_TEXTURE = {
   meteorStrike: "fx_pvfx_meteor_strike",
   iceShatter: "fx_pvfx_ice_shatter",
   frostNova: "fx_pvfx_frost_nova",
+  frostArmor: "fx_pvfx_frost_armor",
   arrowFlight: "fx_pvfx_arrow_flight",
   fireballFlight: "fx_pvfx_fireball_flight",
   fireballImpact: "fx_pvfx_fireball_impact",
@@ -217,6 +226,7 @@ export const PVFX_ANIM = {
   iceShatterStunLoop: "pvfx_ice_shatter_stun_loop",
   iceShatterRelease: "pvfx_ice_shatter_release",
   frostNovaBurst: "pvfx_frost_nova_burst",
+  frostArmorLoop: "pvfx_frost_armor_loop",
   arrowFlight: "pvfx_arrow_flight",
   fireballFlight: "pvfx_fireball_flight",
   fireballImpact: "pvfx_fireball_impact",
@@ -239,6 +249,14 @@ export const PVFX_ANIM = {
 } as const;
 
 export const PVFX_ICE_SHATTER_STUN_LOOP_FRAMES = 3;
+
+/** PVFX `ice/frost-armor` lit loop + feet pivot (manifest `pivot`). */
+export const PVFX_FROST_ARMOR_SOURCE_W = 60;
+export const PVFX_FROST_ARMOR_SOURCE_H = 64;
+export const PVFX_FROST_ARMOR_ORIGIN_X = 30 / PVFX_FROST_ARMOR_SOURCE_W;
+export const PVFX_FROST_ARMOR_ORIGIN_Y = 60 / PVFX_FROST_ARMOR_SOURCE_H;
+export const PVFX_FROST_ARMOR_SHELL_DISPLAY_PX = 56;
+export const PVFX_FROST_ARMOR_SHELL_ALPHA = 0.82;
 
 /** PVFX `holy/regen-aura` lit cell + gameplay pivot (manifest `pivot`). */
 export const PVFX_REGEN_AURA_SOURCE_W = 48;
@@ -363,6 +381,19 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
     0,
     regenAura.frameCount - 1,
     regenAura.frameRate,
+    -1,
+  );
+
+  const frostArmor = PVFX_FX_ASSETS.find(
+    (a) => a.key === PVFX_TEXTURE.frostArmor,
+  )!;
+  createFrameAnim(
+    scene,
+    PVFX_ANIM.frostArmorLoop,
+    PVFX_TEXTURE.frostArmor,
+    0,
+    frostArmor.frameCount - 1,
+    frostArmor.frameRate,
     -1,
   );
 

@@ -23,6 +23,7 @@ import type { DefenseRunState } from "./DefenseRunState";
 import type { DefensePlayerCombat } from "./DefensePlayerCombat";
 import type { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
+import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
@@ -104,10 +105,10 @@ export function tickDefensePlayer(
   // the flag never outlives the frame that set it.
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
   run.spellCaster.tickCooldowns(delta);
-  syncShadowformRuntime(run.player, run.shadowformEndsAt, h.scene.time.now);
-  noteTalentShadowform(
-    shadowformActive(run.shadowformEndsAt, h.scene.time.now),
-  );
+  const nowMs = h.scene.time.now;
+  syncShadowformRuntime(run.player, run.shadowformEndsAt, nowMs);
+  syncFrostArmorDefenseClock(run, nowMs);
+  noteTalentShadowform(shadowformActive(run.shadowformEndsAt, nowMs));
   const px = run.player.sprite.x;
   const py = run.player.sprite.y;
   // A settled end stops the player: on a loss the death reads instead of the

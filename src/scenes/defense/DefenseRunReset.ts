@@ -1,4 +1,5 @@
 import { resetShadowformRuntimeMults } from "../../combat/rules/shadowformRuntime";
+import { clearFrostArmorDefense } from "./frostArmorDefense";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -52,6 +53,13 @@ export function resetDefenseRun(
   run.shadowformStartedAt = 0;
   resetShadowformRuntimeMults();
   syncShadowformPlayerFx(run.player, false);
+  run.frostArmorShellFx?.stop();
+  run.frostArmorShellFx = null;
+  run.frostArmorEndsAt = 0;
+  run.frostArmorStartedAt = 0;
+  run.frostArmorChargesLeft = 0;
+  run.frostArmorAbsorbPerCharge = 0;
+  clearFrostArmorDefense();
   for (const wall of run.iceWallExpires) wall.sprite.destroy();
   run.iceWallExpires = [];
   for (const totem of run.totems) totem.sprite.destroy();
