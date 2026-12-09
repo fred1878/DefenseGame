@@ -53,12 +53,12 @@ describe("spellPoolSchool", () => {
       "fire",
       "frost",
       "lightning",
-      "water",
       "shadow",
       "arcane",
     ] as const) {
       expect(spellPoolSchool(spell(type, type))).toBe(type);
     }
+    expect(spellPoolSchool(spell("water_totem", "water"))).toBe("frost");
   });
 
   it("files rows without a damage type under Healing", () => {
@@ -82,7 +82,6 @@ describe("spellPoolFilterOptions", () => {
       "fire",
       "frost",
       "lightning",
-      "water",
       "shadow",
       "heal",
     ]);
@@ -102,6 +101,10 @@ describe("filterSpellsByPoolSchool", () => {
   });
 
   it("keeps only spells of the chosen school", () => {
+    expect(filterSpellsByPoolSchool(CATALOG, "frost").map((s) => s.id)).toEqual([
+      "ice_bolt",
+      "water_totem",
+    ]);
     expect(filterSpellsByPoolSchool(CATALOG, "fire").map((s) => s.id)).toEqual([
       "fire_bolt",
       "fire_blast",
@@ -122,8 +125,8 @@ describe("filterSpellsByPoolSchool", () => {
 
 describe("school chip metadata", () => {
   it("labels every school once, in the order the chips are drawn", () => {
-    expect(SPELL_POOL_SCHOOL_ORDER).toHaveLength(8);
-    expect(new Set(SPELL_POOL_SCHOOL_ORDER).size).toBe(8);
+    expect(SPELL_POOL_SCHOOL_ORDER).toHaveLength(7);
+    expect(new Set(SPELL_POOL_SCHOOL_ORDER).size).toBe(7);
     for (const school of SPELL_POOL_SCHOOL_ORDER) {
       expect(SPELL_POOL_SCHOOL_LABEL[school]).not.toBe("");
     }

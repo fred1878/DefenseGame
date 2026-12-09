@@ -149,6 +149,7 @@
       "projectileTextureKey": "fx_spell_water_bolt",
       "projectileFile": "water-bolt-mrpg-16.png",
       "damageType": "water",
+      "poolSchool": "frost",
       "castMs": 0,
       "knockbackWu": 60,
       "projectileMaxTravelWu": 250,

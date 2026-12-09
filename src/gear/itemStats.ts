@@ -257,6 +257,7 @@ function cooldownSchool(
   schools: readonly SpellPoolSchool[],
   rolled: RolledAffix,
 ): SpellPoolSchool {
+  if (rolled.school === "water") return "frost";
   if (rolled.school && POOL_SCHOOLS.has(rolled.school)) return rolled.school;
   const fromSpell = rolled.spell ? spellById(rolled.spell) : undefined;
   if (fromSpell) return spellPoolSchool(fromSpell);

@@ -9,7 +9,8 @@ import type { SpellDefinition } from "./spells";
  * `damageType` (heals and utility spells) ride with Healing, the grouping the
  * spell bar mockup uses.
  */
-export type SpellPoolSchool = PresentationFamily | "heal";
+/** Pool filter families; `water` damage rolls up to frost (see `spellPoolSchool`). */
+export type SpellPoolSchool = Exclude<PresentationFamily, "water"> | "heal";
 
 export type SpellPoolFilter = "all" | SpellPoolSchool;
 
@@ -20,7 +21,6 @@ export const SPELL_POOL_SCHOOL_LABEL: Readonly<
   fire: "Fire",
   frost: "Frost",
   lightning: "Lightning",
-  water: "Water",
   shadow: "Shadow",
   arcane: "Arcane",
   heal: "Healing",
@@ -32,7 +32,6 @@ export const SPELL_POOL_SCHOOL_ORDER: readonly SpellPoolSchool[] = [
   "fire",
   "frost",
   "lightning",
-  "water",
   "shadow",
   "arcane",
   "heal",
@@ -40,7 +39,11 @@ export const SPELL_POOL_SCHOOL_ORDER: readonly SpellPoolSchool[] = [
 
 export function spellPoolSchool(def: SpellDefinition): SpellPoolSchool {
   if (def.poolSchool) return def.poolSchool;
-  if (def.damageType) return presentationFamily(def.damageType);
+  if (def.damageType) {
+    const family = presentationFamily(def.damageType);
+    if (family === "water") return "frost";
+    return family;
+  }
   return "heal";
 }
 
