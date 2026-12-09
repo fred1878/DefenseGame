@@ -506,8 +506,10 @@ stats, talents multiply them**, not as two independent halves.
 Two caveats. `defenceWeight` is 0 in the shipped model, so EHP does not move
 the win chance and the EHP columns show raw power only. "Talents only" has no
 weapon, so its base damage is the unarmed base and its numbers are small by
-construction. The script reads the model; it does not play real fights, and
-`sim:fights` remains the check for that.
+construction. The script reads the model; it does not play real fights.
+`npm run sim:fights -- run --nights 20 --strategies balanced --tiers p05,p20,p35,p50,p65,p80,p95 --arms both,gear,talents`
+replays each captured save in the real game as all three builds (same items,
+night and bar), and its report gives each arm's real win rate on those saves.
 
 ### Unique-item mechanics and actives
 
