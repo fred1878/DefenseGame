@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
 import {
   abilityAtRank,
@@ -296,6 +297,43 @@ describe("talentLogic", () => {
       { stat: "attackSpeedPct", value: 4 },
     ]);
     expect(bonus.procs).toEqual([]);
+  });
+
+  it("gives each talent proc its own DoT source, so two burns stack", () => {
+    const c = structuredClone(talentFixture());
+    const burn = (dps: number) => ({
+      kind: "dot" as const,
+      damageType: "fire" as const,
+      chancePct: 100,
+      dps,
+      ms: 2000,
+    });
+    const x = findTalent(c, "a2y")!.node;
+    x.perRank = { ...x.perRank, procs: [burn(4)] };
+    const y = findTalent(c, "b1")!.node;
+    y.perRank = { ...y.perRank, procs: [burn(8)] };
+    const bonus = talentBonus(c, {
+      ranks: { a1: 1, a2y: 1, b1: 1 },
+      earned: 9,
+    });
+    // Each proc names its own node, never a shared channel.
+    expect(bonus.procs.map((p) => p.kind === "dot" && p.source)).toEqual([
+      "node:a2y:0",
+      "node:b1:0",
+    ]);
+    // Both burns land on one enemy and keep ticking beside each other.
+    const status = new EnemySpellStatusMap();
+    for (const p of bonus.procs) {
+      if (p.kind === "dot") {
+        status.applyDot("e1", p.dps, p.ms, p.damageType, p.source, "talent");
+      }
+    }
+    const amounts: number[] = [];
+    status.tick(250, (_id, amount) => {
+      amounts.push(amount);
+    });
+    // 4 dps and 8 dps × 0.25s, not one burn replacing the other.
+    expect(amounts).toEqual([1, 2]);
   });
 
   it("replays a rank map to decide legality and scales modifiers", () => {
