@@ -191,10 +191,13 @@ export class NightReportPanel {
     this.root.setVisible(false);
   }
 
-  /** Show a hidden report again, with its own Esc / Enter keys. */
+  /** Show a hidden report again, on its cover board, with its own Esc keys. */
   show(): void {
     if (this.state !== "hidden") return;
     this.state = "open";
+    // A reopened report starts on Overview again, like a fresh open: the card's
+    // link is the report's cover, not the board the player last read.
+    this.showTab("overview");
     this.root.setVisible(true);
     this.unbindKeys = this.bindEscape();
   }

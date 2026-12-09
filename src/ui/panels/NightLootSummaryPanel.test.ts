@@ -331,6 +331,22 @@ describe("NightLootSummaryPanel report link", () => {
     tab("defense-report-tab-overview")?.emit("pointerup");
     expect(panel.e2eReportBoard()).toBe("overview");
     expect(textsOf(scene)).toContain("ENEMIES SLAIN");
+
+    // Back from the Damage board, then reopen: the report is kept, but it
+    // shows its cover board again, like a fresh open. The Overview layer's own
+    // Damage tab is the live one here (the Damage layer's copy is already on).
+    const overviewTab = (id: string) =>
+      scene
+        .made("rectangle")
+        .find((z) => (z as FakeGameObject).last("setData")?.[1] === id) as
+        | { emit(e: string): void }
+        | undefined;
+    overviewTab("defense-report-tab-damage")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBe("damage");
+    tab("defense-report-close")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBeNull();
+    panel.openReport();
+    expect(panel.e2eReportBoard()).toBe("overview");
   });
 });
 
