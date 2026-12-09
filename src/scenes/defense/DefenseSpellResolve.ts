@@ -42,6 +42,7 @@ import {
   playBlinkDepartFx,
 } from "../../combat/fx/SpellBlinkFx";
 import { playShadowformCastFx } from "../../combat/fx/ShadowformCastFx";
+import { playIceShatterBursts } from "../../combat/fx/IceShatterBurstFx";
 import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
 import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import {
@@ -253,23 +254,28 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
     mult,
     host.enemySpellStatus,
   );
-  if (def.id === "combustion" && hitId) {
-    const t = host.targeting.getEnemyById(hitId);
-    if (t) {
-      playCombustionIncinerateFx(
-        host.scene,
-        t.sprite.x,
-        t.sprite.y,
-        host.wu(spellBlastRadiusWu(def)),
-        host.maskWorldObject,
-      );
-    }
+  const hitTarget = hitId ? host.targeting.getEnemyById(hitId) : null;
+  if (def.id === "combustion" && hitTarget) {
+    playCombustionIncinerateFx(
+      host.scene,
+      hitTarget.sprite.x,
+      hitTarget.sprite.y,
+      host.wu(spellBlastRadiusWu(def)),
+      host.maskWorldObject,
+    );
+  }
+  if (def.id === "deep_freeze" && hitTarget) {
+    playIceShatterBursts(
+      host.scene,
+      hitTarget.sprite.x,
+      hitTarget.sprite.y,
+      host.maskWorldObject,
+    );
   }
   if (!def.projectileTextureKey) return;
-  const t = hitId ? host.targeting.getEnemyById(hitId) : null;
   const fallback = tuning("spellInput").instantTargetFallbackPx;
-  const tx = t?.sprite.x ?? px + Math.cos(angle) * fallback;
-  const ty = t?.sprite.y ?? py + Math.sin(angle) * fallback;
+  const tx = hitTarget?.sprite.x ?? px + Math.cos(angle) * fallback;
+  const ty = hitTarget?.sprite.y ?? py + Math.sin(angle) * fallback;
   const aim = Math.atan2(ty - py, tx - px);
   const id = `spell_proj_${host.nextProjectileId()}`;
   const aimedProj = spawnSpellProjectile(
@@ -369,7 +375,10 @@ const SPELL_MECHANIC_HANDLERS: Record<SpellMechanicType, SpellMechanicHandler> =
     heal: resolveHeal,
     blink: (f) => castDefenseBlink(f.host, f.angle, f.def),
     buff: resolveBuff,
-    ice_wall: (f) => spawnDefenseIceWall(f.host, f.angle, f.def),
+    ice_wall: (f) => {
+      playIceShatterBursts(f.host.scene, f.px, f.py, f.host.maskWorldObject);
+      spawnDefenseIceWall(f.host, f.angle, f.def);
+    },
     totem: (f) => spawnDefenseTotem(f.host, f.def, f.mult, f.angle),
   };
 
