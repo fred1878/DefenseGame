@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { fakeGameObject } from "../../test/fakeScene";
 import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import {
   frostArmorMitigateMelee,
@@ -25,7 +26,7 @@ function runFixture(): DefenseRunState {
     frostArmorChargesLeft: 2,
     frostArmorAbsorbPerCharge: 10,
     frostArmorShellFx: null,
-    player: { sprite: { x: 1, y: 2 } },
+    player: { sprite: Object.assign(fakeGameObject("sprite"), { x: 1, y: 2 }) },
   } as DefenseRunState;
 }
 

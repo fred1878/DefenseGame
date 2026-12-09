@@ -4,6 +4,7 @@ import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { DefenseRunState } from "./DefenseRunState";
+import { syncFrostArmorPlayerFx } from "../../combat/fx/frostArmorPlayerFx";
 import { syncShadowformPlayerFx } from "./DefenseSceneLifecycle";
 
 /**
@@ -55,6 +56,7 @@ export function resetDefenseRun(
   syncShadowformPlayerFx(run.player, false);
   run.frostArmorShellFx?.stop();
   run.frostArmorShellFx = null;
+  syncFrostArmorPlayerFx(run.player, false, 0);
   run.frostArmorEndsAt = 0;
   run.frostArmorStartedAt = 0;
   run.frostArmorChargesLeft = 0;

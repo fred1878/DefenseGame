@@ -1,8 +1,10 @@
+import Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import {
   PVFX_ANIM,
   PVFX_FROST_ARMOR_ORIGIN_X,
   PVFX_FROST_ARMOR_ORIGIN_Y,
+  PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { asScene, fakeScene } from "../../test/fakeScene";
@@ -13,6 +15,7 @@ describe("FrostArmorShellFx", () => {
     const scene = fakeScene({
       textures: [PVFX_TEXTURE.frostArmor],
       anims: [PVFX_ANIM.frostArmorLoop],
+      registry: { get: () => undefined },
     });
     const register = vi.fn();
     const fx = new FrostArmorShellFx(asScene(scene), register);
@@ -20,7 +23,8 @@ describe("FrostArmorShellFx", () => {
 
     const sprite = scene.made("sprite")[0]!;
     expect(sprite.args[0]).toBe(12);
-    expect(sprite.args[1]).toBe(34);
+    expect(sprite.args[1]).toBe(34 + PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU);
+    expect(sprite.last("setBlendMode")).toEqual([Phaser.BlendModes.ADD]);
     expect(sprite.last("setOrigin")).toEqual([
       PVFX_FROST_ARMOR_ORIGIN_X,
       PVFX_FROST_ARMOR_ORIGIN_Y,

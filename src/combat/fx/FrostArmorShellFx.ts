@@ -5,13 +5,14 @@ import {
   PVFX_FROST_ARMOR_ORIGIN_X,
   PVFX_FROST_ARMOR_ORIGIN_Y,
   PVFX_FROST_ARMOR_SHELL_ALPHA,
+  PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU,
   PVFX_FROST_ARMOR_SHELL_DISPLAY_PX,
   PVFX_FROST_ARMOR_SOURCE_H,
   PVFX_FROST_ARMOR_SOURCE_W,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
-import { worldDisplayPx } from "../../config/worldScale";
-import type Phaser from "phaser";
+import { worldDisplayPx, worldUnit } from "../../config/worldScale";
+import Phaser from "phaser";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx - 1;
 
@@ -42,9 +43,11 @@ export class FrostArmorShellFx {
       PVFX_FROST_ARMOR_SOURCE_W;
     const displayW = PVFX_FROST_ARMOR_SOURCE_W * widthScale;
     const displayH = PVFX_FROST_ARMOR_SOURCE_H * widthScale;
+    const anchorY = this.anchorY(worldY);
     const sprite = this.scene.add
-      .sprite(worldX, worldY, PVFX_TEXTURE.frostArmor)
+      .sprite(worldX, anchorY, PVFX_TEXTURE.frostArmor)
       .setDepth(DEPTH)
+      .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(PVFX_FROST_ARMOR_SHELL_ALPHA)
       .setOrigin(PVFX_FROST_ARMOR_ORIGIN_X, PVFX_FROST_ARMOR_ORIGIN_Y)
       .setDisplaySize(displayW, displayH)
@@ -54,7 +57,14 @@ export class FrostArmorShellFx {
   }
 
   follow(worldX: number, worldY: number): void {
-    this.sprite?.setPosition(worldX, worldY);
+    this.sprite?.setPosition(worldX, this.anchorY(worldY));
+  }
+
+  private anchorY(worldY: number): number {
+    return (
+      worldY +
+      worldUnit(PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU, this.scene.registry)
+    );
   }
 
   stop(): void {
