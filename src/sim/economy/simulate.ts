@@ -192,8 +192,15 @@ export const ORDER_SWEEP_IDS = [
   "order-bone-defender-investor",
 ] as const;
 export type OrderSweepId = (typeof ORDER_SWEEP_IDS)[number];
-/** A strategy a run can play: a roster strategy, or an opt-in sweep variant. */
-export type AnyStrategyId = StrategyId | KairosSweepId | OrderSweepId;
+/**
+ * Pact builds: one profile per pact that no roster profile can reach, because
+ * a roster profile spends every point in one tree and a pact needs two. Opt-in
+ * through `--strategy`, so `all` and the band roster keep their strategies.
+ */
+export const PACT_IDS = ["wager-survivor"] as const;
+export type PactId = (typeof PACT_IDS)[number];
+/** A strategy a run can play: a roster strategy, or an opt-in variant. */
+export type AnyStrategyId = StrategyId | KairosSweepId | OrderSweepId | PactId;
 
 export const STRATEGY_LABELS: Record<AnyStrategyId, string> = {
   "walls-first": "Walls first, then gear; spare gold into shop upgrades",
@@ -218,6 +225,8 @@ export const STRATEGY_LABELS: Record<AnyStrategyId, string> = {
   destruction:
     "Balanced, spending talent points in Destruction (fire and blasts)",
   wager: "Balanced, spending talent points in Wager (crits and the coin)",
+  "wager-survivor":
+    "Balanced, Wager and Survivor points kept level so the All In pact turns on",
   survivor:
     "Balanced, spending talent points in Survivor; gear and talents scored by the night's defence ratio",
   "survivor-gear": "Survivor, gear first; scored by the night's defence ratio",
@@ -330,6 +339,12 @@ export type Profile = {
    * with open nodes absorbs every point, so the branch order never matters.
    */
   talentTreeCap?: boolean;
+  /**
+   * Give each point to the listed tree with the fewest ranks, so both trees
+   * reach a pact's gates (pact ranks need spend in both). Overrides
+   * `talentTreeCap`.
+   */
+  talentAlternate?: boolean;
   /** Only buy gear at or above this rarity (a saver hoards for quality). */
   minRarity?: RarityId;
   /** Weigh the next N nights' difficulty as well as the coming one. */
@@ -812,10 +827,24 @@ const ORDER_PROFILES: Record<OrderSweepId, Profile> = {
   ),
 };
 
+/**
+ * Wager + Survivor: All In's node sits in Wager and its pact pairs Wager with
+ * Survivor, so the points alternate and both trees pass the pact gates.
+ */
+const PACT_PROFILES: Record<PactId, Profile> = {
+  "wager-survivor": {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["wager", "survivor"],
+    talentAlternate: true,
+  },
+};
+
 export const PROFILES: Record<AnyStrategyId, Profile> = {
   ...BASE_PROFILES,
   ...SWEEP_PROFILES,
   ...ORDER_PROFILES,
+  ...PACT_PROFILES,
 };
 
 /** Night each Yard level is bought at the earliest (level 1 is `yardUnlockNight`). */
@@ -1252,6 +1281,18 @@ class Run {
     const cap = this.profile.talentTreeCap
       ? (tree.config.rowGates.at(-1) ?? 0)
       : null;
+    if (this.profile.talentAlternate) {
+      let pick: string[] = [];
+      let fewest = Number.POSITIVE_INFINITY;
+      for (const branchId of this.profile.talentBranches ?? []) {
+        const ids = open(idsIn(branchId));
+        if (ids.length && spentIn(branchId) < fewest) {
+          pick = ids;
+          fewest = spentIn(branchId);
+        }
+      }
+      return pick;
+    }
     for (const branchId of this.profile.talentBranches ?? []) {
       const ids = open(idsIn(branchId));
       if (!ids.length) continue;

@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
+import shipped from "../../public/data/talents.json";
 import { normalizeTalents } from "../core/data/normalizeTalents";
 import { learnTalent, talentAbilities } from "./talentLogic";
 import type { SaveTalents } from "./talentTypes";
+
+/** The shipped tree, cut down to the ability rows a source can grant. */
+type Abilities = { abilities?: { kind: string }[] };
+type ShippedTalents = {
+  trees?: { nodes?: { perRank?: Abilities }[]; attunement?: Abilities[] }[];
+  pacts?: { ranks?: Abilities[] }[];
+};
+
+function kinds(rows: (Abilities | undefined)[] = []): string[] {
+  return rows.flatMap((row) => (row?.abilities ?? []).map((a) => a.kind));
+}
 
 function rawCatalog(nodes: unknown[]): Record<string, unknown> {
   return {
@@ -278,6 +290,49 @@ describe("talentAbilities", () => {
     });
   });
 
+  it("adds a node and a pact that share a kind", () => {
+    const pactRanks = [
+      {
+        abilities: [
+          { kind: "critDamageAtLowHp", maxPct: 15 },
+          { kind: "lowHpReduction", maxBonus: 2, fromHpPct: 60 },
+        ],
+      },
+      {
+        abilities: [
+          { kind: "critDamageAtLowHp", maxPct: 15 },
+          { kind: "lowHpReduction", maxBonus: 2, fromHpPct: 60 },
+        ],
+      },
+    ];
+    const catalog = normalizeTalents({
+      ...rawCatalog([
+        node("a1", 1, {
+          abilities: [
+            { kind: "critDamageAtLowHp", maxPct: 30 },
+            { kind: "lowHpReduction", maxBonus: 3, fromHpPct: 50 },
+          ],
+        }),
+      ]),
+      pacts: [
+        {
+          id: "p",
+          name: "Pact",
+          icon: "wind",
+          trees: ["a", "b"],
+          ranks: pactRanks,
+        },
+      ],
+    });
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "b1");
+    const abilities = talentAbilities(catalog, talents);
+    // 30 from the node plus 15 from the pact, and 3 plus 2 for the reduction.
+    expect(abilities.critDamageAtLowHp).toEqual({ maxPct: 45 });
+    expect(abilities.lowHpReduction).toEqual({ maxBonus: 5, fromHpPct: 60 });
+  });
+
   it("includes attunement passives", () => {
     const catalog = normalizeTalents(
       rawCatalog([
@@ -290,5 +345,24 @@ describe("talentAbilities", () => {
     expect(abilities.riposteWardMs).toBe(300);
     // Attunement I costs a fixed 6 vigils in one tree.
     expect(abilities.hangOn).toEqual({ maxMultiplier: 1.5 });
+  });
+
+  it("shares only additive kinds between a node or attunement and a pact", () => {
+    // A pact is read after every node, so a plain overwrite would replace what
+    // the player learned. Only these two sum today.
+    const additive = new Set(["critDamageAtLowHp", "lowHpReduction"]);
+    const raw = shipped as ShippedTalents;
+    const learned = new Set([
+      ...(raw.trees ?? []).flatMap((tree) => [
+        ...kinds(tree.nodes?.map((node) => node.perRank)),
+        ...kinds(tree.attunement),
+      ]),
+    ]);
+    const fromPacts = new Set(
+      (raw.pacts ?? []).flatMap((pact) => kinds(pact.ranks)),
+    );
+    expect(
+      [...fromPacts].filter((kind) => learned.has(kind) && !additive.has(kind)),
+    ).toEqual([]);
   });
 });
