@@ -1,8 +1,9 @@
 /**
  * The night report screen: the night-end card's frames and type scale, holding
  * the run's result, KPI plates, ledger, wall and spoils, plus the Damage board
- * (damage dealt / taken and kills by source). Built once per open; Back / Esc
- * return to the night-end card (Enter still returns to town).
+ * (damage dealt / taken and kills by source). Built once per night: Back / Esc
+ * hide it, so the card's link shows the same built screen again (Enter still
+ * returns to town).
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
@@ -94,11 +95,13 @@ type ShareRow = NightReportDamageRow & { source: ShareSource };
 
 export class NightReportPanel {
   readonly root: Phaser.GameObjects.Container;
-  private tornDown = false;
+  /** Up in front of the card, hidden but built, or destroyed. */
+  private state: "open" | "hidden" | "gone" = "open";
   private readonly scene: Phaser.Scene;
   private readonly onClose: () => void;
   private readonly report: NightReport;
-  private readonly unbindKeys: () => void;
+  /** Bound only while the screen is up; a hidden report holds no keys. */
+  private unbindKeys: () => void;
   private readonly shutdownHandler: () => void;
   private overviewLayer: Phaser.GameObjects.Container | null = null;
   private damageLayer: Phaser.GameObjects.Container | null = null;
@@ -121,9 +124,14 @@ export class NightReportPanel {
     return this.activeTab;
   }
 
+  /** True while the report is in front of the card (a closed one stays built). */
+  get isOpen(): boolean {
+    return this.state === "open";
+  }
+
   /** Screen centres for e2e taps: both board tabs and Back. */
   e2eTapTargets(out: E2eTapTargets): void {
-    if (this.tornDown) return;
+    if (!this.isOpen) return;
     const L = this.activeLayout();
     const tabs = L.tabs;
     if (tabs) {
@@ -142,8 +150,8 @@ export class NightReportPanel {
 
   /** Close the screen (also tears down on scene shutdown). */
   destroy(): void {
-    if (this.tornDown) return;
-    this.tornDown = true;
+    if (this.state === "gone") return;
+    this.state = "gone";
     this.unbindKeys();
     this.scene.events.off("shutdown", this.shutdownHandler);
     this.root.destroy();
@@ -153,7 +161,7 @@ export class NightReportPanel {
   private bindEscape(): () => void {
     if (typeof window === "undefined") return () => {};
     const handler = (event: KeyboardEvent) => {
-      if (this.tornDown) return;
+      if (this.state !== "open") return;
       if (event.key !== "Escape" && event.code !== "Escape") return;
       event.preventDefault();
       this.close();
@@ -163,10 +171,32 @@ export class NightReportPanel {
   }
 
   private close(): void {
-    if (this.tornDown) return;
+    if (!this.isOpen) return;
     const go = this.onClose;
-    this.destroy();
+    this.hide();
     go();
+  }
+
+  /**
+   * Hide the screen but keep every board built. The report is per night, so
+   * the same data is valid until the card goes: the next open is a show, not
+   * a rebuild of the frame and its boards.
+   */
+  hide(): void {
+    if (this.state !== "open") return;
+    this.state = "hidden";
+    this.unbindKeys();
+    // An invisible container is not an input candidate in Phaser, so no tap
+    // reaches a hidden board's tabs or Back button.
+    this.root.setVisible(false);
+  }
+
+  /** Show a hidden report again, with its own Esc / Enter keys. */
+  show(): void {
+    if (this.state !== "hidden") return;
+    this.state = "open";
+    this.root.setVisible(true);
+    this.unbindKeys = this.bindEscape();
   }
 
   /** Header geometry of the board on screen (all boards share one frame). */

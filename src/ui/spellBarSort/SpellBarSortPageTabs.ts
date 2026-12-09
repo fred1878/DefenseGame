@@ -9,7 +9,7 @@ import {
   SHEET_EDGE_TINT,
   addPaperGrain,
   addParchment,
-  ageSheetEdge,
+  ageSheetEdgeBlanket,
   multiplyTint,
 } from "./spellBarParchment";
 import { spellSheetLabel } from "./spellBarLabels";
@@ -142,8 +142,10 @@ function drawTabFace(
     // The torn edge takes the page's aged tint, and the selected tab darkens it
     // so the uneven edge shades with its face instead of showing a bright ring.
     layer.add(art);
+    // The tab face is translucent, so the wash shows through its middle: it
+    // needs the blanket wash, not the band strips a page of opaque paper takes.
     layer.add(
-      ageSheetEdge(
+      ageSheetEdgeBlanket(
         scene,
         art,
         x - width / 2,

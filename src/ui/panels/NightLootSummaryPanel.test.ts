@@ -244,6 +244,18 @@ describe("NightLootSummaryPanel report link", () => {
     panel.e2eTapTargets(cardTargets);
     expect(panel.e2eReportBoard()).toBeNull();
     expect(cardTargets["defense-night-report-link"]).toBeDefined();
+
+    // The report stays built: reopening it shows the same screen and creates
+    // no new text or shapes, so a second open costs no build work.
+    const built = scene.made("rectangle").length + scene.made("text").length;
+    panel.openReport();
+    expect(panel.e2eReportBoard()).toBe("overview");
+    expect(scene.made("rectangle").length + scene.made("text").length).toBe(
+      built,
+    );
+    const reopened: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(reopened);
+    expect(reopened["defense-report-close"]).toBeDefined();
   });
 
   it("has no report link without run counters", () => {
