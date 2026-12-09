@@ -20,7 +20,6 @@ export {
 export { updateArrowRainCombat } from "./enemyRanged/arrowRainCombat";
 export { updateArtilleryCombat } from "./enemyRanged/artilleryCombat";
 export { updateCasterCombat } from "./enemyRanged/casterCombat";
-export { updateStructureCast } from "./enemyRanged/structureCast";
 export { updateJavelineerCombat } from "./enemyRanged/javelineerCombat";
 export { updateStationaryRangedCombat } from "./enemyRanged/stationaryRangedCombat";
 export { updateLobberCombat } from "./enemyRanged/lobberCombat";
