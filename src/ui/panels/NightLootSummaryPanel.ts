@@ -149,7 +149,7 @@ export class NightLootSummaryPanel {
   /** e2e taps: the card's rows and report link, or the open report's tabs and Back. */
   e2eTapTargets(out: E2eTapTargets): void {
     if (this.tornDown) return;
-    if (this.reportPanel) {
+    if (this.reportPanel?.isOpen) {
       this.reportPanel.e2eTapTargets(out);
       return;
     }
@@ -171,7 +171,7 @@ export class NightLootSummaryPanel {
 
   /** Which report board is showing, or null when the card is up. */
   e2eReportBoard(): ReportTab | null {
-    return this.reportPanel?.board() ?? null;
+    return this.reportPanel?.isOpen ? this.reportPanel.board() : null;
   }
 
   private returnToTown(): void {
@@ -436,13 +436,23 @@ export class NightLootSummaryPanel {
     this.reportTap = tap;
   }
 
-  /** Swap the card for the report screen; the report's Back returns here. */
+  /**
+   * Swap the card for the report screen; the report's Back returns here. The
+   * report is kept from its first open: the night's data does not change, so a
+   * later open shows the built screen instead of building every board again.
+   */
   openReport(): void {
-    if (!this.reportCounters || this.reportPanel || this.tornDown) return;
+    if (!this.reportCounters || this.reportPanel?.isOpen || this.tornDown) {
+      return;
+    }
     playUiSfx(this.scene, "click");
     this.hideTip();
     this.root.setVisible(false);
     this.returnBtn.container.setVisible(false).disableInteractive();
+    if (this.reportPanel) {
+      this.reportPanel.show();
+      return;
+    }
     this.reportPanel = new NightReportPanel(
       this.scene,
       buildNightReport(this.summary, this.reportCounters),
@@ -450,8 +460,8 @@ export class NightLootSummaryPanel {
     );
   }
 
+  /** Back from the report, which hid itself first: the card comes back. */
   private closeReport(): void {
-    this.reportPanel = null;
     if (this.tornDown) return;
     this.root.setVisible(true);
     this.returnBtn.container.setVisible(true).setInteractive();

@@ -1,9 +1,11 @@
+import Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { asScene, finishTween, fakeScene } from "../../test/fakeScene";
 import {
   destroyImpactDebrisFx,
   spawnEnemySpawnFx,
+  spawnPlayerMeleeHitFx,
   spawnWallImpactFx,
 } from "./ImpactDebrisFx";
 
@@ -105,5 +107,50 @@ describe("destroyImpactDebrisFx", () => {
 
   it("is a no-op without a pool", () => {
     expect(() => destroyImpactDebrisFx(asScene(fakeScene()))).not.toThrow();
+  });
+});
+
+describe("spawnPlayerMeleeHitFx", () => {
+  it("flashes at the hero and throws additive sparks along the swing", () => {
+    const scene = fakeScene();
+    const register = vi.fn();
+    spawnPlayerMeleeHitFx(asScene(scene), 40, 60, Math.PI / 2, register);
+
+    const [flash] = scene.made("circle");
+    expect(scene.made("circle")).toHaveLength(1);
+    expect(flash!.last("setPosition")).toEqual([40, 60]);
+    expect(flash!.last("setBlendMode")).toEqual([Phaser.BlendModes.ADD]);
+
+    const sparks = scene.made("rectangle");
+    expect(sparks).toHaveLength(8);
+    for (const spark of sparks) {
+      expect(spark.last("setPosition")).toEqual([40, 60]);
+      expect(spark.last("setBlendMode")).toEqual([Phaser.BlendModes.ADD]);
+      // No dark rim on a spark.
+      expect(spark.callsTo("setStrokeStyle")).toHaveLength(0);
+      const angle = spark.last("setRotation")![0] as number;
+      expect(Math.abs(angle - Math.PI / 2)).toBeLessThanOrEqual(
+        (Math.PI / 180) * 35 + 1e-9,
+      );
+    }
+    // Flash tween + one tween per spark; every spark fades out.
+    expect(scene.tweenConfigs).toHaveLength(9);
+    expect(register).toHaveBeenCalledTimes(9);
+  });
+
+  it("recycles sparks and the flash instead of allocating again", () => {
+    const scene = fakeScene();
+    spawnPlayerMeleeHitFx(asScene(scene), 0, 0, 0);
+    for (const cfg of scene.tweenConfigs) finishTween(cfg);
+    const objects = scene.created.length;
+    spawnPlayerMeleeHitFx(asScene(scene), 5, 5, 0);
+    expect(scene.created).toHaveLength(objects);
+  });
+
+  it("is cleared with the other impact pools on shutdown", () => {
+    const scene = fakeScene();
+    spawnPlayerMeleeHitFx(asScene(scene), 0, 0, 0);
+    destroyImpactDebrisFx(asScene(scene));
+    expect(scene.created.every((go) => go.destroyed)).toBe(true);
   });
 });

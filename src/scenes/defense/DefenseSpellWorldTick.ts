@@ -7,7 +7,6 @@ import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import { tickDefenseTotems } from "./DefenseSpellResolve";
 
 type SpellWorldDirector = {
-  spellDamageMult(): number;
   clearLingerAoeTelegraph(): void;
   tickIceWalls(): void;
 };
@@ -32,6 +31,10 @@ export function tickDefenseSpellWorld(
   );
   for (const e of host.enemies) {
     e.statusSpeedMul = host.enemySpellStatus.moveSpeedMultiplier(e.id);
+    // Curse: the enemy takes more from every source while it holds.
+    e.damageable.damageTakenMult = host.enemySpellStatus.curseDamageTakenMult(
+      e.id,
+    );
   }
   host.enemyIceRootFx.tick(
     host.enemies,
@@ -55,7 +58,6 @@ export function tickDefenseSpellWorld(
     delta,
     host.enemyTargets(),
     host.enemySpellStatus,
-    director.spellDamageMult(),
   );
   const hasActiveLingerGroundZone = host.spellGroundZones.some(
     (z) => (z.lingerDotDps ?? 0) > 0,

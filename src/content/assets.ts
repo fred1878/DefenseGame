@@ -329,12 +329,16 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_ice_wall", file: "ice_wall.png" },
   { key: "spell_icon_flamestrike", file: "flamestrike.png" },
   { key: "spell_icon_shadowform", file: "shadowform.png" },
+  { key: "spell_icon_frost_armor", file: "frost_armor.png" },
   { key: "spell_icon_deep_freeze", file: "deep_freeze.png" },
   { key: "spell_icon_chain_lightning", file: "chain_lightning.png" },
   { key: "spell_icon_blink", file: "blink.png" },
   { key: "spell_icon_combustion", file: "combustion.png" },
   { key: "spell_icon_heal", file: "heal.png" },
   { key: "spell_icon_flash_heal", file: "flash_heal.png" },
+  { key: "spell_icon_drain", file: "drain.png" },
+  { key: "spell_icon_curse", file: "curse.png" },
+  { key: "spell_icon_lightning_shield", file: "lightning_shield.png" },
 ] as const;
 
 export const SPELL_ICON_ROOT = "assets/spells/icons";

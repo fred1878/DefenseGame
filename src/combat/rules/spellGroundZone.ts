@@ -15,6 +15,7 @@ import { enemiesInDisk, type EnemyHitTarget } from "./spellMechanics";
 import { emitGameEvent } from "../../core/gameEvents";
 import type { EnemySpellStatusMap } from "./enemySpellStatus";
 import { applySpellOnHitEffects } from "./spellOnHitEffects";
+import { dotDamageMult } from "./dotDamage";
 import { worldUnit } from "../../config/worldScale";
 import { spellBlastRadiusWu } from "./spellRadius";
 import {
@@ -33,6 +34,8 @@ export type SpellGroundZone = {
   tickAccumMs: number;
   tickEveryMs: number;
   tickDamage: number;
+  /** Cast multiplier without Kindling; the burn applies Kindling itself. */
+  castMult: number;
   /** Ticks that dealt channel damage (channeled zones only). */
   channelTicksDone?: number | undefined;
   channelMaxTicks?: number | undefined;
@@ -68,13 +71,13 @@ export function spawnGroundZone(
   const lingerDot = opts?.lingerDot ?? false;
   const tickDamage = lingerDot
     ? 0
-    : channeledGroundZonePerTickDamage(def, damageMult);
+    : channeledGroundZonePerTickDamage(def, damageMult * dotDamageMult());
   const channelMaxTicks = lingerDot
     ? undefined
     : channeledGroundZoneMaxTicks(def);
   const channelDamageRemainder = lingerDot
     ? undefined
-    : channeledGroundZoneCompletionRemainder(def, damageMult);
+    : channeledGroundZoneCompletionRemainder(def, damageMult * dotDamageMult());
   return {
     id: `zone_${def.id}_${now}`,
     spellId: def.id,
@@ -87,12 +90,13 @@ export function spawnGroundZone(
       ? (def.lingerTickMs ?? 250)
       : spellChannelTickMs(def),
     tickDamage,
+    castMult: damageMult,
     channelTicksDone: lingerDot ? undefined : 0,
     channelMaxTicks,
     channelDamageRemainder,
     burstDamage:
       opts?.includeBurst && def.burstDamage
-        ? def.burstDamage * damageMult
+        ? def.burstDamage * damageMult * dotDamageMult()
         : undefined,
     damageType: requireSpellDamageType(def),
     onHit: def.onHit,
@@ -109,7 +113,6 @@ export function tickSpellGroundZones(
   deltaMs: number,
   enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
   status: EnemySpellStatusMap,
-  damageMult: number,
 ): SpellGroundZone[] {
   return zones.filter((z) => {
     z.tickAccumMs += deltaMs;
@@ -117,7 +120,7 @@ export function tickSpellGroundZones(
     burstGroundZone(z, inZone, enemies, status);
     while (z.tickAccumMs >= z.tickEveryMs) {
       z.tickAccumMs -= z.tickEveryMs;
-      const tickDmg = groundZoneTickDamage(z, damageMult);
+      const tickDmg = groundZoneTickDamage(z);
       if (tickDmg <= 0) continue;
       emitGroundZoneHit(z);
       damageGroundZoneEnemies(
@@ -158,10 +161,10 @@ function burstGroundZone(
 }
 
 /** One tick's damage: linger DPS or the channel split, plus its remainder. */
-function groundZoneTickDamage(z: SpellGroundZone, damageMult: number): number {
+function groundZoneTickDamage(z: SpellGroundZone): number {
   let tickDmg =
     z.lingerDotDps && z.lingerDotDps > 0
-      ? z.lingerDotDps * damageMult * (z.tickEveryMs / 1000)
+      ? z.lingerDotDps * z.castMult * dotDamageMult() * (z.tickEveryMs / 1000)
       : z.tickDamage;
   if (
     !z.lingerDotDps &&
@@ -199,7 +202,14 @@ function damageGroundZoneEnemies(
       }),
     );
     if (!applyOnHit || !z.onHit) continue;
-    applySpellOnHitEffects(status, full.id, z.onHit, z.damageType, z.spellId);
+    applySpellOnHitEffects(
+      status,
+      full.id,
+      z.onHit,
+      z.damageType,
+      z.spellId,
+      z.castMult,
+    );
   }
 }
 
