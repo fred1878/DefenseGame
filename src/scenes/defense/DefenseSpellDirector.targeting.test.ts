@@ -221,3 +221,25 @@ describe("DefenseSpellDirector.armGroundCast", () => {
     expect(h.groundReticle.showAt).not.toHaveBeenCalled();
   });
 });
+
+describe("DefenseSpellDirector.beginSpellCast blocked", () => {
+  it("clears ground aim visuals when the cast cannot start (e.g. on cooldown)", () => {
+    const spellCaster = {
+      isChanneling: () => false,
+      tryBeginCast: vi.fn().mockReturnValue(false),
+    } as unknown as SpellCastController;
+    const h = makeHost({
+      spellCaster,
+      groundAim: { x: 50, y: 60 },
+      pendingGroundCast: null,
+    });
+    const director = new DefenseSpellDirector(h);
+    director.beginSpellCast("meteor", "manual");
+
+    expect(spellCaster.tryBeginCast).toHaveBeenCalled();
+    expect(h.groundReticle.hide).toHaveBeenCalled();
+    expect(h.groundAim).toBeNull();
+    expect(h.spellChannelArea).toBeNull();
+    expect(h.pendingGroundCast).toBeNull();
+  });
+});

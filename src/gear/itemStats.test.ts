@@ -186,7 +186,15 @@ describe("resolveItem", () => {
       }),
     )!;
     expect(blade.procs).toEqual([
-      { kind: "dot", damageType: "fire", chancePct: 100, dps: 4, ms: 1000 },
+      {
+        kind: "dot",
+        damageType: "fire",
+        chancePct: 100,
+        dps: 4,
+        ms: 1000,
+        // One channel per item roll, so two blades' burns stack.
+        source: "2:of_burning",
+      },
       { kind: "slow", chancePct: 100, slowPct: 30, ms: 900 },
       { kind: "stun", chancePct: 100, ms: 300 },
     ]);
@@ -207,6 +215,7 @@ describe("resolveItem", () => {
     expect(unique.name).toBe("Flamebrand");
     expect(unique.price).toBe(300);
     expect(unique.procs).toHaveLength(1);
+    expect(unique.procs[0]).toMatchObject({ source: "unique:3:0" });
   });
 
   it("maps an older per-spell cooldown roll onto that spell's school", () => {

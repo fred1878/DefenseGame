@@ -36,7 +36,7 @@ import {
   type StatModifier,
   type UniqueDef,
 } from "./gearTypes";
-import { isWholeBandParam } from "./gearTypes";
+import { isWholeBandParam, withDotSource } from "./gearTypes";
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
@@ -257,7 +257,11 @@ function cooldownSchool(
   schools: readonly SpellPoolSchool[],
   rolled: RolledAffix,
 ): SpellPoolSchool {
-  if (rolled.school && POOL_SCHOOLS.has(rolled.school)) return rolled.school;
+  const rolledSchool = rolled.school as string | undefined;
+  if (rolledSchool === "water") return "frost";
+  if (rolledSchool && POOL_SCHOOLS.has(rolledSchool)) {
+    return rolledSchool as SpellPoolSchool;
+  }
   const fromSpell = rolled.spell ? spellById(rolled.spell) : undefined;
   if (fromSpell) return spellPoolSchool(fromSpell);
   return schools[0]!;
@@ -267,7 +271,8 @@ function cooldownSchool(
 export function affixContribution(
   def: AffixDef,
   rolled: RolledAffix,
-  rampKey = "",
+  /** The item's roll identity (`uid:affixId`): the ramp key and DoT channel. */
+  identity = "",
 ): {
   modifier?: StatModifier;
   rider?: AffixRiderState;
@@ -285,13 +290,24 @@ export function affixContribution(
   if ("proc" in e) {
     if (e.proc === "dot") {
       return {
-        proc: {
-          kind: "dot",
-          damageType: e.damageType,
-          chancePct: resolvedParam(e.chancePct, rolled, "chancePct"),
-          dps: value,
-          ms: resolvedParam(e.ms, rolled, "ms"),
-        },
+        proc: identity
+          ? withDotSource(
+              {
+                kind: "dot",
+                damageType: e.damageType,
+                chancePct: resolvedParam(e.chancePct, rolled, "chancePct"),
+                dps: value,
+                ms: resolvedParam(e.ms, rolled, "ms"),
+              },
+              identity,
+            )
+          : {
+              kind: "dot",
+              damageType: e.damageType,
+              chancePct: resolvedParam(e.chancePct, rolled, "chancePct"),
+              dps: value,
+              ms: resolvedParam(e.ms, rolled, "ms"),
+            },
       };
     }
     if (e.proc === "slow") {
@@ -333,7 +349,7 @@ export function affixContribution(
     modifier,
     ...(e.rider ? { rider: riderContribution(e.rider, rolled, modifier) } : {}),
     ...(e.ramp
-      ? { ramp: rampContribution(e.ramp, rolled, modifier, rampKey) }
+      ? { ramp: rampContribution(e.ramp, rolled, modifier, identity) }
       : {}),
   };
 }
@@ -455,7 +471,9 @@ function resolveItemUncached(
     ...trait.modifiers,
   ];
   const modifiers = [...baseModifiers];
-  const procs = [...(unique?.procs ?? [])];
+  const procs = (unique?.procs ?? []).map((p, i) =>
+    withDotSource(p, `unique:${item.uid}:${i}`),
+  );
   const mechanics = [...(unique?.mechanics ?? []), ...trait.mechanics];
   const splits: AffixDamageSplit[] = [];
   const riders: AffixRiderState[] = [];

@@ -665,7 +665,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `max` | Highest rolled value of a tier (inclusive). |
 | `proc` | Effect kind for on-hit affixes: dot, slow or stun (the rolled value fills dps, slowPct or ms). |
 | `spells` | For spellDamagePct effects: spell ids, one picked at roll time. |
-| `schools` | For spellCooldownPct effects: pool schools (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`), one picked at roll time. The roll shortens every spell in that school. |
+| `schools` | For spellCooldownPct effects: pool schools (`physical`, `fire`, `frost`, `lightning`, `shadow`, `arcane`, `heal`), one picked at roll time. The roll shortens every spell in that school. |
 | `split` | Conversion (`convert`) or gain (`gain`) effect. Convert moves a slice of the hit's physical damage into `to` (total unchanged); gain copies that slice and adds it on top, so the physical hit keeps every point. The rolled tier value is the share in percent. |
 | `to` | Damage type a split lands as: an elemental (magic) type — fire, frost, lightning, water, shadow or arcane. |
 | `scope` | Gain rows only: `weapon` fires on weapon-caused hits and `any` (the default) on every physical hit. Convert rows take no scope. |
@@ -1158,7 +1158,7 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 
 ### Runtime spell row fields (not in boot parity CI)
 
-Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`.
+Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves.
 
 For **channeled** and **channeled_area** ground zones, `baseDamage` is the **total damage budget over the channel** (before spell damage mult); tick damage splits that budget evenly across channel ticks (`channelMs` / `channelTickMs`, minimum one tick), with any remainder on the final tick. `burstDamage` remains a separate one-shot. Post-channel **linger** DoT uses `onHit.dotDps`, not `baseDamage`. **channeled_cone** strikes `channelMs / channelTickMs` times (minimum one).
 
@@ -1166,7 +1166,7 @@ For **channeled** and **channeled_area** ground zones, `baseDamage` is the **tot
 
 Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `impact` for metadata only.
 
-`poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`.
+`poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`. Water Totem sets `frost` and keeps `damageType: water`.
 
 Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 
@@ -1347,7 +1347,7 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 
 | Field | Unit | Meaning |
 |-------|------|---------|
-| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). |
+| `dotTickMs` | ms | Interval between damage-over-time ticks on enemies (`onHit.dotDps` is per second). Each source (spell id, talent, or one item's roll of a proc affix) keeps its own DoT instance and ticks beside the others; a recast of the same source refreshes that instance instead of adding another. |
 | `minSlowSpeedMul` | dimensionless | Floor on an enemy's speed multiplier while slowed, however large `slowPct` is. |
 | `enemyKnockbackDecayMs` | ms | Exponential decay constant for an enemy's knockback slide. |
 | `knockbackWeightBaseline` | dimensionless | Enemy `weight` at which knockback is unscaled; impulse is `strength × baseline / weight`. |

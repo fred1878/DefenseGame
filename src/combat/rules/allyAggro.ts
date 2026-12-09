@@ -1,7 +1,7 @@
 /**
  * The player damaged an enemy: the wraith's targeting rule ("hold the target
- * you damaged") hangs off this. `DamageSystem` reports it for every hit that is
- * not an ally's own, so a DoT tick counts as much as a swing.
+ * you damaged") hangs off this. `DamageSystem` reports direct hits only, so a
+ * burn's ticks and a channel's ticks do not each send another wraith.
  */
 type PlayerDamagedEnemySink = (enemyId: string) => void;
 

@@ -51,6 +51,10 @@
 // player never swings or shoots (only spells, bombs and potions).
 // --saves DIR/snapshots.json: replay an earlier run's saves instead of
 // playing the sim again (same gear, talents and gold; bars rebuilt).
+// --arms: replay each save once per build: both (as it is), gear (talent
+// ranks removed) or talents (nothing equipped). Items, rolls, night and bar
+// stay put, so the three arms differ in that one side only; each is labelled
+// strategy/arm, and `report` shows the real win rate of each on the same saves.
 // --resume: keep the out folder's results and play only the missing fights.
 // Fights run in fixed 1/60 s game-time steps with a seeded Math.random, so
 // machine load does not change them and a replay repeats the fight;
@@ -209,6 +213,33 @@ function withBars(snaps, bars) {
           id: snap.id.replace(snap.strategy, `${snap.strategy}/${bar}`),
           strategy: `${snap.strategy}/${bar}`,
           save: perturb.withBar(snap.save, slots),
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * Copies of each snapshot per `--arms` build: `both` (as it is), `gear` (the
+ * save's talent ranks removed) or `talents` (nothing equipped). The items,
+ * rolls, night and bar stay the save's own, so a paired difference between
+ * two arms is that side's worth and not a different gear roll or a replay of
+ * a night the other build had to play again.
+ */
+function withArms(data, snaps, arms) {
+  return interleave(
+    arms.map((arm) =>
+      snaps.map((snap) => {
+        if (arm === "both") return snap;
+        const save =
+          arm === "gear"
+            ? { ...snap.save, talents: { ranks: {}, earned: 0 } }
+            : { ...snap.save, gear: { ...snap.save.gear, equipped: {} } };
+        return {
+          ...snap,
+          id: snap.id.replace(snap.strategy, `${snap.strategy}/${arm}`),
+          strategy: `${snap.strategy}/${arm}`,
+          ...forReplay(data, save),
         };
       }),
     ),
@@ -478,14 +509,20 @@ function runFights() {
           stratify,
         ),
       );
+  const arms = list("--arms", "both");
+  for (const arm of arms) {
+    if (!["both", "gear", "talents"].includes(arm))
+      throw new Error('--arms needs "both", "gear" or "talents"');
+  }
+  const armed = withArms(data, base, arms);
   const snaps = flags.has("--schools")
     ? withSchools(
         data,
-        base,
+        armed,
         list("--schools", ""),
         list("--school-talents", ""),
       )
-    : withBars(base, list("--bars", "cooldown"));
+    : withBars(armed, list("--bars", "cooldown"));
   fs.writeFileSync(
     path.join(out, "snapshots.json"),
     `${JSON.stringify(snaps)}\n`,
@@ -654,6 +691,43 @@ function modelComparisonMarkdown(scored) {
   ].join("\n");
 }
 
+/**
+ * Damage the player dealt per game second, next to the model's offence DPS
+ * for the same saves. A build the model prices from the wrong source (a bar
+ * of spells with no weapon, say) shows up as a big gap here, which the win
+ * rates alone cannot name.
+ */
+function damagePerSecondMarkdown(rows) {
+  const byStrategy = new Map();
+  for (const r of rows) {
+    if (r.damage === undefined || !r.seconds) continue;
+    const cell = byStrategy.get(r.strategy) ?? {
+      fights: 0,
+      damage: 0,
+      seconds: 0,
+      modelDps: 0,
+    };
+    cell.fights++;
+    cell.damage += r.damage;
+    cell.seconds += r.seconds;
+    cell.modelDps += r.sample?.power?.offenceDps ?? 0;
+    byStrategy.set(r.strategy, cell);
+  }
+  if (!byStrategy.size) return "";
+  const f = (x) => (Number.isFinite(x) ? x.toFixed(0) : "–");
+  return [
+    "| Strategy | Fights | Real damage/s | Model offence DPS | Real ÷ model |",
+    "|---|---|---|---|---|",
+    ...[...byStrategy.entries()].map(([strategy, c]) => {
+      const real = c.damage / c.seconds;
+      const model = c.modelDps / c.fights;
+      return `| ${strategy} | ${c.fights} | ${f(real)} | ${f(model)} | ${model ? (real / model).toFixed(2) : "–"} |`;
+    }),
+    "",
+    "Real damage/s is the damage the player's weapon, spells, bombs and potions dealt, over the fight's game seconds (a fight that hits the time cap counts its capped seconds).",
+  ].join("\n");
+}
+
 function report(dirs) {
   const files = modelFiles();
   const models = (files.length ? files : [null]).map((file) => ({
@@ -668,6 +742,9 @@ function report(dirs) {
   const md = [
     fights.fightSummaryMarkdown(summary),
     ...(scored.length > 1 ? ["", modelComparisonMarkdown(scored), ""] : []),
+    "",
+    damagePerSecondMarkdown(scored[0].rows),
+    "",
     contentStamp(root, scored[0].file ?? "").text,
     "",
   ].join("\n");

@@ -15,10 +15,12 @@ at the bottom of the HTML report).
 ```bash
 npm run sim:economy                          # 1000 runs × every strategy, seed 1
 npm run sim:economy -- --runs 200 --strategy balanced
+npm run sim:economy -- --strategy wager-survivor --runs 60  # pact build (Wager + Survivor)
 npm run sim:economy -- --win-model fixed --win-rate 0.85
 npm run sim:economy -- --set loot.sellBackPct=30 --set waves.10.rewardGold=170
 npm run sim:economy -- --overrides my-tuning.json --out sim-output/tuning-a
 npm run sim:bands                             # fixed seed vs docs/sim-baselines/economy.json
+npm run sim:gear-vs-talents                   # gear vs talents on the same save (below)
 npm run test:sim                              # the sim's own Vitest suite (advisory, not in verify)
 npm run sim:economy -- --help
 ```
@@ -432,7 +434,9 @@ House Odds repeat a failed roll, which raises the expected crit rate
 `1 − (1 − c)²`, with its double-crit bonus folded into crit damage; and The
 Twenty-First turns one hit in every 21 into a certain crit (the same
 expected-rate floor at 1/21, tightening with rank). All In is priced at a
-quarter of its cap (the average of the ramp below half health), Sharp Edge adds
+quarter of its cap: half the fight below 50% HP times the half of the cap its
+ramp averages in that zone, the same read-model assumption as `lowHpShare`
+(0.2) rather than a fit. Sharp Edge adds
 its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
 priced separately. The coin is priced in `nightPressure` from the talent
 runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
@@ -443,6 +447,13 @@ weighted by the share of the fight a window is up. Its payout is
 `crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
 Double or Nothing — so the coin reads as damage and cost from the build's own
 crit. `--strategy wager` spends in that tree.
+
+`--strategy wager-survivor` is the pact build. A pact rank needs spend in both
+of its trees, and a roster profile spends in one, so this profile keeps Wager
+and Survivor level (`talentAlternate`) and turns All In's pact on from about
+the pact gates (4 / 8 / 12 vigils in each tree). Like the sweeps it is opt-in,
+so `all` and the band roster keep
+the strategies they were fitted for.
 
 Tree coverage today: Blade, Destruction, Kairos and Wager are the four priced
 node by node, as above. Bone Choir, Survivor and Defender ship as stat and proc
@@ -467,6 +478,96 @@ spell vamp turns spell damage into sustain; neither has a term in
 (`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
 read a little weaker here than they play, and their bands need a refit with
 `sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
+
+### Gear vs talents on one save
+
+Two campaigns, one with talents and one with `--no-talents`, cannot separate the
+two sides: the weaker build rolls different gear and replays the nights it
+loses. `npm run sim:gear-vs-talents` rates one save instead. It plays
+the sim per strategy and keeps each chosen night's starting save once, then
+prices that same save three ways with the model: as it is (both), with its
+talent ranks removed (gear only), and with nothing equipped (talents only).
+Items, rolls, night and bar stay the same; only the side under test changes.
+`--strategies`, `--nights`, `--runs` and `--seed` choose the sample (default
+`balanced,blade,no-spend`, nights 5/10/15/20, 40 runs, seed 1), and it writes
+`summary.json` and `summary.md` to `sim-output/gear-vs-talents/` as medians
+over every captured save.
+
+Power is the model's power ratio. `Lose gear` / `Lose talents` is the share of
+the full build's ratio that disappears when that side comes out. The two do not
+sum to 100%, because most talents multiply gear stats instead of adding to
+them.
+
+| Strategy / night | Talent ranks | Gear only | Talents only | Both | Lose gear | Lose talents |
+|---|---|---|---|---|---|---|
+| balanced / 5 | 10 | 55.92 | 44.18 | 60.36 | 7% | 27% |
+| balanced / 10 | 20 | 27.90 | 11.84 | 31.69 | 12% | 63% |
+| balanced / 15 | 30 | 27.77 | 5.51 | 38.94 | 29% | 86% |
+| balanced / 20 | 40 | 10.68 | 1.08 | 15.49 | 31% | 93% |
+| no-spend / 20 | 40 | 1.76 | 0.53 | 2.93 | 40% | 82% |
+
+Taken apart the same way, the night-20 balanced save has 1,177 offence DPS with
+gear alone and 480 with talents alone, but 1,491 with both. The two sum to
+1,657, so the whole is 10% under its parts: both sides cast from the same bar,
+and the bar's casting time does not grow when the gear adds spells. Effective
+HP is close to additive (1,086 + 178 against 1,252), so gear carries it: 87% of
+the EHP, against 14% from the talents. Read the split as **gear sets the weapon
+and the base stats, talents raise spell power and cast speed on the same bar**,
+not as two independent halves.
+
+Two caveats. `defenceWeight` is 0 in the shipped model, so EHP does not move
+the win chance and the EHP columns show raw power only. "Talents only" has no
+weapon, so its base damage is the unarmed base and its numbers are small by
+construction. The script reads the model; it does not play real fights.
+
+#### The real-fight check
+
+`npm run sim:fights -- run --nights 20 --strategies balanced --tiers p05,p20,p35,p50,p65,p80,p95 --arms both,gear,talents`
+replays each captured save in the real game as all three builds (same items,
+night and bar), and its report gives each arm's real win rate on those saves.
+`task: arms` in `sim.yml` runs the same sample in CI. The first run took 19
+night-20 balanced saves (40 campaigns, seed 1): 57 fights in headless Chromium,
+recorded in
+[sim-baselines/gear-vs-talents-replay.md](./sim-baselines/gear-vs-talents-replay.md).
+
+The first run priced the talents-only arm at 17% against 79% real. The model
+priced that build's bar as one cooldown-0 filler and gave it a fixed 10% cast
+share, so it saw 139 offence DPS where the fights dealt 347. The model now
+prices every damaging spell on the bar at its own cycle and lets the bar's own
+busy time set its cast shares. The arm replay after that change:
+
+| Arm | Model said | Real fights |
+|---|---|---|
+| both | 96% | 95% (18 of 19) |
+| gear only | 94% | 95% (18 of 19) |
+| talents only | 51% | 84% (16 of 19) |
+
+The model gives gear alone 91% and the whole build 94%, and the fights gave the
+whole build 95%: on night 20 the gear-only build is enough on its own. The
+talents-only arm is where the model still falls short.
+
+The model still under-prices the talents-only arm by 33 points (51% against
+84%), though its offence DPS for that arm is now a little high (477 against 351
+real). The win chance keeps its own error: `defenceWeight` is 0 in the shipped
+model, so a build with 174 effective HP is priced as if it never takes a hit,
+and the night's pressure terms carry the rest. Fixing that is a fit, not a
+pricing rule.
+
+The sample is 19 saves on one night, so it cannot tell gear from gear plus
+talents. Real fights read the model's cast shares, so a model change also moves
+the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84. The
+split table above is from the same model: rerun `npm run sim:gear-vs-talents`
+and it gives the night-20 balanced save 91% with gear alone, 52% with talents
+alone and 94% with both.
+
+The report also prints real damage per second next to the model's offence DPS,
+which is how the bar gap was found:
+
+| Arm | Real damage/s | Model offence DPS | Real ÷ model |
+|---|---|---|---|
+| both | 1,788 | 1,515 | 1.18 |
+| gear only | 1,007 | 1,103 | 0.91 |
+| talents only | 351 | 477 | 0.74 |
 
 ### Unique-item mechanics and actives
 
@@ -1579,15 +1680,16 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 29 November 2026 (main at a5e8179, the refit power model from
-the 1134 fixed-step fights, see "Refit"). On the old rules the median allowed
-drift was ±5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
-medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
-tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
-changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
-the fitted tolerances; the old rules caught 17 of those moves.
+Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
+model now prices every damaging spell on the bar at its own cycle, so seed 1's
+power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
+no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
+with a median of 0 losses. The fitted medians over the 450 tolerances are
+±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192 of them are 0. The
+29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022 power ratio and
+±0.33 points, so the new bands are looser than that fit.
 
-Tolerances are sized from the 29 November 2026 refit data, not picked by hand:
+Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and
 ~20% of its final power ratio, so a band tighter than that fires on reshuffles
 instead of on balance. **Pooled** checks sit on top of the per-strategy ones:

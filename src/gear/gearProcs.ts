@@ -32,12 +32,15 @@ export function applyWeaponHitEffects(opts: {
   for (const proc of gearWeaponProcs()) {
     if (rng() * 100 >= proc.chancePct) continue;
     if (proc.kind === "dot") {
+      // Each resolved proc carries its own channel id (one per item roll or
+      // talent proc), so two burns tick side by side; an untagged proc shares
+      // the `proc` channel.
       opts.status.applyDot(
         opts.enemyId,
         proc.dps * dotDamageMult(),
         proc.ms,
         proc.damageType,
-        "proc",
+        proc.source ?? "proc",
         "proc",
       );
     } else if (proc.kind === "slow") {

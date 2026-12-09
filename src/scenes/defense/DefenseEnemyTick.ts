@@ -91,6 +91,8 @@ export type DefenseEnemyTickHost = {
   damageAlly?:
     | ((allyId: string, amount: number, damageType: DamageType) => void)
     | undefined;
+  /** The field edge would not hold an enemy: it took the nearest free spot. */
+  onBodyRescue?: (() => void) | undefined;
 };
 
 /** A risen body an enemy can reach. */
@@ -141,6 +143,13 @@ export type DefenseEnemyTickResult = {
 };
 
 /**
+ * The last place each enemy stood clear: the settle's rescue fallback when a
+ * field edge and a body pin it with no free spot in reach. Keyed by the enemy
+ * instance, so a retired enemy's entry is collected with it.
+ */
+const safeSpots = new WeakMap<EnemyInstance, { x: number; y: number }>();
+
+/**
  * A standing risen zombie is a wall. An enemy that walks into one is pushed
  * back out of it and the zombie never moves, so a line of bodies holds against
  * the crowd. Wraiths fly and are not in `host.allies`, so only zombies block.
@@ -154,11 +163,21 @@ function settleEnemyBody(
   blockers: readonly CircleBody[],
 ): void {
   const body = { x: enemy.sprite.x, y: enemy.sprite.y, radius: bodyRadiusPx };
-  settleSolidBody(body, {
-    bounds: defensePlayBoundsInset(bodyRadiusPx, host.registry),
-    obstacles: host.obstacleBlockers,
-    blockers,
-  });
+  let safe = safeSpots.get(enemy);
+  if (!safe) {
+    safe = { x: enemy.sprite.x, y: enemy.sprite.y };
+    safeSpots.set(enemy, safe);
+  }
+  const rescued = settleSolidBody(
+    body,
+    {
+      bounds: defensePlayBoundsInset(bodyRadiusPx, host.registry),
+      obstacles: host.obstacleBlockers,
+      blockers,
+    },
+    safe,
+  );
+  if (rescued) host.onBodyRescue?.();
   if (body.x === enemy.sprite.x && body.y === enemy.sprite.y) return;
   enemy.sprite.setPosition(body.x, body.y);
 }
@@ -166,15 +185,20 @@ function settleEnemyBody(
 /** A zombie body used as a moving path obstacle, with the id that owns it. */
 type ZombiePathPeer = { id: string } & NavPeerAgent;
 
-/** One enemy's peer rows: every other live enemy, positions refreshed. */
+/**
+ * One enemy's peer rows: every other live enemy, positions refreshed. The two
+ * output arrays are refilled in place, so a crowd allocates no pair per enemy.
+ */
 function fillPeerRows(
   liveEnemies: readonly EnemyInstance[],
   selfId: string,
   agentRows: NavPeerAgent[],
   allyRows: EnemyPeerAlly[],
-): { peerAgents: NavPeerAgent[]; peerAllies: EnemyPeerAlly[] } {
-  const peerAgents: NavPeerAgent[] = [];
-  const peerAllies: EnemyPeerAlly[] = [];
+  peerAgents: NavPeerAgent[],
+  peerAllies: EnemyPeerAlly[],
+): void {
+  peerAgents.length = 0;
+  peerAllies.length = 0;
   for (let i = 0; i < liveEnemies.length; i++) {
     const o = liveEnemies[i]!;
     if (o.id === selfId) continue;
@@ -185,7 +209,6 @@ function fillPeerRows(
     peerAgents.push(agent);
     peerAllies.push(ally);
   }
-  return { peerAgents, peerAllies };
 }
 
 /** The body or structure one enemy swings at this frame. */
@@ -413,6 +436,9 @@ export function tickDefenseEnemies(
     ...(host.allies ?? []),
     host.playerHurtbox,
   ];
+  // One peer-array pair for the whole loop: refilled before each brain update.
+  const peerAgents: NavPeerAgent[] = [];
+  const peerAllies: EnemyPeerAlly[] = [];
   for (const e of liveEnemies) {
     const bodyRadiusPx = worldUnit(
       enemyCollisionBodyRadius(e.defId),
@@ -433,11 +459,13 @@ export function tickDefenseEnemies(
       settleEnemyBody(host, e, bodyRadiusPx, settleBlockers);
       continue;
     }
-    const { peerAgents, peerAllies } = fillPeerRows(
+    fillPeerRows(
       liveEnemies,
       e.id,
       peerAgentRows,
       peerAllyRows,
+      peerAgents,
+      peerAllies,
     );
     const aggro = pickAggroTarget(
       e,

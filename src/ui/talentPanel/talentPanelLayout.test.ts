@@ -60,6 +60,13 @@ function orbsInTheWay(
 }
 
 /**
+ * Air two runs need to read as two runs. A link is drawn 4 px wide, so anything
+ * closer than this leaves the eye a gap narrower than the strokes themselves and
+ * the pair reads as one chain (Destruction used to stack two elbows 6 px apart).
+ */
+const WELD_GAP = 12;
+
+/**
  * Where two links would be drawn as one line: collinear runs that meet or come
  * within a stroke's width of each other.
  */
@@ -69,13 +76,13 @@ function welded(a: Point[], b: Point[]): boolean {
   const span = (lo1: number, hi1: number, lo2: number, hi2: number) =>
     Math.min(Math.max(lo1, hi1), Math.max(lo2, hi2)) -
       Math.max(Math.min(lo1, hi1), Math.min(lo2, hi2)) >
-    -5;
+    -WELD_GAP;
   for (const [a1, a2] of segs(a)) {
     for (const [b1, b2] of segs(b)) {
-      if (a1.x === a2.x && b1.x === b2.x && Math.abs(a1.x - b1.x) < 5) {
+      if (a1.x === a2.x && b1.x === b2.x && Math.abs(a1.x - b1.x) < WELD_GAP) {
         if (span(a1.y, a2.y, b1.y, b2.y)) return true;
       }
-      if (a1.y === a2.y && b1.y === b2.y && Math.abs(a1.y - b1.y) < 5) {
+      if (a1.y === a2.y && b1.y === b2.y && Math.abs(a1.y - b1.y) < WELD_GAP) {
         if (span(a1.x, a2.x, b1.x, b2.x)) return true;
       }
     }
@@ -290,6 +297,52 @@ describe("talent board layout", () => {
     }
   });
 
+  it("stands Combustion above Powder Keg now that Shatterpoint keeps its column", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const link = (parentId: string, childId: string) => {
+      const found = lay.connectors.find(
+        (c) => c.parentId === parentId && c.childId === childId,
+      );
+      expect(found).toBeTruthy();
+      return found!;
+    };
+    // Combustion used to sit above Shatterpoint, so its link to Powder Keg had
+    // to step around Shatterpoint's drop and could only come back down its
+    // column one stroke above Brittle's entry: the board showed a chain from
+    // Combustion into Shatterpoint. The seating pass now moves Combustion (and
+    // its chain) one column aside, so both links are plain drops.
+    expect(at("combustion").x).toBe(at("powder_keg").x);
+    expect(at("brittle").x).toBe(at("shatterpoint").x);
+    expect(link("combustion", "powder_keg").points).toHaveLength(2);
+    expect(link("brittle", "shatterpoint").points).toHaveLength(2);
+  });
+
+  it("steps aside at the neck rather than back down another link's column", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    const endure = byId.get("endure")!;
+    const regrowth = byId.get("regrowth")!;
+    const jog = lay.connectors.find(
+      (c) => c.parentId === "endure" && c.childId === "regrowth",
+    )!;
+    expect(jog.points).toHaveLength(6);
+    // The drop down Endure's column is blocked, so the link leaves that column
+    // at the neck and never comes back down it: dropping beside another link's
+    // entry is what draws a chain between two orbs that are not joined.
+    expect(jog.points[0]!.x).toBe(endure.x);
+    const neck = endure.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
+    expect(jog.points[1]!.y).toBe(neck);
+    expect(jog.points[2]!.x).not.toBe(endure.x);
+    for (const p of jog.points.slice(2)) {
+      expect(p.x).not.toBe(endure.x);
+    }
+    // And it enters over the child's orb, not through the row below it.
+    const entry = jog.points.at(-2)!;
+    expect(entry.x).toBe(regrowth.x);
+    expect(entry.y).toBeLessThan(regrowth.y - TALENT_LAYOUT.orbR);
+  });
+
   it("takes the lane on the child's side of a blocked drop", () => {
     const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const byId = new Map(lay.nodes.map((n) => [n.id, n]));
@@ -306,6 +359,62 @@ describe("talent board layout", () => {
         Math.sign(child.x - parent.x),
       );
     }
+  });
+
+  it("moves an idle talent out of a chain's column", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const link = (parentId: string, childId: string) =>
+      lay.connectors.find(
+        (c) => c.parentId === parentId && c.childId === childId,
+      )!;
+    // Ossuary and Cold Hands sit two stations above their children, and Marrow
+    // Gift and Dirge used to stand in those columns. A link then had to run
+    // down, step aside and come back into the orb below. An orb that gates
+    // nothing only fills its row, so it steps into the row's spare column and
+    // both chains hang as one straight drop.
+    expect(at("ossuary").x).toBe(at("gravecall").x);
+    expect(link("ossuary", "gravecall").points).toHaveLength(2);
+    expect(at("marrow_gift").x).not.toBe(at("ossuary").x);
+    expect(at("cold_hands").x).toBe(at("necrotic_bloom").x);
+    expect(link("cold_hands", "necrotic_bloom").points).toHaveLength(2);
+    expect(at("dirge").x).not.toBe(at("cold_hands").x);
+    // A spare column is only used when no other chain drops through it: on
+    // Kairos, De-sync's chain keeps its own column, and Long Second drops
+    // straight to Kairos' Due in the next one.
+    expect(at("de_sync").x).toBe(at("stolen_frame").x);
+    expect(link("de_sync", "stolen_frame").points).toHaveLength(2);
+    // The right column is where Still Hour's link lands and Rewind hangs
+    // below Second Chance, so the pair reads as one drop. Settling the jogs
+    // moves Still Hour's row partner out of it, and the row then lines up
+    // again: one pass left that column with Kairos' Due.
+    expect(at("second_chance").x).toBe(at("still_hour").x);
+    expect(link("still_hour", "second_chance").points).toHaveLength(2);
+    expect(at("rewind").x).toBe(at("second_chance").x);
+    expect(link("second_chance", "rewind").points).toHaveLength(2);
+  });
+
+  it("trades two seats inside a row to clear a detour", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    // Shatterpoint gates Brittle a station down, and lining up a row only lifts
+    // a child under its parent: Brittle stays beside that column. Brittle and
+    // Hair Trigger hold seats of one row, so trading the two clears the detour
+    // with no chain moving.
+    expect(at("brittle").x).toBeLessThan(at("hair_trigger").x);
+  });
+
+  it("stands an ungated talent over the child it gates", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const drop = lay.connectors.find(
+      (c) => c.parentId === "sure_grip" && c.childId === "hair_trigger",
+    )!;
+    // Sure Grip requires nothing, so no parent's seat holds it in place. Hair
+    // Trigger keeps its column for its own chain, so Sure Grip follows it there
+    // instead of keeping the even spread, and the link drops straight.
+    expect(at("sure_grip").x).toBe(at("hair_trigger").x);
+    expect(drop.points).toHaveLength(2);
   });
 
   it("handles a tree with no chains and an empty catalog", () => {

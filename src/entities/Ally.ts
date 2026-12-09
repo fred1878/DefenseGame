@@ -55,6 +55,10 @@ export type AllyInstance = {
   hitThisSwing: boolean;
   /** Wraith: the enemy the player last damaged, held until it dies. */
   holdId: string | null;
+  /** Wraith: ms the held enemy has stayed beyond the player's leash. */
+  holdAwayMs: number;
+  /** Last position this body stood clear: the settle's rescue fallback. */
+  safe: { x: number; y: number };
   /** Zombie: nav-grid path to its current goal (the wraith flies straight). */
   nav: EnemyNavState;
   facing: number;
@@ -113,6 +117,8 @@ export function createAlly(
     cooldownMs: 0,
     hitThisSwing: false,
     holdId: null,
+    holdAwayMs: 0,
+    safe: { x: opts.x, y: opts.y },
     nav: createEnemyNav(),
     facing: Math.PI / 2,
     cardinal: "s",

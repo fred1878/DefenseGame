@@ -1,13 +1,16 @@
 import { basePlayerTuning } from "../../config/player";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
-import { autoCastOrder } from "./spellBars";
+import { everySpellBar } from "./spellBars";
 import {
   createDefaultSpellBarSlots,
   spellById,
   type SpellDefinition,
   type SpellId,
 } from "../../content/spells";
-import { spellCastMs } from "../../content/spellTargeting";
+import {
+  spellCastMs,
+  spellRequiresStationary,
+} from "../../content/spellTargeting";
 import {
   applyGearLoadout,
   gearArmourIsAllMail,
@@ -205,9 +208,17 @@ export type SpellPower = {
 };
 
 /** Single-target DPS of one bar spell at the model's still / moving shares. */
-export const spellDpsFor = (s: SpellPower, model: PowerModel) =>
-  s.mult *
-  (model.castStillShare * s.stillDps + model.castMovingShare * s.movingDps);
+/**
+ * One spell's DPS with the still / moving shares applied. The build's own
+ * shares go in when the bar sets its own cast time (`playerPower`); every
+ * other caller keeps the model's fitted shares.
+ */
+export const spellDpsFor = (
+  s: SpellPower,
+  model: PowerModel,
+  stillShare = model.castStillShare,
+  movingShare = model.castMovingShare,
+) => s.mult * (stillShare * s.stillDps + movingShare * s.movingDps);
 
 export type PlayerPower = {
   meleeDps: number;
@@ -234,6 +245,9 @@ export type PlayerPower = {
   spells: SpellPower[];
   /** Single-target spell DPS at the model's uptimes. */
   spellDps: number;
+  /** Still / moving shares this build's own bar casts at (over the model's). */
+  castStillShare: number;
+  castMovingShare: number;
   /** weaponDps + spellDps (single target, no crowd). */
   offenceDps: number;
   /** Expected crit chance / bonus damage on everything the player deals. */
@@ -607,6 +621,34 @@ export function autoCastRates(
 }
 
 /**
+ * Casts per second of every spell on a bar, each at its own cycle: a spell is
+ * ready again when its cooldown ends, and its own cast fits that cycle. Auto-
+ * cast over one slot would starve the rest of a bar of bolts, but a real bar
+ * casts what it holds, so each spell is priced on its own. A stutter pulse
+ * frees a spell sooner than its cooldown, never later.
+ */
+function spellCycleRates(
+  bar: readonly SpellId[],
+  cooldownPct: number,
+  moving: boolean,
+  resetMs: number,
+): Map<SpellId, number> {
+  const cut = 1 - Math.min(100, Math.max(0, cooldownPct)) / 100;
+  const rates = new Map<SpellId, number>();
+  for (const id of bar) {
+    const def = spellById(id);
+    if (!def) continue;
+    const castMs = spellCastMs(def) + def.channelMs;
+    const cooldownMs = def.cooldownMs * cut;
+    const freeMs = resetMs > 0 ? Math.min(cooldownMs, resetMs) : cooldownMs;
+    const cycleMs = Math.max(castMs, freeMs, 50);
+    if (moving && spellRequiresStationary(def)) continue;
+    rates.set(id, 1000 / cycleMs);
+  }
+  return rates;
+}
+
+/**
  * Control uptime one cast adds by pushing a blast's targets back: each target
  * spends `knockbackWu / knockbackSpeedWu` seconds walking in again. A single
  * target's push is not crowd control, so only area spells count.
@@ -638,6 +680,8 @@ function spellBarPower(
   bar: readonly SpellId[],
   still: ReadonlyMap<SpellId, number>,
   move: ReadonlyMap<SpellId, number>,
+  controlStill: ReadonlyMap<SpellId, number>,
+  controlMove: ReadonlyMap<SpellId, number>,
   model: PowerModel,
   controlRadiusMult: number,
   dotMult: number,
@@ -649,19 +693,22 @@ function spellBarPower(
   for (const id of bar) {
     const def = spellById(id);
     if (!def) continue;
-    const rate =
-      model.castStillShare * (still.get(id) ?? 0) +
-      model.castMovingShare * (move.get(id) ?? 0);
+    // Rates are casts per second; the still / moving shares apply once, in
+    // `spellDpsFor`. Control keeps the slot-priority rotation: holding enemies
+    // back is about the casts the fight leaves, not the bar's own cycles.
+    const controlRate =
+      model.castStillShare * (controlStill.get(id) ?? 0) +
+      model.castMovingShare * (controlMove.get(id) ?? 0);
     const hit = def.onHit;
     if (hit) {
       const slowPct = hit.slowPct ?? 0;
       slow +=
-        rate *
+        controlRate *
         ((hit.slowMs ?? 0) / 1000) *
         (slowPct <= 1 ? slowPct : slowPct / 100);
-      stun += rate * (((hit.stunMs ?? 0) + (hit.rootMs ?? 0)) / 1000);
+      stun += controlRate * (((hit.stunMs ?? 0) + (hit.rootMs ?? 0)) / 1000);
     }
-    knockback += rate * blastKnockbackUptime(def, model);
+    knockback += controlRate * blastKnockbackUptime(def, model);
     // Kindling raises only the burn part of a cast.
     const dot = ((hit?.dotDps ?? 0) * (hit?.dotMs ?? 0)) / 1000;
     const dmg = spellCastDamage(def) + dot * (dotMult - 1);
@@ -682,8 +729,10 @@ function spellBarPower(
  * Expected crit chance and crit damage for a build, plus Sharp Edge's flat
  * weapon DPS. Combustion banks one stack per hit that did not crit (expected
  * (1 − c) / c); Oddsmaker rolls twice, so chance becomes 1 − (1 − c)² and its
- * double-crit bonus is priced as extra crit damage. All In is priced at a
- * quarter of its cap, the average of the ramp below half health.
+ * double-crit bonus is priced as extra crit damage. All In's ramp is priced at
+ * a quarter of its cap: half the fight below 50% HP, times the half of the cap
+ * the ramp averages inside that zone. Like the other low-HP reads this is an
+ * assumption, not a fit.
  */
 function critProfile(
   abilities: TalentAbilities,
@@ -1011,15 +1060,35 @@ export function playerPower(
   // Global cooldown reduction casts the bar proportionally more often.
   const cdCap = catalog.statCaps.spellCooldownPct ?? 100;
   const cdPct = Math.min(cdCap, Math.max(0, stats.flat.cooldownPct));
-  const bar = autoCastOrder(slots);
+  // Price the save's own bar: every damaging spell on it, not the one filler
+  // the bot's pick happens to reach.
+  const bar = everySpellBar(slots);
   // Stutter: every cooldown (spell, gear active, bomb, potion) clears on the
   // pulse. Only the spell part changes this model's DPS; the bar replay lets
   // the pulse free the long cooldowns instead of waiting them out.
   const resetMs = abilities.cooldownReset?.cooldownMs ?? 0;
-  const still = autoCastRates(bar, cdPct, false, resetMs);
-  const move = autoCastRates(bar, cdPct, true, resetMs);
+  const still = spellCycleRates(bar, cdPct, false, resetMs);
+  const move = spellCycleRates(bar, cdPct, true, resetMs);
+  // The bar casts in the time its own rotation takes: four bolts at 0.4 s a
+  // cast keep the player busy nearly every second. The fitted shares stay as
+  // a floor, since they also carry the moving the fight forces on the player.
+  const castShare = (
+    rates: ReadonlyMap<SpellId, number>,
+    floor: number,
+  ): number => {
+    let busy = 0;
+    for (const [id, rate] of rates) {
+      const def = spellById(id);
+      if (def) busy += rate * ((spellCastMs(def) + def.channelMs) / 1000);
+    }
+    return Math.min(1, Math.max(floor, busy));
+  };
+  const stillShare = castShare(still, model.castStillShare);
+  const movingShare = castShare(move, model.castMovingShare);
   // Spell-borne control counts too: a frost bar's slows, roots and stuns are
   // a slow/stun source for Winds of Change and Time Well.
+  const controlStill = autoCastRates(bar, cdPct, false, resetMs);
+  const controlMove = autoCastRates(bar, cdPct, true, resetMs);
   const controlRadiusMult = abilities.slowStrength
     ? 1 + abilities.slowStrength.aoeRadiusPct / 100
     : 1;
@@ -1028,6 +1097,8 @@ export function playerPower(
     bar,
     still,
     move,
+    controlStill,
+    controlMove,
     model,
     controlRadiusMult,
     dotMult,
@@ -1042,10 +1113,13 @@ export function playerPower(
   // share is the standing time it can count on.
   const stillCharge = abilities.stillness;
   const stillnessMult = stillCharge
-    ? 1 + (stillCharge.maxSpellDamagePct / 100) * model.castStillShare
+    ? 1 + (stillCharge.maxSpellDamagePct / 100) * stillShare
     : 1;
   const spellDps =
-    spells.reduce((a, s) => a + spellDpsFor(s, model), 0) *
+    spells.reduce(
+      (a, s) => a + spellDpsFor(s, model, stillShare, movingShare),
+      0,
+    ) *
     echoMult *
     stillnessMult *
     offenceMult;
@@ -1105,8 +1179,8 @@ export function playerPower(
   let spellCastsPerSec = 0;
   for (const s of spells) {
     spellCastsPerSec +=
-      model.castStillShare * (still.get(s.id as SpellId) ?? 0) +
-      model.castMovingShare * (move.get(s.id as SpellId) ?? 0);
+      stillShare * (still.get(s.id as SpellId) ?? 0) +
+      movingShare * (move.get(s.id as SpellId) ?? 0);
   }
   const critEventsPerSec = hitsPerSec + spellCastsPerSec;
   const bonusDps = critBonusDps({
@@ -1137,6 +1211,8 @@ export function playerPower(
     spellMult,
     spells,
     spellDps,
+    castStillShare: stillShare,
+    castMovingShare: movingShare,
     offenceDps: weaponDps + spellDps,
     critChancePct,
     critDamagePct,
@@ -1379,7 +1455,7 @@ export function nightPressure(
     let spells = 0;
     for (const s of power.spells) {
       spells +=
-        spellDpsFor(s, model) *
+        spellDpsFor(s, model, power.castStillShare, power.castMovingShare) *
         crowdTargets(crowdAlive(alive), s.areaWu2, model);
     }
     let bonus = 0;

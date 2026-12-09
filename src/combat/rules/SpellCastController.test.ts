@@ -54,6 +54,13 @@ describe("SpellCastController", () => {
     expect(c.isChanneling()).toBe(false);
   });
 
+  it("does not interrupt Swing's windup when the stick aim changes", () => {
+    const c = new SpellCastController();
+    expect(c.tryBeginCast("swing", "manual", 0.6, 0)).toBe("windup");
+    expect(c.updateChannel(150, 0, 0.6).type).toBe("completed");
+    expect(c.isChanneling()).toBe(false);
+  });
+
   it("interrupts auto cast windup when stick moves", () => {
     const c = new SpellCastController();
     expect(c.tryBeginCast("fire_bolt", "auto")).toBe("windup");

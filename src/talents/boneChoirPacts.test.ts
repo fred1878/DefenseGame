@@ -93,7 +93,7 @@ describe("shipped Grave Hour", () => {
         { stat: "cooldownPct", value: 4 },
         { stat: "elementDamagePct", element: "frost", value: 12 },
         { stat: "cooldownPct", value: 5 },
-        { stat: "spellPowerPct", value: 6 },
+        { stat: "spellVampPct", value: 3 },
       ],
       abilities: { allySlowAura: { radiusWu: 70, slowPct: 40 } },
     });

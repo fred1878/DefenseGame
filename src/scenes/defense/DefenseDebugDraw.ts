@@ -10,7 +10,7 @@ import {
 } from "../../debug/DebugState";
 import { CombatRangeDebugDraw } from "../../debug/CombatRangeDebugDraw";
 import { HitboxDebugDraw } from "../../debug/HitboxDebugDraw";
-import { PathDebugDraw } from "../../debug/PathDebugDraw";
+import { PathDebugDraw, type AllyHoldLine } from "../../debug/PathDebugDraw";
 import {
   TouchInputDebugDraw,
   type FocusTapFlash,
@@ -85,6 +85,8 @@ export type DefenseEnemyPathsInput = {
     string,
     { targetKind: "wall" | "player"; x: number; y: number }
   >;
+  /** One line per wraith that holds a living enemy. */
+  allyHolds?: readonly AllyHoldLine[] | undefined;
   /** Footprint of a structure by uid (breach targets are outlined). */
   structureRect?:
     | ((
@@ -114,6 +116,7 @@ export function drawDefenseEnemyPaths(input: DefenseEnemyPathsInput): void {
       breachUid ? input.structureRect?.(breachUid) : undefined,
     );
   }
+  for (const hold of input.allyHolds ?? []) pathDebug.drawAllyHold(hold);
 }
 
 export type DefenseCombatDebugInput = {

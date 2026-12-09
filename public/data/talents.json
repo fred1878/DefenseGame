@@ -35,8 +35,8 @@
         {
           "modifiers": [
             {
-              "stat": "maxHp",
-              "value": 10
+              "stat": "attackSpeedPct",
+              "value": 6
             }
           ]
         },
@@ -364,7 +364,7 @@
           "station": 5,
           "group": "blade_5",
           "maxRank": 1,
-          "description": "Brutal blows that can stun.",
+          "description": "Brutal blows finish what control starts.",
           "perRank": {
             "modifiers": [
               {
@@ -372,11 +372,10 @@
                 "value": 15
               }
             ],
-            "procs": [
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 15,
-                "ms": 500
+                "kind": "damageVsControlPct",
+                "pct": 15
               }
             ]
           }
@@ -421,12 +420,12 @@
               "minRank": 2
             }
           ],
-          "description": "Blows land softer on you.",
+          "description": "Plate, not padding.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 1
+                "stat": "armour",
+                "value": 3
               }
             ]
           }
@@ -449,8 +448,8 @@
         {
           "modifiers": [
             {
-              "stat": "cooldownPct",
-              "value": 3
+              "stat": "bombDamagePct",
+              "value": 8
             }
           ]
         },
@@ -591,6 +590,37 @@
             ]
           }
         },
+
+        {
+          "id": "hair_trigger",
+          "name": "Hair Trigger",
+          "icon": "tripwire",
+          "station": 2,
+          "maxRank": 2,
+          "description": "First, not second.",
+          "requires": [
+            {
+              "node": "sure_grip",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 5
+              },
+              {
+                "stat": "critDamagePct",
+                "value": 10
+              },
+              {
+                "stat": "cooldownPct",
+                "value": 2
+              }
+            ]
+          }
+        },
         {
           "id": "ignite",
           "name": "Ignite",
@@ -652,6 +682,30 @@
             ]
           }
         },
+
+        {
+          "id": "chain_reaction",
+          "name": "Chain Reaction",
+          "icon": "chain-lightning",
+          "station": 3,
+          "maxRank": 2,
+          "description": "One cast asks for the next.",
+          "requires": [
+            {
+              "node": "overcharge",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "spellEcho",
+                "chancePct": 8,
+                "powerPct": 100
+              }
+            ]
+          }
+        },
         {
           "id": "powder_keg",
           "name": "Powder Keg",
@@ -675,31 +729,7 @@
               }
             ]
           }
-        },
-        {
-          "id": "chain_reaction",
-          "name": "Chain Reaction",
-          "icon": "chain-lightning",
-          "station": 4,
-          "maxRank": 2,
-          "description": "One cast asks for the next.",
-          "requires": [
-            {
-              "node": "overcharge",
-              "minRank": 2
-            }
-          ],
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "spellEcho",
-                "chancePct": 8,
-                "powerPct": 100
-              }
-            ]
-          }
-        },
-        {
+        },        {
           "id": "shatterpoint",
           "name": "Shatterpoint",
           "icon": "shatter",
@@ -727,38 +757,7 @@
               }
             ]
           }
-        },
-        {
-          "id": "hair_trigger",
-          "name": "Hair Trigger",
-          "icon": "tripwire",
-          "station": 4,
-          "maxRank": 2,
-          "description": "First, not second.",
-          "requires": [
-            {
-              "node": "sure_grip",
-              "minRank": 2
-            }
-          ],
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "critChancePct",
-                "value": 5
-              },
-              {
-                "stat": "critDamagePct",
-                "value": 10
-              },
-              {
-                "stat": "cooldownPct",
-                "value": 2
-              }
-            ]
-          }
-        },
-        {
+        },        {
           "id": "deep_shatter",
           "name": "Deep Shatter",
           "icon": "implosion",
@@ -964,12 +963,7 @@
           "maxRank": 1,
           "description": "A hand pushes up through the soil.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "maxHp",
-                "value": 4
-              }
-            ],
+            "modifiers": [],
             "abilities": [
               {
                 "kind": "risenZombie",
@@ -1032,8 +1026,8 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 2
+                "stat": "armour",
+                "value": 4
               },
               {
                 "stat": "allyFlatReduction",
@@ -1060,6 +1054,41 @@
             ]
           },
           "requires": []
+        },
+
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "raise-skeleton",
+          "station": 2,
+          "maxRank": 1,
+          "description": "The ground answers when you call.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 6
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "risenZombie",
+                "count": 1
+              },
+              {
+                "kind": "zombieRevive",
+                "kills": 50,
+                "allyKillsCount": 2,
+                "reductionPerRank": 0
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "ossuary",
+              "minRank": 2
+            }
+          ]
         },
         {
           "id": "dirge",
@@ -1124,42 +1153,7 @@
             ]
           },
           "requires": []
-        },
-        {
-          "id": "gravecall",
-          "name": "Gravecall",
-          "icon": "raise-skeleton",
-          "station": 3,
-          "maxRank": 1,
-          "description": "The ground answers when you call.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 6
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "risenZombie",
-                "count": 1
-              },
-              {
-                "kind": "zombieRevive",
-                "kills": 50,
-                "allyKillsCount": 2,
-                "reductionPerRank": 0
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "ossuary",
-              "minRank": 2
-            }
-          ]
-        },
-        {
+        },        {
           "id": "necrotic_bloom",
           "name": "Necrotic Bloom",
           "icon": "lotus-flower",
@@ -1198,8 +1192,8 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 1
+                "stat": "allyFlatReduction",
+                "value": 0.5
               },
               {
                 "stat": "allyArmour",
@@ -1423,18 +1417,20 @@
           }
         },
         {
-          "id": "long_second",
-          "name": "Long Second",
-          "icon": "stopwatch",
+          "id": "echo_step",
+          "name": "Echo Step",
+          "icon": "boot-prints",
           "station": 1,
           "maxRank": 2,
-          "description": "A second stretched is a second earned.",
+          "description": "You leave your steps behind, and they hold.",
           "perRank": {
-            "procs": [
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 10,
-                "ms": 1200
+                "kind": "slowTrail",
+                "dropMs": 250,
+                "lifeMs": 1000,
+                "radiusWu": 26,
+                "slowPct": 30
               }
             ]
           }
@@ -1478,23 +1474,6 @@
               "minRank": 2
             }
           ]
-        },
-        {
-          "id": "time_well",
-          "name": "Time Well",
-          "icon": "pocket-watch",
-          "station": 2,
-          "maxRank": 3,
-          "description": "Stand in it and the moment holds.",
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "stunDurationDouble",
-                "chancePct": 10,
-                "multiplier": 2
-              }
-            ]
-          }
         },
         {
           "id": "de_sync",
@@ -1596,20 +1575,18 @@
           }
         },
         {
-          "id": "echo_step",
-          "name": "Echo Step",
-          "icon": "boot-prints",
+          "id": "long_second",
+          "name": "Long Second",
+          "icon": "stopwatch",
           "station": 3,
           "maxRank": 2,
-          "description": "You leave your steps behind, and they hold.",
+          "description": "A second stretched is a second earned.",
           "perRank": {
-            "abilities": [
+            "procs": [
               {
-                "kind": "slowTrail",
-                "dropMs": 250,
-                "lifeMs": 1000,
-                "radiusWu": 26,
-                "slowPct": 30
+                "kind": "stun",
+                "chancePct": 10,
+                "ms": 1200
               }
             ]
           }
@@ -1618,7 +1595,7 @@
           "id": "winds_of_change",
           "name": "Winds of Change",
           "icon": "windy-stripes",
-          "station": 3,
+          "station": 2,
           "maxRank": 3,
           "description": "Everything that slows now slows a little more.",
           "perRank": {
@@ -1657,35 +1634,6 @@
             {
               "node": "still_hour",
               "minRank": 1
-            }
-          ]
-        },
-        {
-          "id": "still_field",
-          "name": "Still Field",
-          "icon": "temporary-shield",
-          "station": 4,
-          "maxRank": 2,
-          "description": "The field takes the edge off every blow.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 1
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "stillField",
-                "stillMs": 600,
-                "multiplier": 2
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "time_well",
-              "minRank": 3
             }
           ]
         },
@@ -1737,6 +1685,23 @@
           ]
         },
         {
+          "id": "time_well",
+          "name": "Time Well",
+          "icon": "pocket-watch",
+          "station": 4,
+          "maxRank": 3,
+          "description": "Stand in it and the moment holds.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "stunDurationDouble",
+                "chancePct": 10,
+                "multiplier": 2
+              }
+            ]
+          }
+        },
+        {
           "id": "rewind",
           "name": "Rewind",
           "icon": "anticlockwise-rotation",
@@ -1751,8 +1716,8 @@
                 "value": 15
               },
               {
-                "stat": "flatDamageReduction",
-                "value": 2
+                "stat": "cooldownPct",
+                "value": 5
               }
             ],
             "abilities": [
@@ -1817,6 +1782,35 @@
               }
             ]
           }
+        },
+        {
+          "id": "still_field",
+          "name": "Still Field",
+          "icon": "temporary-shield",
+          "station": 5,
+          "maxRank": 2,
+          "description": "The field takes the edge off every blow.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "stillField",
+                "stillMs": 600,
+                "multiplier": 2
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "time_well",
+              "minRank": 3
+            }
+          ]
         }
       ]
     },
@@ -2081,29 +2075,7 @@
             ]
           },
           "requires": []
-        },
-        {
-          "id": "card_sharp",
-          "name": "Card Sharp",
-          "icon": "card-play",
-          "station": 3,
-          "maxRank": 2,
-          "description": "Fast hands, faster feet.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "attackSpeedPct",
-                "value": 4
-              },
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
+        },        {
           "id": "roulette",
           "name": "Roulette",
           "icon": "bullseye",
@@ -2115,6 +2087,28 @@
               {
                 "stat": "critChancePct",
                 "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+
+        {
+          "id": "card_sharp",
+          "name": "Card Sharp",
+          "icon": "card-play",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Fast hands, faster feet.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 4
+              },
+              {
+                "stat": "moveSpeedPct",
+                "value": 4
               }
             ]
           },
@@ -3729,8 +3723,8 @@
               "value": 5
             },
             {
-              "stat": "spellPowerPct",
-              "value": 6
+              "stat": "spellVampPct",
+              "value": 3
             }
           ],
           "abilities": [
@@ -4154,6 +4148,17 @@
             {
               "stat": "flatDamageReduction",
               "value": 1
+            }
+          ],
+          "abilities": [
+            {
+              "kind": "lowHpReduction",
+              "maxBonus": 2,
+              "fromHpPct": 50
+            },
+            {
+              "kind": "critDamageAtLowHp",
+              "maxPct": 15
             }
           ]
         }
