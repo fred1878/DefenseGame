@@ -69,5 +69,7 @@ describe("ConeOfFireIncinerateChannelFx", () => {
     expect(fx.isActive()).toBe(true);
     fx.update(400);
     expect(fx.isActive()).toBe(true);
+    fx.update(50);
+    expect(fx.isActive()).toBe(false);
   });
 });
