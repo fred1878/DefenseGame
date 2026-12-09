@@ -76,3 +76,21 @@ export function meleeFxPlaybackTimeScale(
   }
   return naturalDurationMs / targetDurationMs;
 }
+
+/**
+ * Delay from the swing's first active tick (when the hit registers) to the
+ * grunt slash's strike frame, so hit sparks land with the blade's peak instead
+ * of ~120 ms ahead of it. Never negative.
+ */
+export function gruntSlashHitDelayMs(
+  melee: Pick<EnemyMeleeCombat, "windupMs" | "fxStartMs" | "fxDurationMs">,
+): number {
+  if (melee.fxDurationMs === undefined) return 0;
+  const strikeMs = meleeFxStrikeWallClockMs(
+    melee.fxStartMs,
+    melee.fxDurationMs,
+    GRUNT_MELEE_FX_FRAME_COUNT,
+    GRUNT_MELEE_FX_STRIKE_FRAME,
+  );
+  return Math.max(0, Math.round(strikeMs - melee.windupMs));
+}
