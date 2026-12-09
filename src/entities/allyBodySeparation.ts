@@ -188,21 +188,42 @@ export function nearestFreeSpot(
  * Settle one body after this frame's movement: clear of obstacles, clear of the
  * anchors it may not overlap, inside the field. If those rules conflict (a
  * clamp would put it back inside the hero or a rock), take the nearest free
- * spot instead of leaving it in an invalid place.
+ * spot instead of leaving it in an invalid place. `safe` is the last place this
+ * body stood clear; it is updated in place and used when the ring search finds
+ * nothing. Returns true when the body needed that rescue.
  */
-export function settleSolidBody(body: CircleBody, space: SolidSpace): void {
+export function settleSolidBody(
+  body: CircleBody,
+  space: SolidSpace,
+  safe?: { x: number; y: number },
+): boolean {
   pushBodyOutOfRects(body, space.obstacles ?? []);
   if (space.blockers?.length) pushBodyOutOfAnchors(body, space.blockers);
   // Only the field edge can undo a push-out, so a body the clamp leaves alone
   // is settled: skip the free check that every clear body would pay for.
-  if (!clampToBounds(body, space.bounds)) return;
-  if (bodyIsFree(body, space)) return;
+  if (!clampToBounds(body, space.bounds) || bodyIsFree(body, space)) {
+    rememberFree(body, safe);
+    return false;
+  }
   const spot = nearestFreeSpot(body, space);
   if (spot) {
     body.x = spot.x;
     body.y = spot.y;
+  } else if (safe) {
+    // Every probe was solid: go back to the last place this body was clear.
+    body.x = safe.x;
+    body.y = safe.y;
+    clampToBounds(body, space.bounds);
   }
-  clampToBounds(body, space.bounds);
+  rememberFree(body, safe);
+  return true;
+}
+
+/** Keep the last position known to be clear, for the rescue fallback. */
+function rememberFree(body: CircleBody, safe?: { x: number; y: number }): void {
+  if (!safe) return;
+  safe.x = body.x;
+  safe.y = body.y;
 }
 
 /** Keep the centre inside the field; true when it had to move. */

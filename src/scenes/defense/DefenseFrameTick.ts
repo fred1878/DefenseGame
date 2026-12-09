@@ -329,6 +329,7 @@ export function tickDefenseWorld(
       onWallImpact: (x, y, material) =>
         spawnWallImpactFx(h.scene, x, y, material, h.registerWorldDraw),
       onWallDamaged: (amount) => run.telemetry.recordLanded("wall", amount),
+      onBodyRescue: () => run.telemetry.recordBodyRescue(),
     },
     delta,
   );

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { settleSolidBody } from "../../entities/allyBodySeparation";
+import {
+  settleSolidBody,
+  type SolidRect,
+} from "../../entities/allyBodySeparation";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { defensePlayBoundsInset } from "../../entities/entityPhysics";
 import type { EnemyAggroAlly } from "./DefenseEnemyTick";
@@ -45,12 +48,14 @@ function msPerFrame(
   frames: number,
   structures = 0,
   allies?: readonly EnemyAggroAlly[],
+  obstacles?: readonly SolidRect[],
 ): number {
   const harness = createDefenseTickHarness(
     count,
     3,
     structures > 0 ? sealedStructureRects(structures) : undefined,
     allies,
+    obstacles,
   );
   // Warm up so enemies have spread out, picked targets and JIT has settled.
   for (let i = 0; i < 120; i++) harness.step(16);
@@ -74,6 +79,20 @@ describe.skipIf(!enabled)("tickDefenseEnemies perf", () => {
       `\nenemy-tick perf (ms/frame): ${JSON.stringify(rows)}\n`,
     );
     for (const r of rows) expect(r.msPerFrame).toBeGreaterThan(0);
+  }, 300_000);
+
+  // A shipped map stands 17 solid blockers (8 rocks, 9 palisades) and the
+  // settle tests every enemy against each of them, so the plain rows measure
+  // less work than a real night does.
+  it("reports the cost of a map's solid blockers (120 enemies, 17 blockers)", () => {
+    const plain = Number(msPerFrame(120, 120).toFixed(4));
+    const blocked = Number(
+      msPerFrame(120, 120, 0, undefined, sealedStructureRects(17)).toFixed(4),
+    );
+    process.stdout.write(
+      `\nenemy-tick perf vs map blockers (ms/frame, 120 enemies): ${JSON.stringify({ plain, blocked17: blocked })}\n`,
+    );
+    expect(blocked).toBeGreaterThan(0);
   }, 300_000);
 
   // An enemy holds melee range from a zombie it targets (measured: the closest

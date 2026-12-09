@@ -37,6 +37,7 @@ import {
 } from "../../entities/allyBodySeparation";
 import type { NavGrid } from "../../pathfinding/grid";
 import { hasLineOfSight } from "../../pathfinding/los";
+import type { AllyHoldLine } from "../../debug/PathDebugDraw";
 import {
   ALLY_BODY_RADIUS_WU,
   createAlly,
@@ -60,6 +61,11 @@ const ZOMBIE_WAYPOINT_WU = 14;
 export const WRAITH_LEASH_WU = 420;
 /** World units: how close the wraith settles to the player when idle. */
 const WRAITH_STANDOFF_WU = 46;
+/**
+ * A held enemy the player has walked past the wraith's leash cannot be
+ * reached, so the wraith gives it up after this long.
+ */
+const WRAITH_HOLD_DROP_MS = 1500;
 /** The ally slow aura is refreshed this often while an enemy stands in it. */
 const SLOW_AURA_REFRESH_MS = 250;
 
@@ -82,6 +88,10 @@ export type DefenseAlliesHost = {
   onAlliesCleared: (count: number) => void;
   /** An ally's hit landed (Requiem). */
   onAllyHit: (allyId: string) => void;
+  /** The field edge would not hold a body: it took the nearest free spot. */
+  onBodyRescue?: (() => void) | undefined;
+  /** The player's hit sent a wraith at an enemy. */
+  onWraithRetarget?: (() => void) | undefined;
   bounds: () => { x: number; y: number; width: number; height: number };
   /** Rocks and live structure footprints: bodies may never stand inside them. */
   obstacles?: (() => readonly SolidRect[]) | undefined;
@@ -253,10 +263,11 @@ export class DefenseAllies {
   /**
    * Risen bodies are solid on the field. Zombies are pushed clear of their kin
    * and of the hero; wraiths fly, so they share space only with each other and
-   * pass over the ground bodies. Rocks and structures are solid to both: a
-   * shove never leaves a body inside one. Enemies are the exception for
-   * zombies: a zombie stands its ground and the walking enemy is the one moved
-   * out (see `settleEnemyBody` in the enemy tick), so a line of zombies holds.
+   * pass over the ground bodies. Rocks and structures are solid to a zombie:
+   * a shove never leaves it inside one. A wraith flies over them too, so only
+   * the field edge bounds it. Enemies are the exception for zombies: a zombie
+   * stands its ground and the walking enemy is the one moved out (see
+   * `settleEnemyBody` in the enemy tick), so a line of zombies holds.
    */
   private resolveBodyOverlaps(): void {
     const radius = this.host.wu(ALLY_BODY_RADIUS_WU);
@@ -272,19 +283,26 @@ export class DefenseAllies {
     }
     separateSolidBodies(zombies);
     separateSolidBodies(wraiths);
+    // The clamp keeps the whole body inside the field, not just its centre.
     const field = this.host.bounds();
     const bounds = {
-      minX: field.x,
-      maxX: field.x + field.width,
-      minY: field.y,
-      maxY: field.y + field.height,
+      minX: field.x + radius,
+      maxX: field.x + field.width - radius,
+      minY: field.y + radius,
+      maxY: field.y + field.height - radius,
     };
     const obstacles = this.host.obstacles?.() ?? [];
-    // Only the ground body yields to the hero; a wraith drifts over it.
+    // Only the ground body yields to the hero; a wraith drifts over it and
+    // over every rock, so its space is just the field.
     const groundSpace = { bounds, obstacles, blockers: [this.heroBody()] };
-    const airSpace = { bounds, obstacles };
+    const airSpace = { bounds };
     for (const { ally, body } of bodies) {
-      settleSolidBody(body, ally.kind === "zombie" ? groundSpace : airSpace);
+      const rescued = settleSolidBody(
+        body,
+        ally.kind === "zombie" ? groundSpace : airSpace,
+        ally.safe,
+      );
+      if (rescued) this.host.onBodyRescue?.();
       ally.sprite.x = body.x;
       ally.sprite.y = body.y;
     }
@@ -378,11 +396,54 @@ export class DefenseAllies {
       .find((e) => e.id === ally.holdId && e.damageable.alive);
   }
 
+  /**
+   * The leash is measured from the player, so a hold the player walks away from
+   * can never be reached: give it up after a moment instead of dragging the
+   * body out and back forever.
+   */
+  private ageHold(
+    ally: AllyInstance,
+    hold: EnemyInstance,
+    deltaMs: number,
+  ): void {
+    const p = this.host.player();
+    if (
+      Math.hypot(hold.sprite.x - p.x, hold.sprite.y - p.y) <=
+      this.host.wu(WRAITH_LEASH_WU)
+    ) {
+      ally.holdAwayMs = 0;
+      return;
+    }
+    ally.holdAwayMs += deltaMs;
+    if (ally.holdAwayMs < WRAITH_HOLD_DROP_MS) return;
+    ally.holdId = null;
+    ally.holdAwayMs = 0;
+  }
+
+  /** Debug overlay: one line per wraith that holds a living enemy. */
+  holdLines(): AllyHoldLine[] {
+    const lines: AllyHoldLine[] = [];
+    for (const ally of this.allies) {
+      if (!ally.damageable.alive || ally.kind !== "wraith") continue;
+      const hold = this.wraithHoldEnemy(ally);
+      if (!hold) continue;
+      lines.push({
+        x: ally.sprite.x,
+        y: ally.sprite.y,
+        targetX: hold.sprite.x,
+        targetY: hold.sprite.y,
+      });
+    }
+    return lines;
+  }
+
   private tickWraith(ally: AllyInstance, deltaMs: number, now: number): void {
     const p = this.host.player();
     const leash = this.host.wu(WRAITH_LEASH_WU);
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
     const standoff = this.host.wu(WRAITH_STANDOFF_WU);
+    const held = this.wraithHoldEnemy(ally);
+    if (held) this.ageHold(ally, held, deltaMs);
     if (toPlayer > leash) {
       // The leash pulls the body home; it does not forget what the player hit.
       ally.leashRecallHud = true;
@@ -391,8 +452,9 @@ export class DefenseAllies {
     }
     if (toPlayer <= standoff) ally.leashRecallHud = false;
     const hold = this.wraithHoldEnemy(ally);
-    if (!hold) ally.holdId = null;
     if (!hold) {
+      ally.holdId = null;
+      ally.holdAwayMs = 0;
       this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
       return;
     }
@@ -655,9 +717,10 @@ export class DefenseAllies {
 
   /**
    * The player damaged an enemy: the wraiths take turns. One hit sends one
-   * wraith, the next hit a different enemy sends the next wraith, so a squad
-   * spreads over the fight instead of all piling on the same body. A second
-   * hit on an enemy a wraith already holds adds no one.
+   * wraith, the next hit a different enemy sends the next free wraith, so a
+   * squad spreads over the fight instead of all piling on the same body. A
+   * second hit on an enemy a wraith already holds adds no one, and a wraith
+   * that holds a living enemy is never taken from it.
    */
   notePlayerDamaged(enemyId: string): void {
     if (this.abilities.wraiths <= 0) return;
@@ -666,9 +729,14 @@ export class DefenseAllies {
     );
     if (wraiths.length === 0) return;
     if (wraiths.some((w) => w.holdId === enemyId)) return;
-    const index = this.wraithTurn % wraiths.length;
-    this.wraithTurn = (index + 1) % wraiths.length;
-    wraiths[index]!.holdId = enemyId;
+    // A wraith that already holds a living enemy keeps it: a new enemy waits
+    // for a free wraith instead of taking one away from its fight.
+    const free = wraiths.filter((w) => !this.wraithHoldEnemy(w));
+    if (free.length === 0) return;
+    const index = this.wraithTurn % free.length;
+    this.wraithTurn = (index + 1) % free.length;
+    free[index]!.holdId = enemyId;
+    this.host.onWraithRetarget?.();
   }
 
   reviveState(): AllyReviveState {
