@@ -51,6 +51,10 @@
 // player never swings or shoots (only spells, bombs and potions).
 // --saves DIR/snapshots.json: replay an earlier run's saves instead of
 // playing the sim again (same gear, talents and gold; bars rebuilt).
+// --arms: replay each save once per build: both (as it is), gear (talent
+// ranks removed) or talents (nothing equipped). Items, rolls, night and bar
+// stay put, so the three arms differ in that one side only; each is labelled
+// strategy/arm, and `report` shows the real win rate of each on the same saves.
 // --resume: keep the out folder's results and play only the missing fights.
 // Fights run in fixed 1/60 s game-time steps with a seeded Math.random, so
 // machine load does not change them and a replay repeats the fight;
@@ -209,6 +213,33 @@ function withBars(snaps, bars) {
           id: snap.id.replace(snap.strategy, `${snap.strategy}/${bar}`),
           strategy: `${snap.strategy}/${bar}`,
           save: perturb.withBar(snap.save, slots),
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * Copies of each snapshot per `--arms` build: `both` (as it is), `gear` (the
+ * save's talent ranks removed) or `talents` (nothing equipped). The items,
+ * rolls, night and bar stay the save's own, so a paired difference between
+ * two arms is that side's worth and not a different gear roll or a replay of
+ * a night the other build had to play again.
+ */
+function withArms(data, snaps, arms) {
+  return interleave(
+    arms.map((arm) =>
+      snaps.map((snap) => {
+        if (arm === "both") return snap;
+        const save =
+          arm === "gear"
+            ? { ...snap.save, talents: { ranks: {}, earned: 0 } }
+            : { ...snap.save, gear: { ...snap.save.gear, equipped: {} } };
+        return {
+          ...snap,
+          id: snap.id.replace(snap.strategy, `${snap.strategy}/${arm}`),
+          strategy: `${snap.strategy}/${arm}`,
+          ...forReplay(data, save),
         };
       }),
     ),
@@ -478,14 +509,20 @@ function runFights() {
           stratify,
         ),
       );
+  const arms = list("--arms", "both");
+  for (const arm of arms) {
+    if (!["both", "gear", "talents"].includes(arm))
+      throw new Error('--arms needs "both", "gear" or "talents"');
+  }
+  const armed = withArms(data, base, arms);
   const snaps = flags.has("--schools")
     ? withSchools(
         data,
-        base,
+        armed,
         list("--schools", ""),
         list("--school-talents", ""),
       )
-    : withBars(base, list("--bars", "cooldown"));
+    : withBars(armed, list("--bars", "cooldown"));
   fs.writeFileSync(
     path.join(out, "snapshots.json"),
     `${JSON.stringify(snaps)}\n`,
