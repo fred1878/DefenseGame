@@ -1,5 +1,10 @@
 import Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../config/worldScale", () => ({
+  worldDisplayPx: (px: number) => px,
+  worldUnit: (wu: number) => wu,
+}));
 import {
   PVFX_ANIM,
   PVFX_FROST_ARMOR_ORIGIN_X,
@@ -15,7 +20,6 @@ describe("FrostArmorShellFx", () => {
     const scene = fakeScene({
       textures: [PVFX_TEXTURE.frostArmor],
       anims: [PVFX_ANIM.frostArmorLoop],
-      registry: { get: () => undefined },
     });
     const register = vi.fn();
     const fx = new FrostArmorShellFx(asScene(scene), register);
