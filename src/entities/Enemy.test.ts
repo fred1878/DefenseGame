@@ -150,15 +150,19 @@ describe("updateEnemySpriteFacing", () => {
 
     updateEnemySpriteFacing(enemy);
 
+    // The test scene's sprite is a recorder; `Sprite` itself has no `last`.
+    const played = enemy.sprite as unknown as {
+      last: (method: string) => unknown[];
+    };
     expect(enemy.cardinalFacing).toBe("e");
-    expect(enemy.sprite.last("play")?.[0]).toBe("enemy_bruiser_attack_e");
+    expect(played.last("play")[0]).toBe("enemy_bruiser_attack_e");
 
     // Outside a swing the row follows the body again.
     anims.currentAnim = { key: "enemy_bruiser_walk_e" };
     enemy.combat.phase = "idle";
     updateEnemySpriteFacing(enemy);
     expect(enemy.cardinalFacing).toBe("w");
-    expect(enemy.sprite.last("play")?.[0]).toBe("enemy_bruiser_walk_w");
+    expect(played.last("play")[0]).toBe("enemy_bruiser_walk_w");
   });
 
   it("keeps the current card when the body is missing or already facing that way", () => {

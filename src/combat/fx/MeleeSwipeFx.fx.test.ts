@@ -122,7 +122,9 @@ describe("showEnemyMeleeSwipe", () => {
       VFX,
     );
     expect(scene.anims.exists(spec.animKey)).toBe(true);
-    expect(sprite?.last("play")).toEqual([spec.animKey]);
+    // The scene's sprite is a recorder; `Sprite` itself has no `last`.
+    const played = sprite as unknown as { last: (method: string) => unknown[] };
+    expect(played.last("play")).toEqual([spec.animKey]);
   });
 
   it("plays the enemy clip retimed to the attack and pools it on completion", () => {

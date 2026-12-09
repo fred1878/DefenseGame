@@ -551,6 +551,58 @@ function resolveSupportKits(
   }
 }
 
+/** Reads one behavior kit's `combat.<section>` block into the result. */
+type KitResolver = (
+  combat: EnemyCombatPartial,
+  root: string,
+) => Partial<ResolvedEnemyCombat>;
+
+/** One resolver per behavior kit section; `behaviorCombatKitSections` picks them. */
+const KIT_RESOLVERS: Partial<Record<keyof EnemyCombatPartial, KitResolver>> = {
+  arrowRain: (combat, root) => ({
+    arrowRain: requireEnemyArrowRainCombat(
+      combat.arrowRain,
+      `${root}.arrowRain`,
+    ),
+  }),
+  javelineer: (combat, root) => ({
+    javelineer: requireEnemyJavelineerCombat(
+      combat.javelineer,
+      `${root}.javelineer`,
+    ),
+  }),
+  stationaryRanged: (combat, root) => ({
+    stationaryRanged: requireEnemyStationaryRangedCombat(
+      combat.stationaryRanged,
+      `${root}.stationaryRanged`,
+    ),
+  }),
+  wallSiege: (combat, root) => ({
+    wallSiege: requireEnemyWallSiegeCombat(
+      combat.wallSiege,
+      `${root}.wallSiege`,
+    ),
+  }),
+  charger: (combat, root) => ({
+    charger: requireEnemyChargerCombat(combat.charger, `${root}.charger`),
+  }),
+  lobber: (combat, root) => ({
+    lobber: requireEnemyLobberCombat(combat.lobber, `${root}.lobber`),
+  }),
+  ward: (combat, root) => ({
+    ward: requireEnemyWardCombat(combat.ward, `${root}.ward`),
+  }),
+  hybrid: (combat, root) => ({
+    hybrid: requireEnemyHybridCombat(combat.hybrid, `${root}.hybrid`),
+  }),
+  shield: (combat, root) => ({
+    shield: requireEnemyShieldCombat(combat.shield, `${root}.shield`),
+  }),
+  blink: (combat, root) => ({
+    blink: requireEnemyBlinkCombat(combat.blink, `${root}.blink`),
+  }),
+};
+
 /**
  * Resolve per-enemy combat from an explicit `combat` block in `enemies.json`.
  * Missing required keys throw {@link ConfigLoadError} at boot.
@@ -578,51 +630,8 @@ export function resolveEnemyCombat(
     );
   }
   for (const section of behaviorCombatKitSections(behavior)) {
-    if (section === "arrowRain") {
-      resolved.arrowRain = requireEnemyArrowRainCombat(
-        combat.arrowRain,
-        `${root}.arrowRain`,
-      );
-    } else if (section === "javelineer") {
-      resolved.javelineer = requireEnemyJavelineerCombat(
-        combat.javelineer,
-        `${root}.javelineer`,
-      );
-    } else if (section === "stationaryRanged") {
-      resolved.stationaryRanged = requireEnemyStationaryRangedCombat(
-        combat.stationaryRanged,
-        `${root}.stationaryRanged`,
-      );
-    } else if (section === "wallSiege") {
-      resolved.wallSiege = requireEnemyWallSiegeCombat(
-        combat.wallSiege,
-        `${root}.wallSiege`,
-      );
-    } else if (section === "charger") {
-      resolved.charger = requireEnemyChargerCombat(
-        combat.charger,
-        `${root}.charger`,
-      );
-    } else if (section === "lobber") {
-      resolved.lobber = requireEnemyLobberCombat(
-        combat.lobber,
-        `${root}.lobber`,
-      );
-    } else if (section === "ward") {
-      resolved.ward = requireEnemyWardCombat(combat.ward, `${root}.ward`);
-    } else if (section === "hybrid") {
-      resolved.hybrid = requireEnemyHybridCombat(
-        combat.hybrid,
-        `${root}.hybrid`,
-      );
-    } else if (section === "shield") {
-      resolved.shield = requireEnemyShieldCombat(
-        combat.shield,
-        `${root}.shield`,
-      );
-    } else if (section === "blink") {
-      resolved.blink = requireEnemyBlinkCombat(combat.blink, `${root}.blink`);
-    }
+    const read = KIT_RESOLVERS[section];
+    if (read) Object.assign(resolved, read(combat, root));
   }
   return resolved;
 }
