@@ -260,7 +260,12 @@ export class EnemySpellStatusMap {
   }
 
   isStunned(enemyId: string): boolean {
-    return (this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0) > 0;
+    return this.stunRemainingMs(enemyId) > 0;
+  }
+
+  /** Stun time left for an enemy, in ms (0 when it is not stunned). */
+  stunRemainingMs(enemyId: string): number {
+    return Math.max(0, this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0);
   }
 
   /** Drop every status for an enemy that left play (pooled or dead). */

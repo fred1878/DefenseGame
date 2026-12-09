@@ -43,6 +43,15 @@ describe("EnemySpellStatusMap", () => {
     expect(m.isStunned("e1")).toBe(false);
   });
 
+  it("reports the stun time left, and zero once it ends", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyStun("e1", 800);
+    expect(m.stunRemainingMs("e1")).toBeGreaterThan(0);
+    m.tick(900);
+    expect(m.stunRemainingMs("e1")).toBe(0);
+    expect(m.stunRemainingMs("nobody")).toBe(0);
+  });
+
   it("reports the states a thermal shock reacts to", () => {
     const m = new EnemySpellStatusMap();
     // No status: neither state.

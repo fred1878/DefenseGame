@@ -198,7 +198,9 @@ describe("public data fixtures", () => {
     // The loader scene runs before the spell data is fetched, so it loads a
     // hand-kept list: a row missing from it shows a blank icon in the pool and
     // the bar. Compare the key and the file, so a renamed file also fails.
-    const loaded = new Map(SPELL_ICON_ASSETS.map((a) => [a.key, a.file]));
+    const loaded = new Map<string, string>(
+      SPELL_ICON_ASSETS.map((a) => [a.key, a.file]),
+    );
     const missing = spells.spells
       .filter((s) => loaded.get(spellIconTextureKey(s.id)) !== s.iconFile)
       .map((s) => `${s.id}: ${s.iconFile ?? "(no iconFile)"}`);
