@@ -276,10 +276,14 @@ loosens there. It does not disappear. The rule for a pact:
    whole pact.
 3. It must carry at least one behaviour that needs both trees. Stats alone are
    not a pact.
-4. Sources add. When a node and a pact grant the same ability, the player gets
-   both, so a pact adds to a learned node and never replaces it. Only
-   `lowHpReduction` and `critDamageAtLowHp` are shared today;
-   `talentAbilities.test.ts` fails if a new shared kind would overwrite.
+4. Sources add. Every ability kind combines instead of replacing: magnitudes
+   (damage, chances, stacks, charges, heals) add, while windows, ranges, stack
+   caps and thresholds take the larger value. A cooldown, an interval or a rate
+   that asks for fewer kills, hits or steps takes the smaller one. A guard
+   multiplier takes the stronger one, and a trigger that fires once takes the
+   stronger value instead of adding. A kind that can hold only one spell, one
+   coin or one parry keeps the learned slot. So a pact adds to a learned node
+   and never replaces it.
 
 ### What the data shows
 

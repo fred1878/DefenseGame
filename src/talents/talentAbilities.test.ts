@@ -1,19 +1,7 @@
 import { describe, expect, it } from "vitest";
-import shipped from "../../public/data/talents.json";
 import { normalizeTalents } from "../core/data/normalizeTalents";
 import { learnTalent, talentAbilities } from "./talentLogic";
-import type { SaveTalents } from "./talentTypes";
-
-/** The shipped tree, cut down to the ability rows a source can grant. */
-type Abilities = { abilities?: { kind: string }[] };
-type ShippedTalents = {
-  trees?: { nodes?: { perRank?: Abilities }[]; attunement?: Abilities[] }[];
-  pacts?: { ranks?: Abilities[] }[];
-};
-
-function kinds(rows: (Abilities | undefined)[] = []): string[] {
-  return rows.flatMap((row) => (row?.abilities ?? []).map((a) => a.kind));
-}
+import type { SaveTalents, TalentAbility } from "./talentTypes";
 
 function rawCatalog(nodes: unknown[]): Record<string, unknown> {
   return {
@@ -347,22 +335,70 @@ describe("talentAbilities", () => {
     expect(abilities.hangOn).toEqual({ maxMultiplier: 1.5 });
   });
 
-  it("shares only additive kinds between a node or attunement and a pact", () => {
+  it("adds the kinds only a pact grants today", () => {
     // A pact is read after every node, so a plain overwrite would replace what
-    // the player learned. Only these two sum today.
-    const additive = new Set(["critDamageAtLowHp", "lowHpReduction"]);
-    const raw = shipped as ShippedTalents;
-    const learned = new Set([
-      ...(raw.trees ?? []).flatMap((tree) => [
-        ...kinds(tree.nodes?.map((node) => node.perRank)),
-        ...kinds(tree.attunement),
-      ]),
-    ]);
-    const fromPacts = new Set(
-      (raw.pacts ?? []).flatMap((pact) => kinds(pact.ranks)),
-    );
+    // the player learned. These four kinds are pact-only in the shipped data;
+    // each must add to the learned node instead of taking its slot.
+    const abilities = [
+      { kind: "allyCrit", chancePct: 10, damagePct: 20 },
+      { kind: "spellCritChance", pct: 5 },
+      { kind: "controlDuration", pct: 10 },
+      { kind: "allySlowAura", radiusWu: 50, slowPct: 20 },
+    ];
+    const catalog = normalizeTalents({
+      ...rawCatalog([node("a1", 1, { abilities })]),
+      pacts: [
+        {
+          id: "p",
+          name: "Pact",
+          icon: "wind",
+          trees: ["a", "b"],
+          ranks: [{ abilities }, { abilities }],
+        },
+      ],
+    });
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "b1");
+    const out = talentAbilities(catalog, talents);
+    expect(out.allyCrit).toEqual({ chancePct: 20, damagePct: 40 });
+    expect(out.spellCritChancePct).toBe(10);
+    expect(out.controlDurationPct).toBe(20);
+    // The wider aura keeps its radius; the slow roll adds.
+    expect(out.allySlowAura).toEqual({ radiusWu: 50, slowPct: 40 });
+  });
+
+  it("adds a sharp edge only when both sources use one rate", () => {
+    // Sharp Edge ties its damage to a crit-chance rate. Adding the damage of a
+    // different rate would multiply the learned node, so that source is ignored.
+    const learned: TalentAbility = {
+      kind: "critWeaponDamage",
+      damage: 10,
+      perCritPct: 10,
+    };
+    const run = (pact: TalentAbility) => {
+      const catalog = normalizeTalents({
+        ...rawCatalog([node("a1", 1, { abilities: [learned] })]),
+        pacts: [
+          {
+            id: "p",
+            name: "Pact",
+            icon: "wind",
+            trees: ["a", "b"],
+            ranks: [{ abilities: [pact] }, { abilities: [pact] }],
+          },
+        ],
+      });
+      let talents: SaveTalents = { ranks: {}, earned: 4 };
+      talents = learnTalent(catalog, talents, "a1");
+      talents = learnTalent(catalog, talents, "b1");
+      return talentAbilities(catalog, talents).critWeaponDamage;
+    };
     expect(
-      [...fromPacts].filter((kind) => learned.has(kind) && !additive.has(kind)),
-    ).toEqual([]);
+      run({ kind: "critWeaponDamage", damage: 5, perCritPct: 10 }),
+    ).toEqual({ damage: 15, perCritPct: 10 });
+    expect(
+      run({ kind: "critWeaponDamage", damage: 50, perCritPct: 50 }),
+    ).toEqual({ damage: 10, perCritPct: 10 });
   });
 });

@@ -202,6 +202,138 @@ function learnedAt(abilities: TalentAbility[], rank: number) {
 const byKind = (kind: TalentAbility["kind"]) =>
   SAMPLES.find((a) => a.kind === kind)!;
 
+/** The other spell a pact's copy of a spell ability names. */
+const OTHER_SPELL: Record<string, string> = {
+  frost_nova: "fire_nova",
+  fire_nova: "frost_nova",
+  chain_lightning: "frost_nova",
+};
+
+/** One step down: a whole number keeps a floor of 1, a share halves. */
+function stepDown(value: number): number {
+  if (!Number.isInteger(value)) return value / 2;
+  return value > 1 ? value - 1 : value;
+}
+
+/**
+ * A pact's copy of a learned ability with no value equal to the node's, so a
+ * plain overwrite reads differently from what the node taught. `up` doubles
+ * every number; `down` lowers each one, because a shorter fuse or a smaller
+ * price is the better reading for some kinds.
+ */
+function pactCopy(a: TalentAbility, shift: "up" | "down"): TalentAbility {
+  const change = (n: number) => (shift === "up" ? n * 2 : stepDown(n));
+  const copy: Record<string, unknown> = { kind: a.kind };
+  for (const [key, value] of Object.entries(a)) {
+    if (key === "kind") continue;
+    if (typeof value === "number") copy[key] = change(value);
+    else if (typeof value === "boolean") copy[key] = !value;
+    else if (typeof value === "string") copy[key] = OTHER_SPELL[value] ?? value;
+    else if (Array.isArray(value))
+      copy[key] = value.map((n: number) => change(n));
+    else copy[key] = value;
+  }
+  return copy as TalentAbility;
+}
+
+/** A tree with a node that grants `a`, plus a partner tree for the pact. */
+function pairCatalog(learned: TalentAbility, fromPact: TalentAbility) {
+  const testNode = (id: string, perRank: unknown) => ({
+    id,
+    name: id,
+    icon: "sword",
+    station: 1,
+    maxRank: 1,
+    description: "Test.",
+    perRank,
+  });
+  return normalizeTalents({
+    config: {
+      pointsPerNightWon: 1,
+      pointsPerNightLost: 0,
+      startingPoints: 0,
+      rowGates: [0, 2],
+      capstoneAttunement: 2,
+      pactGates: [1, 2],
+      freeResetAfterLoss: false,
+    },
+    trees: [
+      {
+        id: "a",
+        name: "Alpha",
+        icon: "sword",
+        attunement: [{}, {}, {}],
+        nodes: [
+          testNode("filler", { abilities: [{ kind: "enemyPhase" }] }),
+          testNode("subject", { abilities: [learned] }),
+        ],
+      },
+      {
+        id: "b",
+        name: "Beta",
+        icon: "bow",
+        attunement: [{}, {}, {}],
+        nodes: [
+          testNode("b1", {
+            modifiers: [{ stat: "rangedDamage", value: 1 }],
+          }),
+        ],
+      },
+    ],
+    pacts: [
+      {
+        id: "p",
+        name: "Pact",
+        icon: "wind",
+        trees: ["a", "b"],
+        // Ranks stack, so each rank repeats the bonus of the one below.
+        ranks: [{ abilities: [fromPact] }, { abilities: [fromPact] }],
+      },
+    ],
+  });
+}
+
+describe("talentAbilities (every kind): a pact adds to a learned node", () => {
+  // These kinds carry a switch only, so a second source has nothing to add.
+  const NO_VALUES = new Set<TalentAbility["kind"]>([
+    "meleeElementalRider",
+    "controlCrit",
+    "enemyPhase",
+    "snakeEyes",
+  ]);
+
+  it("keeps the learned node when a pact grants the same kind", () => {
+    const broken: TalentAbility["kind"][] = [];
+    for (const learned of SAMPLES) {
+      const readings = (["up", "down"] as const).map((shift) => {
+        const catalog = pairCatalog(learned, pactCopy(learned, shift));
+        return {
+          // filler and b1 earn pact rank 1 in both readings.
+          withNode: talentAbilities(catalog, {
+            ranks: { filler: 1, subject: 1, b1: 1 },
+            earned: 4,
+          }),
+          pactOnly: talentAbilities(catalog, {
+            ranks: { filler: 1, b1: 1 },
+            earned: 4,
+          }),
+        };
+      });
+      if (NO_VALUES.has(learned.kind)) {
+        expect(readings[0]!.withNode).toEqual(readings[0]!.pactOnly);
+        continue;
+      }
+      // One shift always leaves the node on top: a bigger value wins for the
+      // kinds that keep the larger number, a smaller one for the rest.
+      const kept = readings.some(
+        (r) => JSON.stringify(r.withNode) !== JSON.stringify(r.pactOnly),
+      );
+      if (!kept) broken.push(learned.kind);
+    }
+    expect(broken).toEqual([]);
+  });
+});
+
 describe("abilityAtRank", () => {
   it("returns the ability unchanged at rank 1", () => {
     for (const a of SAMPLES) expect(abilityAtRank(a, 1)).toBe(a);
