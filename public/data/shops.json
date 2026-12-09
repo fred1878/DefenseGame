@@ -285,6 +285,54 @@
       {
         "baseId": "titan_breastplate",
         "unlockNight": 19
+      },
+      {
+        "baseId": "dagger",
+        "unlockNight": 3
+      },
+      {
+        "baseId": "scimitar",
+        "unlockNight": 6
+      },
+      {
+        "baseId": "stiletto",
+        "unlockNight": 7
+      },
+      {
+        "baseId": "hunters_sling",
+        "unlockNight": 4
+      },
+      {
+        "baseId": "javelins",
+        "unlockNight": 4
+      },
+      {
+        "baseId": "jade_band",
+        "unlockNight": 7
+      },
+      {
+        "baseId": "scholars_hood",
+        "unlockNight": 3
+      },
+      {
+        "baseId": "greatsword",
+        "unlockNight": 11
+      },
+      {
+        "baseId": "glaive",
+        "unlockNight": 11
+      },
+      {
+        "baseId": "warden_gauntlets",
+        "unlockNight": 15
+      },
+      {
+        "baseId": "fortress_greaves",
+        "unlockNight": 16
+      },
+      {
+        "baseId": "bastion_sabatons",
+        "unlockNight": 17
       }
     ],
     "consumables": [
