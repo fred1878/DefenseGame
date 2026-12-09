@@ -19,6 +19,7 @@ npm run sim:economy -- --win-model fixed --win-rate 0.85
 npm run sim:economy -- --set loot.sellBackPct=30 --set waves.10.rewardGold=170
 npm run sim:economy -- --overrides my-tuning.json --out sim-output/tuning-a
 npm run sim:bands                             # fixed seed vs docs/sim-baselines/economy.json
+npm run sim:gear-vs-talents                   # gear vs talents on the same save (below)
 npm run test:sim                              # the sim's own Vitest suite (advisory, not in verify)
 npm run sim:economy -- --help
 ```
@@ -467,6 +468,46 @@ spell vamp turns spell damage into sustain; neither has a term in
 (`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
 read a little weaker here than they play, and their bands need a refit with
 `sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
+
+### Gear vs talents on one save
+
+Two campaigns, one with talents and one with `--no-talents`, cannot separate the
+two sides: the weaker build rolls different gear and replays the nights it
+loses. `npm run sim:gear-vs-talents` rates one save instead. It plays
+the sim per strategy and keeps each chosen night's starting save once, then
+prices that same save three ways with the model: as it is (both), with its
+talent ranks removed (gear only), and with nothing equipped (talents only).
+Items, rolls, night and bar stay the same; only the side under test changes.
+`--strategies`, `--nights`, `--runs` and `--seed` choose the sample (default
+`balanced,blade,no-spend`, nights 5/10/15/20, 40 runs, seed 1), and it writes
+`summary.json` and `summary.md` to `sim-output/gear-vs-talents/` as medians
+over every captured save.
+
+Power is the model's power ratio. `Lose gear` / `Lose talents` is the share of
+the full build's ratio that disappears when that side comes out. The two do not
+sum to 100%, because most talents multiply gear stats instead of adding to
+them.
+
+| Strategy / night | Talent ranks | Gear only | Talents only | Both | Lose gear | Lose talents |
+|---|---|---|---|---|---|---|
+| balanced / 5 | 10 | 2.96 | 3.26 | 5.42 | 45% | 40% |
+| balanced / 10 | 20 | 2.07 | 1.42 | 6.65 | 69% | 79% |
+| balanced / 15 | 30 | 3.50 | 0.95 | 15.78 | 78% | 94% |
+| balanced / 20 | 40 | 2.61 | 0.20 | 12.26 | 79% | 98% |
+| no-spend / 20 | 40 | 0.21 | 0.10 | 1.10 | 81% | 91% |
+
+Taken apart the same way, the night-20 balanced save has 505 offence DPS with
+gear alone and 139 with talents alone, but 1,042 with both. The two sum to 644,
+so 38% of the full DPS exists only where the two sides meet. Effective HP is
+close to additive (988 + 174 against 1,188), so gear carries it: 83% of the
+EHP, against 15% from the talents. Read the split as **gear sets the base
+stats, talents multiply them**, not as two independent halves.
+
+Two caveats. `defenceWeight` is 0 in the shipped model, so EHP does not move
+the win chance and the EHP columns show raw power only. "Talents only" has no
+weapon, so its base damage is the unarmed base and its numbers are small by
+construction. The script reads the model; it does not play real fights, and
+`sim:fights` remains the check for that.
 
 ### Unique-item mechanics and actives
 
