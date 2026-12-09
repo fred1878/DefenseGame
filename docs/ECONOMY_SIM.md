@@ -518,23 +518,43 @@ night-20 balanced saves (40 campaigns, seed 1): 57 fights in headless Chromium,
 recorded in
 [sim-baselines/gear-vs-talents-replay.md](./sim-baselines/gear-vs-talents-replay.md).
 
+The first run priced the talents-only arm at 17% against 79% real. The model
+priced that build's bar as one cooldown-0 filler and gave it a fixed 10% cast
+share, so it saw 139 offence DPS where the fights dealt 347. The model now
+prices every damaging spell on the bar at its own cycle and lets the bar's own
+busy time set its cast shares. The arm replay after that change:
+
 | Arm | Model said | Real fights |
 |---|---|---|
-| both | 92% | 100% (19 of 19) |
-| gear only | 72% | 100% (19 of 19) |
-| talents only | 17% | 79% (15 of 19) |
+| both | 96% | 95% (18 of 19) |
+| gear only | 94% | 95% (18 of 19) |
+| talents only | 51% | 84% (16 of 19) |
 
-Gear alone wins every one of those fights, so the fights do not show the 38%
-interaction: on night 20 the gear-only build is enough on its own. The 13%
-talent share is the figure they contradict most. The model prices a
-talents-only save at 17% and the game wins 79% of those fights, because that
-arm has no weapon and the model prices flat talent stats on the unarmed base.
-Treat the talent share as a model figure, not as a measured split.
+Gear alone wins nearly every one of those fights, so the fights do not show the
+38% interaction: on night 20 the gear-only build is enough on its own. The 13%
+talent share is the figure they contradict most.
 
-The sample is 19 saves on one night and both winning arms sit on a ceiling
-(every save won), so it cannot tell gear from gear plus talents. The model is
-also pessimistic on this night overall: 60% predicted against 93% real, so part
-of each row's residual is that level error, not the split.
+The model still under-prices the talents-only arm by 33 points (51% against
+84%), though its offence DPS for that arm is now a little high (477 against 351
+real). The win chance keeps its own error: `defenceWeight` is 0 in the shipped
+model, so a build with 174 effective HP is priced as if it never takes a hit,
+and the night's pressure terms carry the rest. Fixing that is a fit, not a
+pricing rule.
+
+The sample is 19 saves on one night, so it cannot tell gear from gear plus
+talents. Real fights read the model's cast shares, so a model change also moves
+the real win rates: the first run won 100 / 100 / 79, this one 95 / 95 / 84.
+The split table above still holds the model figures from before the bar change;
+rerun `npm run sim:gear-vs-talents` to refresh it.
+
+The report also prints real damage per second next to the model's offence DPS,
+which is how the bar gap was found:
+
+| Arm | Real damage/s | Model offence DPS | Real ÷ model |
+|---|---|---|---|
+| both | 1,788 | 1,515 | 1.18 |
+| gear only | 1,007 | 1,103 | 0.91 |
+| talents only | 351 | 477 | 0.74 |
 
 ### Unique-item mechanics and actives
 
