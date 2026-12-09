@@ -261,6 +261,30 @@
       {
         "baseId": "arbalest",
         "unlockNight": 16
+      },
+      {
+        "baseId": "adamant_warplate",
+        "unlockNight": 17
+      },
+      {
+        "baseId": "sovereign_crown",
+        "unlockNight": 16
+      },
+      {
+        "baseId": "battlemail_hauberk",
+        "unlockNight": 13
+      },
+      {
+        "baseId": "arcanists_robes",
+        "unlockNight": 6
+      },
+      {
+        "baseId": "highlord_helm",
+        "unlockNight": 18
+      },
+      {
+        "baseId": "titan_breastplate",
+        "unlockNight": 19
       }
     ],
     "consumables": [
