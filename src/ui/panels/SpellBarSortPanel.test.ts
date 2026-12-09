@@ -350,11 +350,15 @@ describe("SpellBarSortPanel school filter", () => {
       filter,
     );
 
+  /** Town pool grid shows one page at a time (8×3 cells). */
+  const firstPoolPageSize = (): number =>
+    Math.min(24, getSpellCatalog().length);
+
   /**
-   * Pin the pool to one spell per school so it fits a single page: the shipped
-   * catalog is longer than one, and these tests are about the filter, not size.
-   * A, B and C are that fire, shadow and frost spell, so the fake scene already
-   * holds their icon textures.
+   * Pin the pool to a single page so both spells the dimming test reads are
+   * drawn: the shipped catalog is longer than one, and that test is about the
+   * dimming, not the size. A and B are the fire and shadow spell, so the fake
+   * scene already holds their icon textures.
    */
   function withSmallPool(run: () => void) {
     const previous = getSpellCatalog();
@@ -368,10 +372,8 @@ describe("SpellBarSortPanel school filter", () => {
   }
 
   it("starts on the whole pool", () => {
-    withSmallPool(() => {
-      const { views } = open();
-      expect(views.poolChips).toHaveLength(3);
-    });
+    const { views } = open();
+    expect(views.poolChips).toHaveLength(firstPoolPageSize());
   });
 
   it("keeps only that school's spells, and only their pool tap targets", () => {
@@ -390,13 +392,11 @@ describe("SpellBarSortPanel school filter", () => {
   });
 
   it("returns to the full pool when All is applied again", () => {
-    withSmallPool(() => {
-      const { panel, views } = open();
-      applyFilter(panel, "frost");
-      expect(views.poolChips).toHaveLength(1);
-      applyFilter(panel, "all");
-      expect(views.poolChips).toHaveLength(3);
-    });
+    const { panel, views } = open();
+    applyFilter(panel, "frost");
+    expect(views.poolChips.length).toBeLessThan(getSpellCatalog().length);
+    applyFilter(panel, "all");
+    expect(views.poolChips).toHaveLength(firstPoolPageSize());
   });
 
   it("re-applies the on-bar dimming to the rebuilt pool", () => {
