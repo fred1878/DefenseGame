@@ -328,10 +328,11 @@ function spawnDebrisBurst(
 /** Hit sparks fan out this wide around the swing direction. */
 const HIT_SPARK_SPREAD_RAD = (Math.PI / 180) * 70;
 const HIT_SPARK_TRAVEL = { min: 34, max: 84 } as const;
-const HIT_SPARK_MS = { min: 180, max: 300 } as const;
+// Grunt slash sped up 2x (fx 300 -> 150 ms): the hit burst is halved to match.
+const HIT_SPARK_MS = { min: 90, max: 150 } as const;
 const HIT_FLASH_FILL = 0xfff0b0;
 const HIT_FLASH_SCALE_END = 1.9;
-const HIT_FLASH_MS = 120;
+const HIT_FLASH_MS = 60;
 const HIT_FLASH_ALPHA = 0.6;
 
 /**
