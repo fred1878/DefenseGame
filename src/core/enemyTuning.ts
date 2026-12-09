@@ -15,6 +15,11 @@ import {
   requireEnemyWallCombat,
   requireEnemyWallSiegeCombat,
   requireEnemyWardCombat,
+  requireEnemyShieldCombat,
+  requireEnemyBlinkCombat,
+  requireEnemyAuraCombat,
+  requireEnemySplitCombat,
+  requireEnemyHealCombat,
 } from "./data/normalizeEnemyCombat";
 
 /**
@@ -198,6 +203,12 @@ export type EnemyCombatPartial = {
     impactVfxBlastMul?: number;
     /** In-range mid-attack creep toward the target. `0` stays still. */
     attackCreepSpeedMul?: number;
+    /**
+     * Wall-siege lobbing: player goes unseen beyond this range, so the enemy
+     * walks to its lob standoff from the wall and bombs the wall instead.
+     * Omit → the shared `enemyAi.playerAggroRadiusWu`.
+     */
+    playerAggroRadiusWu?: number;
     /** Speed multipliers for shared chase/path helpers during this lob (not stacked on creep). */
     attackMovement?: {
       windupMul?: number;
@@ -222,6 +233,37 @@ export type EnemyCombatPartial = {
     preferredRangeWu?: number;
     maxMeleeSwings?: number;
     retreatRangeSlackWu?: number;
+  };
+  /** Projectile screen (`shieldBearer` behavior). */
+  shield?: {
+    blockRadiusWu?: number;
+    blockCooldownMs?: number;
+  };
+  /** Blink gap-closer (`blinkStalker` behavior). */
+  blink?: {
+    blinkMinRangeWu?: number;
+    blinkMaxRangeWu?: number;
+    blinkWindupMs?: number;
+    blinkCooldownMs?: number;
+    blinkLandingRangeWu?: number;
+  };
+  /** Herald speed aura (any behavior). */
+  aura?: {
+    radiusWu?: number;
+    speedMul?: number;
+  };
+  /** Split on death (any behavior). */
+  split?: {
+    count?: number;
+    hpPct?: number;
+    radiusWu?: number;
+    maxDepth?: number;
+  };
+  /** Shaman ally heal (any behavior). */
+  heal?: {
+    radiusWu?: number;
+    amount?: number;
+    cooldownMs?: number;
   };
 };
 
@@ -275,6 +317,8 @@ export const MELEE_CHASE_STANDOFF_BEHAVIORS = new Set([
   "charger",
   "ward",
   "rangedHybrid",
+  "shieldBearer",
+  "blinkStalker",
 ]);
 
 /** Ranged kits — no `combat.melee`; phase timings live on the behavior kit block. */
@@ -365,6 +409,8 @@ export type EnemyLobberCombat = EnemyCritStats & {
   impactVfxBlastMul: number;
   attackCreepSpeedMul: number;
   attackMovement: EnemyAttackMovement;
+  /** Wall-siege lobbing: player aggro radius override (WU); omit → global. */
+  playerAggroRadiusWu?: number;
 };
 
 export type EnemyWardCombat = {
@@ -390,6 +436,53 @@ export type EnemyHybridCombat = {
   retreatRangeSlackWu: number;
 };
 
+export type EnemyShieldCombat = {
+  /** Radius around the shield bearer that stops a player projectile (WU). */
+  blockRadiusWu: number;
+  /** Ms before the screen can block again. */
+  blockCooldownMs: number;
+};
+
+export type EnemyBlinkCombat = {
+  /** Nearest player range a blink starts from (WU). */
+  blinkMinRangeWu: number;
+  /** Farthest player range a blink starts from (WU). */
+  blinkMaxRangeWu: number;
+  /** Stand still this long before landing (telegraph, ms). */
+  blinkWindupMs: number;
+  /** Ms between blinks. */
+  blinkCooldownMs: number;
+  /** Landing gap short of the player (WU). */
+  blinkLandingRangeWu: number;
+};
+
+export type EnemyAuraCombat = {
+  /** Radius around the herald that buffs other enemies (WU). */
+  radiusWu: number;
+  /** Movement multiplier for enemies inside the radius (1 = no change). */
+  speedMul: number;
+};
+
+export type EnemySplitCombat = {
+  /** Bodies that break off when this one dies. */
+  count: number;
+  /** Each child's HP as a fraction of the parent's authored max HP. */
+  hpPct: number;
+  /** Spawn ring radius around the corpse (WU). */
+  radiusWu: number;
+  /** How many splits deep the chain may go (1 = children never split). */
+  maxDepth: number;
+};
+
+export type EnemyHealCombat = {
+  /** Radius the shaman can heal in (WU). */
+  radiusWu: number;
+  /** HP restored per pulse. */
+  amount: number;
+  /** Ms between pulses. */
+  cooldownMs: number;
+};
+
 export type ResolvedEnemyCombat = {
   wall: EnemyWallCombat;
   melee?: EnemyMeleeCombat;
@@ -401,6 +494,11 @@ export type ResolvedEnemyCombat = {
   lobber?: EnemyLobberCombat;
   ward?: EnemyWardCombat;
   hybrid?: EnemyHybridCombat;
+  shield?: EnemyShieldCombat;
+  blink?: EnemyBlinkCombat;
+  aura?: EnemyAuraCombat;
+  split?: EnemySplitCombat;
+  heal?: EnemyHealCombat;
 };
 
 /** Arcade contact center distance for an enemy vs the player hurtbox (authored WU sum). */
@@ -436,6 +534,23 @@ export function requireMeleeChaseStandoffWu(
   return melee.meleeChaseStandoffWu;
 }
 
+/** Optional support kits on top of a behavior's own kit (aura, split, heal). */
+function resolveSupportKits(
+  combat: EnemyCombatPartial,
+  root: string,
+  resolved: ResolvedEnemyCombat,
+): void {
+  if (combat.aura) {
+    resolved.aura = requireEnemyAuraCombat(combat.aura, `${root}.aura`);
+  }
+  if (combat.split) {
+    resolved.split = requireEnemySplitCombat(combat.split, `${root}.split`);
+  }
+  if (combat.heal) {
+    resolved.heal = requireEnemyHealCombat(combat.heal, `${root}.heal`);
+  }
+}
+
 /**
  * Resolve per-enemy combat from an explicit `combat` block in `enemies.json`.
  * Missing required keys throw {@link ConfigLoadError} at boot.
@@ -452,6 +567,8 @@ export function resolveEnemyCombat(
   const resolved: ResolvedEnemyCombat = {
     wall: requireEnemyWallCombat(combat.wall, `${root}.wall`),
   };
+  // Support kits are not tied to a behavior: any body may carry one.
+  resolveSupportKits(combat, root, resolved);
   if (enemyBehaviorRequiresMeleeBlock(behavior)) {
     resolved.melee = requireEnemyMeleeCombat(
       behavior,
@@ -498,6 +615,13 @@ export function resolveEnemyCombat(
         combat.hybrid,
         `${root}.hybrid`,
       );
+    } else if (section === "shield") {
+      resolved.shield = requireEnemyShieldCombat(
+        combat.shield,
+        `${root}.shield`,
+      );
+    } else if (section === "blink") {
+      resolved.blink = requireEnemyBlinkCombat(combat.blink, `${root}.blink`);
     }
   }
   return resolved;

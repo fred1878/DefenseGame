@@ -182,12 +182,90 @@ function finishProjectileVisualsWhenShotEnds(
   if (p.pvfxFlightFx) destroyPvfxProjectileFx(p);
 }
 
+/** Shortest distance from a point to a segment (a fast shot's travel path). */
+function distanceToSegment(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/**
+ * A living shield bearer whose screen stops this shot, or undefined. The test
+ * covers the shot's whole travel this frame: a fast bolt can step past a small
+ * screen between two frames, or land a hit before the next screen check.
+ * The cooldown is read here and started in `blockPlayerProjectile`, so a crowd
+ * of bearers cannot lock the defence out of every shot.
+ */
+function shieldBlocker(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+): EnemyInstance | undefined {
+  // Before the first move `prevX/prevY` are not a real position yet.
+  const hasTravel = p.traveled > 0;
+  const fromX = hasTravel ? p.prevX : p.sprite.x;
+  const fromY = hasTravel ? p.prevY : p.sprite.y;
+  for (const target of host.enemyTargets()) {
+    const enemy = target.enemy;
+    if (enemy.behavior !== "shieldBearer" || !enemy.damageable.alive) continue;
+    const shield = enemy.combatTuning.shield;
+    if (!shield) continue;
+    if (enemy.behaviorExtra.shieldBlockCooldownMs > 0) continue;
+    const radius = host.wu(shield.blockRadiusWu);
+    if (
+      distanceToSegment(
+        enemy.sprite.x,
+        enemy.sprite.y,
+        fromX,
+        fromY,
+        p.sprite.x,
+        p.sprite.y,
+      ) <= radius
+    ) {
+      return enemy;
+    }
+  }
+  return undefined;
+}
+
+/** Stop a shot on a shield screen: start its cooldown, spark, drop the shot. */
+function blockPlayerProjectile(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  blocker: EnemyInstance,
+): void {
+  const shield = blocker.combatTuning.shield!;
+  blocker.behaviorExtra.shieldBlockCooldownMs = shield.blockCooldownMs;
+  const x = p.sprite.x;
+  const y = p.sprite.y;
+  if (p.iceBoltFx) destroyIceBoltProjectileFx(p);
+  if (p.pvfxFlightFx) destroyPvfxProjectileFx(p);
+  p.sprite.destroy();
+  host.flashNova(x, y, Math.max(6, shield.blockRadiusWu), {
+    blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+  });
+}
+
 /** One player-side projectile: flight FX, movement and what its hit does. */
 function stepPlayerProjectile(
   host: DefenseProjectileTickHost,
   p: PlayerProjectile,
   ctx: SpellProjectileCtx,
 ): boolean {
+  const blocker = shieldBlocker(host, p);
+  if (blocker) {
+    blockPlayerProjectile(host, p, blocker);
+    return false;
+  }
   if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
     syncIceBoltProjectileFx(p);
   } else if (p.pvfxFlightFx) {

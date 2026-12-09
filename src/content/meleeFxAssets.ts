@@ -236,17 +236,40 @@ export function meleeFxAnimDurationMs(clipId: MeleeFxClipId): number {
   return (asset.frameCount / asset.frameRate) * 1000;
 }
 
+function createMeleeFxClipAnim(
+  scene: Phaser.Scene,
+  asset: (typeof MELEE_FX_ASSETS)[number],
+): void {
+  const clipId = asset.key.replace("fx_melee_", "") as MeleeFxClipId;
+  if (!MELEE_FX_ANIM[clipId]) return;
+  createFrameAnim(
+    scene,
+    MELEE_FX_ANIM[clipId],
+    asset.key,
+    0,
+    asset.frameCount - 1,
+    asset.frameRate,
+  );
+}
+
 export function registerMeleeFxAnimations(scene: Phaser.Scene): void {
-  for (const asset of MELEE_FX_ASSETS) {
-    const clipId = asset.key.replace("fx_melee_", "") as MeleeFxClipId;
-    if (!MELEE_FX_ANIM[clipId]) continue;
-    createFrameAnim(
-      scene,
-      MELEE_FX_ANIM[clipId],
-      asset.key,
-      0,
-      asset.frameCount - 1,
-      asset.frameRate,
-    );
-  }
+  for (const asset of MELEE_FX_ASSETS) createMeleeFxClipAnim(scene, asset);
+}
+
+/**
+ * Make one clip's anim available, even when a swing lands before the deferred
+ * FX batch registers its pack (or before that batch finishes at all). The sheet
+ * must already be in the cache: the swipe never waits for a texture, it only
+ * ever skips its own art. Returns whether the anim can be played now.
+ */
+export function ensureMeleeFxAnimation(
+  scene: Phaser.Scene,
+  clipId: MeleeFxClipId,
+): boolean {
+  const animKey = MELEE_FX_ANIM[clipId];
+  if (scene.anims.exists(animKey)) return true;
+  const asset = MELEE_FX_ASSETS.find((a) => a.key === `fx_melee_${clipId}`);
+  if (!asset) return false;
+  createMeleeFxClipAnim(scene, asset);
+  return scene.anims.exists(animKey);
 }

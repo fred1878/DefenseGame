@@ -123,6 +123,44 @@ describe("enemy death", () => {
 });
 
 describe("updateEnemySpriteFacing", () => {
+  it("holds the attack row for the whole swing", () => {
+    const scene = enemySceneWithBody();
+    scene.anims.create({ key: "enemy_bruiser_attack_e" } as never);
+    scene.anims.create({ key: "enemy_bruiser_walk_w" } as never);
+    const enemy = spawnEnemy(
+      asScene(scene),
+      "b",
+      0,
+      0,
+      enemyDefFor("bruiser", "bruiser"),
+      "bruiser",
+      vi.fn(),
+    );
+    // Mid-swing on the east row: the body now moving north would flip the row,
+    // which restarts the one-shot clip and pushes its strike frame past the hit.
+    enemy.cardinalFacing = "e";
+    enemy.combat.phase = "active";
+    const anims = enemy.sprite.anims as unknown as Record<string, unknown>;
+    anims.currentAnim = { key: "enemy_bruiser_attack_e" };
+    anims.isPlaying = true;
+    (enemy.sprite.body as { velocity: { x: number; y: number } }).velocity = {
+      x: -60,
+      y: 0,
+    };
+
+    updateEnemySpriteFacing(enemy);
+
+    expect(enemy.cardinalFacing).toBe("e");
+    expect(enemy.sprite.last("play")?.[0]).toBe("enemy_bruiser_attack_e");
+
+    // Outside a swing the row follows the body again.
+    anims.currentAnim = { key: "enemy_bruiser_walk_e" };
+    enemy.combat.phase = "idle";
+    updateEnemySpriteFacing(enemy);
+    expect(enemy.cardinalFacing).toBe("w");
+    expect(enemy.sprite.last("play")?.[0]).toBe("enemy_bruiser_walk_w");
+  });
+
   it("keeps the current card when the body is missing or already facing that way", () => {
     const scene = enemySceneWithBody();
     const enemy = spawnEnemy(

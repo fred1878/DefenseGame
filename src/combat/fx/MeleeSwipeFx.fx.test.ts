@@ -91,32 +91,38 @@ describe("showEnemyMeleeSwipe", () => {
     expect(scene.made("sprite")).toHaveLength(0);
   });
 
-  it("throws when an enemy's melee clip texture or animation is missing", () => {
+  it("skips its own art but never fails the swing without the clip", () => {
+    const scene = fakeScene();
+    const sprite = showEnemyMeleeSwipe(
+      asScene(scene),
+      "grunt",
+      0,
+      0,
+      0,
+      undefined,
+      200,
+      VFX,
+    );
+    expect(sprite).toBeUndefined();
+    expect(scene.made("sprite")).toHaveLength(0);
+  });
+
+  it("registers the clip anim on demand when the sheet landed without it", () => {
     const spec = enemyMeleeFxSpec("grunt")!;
-    expect(() =>
-      showEnemyMeleeSwipe(
-        asScene(fakeScene()),
-        "grunt",
-        0,
-        0,
-        0,
-        undefined,
-        200,
-        VFX,
-      ),
-    ).toThrow(/Missing melee FX texture/);
-    expect(() =>
-      showEnemyMeleeSwipe(
-        asScene(fakeScene({ textures: [spec.textureKey] })),
-        "grunt",
-        0,
-        0,
-        0,
-        undefined,
-        200,
-        VFX,
-      ),
-    ).toThrow(/Missing melee FX animation/);
+    const scene = fakeScene({ textures: [spec.textureKey] });
+    expect(scene.anims.exists(spec.animKey)).toBe(false);
+    const sprite = showEnemyMeleeSwipe(
+      asScene(scene),
+      "grunt",
+      0,
+      0,
+      0,
+      undefined,
+      200,
+      VFX,
+    );
+    expect(scene.anims.exists(spec.animKey)).toBe(true);
+    expect(sprite?.last("play")).toEqual([spec.animKey]);
   });
 
   it("plays the enemy clip retimed to the attack and pools it on completion", () => {

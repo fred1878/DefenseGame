@@ -91,7 +91,7 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `bodyRadiusWu` | number (px) | Arcade circle radius, contact distance, nav clearance |
 | `weight` | number (dimensionless) | Knockback resistance (`100` = full authored knockback) |
 | `challengeRating` | number (≥ 0) | Endless / wave UI threat tier (not combat math) |
-| `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward` (unknown values fail at load) |
+| `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward`, `shieldBearer`, `blinkStalker` (unknown values fail at load) |
 | `textureKey` | string | Boot texture key (`enemy_<id>`; tier rows reuse their base line's key) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
 | `placeholderArt` | boolean optional | The shipped animation sheet for this enemy's `textureKey` is a free stand-in, not final art (see CREDITS.md). Presentation only: no gameplay reads it. Drop the key when the real sprite lands. |
@@ -105,7 +105,7 @@ Every row needs `combat.wall`. Other sections depend on `behavior`:
 
 | Behavior id | Required `combat` sections |
 |-------------|---------------------------|
-| meleeChaser, bruiser, wallSiege, charger, ward, rangedHybrid | `wall`, `melee` (+ kit below) |
+| meleeChaser, bruiser, wallSiege, charger, ward, rangedHybrid, shieldBearer, blinkStalker | `wall`, `melee` (+ kit below) |
 | arrowRainArcher | `wall`, `arrowRain` |
 | javelineer | `wall`, `javelineer` |
 | stationaryRanged | `wall`, `stationaryRanged` |
@@ -114,6 +114,8 @@ Every row needs `combat.wall`. Other sections depend on `behavior`:
 | charger (also) | `charger` kit |
 | ward (also) | `ward` kit |
 | rangedHybrid (also) | `stationaryRanged`, `hybrid` kits |
+| shieldBearer (also) | `ward`, `shield` kits |
+| blinkStalker (also) | `stationaryRanged`, `hybrid`, `blink` kits |
 
 **Do not** add `combat.melee` on `arrowRainArcher`, `javelineer`, `stationaryRanged`, `lobber`.
 
@@ -143,7 +145,7 @@ North wall objective attacks (`EnemyCombat` wall FSM).
 
 #### `combat.melee` (melee-activation behaviors)
 
-Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward`, `rangedHybrid`).
+Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward`, `rangedHybrid`, `shieldBearer`, `blinkStalker`).
 
 Every kit that can deal damage to the player — `melee`, `arrowRain`, `javelineer`, `stationaryRanged`, `charger` and `lobber` — requires both `critChancePct` and `critDamagePct`. `critChancePct` outside 0–100, or a negative `critDamagePct`, fails the load.
 
@@ -262,6 +264,7 @@ Telegraphed ground zone ticks.
 | `blastDamageScale` | dimensionless | Dimensionless lob blast damage scale. |
 | `impactVfxBlastMul` | dimensionless | Smoke B impact sprite size as `blastRadiusWu × mul` in world pixels (matches blast read). |
 | `attackCreepSpeedMul` | dimensionless | Mid-attack in-range creep toward the target. `0` stays still (shipped default). `0.35` is the previously unreachable creep speed. Not stacked with `attackMovement`. Lobbers do not retreat or chase mid-throw; if knocked out of attack range they hold still until the attack ends. |
+| `playerAggroRadiusWu` | px | Optional. Overrides the global player aggro radius (the same rule as `combat.wallSiege`). A small value makes this lobber a wall-siege bomber: it walks to its lob standoff from the wall and lobs the wall until the player comes close. |
 | `critChancePct` | percent 0–100 | Required. Chance a lob blast crits the player, rolled per blast (`0` = never). |
 | `critDamagePct` | percent | Required. Extra damage a blast crit adds (`50` = ×1.5). |
 
@@ -287,7 +290,73 @@ Telegraphed ground zone ticks.
 | `maxMeleeSwings` | count | Melee swings allowed before hybrid retreat. |
 | `retreatRangeSlackWu` | px | Px slack when picking hybrid retreat point. |
 
-**Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `reaver`, `ward`.
+#### `combat.shield` (`shieldBearer`)
+
+The bodyguard screen (`combat.ward`) plus a projectile block. Player shots
+whose travel this frame passes inside `blockRadiusWu` of the bearer are stopped;
+the bearer then waits `blockCooldownMs` before it can block again.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `blockRadiusWu` | WU | Radius around the bearer that stops a player projectile. |
+| `blockCooldownMs` | ms | Wait after a block before this bearer can block again. |
+
+#### `combat.blink` (`blinkStalker`)
+
+Gap-closing teleport on top of the `rangedHybrid` pattern. In `ranged` or
+`melee` mode, a player inside the range band with line of sight starts a
+windup; when it ends the stalker lands `blinkLandingRangeWu` short of the
+player's current spot. Retreat mode never blinks.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `blinkMinRangeWu` | WU | Nearest player range (WU) a blink can start from. |
+| `blinkMaxRangeWu` | WU | Farthest player range (WU) a blink can start from. |
+| `blinkWindupMs` | ms | Stand-still telegraph before the landing. |
+| `blinkCooldownMs` | ms | Wait between blinks. |
+| `blinkLandingRangeWu` | WU | Landing gap short of the player (WU). |
+
+#### `combat.aura` (any behavior)
+
+The herald's speed aura. Refreshed every frame: an enemy standing inside the
+radius of a living herald moves at `speedMul` (the strongest aura wins). The
+buff drops the same frame the body leaves the ring. The herald never buffs
+itself.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `radiusWu` | WU | Radius around the herald that buffs other enemies. |
+| `speedMul` | dimensionless | Movement multiplier for enemies inside the radius. |
+
+#### `combat.split` (any behavior)
+
+Split on death. When the body dies it leaves `count` children on a ring around
+the corpse, each at `hpPct` of the parent's authored max HP. Children never
+copy elite levers (armour, speed or a volatile blast), and a child splits only
+while its depth is below `maxDepth`.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `count` | count | Bodies that break off on death. |
+| `hpPct` | fraction | Each child's HP as a fraction of the parent's authored max HP. |
+| `radiusWu` | WU | Spawn ring radius around the corpse. |
+| `maxDepth` | count | How many splits deep the chain may go (`1` = children never split). |
+
+#### `combat.heal` (any behavior)
+
+The shaman's ally heal. Once per `cooldownMs` it tops up the lowest-HP living
+*other* enemy inside `radiusWu` by `amount`, capped at that enemy's max HP. A
+shaman never heals itself, so focus fire on the caster still works. A
+full-health pack holds the pulse ready, so the first wounded body is healed at
+once.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `radiusWu` | WU | Radius the shaman can heal in. |
+| `amount` | HP | HP restored per pulse. |
+| `cooldownMs` | ms | Wait between pulses. |
+
+**Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `reaver`, `ward`, `herald`, `splitter`, `shaman`.
 
 ---
 

@@ -13,7 +13,7 @@
  */
 window.CONFIG_VALIDATE = (() => {
   /** Behaviours that must author `combat.melee.meleeChaseStandoffWu` (src/core/enemyTuning.ts). */
-  const MELEE_CHASE = new Set(["meleeChaser", "bruiser", "wallSiege", "charger", "ward", "rangedHybrid"]);
+  const MELEE_CHASE = new Set(["meleeChaser", "bruiser", "wallSiege", "charger", "ward", "rangedHybrid", "shieldBearer", "blinkStalker"]);
 
   const ENEMY_REQUIRED = [
     "hp",

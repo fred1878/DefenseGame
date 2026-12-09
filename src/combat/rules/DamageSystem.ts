@@ -420,9 +420,19 @@ function meleeDamageScaled(
   return dealt * talentMeleeDamageMult();
 }
 
-/** A risen ally's own armour and flat reduction, snapshotted at summon. */
-function mitigateAllyHit(target: Damageable, dealt: number): number {
-  if (target.team !== "ally") return dealt;
+/**
+ * A target's own armour and flat reduction: snapshotted at summon for a risen
+ * ally, and carried by an elite with the Armored modifier. The player has its
+ * own resolver (`resolvePlayerHit`), so player hits are left alone here.
+ */
+function mitigateTargetHit(target: Damageable, dealt: number): number {
+  if (target.team === "player") return dealt;
+  if (
+    target.damageTakenMult === undefined &&
+    target.flatDamageTaken === undefined
+  ) {
+    return dealt;
+  }
   return Math.max(
     0,
     dealt * (target.damageTakenMult ?? 1) - (target.flatDamageTaken ?? 0),
@@ -672,7 +682,7 @@ function playerHitAmount(
   }
   if (!fromAlly && !fromSplit) dealt = talentScaledDamage(target, hit, dealt);
   if (!fromSplit) dealt = meleeDamageScaled(target, hit, dealt);
-  return mitigateAllyHit(target, dealt);
+  return mitigateTargetHit(target, dealt);
 }
 
 /** Scale one hit by its crit result and report it to the talent hooks. */
