@@ -507,9 +507,34 @@ Two caveats. `defenceWeight` is 0 in the shipped model, so EHP does not move
 the win chance and the EHP columns show raw power only. "Talents only" has no
 weapon, so its base damage is the unarmed base and its numbers are small by
 construction. The script reads the model; it does not play real fights.
+
+#### The real-fight check
+
 `npm run sim:fights -- run --nights 20 --strategies balanced --tiers p05,p20,p35,p50,p65,p80,p95 --arms both,gear,talents`
 replays each captured save in the real game as all three builds (same items,
 night and bar), and its report gives each arm's real win rate on those saves.
+`task: arms` in `sim.yml` runs the same sample in CI. The first run took 19
+night-20 balanced saves (40 campaigns, seed 1): 57 fights in headless Chromium,
+recorded in
+[sim-baselines/gear-vs-talents-replay.md](./sim-baselines/gear-vs-talents-replay.md).
+
+| Arm | Model said | Real fights |
+|---|---|---|
+| both | 92% | 100% (19 of 19) |
+| gear only | 72% | 100% (19 of 19) |
+| talents only | 17% | 79% (15 of 19) |
+
+Gear alone wins every one of those fights, so the fights do not show the 38%
+interaction: on night 20 the gear-only build is enough on its own. The 13%
+talent share is the figure they contradict most. The model prices a
+talents-only save at 17% and the game wins 79% of those fights, because that
+arm has no weapon and the model prices flat talent stats on the unarmed base.
+Treat the talent share as a model figure, not as a measured split.
+
+The sample is 19 saves on one night and both winning arms sit on a ceiling
+(every save won), so it cannot tell gear from gear plus talents. The model is
+also pessimistic on this night overall: 60% predicted against 93% real, so part
+of each row's residual is that level error, not the split.
 
 ### Unique-item mechanics and actives
 
