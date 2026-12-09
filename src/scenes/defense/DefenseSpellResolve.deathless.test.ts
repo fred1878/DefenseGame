@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { COMBAT_FX_TEXTURE } from "../../content/assets";
-import { PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
+import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
+import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { SpellDefinition } from "../../content/spells";
 import { emptyAbilities } from "../../talents/talentLogic";
 import {
@@ -60,6 +60,8 @@ function boltHost(
     timeNow: () => 0,
     targeting: { focusEnemyId: null } as never,
     noteAllyFrostCast: vi.fn(),
+    projectiles: [],
+    nextProjectileId: () => "1",
   } as unknown as DefenseSpellDirectorHost;
 }
 
@@ -69,46 +71,43 @@ beforeEach(() => {
 });
 
 describe("Deathless twin bolts", () => {
-  it("shows a fire bolt at the nearest target and a shadow bolt at the second", () => {
+  it("queues fire_bolt and shadow_bolt projectiles at the nearest two targets", () => {
     setTalentAbilities({
       ...emptyAbilities(),
       deathlessShadowform: DEATHLESS,
     });
-    const scene = fakeScene({
-      textures: [
-        COMBAT_FX_TEXTURE.spellFireBolt,
-        ...PVFX_FX_ASSETS.map((a) => a.key),
-      ],
-    });
+    const scene = fakeScene();
     const host = boltHost(scene, [enemy("e1", 40, 0), enemy("e2", 0, 60)]);
     resolveDefenseSpellEffect(host, CHANNELED, 1);
 
-    const fireBolts = scene.made("image");
-    expect(fireBolts).toHaveLength(1);
-    expect(fireBolts[0]!.args.slice(0, 3)).toEqual([
-      0,
-      0,
-      COMBAT_FX_TEXTURE.spellFireBolt,
-    ]);
-    expect(scene.tweenConfigs[0]!.x).toBe(40);
-    expect(scene.tweenConfigs[0]!.y).toBe(0);
-    const shadowFlight = scene.made("sprite")[0]!;
-    expect(shadowFlight.args[2]).toBe("fx_pvfx_shadow_bolt_flight");
-    expect(scene.tweenConfigs[1]!.x).toBe(0);
-    expect(scene.tweenConfigs[1]!.y).toBe(60);
+    expect(host.projectiles).toHaveLength(2);
+    const fire = host.projectiles[0]!;
+    const shadow = host.projectiles[1]!;
+    expect(fire.spellId).toBe(FIRE_BOLT_SPELL_ID);
+    expect(shadow.spellId).toBe(SHADOW_BOLT_SPELL_ID);
+    expect(fire.damage).toBe(100);
+    expect(shadow.damage).toBe(100);
+    expect(fire.talentHitSourceId).toBe("deathless");
+    expect(shadow.talentHitSourceId).toBe("deathless");
+    const fireV = (
+      fire.sprite.body as unknown as { velocity: { x: number; y: number } }
+    ).velocity;
+    expect(fireV.x).toBeGreaterThan(0);
+    expect(fireV.y).toBeCloseTo(0);
+    const shadowV = (
+      shadow.sprite.body as unknown as { velocity: { x: number; y: number } }
+    ).velocity;
+    expect(shadowV.x).toBeCloseTo(0);
+    expect(shadowV.y).toBeGreaterThan(0);
     expect(host.maskWorldObject).toHaveBeenCalledTimes(2);
+    expect(scene.tweenConfigs).toHaveLength(0);
   });
 
   it("throws nothing without the node", () => {
-    const scene = fakeScene({
-      textures: [
-        COMBAT_FX_TEXTURE.spellFireBolt,
-        ...PVFX_FX_ASSETS.map((a) => a.key),
-      ],
-    });
+    const scene = fakeScene();
     const host = boltHost(scene, [enemy("e1", 40, 0)]);
     resolveDefenseSpellEffect(host, CHANNELED, 1);
-    expect(scene.made("image")).toHaveLength(0);
+    expect(host.projectiles).toHaveLength(0);
   });
 
   it("throws nothing when Shadowform is down", () => {
@@ -116,15 +115,10 @@ describe("Deathless twin bolts", () => {
       ...emptyAbilities(),
       deathlessShadowform: DEATHLESS,
     });
-    const scene = fakeScene({
-      textures: [
-        COMBAT_FX_TEXTURE.spellFireBolt,
-        ...PVFX_FX_ASSETS.map((a) => a.key),
-      ],
-    });
+    const scene = fakeScene();
     const host = boltHost(scene, [enemy("e1", 40, 0)]);
     (host as { shadowformEndsAt: number }).shadowformEndsAt = 0;
     resolveDefenseSpellEffect(host, CHANNELED, 1);
-    expect(scene.made("image")).toHaveLength(0);
+    expect(host.projectiles).toHaveLength(0);
   });
 });
