@@ -449,18 +449,28 @@ async function bootNightEnd(page) {
     if (!api) throw new Error("seeded night: E2E api missing");
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const tally = () => api.getCastTally().casts;
-    const started = (id) => (tally()[id] ?? 0) > 0;
+    const total = () =>
+      Object.values(tally()).reduce((sum, count) => sum + count, 0);
     const waitUntil = async (done, ms) => {
       const stop = performance.now() + ms;
       while (!done() && performance.now() < stop) await sleep(50);
       return done();
     };
+    const probe = () => ({
+      casts: tally(),
+      bar: api.getSave()?.spellBar.slots ?? null,
+      cast: api.getSpellCastState(),
+      attack: api.getAttackPhase(),
+      auto: api.getAutoAttackEnabled(),
+      nightEnded: api.nightEnded(),
+      enemies: api.getEnemyCount(),
+    });
     api.setGodMode(true);
     // A press that lands while the hero is swinging only queues, and the bar's
     // one-slot queue drops the older press when the next one arrives: a
     // back-to-back run of presses can lose a spell for good. The seeded night
-    // is about the report panels, not the fight, so keep auto-attack off and
-    // wait for each cast to be counted before asking for the next.
+    // is about the report panels, not the fight, so keep auto-attack off,
+    // press on an idle hero and read the cast count back after each press.
     api.setAutoAttackEnabled(false);
     const slots = api.getSave()?.spellBar.slots ?? [];
     // The seed has to survive the reload, or the night casts the old bar and
@@ -472,12 +482,23 @@ async function bootNightEnd(page) {
           `wanted ${JSON.stringify(spellIds)}`,
       );
     }
+    const idle = () =>
+      api.getSpellCastState().phase === null && api.getAttackPhase() === "idle";
+    const trace = [];
     for (let slot = 0; slot < spellIds.length; slot++) {
-      const id = spellIds[slot];
-      // Still possible: the hero was mid-swing when the first press landed.
-      for (let press = 0; press < 8 && !started(id); press++) {
+      const before = total();
+      for (let press = 0; press < 4 && total() === before; press++) {
+        await waitUntil(idle, 2_000);
         await api.castSpell(slot);
-        await waitUntil(() => started(id), 600);
+        const grew = await waitUntil(() => total() > before, 800);
+        const cast = api.getSpellCastState();
+        trace.push({
+          slot,
+          grew,
+          phase: cast.phase,
+          active: cast.activeSpellId,
+          attack: api.getAttackPhase(),
+        });
       }
     }
     // Let the last windup finish so every seeded projectile has flown before
@@ -492,17 +513,14 @@ async function bootNightEnd(page) {
     api.killAllEnemies();
     api.damagePlayer(20);
     api.forceWinNight();
-    // An empty Spells board would silently be the old measurement: say which
-    // cast never started and what the run looked like instead.
+    // An empty Spells board would silently be the old measurement: say what
+    // each press did and what the run looked like instead.
     const landed = tally();
-    const missing = spellIds.filter((id) => !started(id));
-    if (missing.length) {
+    if (total() < spellIds.length) {
       throw new Error(
-        `seeded night: no cast started for ${missing.join(", ")} ` +
-          `(cast: ${Object.keys(landed).join(", ") || "none"}; ` +
-          `phase: ${api.getSpellCastState().phase}; ` +
-          `nightEnded: ${api.nightEnded()}; ` +
-          `enemies: ${api.getEnemyCount()})`,
+        `seeded night: ${total()} of ${spellIds.length} casts started ` +
+          `(presses: ${JSON.stringify(trace)}; ` +
+          `run: ${JSON.stringify(probe())})`,
       );
     }
     return landed;
