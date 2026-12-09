@@ -295,6 +295,22 @@
           "description": ".",
           "perRank": {}
         },
+
+        {
+          "id": "hair_trigger",
+          "name": "Hair Trigger",
+          "icon": "tripwire",
+          "station": 2,
+          "maxRank": 2,
+          "description": ".",
+          "requires": [
+            {
+              "node": "sure_grip",
+              "minRank": 2
+            }
+          ],
+          "perRank": {}
+        },
         {
           "id": "ignite",
           "name": "Ignite",
@@ -330,6 +346,22 @@
           ],
           "perRank": {}
         },
+
+        {
+          "id": "chain_reaction",
+          "name": "Chain Reaction",
+          "icon": "chain-lightning",
+          "station": 3,
+          "maxRank": 2,
+          "description": ".",
+          "requires": [
+            {
+              "node": "overcharge",
+              "minRank": 2
+            }
+          ],
+          "perRank": {}
+        },
         {
           "id": "powder_keg",
           "name": "Powder Keg",
@@ -346,21 +378,6 @@
           "perRank": {}
         },
         {
-          "id": "chain_reaction",
-          "name": "Chain Reaction",
-          "icon": "chain-lightning",
-          "station": 4,
-          "maxRank": 2,
-          "description": ".",
-          "requires": [
-            {
-              "node": "overcharge",
-              "minRank": 2
-            }
-          ],
-          "perRank": {}
-        },
-        {
           "id": "shatterpoint",
           "name": "Shatterpoint",
           "icon": "shatter",
@@ -370,21 +387,6 @@
           "requires": [
             {
               "node": "brittle",
-              "minRank": 2
-            }
-          ],
-          "perRank": {}
-        },
-        {
-          "id": "hair_trigger",
-          "name": "Hair Trigger",
-          "icon": "tripwire",
-          "station": 4,
-          "maxRank": 2,
-          "description": ".",
-          "requires": [
-            {
-              "node": "sure_grip",
               "minRank": 2
             }
           ],
@@ -528,6 +530,22 @@
           "perRank": {},
           "requires": []
         },
+
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "raise-skeleton",
+          "station": 2,
+          "maxRank": 1,
+          "description": ".",
+          "perRank": {},
+          "requires": [
+            {
+              "node": "ossuary",
+              "minRank": 2
+            }
+          ]
+        },
         {
           "id": "dirge",
           "name": "Dirge",
@@ -559,21 +577,6 @@
           "description": ".",
           "perRank": {},
           "requires": []
-        },
-        {
-          "id": "gravecall",
-          "name": "Gravecall",
-          "icon": "raise-skeleton",
-          "station": 3,
-          "maxRank": 1,
-          "description": ".",
-          "perRank": {},
-          "requires": [
-            {
-              "node": "ossuary",
-              "minRank": 2
-            }
-          ]
         },
         {
           "id": "necrotic_bloom",
@@ -1014,19 +1017,20 @@
           "requires": []
         },
         {
-          "id": "card_sharp",
-          "name": "Card Sharp",
-          "icon": "card-play",
-          "station": 3,
+          "id": "roulette",
+          "name": "Roulette",
+          "icon": "bullseye",
+          "station": 2,
           "maxRank": 2,
           "description": ".",
           "perRank": {},
           "requires": []
         },
+
         {
-          "id": "roulette",
-          "name": "Roulette",
-          "icon": "bullseye",
+          "id": "card_sharp",
+          "name": "Card Sharp",
+          "icon": "card-play",
           "station": 2,
           "maxRank": 2,
           "description": ".",

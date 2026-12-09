@@ -359,7 +359,18 @@ function seatCost(
     cost += laneCost(tree, placed, p.station, station, column);
   }
   if (gated) return cost;
-  return Math.abs(column - anchor) * 0.6;
+  // An ungated talent that gates the next row has no parent to sit under, so it
+  // follows that child instead: the chain reads as one drop. The pull outweighs
+  // the anchor, so the child wins over the greedy spread. Only the next row
+  // counts: a longer drop may need the lane its own column holds.
+  let childPull = 0;
+  for (const child of tree.nodes) {
+    if (child.station !== station + 1) continue;
+    if (!child.requires.some((r) => r.node === node.id)) continue;
+    const at = placed.get(child.id);
+    if (at) childPull += Math.abs(column - at.column) * 0.8;
+  }
+  return childPull + Math.abs(column - anchor) * 0.6;
 }
 
 /** Every way to give `k` nodes distinct columns out of `total`. */
@@ -960,9 +971,48 @@ function settleJogs(tree: TalentTreeDef, seats: Seats, columns: number): void {
 }
 
 /**
- * Seat one tree's stations, then line its rows up with their parents and settle
- * same-row chains. Returns each node's grid column.
+ * The first same-row swap that scores better, or null. The lineup pass only
+ * lifts a child under its parent, so a row can keep a link that pays a jog
+ * where trading two of its seats would clear it.
  */
+function betterSwap(
+  tree: TalentTreeDef,
+  seats: ReadonlyMap<string, Seat>,
+  stations: number,
+  now: SeatScore,
+): Seats | null {
+  for (let station = 1; station <= stations; station++) {
+    const row = tree.nodes.filter(
+      (n) => n.station === station && seats.has(n.id),
+    );
+    for (let i = 0; i < row.length; i++) {
+      for (let j = i + 1; j < row.length; j++) {
+        const a = row[i]!;
+        const b = row[j]!;
+        const candidate = new Map(seats);
+        candidate.set(a.id, seats.get(b.id)!);
+        candidate.set(b.id, seats.get(a.id)!);
+        if (betterSeats(seatScore(tree, candidate), now)) return candidate;
+      }
+    }
+  }
+  return null;
+}
+
+/** Trade seats inside one row while that clears a step-around. */
+function settleSwaps(
+  tree: TalentTreeDef,
+  seats: Seats,
+  stations: number,
+): void {
+  for (let round = 0; round < 6; round++) {
+    const next = betterSwap(tree, seats, stations, seatScore(tree, seats));
+    if (!next) return;
+    seats.clear();
+    for (const [id, seat] of next) seats.set(id, seat);
+  }
+}
+
 /** One pass: line every row up with its parents, then clear the jogs. */
 function settleOnce(
   tree: TalentTreeDef,
@@ -974,6 +1024,7 @@ function settleOnce(
     lineupStation(tree, seats, station, columns);
   }
   settleJogs(tree, seats, columns);
+  settleSwaps(tree, seats, stations);
 }
 
 /** The better of two seatings: fewer step-arounds first, then shorter runs. */

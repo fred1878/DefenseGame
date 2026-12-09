@@ -394,6 +394,29 @@ describe("talent board layout", () => {
     expect(link("second_chance", "rewind").points).toHaveLength(2);
   });
 
+  it("trades two seats inside a row to clear a detour", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    // Shatterpoint gates Brittle a station down, and lining up a row only lifts
+    // a child under its parent: Brittle stays beside that column. Brittle and
+    // Hair Trigger hold seats of one row, so trading the two clears the detour
+    // with no chain moving.
+    expect(at("brittle").x).toBeLessThan(at("hair_trigger").x);
+  });
+
+  it("stands an ungated talent over the child it gates", () => {
+    const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const drop = lay.connectors.find(
+      (c) => c.parentId === "sure_grip" && c.childId === "hair_trigger",
+    )!;
+    // Sure Grip requires nothing, so no parent's seat holds it in place. Hair
+    // Trigger keeps its column for its own chain, so Sure Grip follows it there
+    // instead of keeping the even spread, and the link drops straight.
+    expect(at("sure_grip").x).toBe(at("hair_trigger").x);
+    expect(drop.points).toHaveLength(2);
+  });
+
   it("handles a tree with no chains and an empty catalog", () => {
     const fixture = talentFixture();
     const lay = layoutTalentBoard(fixture, 540, 1200);

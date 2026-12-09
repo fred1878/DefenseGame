@@ -84,8 +84,8 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
 
 Seven trees ship: Blade, Destruction, Bone Choir, Kairos, Wager, Survivor and
 Defender. A tree costs only data. Ten to twenty nodes per tree, and a station
-row can hold up to five (Blade's, Bone Choir's and Destruction's station IV
-do).
+row can hold up to five (Blade's station IV; Destruction's and Bone Choir's
+station II; Bone Choir's station IV; Wager's II and IV; Survivor's II–V).
 
 Every tree is written against the vocabulary the engine has today — stats,
 crit, procs, flat reduction — so every node does what its text says.
@@ -135,9 +135,9 @@ lift only the flasks.
 | Station | Nodes |
 |---------|-------|
 | I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +10% bomb radius · **Volatile Mix** 2: +10% blast damage |
-| II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage |
-| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each hit that fails to crit adds +5% crit chance and +10% crit damage, resetting on a crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* |
-| IV | **Powder Keg** 1: crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
+| II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
+| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each hit that fails to crit adds +5% crit chance and +10% crit damage, resetting on a crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
+| IV | **Powder Keg** 1: crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
 | V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +3% crit chance, +5% crit damage, +10% bomb damage |
 
 Attunement: I +5% spell power · II −3% spell cooldowns · III +10% blast damage.
@@ -169,8 +169,8 @@ and Blade keeps lifesteal.
 | Station | Nodes |
 |---------|-------|
 | I | **Grave Touch** 2: +4% spell power, allies +5% lifesteal · **Ossuary** 2: +5 armour, allies +20% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: +4 max HP, raises a zombie |
-| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +3% spell vamp · **Bone Armour** 2: +2 damage reduction, allies +1 · **Spirit Caller** 1: raises a wraith |
-| III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +5% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned · **Gravecall** 1: +6 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
+| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +3% spell vamp · **Bone Armour** 2: +2 damage reduction, allies +1 · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: +6 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
+| III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +5% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned |
 | IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: +1 damage reduction, allies +5 armour and +5% max HP · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
 | V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +20% spell damage and +100% shadow damage, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +2% spell vamp; each rank cuts the revive charge by 5 kills |
 
@@ -267,8 +267,8 @@ twice and pays a bonus when both land.
 | Station | Nodes |
 |---------|-------|
 | I | **Loaded Dice** 1: +3% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
-| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance |
-| III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +4% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Card Sharp** 2: +4% attack speed, +4% move speed · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
+| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance · **Card Sharp** 2: +4% attack speed, +4% move speed |
+| III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +4% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
 | IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +2% damage · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
 | V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 

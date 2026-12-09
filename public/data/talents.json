@@ -591,6 +591,37 @@
             ]
           }
         },
+
+        {
+          "id": "hair_trigger",
+          "name": "Hair Trigger",
+          "icon": "tripwire",
+          "station": 2,
+          "maxRank": 2,
+          "description": "First, not second.",
+          "requires": [
+            {
+              "node": "sure_grip",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 5
+              },
+              {
+                "stat": "critDamagePct",
+                "value": 10
+              },
+              {
+                "stat": "cooldownPct",
+                "value": 2
+              }
+            ]
+          }
+        },
         {
           "id": "ignite",
           "name": "Ignite",
@@ -652,6 +683,30 @@
             ]
           }
         },
+
+        {
+          "id": "chain_reaction",
+          "name": "Chain Reaction",
+          "icon": "chain-lightning",
+          "station": 3,
+          "maxRank": 2,
+          "description": "One cast asks for the next.",
+          "requires": [
+            {
+              "node": "overcharge",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "spellEcho",
+                "chancePct": 8,
+                "powerPct": 100
+              }
+            ]
+          }
+        },
         {
           "id": "powder_keg",
           "name": "Powder Keg",
@@ -675,31 +730,7 @@
               }
             ]
           }
-        },
-        {
-          "id": "chain_reaction",
-          "name": "Chain Reaction",
-          "icon": "chain-lightning",
-          "station": 4,
-          "maxRank": 2,
-          "description": "One cast asks for the next.",
-          "requires": [
-            {
-              "node": "overcharge",
-              "minRank": 2
-            }
-          ],
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "spellEcho",
-                "chancePct": 8,
-                "powerPct": 100
-              }
-            ]
-          }
-        },
-        {
+        },        {
           "id": "shatterpoint",
           "name": "Shatterpoint",
           "icon": "shatter",
@@ -727,38 +758,7 @@
               }
             ]
           }
-        },
-        {
-          "id": "hair_trigger",
-          "name": "Hair Trigger",
-          "icon": "tripwire",
-          "station": 4,
-          "maxRank": 2,
-          "description": "First, not second.",
-          "requires": [
-            {
-              "node": "sure_grip",
-              "minRank": 2
-            }
-          ],
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "critChancePct",
-                "value": 5
-              },
-              {
-                "stat": "critDamagePct",
-                "value": 10
-              },
-              {
-                "stat": "cooldownPct",
-                "value": 2
-              }
-            ]
-          }
-        },
-        {
+        },        {
           "id": "deep_shatter",
           "name": "Deep Shatter",
           "icon": "implosion",
@@ -1061,6 +1061,41 @@
           },
           "requires": []
         },
+
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "raise-skeleton",
+          "station": 2,
+          "maxRank": 1,
+          "description": "The ground answers when you call.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 6
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "risenZombie",
+                "count": 1
+              },
+              {
+                "kind": "zombieRevive",
+                "kills": 50,
+                "allyKillsCount": 2,
+                "reductionPerRank": 0
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "ossuary",
+              "minRank": 2
+            }
+          ]
+        },
         {
           "id": "dirge",
           "name": "Dirge",
@@ -1124,42 +1159,7 @@
             ]
           },
           "requires": []
-        },
-        {
-          "id": "gravecall",
-          "name": "Gravecall",
-          "icon": "raise-skeleton",
-          "station": 3,
-          "maxRank": 1,
-          "description": "The ground answers when you call.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 6
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "risenZombie",
-                "count": 1
-              },
-              {
-                "kind": "zombieRevive",
-                "kills": 50,
-                "allyKillsCount": 2,
-                "reductionPerRank": 0
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "ossuary",
-              "minRank": 2
-            }
-          ]
-        },
-        {
+        },        {
           "id": "necrotic_bloom",
           "name": "Necrotic Bloom",
           "icon": "lotus-flower",
@@ -2081,29 +2081,7 @@
             ]
           },
           "requires": []
-        },
-        {
-          "id": "card_sharp",
-          "name": "Card Sharp",
-          "icon": "card-play",
-          "station": 3,
-          "maxRank": 2,
-          "description": "Fast hands, faster feet.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "attackSpeedPct",
-                "value": 4
-              },
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
+        },        {
           "id": "roulette",
           "name": "Roulette",
           "icon": "bullseye",
@@ -2115,6 +2093,28 @@
               {
                 "stat": "critChancePct",
                 "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+
+        {
+          "id": "card_sharp",
+          "name": "Card Sharp",
+          "icon": "card-play",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Fast hands, faster feet.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 4
+              },
+              {
+                "stat": "moveSpeedPct",
+                "value": 4
               }
             ]
           },
