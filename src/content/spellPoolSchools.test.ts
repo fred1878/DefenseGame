@@ -101,10 +101,9 @@ describe("filterSpellsByPoolSchool", () => {
   });
 
   it("keeps only spells of the chosen school", () => {
-    expect(filterSpellsByPoolSchool(CATALOG, "frost").map((s) => s.id)).toEqual([
-      "ice_bolt",
-      "water_totem",
-    ]);
+    expect(filterSpellsByPoolSchool(CATALOG, "frost").map((s) => s.id)).toEqual(
+      ["ice_bolt", "water_totem"],
+    );
     expect(filterSpellsByPoolSchool(CATALOG, "fire").map((s) => s.id)).toEqual([
       "fire_bolt",
       "fire_blast",
