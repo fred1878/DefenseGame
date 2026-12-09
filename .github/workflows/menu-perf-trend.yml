@@ -11,8 +11,10 @@ name: Menu performance trend
 # prints the top self-time functions of each: the summary table shows a
 # constant ~343 ms long task on every open, the profile names it.
 #
-# No gate: shared runners are too noisy to fail on, and a full run is 6-10
-# minutes. The per-push gate (`npm run perf:menus:check`) covers the
+# No gate: shared runners are too noisy to fail on. A run takes about eight
+# minutes at DPR 3 with the night report's four boards, so five runs need
+# more than the old forty-minute job budget. The per-push gate
+# (`npm run perf:menus:check`) covers the
 # deterministic build counters; this job is the trend line for the counters it
 # cannot measure. Numbers land in the job summary, the JSON in the artifact.
 
@@ -41,7 +43,7 @@ permissions:
 jobs:
   trend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       RUNS: ${{ inputs.runs || '5' }}
       DPR: ${{ inputs.dpr || '3' }}

@@ -152,9 +152,9 @@ rolls the boosted weights above. Lost nights (unchanged): ilvl 1+ 80/20, 4+
 
 ## 3. Base item
 
-Uniform among bases with `minItemLevel` ≤ ilvl (bases now go up to
-ilvl 17: e.g. great axe, halberd, titan maul, war bow, arbalest, mithril
-cuirass, war relic). Staleness is `ilvl − base.minItemLevel`, and the pick
+Uniform among bases with `minItemLevel` ≤ ilvl (weapons still top out around
+ilvl 17; armour bases now run through ilvl 22 — plate, mail, leather and cloth
+ladders across helm, chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
 weight tapers:
 
 | Levels stale | 0–3 | 4 | 5 | 6 | 7 | 8+ |

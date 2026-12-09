@@ -70,12 +70,25 @@ describe("power", () => {
     expect(p.procDps).toBe(0);
     expect(p.spellMult).toBe(1);
     expect(p.spells.length).toBeGreaterThan(0);
+    // The bar sets its own cast shares, so the sum uses the build's, not the
+    // model's fitted ones.
     expect(p.spellDps).toBeCloseTo(
-      p.spells.reduce((a, s) => a + spellDpsFor(s, DEFAULT_POWER_MODEL), 0),
+      p.spells.reduce(
+        (a, s) =>
+          a +
+          spellDpsFor(
+            s,
+            DEFAULT_POWER_MODEL,
+            p.castStillShare,
+            p.castMovingShare,
+          ),
+        0,
+      ),
     );
-    // One filler (fire bolt) closes the bar; the other fillers are dropped.
+    // Every damaging spell on the bar is priced, not one filler; placed
+    // objects (the totem) still stay out.
     expect(p.spells.map((s) => s.id)).not.toContain("water_totem");
-    expect(p.spells.map((s) => s.id)).not.toContain("ice_bolt");
+    expect(p.spells.map((s) => s.id)).toContain("ice_bolt");
     // Moving: only instant spells (fire nova) fire.
     expect(
       p.spells.find((s) => s.id === "fire_nova")!.movingDps,
@@ -87,10 +100,9 @@ describe("power", () => {
     expect(p.meleeBest).toBe(true);
     // 121° arc × 93 wu reach.
     expect(p.meleeAreaWu2).toBeCloseTo((121 / 360) * Math.PI * 93 ** 2);
-    // The starting bar includes an arc bomb, so its blast knockback is the
-    // bare player's only crowd control.
-    expect(p.ccUptime).toBeGreaterThan(0);
-    expect(p.ccUptime).toBeLessThan(0.05);
+    // The starting bar holds no slow, root or stun, so the bare player has no
+    // crowd control until a control spell or an arc bomb joins the bar.
+    expect(p.ccUptime).toBe(0);
     expect(p.ehp).toBe(100);
     expect(p.damageReduction).toBe(0);
   });
