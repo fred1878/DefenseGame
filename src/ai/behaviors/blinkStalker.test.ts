@@ -61,6 +61,13 @@ describe("blinkLandingPoint", () => {
     expect(p!.x).toBeCloseTo(160);
     expect(p!.y).toBeCloseTo(0);
   });
+
+  it("has no landing spot without a blink kit or at zero distance", () => {
+    const plain = stalker();
+    delete (plain.combatTuning as { blink?: unknown }).blink;
+    expect(blinkLandingPoint(plain, 200, 0)).toBeUndefined();
+    expect(blinkLandingPoint(stalker(), 0, 0)).toBeUndefined();
+  });
 });
 
 function openGrid(): NavGrid {
@@ -105,6 +112,36 @@ describe("blinkStalkerBehavior", () => {
     expect(enemy.behaviorExtra.blinkWindupMs).toBe(BLINK.blinkWindupMs);
     expect(enemy.behaviorExtra.blinkCooldownMs).toBe(BLINK.blinkCooldownMs);
     expect(enemy.sprite.setVelocity).toHaveBeenLastCalledWith(0, 0);
+  });
+
+  it("counts a running cooldown down while the stalker chases", () => {
+    const enemy = stalker();
+    enemy.sprite = {
+      x: 0,
+      y: 0,
+      setPosition: vi.fn(),
+      setVelocity: vi.fn(),
+      body: { reset: vi.fn() },
+      scene: {
+        registry: { get: () => undefined },
+        textures: { exists: () => false },
+        anims: { exists: () => false },
+      },
+    } as unknown as EnemyInstance["sprite"];
+    enemy.behaviorExtra.blinkCooldownMs = 100;
+    const ctx = {
+      enemy,
+      nav: enemy.nav,
+      grid: openGrid(),
+      playerX: 2000,
+      playerY: 0,
+      deltaMs: 16,
+    } as unknown as EnemyBehaviorContext;
+
+    blinkStalkerBehavior(ctx);
+
+    expect(enemy.behaviorExtra.blinkCooldownMs).toBe(84);
+    expect(enemy.behaviorExtra.blinkWindupMs).toBe(0);
   });
 
   it("stands still for the windup, then lands short of the player", () => {
