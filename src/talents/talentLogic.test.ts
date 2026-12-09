@@ -336,6 +336,27 @@ describe("talentLogic", () => {
     expect(amounts).toEqual([1, 2]);
   });
 
+  it("gives attunement and pact procs their own DoT sources", () => {
+    const c = structuredClone(talentFixture());
+    const burn = (dps: number) => ({
+      kind: "dot" as const,
+      damageType: "fire" as const,
+      chancePct: 100,
+      dps,
+      ms: 2000,
+    });
+    // Attunement I in Alpha and pact rank 1 each carry one burn.
+    const tree = c.trees[0]!;
+    tree.attunement[0] = { ...tree.attunement[0]!, procs: [burn(2)] };
+    const pact = c.pacts[0]!;
+    pact.ranks[0] = { ...pact.ranks[0]!, procs: [burn(3)] };
+    const bonus = talentBonus(c, { ranks: { a1: 12, b1: 1 }, earned: 20 });
+    // The tier names its tree and rank; the pact names itself.
+    expect(
+      bonus.procs.map((p) => (p.kind === "dot" ? p.source : null)),
+    ).toEqual(["attunement:a:1:0", "pact:p1:0"]);
+  });
+
   it("replays a rank map to decide legality and scales modifiers", () => {
     expect(talentsLegal(cat, {})).toBe(true);
     // a2y needs a1 first, so the replay drops it and the map stops matching.
