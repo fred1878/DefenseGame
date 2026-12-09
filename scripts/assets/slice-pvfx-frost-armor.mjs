@@ -1,7 +1,7 @@
 /**
  * Slice PVFX Foundry `ice/frost-armor` lit packed export into defense sheets:
  * - loop: all 16 frames in a horizontal strip (60×64 cells, 75 ms/frame)
- * - spell icon: frame 8 centered into 64×64 (spell bar)
+ * Spell bar icon (64×64, 8-color): run build-frost-armor-spell-icon.mjs instead.
  *
  * Usage:
  *   node scripts/assets/slice-pvfx-frost-armor.mjs <source-sprite-sheet.png> [manifest.json]
@@ -15,12 +15,8 @@ const FRAME_COUNT = 16;
 const CELL_W = 60;
 const CELL_H = 64;
 const FRAME_MS = 75;
-const ICON_FRAME = 8;
-const ICON_SIZE = 64;
-
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outPvfx = resolve(__dirname, "../../public/assets/combat/fx/pvfx");
-const outIcon = resolve(__dirname, "../../public/assets/spells/icons");
 
 function trimRect(bounds) {
   const [left, top, right, bottom] = bounds;
@@ -52,38 +48,6 @@ function layoutLoopStrip(source, manifestFrames) {
   return canvas;
 }
 
-function frameCanvas(source, frame) {
-  const cell = createCanvas(CELL_W, CELL_H);
-  const ctx = cell.getContext("2d");
-  const { x, y, width, height } = frame.sheet;
-  const trim = trimRect(frame.trim_bounds);
-  ctx.drawImage(
-    source,
-    x,
-    y,
-    width,
-    height,
-    trim.left,
-    trim.top,
-    width,
-    height,
-  );
-  return cell;
-}
-
-function spellIconFromFrame(frameCell) {
-  const icon = createCanvas(ICON_SIZE, ICON_SIZE);
-  const ctx = icon.getContext("2d");
-  const scale = Math.min(ICON_SIZE / CELL_W, ICON_SIZE / CELL_H) * 0.92;
-  const drawW = CELL_W * scale;
-  const drawH = CELL_H * scale;
-  const dx = (ICON_SIZE - drawW) / 2;
-  const dy = (ICON_SIZE - drawH) / 2;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(frameCell, dx, dy, drawW, drawH);
-  return icon;
-}
-
 const sourcePath = process.argv[2];
 if (!sourcePath) {
   console.error(
@@ -113,7 +77,6 @@ const loopOut = join(outPvfx, "ice-frost-armor.png");
 writeFileSync(loopOut, loop.toBuffer("image/png"));
 console.log(`wrote ${loopOut} (${FRAME_COUNT}×${CELL_W}×${CELL_H})`);
 
-const iconCell = frameCanvas(sheet, manifest.frames[ICON_FRAME]);
-const iconOut = join(outIcon, "frost_armor.png");
-writeFileSync(iconOut, spellIconFromFrame(iconCell).toBuffer("image/png"));
-console.log(`wrote ${iconOut} (from frame ${ICON_FRAME})`);
+console.log(
+  "spell icon: node scripts/assets/build-frost-armor-spell-icon.mjs <same sheet> [manifest]",
+);

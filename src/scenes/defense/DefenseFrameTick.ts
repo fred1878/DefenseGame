@@ -106,8 +106,8 @@ export function tickDefensePlayer(
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
   run.spellCaster.tickCooldowns(delta);
   const nowMs = h.scene.time.now;
-  syncShadowformRuntime(run.player, run.shadowformEndsAt, nowMs);
   syncFrostArmorDefenseClock(run, nowMs);
+  syncShadowformRuntime(run.player, run.shadowformEndsAt, nowMs);
   noteTalentShadowform(shadowformActive(run.shadowformEndsAt, nowMs));
   const px = run.player.sprite.x;
   const py = run.player.sprite.y;

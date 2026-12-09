@@ -107,6 +107,7 @@ try {
   await page.evaluate(() => {
     const api = window.__DEFENSEGAME_E2E__?.api;
     api?.killAllEnemies();
+    api?.spawnTestEnemy(380, 380);
     api?.setPlayerPosition(0, 40);
     api?.centerDefenseCameraOn(0, 40);
   });
