@@ -265,8 +265,8 @@ export const PVFX_FROST_ARMOR_SHELL_DISPLAY_PX = 56;
 export const PVFX_FROST_ARMOR_SHELL_DISPLAY_SCALE = 1.65;
 /** Semi-transparent overlay — hero silhouette should read through the loop. */
 export const PVFX_FROST_ARMOR_SHELL_ALPHA = 0.42;
-/** Nudge shell anchor below body centre so torso/feet align with LPC art. */
-export const PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU = 5;
+/** Vertical shell anchor vs player sprite centre (WU at 2× baseline). */
+export const PVFX_FROST_ARMOR_SHELL_ANCHOR_OFFSET_WU = 0;
 
 /** PVFX `holy/regen-aura` lit cell + gameplay pivot (manifest `pivot`). */
 export const PVFX_REGEN_AURA_SOURCE_W = 48;
