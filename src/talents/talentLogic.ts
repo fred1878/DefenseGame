@@ -1349,11 +1349,12 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       };
       return true;
     case "coinFlip":
-      // The first coin starts the wager; the other coin nodes adjust it after.
-      out.coin ??= {
-        winChancePct: a.winChancePct,
-        payoutMs: a.payoutMs,
-        penaltyMs: a.penaltyMs,
+      // One coin, but a second source makes it a better wager instead of
+      // being ignored.
+      out.coin = {
+        winChancePct: atLeast(out.coin?.winChancePct, a.winChancePct),
+        payoutMs: atLeast(out.coin?.payoutMs, a.payoutMs),
+        penaltyMs: atMost(out.coin?.penaltyMs, a.penaltyMs),
       };
       return true;
     case "coinBias":
@@ -1379,13 +1380,24 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.sureCrit = { hits: atMost(out.sureCrit?.hits, a.hits) };
       return true;
     case "critWeaponDamage": {
+      // A zero rate pays nothing, so it has no damage to restate.
+      if (!(a.perCritPct > 0)) return true;
       const cur = out.critWeaponDamage;
-      // Damage and rate share one formula. Only an equal rate can add its damage;
-      // a different rate would compound the learned node, so the learned reading stays.
-      if (cur && cur.perCritPct !== a.perCritPct) return true;
+      if (!cur) {
+        out.critWeaponDamage = {
+          damage: a.damage,
+          perCritPct: Math.max(1, a.perCritPct),
+        };
+        return true;
+      }
+      // Damage and rate share one formula. The learned rate stays, so a second
+      // source pays the same damage restated at that rate: it adds without
+      // compounding the learned node.
+      const rate = Math.max(1, cur.perCritPct);
+      const restated = (a.damage * rate) / Math.max(1, a.perCritPct);
       out.critWeaponDamage = {
-        damage: add(cur?.damage, a.damage),
-        perCritPct: Math.max(1, cur?.perCritPct ?? a.perCritPct),
+        damage: Math.round((cur.damage + restated) * 10) / 10,
+        perCritPct: rate,
       };
       return true;
     }
@@ -1435,13 +1447,13 @@ function addAbility(out: TalentAbilities, a: TalentAbility): void {
       };
       return;
     case "riposte":
-      if (!out.riposte) {
-        out.riposte = {
-          windowMs: a.windowMs,
-          cooldownMs: a.cooldownMs,
-          stunMs: a.stunMs,
-        };
-      }
+      // One parry, but every field takes its stronger reading, so a second
+      // source cannot be ignored.
+      out.riposte = {
+        windowMs: atLeast(out.riposte?.windowMs, a.windowMs),
+        cooldownMs: atMost(out.riposte?.cooldownMs, a.cooldownMs),
+        stunMs: atLeast(out.riposte?.stunMs, a.stunMs),
+      };
       return;
     case "riposteWard":
       out.riposteWardMs = Math.max(out.riposteWardMs, a.invulnMs);

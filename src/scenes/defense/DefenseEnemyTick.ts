@@ -77,6 +77,8 @@ export type DefenseEnemyTickHost = {
   endlessInfiniteHp?: boolean;
   /** An enemy hit the player (riposte window). */
   onPlayerHit?: () => void;
+  /** A melee hit landed on the player, with the enemy that dealt it. */
+  onPlayerMeleeHit?: (enemyId: string) => void;
   /** A wall / structure took a hit: impact point and what it is made of. */
   onWallImpact?: (x: number, y: number, material: ImpactMaterial) => void;
   /** HP the night wall actually lost to a hit (structures report separately). */
@@ -299,6 +301,7 @@ function landSwingOn(
   );
   if (!player) return playerInvulnMs;
   host.onPlayerHit?.();
+  host.onPlayerMeleeHit?.(enemy.id);
   playerDamageable.alive = playerDamageable.hp > 0;
   return playerTuning().playerHitInvulnMs;
 }
