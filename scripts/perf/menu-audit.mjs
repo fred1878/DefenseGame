@@ -450,7 +450,8 @@ async function bootNightEnd(page) {
     const spellIds = slots.slice(0, 3).filter(Boolean);
     if (spellIds.length < 3) {
       throw new Error(
-        `seeded night: bar holds ${spellIds.length} spell(s), need 3`,
+        `seeded night: bar holds ${spellIds.length} spell(s), need 3 ` +
+          `(${JSON.stringify(slots)})`,
       );
     }
     for (let slot = 0; slot < spellIds.length; slot++) {
@@ -966,5 +967,14 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
+  // On CI the job log is long: annotate the failure so it is visible on the run
+  // page, and keep the probe message (not the stack) in the annotation.
+  if (process.env.GITHUB_ACTIONS) {
+    for (const line of String(err?.message ?? err)
+      .split("\n")
+      .slice(0, 5)) {
+      console.log(`::error title=menu audit::${line}`);
+    }
+  }
   process.exit(1);
 });
