@@ -61,6 +61,8 @@ export type DefenseGameE2EApi = {
   stepGame(frames: number): number;
   stopFixedStep(): void;
   getAttackPhase(): string;
+  /** Melee swings started since the run began (monotone; a slow frame cannot hide one). */
+  getMeleeSwingCount(): number;
   getProjectileCount(): number;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
@@ -250,6 +252,7 @@ export type DefenseGameE2EApi = {
   previewShadowBoltFx(clip: "flight" | "impact", frame: number): void;
   previewEnemyMeleeFx(enemyDefId: string, offX?: number): void;
   showcaseEnemyMeleeSwipe(defId: string, offX: number): void;
+  clearPlayerMeleeFxFlag(): void;
   clearEnemyMeleeFxFlag(): void;
 };
 

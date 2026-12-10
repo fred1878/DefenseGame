@@ -72,6 +72,35 @@ describe("Player setVelocityFromStick melee aim lock", () => {
   });
 });
 
+describe("Player melee swing start", () => {
+  it("counts a swing that one slow frame runs past the windup", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+    expect(player.meleeSwings).toBe(0);
+
+    expect(player.tryStartAttack("melee")).toBe(true);
+    // 140 ms frame: the windup is over before any FX sync can read it.
+    player.updateAttack(playerTuning().meleeWindupMs + 20);
+
+    expect(player.attackPhaseNow).toBe("active");
+    expect(player.meleeSwings).toBe(1);
+    expect(player.meleeSwingBearingRad).toBeCloseTo(0);
+  });
+
+  it("keeps the start bearing after the swing ends", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+    player.tryStartAttack("melee");
+    player.updateAttack(400);
+    player.updateAttack(400);
+    player.updateAttack(400);
+    player.faceToward(0, 100);
+
+    expect(player.attackPhaseNow).toBe("idle");
+    expect(player.meleeSwingBearingRad).toBeCloseTo(0);
+  });
+});
+
 function mockEnemyAt(x: number, y: number): EnemyInstance {
   const damageable = {
     id: "e1",

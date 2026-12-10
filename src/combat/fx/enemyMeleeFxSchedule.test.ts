@@ -89,13 +89,15 @@ describe("scheduleEnemyMeleeFx", () => {
     expect(scene.sound.play).toHaveBeenCalledTimes(1);
   });
 
-  it("skips the swipe if the swing was cancelled back to idle", () => {
+  it("shows the swipe when a slow frame finished the swing first", () => {
     const { enemy, scene } = meleeEnemy();
+    // One huge frame ran the swing through to idle before the timer fired.
+    // The arc belongs to that swing, so it still plays.
     enemy.combat.phase = "idle";
     scheduleEnemyMeleeFx(enemy);
     scene.delayed[0]!.fn();
-    expect(scene.created).toHaveLength(0);
-    expect(scene.sound.play).not.toHaveBeenCalled();
+    expect(scene.made("image")[0]!.args[2]).toBe(COMBAT_FX_TEXTURE.gruntMelee);
+    expect(scene.sound.play).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing for enemies that never swipe or have no scene clock", () => {

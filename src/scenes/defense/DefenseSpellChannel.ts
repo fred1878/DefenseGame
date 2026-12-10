@@ -292,6 +292,33 @@ function showChannelProgress(
   }
 }
 
+/**
+ * Cast-start FX: the ground ring, the reticle, the caster flare and the channel
+ * FX begin with the cast itself. A slow frame can run the whole windup inside
+ * one `updateChannel` call, so the frame loop (`showChannelProgress`) never sees
+ * `windup` and would start nothing.
+ */
+export function showDefenseCastStartFx(
+  host: DefenseSpellDirectorHost,
+  director: DefenseSpellChannelDirector,
+  def: SpellDefinition,
+  phase: "windup" | "channeling",
+): void {
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  director.syncGroundCastTelegraphs(def, phase, 0, 0);
+  syncDefenseHealChannelFx(host, def, phase, px, py);
+  syncDefenseCastWindupFx(host, def, phase, px, py);
+  syncDefenseConeOfFireIncinerateFx(host, def, phase, px, py);
+  if (
+    phase === "channeling" &&
+    !host.channelAreaStarted &&
+    def.mechanicType !== "channeled_cone"
+  ) {
+    director.startChanneledGroundZone(def);
+  }
+}
+
 /** Cast interrupted (stick move / damage): drop telegraphs and free the input. */
 function endChannel(
   host: DefenseSpellDirectorHost,
