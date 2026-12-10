@@ -329,10 +329,14 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
 
 const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
 /**
- * A batch that has not settled by now is reported as failed rather than leaving
- * the gate and its Retry panel waiting forever on a stalled connection. The
- * heaviest batch (the gate's own art, ~3 MB) needs ~15 s on Fast 3G, so this
- * leaves room for a link several times slower than the profile.
+ * A batch that has gone this long without a file landing is reported as failed
+ * rather than leaving the gate and its Retry panel waiting forever on a stalled
+ * connection. The clock restarts on every file, so a slow-but-moving load (a
+ * throttled phone working through ~500 files while the main thread is busy
+ * filtering and uploading them) is never failed for its total length; only a
+ * batch that stops landing files is. The heaviest batch (the gate's own art,
+ * ~3 MB) needs ~15 s on Fast 3G, so this leaves room for a link several times
+ * slower than the profile.
  */
 export const BATCH_TIMEOUT_MS = 45_000;
 const BATCH_TIMEOUT_MESSAGE = "Timed out loading assets";
@@ -407,13 +411,19 @@ export function runQueuedLoader(
         resolve();
       });
     queue(loader);
-    timer = setTimeout(
-      () => settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE))),
-      BATCH_TIMEOUT_MS,
-    );
+    const armStallTimer = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(
+        () => settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE))),
+        BATCH_TIMEOUT_MS,
+      );
+    };
+    armStallTimer();
     // Filter each texture as its file lands: ~500 `setFilter` calls in one
     // block at the end of the field-art batch freeze the loop on a slow device.
+    // Each landed file is also progress, so the stall clock starts over.
     loader.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
+      if (!settled) armStallTimer();
       configurePixelArtTexture(scene, key);
     });
     loader.once(Phaser.Loader.Events.COMPLETE, complete);
