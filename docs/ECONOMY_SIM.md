@@ -371,11 +371,15 @@ Structure prices are the halved ones (`structures.json` costs and the Yard's
 `maxTier`, so it cannot drift from Fortify.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
-`fortifier` strategy. Its row was last re-recorded on 10 Dec 2026
-(`--strategy fortifier --runs 60 --seed 1`, tolerances refitted on seeds 2-20)
-after the weaker-fortifications pass: gear spend 6112 -> 5161, banked gold
-1176 -> 869 and final power ratio p50 24.11 -> 23.00. Other strategies' bands
-are unchanged by structures.
+`fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
+the ascendant gear pass: `npm run sim:economy -- --runs 60 --seed 1 --nights 25
+--jobs 4 --write-bands docs/sim-baselines/economy.json` after ilvl **23–25**
+bases, loot bands at ilvl **21/25**, and authored waves **21–25**. Headline
+shifts vs the old 20-night file include higher `totalEarnedP50`, final average
+ilvl in the low **23–25** range, and more masterwork spend in gear-first
+profiles. Re-check with `npm run sim:bands` after any further loot or shop
+change. The fortifier row from the weaker-fortifications pass (gear spend
+5161, banked gold 869 at 20 nights) is subsumed by this 25-night baseline.
 
 ### Talents
 

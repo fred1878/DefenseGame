@@ -55,9 +55,9 @@ allowed, and how strong affix values are. It also raises the price.
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
 | Magic | 24 | 1–18 | 65–105g |
-| Rare | 20 | 3–22 | 155–290g |
-| Epic | 19 | 7–23 | 300–500g |
-| Legendary | 22 | 8–25 | 390–660g |
+| Rare | 21 | 3–28 | 155–290g |
+| Epic | 21 | 7–30 | 300–510g |
+| Legendary | 24 | 8–30 | 390–660g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -130,6 +130,16 @@ Signature mechanics the authored uniques cover (stats and procs resolve through
 - **Kill detonation and passive auras.** Pyrekeeper (legendary) detonates a
   killed enemy for a share of its max HP, and Stormward Plate (legendary) plus
   Static Cuff (magic) pulse elemental damage around the player on a timer.
+- **Ascendant tier (ilvl 23–25).** Eclipse Covenant (rare, `eclipse_band`) blends
+  crit, spell power and shadow damage. Tempest Sovereign (epic,
+  `wind_sovereign_jerkin`) is a lightning skirmisher piece. Archon Mantle (epic,
+  `archon_robes`) is pure caster throughput with arcane cooldown relief.
+  Nether Shroud (legendary, `planeweaver_robes`) is the shadow-cloth capstone with
+  spell echo. Crown of Hollows (legendary, `crown_sigil`) is a damage ring with
+  shadow DoT on hit. Wall of the North set legendaries (`heart_of_the_wall`,
+  `bulwark_plate`) and siege pieces (`worldsplitter`, `siegebreaker`) were
+  rebased onto ilvl 23–25 weapon and plate bases so they still drop in the
+  endgame band.
 - **Statless uniques.** Those nine rows carry no `modifiers` and no `procs`:
   they are a base item plus one ability, priced near the top of their tier so
   the power outlier is paid for, not smuggled in as stats.
@@ -447,7 +457,7 @@ Selling still pays 30%.
 | L0 | – | 100% | 0 | – | – | on `unlockNight` |
 | L1 | 80g | 90% | 1 | night + 0 | 80/20/0 | on `unlockNight` |
 | L2 | 140g | 85% | 2 | night + 1 | 60/40/0 | 1 night early |
-| L3 | 220g | 80% | 3 | night + 2 | 40/45/15 | 2 nights early |
+| L3 | 220g | 80% | 3 | night + 3 | 35/45/18/2 | 2 nights early |
 
 Masterworks are rolled items (qty 1, restocked after every night) listed above
 the catalogue. Rare and epic still need item level 3 / 6.
