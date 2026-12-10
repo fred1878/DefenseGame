@@ -51,12 +51,14 @@ test.describe("golden paths — combat", () => {
   test("defense-melee-fx", async () => {
     const page = boot.page;
     await waitCombatAttackIdle(page);
-    // Real canvas tap on the ATK button (default mode is melee).
+    // Real canvas tap on the ATK button (default mode is melee). The flag only
+    // latches on a real arc, so a tap the game never turned into a swing leaves
+    // it unset and the test cannot recover. A failed run showed three taps in
+    // 15 s: retapping only while the phase read "idle" starved the retry when the
+    // phase stayed busy, so tap on a timer instead. A tap during a swing is
+    // harmless (it is rejected or queued).
     const atk = await tapGameButton(page, "combat-atk");
-    // The flag only latches on a real arc, so a tap that never started a swing
-    // leaves it unset and the test cannot recover from one tap. A measured
-    // 900 ms stall at the windup did not drop the swipe, so the re-tap is a
-    // retry for a swing that did not start, not a fix for a known stall.
+    let lastTap = Date.now();
     try {
       await expect
         .poll(
@@ -64,21 +66,19 @@ test.describe("golden paths — combat", () => {
             const seen = await page.evaluate(
               () => window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned ?? 0,
             );
-            if (seen === 0) {
-              const idle = await page.evaluate(
-                () =>
-                  (window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle") ===
-                  "idle",
-              );
-              if (idle) await tapCanvas(page, atk.x, atk.y);
+            if (seen !== 0) return seen;
+            if (Date.now() - lastTap > 1_500) {
+              lastTap = Date.now();
+              await tapCanvas(page, atk.x, atk.y);
             }
-            return seen;
+            return 0;
           },
-          { timeout: 15_000 },
+          { timeout: 20_000, intervals: [250] },
         )
         .toBe(1);
     } catch {
-      // Name the broken link: the swing phase, the attack mode and the button.
+      // Name the broken link in plain text: the interplay of these values says
+      // whether the swing, the mode or the button was the problem.
       const state = await page.evaluate(() => ({
         meleeFxSpawned: window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned,
         attackPhase: window.__DEFENSEGAME_E2E__?.flags.attackPhase,
@@ -86,9 +86,10 @@ test.describe("golden paths — combat", () => {
         atkPressed:
           window.__DEFENSEGAME_E2E__?.api?.isUiButtonPressed("combat-atk"),
       }));
-      expect(state, "no melee arc after 15 s of idle re-taps").toMatchObject({
-        meleeFxSpawned: 1,
-      });
+      expect(
+        false,
+        `no melee arc after 20 s of timed re-taps: ${JSON.stringify(state)}`,
+      ).toBe(true);
     }
   });
 
