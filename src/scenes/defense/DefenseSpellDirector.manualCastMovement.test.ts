@@ -1,4 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
+import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   getSpellCatalog,
   setSpellCatalog,
@@ -41,7 +43,13 @@ function minimalHost(
   spellCaster: SpellCastController,
 ): DefenseSpellDirectorHost {
   return {
-    scene: { registry: { get: () => undefined } } as unknown as Phaser.Scene,
+    // The cast windup plays PVFX art, so the scene carries those assets.
+    scene: asScene(
+      fakeScene({
+        textures: PVFX_FX_ASSETS.map((a) => a.key),
+        anims: Object.values(PVFX_ANIM),
+      }),
+    ),
     save: {
       buildings: {},
       player: { moveSpeedWu: 100 },

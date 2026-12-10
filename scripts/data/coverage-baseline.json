@@ -48,7 +48,6 @@
     "src/combat/fx/SpellGroundAoeTelegraph.ts",
     "src/combat/fx/SpellHealChannelFx.ts",
     "src/combat/fx/SpellIceBoltProjectileFx.ts",
-    "src/combat/fx/SpellIceCastWindupFx.ts",
     "src/combat/fx/SpellMeteorStrikeFx.ts",
     "src/combat/fx/SpellPvfxProjectileFx.ts",
     "src/combat/fx/aoeTelegraphJitter.ts",

@@ -6,7 +6,7 @@ import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
 import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
-import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
+import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
@@ -161,7 +161,7 @@ export class DefenseRunState
   blizzardChannelFx: SpellBlizzardChannelFx | null = null;
   healChannelFx: SpellHealChannelFx | null = null;
   coneOfFireIncinerateFx: ConeOfFireIncinerateChannelFx | null = null;
-  iceCastWindupFx: SpellIceCastWindupFx | null = null;
+  castWindupFx: SpellCastWindupFx | null = null;
   readonly enemyIceRootFx: EnemyIceRootFxController;
   readonly enemyIceStunFx: EnemyIceStunFxController;
   readonly enemyBurnFx: EnemyBurnFxController;
