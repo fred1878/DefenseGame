@@ -43,17 +43,20 @@ export type SpellBlastFxDef = {
 
 /** Player melee/ranged attacks, auto-attack, swipe FX and spell blast flashes. */
 export class DefensePlayerCombat {
-  /** Swing the arc was last scheduled for (`Player.meleeSwings`). */
-  private meleeSwingScheduled = 0;
+  /**
+   * Swing the arc was last scheduled for (`Player.meleeSwings`); -1 until the
+   * first sync of a run takes the baseline.
+   */
+  private meleeSwingScheduled = -1;
   private playerMeleeFxTimer?: Phaser.Time.TimerEvent | undefined;
 
   constructor(private readonly host: DefensePlayerCombatHost) {}
 
   resetForNewRun(): void {
     this.cancelPlayerMeleeFxTimer();
-    // The hero carries over between nights: take his count, so the first frame
-    // of a new run does not read an old swing as a new one.
-    this.meleeSwingScheduled = this.host.player.meleeSwings;
+    // The scene builds the hero after this reset, so the baseline is taken on
+    // the first sync: a swing the hero carried over is not read as a new one.
+    this.meleeSwingScheduled = -1;
   }
 
   private cancelPlayerMeleeFxTimer(): void {
@@ -156,6 +159,10 @@ export class DefensePlayerCombat {
   syncMeleeSwipeFx(): void {
     const { player } = this.host;
     const swings = player.meleeSwings;
+    if (this.meleeSwingScheduled < 0) {
+      this.meleeSwingScheduled = swings;
+      return;
+    }
     if (swings === this.meleeSwingScheduled) return;
     this.meleeSwingScheduled = swings;
     this.cancelPlayerMeleeFxTimer();

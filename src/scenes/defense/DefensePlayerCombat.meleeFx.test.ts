@@ -66,7 +66,10 @@ function harness(): {
     player,
     registerWorldDraw: vi.fn(),
   } as unknown as DefensePlayerCombatHost;
-  return { combat: new DefensePlayerCombat(host), player, scheduled };
+  const combat = new DefensePlayerCombat(host);
+  // The first sync of a run takes the swing baseline and starts no arc.
+  combat.syncMeleeSwipeFx();
+  return { combat, player, scheduled };
 }
 
 const showSwipe = vi.mocked(showPlayerMeleeSwipe);
