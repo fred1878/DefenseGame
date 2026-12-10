@@ -10,6 +10,11 @@ import type { DefenseEnemySpawnerHost } from "./DefenseEnemySpawner";
 import type { DefenseNightEndShared } from "./DefenseNightEnd";
 import type { DefenseRunState } from "./DefenseRunState";
 import type { DefenseSceneE2eHost } from "./DefenseSceneE2EHost";
+import { applyKitDamage } from "../../combat/rules/DamageSystem";
+import { showArcBombDetonationFx } from "../../combat/fx/ArcBombDetonationFx";
+import { eliteModifierDef } from "../../core/eliteModifiers";
+import { worldUnit } from "../../config/worldScale";
+import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 
 /*
  * Adapters binding DefenseScene's run state and HUD to the night-end and
@@ -97,6 +102,32 @@ export function defenseEnemySpawnerHost(
     notifyKilled: (hit, defId) => {
       run.telemetry.recordKill(hit);
       run.telemetry.recordEnemyKill(defId);
+    },
+    // Volatile elite: a ground blast on death. Player damage only when the
+    // player stands in it; the FX shows either way, so the death reads.
+    onEliteDeathBlast: (enemy, def) => {
+      const blast = eliteModifierDef(def.eliteModifier)?.deathBlast;
+      if (!blast) return;
+      const reg = h.scene.registry;
+      const radius = worldUnit(blast.radiusWu, reg);
+      const reach = radius + worldUnit(playerBodyRadiusPx(), reg);
+      const dx = run.player.sprite.x - enemy.sprite.x;
+      const dy = run.player.sprite.y - enemy.sprite.y;
+      if (run.player.damageable.alive && Math.hypot(dx, dy) <= reach) {
+        applyKitDamage(
+          run.player.damageable,
+          blast.damage,
+          enemy.damageType,
+          undefined,
+        );
+      }
+      showArcBombDetonationFx(
+        h.scene,
+        enemy.sprite.x,
+        enemy.sprite.y,
+        radius,
+        h.registerWorldDraw,
+      );
     },
     notifyDamaged: (enemy, amount, hit, crit) => {
       run.telemetry.recordDealt(hit, amount, crit, enemy.displayName);

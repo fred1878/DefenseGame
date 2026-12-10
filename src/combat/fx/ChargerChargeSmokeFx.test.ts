@@ -48,14 +48,16 @@ function mockScene() {
 }
 
 describe("spawnChargerChargeStartSmokeFx", () => {
-  it("throws when Smoke A texture is missing", () => {
+  it("skips the dust when the deferred smoke sheet is not loaded", () => {
     const scene = {
       textures: { exists: () => false },
       anims: { exists: () => false },
+      add: { sprite: vi.fn() },
     } as unknown as Phaser.Scene;
-    expect(() => spawnChargerChargeStartSmokeFx(scene, 0, 0, false)).toThrow(
-      /Smoke A texture missing/,
-    );
+    expect(() =>
+      spawnChargerChargeStartSmokeFx(scene, 0, 0, false),
+    ).not.toThrow();
+    expect(scene.add.sprite).not.toHaveBeenCalled();
   });
 
   it("spawns at fixed world position with flipX for leftward charge", () => {
@@ -75,11 +77,12 @@ describe("spawnChargerChargeStartSmokeFx", () => {
     expect(sprite.play).toHaveBeenCalledWith(SMOKE_FX_ANIM.chargeStart);
   });
 
-  it("throws when the charge-start animation did not register", () => {
+  it("skips the dust when the charge-start animation did not register", () => {
     const { scene } = mockScene();
     scene.anims.exists = () => false;
-    expect(() => spawnChargerChargeStartSmokeFx(scene, 0, 0, false)).toThrow(
-      /animation/,
-    );
+    expect(() =>
+      spawnChargerChargeStartSmokeFx(scene, 0, 0, false),
+    ).not.toThrow();
+    expect(scene.add.sprite).not.toHaveBeenCalled();
   });
 });

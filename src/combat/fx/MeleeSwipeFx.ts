@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { COMBAT_FX_TEXTURE, SPRITE_DISPLAY } from "../../content/assets";
 import {
+  ensureMeleeFxAnimation,
   enemyMeleeFxSpec,
   enemyMeleeFxTransform,
   meleeFxAnimDurationMs,
@@ -73,25 +74,21 @@ export function showEnemyMeleeSwipe(
   const spec = enemyMeleeFxSpec(enemyDefId);
   let sprite: Phaser.GameObjects.Sprite | undefined;
   if (spec) {
-    if (!scene.textures.exists(spec.textureKey)) {
-      throw new Error(
-        `Missing melee FX texture ${spec.textureKey} (${enemyDefId})`,
+    // The swipe sheets land in the deferred FX batch, so a swing that starts
+    // seconds into a night can beat its anims (or the sheets themselves on a
+    // slow link). The swipe is cosmetic: register the anim on demand when the
+    // sheet is cached, and skip the art when it is not — never fail the swing.
+    if (ensureMeleeFxAnimation(scene, spec.clipId)) {
+      sprite = spawnEnemyMeleeAnim(
+        scene,
+        spec,
+        vfxSize,
+        x,
+        y,
+        facingRad,
+        fxDurationMs,
       );
     }
-    if (!scene.anims.exists(spec.animKey)) {
-      throw new Error(
-        `Missing melee FX animation ${spec.animKey} (${enemyDefId})`,
-      );
-    }
-    sprite = spawnEnemyMeleeAnim(
-      scene,
-      spec,
-      vfxSize,
-      x,
-      y,
-      facingRad,
-      fxDurationMs,
-    );
   } else {
     spawnGruntMeleeFallback(
       scene,

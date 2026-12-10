@@ -180,3 +180,44 @@ describe("spawnDefenseEnemyAt pool", () => {
     expect(fx.last("setVisible")).toEqual([false]);
   });
 });
+
+describe("spawnDefenseEnemyAt death hooks", () => {
+  const splitKit = { count: 2, hpPct: 0.25, radiusWu: 26, maxDepth: 1 };
+
+  it("breaks a splitter into its children when it dies", () => {
+    const host = mockHost();
+    const splitter: EnemyDef = {
+      ...gruntDef,
+      behavior: "meleeChaser",
+      combat: { ...gruntDef.combat, split: splitKit },
+    };
+    spawnDefenseEnemyAt(host, 0, 0, splitter, "splitter");
+    expect(host.enemies).toHaveLength(1);
+
+    const parent = host.enemies[0]!;
+    parent.damageable.alive = false;
+    parent.damageable.onDeath?.(playerWeaponHit(1, "impact", "melee"));
+
+    // Two children join the live list around the death spot.
+    expect(host.enemies).toHaveLength(3);
+    for (const child of host.enemies.slice(1)) {
+      expect(child.damageable.maxHp).toBe(5);
+    }
+  });
+
+  it("fires the elite death blast for a volatile elite", () => {
+    const host = mockHost() as ReturnType<typeof mockHost> & {
+      onEliteDeathBlast?: (enemy: unknown, def: EnemyDef) => void;
+    };
+    host.onEliteDeathBlast = vi.fn();
+    const volatile: EnemyDef = { ...gruntDef, eliteModifier: "volatile" };
+    spawnDefenseEnemyAt(host, 0, 0, volatile, "grunt");
+
+    const enemy = host.enemies[0]!;
+    enemy.damageable.alive = false;
+    enemy.damageable.onDeath?.(playerWeaponHit(1, "impact", "melee"));
+
+    expect(host.onEliteDeathBlast).toHaveBeenCalledTimes(1);
+    expect(host.onEliteDeathBlast).toHaveBeenCalledWith(enemy, volatile);
+  });
+});
