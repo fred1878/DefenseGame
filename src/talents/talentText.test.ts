@@ -107,7 +107,7 @@ describe("talentText", () => {
   });
 
   it("formats effects, procs and modifiers", () => {
-    expect(nodeEffectLines(loc("a1"))).toEqual(["+3 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"))).toEqual(["+3 base Melee damage"]);
     expect(effectLines(loc("a2y").node.perRank)).toEqual([
       "10% on hit: Stun 0.3s",
     ]);
@@ -138,11 +138,11 @@ describe("talentText", () => {
   });
 
   it("shows a node's effects at the saved rank", () => {
-    expect(nodeEffectLines(loc("a1"), 1)).toEqual(["+3 Melee damage"]);
-    expect(nodeEffectLines(loc("a1"), 2)).toEqual(["+6 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 1)).toEqual(["+3 base Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 2)).toEqual(["+6 base Melee damage"]);
     // A rank past maxRank reads as maxed, and rank 0 reads as one rank.
-    expect(nodeEffectLines(loc("a1"), 5)).toEqual(["+6 Melee damage"]);
-    expect(nodeEffectLines(loc("a1"), 0)).toEqual(["+3 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 5)).toEqual(["+6 base Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 0)).toEqual(["+3 base Melee damage"]);
     // Proc chances scale with rank too.
     const procNode: TalentLocation = {
       ...loc("a2y"),

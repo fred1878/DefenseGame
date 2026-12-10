@@ -184,6 +184,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getAttackPhase() {
       return activeDefenseE2e(game)?.attackPhase() ?? "idle";
     },
+    getMeleeSwingCount() {
+      return activeDefenseE2e(game)?.meleeSwingCount() ?? 0;
+    },
     getProjectileCount() {
       return activeDefenseE2e(game)?.projectileCount() ?? 0;
     },
@@ -288,6 +291,25 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getPlayerPosition() {
       return activeDefenseE2e(game)?.playerPosition() ?? { x: 0, y: 0 };
+    },
+    countSpritesByTexture(textureKey: string) {
+      const scene = activeDefense(game);
+      if (!scene) return 0;
+      // World FX are drawn inside the camera rig's world layer (a Container),
+      // so walk the whole display tree, not just the scene's own list.
+      const countIn = (objects: readonly unknown[]): number => {
+        let count = 0;
+        for (const object of objects) {
+          const node = object as {
+            texture?: { key?: string };
+            list?: unknown[];
+          };
+          if (node.texture?.key === textureKey) count += 1;
+          if (Array.isArray(node.list)) count += countIn(node.list);
+        }
+        return count;
+      };
+      return countIn(scene.children.list);
     },
     getObstacleBlockerAabb(index: number) {
       const scene = activeDefense(game);
@@ -572,6 +594,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
           lastEnemyMeleeFxSide: result.side,
         },
       });
+    },
+    clearPlayerMeleeFxFlag() {
+      publishE2E({ flags: { meleeFxSpawned: 0 } });
     },
     clearEnemyMeleeFxFlag() {
       publishE2E({

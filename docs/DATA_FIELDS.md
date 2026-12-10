@@ -894,7 +894,7 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
 | `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). A structure's repair never costs more than selling it and buying it back at the same level (`invested - refund`), so selling and rebuilding is never the cheaper repair. |
 | `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
-| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns wear off. A lost night adds no wear. |
+| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns off HP wear only, not a type's own charge wear. A lost night adds no wear. |
 | `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
 | `maxStructuresByYardLevel` | One whole number per Yard level (at least 3): the total structure cap. Extra entries extend the Yard, e.g. `8 / 14 / 20 / 26 / 32` for a level-5 Yard. |
 | `tierByYardLevel` | One number per `maxStructuresByYardLevel` entry (1..the longest `types[].levels`): the highest structure tier that Yard level unlocks. |
@@ -929,6 +929,7 @@ Structure type (`types.<id>`):
 | `maxPerLayout` | Per-type cap on one layout; 0 means only the total cap applies. |
 | `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
 | `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
+| `wonNightChargeWearPct` | Tar pit only: percent of the type's max charges a won night uses up, on top of the charges spent slowing enemies, so the pit pays a repair like the walls; 0 or absent means charges drop only through use. |
 | `levels` | Array of 3 level rows (tier 1, 2, 3), see below. |
 
 Level row (`levels[i]`):

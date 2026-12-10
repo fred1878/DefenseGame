@@ -177,6 +177,70 @@ describe("NightLootSummaryPanel", () => {
   });
 });
 
+describe("NightLootSummaryPanel repair offer", () => {
+  const worn = () => ({
+    ...summaryWon(),
+    structureNote: "Lost 1 palisade · repair 6g (won-night wear 1g)",
+  });
+
+  it("offers Repair all, pays once, and rewrites the note", () => {
+    const scene = fakeScene();
+    const run = vi.fn(() => 6);
+    const panel = new NightLootSummaryPanel(asScene(scene), worn(), vi.fn(), {
+      repair: { cost: 6, run },
+    });
+    expect(textsOf(scene)).toContain("Repair all · 6g");
+    expect(panel.repairBtn).not.toBeNull();
+    panel.repairAll();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(textsOf(scene)).toContain("Lost 1 palisade · repaired for 6g");
+    // The total gold plate follows the payment (90 - 6).
+    expect(textsOf(scene)).toContain("84");
+    // A second tap cannot charge the player twice.
+    panel.repairAll();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides Repair all when the gold is short, and keeps the bill on the note", () => {
+    const scene = fakeScene();
+    const short = {
+      ...summaryWon(),
+      structureNote: "Lost 1 palisade · repair 120g",
+    };
+    const panel = new NightLootSummaryPanel(asScene(scene), short, vi.fn(), {
+      repair: { cost: 120, run: vi.fn(() => 0) },
+    });
+    expect(panel.repairBtn).toBeNull();
+    expect(textsOf(scene).some((t) => t.startsWith("Repair all"))).toBe(false);
+    expect(textsOf(scene)).toContain("Lost 1 palisade · repair 120g");
+  });
+
+  it("says why a payment failed instead of doing nothing", () => {
+    const scene = fakeScene();
+    const run = vi.fn(() => 0);
+    const panel = new NightLootSummaryPanel(asScene(scene), worn(), vi.fn(), {
+      repair: { cost: 6, run },
+    });
+    panel.repairAll();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(textsOf(scene)).toContain("Lost 1 palisade · not enough gold");
+    // The gold plate keeps the real total: a failed tap charges nothing.
+    expect(textsOf(scene)).toContain("90");
+  });
+
+  it("has no repair button when nothing is damaged", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      { repair: { cost: 0, run: vi.fn(() => 0) } },
+    );
+    expect(panel.repairBtn).toBeNull();
+    expect(textsOf(scene).some((t) => t.startsWith("Repair all"))).toBe(false);
+  });
+});
+
 describe("NightLootSummaryPanel report link", () => {
   const report = {
     slain: 2,

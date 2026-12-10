@@ -11,6 +11,7 @@ function sceneStub() {
     fillCircle: vi.fn(),
     lineStyle: vi.fn(),
     strokeCircle: vi.fn(),
+    fillPoints: vi.fn(),
     lineBetween: vi.fn(),
     setDepth: vi.fn(),
   };

@@ -51,6 +51,8 @@ test.describe("golden paths — combat", () => {
   test("defense-melee-fx", async () => {
     const page = boot.page;
     await waitCombatAttackIdle(page);
+    // The flag is per page: a swing from an earlier test must not pass this one.
+    await apiEval(page, "api.clearPlayerMeleeFxFlag()");
     // Real canvas tap on the ATK button (default mode is melee). The flag only
     // latches on a real arc, so a tap the game never turned into a swing leaves
     // it unset and the test cannot recover. A failed run showed three taps in

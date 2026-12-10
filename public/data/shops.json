@@ -349,6 +349,42 @@
       {
         "baseId": "bastion_sabatons",
         "unlockNight": 17
+      },
+      {
+        "baseId": "sovereign_blade",
+        "unlockNight": 22
+      },
+      {
+        "baseId": "skyforge_coif",
+        "unlockNight": 21
+      },
+      {
+        "baseId": "tempest_mask",
+        "unlockNight": 21
+      },
+      {
+        "baseId": "eventide_circlet",
+        "unlockNight": 21
+      },
+      {
+        "baseId": "eclipse_band",
+        "unlockNight": 21
+      },
+      {
+        "baseId": "judicator_crown",
+        "unlockNight": 22
+      },
+      {
+        "baseId": "horizon_bow",
+        "unlockNight": 23
+      },
+      {
+        "baseId": "stormheart_hauberk",
+        "unlockNight": 24
+      },
+      {
+        "baseId": "void_idol",
+        "unlockNight": 24
       }
     ],
     "consumables": [

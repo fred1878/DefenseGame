@@ -20,6 +20,8 @@ describe("updateArrowRainCombat", () => {
       fillCircle: vi.fn(),
       lineStyle: vi.fn(),
       strokeCircle: vi.fn(),
+      fillPoints: vi.fn(),
+      lineBetween: vi.fn(),
       setDepth: vi.fn(),
     };
     gfx.setDepth.mockReturnValue(gfx);
@@ -105,6 +107,8 @@ describe("updateArrowRainCombat leftover branches", () => {
       fillCircle: vi.fn(),
       lineStyle: vi.fn(),
       strokeCircle: vi.fn(),
+      fillPoints: vi.fn(),
+      lineBetween: vi.fn(),
       setDepth: vi.fn(),
     };
     gfx.setDepth.mockReturnValue(gfx);

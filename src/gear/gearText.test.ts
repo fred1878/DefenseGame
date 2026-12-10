@@ -141,6 +141,12 @@ describe("gearText labels", () => {
 
   it("formats modifiers, procs and spell names", () => {
     expect(modifierLabel({ stat: "armour", value: 12 })).toBe("+12 Armour");
+    expect(modifierLabel({ stat: "meleeDamage", value: 3 })).toBe(
+      "+3 base Melee damage",
+    );
+    expect(modifierLabel({ stat: "rangedDamage", value: 2 })).toBe(
+      "+2 base Ranged damage",
+    );
     expect(modifierLabel({ stat: "attackSpeedPct", value: -5 })).toBe(
       "−5% Attack speed",
     );

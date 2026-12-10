@@ -5,6 +5,7 @@
  * |-------|-------|
  * | -10 | ground |
  * | -9 | ground decor |
+ * | -8 | permanent blast decals (enemy area attacks) |
  * | 1–2 | obstacle colliders (invisible gameplay blockers) |
  * | 2 | floor structures (traps, tar pits) |
  * | 3 | obstacleBlock + floor AoE telegraphs (arrow rain, spell windup) |
@@ -21,6 +22,8 @@
  * | 21 | floating damage numbers |
  */
 export const DEFENSE_RENDER_DEPTH = {
+  /** Blast scars on the ground: above ground decor, under every entity. */
+  groundDecal: -8,
   /** Cosmetic obstacle art — above player/enemy sprites, below projectiles. */
   obstacleRock: 6,
   obstacleBlock: 3,

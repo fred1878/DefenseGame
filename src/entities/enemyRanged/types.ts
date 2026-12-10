@@ -7,6 +7,8 @@ export type ArrowRainCombatState = {
   zoneY: number;
   tickAccumulatorMs: number;
   ticksDealt: number;
+  /** This volley already left its permanent ground scar. */
+  groundDecalStamped: boolean;
 };
 
 export type JavelineerCombatState = {
@@ -77,6 +79,7 @@ export function createArrowRainCombatState(): ArrowRainCombatState {
     zoneY: 0,
     tickAccumulatorMs: 0,
     ticksDealt: 0,
+    groundDecalStamped: false,
   };
 }
 

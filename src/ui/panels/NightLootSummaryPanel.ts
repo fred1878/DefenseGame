@@ -41,7 +41,11 @@ import {
   type NightSummaryLayout,
 } from "./nightLootSummaryLayout";
 import { NightReportPanel, type ReportTab } from "./NightReportPanel";
-import { addTapTarget, type E2eTapTargets } from "./panelE2E";
+import {
+  addButtonTapTarget,
+  addTapTarget,
+  type E2eTapTargets,
+} from "./panelE2E";
 import {
   VERDICT_COLOR,
   VERDICT_LINE,
@@ -76,6 +80,12 @@ export type NightSummaryExtras = {
   tips?: readonly NightTip[];
   /** Run counters: with these the card links to the night report screen. */
   report?: NightReportCounters;
+  /**
+   * "Repair all" on the card: the bill now, and the action that pays it and
+   * returns the gold paid (0 when it could not pay). The offer shows only when
+   * `cost` is at most the card's total gold.
+   */
+  repair?: { cost: number; run: () => number };
 };
 
 /**
@@ -87,6 +97,8 @@ export type NightSummaryExtras = {
 export class NightLootSummaryPanel {
   readonly root: Phaser.GameObjects.Container;
   readonly returnBtn: TouchButtonHandle;
+  /** "Repair all" offer, or null when the card has nothing to repair. */
+  readonly repairBtn: TouchButtonHandle | null;
   private tornDown = false;
   private readonly unbindKeys: () => void;
   private readonly shutdownHandler: () => void;
@@ -98,6 +110,11 @@ export class NightLootSummaryPanel {
   private readonly reportCounters: NightReportCounters | undefined;
   private reportPanel: NightReportPanel | null = null;
   private reportTap: Tap | null = null;
+  private repair: { cost: number; run: () => number } | null = null;
+  private repairNote: Phaser.GameObjects.Text | null = null;
+  private repairDone = false;
+  private goldText: Phaser.GameObjects.Text | null = null;
+  private goldTotal = 0;
   private tip: {
     layer: Phaser.GameObjects.Container;
     uid: number;
@@ -120,6 +137,7 @@ export class NightLootSummaryPanel {
     const built = runDefenseUiFactory(scene, () => this.build(summary, extras));
     this.root = built.root;
     this.returnBtn = built.returnBtn;
+    this.repairBtn = built.repairBtn;
     this.unbindKeys = bindReturnKeys(
       () => this.returnToTown(),
       () => this.tornDown,
@@ -167,6 +185,13 @@ export class NightLootSummaryPanel {
     for (const button of this.tip?.buttons ?? []) {
       addTapTarget(out, button.id, button.tap, { requireVisible: true });
     }
+    this.addRepairTarget(out);
+  }
+
+  /** e2e tap for the repair offer, until it has been paid. */
+  private addRepairTarget(out: E2eTapTargets): void {
+    if (this.repairDone) return;
+    addButtonTapTarget(out, "defense-repair-all", this.repairBtn?.container);
   }
 
   /** Which report board is showing, or null when the card is up. */
@@ -181,6 +206,40 @@ export class NightLootSummaryPanel {
     go();
   }
 
+  /**
+   * Pay the repair bill once. The note always changes, so a tap that cannot
+   * pay says why instead of doing nothing.
+   */
+  repairAll(): void {
+    if (this.tornDown || this.repairDone || !this.repair) return;
+    const paid = this.repair.run();
+    this.repairDone = true;
+    this.setRepairVisible(false);
+    this.repairNote?.setText(this.noteAfterRepair(paid));
+    if (paid > 0) {
+      this.goldTotal -= paid;
+      this.goldText?.setText(`${this.goldTotal}`);
+    }
+  }
+
+  /** Show or hide the offer; never shown again once it is paid or failed. */
+  private setRepairVisible(visible: boolean): void {
+    const btn = this.repairBtn;
+    if (!btn || (visible && this.repairDone)) return;
+    btn.container.setVisible(visible);
+    if (visible) btn.container.setInteractive();
+    else btn.container.disableInteractive();
+  }
+
+  /** The structure note after a tap: the losses stay, the bill becomes an outcome. */
+  private noteAfterRepair(paid: number): string {
+    const parts = (this.summary.structureNote ?? "")
+      .split(" · ")
+      .filter((p) => p.length > 0 && !p.startsWith("repair "));
+    parts.push(paid > 0 ? `repaired for ${paid}g` : "not enough gold");
+    return parts.join(" · ");
+  }
+
   destroy(): void {
     if (this.tornDown) return;
     this.tornDown = true;
@@ -192,13 +251,25 @@ export class NightLootSummaryPanel {
     if (this.returnBtn.container.active !== false) {
       this.returnBtn.container.destroy();
     }
+    if (this.repairBtn && this.repairBtn.container.active !== false) {
+      this.repairBtn.container.destroy();
+    }
   }
 
   private build(
     summary: NightLootSummary,
     extras: NightSummaryExtras,
-  ): { root: Phaser.GameObjects.Container; returnBtn: TouchButtonHandle } {
+  ): {
+    root: Phaser.GameObjects.Container;
+    returnBtn: TouchButtonHandle;
+    repairBtn: TouchButtonHandle | null;
+  } {
     const scene = this.scene;
+    // Only offer the repair when the player can pay: a tap that fails must not
+    // be possible. The bill stays on the note, so the cost is still visible.
+    const offer = extras.repair;
+    this.repair =
+      offer && offer.cost > 0 && offer.cost <= summary.goldTotal ? offer : null;
     const root = scene.add.container(0, 0).setDepth(400).setScrollFactor(0);
     root.setData("testid", "defense-night-summary");
     root.add(
@@ -225,6 +296,7 @@ export class NightLootSummaryPanel {
       rows: dropRows ? dropRows.length : fallbackRows.length,
       tips: tips.length,
       report: !!this.reportCounters,
+      repair: this.repair !== null,
     });
 
     kit.box(L.cardX, L.cardTop, L.cardW, L.cardH, {
@@ -277,7 +349,8 @@ export class NightLootSummaryPanel {
       DG_THEME.statePositive,
     );
     statPlate(kit, sx(1), L.stats, "TOTAL GOLD");
-    coinValue(
+    this.goldTotal = summary.goldTotal;
+    this.goldText = coinValue(
       kit,
       sx(1),
       L.stats,
@@ -295,44 +368,7 @@ export class NightLootSummaryPanel {
       { size: 11, color: DG_THEME.textMuted, originX: 1, originY: 0.5 },
     );
 
-    if (L.emptyY !== null) {
-      kit.box(L.innerL, L.emptyY, L.innerW, 56, {
-        fill: DG_THEME.bgSlot,
-        stroke: DG_THEME.borderIron,
-        radius: 8,
-        frame: "dark",
-      });
-      kit.icon(L.innerL + 34, L.emptyY + 28, "lock", 24, DG_THEME.textMuted);
-      kit.label(
-        L.innerL + 62,
-        L.emptyY + 28,
-        summary.emptyLootText ?? "No loot this night.",
-        {
-          size: 14,
-          color: DG_THEME.textSecondary,
-          originY: 0.5,
-        },
-      );
-    } else if (dropRows) {
-      dropRows.forEach((row, i) => {
-        const y = L.rows.y + i * (L.rows.h + L.rows.gap);
-        this.rows.push(this.dropRow(kit, L, y, row));
-      });
-    } else {
-      fallbackRows.forEach((item, i) => {
-        const y = L.rows.y + i * (L.rows.h + L.rows.gap);
-        kit.box(L.innerL, y, L.innerW, L.rows.h, {
-          fill: DG_THEME.bgSlot,
-          radius: 8,
-          frame: "dark",
-        });
-        kit.label(L.innerL + 16, y + L.rows.h / 2, `• ${item.name}`, {
-          size: 16,
-          color: item.color,
-          originY: 0.5,
-        });
-      });
-    }
+    this.spoils(kit, L, summary, dropRows, fallbackRows);
 
     if (L.soldY !== null && summary.soldNote) {
       kit.icon(L.innerL + 10, L.soldY + 10, "coins", 16, DG_THEME.accentGold);
@@ -344,20 +380,8 @@ export class NightLootSummaryPanel {
       });
     }
 
-    if (L.structuresY !== null && summary.structureNote) {
-      kit.icon(
-        L.innerL + 10,
-        L.structuresY + 10,
-        "shield",
-        16,
-        DG_THEME.accentGold,
-      );
-      kit.text(L.innerL + 24, L.structuresY + 10, summary.structureNote, {
-        size: 12,
-        color: "#FCD34D",
-        originY: 0.5,
-        wrap: L.innerW - 24,
-      });
+    if (summary.structureNote) {
+      this.repairNote = this.structureLine(kit, L, summary.structureNote);
     }
 
     if (L.tips) {
@@ -369,6 +393,11 @@ export class NightLootSummaryPanel {
     }
 
     if (L.reportRow) this.reportLink(kit, L, L.reportRow.y, L.reportRow.h);
+
+    const repairBtn =
+      L.repair && this.repair
+        ? this.repairOffer(L.repair, this.repair.cost)
+        : null;
 
     const returnBtn = createTouchButton(
       scene,
@@ -393,7 +422,101 @@ export class NightLootSummaryPanel {
       color: DG_THEME.textMuted,
       originX: 0.5,
     });
-    return { root, returnBtn };
+    return { root, returnBtn, repairBtn };
+  }
+
+  /** The spoils block: the empty note, the drop rows, or plain item names. */
+  private spoils(
+    kit: DgKit,
+    L: NightSummaryLayout,
+    summary: NightLootSummary,
+    dropRows: NightDropRow[] | null,
+    fallbackRows: NightLootSummary["items"],
+  ): void {
+    if (L.emptyY !== null) {
+      kit.box(L.innerL, L.emptyY, L.innerW, 56, {
+        fill: DG_THEME.bgSlot,
+        stroke: DG_THEME.borderIron,
+        radius: 8,
+        frame: "dark",
+      });
+      kit.icon(L.innerL + 34, L.emptyY + 28, "lock", 24, DG_THEME.textMuted);
+      kit.label(
+        L.innerL + 62,
+        L.emptyY + 28,
+        summary.emptyLootText ?? "No loot this night.",
+        { size: 14, color: DG_THEME.textSecondary, originY: 0.5 },
+      );
+      return;
+    }
+    if (dropRows) {
+      dropRows.forEach((row, i) => {
+        const y = L.rows.y + i * (L.rows.h + L.rows.gap);
+        this.rows.push(this.dropRow(kit, L, y, row));
+      });
+      return;
+    }
+    fallbackRows.forEach((item, i) => {
+      const y = L.rows.y + i * (L.rows.h + L.rows.gap);
+      kit.box(L.innerL, y, L.innerW, L.rows.h, {
+        fill: DG_THEME.bgSlot,
+        radius: 8,
+        frame: "dark",
+      });
+      kit.label(L.innerL + 16, y + L.rows.h / 2, `• ${item.name}`, {
+        size: 16,
+        color: item.color,
+        originY: 0.5,
+      });
+    });
+  }
+
+  /** The structure line under the spoils: losses and the repair bill. */
+  private structureLine(
+    kit: DgKit,
+    L: NightSummaryLayout,
+    note: string,
+  ): Phaser.GameObjects.Text | null {
+    if (L.structuresY === null) return null;
+    kit.icon(
+      L.innerL + 10,
+      L.structuresY + 10,
+      "shield",
+      16,
+      DG_THEME.accentGold,
+    );
+    return kit.text(L.innerL + 24, L.structuresY + 10, note, {
+      size: 12,
+      color: "#FCD34D",
+      originY: 0.5,
+      wrap: L.innerW - 24,
+    });
+  }
+
+  /** The card's "Repair all" button: pays the bill and rewrites the note. */
+  private repairOffer(
+    slot: { y: number; w: number; h: number },
+    cost: number,
+  ): TouchButtonHandle {
+    const btn = createTouchButton(
+      this.scene,
+      GAME.width / 2,
+      slot.y + slot.h / 2,
+      `Repair all · ${cost}g`,
+      () => this.repairAll(),
+      {
+        width: slot.w,
+        height: slot.h,
+        depth: 410,
+        fontSize: "20px",
+        fillColor: hexToInt(DG_THEME.statePositive),
+        strokeColor: hexToInt(DG_THEME.accentGold),
+        tapPadding: 4,
+      },
+    );
+    frameTouchButton(this.scene, btn.container, "btnGreen", slot.w, slot.h);
+    btn.container.setData("testid", "defense-repair-all");
+    return btn;
   }
 
   /** The card's "Night report" row: the report screen's own link inside the card. */
@@ -449,6 +572,7 @@ export class NightLootSummaryPanel {
     this.hideTip();
     this.root.setVisible(false);
     this.returnBtn.container.setVisible(false).disableInteractive();
+    this.setRepairVisible(false);
     if (this.reportPanel) {
       this.reportPanel.show();
       return;
@@ -465,6 +589,7 @@ export class NightLootSummaryPanel {
     if (this.tornDown) return;
     this.root.setVisible(true);
     this.returnBtn.container.setVisible(true).setInteractive();
+    this.setRepairVisible(true);
   }
 
   private dropRow(
@@ -612,6 +737,7 @@ export class NightLootSummaryPanel {
     this.tip.layer.destroy();
     this.tip = null;
     this.returnBtn.container.setVisible(true).setInteractive();
+    this.setRepairVisible(true);
   }
 
   /** Compare tooltip for a drop; pinned (tap) adds buttons + tap-outside close. */
@@ -630,8 +756,9 @@ export class NightLootSummaryPanel {
     this.root.add(layer);
     const buttons: { id: string; tap: Tap }[] = [];
     this.tip = { layer, uid, pinned, buttons };
-    // Hide Back to Town (it sits above the card) while the tooltip is up.
+    // Hide the card's buttons (they sit above it) while the tooltip is up.
     this.returnBtn.container.setVisible(false).disableInteractive();
+    this.setRepairVisible(false);
     const kit = new DgKit(scene, layer);
     // The game runs with `topOnly` off, so every zone at the pointer gets the
     // event unless one stops it. The tooltip's own zones take the tap first:

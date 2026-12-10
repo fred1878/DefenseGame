@@ -26,6 +26,11 @@
           "fromLevel": 20,
           "minRolls": 3,
           "maxRolls": 5
+        },
+        {
+          "fromLevel": 25,
+          "minRolls": 4,
+          "maxRolls": 5
         }
       ],
       "firstRollRarityMul": {
@@ -80,6 +85,26 @@
             "rare": 18,
             "epic": 5.5,
             "legendary": 1.5
+          }
+        },
+        {
+          "fromLevel": 21,
+          "weights": {
+            "common": 32,
+            "magic": 40,
+            "rare": 20,
+            "epic": 6.5,
+            "legendary": 1.5
+          }
+        },
+        {
+          "fromLevel": 25,
+          "weights": {
+            "common": 28,
+            "magic": 38,
+            "rare": 22,
+            "epic": 9,
+            "legendary": 3
           }
         }
       ]
