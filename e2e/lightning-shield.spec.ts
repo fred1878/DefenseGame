@@ -51,7 +51,7 @@ test.describe("Lightning Shield", () => {
       castCharges: number;
       chargeSteps: number[];
       peakStunMs: number;
-      activeAtZero: boolean;
+      answers: number;
     }>(`(async () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
@@ -67,7 +67,11 @@ test.describe("Lightning Shield", () => {
       for (const offX of [40, 56, 72]) api.spawnTestEnemyByDef("grunt", offX, 0);
       const chargeSteps = [api.getLightningShieldState().charges];
       let peakStunMs = 0;
-      let activeAtZero = false;
+      // One shock hit is recorded inside the hit handler for each charge the
+      // shield spends, so this count does not depend on whether the buff ends
+      // in the same tick as the last charge, or on a 50 ms sample catching it.
+      const shieldAnswers = () =>
+        api.getCastTally().bySource.lightning_shield?.hits ?? 0;
       const end = performance.now() + 20000;
       while (performance.now() < end) {
         const stun = api.getLivingEnemyStunMs();
@@ -75,9 +79,14 @@ test.describe("Lightning Shield", () => {
         const shield = api.getLightningShieldState();
         if (shield.charges !== chargeSteps[chargeSteps.length - 1]) {
           chargeSteps.push(shield.charges);
-          activeAtZero = shield.active && shield.charges === 0;
         }
-        if (activeAtZero && peakStunMs > 0) break;
+        if (
+          shieldAnswers() >= 3 &&
+          chargeSteps[chargeSteps.length - 1] === 0 &&
+          peakStunMs > 0
+        ) {
+          break;
+        }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       return {
@@ -85,7 +94,7 @@ test.describe("Lightning Shield", () => {
         castCharges: cast.charges,
         chargeSteps,
         peakStunMs,
-        activeAtZero,
+        answers: shieldAnswers(),
       };
     })()`);
 
@@ -97,7 +106,10 @@ test.describe("Lightning Shield", () => {
       [...evidence.chargeSteps].sort((a, b) => b - a),
     );
     expect(evidence.chargeSteps.at(-1)).toBe(0);
-    expect(evidence.activeAtZero).toBe(true);
+    // Three shock hits, one per charge. The tally counts them where they land,
+    // so it holds even when the buff ends in the same tick as the last charge
+    // and a sample only sees `active: false, charges: 0`.
+    expect(evidence.answers).toBe(3);
     // The probe lists living enemies only, so a positive value is an attacker
     // that took a shield hit and is still standing.
     expect(evidence.peakStunMs).toBeGreaterThan(0);
