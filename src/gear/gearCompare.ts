@@ -12,6 +12,7 @@ import {
   effectivePlayerTuning,
   equippedItems,
   sumItemStats,
+  weaponHitDamage,
   type GearStats,
   type ResolvedItem,
 } from "./itemStats";
@@ -52,6 +53,9 @@ const shotS = (t: PlayerTuning) =>
   (t.rangedWindupMs + t.rangedActiveMs + t.rangedRecoveryMs) / 1000;
 const perSecond = (dmg: number, s: number) => (s > 0 ? dmg / s : 0);
 
+const meleeHit = ({ s, t }: Ctx) => weaponHitDamage(t.meleeDamage, s);
+const rangedHit = ({ s, t }: Ctx) => weaponHitDamage(t.rangedDamage, s);
+
 const MEASURES: Measure[] = [
   { label: "Max HP", value: ({ t }) => t.maxHp },
   { label: "Armour", value: ({ s }) => s.flat.armour },
@@ -63,16 +67,16 @@ const MEASURES: Measure[] = [
   },
   {
     label: "Melee DPS",
-    value: ({ t }) => perSecond(t.meleeDamage, swingS(t)),
+    value: (c) => perSecond(meleeHit(c), swingS(c.t)),
     digits: 2,
   },
-  { label: "Melee hit", value: ({ t }) => t.meleeDamage },
+  { label: "Melee damage", value: meleeHit },
   {
     label: "Ranged DPS",
-    value: ({ t }) => perSecond(t.rangedDamage, shotS(t)),
+    value: (c) => perSecond(rangedHit(c), shotS(c.t)),
     digits: 2,
   },
-  { label: "Ranged hit", value: ({ t }) => t.rangedDamage },
+  { label: "Ranged damage", value: rangedHit },
   { label: "Melee reach", value: ({ t }) => t.meleeStrikeRangeWu },
   {
     label: "Melee arc",
@@ -95,7 +99,7 @@ const MEASURES: Measure[] = [
     suffix: "%",
   },
   {
-    label: "Physical damage",
+    label: "Weapon damage",
     value: ({ s }) => s.flat.damagePct,
     digits: 2,
     suffix: "%",

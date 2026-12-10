@@ -45,7 +45,7 @@ import {
   interruptDefenseConeOfFireIncinerateFx,
   syncDefenseConeOfFireIncinerateFx,
   syncDefenseHealChannelFx,
-  syncDefenseIceCastWindupFx,
+  syncDefenseCastWindupFx,
 } from "./DefenseSpellTelegraphs";
 
 /** Per-cast tick state for channeled cone (damage) and channeled heal spells. */
@@ -262,7 +262,7 @@ function showChannelProgress(
   if (!def) return;
   director.syncGroundCastTelegraphs(def, channel.type, channel.progress, delta);
   syncDefenseHealChannelFx(host, def, channel.type, px, py);
-  syncDefenseIceCastWindupFx(host, def, channel.type, px, py);
+  syncDefenseCastWindupFx(host, def, channel.type, px, py);
   syncDefenseConeOfFireIncinerateFx(host, def, channel.type, px, py, delta);
   if (
     channel.type === "channeling" &&
@@ -313,7 +313,6 @@ function completeChannel(
       impactCenter.y,
     );
   }
-  host.coneOfFireIncinerateFx?.onChannelComplete();
   director.clearGroundCastTelegraphs();
   director.clearSpellChannelState();
   if (channel.inputMode === "manual" && isStickMoving(dir.x, dir.y)) {

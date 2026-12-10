@@ -10,6 +10,7 @@ import {
   effectivePlayerTuning,
   gearStatsFor,
   resolveItem,
+  weaponHitDamage,
   type GearStats,
   type ResolvedItem,
 } from "./itemStats";
@@ -587,8 +588,14 @@ type Measure = {
 };
 
 const MEASURES: Measure[] = [
-  { label: "Melee damage", value: (_s, t) => t.meleeDamage },
-  { label: "Ranged damage", value: (_s, t) => t.rangedDamage },
+  {
+    label: "Melee damage",
+    value: (s, t) => weaponHitDamage(t.meleeDamage, s),
+  },
+  {
+    label: "Ranged damage",
+    value: (s, t) => weaponHitDamage(t.rangedDamage, s),
+  },
   {
     label: "Swing time",
     value: (_s, t) => t.meleeWindupMs + t.meleeActiveMs + t.meleeRecoveryMs,
@@ -615,7 +622,7 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
-  { label: "Physical damage", value: (s) => s.flat.damagePct, pct: true },
+  { label: "Weapon damage", value: (s) => s.flat.damagePct, pct: true },
   { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
   { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },

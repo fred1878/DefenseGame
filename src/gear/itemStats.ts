@@ -719,6 +719,16 @@ export function armourReduction(catalog: GearCatalog, armour: number): number {
   return Math.min(catalog.armourMaxReductionPct / 100, raw);
 }
 
+/**
+ * Damage of one landed weapon hit (melee or ranged) after the static percent
+ * stats that ride every hit: general weapon damage plus physical class damage.
+ * Conditional riders and ramps are not included.
+ */
+export function weaponHitDamage(hitDamage: number, stats: GearStats): number {
+  const pct = stats.flat.damagePct + (stats.classDamagePct.physical ?? 0);
+  return Math.max(0, hitDamage * (1 + pct / 100));
+}
+
 function scaled(baseValue: number, from: number, to: number): number {
   return from > 0 ? baseValue * (to / from) : to;
 }

@@ -8,7 +8,6 @@ import {
 import {
   ICE_FX_ANIM,
   ICE_FX_ASSETS,
-  ICE_FX_CAST_START_DISPLAY_PX,
   ICE_FX_ROOT_DISPLAY_PX,
   ICE_FX_TEXTURE,
 } from "../../content/iceFxAssets";
@@ -20,7 +19,6 @@ import {
 } from "./IceWallEndFx";
 import { playBlinkArriveFx, playBlinkDepartFx } from "./SpellBlinkFx";
 import { playShadowformCastFx } from "./ShadowformCastFx";
-import { SpellIceCastWindupFx } from "./SpellIceCastWindupFx";
 import { playMeteorStrikeFx } from "./SpellMeteorStrikeFx";
 
 const iceTextures = ICE_FX_ASSETS.map((a) => a.key);
@@ -156,55 +154,6 @@ describe("playIceWallSegmentEndFx", () => {
     expect(register).toHaveBeenCalledWith(s);
     s!.emit("animationcomplete");
     expect(s!.destroyed).toBe(true);
-  });
-});
-
-describe("SpellIceCastWindupFx", () => {
-  it("requires the ice pack", () => {
-    expect(() =>
-      new SpellIceCastWindupFx(asScene(fakeScene())).start(0, 0, 500),
-    ).toThrow(/frost cast windup/);
-  });
-
-  it("plays the cast start, retimes it to the cast, follows and stops", () => {
-    const scene = fakeScene({ textures: iceTextures, anims: iceAnims });
-    scene.anims.get = (key: string) => ({ key, duration: 600 });
-    const register = vi.fn();
-    const fx = new SpellIceCastWindupFx(asScene(scene));
-    fx.start(10, 20, 300, register);
-    const [s] = scene.made("sprite");
-    expect(s!.args).toEqual([10, 20, ICE_FX_TEXTURE.castStart]);
-    expect(s!.last("setDisplaySize")).toEqual([
-      ICE_FX_CAST_START_DISPLAY_PX,
-      ICE_FX_CAST_START_DISPLAY_PX,
-    ]);
-    expect(s!.last("play")).toEqual([ICE_FX_ANIM.castStart]);
-    expect((s!.anims as { timeScale: number }).timeScale).toBe(2);
-    expect(register).toHaveBeenCalledWith(s);
-
-    fx.follow(30, 40);
-    expect(s!.last("setPosition")).toEqual([30, 40]);
-
-    // Restart replaces the old sprite.
-    fx.start(0, 0, 0);
-    expect(s!.destroyed).toBe(true);
-    const next = scene.made("sprite")[1]!;
-    expect((next.anims as { timeScale: number }).timeScale).toBe(1);
-    fx.stop();
-    expect(next.destroyed).toBe(true);
-    // follow after stop is harmless
-    fx.follow(1, 1);
-    expect(next.callsTo("setPosition")).toHaveLength(0);
-  });
-
-  it("uses a zero timescale when the clip has no duration", () => {
-    const scene = fakeScene({ textures: iceTextures, anims: iceAnims });
-    scene.anims.get = () => undefined as never;
-    const fx = new SpellIceCastWindupFx(asScene(scene));
-    fx.start(10, 20, 300);
-    const [s] = scene.made("sprite");
-    expect((s!.anims as { timeScale: number }).timeScale).toBe(1);
-    fx.stop();
   });
 });
 
