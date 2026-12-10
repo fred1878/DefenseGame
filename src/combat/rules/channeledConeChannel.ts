@@ -3,7 +3,7 @@ import { spellChannelTickMs } from "../../content/spellTargeting";
 
 /**
  * Cone strikes per `channeled_cone` cast: `channelMs / channelTickMs` from the
- * spell row (750 / 250 = 3 for Cone of Fire), at least one.
+ * spell row (1200 / 400 = 3 for Cone of Fire), at least one.
  */
 export function channeledConeMaxTicks(def: SpellDefinition): number {
   return Math.max(1, Math.floor(def.channelMs / spellChannelTickMs(def)));

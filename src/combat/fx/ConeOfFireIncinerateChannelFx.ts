@@ -1,40 +1,42 @@
-import Phaser from "phaser";
-import { DEFENSE_RENDER_DEPTH } from "../../config";
-import {
-  assertPvfxClipReady,
-  PVFX_ANIM,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
-import {
-  coneOfFireFrameIndexAtMs,
-  coneOfFireTailFrameIndexAtMs,
-  coneOfFireIncinerateCancelPolicy,
-  coneOfFireInterruptFrameIndex,
-  coneOfFireIncinerateEndMs,
-  coneOfFirePostTickExtensionEndMs,
-  CONE_FIRE_FINAL_TICK_MS,
-} from "./coneOfFireIncinerateTimeline";
-import {
-  coneOfFireFanAngles,
-  INCINERATE_ORIGIN_X,
-  INCINERATE_ORIGIN_Y,
-  incinerateRotationRad,
-} from "./ConeOfFireIncinerateFx";
+import type Phaser from "phaser";
+import { FIRE_CONE_FAN_LIFETIME_MS, spawnFireConeFan } from "./ConeOfFireFanFx";
 
-const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
+/** One damage wave per tick, and the last wave lands as the channel ends. */
+export const CONE_FIRE_TICK_MS = 400;
+export const CONE_FIRE_WAVES = 3;
+export const CONE_FIRE_CHANNEL_MS = CONE_FIRE_TICK_MS * CONE_FIRE_WAVES;
 
-type SpriteRow = Phaser.GameObjects.Sprite;
+/** Wall-clock time of wave `index` (0-based): the first wave lands one tick in. */
+function waveAtMs(index: number): number {
+  return CONE_FIRE_TICK_MS * (index + 1);
+}
+
+/** End of the wave on screen at `elapsedMs`, or null when none is playing. */
+function waveEndMs(elapsedMs: number): number | null {
+  const index = Math.floor(elapsedMs / CONE_FIRE_TICK_MS) - 1;
+  if (index < 0 || index >= CONE_FIRE_WAVES) return null;
+  const end = waveAtMs(index) + FIRE_CONE_FAN_LIFETIME_MS;
+  return elapsedMs < end ? end : null;
+}
 
 /**
- * Three fanning incinerate sprites driven by the cone-of-fire channel + tail timelines
- * for the full channeled cone cast, with channel-interrupt rules.
+ * Fire cone channel FX: one fan of travelling `fire/ground-flames` per damage
+ * wave, three waves per channel. Art only, like the cold cone.
  */
 export class ConeOfFireIncinerateChannelFx {
-  private sprites: SpriteRow[] = [];
+  private sprites: Phaser.GameObjects.Sprite[] = [];
   private elapsedMs = 0;
   private stopAtMs: number | null = null;
-  private tailAfterChannel = false;
   private active = false;
+  private wavesPlayed = 0;
+  private centerX = 0;
+  private centerY = 0;
+  private facingRad = 0;
+  private rangePx = 0;
+  private coneArcDeg = 90;
+  private registerWorldDraw:
+    | ((go: Phaser.GameObjects.GameObject) => void)
+    | undefined;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -42,89 +44,57 @@ export class ConeOfFireIncinerateChannelFx {
     centerX: number,
     centerY: number,
     facingRad: number,
-    displayPx: number,
+    rangePx: number,
+    coneArcDeg: number,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
     this.stop();
-    assertPvfxClipReady(
-      this.scene,
-      PVFX_TEXTURE.incinerate,
-      PVFX_ANIM.incinerate,
-      "cone_of_fire",
-    );
-    const texture = this.scene.textures.get(PVFX_TEXTURE.incinerate);
-    for (const aim of coneOfFireFanAngles(facingRad)) {
-      const sprite = this.scene.add
-        .sprite(centerX, centerY, PVFX_TEXTURE.incinerate, 0)
-        .setDepth(DEPTH)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setAlpha(0.95)
-        .setOrigin(INCINERATE_ORIGIN_X, INCINERATE_ORIGIN_Y)
-        .setDisplaySize(displayPx, displayPx)
-        .setRotation(incinerateRotationRad(aim));
-      registerWorldDraw?.(sprite);
-      this.sprites.push(sprite);
-    }
-    if (!texture) {
-      this.stop();
-      return;
-    }
+    this.centerX = centerX;
+    this.centerY = centerY;
+    this.facingRad = facingRad;
+    this.rangePx = rangePx;
+    this.coneArcDeg = coneArcDeg;
+    this.registerWorldDraw = registerWorldDraw;
     this.elapsedMs = 0;
     this.stopAtMs = null;
-    this.tailAfterChannel = false;
+    this.wavesPlayed = 0;
     this.active = true;
-    this.applyFrame(0);
   }
 
   follow(centerX: number, centerY: number, facingRad: number): void {
-    const aims = coneOfFireFanAngles(facingRad);
-    this.sprites.forEach((sprite, i) => {
-      sprite.setPosition(centerX, centerY);
-      sprite.setRotation(incinerateRotationRad(aims[i]!));
-    });
+    this.centerX = centerX;
+    this.centerY = centerY;
+    this.facingRad = facingRad;
   }
 
   update(deltaMs: number): void {
     if (!this.active) return;
     this.elapsedMs += deltaMs;
-    if (this.stopAtMs !== null && this.elapsedMs >= this.stopAtMs) {
+    // The channel plus the tail of the last fan; an interrupt can cut it short.
+    const endMs =
+      this.stopAtMs ?? CONE_FIRE_CHANNEL_MS + FIRE_CONE_FAN_LIFETIME_MS;
+    if (this.elapsedMs >= endMs) {
       this.stop();
       return;
     }
-    if (
-      this.tailAfterChannel &&
-      this.elapsedMs >= coneOfFireIncinerateEndMs()
+    while (
+      this.wavesPlayed < CONE_FIRE_WAVES &&
+      this.elapsedMs >= waveAtMs(this.wavesPlayed)
     ) {
+      this.wavesPlayed += 1;
+      this.volley();
+    }
+  }
+
+  /** Movement or stick cancel during the channel: the wave on screen plays out. */
+  onChannelInterrupt(): void {
+    if (!this.active) return;
+    const waveEnd = waveEndMs(this.elapsedMs);
+    if (waveEnd === null) {
       this.stop();
       return;
     }
-    const frame = this.tailAfterChannel
-      ? coneOfFireTailFrameIndexAtMs(this.elapsedMs)
-      : coneOfFireFrameIndexAtMs(
-          Math.min(this.elapsedMs, CONE_FIRE_FINAL_TICK_MS),
-        );
-    this.applyFrame(frame);
-  }
-
-  /** Movement or stick cancel during the channel. */
-  onChannelInterrupt(): void {
-    if (!this.active || this.tailAfterChannel) return;
-    const frame = coneOfFireInterruptFrameIndex(this.elapsedMs);
-    const policy = coneOfFireIncinerateCancelPolicy(this.elapsedMs, frame);
-    if (policy === "extendThroughFrame7") {
-      const windowEnd = coneOfFirePostTickExtensionEndMs(this.elapsedMs);
-      if (windowEnd !== null) {
-        this.stopAtMs = windowEnd;
-        return;
-      }
-    }
-    this.stop();
-  }
-
-  /** Natural channel end at 750 ms — play frames 5→17 without looping. */
-  onChannelComplete(): void {
-    if (!this.active) return;
-    this.beginTailPlayback();
+    this.stopAtMs = waveEnd;
   }
 
   isActive(): boolean {
@@ -134,26 +104,25 @@ export class ConeOfFireIncinerateChannelFx {
   stop(): void {
     this.active = false;
     this.stopAtMs = null;
-    this.tailAfterChannel = false;
-    for (const sprite of this.sprites) sprite.destroy();
+    for (const sprite of this.sprites) {
+      if (sprite.active) sprite.destroy();
+    }
     this.sprites = [];
   }
 
-  destroy(): void {
-    this.stop();
-  }
-
-  private beginTailPlayback(): void {
-    this.tailAfterChannel = true;
-    if (this.elapsedMs < CONE_FIRE_FINAL_TICK_MS) {
-      this.elapsedMs = CONE_FIRE_FINAL_TICK_MS;
-    }
-    this.stopAtMs = null;
-  }
-
-  private applyFrame(frame: number): void {
+  /** Throw one wave and keep its sprites for teardown on stop. */
+  private volley(): void {
     for (const sprite of this.sprites) {
-      sprite.setFrame(frame);
+      if (sprite.active) sprite.destroy();
     }
+    this.sprites = spawnFireConeFan(
+      this.scene,
+      this.centerX,
+      this.centerY,
+      this.facingRad,
+      this.rangePx,
+      this.coneArcDeg,
+      this.registerWorldDraw,
+    );
   }
 }

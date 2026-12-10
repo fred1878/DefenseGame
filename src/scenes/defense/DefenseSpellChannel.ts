@@ -313,7 +313,6 @@ function completeChannel(
       impactCenter.y,
     );
   }
-  host.coneOfFireIncinerateFx?.onChannelComplete();
   director.clearGroundCastTelegraphs();
   director.clearSpellChannelState();
   if (channel.inputMode === "manual" && isStickMoving(dir.x, dir.y)) {
