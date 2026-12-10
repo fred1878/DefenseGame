@@ -4,11 +4,13 @@ import {
   projectileTextureRotationOffset,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
-  PVFX_SHADOW_BOLT_ORIGIN_X,
-  PVFX_SHADOW_BOLT_ORIGIN_Y,
   PVFX_TEXTURE,
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
+import {
+  applyShadowBoltOrigin,
+  bindShadowBoltPerFrameOrigin,
+} from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
@@ -39,15 +41,6 @@ function displaySizeForTexture(textureKey: string): { w: number; h: number } {
   };
 }
 
-/** Grid flight sheets need the manifest pivot, not Phaser's frame centre. */
-function applyFlightOrigin(
-  sprite: Phaser.GameObjects.Sprite,
-  textureKey: string,
-): void {
-  if (textureKey !== PVFX_TEXTURE.shadowBoltFlight) return;
-  sprite.setOrigin(PVFX_SHADOW_BOLT_ORIGIN_X, PVFX_SHADOW_BOLT_ORIGIN_Y);
-}
-
 /** Animated PVFX flight loop on a projectile (hides static slice when active). */
 export function attachPvfxProjectileFx(
   scene: Phaser.Scene,
@@ -66,7 +59,10 @@ export function attachPvfxProjectileFx(
     .setDepth(DEPTH + 0.15)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setAlpha(0.92);
-  applyFlightOrigin(overlay, textureKey);
+  if (textureKey === PVFX_TEXTURE.shadowBoltFlight) {
+    applyShadowBoltOrigin(overlay, "flight", 0);
+    bindShadowBoltPerFrameOrigin(overlay, "flight");
+  }
   overlay
     .setDisplaySize(w, h)
     .setRotation(
