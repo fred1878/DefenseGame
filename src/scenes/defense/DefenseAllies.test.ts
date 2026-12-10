@@ -95,7 +95,10 @@ function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
 }
 
-function setUp(obstacles: SolidRect[] = []) {
+function setUp(
+  obstacles: SolidRect[] = [],
+  hostExtra: Partial<DefenseAlliesHost> = {},
+) {
   const scene = fakeScene();
   // Arcade bodies in the fake are inert records: give them the circle setter
   // `createAlly` calls, and point each sprite back at its scene.
@@ -146,6 +149,7 @@ function setUp(obstacles: SolidRect[] = []) {
     onBodyRescue: spies.onBodyRescue,
     onWraithRetarget: spies.onWraithRetarget,
     bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+    ...hostExtra,
   };
   const allies = new DefenseAllies(host);
   return {
@@ -257,6 +261,42 @@ describe("summoning the choir", () => {
   });
 });
 
+describe("Bone Guard's heal", () => {
+  it("heals every living ally by a share of its maximum HP, capped at full", () => {
+    const { allies } = setUp();
+    const hurt = allies.summon("zombie", 100, 100);
+    const nearlyFull = allies.summon("zombie", 200, 100);
+    hurt.damageable.hp = 20;
+    nearlyFull.damageable.hp = 49;
+    const onHealed = vi.fn();
+    hurt.damageable.onHealed = onHealed;
+
+    allies.healAll(50);
+
+    expect(hurt.damageable.hp).toBe(45);
+    expect(onHealed).toHaveBeenCalledWith(25);
+    expect(nearlyFull.damageable.hp).toBe(50);
+  });
+
+  it("ignores a zero or negative share and leaves dead bodies untouched", () => {
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    zombie.damageable.hp = 10;
+    const onHealed = vi.fn();
+    zombie.damageable.onHealed = onHealed;
+
+    allies.healAll(0);
+    allies.healAll(-10);
+    expect(zombie.damageable.hp).toBe(10);
+    expect(onHealed).not.toHaveBeenCalled();
+
+    zombie.damageable.alive = false;
+    allies.healAll(50);
+    expect(zombie.damageable.hp).toBe(10);
+    expect(onHealed).not.toHaveBeenCalled();
+  });
+});
+
 describe("the allies' slow aura", () => {
   it("slows living enemies inside the reach and refreshes on its cadence", () => {
     install({ allySlowAura: { radiusWu: 70, slowPct: 40 } });
@@ -279,6 +319,22 @@ describe("the allies' slow aura", () => {
     setNow(300);
     allies.tick(16);
     expect(spies.applySlow).toHaveBeenCalledTimes(2);
+  });
+
+  it("chills the living enemies of living allies only", () => {
+    install({ allySlowAura: { radiusWu: 70, slowPct: 40 } });
+    const { allies, enemies, spies } = setUp();
+    allies.summon("zombie", 100, 100);
+    const corpse = allies.summon("zombie", 110, 100);
+    corpse.damageable.alive = false;
+    const dead = makeEnemy("dead", 120, 100);
+    dead.damageable.alive = false;
+    enemies.push(dead, makeEnemy("live", 130, 100));
+
+    allies.tick(16);
+
+    expect(spies.applySlow).toHaveBeenCalledTimes(1);
+    expect(spies.applySlow).toHaveBeenCalledWith("live", 0.4, 300);
   });
 
   it("does nothing without the pact", () => {
@@ -695,6 +751,10 @@ describe("hooks", () => {
   it("draws one hold line per wraith with a living target", () => {
     const { allies, player, enemies } = setUp();
     const wraith = allies.summon("wraith", player.x, player.y - 40);
+    const dead = allies.summon("wraith", player.x, player.y - 20);
+    dead.holdId = "e1";
+    dead.damageable.alive = false;
+    allies.summon("zombie", player.x, player.y - 10);
     const enemy = makeEnemy("e1", player.x, player.y - 80);
     enemies.push(enemy);
     wraith.holdId = "e1";
@@ -770,6 +830,29 @@ describe("Gravecall's raise", () => {
 });
 
 describe("roster bookkeeping", () => {
+  it("reports nothing when the cleared roster holds no living ally", () => {
+    const { allies, spies } = setUp();
+    const zombie = allies.summon("zombie", 0, 0);
+    zombie.damageable.alive = false;
+
+    allies.killAll();
+    expect(spies.onAlliesCleared).not.toHaveBeenCalled();
+
+    const again = allies.summon("zombie", 0, 0);
+    again.damageable.alive = false;
+    allies.clear();
+    expect(spies.onAlliesCleared).not.toHaveBeenCalled();
+  });
+
+  it("treats a host without an obstacle lookup as an open field", () => {
+    const { allies } = setUp([], { obstacles: undefined });
+    const zombie = allies.summon("zombie", 200, 200);
+
+    expect(() => allies.tick(16)).not.toThrow();
+    expect(Number.isFinite(zombie.sprite.x)).toBe(true);
+    expect(Number.isFinite(zombie.sprite.y)).toBe(true);
+  });
+
   it("counts only the living, and lists only zombies as enemy targets", () => {
     const { allies } = setUp();
     const zombie = allies.summon("zombie", 0, 0);
@@ -874,6 +957,26 @@ describe("holds and lifesteal edges", () => {
     const wraith = allies.summon("wraith", player.x + 10, player.y);
     allies.tick(50);
     expect(wraith.holdId).toBeNull();
+  });
+
+  it("holds a swing that the arc does not reach", () => {
+    const { allies, enemies } = setUp();
+    const wraith = allies.summon("wraith", 500, 500);
+    const enemy = makeEnemy("e1", 520, 500, 5000);
+    enemies.push(enemy);
+    wraith.holdId = "e1";
+    for (let t = 0; t < 60 && wraith.phase !== "active"; t++) allies.tick(50);
+    expect(wraith.phase).toBe("active");
+
+    // A fresh swing resolves while the target stands outside its arc.
+    enemy.sprite.x = 3000;
+    enemy.sprite.y = 3000;
+    wraith.hitThisSwing = false;
+    const hp = enemy.damageable.hp;
+    allies.tick(1);
+
+    expect(enemy.damageable.hp).toBe(hp);
+    expect(wraith.hitThisSwing).toBe(false);
   });
 
   it("banks a lifesteal until it is a whole point", () => {

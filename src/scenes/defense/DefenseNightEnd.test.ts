@@ -1,10 +1,106 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type Phaser from "phaser";
 import { DEFENSE_RUN_MODE_KEY } from "../../core/defenseRunMode";
+import { createNewSave } from "../../core/save/GameState";
+import type { SaveGame } from "../../core/save/saveTypes";
 import {
+  REGISTRY_DATA_STORE_KEY,
+  REGISTRY_SAVE_KEY,
+} from "../../core/registryKeys";
+import { asScene, fakeScene } from "../../test/fakeScene";
+import {
+  type DefenseNightEndShared,
+  runDefenseCampaignNightEnd,
+  runDefenseEndlessNightEnd,
+  runDefenseSimulatedNightEnd,
   scheduleAfterPointerHandler,
   transitionDefenseToTown,
 } from "./DefenseNightEnd";
+
+/*
+ * Night-end side effects are the save write, the panel options and the e2e
+ * hand-off; these tests drive the trio with a recorded panel so the callbacks
+ * the card runs (equip, repair) are exercised at their real call sites.
+ */
+const mocks = vi.hoisted(() => ({
+  saveProgress: vi.fn(),
+  repairAllFullCost: vi.fn(() => 5),
+  repairAllStructures: vi.fn(),
+  settle: vi.fn(() => ({ structures: [], summary: {} })),
+  summaryText: vi.fn(() => "note"),
+  equip: vi.fn(),
+  kept: vi.fn(() => [] as number[]),
+  tips: vi.fn(() => [{ icon: "shield", title: "Raise it", body: "Body" }]),
+  panels: [] as PanelStub[],
+}));
+
+type PanelOptions = {
+  drops: {
+    uids: number[];
+    getSave: () => SaveGame;
+    equip: (uid: number) => SaveGame;
+  };
+  tips: unknown[];
+  repair?: { cost: number; run: () => number };
+  report: unknown;
+};
+
+type PanelStub = {
+  root: { kind: string };
+  returnBtn: { container: { kind: string } };
+  repairBtn: null;
+  options: PanelOptions;
+};
+
+vi.mock("../../core/save/autoSave", () => ({
+  saveProgress: mocks.saveProgress,
+}));
+vi.mock("../../gear/gearCatalog", async () => {
+  const { gearFixture } = await import("../../test/gearFixture");
+  return { getGearCatalog: () => gearFixture() };
+});
+vi.mock("../../gear/loot", () => ({
+  rollNightDrops: () => [],
+  getLootConfig: () => ({
+    inventoryCapacity: 8,
+    sellBackPct: 50,
+    lostNightGoldPct: 25,
+    tables: {},
+  }),
+}));
+vi.mock("../../structures/structuresConfig", () => ({
+  getStructuresConfig: () => ({}),
+}));
+vi.mock("../../structures/structureNightEnd", () => ({
+  settleStructuresAtNightEnd: mocks.settle,
+  structureSummaryText: mocks.summaryText,
+}));
+vi.mock("../../structures/structureEconomy", () => ({
+  repairAllFullCost: mocks.repairAllFullCost,
+  repairAllStructures: mocks.repairAllStructures,
+}));
+vi.mock("../../ui/gearPanel/nightDropView", () => ({
+  equipNightDrop: mocks.equip,
+  keptDropUids: mocks.kept,
+  nightLossTips: mocks.tips,
+}));
+vi.mock("../../ui/panels/NightLootSummaryPanel", () => ({
+  NightLootSummaryPanel: class {
+    root = { kind: "root" };
+    returnBtn = { container: { kind: "return" } };
+    repairBtn = null;
+    options: PanelOptions;
+    constructor(
+      _scene: unknown,
+      _summary: unknown,
+      _onReturn: unknown,
+      options: PanelOptions,
+    ) {
+      this.options = options;
+      mocks.panels.push(this);
+    }
+  },
+}));
 
 function mockScene(
   opts: { defenseActive?: boolean; defensePaused?: boolean } = {},
@@ -146,5 +242,218 @@ describe("transitionDefenseToTown", () => {
     expect(postStepHandlers).toHaveLength(1);
     postStepHandlers[0]!();
     expect(start).toHaveBeenCalledWith("Town");
+  });
+});
+
+/** A night-end context whose scene is the recording fake. */
+function nightRun(save = createNewSave()) {
+  const scene = fakeScene();
+  const manager = {
+    get: (key: string) =>
+      key === "DebugMenu" ? { scene: { isActive: () => false } } : null,
+    isActive: () => true,
+    isPaused: () => false,
+    start: vi.fn(),
+    stop: vi.fn(),
+    key: "Defense",
+  };
+  Object.assign(scene, { scene: manager });
+  const hudText = {
+    setText: vi.fn(),
+    setColor: vi.fn(),
+    setVisible: vi.fn(),
+  };
+  const uiDraws: unknown[] = [];
+  const setReturnToTownBtn = vi.fn();
+  const setNightSummaryPanel = vi.fn();
+  const ctx = {
+    scene: asScene(scene),
+    hudText,
+    safe: { top: 0, right: 0, bottom: 0, left: 0 } as never,
+    registerUiDraw: (go: Phaser.GameObjects.GameObject) => uiDraws.push(go),
+    setReturnToTownBtn,
+    setNightSummaryPanel,
+    onReturnToTown: vi.fn(),
+    registry: scene.registry as unknown as Phaser.Data.DataManager,
+    save,
+    player: { damageable: { hp: 12.7, maxHp: 30 } } as never,
+    wallHp: 40,
+    markNightEnded: vi.fn(),
+    setEndlessSelectionsNull: vi.fn(),
+    hideLeaveEndlessBtn: vi.fn(),
+  } as unknown as DefenseNightEndShared;
+  return {
+    ctx,
+    scene,
+    save,
+    hudText,
+    uiDraws,
+    setReturnToTownBtn,
+    setNightSummaryPanel,
+  };
+}
+
+describe("run exit night ends", () => {
+  beforeEach(() => {
+    mocks.panels.length = 0;
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("persists the run, then shows the banner and its return button", () => {
+    const t = nightRun();
+    const save = t.save;
+    save.gold = 30;
+    runDefenseSimulatedNightEnd(t.ctx, { won: true });
+
+    expect(t.ctx.markNightEnded).toHaveBeenCalledTimes(1);
+    expect(t.ctx.hideLeaveEndlessBtn).toHaveBeenCalledTimes(1);
+    // The rule returns a new save: the run's HP is carried, then persisted.
+    expect(mocks.saveProgress).toHaveBeenCalledTimes(1);
+    expect(save.player.hp).toBe(12);
+    expect(t.ctx.registry.get(REGISTRY_SAVE_KEY)).toBe(
+      mocks.saveProgress.mock.calls[0]![0],
+    );
+    expect(t.hudText.setText).toHaveBeenCalledTimes(1);
+    expect(t.setReturnToTownBtn).toHaveBeenCalledTimes(1);
+    expect(t.uiDraws).toHaveLength(1);
+  });
+
+  it("hands straight back to town under e2e, with no banner", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", {});
+    const t = nightRun();
+    runDefenseSimulatedNightEnd(t.ctx, { won: false, quit: true });
+    expect(t.setReturnToTownBtn).not.toHaveBeenCalled();
+    expect(t.hudText.setText).not.toHaveBeenCalled();
+    expect(
+      (window as unknown as { __DEFENSEGAME_E2E__: { scene: string } })
+        .__DEFENSEGAME_E2E__.scene,
+    ).toBe("Town");
+  });
+
+  it("clears the endless selections before an e2e return", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", {});
+    const t = nightRun();
+    runDefenseEndlessNightEnd(t.ctx, "wall");
+    expect(t.ctx.setEndlessSelectionsNull).toHaveBeenCalledTimes(1);
+    expect(t.setReturnToTownBtn).not.toHaveBeenCalled();
+  });
+});
+
+describe("runDefenseCampaignNightEnd", () => {
+  beforeEach(() => {
+    mocks.panels.length = 0;
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const campaign = (save: SaveGame, won: boolean) => ({
+    won,
+    wallHp: 40,
+    wallHpStart: 50,
+    rewardGold: 10,
+    jackpotGold: 0,
+    save,
+    progress: { slain: 3, spawned: 3 },
+    structureEnds: [] as never[],
+    ...(won ? {} : { lossReason: "player" as const }),
+  });
+
+  it("writes the settled save and offers the lost-night tips", () => {
+    const t = nightRun();
+    t.ctx.registry.set(REGISTRY_DATA_STORE_KEY, {
+      townBuildings: {
+        wall: { upgradeId: "wall", label: "Palisade (Night)" },
+        smith: { opensShop: "blacksmith", label: "Smithy (Daylit)" },
+        trader: { opensShop: "trader", label: "Caravan" },
+      },
+      buildings: { wall: 2 },
+    });
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
+
+    const panel = mocks.panels.at(-1)!;
+    expect(t.setNightSummaryPanel).toHaveBeenCalledWith(panel);
+    expect(t.uiDraws).toEqual([panel.root, panel.returnBtn.container]);
+    expect(panel.options.report).toMatchObject({
+      slain: 3,
+      spawned: 3,
+      playerHp: 12.7,
+      playerHpMax: 30,
+    });
+    expect(panel.options.repair?.cost).toBe(5);
+    expect(panel.options.tips).toEqual(mocks.tips.mock.results[0]!.value);
+    expect(mocks.tips).toHaveBeenCalledWith(
+      expect.objectContaining({
+        wallBuildingName: "Palisade",
+        blacksmithName: "Smithy",
+        traderName: "Caravan",
+      }),
+    );
+  });
+
+  it("offers no tips when the data store has not loaded", () => {
+    const t = nightRun();
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
+    expect(mocks.tips).not.toHaveBeenCalled();
+    expect(mocks.panels.at(-1)!.options.tips).toEqual([]);
+  });
+
+  it("pays the repair bill once and keeps the live save current", () => {
+    const t = nightRun();
+    t.save.gold = 20;
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, true));
+    const options = mocks.panels.at(-1)!.options;
+    const before = options.drops.getSave().gold;
+
+    mocks.repairAllStructures.mockImplementationOnce(
+      (_cfg: unknown, save: SaveGame) => ({
+        ok: true,
+        save: { ...save, gold: save.gold - 5 },
+      }),
+    );
+    expect(options.repair?.run()).toBe(5);
+    expect(mocks.saveProgress).toHaveBeenCalled();
+    expect((t.ctx.registry.get(REGISTRY_SAVE_KEY) as SaveGame).gold).toBe(
+      before - 5,
+    );
+
+    // A refused payment reports 0 and leaves the save alone.
+    mocks.repairAllStructures.mockReturnValueOnce({ ok: false });
+    expect(options.repair?.run()).toBe(0);
+  });
+
+  it("equips a kept drop through the card's save closure", () => {
+    const t = nightRun();
+    mocks.kept.mockReturnValueOnce([2]);
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, true));
+    const options = mocks.panels.at(-1)!.options;
+    expect(options.drops.uids).toEqual([2]);
+    const current = options.drops.getSave();
+
+    const swapped = { ...current, gold: 77 } as SaveGame;
+    mocks.equip.mockReturnValueOnce(swapped);
+    expect(options.drops.equip(2)).toBe(swapped);
+    expect(mocks.equip).toHaveBeenCalledWith(expect.anything(), current, 2);
+    expect(mocks.saveProgress).toHaveBeenCalledWith(swapped);
+    expect(t.ctx.registry.get(REGISTRY_SAVE_KEY)).toBe(swapped);
+  });
+
+  it("goes straight back to town under e2e, with no summary card", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", {});
+    const t = nightRun();
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, true));
+    expect(mocks.panels).toHaveLength(0);
+    expect(t.setNightSummaryPanel).not.toHaveBeenCalled();
+    expect(
+      (window as unknown as { __DEFENSEGAME_E2E__: { scene: string } })
+        .__DEFENSEGAME_E2E__.scene,
+    ).toBe("Town");
   });
 });
