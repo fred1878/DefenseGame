@@ -66,6 +66,7 @@ export const STRUCTURES_TYPE_BOOT_KEYS = [
 export const STRUCTURES_TYPE_OPTIONAL_KEYS = [
   "heroDetonateMul",
   "rebuyPct",
+  "wonNightChargeWearPct",
 ] as const;
 
 export const STRUCTURES_LEVEL_BOOT_KEYS = ["hp", "cost"] as const;
@@ -192,6 +193,18 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   }
   if (r.rebuyPct !== undefined) {
     def.rebuyPct = requireNonNegative(r.rebuyPct, `${path}.rebuyPct`);
+  }
+  if (r.wonNightChargeWearPct !== undefined) {
+    const pct = requireNonNegative(
+      r.wonNightChargeWearPct,
+      `${path}.wonNightChargeWearPct`,
+    );
+    if (pct > 100) {
+      throw new ConfigLoadError(
+        `Expected a percent 0..100 at ${path}.wonNightChargeWearPct`,
+      );
+    }
+    def.wonNightChargeWearPct = pct;
   }
   return def;
 }
