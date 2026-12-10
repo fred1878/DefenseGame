@@ -5,6 +5,7 @@ import {
   updateArrowRainTelegraph,
 } from "../../combat/fx/ArrowRainTelegraph";
 import { jitterTelegraphCenter } from "../../combat/fx/aoeTelegraphJitter";
+import { stampBattlefieldDecal } from "../../combat/fx/BattlefieldDecals";
 import { spawnZoneImpactBurst } from "../../combat/fx/ZoneImpactBurst";
 import { worldUnit } from "../../config/worldScale";
 import type { EnemyStructureCastCombat } from "../../core/enemyTuning";
@@ -105,6 +106,7 @@ export function updateStructureCast({
       zonePx,
       palette,
     );
+    stampBattlefieldDecal(enemy.sprite.scene, extra.zoneX, extra.zoneY, zonePx);
     const blast = resolveStructureBlast({
       target,
       zone: { x: extra.zoneX, y: extra.zoneY, radiusPx: zonePx },

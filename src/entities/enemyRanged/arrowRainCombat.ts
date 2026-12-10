@@ -5,6 +5,7 @@ import {
   spawnArrowRainTelegraph,
   updateArrowRainTelegraph,
 } from "../../combat/fx/ArrowRainTelegraph";
+import { stampBattlefieldDecal } from "../../combat/fx/BattlefieldDecals";
 import { worldUnit } from "../../config/worldScale";
 import type { EnemyInstance } from "../Enemy";
 import type { EnemyAttackTarget } from "../EnemyCombat";
@@ -61,6 +62,7 @@ export function updateArrowRainCombat(
   let damage = 0;
 
   if (c.phase === "active") {
+    stampVolleyDecal(enemy, extra, zonePx);
     if (extra.telegraph) {
       updateArrowRainTelegraph(extra.telegraph, deltaMs, true, zonePx);
     }
@@ -86,6 +88,17 @@ export function updateArrowRainCombat(
   return { hitPlayer, damage };
 }
 
+/** One permanent ground scar per volley, on its first active frame. */
+function stampVolleyDecal(
+  enemy: EnemyInstance,
+  extra: ArrowRainCombatState,
+  zonePx: number,
+): void {
+  if (extra.groundDecalStamped) return;
+  extra.groundDecalStamped = true;
+  stampBattlefieldDecal(enemy.sprite.scene, extra.zoneX, extra.zoneY, zonePx);
+}
+
 /** Start the volley: reset the zone, lock the aim, spawn the telegraph. */
 function beginVolley(
   enemy: EnemyInstance,
@@ -100,6 +113,7 @@ function beginVolley(
   c.hitThisSwing = false;
   extra.tickAccumulatorMs = 0;
   extra.ticksDealt = 0;
+  extra.groundDecalStamped = false;
   if (target.kind !== "player" && target.kind !== "wall") return;
   const jittered = jitterTelegraphCenter(target.x, target.y);
   extra.zoneX = jittered.x;
