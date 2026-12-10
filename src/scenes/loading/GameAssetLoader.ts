@@ -73,7 +73,10 @@ import {
 } from "../../content/structureAssets";
 import { queueUiIcons } from "../../ui/icons/uiIcons";
 import { queueTalentIcons } from "../../ui/talentPanel/talentIcons";
-import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
+import {
+  configurePixelArtTexture,
+  configurePixelArtTextures,
+} from "../../core/render/pixelArtTextures";
 import { markE2EAssetsLoaded } from "../../e2e/e2eAssets";
 import type { DataStore } from "../../core/data/DataStore";
 import {
@@ -398,6 +401,8 @@ export function runQueuedLoader(
     };
     const complete = (): void =>
       settle(() => {
+        // Every file was filtered as it landed; this sweep only closes over art
+        // an earlier batch or another loader left unfiltered.
         configurePixelArtTextures(scene);
         resolve();
       });
@@ -406,6 +411,11 @@ export function runQueuedLoader(
       () => settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE))),
       BATCH_TIMEOUT_MS,
     );
+    // Filter each texture as its file lands: ~500 `setFilter` calls in one
+    // block at the end of the field-art batch freeze the loop on a slow device.
+    loader.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
+      configurePixelArtTexture(scene, key);
+    });
     loader.once(Phaser.Loader.Events.COMPLETE, complete);
     loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) =>
       settle(() => reject(new Error(`Failed to load asset: ${file.key}`))),

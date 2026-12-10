@@ -302,6 +302,7 @@ declare namespace Phaser {
     const LoaderPlugin: any;
     namespace Events {
       const COMPLETE: string;
+      const FILE_COMPLETE: string;
       const FILE_LOAD_ERROR: string;
     }
   }
