@@ -4,7 +4,7 @@ import { createNewSave } from "../core/save/GameState";
 import { SPELL_BAR } from "../config";
 import { applyPlayerTuning } from "../config/player";
 import { spellIconTextureKey } from "../content/assets";
-import { getE2EState } from "./e2eGlobal";
+import { getE2EState, publishE2E } from "./e2eGlobal";
 import { buildApi } from "./installE2EApi";
 
 type Fn = ReturnType<typeof vi.fn>;
@@ -820,5 +820,164 @@ describe("buildApi setup-scene leftover branches", () => {
     };
     const api = buildApi(game as never);
     expect(api.getTownTouchDebugRectCount()).toBe(7);
+  });
+});
+
+describe("buildApi remaining scene hooks", () => {
+  beforeEach(() => {
+    vi.stubGlobal("window", {
+      location: { href: "http://localhost/" },
+      __DEFENSEGAME_E2E__: undefined,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function fortifyScene(
+    game: ReturnType<typeof makeGame>,
+    fns: {
+      e2eIsOpen: Fn;
+      e2eState: Fn;
+      e2eSandbox: Fn;
+      e2eTapTile: Fn;
+      e2eArm: Fn;
+      e2eHoverTile: Fn;
+    },
+  ) {
+    const scene = {
+      key: "TownFortify",
+      isActive: () => true,
+      isPaused: () => false,
+    };
+    const fortify = { scene, ...fns };
+    const inner = game.scene.getScene.bind(game.scene);
+    (game.scene as { getScene: (key: string) => unknown }).getScene = (
+      key: string,
+    ) => {
+      if (key === "TownFortify") return fortify;
+      return inner(key);
+    };
+    return { fortify, scene };
+  }
+
+  function fortifyFns() {
+    return {
+      e2eIsOpen: vi.fn(() => true),
+      e2eState: vi.fn(() => ({ mode: "edit" })),
+      e2eSandbox: vi.fn(() => ({ tiles: [] })),
+      e2eTapTile: vi.fn(),
+      e2eArm: vi.fn(),
+      e2eHoverTile: vi.fn(),
+    };
+  }
+
+  it("forwards melee hits, frost armour, kills, shields and sprite counts", () => {
+    const game = makeGame({ defenseActive: true });
+    const methods = game.defenseMethods as unknown as Record<
+      string,
+      ReturnType<typeof vi.fn>
+    >;
+    methods.meleeHitPlayer = vi.fn();
+    methods.frostArmorState = vi.fn(() => ({ ready: true }));
+    methods.meleeSwingCount = vi.fn(() => 3);
+    methods.nightReportBoard = vi.fn(() => "damage");
+    methods.damageStructure = vi.fn(() => true);
+    methods.structureStates = vi.fn(() => [{ uid: "s1", hp: 5 }]);
+    methods.lightningShieldState = vi.fn(() => ({
+      active: true,
+      remainingMs: 2000,
+      charges: 1,
+    }));
+    methods.livingEnemyStunMs = vi.fn(() => [0, 300]);
+    methods.previewShadowBoltFx = vi.fn();
+    (game.defense as unknown as { children: unknown }).children = {
+      list: [
+        { texture: { key: "spark" } },
+        {
+          list: [{ texture: { key: "spark" } }, { texture: { key: "other" } }],
+        },
+      ],
+    };
+    const api = buildApi(game as never);
+    api.meleeHitPlayer(4, "grunt");
+    expect(methods.meleeHitPlayer).toHaveBeenCalledWith(4, "grunt");
+    expect(api.getFrostArmorState()).toEqual({ ready: true });
+    expect(api.getMeleeSwingCount()).toBe(3);
+    expect(api.nightReportBoard()).toBe("damage");
+    api.previewShadowBoltFx("impact", 2);
+    expect(methods.previewShadowBoltFx).toHaveBeenCalledWith("impact", 2);
+    expect(api.damageDefenseStructure("s1", 6)).toBe(true);
+    expect(methods.damageStructure).toHaveBeenCalledWith("s1", 6);
+    expect(api.defenseStructureStates()).toEqual([{ uid: "s1", hp: 5 }]);
+    expect(api.getLightningShieldState()).toEqual({
+      active: true,
+      remainingMs: 2000,
+      charges: 1,
+    });
+    expect(api.getLivingEnemyStunMs()).toEqual([0, 300]);
+    // The sprite count walks the camera rig's nested containers too.
+    expect(api.countSpritesByTexture("spark")).toBe(2);
+    expect(api.countSpritesByTexture("other")).toBe(1);
+    expect(api.countSpritesByTexture("missing")).toBe(0);
+  });
+
+  it("reports fallbacks when Defense is not running", () => {
+    const game = makeGame({ defenseActive: false });
+    const api = buildApi(game as never);
+    expect(api.getFrostArmorState()).toBeNull();
+    expect(api.getMeleeSwingCount()).toBe(0);
+    expect(api.nightReportBoard()).toBeNull();
+    expect(api.getLightningShieldState()).toEqual({
+      active: false,
+      remainingMs: 0,
+      charges: 0,
+    });
+    expect(api.getLivingEnemyStunMs()).toEqual([]);
+    expect(api.countSpritesByTexture("spark")).toBe(0);
+  });
+
+  it("rejects when a live Defense scene has no E2E host", async () => {
+    const game = makeGame({ defenseActive: true });
+    (game.defense as unknown as { e2e: unknown }).e2e = null;
+    const api = buildApi(game as never);
+    await expect(api.setStick(1, 0)).rejects.toThrow(
+      /DefenseScene E2E host not registered/,
+    );
+  });
+
+  it("clears the player melee FX flag", () => {
+    const game = makeGame({});
+    const api = buildApi(game as never);
+    publishE2E({ flags: { meleeFxSpawned: 3 } });
+    api.clearPlayerMeleeFxFlag();
+    expect(getE2EState().flags.meleeFxSpawned).toBe(0);
+  });
+
+  it("drives the Fortify hooks while the Yard is open", () => {
+    const game = makeGame({});
+    const fns = fortifyFns();
+    const { fortify, scene } = fortifyScene(game, fns);
+    const api = buildApi(game as never);
+    expect(api.fortifyState()).toEqual({ mode: "edit" });
+    expect(api.fortifySandbox()).toEqual({ tiles: [] });
+    api.fortifyTapTile(2, 3);
+    api.fortifyArm("wall");
+    api.fortifyHoverTile(4, 5);
+    expect(fns.e2eTapTile).toHaveBeenCalledWith(2, 3);
+    expect(fns.e2eArm).toHaveBeenCalledWith("wall");
+    expect(fns.e2eHoverTile).toHaveBeenCalledWith(4, 5);
+    // The Yard owns the touch-debug overlay, but draws no building rects.
+    expect(api.getTownTouchDebugRectCount()).toBe(0);
+    // A scene that is up but shows no panel reports no state.
+    fns.e2eIsOpen.mockReturnValue(false);
+    expect(api.fortifyState()).toBeNull();
+    expect(api.fortifySandbox()).toBeNull();
+    // An inactive Yard scene is ignored even if its hooks answer.
+    scene.isActive = () => false;
+    expect(api.fortifyState()).toBeNull();
+    expect(api.fortifySandbox()).toBeNull();
+    expect(fortify.scene).toBe(scene);
   });
 });
