@@ -154,8 +154,8 @@ test.describe("real pointer / touch input", () => {
       page,
       slot,
       async () =>
-        (await page.evaluate(
-          () => window.__DEFENSEGAME_E2E__?.flags.enemyCount ?? 99,
+        (await page.evaluate(() =>
+          Number(window.__DEFENSEGAME_E2E__?.flags.enemyCount ?? 99),
         )) < 99,
       { attempts: 4, timeoutMs: 5_000 },
     );
