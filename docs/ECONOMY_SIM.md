@@ -357,19 +357,24 @@ fight time), so defaults of zero leave every other strategy unchanged.
 The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
 spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
-tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys)
-before buying. `npm run sim:structures` prints the
+tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
+and `ruinShare` of the rest of the base rebuilt at the ruin price) before
+buying. `npm run sim:structures` prints the
 fully-spent power per night and the per-enemy breach table (threshold, hit
 damage, seconds to break a palisade of each tier); `--set
 structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
 are debug modes and are not simulated. `nights.csv` has `spentStructures`,
 `yardLevel`, `structureCount` and `structureKillPct` columns.
 
-Structure prices are the halved ones (`structures.json` costs and the Yard's
+Structure prices are the shipped ones (`structures.json` costs, including the
+10 Dec 2026 raise to the tar pit, arrow turret and ballista, and the Yard's
 15 / 45 / 90). The sim prices repair with the game's own rules
 (`structureRepairCost` on a worn copy, `structureRebuildCost` for kegs, i.e.
 `rebuyPct` of the gold invested), caps and tiers with `structureCap` /
-`maxTier`, so it cannot drift from Fortify.
+`maxTier`, so it cannot drift from Fortify. A night also costs `ruinShare`
+(0.1) of the base's rebuild value, the ruins that "Repair all" would rebuild;
+that share is an assumption, not a measurement: refit it from real fights
+with structure saves.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
 `fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
@@ -381,6 +386,13 @@ ilvl in the low **23–25** range, and more masterwork spend in gear-first
 profiles. Re-check with `npm run sim:bands` after any further loot or shop
 change. The fortifier row from the weaker-fortifications pass (gear spend
 5161, banked gold 869 at 20 nights) is subsumed by this 25-night baseline.
+
+Recorded again on **10 Dec 2026**, after the structure re-price and the ruins
+term in `nightRepairGold` (same command, `--jobs 2`). Only `fortifier` moved,
+because it is the only strategy that buys structures: gear spend 15263 →
+13545, banked gold 10604 → 6906, final power ratio p50 30.64 → 26.93, losses 0
+either way. Every other strategy's row is unchanged, so the pooled block moves
+only in `meanDeficitPct` (14.24 → 14.25).
 
 ### Talents
 
