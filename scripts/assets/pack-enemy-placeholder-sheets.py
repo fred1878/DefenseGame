@@ -6,9 +6,7 @@ game-sized sheets are committed under `public/assets/sprites/enemies/`. Point
 `--src` at a directory holding the unpacked packs:
 
     <src>/knight.png                                   # Calciumtrice, CC-BY 3.0
-    <src>/skeleton/Skeleton_Idle.png                   # Zerie, CC-BY 4.0
-    <src>/skeleton/Skeleton_Move.png
-    <src>/goblin/Enemy_Goblin_{Idle,Walk,Attack}_NN.png  # CC0/CC-BY (see CREDITS)
+    <src>/warrior/warrior_6.png                        # Calciumtrice, CC-BY 4.0 (grunt, fast sapper)
     <src>/vampires1/{Idle,Walk,Attack}/Vampires1_<clip>_full.png  # CraftPix, OGA-BY 3.0
     <src>/golem/Golem_{IdleA,Run,AttackA}.png                     # Admurin, CC-BY 4.0
     <src>/bovine/Monster Pack 21 (Bovine)/Spritesheets/Updated Boar/Boar_{Idle,Move,Attack}.png
@@ -153,15 +151,24 @@ def shift_block(block: list[bytes], dy: int, cell: int) -> list[bytes]:
     return block[-dy:] + [blank_row] * (-dy)
 
 
-def center_clips(clips: dict[str, list[list[bytes]]], cell: int) -> int:
+def center_clips(
+    clips: dict[str, list[list[bytes]]],
+    cell: int,
+    measure: tuple[str, ...] | None = None,
+) -> int:
     """Centre art in its cell using one shift for every frame of every clip.
 
     A single union bbox keeps feet from jumping between clips (a pose with a
-    raised weapon would otherwise pull the whole sprite down).
+    raised weapon would otherwise pull the whole sprite down). `measure` limits
+    the bbox to those clips for art whose attack reaches far past the body (the
+    warrior's sword is 20 px longer than the figure is tall); the shift still
+    applies to every clip.
     """
     tops: list[int] = []
     bottoms: list[int] = []
-    for per_cardinal in clips.values():
+    for clip, per_cardinal in clips.items():
+        if measure is not None and clip not in measure:
+            continue
         for block in per_cardinal:
             for frame in block:
                 bounds = art_rows(frame)
@@ -181,9 +188,14 @@ def center_clips(clips: dict[str, list[list[bytes]]], cell: int) -> int:
     return dy
 
 
-def pack(clips: dict[str, list[list[bytes]]], cell: int, out_dir: Path) -> None:
+def pack(
+    clips: dict[str, list[list[bytes]]],
+    cell: int,
+    out_dir: Path,
+    measure: tuple[str, ...] | None = None,
+) -> None:
     """One file per clip: rows n,e,s,w, padded to the clip's widest row."""
-    dy = center_clips(clips, cell)
+    dy = center_clips(clips, cell, measure)
     for clip, per_cardinal in clips.items():
         frames = max(len(block) for block in per_cardinal)
         rows: list[bytes] = []
@@ -311,36 +323,33 @@ def pack_ward(src: Path) -> None:
         )
 
 
+def pack_warrior_variant(src: Path, enemy_id: str, variant: str) -> None:
+    """Calciumtrice's 4-direction warrior, recoloured (see `warrior_variants.py`).
+
+    64 px cells, rows n/e/s/w = back/right/front/left, 12-frame idle, 8-frame
+    walk and a 6-frame sword attack whose frame 1 is the strike. The weapon
+    swings reach well past the body, so the art is centred on idle and walk.
+    `e` faces right, so no east/west swap in `enemySpriteSheets.ts`.
+    """
+    from warrior_variants import SOURCE_NAME, variant_clips  # numpy + Pillow
+
+    cell = 64
+    clips = variant_clips(src / SOURCE_NAME, variant)
+    pack(clips, cell, OUT / enemy_id, measure=("idle", "walk"))
+    # The static `enemy_<id>_<cardinal>.png` art is only the fallback for a
+    # sheet that never loaded: the first idle frame, the same cell size.
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(OUT / enemy_id / f"{cardinal}.png", cell, cell, block[0])
+
+
 def pack_grunt(src: Path) -> None:
-    """Zerie skeletons, 128 px cells. Source rows: up, left, right, down."""
-    cell = 128
-    source_row = {"n": 0, "e": 2, "s": 3, "w": 1}
-    clips: dict[str, list[list[bytes]]] = {}
-    for clip, name, limit in (("idle", "Skeleton_Idle.png", 4), ("walk", "Skeleton_Move.png", 6)):
-        sheet = Image(src / "skeleton" / name)
-        clips[clip] = []
-        for cardinal in CARDINALS:
-            row = source_row[cardinal]
-            frames = sheet.row_frames(row, cell, limit)
-            clips[clip].append([sheet.cell(col, row, cell) for col in range(frames)])
-    pack(clips, cell, OUT / "grunt")
+    """The orc brute: warrior art with green skin and tusks."""
+    pack_warrior_variant(src, "grunt", "orc")
 
 
 def pack_fast_sapper(src: Path) -> None:
-    """Goblin frames, 32 px cells. Single-direction art drawn facing left."""
-    goblin = src / "goblin"
-    cell = 32
-    spec = {"idle": ("Idle", 4), "walk": ("Walk", 4), "attack": ("Attack", 6)}
-    clips: dict[str, list[list[bytes]]] = {}
-    for clip, (prefix, count) in spec.items():
-        drawn = [
-            Image(goblin / f"Enemy_Goblin_{prefix}_{index:02d}.png").cell(0, 0, cell)
-            for index in range(1, count + 1)
-        ]
-        # Front/back have no dedicated art: reuse the drawn left profile so the
-        # placeholder still reads as a walk cycle; e is the mirrored profile.
-        clips[clip] = [drawn, [mirror(frame, cell) for frame in drawn], drawn, drawn]
-    pack(clips, cell, OUT / "fast_sapper")
+    """The rusty bandit: warrior art in rusted iron, hood and face mask."""
+    pack_warrior_variant(src, "fast_sapper", "bandit")
 
 
 # --- Admurin top-down monster packs ---------------------------------------
