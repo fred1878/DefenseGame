@@ -17,6 +17,8 @@ game-sized sheets are committed under `public/assets/sprites/enemies/`. Point
     <src>/vampire2/{Idle,Walk,Attack}/Vampires2_<clip>_full.png   # CraftPix, OGA-BY 3.0
     <src>/lpc/entry/lpc_entry/png/{walkcycle,thrust,bow}/*.png     # wulax, OGA-BY 3.0
     <src>/lpc/expansion/expansion_pack-0.04/png/64x64/bow/*.png
+    <src>/caster/{walk,attack}.png                              # Redshrike, CC-BY 3.0 / OGA-BY 3.0
+    <src>/siege/{cannon_4,cannon-with-ball,cannon-wheels-fg}.png  # bluecarrot16, CC-BY 4.0
 
 Every output sheet is rows `n, e, s, w` (top to bottom) of `--cell` px squares,
 one file per clip, so `src/content/enemySpriteSheets.ts` can slice it without
@@ -25,7 +27,7 @@ per-pack special cases. Art is re-centred inside its cell, because the static
 nameplated by their cell centre, so art sitting low in the cell would make the
 enemy stand below its collision circle and shove its nameplate up.
 
-Every pack also writes the `t2`/`t3` palette swaps of what it just packed, so
+Every pack also writes the `t2`–`t5` palette swaps of what it just packed, so
 `enemies.json` can point each higher tier at its own texture key. `--tiers`
 re-derives those swaps from the packed sheets alone, which is the only path that
 works without the third-party sources to hand.
@@ -36,11 +38,11 @@ See CREDITS.md for the sources and licences.
 from __future__ import annotations
 
 import argparse
-import colorsys
-import struct
-import zlib
-from dataclasses import dataclass
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sheet_pack import TIER_SWAPS, read_png, recolor_rows, write_png  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/assets/sprites/enemies"
@@ -48,89 +50,7 @@ CARDINALS = ("n", "e", "s", "w")
 SHEET_CLIPS = ("idle", "walk", "attack")
 
 
-# --- minimal PNG read/write (no third-party deps) -------------------------
-
-
-def read_png(path: Path) -> tuple[int, int, int, list[bytes]]:
-    """RGBA rows from an 8-bit PNG: truecolour, truecolour+alpha or indexed."""
-    data = path.read_bytes()
-    pos, idat = 8, b""
-    width = height = 0
-    color_type = 6
-    palette = b""
-    trns = b""
-    while pos < len(data):
-        length = struct.unpack(">I", data[pos : pos + 4])[0]
-        kind = data[pos + 4 : pos + 8]
-        chunk = data[pos + 8 : pos + 8 + length]
-        if kind == b"IHDR":
-            width, height, _depth, color_type = struct.unpack(">IIBB", chunk[:10])
-        elif kind == b"PLTE":
-            palette = chunk
-        elif kind == b"tRNS":
-            trns = chunk
-        elif kind == b"IDAT":
-            idat += chunk
-        pos += 12 + length
-    bpp = {6: 4, 2: 3, 3: 1}[color_type]
-    raw = zlib.decompress(idat)
-    stride = width * bpp + 1
-    prev = bytearray(width * bpp)
-    rows: list[bytes] = []
-    for y in range(height):
-        filt = raw[y * stride]
-        line = bytearray(raw[y * stride + 1 : (y + 1) * stride])
-        if filt == 1:
-            for i in range(bpp, len(line)):
-                line[i] = (line[i] + line[i - bpp]) & 255
-        elif filt == 2:
-            for i in range(len(line)):
-                line[i] = (line[i] + prev[i]) & 255
-        elif filt == 3:
-            for i in range(len(line)):
-                left = line[i - bpp] if i >= bpp else 0
-                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 255
-        elif filt == 4:
-            for i in range(len(line)):
-                left = line[i - bpp] if i >= bpp else 0
-                up = prev[i]
-                up_left = prev[i - bpp] if i >= bpp else 0
-                est = left + up - up_left
-                pa, pb, pc = abs(est - left), abs(est - up), abs(est - up_left)
-                pred = left if (pa <= pb and pa <= pc) else (up if pb <= pc else up_left)
-                line[i] = (line[i] + pred) & 255
-        rows.append(bytes(line))
-        prev = line
-    if color_type != 3:
-        return width, height, bpp, rows
-    # Indexed colour: one byte per pixel, expanded through PLTE and tRNS.
-    expanded: list[bytes] = []
-    for line in rows:
-        out = bytearray()
-        for index in line:
-            out += palette[index * 3 : index * 3 + 3]
-            out.append(trns[index] if index < len(trns) else 255)
-        expanded.append(bytes(out))
-    return width, height, 4, expanded
-
-
-def write_png(path: Path, width: int, height: int, rows: list[bytes]) -> None:
-    raw = bytearray()
-    for row in rows:
-        raw.append(0)
-        raw += row
-
-    def chunk(kind: bytes, payload: bytes) -> bytes:
-        body = struct.pack(">I", len(payload)) + kind + payload
-        return body + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
-        + chunk(b"IEND", b"")
-    )
+# --- source sheets ---------------------------------------------------------
 
 
 class Image:
@@ -151,6 +71,21 @@ class Image:
                 i = sx * self.bpp
                 alpha = self.rows[sy][i + 3] if self.bpp == 4 else 255
                 line += self.rows[sy][i : i + 3] + bytes((alpha,))
+            out.append(bytes(line))
+        return out
+
+    def crop(self, x0: int, y0: int, w: int, h: int) -> list[bytes]:
+        """`w` x `h` RGBA block at pixel (x0, y0); off-sheet pixels are blank."""
+        out: list[bytes] = []
+        for y in range(y0, y0 + h):
+            line = bytearray()
+            for x in range(x0, x0 + w):
+                if x >= self.w or y >= self.h:
+                    line += b"\x00\x00\x00\x00"
+                    continue
+                i = x * self.bpp
+                alpha = self.rows[y][i + 3] if self.bpp == 4 else 255
+                line += self.rows[y][i : i + 3] + bytes((alpha,))
             out.append(bytes(line))
         return out
 
@@ -267,68 +202,13 @@ def pack(clips: dict[str, list[list[bytes]]], cell: int, out_dir: Path) -> None:
 
 # --- tier palette swaps ---------------------------------------------------
 
-# Higher-tier defs carry their own texture key, so each tier needs its own sheet
-# set: `enemies.json` points `<id>_t2` at `enemy_<id>_t2`. A swap keeps the art's
-# own light and shade and only moves its hue, so every pose and silhouette reads
-# exactly like the base line while the tier is obvious at a glance. The hue
-# keeps 18% of each pixel's own offset, which leaves wood, steel and bone
-# distinguishable instead of flattening the sprite to one colour.
-@dataclass(frozen=True)
-class TierSwap:
-    """One tier's repaint of the base line."""
-
-    hue: float  # degrees on the wheel
-    saturation_gain: float
-    lightness_gain: float
-    saturation_floor: float  # lifts metal to the tier colour instead of grey
-    dark_floor: float  # lifts near-black cloth so the tint has something to land on
-
-
-TIER_SWAPS = {
-    "t2": TierSwap(354.0, 1.35, 0.88, 0.30, 0.20),  # ember red, the veteran line
-    "t3": TierSwap(288.0, 1.20, 0.96, 0.30, 0.24),  # arcane violet, the champion line
-}
-
-# Keeps plate from turning neon on already-saturated art.
-TIER_MAX_SATURATION = 0.78
-
-
-def recolor(rows: list[bytes], swap: TierSwap) -> list[bytes]:
-    """Shift a sheet's hue and saturation, keeping its light, shade and alpha.
-
-    Very dark art (the lobber's robe is nearly black) would otherwise move by a
-    colour difference nobody can see, so its darks are lifted to `dark_floor`
-    first and the tint lands on them. Pure black is left alone: that is the
-    outline, and greying it would soften the silhouette.
-    """
-    hue = swap.hue / 360.0
-    out: list[bytes] = []
-    for line in rows:
-        buf = bytearray(line)
-        for i in range(0, len(buf), 4):
-            if buf[i + 3] == 0:
-                continue
-            h, l, s = colorsys.rgb_to_hls(buf[i] / 255, buf[i + 1] / 255, buf[i + 2] / 255)
-            # Shortest arc back to the tier hue: a plain subtraction would send
-            # warm art (bone, skin, leather) across the wheel into magenta.
-            offset = ((h - hue + 0.5) % 1.0) - 0.5
-            h = (hue + offset * 0.15) % 1.0
-            s = min(
-                TIER_MAX_SATURATION, max(s * swap.saturation_gain, swap.saturation_floor)
-            )
-            if 0.0 < l < swap.dark_floor:
-                l = swap.dark_floor
-            l = min(1.0, max(0.0, l * swap.lightness_gain))
-            r, g, b = colorsys.hls_to_rgb(h, l, s)
-            buf[i] = round(r * 255)
-            buf[i + 1] = round(g * 255)
-            buf[i + 2] = round(b * 255)
-        out.append(bytes(buf))
-    return out
-
 
 def write_tiers(enemy_id: str) -> None:
-    """Derive `<id>_t2` / `<id>_t3` sheet sets from the packed base sheets."""
+    """Derive each `<id>_tN` sheet set from the packed base sheets.
+
+    The swatches themselves live in `sheet_pack.py`, so this packer and the
+    support-enemy importer paint a tier the same way.
+    """
     base = OUT / enemy_id
     for clip in SHEET_CLIPS:
         source = base / f"{clip}.png"
@@ -336,7 +216,12 @@ def write_tiers(enemy_id: str) -> None:
             continue
         width, height, _bpp, rows = read_png(source)
         for tier, swap in TIER_SWAPS.items():
-            write_png(OUT / f"{enemy_id}_{tier}" / f"{clip}.png", width, height, recolor(rows, swap))
+            write_png(
+                OUT / f"{enemy_id}_{tier}" / f"{clip}.png",
+                width,
+                height,
+                recolor_rows(rows, swap),
+            )
 
 
 # --- per enemy layouts ----------------------------------------------------
@@ -672,6 +557,97 @@ def pack_arrow_rain_archer(src: Path) -> None:
     lpc_actor("arrow_rain_archer", clips, cell)
 
 
+def lpc_frames(image: Image, cell: int) -> list[list[bytes]]:
+    """`n, e, s, w` frames from one already-flattened LPC-layout sheet."""
+    return [
+        [
+            image.cell(col, LPC_ROWS[cardinal], cell)
+            for col in range(image.w // cell)
+        ]
+        for cardinal in CARDINALS
+    ]
+
+
+def row_frame_count(sheet: Image, row: int, cell: int) -> int:
+    """Leading non-empty `cell`-wide columns in a `cell` x 2`cell` row band."""
+    count = 0
+    while count < sheet.w // cell and any(
+        sheet.rows[y][x * sheet.bpp + 3] > 8
+        for y in range(row * cell * 2, (row + 1) * cell * 2)
+        for x in range(count * cell, (count + 1) * cell)
+    ):
+        count += 1
+    return count
+
+
+def pack_artillery(src: Path) -> None:
+    """bluecarrot16 LPC siege cannon: 128 px cells, 4 directions.
+
+    The pack draws each cannon on a 128x256 cell and keeps the wheels on their
+    own foreground sheet so the roll animates independently. Both sheets share
+    that grid, and the whole frame sits in the top 128 rows, so each cell's top
+    square is cropped and the wheels layered over the gun. The pack's rows run
+    down (`s`), right (`e`), up (`n`), left (`w`).
+
+    The cannon sheet's later frames are the shot (recoil, muzzle flash), so the
+    walk holds frame 0 under the six-frame wheel roll: a rolling gun must not
+    fire as it walks. The attack uses the loaded sheet's recoil frames, and the
+    wheel sheet's extra frame is held under the gun's fifth pose.
+    """
+    cell = 128
+    folder = src / "siege"
+    wheels = Image(folder / "cannon-wheels-fg.png")
+    siege_rows = {"s": 0, "e": 1, "n": 2, "w": 3}
+
+    def cannon_clip(name: str, roll_only: bool) -> list[list[bytes]]:
+        gun = Image(folder / name)
+        per_cardinal: list[list[bytes]] = []
+        for cardinal in CARDINALS:
+            row = siege_rows[cardinal]
+            gun_frames = row_frame_count(gun, row, cell)
+            frames = row_frame_count(wheels, row, cell)
+            blocks = []
+            for col in range(frames):
+                gun_col = 0 if roll_only else min(col, gun_frames - 1)
+                blocks.append(
+                    composite(
+                        [
+                            gun.crop(gun_col * cell, row * cell * 2, cell, cell),
+                            wheels.crop(col * cell, row * cell * 2, cell, cell),
+                        ],
+                        cell,
+                    )
+                )
+            per_cardinal.append(blocks)
+        return per_cardinal
+
+    clips = {
+        "walk": cannon_clip("cannon_4.png", True),
+        "attack": cannon_clip("cannon-with-ball.png", False),
+    }
+    lpc_actor("artillery", clips, cell)
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(OUT / "artillery" / f"{cardinal}.png", cell, cell, block[0])
+
+
+def pack_caster(src: Path) -> None:
+    """Redshrike LPC mage (Suzerain): the caster, 64 px cells, 4 directions.
+
+    The two sheets are one character each, already flattened on the LPC grid,
+    so they are sliced straight into LPC rows like the layered packs above.
+    """
+    cell = 64
+    clips = {
+        "walk": lpc_frames(Image(src / "caster" / "walk.png"), cell),
+        "attack": lpc_frames(Image(src / "caster" / "attack.png"), cell),
+    }
+    lpc_actor("caster", clips, cell)
+    # The static card art is loaded for every sprite id, but never drawn once
+    # the sheets exist: keep it the same stand pose.
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(OUT / "caster" / f"{cardinal}.png", cell, cell, block[0])
+
+
 def pack_reaver(src: Path) -> None:
     """CraftPix vampire pack 2, the reaver: 64 px cells, rows per facing."""
     cell = 64
@@ -701,6 +677,8 @@ PACKERS = {
     "javelineer": pack_javelineer,
     "sentry_archer": pack_sentry_archer,
     "arrow_rain_archer": pack_arrow_rain_archer,
+    "caster": pack_caster,
+    "artillery": pack_artillery,
 }
 
 
@@ -716,7 +694,7 @@ def main() -> None:
     parser.add_argument(
         "--tiers",
         action="store_true",
-        help="derive the t2/t3 palette-swapped sheets from the packed sheets (no --src needed)",
+        help="derive the t2–t5 palette-swapped sheets from the packed sheets (no --src needed)",
     )
     args = parser.parse_args()
     chosen = args.only or list(PACKERS)

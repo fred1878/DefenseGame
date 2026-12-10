@@ -55,6 +55,8 @@ const MELEE_COLLISION_BEHAVIORS = new Set([
   "charger",
   "ward",
   "wallSiege",
+  "shieldBearer",
+  "blinkStalker",
 ]);
 
 /** Behaviors that use wide melee collision vs the player (standoff / arcade overlap). */

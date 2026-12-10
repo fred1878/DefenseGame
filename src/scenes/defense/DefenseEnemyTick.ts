@@ -29,6 +29,7 @@ import {
 } from "../../entities/entityPhysics";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { interruptEnemyAttack } from "../../entities/enemyRanged/attackInterrupt";
+import type { StructureTarget } from "../../entities/EnemyRangedCombat";
 import type { EnemyProjectile } from "../../entities/Projectile";
 import type { Damageable, DamageType } from "../../combat/rules/DamageSystem";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -49,6 +50,7 @@ import {
   type CircleBody,
   type SolidRect,
 } from "../../entities/allyBodySeparation";
+import { applyEnemySupport } from "./enemySupportTick";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -374,6 +376,22 @@ function resolveEnemyStrike(
   return invuln;
 }
 
+/** Building targets for the building kits: centre and how far each body reaches. */
+function collectStructureTargets(
+  liveEnemies: readonly EnemyInstance[],
+  structures: BreachStructuresView | null | undefined,
+): StructureTarget[] {
+  if (!liveEnemies.some((e) => e.caster || e.artillery)) return [];
+  return (structures?.solids ?? [])
+    .filter((s) => s.alive)
+    .map((s) => ({
+      uid: s.uid,
+      x: s.rect.x,
+      y: s.rect.y,
+      radius: Math.hypot(s.rect.w, s.rect.h) / 2,
+    }));
+}
+
 /** Per-enemy brain, behavior combat, wall damage, player hits. */
 export function tickDefenseEnemies(
   host: DefenseEnemyTickHost,
@@ -392,6 +410,15 @@ export function tickDefenseEnemies(
   host.enemyPathGoals.clear();
   host.structures?.beginTick();
   const liveEnemies = host.enemies.filter((e) => e.damageable.alive);
+  // Herald auras and shaman heals land before any brain reads a speed.
+  applyEnemySupport(liveEnemies, host.scene, delta, host.maskWorldObject);
+  // Building targets for building kits, resolved once per tick instead of
+  // once per gun on the field: centres and how far each body reaches.
+  const structureTargets = collectStructureTargets(
+    liveEnemies,
+    host.structures,
+  );
+  const structures = host.structures;
   // Same aggro radius for every enemy this tick — scale it once, not per enemy.
   const combatAggroPx = worldUnit(
     playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu),
@@ -548,6 +575,12 @@ export function tickDefenseEnemies(
       nextProjectileId: host.nextProjectileId,
       maskWorldObject: host.maskWorldObject,
       addProjectile: (proj) => enemyProjectiles.push(proj),
+      structureTargets,
+      damageStructure: structures
+        ? (uid, amount) => {
+            structures.damage(uid, amount);
+          }
+        : undefined,
     });
 
     playerInvulnMs = resolveEnemyStrike(

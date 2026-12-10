@@ -431,6 +431,12 @@
         "enemyId": "javelineer_t2",
         "count": 2,
         "intervalMs": 1800
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster",
+        "count": 2,
+        "intervalMs": 4000
       }
     ]
   },
@@ -520,6 +526,12 @@
         "enemyId": "grunt_t2",
         "count": 2,
         "intervalMs": 800
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster",
+        "count": 2,
+        "intervalMs": 4000
       }
     ]
   },
@@ -597,6 +609,12 @@
         "enemyId": "javelineer_t2",
         "count": 4,
         "intervalMs": 10000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster",
+        "count": 3,
+        "intervalMs": 4000
       }
     ]
   },
@@ -706,6 +724,18 @@
         "intervalMs": 6000,
         "hpMul": 1,
         "damageMul": 1
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster",
+        "count": 3,
+        "intervalMs": 3600
+      },
+      {
+        "atMs": 34000,
+        "enemyId": "artillery",
+        "count": 1,
+        "intervalMs": 4000
       }
     ]
   },
@@ -789,6 +819,12 @@
         "enemyId": "skirmisher_t3",
         "count": 7,
         "intervalMs": 1000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t2",
+        "count": 2,
+        "intervalMs": 3800
       }
     ]
   },
@@ -872,6 +908,18 @@
         "enemyId": "skirmisher_t3",
         "count": 8,
         "intervalMs": 1000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t2",
+        "count": 3,
+        "intervalMs": 3600
+      },
+      {
+        "atMs": 36000,
+        "enemyId": "artillery",
+        "count": 2,
+        "intervalMs": 5000
       }
     ]
   },
@@ -961,6 +1009,12 @@
         "enemyId": "skirmisher_t3",
         "count": 8,
         "intervalMs": 1000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t2",
+        "count": 3,
+        "intervalMs": 3400
       }
     ]
   },
@@ -1050,6 +1104,18 @@
         "enemyId": "skirmisher_t3",
         "count": 10,
         "intervalMs": 1000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t2",
+        "count": 4,
+        "intervalMs": 3200
+      },
+      {
+        "atMs": 38000,
+        "enemyId": "artillery_t2",
+        "count": 2,
+        "intervalMs": 5000
       }
     ]
   },
@@ -1145,6 +1211,12 @@
         "enemyId": "ward_t3",
         "count": 2,
         "intervalMs": 3000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t3",
+        "count": 3,
+        "intervalMs": 3400
       }
     ]
   },
@@ -1246,6 +1318,18 @@
         "enemyId": "slow_siege_t3",
         "count": 5,
         "intervalMs": 2000
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t3",
+        "count": 4,
+        "intervalMs": 3200
+      },
+      {
+        "atMs": 44000,
+        "enemyId": "artillery_t3",
+        "count": 3,
+        "intervalMs": 4500
       }
     ]
   },
@@ -1347,6 +1431,12 @@
         "enemyId": "ward_t3",
         "count": 5,
         "intervalMs": 1600
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t3",
+        "count": 4,
+        "intervalMs": 3000
       }
     ]
   },
@@ -1454,6 +1544,18 @@
         "enemyId": "bruiser_t3",
         "count": 11,
         "intervalMs": 1600
+      },
+      {
+        "atMs": 30000,
+        "enemyId": "caster_t3",
+        "count": 5,
+        "intervalMs": 3000
+      },
+      {
+        "atMs": 34000,
+        "enemyId": "artillery_t3",
+        "count": 4,
+        "intervalMs": 4000
       }
     ]
   }
