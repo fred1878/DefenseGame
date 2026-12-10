@@ -47,93 +47,183 @@ const plate = [
   [
     23,
     [
-      ["judicator_crown", "Judicator Crown", "helm", 410, [
-        { stat: "armour", value: 36 },
-        { stat: "maxHp", value: 52 },
-        { stat: "flatDamageReduction", value: 2 },
-      ]],
-      ["cataclysm_cuirass", "Cataclysm Cuirass", "chest", 485, [
-        { stat: "armour", value: 51 },
-        { stat: "maxHp", value: 66 },
-        { stat: "flatDamageReduction", value: 2 },
-      ]],
-      ["judicator_gauntlets", "Judicator Gauntlets", "hands", 365, [
-        { stat: "armour", value: 20 },
-        { stat: "meleeDamage", value: 9 },
-        { stat: "rangedDamage", value: 7 },
-      ]],
-      ["judicator_greaves", "Judicator Greaves", "legs", 375, [
-        { stat: "armour", value: 27 },
-        { stat: "maxHp", value: 36 },
-        { stat: "flatDamageReduction", value: 2 },
-      ]],
-      ["judicator_sabatons", "Judicator Sabatons", "boots", 345, [
-        { stat: "armour", value: 16 },
-        { stat: "maxHp", value: 18 },
-        { stat: "moveSpeedPct", value: 7 },
-      ]],
+      [
+        "judicator_crown",
+        "Judicator Crown",
+        "helm",
+        410,
+        [
+          { stat: "armour", value: 36 },
+          { stat: "maxHp", value: 52 },
+          { stat: "flatDamageReduction", value: 2 },
+        ],
+      ],
+      [
+        "cataclysm_cuirass",
+        "Cataclysm Cuirass",
+        "chest",
+        485,
+        [
+          { stat: "armour", value: 51 },
+          { stat: "maxHp", value: 66 },
+          { stat: "flatDamageReduction", value: 2 },
+        ],
+      ],
+      [
+        "judicator_gauntlets",
+        "Judicator Gauntlets",
+        "hands",
+        365,
+        [
+          { stat: "armour", value: 20 },
+          { stat: "meleeDamage", value: 9 },
+          { stat: "rangedDamage", value: 7 },
+        ],
+      ],
+      [
+        "judicator_greaves",
+        "Judicator Greaves",
+        "legs",
+        375,
+        [
+          { stat: "armour", value: 27 },
+          { stat: "maxHp", value: 36 },
+          { stat: "flatDamageReduction", value: 2 },
+        ],
+      ],
+      [
+        "judicator_sabatons",
+        "Judicator Sabatons",
+        "boots",
+        345,
+        [
+          { stat: "armour", value: 16 },
+          { stat: "maxHp", value: 18 },
+          { stat: "moveSpeedPct", value: 7 },
+        ],
+      ],
     ],
   ],
   [
     24,
     [
-      ["annihilator_crown", "Annihilator Crown", "helm", 440, [
-        { stat: "armour", value: 38 },
-        { stat: "maxHp", value: 56 },
-        { stat: "flatDamageReduction", value: 3 },
-      ]],
-      ["annihilator_plate", "Annihilator Plate", "chest", 520, [
-        { stat: "armour", value: 54 },
-        { stat: "maxHp", value: 70 },
-        { stat: "flatDamageReduction", value: 2 },
-      ]],
-      ["annihilator_gauntlets", "Annihilator Gauntlets", "hands", 395, [
-        { stat: "armour", value: 21 },
-        { stat: "meleeDamage", value: 9 },
-        { stat: "rangedDamage", value: 7 },
-      ]],
-      ["annihilator_greaves", "Annihilator Greaves", "legs", 405, [
-        { stat: "armour", value: 29 },
-        { stat: "maxHp", value: 40 },
-        { stat: "flatDamageReduction", value: 3 },
-      ]],
-      ["annihilator_sabatons", "Annihilator Sabatons", "boots", 375, [
-        { stat: "armour", value: 17 },
-        { stat: "maxHp", value: 20 },
-        { stat: "moveSpeedPct", value: 7 },
-        { stat: "flatDamageReduction", value: 2 },
-      ]],
+      [
+        "annihilator_crown",
+        "Annihilator Crown",
+        "helm",
+        440,
+        [
+          { stat: "armour", value: 38 },
+          { stat: "maxHp", value: 56 },
+          { stat: "flatDamageReduction", value: 3 },
+        ],
+      ],
+      [
+        "annihilator_plate",
+        "Annihilator Plate",
+        "chest",
+        520,
+        [
+          { stat: "armour", value: 54 },
+          { stat: "maxHp", value: 70 },
+          { stat: "flatDamageReduction", value: 2 },
+        ],
+      ],
+      [
+        "annihilator_gauntlets",
+        "Annihilator Gauntlets",
+        "hands",
+        395,
+        [
+          { stat: "armour", value: 21 },
+          { stat: "meleeDamage", value: 9 },
+          { stat: "rangedDamage", value: 7 },
+        ],
+      ],
+      [
+        "annihilator_greaves",
+        "Annihilator Greaves",
+        "legs",
+        405,
+        [
+          { stat: "armour", value: 29 },
+          { stat: "maxHp", value: 40 },
+          { stat: "flatDamageReduction", value: 3 },
+        ],
+      ],
+      [
+        "annihilator_sabatons",
+        "Annihilator Sabatons",
+        "boots",
+        375,
+        [
+          { stat: "armour", value: 17 },
+          { stat: "maxHp", value: 20 },
+          { stat: "moveSpeedPct", value: 7 },
+          { stat: "flatDamageReduction", value: 2 },
+        ],
+      ],
     ],
   ],
   [
     25,
     [
-      ["last_bastion_crown", "Last Bastion Crown", "helm", 475, [
-        { stat: "armour", value: 40 },
-        { stat: "maxHp", value: 62 },
-        { stat: "flatDamageReduction", value: 3 },
-      ]],
-      ["last_bastion_plate", "Last Bastion Plate", "chest", 565, [
-        { stat: "armour", value: 57 },
-        { stat: "maxHp", value: 76 },
-        { stat: "flatDamageReduction", value: 3 },
-      ]],
-      ["last_bastion_gauntlets", "Last Bastion Gauntlets", "hands", 425, [
-        { stat: "armour", value: 22 },
-        { stat: "meleeDamage", value: 10 },
-        { stat: "rangedDamage", value: 8 },
-      ]],
-      ["last_bastion_greaves", "Last Bastion Greaves", "legs", 435, [
-        { stat: "armour", value: 31 },
-        { stat: "maxHp", value: 44 },
-        { stat: "flatDamageReduction", value: 3 },
-      ]],
-      ["last_bastion_sabatons", "Last Bastion Sabatons", "boots", 405, [
-        { stat: "armour", value: 18 },
-        { stat: "maxHp", value: 22 },
-        { stat: "moveSpeedPct", value: 7 },
-        { stat: "flatDamageReduction", value: 2 },
-      ]],
+      [
+        "last_bastion_crown",
+        "Last Bastion Crown",
+        "helm",
+        475,
+        [
+          { stat: "armour", value: 40 },
+          { stat: "maxHp", value: 62 },
+          { stat: "flatDamageReduction", value: 3 },
+        ],
+      ],
+      [
+        "last_bastion_plate",
+        "Last Bastion Plate",
+        "chest",
+        565,
+        [
+          { stat: "armour", value: 57 },
+          { stat: "maxHp", value: 76 },
+          { stat: "flatDamageReduction", value: 3 },
+        ],
+      ],
+      [
+        "last_bastion_gauntlets",
+        "Last Bastion Gauntlets",
+        "hands",
+        425,
+        [
+          { stat: "armour", value: 22 },
+          { stat: "meleeDamage", value: 10 },
+          { stat: "rangedDamage", value: 8 },
+        ],
+      ],
+      [
+        "last_bastion_greaves",
+        "Last Bastion Greaves",
+        "legs",
+        435,
+        [
+          { stat: "armour", value: 31 },
+          { stat: "maxHp", value: 44 },
+          { stat: "flatDamageReduction", value: 3 },
+        ],
+      ],
+      [
+        "last_bastion_sabatons",
+        "Last Bastion Sabatons",
+        "boots",
+        405,
+        [
+          { stat: "armour", value: 18 },
+          { stat: "maxHp", value: 22 },
+          { stat: "moveSpeedPct", value: 7 },
+          { stat: "flatDamageReduction", value: 2 },
+        ],
+      ],
     ],
   ],
 ];
@@ -218,7 +308,11 @@ for (const [ilvl, prefix, helmP, chestP, handsP, legsP, bootsP] of mail) {
 
 // —— Leather ——
 const leaNames = { 23: "tempest", 24: "mistwalker", 25: "wind_sovereign" };
-const leaLabel = { tempest: "Tempest", mistwalker: "Mistwalker", wind_sovereign: "Wind Sovereign" };
+const leaLabel = {
+  tempest: "Tempest",
+  mistwalker: "Mistwalker",
+  wind_sovereign: "Wind Sovereign",
+};
 for (const ilvl of [23, 24, 25]) {
   const p = leaNames[ilvl];
   const L = leaLabel[p];
@@ -250,7 +344,11 @@ for (const ilvl of [23, 24, 25]) {
 
 // —— Cloth ——
 const clothNames = { 23: "eventide", 24: "planeweaver", 25: "archon" };
-const clothLabel = { eventide: "Eventide", planeweaver: "Planeweaver", archon: "Archon" };
+const clothLabel = {
+  eventide: "Eventide",
+  planeweaver: "Planeweaver",
+  archon: "Archon",
+};
 for (const ilvl of [23, 24, 25]) {
   const p = clothNames[ilvl];
   const L = clothLabel[p];

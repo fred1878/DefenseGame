@@ -13,7 +13,11 @@ for (let night = 21; night <= 25; night++) {
   w.rewardGold = 2000 + step * 120;
   for (let i = 0; i < w.groups.length; i++) {
     const g = w.groups[i];
-    if (bumpGruntIndices.has(i) || g.enemyId === "grunt_t3" || g.enemyId === "grunt_t4") {
+    if (
+      bumpGruntIndices.has(i) ||
+      g.enemyId === "grunt_t3" ||
+      g.enemyId === "grunt_t4"
+    ) {
       g.count = Math.min(g.count + step, g.count + 3);
     }
     if (step >= 3 && g.enemyId.includes("bruiser")) {
