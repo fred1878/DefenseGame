@@ -143,18 +143,21 @@ Current drop bands (`loot.json`, won night, common/magic/rare/epic/legendary):
 | 6 | 50/35/12/3 | 35/40/20/5 |
 | 9 | 42/38/15/4/1 | 25/40/25/8/2 |
 | 14 | 36/39/18/5.5/1.5 | – |
+| 21 | 32/40/20/6.5/1.5 | – |
+| 25 | 28/38/22/9/3 | – |
 
-A won night rolls 2–3 items at night 1, 2–4 from night 6, 3–4 from night 13
-and 3–5 from night 20 (`rollsByLevel`; the bands step, they do not
-interpolate, and nights past 20 keep the last band). Every drop's first item
+A won night rolls 2–3 items at night 1, 2–4 from night 6, 3–4 from night 13,
+3–5 from night 20 and 4–5 from ilvl 25 (`rollsByLevel`; the bands step, they do
+not interpolate). Nights 21–25 have their own wave tables in `waves.json`.
+Every drop's first item
 rolls the boosted weights above. Lost nights (unchanged): ilvl 1+ 80/20, 4+
 60/32/8, but they drop nothing (`maxRolls` 0).
 
 ## 3. Base item
 
-Uniform among bases with `minItemLevel` ≤ ilvl (weapons now run through ilvl 25
-and armour bases through ilvl 22 — plate, mail, leather and cloth ladders
-across helm, chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
+Uniform among bases with `minItemLevel` ≤ ilvl (weapons and armour bases both
+run through ilvl 25 — plate, mail, leather and cloth ladders across helm,
+chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
 weight tapers:
 
 | Levels stale | 0–3 | 4 | 5 | 6 | 7 | 8+ |
