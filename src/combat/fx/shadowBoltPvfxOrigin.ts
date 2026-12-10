@@ -1,76 +1,28 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import {
-  PVFX_SHADOW_BOLT_SOURCE_H,
-  PVFX_SHADOW_BOLT_SOURCE_W,
+  PVFX_SHADOW_BOLT_ORIGIN_X,
+  PVFX_SHADOW_BOLT_ORIGIN_Y,
 } from "../../content/combatPvfxAssets";
 
 export type ShadowBoltPvfxClip = "flight" | "impact";
 
-type AnimFrameLike = {
-  readonly index?: number;
-  readonly textureFrame?: string | number;
-};
-
-/** Manifest `trimmed_pivot` for flight frames 0–7 (`shadow/shadow-bolt` lit grid). */
-const FLIGHT_TRIM_PIVOT: ReadonlyArray<readonly [number, number]> = [
-  [84, 5],
-  [81, 10],
-  [78, 10],
-  [78, 10],
-  [78, 10],
-  [78, 10],
-  [79, 10],
-  [78, 10],
-];
-
-/** Manifest `trimmed_pivot` for impact frames 0–9 (sheet frames 8–17). */
-const IMPACT_TRIM_PIVOT: ReadonlyArray<readonly [number, number]> = [
-  [20, 19],
-  [24, 20],
-  [25, 21],
-  [25, 22],
-  [23, 22],
-  [22, 15],
-  [22, 14],
-  [22, 12],
-  [20, 9],
-  [17, 4],
-];
-
-export function shadowBoltOriginNorm(
-  frameIndex: number,
-  clip: ShadowBoltPvfxClip,
-): { x: number; y: number } {
-  const table = clip === "flight" ? FLIGHT_TRIM_PIVOT : IMPACT_TRIM_PIVOT;
-  const [px, py] = table[frameIndex] ?? [86, 30];
-  return {
-    x: px / PVFX_SHADOW_BOLT_SOURCE_W,
-    y: py / PVFX_SHADOW_BOLT_SOURCE_H,
-  };
+/**
+ * Gameplay anchor of the shadow bolt, as a share of the 112x56 sheet cell.
+ *
+ * Both clips (flight and impact) put the bolt's head at the same cell pixel,
+ * (86, 30), in every frame. The PVFX manifest also lists a per-frame
+ * `trimmed_pivot`, but those values are measured from each frame's own trimmed
+ * edge, not from the cell: adding each frame's trim offset back gives (86, 30)
+ * to within a few px for all 8 flight and 10 impact frames. Feeding the raw
+ * trimmed values to `setOrigin` (as #707 did) pushed the bolt about 37 px off
+ * its path and threw the impact burst about 120 px sideways, so one static
+ * origin is both correct and simpler.
+ */
+export function shadowBoltOriginNorm(): { x: number; y: number } {
+  return { x: PVFX_SHADOW_BOLT_ORIGIN_X, y: PVFX_SHADOW_BOLT_ORIGIN_Y };
 }
 
-export function applyShadowBoltOrigin(
-  sprite: Phaser.GameObjects.Sprite,
-  clip: ShadowBoltPvfxClip,
-  frameIndex: number,
-): void {
-  const o = shadowBoltOriginNorm(frameIndex, clip);
+export function applyShadowBoltOrigin(sprite: Phaser.GameObjects.Sprite): void {
+  const o = shadowBoltOriginNorm();
   sprite.setOrigin(o.x, o.y);
-}
-
-/** Keeps the gameplay aim point stable while the bolt animates (per-frame trim). */
-export function bindShadowBoltPerFrameOrigin(
-  sprite: Phaser.GameObjects.Sprite,
-  clip: ShadowBoltPvfxClip,
-): void {
-  const sync = (_anim: unknown, frame: AnimFrameLike) => {
-    const idx =
-      frame.index ??
-      (typeof frame.textureFrame === "number"
-        ? frame.textureFrame
-        : Number(frame.textureFrame));
-    applyShadowBoltOrigin(sprite, clip, idx);
-  };
-  sprite.on(Phaser.Animations.Events.ANIMATION_START, sync);
-  sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, sync);
 }
