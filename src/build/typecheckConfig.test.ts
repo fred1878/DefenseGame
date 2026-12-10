@@ -58,16 +58,13 @@ describe("typecheck config", () => {
     expect(overrides).not.toContain("noImplicitAny");
   });
 
-  it("resolves `phaser` to the lean stub in the stub-only check", () => {
-    // `npm run typecheck:lean` runs in CI's full install, where the real Phaser
-    // typings would otherwise win and hide a name missing from the stub.
-    const paths = leanStub.compilerOptions?.paths as
-      | Record<string, string[]>
-      | undefined;
-    const entry = paths?.phaser?.[0];
-    expect(entry, "the stub config must map `phaser`").toBeTruthy();
-    expect(path.join(root, entry as string)).toSatisfy(fs.existsSync);
-    expect(leanStub.include ?? lean.include).toEqual(lean.include);
+  it("maps `phaser` to the lean stub, so the stub check cannot read the real typings", () => {
+    const entry = (
+      leanStub.compilerOptions?.paths as Record<string, string[]> | undefined
+    )?.phaser?.[0];
+    expect(entry && fs.existsSync(path.join(root, entry))).toBe(true);
+    // No `include`: the stub config checks the same files as the lean one.
+    expect(leanStub.include).toBeUndefined();
   });
 
   it("picks the CI config whenever Playwright is installed", () => {

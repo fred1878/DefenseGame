@@ -37,7 +37,7 @@ Every merge to `main` runs **`pages.yml`**, which builds and publishes `dist/` t
 `python scripts/build-town-iso-assets.py --check`, which fails when the committed lit atlas differs
 from a fresh `--add` build (see [TOWN_ART.md](./TOWN_ART.md)).
 
-`verify` runs `npm run typecheck:lean` right after `npm run typecheck`. The first checks against the real Phaser typings that `npm ci` installs; the second maps the `phaser` import to `types/lean/phaser.d.ts` (`tsconfig.lean-stub.json`), so a Phaser name missing from that stub fails the required check instead of only breaking the lean tree agents run.
+`verify` then runs `npm run typecheck:lean`, which maps the `phaser` import to `types/lean/phaser.d.ts`: a Phaser name missing from that stub fails the check instead of only breaking the lean tree.
 
 The `verify` job also writes the coverage table — the four gated metrics, their floors and any breach — into the run's **job summary** (`scripts/coverage-job-summary.mjs`), so a red `test:coverage` is diagnosable without opening the job log. CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`fight-model-<task>`** (only from a hand-dispatched fight-model run, retained 90 days: it is the reusable fight corpus `fight_corpus` replays) and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
 
