@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { SpellInputQueue } from "./spellInputQueue";
-import { spellById } from "../../content/spells";
+import type { SpellDefinition, SpellId } from "../../content/spells";
+
+/**
+ * Inline ids (not `spells.json`): `consumeIfReady` only needs the row to
+ * exist, so the queue tests never depend on shipped spell rows.
+ */
+const KNOWN_IDS = new Set<SpellId>(["fire_bolt", "heal", "fire_nova"]);
+function lookup(id: SpellId): SpellDefinition | undefined {
+  return KNOWN_IDS.has(id) ? ({ id } as SpellDefinition) : undefined;
+}
 
 function peekSpellId(q: SpellInputQueue): string | null {
   const item = q.peek();
@@ -35,7 +44,7 @@ describe("SpellInputQueue", () => {
   it("returns the queued spell when idle and still", () => {
     const q = new SpellInputQueue();
     q.enqueue("fire_bolt");
-    const item = q.consumeIfReady(0, 0, spellById);
+    const item = q.consumeIfReady(0, 0, lookup);
     expect(item).toEqual({ kind: "spell", spellId: "fire_bolt" });
     expect(q.peek()).toBeNull();
   });
@@ -52,7 +61,7 @@ describe("SpellInputQueue", () => {
   it("consumes stationary windup/channel spells while the stick is active", () => {
     const q = new SpellInputQueue();
     q.enqueue("heal");
-    expect(q.consumeIfReady(1, 0, spellById)).toEqual({
+    expect(q.consumeIfReady(1, 0, lookup)).toEqual({
       kind: "spell",
       spellId: "heal",
     });
@@ -62,7 +71,7 @@ describe("SpellInputQueue", () => {
   it("still activates instant spells while moving", () => {
     const q = new SpellInputQueue();
     q.enqueue("fire_nova");
-    expect(q.consumeIfReady(0.9, 0, spellById)).toEqual({
+    expect(q.consumeIfReady(0.9, 0, lookup)).toEqual({
       kind: "spell",
       spellId: "fire_nova",
     });
@@ -82,7 +91,7 @@ describe("SpellInputQueue", () => {
 
     expect(onSpellPress("fire_nova")).toBe("queued");
     castingBusy = false;
-    expect(q.consumeIfReady(0, 0, spellById)).toEqual({
+    expect(q.consumeIfReady(0, 0, lookup)).toEqual({
       kind: "spell",
       spellId: "fire_nova",
     });
@@ -102,7 +111,7 @@ describe("SpellInputQueue", () => {
 
     expect(onSpellPress("fire_bolt")).toBe("queued");
     attackBusy = false;
-    const afterAttack = q.consumeIfReady(0, 0, spellById);
+    const afterAttack = q.consumeIfReady(0, 0, lookup);
     expect(afterAttack).toEqual({ kind: "spell", spellId: "fire_bolt" });
   });
 
@@ -120,7 +129,7 @@ describe("SpellInputQueue", () => {
 
     expect(onManualAtk()).toBe("queued");
     attackBusy = false;
-    expect(q.consumeIfReady(0, 0, spellById)).toEqual({
+    expect(q.consumeIfReady(0, 0, lookup)).toEqual({
       kind: "manual_attack",
     });
   });
@@ -138,9 +147,9 @@ describe("SpellInputQueue.clear", () => {
 describe("SpellInputQueue leftover branches", () => {
   it("consumes nothing when empty or the spell is unknown", () => {
     const q = new SpellInputQueue();
-    expect(q.consumeIfReady(0, 0, spellById)).toBeNull();
+    expect(q.consumeIfReady(0, 0, lookup)).toBeNull();
     q.enqueue("missing_spell" as never);
-    expect(q.consumeIfReady(0, 0, spellById)).toBeNull();
+    expect(q.consumeIfReady(0, 0, lookup)).toBeNull();
     expect(q.peek()).toBeNull();
   });
 });
