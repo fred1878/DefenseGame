@@ -107,6 +107,44 @@ describe("EnemyCurseFxController", () => {
     expect(enemySprite.setTint).not.toHaveBeenCalled();
   });
 
+  it("destroys live FX when the PVFX pack goes missing", () => {
+    const { scene, sprites } = mockScene();
+    const fx = new EnemyCurseFxController(scene);
+    const status = new EnemySpellStatusMap();
+    const enemySprite = {
+      x: 1,
+      y: 2,
+      active: true,
+      setTint: vi.fn(),
+      clearTint: vi.fn(),
+    };
+    status.applyCurse("e1", 25, 4000);
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    expect(sprites).toHaveLength(2);
+
+    (scene.textures as { exists: (key: string) => boolean }).exists = () =>
+      false;
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    for (const sprite of sprites) expect(sprite.destroy).toHaveBeenCalled();
+  });
+
+  it("draws nothing while a PVFX animation is still missing", () => {
+    const { scene, sprites } = mockScene();
+    (scene.anims as { exists: (key: string) => boolean }).exists = () => false;
+    const fx = new EnemyCurseFxController(scene);
+    const status = new EnemySpellStatusMap();
+    status.applyCurse("e1", 25, 4000);
+    const enemySprite = {
+      x: 0,
+      y: 0,
+      active: true,
+      setTint: vi.fn(),
+      clearTint: vi.fn(),
+    };
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    expect(sprites).toHaveLength(0);
+  });
+
   it("resets when PVFX art is missing", () => {
     const { scene, sprites } = mockScene();
     const bareScene = {
