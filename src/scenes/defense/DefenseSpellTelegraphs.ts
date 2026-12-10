@@ -3,7 +3,6 @@ import { tuning } from "../../tuning/gameTuning";
 import { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
 import { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
-import { INCINERATE_SOURCE_SIZE } from "../../combat/fx/ConeOfFireIncinerateFx";
 import { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import { spellCastWindupArt } from "../../content/spellCastWindupArt";
 import {
@@ -220,11 +219,14 @@ export function syncDefenseConeOfFireIncinerateFx(
   const facingRad = host.player.getFacingAngle();
   if (!host.coneOfFireIncinerateFx) {
     const fx = new ConeOfFireIncinerateChannelFx(host.scene);
-    const display = Math.max(
+    fx.start(
+      px,
+      py,
+      facingRad,
       host.wu(spellConeRangeWu(def)),
-      INCINERATE_SOURCE_SIZE,
+      def.coneArcDeg ?? 90,
+      host.maskWorldObject,
     );
-    fx.start(px, py, facingRad, display, host.maskWorldObject);
     host.coneOfFireIncinerateFx = fx;
   } else {
     host.coneOfFireIncinerateFx.follow(px, py, facingRad);
