@@ -18,7 +18,11 @@ describe("shadowBoltPvfxOrigin", () => {
   });
 
   it("falls back to the global gameplay pivot for out-of-range frames", () => {
-    expect(shadowBoltOriginNorm(99, "flight").x).toBeCloseTo(86 / PVFX_SHADOW_BOLT_SOURCE_W);
-    expect(shadowBoltOriginNorm(99, "flight").y).toBeCloseTo(30 / PVFX_SHADOW_BOLT_SOURCE_H);
+    expect(shadowBoltOriginNorm(99, "flight").x).toBeCloseTo(
+      86 / PVFX_SHADOW_BOLT_SOURCE_W,
+    );
+    expect(shadowBoltOriginNorm(99, "flight").y).toBeCloseTo(
+      30 / PVFX_SHADOW_BOLT_SOURCE_H,
+    );
   });
 });

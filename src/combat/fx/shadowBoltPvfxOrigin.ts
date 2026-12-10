@@ -6,7 +6,10 @@ import {
 
 export type ShadowBoltPvfxClip = "flight" | "impact";
 
-type AnimFrameLike = { readonly index?: number; readonly textureFrame?: string | number };
+type AnimFrameLike = {
+  readonly index?: number;
+  readonly textureFrame?: string | number;
+};
 
 /** Manifest `trimmed_pivot` for flight frames 0–7 (`shadow/shadow-bolt` lit grid). */
 const FLIGHT_TRIM_PIVOT: ReadonlyArray<readonly [number, number]> = [
