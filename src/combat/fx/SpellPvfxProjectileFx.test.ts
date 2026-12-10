@@ -59,7 +59,7 @@ describe("SpellPvfxProjectileFx", () => {
     expect((p.sprite as unknown as { alpha: number }).alpha).toBe(0);
   });
 
-  it("anchors shadow bolt flight at the manifest trimmed pivot for frame 0", () => {
+  it("anchors shadow bolt flight at the (86, 30) cell pivot", () => {
     const scene = pvfxScene();
     attachPvfxProjectileFx(
       asScene(scene),
@@ -68,8 +68,8 @@ describe("SpellPvfxProjectileFx", () => {
     );
     const overlay = scene.made("sprite")[0]!;
     expect(overlay!.last("setOrigin")).toEqual([
-      84 / PVFX_SHADOW_BOLT_SOURCE_W,
-      5 / PVFX_SHADOW_BOLT_SOURCE_H,
+      86 / PVFX_SHADOW_BOLT_SOURCE_W,
+      30 / PVFX_SHADOW_BOLT_SOURCE_H,
     ]);
     expect(overlay!.last("setDisplaySize")).toEqual([112 * 1.85, 56 * 1.85]);
   });
