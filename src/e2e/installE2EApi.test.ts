@@ -67,6 +67,7 @@ const E2E_METHODS = [
   "damageFirstLivingEnemy",
   "previewHolyFx",
   "previewBlinkFx",
+  "previewShadowBoltFx",
   "showcaseEnemyMeleeSwipe",
   "previewEnemyMeleeFx",
 ] as const;

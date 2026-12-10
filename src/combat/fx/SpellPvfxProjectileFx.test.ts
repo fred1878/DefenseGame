@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PVFX_ANIM,
   PVFX_FX_ASSETS,
-  PVFX_SHADOW_BOLT_ORIGIN_X,
-  PVFX_SHADOW_BOLT_ORIGIN_Y,
+  PVFX_SHADOW_BOLT_SOURCE_H,
+  PVFX_SHADOW_BOLT_SOURCE_W,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
@@ -59,7 +59,7 @@ describe("SpellPvfxProjectileFx", () => {
     expect((p.sprite as unknown as { alpha: number }).alpha).toBe(0);
   });
 
-  it("anchors shadow bolt flight at the PVFX manifest pivot", () => {
+  it("anchors shadow bolt flight at the manifest trimmed pivot for frame 0", () => {
     const scene = pvfxScene();
     attachPvfxProjectileFx(
       asScene(scene),
@@ -68,8 +68,8 @@ describe("SpellPvfxProjectileFx", () => {
     );
     const overlay = scene.made("sprite")[0]!;
     expect(overlay!.last("setOrigin")).toEqual([
-      PVFX_SHADOW_BOLT_ORIGIN_X,
-      PVFX_SHADOW_BOLT_ORIGIN_Y,
+      84 / PVFX_SHADOW_BOLT_SOURCE_W,
+      5 / PVFX_SHADOW_BOLT_SOURCE_H,
     ]);
     expect(overlay!.last("setDisplaySize")).toEqual([112 * 1.85, 56 * 1.85]);
   });

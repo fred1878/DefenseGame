@@ -24,8 +24,8 @@ type EnemySpriteSheet = {
   id: string;
   /**
    * Packed rows label `e`/`w` opposite combat east/west (swap sheet row on play).
-   * Calciumtrice knight ward maps left/right reversed; goblin sapper rows match
-   * that mirror convention so attacks read toward the target.
+   * Calciumtrice's Simple Knight (the ward) maps left/right reversed; its
+   * 4-direction warrior (grunt, fast sapper) draws `e` facing right and needs no swap.
    */
   swapEastWestCardinal?: boolean;
   /** Square cell size in source art px. */
@@ -43,6 +43,21 @@ type EnemySpriteSheet = {
    * Off unless the line's tiers swing at very different lengths from the pack.
    */
   attackSpansSwing?: boolean;
+  /**
+   * Attack-clip frame (0-based) that is the strike. The clip is replayed on the
+   * swing's own clock so that frame appears the moment the hit registers (the
+   * active phase starts, `windupMs` after the swing begins): the frames before
+   * it share the windup, the strike and every frame after it share active +
+   * recovery. See {@link attackFrameDurationsMs}.
+   */
+  attackStrikeFrame?: number;
+};
+
+/** The phases of one melee swing, in ms (the body's `combatTuning.melee`). */
+export type EnemySwingTiming = {
+  windupMs: number;
+  activeMs: number;
+  recoveryMs: number;
 };
 
 /** Packed row order, top to bottom: the index is the sheet row. */
@@ -54,11 +69,17 @@ const ENEMY_TIER_SUFFIXES = ["", "_t2", "_t3", "_t4", "_t5"] as const;
 /** One entry per archetype; every tier reuses its cell, clip rates and size. */
 const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
   {
-    // Admurin "Monster Pack Skeletons" (CC-BY 4.0): no attack art.
+    // Calciumtrice "4 Direction Animated Warrior" (CC-BY 4.0, modified): the
+    // grunt is its orc recolour, 64 px cells with a 12-frame idle, 8-frame walk
+    // and 6-frame sword attack. The figure stands 33 px tall, so 100 draws it at
+    // the 52 wu the skeleton it replaces stood at (the hero is 61 wu). 8 frames at
+    // 10 fps is the stride that suits its 77 wu/s. Attack frame 1 is the strike
+    // (the longest reach in all four facings), so it is timed onto the hit.
     id: "grunt",
-    cell: 128,
-    displaySize: 231,
-    clips: { idle: 5, walk: 8 },
+    cell: 64,
+    displaySize: 100,
+    clips: { idle: 8, walk: 10, attack: 12 },
+    attackStrikeFrame: 1,
   },
   {
     // Calciumtrice "Simple Knight" (CC-BY 3.0): the ward's slow armoured guard.
@@ -74,13 +95,16 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
     clips: { idle: 1, walk: 6, attack: 14 },
   },
   {
-    // Gothul "Complete 32x32 RPG Combat Pack" (OGA-BY 4.0). Single direction:
-    // the packer mirrors `e` and reuses it front/back.
+    // The same warrior pack's bandit recolour (CC-BY 4.0, modified): the sapper
+    // hacks at walls and the hero with a blade, so it takes the sword attack. A
+    // sapper is the grunt's smaller, faster cousin (18 wu body against 28, 103
+    // wu/s against 77), so it is drawn at 88 (45 wu tall, between the grunt's
+    // 52 and the fast stalkers) and its 8-frame walk runs at 12 fps.
     id: "fast_sapper",
-    swapEastWestCardinal: true,
-    cell: 32,
-    displaySize: 86,
-    clips: { idle: 5, walk: 10, attack: 14 },
+    cell: 64,
+    displaySize: 88,
+    clips: { idle: 8, walk: 12, attack: 12 },
+    attackStrikeFrame: 1,
   },
   {
     // CraftPix "Vampire 4-direction Pixel Sprite" (OGA-BY 3.0): the skirmisher's
@@ -299,27 +323,96 @@ export function enemySheetAnimCardinal(
 }
 
 /**
+ * Frame times (ms) that put `strikeFrame` on screen from the moment the hit
+ * registers. The frames before it share `windupMs`; it and every frame after it
+ * share the active and recovery phases. Each lasts at least 1 ms: Phaser reads
+ * a 0 as "use the clip's frame rate".
+ */
+export function attackFrameDurationsMs(
+  frameCount: number,
+  strikeFrame: number,
+  swing: EnemySwingTiming,
+): number[] {
+  const strike = Math.min(Math.max(strikeFrame, 0), frameCount - 1);
+  const split = (frames: number, ms: number): number[] =>
+    Array.from({ length: frames }, (_, i) =>
+      Math.max(
+        1,
+        Math.round(((i + 1) * ms) / frames) - Math.round((i * ms) / frames),
+      ),
+    );
+  return [
+    ...split(strike, swing.windupMs),
+    ...split(frameCount - strike, swing.activeMs + swing.recoveryMs),
+  ];
+}
+
+/** The part of a registered animation frame needed to replay it. */
+type AnimFrameRef = { textureKey: string; textureFrame: string | number };
+
+/**
+ * The attack animation for this swing: the registered clip replayed with
+ * {@link attackFrameDurationsMs}, created on first use and kept per timing (the
+ * tiers of one line share a sheet id's timing only when their swings match).
+ * `undefined` when the registered clip cannot be read (a scene without
+ * animations).
+ */
+function timedAttackAnimKey(
+  scene: Phaser.Scene,
+  baseKey: string,
+  strikeFrame: number,
+  swing: EnemySwingTiming,
+): string | undefined {
+  const timedKey = `${baseKey}@${swing.windupMs}/${swing.activeMs}/${swing.recoveryMs}`;
+  if (scene.anims.exists(timedKey)) return timedKey;
+  const base = scene.anims.get?.(baseKey);
+  const frames = base?.frames as readonly AnimFrameRef[] | undefined;
+  if (!base || !frames?.length) return undefined;
+  const durations = attackFrameDurationsMs(frames.length, strikeFrame, swing);
+  scene.anims.create({
+    key: timedKey,
+    frames: frames.map((frame, i) => ({
+      key: frame.textureKey,
+      frame: frame.textureFrame,
+      duration: durations[i] ?? 0,
+    })),
+    frameRate: base.frameRate,
+    repeat: 0,
+  });
+  return timedKey;
+}
+
+/**
  * Play the clip for a facing; a pack without attack art keeps walking. The
  * attack clip is a one-shot (registered with `repeat: 0`), so a finished attack
  * holds its last frame for the rest of the swing instead of restarting; looping
  * clips are left to `ignoreIfPlaying`.
  *
- * `attackSwingMs` stretches the attack clip over that many milliseconds
- * (`timeScale = clip duration / swing`), so the axe lands with the hit. Other
- * clips play at their authored rate.
+ * With `swing`, the attack clip follows the swing's clock so the strike lands
+ * with the hit: a sheet with `attackStrikeFrame` replays its clip with that
+ * frame starting at the hit; one with `attackSpansSwing` stretches the whole
+ * clip over windup + active (`timeScale = clip duration / swing`). Other clips
+ * play at their authored rate.
  */
 export function playEnemyAnim(
   sprite: Phaser.GameObjects.Sprite,
   sheet: EnemySpriteSheet,
   clip: EnemyAnimClip,
   card: PlayerCardinal,
-  attackSwingMs?: number,
+  swing?: EnemySwingTiming,
 ): void {
   const playedClip = sheet.clips[clip] ? clip : "walk";
   const rowCard = enemySheetAnimCardinal(sheet, card);
-  const key = enemyAnimKey(sheet, playedClip, rowCard);
+  const baseKey = enemyAnimKey(sheet, playedClip, rowCard);
+  const scene = sprite.scene;
   // A pooled or destroyed sprite has no scene; nothing to play on.
-  if (!sprite.scene?.anims.exists(key)) return;
+  if (!scene?.anims.exists(baseKey)) return;
+  const attacking = playedClip === "attack" && swing !== undefined;
+  const key =
+    attacking && sheet.attackStrikeFrame !== undefined
+      ? (timedAttackAnimKey(scene, baseKey, sheet.attackStrikeFrame, swing) ??
+        baseKey)
+      : baseKey;
   // Completion stops playback but keeps `currentAnim`, so a finished one-shot
   // reads as the current animation while not playing.
   const anims = sprite.anims;
@@ -332,11 +425,19 @@ export function playEnemyAnim(
   }
   // A scene without animations (tests) has no duration to read: play at rate 1.
   const clipMs =
-    playedClip === "attack" && attackSwingMs
-      ? (sprite.scene?.anims.get?.(key)?.duration ?? 0)
+    attacking && sheet.attackSpansSwing
+      ? (scene.anims.get?.(key)?.duration ?? 0)
       : 0;
-  anims.timeScale = clipMs > 0 && attackSwingMs ? clipMs / attackSwingMs : 1;
+  const spanMs = swing ? swing.windupMs + swing.activeMs : 0;
+  anims.timeScale = clipMs > 0 && spanMs > 0 ? clipMs / spanMs : 1;
+  const restarting = !(anims.isPlaying && anims.currentAnim?.key === key);
   sprite.play(key, true);
+  // The swing's clock already counted the step it began in, but a clip only
+  // starts accumulating on the next one: credit it that step, or the strike
+  // frame would show one frame after the hit.
+  if (attacking && sheet.attackStrikeFrame !== undefined && restarting) {
+    anims.accumulator = scene.game?.loop?.delta ?? 0;
+  }
 }
 
 /** Frames in a loaded clip sheet; 0 when the texture never loaded. */

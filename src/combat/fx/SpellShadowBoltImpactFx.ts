@@ -4,10 +4,12 @@ import {
   assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
-  PVFX_SHADOW_BOLT_ORIGIN_X,
-  PVFX_SHADOW_BOLT_ORIGIN_Y,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
+import {
+  applyShadowBoltOrigin,
+  bindShadowBoltPerFrameOrigin,
+} from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
@@ -47,7 +49,7 @@ export function playShadowBoltImpactFx(
     "shadow_bolt impact",
   );
   const { w, h } = impactDisplaySize();
-  spawnOneShotSpriteFx(
+  const sprite = spawnOneShotSpriteFx(
     scene,
     {
       texture: PVFX_TEXTURE.shadowBoltImpact,
@@ -58,12 +60,12 @@ export function playShadowBoltImpactFx(
       alpha: 0.92,
       width: w,
       height: h,
-      originX: PVFX_SHADOW_BOLT_ORIGIN_X,
-      originY: PVFX_SHADOW_BOLT_ORIGIN_Y,
       rotationRad: angleRad,
     },
     registerWorldDraw,
   );
+  applyShadowBoltOrigin(sprite, "impact", 0);
+  bindShadowBoltPerFrameOrigin(sprite, "impact");
 }
 
 export function finishShadowBoltProjectileHit(
