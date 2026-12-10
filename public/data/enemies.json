@@ -3969,5 +3969,251 @@
     "weight": 155,
     "challengeRating": 44,
     "bodyRadiusWu": 26
+  },
+  "caster": {
+    "hp": 38,
+    "speedWu": 44,
+    "damage": 12,
+    "damageType": "arcane",
+    "behavior": "caster",
+    "textureKey": "enemy_caster",
+    "placeholderArt": true,
+    "displayName": "Caster",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 4,
+        "triggerRangeWu": 40,
+        "hitRangeWu": 32
+      },
+      "caster": {
+        "damage": 12,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 210,
+        "attackTriggerRangeWu": 320,
+        "kiteBandSlackWu": 30,
+        "castRangeWu": 340,
+        "zoneRadiusWu": 88,
+        "structureDamageScale": 2.5,
+        "windupMs": 900,
+        "activeMs": 240,
+        "recoveryMs": 600,
+        "cooldownMs": 3200,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 85,
+    "challengeRating": 16,
+    "bodyRadiusWu": 20
+  },
+  "caster_t2": {
+    "hp": 50,
+    "speedWu": 42,
+    "damage": 15,
+    "damageType": "arcane",
+    "behavior": "caster",
+    "textureKey": "enemy_caster_t2",
+    "placeholderArt": true,
+    "displayName": "Caster Adept",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "caster": {
+        "damage": 15,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 220,
+        "attackTriggerRangeWu": 330,
+        "kiteBandSlackWu": 30,
+        "castRangeWu": 360,
+        "zoneRadiusWu": 92,
+        "structureDamageScale": 2.8,
+        "windupMs": 880,
+        "activeMs": 240,
+        "recoveryMs": 560,
+        "cooldownMs": 3000,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 90,
+    "challengeRating": 24,
+    "bodyRadiusWu": 21
+  },
+  "caster_t3": {
+    "hp": 64,
+    "speedWu": 40,
+    "damage": 18,
+    "damageType": "arcane",
+    "behavior": "caster",
+    "textureKey": "enemy_caster_t3",
+    "placeholderArt": true,
+    "displayName": "Caster Archmage",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "caster": {
+        "damage": 18,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 230,
+        "attackTriggerRangeWu": 340,
+        "kiteBandSlackWu": 32,
+        "castRangeWu": 380,
+        "zoneRadiusWu": 100,
+        "structureDamageScale": 3.2,
+        "windupMs": 860,
+        "activeMs": 260,
+        "recoveryMs": 520,
+        "cooldownMs": 2800,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 95,
+    "challengeRating": 34,
+    "bodyRadiusWu": 22
+  },
+  "artillery": {
+    "hp": 60,
+    "speedWu": 34,
+    "damage": 18,
+    "damageType": "impact",
+    "behavior": "artillery",
+    "textureKey": "enemy_artillery",
+    "placeholderArt": true,
+    "displayName": "Artillery",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "artillery": {
+        "damage": 18,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 240,
+        "attackTriggerRangeWu": 570,
+        "kiteBandSlackWu": 40,
+        "castRangeWu": 530,
+        "zoneRadiusWu": 40,
+        "structureDamageScale": 2.4,
+        "windupMs": 1300,
+        "activeMs": 200,
+        "recoveryMs": 700,
+        "cooldownMs": 4600,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 400,
+    "challengeRating": 18,
+    "bodyRadiusWu": 26
+  },
+  "artillery_t2": {
+    "hp": 78,
+    "speedWu": 33,
+    "damage": 22,
+    "damageType": "impact",
+    "behavior": "artillery",
+    "textureKey": "enemy_artillery_t2",
+    "placeholderArt": true,
+    "displayName": "Heavy Artillery",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 50,
+        "hitRangeWu": 42
+      },
+      "artillery": {
+        "damage": 22,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 250,
+        "attackTriggerRangeWu": 580,
+        "kiteBandSlackWu": 40,
+        "castRangeWu": 550,
+        "zoneRadiusWu": 42,
+        "structureDamageScale": 2.4,
+        "windupMs": 1260,
+        "activeMs": 200,
+        "recoveryMs": 660,
+        "cooldownMs": 4400,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 450,
+    "challengeRating": 27,
+    "bodyRadiusWu": 27
+  },
+  "artillery_t3": {
+    "hp": 100,
+    "speedWu": 32,
+    "damage": 26,
+    "damageType": "impact",
+    "behavior": "artillery",
+    "textureKey": "enemy_artillery_t3",
+    "placeholderArt": true,
+    "displayName": "Siege Artillery",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "artillery": {
+        "damage": 26,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 260,
+        "attackTriggerRangeWu": 590,
+        "kiteBandSlackWu": 44,
+        "castRangeWu": 570,
+        "zoneRadiusWu": 44,
+        "structureDamageScale": 2.4,
+        "windupMs": 1220,
+        "activeMs": 220,
+        "recoveryMs": 620,
+        "cooldownMs": 4200,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 500,
+    "challengeRating": 38,
+    "bodyRadiusWu": 28
   }
 }

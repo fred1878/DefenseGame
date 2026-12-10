@@ -399,7 +399,6 @@ once.
 | `cooldownMs` | ms | Wait between pulses. |
 
 **Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `caster`, `artillery`, `reaver`, `ward`, `herald`, `splitter`, `shaman`.
->>>>>>> origin/main
 
 ---
 
