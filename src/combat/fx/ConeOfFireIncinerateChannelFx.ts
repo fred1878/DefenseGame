@@ -1,27 +1,20 @@
 import type Phaser from "phaser";
 import { FIRE_CONE_FAN_LIFETIME_MS, spawnFireConeFan } from "./ConeOfFireFanFx";
 
-/** One damage wave per tick, and the last wave lands as the channel ends. */
-export const CONE_FIRE_TICK_MS = 400;
-export const CONE_FIRE_WAVES = 3;
-export const CONE_FIRE_CHANNEL_MS = CONE_FIRE_TICK_MS * CONE_FIRE_WAVES;
-
-/** Wall-clock time of wave `index` (0-based): the first wave lands one tick in. */
-function waveAtMs(index: number): number {
-  return CONE_FIRE_TICK_MS * (index + 1);
-}
-
-/** End of the wave on screen at `elapsedMs`, or null when none is playing. */
-function waveEndMs(elapsedMs: number): number | null {
-  const index = Math.floor(elapsedMs / CONE_FIRE_TICK_MS) - 1;
-  if (index < 0 || index >= CONE_FIRE_WAVES) return null;
-  const end = waveAtMs(index) + FIRE_CONE_FAN_LIFETIME_MS;
-  return elapsedMs < end ? end : null;
-}
+/** The spell numbers a fire cone channel throws its fans on. */
+export type FireConeChannelTiming = {
+  /** Cone arc in degrees. */
+  arcDeg: number;
+  /** One damage tick in ms. */
+  tickMs: number;
+  /** Damage ticks in the channel: one fan each. */
+  waves: number;
+};
 
 /**
  * Fire cone channel FX: one fan of travelling `fire/ground-flames` per damage
- * wave, three waves per channel. Art only, like the cold cone.
+ * wave, art only like the cold cone. Every time it uses comes from the spell
+ * row, except the length of one fan, which is the art's own.
  */
 export class ConeOfFireIncinerateChannelFx {
   private sprites: Phaser.GameObjects.Sprite[] = [];
@@ -34,6 +27,8 @@ export class ConeOfFireIncinerateChannelFx {
   private facingRad = 0;
   private rangePx = 0;
   private coneArcDeg = 90;
+  private tickMs = 0;
+  private waves = 0;
   private registerWorldDraw:
     | ((go: Phaser.GameObjects.GameObject) => void)
     | undefined;
@@ -45,7 +40,7 @@ export class ConeOfFireIncinerateChannelFx {
     centerY: number,
     facingRad: number,
     rangePx: number,
-    coneArcDeg: number,
+    timing: FireConeChannelTiming,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
     this.stop();
@@ -53,7 +48,9 @@ export class ConeOfFireIncinerateChannelFx {
     this.centerY = centerY;
     this.facingRad = facingRad;
     this.rangePx = rangePx;
-    this.coneArcDeg = coneArcDeg;
+    this.coneArcDeg = timing.arcDeg;
+    this.tickMs = timing.tickMs;
+    this.waves = timing.waves;
     this.registerWorldDraw = registerWorldDraw;
     this.elapsedMs = 0;
     this.stopAtMs = null;
@@ -72,14 +69,14 @@ export class ConeOfFireIncinerateChannelFx {
     this.elapsedMs += deltaMs;
     // The channel plus the tail of the last fan; an interrupt can cut it short.
     const endMs =
-      this.stopAtMs ?? CONE_FIRE_CHANNEL_MS + FIRE_CONE_FAN_LIFETIME_MS;
+      this.stopAtMs ?? this.tickMs * this.waves + FIRE_CONE_FAN_LIFETIME_MS;
     if (this.elapsedMs >= endMs) {
       this.stop();
       return;
     }
     while (
-      this.wavesPlayed < CONE_FIRE_WAVES &&
-      this.elapsedMs >= waveAtMs(this.wavesPlayed)
+      this.wavesPlayed < this.waves &&
+      this.elapsedMs >= this.waveAtMs(this.wavesPlayed)
     ) {
       this.wavesPlayed += 1;
       this.volley();
@@ -89,7 +86,7 @@ export class ConeOfFireIncinerateChannelFx {
   /** Movement or stick cancel during the channel: the wave on screen plays out. */
   onChannelInterrupt(): void {
     if (!this.active) return;
-    const waveEnd = waveEndMs(this.elapsedMs);
+    const waveEnd = this.waveEndMs(this.elapsedMs);
     if (waveEnd === null) {
       this.stop();
       return;
@@ -108,6 +105,19 @@ export class ConeOfFireIncinerateChannelFx {
       if (sprite.active) sprite.destroy();
     }
     this.sprites = [];
+  }
+
+  /** Wall-clock time of wave `index` (0-based): the first wave lands one tick in. */
+  private waveAtMs(index: number): number {
+    return this.tickMs * (index + 1);
+  }
+
+  /** End of the wave on screen at `elapsedMs`, or null when none is playing. */
+  private waveEndMs(elapsedMs: number): number | null {
+    const index = Math.floor(elapsedMs / this.tickMs) - 1;
+    if (index < 0 || index >= this.waves) return null;
+    const end = this.waveAtMs(index) + FIRE_CONE_FAN_LIFETIME_MS;
+    return elapsedMs < end ? end : null;
   }
 
   /** Throw one wave and keep its sprites for teardown on stop. */
