@@ -9,7 +9,7 @@ import {
 } from "../../content/combatPvfxAssets";
 import {
   applyShadowBoltOrigin,
-  bindShadowBoltPerFrameOrigin,
+  bindShadowBoltFlightOrigin,
 } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 
@@ -61,7 +61,7 @@ export function attachPvfxProjectileFx(
     .setAlpha(0.92);
   if (textureKey === PVFX_TEXTURE.shadowBoltFlight) {
     applyShadowBoltOrigin(overlay, "flight", 0);
-    bindShadowBoltPerFrameOrigin(overlay, "flight");
+    bindShadowBoltFlightOrigin(overlay);
   }
   overlay
     .setDisplaySize(w, h)
@@ -70,6 +70,10 @@ export function attachPvfxProjectileFx(
         (projectileTextureRotationOffset(textureKey) ?? 0),
     )
     .play(animKey);
+  // The launch clip plays once; hold its steady tail for the rest of the flight.
+  if (textureKey === PVFX_TEXTURE.shadowBoltFlight) {
+    overlay.chain(PVFX_ANIM.shadowBoltFlightLoop);
+  }
   registerWorldDraw?.(overlay);
   projectile.pvfxFlightFx = { sprite: overlay };
   body.setAlpha(0);

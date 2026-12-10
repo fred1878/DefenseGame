@@ -1,76 +1,67 @@
 import Phaser from "phaser";
 import {
+  PVFX_SHADOW_BOLT_ORIGIN_X,
+  PVFX_SHADOW_BOLT_ORIGIN_Y,
   PVFX_SHADOW_BOLT_SOURCE_H,
   PVFX_SHADOW_BOLT_SOURCE_W,
 } from "../../content/combatPvfxAssets";
 
 export type ShadowBoltPvfxClip = "flight" | "impact";
 
-type AnimFrameLike = {
-  readonly index?: number;
-  readonly textureFrame?: string | number;
-};
-
-/** Manifest `trimmed_pivot` for flight frames 0–7 (`shadow/shadow-bolt` lit grid). */
-const FLIGHT_TRIM_PIVOT: ReadonlyArray<readonly [number, number]> = [
-  [84, 5],
-  [81, 10],
-  [78, 10],
-  [78, 10],
-  [78, 10],
-  [78, 10],
-  [79, 10],
-  [78, 10],
+/**
+ * Where the bright head of the comet sits in each of the 8 flight frames, in
+ * 112x56 cell pixels (centroid of the brightest blob, measured from
+ * `projectiles-shadow-bolt-flight.png`). The clip is a launch, not an in-place
+ * loop: the head streaks from x = 13 to x = 85 while the tail grows. Pinning
+ * the sprite origin to the head each frame keeps the head on the projectile's
+ * physics point for the whole flight; a single fixed origin makes the head
+ * slide back and snap forward every loop (the "teleporting" bolt).
+ */
+const FLIGHT_HEAD_X: ReadonlyArray<number> = [
+  12.9, 24.2, 35.3, 47.0, 59.1, 70.1, 80.1, 85.3,
 ];
+/** The head rides the cell's mid-line in every flight frame (29.4-29.6). */
+const FLIGHT_HEAD_Y = 29.5;
 
-/** Manifest `trimmed_pivot` for impact frames 0–9 (sheet frames 8–17). */
-const IMPACT_TRIM_PIVOT: ReadonlyArray<readonly [number, number]> = [
-  [20, 19],
-  [24, 20],
-  [25, 21],
-  [25, 22],
-  [23, 22],
-  [22, 15],
-  [22, 14],
-  [22, 12],
-  [20, 9],
-  [17, 4],
-];
-
+/**
+ * Origin as a share of the cell. Flight pins the head per frame; impact uses
+ * the static (86, 30) burst centre (every impact frame's real pivot is within a
+ * few px of it once its trim offset is added back).
+ */
 export function shadowBoltOriginNorm(
-  frameIndex: number,
   clip: ShadowBoltPvfxClip,
+  frameIndex = 0,
 ): { x: number; y: number } {
-  const table = clip === "flight" ? FLIGHT_TRIM_PIVOT : IMPACT_TRIM_PIVOT;
-  const [px, py] = table[frameIndex] ?? [86, 30];
+  if (clip === "impact") {
+    return { x: PVFX_SHADOW_BOLT_ORIGIN_X, y: PVFX_SHADOW_BOLT_ORIGIN_Y };
+  }
+  const headX =
+    FLIGHT_HEAD_X[frameIndex] ?? FLIGHT_HEAD_X[FLIGHT_HEAD_X.length - 1] ?? 86;
   return {
-    x: px / PVFX_SHADOW_BOLT_SOURCE_W,
-    y: py / PVFX_SHADOW_BOLT_SOURCE_H,
+    x: headX / PVFX_SHADOW_BOLT_SOURCE_W,
+    y: FLIGHT_HEAD_Y / PVFX_SHADOW_BOLT_SOURCE_H,
   };
 }
 
 export function applyShadowBoltOrigin(
   sprite: Phaser.GameObjects.Sprite,
   clip: ShadowBoltPvfxClip,
-  frameIndex: number,
+  frameIndex = 0,
 ): void {
-  const o = shadowBoltOriginNorm(frameIndex, clip);
+  const o = shadowBoltOriginNorm(clip, frameIndex);
   sprite.setOrigin(o.x, o.y);
 }
 
-/** Keeps the gameplay aim point stable while the bolt animates (per-frame trim). */
-export function bindShadowBoltPerFrameOrigin(
+type AnimFrameLike = { readonly textureFrame?: string | number };
+
+/** Re-pins the head on every flight frame change (start, update and repeat). */
+export function bindShadowBoltFlightOrigin(
   sprite: Phaser.GameObjects.Sprite,
-  clip: ShadowBoltPvfxClip,
 ): void {
   const sync = (_anim: unknown, frame: AnimFrameLike) => {
-    const idx =
-      frame.index ??
-      (typeof frame.textureFrame === "number"
-        ? frame.textureFrame
-        : Number(frame.textureFrame));
-    applyShadowBoltOrigin(sprite, clip, idx);
+    applyShadowBoltOrigin(sprite, "flight", Number(frame.textureFrame));
   };
   sprite.on(Phaser.Animations.Events.ANIMATION_START, sync);
   sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, sync);
+  sprite.on(Phaser.Animations.Events.ANIMATION_REPEAT, sync);
 }

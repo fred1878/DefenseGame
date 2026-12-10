@@ -176,6 +176,7 @@ declare namespace Phaser {
       const ANIMATION_COMPLETE: string;
       const ANIMATION_START: string;
       const ANIMATION_UPDATE: string;
+      const ANIMATION_REPEAT: string;
     }
   }
 
@@ -302,6 +303,7 @@ declare namespace Phaser {
     const LoaderPlugin: any;
     namespace Events {
       const COMPLETE: string;
+      const FILE_COMPLETE: string;
       const FILE_LOAD_ERROR: string;
     }
   }

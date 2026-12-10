@@ -6,10 +6,7 @@ import {
   PVFX_FX_ASSETS,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
-import {
-  applyShadowBoltOrigin,
-  bindShadowBoltPerFrameOrigin,
-} from "./shadowBoltPvfxOrigin";
+import { applyShadowBoltOrigin } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
@@ -64,8 +61,7 @@ export function playShadowBoltImpactFx(
     },
     registerWorldDraw,
   );
-  applyShadowBoltOrigin(sprite, "impact", 0);
-  bindShadowBoltPerFrameOrigin(sprite, "impact");
+  applyShadowBoltOrigin(sprite, "impact");
 }
 
 export function finishShadowBoltProjectileHit(
