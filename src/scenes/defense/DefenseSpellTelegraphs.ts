@@ -13,7 +13,8 @@ import {
   spawnSpellGroundAoeTelegraph,
   updateSpellGroundAoeTelegraph,
 } from "../../combat/fx/SpellGroundAoeTelegraph";
-import { spellCastMs } from "../../content/spellTargeting";
+import { spellCastMs, spellChannelTickMs } from "../../content/spellTargeting";
+import { channeledConeMaxTicks } from "../../combat/rules/channeledConeChannel";
 import {
   spellBlastRadiusWu,
   spellConeRangeWu,
@@ -224,7 +225,11 @@ export function syncDefenseConeOfFireIncinerateFx(
       py,
       facingRad,
       host.wu(spellConeRangeWu(def)),
-      def.coneArcDeg ?? 90,
+      {
+        arcDeg: def.coneArcDeg ?? 90,
+        tickMs: spellChannelTickMs(def),
+        waves: channeledConeMaxTicks(def),
+      },
       host.maskWorldObject,
     );
     host.coneOfFireIncinerateFx = fx;
