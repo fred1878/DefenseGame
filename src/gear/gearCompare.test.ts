@@ -36,6 +36,20 @@ function gear(items: ItemInstance[], equipped = {}): SaveGear {
   return { items, equipped, nextUid: 100 };
 }
 
+/** The fixture plus a ring unique that grants 20% weapon damage. */
+function catalogWithDamagePct(): GearCatalog {
+  return {
+    ...catalog,
+    uniques: {
+      ...catalog.uniques,
+      heavy_band: {
+        ...catalog.uniques.spark_band!,
+        modifiers: [{ stat: "damagePct", value: 20 }],
+      },
+    },
+  };
+}
+
 describe("compareGear", () => {
   it("lists absolute from → to rows including damage reduction", () => {
     const g = gear([item(1, "cap")]);
@@ -123,6 +137,45 @@ describe("compareGear", () => {
       to: "0%",
       delta: "▲25%",
       better: false,
+    });
+  });
+
+  it("counts percent damage bonuses in the melee damage row", () => {
+    const pct = catalogWithDamagePct();
+    const band = item(1, "band", { rarity: "magic", uniqueId: "heavy_band" });
+    const g = gear([band]);
+    const rows = compareGear(pct, g, equipItem(pct, g, 1));
+    // 15 base melee damage + 20% weapon damage = 18 per hit.
+    expect(rows.find((r) => r.label === "Melee damage")).toMatchObject({
+      from: "15",
+      to: "18",
+      delta: "▲3",
+      better: true,
+    });
+    // DPS reads the same hit damage, so the percent bonus shows there too.
+    expect(rows.find((r) => r.label === "Melee DPS")?.delta).toBe("▲6");
+  });
+
+  it("counts percent damage bonuses in the ranged hit and DPS rows", () => {
+    const pct = catalogWithDamagePct();
+    const bow = item(1, "bow");
+    const band = item(2, "band", { rarity: "magic", uniqueId: "heavy_band" });
+    const before = gear([bow, band], { rangedWeapon: 1 });
+    const rows = compareGear(pct, before, {
+      ...before,
+      equipped: { rangedWeapon: 1, ring1: 2 },
+    });
+    // 10 bow damage + 20% weapon damage = 12 per shot; 450 ms cycle.
+    expect(rows.find((r) => r.label === "Ranged damage")).toMatchObject({
+      from: "10",
+      to: "12",
+      delta: "▲2",
+      better: true,
+    });
+    expect(rows.find((r) => r.label === "Ranged DPS")).toMatchObject({
+      from: "22.22",
+      to: "26.67",
+      delta: "▲4.45",
     });
   });
 

@@ -47,6 +47,7 @@ import {
   equippedItems,
   gearStatsFor,
   resolveItem,
+  weaponHitDamage,
   type GearStats,
   type ResolvedItem,
 } from "../../gear/itemStats";
@@ -788,8 +789,14 @@ export function totalStatRows(
   const rows: StatRow[] = [
     { label: "Max HP", value: String(Math.round(t.maxHp)) },
     { label: "Armour", value: `${f.armour} · ${dr}% DR` },
-    { label: "Melee damage", value: String(round2(t.meleeDamage)) },
-    { label: "Ranged damage", value: String(round2(t.rangedDamage)) },
+    {
+      label: "Melee damage",
+      value: String(round2(weaponHitDamage(t.meleeDamage, s))),
+    },
+    {
+      label: "Ranged damage",
+      value: String(round2(weaponHitDamage(t.rangedDamage, s))),
+    },
     { label: "Attack speed", value: signedPct(f.attackSpeedPct) },
   ];
   const extra: StatRow[] = [];
