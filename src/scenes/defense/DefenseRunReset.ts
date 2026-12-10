@@ -44,8 +44,8 @@ export function resetDefenseRun(
   run.enemyIceStunFx.reset();
   run.enemyBurnFx.reset();
   run.enemyCurseFx.reset();
-  run.iceCastWindupFx?.stop();
-  run.iceCastWindupFx = null;
+  run.castWindupFx?.stop();
+  run.castWindupFx = null;
   run.spellChannelArea = null;
   run.spellGroundZones = [];
   run.pendingGroundCast = null;

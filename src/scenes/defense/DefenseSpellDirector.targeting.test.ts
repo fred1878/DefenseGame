@@ -80,7 +80,7 @@ function makeHost(
     blizzardChannelFx: null,
     healChannelFx: null,
     coneOfFireIncinerateFx: null,
-    iceCastWindupFx: null,
+    castWindupFx: null,
     channelAreaStarted: false,
     shadowformEndsAt: 0,
     shadowformStartedAt: 0,

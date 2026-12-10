@@ -118,7 +118,7 @@ function spellDirectorTestHost(
     blizzardChannelFx: null,
     healChannelFx: null,
     coneOfFireIncinerateFx: null,
-    iceCastWindupFx: null,
+    castWindupFx: null,
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },

@@ -8,6 +8,7 @@
  * | 1–2 | obstacle colliders (invisible gameplay blockers) |
  * | 2 | floor structures (traps, tar pits) |
  * | 3 | obstacleBlock + floor AoE telegraphs (arrow rain, spell windup) |
+ * | 3.5 | caster windup flare (behind the hero) |
  * | 4 | player sprite + spell ground windup |
  * | 5 | enemy sprites |
  * | 6 | obstacle cosmetic sprites (v2 art above entities) |
@@ -28,6 +29,8 @@ export const DEFENSE_RENDER_DEPTH = {
   /** Floor structures (traps, tar): under entities. */
   structureFloor: 2,
   floorTelegraph: 3,
+  /** Caster windup flare: behind the hero so his body stays readable. */
+  casterWindupFx: 3.5,
   spellGroundTelegraph: 4,
   player: 4,
   enemy: 5,
