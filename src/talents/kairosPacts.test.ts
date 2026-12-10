@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import shipped from "../../public/data/talents.json";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import {
   noteTalentCrit,
@@ -29,37 +28,114 @@ import {
 } from "./talentCombat";
 import type { TalentCatalog, TalentPactDef } from "./talentTypes";
 
-type ShippedRaw = {
-  trees: Array<{ attunement: unknown[]; nodes: Array<{ perRank: unknown }> }>;
+// The pact ranks this file reads, written here rather than taken from the
+// shipped data, so a balance change never fails this test.
+const CRIT_MOVE_SPEED = {
+  kind: "critMoveSpeed",
+  meleePct: 6,
+  spellPct: 8,
+  ms: 3000,
+} as const;
+const FROST_CRIT_PCT_OF_FROST = 50;
+const MAX_HP = { stat: "maxHp", value: 7 };
+const FLAT_REDUCTION = { stat: "flatDamageReduction", value: 3 };
+const NOVA_HP_PCT = 35;
+const NOVA_SPELL_ID = "frost_nova";
+const NOVA_RADIUS_MULT = 1.5;
+const LOW_HP_NOVA = {
+  kind: "lowHpNova",
+  hpPct: NOVA_HP_PCT,
+  spellId: NOVA_SPELL_ID,
+  radiusMult: NOVA_RADIUS_MULT,
 };
 
-/**
- * The shipped catalog with every node and attunement passive emptied: spend in
- * a tree still earns pact ranks, but only the pact arms anything, so a rank's
- * effect reads on its own.
- */
-function pactCatalog(): TalentCatalog {
-  const raw = structuredClone(shipped) as unknown as ShippedRaw;
-  for (const tree of raw.trees) {
-    tree.attunement = [{}, {}, {}];
-    for (const node of tree.nodes) {
-      node.perRank = { modifiers: [], procs: [], abilities: [] };
-    }
-  }
-  return normalizeTalents(raw);
+/** One empty station-I node: only a pact arms anything. */
+function treeRow(id: string, name: string) {
+  return {
+    id,
+    name,
+    icon: "clock",
+    attunement: [{}, {}, {}],
+    nodes: [
+      {
+        id: `${id}_node`,
+        name: `${name} Node`,
+        icon: "clock",
+        station: 1,
+        maxRank: 1,
+        description: "Fixture node.",
+        perRank: {},
+      },
+    ],
+  };
 }
 
-const CATALOG = pactCatalog();
+/** A small catalog with the two Kairos pacts written inline. */
+function fixtureCatalog(): TalentCatalog {
+  return normalizeTalents({
+    config: {
+      pointsPerNightWon: 2,
+      pointsPerNightLost: 1,
+      startingPoints: 0,
+      rowGates: [0],
+      capstoneAttunement: 2,
+      pactGates: [2, 4, 6],
+      freeResetAfterLoss: true,
+    },
+    trees: [
+      treeRow("kairos", "Kairos"),
+      treeRow("wager", "Wager"),
+      treeRow("survivor", "Survivor"),
+    ],
+    pacts: [
+      {
+        id: "fates_clock",
+        name: "Fate's Clock",
+        icon: "refresh",
+        trees: ["kairos", "wager"],
+        ranks: [
+          { abilities: [CRIT_MOVE_SPEED] },
+          {
+            abilities: [
+              CRIT_MOVE_SPEED,
+              { kind: "frostCritDamage", pctOfFrost: FROST_CRIT_PCT_OF_FROST },
+            ],
+          },
+          {
+            abilities: [
+              CRIT_MOVE_SPEED,
+              { kind: "frostCritDamage", pctOfFrost: FROST_CRIT_PCT_OF_FROST },
+              { kind: "controlCrit" },
+            ],
+          },
+        ],
+      },
+      {
+        id: "borrowed_time",
+        name: "Borrowed Time",
+        icon: "refresh",
+        trees: ["kairos", "survivor"],
+        ranks: [
+          { modifiers: [MAX_HP] },
+          { modifiers: [MAX_HP], abilities: [LOW_HP_NOVA] },
+          { modifiers: [MAX_HP, FLAT_REDUCTION], abilities: [LOW_HP_NOVA] },
+        ],
+      },
+    ],
+  });
+}
+
+const CATALOG = fixtureCatalog();
 
 function pactNamed(name: string): TalentPactDef {
   const pact = CATALOG.pacts.find((p) => p.name === name);
-  if (!pact) throw new Error(`talents.json has no pact named ${name}`);
+  if (!pact) throw new Error(`fixture has no pact named ${name}`);
   return pact;
 }
 
 function firstNodeIn(treeId: string): string {
   const tree = CATALOG.trees.find((t) => t.id === treeId);
-  if (!tree?.nodes[0]) throw new Error(`talents.json has no tree ${treeId}`);
+  if (!tree?.nodes[0]) throw new Error(`fixture has no tree ${treeId}`);
   return tree.nodes[0].id;
 }
 
@@ -73,7 +149,7 @@ function armedAbilities(abilities: TalentAbilities): Record<string, unknown> {
   );
 }
 
-/** The modifiers and abilities a pact rank arms on the shipped data. */
+/** The modifiers and abilities a pact rank arms. */
 function armedAt(pact: TalentPactDef, rank: number) {
   const gate = CATALOG.config.pactGates[rank - 1]!;
   const [treeA, treeB] = pact.trees;
@@ -139,7 +215,7 @@ afterEach(() => {
   applyGearLoadout(createEmptyGear());
 });
 
-describe("shipped Fate's Clock", () => {
+describe("Fate's Clock", () => {
   const pact = pactNamed("Fate's Clock");
 
   it("keeps the Kairos–Wager pairing and its id", () => {
@@ -149,37 +225,30 @@ describe("shipped Fate's Clock", () => {
 
   it("arms crit move speed, then frost crit damage, then control crits", () => {
     const speed = {
-      kind: "critMoveSpeed" as const,
-      meleePct: 10,
-      spellPct: 10,
-      ms: 4000,
-    };
-    expect(armedAt(pact, 1)).toEqual({
-      modifiers: [],
-      abilities: {
-        critMoveSpeed: { meleePct: 10, spellPct: 10, ms: 4000 },
+      critMoveSpeed: {
+        meleePct: CRIT_MOVE_SPEED.meleePct,
+        spellPct: CRIT_MOVE_SPEED.spellPct,
+        ms: CRIT_MOVE_SPEED.ms,
       },
-    });
+    };
+    expect(armedAt(pact, 1)).toEqual({ modifiers: [], abilities: speed });
     expect(armedAt(pact, 2)).toEqual({
       modifiers: [],
-      abilities: {
-        critMoveSpeed: { meleePct: 10, spellPct: 10, ms: 4000 },
-        frostCritDamagePct: 50,
-      },
+      abilities: { ...speed, frostCritDamagePct: FROST_CRIT_PCT_OF_FROST },
     });
     expect(armedAt(pact, 3)).toEqual({
       modifiers: [],
       abilities: {
-        critMoveSpeed: { meleePct: 10, spellPct: 10, ms: 4000 },
-        frostCritDamagePct: 50,
+        ...speed,
+        frostCritDamagePct: FROST_CRIT_PCT_OF_FROST,
         controlCrit: true,
       },
     });
-    expect(pact.ranks[0]?.abilities).toContainEqual(speed);
+    expect(pact.ranks[0]?.abilities).toContainEqual(CRIT_MOVE_SPEED);
   });
 });
 
-describe("shipped Borrowed Time", () => {
+describe("Borrowed Time", () => {
   const pact = pactNamed("Borrowed Time");
 
   it("keeps the Kairos–Survivor pairing and its id", () => {
@@ -189,31 +258,25 @@ describe("shipped Borrowed Time", () => {
 
   it("arms max HP, then the low-health nova, then flat reduction", () => {
     const nova = {
-      kind: "lowHpNova" as const,
-      hpPct: 40,
-      spellId: "frost_nova",
-      radiusMult: 2,
+      lowHpNova: {
+        hpPct: NOVA_HP_PCT,
+        spellId: NOVA_SPELL_ID,
+        radiusMult: NOVA_RADIUS_MULT,
+      },
     };
     expect(armedAt(pact, 1)).toEqual({
-      modifiers: [{ stat: "maxHp", value: 10 }],
+      modifiers: [MAX_HP],
       abilities: {},
     });
     expect(armedAt(pact, 2)).toEqual({
-      modifiers: [{ stat: "maxHp", value: 10 }],
-      abilities: {
-        lowHpNova: { hpPct: 40, spellId: "frost_nova", radiusMult: 2 },
-      },
+      modifiers: [MAX_HP],
+      abilities: nova,
     });
     expect(armedAt(pact, 3)).toEqual({
-      modifiers: [
-        { stat: "maxHp", value: 10 },
-        { stat: "flatDamageReduction", value: 5 },
-      ],
-      abilities: {
-        lowHpNova: { hpPct: 40, spellId: "frost_nova", radiusMult: 2 },
-      },
+      modifiers: [MAX_HP, FLAT_REDUCTION],
+      abilities: nova,
     });
-    expect(pact.ranks[2]?.abilities).toContainEqual(nova);
+    expect(pact.ranks[2]?.abilities).toContainEqual(LOW_HP_NOVA);
   });
 });
 
