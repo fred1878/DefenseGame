@@ -42,7 +42,7 @@ import {
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import {
-  interruptDefenseConeOfFireIncinerateFx,
+  endDefenseConeOfFireIncinerateFx,
   syncDefenseConeOfFireIncinerateFx,
   syncDefenseHealChannelFx,
   syncDefenseCastWindupFx,
@@ -63,22 +63,28 @@ export class DefenseSpellChannelTicks {
     this.heal = createChanneledHealTickState();
   }
 
-  flushCone(def: SpellDefinition): void {
+  /** Fire every tick the channel still owes; returns how many landed. */
+  flushCone(def: SpellDefinition): number {
+    let fired = 0;
     while (this.cone.ticksDone < channeledConeMaxTicks(def)) {
-      const fired = advanceChanneledConeTicks(
+      const ticksFired = advanceChanneledConeTicks(
         this.cone,
         def,
         spellChannelTickMs(def),
       );
-      if (fired <= 0) break;
-      this.fireCone(def, fired);
+      if (ticksFired <= 0) break;
+      this.fireCone(def, ticksFired);
+      fired += ticksFired;
     }
+    return fired;
   }
 
-  tickConeDuringChannel(def: SpellDefinition, deltaMs: number): void {
+  /** Advance the cone clock; returns how many strikes landed this frame. */
+  tickConeDuringChannel(def: SpellDefinition, deltaMs: number): number {
     const ticksFired = advanceChanneledConeTicks(this.cone, def, deltaMs);
-    if (ticksFired <= 0) return;
+    if (ticksFired <= 0) return 0;
     this.fireCone(def, ticksFired);
+    return ticksFired;
   }
 
   flushHeal(def: SpellDefinition): void {
@@ -238,7 +244,20 @@ function tickChanneledDamage(
   const activeDef = activeSpellId ? spellById(activeSpellId) : undefined;
   if (!activeDef || host.spellCaster.getCastPhase() !== "channeling") return;
   if (activeDef.mechanicType === "channeled_cone") {
-    director.channelTicks.tickConeDuringChannel(activeDef, delta);
+    // The FX must be up before the first tick, or that tick's fan is lost.
+    syncDefenseConeOfFireIncinerateFx(
+      host,
+      activeDef,
+      "channeling",
+      host.player.sprite.x,
+      host.player.sprite.y,
+    );
+    // One clock for the spell: the fan FX throws exactly the fans these ticks fire.
+    const ticksFired = director.channelTicks.tickConeDuringChannel(
+      activeDef,
+      delta,
+    );
+    host.coneOfFireIncinerateFx?.onWaves(ticksFired);
   }
   if (isChanneledHealSpell(activeDef)) {
     director.channelTicks.tickHealDuringChannel(activeDef, delta);
@@ -263,7 +282,7 @@ function showChannelProgress(
   director.syncGroundCastTelegraphs(def, channel.type, channel.progress, delta);
   syncDefenseHealChannelFx(host, def, channel.type, px, py);
   syncDefenseCastWindupFx(host, def, channel.type, px, py);
-  syncDefenseConeOfFireIncinerateFx(host, def, channel.type, px, py, delta);
+  syncDefenseConeOfFireIncinerateFx(host, def, channel.type, px, py);
   if (
     channel.type === "channeling" &&
     !host.channelAreaStarted &&
@@ -282,7 +301,7 @@ function endChannel(
 ): void {
   host.castBar.setVisible(false);
   host.telemetry?.recordSpellInterrupt();
-  interruptDefenseConeOfFireIncinerateFx(host);
+  endDefenseConeOfFireIncinerateFx(host);
   director.clearGroundCastTelegraphs();
   director.clearSpellChannelState();
   director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);
@@ -298,8 +317,12 @@ function completeChannel(
 ): void {
   host.castBar.setVisible(false);
   if (channel.def.mechanicType === "channeled_cone") {
-    director.channelTicks.flushCone(channel.def);
+    // Ticks the frame missed land now, with the fans that go with them.
+    host.coneOfFireIncinerateFx?.onWaves(
+      director.channelTicks.flushCone(channel.def),
+    );
   }
+  endDefenseConeOfFireIncinerateFx(host);
   if (isChanneledHealSpell(channel.def)) {
     director.channelTicks.flushHeal(channel.def);
   }

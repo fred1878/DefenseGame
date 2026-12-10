@@ -277,6 +277,15 @@ jobs:
         run: |
           read -r -a files <<< "$E2E_SHARD_FILES"
           npm run test:e2e -- --project=chromium "${files[@]}"
+        env:
+          PLAYWRIGHT_JSON_REPORT: playwright-report/report.json
+
+      # A red shard used to say only "exit code 1" and its log was too big to
+      # read from the top, so the failing spec had to be found by hand. This
+      # puts each failed test on the check run and in the job summary.
+      - name: Name failing e2e tests
+        if: failure() && needs.changes.outputs.run_e2e == 'true'
+        run: node scripts/e2e-failure-summary.mjs playwright-report/report.json
 
       - name: Name report artifact
         if: failure() && needs.changes.outputs.run_e2e == 'true'
