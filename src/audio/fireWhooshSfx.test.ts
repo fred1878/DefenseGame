@@ -36,14 +36,15 @@ function spell(
 
 describe("fire whoosh spell hooks", () => {
   it("resolves fire nova, meteor, and combustion", () => {
-    for (const id of [
-      "fire_nova",
-      "meteor",
-      "combustion",
-      "fire_bolt",
-    ] as const) {
+    const rows = {
+      fire_nova: "blast",
+      meteor: "blast",
+      combustion: "blast",
+      fire_bolt: "projectile",
+    } as const;
+    for (const [id, mechanicType] of Object.entries(rows)) {
       expect(
-        spellPlaysFireWhooshOnResolve(spell(id, "fire", "blast")),
+        spellPlaysFireWhooshOnResolve(spell(id, "fire", mechanicType)),
         id,
       ).toBe(true);
     }

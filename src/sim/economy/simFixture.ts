@@ -92,16 +92,6 @@ const spells: SpellDefinition[] = [
     knockbackWu: 40,
   }),
   spell({
-    id: "shadow_bolt",
-    mechanicType: "projectile",
-    damageType: "shadow",
-    baseDamage: 25,
-    castMs: 400,
-    projectileSpeedWu: 420,
-    projectileMaxTravelWu: 400,
-    knockbackWu: 20,
-  }),
-  spell({
     id: "ice_bolt",
     mechanicType: "projectile",
     damageType: "frost",
@@ -128,7 +118,6 @@ const spells: SpellDefinition[] = [
     damageType: "fire",
     baseDamage: 60,
     cooldownMs: 15000,
-    centerOnCaster: true,
     blastRadiusWu: 100,
     blastKnockbackWu: 100,
   }),
@@ -137,14 +126,12 @@ const spells: SpellDefinition[] = [
     mechanicType: "heal",
     healAmount: 40,
     cooldownMs: 7000,
-    channelMs: 1200,
   }),
   spell({
     id: "flash_heal",
     mechanicType: "heal",
     healAmount: 25,
     cooldownMs: 5000,
-    castMs: 300,
   }),
   // Placed objects stay off a sim bar; its 9 s cooldown is well past the filler cut.
   spell({
@@ -167,7 +154,6 @@ const spells: SpellDefinition[] = [
     damageType: "frost",
     baseDamage: 25,
     cooldownMs: 1500,
-    castMs: 300,
     channelMs: 4000,
     blastRadiusWu: 90,
   }),
@@ -177,7 +163,6 @@ const spells: SpellDefinition[] = [
     damageType: "fire",
     baseDamage: 50,
     cooldownMs: 6000,
-    castMs: 300,
     projectileSpeedWu: 400,
     projectileMaxTravelWu: 400,
     knockbackWu: 30,
@@ -254,24 +239,11 @@ const spells: SpellDefinition[] = [
     chainHopKnockbackWu: 10,
   }),
   spell({
-    id: "flamestrike",
-    mechanicType: "channeled_area",
-    damageType: "fire",
-    baseDamage: 40,
-    cooldownMs: 9000,
-    castMs: 200,
-    channelMs: 800,
-    blastRadiusWu: 100,
-    lingerMs: 2000,
-  }),
-  spell({
     id: "ice_wall",
     mechanicType: "ice_wall",
     cooldownMs: 12000,
     iceWallDistanceWu: 120,
     iceWallDurationMs: 4000,
-    iceWallBlockGapWu: 20,
-    iceWallBlockSizeWu: 40,
   }),
   spell({
     id: "combustion",
@@ -523,6 +495,5 @@ function unique(
     procs: [],
     mechanics,
     ...(active === undefined ? {} : { active }),
-    note: "",
   };
 }
