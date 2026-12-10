@@ -289,6 +289,25 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getPlayerPosition() {
       return activeDefenseE2e(game)?.playerPosition() ?? { x: 0, y: 0 };
     },
+    countSpritesByTexture(textureKey: string) {
+      const scene = activeDefense(game);
+      if (!scene) return 0;
+      // World FX are drawn inside the camera rig's world layer (a Container),
+      // so walk the whole display tree, not just the scene's own list.
+      const countIn = (objects: readonly unknown[]): number => {
+        let count = 0;
+        for (const object of objects) {
+          const node = object as {
+            texture?: { key?: string };
+            list?: unknown[];
+          };
+          if (node.texture?.key === textureKey) count += 1;
+          if (Array.isArray(node.list)) count += countIn(node.list);
+        }
+        return count;
+      };
+      return countIn(scene.children.list);
+    },
     getObstacleBlockerAabb(index: number) {
       const scene = activeDefense(game);
       if (!scene) throw new Error("DefenseScene not active");

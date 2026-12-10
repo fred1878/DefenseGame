@@ -113,6 +113,8 @@ export type DefenseGameE2EApi = {
   e2eBottomChromeTextureKey(): string | null;
   setPlayerPosition(x: number, y: number): void;
   getPlayerPosition(): { x: number; y: number };
+  /** Living sprites in the Defense scene whose texture key matches (FX probes). */
+  countSpritesByTexture(textureKey: string): number;
   getObstacleBlockerAabb(index: number): {
     left: number;
     top: number;
