@@ -54,10 +54,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 23 | 1–3 | 65–105g |
-| Rare | 18 | 3–5 | 155–290g |
-| Epic | 17 | 7–9 | 300–500g |
-| Legendary | 20 | 8–17 | 390–660g |
+| Magic | 24 | 1–18 | 65–105g |
+| Rare | 20 | 3–22 | 155–290g |
+| Epic | 19 | 7–23 | 300–500g |
+| Legendary | 22 | 8–25 | 390–660g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -152,9 +152,9 @@ rolls the boosted weights above. Lost nights (unchanged): ilvl 1+ 80/20, 4+
 
 ## 3. Base item
 
-Uniform among bases with `minItemLevel` ≤ ilvl (weapons still top out around
-ilvl 17; armour bases now run through ilvl 22 — plate, mail, leather and cloth
-ladders across helm, chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
+Uniform among bases with `minItemLevel` ≤ ilvl (weapons now run through ilvl 25
+and armour bases through ilvl 22 — plate, mail, leather and cloth ladders
+across helm, chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
 weight tapers:
 
 | Levels stale | 0–3 | 4 | 5 | 6 | 7 | 8+ |
@@ -217,7 +217,7 @@ this pass.
   rider's value) keep those 2 decimals too, and their bands may carry
   fractional ends (`perStack` 2.5–3.5); counts and millisecond windows (stack
   caps, `ms`, `durationMs`, a ramp's `decayMs`) need whole ends and roll whole
-  numbers. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
+  numbers. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19/22/25;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
 - **Roll quality.** Every rolled value is graded by where it sits inside its
