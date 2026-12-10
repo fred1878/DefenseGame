@@ -91,7 +91,7 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `bodyRadiusWu` | number (px) | Arcade circle radius, contact distance, nav clearance |
 | `weight` | number (dimensionless) | Knockback resistance (`100` = full authored knockback) |
 | `challengeRating` | number (≥ 0) | Endless / wave UI threat tier (not combat math) |
-| `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward`, `shieldBearer`, `blinkStalker` (unknown values fail at load) |
+| `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `caster`, `artillery`, `rangedHybrid`, `ward`, `shieldBearer`, `blinkStalker` (unknown values fail at load) |
 | `textureKey` | string | Boot texture key (`enemy_<id>`; tier rows reuse their base line's key) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
 | `placeholderArt` | boolean optional | The shipped animation sheet for this enemy's `textureKey` is a free stand-in, not final art (see CREDITS.md). Presentation only: no gameplay reads it. Drop the key when the real sprite lands. |
@@ -110,6 +110,8 @@ Every row needs `combat.wall`. Other sections depend on `behavior`:
 | javelineer | `wall`, `javelineer` |
 | stationaryRanged | `wall`, `stationaryRanged` |
 | lobber | `wall`, `lobber` |
+| caster | `wall`, `caster` |
+| artillery | `wall`, `artillery` |
 | wallSiege (also) | `wallSiege` kit |
 | charger (also) | `charger` kit |
 | ward (also) | `ward` kit |
@@ -117,9 +119,9 @@ Every row needs `combat.wall`. Other sections depend on `behavior`:
 | shieldBearer (also) | `ward`, `shield` kits |
 | blinkStalker (also) | `stationaryRanged`, `hybrid`, `blink` kits |
 
-**Do not** add `combat.melee` on `arrowRainArcher`, `javelineer`, `stationaryRanged`, `lobber`.
+**Do not** add `combat.melee` on `arrowRainArcher`, `javelineer`, `stationaryRanged`, `lobber`, `caster`, `artillery`.
 
-#### `attackMovement` (`combat.melee`, `combat.arrowRain`, `combat.javelineer`, `combat.stationaryRanged`, `combat.lobber`)
+#### `attackMovement` (`combat.melee`, `combat.arrowRain`, `combat.javelineer`, `combat.stationaryRanged`, `combat.lobber`, `combat.caster`, `combat.artillery`)
 
 Per-attack-kit walk-speed multipliers during that kit's combat phases. The block on the attack currently executing is used — for example a reaver uses `combat.melee.attackMovement` during a melee swing and `combat.stationaryRanged.attackMovement` during a volley. `0` holds the enemy still (knockback still applies). `1` is full walk speed. Values are required and must be `>= 0`.
 
@@ -147,7 +149,7 @@ North wall objective attacks (`EnemyCombat` wall FSM).
 
 Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward`, `rangedHybrid`, `shieldBearer`, `blinkStalker`).
 
-Every kit that can deal damage to the player — `melee`, `arrowRain`, `javelineer`, `stationaryRanged`, `charger` and `lobber` — requires both `critChancePct` and `critDamagePct`. `critChancePct` outside 0–100, or a negative `critDamagePct`, fails the load.
+Every kit that can deal damage to the player — `melee`, `arrowRain`, `javelineer`, `stationaryRanged`, `charger`, `lobber`, `caster` and `artillery` — requires both `critChancePct` and `critDamagePct`. `critChancePct` outside 0–100, or a negative `critDamagePct`, fails the load.
 
 | Field | Unit | Meaning |
 |-------|------|---------|
@@ -268,6 +270,46 @@ Telegraphed ground zone ticks.
 | `critChancePct` | percent 0–100 | Required. Chance a lob blast crits the player, rolled per blast (`0` = never). |
 | `critDamagePct` | percent | Required. Extra damage a blast crit adds (`50` = ×1.5). |
 
+#### `combat.caster` (`caster`)
+
+Telegraphed building spell. The caster stops in its kite band, locks a zone on the densest building cluster inside `castRangeWu`, and drops one blast on it. Every live structure whose body reaches the zone takes `damage × structureDamageScale`; the player takes `damage` only when they stand in the same zone. With no building in range the zone falls back to the normal target, so the caster still fights on an empty board.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `damage` | number | Spell damage to the player and the base for building damage. |
+| `critChancePct` | percent 0–100 | Required. Chance the spell crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a crit adds (`50` = ×1.5). |
+| `preferredRangeWu` | px | Ideal standoff distance in px from target. |
+| `attackTriggerRangeWu` | px | Px range to begin the cast windup. |
+| `kiteBandSlackWu` | WU | WU slack around preferred range for the kite band. |
+| `castRangeWu` | WU | Furthest WU a building cluster may sit from the caster and still be chosen. |
+| `zoneRadiusWu` | px | Px radius of the telegraphed spell zone that hits buildings and the player. |
+| `structureDamageScale` | dimensionless | Share of `damage` each building inside the zone takes. |
+| `windupMs` | ms | Ms before the blast lands. |
+| `activeMs` | ms | Ms the zone stays lit after the blast. |
+| `recoveryMs` | ms | Ms after active before returning to idle. |
+| `cooldownMs` | ms | Ms before this spell can be cast again. |
+
+#### `combat.artillery` (`artillery`)
+
+Long-range building shot. The gun stops in its kite band, locks a shell on the nearest live building inside `castRangeWu`, and lands it on that one building. The target takes `damage × structureDamageScale`; the player takes `damage` only when they stand in the blast. With no building in range the shell falls back to the normal target, so the gun still fights on an empty board.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `damage` | number | Shell damage to the player and the base for building damage. |
+| `critChancePct` | percent 0–100 | Required. Chance the shell crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a crit adds (`50` = ×1.5). |
+| `preferredRangeWu` | px | Ideal standoff distance in px from target. |
+| `attackTriggerRangeWu` | px | Px range to begin the shot windup. |
+| `kiteBandSlackWu` | WU | WU slack around preferred range for the kite band. |
+| `castRangeWu` | WU | Furthest WU a building may sit from the gun and still be chosen. |
+| `zoneRadiusWu` | px | Px radius of the telegraphed zone and the blast in it. Only the aimed building takes building damage. |
+| `structureDamageScale` | dimensionless | Share of `damage` the aimed building takes. |
+| `windupMs` | ms | Ms before the shell lands. |
+| `activeMs` | ms | Ms the zone stays lit after the shell lands. |
+| `recoveryMs` | ms | Ms after active before returning to idle. |
+| `cooldownMs` | ms | Ms before the gun can fire again. |
+
 #### `combat.ward` (`ward`)
 
 | Field | Unit | Meaning |
@@ -356,7 +398,7 @@ once.
 | `amount` | HP | HP restored per pulse. |
 | `cooldownMs` | ms | Wait between pulses. |
 
-**Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `reaver`, `ward`, `herald`, `splitter`, `shaman`.
+**Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `caster`, `artillery`, `reaver`, `ward`, `herald`, `splitter`, `shaman`.
 
 ---
 
@@ -414,7 +456,7 @@ Nested sections below apply to every enemy of that behaviour (per-enemy attack n
 | `wallRetreatExtraWu` | WU | Extra distance beyond min range when backing off from the wall. |
 | `wallRetreatMinWu` | WU | Minimum flee goal distance when backing off from the wall. |
 
-### `stationaryRanged`, `arrowRainArcher`, `rangedHybrid`, `lobber`, `ward`
+### `stationaryRanged`, `arrowRainArcher`, `caster`, `artillery`, `rangedHybrid`, `lobber`, `ward`
 
 | Field | Unit | Meaning |
 |-------|------|---------|

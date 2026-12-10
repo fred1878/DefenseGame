@@ -19,6 +19,8 @@ describe("spawnEnemy", () => {
       ["javelineer", "javelineer", "javelineer"],
       ["stationaryRanged", "sentry_archer", "stationaryRanged"],
       ["lobber", "lobber", "lobber"],
+      ["caster", "caster", "caster"],
+      ["artillery", "artillery", "artillery"],
       ["rangedHybrid", "reaver", "rangedHybrid"],
     ];
     for (const [behavior, defId, key] of behaviors) {

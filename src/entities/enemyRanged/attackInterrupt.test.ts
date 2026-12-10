@@ -98,6 +98,33 @@ describe("interruptEnemyAttack", () => {
     );
   });
 
+  it("clears the building kits' telegraph and cast flags", () => {
+    const enemy = mockEnemyInstance({
+      behavior: "caster",
+      defId: "caster",
+      combat: {
+        phase: "windup",
+        phaseMs: 40,
+        hitThisSwing: false,
+        attackTargetKind: "player",
+        slashFxSprites: new Set(),
+      } as never,
+      caster: {
+        telegraph: { gfx: { destroy: vi.fn() } },
+        done: true,
+      } as never,
+      artillery: {
+        telegraph: { gfx: { destroy: vi.fn() } },
+        done: true,
+      } as never,
+    });
+    interruptEnemyAttack(enemy);
+    expect(enemy.caster?.telegraph).toBeUndefined();
+    expect(enemy.caster?.done).toBe(false);
+    expect(enemy.artillery?.telegraph).toBeUndefined();
+    expect(enemy.artillery?.done).toBe(false);
+  });
+
   it("clears a mid-attack enemy that has no ranged extra state", () => {
     const enemy = mockEnemyInstance({
       behavior: "meleeChaser",
