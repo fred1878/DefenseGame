@@ -234,7 +234,10 @@ export function bindPress(
   scene.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
 }
 
-/** Tap on release; long-press toggles on release after hold threshold (not mid-hold). */
+/**
+ * Tap on release; long-press fires as soon as the hold passes `longPressMs`
+ * while the finger stays on the button (not on release).
+ */
 export function bindTapOrLongPress(
   scene: Phaser.Scene,
   obj: Phaser.GameObjects.GameObject,
@@ -255,6 +258,22 @@ export function bindTapOrLongPress(
   let pressStartX = 0;
   let pressStartY = 0;
   let pressStartMs = 0;
+  /** The hold already toggled: the release that follows must not tap. */
+  let longPressFired = false;
+  let longPressTimer: Phaser.Time.TimerEvent | null = null;
+
+  const cancelLongPressTimer = () => {
+    longPressTimer?.remove();
+    longPressTimer = null;
+  };
+
+  /** Hold threshold passed: toggle only while the finger is still on the button. */
+  const fireLongPress = (pointer: Phaser.Input.Pointer) => {
+    longPressTimer = null;
+    if (!pointerHitsGameObject(scene, obj, pointer, slopPx)) return;
+    longPressFired = true;
+    callbacks.onLongPress();
+  };
 
   const showPressed = () => {
     if (obj instanceof Phaser.GameObjects.Container) {
@@ -277,9 +296,16 @@ export function bindTapOrLongPress(
     event.stopPropagation();
     activePointerId = pointer.id;
     dragExceeded = false;
+    longPressFired = false;
     pressStartX = pointer.x;
     pressStartY = pointer.y;
     pressStartMs = performance.now();
+    cancelLongPressTimer();
+    // The pointer object tracks the finger, so the timer re-checks its hit.
+    longPressTimer =
+      scene.time?.delayedCall?.(callbacks.longPressMs, () =>
+        fireLongPress(pointer),
+      ) ?? null;
     showPressed();
     callbacks.onPressStart?.(pointer);
   };
@@ -298,11 +324,16 @@ export function bindTapOrLongPress(
     ) {
       return;
     }
-    if (!dragExceeded) dragExceeded = true;
+    if (!dragExceeded) {
+      dragExceeded = true;
+      // A drag is never a hold toggle.
+      cancelLongPressTimer();
+    }
   };
 
   const onScenePointerUp = (pointer: Phaser.Input.Pointer) => {
     if (activePointerId === null || pointer.id !== activePointerId) return;
+    cancelLongPressTimer();
     const holdMs = performance.now() - pressStartMs;
     const releaseOnButton = pointerHitsGameObject(scene, obj, pointer, slopPx);
     const gesture = resolveSpellBarPointerRelease({
@@ -311,10 +342,14 @@ export function bindTapOrLongPress(
       longPressMs: callbacks.longPressMs,
       releaseOnButton,
     });
-    if (gesture === "longPress") callbacks.onLongPress();
-    else if (gesture === "tap") callbacks.onTap();
+    // The hold already fired mid-press: the release only ends the gesture.
+    if (!longPressFired) {
+      if (gesture === "longPress") callbacks.onLongPress();
+      else if (gesture === "tap") callbacks.onTap();
+    }
     activePointerId = null;
     dragExceeded = false;
+    longPressFired = false;
     clearPressed();
   };
 
@@ -325,6 +360,7 @@ export function bindTapOrLongPress(
   scene.input.on("pointercancel", onScenePointerUp);
 
   const cleanup = () => {
+    cancelLongPressTimer();
     const input = scene.input;
     if (!input) return;
     input.off("pointermove", onScenePointerMove);
