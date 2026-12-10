@@ -118,7 +118,8 @@ export type TalentHudEvent =
   | { kind: "wind"; label: string; healPct: number }
   | { kind: "saved" }
   | { kind: "critTurned" }
-  | { kind: "rebuke" };
+  | { kind: "rebuke" }
+  | { kind: "staticSurge" };
 
 const hudEvents: TalentHudEvent[] = [];
 
@@ -784,6 +785,21 @@ function holdLineBuffView(): TalentBuffView | null {
   };
 }
 
+function staticChargeBuffView(): TalentBuffView | null {
+  const still = abilities.stillness;
+  const ramp = stillnessRamp();
+  if (!still || ramp <= 0) return null;
+  return {
+    id: "staticCharge",
+    label: "Static Charge",
+    icon: { sheet: "talent", name: "static" },
+    // The percents are the ramp itself: 0 at rest, 100 at full charge.
+    stacks: Math.round(ramp * 100),
+    stacksMax: 100,
+    detail: abilityLine({ kind: "stillness", ...still }),
+  };
+}
+
 function rebukeBuffView(): TalentBuffView | null {
   const rebuke = abilities.thunderousRebuke;
   if (!rebuke) return null;
@@ -865,6 +881,7 @@ export function talentBuffViews(): TalentBuffView[] {
     armourBuffView(),
     gritBuffView(),
     holdLineBuffView(),
+    staticChargeBuffView(),
     rebukeBuffView(),
     wardBuffView(),
     meleeHasteBuffView(),
@@ -887,6 +904,9 @@ export function talentBuffWarmIcons(): TalentBuffIcon[] {
   }
   if (abilities.thunderousRebuke) {
     icons.push({ sheet: "spell", key: "spell_icon_chain_lightning" });
+  }
+  if (abilities.stillness) {
+    icons.push({ sheet: "talent", name: "static" });
   }
   if (abilities.rewind || abilities.refuseDeath || abilities.fateRoll) {
     icons.push({ sheet: "talent", name: "templar-shield", tint: 0xf2c96b });
@@ -1260,11 +1280,25 @@ export function noteTalentKill(now: number, hit?: DamageHit): void {
   player.onHealed?.(thirst.hpPerKill);
 }
 
-/** 0..1: how far the stillness ramp has built since the player last moved. */
-function stillnessRamp(): number {
+/**
+ * Static Charge's ramp, 0…1: how far it has built since the player last moved.
+ * 0 when the talent is not learned, which is also what the aura and the HUD
+ * tile show as "off".
+ */
+export function stillnessRamp(): number {
   const still = abilities.stillness;
   if (!still || stillSince <= 0 || still.rampMs <= 0) return 0;
   return Math.min(1, Math.max(0, (nowMs - stillSince) / still.rampMs));
+}
+
+/**
+ * A spell landed. At a full Static Charge that is the moment the charge pays
+ * off, so the HUD plays its burst. The ramp is not spent: the talent is a
+ * standing bonus, so the aura and the tile keep their value after the cast.
+ */
+export function noteTalentSpellCast(): void {
+  if (stillnessRamp() < 1) return;
+  hudEvents.push({ kind: "staticSurge" });
 }
 
 /**
