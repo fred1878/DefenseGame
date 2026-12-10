@@ -252,7 +252,7 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.incinerate);
   });
 
-  it("cone of cold fans ice shatter art instead of the procedural wedge", () => {
+  it("cone of cold pushes an ice shatter wave instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),
       anims: Object.values(PVFX_ANIM),
@@ -271,9 +271,10 @@ describe("applySpellSwing / applySpellCone", () => {
       [],
       1,
     );
+    // Art only: the cone is drawn by sprites, not a procedural wedge.
     expect(scene.made("graphics")).toHaveLength(0);
-    expect(scene.made("sprite")).toHaveLength(6);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.iceShatter);
+    expect(scene.made("sprite")).toHaveLength(13);
+    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.frostNova);
   });
 });
 
