@@ -22,8 +22,10 @@ import {
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
+  drainTalentHudEvents,
   noteTalentMovement,
   noteTalentShadowform,
+  noteTalentSpellCast,
   resetTalentCombat,
   setTalentAbilities,
   setTalentSceneHooks,
@@ -139,6 +141,22 @@ describe("stillness", () => {
     noteTalentMovement(1000, false);
     noteTalentMovement(5000, false);
     expect(talentSpellDamageMult()).toBe(1);
+  });
+
+  it("plays its burst on the cast that a full charge pays for", () => {
+    drainTalentHudEvents();
+    install({ stillness });
+    noteTalentMovement(1000, false);
+    // Halfway up the ramp a cast still gets a bonus, but no payoff burst.
+    noteTalentMovement(2000, false);
+    noteTalentSpellCast();
+    expect(drainTalentHudEvents()).toEqual([]);
+    // Full: the cast is the moment the charge pays off.
+    noteTalentMovement(3500, false);
+    noteTalentSpellCast();
+    expect(drainTalentHudEvents()).toEqual([{ kind: "staticSurge" }]);
+    // The ramp is not spent, so the aura and the tile stay full.
+    expect(stillnessRamp()).toBe(1);
   });
 });
 

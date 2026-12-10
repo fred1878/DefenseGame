@@ -118,7 +118,8 @@ export type TalentHudEvent =
   | { kind: "wind"; label: string; healPct: number }
   | { kind: "saved" }
   | { kind: "critTurned" }
-  | { kind: "rebuke" };
+  | { kind: "rebuke" }
+  | { kind: "staticSurge" };
 
 const hudEvents: TalentHudEvent[] = [];
 
@@ -1288,6 +1289,16 @@ export function stillnessRamp(): number {
   const still = abilities.stillness;
   if (!still || stillSince <= 0 || still.rampMs <= 0) return 0;
   return Math.min(1, Math.max(0, (nowMs - stillSince) / still.rampMs));
+}
+
+/**
+ * A spell landed. At a full Static Charge that is the moment the charge pays
+ * off, so the HUD plays its burst. The ramp is not spent: the talent is a
+ * standing bonus, so the aura and the tile keep their value after the cast.
+ */
+export function noteTalentSpellCast(): void {
+  if (stillnessRamp() < 1) return;
+  hudEvents.push({ kind: "staticSurge" });
 }
 
 /**

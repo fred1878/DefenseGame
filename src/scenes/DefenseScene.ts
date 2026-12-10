@@ -1124,6 +1124,9 @@ export class DefenseScene extends Phaser.Scene {
         case "rebuke":
           this.talentFx?.showCallout(x, y, "REBUKE", "#ffe9a8", now);
           break;
+        case "staticSurge":
+          this.talentFx?.chargeBurst(now);
+          break;
       }
     }
   }

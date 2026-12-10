@@ -43,6 +43,10 @@ const CHARGE_RADIUS_MIN = scaleUiY(20);
 const CHARGE_RADIUS_MAX = scaleUiY(34);
 /** How often the bolt kinks jump, so the ring crackles instead of sliding. */
 const CHARGE_FLICKER_MS = 80;
+/** The payoff burst when a full charge lands a spell, and how far it reaches. */
+const SURGE_MS = 300;
+const SURGE_SPOKES = 10;
+const SURGE_REACH = scaleUiY(54);
 /** Deterministic 0…1 noise: the same frame draws the same bolts. */
 function chargeNoise(seed: number): number {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
@@ -63,6 +67,9 @@ export class TalentHudFx {
   /** Static Charge's aura, created on the first charged frame. */
   private charge: Phaser.GameObjects.Graphics | null = null;
   private chargeKey = "";
+  /** Static Charge's payoff burst, created on the first one. */
+  private surge: Phaser.GameObjects.Graphics | null = null;
+  private surgeAt: number | null = null;
   /** When the saved beat started; null while it is not running. */
   private beatAt: number | null = null;
 
@@ -133,10 +140,15 @@ export class TalentHudFx {
     this.beatAt = now;
   }
 
+  /** Static Charge's payoff: a short lightning burst out from the hero. */
+  chargeBurst(now: number): void {
+    this.surgeAt = now;
+  }
+
   /**
-   * Per frame: advance callouts and the saved beat, then redraw the rings.
-   * `hold` and `charge` are 0…1 ramps; `hold` is null when Hold the Line is not
-   * learned, `charge` is 0 when Static Charge is not.
+   * Per frame: advance callouts, the saved beat and the charge burst, then
+   * redraw the rings. `hold` and `charge` are 0…1 ramps; `hold` is null when
+   * Hold the Line is not learned, `charge` is 0 when Static Charge is not.
    */
   update(
     now: number,
@@ -159,6 +171,7 @@ export class TalentHudFx {
     this.updateBeat(now);
     this.drawRing(player, hold);
     this.drawCharge(now, player, charge);
+    this.drawSurge(now, player);
   }
 
   private updateBeat(now: number): void {
@@ -173,6 +186,8 @@ export class TalentHudFx {
     this.ring.destroy();
     this.charge?.destroy();
     this.charge = null;
+    this.surge?.destroy();
+    this.surge = null;
     this.edge.destroy();
     this.wash.destroy();
     for (const c of this.callouts) c.text.destroy();
@@ -278,13 +293,72 @@ export class TalentHudFx {
 
   /** The aura layer: world-space, just under the hero's sprite. */
   private makeCharge(): Phaser.GameObjects.Graphics {
+    const g = this.chargeLayer(DEFENSE_RENDER_DEPTH.player - 0.5);
+    this.charge = g;
+    return g;
+  }
+
+  /**
+   * The payoff burst: a flash on the body, a ring snapping outward and bolts
+   * firing out from the hero, all fading over {@link SURGE_MS}. The shape is
+   * fixed and its reach grows with the clock, so the burst reads as one snap.
+   */
+  private drawSurge(
+    now: number,
+    player: { x: number; y: number } | null,
+  ): void {
+    if (this.surgeAt === null) return;
+    const t = (now - this.surgeAt) / SURGE_MS;
+    if (!player || t >= 1) {
+      this.surgeAt = null;
+      this.surge?.clear();
+      return;
+    }
+    const g = this.surge ?? this.makeSurge();
+    const fade = 1 - t;
+    const reach = CHARGE_RADIUS_MIN + (SURGE_REACH - CHARGE_RADIUS_MIN) * t;
+    g.clear();
+    g.fillStyle(CHARGE_HALO, 0.5 * fade * fade);
+    g.fillCircle(player.x, player.y, CHARGE_RADIUS_MIN * (1 + t));
+    g.lineStyle(5, CHARGE_HALO, 0.5 * fade);
+    g.strokeCircle(player.x, player.y, reach);
+    g.lineStyle(2, CHARGE_BOLT, fade);
+    g.strokeCircle(player.x, player.y, reach);
+    // One kinked bolt per spoke of the ring, firing outward.
+    const inner = CHARGE_RADIUS_MIN * 0.7;
+    const outer = SURGE_REACH * 0.95;
+    for (let i = 0; i < SURGE_SPOKES; i++) {
+      const angle =
+        (i * Math.PI * 2) / SURGE_SPOKES + chargeNoise(i * 5 + 2) * 0.5;
+      g.beginPath();
+      for (let s = 0; s <= 3; s++) {
+        const k = s / 3;
+        const jitter = (chargeNoise(i * 13 + s * 7) - 0.5) * 9 * (1 - k * 0.5);
+        const r = inner + (outer - inner) * k + jitter;
+        const x = player.x + Math.cos(angle) * r;
+        const y = player.y + Math.sin(angle) * r;
+        if (s === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.strokePath();
+    }
+  }
+
+  /** The burst layer: world-space above the hero, so the flash reads over him. */
+  private makeSurge(): Phaser.GameObjects.Graphics {
+    const g = this.chargeLayer(DEFENSE_RENDER_DEPTH.player + 1);
+    this.surge = g;
+    return g;
+  }
+
+  /** Both charge layers glow: world-space, additive, pinned to the world layer. */
+  private chargeLayer(depth: number): Phaser.GameObjects.Graphics {
     const g = this.scene.add
       .graphics()
-      .setDepth(DEFENSE_RENDER_DEPTH.player - 0.5)
+      .setDepth(depth)
       .setScrollFactor(1)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.registerWorld?.(g);
-    this.charge = g;
     return g;
   }
 

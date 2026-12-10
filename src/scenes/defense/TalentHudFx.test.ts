@@ -129,6 +129,29 @@ describe("TalentHudFx", () => {
     expect(aura.callsTo("clear")).toHaveLength(clears + 1);
   });
 
+  it("flashes a short lightning burst when a full charge lands a spell", () => {
+    const { scene, fx } = make();
+    fx.update(0, { x: 60, y: 80 }, null, 1);
+    const aura = (scene.made("graphics") as FakeGameObject[])[1]!;
+    const auraClears = aura.callsTo("clear").length;
+
+    fx.chargeBurst(100);
+    fx.update(100, { x: 60, y: 80 }, null, 1);
+    const burst = (scene.made("graphics") as FakeGameObject[])[2]!;
+    // The burst is its own layer: a ring plus bolts firing out from the body.
+    expect(burst.last("strokeCircle")?.slice(0, 2)).toEqual([60, 80]);
+    expect(burst.callsTo("lineTo").length).toBeGreaterThan(0);
+
+    // It is short: once the 300 ms are up it clears and stops repainting.
+    const clears = burst.callsTo("clear").length;
+    fx.update(100 + 320, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("clear")).toHaveLength(clears + 1);
+    fx.update(100 + 640, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("clear")).toHaveLength(clears + 1);
+    // The charge itself is not spent, so the aura keeps painting.
+    expect(aura.callsTo("clear").length).toBeGreaterThan(auraClears);
+  });
+
   it("destroys the layers and every pooled or live callout", () => {
     const { scene, fx, ui, world } = make();
     fx.showCallout(0, 0, "live", "#fff", 0);
