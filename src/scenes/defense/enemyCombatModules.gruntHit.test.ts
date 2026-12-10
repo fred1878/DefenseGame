@@ -45,27 +45,24 @@ describe("meleeCombat grunt hit sparks", () => {
     hits.connect = true;
   });
 
-  it("schedules sparks at the slash's strike frame when a grunt hits the hero", () => {
+  it("spawns sparks on the damage tick when a grunt hits the hero", () => {
     const scene = fakeScene();
     const c = ctx("grunt", "player", scene);
     const hit = enemyCombatTick("meleeChaser")(c);
     expect(hit.damage).toBe(c.enemy.damage);
-    expect(spark).not.toHaveBeenCalled();
-    expect(scene.delayed).toHaveLength(1);
-    expect(scene.delayed[0]!.delay).toBeGreaterThan(0);
-    scene.delayed[0]!.fn();
+    expect(scene.delayed).toHaveLength(0);
     expect(spark).toHaveBeenCalledWith(c.scene, 30, 40, 1.5, undefined);
   });
 
   it("covers tier variants of the grunt", () => {
     const scene = fakeScene();
     enemyCombatTick("meleeChaser")(ctx("grunt_t2", "player", scene));
-    expect(scene.delayed).toHaveLength(1);
+    expect(spark).toHaveBeenCalledTimes(1);
   });
 
-  it("skips sparks when the scene has no timer", () => {
+  it("skips sparks when the scene cannot draw", () => {
     const scene = fakeScene();
-    (scene as unknown as { time: unknown }).time = undefined;
+    (scene as unknown as { add: unknown }).add = undefined;
     enemyCombatTick("meleeChaser")(ctx("grunt", "player", scene));
     expect(spark).not.toHaveBeenCalled();
   });

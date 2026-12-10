@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { playBruiserMeleeCritHitOnPlayerFx } from "../../combat/fx/BruiserPlayerCritHitFx";
 import { spawnPlayerMeleeHitFx } from "../../combat/fx/ImpactDebrisFx";
-import { gruntSlashHitDelayMs } from "../../combat/fx/meleeFxTiming";
 import { attachPvfxProjectileFx } from "../../combat/fx/SpellPvfxProjectileFx";
 import { worldUnit } from "../../config/worldScale";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
@@ -81,22 +80,20 @@ function kitHit(
 const meleeCombat: EnemyCombatTick = (ctx) => {
   const { enemy: e, target } = ctx;
   if (!updateEnemyCombat(e, target, ctx.delta, ctx.onWallHit)) return NO_HIT;
-  // The grunt's slash lands with hit sparks on the hero (walls have their own),
-  // timed to the blade's strike frame rather than the first active tick.
-  const melee = e.combatTuning.melee;
+  // Grunt hit sparks on the hero fire on the damage frame: the slash's strike
+  // frame is timed to that same tick (finalizeEnemyMeleeFxTiming).
   if (
     target.kind === "player" &&
-    melee &&
-    enemyMeleeFxClipId(e.defId) === "grunt"
+    enemyMeleeFxClipId(e.defId) === "grunt" &&
+    ctx.scene.add
   ) {
-    const timer = ctx.scene.time;
-    if (timer?.delayedCall) {
-      const { x, y } = target;
-      const facing = e.combat.facing;
-      timer.delayedCall(gruntSlashHitDelayMs(melee), () =>
-        spawnPlayerMeleeHitFx(ctx.scene, x, y, facing, ctx.maskWorldObject),
-      );
-    }
+    spawnPlayerMeleeHitFx(
+      ctx.scene,
+      target.x,
+      target.y,
+      e.combat.facing,
+      ctx.maskWorldObject,
+    );
   }
   return kitHit(e.damage, e.combatTuning.melee);
 };
