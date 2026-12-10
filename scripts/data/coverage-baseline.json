@@ -32,7 +32,6 @@
     "src/combat/fx/BruiserPlayerCritHitFx.ts",
     "src/combat/fx/ChainLightningFx.ts",
     "src/combat/fx/ChargerChargeSmokeFx.ts",
-    "src/combat/fx/ConeOfFireIncinerateFx.ts",
     "src/combat/fx/EnemyIceRootFx.ts",
     "src/combat/fx/EnemyIceStunFx.ts",
     "src/combat/fx/FireNovaRingFx.ts",

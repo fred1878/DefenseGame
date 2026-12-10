@@ -67,14 +67,15 @@ describe("showSpellConeFx", () => {
     }
   });
 
-  it("plays three incinerate streams for a fire cone", () => {
+  it("plays travelling ground flames for a fire cone", () => {
     const scene = pvfxScene();
     showSpellConeFx(asScene(scene), 0, 0, 0, 100, 90, "fire");
     expect(scene.made("graphics")).toHaveLength(0);
     const sprites = scene.made("sprite");
-    expect(sprites).toHaveLength(3);
+    // 3 + 4 + 3 travelling flames, nothing else.
+    expect(sprites).toHaveLength(10);
     for (const sprite of sprites) {
-      expect(sprite.args[2]).toBe(PVFX_TEXTURE.incinerate);
+      expect(sprite.args[2]).toBe(PVFX_TEXTURE.groundFlames);
     }
   });
 

@@ -14,7 +14,7 @@ import {
   FROST_NOVA_FX_TEXTURE,
 } from "../../content/frostNovaFxAssets";
 import { worldUnit } from "../../config/worldScale";
-import { playConeOfFireIncinerateFx } from "./ConeOfFireIncinerateFx";
+import { playConeOfFireFan } from "./ConeOfFireFanFx";
 import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
@@ -103,12 +103,13 @@ export function showSpellConeFx(
     return;
   }
   if (style === "fire") {
-    playConeOfFireIncinerateFx(
+    playConeOfFireFan(
       scene,
       originX,
       originY,
       facingRad,
       coneRangeWu,
+      coneArcDeg,
       registerWorldDraw,
     );
     return;
