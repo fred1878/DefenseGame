@@ -63,13 +63,38 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     ...fakePointer(x, y, 1),
     isDown,
   });
+  /**
+   * Turn the pool to the page that holds `spellId`. The shipped catalog is
+   * longer than one page, so a chip is only drawn on its own page.
+   */
+  const pageToChip = (spellId: string) => {
+    const jump = panel as unknown as { changePoolPage(d: number): void };
+    for (let i = 0; i < 8 && !targets()[`spell-sort-pool-${spellId}`]; i++) {
+      jump.changePoolPage(1);
+    }
+  };
   /** Press a pool chip, optionally drag to (x, y), release there. */
   const poolGesture = (spellId: string, to?: { x: number; y: number }) => {
+    pageToChip(spellId);
     const from = at(`spell-sort-pool-${spellId}`);
     chip(spellId).frame.emit("pointerdown", ptr(from.x, from.y));
     const end = to ?? from;
     scene.input.emit("pointermove", ptr(end.x, end.y));
     scene.input.emit("pointerup", ptr(end.x, end.y, false));
+  };
+  /** Press bar slot `from`, drag to bar slot `to`, release there. */
+  const slotDrag = (from: number, to: number) => {
+    const a = at(`spell-sort-slot-${from}`);
+    const b = at(`spell-sort-slot-${to}`);
+    views.slotViews[from]!.frame.emit(
+      "pointerdown",
+      ptr(a.x, a.y),
+      0,
+      0,
+      fakeEventData(),
+    );
+    scene.input.emit("pointermove", ptr(b.x, b.y));
+    scene.input.emit("pointerup", ptr(b.x, b.y, false));
   };
   /** Press + release on a bar slot, holding for `holdMs`. */
   const slotGesture = (i: number, holdMs = 0) => {
@@ -135,6 +160,7 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     onDone,
     poolGesture,
     slotGesture,
+    slotDrag,
     at,
     chip,
     done,
@@ -203,6 +229,35 @@ describe("SpellBarSortPanel", () => {
     const { panel, poolGesture } = open([A]);
     poolGesture(B, { x: 2, y: 1190 });
     expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
+  });
+
+  it("dragging a bar slot onto another swaps the two spells", () => {
+    const { panel, slotDrag } = open([A, B, C]);
+    slotDrag(0, 2);
+    const bar = panel.e2eBarSlots();
+    expect(bar.slice(0, 3)).toEqual([C, B, A]);
+  });
+
+  it("dragging a bar slot onto an empty slot moves it", () => {
+    const { panel, slotDrag } = open([A]);
+    slotDrag(0, 5);
+    expect(panel.e2eBarSlots()[0]).toBe("");
+    expect(panel.e2eBarSlots()[5]).toBe(A);
+  });
+
+  it("dragging an empty slot does nothing", () => {
+    const { panel, slotDrag } = open([A]);
+    slotDrag(1, 0);
+    expect(panel.e2eBarSlots()[0]).toBe(A);
+    expect(panel.e2eBarSlots()[1]).toBe("");
+  });
+
+  it("keeps auto-cast on the spell after a swap", () => {
+    const { slotDrag, done } = open([A, B], [A]);
+    slotDrag(0, 1);
+    const result = done();
+    expect(result.slots.slice(0, 2)).toEqual([B, A]);
+    expect(result.autoCastSpellIds).toEqual([A]);
   });
 
   it("tapping a filled slot selects it; the card's Clear empties it", () => {
@@ -343,6 +398,23 @@ describe("SpellBarSortPanel school filter", () => {
   const firstPoolPageSize = (): number =>
     Math.min(24, getSpellCatalog().length);
 
+  /**
+   * Pin the pool to a single page so both spells the dimming test reads are
+   * drawn: the shipped catalog is longer than one, and that test is about the
+   * dimming, not the size. A and B are the fire and shadow spell, so the fake
+   * scene already holds their icon textures.
+   */
+  function withSmallPool(run: () => void) {
+    const previous = getSpellCatalog();
+    const byId = new Map(previous.map((d) => [d.id, d]));
+    setSpellCatalog([A, B, C].map((id) => byId.get(id)!));
+    try {
+      run();
+    } finally {
+      setSpellCatalog(previous);
+    }
+  }
+
   it("starts on the whole pool", () => {
     const { views } = open();
     expect(views.poolChips).toHaveLength(firstPoolPageSize());
@@ -372,12 +444,14 @@ describe("SpellBarSortPanel school filter", () => {
   });
 
   it("re-applies the on-bar dimming to the rebuilt pool", () => {
-    const { panel, views } = open([A]);
-    applyFilter(panel, "all");
-    const onBar = views.poolChips.find((c) => c.spellId === A)!;
-    expect(onBar.icon!.alpha).toBeLessThan(1);
-    const offBar = views.poolChips.find((c) => c.spellId === B)!;
-    expect(offBar.icon!.alpha).toBe(1);
+    withSmallPool(() => {
+      const { panel, views } = open([A]);
+      applyFilter(panel, "all");
+      const onBar = views.poolChips.find((c) => c.spellId === A)!;
+      expect(onBar.icon!.alpha).toBeLessThan(1);
+      const offBar = views.poolChips.find((c) => c.spellId === B)!;
+      expect(offBar.icon!.alpha).toBe(1);
+    });
   });
 });
 
@@ -466,43 +540,26 @@ describe("SpellBarSortPanel leftover branches", () => {
     const { panel } = open([A, B, "", ""]);
     const box = panel as unknown as {
       slots: string[];
-      dragCtl: { takeDraggedSpell: () => string | null };
-      onDropOnSlot: (i: number) => void;
+      onDropOnSlot: (i: number, id: string) => void;
     };
-    box.dragCtl = { takeDraggedSpell: () => C };
-    box.onDropOnSlot(0);
+    box.onDropOnSlot(0, C);
     expect(box.slots[0]).toBe(C);
     expect(box.slots).toContain(A);
   });
 });
 
 describe("SpellBarSortPanel remaining leftover branches", () => {
-  it("does nothing when dropping on an empty slot with no drag", () => {
-    const { panel } = open(["", ""]);
-    const box = panel as unknown as {
-      slots: string[];
-      dragCtl: { takeDraggedSpell: () => string | null };
-      onDropOnSlot: (i: number) => void;
-    };
-    const before = [...box.slots];
-    box.dragCtl = { takeDraggedSpell: () => null };
-    box.onDropOnSlot(0);
-    expect(box.slots).toEqual(before);
-  });
-
   it("drops a displaced spell when the bar has no empty slot", () => {
     const filled = selectable.slice(0, 8);
     if (filled.length < 4 || !C) return;
     const { panel } = open(filled);
     const box = panel as unknown as {
       slots: string[];
-      dragCtl: { takeDraggedSpell: () => string | null };
-      onDropOnSlot: (i: number) => void;
+      onDropOnSlot: (i: number, id: string) => void;
     };
     const incoming = filled[1]!;
     const displaced = box.slots[0];
-    box.dragCtl = { takeDraggedSpell: () => incoming };
-    box.onDropOnSlot(0);
+    box.onDropOnSlot(0, incoming);
     expect(box.slots[0]).toBe(incoming);
     expect(box.slots.filter((id) => id === displaced).length).toBeLessThan(2);
   });

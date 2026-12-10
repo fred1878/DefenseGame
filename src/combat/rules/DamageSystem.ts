@@ -188,7 +188,11 @@ export type Damageable = {
   maxHp: number;
   alive: boolean;
   team: "player" | "enemy" | "ally";
-  /** Risen allies only: share of a hit armour removes (0..1). */
+  /**
+   * Share of every incoming hit this body takes (1 = full damage). A risen
+   * ally's armour writes it, and an enemy's curse raises it above 1, so the
+   * damage path reads it for both teams' targets.
+   */
   damageTakenMult?: number;
   /** Risen allies only: flat damage removed after armour. */
   flatDamageTaken?: number;
@@ -420,9 +424,19 @@ function meleeDamageScaled(
   return dealt * talentMeleeDamageMult();
 }
 
-/** A risen ally's own armour and flat reduction, snapshotted at summon. */
-function mitigateAllyHit(target: Damageable, dealt: number): number {
-  if (target.team !== "ally") return dealt;
+/**
+ * A target's own armour and flat reduction: snapshotted at summon for a risen
+ * ally, and carried by an elite with the Armored modifier. The player has its
+ * own resolver (`resolvePlayerHit`), so player hits are left alone here.
+ */
+function mitigateTargetHit(target: Damageable, dealt: number): number {
+  if (target.team === "player") return dealt;
+  if (
+    target.damageTakenMult === undefined &&
+    target.flatDamageTaken === undefined
+  ) {
+    return dealt;
+  }
   return Math.max(
     0,
     dealt * (target.damageTakenMult ?? 1) - (target.flatDamageTaken ?? 0),
@@ -683,7 +697,7 @@ function playerHitAmount(
   }
   if (!fromAlly && !fromSplit) dealt = talentScaledDamage(target, hit, dealt);
   if (!fromSplit) dealt = meleeDamageScaled(target, hit, dealt);
-  return mitigateAllyHit(target, dealt);
+  return mitigateTargetHit(target, dealt);
 }
 
 /** Scale one hit by its crit result and report it to the talent hooks. */
@@ -750,6 +764,11 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   const critMult = beforeCrit > 0 ? dealt / beforeCrit : 1;
   const split = resolveSplitHits(target, hit, dealt, critMult);
   if (split) dealt = split.dealt;
+  // A curse on an enemy raises what it takes from every source (see
+  // `EnemySpellStatusMap.applyCurse`; the scene writes the multiplier).
+  if (target.team === "enemy" && target.damageTakenMult !== undefined) {
+    dealt *= Math.max(0, target.damageTakenMult);
+  }
   target.hp = Math.max(0, target.hp - dealt);
   // An ally swing arrives with its crit already rolled; still report it so the
   // damage number renders as a crit, without re-entering the player crit path.

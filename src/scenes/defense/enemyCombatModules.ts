@@ -1,8 +1,10 @@
 import type Phaser from "phaser";
 import { playBruiserMeleeCritHitOnPlayerFx } from "../../combat/fx/BruiserPlayerCritHitFx";
+import { spawnPlayerMeleeHitFx } from "../../combat/fx/ImpactDebrisFx";
 import { attachPvfxProjectileFx } from "../../combat/fx/SpellPvfxProjectileFx";
 import { worldUnit } from "../../config/worldScale";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
+import { enemyMeleeFxClipId } from "../../content/meleeFxAssets";
 import {
   enemyProjectileTextureKey,
   PVFX_TEXTURE,
@@ -10,9 +12,12 @@ import {
 import type { EnemyBehaviorId } from "../../core/enemyBehaviorIds";
 import { NO_CRIT_STATS, type EnemyCritStats } from "../../core/enemyTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
+import type { StructureTarget } from "../../entities/EnemyRangedCombat";
 import { updateEnemyCombat } from "../../entities/EnemyCombat";
 import {
   updateArrowRainCombat,
+  updateArtilleryCombat,
+  updateCasterCombat,
   updateJavelineerCombat,
   updateLobberCombat,
   updateRangedHybridCombat,
@@ -41,6 +46,10 @@ export type EnemyCombatTickContext = {
   maskWorldObject?: ((go: Phaser.GameObjects.GameObject) => void) | undefined;
   /** Adds a spawned enemy projectile to the frame's projectile list. */
   addProjectile: (proj: EnemyProjectile) => void;
+  /** Live player buildings a building kit can aim at (world px), empty off-structure nights. */
+  structureTargets?: readonly StructureTarget[] | undefined;
+  /** Lands one caster hit on a building. */
+  damageStructure?: ((uid: string, amount: number) => void) | undefined;
 };
 
 /**
@@ -68,13 +77,26 @@ function kitHit(
 }
 
 /** Default melee swipe (row `damage`) for behaviours without a ranged kit. */
-const meleeCombat: EnemyCombatTick = (ctx) =>
-  kitHit(
-    updateEnemyCombat(ctx.enemy, ctx.target, ctx.delta, ctx.onWallHit)
-      ? ctx.enemy.damage
-      : 0,
-    ctx.enemy.combatTuning.melee,
-  );
+const meleeCombat: EnemyCombatTick = (ctx) => {
+  const { enemy: e, target } = ctx;
+  if (!updateEnemyCombat(e, target, ctx.delta, ctx.onWallHit)) return NO_HIT;
+  // Grunt hit sparks on the hero fire on the damage frame: the slash's strike
+  // frame is timed to that same tick (finalizeEnemyMeleeFxTiming).
+  if (
+    target.kind === "player" &&
+    enemyMeleeFxClipId(e.defId) === "grunt" &&
+    ctx.scene.add
+  ) {
+    spawnPlayerMeleeHitFx(
+      ctx.scene,
+      target.x,
+      target.y,
+      e.combat.facing,
+      ctx.maskWorldObject,
+    );
+  }
+  return kitHit(e.damage, e.combatTuning.melee);
+};
 
 const bruiserCombat: EnemyCombatTick = (ctx) => {
   const { enemy: e, target } = ctx;
@@ -219,6 +241,36 @@ const rangedHybridCombat: EnemyCombatTick = (ctx) => {
   return kitHit(hybrid.meleeHit ? e.damage : 0, e.combatTuning.melee);
 };
 
+const casterCombat: EnemyCombatTick = (ctx) => {
+  const e = ctx.enemy;
+  if (!e.caster) return meleeCombat(ctx);
+  const spell = updateCasterCombat(
+    e,
+    ctx.target,
+    e.caster,
+    ctx.delta,
+    ctx.structureTargets,
+    ctx.damageStructure,
+    ctx.onWallHit,
+  );
+  return kitHit(spell.hitPlayer ? spell.damage : 0, e.combatTuning.caster);
+};
+
+const artilleryCombat: EnemyCombatTick = (ctx) => {
+  const e = ctx.enemy;
+  if (!e.artillery) return meleeCombat(ctx);
+  const shot = updateArtilleryCombat(
+    e,
+    ctx.target,
+    e.artillery,
+    ctx.delta,
+    ctx.structureTargets,
+    ctx.damageStructure,
+    ctx.onWallHit,
+  );
+  return kitHit(shot.hitPlayer ? shot.damage : 0, e.combatTuning.artillery);
+};
+
 const chargerCombat: EnemyCombatTick = (ctx) => {
   const e = ctx.enemy;
   const extra = e.behaviorExtra;
@@ -293,8 +345,12 @@ const ENEMY_COMBAT: Record<EnemyBehaviorId, EnemyCombatTick> = {
   wallSiege: meleeCombat,
   charger: chargerCombat,
   lobber: lobberCombat,
+  caster: casterCombat,
+  artillery: artilleryCombat,
   rangedHybrid: rangedHybridCombat,
   ward: meleeCombat,
+  shieldBearer: meleeCombat,
+  blinkStalker: rangedHybridCombat,
 };
 
 export function enemyCombatTick(behavior: EnemyBehaviorId): EnemyCombatTick {

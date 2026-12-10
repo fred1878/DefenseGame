@@ -136,6 +136,9 @@ jobs:
       - name: Lean install lock in sync (package-lock.lean.json)
         run: node scripts/write-lean-lock.mjs --check
       - run: npm run typecheck
+      # Same files, checked against the stub the real typings above would hide.
+      - name: Lean Phaser stub (types/lean/phaser.d.ts covers src)
+        run: npm run typecheck:lean
       - name: Lint (Biome)
         run: npm run lint
       - uses: actions/setup-python@v6

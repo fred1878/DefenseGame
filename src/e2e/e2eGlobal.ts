@@ -230,6 +230,14 @@ export type DefenseGameE2EApi = {
   isWavePlannerDefense(): boolean;
   /** `defId` of every living enemy in the active Defense scene. */
   getLivingEnemyDefIds(): string[];
+  /** Lightning Shield: buff time left and the melee charges it can still answer. */
+  getLightningShieldState(): {
+    active: boolean;
+    remainingMs: number;
+    charges: number;
+  };
+  /** Stun time left for each living enemy, in spawn order (0 = not stunned). */
+  getLivingEnemyStunMs(): number[];
   getEndlessEnemyId(): string | null;
   getEndlessEnemyIds(): string[];
   hasLeaveEndlessButton(): boolean;
@@ -237,6 +245,7 @@ export type DefenseGameE2EApi = {
   damageFirstLivingEnemy(amount: number): void;
   previewHolyFx(kind: "flash" | "channel"): void;
   previewBlinkFx(kind: "depart" | "arrive"): void;
+  previewShadowBoltFx(clip: "flight" | "impact", frame: number): void;
   previewEnemyMeleeFx(enemyDefId: string, offX?: number): void;
   showcaseEnemyMeleeSwipe(defId: string, offX: number): void;
   clearEnemyMeleeFxFlag(): void;

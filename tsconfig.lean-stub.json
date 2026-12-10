@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.lean.json",
+  "compilerOptions": {
+    "paths": {
+      "phaser": ["./types/lean/phaserEntry.d.ts"]
+    },
+    "tsBuildInfoFile": "dist-types/tsconfig.lean-stub.tsbuildinfo"
+  }
+}

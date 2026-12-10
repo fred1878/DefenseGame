@@ -517,6 +517,18 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getLivingEnemyDefIds() {
       return activeDefenseE2e(game)?.livingEnemyDefIds() ?? [];
     },
+    getLightningShieldState() {
+      return (
+        activeDefenseE2e(game)?.lightningShieldState() ?? {
+          active: false,
+          remainingMs: 0,
+          charges: 0,
+        }
+      );
+    },
+    getLivingEnemyStunMs() {
+      return activeDefenseE2e(game)?.livingEnemyStunMs() ?? [];
+    },
     getEndlessEnemyId() {
       return activeDefenseE2e(game)?.endlessEnemyId() ?? null;
     },
@@ -537,6 +549,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     previewBlinkFx(kind: "depart" | "arrive") {
       activeDefenseE2e(game)?.previewBlinkFx(kind);
+    },
+    previewShadowBoltFx(clip: "flight" | "impact", frame: number) {
+      activeDefenseE2e(game)?.previewShadowBoltFx(clip, frame);
     },
     showcaseEnemyMeleeSwipe(defId: string, offX: number) {
       const defense = activeDefense(game);

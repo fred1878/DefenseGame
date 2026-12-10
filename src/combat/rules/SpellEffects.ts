@@ -32,10 +32,6 @@ import {
 } from "../../entities/Projectile";
 import { worldUnit } from "../../config/worldScale";
 import { showPlayerMeleeSwipe } from "../fx/MeleeSwipeFx";
-import {
-  CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
-  playConeOfFireIncinerateFx,
-} from "../fx/ConeOfFireIncinerateFx";
 import { showSpellConeFx } from "../fx/SpellConeFx";
 import { showChainLightningFx } from "../fx/ChainLightningFx";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
@@ -43,10 +39,7 @@ import {
   ICE_FX_TEXTURE,
   assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
-import {
-  attachIceBoltProjectileFx,
-  playIceBoltHitFx,
-} from "../fx/SpellIceBoltProjectileFx";
+import { attachIceBoltProjectileFx } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
 import { FIRE_BOLT_SPELL_ID } from "../fx/SpellFireBoltImpactFx";
 import { SHADOW_BOLT_SPELL_ID } from "../fx/SpellShadowBoltImpactFx";
@@ -354,11 +347,14 @@ export function strikeSpellCone(
   status?: EnemySpellStatusMap,
   /** Cast multiplier for the burn; the channeled cone's strike mult also carries Kindling. */
   onHitMult: number = damageMult,
-): void {
+): number {
   const range = worldUnit(spellConeRangeWu(def), scene.registry);
   const half = Phaser.Math.DegToRad(def.coneArcDeg! / 2);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
   const damageType = requireSpellDamageType(def);
+  // HP actually removed, so a drain heals from the damage it landed (crits
+  // included) and overkill on a dying enemy cannot heal past its remaining HP.
+  let dealt = 0;
   emitGameEvent("spellHitArea", {
     kind: "wedge",
     x: playerX,
@@ -377,10 +373,12 @@ export function strikeSpellCone(
   )) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
+    const hpBefore = full.damageable.hp;
     applyDamage(
       full.damageable,
       playerSpellHit(damage, damageType, "cone", { sourceId: def.id }),
     );
+    dealt += Math.max(0, hpBefore - full.damageable.hp);
     applyEnemyKnockbackFrom(
       full.enemy,
       playerX,
@@ -398,6 +396,7 @@ export function strikeSpellCone(
       );
     }
   }
+  return dealt;
 }
 
 export function applySpellCone(
@@ -417,22 +416,15 @@ export function applySpellCone(
     /** Cast multiplier for the burn when it differs from the strike mult. */
     onHitMult?: number;
   },
-): void {
+): number {
   if (opts?.showFx !== false) {
     const coneRangeWu = spellConeRangeWu(def);
-    if (def.id === "cone_of_fire") {
-      if (def.mechanicType !== "channeled_cone") {
-        playConeOfFireIncinerateFx(
-          scene,
-          playerX,
-          playerY,
-          facingRad,
-          coneRangeWu,
-          opts?.registerWorldDraw,
-          CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
-        );
-      }
-    } else {
+    // A channeled fire cone draws its own incinerate streams for the whole
+    // channel (`ConeOfFireIncinerateChannelFx`), so this one-shot cone art
+    // must not double it.
+    const channeledFire =
+      def.id === "cone_of_fire" && def.mechanicType === "channeled_cone";
+    if (!channeledFire) {
       showSpellConeFx(
         scene,
         playerX,
@@ -440,19 +432,12 @@ export function applySpellCone(
         facingRad,
         coneRangeWu,
         def.coneArcDeg!,
-      );
-    }
-    if (def.id === "cone_of_cold") {
-      playIceBoltHitFx(
-        scene,
-        playerX,
-        playerY,
-        facingRad,
+        requireSpellDamageType(def),
         opts?.registerWorldDraw,
       );
     }
   }
-  strikeSpellCone(
+  return strikeSpellCone(
     scene,
     playerX,
     playerY,
@@ -562,6 +547,13 @@ export function applyInstantTargeted(
       def.id,
       damageMult,
     );
+  }
+  if (
+    status &&
+    def.curseMs !== undefined &&
+    def.curseDamageTakenPct !== undefined
+  ) {
+    status.applyCurse(full.id, def.curseDamageTakenPct, def.curseMs);
   }
   return full.id;
 }

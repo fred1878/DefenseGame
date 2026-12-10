@@ -6,8 +6,33 @@ import {
 import * as FlamestrikePvfx from "../../combat/fx/FlamestrikePvfx";
 import * as SpellGroundAoeTelegraph from "../../combat/fx/SpellGroundAoeTelegraph";
 import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
-import { spellById } from "../../content/spells";
+import type { SpellDefinition } from "../../content/spells";
 import { asScene, fakeScene } from "../../test/fakeScene";
+
+/** Flamestrike row owned by this file: the linger zone is its only interesting part. */
+function flamestrike(): SpellDefinition {
+  return {
+    id: "flamestrike",
+    name: "Flamestrike",
+    shortLabel: "Strike",
+    mechanicType: "blast",
+    castableInDefense: true,
+    implementationPhase: 4,
+    cooldownMs: 8500,
+    channelMs: 0,
+    castMs: 500,
+    baseDamage: 40,
+    blastRadiusWu: 78,
+    lingerMs: 3000,
+    lingerTickMs: 250,
+    damageType: "fire",
+    targetMode: "ground",
+    groundTargetMaxRangeWu: 240,
+    blastKnockbackWu: 0,
+    onHit: { dotDps: 6, dotMs: 3000 },
+    iconFile: "flamestrike.png",
+  };
+}
 
 function spellDirectorTestHost(
   overrides: Partial<DefenseSpellDirectorHost> = {},
@@ -95,10 +120,9 @@ describe("DefenseSpellDirector linger AoE telegraph", () => {
     );
     const host = spellDirectorTestHost();
     const director = new DefenseSpellDirector(host);
-    const def = spellById("flamestrike");
-    expect(def?.lingerMs).toBeGreaterThan(0);
+    const def = flamestrike();
 
-    director.spawnPostChannelLinger(def!);
+    director.spawnPostChannelLinger(def);
 
     expect(host.lingerAoeTelegraph).toBeNull();
     expect(host.spellGroundZones).toHaveLength(1);

@@ -7,6 +7,10 @@ import {
   projectileTextureRotationOffset,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
+  PVFX_SHADOW_BOLT_ORIGIN_X,
+  PVFX_SHADOW_BOLT_ORIGIN_Y,
+  PVFX_SHADOW_BOLT_SOURCE_H,
+  PVFX_SHADOW_BOLT_SOURCE_W,
   PVFX_TEXTURE,
   pvfxPackLoaded,
   registerCombatPvfxAnimations,
@@ -18,6 +22,13 @@ describe("combatPvfxAssets", () => {
     expect(projectileTextureRotationOffset("fx_pvfx_fireball_flight")).toBe(0);
     expect(projectileTextureRotationOffset("fx_pvfx_lightning_flight")).toBe(0);
     expect(projectileTextureRotationOffset("fx_stone_throw")).toBeUndefined();
+  });
+
+  it("derives shadow bolt sprite origins from the Foundry grid manifest pivot", () => {
+    expect(PVFX_SHADOW_BOLT_SOURCE_W).toBe(112);
+    expect(PVFX_SHADOW_BOLT_SOURCE_H).toBe(56);
+    expect(PVFX_SHADOW_BOLT_ORIGIN_X).toBeCloseTo(86 / 112);
+    expect(PVFX_SHADOW_BOLT_ORIGIN_Y).toBeCloseTo(30 / 56);
   });
 
   it("registers PVFX animation keys when textures exist", () => {
@@ -47,10 +58,13 @@ describe("combatPvfxAssets", () => {
         PVFX_ANIM.lightningFlight,
         PVFX_ANIM.lightningImpact,
         PVFX_ANIM.shadowBoltFlight,
+        PVFX_ANIM.shadowBoltFlightLoop,
         PVFX_ANIM.shadowBoltImpact,
         PVFX_ANIM.critHit,
         PVFX_ANIM.holyCast,
         PVFX_ANIM.shadowCast,
+        PVFX_ANIM.shadowCastLoop,
+        PVFX_ANIM.shadowBoltImpactLoop,
         PVFX_ANIM.flameRing,
         PVFX_ANIM.incinerate,
         PVFX_ANIM.firePillar,

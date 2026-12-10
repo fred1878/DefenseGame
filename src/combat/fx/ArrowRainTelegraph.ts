@@ -13,11 +13,25 @@ export const ARROW_RAIN_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
   inner: 0xffffff,
 };
 
+/** Caster building-cluster spell — arcane, distinct from the other zones. */
+export const CASTER_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
+  fill: 0x2563eb,
+  stroke: 0x93c5fd,
+  inner: 0xe0f2fe,
+};
+
 /** Lob explosive AoE — distinct from arrow-rain archer telegraph. */
 export const LOBBER_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
   fill: 0x7c3aed,
   stroke: 0xc4b5fd,
   inner: 0xede9fe,
+};
+
+/** Artillery shell — iron and hot spark, so the long-range shot reads apart. */
+export const ARTILLERY_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
+  fill: 0x7c2d12,
+  stroke: 0xf59e0b,
+  inner: 0xfff7ed,
 };
 
 /** Slightly darken palette RGB during active windup (pre-impact) telegraph. */

@@ -2,6 +2,7 @@ import { tuning } from "../../tuning/gameTuning";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { SPELL_ICON_ASSETS, spellIconTextureKey } from "../../content/assets";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
 import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
 import { PRESENTATION_FAMILIES } from "../../combat/rules/damageTypes";
@@ -97,6 +98,8 @@ describe("public data fixtures", () => {
       "javelineer",
       "stationaryRanged",
       "lobber",
+      "caster",
+      "artillery",
     ]);
     for (const [id, row] of Object.entries(enemies)) {
       if (!rangedOnly.has(row.behavior)) continue;
@@ -190,6 +193,25 @@ describe("public data fixtures", () => {
     }
   });
 
+  it("loads the icon of every shipped spell row", () => {
+    const spells = readJson("spells.json") as {
+      spells: Array<{ id: string; iconFile?: string }>;
+    };
+    // The loader scene runs before the spell data is fetched, so it loads a
+    // hand-kept list: a row missing from it shows a blank icon in the pool and
+    // the bar. Compare the key and the file, so a renamed file also fails.
+    const loaded = new Map<string, string>(
+      SPELL_ICON_ASSETS.map((a) => [a.key, a.file]),
+    );
+    const missing = spells.spells
+      .filter((s) => loaded.get(spellIconTextureKey(s.id)) !== s.iconFile)
+      .map((s) => `${s.id}: ${s.iconFile ?? "(no iconFile)"}`);
+    expect(
+      missing,
+      "add the icon to SPELL_ICON_ASSETS in src/content/assets.ts",
+    ).toEqual([]);
+  });
+
   it("enemies.json rows define explicit wall combat (melee when required)", () => {
     const enemies = readJson("enemies.json") as Record<
       string,
@@ -206,6 +228,8 @@ describe("public data fixtures", () => {
       "javelineer",
       "stationaryRanged",
       "lobber",
+      "caster",
+      "artillery",
     ]);
     for (const [id, row] of Object.entries(enemies)) {
       expectFiniteNumber(row.combat.wall.damage, `${id}.combat.wall.damage`);

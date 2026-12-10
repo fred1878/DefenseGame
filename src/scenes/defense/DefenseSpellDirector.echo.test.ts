@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { spellById } from "../../content/spells";
+import type { SpellDefinition } from "../../content/spells";
 import {
   DefenseSpellDirector,
   type DefenseSpellDirectorHost,
@@ -35,6 +35,29 @@ function makeDirector() {
   return { director: new DefenseSpellDirector(host), host, timers };
 }
 
+/** Rows owned by this file: only their mechanic type drives the echo gate. */
+function row(
+  id: string,
+  mechanicType: SpellDefinition["mechanicType"],
+): SpellDefinition {
+  return {
+    id,
+    name: id,
+    shortLabel: id.slice(0, 4),
+    mechanicType,
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 0,
+    channelMs: 0,
+    iconFile: `${id}.png`,
+  };
+}
+
+const FIRE_BOLT = row("fire_bolt", "projectile");
+const FIRE_NOVA = row("fire_nova", "blast");
+const BLINK = row("blink", "blink");
+const ICE_WALL = row("ice_wall", "ice_wall");
+
 const powers = () =>
   resolve.resolveDefenseSpellEffect.mock.calls.map((c) => c[2] as number);
 
@@ -46,7 +69,7 @@ describe("DefenseSpellDirector spell echo", () => {
   it("resolves a cast once when the echo roll misses", () => {
     echoRoll.mockReturnValue(null);
     const { director, timers } = makeDirector();
-    director.resolveSpellEffect(spellById("fire_bolt")!);
+    director.resolveSpellEffect(FIRE_BOLT);
     expect(powers()).toEqual([2]);
     expect(timers).toHaveLength(0);
   });
@@ -55,7 +78,7 @@ describe("DefenseSpellDirector spell echo", () => {
     echoRoll.mockReturnValueOnce({ powerPct: 50, chain: false });
     echoRoll.mockReturnValue(null);
     const { director, timers } = makeDirector();
-    director.resolveSpellEffect(spellById("fire_nova")!);
+    director.resolveSpellEffect(FIRE_NOVA);
     expect(powers()).toEqual([2]);
     expect(timers).toHaveLength(1);
     timers.shift()!();
@@ -70,7 +93,7 @@ describe("DefenseSpellDirector spell echo", () => {
       .mockReturnValueOnce({ powerPct: 25, chain: true })
       .mockReturnValue(null);
     const { director, timers } = makeDirector();
-    director.resolveSpellEffect(spellById("fire_bolt")!);
+    director.resolveSpellEffect(FIRE_BOLT);
     timers.shift()!();
     expect(timers).toHaveLength(1);
     timers.shift()!();
@@ -81,8 +104,8 @@ describe("DefenseSpellDirector spell echo", () => {
   it("never echoes spells outside the echoable mechanics", () => {
     echoRoll.mockReturnValue({ powerPct: 100, chain: true });
     const { director, timers } = makeDirector();
-    director.resolveSpellEffect(spellById("blink")!);
-    director.resolveSpellEffect(spellById("ice_wall")!);
+    director.resolveSpellEffect(BLINK);
+    director.resolveSpellEffect(ICE_WALL);
     expect(timers).toHaveLength(0);
     expect(echoRoll).not.toHaveBeenCalled();
   });
@@ -91,8 +114,8 @@ describe("DefenseSpellDirector spell echo", () => {
 describe("DefenseSpellDirector blink and ice wall", () => {
   it("delegates blink aim, obstacles, blink and ice wall to the resolver", () => {
     const { director, host } = makeDirector();
-    const blink = spellById("blink")!;
-    const wall = spellById("ice_wall")!;
+    const blink = BLINK;
+    const wall = ICE_WALL;
     expect(director.blinkAimRad(blink)).toBe(1.25);
     expect(resolve.blinkAimRad).toHaveBeenCalledWith(host, blink);
     expect(director.blinkObstacleAABBs()).toEqual([]);

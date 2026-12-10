@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import Phaser from "phaser";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
 import { spellById } from "../../content/spells";
@@ -23,6 +23,16 @@ import {
 } from "../../combat/fx/SpellBlinkFx";
 import { showFlashHealPulseFx } from "../../combat/fx/SpellFlashHealFx";
 import { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
+import {
+  applyShadowBoltOrigin,
+  type ShadowBoltPvfxClip,
+} from "../../combat/fx/shadowBoltPvfxOrigin";
+import { DEFENSE_RENDER_DEPTH } from "../../config";
+import {
+  PVFX_FX_ASSETS,
+  PVFX_TEXTURE,
+  registerCombatPvfxAnimations,
+} from "../../content/combatPvfxAssets";
 import type { SpellBar } from "../../ui/hud/SpellBar";
 import {
   interactiveObjectScreenRect,
@@ -100,6 +110,34 @@ export function defenseSceneE2eAttackMode(
   scene: DefenseSceneE2eDelegate,
 ): string {
   return scene.run.player.mode;
+}
+
+/**
+ * Lightning Shield: buff time left and the melee charges it can still answer.
+ * Charges read 0 once the buff has ended.
+ */
+export function defenseSceneE2eLightningShieldState(
+  scene: DefenseSceneE2eDelegate,
+): { active: boolean; remainingMs: number; charges: number } {
+  const remainingMs = Math.max(
+    0,
+    scene.run.lightningShieldEndsAt - scene.time.now,
+  );
+  const active = remainingMs > 0;
+  return {
+    active,
+    remainingMs,
+    charges: active ? scene.run.lightningShieldCharges : 0,
+  };
+}
+
+/** Stun time left for each living enemy, in spawn order (0 = not stunned). */
+export function defenseSceneE2eLivingEnemyStunMs(
+  scene: DefenseSceneE2eDelegate,
+): number[] {
+  return scene.run.enemies
+    .filter((e) => e.damageable.alive)
+    .map((e) => scene.run.enemySpellStatus.stunRemainingMs(e.id));
 }
 
 /** Current HP of every living enemy, in spawn order. */
@@ -544,6 +582,49 @@ export function defenseSceneE2ePreviewBlinkFx(
   playBlinkArriveFx(scene, landX, landY, (go) =>
     scene.run.registerWorldDraw(go),
   );
+}
+
+let e2eShadowBoltPreviewSprite: Phaser.GameObjects.Sprite | null = null;
+
+/** E2E: freeze one shadow-bolt flight/impact frame at the player (ingame capture). */
+export function defenseSceneE2ePreviewShadowBoltFx(
+  scene: DefenseSceneE2eDelegate,
+  clip: ShadowBoltPvfxClip,
+  frame: number,
+): void {
+  defenseSceneE2eKillAllEnemies(scene);
+  scene.run.spawnPlanComplete = true;
+  setShowHitboxes(scene.registry, false);
+  const px = scene.run.player.sprite.x;
+  const py = scene.run.player.sprite.y;
+  scene.cameras.main.centerOn(px, py);
+
+  e2eShadowBoltPreviewSprite?.destroy();
+  e2eShadowBoltPreviewSprite = null;
+
+  const textureKey =
+    clip === "flight"
+      ? PVFX_TEXTURE.shadowBoltFlight
+      : PVFX_TEXTURE.shadowBoltImpact;
+  registerCombatPvfxAnimations(scene);
+  if (!scene.textures.exists(textureKey)) {
+    throw new Error(`PVFX texture missing for preview: ${textureKey}`);
+  }
+  const entry = PVFX_FX_ASSETS.find((a) => a.key === textureKey);
+  const scale = 1.85;
+  const w = (entry?.frameWidth ?? 112) * scale;
+  const h = (entry?.frameHeight ?? 56) * scale;
+
+  const sprite = scene.add
+    .sprite(px, py, textureKey, frame)
+    .setDepth(DEFENSE_RENDER_DEPTH.projectile + 0.4)
+    .setBlendMode(Phaser.BlendModes.ADD)
+    .setAlpha(0.92)
+    .setDisplaySize(w, h)
+    .setRotation(0);
+  applyShadowBoltOrigin(sprite, clip, frame);
+  scene.run.registerWorldDraw(sprite);
+  e2eShadowBoltPreviewSprite = sprite;
 }
 
 /** E2E: trigger holy heal VFX at the player for before/after capture compares. */

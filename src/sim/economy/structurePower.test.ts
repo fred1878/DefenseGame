@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeStructures } from "../../core/data/normalizeStructures";
-import structuresJson from "../../../public/data/structures.json";
+import { structuresFixture } from "../../test/structuresFixture";
 import {
   applyFortifyBuy,
   fortifyCandidates,
@@ -15,7 +14,8 @@ import {
 } from "../../structures/structureEconomy";
 import type { NightDifficulty } from "./simData";
 
-const cfg = normalizeStructures(structuresJson);
+/** Inline structures config: the prices and HP below belong to this test. */
+const cfg = structuresFixture();
 const night: NightDifficulty = {
   night: 10,
   rewardGold: 100,

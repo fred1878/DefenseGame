@@ -58,6 +58,8 @@ const E2E_METHODS = [
   "isEndlessInfiniteHp",
   "isEndlessMode",
   "livingEnemyDefIds",
+  "lightningShieldState",
+  "livingEnemyStunMs",
   "endlessEnemyId",
   "endlessEnemyIds",
   "hasLeaveEndlessButton",
@@ -65,6 +67,7 @@ const E2E_METHODS = [
   "damageFirstLivingEnemy",
   "previewHolyFx",
   "previewBlinkFx",
+  "previewShadowBoltFx",
   "showcaseEnemyMeleeSwipe",
   "previewEnemyMeleeFx",
 ] as const;
@@ -128,6 +131,12 @@ function defenseFns(): Record<(typeof E2E_METHODS)[number], Fn> {
   fns.isEndlessInfiniteHp.mockReturnValue(false);
   fns.isEndlessMode.mockReturnValue(false);
   fns.livingEnemyDefIds.mockReturnValue(["grunt"]);
+  fns.lightningShieldState.mockReturnValue({
+    active: true,
+    remainingMs: 4000,
+    charges: 2,
+  });
+  fns.livingEnemyStunMs.mockReturnValue([0, 400]);
   fns.endlessEnemyId.mockReturnValue(null);
   fns.endlessEnemyIds.mockReturnValue([]);
   fns.hasLeaveEndlessButton.mockReturnValue(false);

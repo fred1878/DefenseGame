@@ -6,7 +6,7 @@ import {
   type BootHandle,
 } from "./helpers/hooks";
 import { gotoE2E, startDefense } from "./helpers/game";
-import { tapGameButton } from "./helpers/touch";
+import { tapCanvas, tapGameButton } from "./helpers/touch";
 
 async function apiEval(page: Page, body: string) {
   return page.evaluate((code) => {
@@ -50,12 +50,30 @@ test.describe("golden paths — combat", () => {
 
   test("defense-melee-fx", async () => {
     const page = boot.page;
+    await waitCombatAttackIdle(page);
     // Real canvas tap on the ATK button (default mode is melee).
-    await tapGameButton(page, "combat-atk");
+    const atk = await tapGameButton(page, "combat-atk");
+    // The swipe sprite appears `meleeFxStartMs` into the windup, so a tap that
+    // stalls the main thread for longer than one swing (windup + active +
+    // recovery, about 0.5 s) leaves the phase idle before that timer fires and
+    // no swipe is spawned. Tap again whenever the hero is idle rather than
+    // waiting on a single tap.
     await expect
       .poll(
-        async () =>
-          page.evaluate(() => window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned),
+        async () => {
+          const seen = await page.evaluate(
+            () => window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned ?? 0,
+          );
+          if (seen === 0) {
+            const idle = await page.evaluate(
+              () =>
+                (window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle") ===
+                "idle",
+            );
+            if (idle) await tapCanvas(page, atk.x, atk.y);
+          }
+          return seen;
+        },
         { timeout: 15_000 },
       )
       .toBe(1);

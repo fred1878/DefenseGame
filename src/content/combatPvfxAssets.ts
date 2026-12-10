@@ -8,6 +8,17 @@ export const PVFX_FX_ROOT = "assets/combat/fx/pvfx";
 /** Right-facing flight sprites use travel angle only (IMPORTING.md). */
 export const PVFX_RIGHT_FACING_ROT_OFFSET = 0;
 
+/** PVFX `shadow/shadow-bolt` lit grid — manifest gameplay pivot in 112×56 cells. */
+export const PVFX_SHADOW_BOLT_SOURCE_W = 112;
+export const PVFX_SHADOW_BOLT_SOURCE_H = 56;
+export const PVFX_SHADOW_BOLT_ORIGIN_X = 86 / PVFX_SHADOW_BOLT_SOURCE_W;
+export const PVFX_SHADOW_BOLT_ORIGIN_Y = 30 / PVFX_SHADOW_BOLT_SOURCE_H;
+/** First flight frame of the looped steady state (frames 6-7: full-length tail). */
+export const SHADOW_BOLT_FLIGHT_LOOP_START = 6;
+
+/** Ice shatter sheet is 100×64 source px. */
+export const PVFX_ICE_SHATTER_ASPECT = 64 / 100;
+
 export const PVFX_FX_ASSETS = [
   {
     key: "fx_pvfx_meteor_strike",
@@ -233,10 +244,14 @@ export const PVFX_ANIM = {
   lightningFlight: "pvfx_lightning_flight",
   lightningImpact: "pvfx_lightning_impact",
   shadowBoltFlight: "pvfx_shadow_bolt_flight",
+  /** Steady-state tail of the shadow bolt flight (last two frames, looped). */
+  shadowBoltFlightLoop: "pvfx_shadow_bolt_flight_loop",
   shadowBoltImpact: "pvfx_shadow_bolt_impact",
   critHit: "pvfx_crit_hit",
   holyCast: "pvfx_holy_cast",
   shadowCast: "pvfx_shadow_cast",
+  shadowCastLoop: "pvfx_shadow_cast_loop",
+  shadowBoltImpactLoop: "pvfx_shadow_bolt_impact_loop",
   flameRing: "pvfx_flame_ring",
   incinerate: "pvfx_incinerate",
   firePillar: "pvfx_fire_pillar",
@@ -394,6 +409,32 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
     -1,
   );
 
+  const shadowCast = PVFX_FX_ASSETS.find(
+    (a) => a.key === PVFX_TEXTURE.shadowCast,
+  )!;
+  createFrameAnim(
+    scene,
+    PVFX_ANIM.shadowCastLoop,
+    PVFX_TEXTURE.shadowCast,
+    0,
+    shadowCast.frameCount - 1,
+    shadowCast.frameRate,
+    -1,
+  );
+
+  const shadowImpact = PVFX_FX_ASSETS.find(
+    (a) => a.key === PVFX_TEXTURE.shadowBoltImpact,
+  )!;
+  createFrameAnim(
+    scene,
+    PVFX_ANIM.shadowBoltImpactLoop,
+    PVFX_TEXTURE.shadowBoltImpact,
+    0,
+    shadowImpact.frameCount - 1,
+    shadowImpact.frameRate,
+    -1,
+  );
+
   const frostArmor = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.frostArmor,
   )!;
@@ -418,6 +459,10 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
   >) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === flightKey)!;
     const animKey = FLIGHT_ANIM_BY_TEXTURE[flightKey]!;
+    // The shadow bolt clip is a launch, not an in-place loop: the comet's head
+    // streaks across the cell and its tail grows over the 8 frames. Play it
+    // once, then hold the steady tail (see `SHADOW_BOLT_FLIGHT_LOOP_START`).
+    const shadowBolt = flightKey === PVFX_TEXTURE.shadowBoltFlight;
     createFrameAnim(
       scene,
       animKey,
@@ -425,8 +470,19 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       0,
       entry.frameCount - 1,
       entry.frameRate,
-      -1,
+      shadowBolt ? 0 : -1,
     );
+    if (shadowBolt) {
+      createFrameAnim(
+        scene,
+        PVFX_ANIM.shadowBoltFlightLoop,
+        flightKey,
+        SHADOW_BOLT_FLIGHT_LOOP_START,
+        entry.frameCount - 1,
+        entry.frameRate,
+        -1,
+      );
+    }
   }
 
   for (const oneShot of [

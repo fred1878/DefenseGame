@@ -43,6 +43,12 @@ function fakeLoader(listSize = 0) {
       list.push(fn);
       listeners.set(event, list);
     }),
+    // The batch also listens for every file, so it can filter the art as it lands.
+    on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      const list = listeners.get(event) ?? [];
+      list.push(fn);
+      listeners.set(event, list);
+    }),
     list: { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
@@ -216,6 +222,24 @@ describe("runQueuedLoader", () => {
     const pending = runQueuedLoader(scene, () => undefined);
     loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "player_s" });
     await expect(pending).rejects.toThrow("Failed to load asset: player_s");
+  });
+
+  it("filters each pixel-art texture as its file lands, once", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const pending = runQueuedLoader(scene, () => undefined);
+
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    const filter = scene.texturesMap.get("player_s");
+    expect(filter?.setFilter).toHaveBeenCalledWith(
+      Phaser.Textures.FilterMode.NEAREST,
+    );
+
+    // A second file event for the same key, and the sweep at COMPLETE, skip it.
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await pending;
+    expect(filter?.setFilter).toHaveBeenCalledOnce();
   });
 });
 
