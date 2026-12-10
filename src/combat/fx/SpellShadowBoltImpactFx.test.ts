@@ -38,8 +38,8 @@ describe("playShadowBoltImpactFx", () => {
     expect(s!.last("play")).toEqual([PVFX_ANIM.shadowBoltImpact]);
     expect(s!.last("setDisplaySize")).toEqual([112 * 1.85, 56 * 1.85]);
     expect(s!.last("setOrigin")).toEqual([
-      20 / PVFX_SHADOW_BOLT_SOURCE_W,
-      19 / PVFX_SHADOW_BOLT_SOURCE_H,
+      86 / PVFX_SHADOW_BOLT_SOURCE_W,
+      30 / PVFX_SHADOW_BOLT_SOURCE_H,
     ]);
     expect(register).toHaveBeenCalledWith(s);
     s!.emit("animationcomplete");

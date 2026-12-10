@@ -7,10 +7,7 @@ import {
   PVFX_TEXTURE,
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
-import {
-  applyShadowBoltOrigin,
-  bindShadowBoltPerFrameOrigin,
-} from "./shadowBoltPvfxOrigin";
+import { applyShadowBoltOrigin } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
@@ -60,8 +57,7 @@ export function attachPvfxProjectileFx(
     .setBlendMode(Phaser.BlendModes.ADD)
     .setAlpha(0.92);
   if (textureKey === PVFX_TEXTURE.shadowBoltFlight) {
-    applyShadowBoltOrigin(overlay, "flight", 0);
-    bindShadowBoltPerFrameOrigin(overlay, "flight");
+    applyShadowBoltOrigin(overlay);
   }
   overlay
     .setDisplaySize(w, h)
