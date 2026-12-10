@@ -143,7 +143,7 @@ describe("SpellCastController", () => {
 
   it("arms channeled spell cooldown when windup completes into channel (blizzard)", () => {
     const blizDef = spellById("blizzard");
-    expect(blizDef).toBeTruthy();
+    expect(blizDef?.channelMs).toBeGreaterThan(0);
     const windupMs = blizDef ? spellCastMs(blizDef) : 0;
     const c = new SpellCastController();
     expect(c.tryBeginCast("blizzard")).toBe("windup");
@@ -156,8 +156,8 @@ describe("SpellCastController", () => {
   it("arms channeled spell cooldown at channel start on cast begin (heal, cone_of_fire)", () => {
     const healDef = spellById("heal");
     const coneDef = spellById("cone_of_fire");
-    expect(healDef).toBeTruthy();
-    expect(coneDef).toBeTruthy();
+    expect(healDef?.channelMs).toBeGreaterThan(0);
+    expect(coneDef?.channelMs).toBeGreaterThan(0);
 
     const heal = new SpellCastController();
     expect(heal.tryBeginCast("heal")).toBe("channel");
@@ -187,7 +187,7 @@ describe("SpellCastController", () => {
 
   it("ticks Blizzard cooldown during channel and does not reset on complete", () => {
     const blizDef = spellById("blizzard");
-    expect(blizDef).toBeTruthy();
+    expect(blizDef?.channelMs).toBeGreaterThan(0);
     const windupMs = spellCastMs(blizDef!);
     const channelMs = blizDef!.channelMs;
     const cdMs = blizDef!.cooldownMs;
@@ -207,7 +207,7 @@ describe("SpellCastController", () => {
 
   it("ticks heal cooldown during channel and preserves elapsed CD on complete", () => {
     const healDef = spellById("heal");
-    expect(healDef).toBeTruthy();
+    expect(healDef?.channelMs).toBeGreaterThan(0);
     const channelMs = healDef!.channelMs;
     const cdMs = healDef!.cooldownMs;
     const c = new SpellCastController();
