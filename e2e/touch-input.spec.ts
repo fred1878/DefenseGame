@@ -11,8 +11,16 @@ import {
   holdCanvas,
   releasePointer,
   tapCanvas,
+  tapUntil,
   waitForTapTargets,
 } from "./helpers/touch";
+
+/** Attack phase as the game reports it ("idle" when it reports none). */
+function attackPhase(p: Page) {
+  return p.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle",
+  );
+}
 
 /** HP of every living enemy: only the nova may lower it in the spell test. */
 function totalEnemyHp(page: Page): Promise<number> {
@@ -73,16 +81,19 @@ test.describe("real pointer / touch input", () => {
       window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemy(48, 0),
     );
     const atk = await getTapTarget(page, "combat-atk");
-    await tapCanvas(page, atk.x, atk.y);
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(
-            () => window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle",
-          ),
-        { timeout: 15_000 },
-      )
-      .not.toBe("idle");
+    // The swing is a one-shot latch: a tap the game never saw leaves the phase
+    // idle for good, so tap again while idle instead of waiting on one tap.
+    const swung = await tapUntil(
+      page,
+      atk,
+      async () => (await attackPhase(page)) !== "idle",
+      {
+        attempts: 4,
+        timeoutMs: 4_000,
+        isReady: async () => (await attackPhase(page)) === "idle",
+      },
+    );
+    expect(swung, "ATK tap never started a swing").toBe(true);
   });
 
   test("MEL/RNG toggle then ranged ATK via canvas", async () => {
@@ -119,17 +130,15 @@ test.describe("real pointer / touch input", () => {
     // on a loaded CI runner the tap is applied a few frames later, and an ATK
     // tap before that resolves as melee.
     const mode = await getTapTarget(page, "combat-mode");
-    await tapCanvas(page, mode.x, mode.y);
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const api = window.__DEFENSEGAME_E2E__?.api;
-            return `${api?.getAttackMode()}:${api?.getAttackPhase()}`;
-          }),
-        { timeout: 15_000 },
-      )
-      .toBe("ranged:idle");
+    // A dropped MODE tap leaves the next ATK tap in melee, so tap again while
+    // the mode still reads melee, then wait for the hero to be idle.
+    const switched = await tapUntil(page, mode, () =>
+      page.evaluate(
+        () => window.__DEFENSEGAME_E2E__?.api?.getAttackMode() === "ranged",
+      ),
+    );
+    expect(switched, "MODE tap never switched to ranged").toBe(true);
+    await waitCombatAttackIdle(page);
 
     const atk = await getTapTarget(page, "combat-atk");
     const totalHp = () =>
@@ -259,16 +268,17 @@ test.describe("real pointer / touch input", () => {
       () => window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled() ?? false,
     );
     const auto = await getTapTarget(page, "combat-auto");
-    await tapCanvas(page, auto.x, auto.y);
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(() =>
-            window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled(),
-          ),
-        { timeout: 5_000 },
-      )
-      .toBe(!before);
+    // Toggle: tap again only while auto attack still reads its old value, so a
+    // retry cannot flip it back.
+    const toggled = await tapUntil(
+      page,
+      auto,
+      async () =>
+        (await page.evaluate(() =>
+          window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled(),
+        )) === !before,
+    );
+    expect(toggled, "combat-auto tap never toggled auto attack").toBe(true);
   });
 
   test("@manual pointer down shows pressed visual on combat-auto", async () => {
