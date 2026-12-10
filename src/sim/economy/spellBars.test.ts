@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { spellById } from "../../content/spells";
-import { defaultRawData, loadSimData } from "./simData";
+import { loadSimFixture } from "./simFixture";
 import {
   autoCastOrder,
   elementBar,
@@ -8,7 +8,7 @@ import {
   isFillerSpell,
 } from "./spellBars";
 
-loadSimData(defaultRawData());
+loadSimFixture();
 
 const SAVE = [
   "fire_nova",

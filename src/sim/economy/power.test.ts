@@ -19,9 +19,10 @@ import {
   emptyAbilities,
   type TalentAbilities,
 } from "../../talents/talentLogic";
-import { defaultRawData, loadSimData, type NightDifficulty } from "./simData";
+import type { NightDifficulty } from "./simData";
+import { loadSimFixture } from "./simFixture";
 
-const data = loadSimData(defaultRawData());
+const data = loadSimFixture();
 
 function gearWith(
   items: {
