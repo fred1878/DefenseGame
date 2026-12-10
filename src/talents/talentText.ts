@@ -68,7 +68,7 @@ export function formatModifierValue(m: StatModifier, value: number): string {
   return `${sign}${round1(Math.abs(v))}${p.pct ? "%" : ""}`;
 }
 
-/** "+2 Melee damage" — one modifier as a phrase. */
+/** "+2 base Melee damage" — one modifier as a phrase. */
 export function modifierLine(m: StatModifier, value = m.value): string {
   return `${formatModifierValue(m, value)} ${modifierParts(m).label}`;
 }
