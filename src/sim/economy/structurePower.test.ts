@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { structuresFixture } from "../../test/structuresFixture";
 import {
   applyFortifyBuy,
+  DEFAULT_STRUCTURE_MODEL,
   fortifyCandidates,
   nightRepairGold,
   structureBoost,
@@ -150,6 +151,31 @@ describe("fortify policy helpers", () => {
       expect(nightRepairGold(cfg, [keg])).toBe(structureRebuildCost(cfg, keg));
     }
   });
+
+  it("prices a share of the standing base as ruins", () => {
+    const wall = { typeId: "palisade" as const, level: 1 };
+    const rebuild = structureRebuildCost(cfg, wall);
+    const none = nightRepairGold(cfg, [wall], {
+      ...DEFAULT_STRUCTURE_MODEL,
+      ruinShare: 0,
+    });
+    const half = nightRepairGold(cfg, [wall], {
+      ...DEFAULT_STRUCTURE_MODEL,
+      ruinShare: 0.5,
+    });
+    expect(half).toBeGreaterThan(none);
+    expect(half - none).toBeGreaterThanOrEqual(Math.floor(0.5 * rebuild));
+  });
+
+  it("does not charge a keg twice: it is spent and re-bought already", () => {
+    const keg = { typeId: "powder_keg" as const, level: 3 };
+    expect(
+      nightRepairGold(cfg, [keg], {
+        ...DEFAULT_STRUCTURE_MODEL,
+        ruinShare: 0.5,
+      }),
+    ).toBe(structureRebuildCost(cfg, keg));
+  });
 });
 
 describe("structurePower with bare level stats", () => {
@@ -183,6 +209,12 @@ describe("structurePower with bare level stats", () => {
   it("repair gold: keg at the ruin price, traps without charges free", () => {
     const keg = nightRepairGold(bare, [{ typeId: "powder_keg", level: 1 }]);
     expect(keg).toBe(Math.ceil((5 * cfg.ruinRebuildPct) / 100));
-    expect(nightRepairGold(bare, [{ typeId: "spike_trap", level: 1 }])).toBe(0);
+    // No wear and no charges to refill: the ruin share is the only bill.
+    expect(
+      nightRepairGold(bare, [{ typeId: "spike_trap", level: 1 }], {
+        ...DEFAULT_STRUCTURE_MODEL,
+        ruinShare: 0,
+      }),
+    ).toBe(0);
   });
 });
