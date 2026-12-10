@@ -123,4 +123,18 @@ describe("DefenseSpellDirector channeled cone", () => {
     strikeSpy.mockClear();
     coneSpy.mockClear();
   });
+
+  it("throws a fan for any channeled cone row, not one hardcoded id", () => {
+    // Same shape as Cone Of Fire, different id: the FX must still start.
+    const cone = { ...coneOfFireFixture(), id: "fire_wave" };
+    setSpellCatalog([cone]);
+    const spellCaster = new SpellCastController();
+    const host = makeHost(spellCaster);
+    const director = new DefenseSpellDirector(host);
+
+    spellCaster.tryBeginCast("fire_wave");
+    director.updateChanneling(250, { x: 0, y: 0 }, () => false);
+
+    expect(host.coneOfFireIncinerateFx?.isActive()).toBe(true);
+  });
 });

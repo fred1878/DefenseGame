@@ -289,6 +289,16 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getPlayerPosition() {
       return activeDefenseE2e(game)?.playerPosition() ?? { x: 0, y: 0 };
     },
+    countSpritesByTexture(textureKey: string) {
+      const scene = activeDefense(game);
+      if (!scene) return 0;
+      let count = 0;
+      for (const child of scene.children.list) {
+        const key = (child as { texture?: { key?: string } }).texture?.key;
+        if (key === textureKey && child.active) count += 1;
+      }
+      return count;
+    },
     getObstacleBlockerAabb(index: number) {
       const scene = activeDefense(game);
       if (!scene) throw new Error("DefenseScene not active");

@@ -18,14 +18,6 @@ export function createChanneledConeTickState(): ChanneledConeTickState {
   return { tickAccumMs: 0, ticksDone: 0 };
 }
 
-/** Channel duration aligned with ground-zone tick cadence (first tick after one interval). */
-export function channeledConeChannelMs(
-  def: SpellDefinition,
-  maxTicks: number = channeledConeMaxTicks(def),
-): number {
-  return spellChannelTickMs(def) * maxTicks;
-}
-
 /**
  * Accumulates channel time and returns how many cone strikes to fire this frame.
  * Matches {@link tickSpellGroundZones}: first damage tick after `channelTickMs`, then every interval.

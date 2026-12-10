@@ -138,7 +138,7 @@ export function tickDefensePlayer(
       h.spellDirector.clearSpellChannelState();
       h.spellDirector.clearGroundCastTelegraphs();
     }
-    run.coneOfFireIncinerateFx?.onChannelInterrupt();
+    run.coneOfFireIncinerateFx?.onChannelEnd();
     if (!run.coneOfFireIncinerateFx?.isActive()) {
       run.coneOfFireIncinerateFx = null;
     }
