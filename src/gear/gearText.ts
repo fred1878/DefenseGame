@@ -32,13 +32,16 @@ import type {
   StatModifier,
 } from "./gearTypes";
 
-/** Display label + unit for each flat stat; shared by gear and talent text. */
+/**
+ * Display label + unit for each flat stat; shared by gear and talent text.
+ * A flat damage roll says "base": the compare card's total includes percents.
+ */
 export const FLAT_STAT_LABELS: Record<
   FlatStatId,
   { label: string; pct: boolean }
 > = {
-  meleeDamage: { label: "Melee damage", pct: false },
-  rangedDamage: { label: "Ranged damage", pct: false },
+  meleeDamage: { label: "base Melee damage", pct: false },
+  rangedDamage: { label: "base Ranged damage", pct: false },
   damagePct: { label: "Weapon damage", pct: true },
   attackSpeedPct: { label: "Attack speed", pct: true },
   critChancePct: { label: "Crit chance", pct: true },
