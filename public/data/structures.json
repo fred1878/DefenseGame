@@ -9,9 +9,9 @@
   "heroClearingRowMax": 11,
   "refundPct": 70,
   "ruinRebuildPct": 50,
-  "repairGoldPerHp": 0.075,
+  "repairGoldPerHp": 0.12,
   "repairChargePct": 30,
-  "structureWinWearPct": 0,
+  "structureWinWearPct": 8,
   "yardUnlockNight": 3,
   "maxStructuresByYardLevel": [
     24,
@@ -95,7 +95,7 @@
       "w": 1,
       "h": 1,
       "solid": false,
-      "yardLevel": 2,
+      "yardLevel": 3,
       "maxPerLayout": 0,
       "levels": [
         {
@@ -196,7 +196,7 @@
       "w": 2,
       "h": 2,
       "solid": true,
-      "yardLevel": 2,
+      "yardLevel": 3,
       "maxPerLayout": 0,
       "levels": [
         {
