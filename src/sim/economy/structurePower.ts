@@ -47,6 +47,12 @@ export type StructurePowerModel = {
   maxKillShare: number;
   /** Share of each trap's charges used up in a night (drives repair gold). */
   trapChargeUse: number;
+  /**
+   * Share of the standing base (kegs aside) destroyed during a night, rebuilt
+   * at the game's ruin price (`ruinRebuildPct`). Not yet fitted: real-fight
+   * replays with structure saves would measure it.
+   */
+  ruinShare: number;
   /** Palisades the policy builds at most (about one row of the field). */
   maxPalisades: number;
 };
@@ -61,6 +67,7 @@ export const DEFAULT_STRUCTURE_MODEL: StructurePowerModel = {
   palisadeWallShare: 0.25,
   maxKillShare: 0.5,
   trapChargeUse: 0.5,
+  ruinShare: 0.1,
   maxPalisades: 9,
 };
 
@@ -193,7 +200,8 @@ export function applyFortifyBuy(state: FortState, buy: FortifyBuy): FortState {
  * (`structureEconomy.ts`): solid structures come back worn by
  * `structureWinWearPct` of their HP, traps with `trapChargeUse` of their
  * charges spent, and a keg is consumed and rebought (`rebuyPct` of the gold
- * invested in it).
+ * invested in it). A `ruinShare` of the rest of the base is destroyed and
+ * rebuilt at the ruin price, the same bill "Repair all" charges.
  */
 export function nightRepairGold(
   cfg: StructuresConfig,
@@ -231,5 +239,14 @@ export function nightRepairGold(
     };
     gold += structureRepairCost(cfg, worn);
   }
-  return gold;
+  // Ruins: the share of the base that falls in the night comes back at the
+  // ruin price. A keg is spent and re-bought above, so it is not counted twice.
+  let rebuildable = 0;
+  for (const s of items) {
+    if (s.typeId === "powder_keg") continue;
+    rebuildable += structureRebuildCost(cfg, s);
+  }
+  gold += model.ruinShare * rebuildable;
+  // Gold is whole: the share is fractional, so the bill rounds up like a repair.
+  return Math.max(0, Math.ceil(gold - 1e-9));
 }
