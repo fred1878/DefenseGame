@@ -72,12 +72,12 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Waves nights 1–20 | M | Yes | Balance pass (use `npm run sim:economy` for economy); docs in `WAVES.md` |
+| Waves nights 1–25 | M | Yes | Balance pass through night 25 (`WAVES.md`); nights 26+ still reuse the night-25 wave (`getWaveForNight`) until more rows exist |
 | 12 enemy types | L | Yes | More behaviors tied to buildings; tuning |
 | Wall win/lose + `NightResult` | M | Yes | Clearer lose UX; endless vs campaign rules |
 | Wall upgrades | M | Yes | More upgrade types — expanded in Milestone **G**. The smith damage upgrade was replaced by gear (Milestone **H**) |
 | Gallows / spell bar buildings | S | Yes | Art and copy |
-| **Campaign nights past 20** | M | No | The campaign has no set end: night 20 is only the **last authored night**, and `night` keeps advancing on wins. Until nights 21+ are authored, `getWaveForNight` **reuses the night-20 wave** for them. Needs more wave rows (continuous 20 → 21 difficulty), not an end screen |
+| **Campaign nights past 25** | M | Partial | Nights **1–25** are authored in `waves.json` / `WAVES.md`. The campaign still has no set end: on wins, `night` keeps advancing. **Night 26+** reuse the **night-25** wave until new rows land (same fallback `DataStore.getWaveForNight` already used below the last key). Future work is a 26+ ladder or a deliberate endless ruleset—not an end screen |
 | **Town building wiring** | S | **Done** | Haunted Well (endless), Plague Clinic (wave planner), night Market Stall (Trader + Gear), daylit Market Stall (saves) |
 | Endless concurrent spawn (if on `main`) | M | Partial | Polish, balance, docs |
 
