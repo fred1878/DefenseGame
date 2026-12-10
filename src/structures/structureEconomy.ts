@@ -260,22 +260,39 @@ export function repairAllCost(
   return structures.reduce((sum, s) => sum + structureRepairCost(cfg, s), 0);
 }
 
-/** Pay for and apply full repair of every standing structure. */
+/**
+ * Total gold "Repair all" takes: every standing structure repaired and every
+ * ruin rebuilt (`ruinRebuildPct`, or `rebuyPct` for a consumed keg).
+ */
+export function repairAllFullCost(
+  cfg: StructuresConfig,
+  structures: readonly PlacedStructure[],
+): number {
+  return structures.reduce(
+    (sum, s) =>
+      sum +
+      (s.ruined === true
+        ? structureRebuildCost(cfg, s)
+        : structureRepairCost(cfg, s)),
+    0,
+  );
+}
+
+/** Pay for and apply full repair of every standing structure and ruin. */
 export function repairAllStructures(
   cfg: StructuresConfig,
   save: SaveGame,
   policy?: EconomyPolicy,
 ): StructureEconomyResult {
-  const cost = repairAllCost(cfg, save.defense.structures);
+  const cost = repairAllFullCost(cfg, save.defense.structures);
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
-  const structures = save.defense.structures.map((s) =>
-    s.ruined === true
-      ? s
-      : { ...s, ...freshStats(cfg.types[s.typeId], s.level) },
-  );
+  const structures = save.defense.structures.map((s) => {
+    const { ruined: _ruined, ...rest } = s;
+    return { ...rest, ...freshStats(cfg.types[s.typeId], s.level) };
+  });
   return {
     ok: true,
     save: {
