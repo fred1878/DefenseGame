@@ -18,7 +18,7 @@ function makeDetail() {
     asScene(scene),
     root as unknown as Phaser.GameObjects.Container,
   );
-  const detail = createDetailBox(kit, 500, 700, () => undefined, 300);
+  const detail = createDetailBox(kit, 500, 700, () => undefined);
   /** Created with this glyph as their text, oldest first. */
   const glyph = (ch: string) =>
     scene.made("text").filter((t) => t.args[2] === ch);
@@ -29,7 +29,7 @@ function makeDetail() {
 function longView() {
   const d = emptyDetail();
   d.name = "Longsword";
-  d.lines = Array.from({ length: 10 }, (_, i) => ({
+  d.lines = Array.from({ length: 12 }, (_, i) => ({
     text: `stat ${i}`,
     iconColor: "#ffffff",
     tag: "",
@@ -64,7 +64,7 @@ describe("createDetailBox rarity ink", () => {
       root as unknown as Phaser.GameObjects.Container,
       SHOP_SKINS.trader,
     );
-    const detail = createDetailBox(kit, 500, 900, null, 500, SHOP_SKINS.trader);
+    const detail = createDetailBox(kit, 500, 900, null, SHOP_SKINS.trader);
     const d = emptyDetail();
     d.name = "Cinder Blade";
     d.nameColor = "#93c5fd";
@@ -231,9 +231,32 @@ describe("createDetailBox truncation cue", () => {
   });
 });
 
+describe("createDetailBox tall compare", () => {
+  it("draws every row when the table is wider than the first eight slots", () => {
+    const { scene, detail } = makeDetail();
+    const d = emptyDetail();
+    d.name = "Longsword";
+    d.compareTitle = "COMPARED WITH EQUIPPED";
+    d.rows = Array.from({ length: 12 }, (_, i) => ({
+      label: `row ${i}`,
+      from: "1",
+      to: "2",
+      delta: "▲1",
+      better: true,
+    }));
+    detail.show(d, "");
+    const shown = (want: string) =>
+      scene
+        .made("text")
+        .some((t) => t.last("setText")?.[0] === want && t.visible);
+    expect(shown("row 0")).toBe(true);
+    expect(shown("row 11")).toBe(true);
+  });
+});
+
 describe("createDetailBox corner buttons", () => {
   it("builds them for a growing item and keeps them on the card", () => {
-    const { detail, glyph } = makeDetail();
+    const { scene, detail, glyph } = makeDetail();
     // An idle card draws neither button.
     detail.show(null, "");
     expect(glyph("i")).toHaveLength(0);
@@ -247,6 +270,12 @@ describe("createDetailBox corner buttons", () => {
     expect(shrink).toBeDefined();
     const grownY = info!.y;
     expect(grownY).toBeLessThan(525);
+    // The grown card shows every stat line, not the first ten.
+    expect(
+      scene
+        .made("text")
+        .some((t) => t.last("setText")?.[0] === "stat 11" && t.visible),
+    ).toBe(true);
     expect(shrink!.y).toBe(grownY);
 
     // The card shrinks back to its base top: the buttons must follow it.
