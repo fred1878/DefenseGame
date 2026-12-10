@@ -21,7 +21,7 @@ After merging to `main`, Pages updates automatically (see [docs/CI_RELEASES.md](
 2. **Defense (night)** — Move with the virtual stick, melee/ranged/auto combat, cast spells, use potions/bombs, keep wall HP above zero, clear waves.
 3. **Results** — Win or lose returns a `NightResult`; gold, loot, and wall damage apply in town (campaign shows a loot summary). Progress saves to **`localStorage`**.
 
-**Campaign content today:** nights **1–20** in `public/data/waves.json` (13–20 add tougher, harder-hitting and elite groups). The campaign has no set end — **20 is just the current content limit**. Until nights 21+ are authored, `DataStore.getWaveForNight` **reuses the night-20 wave** for them.
+**Campaign content today:** nights **1–25** in `public/data/waves.json` (6–20 step up in bodies and add the herald, splitter and shaman; 17–20 add tier-4 bodies; 21–25 are a tier-4 core with a tier-5 spearhead). The campaign has no set end — **25 is just the current content limit**. Until nights 26+ are authored, `DataStore.getWaveForNight` **reuses the night-25 wave** for them.
 
 ---
 

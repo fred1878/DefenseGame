@@ -24,6 +24,13 @@ const MELEE_ANIM_FACING_OFFSET: Record<
  */
 export const GRUNT_SLASH_128_S3_C1_TOP_RIGHT_BIAS_RAD = Math.atan2(1, 14);
 
+/**
+ * The slash crescent's visible arc is lopsided about the authored strike
+ * bearing; turning the swipe this much (clockwise-positive screen radians,
+ * about -8 deg) centres it on the grunt's melee hit sector.
+ */
+export const GRUNT_SLASH_HITBOX_ALIGN_RAD = (-8 * Math.PI) / 180;
+
 /** World-space strike bearing when the sprite rotation is 0. */
 export function slashTopBiasRightStrikeAtRot0(biasRad: number): number {
   return -Math.PI / 2 + biasRad;
@@ -187,7 +194,7 @@ export function enemyMeleeFxTransform(
     );
     return {
       flipX: false,
-      rotation: facingRad - strike0,
+      rotation: facingRad - strike0 + GRUNT_SLASH_HITBOX_ALIGN_RAD,
     };
   }
   const flipX = Math.cos(facingRad) < 0;
@@ -236,17 +243,40 @@ export function meleeFxAnimDurationMs(clipId: MeleeFxClipId): number {
   return (asset.frameCount / asset.frameRate) * 1000;
 }
 
+function createMeleeFxClipAnim(
+  scene: Phaser.Scene,
+  asset: (typeof MELEE_FX_ASSETS)[number],
+): void {
+  const clipId = asset.key.replace("fx_melee_", "") as MeleeFxClipId;
+  if (!MELEE_FX_ANIM[clipId]) return;
+  createFrameAnim(
+    scene,
+    MELEE_FX_ANIM[clipId],
+    asset.key,
+    0,
+    asset.frameCount - 1,
+    asset.frameRate,
+  );
+}
+
 export function registerMeleeFxAnimations(scene: Phaser.Scene): void {
-  for (const asset of MELEE_FX_ASSETS) {
-    const clipId = asset.key.replace("fx_melee_", "") as MeleeFxClipId;
-    if (!MELEE_FX_ANIM[clipId]) continue;
-    createFrameAnim(
-      scene,
-      MELEE_FX_ANIM[clipId],
-      asset.key,
-      0,
-      asset.frameCount - 1,
-      asset.frameRate,
-    );
-  }
+  for (const asset of MELEE_FX_ASSETS) createMeleeFxClipAnim(scene, asset);
+}
+
+/**
+ * Make one clip's anim available, even when a swing lands before the deferred
+ * FX batch registers its pack (or before that batch finishes at all). The sheet
+ * must already be in the cache: the swipe never waits for a texture, it only
+ * ever skips its own art. Returns whether the anim can be played now.
+ */
+export function ensureMeleeFxAnimation(
+  scene: Phaser.Scene,
+  clipId: MeleeFxClipId,
+): boolean {
+  const animKey = MELEE_FX_ANIM[clipId];
+  if (scene.anims.exists(animKey)) return true;
+  const asset = MELEE_FX_ASSETS.find((a) => a.key === `fx_melee_${clipId}`);
+  if (!asset) return false;
+  createMeleeFxClipAnim(scene, asset);
+  return scene.anims.exists(animKey);
 }

@@ -1,11 +1,41 @@
-import { describe, expect, it, vi } from "vitest";
-import { spellById } from "../../content/spells";
-import { spellCastMs } from "../../content/spellTargeting";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  type SpellDefinition,
+} from "../../content/spells";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import {
   DefenseSpellDirector,
   type DefenseSpellDirectorHost,
 } from "./DefenseSpellDirector";
+
+/** Fire bolt row owned by this file: a windup long enough to tick a few frames. */
+const FIRE_BOLT_CAST_MS = 800;
+
+const FIRE_BOLT: SpellDefinition = {
+  id: "fire_bolt",
+  name: "Fire Bolt",
+  shortLabel: "Fire",
+  mechanicType: "projectile",
+  castableInDefense: true,
+  implementationPhase: 1,
+  cooldownMs: 0,
+  channelMs: 0,
+  castMs: FIRE_BOLT_CAST_MS,
+  baseDamage: 30,
+  projectileTextureKey: "fx_spell_fire_bolt",
+  projectileSpeedWu: 320,
+  projectileMaxTravelWu: 500,
+  damageType: "fire",
+  knockbackWu: 0,
+  iconFile: "fire_bolt.png",
+};
+
+const CATALOG_BEFORE = getSpellCatalog();
+setSpellCatalog([FIRE_BOLT]);
+// Shared workers keep modules: put the catalog back for the next file.
+afterAll(() => setSpellCatalog(CATALOG_BEFORE));
 
 function minimalHost(
   spellCaster: SpellCastController,
@@ -83,7 +113,7 @@ describe("DefenseSpellDirector manual cast movement", () => {
     director.beginSpellCast("fire_bolt", "manual");
     expect(host.player.sprite.setVelocity).toHaveBeenCalledWith(0, 0);
 
-    const windupMs = spellCastMs(spellById("fire_bolt")!);
+    const windupMs = FIRE_BOLT_CAST_MS;
     let elapsed = 0;
     while (spellCaster.isChanneling() && elapsed < windupMs) {
       director.updateChanneling(16, { x: 0, y: 0 }, () => false);

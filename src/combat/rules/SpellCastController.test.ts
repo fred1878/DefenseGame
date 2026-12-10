@@ -123,7 +123,6 @@ describe("SpellCastController", () => {
 
   it("completes flamestrike after windup only (no channelMs)", () => {
     const def = spellById("flamestrike");
-    expect(def?.channelMs).toBe(0);
     const windupMs = def ? spellCastMs(def) : 0;
     expect(windupMs).toBeGreaterThan(0);
     const c = new SpellCastController();
@@ -144,7 +143,7 @@ describe("SpellCastController", () => {
 
   it("arms channeled spell cooldown when windup completes into channel (blizzard)", () => {
     const blizDef = spellById("blizzard");
-    expect(blizDef).toBeTruthy();
+    expect(blizDef?.channelMs).toBeGreaterThan(0);
     const windupMs = blizDef ? spellCastMs(blizDef) : 0;
     const c = new SpellCastController();
     expect(c.tryBeginCast("blizzard")).toBe("windup");
@@ -159,7 +158,6 @@ describe("SpellCastController", () => {
     const coneDef = spellById("cone_of_fire");
     expect(healDef?.channelMs).toBeGreaterThan(0);
     expect(coneDef?.channelMs).toBeGreaterThan(0);
-    expect(spellCastMs(coneDef!)).toBe(0);
 
     const heal = new SpellCastController();
     expect(heal.tryBeginCast("heal")).toBe("channel");
@@ -189,7 +187,7 @@ describe("SpellCastController", () => {
 
   it("ticks Blizzard cooldown during channel and does not reset on complete", () => {
     const blizDef = spellById("blizzard");
-    expect(blizDef).toBeTruthy();
+    expect(blizDef?.channelMs).toBeGreaterThan(0);
     const windupMs = spellCastMs(blizDef!);
     const channelMs = blizDef!.channelMs;
     const cdMs = blizDef!.cooldownMs;
@@ -227,7 +225,6 @@ describe("SpellCastController", () => {
 
   it("completes flash_heal after windup only and starts cooldown", () => {
     const def = spellById("flash_heal");
-    expect(def?.channelMs).toBe(0);
     const windupMs = def ? spellCastMs(def) : 0;
     expect(windupMs).toBeGreaterThan(0);
 

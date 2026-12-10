@@ -15,7 +15,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       window.__DEFENSEGAME_E2E__?.api?.setSave({
         night: 3,
         gold: 600,
-        buildings: { yard: 2 },
+        buildings: { yard: 3 },
       }),
     );
     writeProofArtifact(
@@ -32,7 +32,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
           ),
         { timeout: 20_000 },
       )
-      .toBe(2);
+      .toBe(3);
 
     await tapGameButton(page, "palette:palisade");
     // Unbuildable ground is marked, and the ghost explains a blocked tile
@@ -79,7 +79,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       await page.screenshot({ type: "png" }),
     );
 
-    // Select a palisade and buy its next tier (Yard L2 allows tier 2).
+    // Select a palisade and buy its next tier (Yard L2+ allows tier 2).
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(1, 8),
     );

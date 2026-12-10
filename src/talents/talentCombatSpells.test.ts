@@ -22,11 +22,15 @@ import {
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
+  drainTalentHudEvents,
   noteTalentMovement,
   noteTalentShadowform,
+  noteTalentSpellCast,
   resetTalentCombat,
   setTalentAbilities,
   setTalentSceneHooks,
+  stillnessRamp,
+  talentBuffViews,
   type TalentControlStatus,
   type TalentSceneHooks,
 } from "./talentCombat";
@@ -111,11 +115,48 @@ describe("stillness", () => {
     expect(talentSpellDamageMult()).toBe(1);
   });
 
+  it("feeds the aura and the buff strip from the same ramp", () => {
+    expect(stillnessRamp()).toBe(0);
+    install({ stillness });
+    noteTalentMovement(1000, false);
+    expect(stillnessRamp()).toBe(0);
+    expect(talentBuffViews().map((v) => v.id)).not.toContain("staticCharge");
+    noteTalentMovement(2000, false);
+    expect(stillnessRamp()).toBeCloseTo(0.5);
+    const view = talentBuffViews().find((v) => v.id === "staticCharge");
+    expect(view).toMatchObject({
+      label: "Static Charge",
+      stacks: 50,
+      stacksMax: 100,
+    });
+    expect(view?.icon).toEqual({ sheet: "talent", name: "static" });
+    // A push drops the charge, and its tile with it.
+    noteTalentMovement(2100, true);
+    expect(stillnessRamp()).toBe(0);
+    expect(talentBuffViews().map((v) => v.id)).not.toContain("staticCharge");
+  });
+
   it("ignores a zero-length ramp", () => {
     install({ stillness: { ...stillness, rampMs: 0 } });
     noteTalentMovement(1000, false);
     noteTalentMovement(5000, false);
     expect(talentSpellDamageMult()).toBe(1);
+  });
+
+  it("plays its burst on the cast that a full charge pays for", () => {
+    drainTalentHudEvents();
+    install({ stillness });
+    noteTalentMovement(1000, false);
+    // Halfway up the ramp a cast still gets a bonus, but no payoff burst.
+    noteTalentMovement(2000, false);
+    noteTalentSpellCast();
+    expect(drainTalentHudEvents()).toEqual([]);
+    // Full: the cast is the moment the charge pays off.
+    noteTalentMovement(3500, false);
+    noteTalentSpellCast();
+    expect(drainTalentHudEvents()).toEqual([{ kind: "staticSurge" }]);
+    // The ramp is not spent, so the aura and the tile stay full.
+    expect(stillnessRamp()).toBe(1);
   });
 });
 

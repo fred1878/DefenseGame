@@ -354,8 +354,10 @@ damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-After each night the fortifier pays `nightRepairGold` (wear on solids, a share
-of trap charges, keg re-buys) before buying. `npm run sim:structures` prints the
+The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
+spike traps, arrow turrets and powder kegs only. After each night the
+fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, keg
+re-buys) before buying. `npm run sim:structures` prints the
 fully-spent power per night and the per-enemy breach table (threshold, hit
 damage, seconds to break a palisade of each tier); `--set
 structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
@@ -369,9 +371,11 @@ Structure prices are the halved ones (`structures.json` costs and the Yard's
 `maxTier`, so it cannot drift from Fortify.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
-`fortifier` strategy (recorded with `--runs 60 --seed 1`, re-recorded after the
-price cut: final power ratio p50 2.43 -> 2.87, gear spend 1461 -> 1737); other
-strategies' bands are unchanged by structures.
+`fortifier` strategy. Its row was last re-recorded on 10 Dec 2026
+(`--strategy fortifier --runs 60 --seed 1`, tolerances refitted on seeds 2-20)
+after the weaker-fortifications pass: gear spend 6112 -> 5161, banked gold
+1176 -> 869 and final power ratio p50 24.11 -> 23.00. Other strategies' bands
+are unchanged by structures.
 
 ### Talents
 
@@ -1684,10 +1688,12 @@ Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
 model now prices every damaging spell on the bar at its own cycle, so seed 1's
 power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
 no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
-with a median of 0 losses. The fitted medians over the 450 tolerances are
-±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192 of them are 0. The
-29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022 power ratio and
-±0.33 points, so the new bands are looser than that fit.
+with a median of 0 losses. The `fortifier` row and its tolerances were refitted
+on 10 December 2026, on the same seeds 2-20, after the weaker-fortifications
+pass; every other row is from the 9 December fit. The fitted medians over the
+450 tolerances are ±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192
+of them are 0. The 29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022
+power ratio and ±0.33 points, so the new bands are looser than that fit.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and

@@ -120,12 +120,54 @@ export function isHybridLinearTextureKey(key: string): boolean {
   return HYBRID_LINEAR_SET.has(key);
 }
 
-/** Nearest-neighbor sampling for world sprites/tiles; UI stays vector (Graphics/Text). */
+/** Membership test for {@link configurePixelArtTexture}, built once. */
+const PIXEL_ART_KEYS = new Set<string>(allPixelArtTextureKeys());
+
+/** Keys each scene already filtered; a mode change starts a fresh set. */
+type SceneFilterState = { mode: WorldTextureFilterMode; keys: Set<string> };
+const filterStateByScene = new WeakMap<Phaser.Scene, SceneFilterState>();
+
+function filterState(
+  scene: Phaser.Scene,
+  mode: WorldTextureFilterMode,
+): SceneFilterState {
+  let state = filterStateByScene.get(scene);
+  if (!state || state.mode !== mode) {
+    state = { mode, keys: new Set() };
+    filterStateByScene.set(scene, state);
+  }
+  return state;
+}
+
+/**
+ * Filter one texture as its file lands. `setFilter` is a GPU texture bind each,
+ * so ~500 at the end of the field-art batch block the game loop for about a
+ * second on a slow device; here the cost rides each file's own decode.
+ */
+export function configurePixelArtTexture(
+  scene: Phaser.Scene,
+  key: string,
+): void {
+  if (!PIXEL_ART_KEYS.has(key) || !scene.textures.exists(key)) return;
+  const mode = getDebugWorldTextureFilter(scene.game.registry);
+  const state = filterState(scene, mode);
+  if (state.keys.has(key)) return;
+  scene.textures.get(key).setFilter(textureFilterForKey(key, mode));
+  state.keys.add(key);
+}
+
+/**
+ * Nearest-neighbor sampling for world sprites/tiles; UI stays vector (Graphics/Text).
+ * Skips what this scene already filtered, so the sweep that closes a batch is
+ * near empty once every file has landed.
+ */
 export function configurePixelArtTextures(scene: Phaser.Scene): void {
   const mode = getDebugWorldTextureFilter(scene.game.registry);
-  const keys = allPixelArtTextureKeys();
-  for (const key of keys) {
+  const state = filterState(scene, mode);
+  for (const key of allPixelArtTextureKeys()) {
+    if (state.keys.has(key)) continue;
     if (!scene.textures.exists(key)) continue;
     scene.textures.get(key).setFilter(textureFilterForKey(key, mode));
+    state.keys.add(key);
   }
 }

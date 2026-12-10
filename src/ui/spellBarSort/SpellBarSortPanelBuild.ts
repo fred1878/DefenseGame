@@ -115,6 +115,8 @@ const POOL_GRAIN_ALPHA = 0.6;
 export type SpellBarSortPanelHandlers = {
   onSlotTap(slotIndex: number): void;
   onSlotLongPress(slotIndex: number): void;
+  /** Press on a bar slot; a drag from it swaps slots on release. */
+  onSlotPointerDown(slotIndex: number, pointer: Phaser.Input.Pointer): void;
   onPoolPointerDown(spellId: SpellId, pointer: Phaser.Input.Pointer): void;
   onSchoolFilter(filter: SpellPoolFilter): void;
   onPageTap(index: number): void;
@@ -265,6 +267,9 @@ export function buildSpellBarSortPanelUi(
         bg: frame,
         colors: { rest: PARCHMENT.paperPanel, pressed: PARCHMENT.paper2 },
       },
+    );
+    frame.on("pointerdown", (pointer: Phaser.Input.Pointer) =>
+      handlers.onSlotPointerDown(slotIndex, pointer),
     );
 
     // Slot 0 is the selection the panel opens on.

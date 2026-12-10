@@ -152,6 +152,38 @@ describe("structureNightEnd", () => {
     );
   });
 
+  it("names the wear's own share of the repair bill", () => {
+    const worn = structuresFixture({ structureWinWearPct: 10 });
+    const { summary } = settleStructuresAtNightEnd(
+      worn,
+      [palisade("a", 120)],
+      [{ uid: "a", hp: 60, alive: true }],
+      true,
+    );
+    // 60 missing HP cost 5g; the wear takes 12 more, so the bill is 6g (1g wear).
+    expect(summary.repairGold).toBe(6);
+    expect(summary.wearGold).toBe(1);
+    expect(structureSummaryText(worn, summary)).toBe(
+      "repair 6g (won-night wear 1g)",
+    );
+  });
+
+  it("does not blame the wear for damage the night did", () => {
+    const worn = structuresFixture({ structureWinWearPct: 10 });
+    const { summary } = settleStructuresAtNightEnd(
+      worn,
+      [palisade("a", 120)],
+      [{ uid: "a", hp: 120, alive: true }],
+      true,
+    );
+    // Wear is the whole bill, so no gold is repeated in the note.
+    expect(summary.repairGold).toBe(1);
+    expect(summary.wearGold).toBe(1);
+    expect(structureSummaryText(worn, summary)).toBe(
+      "repair 1g (won-night wear)",
+    );
+  });
+
   it("reports nothing for an untouched layout", () => {
     const layout = [palisade("a", 120)];
     const summary = summarizeStructureNight(cfg(), layout, layout);

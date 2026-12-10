@@ -21,7 +21,12 @@ import {
   northWallAttackY,
 } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
-import { ensureNightExtras } from "./loading/GameAssetLoader";
+import { reportFatal } from "../ui/panels/FatalErrorPanel";
+import {
+  ensureNightExtras,
+  ensureNightReady,
+  isNightReady,
+} from "./loading/GameAssetLoader";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
@@ -67,6 +72,7 @@ import {
   lowHpSpellVampPct,
   gearRampBuffViews,
   talentBuffViews,
+  stillnessRamp,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
@@ -185,7 +191,7 @@ import { DefenseDebugOverlays } from "./defense/DefenseDebugOverlays";
 import { resetDefenseRun } from "./defense/DefenseRunReset";
 import {
   type DefenseWaveProgress,
-  startDefenseSpawnPlan,
+  startDefenseSpawnPlanWhenReady,
 } from "./defense/DefenseSpawnPlan";
 import {
   type DefenseFrameHost,
@@ -934,20 +940,39 @@ export class DefenseScene extends Phaser.Scene {
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
 
-    startDefenseSpawnPlan({
-      scene: this,
-      store,
-      wave,
-      endless,
-      wavePlanner,
-      progress: this.waveProgress,
-      setSpawnPlanComplete: (done) => {
-        this.run.spawnPlanComplete = done;
+    // A night started before Town's gate settled (a debug or API start) has no
+    // field art yet: wait for it instead of spawning enemies with no texture.
+    // A ready night arms here and now.
+    startDefenseSpawnPlanWhenReady(
+      {
+        scene: this,
+        store,
+        wave,
+        endless,
+        wavePlanner,
+        progress: this.waveProgress,
+        setSpawnPlanComplete: (done) => {
+          this.run.spawnPlanComplete = done;
+        },
+        spawnEnemyAt: (x, y, def, defId, hpOverride, wave) =>
+          this.spawnEnemyAt(x, y, def, defId, hpOverride, wave),
+        ensureEndlessSpawnCap: () => this.ensureEndlessSpawnCap(),
       },
-      spawnEnemyAt: (x, y, def, defId, hpOverride, wave) =>
-        this.spawnEnemyAt(x, y, def, defId, hpOverride, wave),
-      ensureEndlessSpawnCap: () => this.ensureEndlessSpawnCap(),
-    });
+      {
+        isReady: () => isNightReady(this.game, store),
+        ensureReady: () => ensureNightReady(this, store),
+        onFailure: (error) => {
+          if (!this.scene?.isActive()) return;
+          reportFatal(this, {
+            title: "Could not load defense",
+            message: "Check your connection and try again.",
+            error,
+            onRetry: () => this.scene.restart(),
+            onClose: () => this.scene.start("Town"),
+          });
+        },
+      },
+    );
 
     const saveNotice = createSaveFailureNotice(this);
     this.events.once("shutdown", () => saveNotice.destroy());
@@ -1096,6 +1121,7 @@ export class DefenseScene extends Phaser.Scene {
       now,
       body ? { x: body.x, y: body.y } : null,
       holdTheLineRing(),
+      stillnessRamp(),
     );
     if (!body) return;
     const x = body.x;
@@ -1121,6 +1147,9 @@ export class DefenseScene extends Phaser.Scene {
           break;
         case "rebuke":
           this.talentFx?.showCallout(x, y, "REBUKE", "#ffe9a8", now);
+          break;
+        case "staticSurge":
+          this.talentFx?.chargeBurst(now);
           break;
       }
     }

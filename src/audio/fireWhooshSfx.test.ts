@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { spellById, type SpellDefinition } from "../content/spells";
+import type { SpellDefinition } from "../content/spells";
 import {
   FIRE_WHOOSH_SFX_KEY,
   playFireWhooshSfx,
@@ -9,41 +9,68 @@ import {
   spellPlaysFireWhooshOnResolve,
 } from "./fireWhooshSfx";
 
-function fireSpell(id: SpellDefinition["id"]): SpellDefinition {
-  const def = spellById(id);
-  if (!def) throw new Error(`missing spell ${id}`);
-  return def;
+/**
+ * Inline rows: these hooks read only the id, `damageType`, `mechanicType` and
+ * `lingerMs`, so the test never pins a row from `public/data/spells.json`.
+ */
+function spell(
+  id: string,
+  damageType: SpellDefinition["damageType"],
+  mechanicType: SpellDefinition["mechanicType"],
+  lingerMs?: number,
+): SpellDefinition {
+  return {
+    id,
+    name: id,
+    shortLabel: id.slice(0, 4),
+    mechanicType,
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 1000,
+    channelMs: 0,
+    iconFile: `${id}.png`,
+    ...(damageType === undefined ? {} : { damageType }),
+    ...(lingerMs === undefined ? {} : { lingerMs }),
+  };
 }
 
 describe("fire whoosh spell hooks", () => {
   it("resolves fire nova, meteor, and combustion", () => {
-    for (const id of [
-      "fire_nova",
-      "meteor",
-      "combustion",
-      "fire_bolt",
-    ] as const) {
-      expect(spellPlaysFireWhooshOnResolve(fireSpell(id)), id).toBe(true);
+    const rows = {
+      fire_nova: "blast",
+      meteor: "blast",
+      combustion: "blast",
+      fire_bolt: "projectile",
+    } as const;
+    for (const [id, mechanicType] of Object.entries(rows)) {
+      expect(
+        spellPlaysFireWhooshOnResolve(spell(id, "fire", mechanicType)),
+        id,
+      ).toBe(true);
     }
   });
 
   it("plays cone of fire whoosh on first channeled tick only", () => {
-    const cone = fireSpell("cone_of_fire");
+    const cone = spell("cone_of_fire", "fire", "channeled_cone");
     expect(spellPlaysFireWhooshOnResolve(cone)).toBe(false);
     expect(spellPlaysFireWhooshOnChanneledConeTick(cone, true)).toBe(true);
     expect(spellPlaysFireWhooshOnChanneledConeTick(cone, false)).toBe(false);
   });
 
   it("resolves flamestrike impact and lingers with ground fire whoosh", () => {
-    const flamestrike = fireSpell("flamestrike");
+    const flamestrike = spell("flamestrike", "fire", "blast", 3000);
     expect(spellPlaysFireWhooshOnResolve(flamestrike)).toBe(true);
     expect(spellPlaysFireWhooshOnChanneledAreaStart(flamestrike)).toBe(false);
     expect(spellPlaysFireWhooshOnChannelLinger(flamestrike)).toBe(true);
   });
 
   it("skips non-fire spells", () => {
-    expect(spellPlaysFireWhooshOnResolve(fireSpell("ice_bolt"))).toBe(false);
-    expect(spellPlaysFireWhooshOnResolve(fireSpell("blizzard"))).toBe(false);
+    expect(
+      spellPlaysFireWhooshOnResolve(spell("ice_bolt", "frost", "projectile")),
+    ).toBe(false);
+    expect(
+      spellPlaysFireWhooshOnResolve(spell("blizzard", "frost", "channeled")),
+    ).toBe(false);
   });
 });
 

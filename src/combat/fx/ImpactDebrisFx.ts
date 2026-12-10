@@ -61,7 +61,7 @@ const PUFF_FILL = 0x9c8a70;
 const PUFF_ALPHA = 0.5;
 const PUFF_MS = 460;
 
-type DebrisKind = ImpactMaterial | "dust";
+type DebrisKind = ImpactMaterial | "dust" | "spark";
 
 type DebrisLook = {
   colors: readonly number[];
@@ -88,6 +88,13 @@ const DEBRIS_LOOK: Record<DebrisKind, DebrisLook> = {
     width: 7,
     height: 7,
     count: 6,
+  },
+  /** Hot streaks thrown off the hero by a melee hit; additive, no dark rim. */
+  spark: {
+    colors: [0xfff6c8, 0xffe070, 0xffc040],
+    width: 22,
+    height: 5,
+    count: 8,
   },
 };
 
@@ -128,6 +135,7 @@ function poolFor(scene: Phaser.Scene): ImpactFxPool {
         wood: emptyPiecePool(),
         stone: emptyPiecePool(),
         dust: emptyPiecePool(),
+        spark: emptyPiecePool(),
       },
       discs: emptyArcPool(),
       cores: emptyArcPool(),
@@ -155,8 +163,9 @@ function acquirePiece(
   const look = DEBRIS_LOOK[kind];
   const piece = scene.add
     .rectangle(0, 0, look.width, look.height, look.colors[0]!)
-    .setStrokeStyle(DEBRIS_STROKE.width, DEBRIS_STROKE.color)
     .setDepth(DEFENSE_RENDER_DEPTH.impactFx);
+  if (kind === "spark") piece.setBlendMode(Phaser.BlendModes.ADD);
+  else piece.setStrokeStyle(DEBRIS_STROKE.width, DEBRIS_STROKE.color);
   registerWorldDraw?.(piece);
   pieces.all.push(piece);
   return piece;
@@ -316,6 +325,87 @@ function spawnDebrisBurst(
   }
 }
 
+/** Hit sparks fan out this wide around the swing direction. */
+const HIT_SPARK_SPREAD_RAD = (Math.PI / 180) * 70;
+const HIT_SPARK_TRAVEL = { min: 34, max: 84 } as const;
+// Grunt slash sped up 2x (fx 300 -> 150 ms): the hit burst is halved to match.
+const HIT_SPARK_MS = { min: 90, max: 150 } as const;
+const HIT_FLASH_FILL = 0xfff0b0;
+const HIT_FLASH_SCALE_END = 1.9;
+const HIT_FLASH_MS = 60;
+const HIT_FLASH_ALPHA = 0.6;
+
+/**
+ * Where an enemy melee swing connects with the hero: a short white-hot flash
+ * plus streaks thrown off along the swing direction, so the slash "lands".
+ */
+export function spawnPlayerMeleeHitFx(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  facingRad: number,
+  registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+): void {
+  const pool = poolFor(scene);
+  const core = acquireArc(
+    scene,
+    pool.cores,
+    CORE_RADIUS_PX,
+    HIT_FLASH_FILL,
+    CORE_ALPHA,
+    DEFENSE_RENDER_DEPTH.impactFx,
+    registerWorldDraw,
+  );
+  if (core) {
+    core
+      .setPosition(x, y)
+      .setFillStyle(HIT_FLASH_FILL, CORE_ALPHA)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(HIT_FLASH_ALPHA)
+      .setScale(0.5);
+    scene.tweens.add({
+      targets: core,
+      scale: HIT_FLASH_SCALE_END,
+      alpha: 0,
+      duration: HIT_FLASH_MS,
+      ease: "Quad.easeOut",
+      onComplete: () => releaseArc(pool.cores, core),
+    });
+  }
+  const look = DEBRIS_LOOK.spark;
+  for (let i = 0; i < look.count; i++) {
+    const piece = acquirePiece(scene, "spark", registerWorldDraw);
+    if (!piece) return;
+    const angle =
+      facingRad +
+      Phaser.Math.FloatBetween(
+        -HIT_SPARK_SPREAD_RAD / 2,
+        HIT_SPARK_SPREAD_RAD / 2,
+      );
+    const travel = Phaser.Math.FloatBetween(
+      HIT_SPARK_TRAVEL.min,
+      HIT_SPARK_TRAVEL.max,
+    );
+    piece
+      .setPosition(x, y)
+      .setFillStyle(look.colors[i % look.colors.length]!, 1)
+      .setAlpha(1)
+      .setScale(1)
+      .setRotation(angle);
+    scene.tweens.add({
+      targets: piece,
+      x: x + Math.cos(angle) * travel,
+      y: y + Math.sin(angle) * travel,
+      scaleX: 0.25,
+      alpha: 0,
+      duration: Phaser.Math.Between(HIT_SPARK_MS.min, HIT_SPARK_MS.max),
+      // Linear: easing out would burn the alpha off in the first frames.
+      ease: "Linear",
+      onComplete: () => releasePiece(pool, "spark", piece),
+    });
+  }
+}
+
 /**
  * Dust ring + motes where a wave enemy steps onto the field. Enemies otherwise
  * pop into being at full alpha with nothing marking the spot.
@@ -370,7 +460,7 @@ export function spawnEnemySpawnFx(
 export function destroyImpactDebrisFx(scene: Phaser.Scene): void {
   const pool = scenePools.get(scene);
   if (!pool) return;
-  for (const kind of ["wood", "stone", "dust"] as const) {
+  for (const kind of ["wood", "stone", "dust", "spark"] as const) {
     for (const piece of pool.pieces[kind].all) piece.destroy();
   }
   for (const disc of pool.discs.all) disc.destroy();

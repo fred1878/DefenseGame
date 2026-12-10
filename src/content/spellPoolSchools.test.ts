@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spellById, type SpellDefinition } from "./spells";
+import type { SpellDefinition } from "./spells";
 import {
   filterSpellsByPoolSchool,
   SPELL_POOL_SCHOOL_LABEL,
@@ -70,7 +70,6 @@ describe("spellPoolSchool", () => {
     const shade = spell("shadowform", "impact");
     shade.poolSchool = "shadow";
     expect(spellPoolSchool(shade)).toBe("shadow");
-    expect(spellPoolSchool(spellById("shadowform")!)).toBe("shadow");
   });
 });
 

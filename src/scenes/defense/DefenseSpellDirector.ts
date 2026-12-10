@@ -5,6 +5,7 @@ import {
 } from "../../gear/gearRuntime";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
+import { noteTalentSpellCast } from "../../talents/talentCombat";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import { toggleAutoCastSpellId } from "../../content/spellBarAutoCast";
 import { spellGroundTapAutoCasts } from "../../content/spellGroundTapCast";
@@ -32,6 +33,7 @@ import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import type { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
+import type { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
 import type { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
 import type { EnemyIceStunFxController } from "../../combat/fx/EnemyIceStunFx";
 import {
@@ -129,6 +131,7 @@ export type DefenseSpellDirectorHost = {
   enemyIceRootFx: EnemyIceRootFxController;
   enemyIceStunFx: EnemyIceStunFxController;
   enemyBurnFx: EnemyBurnFxController;
+  enemyCurseFx: EnemyCurseFxController;
   channelAreaStarted: boolean;
   shadowformEndsAt: number;
   shadowformStartedAt: number;
@@ -490,6 +493,8 @@ export class DefenseSpellDirector {
 
   resolveSpellEffect(def: SpellDefinition): void {
     const mult = this.spellDamageMult(def);
+    // A cast at a full Static Charge is the moment its bonus lands.
+    noteTalentSpellCast();
     resolveDefenseSpellEffect(this.host, def, mult);
     this.scheduleSpellEcho(def, mult);
   }
