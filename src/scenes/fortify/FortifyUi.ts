@@ -387,6 +387,8 @@ export class FortifyUi {
     const idle = view.card === null;
     this.repairBtn.set({
       visible: idle && !view.sandbox && view.repairCost > 0,
+      // A short purse greys the button out; the label still shows the bill.
+      enabled: view.repairCost <= view.gold,
       label: `Repair all · ${view.repairCost}g`,
     });
     for (const b of [this.layoutsBtn, this.copyBaseBtn, this.clearBtn]) {

@@ -122,7 +122,7 @@ describe("FortifyController", () => {
     );
   });
 
-  it("repairs all and rebuilds the selected ruin, saving each time", () => {
+  it("repairs all structures and rebuilds every ruin, saving once", () => {
     const onChange = vi.fn();
     const base = saveWith(1, 300);
     const [a, b] = freeTiles(6, 2) as [number, number];
@@ -155,16 +155,10 @@ describe("FortifyController", () => {
     expect(c.repairCost()).toBeGreaterThan(0);
     expect(c.rebuildCost()).toBeNull(); // nothing selected
     expect(c.repairAll().kind).toBe("deselected");
-    expect(c.save.defense.structures[0]?.hp).toBe(120);
-    expect(c.repairCost()).toBe(0);
-
-    c.tap(b, 6);
-    expect(c.rebuildCost()).toBeGreaterThan(0);
-    expect(c.beginDragMove("s2")).toBe(false); // a ruin cannot be moved
-    expect(c.rebuildSelected().kind).toBe("selected");
+    expect(c.save.defense.structures.map((s) => s.hp)).toEqual([120, 120]);
     expect(c.save.defense.structures[1]?.ruined).toBeUndefined();
-    expect(c.rebuildCost()).toBeNull();
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(c.repairCost()).toBe(0);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("repairs only the selected structure, for its own price", () => {

@@ -101,7 +101,7 @@
       "levels": [
         {
           "hp": 0,
-          "cost": 13,
+          "cost": 39,
           "slowPct": 45,
           "slowMs": 1500,
           "cooldownMs": 500,
@@ -109,7 +109,7 @@
         },
         {
           "hp": 0,
-          "cost": 18,
+          "cost": 54,
           "slowPct": 55,
           "slowMs": 1500,
           "cooldownMs": 500,
@@ -117,7 +117,7 @@
         },
         {
           "hp": 0,
-          "cost": 25,
+          "cost": 75,
           "slowPct": 65,
           "slowMs": 1500,
           "cooldownMs": 500,
@@ -171,21 +171,21 @@
       "levels": [
         {
           "hp": 90,
-          "cost": 23,
+          "cost": 35,
           "damage": 8,
           "cooldownMs": 700,
           "rangeWu": 260
         },
         {
           "hp": 140,
-          "cost": 30,
+          "cost": 45,
           "damage": 11,
           "cooldownMs": 700,
           "rangeWu": 260
         },
         {
           "hp": 200,
-          "cost": 45,
+          "cost": 68,
           "damage": 15,
           "cooldownMs": 700,
           "rangeWu": 260
@@ -202,7 +202,7 @@
       "levels": [
         {
           "hp": 160,
-          "cost": 55,
+          "cost": 83,
           "damage": 45,
           "cooldownMs": 2200,
           "rangeWu": 420,
@@ -211,7 +211,7 @@
         },
         {
           "hp": 240,
-          "cost": 60,
+          "cost": 90,
           "damage": 65,
           "cooldownMs": 2200,
           "rangeWu": 420,
@@ -220,7 +220,7 @@
         },
         {
           "hp": 340,
-          "cost": 80,
+          "cost": 120,
           "damage": 90,
           "cooldownMs": 2200,
           "rangeWu": 420,
