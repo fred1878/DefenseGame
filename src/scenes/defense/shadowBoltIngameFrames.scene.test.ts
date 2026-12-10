@@ -88,9 +88,11 @@ describe.skipIf(!process.env.SHADOW_BOLT_INGAME_CAPTURE)(
         { timeoutMs: 30_000 },
       );
       defense.registry.set("e2eGodMode", true);
-      defense.run.spawnPlanComplete = true;
+      defense.run.spawnPlanComplete = false;
+      defense.run.autoAttackEnabled = false;
       setShowHitboxes(defense.registry, false);
       setShowTouchInput(defense.registry, false);
+      defense.e2eSetHudChromeVisible(false);
       e2e.setPlayerPosition(0, 0);
       e2e.centerCameraOn(0, 0);
       h().step(8);

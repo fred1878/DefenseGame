@@ -65,6 +65,18 @@ describe("NightLootSummaryPanel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("e2eHideForCapture hides loot chrome for defense-world screenshots", () => {
+    const panel = new NightLootSummaryPanel(
+      asScene(fakeScene()),
+      summaryWon(),
+      vi.fn(),
+    );
+    panel.e2eHideForCapture();
+    expect(
+      (panel.root as unknown as FakeGameObject).last("setVisible"),
+    ).toEqual([false]);
+  });
+
   it("renders a won summary with rarity-coloured loot and a return button", () => {
     const scene = fakeScene();
     const onReturn = vi.fn();

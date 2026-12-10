@@ -355,4 +355,16 @@ describe("NightReportPanel", () => {
     expect(escapeKey.preventDefault).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it("e2eHideForCapture hides the report root for defense-world captures", () => {
+    const panel = new NightReportPanel(
+      asScene(fakeScene()),
+      richReport(),
+      vi.fn(),
+    );
+    panel.e2eHideForCapture();
+    expect(
+      (panel.root as unknown as FakeGameObject).last("setVisible"),
+    ).toEqual([false]);
+  });
 });

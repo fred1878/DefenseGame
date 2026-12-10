@@ -129,6 +129,11 @@ export class NightReportPanel {
     return this.state === "open";
   }
 
+  /** E2E capture: keep report boards out of defense-world screenshots. */
+  e2eHideForCapture(): void {
+    this.root.setVisible(false);
+  }
+
   /** Screen centres for e2e taps: both board tabs and Back. */
   e2eTapTargets(out: E2eTapTargets): void {
     if (!this.isOpen) return;

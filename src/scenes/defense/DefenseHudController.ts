@@ -447,11 +447,25 @@ function buildDefenseHudController(
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     reviveBtn?.setChromeVisible(visible);
     if (!visible) {
-      potionBtn.container.setVisible(false);
-      bombBtn.container.setVisible(false);
+      potionBtn?.container.setVisible(false);
+      bombBtn?.container.setVisible(false);
+      spellBar.setAimedSpell(null);
     }
     hudChrome?.setVisible(visible);
     minimap?.setVisible(visible);
+    castBar.setVisible(visible);
+    attackButton.setVisible(visible);
+    modeToggle.container.setVisible(visible);
+    autoToggle.container.setVisible(visible);
+    for (const c of spellBar.getUiContainers()) {
+      c.setVisible(visible);
+    }
+    for (const go of spellBar.getAimHighlightObjects()) {
+      (
+        go as Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.Visible
+      ).setVisible(visible);
+    }
   };
 
   refreshModeToggle(deps.player.mode);
