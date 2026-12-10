@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type Phaser from "phaser";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { addIcon } from "./talentPanelDraw";
 
 describe("addIcon", () => {
@@ -24,12 +24,11 @@ describe("addIcon", () => {
       0xff0000,
     );
     expect(img).not.toBeNull();
-    expect((img as unknown as { texture: { key: string } }).texture.key).toBe(
-      "ui_icons_24",
-    );
-    expect(img?.last("setDisplaySize")).toEqual([24, 24]);
-    expect(img?.last("setTint")).toEqual([0xff0000]);
-    expect(img?.last("setAlpha")).toEqual([1]);
+    const go = img as unknown as FakeGameObject;
+    expect((go.texture as { key: string }).key).toBe("ui_icons_24");
+    expect(go.last("setDisplaySize")).toEqual([24, 24]);
+    expect(go.last("setTint")).toEqual([0xff0000]);
+    expect(go.last("setAlpha")).toEqual([1]);
     expect(layer.list).toContain(img);
   });
 
@@ -46,11 +45,10 @@ describe("addIcon", () => {
       0x00ff00,
       0.5,
     );
-    expect((img as unknown as { texture: { key: string } }).texture.key).toBe(
-      "ui_icons_48",
-    );
-    expect(img?.last("setDisplaySize")).toEqual([32, 32]);
-    expect(img?.last("setAlpha")).toEqual([0.5]);
+    const go = img as unknown as FakeGameObject;
+    expect((go.texture as { key: string }).key).toBe("ui_icons_48");
+    expect(go.last("setDisplaySize")).toEqual([32, 32]);
+    expect(go.last("setAlpha")).toEqual([0.5]);
   });
 
   it("skips the icon until its strip has loaded", () => {

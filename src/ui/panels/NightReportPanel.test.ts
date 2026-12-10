@@ -355,7 +355,7 @@ describe("NightReportPanel", () => {
   it("tears down once on scene shutdown and destroys once", () => {
     const scene = fakeScene();
     const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
-    const root = panel.root;
+    const root = panel.root as unknown as FakeGameObject;
 
     scene.events.emit("shutdown");
     expect(panel.isOpen).toBe(false);
