@@ -23,6 +23,16 @@ export function interruptEnemyAttack(enemy: EnemyInstance): void {
     enemy.lobber.telegraph = undefined;
     enemy.lobber.lobThrown = false;
   }
+  destroyArrowRainTelegraph(enemy.caster?.telegraph);
+  if (enemy.caster) {
+    enemy.caster.telegraph = undefined;
+    enemy.caster.done = false;
+  }
+  destroyArrowRainTelegraph(enemy.artillery?.telegraph);
+  if (enemy.artillery) {
+    enemy.artillery.telegraph = undefined;
+    enemy.artillery.done = false;
+  }
   if (enemy.javelineer) enemy.javelineer.shotFired = false;
   if (enemy.stationaryRanged) enemy.stationaryRanged.shotFired = false;
   if (enemy.rangedHybrid) enemy.rangedHybrid.shotFired = false;
