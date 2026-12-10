@@ -176,6 +176,7 @@ declare namespace Phaser {
       const ANIMATION_COMPLETE: string;
       const ANIMATION_START: string;
       const ANIMATION_UPDATE: string;
+      const ANIMATION_REPEAT: string;
     }
   }
 
