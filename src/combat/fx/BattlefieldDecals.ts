@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 
 /**
@@ -181,14 +181,16 @@ function fillBlob(
   radiusPx: number,
   rand: () => number,
 ): void {
-  const points: Array<{ x: number; y: number }> = [];
+  const points: Phaser.Math.Vector2[] = [];
   for (let i = 0; i < BLOB_VERTICES; i++) {
     const angle = (TWO_PI * i) / BLOB_VERTICES + (rand() - 0.5) * 0.25;
     const radius = radiusPx * (0.72 + rand() * 0.34);
-    points.push({
-      x: x + Math.cos(angle) * radius,
-      y: y + Math.sin(angle) * radius,
-    });
+    points.push(
+      new Phaser.Math.Vector2(
+        x + Math.cos(angle) * radius,
+        y + Math.sin(angle) * radius,
+      ),
+    );
   }
   gfx.fillPoints(points, true);
 }
