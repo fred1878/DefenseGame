@@ -184,6 +184,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getAttackPhase() {
       return activeDefenseE2e(game)?.attackPhase() ?? "idle";
     },
+    getMeleeSwingCount() {
+      return activeDefenseE2e(game)?.meleeSwingCount() ?? 0;
+    },
     getProjectileCount() {
       return activeDefenseE2e(game)?.projectileCount() ?? 0;
     },
@@ -591,6 +594,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
           lastEnemyMeleeFxSide: result.side,
         },
       });
+    },
+    clearPlayerMeleeFxFlag() {
+      publishE2E({ flags: { meleeFxSpawned: 0 } });
     },
     clearEnemyMeleeFxFlag() {
       publishE2E({

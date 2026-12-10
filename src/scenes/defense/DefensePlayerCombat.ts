@@ -12,7 +12,7 @@ import type { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import { playPlayerMeleeSlashSfx } from "../../audio/playerMeleeSlashSfx";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import type { EnemyInstance } from "../../entities/Enemy";
-import type { AttackPhase, Player } from "../../entities/Player";
+import type { Player } from "../../entities/Player";
 import {
   spawnPlayerProjectile,
   type PlayerProjectile,
@@ -43,16 +43,17 @@ export type SpellBlastFxDef = {
 
 /** Player melee/ranged attacks, auto-attack, swipe FX and spell blast flashes. */
 export class DefensePlayerCombat {
-  private prevPlayerAttackPhase: AttackPhase = "idle";
-  private playerMeleeFxScheduled = false;
+  /** Swing the arc was last scheduled for (`Player.meleeSwings`). */
+  private meleeSwingScheduled = 0;
   private playerMeleeFxTimer?: Phaser.Time.TimerEvent | undefined;
 
   constructor(private readonly host: DefensePlayerCombatHost) {}
 
   resetForNewRun(): void {
     this.cancelPlayerMeleeFxTimer();
-    this.prevPlayerAttackPhase = "idle";
-    this.playerMeleeFxScheduled = false;
+    // The hero carries over between nights: take his count, so the first frame
+    // of a new run does not read an old swing as a new one.
+    this.meleeSwingScheduled = this.host.player.meleeSwings;
   }
 
   private cancelPlayerMeleeFxTimer(): void {
@@ -146,47 +147,38 @@ export class DefensePlayerCombat {
     return bestMelee !== null ? "melee" : "ranged";
   }
 
+  /**
+   * Spawn the arc for a swing that started since the last frame. The swing count
+   * changes when the blow begins, so a frame long enough to run the whole windup
+   * and active window in one step still shows the arc. Reading the phase here
+   * misses it: the frame sees `active` or `idle`, never `windup`.
+   */
   syncMeleeSwipeFx(): void {
     const { player } = this.host;
-    const phase = player.attackPhaseNow;
-    const melee = player.strikeMode() === "melee";
-
-    if (phase === "idle") {
-      this.cancelPlayerMeleeFxTimer();
-      this.playerMeleeFxScheduled = false;
-    } else if (
-      melee &&
-      phase === "windup" &&
-      this.prevPlayerAttackPhase !== "windup" &&
-      !this.playerMeleeFxScheduled
-    ) {
-      this.playerMeleeFxScheduled = true;
-      this.cancelPlayerMeleeFxTimer();
-      const scene = this.host.scene;
-      this.playerMeleeFxTimer = scene.time.delayedCall(
-        playerTuning().meleeFxStartMs,
-        () => {
-          this.playerMeleeFxTimer = undefined;
-          if (
-            player.attackPhaseNow === "idle" ||
-            player.strikeMode() !== "melee"
-          ) {
-            return;
-          }
-          showPlayerMeleeSwipe(
-            scene,
-            player.sprite.x,
-            player.sprite.y,
-            player.meleeHitboxFacingRad(),
-            playerTuning().meleeFxDurationMs,
-            playerTuning().meleeActiveMs,
-            this.host.registerWorldDraw,
-          );
-          playPlayerMeleeSlashSfx(scene);
-        },
-      );
-    }
-    this.prevPlayerAttackPhase = phase;
+    const swings = player.meleeSwings;
+    if (swings === this.meleeSwingScheduled) return;
+    this.meleeSwingScheduled = swings;
+    this.cancelPlayerMeleeFxTimer();
+    const scene = this.host.scene;
+    // The aim is locked at swing start; take it now, because `facing` follows
+    // the stick again once the swing ends.
+    const bearing = player.meleeSwingBearingRad;
+    this.playerMeleeFxTimer = scene.time.delayedCall(
+      playerTuning().meleeFxStartMs,
+      () => {
+        this.playerMeleeFxTimer = undefined;
+        showPlayerMeleeSwipe(
+          scene,
+          player.sprite.x,
+          player.sprite.y,
+          bearing,
+          playerTuning().meleeFxDurationMs,
+          playerTuning().meleeActiveMs,
+          this.host.registerWorldDraw,
+        );
+        playPlayerMeleeSlashSfx(scene);
+      },
+    );
   }
 
   fireProjectile(damage: number): void {

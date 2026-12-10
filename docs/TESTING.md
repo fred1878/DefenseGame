@@ -97,7 +97,9 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
   survives the night start (the frame tick keeps it from dropping), for
   captures of a settled crowd against a wall that holds
 - `spawnTestEnemy()`, `setGodMode()`, `damagePlayer()`, `killAllEnemies()`, `forceWinNight()`
-- `textureLoaded(key)`, `getAttackPhase()`, `getProjectileCount()`, `sampleFps(seconds?)`
+- `textureLoaded(key)`, `getAttackPhase()`, `getMeleeSwingCount()`, `getProjectileCount()`, `sampleFps(seconds?)`
+- `getMeleeSwingCount()` is a monotone swing counter: a slow frame cannot hide a
+  swing from it, unlike the `attackPhase` snapshot
 - `getUiTapTargets()` / `isUiButtonPressed(testId)` — canvas tap centers and press-scale state
 
 DOM mirror for Playwright: hidden `[data-testid="start-night"]` button (e2e only).

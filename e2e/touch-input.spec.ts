@@ -22,6 +22,13 @@ function attackPhase(p: Page) {
   );
 }
 
+/** Melee swings the game has started this run (monotone; a slow frame cannot hide one). */
+function meleeSwings(p: Page): Promise<number> {
+  return p.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.api?.getMeleeSwingCount() ?? 0,
+  );
+}
+
 /** HP of every living enemy: only the nova may lower it in the spell test. */
 function totalEnemyHp(page: Page): Promise<number> {
   return page.evaluate(() =>
@@ -81,12 +88,15 @@ test.describe("real pointer / touch input", () => {
       window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemy(48, 0),
     );
     const atk = await getTapTarget(page, "combat-atk");
-    // The swing is a one-shot latch: a tap the game never saw leaves the phase
-    // idle for good, so tap again while idle instead of waiting on one tap.
+    // The swing is a one-shot latch: a tap the game never saw starts no swing,
+    // so tap again while idle instead of waiting on one tap. Read the swing
+    // count, not the phase: a slow frame can start and finish a swing between
+    // two reads, and the phase snapshots would then miss it.
+    const swingsBefore = await meleeSwings(page);
     const swung = await tapUntil(
       page,
       atk,
-      async () => (await attackPhase(page)) !== "idle",
+      async () => (await meleeSwings(page)) > swingsBefore,
       {
         attempts: 4,
         timeoutMs: 4_000,
@@ -242,6 +252,11 @@ test.describe("real pointer / touch input", () => {
 
   test("drag-off ATK release clears pressed visual and does not attack", async () => {
     const atk = await getTapTarget(page, "combat-atk");
+    // Auto attack would add swings of its own; the drag must be the only source.
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.setAutoAttackEnabled(false),
+    );
+    const swingsBefore = await meleeSwings(page);
     await dragCanvas(page, atk.x, atk.y, atk.x, atk.y - 160);
     await expect
       .poll(
@@ -261,6 +276,9 @@ test.describe("real pointer / touch input", () => {
         { timeout: 3_000 },
       )
       .toBe("idle");
+    // The phase alone can pass between two reads: the swing count proves that
+    // every swing the drag could have started was seen.
+    expect(await meleeSwings(page)).toBe(swingsBefore);
   });
 
   test("combat-auto toggles auto attack", async () => {

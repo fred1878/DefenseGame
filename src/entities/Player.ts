@@ -30,6 +30,8 @@ export class Player {
   private facing = 0;
   /** Arc direction fixed when a melee swing begins (windup). */
   private meleeSwingFacingRad = 0;
+  /** Melee swings started this run: melee FX starts on a change of this. */
+  private meleeSwingsStarted = 0;
   private cardinalFacing: PlayerCardinal = "s";
   private attackPhase: AttackPhase = "idle";
   private phaseElapsed = 0;
@@ -72,6 +74,20 @@ export class Player {
 
   get attackPhaseNow(): AttackPhase {
     return this.attackPhase;
+  }
+
+  /**
+   * How many melee swings this player has started. It changes at swing start,
+   * so a slow frame that runs windup, active and recovery in one step still
+   * reports the swing (the phase alone reads `idle` again).
+   */
+  get meleeSwings(): number {
+    return this.meleeSwingsStarted;
+  }
+
+  /** Bearing locked when the last melee swing began; still valid after it ends. */
+  get meleeSwingBearingRad(): number {
+    return this.meleeSwingFacingRad;
   }
 
   get mode(): AttackMode {
@@ -261,6 +277,7 @@ export class Player {
     this.strikeModeOverride = strikeMode ?? null;
     if (this.strikeMode() === "melee") {
       this.meleeSwingFacingRad = this.facing;
+      this.meleeSwingsStarted += 1;
     }
     this.refreshAnim(true);
     return true;

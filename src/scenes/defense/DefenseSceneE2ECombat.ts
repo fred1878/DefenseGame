@@ -80,6 +80,16 @@ export function defenseSceneE2eAttackPhase(
 }
 
 /**
+ * Melee swings started this run, a monotone count. A slow frame that runs the
+ * whole swing in one step still shows up here, unlike `attackPhase`.
+ */
+export function defenseSceneE2eMeleeSwingCount(
+  scene: DefenseSceneE2eDelegate,
+): number {
+  return scene.run.player.meleeSwings;
+}
+
+/**
  * Spell cast state for the win-model bot's full-cast mode: the spell being
  * cast (windup or channel) and the auto-cast windup spells off cooldown.
  */
