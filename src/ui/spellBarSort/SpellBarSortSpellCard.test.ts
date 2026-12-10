@@ -1,5 +1,14 @@
 import type Phaser from "phaser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
@@ -7,7 +16,11 @@ import {
   spawnGroundZone,
   tickSpellGroundZones,
 } from "../../combat/rules/spellGroundZone";
-import { getSpellCatalog, spellById } from "../../content/spells";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  type SpellDefinition,
+} from "../../content/spells";
 import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
 import type { GearCatalog } from "../../gear/gearTypes";
 import { createEmptyGear } from "../../gear/saveGear";
@@ -27,13 +40,29 @@ const catalog = gearFixture();
 const emptyGear = { items: [], equipped: {}, nextUid: 1 };
 const noTalents = { ranks: {}, earned: 0 };
 
-const damagingSpell = getSpellCatalog().find(
-  (s) => (s.baseDamage ?? 0) > 0 && s.cooldownMs > 0 && !s.burstDamage,
-)!;
-const healSpell = getSpellCatalog().find((s) => (s.healAmount ?? 0) > 0)!;
-const dotSpell = getSpellCatalog().find(
-  (s) => (s.onHit?.dotDps ?? 0) > 0 && (s.onHit?.dotMs ?? 0) > 0,
-)!;
+const DAMAGE_PER_HIT = 40;
+const COOLDOWN_MS = 4000;
+
+/** Inline rows: the card model reads only the row's own fields. */
+const damagingSpell = synthetic({
+  id: "fixture_bolt",
+  baseDamage: DAMAGE_PER_HIT,
+  cooldownMs: COOLDOWN_MS,
+  damageType: "lightning",
+});
+const healSpell = synthetic({
+  id: "fixture_heal",
+  mechanicType: "heal",
+  healAmount: 30,
+  cooldownMs: 12000,
+  channelMs: 1000,
+});
+const dotSpell = synthetic({
+  id: "fixture_burn",
+  baseDamage: 20,
+  damageType: "fire",
+  onHit: { dotDps: 8, dotMs: 2500 },
+});
 
 /** One-node talent trees, so a learned rank shows up as a contributor line. */
 const talentCatalog = {
@@ -125,7 +154,14 @@ const amount = (v: number) => {
 
 describe("spellCardSchoolLabel", () => {
   it("uses pool school instead of damage type for Shadowform", () => {
-    expect(spellCardSchoolLabel(spellById("shadowform")!)).toBe("Shadow");
+    // Shadowform's physical impact type files under the authored Shadow school.
+    const shade = synthetic({
+      id: "shadowform",
+      mechanicType: "instant_targeted",
+      damageType: "impact",
+      poolSchool: "shadow",
+    });
+    expect(spellCardSchoolLabel(shade)).toBe("Shadow");
   });
 });
 
@@ -193,11 +229,13 @@ describe("spellCardModel", () => {
     // Gear gives +20% fire, the talent +5% spell power. Combat multiplies the
     // two factors, so the talent step is 6% of the base: the 5% and the 1% it
     // adds to gear's fire bonus. A plain percent split would lose that point.
-    const fireSpell =
-      getSpellCatalog().find((s) => s.id === "flamestrike") ??
-      getSpellCatalog().find(
-        (s) => s.damageType === "fire" && (s.baseDamage ?? 0) > 0,
-      )!;
+    const fireSpell = synthetic({
+      id: "fixture_flame",
+      baseDamage: 50,
+      cooldownMs: 8500,
+      mechanicType: "blast",
+      damageType: "fire",
+    });
     const model = spellCardModel(fireSpell, {
       gear: {
         items: [
@@ -404,8 +442,8 @@ describe("spellCardModel", () => {
 });
 
 /** A spell stub for rows the shipped catalog does not cover. */
-const synthetic = (over: Partial<Record<string, unknown>>) =>
-  ({
+function synthetic(over: Partial<Record<string, unknown>>): SpellDefinition {
+  return {
     id: "test_spell",
     name: "Test Spell",
     mechanicType: "projectile",
@@ -414,9 +452,8 @@ const synthetic = (over: Partial<Record<string, unknown>>) =>
     implementationPhase: 1,
     iconFile: "test.png",
     ...over,
-  }) as unknown as typeof getSpellCatalog extends () => readonly (infer T)[]
-    ? T
-    : never;
+  } as unknown as SpellDefinition;
+}
 
 describe("spellCardModel extras", () => {
   const ctx = { gear: emptyGear, talents: noTalents, gearCatalog: catalog };
@@ -756,6 +793,34 @@ describe("renderSpellCard", () => {
 });
 
 describe("spellCardModel burn cross-check", () => {
+  // Inline rows the cross-check resolves by id, as the game resolves a cast.
+  const BOLT = synthetic({
+    id: "fixture_burn",
+    baseDamage: 20,
+    damageType: "fire",
+    onHit: { dotDps: 8, dotMs: 2500 },
+  });
+  const REND = synthetic({
+    id: "fixture_rend",
+    baseDamage: 11,
+    mechanicType: "swing",
+    damageType: "impact",
+    cooldownMs: 600,
+    onHit: { dotDps: 18, dotMs: 4000 },
+  });
+  const STRIKE = synthetic({
+    id: "fixture_strike",
+    baseDamage: 40,
+    mechanicType: "blast",
+    damageType: "fire",
+    cooldownMs: 8500,
+    blastRadiusWu: 78,
+    lingerMs: 3000,
+    lingerTickMs: 250,
+    onHit: { dotDps: 6, dotMs: 3000 },
+  });
+  const bundledSpells = getSpellCatalog();
+
   const gear = {
     items: [
       {
@@ -772,6 +837,13 @@ describe("spellCardModel burn cross-check", () => {
   const talents = { ranks: { kindling: 2 }, earned: 2 };
   const scene = { registry: { get: () => 1 } } as unknown as Phaser.Scene;
 
+  beforeAll(() => {
+    setSpellCatalog([BOLT, REND, STRIKE]);
+  });
+  afterAll(() => {
+    setSpellCatalog(bundledSpells);
+  });
+
   beforeEach(() => {
     applyGearLoadout(gear, catalog, talentBonus(talentCatalog, talents));
   });
@@ -780,8 +852,7 @@ describe("spellCardModel burn cross-check", () => {
     vi.restoreAllMocks();
   });
 
-  function cardBurnTotal(id: string): number {
-    const def = spellById(id)!;
+  function cardBurnTotal(def: SpellDefinition): number {
     const model = spellCardModel(def, {
       gear,
       talents,
@@ -795,8 +866,7 @@ describe("spellCardModel burn cross-check", () => {
     // No crit: the tick must be the plain burn, not a crit roll.
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     const tickMs = tuning("gameplay").combat.dotTickMs;
-    for (const id of ["fire_bolt", "rend"]) {
-      const def = spellById(id)!;
+    for (const def of [BOLT, REND]) {
       const status = new EnemySpellStatusMap();
       applySpellOnHitEffects(
         status,
@@ -817,13 +887,13 @@ describe("spellCardModel burn cross-check", () => {
       };
       status.applyDotTickToDamageable("e1", damageable);
       const runtimeTotal = ticks[0]! * ((def.onHit!.dotMs ?? 0) / tickMs);
-      expect(runtimeTotal).toBeCloseTo(cardBurnTotal(id), 1);
+      expect(runtimeTotal).toBeCloseTo(cardBurnTotal(def), 1);
     }
   });
 
   it("matches the linger burn for Flamestrike", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
-    const def = spellById("flamestrike")!;
+    const def = STRIKE;
     const zone = spawnGroundZone(
       scene,
       def,
@@ -854,6 +924,6 @@ describe("spellCardModel burn cross-check", () => {
       );
     }
     const runtimeTotal = ticks.reduce((sum, amount) => sum + amount, 0);
-    expect(runtimeTotal).toBeCloseTo(cardBurnTotal("flamestrike"), 1);
+    expect(runtimeTotal).toBeCloseTo(cardBurnTotal(STRIKE), 1);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
 import { scaleUiX } from "../../config/uiScale";
 import { VIRTUAL_STICK_DRAG_THRESHOLD_PX } from "../../input/inputTuning";
@@ -6,7 +6,7 @@ import { defensePlayAreaLayout } from "../../ui/layout/screenLayout";
 import {
   getSpellCatalog,
   setSpellCatalog,
-  spellById,
+  type SpellDefinition,
 } from "../../content/spells";
 import {
   DefenseGroundAim,
@@ -14,12 +14,32 @@ import {
 } from "./DefenseGroundAim";
 import { groundAimFromWorldPoint } from "./defenseGroundAimInput";
 
-/** Meteor substitute owned by this file; ground aiming reads only the range. */
+/** Meteor row owned by this file; ground aiming reads only the range. */
 const GROUND_MAX_RANGE_WU = 240;
-setSpellCatalog([
-  ...getSpellCatalog().filter((spell) => spell.id !== "meteor"),
-  { ...spellById("meteor")!, groundTargetMaxRangeWu: GROUND_MAX_RANGE_WU },
-]);
+
+const METEOR: SpellDefinition = {
+  id: "meteor",
+  name: "Meteor",
+  shortLabel: "Met",
+  mechanicType: "blast",
+  castableInDefense: true,
+  implementationPhase: 4,
+  cooldownMs: 20000,
+  channelMs: 0,
+  castMs: 900,
+  baseDamage: 72,
+  blastRadiusWu: 100,
+  damageType: "fire",
+  targetMode: "ground",
+  groundTargetMaxRangeWu: GROUND_MAX_RANGE_WU,
+  blastKnockbackWu: 0,
+  iconFile: "meteor.png",
+};
+
+const CATALOG_BEFORE = getSpellCatalog();
+setSpellCatalog([METEOR]);
+// Shared workers keep modules: put the catalog back for the next file.
+afterAll(() => setSpellCatalog(CATALOG_BEFORE));
 
 const safe = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -74,16 +94,14 @@ describe("DefenseGroundAim press-drag placement", () => {
   const fieldX = play.x + play.width / 2;
   const fieldY = play.y + play.height / 2;
   const dragPx = scaleUiX(VIRTUAL_STICK_DRAG_THRESHOLD_PX) + 2;
-  const expectedAim = (host: DefenseGroundAimHost, x: number, y: number) => {
-    const def = spellById(host.pendingGroundCast ?? "meteor")!;
-    return groundAimFromWorldPoint(
+  const expectedAim = (host: DefenseGroundAimHost, x: number, y: number) =>
+    groundAimFromWorldPoint(
       host.player.sprite.x,
       host.player.sprite.y,
       x,
       y,
-      host.wu(def.groundTargetMaxRangeWu ?? GROUND_MAX_RANGE_WU),
+      host.wu(GROUND_MAX_RANGE_WU),
     );
-  };
 
   it("treats a short press on the bar as a tap, not a place", () => {
     const host = makeHost();
