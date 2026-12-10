@@ -181,4 +181,26 @@ describe("building kit combat modules", () => {
     const hit = tick({ ...ctx, delta: kit.windupMs });
     expect(hit.damage).toBe(kit.damage);
   });
+
+  it("falls back to melee when the building kit state is missing", () => {
+    // The kit rows carry no melee block; the fallback needs one to swing.
+    const meleeTuning = mockEnemyInstance({
+      behavior: "meleeChaser",
+    }).combatTuning;
+    for (const kind of ["caster", "artillery"] as const) {
+      const tick = enemyCombatTick(kind);
+      const enemy = mockEnemyInstance({
+        behavior: kind,
+        defId: kind,
+        combatTuning: meleeTuning,
+        sprite: {
+          x: 0,
+          y: 0,
+          setVelocity: vi.fn(),
+          scene: sceneStub(),
+        } as never,
+      });
+      expect(tick(contextFor(enemy, 300, [], vi.fn())).damage).toBe(0);
+    }
+  });
 });
