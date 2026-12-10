@@ -339,6 +339,7 @@ function attackMovementForCurrentAttack(
     case "lobber":
       return tuning.lobber?.attackMovement;
     case "rangedHybrid":
+    case "blinkStalker":
       if (enemy.rangedHybrid?.mode === "melee") {
         return tuning.melee?.attackMovement;
       }
@@ -405,7 +406,7 @@ export function applyChaseVelocity(
     setEnemyChaseVelocity(enemy, 0, 0);
     return;
   }
-  const statusMul = enemy.statusSpeedMul ?? 1;
+  const statusMul = enemySpeedMultiplier(enemy);
   const reg = enemy.sprite.scene.registry;
   const speed =
     worldUnit(enemy.speedWu, reg) * speedMul * chaseScale * statusMul;
@@ -430,6 +431,11 @@ export function applyChaseVelocity(
   setEnemyChaseVelocity(enemy, desiredVx, desiredVy);
 }
 
+/** Spell slow × herald aura, applied to every chase and direct velocity. */
+function enemySpeedMultiplier(enemy: EnemyInstance): number {
+  return (enemy.statusSpeedMul ?? 1) * (enemy.auraSpeedMul ?? 1);
+}
+
 export type DirectVelocityOptions = {
   /** Overrides {@link attackMovementScale} for this call. */
   phaseScale?: number | undefined;
@@ -452,7 +458,7 @@ export function applyDirectVelocity(
     setEnemyChaseVelocity(enemy, 0, 0);
     return;
   }
-  const statusMul = enemy.statusSpeedMul ?? 1;
+  const statusMul = enemySpeedMultiplier(enemy);
   const reg = enemy.sprite.scene.registry;
   const speed =
     worldUnit(enemy.speedWu, reg) * speedMul * chaseScale * statusMul;

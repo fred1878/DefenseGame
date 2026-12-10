@@ -43,6 +43,10 @@ function freshWardExtra(): EnemyBehaviorExtra {
     wardPostAnchorGoalY: 0,
     wardPostWasInHoldRadius: false,
     wardPostHolding: false,
+    shieldBlockCooldownMs: 0,
+    blinkWindupMs: 0,
+    blinkCooldownMs: 0,
+    healCooldownMs: 0,
   };
 }
 

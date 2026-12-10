@@ -9,6 +9,15 @@ import {
   scheduleWave,
 } from "./WaveSpawner";
 import { useTuning } from "../test/tuningFixture";
+import { eliteDisplayName, pickEliteModifier } from "../core/eliteModifiers";
+
+/** The modifier `scaledEnemyDef` must pick for this group. */
+function eliteName(def: EnemyDef, hpMul: number): string {
+  return eliteDisplayName(
+    def.displayName,
+    pickEliteModifier(`${def.textureKey}|${hpMul}|1`),
+  );
+}
 
 const grunt: EnemyDef = {
   hp: 10,
@@ -122,7 +131,7 @@ describe("scheduleWave", () => {
     expect(spawnEnemy.mock.calls[2]![2]).toMatchObject({ hp: 10, damage: 6 });
     expect(spawnEnemy.mock.calls[1]![2]).toMatchObject({
       hp: 25,
-      displayName: "Elite Grunt",
+      displayName: eliteName(grunt, 2.5),
     });
   });
 });
@@ -172,7 +181,9 @@ describe("wave hpMul helpers", () => {
   it("returns the same def at 1× and never drops below 1 HP", () => {
     expect(scaledEnemyDef(grunt, 1)).toBe(grunt);
     expect(scaledEnemyDef(grunt, 0.01).hp).toBe(1);
-    expect(scaledEnemyDef(grunt, eliteHpMul()).displayName).toBe("Elite Grunt");
+    expect(scaledEnemyDef(grunt, eliteHpMul()).displayName).toBe(
+      eliteName(grunt, eliteHpMul()),
+    );
     expect(scaledEnemyDef(grunt, eliteHpMul()).elite).toBe(true);
     expect(scaledEnemyDef(grunt, eliteHpMul() - 0.01).elite).toBeUndefined();
     expect(grunt.hp).toBe(10);

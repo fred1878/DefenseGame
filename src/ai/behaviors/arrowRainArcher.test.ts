@@ -104,4 +104,20 @@ describe("arrowRainArcherBehavior", () => {
     const setVelocity = enemy.sprite.setVelocity as ReturnType<typeof vi.fn>;
     expect(setVelocity).toHaveBeenCalledWith(0, 0);
   });
+
+  it("chases the plan when the kit is missing", () => {
+    const enemy = mockArcher(0, 0);
+    delete (enemy.combatTuning as { arrowRain?: unknown }).arrowRain;
+
+    arrowRainArcherBehavior({
+      enemy,
+      nav: enemy.nav,
+      grid: openGrid,
+      playerX: 400,
+      playerY: 0,
+      deltaMs: 16,
+    });
+
+    expect(enemy.sprite.setVelocity).toHaveBeenCalled();
+  });
 });
