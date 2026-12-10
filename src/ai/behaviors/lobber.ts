@@ -23,7 +23,9 @@ import { applyRetreatPathing } from "./retreatPathing";
 export const lobberBehavior: EnemyBehavior = (ctx) => {
   const { enemy, nav, grid, playerX, playerY, deltaMs, peerAgents } = ctx;
   const lob = enemy.combatTuning.lobber;
-  const frame = beginBehaviorFrame(ctx);
+  // Wall-siege lobbing: a small aggro radius keeps the player unseen from the
+  // lob standoff, so the walk and the lob target the wall.
+  const frame = beginBehaviorFrame(ctx, lob?.playerAggroRadiusWu);
   const { ex, ey, reg, waypointRadius, desired, goal } = frame;
 
   if (pathReplanDue(nav)) {

@@ -2,12 +2,14 @@ import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { COMBAT_FX_TEXTURE, SPRITE_DISPLAY } from "../../content/assets";
 import {
+  ensureMeleeFxAnimation,
   enemyMeleeFxSpec,
   enemyMeleeFxTransform,
   meleeFxAnimDurationMs,
   type EnemyMeleeFxSpec,
 } from "../../content/meleeFxAssets";
 import type { EnemyMeleeCombat } from "../../core/enemyTuning";
+import { spawnGruntSlashEcho, styleGruntSlash } from "./GruntSlashFx";
 import { acquireMeleeFxSprite, releaseMeleeFxSprite } from "./meleeFxPool";
 import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
@@ -72,25 +74,21 @@ export function showEnemyMeleeSwipe(
   const spec = enemyMeleeFxSpec(enemyDefId);
   let sprite: Phaser.GameObjects.Sprite | undefined;
   if (spec) {
-    if (!scene.textures.exists(spec.textureKey)) {
-      throw new Error(
-        `Missing melee FX texture ${spec.textureKey} (${enemyDefId})`,
+    // The swipe sheets land in the deferred FX batch, so a swing that starts
+    // seconds into a night can beat its anims (or the sheets themselves on a
+    // slow link). The swipe is cosmetic: register the anim on demand when the
+    // sheet is cached, and skip the art when it is not — never fail the swing.
+    if (ensureMeleeFxAnimation(scene, spec.clipId)) {
+      sprite = spawnEnemyMeleeAnim(
+        scene,
+        spec,
+        vfxSize,
+        x,
+        y,
+        facingRad,
+        fxDurationMs,
       );
     }
-    if (!scene.anims.exists(spec.animKey)) {
-      throw new Error(
-        `Missing melee FX animation ${spec.animKey} (${enemyDefId})`,
-      );
-    }
-    sprite = spawnEnemyMeleeAnim(
-      scene,
-      spec,
-      vfxSize,
-      x,
-      y,
-      facingRad,
-      fxDurationMs,
-    );
   } else {
     spawnGruntMeleeFallback(
       scene,
@@ -164,10 +162,18 @@ function spawnEnemyMeleeAnim(
   const { rotation, flipX } = enemyMeleeFxTransform(facingRad, spec);
   sprite.setFlipX(flipX);
   sprite.setRotation(rotation);
+  const grunt = spec.clipId === "grunt";
   sprite.setDepth(DEFENSE_RENDER_DEPTH.enemyCombatFx);
   sprite.setAlpha(0.92);
   const naturalMs = meleeFxAnimDurationMs(spec.clipId);
-  sprite.anims.timeScale = meleeFxPlaybackTimeScale(naturalMs, fxDurationMs);
+  const timeScale = meleeFxPlaybackTimeScale(naturalMs, fxDurationMs);
+  sprite.anims.timeScale = timeScale;
+  if (grunt) {
+    const w = worldDisplayPx(vfxSize.vfxDisplayW, reg);
+    const h = worldDisplayPx(vfxSize.vfxDisplayH, reg);
+    styleGruntSlash(sprite, w, h);
+    spawnGruntSlashEcho(scene, sprite, spec.animKey, timeScale, w, h);
+  }
   sprite.play(spec.animKey);
   sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
     releaseMeleeFxSprite(scene, sprite);

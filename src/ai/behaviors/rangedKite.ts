@@ -28,8 +28,15 @@ export type BehaviorFrame = {
   goal: { x: number; y: number };
 };
 
-/** Resolve this tick's target and tick down the replan timer. */
-export function beginBehaviorFrame(ctx: EnemyBehaviorContext): BehaviorFrame {
+/**
+ * Resolve this tick's target and tick down the replan timer. `aggroRadiusWu`
+ * overrides the shared player aggro radius (a wall-siege lobber ignores the
+ * player from farther away).
+ */
+export function beginBehaviorFrame(
+  ctx: EnemyBehaviorContext,
+  aggroRadiusWu?: number,
+): BehaviorFrame {
   const { enemy, nav, grid, playerX, playerY, deltaMs } = ctx;
   const ex = enemy.sprite.x;
   const ey = enemy.sprite.y;
@@ -43,7 +50,12 @@ export function beginBehaviorFrame(ctx: EnemyBehaviorContext): BehaviorFrame {
     playerX,
     playerY,
     deltaMs,
-    worldUnit(playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu), reg),
+    worldUnit(
+      playerAggroRadiusWu(
+        aggroRadiusWu ?? tuning("enemyAi").playerAggroRadiusWu,
+      ),
+      reg,
+    ),
     ctx.objective ?? "defendWall",
     reg,
     ctx.playerAggroProbe,

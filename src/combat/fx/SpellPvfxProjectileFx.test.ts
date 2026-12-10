@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PVFX_ANIM,
   PVFX_FX_ASSETS,
+  PVFX_SHADOW_BOLT_SOURCE_H,
+  PVFX_SHADOW_BOLT_SOURCE_W,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
@@ -55,6 +57,23 @@ describe("SpellPvfxProjectileFx", () => {
     expect(register).toHaveBeenCalledWith(overlay);
     expect(p.pvfxFlightFx?.sprite).toBe(overlay);
     expect((p.sprite as unknown as { alpha: number }).alpha).toBe(0);
+  });
+
+  it("pins the shadow bolt flight origin on the head of frame 0 and plays launch then steady loop", () => {
+    const scene = pvfxScene();
+    attachPvfxProjectileFx(
+      asScene(scene),
+      projectile(200, 0),
+      PVFX_TEXTURE.shadowBoltFlight,
+    );
+    const overlay = scene.made("sprite")[0]!;
+    expect(overlay!.last("setOrigin")).toEqual([
+      12.9 / PVFX_SHADOW_BOLT_SOURCE_W,
+      29.5 / PVFX_SHADOW_BOLT_SOURCE_H,
+    ]);
+    expect(overlay!.last("play")).toEqual([PVFX_ANIM.shadowBoltFlight]);
+    expect(overlay!.last("chain")).toEqual([PVFX_ANIM.shadowBoltFlightLoop]);
+    expect(overlay!.last("setDisplaySize")).toEqual([112 * 1.85, 56 * 1.85]);
   });
 
   it("scales the arrow flight a bit larger (2.1x)", () => {

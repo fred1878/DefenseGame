@@ -8,8 +8,12 @@ export const ENEMY_BEHAVIOR_IDS = [
   "wallSiege",
   "charger",
   "lobber",
+  "caster",
+  "artillery",
   "rangedHybrid",
   "ward",
+  "shieldBearer",
+  "blinkStalker",
 ] as const;
 
 export type EnemyBehaviorId = (typeof ENEMY_BEHAVIOR_IDS)[number];

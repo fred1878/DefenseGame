@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   assertPvfxClipReady,
@@ -6,7 +6,9 @@ import {
   PVFX_FX_ASSETS,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
+import { applyShadowBoltOrigin } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -44,16 +46,22 @@ export function playShadowBoltImpactFx(
     "shadow_bolt impact",
   );
   const { w, h } = impactDisplaySize();
-  const hit = scene.add
-    .sprite(x, y, PVFX_TEXTURE.shadowBoltImpact)
-    .setDepth(DEPTH + 0.35)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(0.92)
-    .setDisplaySize(w, h)
-    .setRotation(angleRad)
-    .play(PVFX_ANIM.shadowBoltImpact);
-  registerWorldDraw?.(hit);
-  hit.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => hit.destroy());
+  const sprite = spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: PVFX_TEXTURE.shadowBoltImpact,
+      anim: PVFX_ANIM.shadowBoltImpact,
+      x,
+      y,
+      depth: DEPTH + 0.35,
+      alpha: 0.92,
+      width: w,
+      height: h,
+      rotationRad: angleRad,
+    },
+    registerWorldDraw,
+  );
+  applyShadowBoltOrigin(sprite, "impact");
 }
 
 export function finishShadowBoltProjectileHit(

@@ -21,8 +21,9 @@ export function pressDragExceedsThreshold(
 export type SpellBarPointerRelease = "none" | "tap" | "longPress";
 
 /**
- * Tap vs long-press vs drag-cancel for spell-bar buttons (decided on pointer up).
- * Auto-cast long-press requires release still on the slot hit area; drag-off is never AUTO.
+ * Tap vs long-press vs drag-cancel for spell-bar buttons on pointer up. The
+ * hold toggle normally fires at the threshold (see `bindTapOrLongPress`); this
+ * is the release fallback, and drag-off is never a tap or AUTO.
  */
 export function resolveSpellBarPointerRelease(opts: {
   dragExceeded: boolean;

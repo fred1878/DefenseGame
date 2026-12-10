@@ -88,6 +88,20 @@ describe("stationaryRangedBehavior", () => {
     expect(setVelocity).not.toHaveBeenCalledWith(0, 0);
   });
 
+  it("chases the player when the kit is missing", () => {
+    const enemy = mockSentry(0, 0);
+    stationaryRangedBehavior({
+      enemy,
+      nav: enemy.nav,
+      grid: openGrid,
+      playerX: 400,
+      playerY: 0,
+      deltaMs: 16,
+    });
+    const setVelocity = enemy.sprite.setVelocity as ReturnType<typeof vi.fn>;
+    expect(setVelocity).toHaveBeenCalled();
+  });
+
   it("holds still during windup", () => {
     const combat = createEnemyCombat();
     combat.phase = "windup";

@@ -12,6 +12,7 @@ import {
   enemySpriteDisplaySize,
   enemySpriteSheetFor,
   enemySpriteTexture,
+  type EnemySwingTiming,
   playEnemyAnim,
 } from "../content/enemySpriteSheets";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
@@ -38,8 +39,10 @@ import {
   createStationaryRangedCombatState,
   createLobberCombatState,
   createRangedHybridCombatState,
+  createStructureCastState,
   type ArrowRainCombatState,
   type JavelineerCombatState,
+  type StructureCastState,
   type LobberCombatState,
   type RangedHybridCombatState,
   type StationaryRangedCombatState,
@@ -89,6 +92,14 @@ export type EnemyBehaviorExtra = {
   wardPostWasInHoldRadius: boolean;
   /** Set each brain tick — idle combat must not overwrite ward screen facing. */
   wardPostHolding: boolean;
+  /** Ms left before a shield bearer may block another shot. */
+  shieldBlockCooldownMs: number;
+  /** Ms left of a blink windup before the stalker lands. */
+  blinkWindupMs: number;
+  /** Ms left before the stalker may blink again. */
+  blinkCooldownMs: number;
+  /** Ms left before a shaman may heal an ally again. */
+  healCooldownMs: number;
 };
 
 export type EnemyInstance = {
@@ -112,11 +123,15 @@ export type EnemyInstance = {
   javelineer?: JavelineerCombatState;
   stationaryRanged?: StationaryRangedCombatState;
   lobber?: LobberCombatState;
+  caster?: StructureCastState;
+  artillery?: StructureCastState;
   rangedHybrid?: RangedHybridCombatState;
   nameplate: EnemyNameplate;
   displayName: string;
   /** Per-frame status slow from spells (do not persist). */
   statusSpeedMul: number;
+  /** Per-frame herald aura speed buff (1 = none, refreshed each tick). */
+  auraSpeedMul: number;
   /** Residual slide from player hits; merged into velocity after AI intent. */
   knockbackVx: number;
   knockbackVy: number;
@@ -147,6 +162,10 @@ function defaultBehaviorExtra(
     wardPostAnchorGoalY: 0,
     wardPostWasInHoldRadius: false,
     wardPostHolding: false,
+    shieldBlockCooldownMs: 0,
+    blinkWindupMs: 0,
+    blinkCooldownMs: 0,
+    healCooldownMs: 0,
   };
 }
 
@@ -158,6 +177,8 @@ function bindEnemyBehaviorSubstate(
   delete enemy.javelineer;
   delete enemy.stationaryRanged;
   delete enemy.lobber;
+  delete enemy.caster;
+  delete enemy.artillery;
   delete enemy.rangedHybrid;
   if (behavior === "arrowRainArcher") {
     enemy.arrowRain = createArrowRainCombatState();
@@ -167,6 +188,10 @@ function bindEnemyBehaviorSubstate(
     enemy.stationaryRanged = createStationaryRangedCombatState();
   } else if (behavior === "lobber") {
     enemy.lobber = createLobberCombatState();
+  } else if (behavior === "caster") {
+    enemy.caster = createStructureCastState();
+  } else if (behavior === "artillery") {
+    enemy.artillery = createStructureCastState();
   } else if (behavior === "rangedHybrid") {
     enemy.rangedHybrid = createRangedHybridCombatState();
   }
@@ -224,6 +249,7 @@ export function reconfigureEnemyInstance(
   enemy.combat = createEnemyCombat();
   enemy.nav = createEnemyNav();
   enemy.statusSpeedMul = 1;
+  enemy.auraSpeedMul = 1;
   enemy.knockbackVx = 0;
   enemy.knockbackVy = 0;
   enemy.behaviorExtra = defaultBehaviorExtra(combatTuning);
@@ -331,6 +357,7 @@ export function spawnEnemy(
     nav: createEnemyNav(),
     nameplate,
     statusSpeedMul: 1,
+    auraSpeedMul: 1,
     knockbackVx: 0,
     knockbackVy: 0,
     behaviorExtra: defaultBehaviorExtra(combatTuning),
@@ -373,6 +400,17 @@ function bindEnemyDeath(
   };
 }
 
+/** The body's melee swing phases, for clips that follow the swing's clock. */
+function enemyMeleeSwing(enemy: EnemyInstance): EnemySwingTiming | undefined {
+  const melee = enemy.combatTuning.melee;
+  if (!melee) return undefined;
+  return {
+    windupMs: melee.windupMs,
+    activeMs: melee.activeMs,
+    recoveryMs: melee.recoveryMs,
+  };
+}
+
 export function updateEnemySpriteFacing(enemy: EnemyInstance): void {
   const body = enemy.sprite.body as Phaser.Physics.Arcade.Body | null;
   const vx = body?.velocity.x ?? 0;
@@ -389,8 +427,23 @@ export function updateEnemySpriteFacing(enemy: EnemyInstance): void {
   if (sheet) {
     const moving = Math.hypot(vx, vy) > ENEMY_ANIM_MOVE_MIN_SPEED_WU;
     const clip = combatActive ? "attack" : moving ? "walk" : "idle";
-    enemy.cardinalFacing = card;
-    playEnemyAnim(enemy.sprite, sheet, clip, card);
+    // Hold the row a swing started on: a facing flip mid-swing plays another
+    // row's attack clip, which restarts the one-shot and pushes its strike
+    // frame past the hit.
+    const onAttackRow = !!enemy.sprite.anims?.currentAnim?.key?.startsWith(
+      `enemy_${sheet.id}_attack`,
+    );
+    const row = clip === "attack" && onAttackRow ? enemy.cardinalFacing : card;
+    enemy.cardinalFacing = row;
+    playEnemyAnim(
+      enemy.sprite,
+      sheet,
+      clip,
+      row,
+      sheet.attackSpansSwing || sheet.attackStrikeFrame !== undefined
+        ? enemyMeleeSwing(enemy)
+        : undefined,
+    );
     return;
   }
   if (card === enemy.cardinalFacing) return;

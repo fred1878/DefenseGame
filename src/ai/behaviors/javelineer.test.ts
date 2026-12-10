@@ -45,6 +45,10 @@ function mockJavelineer(x: number, y: number) {
       wardPostAnchorGoalY: 0,
       wardPostWasInHoldRadius: false,
       wardPostHolding: false,
+      shieldBlockCooldownMs: 0,
+      blinkWindupMs: 0,
+      blinkCooldownMs: 0,
+      healCooldownMs: 0,
     },
     javelineer: { shotFired: false },
   });

@@ -24,17 +24,11 @@ export function spawnChargerChargeStartSmokeFx(
   flipX: boolean,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
-  if (!smokeFxPackLoaded(scene)) {
-    throw new Error(
-      "Charger charge smoke: Smoke A texture missing (fx_smoke_vfx_a)",
-    );
-  }
+  // The smoke sheets are deferred art: a dash can start before they land.
+  // The kickoff dust is cosmetic, so a missing pack skips it, never throws.
+  if (!smokeFxPackLoaded(scene)) return;
   registerSmokeFxAnimations(scene);
-  if (!scene.anims.exists(SMOKE_FX_ANIM.chargeStart)) {
-    throw new Error(
-      `Charger charge smoke: animation ${SMOKE_FX_ANIM.chargeStart} not registered`,
-    );
-  }
+  if (!scene.anims.exists(SMOKE_FX_ANIM.chargeStart)) return;
 
   const reg = scene.registry;
   spawnOneShotSpriteFx(

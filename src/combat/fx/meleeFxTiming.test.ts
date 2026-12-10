@@ -68,20 +68,28 @@ describe("meleeFxRetimedStartMs", () => {
 });
 
 describe("finalizeEnemyMeleeFxTiming", () => {
-  it("realigns grunt fxStart when fxDuration is retimed", () => {
+  it("starts the grunt slash so its strike frame begins on the first active tick", () => {
     const melee = finalizeEnemyMeleeFxTiming(
       "grunt",
-      inlineEnemyMeleeCombat({ fxDurationMs: 300 }),
+      inlineEnemyMeleeCombat({ windupMs: 160, fxDurationMs: 150 }),
     );
-    const strikeWallAfter = meleeFxStrikeWallClockMs(
+    expect(melee.fxStartMs).toBe(83);
+    const strike = meleeFxStrikeWallClockMs(
       melee.fxStartMs,
       melee.fxDurationMs!,
       5,
       2,
     );
-    const strikeWallBefore = meleeFxStrikeWallClockMs(160, 417, 5, 2);
-    expect(strikeWallAfter).toBeCloseTo(strikeWallBefore, 0);
-    expect(melee.fxStartMs).toBeGreaterThan(160);
+    // One step (1000/60 ms) early to cancel the scene-clock timer lag.
+    expect(strike).toBeCloseTo(160 - 1000 / 60, 0);
+  });
+
+  it("anchors each grunt tier to its own windup", () => {
+    const t2 = finalizeEnemyMeleeFxTiming(
+      "grunt_t2",
+      inlineEnemyMeleeCombat({ windupMs: 140, fxDurationMs: 150 }),
+    );
+    expect(t2.fxStartMs).toBe(63);
   });
 
   it("does not touch non-grunt kits", () => {

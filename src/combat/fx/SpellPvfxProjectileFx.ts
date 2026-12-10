@@ -4,8 +4,13 @@ import {
   projectileTextureRotationOffset,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
+  PVFX_TEXTURE,
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
+import {
+  applyShadowBoltOrigin,
+  bindShadowBoltFlightOrigin,
+} from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
@@ -53,13 +58,22 @@ export function attachPvfxProjectileFx(
     .sprite(body.x, body.y, textureKey)
     .setDepth(DEPTH + 0.15)
     .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(0.92)
+    .setAlpha(0.92);
+  if (textureKey === PVFX_TEXTURE.shadowBoltFlight) {
+    applyShadowBoltOrigin(overlay, "flight", 0);
+    bindShadowBoltFlightOrigin(overlay);
+  }
+  overlay
     .setDisplaySize(w, h)
     .setRotation(
       flightAngle(projectile) +
         (projectileTextureRotationOffset(textureKey) ?? 0),
     )
     .play(animKey);
+  // The launch clip plays once; hold its steady tail for the rest of the flight.
+  if (textureKey === PVFX_TEXTURE.shadowBoltFlight) {
+    overlay.chain(PVFX_ANIM.shadowBoltFlightLoop);
+  }
   registerWorldDraw?.(overlay);
   projectile.pvfxFlightFx = { sprite: overlay };
   body.setAlpha(0);

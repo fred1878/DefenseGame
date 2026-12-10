@@ -91,32 +91,40 @@ describe("showEnemyMeleeSwipe", () => {
     expect(scene.made("sprite")).toHaveLength(0);
   });
 
-  it("throws when an enemy's melee clip texture or animation is missing", () => {
+  it("skips its own art but never fails the swing without the clip", () => {
+    const scene = fakeScene();
+    const sprite = showEnemyMeleeSwipe(
+      asScene(scene),
+      "grunt",
+      0,
+      0,
+      0,
+      undefined,
+      200,
+      VFX,
+    );
+    expect(sprite).toBeUndefined();
+    expect(scene.made("sprite")).toHaveLength(0);
+  });
+
+  it("registers the clip anim on demand when the sheet landed without it", () => {
     const spec = enemyMeleeFxSpec("grunt")!;
-    expect(() =>
-      showEnemyMeleeSwipe(
-        asScene(fakeScene()),
-        "grunt",
-        0,
-        0,
-        0,
-        undefined,
-        200,
-        VFX,
-      ),
-    ).toThrow(/Missing melee FX texture/);
-    expect(() =>
-      showEnemyMeleeSwipe(
-        asScene(fakeScene({ textures: [spec.textureKey] })),
-        "grunt",
-        0,
-        0,
-        0,
-        undefined,
-        200,
-        VFX,
-      ),
-    ).toThrow(/Missing melee FX animation/);
+    const scene = fakeScene({ textures: [spec.textureKey] });
+    expect(scene.anims.exists(spec.animKey)).toBe(false);
+    const sprite = showEnemyMeleeSwipe(
+      asScene(scene),
+      "grunt",
+      0,
+      0,
+      0,
+      undefined,
+      200,
+      VFX,
+    );
+    expect(scene.anims.exists(spec.animKey)).toBe(true);
+    // The scene's sprite is a recorder; `Sprite` itself has no `last`.
+    const played = sprite as unknown as { last: (method: string) => unknown[] };
+    expect(played.last("play")).toEqual([spec.animKey]);
   });
 
   it("plays the enemy clip retimed to the attack and pools it on completion", () => {
@@ -133,7 +141,8 @@ describe("showEnemyMeleeSwipe", () => {
     const pose = enemyMeleeFxTransform(facing, spec);
     expect(sprite!.last("setRotation")).toEqual([pose.rotation]);
     expect(sprite!.last("setFlipX")).toEqual([pose.flipX]);
-    expect(sprite!.last("setDisplaySize")).toEqual([
+    // Sized to the data first; the grunt then opens at its first frame's scale.
+    expect(sprite!.callsTo("setDisplaySize")[0]).toEqual([
       VFX.vfxDisplayW,
       VFX.vfxDisplayH,
     ]);
@@ -141,8 +150,27 @@ describe("showEnemyMeleeSwipe", () => {
       meleeFxPlaybackTimeScale(meleeFxAnimDurationMs(spec.clipId), 300),
     );
     expect(sprite!.last("play")).toEqual([spec.animKey]);
+    // Grunt only: additive blend plus a delayed, hidden echo sprite.
+    expect(sprite!.last("setBlendMode")).toEqual([1]);
+    const echo = scene.made("sprite")[1]!;
+    expect(scene.made("sprite")).toHaveLength(2);
+    expect(echo.last("setVisible")).toEqual([false]);
+    expect(echo.last("playAfterDelay")![0]).toBe(spec.animKey);
     sprite!.emit("animationcomplete");
     expect(sprite!.destroyed).toBe(false);
     expect(sprite!.last("setVisible")).toEqual([false]);
+  });
+});
+
+describe("enemy swipes other than the grunt", () => {
+  it("stay normal-blended with no echo sprite", () => {
+    const spec = enemyMeleeFxSpec("bruiser")!;
+    const scene = fakeScene({
+      textures: [spec.textureKey],
+      anims: [spec.animKey],
+    });
+    showEnemyMeleeSwipe(asScene(scene), "bruiser", 0, 0, 0, 300, 200, VFX);
+    expect(scene.made("sprite")).toHaveLength(1);
+    expect(scene.made("sprite")[0]!.callsTo("setBlendMode")).toHaveLength(0);
   });
 });
