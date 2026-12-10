@@ -229,7 +229,7 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(dealt).toBe(0);
   });
 
-  it("cone of fire uses three PVFX incinerate streams instead of the procedural wedge", () => {
+  it("cone of fire uses travelling ground flames instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),
       anims: Object.values(PVFX_ANIM),
@@ -248,11 +248,14 @@ describe("applySpellSwing / applySpellCone", () => {
       1,
     );
     expect(scene.made("graphics")).toHaveLength(0);
-    expect(scene.made("sprite")).toHaveLength(3);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.incinerate);
+    const sprites = scene.made("sprite");
+    expect(sprites.length).toBeGreaterThan(0);
+    for (const sprite of sprites) {
+      expect(sprite.args[2]).toBe(PVFX_TEXTURE.groundFlames);
+    }
   });
 
-  it("cone of cold fans ice shatter art instead of the procedural wedge", () => {
+  it("cone of cold pushes an ice shatter wave instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),
       anims: Object.values(PVFX_ANIM),
@@ -271,9 +274,10 @@ describe("applySpellSwing / applySpellCone", () => {
       [],
       1,
     );
+    // Art only: the cone is drawn by sprites, not a procedural wedge.
     expect(scene.made("graphics")).toHaveLength(0);
-    expect(scene.made("sprite")).toHaveLength(6);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.iceShatter);
+    expect(scene.made("sprite")).toHaveLength(13);
+    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.frostNova);
   });
 });
 

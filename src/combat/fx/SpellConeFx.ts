@@ -7,22 +7,74 @@ import {
   PVFX_TEXTURE,
   pvfxPackLoaded,
 } from "../../content/combatPvfxAssets";
+import {
+  assertFrostNovaFxReady,
+  FROST_NOVA_BURST_ALPHA,
+  FROST_NOVA_BURST_FRAME_INDICES,
+  FROST_NOVA_FX_TEXTURE,
+} from "../../content/frostNovaFxAssets";
 import { worldUnit } from "../../config/worldScale";
-import { playConeOfFireIncinerateFx } from "./ConeOfFireIncinerateFx";
+import { playConeOfFireFan } from "./ConeOfFireFanFx";
+import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const SPELL_CONE_FX_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
 /**
- * Cold cone art: two arcs of `ice/ice-shatter` bursts. The near ring sits at
- * 45% of the range and the far ring at 82%, so the bursts fill the wedge from
- * the caster to its tip. Each ring fans three bursts across 70% of the arc.
+ * Cold cone: a fan of `ice/frost-nova` spikes flares out along the wedge, each
+ * blast wider than the last, with `ice/ice-shatter` debris travelling from the
+ * caster over it. The art alone carries the effect — nothing is painted on the
+ * ground, so no flat sprite is left sitting in the wedge.
+ *
+ * `ice/ice-shatter` is sparse shrapnel art (small shards inside a 100×64
+ * cell), so it only reads as sparkle — the frost-nova spikes carry the mass.
  */
-const COLD_RING_DISTANCE = [0.45, 0.82] as const;
-const COLD_RING_SIZE = [0.62, 0.8] as const;
-const COLD_RING_ALPHA = [0.95, 0.75] as const;
-const COLD_FAN_BURSTS = 3;
-const COLD_FAN_SPREAD = 0.7;
+const COLD_WAVE = [
+  { at: 0.3, alpha: 0.8 },
+  { at: 0.6, alpha: 0.75 },
+  { at: 0.9, alpha: 0.65 },
+] as const;
+
+/**
+ * Blast diameter = cone width at that distance × this. The nova ring only
+ * fills ~60% of its 120×76 cell, so this overscan makes the spikes span most
+ * of the arc.
+ */
+const COLD_WAVE_FILL = 1.2;
+/** Extra squash on the 120×76 nova sheet for the top-down camera. */
+const COLD_WAVE_ASPECT = 0.5;
+const COLD_WAVE_STAGGER_MS = 60;
+/**
+ * Own clip for the wave: the shared nova burst flares and fades in ~275 ms —
+ * too fast for frozen ground that has to sit for the cast. 26 fps holds the
+ * spikes ~615 ms. Sprite `anims.timeScale` is not reliable here, so the speed
+ * lives in the clip itself.
+ */
+const COLD_WAVE_ANIM = "pvfx_frost_nova_cone_wave";
+const COLD_WAVE_FRAME_RATE = 26;
+
+/**
+ * Shard rings: `spread` is the fraction of the cone arc the ring covers.
+ * Kept well inside the arc and small, because the shatter sheet's debris drifts
+ * to one side of its cell and would otherwise trail outside the wedge.
+ */
+const COLD_SHARD_RINGS = [
+  { at: 0.35, spread: 0.5, count: 3, size: 0.38, alpha: 0.95 },
+  { at: 0.6, spread: 0.66, count: 4, size: 0.44, alpha: 0.9 },
+  { at: 0.85, spread: 0.78, count: 3, size: 0.46, alpha: 0.82 },
+] as const;
+
+/** Shards spawn this near the caster, then travel out to their ring. */
+const COLD_START_FRACTION = 0.16;
+const COLD_RING_STAGGER_MS = 45;
+const COLD_RING_LIFETIME_MS = 640;
+/** Fraction of the shard lifetime spent fading in, then holding to full alpha. */
+const COLD_FADE_IN_FRACTION = 0.2;
+const COLD_HOLD_FRACTION = 0.5;
+/** Jitter (fraction of the ring slot) that keeps the shards off a neat grid. */
+const COLD_ANGULAR_JITTER = 0.35;
+const COLD_RADIAL_JITTER = 0.16;
+const COLD_SIZE_JITTER = 0.18;
 
 /** Fallback wedge, drawn only when the PVFX pack is not loaded. */
 const CONE_FILL = 0xff6622;
@@ -33,7 +85,7 @@ export type SpellConeStyle = "fire" | "frost" | (string & {});
 
 /**
  * Shape a spell cone with real art: three incinerate streams for fire and a
- * fan of ice shatter bursts for frost. Other damage types and builds without
+ * frost wave with ice debris for frost. Other damage types and builds without
  * the PVFX pack keep the procedural wedge.
  */
 export function showSpellConeFx(
@@ -51,12 +103,13 @@ export function showSpellConeFx(
     return;
   }
   if (style === "fire") {
-    playConeOfFireIncinerateFx(
+    playConeOfFireFan(
       scene,
       originX,
       originY,
       facingRad,
       coneRangeWu,
+      coneArcDeg,
       registerWorldDraw,
     );
     return;
@@ -76,6 +129,90 @@ export function showSpellConeFx(
   showConeWedge(scene, originX, originY, facingRad, coneRangeWu, coneArcDeg);
 }
 
+/** One shard's travel path inside a ring tween. */
+type ColdShardTravel = {
+  sprite: Phaser.GameObjects.Sprite;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  peakAlpha: number;
+};
+
+/** Deterministic `-0.5…0.5` jitter so the fan never repeats frame for frame. */
+function coldJitter(ring: number, burst: number, seed: number): number {
+  return Math.sin(ring * 12.9898 + burst * 78.233 + seed * 37.719) * 0.5;
+}
+
+/** Fade in, hold, fade out over one shard lifetime. */
+function coldShardAlpha(progress: number, peakAlpha: number): number {
+  if (progress <= COLD_FADE_IN_FRACTION) {
+    return peakAlpha * (progress / COLD_FADE_IN_FRACTION);
+  }
+  if (progress <= COLD_HOLD_FRACTION) return peakAlpha;
+  const fade = (progress - COLD_HOLD_FRACTION) / (1 - COLD_HOLD_FRACTION);
+  return peakAlpha * (1 - fade);
+}
+
+/** Register the slowed cone clip once per scene. */
+function ensureColdWaveAnim(scene: Phaser.Scene): void {
+  if (scene.anims.exists(COLD_WAVE_ANIM)) return;
+  scene.anims.create({
+    key: COLD_WAVE_ANIM,
+    frames: FROST_NOVA_BURST_FRAME_INDICES.map((frame) => ({
+      key: FROST_NOVA_FX_TEXTURE.burst,
+      frame,
+    })),
+    frameRate: COLD_WAVE_FRAME_RATE,
+    repeat: 0,
+  });
+}
+
+/** Frost-nova carpet: one blast per step, wider the farther it lands. */
+function showColdWave(
+  scene: Phaser.Scene,
+  originX: number,
+  originY: number,
+  facingRad: number,
+  rangePx: number,
+  halfArcRad: number,
+  registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+): void {
+  assertFrostNovaFxReady(scene, "cone_of_cold");
+  ensureColdWaveAnim(scene);
+  for (let step = 0; step < COLD_WAVE.length; step++) {
+    const spec = COLD_WAVE[step]!;
+    const distance = rangePx * spec.at;
+    const width = 2 * distance * Math.sin(halfArcRad) * COLD_WAVE_FILL;
+    const sprite = spawnOneShotSpriteFx(
+      scene,
+      {
+        texture: FROST_NOVA_FX_TEXTURE.burst,
+        anim: COLD_WAVE_ANIM,
+        x: originX + Math.cos(facingRad) * distance,
+        y: originY + Math.sin(facingRad) * distance,
+        depth: SPELL_CONE_FX_DEPTH,
+        alpha: spec.alpha * FROST_NOVA_BURST_ALPHA,
+        width,
+        height: width * COLD_WAVE_ASPECT,
+        rotationRad: facingRad,
+        blendMode: null,
+      },
+      registerWorldDraw,
+    );
+    const revealDelay = step * COLD_WAVE_STAGGER_MS;
+    const startAlpha = sprite.alpha;
+    sprite.setAlpha(0);
+    scene.tweens.add({
+      targets: sprite,
+      alpha: startAlpha,
+      delay: revealDelay,
+      duration: 70,
+      ease: "Quad.easeOut",
+    });
+  }
+}
+
 function showColdConeArt(
   scene: Phaser.Scene,
   originX: number,
@@ -92,22 +229,48 @@ function showColdConeArt(
     "cone_of_cold",
   );
   const rangePx = worldUnit(coneRangeWu, scene.registry);
-  const halfArc = Phaser.Math.DegToRad(coneArcDeg / 2) * COLD_FAN_SPREAD;
-  for (let ring = 0; ring < COLD_RING_DISTANCE.length; ring++) {
-    const distance = rangePx * COLD_RING_DISTANCE[ring]!;
-    const size = rangePx * COLD_RING_SIZE[ring]!;
-    for (let burst = 0; burst < COLD_FAN_BURSTS; burst++) {
-      const offset = burst / (COLD_FAN_BURSTS - 1);
-      const aim = facingRad + (offset * 2 - 1) * halfArc;
-      spawnOneShotSpriteFx(
+  const halfArcRad = Phaser.Math.DegToRad(coneArcDeg / 2);
+  showColdWave(
+    scene,
+    originX,
+    originY,
+    facingRad,
+    rangePx,
+    halfArcRad,
+    registerWorldDraw,
+  );
+
+  const animMs = scene.anims.get(PVFX_ANIM.iceShatterRelease)?.duration ?? 0;
+  const timeScale = meleeFxPlaybackTimeScale(animMs, COLD_RING_LIFETIME_MS);
+  for (let ring = 0; ring < COLD_SHARD_RINGS.length; ring++) {
+    const spec = COLD_SHARD_RINGS[ring]!;
+    const halfArc = halfArcRad * spec.spread;
+    const travel: ColdShardTravel[] = [];
+    for (let burst = 0; burst < spec.count; burst++) {
+      const slot = burst / (spec.count - 1);
+      const aim =
+        facingRad +
+        (slot * 2 - 1) * halfArc +
+        coldJitter(ring, burst, 1) * halfArc * COLD_ANGULAR_JITTER;
+      const distance =
+        rangePx *
+        spec.at *
+        (1 + coldJitter(ring, burst, 2) * COLD_RADIAL_JITTER);
+      const size =
+        rangePx *
+        spec.size *
+        (1 + coldJitter(ring, burst, 3) * COLD_SIZE_JITTER);
+      const startX = originX + Math.cos(aim) * rangePx * COLD_START_FRACTION;
+      const startY = originY + Math.sin(aim) * rangePx * COLD_START_FRACTION;
+      const sprite = spawnOneShotSpriteFx(
         scene,
         {
           texture: PVFX_TEXTURE.iceShatter,
           anim: PVFX_ANIM.iceShatterRelease,
-          x: originX + Math.cos(aim) * distance,
-          y: originY + Math.sin(aim) * distance,
+          x: startX,
+          y: startY,
           depth: SPELL_CONE_FX_DEPTH,
-          alpha: COLD_RING_ALPHA[ring]!,
+          alpha: 0,
           width: size,
           height: size * PVFX_ICE_SHATTER_ASPECT,
           rotationRad: aim,
@@ -115,7 +278,35 @@ function showColdConeArt(
         },
         registerWorldDraw,
       );
+      if (timeScale !== 1) sprite.anims.timeScale = timeScale;
+      travel.push({
+        sprite,
+        startX,
+        startY,
+        endX: originX + Math.cos(aim) * distance,
+        endY: originY + Math.sin(aim) * distance,
+        peakAlpha: spec.alpha,
+      });
     }
+    // One tween per ring drives travel and the alpha bell of every shard in it.
+    const progress = { t: 0 };
+    scene.tweens.add({
+      targets: progress,
+      t: 1,
+      delay: ring * COLD_RING_STAGGER_MS,
+      duration: COLD_RING_LIFETIME_MS,
+      ease: "Sine.easeOut",
+      onUpdate: () => {
+        for (const burst of travel) {
+          if (!burst.sprite.active) continue;
+          burst.sprite.x =
+            burst.startX + (burst.endX - burst.startX) * progress.t;
+          burst.sprite.y =
+            burst.startY + (burst.endY - burst.startY) * progress.t;
+          burst.sprite.alpha = coldShardAlpha(progress.t, burst.peakAlpha);
+        }
+      },
+    });
   }
 }
 
