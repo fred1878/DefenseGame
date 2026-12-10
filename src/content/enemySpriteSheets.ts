@@ -405,7 +405,14 @@ export function playEnemyAnim(
       : 0;
   const spanMs = swing ? swing.windupMs + swing.activeMs : 0;
   anims.timeScale = clipMs > 0 && spanMs > 0 ? clipMs / spanMs : 1;
+  const restarting = !(anims.isPlaying && anims.currentAnim?.key === key);
   sprite.play(key, true);
+  // The swing's clock already counted the step it began in, but a clip only
+  // starts accumulating on the next one: credit it that step, or the strike
+  // frame would show one frame after the hit.
+  if (attacking && sheet.attackStrikeFrame !== undefined && restarting) {
+    anims.accumulator = scene.game?.loop?.delta ?? 0;
+  }
 }
 
 /** Frames in a loaded clip sheet; 0 when the texture never loaded. */

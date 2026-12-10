@@ -231,11 +231,13 @@ describe("playEnemyAnim", () => {
     const anims = {
       isPlaying: false,
       timeScale: 3,
+      accumulator: 0,
       currentAnim: null as { key: string } | null,
     };
     const played: string[] = [];
     const sprite = {
       scene: {
+        game: { loop: { delta: 16.5 } },
         anims: {
           exists: (key: string) =>
             key.includes("@") ? created.some((c) => c.key === key) : true,
@@ -251,7 +253,13 @@ describe("playEnemyAnim", () => {
         },
       },
       anims,
-      play: (key: string) => {
+      play: (key: string, ignoreIfPlaying?: boolean) => {
+        if (
+          ignoreIfPlaying &&
+          anims.isPlaying &&
+          anims.currentAnim?.key === key
+        )
+          return;
         played.push(key);
         anims.isPlaying = true;
         anims.currentAnim = { key };
@@ -265,6 +273,8 @@ describe("playEnemyAnim", () => {
     const timedKey = "enemy_grunt_attack_s@160/150/300";
     expect(played).toEqual([timedKey]);
     expect(anims.timeScale).toBe(1);
+    // The step the swing began in is already on the combat clock.
+    expect(anims.accumulator).toBe(16.5);
     expect(created).toHaveLength(1);
     const [timed] = created;
     expect(timed).toMatchObject({ key: timedKey, repeat: 0 });
@@ -275,6 +285,11 @@ describe("playEnemyAnim", () => {
       key: "enemy_grunt_attack",
       frame: 7,
     });
+
+    // Asking again while it plays neither restarts nor re-credits it.
+    anims.accumulator = 40;
+    playEnemyAnim(sprite, grunt, "attack", "s", swing);
+    expect(anims.accumulator).toBe(40);
 
     // The same timing reuses the clip; a finished one-shot stays held on it.
     anims.isPlaying = false;
