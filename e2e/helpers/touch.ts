@@ -74,6 +74,47 @@ export async function tapCanvas(
   }
 }
 
+/**
+ * Tap a game point, then tap it again while `isDone` stays false.
+ *
+ * For a one-shot latch that only a real action sets (a swing, a hit, a scene
+ * change): a tap the game never saw leaves the latch unset for good, so one tap
+ * plus a long wait cannot recover, but a new tap can.
+ *
+ * `isReady` keeps the next tap from landing while the action is still busy (an
+ * ATK tap during a swing is rejected): pass the idle check where one applies.
+ */
+export async function tapUntil(
+  page: Page,
+  point: { x: number; y: number },
+  isDone: () => Promise<boolean>,
+  {
+    attempts = 3,
+    timeoutMs = 5_000,
+    isReady,
+  }: {
+    attempts?: number;
+    timeoutMs?: number;
+    isReady?: () => Promise<boolean>;
+  } = {},
+): Promise<boolean> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (isReady) {
+      const readyBy = Date.now() + timeoutMs;
+      while (Date.now() < readyBy && !(await isReady())) {
+        await page.waitForTimeout(50);
+      }
+    }
+    await tapCanvas(page, point.x, point.y);
+    const seenBy = Date.now() + timeoutMs;
+    while (Date.now() < seenBy) {
+      if (await isDone()) return true;
+      await page.waitForTimeout(50);
+    }
+  }
+  return false;
+}
+
 /** Hold pointer down at game coords without releasing (press-scale feedback). */
 export async function holdCanvas(
   page: Page,
