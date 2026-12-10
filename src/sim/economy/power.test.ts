@@ -62,7 +62,7 @@ const night: NightDifficulty = {
 };
 
 describe("power", () => {
-  it("rates the bare player from player.json", () => {
+  it("rates the bare player from the fixture player rows", () => {
     const p = playerPower(data.catalog, createEmptyGear());
     // 15 dmg / (120+120+260 ms) = 30 DPS melee; 12 / 530 ms ranged.
     expect(p.meleeDps).toBeCloseTo(30);
@@ -811,7 +811,7 @@ describe("power", () => {
     expect(noBombs.offenceRatio).toBeCloseTo(plainNight.offenceRatio, 5);
   });
 
-  it("measures spell areas and max cast rates from spells.json", () => {
+  it("measures spell areas and max cast rates from the fixture spells", () => {
     const def = (id: string) => data.spells.find((s) => s.id === id)!;
     expect(spellAreaWu2(def("fire_bolt"))).toBe(0);
     expect(spellAreaWu2(def("fire_nova"))).toBeCloseTo(Math.PI * 100 ** 2);
@@ -847,8 +847,8 @@ describe("power", () => {
         chainLightningHopRangeWu: undefined,
       } as never),
     ).toBe(0);
-    // Fire bolt: 40 + 6 dps × 2.5 s burn.
-    expect(spellCastDamage(def("fire_bolt"))).toBe(55);
+    // Fire bolt: 30 + 8 dps × 2.5 s burn.
+    expect(spellCastDamage(def("fire_bolt"))).toBe(50);
     expect(spellCastDamage(def("heal"))).toBe(0);
   });
 
