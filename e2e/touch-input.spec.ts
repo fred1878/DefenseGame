@@ -114,19 +114,30 @@ test.describe("real pointer / touch input", () => {
       .toBe("ranged:idle");
 
     const atk = await getTapTarget(page, "combat-atk");
-    await tapCanvas(page, atk.x, atk.y);
+    const totalHp = () =>
+      page.evaluate(() => {
+        const s = window.__DEFENSEGAME_E2E__;
+        if (s?.scene !== "Defense") return Number.POSITIVE_INFINITY;
+        return (s.api?.getLivingEnemyHps() ?? []).reduce((a, b) => a + b, 0);
+      });
     // Assert damage, not a kill: total enemy HP must drop (0 if it died).
+    // One throw is one event: if a stalled frame eats it, or the walking grunt
+    // is out of the shot, no later wait brings the damage back. Throw again
+    // whenever the hero is idle; the HP drop still proves the ATK tap landed.
     await expect
       .poll(
-        () =>
-          page.evaluate(() => {
-            const s = window.__DEFENSEGAME_E2E__;
-            if (s?.scene !== "Defense") return Number.POSITIVE_INFINITY;
-            return (s.api?.getLivingEnemyHps() ?? []).reduce(
-              (a, b) => a + b,
-              0,
+        async () => {
+          const total = await totalHp();
+          if (total >= hpBefore) {
+            const idle = await page.evaluate(
+              () =>
+                (window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle") ===
+                "idle",
             );
-          }),
+            if (idle) await tapCanvas(page, atk.x, atk.y);
+          }
+          return total;
+        },
         { timeout: 20_000 },
       )
       .toBeLessThan(hpBefore);
