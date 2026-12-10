@@ -109,7 +109,7 @@
         "triggerRangeWu": 84,
         "rangeWu": 78,
         "meleeChaseStandoffWu": 5,
-        "arcDeg": 150,
+        "arcDeg": 78,
         "windupMs": 220,
         "activeMs": 190,
         "recoveryMs": 380,
@@ -145,6 +145,108 @@
     "weight": 130,
     "challengeRating": 19,
     "bodyRadiusWu": 26
+  },
+  "grunt_t4": {
+    "hp": 168,
+    "speedWu": 70,
+    "damage": 31,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_grunt_t4",
+    "placeholderArt": true,
+    "displayName": "Grunt Warlord",
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 11,
+        "triggerRangeWu": 54,
+        "hitRangeWu": 46
+      },
+      "melee": {
+        "critChancePct": 12,
+        "critDamagePct": 55,
+        "triggerRangeWu": 94,
+        "rangeWu": 86,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 78,
+        "windupMs": 240,
+        "activeMs": 200,
+        "recoveryMs": 380,
+        "cooldownMs": 430,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 180,
+    "challengeRating": 30,
+    "bodyRadiusWu": 30
+  },
+  "grunt_t5": {
+    "hp": 220,
+    "speedWu": 66,
+    "damage": 40,
+    "damageType": "impact",
+    "behavior": "charger",
+    "textureKey": "enemy_grunt_t5",
+    "placeholderArt": true,
+    "displayName": "Grunt Overlord",
+    "breachDetourCells": 28,
+    "combat": {
+      "wall": {
+        "damage": 15,
+        "triggerRangeWu": 58,
+        "hitRangeWu": 50
+      },
+      "melee": {
+        "critChancePct": 12,
+        "critDamagePct": 55,
+        "triggerRangeWu": 100,
+        "rangeWu": 92,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 78,
+        "windupMs": 260,
+        "activeMs": 220,
+        "recoveryMs": 420,
+        "cooldownMs": 480,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 64,
+        "dashMinRangeWu": 100,
+        "dashTriggerRangeWu": 380,
+        "dashWindupMs": 300,
+        "dashDurationMs": 1400,
+        "dashSpeedMul": 4,
+        "dashCooldownMs": 1500,
+        "dashOvershootRangeWu": 130,
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 230,
+    "challengeRating": 40,
+    "bodyRadiusWu": 33
   },
   "bruiser": {
     "hp": 299,
@@ -193,7 +295,7 @@
   },
   "bruiser_t2": {
     "hp": 380,
-    "speedWu": 46,
+    "speedWu": 51,
     "damage": 16,
     "damageType": "impact",
     "behavior": "bruiser",
@@ -238,7 +340,7 @@
   },
   "bruiser_t3": {
     "hp": 520,
-    "speedWu": 42,
+    "speedWu": 53,
     "damage": 20,
     "damageType": "impact",
     "behavior": "bruiser",
@@ -280,6 +382,96 @@
     "weight": 260,
     "challengeRating": 40,
     "bodyRadiusWu": 34
+  },
+  "bruiser_t4": {
+    "hp": 700,
+    "speedWu": 55,
+    "damage": 31,
+    "damageType": "impact",
+    "behavior": "bruiser",
+    "textureKey": "enemy_bruiser_t4",
+    "placeholderArt": true,
+    "displayName": "Bruiser Titan",
+    "breachDetourCells": 16,
+    "combat": {
+      "wall": {
+        "damage": 13,
+        "triggerRangeWu": 60,
+        "hitRangeWu": 52
+      },
+      "melee": {
+        "critChancePct": 20,
+        "critDamagePct": 50,
+        "triggerRangeWu": 124,
+        "rangeWu": 116,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 100,
+        "windupMs": 500,
+        "activeMs": 160,
+        "recoveryMs": 660,
+        "cooldownMs": 580,
+        "fxStartMs": 470,
+        "fxDurationMs": 667,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 108,
+        "vfxDisplayH": 84,
+        "vfxOffsetWu": 43,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 290,
+    "challengeRating": 50,
+    "bodyRadiusWu": 36
+  },
+  "bruiser_t5": {
+    "hp": 850,
+    "speedWu": 57,
+    "damage": 39,
+    "damageType": "impact",
+    "behavior": "bruiser",
+    "textureKey": "enemy_bruiser_t5",
+    "placeholderArt": true,
+    "displayName": "Bruiser Behemoth",
+    "breachDetourCells": 14,
+    "combat": {
+      "wall": {
+        "damage": 16,
+        "triggerRangeWu": 64,
+        "hitRangeWu": 56
+      },
+      "melee": {
+        "critChancePct": 20,
+        "critDamagePct": 50,
+        "triggerRangeWu": 134,
+        "rangeWu": 126,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 100,
+        "windupMs": 520,
+        "activeMs": 170,
+        "recoveryMs": 690,
+        "cooldownMs": 620,
+        "fxStartMs": 470,
+        "fxDurationMs": 667,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 108,
+        "vfxDisplayH": 84,
+        "vfxOffsetWu": 43,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 320,
+    "challengeRating": 60,
+    "bodyRadiusWu": 38
   },
   "arrow_rain_archer": {
     "hp": 40,
@@ -325,7 +517,7 @@
   },
   "arrow_rain_archer_t2": {
     "hp": 48,
-    "speedWu": 46,
+    "speedWu": 50,
     "damage": 4,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
@@ -367,7 +559,7 @@
   },
   "arrow_rain_archer_t3": {
     "hp": 56,
-    "speedWu": 44,
+    "speedWu": 52,
     "damage": 4,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
@@ -407,6 +599,90 @@
     "challengeRating": 32,
     "bodyRadiusWu": 27
   },
+  "arrow_rain_archer_t4": {
+    "hp": 74,
+    "speedWu": 54,
+    "damage": 9,
+    "damageType": "impact",
+    "behavior": "arrowRainArcher",
+    "textureKey": "enemy_arrow_rain_archer_t4",
+    "placeholderArt": true,
+    "displayName": "Arrow Deluge Archer",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "arrowRain": {
+        "damage": 9,
+        "preferredRangeWu": 168,
+        "attackTriggerRangeWu": 240,
+        "kiteBandSlackWu": 26,
+        "windupMs": 900,
+        "activeMs": 1600,
+        "recoveryMs": 520,
+        "cooldownMs": 1800,
+        "zoneRadiusWu": 90,
+        "tickIntervalMs": 230,
+        "tickDamageScale": 0.68,
+        "maxTicks": 6,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 100,
+    "challengeRating": 42,
+    "bodyRadiusWu": 29
+  },
+  "arrow_rain_archer_t5": {
+    "hp": 98,
+    "speedWu": 56,
+    "damage": 10,
+    "damageType": "impact",
+    "behavior": "arrowRainArcher",
+    "textureKey": "enemy_arrow_rain_archer_t5",
+    "placeholderArt": true,
+    "displayName": "Arrow Cataclysm Archer",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "arrowRain": {
+        "damage": 10,
+        "preferredRangeWu": 176,
+        "attackTriggerRangeWu": 260,
+        "kiteBandSlackWu": 28,
+        "windupMs": 900,
+        "activeMs": 1700,
+        "recoveryMs": 520,
+        "cooldownMs": 1700,
+        "zoneRadiusWu": 98,
+        "tickIntervalMs": 220,
+        "tickDamageScale": 0.7,
+        "maxTicks": 6,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 112,
+    "challengeRating": 52,
+    "bodyRadiusWu": 31
+  },
   "skirmisher": {
     "hp": 34,
     "speedWu": 119,
@@ -438,9 +714,9 @@
         "fxDurationMs": 200,
         "fxRecycleOnDeath": true,
         "fxSurvivesStun": false,
-        "vfxDisplayW": 78,
-        "vfxDisplayH": 28,
-        "vfxOffsetWu": 26,
+        "vfxDisplayW": 52,
+        "vfxDisplayH": 23,
+        "vfxOffsetWu": 28,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -457,7 +733,7 @@
     "speedWu": 128,
     "damage": 8,
     "damageType": "impact",
-    "behavior": "meleeChaser",
+    "behavior": "charger",
     "textureKey": "enemy_skirmisher_t2",
     "placeholderArt": true,
     "displayName": "Skirmisher Elite",
@@ -481,9 +757,9 @@
         "fxDurationMs": 200,
         "fxRecycleOnDeath": true,
         "fxSurvivesStun": false,
-        "vfxDisplayW": 78,
-        "vfxDisplayH": 28,
-        "vfxOffsetWu": 26,
+        "vfxDisplayW": 65,
+        "vfxDisplayH": 29,
+        "vfxOffsetWu": 34,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -491,6 +767,18 @@
         },
         "critChancePct": 0,
         "critDamagePct": 0
+      },
+      "charger": {
+        "chargeDamage": 7,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "dashMinRangeWu": 70,
+        "dashTriggerRangeWu": 140,
+        "dashWindupMs": 120,
+        "dashDurationMs": 220,
+        "dashSpeedMul": 3.2,
+        "dashCooldownMs": 1700,
+        "dashOvershootRangeWu": 8
       }
     },
     "weight": 70,
@@ -502,7 +790,7 @@
     "speedWu": 136,
     "damage": 9,
     "damageType": "impact",
-    "behavior": "meleeChaser",
+    "behavior": "charger",
     "textureKey": "enemy_skirmisher_t3",
     "placeholderArt": true,
     "displayName": "Skirmisher Duelist",
@@ -517,7 +805,7 @@
         "triggerRangeWu": 86,
         "rangeWu": 78,
         "meleeChaseStandoffWu": 2,
-        "arcDeg": 40,
+        "arcDeg": 32,
         "windupMs": 120,
         "activeMs": 60,
         "recoveryMs": 90,
@@ -526,9 +814,9 @@
         "fxDurationMs": 200,
         "fxRecycleOnDeath": true,
         "fxSurvivesStun": false,
-        "vfxDisplayW": 78,
-        "vfxDisplayH": 28,
-        "vfxOffsetWu": 26,
+        "vfxDisplayW": 77,
+        "vfxDisplayH": 34,
+        "vfxOffsetWu": 41,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -536,11 +824,137 @@
         },
         "critChancePct": 0,
         "critDamagePct": 0
+      },
+      "charger": {
+        "chargeDamage": 8,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "dashMinRangeWu": 70,
+        "dashTriggerRangeWu": 150,
+        "dashWindupMs": 120,
+        "dashDurationMs": 228,
+        "dashSpeedMul": 3.2,
+        "dashCooldownMs": 1600,
+        "dashOvershootRangeWu": 8
       }
     },
     "weight": 70,
     "challengeRating": 17,
     "bodyRadiusWu": 27
+  },
+  "skirmisher_t4": {
+    "hp": 62,
+    "speedWu": 144,
+    "damage": 16,
+    "damageType": "impact",
+    "behavior": "charger",
+    "textureKey": "enemy_skirmisher_t4",
+    "placeholderArt": true,
+    "displayName": "Skirmisher Reaver",
+    "breachDetourCells": 40,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 40,
+        "hitRangeWu": 32
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 94,
+        "rangeWu": 86,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 32,
+        "windupMs": 110,
+        "activeMs": 60,
+        "recoveryMs": 85,
+        "cooldownMs": 105,
+        "fxStartMs": 100,
+        "fxDurationMs": 200,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 85,
+        "vfxDisplayH": 38,
+        "vfxOffsetWu": 45,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 9,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "dashMinRangeWu": 70,
+        "dashTriggerRangeWu": 160,
+        "dashWindupMs": 120,
+        "dashDurationMs": 236,
+        "dashSpeedMul": 3.3,
+        "dashCooldownMs": 1500,
+        "dashOvershootRangeWu": 8
+      }
+    },
+    "weight": 70,
+    "challengeRating": 27,
+    "bodyRadiusWu": 27
+  },
+  "skirmisher_t5": {
+    "hp": 80,
+    "speedWu": 152,
+    "damage": 21,
+    "damageType": "impact",
+    "behavior": "charger",
+    "textureKey": "enemy_skirmisher_t5",
+    "placeholderArt": true,
+    "displayName": "Skirmisher Wraith",
+    "breachDetourCells": 40,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 102,
+        "rangeWu": 94,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 32,
+        "windupMs": 100,
+        "activeMs": 55,
+        "recoveryMs": 80,
+        "cooldownMs": 105,
+        "fxStartMs": 100,
+        "fxDurationMs": 200,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 93,
+        "vfxDisplayH": 41,
+        "vfxOffsetWu": 49,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 10,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "dashMinRangeWu": 70,
+        "dashTriggerRangeWu": 170,
+        "dashWindupMs": 120,
+        "dashDurationMs": 244,
+        "dashSpeedMul": 3.3,
+        "dashCooldownMs": 1400,
+        "dashOvershootRangeWu": 8
+      }
+    },
+    "weight": 70,
+    "challengeRating": 37,
+    "bodyRadiusWu": 28
   },
   "sentry_archer": {
     "hp": 24,
@@ -584,7 +998,7 @@
   },
   "sentry_archer_t2": {
     "hp": 30,
-    "speedWu": 38,
+    "speedWu": 42,
     "damage": 15,
     "damageType": "impact",
     "behavior": "stationaryRanged",
@@ -624,7 +1038,7 @@
   },
   "sentry_archer_t3": {
     "hp": 40,
-    "speedWu": 34,
+    "speedWu": 44,
     "damage": 22,
     "damageType": "impact",
     "behavior": "stationaryRanged",
@@ -661,6 +1075,86 @@
     "weight": 120,
     "challengeRating": 22,
     "bodyRadiusWu": 22
+  },
+  "sentry_archer_t4": {
+    "hp": 60,
+    "speedWu": 46,
+    "damage": 32,
+    "damageType": "impact",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_sentry_archer_t4",
+    "placeholderArt": true,
+    "displayName": "Sentry Deadeye",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "stationaryRanged": {
+        "damage": 32,
+        "preferredRangeWu": 260,
+        "attackTriggerRangeWu": 350,
+        "kiteBandSlackWu": 24,
+        "windupMs": 700,
+        "activeMs": 75,
+        "recoveryMs": 500,
+        "cooldownMs": 1700,
+        "projectileSpeedWu": 640,
+        "projectileMaxTravelWu": 620,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.2
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 132,
+    "challengeRating": 32,
+    "bodyRadiusWu": 24
+  },
+  "sentry_archer_t5": {
+    "hp": 85,
+    "speedWu": 48,
+    "damage": 40,
+    "damageType": "impact",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_sentry_archer_t5",
+    "placeholderArt": true,
+    "displayName": "Sentry Ballista",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "stationaryRanged": {
+        "damage": 40,
+        "preferredRangeWu": 270,
+        "attackTriggerRangeWu": 370,
+        "kiteBandSlackWu": 26,
+        "windupMs": 720,
+        "activeMs": 80,
+        "recoveryMs": 520,
+        "cooldownMs": 1680,
+        "projectileSpeedWu": 680,
+        "projectileMaxTravelWu": 660,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.2
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 145,
+    "challengeRating": 42,
+    "bodyRadiusWu": 26
   },
   "javelineer": {
     "hp": 26,
@@ -788,6 +1282,90 @@
     "challengeRating": 38,
     "bodyRadiusWu": 17
   },
+  "javelineer_t4": {
+    "hp": 46,
+    "speedWu": 104,
+    "damage": 21,
+    "damageType": "impact",
+    "behavior": "javelineer",
+    "textureKey": "enemy_javelineer_t4",
+    "placeholderArt": true,
+    "displayName": "Javelin Praetor",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "javelineer": {
+        "damage": 21,
+        "minRangeWu": 66,
+        "maxRangeWu": 330,
+        "kiteBandSlackWu": 30,
+        "strafeSpeedMul": 0.92,
+        "orbitFlipMs": 720,
+        "windupMs": 280,
+        "activeMs": 100,
+        "recoveryMs": 300,
+        "cooldownMs": 650,
+        "projectileSpeedWu": 460,
+        "projectileMaxTravelWu": 430,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 90,
+    "challengeRating": 48,
+    "bodyRadiusWu": 18
+  },
+  "javelineer_t5": {
+    "hp": 56,
+    "speedWu": 108,
+    "damage": 26,
+    "damageType": "impact",
+    "behavior": "javelineer",
+    "textureKey": "enemy_javelineer_t5",
+    "placeholderArt": true,
+    "displayName": "Javelin Warlord",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 50,
+        "hitRangeWu": 42
+      },
+      "javelineer": {
+        "damage": 26,
+        "minRangeWu": 62,
+        "maxRangeWu": 340,
+        "kiteBandSlackWu": 32,
+        "strafeSpeedMul": 0.94,
+        "orbitFlipMs": 680,
+        "windupMs": 280,
+        "activeMs": 100,
+        "recoveryMs": 320,
+        "cooldownMs": 650,
+        "projectileSpeedWu": 500,
+        "projectileMaxTravelWu": 460,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 95,
+    "challengeRating": 58,
+    "bodyRadiusWu": 19
+  },
   "slow_siege": {
     "hp": 92,
     "speedWu": 27,
@@ -839,7 +1417,7 @@
   },
   "slow_siege_t2": {
     "hp": 135,
-    "speedWu": 25,
+    "speedWu": 29,
     "damage": 14,
     "damageType": "impact",
     "behavior": "wallSiege",
@@ -888,7 +1466,7 @@
   },
   "slow_siege_t3": {
     "hp": 205,
-    "speedWu": 22,
+    "speedWu": 31,
     "damage": 16,
     "damageType": "impact",
     "behavior": "wallSiege",
@@ -899,7 +1477,7 @@
     "structureDamageMul": 8,
     "combat": {
       "wall": {
-        "damage": 22,
+        "damage": 26,
         "triggerRangeWu": 64,
         "hitRangeWu": 54
       },
@@ -934,6 +1512,104 @@
     "weight": 400,
     "challengeRating": 19,
     "bodyRadiusWu": 30
+  },
+  "slow_siege_t4": {
+    "hp": 330,
+    "speedWu": 33,
+    "damage": 24,
+    "damageType": "impact",
+    "behavior": "wallSiege",
+    "textureKey": "enemy_slow_siege_t4",
+    "placeholderArt": true,
+    "displayName": "Siege Behemoth",
+    "breachDetourCells": 3,
+    "structureDamageMul": 9,
+    "combat": {
+      "wall": {
+        "damage": 36,
+        "triggerRangeWu": 68,
+        "hitRangeWu": 58
+      },
+      "melee": {
+        "triggerRangeWu": 72,
+        "rangeWu": 55,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 84,
+        "windupMs": 300,
+        "activeMs": 150,
+        "recoveryMs": 600,
+        "cooldownMs": 470,
+        "fxStartMs": 133,
+        "fxDurationMs": 667,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 50,
+        "vfxDisplayH": 34,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.1
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 480,
+    "challengeRating": 29,
+    "bodyRadiusWu": 32
+  },
+  "slow_siege_t5": {
+    "hp": 430,
+    "speedWu": 35,
+    "damage": 33,
+    "damageType": "impact",
+    "behavior": "wallSiege",
+    "textureKey": "enemy_slow_siege_t5",
+    "placeholderArt": true,
+    "displayName": "Siege Titan",
+    "breachDetourCells": 2,
+    "structureDamageMul": 10,
+    "combat": {
+      "wall": {
+        "damage": 46,
+        "triggerRangeWu": 72,
+        "hitRangeWu": 62
+      },
+      "melee": {
+        "triggerRangeWu": 76,
+        "rangeWu": 58,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 88,
+        "windupMs": 300,
+        "activeMs": 150,
+        "recoveryMs": 590,
+        "cooldownMs": 460,
+        "fxStartMs": 133,
+        "fxDurationMs": 667,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 50,
+        "vfxDisplayH": 34,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.1
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 560,
+    "challengeRating": 39,
+    "bodyRadiusWu": 34
   },
   "fast_sapper": {
     "hp": 39,
@@ -1082,6 +1758,104 @@
     "challengeRating": 12,
     "bodyRadiusWu": 19
   },
+  "fast_sapper_t4": {
+    "hp": 160,
+    "speedWu": 119,
+    "damage": 9,
+    "damageType": "impact",
+    "behavior": "wallSiege",
+    "textureKey": "enemy_fast_sapper_t4",
+    "placeholderArt": true,
+    "displayName": "Sapper Ravager",
+    "breachDetourCells": 3,
+    "structureDamageMul": 10,
+    "combat": {
+      "wall": {
+        "damage": 26,
+        "triggerRangeWu": 66,
+        "hitRangeWu": 60
+      },
+      "melee": {
+        "triggerRangeWu": 56,
+        "rangeWu": 56,
+        "meleeChaseStandoffWu": 3,
+        "arcDeg": 76,
+        "windupMs": 220,
+        "activeMs": 85,
+        "recoveryMs": 220,
+        "cooldownMs": 230,
+        "fxStartMs": 177,
+        "fxDurationMs": 417,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 48,
+        "vfxDisplayH": 48,
+        "vfxOffsetWu": 18,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 82,
+    "challengeRating": 22,
+    "bodyRadiusWu": 20
+  },
+  "fast_sapper_t5": {
+    "hp": 260,
+    "speedWu": 124,
+    "damage": 11,
+    "damageType": "impact",
+    "behavior": "wallSiege",
+    "textureKey": "enemy_fast_sapper_t5",
+    "placeholderArt": true,
+    "displayName": "Sapper Annihilator",
+    "breachDetourCells": 2,
+    "structureDamageMul": 11,
+    "combat": {
+      "wall": {
+        "damage": 34,
+        "triggerRangeWu": 68,
+        "hitRangeWu": 62
+      },
+      "melee": {
+        "triggerRangeWu": 58,
+        "rangeWu": 58,
+        "meleeChaseStandoffWu": 3,
+        "arcDeg": 78,
+        "windupMs": 210,
+        "activeMs": 85,
+        "recoveryMs": 210,
+        "cooldownMs": 220,
+        "fxStartMs": 177,
+        "fxDurationMs": 417,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 48,
+        "vfxDisplayH": 48,
+        "vfxOffsetWu": 18,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 94,
+    "challengeRating": 32,
+    "bodyRadiusWu": 21
+  },
   "charger": {
     "hp": 85,
     "speedWu": 89,
@@ -1216,7 +1990,7 @@
         "triggerRangeWu": 84,
         "rangeWu": 78,
         "meleeChaseStandoffWu": 2,
-        "arcDeg": 100,
+        "arcDeg": 92,
         "windupMs": 150,
         "activeMs": 100,
         "recoveryMs": 480,
@@ -1252,6 +2026,120 @@
     "weight": 160,
     "challengeRating": 31,
     "bodyRadiusWu": 26
+  },
+  "charger_t4": {
+    "hp": 175,
+    "speedWu": 100,
+    "damage": 24,
+    "damageType": "impact",
+    "behavior": "charger",
+    "textureKey": "enemy_charger_t4",
+    "placeholderArt": true,
+    "displayName": "Charger Berserker",
+    "breachDetourCells": 11,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 50,
+        "hitRangeWu": 42
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 88,
+        "rangeWu": 82,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 92,
+        "windupMs": 200,
+        "activeMs": 110,
+        "recoveryMs": 520,
+        "cooldownMs": 360,
+        "fxStartMs": 0,
+        "fxDurationMs": 667,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 72,
+        "vfxOffsetWu": 40,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 50,
+        "dashMinRangeWu": 90,
+        "dashTriggerRangeWu": 300,
+        "dashWindupMs": 300,
+        "dashDurationMs": 2000,
+        "dashSpeedMul": 3.8,
+        "dashCooldownMs": 2000,
+        "dashOvershootRangeWu": 120,
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 175,
+    "challengeRating": 41,
+    "bodyRadiusWu": 28
+  },
+  "charger_t5": {
+    "hp": 230,
+    "speedWu": 104,
+    "damage": 30,
+    "damageType": "impact",
+    "behavior": "charger",
+    "textureKey": "enemy_charger_t5",
+    "placeholderArt": true,
+    "displayName": "Charger Titan",
+    "breachDetourCells": 10,
+    "combat": {
+      "wall": {
+        "damage": 12,
+        "triggerRangeWu": 54,
+        "hitRangeWu": 46
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 92,
+        "rangeWu": 86,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 92,
+        "windupMs": 220,
+        "activeMs": 120,
+        "recoveryMs": 560,
+        "cooldownMs": 380,
+        "fxStartMs": 0,
+        "fxDurationMs": 667,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 72,
+        "vfxOffsetWu": 40,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 62,
+        "dashMinRangeWu": 85,
+        "dashTriggerRangeWu": 330,
+        "dashWindupMs": 300,
+        "dashDurationMs": 2200,
+        "dashSpeedMul": 4,
+        "dashCooldownMs": 1900,
+        "dashOvershootRangeWu": 130,
+        "critChancePct": 0,
+        "critDamagePct": 0
+      }
+    },
+    "weight": 190,
+    "challengeRating": 51,
+    "bodyRadiusWu": 30
   },
   "lobber": {
     "hp": 32,
@@ -1298,7 +2186,7 @@
   },
   "lobber_t2": {
     "hp": 38,
-    "speedWu": 46,
+    "speedWu": 51,
     "damage": 9,
     "damageType": "impact",
     "behavior": "lobber",
@@ -1341,7 +2229,7 @@
   },
   "lobber_t3": {
     "hp": 46,
-    "speedWu": 42,
+    "speedWu": 53,
     "damage": 10,
     "damageType": "impact",
     "behavior": "lobber",
@@ -1375,12 +2263,101 @@
         },
         "attackCreepSpeedMul": 0,
         "critChancePct": 40,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "playerAggroRadiusWu": 90
       }
     },
     "weight": 135,
     "challengeRating": 25,
     "bodyRadiusWu": 17
+  },
+  "lobber_t4": {
+    "hp": 58,
+    "speedWu": 55,
+    "damage": 11,
+    "damageType": "impact",
+    "behavior": "lobber",
+    "textureKey": "enemy_lobber_t4",
+    "placeholderArt": true,
+    "displayName": "Lobber Bombard",
+    "breachDetourCells": 55,
+    "combat": {
+      "wall": {
+        "damage": 11,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "lobber": {
+        "damage": 25,
+        "preferredRangeWu": 232,
+        "attackTriggerRangeWu": 264,
+        "kiteBandSlackWu": 26,
+        "windupMs": 1000,
+        "activeMs": 150,
+        "recoveryMs": 560,
+        "cooldownMs": 1900,
+        "projectileSpeedWu": 200,
+        "blastRadiusWu": 132,
+        "blastDamageScale": 0.92,
+        "impactVfxBlastMul": 3,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "attackCreepSpeedMul": 0,
+        "critChancePct": 40,
+        "critDamagePct": 50,
+        "playerAggroRadiusWu": 82
+      }
+    },
+    "weight": 150,
+    "challengeRating": 35,
+    "bodyRadiusWu": 18
+  },
+  "lobber_t5": {
+    "hp": 72,
+    "speedWu": 57,
+    "damage": 12,
+    "damageType": "impact",
+    "behavior": "lobber",
+    "textureKey": "enemy_lobber_t5",
+    "placeholderArt": true,
+    "displayName": "Lobber Cataclysm",
+    "breachDetourCells": 55,
+    "combat": {
+      "wall": {
+        "damage": 13,
+        "triggerRangeWu": 50,
+        "hitRangeWu": 42
+      },
+      "lobber": {
+        "damage": 32,
+        "preferredRangeWu": 244,
+        "attackTriggerRangeWu": 278,
+        "kiteBandSlackWu": 28,
+        "windupMs": 940,
+        "activeMs": 160,
+        "recoveryMs": 520,
+        "cooldownMs": 1700,
+        "projectileSpeedWu": 200,
+        "blastRadiusWu": 144,
+        "blastDamageScale": 0.92,
+        "impactVfxBlastMul": 3,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "attackCreepSpeedMul": 0,
+        "critChancePct": 40,
+        "critDamagePct": 50,
+        "playerAggroRadiusWu": 74
+      }
+    },
+    "weight": 165,
+    "challengeRating": 45,
+    "bodyRadiusWu": 19
   },
   "reaver": {
     "hp": 70,
@@ -1591,6 +2568,1161 @@
     "weight": 100,
     "challengeRating": 50,
     "bodyRadiusWu": 16
+  },
+  "reaver_t4": {
+    "hp": 132,
+    "speedWu": 152,
+    "damage": 20,
+    "damageType": "impact",
+    "behavior": "blinkStalker",
+    "textureKey": "enemy_reaver_t4",
+    "placeholderArt": true,
+    "displayName": "Reaver Dreadlord",
+    "breachDetourCells": 70,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "melee": {
+        "triggerRangeWu": 92,
+        "rangeWu": 84,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 80,
+        "windupMs": 80,
+        "activeMs": 90,
+        "recoveryMs": 40,
+        "cooldownMs": 155,
+        "fxStartMs": 17,
+        "fxDurationMs": 500,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": true,
+        "vfxDisplayW": 72,
+        "vfxDisplayH": 68,
+        "vfxOffsetWu": 10,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
+      },
+      "stationaryRanged": {
+        "damage": 15,
+        "preferredRangeWu": 195,
+        "attackTriggerRangeWu": 235,
+        "kiteBandSlackWu": 22,
+        "windupMs": 175,
+        "activeMs": 70,
+        "recoveryMs": 275,
+        "cooldownMs": 520,
+        "projectileSpeedWu": 420,
+        "projectileMaxTravelWu": 280,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
+      },
+      "hybrid": {
+        "closeMeleeRadiusWu": 92,
+        "preferredRangeWu": 195,
+        "maxMeleeSwings": 4,
+        "retreatRangeSlackWu": 18
+      },
+      "blink": {
+        "blinkMinRangeWu": 100,
+        "blinkMaxRangeWu": 280,
+        "blinkWindupMs": 260,
+        "blinkCooldownMs": 2600,
+        "blinkLandingRangeWu": 40
+      }
+    },
+    "weight": 120,
+    "challengeRating": 60,
+    "bodyRadiusWu": 17
+  },
+  "reaver_t5": {
+    "hp": 145,
+    "speedWu": 166,
+    "damage": 24,
+    "damageType": "impact",
+    "behavior": "blinkStalker",
+    "textureKey": "enemy_reaver_t5",
+    "placeholderArt": true,
+    "displayName": "Reaver Archon",
+    "breachDetourCells": 70,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "triggerRangeWu": 96,
+        "rangeWu": 88,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 82,
+        "windupMs": 75,
+        "activeMs": 90,
+        "recoveryMs": 35,
+        "cooldownMs": 145,
+        "fxStartMs": 17,
+        "fxDurationMs": 500,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": true,
+        "vfxDisplayW": 72,
+        "vfxDisplayH": 68,
+        "vfxOffsetWu": 10,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
+      },
+      "stationaryRanged": {
+        "damage": 19,
+        "preferredRangeWu": 200,
+        "attackTriggerRangeWu": 240,
+        "kiteBandSlackWu": 22,
+        "windupMs": 170,
+        "activeMs": 70,
+        "recoveryMs": 265,
+        "cooldownMs": 505,
+        "projectileSpeedWu": 440,
+        "projectileMaxTravelWu": 290,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
+      },
+      "hybrid": {
+        "closeMeleeRadiusWu": 96,
+        "preferredRangeWu": 200,
+        "maxMeleeSwings": 4,
+        "retreatRangeSlackWu": 18
+      },
+      "blink": {
+        "blinkMinRangeWu": 96,
+        "blinkMaxRangeWu": 300,
+        "blinkWindupMs": 240,
+        "blinkCooldownMs": 2400,
+        "blinkLandingRangeWu": 36
+      }
+    },
+    "weight": 140,
+    "challengeRating": 70,
+    "bodyRadiusWu": 18
+  },
+  "ward": {
+    "hp": 94,
+    "speedWu": 49,
+    "damage": 12,
+    "damageType": "impact",
+    "behavior": "ward",
+    "textureKey": "enemy_ward",
+    "placeholderArt": true,
+    "displayName": "Ward",
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 65,
+        "rangeWu": 60,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 68,
+        "windupMs": 400,
+        "activeMs": 110,
+        "recoveryMs": 900,
+        "cooldownMs": 360,
+        "fxStartMs": 317,
+        "fxDurationMs": 1084,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 44,
+        "vfxDisplayH": 32,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "ward": {
+        "protectRadiusWu": 230,
+        "screenOffsetWu": 80,
+        "playerAggroRadiusWu": 110,
+        "postHoldRadiusWu": 22,
+        "postHoldExitRadiusWu": 34,
+        "postBreakMoveWu": 44,
+        "postGraceMs": 1600,
+        "postFacingSlackDeg": 14
+      }
+    },
+    "weight": 300,
+    "challengeRating": 12,
+    "bodyRadiusWu": 27
+  },
+  "ward_t2": {
+    "hp": 140,
+    "speedWu": 50,
+    "damage": 16,
+    "damageType": "impact",
+    "behavior": "shieldBearer",
+    "textureKey": "enemy_ward_t2",
+    "placeholderArt": true,
+    "displayName": "Ward Sentinel",
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "melee": {
+        "triggerRangeWu": 68,
+        "rangeWu": 62,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 70,
+        "windupMs": 390,
+        "activeMs": 110,
+        "recoveryMs": 880,
+        "cooldownMs": 350,
+        "fxStartMs": 317,
+        "fxDurationMs": 1084,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 44,
+        "vfxDisplayH": 32,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "ward": {
+        "protectRadiusWu": 250,
+        "screenOffsetWu": 84,
+        "playerAggroRadiusWu": 120,
+        "postHoldRadiusWu": 22,
+        "postHoldExitRadiusWu": 34,
+        "postBreakMoveWu": 44,
+        "postGraceMs": 2000,
+        "postFacingSlackDeg": 14
+      },
+      "shield": {
+        "blockRadiusWu": 20,
+        "blockCooldownMs": 1300
+      }
+    },
+    "weight": 320,
+    "challengeRating": 17,
+    "bodyRadiusWu": 28
+  },
+  "ward_t3": {
+    "hp": 195,
+    "speedWu": 52,
+    "damage": 18,
+    "damageType": "impact",
+    "behavior": "shieldBearer",
+    "textureKey": "enemy_ward_t3",
+    "placeholderArt": true,
+    "displayName": "Ward Bastion",
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "melee": {
+        "triggerRangeWu": 72,
+        "rangeWu": 66,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 76,
+        "windupMs": 380,
+        "activeMs": 120,
+        "recoveryMs": 780,
+        "cooldownMs": 320,
+        "fxStartMs": 317,
+        "fxDurationMs": 1084,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 44,
+        "vfxDisplayH": 32,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "ward": {
+        "protectRadiusWu": 270,
+        "screenOffsetWu": 96,
+        "playerAggroRadiusWu": 130,
+        "postHoldRadiusWu": 24,
+        "postHoldExitRadiusWu": 38,
+        "postBreakMoveWu": 48,
+        "postGraceMs": 2400,
+        "postFacingSlackDeg": 12
+      },
+      "shield": {
+        "blockRadiusWu": 21,
+        "blockCooldownMs": 1200
+      }
+    },
+    "weight": 380,
+    "challengeRating": 22,
+    "bodyRadiusWu": 30
+  },
+  "ward_t4": {
+    "hp": 275,
+    "speedWu": 54,
+    "damage": 24,
+    "damageType": "impact",
+    "behavior": "shieldBearer",
+    "textureKey": "enemy_ward_t4",
+    "placeholderArt": true,
+    "displayName": "Ward Citadel",
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "triggerRangeWu": 74,
+        "rangeWu": 68,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 78,
+        "windupMs": 370,
+        "activeMs": 120,
+        "recoveryMs": 760,
+        "cooldownMs": 320,
+        "fxStartMs": 317,
+        "fxDurationMs": 1084,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 44,
+        "vfxDisplayH": 32,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "ward": {
+        "protectRadiusWu": 290,
+        "screenOffsetWu": 108,
+        "playerAggroRadiusWu": 140,
+        "postHoldRadiusWu": 26,
+        "postHoldExitRadiusWu": 42,
+        "postBreakMoveWu": 52,
+        "postGraceMs": 2800,
+        "postFacingSlackDeg": 11
+      },
+      "shield": {
+        "blockRadiusWu": 22,
+        "blockCooldownMs": 1100
+      }
+    },
+    "weight": 460,
+    "challengeRating": 32,
+    "bodyRadiusWu": 32
+  },
+  "ward_t5": {
+    "hp": 380,
+    "speedWu": 56,
+    "damage": 32,
+    "damageType": "impact",
+    "behavior": "shieldBearer",
+    "textureKey": "enemy_ward_t5",
+    "placeholderArt": true,
+    "displayName": "Ward Aegis",
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 50,
+        "hitRangeWu": 42
+      },
+      "melee": {
+        "triggerRangeWu": 76,
+        "rangeWu": 70,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 80,
+        "windupMs": 360,
+        "activeMs": 130,
+        "recoveryMs": 740,
+        "cooldownMs": 300,
+        "fxStartMs": 317,
+        "fxDurationMs": 1084,
+        "fxRecycleOnDeath": true,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 44,
+        "vfxDisplayH": 32,
+        "vfxOffsetWu": 16,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
+      },
+      "ward": {
+        "protectRadiusWu": 310,
+        "screenOffsetWu": 120,
+        "playerAggroRadiusWu": 150,
+        "postHoldRadiusWu": 28,
+        "postHoldExitRadiusWu": 46,
+        "postBreakMoveWu": 56,
+        "postGraceMs": 3200,
+        "postFacingSlackDeg": 10
+      },
+      "shield": {
+        "blockRadiusWu": 23,
+        "blockCooldownMs": 1000
+      }
+    },
+    "weight": 540,
+    "challengeRating": 42,
+    "bodyRadiusWu": 34
+  },
+  "herald": {
+    "hp": 77,
+    "speedWu": 70,
+    "damage": 6,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_herald",
+    "displayName": "Herald",
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 4,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 68,
+        "rangeWu": 64,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 70,
+        "windupMs": 200,
+        "activeMs": 150,
+        "recoveryMs": 320,
+        "cooldownMs": 400,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "aura": {
+        "radiusWu": 150,
+        "speedMul": 1.15
+      }
+    },
+    "weight": 95,
+    "challengeRating": 14,
+    "bodyRadiusWu": 24
+  },
+  "splitter": {
+    "hp": 102,
+    "speedWu": 62,
+    "damage": 10,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_splitter",
+    "displayName": "Splitter",
+    "breachDetourCells": 24,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 76,
+        "rangeWu": 70,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 92,
+        "windupMs": 260,
+        "activeMs": 160,
+        "recoveryMs": 420,
+        "cooldownMs": 480,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 96,
+        "vfxOffsetWu": 30,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "split": {
+        "count": 2,
+        "hpPct": 0.25,
+        "radiusWu": 26,
+        "maxDepth": 1
+      }
+    },
+    "weight": 130,
+    "challengeRating": 18,
+    "bodyRadiusWu": 28
+  },
+  "shaman": {
+    "hp": 45,
+    "speedWu": 44,
+    "damage": 6,
+    "damageType": "shadow",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_shaman",
+    "displayName": "Shaman",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 4,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "stationaryRanged": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "damage": 8,
+        "preferredRangeWu": 200,
+        "attackTriggerRangeWu": 280,
+        "kiteBandSlackWu": 22,
+        "windupMs": 700,
+        "activeMs": 90,
+        "recoveryMs": 500,
+        "cooldownMs": 2000,
+        "projectileSpeedWu": 420,
+        "projectileMaxTravelWu": 440,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "heal": {
+        "radiusWu": 140,
+        "amount": 10,
+        "cooldownMs": 5000
+      }
+    },
+    "weight": 85,
+    "challengeRating": 12,
+    "bodyRadiusWu": 20
+  },
+  "herald_t2": {
+    "hp": 105,
+    "speedWu": 72,
+    "damage": 8,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_herald_t2",
+    "displayName": "Herald Adept",
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 72,
+        "rangeWu": 68,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 70,
+        "windupMs": 190,
+        "activeMs": 150,
+        "recoveryMs": 320,
+        "cooldownMs": 400,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "aura": {
+        "radiusWu": 160,
+        "speedMul": 1.18
+      }
+    },
+    "weight": 105,
+    "challengeRating": 20,
+    "bodyRadiusWu": 25
+  },
+  "splitter_t2": {
+    "hp": 136,
+    "speedWu": 64,
+    "damage": 13,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_splitter_t2",
+    "displayName": "Splitter Breed",
+    "breachDetourCells": 24,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 80,
+        "rangeWu": 74,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 92,
+        "windupMs": 250,
+        "activeMs": 160,
+        "recoveryMs": 420,
+        "cooldownMs": 480,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 96,
+        "vfxOffsetWu": 30,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "split": {
+        "count": 2,
+        "hpPct": 0.25,
+        "radiusWu": 26,
+        "maxDepth": 1
+      }
+    },
+    "weight": 150,
+    "challengeRating": 25,
+    "bodyRadiusWu": 30
+  },
+  "shaman_t2": {
+    "hp": 58,
+    "speedWu": 46,
+    "damage": 8,
+    "damageType": "shadow",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_shaman_t2",
+    "displayName": "Shaman Adept",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "stationaryRanged": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "damage": 11,
+        "preferredRangeWu": 210,
+        "attackTriggerRangeWu": 290,
+        "kiteBandSlackWu": 22,
+        "windupMs": 700,
+        "activeMs": 90,
+        "recoveryMs": 500,
+        "cooldownMs": 1900,
+        "projectileSpeedWu": 440,
+        "projectileMaxTravelWu": 460,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "heal": {
+        "radiusWu": 150,
+        "amount": 14,
+        "cooldownMs": 4600
+      }
+    },
+    "weight": 95,
+    "challengeRating": 17,
+    "bodyRadiusWu": 21
+  },
+  "herald_t3": {
+    "hp": 143,
+    "speedWu": 74,
+    "damage": 10,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_herald_t3",
+    "displayName": "Herald Zealot",
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 76,
+        "rangeWu": 72,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 70,
+        "windupMs": 180,
+        "activeMs": 150,
+        "recoveryMs": 320,
+        "cooldownMs": 400,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "aura": {
+        "radiusWu": 170,
+        "speedMul": 1.2
+      }
+    },
+    "weight": 120,
+    "challengeRating": 28,
+    "bodyRadiusWu": 26
+  },
+  "splitter_t3": {
+    "hp": 183,
+    "speedWu": 66,
+    "damage": 17,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_splitter_t3",
+    "displayName": "Splitter Brood",
+    "breachDetourCells": 24,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 84,
+        "rangeWu": 78,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 92,
+        "windupMs": 240,
+        "activeMs": 160,
+        "recoveryMs": 420,
+        "cooldownMs": 480,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 96,
+        "vfxOffsetWu": 30,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "split": {
+        "count": 2,
+        "hpPct": 0.25,
+        "radiusWu": 26,
+        "maxDepth": 1
+      }
+    },
+    "weight": 175,
+    "challengeRating": 34,
+    "bodyRadiusWu": 32
+  },
+  "shaman_t3": {
+    "hp": 74,
+    "speedWu": 48,
+    "damage": 10,
+    "damageType": "shadow",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_shaman_t3",
+    "displayName": "Shaman Oracle",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "stationaryRanged": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "damage": 15,
+        "preferredRangeWu": 220,
+        "attackTriggerRangeWu": 300,
+        "kiteBandSlackWu": 22,
+        "windupMs": 700,
+        "activeMs": 90,
+        "recoveryMs": 500,
+        "cooldownMs": 1800,
+        "projectileSpeedWu": 460,
+        "projectileMaxTravelWu": 480,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "heal": {
+        "radiusWu": 160,
+        "amount": 18,
+        "cooldownMs": 4200
+      }
+    },
+    "weight": 110,
+    "challengeRating": 24,
+    "bodyRadiusWu": 22
+  },
+  "herald_t4": {
+    "hp": 204,
+    "speedWu": 76,
+    "damage": 14,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_herald_t4",
+    "displayName": "Herald Warlord",
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 80,
+        "rangeWu": 76,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 70,
+        "windupMs": 170,
+        "activeMs": 150,
+        "recoveryMs": 320,
+        "cooldownMs": 400,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "aura": {
+        "radiusWu": 185,
+        "speedMul": 1.22
+      }
+    },
+    "weight": 140,
+    "challengeRating": 38,
+    "bodyRadiusWu": 28
+  },
+  "splitter_t4": {
+    "hp": 246,
+    "speedWu": 68,
+    "damage": 23,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_splitter_t4",
+    "displayName": "Splitter Hydra",
+    "breachDetourCells": 24,
+    "combat": {
+      "wall": {
+        "damage": 12,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 88,
+        "rangeWu": 82,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 92,
+        "windupMs": 230,
+        "activeMs": 160,
+        "recoveryMs": 420,
+        "cooldownMs": 480,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 96,
+        "vfxOffsetWu": 30,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "split": {
+        "count": 2,
+        "hpPct": 0.25,
+        "radiusWu": 26,
+        "maxDepth": 1
+      }
+    },
+    "weight": 205,
+    "challengeRating": 45,
+    "bodyRadiusWu": 34
+  },
+  "shaman_t4": {
+    "hp": 95,
+    "speedWu": 50,
+    "damage": 14,
+    "damageType": "shadow",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_shaman_t4",
+    "displayName": "Shaman Elder",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "stationaryRanged": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "damage": 21,
+        "preferredRangeWu": 230,
+        "attackTriggerRangeWu": 310,
+        "kiteBandSlackWu": 22,
+        "windupMs": 700,
+        "activeMs": 90,
+        "recoveryMs": 500,
+        "cooldownMs": 1700,
+        "projectileSpeedWu": 480,
+        "projectileMaxTravelWu": 500,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "heal": {
+        "radiusWu": 175,
+        "amount": 24,
+        "cooldownMs": 3800
+      }
+    },
+    "weight": 130,
+    "challengeRating": 33,
+    "bodyRadiusWu": 24
+  },
+  "herald_t5": {
+    "hp": 275,
+    "speedWu": 78,
+    "damage": 18,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_herald_t5",
+    "displayName": "Herald Doomcaller",
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 84,
+        "rangeWu": 80,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 70,
+        "windupMs": 160,
+        "activeMs": 150,
+        "recoveryMs": 320,
+        "cooldownMs": 400,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "aura": {
+        "radiusWu": 200,
+        "speedMul": 1.25
+      }
+    },
+    "weight": 165,
+    "challengeRating": 50,
+    "bodyRadiusWu": 30
+  },
+  "splitter_t5": {
+    "hp": 323,
+    "speedWu": 70,
+    "damage": 30,
+    "damageType": "impact",
+    "behavior": "meleeChaser",
+    "textureKey": "enemy_splitter_t5",
+    "displayName": "Splitter Legion",
+    "breachDetourCells": 24,
+    "combat": {
+      "wall": {
+        "damage": 15,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "triggerRangeWu": 92,
+        "rangeWu": 86,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 92,
+        "windupMs": 220,
+        "activeMs": 160,
+        "recoveryMs": 420,
+        "cooldownMs": 480,
+        "fxStartMs": 160,
+        "fxDurationMs": 300,
+        "fxRecycleOnDeath": false,
+        "fxSurvivesStun": false,
+        "vfxDisplayW": 120,
+        "vfxDisplayH": 96,
+        "vfxOffsetWu": 30,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "split": {
+        "count": 2,
+        "hpPct": 0.25,
+        "radiusWu": 26,
+        "maxDepth": 1
+      }
+    },
+    "weight": 240,
+    "challengeRating": 58,
+    "bodyRadiusWu": 36
+  },
+  "shaman_t5": {
+    "hp": 120,
+    "speedWu": 52,
+    "damage": 18,
+    "damageType": "shadow",
+    "behavior": "stationaryRanged",
+    "textureKey": "enemy_shaman_t5",
+    "displayName": "Shaman Archon",
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "stationaryRanged": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "damage": 28,
+        "preferredRangeWu": 240,
+        "attackTriggerRangeWu": 320,
+        "kiteBandSlackWu": 22,
+        "windupMs": 700,
+        "activeMs": 90,
+        "recoveryMs": 500,
+        "cooldownMs": 1600,
+        "projectileSpeedWu": 500,
+        "projectileMaxTravelWu": 520,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "heal": {
+        "radiusWu": 190,
+        "amount": 30,
+        "cooldownMs": 3400
+      }
+    },
+    "weight": 155,
+    "challengeRating": 44,
+    "bodyRadiusWu": 26
   },
   "caster": {
     "hp": 38,
@@ -1837,170 +3969,5 @@
     "weight": 500,
     "challengeRating": 38,
     "bodyRadiusWu": 28
-  },
-  "ward": {
-    "hp": 94,
-    "speedWu": 49,
-    "damage": 12,
-    "damageType": "impact",
-    "behavior": "ward",
-    "textureKey": "enemy_ward",
-    "placeholderArt": true,
-    "displayName": "Ward",
-    "breachDetourCells": 45,
-    "combat": {
-      "wall": {
-        "damage": 5,
-        "triggerRangeWu": 42,
-        "hitRangeWu": 34
-      },
-      "melee": {
-        "critChancePct": 0,
-        "critDamagePct": 0,
-        "triggerRangeWu": 65,
-        "rangeWu": 60,
-        "meleeChaseStandoffWu": 2,
-        "arcDeg": 68,
-        "windupMs": 400,
-        "activeMs": 110,
-        "recoveryMs": 900,
-        "cooldownMs": 360,
-        "fxStartMs": 317,
-        "fxDurationMs": 1084,
-        "fxRecycleOnDeath": true,
-        "fxSurvivesStun": false,
-        "vfxDisplayW": 44,
-        "vfxDisplayH": 32,
-        "vfxOffsetWu": 16,
-        "attackMovement": {
-          "windupMul": 0,
-          "activeMul": 0,
-          "recoveryMul": 0
-        }
-      },
-      "ward": {
-        "protectRadiusWu": 230,
-        "screenOffsetWu": 80,
-        "playerAggroRadiusWu": 110,
-        "postHoldRadiusWu": 22,
-        "postHoldExitRadiusWu": 34,
-        "postBreakMoveWu": 44,
-        "postGraceMs": 1600,
-        "postFacingSlackDeg": 14
-      }
-    },
-    "weight": 300,
-    "challengeRating": 12,
-    "bodyRadiusWu": 27
-  },
-  "ward_t2": {
-    "hp": 140,
-    "speedWu": 50,
-    "damage": 16,
-    "damageType": "impact",
-    "behavior": "ward",
-    "textureKey": "enemy_ward_t2",
-    "placeholderArt": true,
-    "displayName": "Ward Sentinel",
-    "breachDetourCells": 45,
-    "combat": {
-      "wall": {
-        "damage": 6,
-        "triggerRangeWu": 44,
-        "hitRangeWu": 36
-      },
-      "melee": {
-        "triggerRangeWu": 68,
-        "rangeWu": 62,
-        "meleeChaseStandoffWu": 2,
-        "arcDeg": 70,
-        "windupMs": 390,
-        "activeMs": 110,
-        "recoveryMs": 880,
-        "cooldownMs": 350,
-        "fxStartMs": 317,
-        "fxDurationMs": 1084,
-        "fxRecycleOnDeath": true,
-        "fxSurvivesStun": false,
-        "vfxDisplayW": 44,
-        "vfxDisplayH": 32,
-        "vfxOffsetWu": 16,
-        "attackMovement": {
-          "windupMul": 0,
-          "activeMul": 0,
-          "recoveryMul": 0
-        },
-        "critChancePct": 0,
-        "critDamagePct": 0
-      },
-      "ward": {
-        "protectRadiusWu": 250,
-        "screenOffsetWu": 84,
-        "playerAggroRadiusWu": 120,
-        "postHoldRadiusWu": 22,
-        "postHoldExitRadiusWu": 34,
-        "postBreakMoveWu": 44,
-        "postGraceMs": 2000,
-        "postFacingSlackDeg": 14
-      }
-    },
-    "weight": 320,
-    "challengeRating": 17,
-    "bodyRadiusWu": 28
-  },
-  "ward_t3": {
-    "hp": 195,
-    "speedWu": 46,
-    "damage": 18,
-    "damageType": "impact",
-    "behavior": "ward",
-    "textureKey": "enemy_ward_t3",
-    "placeholderArt": true,
-    "displayName": "Ward Bastion",
-    "breachDetourCells": 45,
-    "combat": {
-      "wall": {
-        "damage": 7,
-        "triggerRangeWu": 46,
-        "hitRangeWu": 38
-      },
-      "melee": {
-        "triggerRangeWu": 72,
-        "rangeWu": 66,
-        "meleeChaseStandoffWu": 2,
-        "arcDeg": 76,
-        "windupMs": 380,
-        "activeMs": 120,
-        "recoveryMs": 780,
-        "cooldownMs": 320,
-        "fxStartMs": 317,
-        "fxDurationMs": 1084,
-        "fxRecycleOnDeath": true,
-        "fxSurvivesStun": false,
-        "vfxDisplayW": 44,
-        "vfxDisplayH": 32,
-        "vfxOffsetWu": 16,
-        "attackMovement": {
-          "windupMul": 0,
-          "activeMul": 0,
-          "recoveryMul": 0
-        },
-        "critChancePct": 0,
-        "critDamagePct": 0
-      },
-      "ward": {
-        "protectRadiusWu": 270,
-        "screenOffsetWu": 96,
-        "playerAggroRadiusWu": 130,
-        "postHoldRadiusWu": 24,
-        "postHoldExitRadiusWu": 38,
-        "postBreakMoveWu": 48,
-        "postGraceMs": 2400,
-        "postFacingSlackDeg": 12
-      }
-    },
-    "weight": 380,
-    "challengeRating": 22,
-    "bodyRadiusWu": 30
   }
 }

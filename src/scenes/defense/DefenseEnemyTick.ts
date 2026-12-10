@@ -50,6 +50,7 @@ import {
   type CircleBody,
   type SolidRect,
 } from "../../entities/allyBodySeparation";
+import { applyEnemySupport } from "./enemySupportTick";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -416,6 +417,8 @@ export function tickDefenseEnemies(
     host.structures,
   );
   const structures = host.structures;
+  // Herald auras and shaman heals land before any brain reads a speed.
+  applyEnemySupport(liveEnemies, host.scene, delta, host.maskWorldObject);
   // Same aggro radius for every enemy this tick — scale it once, not per enemy.
   const combatAggroPx = worldUnit(
     playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu),

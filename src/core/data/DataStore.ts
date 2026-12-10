@@ -77,6 +77,8 @@ export type EnemyDef = {
   bodyRadiusWu: number;
   /** Set on a wave-group copy at or above `waves.eliteHpMul` (elite look + aura). */
   elite?: boolean;
+  /** Elite bonus picked for the wave group (see `core/eliteModifiers.ts`). */
+  eliteModifier?: import("../eliteModifiers").EliteModifierId;
   /** Nav cells of detour accepted before bashing a structure (breach AI); default `structures.json` breach block. */
   breachDetourCells?: number;
   /** Multiplier on `combat.wall.damage` against structures; default `structures.json` breach block. */
