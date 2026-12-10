@@ -168,11 +168,11 @@ export function coinValue(
   s: { y: number; h: number },
   value: string,
   color: string,
-): void {
+): Phaser.GameObjects.Text {
   const cy = s.y + 46;
   // The same gold icon as the trader / blacksmith gold pill and item prices.
   kit.icon(x + 22, cy, "coins", 20, DG_THEME.accentGold);
-  kit
+  return kit
     .text(x + 38, cy, value, {
       size: 24,
       title: true,

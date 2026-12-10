@@ -33,13 +33,20 @@ export type NightSummaryLayout = {
   tips: { headerY: number; y: number; h: number; gap: number } | null;
   /** "Night report" link under the spoils; null until the scene reports counters. */
   reportRow: { y: number; h: number } | null;
+  /** "Repair all" offer above Back to Town; null when there is nothing to repair. */
+  repair: { y: number; w: number; h: number } | null;
   button: { y: number; w: number; h: number };
   hintY: number;
 };
 
 export function layoutNightLootSummary(
   summary: NightLootSummary,
-  counts: { rows?: number; tips?: number; report?: boolean } = {},
+  counts: {
+    rows?: number;
+    tips?: number;
+    report?: boolean;
+    repair?: boolean;
+  } = {},
 ): NightSummaryLayout {
   const cardX = 16;
   const cardW = GAME.width - cardX * 2;
@@ -89,7 +96,13 @@ export function layoutNightLootSummary(
     reportRow = { y, h: 44 };
     y += 44;
   }
-  const button = { y: y + 30, w: innerW, h: 60 };
+  let repair: { y: number; w: number; h: number } | null = null;
+  if (counts.repair) {
+    y += 8;
+    repair = { y, w: innerW, h: 52 };
+    y += 52;
+  }
+  const button = { y: y + (repair ? 18 : 30), w: innerW, h: 60 };
   y += 60 + 10;
   const hintY = y;
   y += 30;
@@ -115,6 +128,7 @@ export function layoutNightLootSummary(
     structuresY: structuresY === null ? null : off(structuresY),
     tips: tips ? { ...tips, headerY: off(tips.headerY), y: off(tips.y) } : null,
     reportRow: reportRow ? { ...reportRow, y: off(reportRow.y) } : null,
+    repair: repair ? { ...repair, y: off(repair.y) } : null,
     button: { ...button, y: off(button.y) },
     hintY: off(hintY),
   };
