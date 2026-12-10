@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PVFX_ANIM,
   PVFX_FX_ASSETS,
-  PVFX_SHADOW_BOLT_ORIGIN_X,
-  PVFX_SHADOW_BOLT_ORIGIN_Y,
+  PVFX_SHADOW_BOLT_SOURCE_H,
+  PVFX_SHADOW_BOLT_SOURCE_W,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
@@ -38,8 +38,8 @@ describe("playShadowBoltImpactFx", () => {
     expect(s!.last("play")).toEqual([PVFX_ANIM.shadowBoltImpact]);
     expect(s!.last("setDisplaySize")).toEqual([112 * 1.85, 56 * 1.85]);
     expect(s!.last("setOrigin")).toEqual([
-      PVFX_SHADOW_BOLT_ORIGIN_X,
-      PVFX_SHADOW_BOLT_ORIGIN_Y,
+      20 / PVFX_SHADOW_BOLT_SOURCE_W,
+      19 / PVFX_SHADOW_BOLT_SOURCE_H,
     ]);
     expect(register).toHaveBeenCalledWith(s);
     s!.emit("animationcomplete");
