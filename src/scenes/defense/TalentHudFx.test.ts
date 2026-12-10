@@ -104,6 +104,31 @@ describe("TalentHudFx", () => {
     expect(ring.callsTo("strokeCircle")).toHaveLength(1);
   });
 
+  it("draws a lightning aura that grows as Static Charge builds", () => {
+    const { scene, fx } = make();
+    // An idle charge (0, the default) makes no aura layer at all.
+    fx.update(0, { x: 60, y: 80 }, null);
+    expect(scene.made("graphics")).toHaveLength(1);
+
+    // Half charge: a halo centred on the hero and at least one jagged bolt.
+    fx.update(32, { x: 60, y: 80 }, null, 0.5);
+    const aura = (scene.made("graphics") as FakeGameObject[])[1]!;
+    const half = aura.last("strokeCircle") as number[];
+    expect(half[0]).toBe(60);
+    expect(half[1]).toBe(80);
+    expect(aura.callsTo("lineTo").length).toBeGreaterThan(0);
+
+    // Full charge: the same frame paints a wider ring.
+    fx.update(48, { x: 60, y: 80 }, null, 1);
+    const full = aura.last("strokeCircle") as number[];
+    expect(full[2]!).toBeGreaterThan(half[2]!);
+
+    // Moving drops the ramp to zero and the aura clears.
+    const clears = aura.callsTo("clear").length;
+    fx.update(64, { x: 60, y: 80 }, null, 0);
+    expect(aura.callsTo("clear")).toHaveLength(clears + 1);
+  });
+
   it("destroys the layers and every pooled or live callout", () => {
     const { scene, fx, ui, world } = make();
     fx.showCallout(0, 0, "live", "#fff", 0);

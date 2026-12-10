@@ -7,7 +7,8 @@ import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 /**
  * Survivor's moment-to-moment feedback in the defense scene: the floating
  * callouts (a wind firing, Nine Lives eating a hit, a turned crit, a rebuke
- * wave), the "saved" screen beat and Hold the Line's planted ring.
+ * wave), the "saved" screen beat, Hold the Line's planted ring and Static
+ * Charge's lightning aura.
  *
  * Everything is driven from `update(now)` rather than tweens, so the timings
  * are deterministic and the module can be exercised with the test scene fakes.
@@ -30,6 +31,24 @@ const WASH_PEAK = 0.5;
 const beatPulse = (t: number) =>
   Math.max(0, t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75);
 
+/** Static Charge's aura: a lightning ring that grows and brightens as it charges. */
+const CHARGE_HALO = 0x8ee0ff;
+const CHARGE_BOLT = 0xdff4ff;
+const CHARGE_SPARK = 0xfff3b0;
+/** Bolts crawling around the body, and the kinks in each one. */
+const CHARGE_BOLTS = 6;
+const CHARGE_STEPS = 6;
+/** Rings around the torso at rest and at full charge, in logical px. */
+const CHARGE_RADIUS_MIN = scaleUiY(20);
+const CHARGE_RADIUS_MAX = scaleUiY(34);
+/** How often the bolt kinks jump, so the ring crackles instead of sliding. */
+const CHARGE_FLICKER_MS = 80;
+/** Deterministic 0…1 noise: the same frame draws the same bolts. */
+function chargeNoise(seed: number): number {
+  const x = Math.sin(seed * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 export class TalentHudFx {
   private readonly ring: Phaser.GameObjects.Graphics;
   private readonly edge: Phaser.GameObjects.Rectangle;
@@ -41,6 +60,9 @@ export class TalentHudFx {
     | ((go: Phaser.GameObjects.GameObject) => void)
     | undefined;
   private ringKey = "";
+  /** Static Charge's aura, created on the first charged frame. */
+  private charge: Phaser.GameObjects.Graphics | null = null;
+  private chargeKey = "";
   /** When the saved beat started; null while it is not running. */
   private beatAt: number | null = null;
 
@@ -111,11 +133,16 @@ export class TalentHudFx {
     this.beatAt = now;
   }
 
-  /** Per frame: advance callouts and the saved beat, then redraw the ring. */
+  /**
+   * Per frame: advance callouts and the saved beat, then redraw the rings.
+   * `hold` and `charge` are 0…1 ramps; `hold` is null when Hold the Line is not
+   * learned, `charge` is 0 when Static Charge is not.
+   */
   update(
     now: number,
     player: { x: number; y: number } | null,
     hold: number | null,
+    charge = 0,
   ): void {
     for (let i = this.callouts.length - 1; i >= 0; i--) {
       const c = this.callouts[i]!;
@@ -131,6 +158,7 @@ export class TalentHudFx {
     }
     this.updateBeat(now);
     this.drawRing(player, hold);
+    this.drawCharge(now, player, charge);
   }
 
   private updateBeat(now: number): void {
@@ -143,6 +171,8 @@ export class TalentHudFx {
 
   destroy(): void {
     this.ring.destroy();
+    this.charge?.destroy();
+    this.charge = null;
     this.edge.destroy();
     this.wash.destroy();
     for (const c of this.callouts) c.text.destroy();
@@ -169,6 +199,93 @@ export class TalentHudFx {
       .setVisible(false);
     this.registerWorld?.(text);
     return text;
+  }
+
+  /**
+   * Static Charge's aura: a soft glow, the ring, then lightning arcs crawling
+   * around it. Radius and brightness follow the ramp, so a standing hero fills
+   * up; moving drops the ramp to 0 and the aura with it.
+   */
+  private drawCharge(
+    now: number,
+    player: { x: number; y: number } | null,
+    ramp: number,
+  ): void {
+    if (!player || ramp <= 0) {
+      if (this.chargeKey === "off") return;
+      this.chargeKey = "off";
+      this.charge?.clear();
+      return;
+    }
+    const g = this.charge ?? this.makeCharge();
+    const radius =
+      CHARGE_RADIUS_MIN + (CHARGE_RADIUS_MAX - CHARGE_RADIUS_MIN) * ramp;
+    const alpha = 0.45 + ramp * 0.55;
+    // Repaint only when a bolt jumps or the ramp moves enough to show.
+    const step = Math.floor(now / CHARGE_FLICKER_MS);
+    const key = `${step}:${Math.round(ramp * 50)}`;
+    if (key === this.chargeKey) return;
+    this.chargeKey = key;
+    g.clear();
+    // The additive glow carries the aura at arm's length; the ring alone
+    // vanished against the field at game size.
+    g.fillStyle(CHARGE_HALO, 0.04 + ramp * 0.1);
+    g.fillCircle(player.x, player.y, radius * 1.25);
+    // A wide faint pass under a thin bright one reads as a lit edge.
+    g.lineStyle(5, CHARGE_HALO, alpha * 0.4);
+    g.strokeCircle(player.x, player.y, radius);
+    g.lineStyle(2, CHARGE_BOLT, alpha);
+    g.strokeCircle(player.x, player.y, radius);
+    // One arc per slice of the ring. Each keeps its own offset, length, sweep
+    // direction and reach, so the ring never reads as one comb circling.
+    for (let i = 0; i < CHARGE_BOLTS; i++) {
+      const seed = i * 7 + step;
+      const start =
+        (i * Math.PI * 2) / CHARGE_BOLTS +
+        (chargeNoise(seed) - 0.5) * 0.8 +
+        Math.sin(now * 0.002 + i * 1.9) * 0.45;
+      const span =
+        Math.PI * (0.2 + 0.45 * chargeNoise(seed + 3)) * (i % 2 === 0 ? 1 : -1);
+      const base = radius * (0.9 + 0.2 * chargeNoise(seed + 5));
+      g.lineStyle(3, CHARGE_BOLT, alpha);
+      g.beginPath();
+      for (let s = 0; s <= CHARGE_STEPS; s++) {
+        const angle = start + span * (s / CHARGE_STEPS);
+        const jitter =
+          (chargeNoise(i * 31 + s * 13 + step) - 0.5) * (5 + ramp * 7);
+        // The last point reaches past the ring: a spike, not a wobble.
+        const r = (base + jitter) * (s === CHARGE_STEPS ? 1.3 : 1);
+        const x = player.x + Math.cos(angle) * r;
+        const y = player.y + Math.sin(angle) * r;
+        if (s === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.strokePath();
+    }
+    // Loose sparks outside the ring.
+    for (let i = 0; i < 4; i++) {
+      if (chargeNoise(i * 53 + step * 7) < 0.45) continue;
+      const angle = now * 0.0034 + i * Math.PI * 0.5 + chargeNoise(i + step);
+      const r = radius * (1.25 + ramp * 0.2);
+      g.fillStyle(CHARGE_SPARK, alpha);
+      g.fillCircle(
+        player.x + Math.cos(angle) * r,
+        player.y + Math.sin(angle) * r,
+        1.5 + ramp,
+      );
+    }
+  }
+
+  /** The aura layer: world-space, just under the hero's sprite. */
+  private makeCharge(): Phaser.GameObjects.Graphics {
+    const g = this.scene.add
+      .graphics()
+      .setDepth(DEFENSE_RENDER_DEPTH.player - 0.5)
+      .setScrollFactor(1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.registerWorld?.(g);
+    this.charge = g;
+    return g;
   }
 
   private drawRing(

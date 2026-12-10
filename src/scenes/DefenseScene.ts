@@ -67,6 +67,7 @@ import {
   lowHpSpellVampPct,
   gearRampBuffViews,
   talentBuffViews,
+  stillnessRamp,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
@@ -1096,6 +1097,7 @@ export class DefenseScene extends Phaser.Scene {
       now,
       body ? { x: body.x, y: body.y } : null,
       holdTheLineRing(),
+      stillnessRamp(),
     );
     if (!body) return;
     const x = body.x;

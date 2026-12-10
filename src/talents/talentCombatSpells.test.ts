@@ -27,6 +27,8 @@ import {
   resetTalentCombat,
   setTalentAbilities,
   setTalentSceneHooks,
+  stillnessRamp,
+  talentBuffViews,
   type TalentControlStatus,
   type TalentSceneHooks,
 } from "./talentCombat";
@@ -109,6 +111,27 @@ describe("stillness", () => {
     noteTalentMovement(4000, false);
     noteTalentMovement(4100, true);
     expect(talentSpellDamageMult()).toBe(1);
+  });
+
+  it("feeds the aura and the buff strip from the same ramp", () => {
+    expect(stillnessRamp()).toBe(0);
+    install({ stillness });
+    noteTalentMovement(1000, false);
+    expect(stillnessRamp()).toBe(0);
+    expect(talentBuffViews().map((v) => v.id)).not.toContain("staticCharge");
+    noteTalentMovement(2000, false);
+    expect(stillnessRamp()).toBeCloseTo(0.5);
+    const view = talentBuffViews().find((v) => v.id === "staticCharge");
+    expect(view).toMatchObject({
+      label: "Static Charge",
+      stacks: 50,
+      stacksMax: 100,
+    });
+    expect(view?.icon).toEqual({ sheet: "talent", name: "static" });
+    // A push drops the charge, and its tile with it.
+    noteTalentMovement(2100, true);
+    expect(stillnessRamp()).toBe(0);
+    expect(talentBuffViews().map((v) => v.id)).not.toContain("staticCharge");
   });
 
   it("ignores a zero-length ramp", () => {
