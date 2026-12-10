@@ -118,9 +118,9 @@
         "fxDurationMs": 150,
         "fxRecycleOnDeath": false,
         "fxSurvivesStun": false,
-        "vfxDisplayW": 175,
-        "vfxDisplayH": 175,
-        "vfxOffsetWu": 6,
+        "vfxDisplayW": 112,
+        "vfxDisplayH": 112,
+        "vfxOffsetWu": 26,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,

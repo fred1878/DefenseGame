@@ -3,6 +3,14 @@ import type { EnemyMeleeCombat } from "../../core/enemyTuning";
 /** Grunt PVFX strike peak (0-based frame in the 5-frame slash). */
 const GRUNT_MELEE_FX_STRIKE_FRAME = 2;
 const GRUNT_MELEE_FX_FRAME_COUNT = 5;
+/**
+ * The swipe timer runs on the scene clock, which updates before the scene, so a
+ * timer scheduled during the swing only starts counting on the next step. In
+ * fixed-step captures the strike frame therefore showed one step after the
+ * damage tick. Start the clip one step earlier so it is on screen on the
+ * damage tick.
+ */
+const GRUNT_MELEE_FX_PIPELINE_LAG_MS = 1000 / 60;
 
 /**
  * The grunt's hit should land on the slash's strike frame. The grunt's damage
@@ -22,6 +30,7 @@ export function finalizeEnemyMeleeFxTiming(
     0,
     Math.round(
       melee.windupMs -
+        GRUNT_MELEE_FX_PIPELINE_LAG_MS -
         (GRUNT_MELEE_FX_STRIKE_FRAME / GRUNT_MELEE_FX_FRAME_COUNT) *
           melee.fxDurationMs,
     ),

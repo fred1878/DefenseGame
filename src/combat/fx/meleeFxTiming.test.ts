@@ -73,14 +73,15 @@ describe("finalizeEnemyMeleeFxTiming", () => {
       "grunt",
       inlineEnemyMeleeCombat({ windupMs: 160, fxDurationMs: 150 }),
     );
-    expect(melee.fxStartMs).toBe(100);
+    expect(melee.fxStartMs).toBe(83);
     const strike = meleeFxStrikeWallClockMs(
       melee.fxStartMs,
       melee.fxDurationMs!,
       5,
       2,
     );
-    expect(strike).toBeCloseTo(160, 0);
+    // One step (1000/60 ms) early to cancel the scene-clock timer lag.
+    expect(strike).toBeCloseTo(160 - 1000 / 60, 0);
   });
 
   it("anchors each grunt tier to its own windup", () => {
@@ -88,7 +89,7 @@ describe("finalizeEnemyMeleeFxTiming", () => {
       "grunt_t2",
       inlineEnemyMeleeCombat({ windupMs: 140, fxDurationMs: 150 }),
     );
-    expect(t2.fxStartMs).toBe(80);
+    expect(t2.fxStartMs).toBe(63);
   });
 
   it("does not touch non-grunt kits", () => {
