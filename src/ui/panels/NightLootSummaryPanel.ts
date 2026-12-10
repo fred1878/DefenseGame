@@ -199,6 +199,14 @@ export class NightLootSummaryPanel {
     return this.reportPanel?.isOpen ? this.reportPanel.board() : null;
   }
 
+  /** E2E capture: hide loot chrome so defense-world clips stay clean. */
+  e2eHideForCapture(): void {
+    this.hideTip();
+    this.root.setVisible(false);
+    this.returnBtn.container.setVisible(false).disableInteractive();
+    this.reportPanel?.e2eHideForCapture();
+  }
+
   private returnToTown(): void {
     if (this.tornDown) return;
     const go = this.onReturnToTown;

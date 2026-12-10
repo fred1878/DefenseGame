@@ -1682,6 +1682,15 @@ export class DefenseScene extends Phaser.Scene {
     this.transitionToTown();
   }
 
+  /** @internal E2E — FX frame captures hide combat HUD chrome. */
+  e2eSetHudChromeVisible(visible: boolean): void {
+    this.setHudChromeVisible(visible);
+    const summary = this.run.nightSummary;
+    if (summary && !visible) {
+      summary.e2eHideForCapture();
+    }
+  }
+
   /**
    * @internal Scene tests re-seed `Math.random` each case while Phaser Text
    * canvas texture keys do not; dropping floaters avoids duplicate-key crashes.
