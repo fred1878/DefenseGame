@@ -461,7 +461,10 @@ function buildDefenseHudController(
       c.setVisible(visible);
     }
     for (const go of spellBar.getAimHighlightObjects()) {
-      go.setVisible(visible);
+      (
+        go as Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.Visible
+      ).setVisible(visible);
     }
   };
 
