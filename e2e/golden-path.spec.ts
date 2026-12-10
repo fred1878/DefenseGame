@@ -53,30 +53,43 @@ test.describe("golden paths — combat", () => {
     await waitCombatAttackIdle(page);
     // Real canvas tap on the ATK button (default mode is melee).
     const atk = await tapGameButton(page, "combat-atk");
-    // The swipe sprite appears `meleeFxStartMs` into the windup, so a tap that
-    // stalls the main thread for longer than one swing (windup + active +
-    // recovery, about 0.5 s) leaves the phase idle before that timer fires and
-    // no swipe is spawned. Tap again whenever the hero is idle rather than
-    // waiting on a single tap.
-    await expect
-      .poll(
-        async () => {
-          const seen = await page.evaluate(
-            () => window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned ?? 0,
-          );
-          if (seen === 0) {
-            const idle = await page.evaluate(
-              () =>
-                (window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle") ===
-                "idle",
+    // The flag only latches on a real arc, so a tap that never started a swing
+    // leaves it unset and the test cannot recover from one tap. A measured
+    // 900 ms stall at the windup did not drop the swipe, so the re-tap is a
+    // retry for a swing that did not start, not a fix for a known stall.
+    try {
+      await expect
+        .poll(
+          async () => {
+            const seen = await page.evaluate(
+              () => window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned ?? 0,
             );
-            if (idle) await tapCanvas(page, atk.x, atk.y);
-          }
-          return seen;
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(1);
+            if (seen === 0) {
+              const idle = await page.evaluate(
+                () =>
+                  (window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle") ===
+                  "idle",
+              );
+              if (idle) await tapCanvas(page, atk.x, atk.y);
+            }
+            return seen;
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(1);
+    } catch {
+      // Name the broken link: the swing phase, the attack mode and the button.
+      const state = await page.evaluate(() => ({
+        meleeFxSpawned: window.__DEFENSEGAME_E2E__?.flags.meleeFxSpawned,
+        attackPhase: window.__DEFENSEGAME_E2E__?.flags.attackPhase,
+        attackMode: window.__DEFENSEGAME_E2E__?.api?.getAttackMode(),
+        atkPressed:
+          window.__DEFENSEGAME_E2E__?.api?.isUiButtonPressed("combat-atk"),
+      }));
+      expect(state, "no melee arc after 15 s of idle re-taps").toMatchObject({
+        meleeFxSpawned: 1,
+      });
+    }
   });
 
   test("defense-ranged-projectile", async () => {
