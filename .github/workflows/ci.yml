@@ -136,6 +136,11 @@ jobs:
       - name: Lean install lock in sync (package-lock.lean.json)
         run: node scripts/write-lean-lock.mjs --check
       - run: npm run typecheck
+      # The check above typechecks against the real Phaser typings on this
+      # install, so a name missing from types/lean/phaser.d.ts stayed green
+      # here and broke the lean tree agents use. This one reads the stub.
+      - name: Lean Phaser stub (types/lean/phaser.d.ts covers src)
+        run: npm run typecheck:lean
       - name: Lint (Biome)
         run: npm run lint
       - uses: actions/setup-python@v6

@@ -24,6 +24,7 @@ const PLAYWRIGHT_ONLY = new Set(["e2e", "playwright.config.ts"]);
 
 const full = readConfig("tsconfig.json");
 const lean = readConfig("tsconfig.lean.json");
+const leanStub = readConfig("tsconfig.lean-stub.json");
 
 /** The config the script would pick for this checkout. */
 function selectedConfig(): string {
@@ -55,6 +56,18 @@ describe("typecheck config", () => {
     const overrides = Object.keys(lean.compilerOptions ?? {});
     expect(overrides).not.toContain("strict");
     expect(overrides).not.toContain("noImplicitAny");
+  });
+
+  it("resolves `phaser` to the lean stub in the stub-only check", () => {
+    // `npm run typecheck:lean` runs in CI's full install, where the real Phaser
+    // typings would otherwise win and hide a name missing from the stub.
+    const paths = leanStub.compilerOptions?.paths as
+      | Record<string, string[]>
+      | undefined;
+    const entry = paths?.phaser?.[0];
+    expect(entry, "the stub config must map `phaser`").toBeTruthy();
+    expect(path.join(root, entry as string)).toSatisfy(fs.existsSync);
+    expect(leanStub.include ?? lean.include).toEqual(lean.include);
   });
 
   it("picks the CI config whenever Playwright is installed", () => {
