@@ -2,9 +2,6 @@ import { test, expect } from "@playwright/test";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
 async function gotoNightEnd(page: import("@playwright/test").Page) {
-  await page.addInitScript(() => {
-    localStorage.removeItem("defensegame-e2e-save");
-  });
   await page.goto("/?e2e=1&manualReturn=1", { waitUntil: "networkidle" });
   await expect
     .poll(
@@ -48,7 +45,23 @@ async function gotoNightEnd(page: import("@playwright/test").Page) {
         ],
       },
     });
-    api.startNight();
+  });
+  // Town keeps the save it booted with: reload so the night starts from the
+  // save above, not the default one (which has no structures to repair).
+  await page.reload({ waitUntil: "load" });
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(
+          () =>
+            window.__DEFENSEGAME_E2E__?.ready === true &&
+            window.__DEFENSEGAME_E2E__?.scene === "Town",
+        ),
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.startNight();
   });
   await expect
     .poll(
