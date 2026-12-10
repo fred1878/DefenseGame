@@ -2,8 +2,7 @@
 /**
  * Per-frame in-game shadow bolt flight + impact contact sheets.
  *
- * Default: headless Defense scene test (lean install; same VFX path as play).
- * Optional: SHADOW_BOLT_CAPTURE_PLAYWRIGHT=1 after full install + build:e2e.
+ * Headless Defense scene test (lean install; same VFX path as live play).
  *
  *   node scripts/capture/capture-shadow-bolt-ingame-frames.mjs
  */
@@ -50,35 +49,30 @@ function assertFreshOutputs(jsonLine) {
   }
 }
 
-if (process.env.SHADOW_BOLT_CAPTURE_PLAYWRIGHT === "1") {
-  execSync("npm run build:e2e", { cwd: repoRoot, stdio: "inherit" });
-  await import("./capture-shadow-bolt-ingame-frames-playwright.mjs");
-} else {
-  execSync(
-    "npm test -- --run src/scenes/defense/shadowBoltIngameFrames.scene.test.ts",
-    {
-      cwd: repoRoot,
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        SHADOW_BOLT_INGAME_CAPTURE: "1",
-        SHADOW_BOLT_FRAMES_VERSION: VERSION,
-      },
+execSync(
+  "npm test -- --run src/scenes/defense/shadowBoltIngameFrames.scene.test.ts",
+  {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      SHADOW_BOLT_INGAME_CAPTURE: "1",
+      SHADOW_BOLT_FRAMES_VERSION: VERSION,
     },
-  );
-  const reviewDir = "/opt/cursor/artifacts/review";
-  const flightOut = path.join(
-    reviewDir,
-    `shadow-bolt-ingame-flight-frames-2026-12-10-${VERSION}.png`,
-  );
-  const impactOut = path.join(
-    reviewDir,
-    `shadow-bolt-ingame-impact-frames-2026-12-10-${VERSION}.png`,
-  );
-  if (!readdirSync(reviewDir).some((n) => n.endsWith(`${VERSION}.png`))) {
-    throw new Error(`expected captures under ${reviewDir} (*-${VERSION}.png)`);
-  }
-  assertFreshOutputs(JSON.stringify({ flightOut, impactOut }));
+  },
+);
+const reviewDir = "/opt/cursor/artifacts/review";
+const flightOut = path.join(
+  reviewDir,
+  `shadow-bolt-ingame-flight-frames-2026-12-10-${VERSION}.png`,
+);
+const impactOut = path.join(
+  reviewDir,
+  `shadow-bolt-ingame-impact-frames-2026-12-10-${VERSION}.png`,
+);
+if (!readdirSync(reviewDir).some((n) => n.endsWith(`${VERSION}.png`))) {
+  throw new Error(`expected captures under ${reviewDir} (*-${VERSION}.png)`);
 }
+assertFreshOutputs(JSON.stringify({ flightOut, impactOut }));
 
 process.exit(process.exitCode ?? 0);
