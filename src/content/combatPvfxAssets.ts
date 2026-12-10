@@ -246,6 +246,8 @@ export const PVFX_ANIM = {
   critHit: "pvfx_crit_hit",
   holyCast: "pvfx_holy_cast",
   shadowCast: "pvfx_shadow_cast",
+  shadowCastLoop: "pvfx_shadow_cast_loop",
+  shadowBoltImpactLoop: "pvfx_shadow_bolt_impact_loop",
   flameRing: "pvfx_flame_ring",
   incinerate: "pvfx_incinerate",
   firePillar: "pvfx_fire_pillar",
@@ -400,6 +402,32 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
     0,
     regenAura.frameCount - 1,
     regenAura.frameRate,
+    -1,
+  );
+
+  const shadowCast = PVFX_FX_ASSETS.find(
+    (a) => a.key === PVFX_TEXTURE.shadowCast,
+  )!;
+  createFrameAnim(
+    scene,
+    PVFX_ANIM.shadowCastLoop,
+    PVFX_TEXTURE.shadowCast,
+    0,
+    shadowCast.frameCount - 1,
+    shadowCast.frameRate,
+    -1,
+  );
+
+  const shadowImpact = PVFX_FX_ASSETS.find(
+    (a) => a.key === PVFX_TEXTURE.shadowBoltImpact,
+  )!;
+  createFrameAnim(
+    scene,
+    PVFX_ANIM.shadowBoltImpactLoop,
+    PVFX_TEXTURE.shadowBoltImpact,
+    0,
+    shadowImpact.frameCount - 1,
+    shadowImpact.frameRate,
     -1,
   );
 

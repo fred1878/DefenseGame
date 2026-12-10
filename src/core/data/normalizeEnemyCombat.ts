@@ -9,11 +9,16 @@ import {
 import type {
   EnemyArrowRainCombat,
   EnemyAttackMovement,
+  EnemyAuraCombat,
+  EnemyBlinkCombat,
   EnemyChargerCombat,
   EnemyHybridCombat,
   EnemyJavelineerCombat,
   EnemyLobberCombat,
   EnemyMeleeCombat,
+  EnemyShieldCombat,
+  EnemySplitCombat,
+  EnemyHealCombat,
   EnemyStationaryRangedCombat,
   EnemyWallCombat,
   EnemyWallSiegeCombat,
@@ -29,6 +34,8 @@ const MELEE_CHASE_STANDOFF_BEHAVIORS = new Set([
   "ward",
   "javelineer",
   "rangedHybrid",
+  "shieldBearer",
+  "blinkStalker",
 ]);
 
 export const ENEMY_COMBAT_WALL_KEYS = [
@@ -150,6 +157,29 @@ export const ENEMY_COMBAT_HYBRID_KEYS = [
   "maxMeleeSwings",
   "retreatRangeSlackWu",
 ] as const;
+export const ENEMY_COMBAT_SHIELD_KEYS = [
+  "blockRadiusWu",
+  "blockCooldownMs",
+] as const;
+export const ENEMY_COMBAT_BLINK_KEYS = [
+  "blinkMinRangeWu",
+  "blinkMaxRangeWu",
+  "blinkWindupMs",
+  "blinkCooldownMs",
+  "blinkLandingRangeWu",
+] as const;
+export const ENEMY_COMBAT_AURA_KEYS = ["radiusWu", "speedMul"] as const;
+export const ENEMY_COMBAT_SPLIT_KEYS = [
+  "count",
+  "hpPct",
+  "radiusWu",
+  "maxDepth",
+] as const;
+export const ENEMY_COMBAT_HEAL_KEYS = [
+  "radiusWu",
+  "amount",
+  "cooldownMs",
+] as const;
 
 /** All boot-required combat section key lists keyed by `combat` property name. */
 export const ENEMY_COMBAT_KIT_KEY_LISTS = {
@@ -163,6 +193,11 @@ export const ENEMY_COMBAT_KIT_KEY_LISTS = {
   lobber: ENEMY_COMBAT_LOBBER_KEYS,
   ward: ENEMY_COMBAT_WARD_KEYS,
   hybrid: ENEMY_COMBAT_HYBRID_KEYS,
+  shield: ENEMY_COMBAT_SHIELD_KEYS,
+  blink: ENEMY_COMBAT_BLINK_KEYS,
+  aura: ENEMY_COMBAT_AURA_KEYS,
+  split: ENEMY_COMBAT_SPLIT_KEYS,
+  heal: ENEMY_COMBAT_HEAL_KEYS,
 } as const;
 
 const BEHAVIOR_KIT_SECTIONS: Record<string, (keyof EnemyCombatPartial)[]> = {
@@ -174,6 +209,8 @@ const BEHAVIOR_KIT_SECTIONS: Record<string, (keyof EnemyCombatPartial)[]> = {
   lobber: ["lobber"],
   ward: ["ward"],
   rangedHybrid: ["stationaryRanged", "hybrid"],
+  shieldBearer: ["ward", "shield"],
+  blinkStalker: ["stationaryRanged", "hybrid", "blink"],
 };
 
 function section<T extends Record<string, number>>(
@@ -388,8 +425,14 @@ export function requireEnemyLobberCombat(
   if (resolved.attackCreepSpeedMul < 0) {
     throw new ConfigLoadError(`${path}.attackCreepSpeedMul must be >= 0`);
   }
+  const aggro = optionalFiniteNumber(
+    requireRecord(raw, path).playerAggroRadiusWu,
+    `${path}.playerAggroRadiusWu`,
+  );
   requireCritStats(resolved, path);
-  return resolved;
+  return aggro === undefined
+    ? resolved
+    : { ...resolved, playerAggroRadiusWu: aggro };
 }
 
 export function requireEnemyWardCombat(
@@ -404,6 +447,41 @@ export function requireEnemyHybridCombat(
   path: string,
 ): EnemyHybridCombat {
   return section<EnemyHybridCombat>(raw, path, ENEMY_COMBAT_HYBRID_KEYS);
+}
+
+export function requireEnemyShieldCombat(
+  raw: unknown,
+  path: string,
+): EnemyShieldCombat {
+  return section<EnemyShieldCombat>(raw, path, ENEMY_COMBAT_SHIELD_KEYS);
+}
+
+export function requireEnemyBlinkCombat(
+  raw: unknown,
+  path: string,
+): EnemyBlinkCombat {
+  return section<EnemyBlinkCombat>(raw, path, ENEMY_COMBAT_BLINK_KEYS);
+}
+
+export function requireEnemyAuraCombat(
+  raw: unknown,
+  path: string,
+): EnemyAuraCombat {
+  return section<EnemyAuraCombat>(raw, path, ENEMY_COMBAT_AURA_KEYS);
+}
+
+export function requireEnemySplitCombat(
+  raw: unknown,
+  path: string,
+): EnemySplitCombat {
+  return section<EnemySplitCombat>(raw, path, ENEMY_COMBAT_SPLIT_KEYS);
+}
+
+export function requireEnemyHealCombat(
+  raw: unknown,
+  path: string,
+): EnemyHealCombat {
+  return section<EnemyHealCombat>(raw, path, ENEMY_COMBAT_HEAL_KEYS);
 }
 
 /** Required `combat` kit sections for a behavior id. */

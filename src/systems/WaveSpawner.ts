@@ -7,6 +7,7 @@ import type {
   WaveGroup,
 } from "../core/data/DataStore";
 import { pickWaveSpawnPoint } from "../world/defenseSpawns";
+import { eliteDisplayName, pickEliteModifier } from "../core/eliteModifiers";
 
 export type WaveSpawnerCallbacks = {
   /** `group` is the wave-group index, for the night report's shape. */
@@ -69,11 +70,18 @@ export function scaledEnemyDef(
 ): EnemyDef {
   if (hpMul === 1 && damageMul === 1) return def;
   const elite = hpMul >= eliteHpMul();
+  // One modifier per group: same enemy id and multipliers → same bonus.
+  const eliteModifier = elite
+    ? pickEliteModifier(`${def.textureKey}|${hpMul}|${damageMul}`)
+    : undefined;
   const scaled: EnemyDef = {
     ...def,
     hp: Math.max(1, Math.round(def.hp * hpMul)),
-    displayName: elite ? `Elite ${def.displayName}` : def.displayName,
+    displayName: eliteModifier
+      ? eliteDisplayName(def.displayName, eliteModifier)
+      : def.displayName,
     ...(elite ? { elite: true } : {}),
+    ...(eliteModifier ? { eliteModifier } : {}),
   };
   if (damageMul === 1) return scaled;
   return {
