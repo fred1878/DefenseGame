@@ -64,6 +64,20 @@ export const ENEMY_AI_SECTION_KEYS = {
     "playerRetreatSpeedMul",
     "playerRetreatMinWu",
   ],
+  caster: [
+    "followSpeedMul",
+    "wallRetreatSpeedMul",
+    "wallRetreatMinWu",
+    "playerRetreatSpeedMul",
+    "playerRetreatMinWu",
+  ],
+  artillery: [
+    "followSpeedMul",
+    "wallRetreatSpeedMul",
+    "wallRetreatMinWu",
+    "playerRetreatSpeedMul",
+    "playerRetreatMinWu",
+  ],
   rangedHybrid: [
     "retreatSpeedMul",
     "retreatMinWu",

@@ -160,6 +160,7 @@ describe("pool pagination", () => {
     const handlers = {
       onSlotTap: vi.fn(),
       onSlotLongPress: vi.fn(),
+      onSlotPointerDown: vi.fn(),
       onPoolPointerDown: vi.fn(),
       onSchoolFilter: vi.fn(),
       onPageTap: vi.fn(),

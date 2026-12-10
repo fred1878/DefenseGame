@@ -10,6 +10,8 @@ import {
   darkenTint,
 } from "./touchButtonPress";
 
+type FakeTimer = { delay: number; fn: () => void; removed: boolean };
+
 type FakeScene = {
   input: FakeEmitter & { hitTestPointer: ReturnType<typeof vi.fn> };
   events: FakeEmitter;
@@ -17,16 +19,33 @@ type FakeScene = {
     add: ReturnType<typeof vi.fn>;
     killTweensOf: ReturnType<typeof vi.fn>;
   };
+  time: {
+    delayedCall(delay: number, fn: () => void): { remove(): void };
+  };
+  timers: FakeTimer[];
 };
 
 function fakeScene(): FakeScene {
   const input = Object.assign(new FakeEmitter(), {
     hitTestPointer: vi.fn((): unknown[] => []),
   });
+  const timers: FakeTimer[] = [];
   return {
     input,
     events: new FakeEmitter(),
     tweens: { add: vi.fn(), killTweensOf: vi.fn() },
+    timers,
+    time: {
+      delayedCall(delay: number, fn: () => void) {
+        const timer = { delay, fn, removed: false };
+        timers.push(timer);
+        return {
+          remove: () => {
+            timer.removed = true;
+          },
+        };
+      },
+    },
   };
 }
 
@@ -168,7 +187,15 @@ describe("bindTapOrLongPress", () => {
     const advance = (ms: number) => {
       now += ms;
     };
-    return { scene, btn, callbacks, advance };
+    /** Run the timers the scene scheduled and that were not cancelled. */
+    const fireTimers = () => {
+      for (const timer of scene.timers) {
+        if (timer.removed) continue;
+        timer.removed = true;
+        timer.fn();
+      }
+    };
+    return { scene, btn, callbacks, advance, fireTimers };
   }
 
   it("short press on the button is a tap", () => {
@@ -188,6 +215,37 @@ describe("bindTapOrLongPress", () => {
     scene.input.emit("pointerup", fakePointer(10, 10));
     expect(callbacks.onLongPress).toHaveBeenCalledTimes(1);
     expect(callbacks.onTap).not.toHaveBeenCalled();
+  });
+
+  it("fires the long press when the hold passes, before the release", () => {
+    const { scene, btn, callbacks, advance, fireTimers } = setup(400);
+    press(btn);
+    advance(400);
+    // Still holding: the toggle has already happened.
+    fireTimers();
+    expect(callbacks.onLongPress).toHaveBeenCalledTimes(1);
+    expect(callbacks.onTap).not.toHaveBeenCalled();
+    scene.input.emit("pointerup", fakePointer(10, 10));
+    expect(callbacks.onTap).not.toHaveBeenCalled();
+    expect(callbacks.onLongPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a hold that was released or dragged before the threshold", () => {
+    const { scene, btn, callbacks, advance, fireTimers } = setup(400);
+    press(btn);
+    advance(100);
+    scene.input.emit("pointerup", fakePointer(10, 10));
+    fireTimers();
+    expect(callbacks.onLongPress).not.toHaveBeenCalled();
+    expect(callbacks.onTap).toHaveBeenCalledTimes(1);
+
+    const far = 10 + scaleUiX(VIRTUAL_STICK_DRAG_THRESHOLD_PX) + 2;
+    press(btn, 10, 10);
+    scene.input.emit("pointermove", fakePointer(far, 10));
+    advance(400);
+    fireTimers();
+    scene.input.emit("pointerup", fakePointer(far, 10));
+    expect(callbacks.onLongPress).not.toHaveBeenCalled();
   });
 
   it("dragging past the threshold cancels both", () => {
