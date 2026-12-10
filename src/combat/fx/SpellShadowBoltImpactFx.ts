@@ -61,7 +61,7 @@ export function playShadowBoltImpactFx(
     },
     registerWorldDraw,
   );
-  applyShadowBoltOrigin(sprite);
+  applyShadowBoltOrigin(sprite, "impact");
 }
 
 export function finishShadowBoltProjectileHit(
