@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { gotoE2E } from "./helpers/game";
-import { getTapTarget, tapCanvas, waitForTapTargets } from "./helpers/touch";
+import {
+  getTapTarget,
+  tapCanvas,
+  tapUntil,
+  waitForTapTargets,
+} from "./helpers/touch";
 
 const CLINIC = "town-building-town_special_plague_clinic";
 
@@ -50,17 +55,20 @@ test("wave planner: open from the clinic, close, reopen and start a planned nigh
   );
 
   await openPlanner(page);
-  await tapTarget(page, "wave-planner-start");
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const s = window.__DEFENSEGAME_E2E__;
-          return s?.scene === "Defense" && s.ready === true;
-        }),
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+  const start = await getTapTarget(page, "wave-planner-start");
+  // The planned night starts once: a tap the game never saw leaves the planner
+  // up, so tap Start again while the scene is still Town.
+  const started = await tapUntil(
+    page,
+    start,
+    () =>
+      page.evaluate(() => {
+        const s = window.__DEFENSEGAME_E2E__;
+        return s?.scene === "Defense" && s.ready === true;
+      }),
+    { attempts: 3, timeoutMs: 10_000 },
+  );
+  expect(started, "wave-planner-start tap never left Town").toBe(true);
   await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.setGodMode(true));
   expect(
     await page.evaluate(() =>
