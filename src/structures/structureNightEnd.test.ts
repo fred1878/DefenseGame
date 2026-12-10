@@ -5,6 +5,7 @@ import {
   structureSummaryText,
   summarizeStructureNight,
   wearForWonNight,
+  wonNightWearCost,
 } from "./structureNightEnd";
 import { getStructuresConfig } from "./structuresConfig";
 import {
@@ -30,6 +31,16 @@ function palisade(
     ...extra,
   };
 }
+
+const tarPit = (uid: string, charges: number): PlacedStructure => ({
+  uid,
+  typeId: "tar_pit",
+  tileX: 4,
+  tileY: 6,
+  level: 1,
+  hp: 0,
+  charges,
+});
 
 const trap = (uid: string, charges: number): PlacedStructure => ({
   uid,
@@ -97,6 +108,19 @@ describe("structureNightEnd", () => {
   it("wear can be switched off", () => {
     const off = structuresFixture({ structureWinWearPct: 0 });
     expect(wearForWonNight(off, [palisade("a", 100)])[0]?.hp).toBe(100);
+  });
+
+  it("a won night uses up the tar pit's charges, so it pays upkeep", () => {
+    const pit = tarPit("pit", 60);
+    const worn = structuresFixture({
+      types: { tar_pit: { wonNightChargeWearPct: 25 } },
+    });
+    // 25% of 60 charges per won night, so a quiet night still costs repair.
+    expect(wearForWonNight(worn, [pit])[0]?.charges).toBe(45);
+    // Refilling those 15 of 60 charges costs 1g, and the quote says so.
+    expect(wonNightWearCost(worn, [pit])).toBe(1);
+    // No field (traps, kegs, older data): charges only drop through use.
+    expect(wearForWonNight(cfg(), [pit])[0]?.charges).toBe(60);
   });
 
   it("a won night wears; a lost night keeps the end state with no extra wear", () => {
@@ -182,6 +206,30 @@ describe("structureNightEnd", () => {
     expect(structureSummaryText(worn, summary)).toBe(
       "repair 1g (won-night wear)",
     );
+  });
+
+  it("quotes the next win's wear before the night", () => {
+    const worn = structuresFixture({ structureWinWearPct: 10 });
+    // A full wall: 12 HP of wear, 1g of repair, and the note agrees.
+    expect(wonNightWearCost(worn, [palisade("a", 120)])).toBe(1);
+    const { summary } = settleStructuresAtNightEnd(
+      worn,
+      [palisade("a", 120)],
+      [{ uid: "a", hp: 120, alive: true }],
+      true,
+    );
+    expect(wonNightWearCost(worn, [palisade("a", 120)])).toBe(summary.wearGold);
+    // A damaged wall pays for the wear on what still stands (5g -> 6g).
+    expect(wonNightWearCost(worn, [palisade("a", 100)])).toBe(1);
+  });
+
+  it("quotes no wear when there is nothing solid or wear is off", () => {
+    expect(wonNightWearCost(cfg(), [])).toBe(0);
+    expect(wonNightWearCost(cfg(), [trap("t", 12)])).toBe(0);
+    const off = structuresFixture({ structureWinWearPct: 0 });
+    expect(wonNightWearCost(off, [palisade("a", 120)])).toBe(0);
+    // A wall already worn flat cannot wear further.
+    expect(wonNightWearCost(cfg(), [palisade("a", 1)])).toBe(0);
   });
 
   it("reports nothing for an untouched layout", () => {

@@ -208,6 +208,11 @@ export function nightRepairGold(
       gold += structureRebuildCost(cfg, s);
       continue;
     }
+    // The tar pit's won-night charge wear is an upkeep the sim must price too.
+    const chargeUse = Math.max(
+      model.trapChargeUse,
+      (def.wonNightChargeWearPct ?? 0) / 100,
+    );
     const worn = {
       uid: "sim",
       typeId: s.typeId,
@@ -222,7 +227,7 @@ export function nightRepairGold(
         : 0,
       ...(st.charges === undefined
         ? {}
-        : { charges: Math.round(st.charges * (1 - model.trapChargeUse)) }),
+        : { charges: Math.round(st.charges * (1 - chargeUse)) }),
     };
     gold += structureRepairCost(cfg, worn);
   }

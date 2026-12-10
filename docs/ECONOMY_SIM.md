@@ -356,8 +356,9 @@ fight time), so defaults of zero leave every other strategy unchanged.
 
 The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
 spike traps, arrow turrets and powder kegs only. After each night the
-fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, keg
-re-buys) before buying. `npm run sim:structures` prints the
+fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
+tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys)
+before buying. `npm run sim:structures` prints the
 fully-spent power per night and the per-enemy breach table (threshold, hit
 damage, seconds to break a palisade of each tier); `--set
 structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
