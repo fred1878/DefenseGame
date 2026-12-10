@@ -264,8 +264,34 @@ export class TalentHudFx {
     g.strokeCircle(player.x, player.y, radius);
     g.lineStyle(2, CHARGE_BOLT, alpha);
     g.strokeCircle(player.x, player.y, radius);
-    // One arc per slice of the ring. Each keeps its own offset, length, sweep
-    // direction and reach, so the ring never reads as one comb circling.
+    this.drawChargeArcs(g, now, player, radius, step, ramp);
+    // Loose sparks outside the ring.
+    for (let i = 0; i < 4; i++) {
+      if (chargeNoise(i * 53 + step * 7) < 0.45) continue;
+      const angle = now * 0.0034 + i * Math.PI * 0.5 + chargeNoise(i + step);
+      const r = radius * (1.25 + ramp * 0.2);
+      g.fillStyle(CHARGE_SPARK, alpha);
+      g.fillCircle(
+        player.x + Math.cos(angle) * r,
+        player.y + Math.sin(angle) * r,
+        1.5 + ramp,
+      );
+    }
+  }
+
+  /**
+   * One arc per slice of the ring. Each keeps its own offset, length, sweep
+   * direction and reach, so the ring never reads as one comb circling.
+   */
+  private drawChargeArcs(
+    g: Phaser.GameObjects.Graphics,
+    now: number,
+    player: { x: number; y: number },
+    radius: number,
+    step: number,
+    ramp: number,
+  ): void {
+    const alpha = 0.45 + ramp * 0.55;
     for (let i = 0; i < CHARGE_BOLTS; i++) {
       const seed = i * 7 + step;
       const start =
@@ -289,18 +315,6 @@ export class TalentHudFx {
         else g.lineTo(x, y);
       }
       g.strokePath();
-    }
-    // Loose sparks outside the ring.
-    for (let i = 0; i < 4; i++) {
-      if (chargeNoise(i * 53 + step * 7) < 0.45) continue;
-      const angle = now * 0.0034 + i * Math.PI * 0.5 + chargeNoise(i + step);
-      const r = radius * (1.25 + ramp * 0.2);
-      g.fillStyle(CHARGE_SPARK, alpha);
-      g.fillCircle(
-        player.x + Math.cos(angle) * r,
-        player.y + Math.sin(angle) * r,
-        1.5 + ramp,
-      );
     }
   }
 
