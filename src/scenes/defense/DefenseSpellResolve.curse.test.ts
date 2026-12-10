@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SpellEnemyTarget } from "../../combat/rules/SpellEffects";
-import { spellById, type SpellDefinition } from "../../content/spells";
+import type { SpellDefinition } from "../../content/spells";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { playShadowBoltImpactFx } from "../../combat/fx/SpellShadowBoltImpactFx";
@@ -56,20 +56,44 @@ function instantHost(targets: SpellEnemyTarget[]): DefenseSpellDirectorHost {
   } as unknown as DefenseSpellDirectorHost;
 }
 
-/** The shipped curse row under another id: only its fields may drive it. */
-function curseRow(id: string): SpellDefinition {
-  return { ...spellById("curse")!, id, name: "Shadow Hex" };
+const CURSE_MS = 6000;
+const CURSE_DAMAGE_TAKEN_PCT = 25;
+
+/** An inline instant-targeted row under a made-up id: only its fields may drive it. */
+function row(): SpellDefinition {
+  return {
+    id: "shadow_hex",
+    name: "Shadow Hex",
+    shortLabel: "Hex",
+    mechanicType: "instant_targeted",
+    castableInDefense: true,
+    implementationPhase: 4,
+    cooldownMs: 1000,
+    channelMs: 0,
+    targetMode: "enemy",
+    requireEnemyTarget: true,
+    groundTargetMaxRangeWu: 120,
+    baseDamage: 10,
+    knockbackWu: 0,
+    damageType: "shadow",
+    iconFile: "shadow_hex.png",
+  };
 }
 
 describe("resolveDefenseSpellEffect curse", () => {
   it("applies the curse and its impact art to any row that sets curseMs", () => {
+    const cursed: SpellDefinition = {
+      ...row(),
+      curseMs: CURSE_MS,
+      curseDamageTakenPct: CURSE_DAMAGE_TAKEN_PCT,
+    };
     const target = enemyTarget("e1", 80, 40);
     const host = instantHost([target]);
-    resolveDefenseSpellEffect(host, curseRow("shadow_hex"), 1);
+    resolveDefenseSpellEffect(host, cursed, 1);
     expect(host.enemySpellStatus.applyCurse).toHaveBeenCalledWith(
       "e1",
-      25,
-      6000,
+      CURSE_DAMAGE_TAKEN_PCT,
+      CURSE_MS,
     );
     expect(playShadowBoltImpactFx).toHaveBeenCalledTimes(1);
   });
@@ -77,10 +101,7 @@ describe("resolveDefenseSpellEffect curse", () => {
   it("leaves a row without curseMs as a plain hit", () => {
     const target = enemyTarget("e1", 80, 40);
     const host = instantHost([target]);
-    const plain = curseRow("shadow_hex");
-    delete (plain as Partial<SpellDefinition>).curseMs;
-    delete (plain as Partial<SpellDefinition>).curseDamageTakenPct;
-    resolveDefenseSpellEffect(host, plain, 1);
+    resolveDefenseSpellEffect(host, row(), 1);
     expect(host.enemySpellStatus.applyCurse).not.toHaveBeenCalled();
     expect(playShadowBoltImpactFx).not.toHaveBeenCalled();
   });
