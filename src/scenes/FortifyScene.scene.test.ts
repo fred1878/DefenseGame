@@ -443,7 +443,7 @@ describe("FortifyScene (real Phaser)", () => {
     inner.ctl.replaceSave({
       ...open,
       gold: 500,
-      buildings: { ...open.buildings, yard: 2 },
+      buildings: { ...open.buildings, yard: 3 },
     });
     inner.refresh();
     fortify.e2eArm("ballista");

@@ -1,4 +1,4 @@
-import { structureRepairCost } from "./structureEconomy";
+import { repairAllCost, structureRepairCost } from "./structureEconomy";
 import {
   levelStats,
   type PlacedStructure,
@@ -15,6 +15,8 @@ export type StructureNightSummary = {
   damagedCount: number;
   /** Gold "Repair all" will cost in Fortify. */
   repairGold: number;
+  /** Share of `repairGold` that the won-night wear alone adds (0 on a lost night). */
+  wearGold: number;
 };
 
 /** End-of-night state of one structure (a subset of the night runtime). */
@@ -98,7 +100,8 @@ export function summarizeStructureNight(
       repairGold += cost;
     }
   }
-  return { lost, lostCount, damagedCount, repairGold };
+  // `wearGold` is filled by the caller, which is the only place that knows wear.
+  return { lost, lostCount, damagedCount, repairGold, wearGold: 0 };
 }
 
 /** Settle a night: end states, then wear when won; plus the summary. */
@@ -109,14 +112,15 @@ export function settleStructuresAtNightEnd(
   won: boolean,
 ): { structures: PlacedStructure[]; summary: StructureNightSummary } {
   const ended = applyEndStates(before, ends);
+  const goldBeforeWear = repairAllCost(cfg, ended);
   const structures = won ? wearForWonNight(cfg, ended) : ended;
-  return {
-    structures,
-    summary: summarizeStructureNight(cfg, before, structures),
-  };
+  const summary = summarizeStructureNight(cfg, before, structures);
+  // What the wear alone adds to the bill, so the night end can name it.
+  summary.wearGold = Math.max(0, summary.repairGold - goldBeforeWear);
+  return { structures, summary };
 }
 
-/** "Lost 2 palisades · repair 38g" or null when there is nothing to report. */
+/** "Lost 2 palisades · repair 38g (won-night wear 4g)" or null when there is nothing to report. */
 export function structureSummaryText(
   cfg: StructuresConfig,
   summary: StructureNightSummary,
@@ -130,7 +134,15 @@ export function structureSummaryText(
     });
     parts.push(`Lost ${names.join(", ")}`);
   }
-  if (summary.repairGold > 0) parts.push(`repair ${summary.repairGold}g`);
+  if (summary.repairGold > 0) {
+    let wear = "";
+    if (summary.wearGold >= summary.repairGold) {
+      wear = " (won-night wear)";
+    } else if (summary.wearGold > 0) {
+      wear = ` (won-night wear ${summary.wearGold}g)`;
+    }
+    parts.push(`repair ${summary.repairGold}g${wear}`);
+  }
   if (parts.length === 0) return null;
   return parts.join(" · ");
 }
