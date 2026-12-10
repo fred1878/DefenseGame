@@ -669,57 +669,6 @@ const KIT_RESOLVERS: Partial<Record<keyof EnemyCombatPartial, KitResolver>> = {
  * Resolve per-enemy combat from an explicit `combat` block in `enemies.json`.
  * Missing required keys throw {@link ConfigLoadError} at boot.
  */
-/** One `combat` kit block: resolve it and store it on the resolved kit set. */
-type KitSectionWriter = (
-  combat: EnemyCombatPartial,
-  resolved: ResolvedEnemyCombat,
-  root: string,
-) => void;
-
-const KIT_SECTION_WRITERS: Partial<
-  Record<keyof EnemyCombatPartial, KitSectionWriter>
-> = {
-  arrowRain: (c, r, root) => {
-    r.arrowRain = requireEnemyArrowRainCombat(c.arrowRain, `${root}.arrowRain`);
-  },
-  javelineer: (c, r, root) => {
-    r.javelineer = requireEnemyJavelineerCombat(
-      c.javelineer,
-      `${root}.javelineer`,
-    );
-  },
-  stationaryRanged: (c, r, root) => {
-    r.stationaryRanged = requireEnemyStationaryRangedCombat(
-      c.stationaryRanged,
-      `${root}.stationaryRanged`,
-    );
-  },
-  wallSiege: (c, r, root) => {
-    r.wallSiege = requireEnemyWallSiegeCombat(c.wallSiege, `${root}.wallSiege`);
-  },
-  charger: (c, r, root) => {
-    r.charger = requireEnemyChargerCombat(c.charger, `${root}.charger`);
-  },
-  lobber: (c, r, root) => {
-    r.lobber = requireEnemyLobberCombat(c.lobber, `${root}.lobber`);
-  },
-  caster: (c, r, root) => {
-    r.caster = requireEnemyStructureCastCombat(c.caster, `${root}.caster`);
-  },
-  artillery: (c, r, root) => {
-    r.artillery = requireEnemyStructureCastCombat(
-      c.artillery,
-      `${root}.artillery`,
-    );
-  },
-  ward: (c, r, root) => {
-    r.ward = requireEnemyWardCombat(c.ward, `${root}.ward`);
-  },
-  hybrid: (c, r, root) => {
-    r.hybrid = requireEnemyHybridCombat(c.hybrid, `${root}.hybrid`);
-  },
-};
-
 export function resolveEnemyCombat(
   behavior: string,
   combat: EnemyCombatPartial | undefined,
