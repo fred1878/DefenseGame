@@ -104,6 +104,64 @@ describe("TalentHudFx", () => {
     expect(ring.callsTo("strokeCircle")).toHaveLength(1);
   });
 
+  it("draws a lightning aura that grows as Static Charge builds", () => {
+    const { scene, fx } = make();
+    // An idle charge (0, the default) makes no aura layer at all.
+    fx.update(0, { x: 60, y: 80 }, null);
+    expect(scene.made("graphics")).toHaveLength(1);
+
+    // Half charge: a halo centred on the hero and at least one jagged bolt.
+    fx.update(32, { x: 60, y: 80 }, null, 0.5);
+    const aura = (scene.made("graphics") as FakeGameObject[])[1]!;
+    const half = aura.last("strokeCircle") as number[];
+    expect(half[0]).toBe(60);
+    expect(half[1]).toBe(80);
+    expect(aura.callsTo("lineTo").length).toBeGreaterThan(0);
+
+    // Full charge: the same frame paints a wider ring.
+    fx.update(48, { x: 60, y: 80 }, null, 1);
+    const full = aura.last("strokeCircle") as number[];
+    expect(full[2]!).toBeGreaterThan(half[2]!);
+
+    // Moving drops the ramp to zero and the aura clears.
+    const clears = aura.callsTo("clear").length;
+    fx.update(64, { x: 60, y: 80 }, null, 0);
+    expect(aura.callsTo("clear")).toHaveLength(clears + 1);
+  });
+
+  it("flashes a short lightning burst when a full charge lands a spell", () => {
+    const { scene, fx } = make();
+    fx.update(0, { x: 60, y: 80 }, null, 1);
+    const aura = (scene.made("graphics") as FakeGameObject[])[1]!;
+    const auraClears = aura.callsTo("clear").length;
+
+    fx.chargeBurst(100);
+    fx.update(100, { x: 60, y: 80 }, null, 1);
+    const burst = (scene.made("graphics") as FakeGameObject[])[2]!;
+    // The burst is its own layer: a ring plus bolts firing out from the body.
+    expect(burst.last("strokeCircle")?.slice(0, 2)).toEqual([60, 80]);
+    expect(burst.callsTo("lineTo").length).toBeGreaterThan(0);
+
+    // It is short: once the 300 ms are up it clears and stops repainting.
+    const clears = burst.callsTo("clear").length;
+    fx.update(100 + 320, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("clear")).toHaveLength(clears + 1);
+    fx.update(100 + 640, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("clear")).toHaveLength(clears + 1);
+
+    // A cast inside the 700 ms gap does not start a new burst.
+    const outlines = burst.callsTo("strokeCircle").length;
+    fx.chargeBurst(740);
+    fx.update(740, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("strokeCircle")).toHaveLength(outlines);
+    // Past the gap the next cast does.
+    fx.chargeBurst(900);
+    fx.update(900, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("strokeCircle").length).toBeGreaterThan(outlines);
+    // The charge itself is not spent, so the aura keeps painting.
+    expect(aura.callsTo("clear").length).toBeGreaterThan(auraClears);
+  });
+
   it("destroys the layers and every pooled or live callout", () => {
     const { scene, fx, ui, world } = make();
     fx.showCallout(0, 0, "live", "#fff", 0);

@@ -72,6 +72,7 @@ import {
   lowHpSpellVampPct,
   gearRampBuffViews,
   talentBuffViews,
+  stillnessRamp,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
@@ -1120,6 +1121,7 @@ export class DefenseScene extends Phaser.Scene {
       now,
       body ? { x: body.x, y: body.y } : null,
       holdTheLineRing(),
+      stillnessRamp(),
     );
     if (!body) return;
     const x = body.x;
@@ -1145,6 +1147,9 @@ export class DefenseScene extends Phaser.Scene {
           break;
         case "rebuke":
           this.talentFx?.showCallout(x, y, "REBUKE", "#ffe9a8", now);
+          break;
+        case "staticSurge":
+          this.talentFx?.chargeBurst(now);
           break;
       }
     }
