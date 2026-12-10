@@ -204,11 +204,13 @@ test.describe("real pointer / touch input", () => {
     const auto = await getTapTarget(page, "combat-auto");
     // Toggle: tap again only while auto attack still reads its old value, so a
     // retry cannot flip it back.
-    const toggled = await tapUntil(page, auto, () =>
-      page.evaluate(
-        () =>
-          window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled() === !before,
-      ),
+    const toggled = await tapUntil(
+      page,
+      auto,
+      async () =>
+        (await page.evaluate(() =>
+          window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled(),
+        )) === !before,
     );
     expect(toggled, "combat-auto tap never toggled auto attack").toBe(true);
   });
