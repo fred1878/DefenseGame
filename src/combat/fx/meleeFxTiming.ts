@@ -4,13 +4,11 @@ import type { EnemyMeleeCombat } from "../../core/enemyTuning";
 const GRUNT_MELEE_FX_STRIKE_FRAME = 2;
 const GRUNT_MELEE_FX_FRAME_COUNT = 5;
 
-/** Reference swipe timing the strike frame was authored against (wall-clock anchor). */
-const GRUNT_FX_REFERENCE_START_MS = 160;
-const GRUNT_FX_REFERENCE_DURATION_MS = 417;
-
 /**
- * `fxStartMs` in data is delay from swing windup start (idle→windup), not from active.
- * Required in JSON — no runtime default.
+ * The grunt's hit should land on the slash's strike frame. The grunt's damage
+ * registers on the first active tick, `windupMs` after the swing starts, so
+ * `fxStartMs` is set per grunt row (each tier has its own windup) such that the
+ * strike frame starts exactly there. The JSON `fxStartMs` is ignored for grunts.
  */
 export function finalizeEnemyMeleeFxTiming(
   enemyDefId: string,
@@ -20,13 +18,12 @@ export function finalizeEnemyMeleeFxTiming(
   if (baseId !== "grunt" || melee.fxDurationMs === undefined) {
     return melee;
   }
-  const fxStartMs = Math.round(
-    meleeFxRetimedStartMs(
-      GRUNT_FX_REFERENCE_START_MS,
-      GRUNT_FX_REFERENCE_DURATION_MS,
-      melee.fxDurationMs,
-      GRUNT_MELEE_FX_FRAME_COUNT,
-      GRUNT_MELEE_FX_STRIKE_FRAME,
+  const fxStartMs = Math.max(
+    0,
+    Math.round(
+      melee.windupMs -
+        (GRUNT_MELEE_FX_STRIKE_FRAME / GRUNT_MELEE_FX_FRAME_COUNT) *
+          melee.fxDurationMs,
     ),
   );
   return { ...melee, fxStartMs };
@@ -75,22 +72,4 @@ export function meleeFxPlaybackTimeScale(
     return 1;
   }
   return naturalDurationMs / targetDurationMs;
-}
-
-/**
- * Delay from the swing's first active tick (when the hit registers) to the
- * grunt slash's strike frame, so hit sparks land with the blade's peak instead
- * of ~120 ms ahead of it. Never negative.
- */
-export function gruntSlashHitDelayMs(
-  melee: Pick<EnemyMeleeCombat, "windupMs" | "fxStartMs" | "fxDurationMs">,
-): number {
-  if (melee.fxDurationMs === undefined) return 0;
-  const strikeMs = meleeFxStrikeWallClockMs(
-    melee.fxStartMs,
-    melee.fxDurationMs,
-    GRUNT_MELEE_FX_FRAME_COUNT,
-    GRUNT_MELEE_FX_STRIKE_FRAME,
-  );
-  return Math.max(0, Math.round(strikeMs - melee.windupMs));
 }
