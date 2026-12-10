@@ -30,6 +30,7 @@ import {
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
+import { destroyBattlefieldDecals } from "../combat/fx/BattlefieldDecals";
 import { showChainLightningFx } from "../combat/fx/ChainLightningFx";
 import {
   showGearAuraPulseFx,
@@ -302,6 +303,7 @@ export class DefenseScene extends Phaser.Scene {
     setTalentSceneHooks(null);
     clearCrushingBlows();
     this.clearSlowTrail();
+    destroyBattlefieldDecals(this);
     this.coinCue = null;
     for (const btn of this.activeAbilityBtns) btn.destroy();
     this.activeAbilityBtns = [];

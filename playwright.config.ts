@@ -1,5 +1,9 @@
 import { availableParallelism } from "node:os";
-import { defineConfig, devices } from "@playwright/test";
+import {
+  defineConfig,
+  devices,
+  type ReporterDescription,
+} from "@playwright/test";
 
 const previewHost = process.env.E2E_HOST ?? "127.0.0.1";
 const previewPort = process.env.E2E_PORT ?? "4173";
@@ -10,6 +14,16 @@ const baseURL = `http://${previewHost}:${previewPort}`;
  * spec that has to hear the audio opts back in with `E2E_SOUND=1`.
  */
 const MUTE_AUDIO = process.env.E2E_SOUND !== "1";
+/**
+ * CI sets this so `scripts/e2e-failure-summary.mjs` can name the failing tests
+ * on the check run: a red shard used to say only "exit code 1".
+ */
+const JSON_REPORT = process.env.PLAYWRIGHT_JSON_REPORT;
+const reporters: ReporterDescription[] = [
+  ["list"],
+  ["html", { open: "never" }],
+];
+if (JSON_REPORT) reporters.push(["json", { outputFile: JSON_REPORT }]);
 
 /**
  * Worker defaults come from the worker/shard benchmark in docs/TESTING.md:
@@ -38,7 +52,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: resolveE2EWorkers(),
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: reporters,
   timeout: 90_000,
   use: {
     baseURL,
