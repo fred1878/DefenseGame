@@ -33,8 +33,8 @@ describe("spell bars", () => {
     expect(isFillerSpell(spellById("cone_of_fire")!)).toBe(false);
     expect(isFillerSpell(spellById("heal")!)).toBe(false);
     expect(isFillerSpell(spellById("frost_nova")!)).toBe(false);
-    // Fire bolt: 38 hit plus 20 burn, every 400 ms cast.
-    expect(fillerDps(spellById("fire_bolt")!)).toBeCloseTo(145);
+    // Fire bolt: 30 hit plus 20 burn, every 400 ms cast.
+    expect(fillerDps(spellById("fire_bolt")!)).toBeCloseTo(125);
   });
 
   it("drops the placed water totem from sim auto-cast bars", () => {

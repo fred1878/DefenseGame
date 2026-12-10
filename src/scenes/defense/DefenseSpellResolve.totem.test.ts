@@ -127,7 +127,7 @@ describe("water totem", () => {
     tickDefenseTotems(host);
     expect(host.projectiles).toHaveLength(1);
     const bolt = host.projectiles[0]!;
-    expect(bolt.damage).toBe(14);
+    expect(bolt.damage).toBe(12);
     expect(bolt.spellBehavior).toBe("pierce");
     const body = bolt.sprite.body as Phaser.Physics.Arcade.Body;
     // The totem sits off the caster, so the bolt leaves along the aim line.
