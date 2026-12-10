@@ -99,7 +99,7 @@ const MEASURES: Measure[] = [
     suffix: "%",
   },
   {
-    label: "Weapon damage",
+    label: "Physical damage bonus",
     value: ({ s }) => s.flat.damagePct,
     digits: 2,
     suffix: "%",
