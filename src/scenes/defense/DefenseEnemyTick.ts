@@ -50,6 +50,7 @@ import {
   type CircleBody,
   type SolidRect,
 } from "../../entities/allyBodySeparation";
+import { applyEnemySupport } from "./enemySupportTick";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -409,6 +410,8 @@ export function tickDefenseEnemies(
   host.enemyPathGoals.clear();
   host.structures?.beginTick();
   const liveEnemies = host.enemies.filter((e) => e.damageable.alive);
+  // Herald auras and shaman heals land before any brain reads a speed.
+  applyEnemySupport(liveEnemies, host.scene, delta, host.maskWorldObject);
   // Building targets for building kits, resolved once per tick instead of
   // once per gun on the field: centres and how far each body reaches.
   const structureTargets = collectStructureTargets(

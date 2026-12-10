@@ -62,6 +62,8 @@ describe("combatPvfxAssets", () => {
         PVFX_ANIM.critHit,
         PVFX_ANIM.holyCast,
         PVFX_ANIM.shadowCast,
+        PVFX_ANIM.shadowCastLoop,
+        PVFX_ANIM.shadowBoltImpactLoop,
         PVFX_ANIM.flameRing,
         PVFX_ANIM.incinerate,
         PVFX_ANIM.firePillar,

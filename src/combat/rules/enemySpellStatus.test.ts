@@ -17,7 +17,9 @@ describe("EnemySpellStatusMap", () => {
   it("raises damage taken while a curse holds and drops it after", () => {
     const m = new EnemySpellStatusMap();
     expect(m.curseDamageTakenMult("e1")).toBe(1);
+    expect(m.isCursed("e1")).toBe(false);
     m.applyCurse("e1", 25, 1000);
+    expect(m.isCursed("e1")).toBe(true);
     expect(m.curseDamageTakenMult("e1")).toBeCloseTo(1.25);
     m.tick(1000);
     expect(m.curseDamageTakenMult("e1")).toBe(1);

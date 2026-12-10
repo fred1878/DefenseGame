@@ -12,6 +12,8 @@ import { casterBehavior } from "./caster";
 import { artilleryBehavior } from "./artillery";
 import { rangedHybridBehavior } from "./rangedHybrid";
 import { wardBehavior } from "./ward";
+import { shieldBearerBehavior } from "./shieldBearer";
+import { blinkStalkerBehavior } from "./blinkStalker";
 
 const BEHAVIORS: Record<EnemyBehaviorId, EnemyBehavior> = {
   meleeChaser: meleeChaserBehavior,
@@ -26,6 +28,8 @@ const BEHAVIORS: Record<EnemyBehaviorId, EnemyBehavior> = {
   artillery: artilleryBehavior,
   rangedHybrid: rangedHybridBehavior,
   ward: wardBehavior,
+  shieldBearer: shieldBearerBehavior,
+  blinkStalker: blinkStalkerBehavior,
 };
 
 /** Behaviour ids are validated at load (`normalizeEnemyRow`), so lookup is total. */

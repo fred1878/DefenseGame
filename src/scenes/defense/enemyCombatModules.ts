@@ -352,6 +352,8 @@ const ENEMY_COMBAT: Record<EnemyBehaviorId, EnemyCombatTick> = {
   artillery: artilleryCombat,
   rangedHybrid: rangedHybridCombat,
   ward: meleeCombat,
+  shieldBearer: meleeCombat,
+  blinkStalker: rangedHybridCombat,
 };
 
 export function enemyCombatTick(behavior: EnemyBehaviorId): EnemyCombatTick {

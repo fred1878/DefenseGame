@@ -7,10 +7,10 @@ import { enemyTextureKey, SPRITE_DISPLAY, type PlayerCardinal } from "./assets";
  * facing is a row index and a clip is a column range. Packs that only draw one
  * direction are mirrored into the other rows by that script.
  *
- * A sheet is looked up by texture key. Every archetype expands into its three
- * tiers (`grunt`, `grunt_t2`, `grunt_t3`), each with its own key and its own
- * packed sheet: the higher tiers are palette swaps of the tier-1 art, derived
- * by `scripts/assets/pack-enemy-placeholder-sheets.py --tiers`. Frame count and
+ * A sheet is looked up by texture key. Every archetype expands into its tiers
+ * (`grunt`, `grunt_t2`, `grunt_t3`), each with its own key and its own packed
+ * sheet: the higher tiers are palette swaps of the tier-1 art, derived by
+ * `scripts/assets/pack-enemy-placeholder-sheets.py --tiers`. Frame count and
  * cell size come from the packed PNG, so the catalog cannot drift from the art.
  */
 
@@ -37,13 +37,19 @@ type EnemySpriteSheet = {
   displaySize: number;
   /** Frames per second per clip. `idle` and `walk` are required; `attack` is optional. */
   clips: { idle: number; walk: number; attack?: number };
+  /**
+   * Stretch the attack clip over the body's strike (windup + active) instead of
+   * playing it at its authored frame rate, so its last frame lands on the hit.
+   * Off unless the line's tiers swing at very different lengths from the pack.
+   */
+  attackSpansSwing?: boolean;
 };
 
 /** Packed row order, top to bottom: the index is the sheet row. */
 const ENEMY_ANIM_ROWS = ["n", "e", "s", "w"] as const;
 
-/** Tier suffixes: the base line plus the two higher tiers, in art order. */
-const ENEMY_TIER_SUFFIXES = ["", "_t2", "_t3"] as const;
+/** Tier suffixes: the base line plus the higher tiers, in art order. */
+const ENEMY_TIER_SUFFIXES = ["", "_t2", "_t3", "_t4", "_t5"] as const;
 
 /** One entry per archetype; every tier reuses its cell, clip rates and size. */
 const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
@@ -89,10 +95,13 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
     // Admurin "Enemy Galore I" golem (CC-BY 4.0): the heavy bruiser. Drawn facing
     // right, so the packer mirrors it for `w` and reuses it for `n`/`s`.
     // 4 frames at 46 wu/s is a deliberate lurch: 4 fps reads heavy, not fast.
+    // Its 0.4 s axe clip is much shorter than a tier's 0.66–0.69 s strike
+    // window, so the clip stretches over it and the strike frame lands on the hit.
     id: "bruiser",
     cell: 64,
     displaySize: 130,
     clips: { idle: 4, walk: 4, attack: 10 },
+    attackSpansSwing: true,
   },
   {
     // Admurin "Monster Pack Bovine" boar (CC-BY 4.0): the charger's lowered-head
@@ -184,12 +193,46 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
     displaySize: 85,
     clips: { idle: 1, walk: 6, attack: 12 },
   },
+  // Drawn for this game (no third-party pack): `scripts/assets/support-enemy-src.png`
+  // holds the front, side and back views, and
+  // `scripts/assets/import-support-enemy-art.py` scales them into 32 px cells and
+  // packs these three lines plus their `t2`-`t5` palette swaps, same row layout
+  // as the sheets above.
+  {
+    // Crowned standard-bearer in gold, with a banner pole and crimson cape.
+    // 5-frame idle (rise, lean, settle) and a 6-frame walk with a boot planted
+    // on each step. Measured in a night: a wall attacker stands ~0.56 s between
+    // swings, so the idle runs at 10 fps (0.5 s a cycle) to fit one full breath
+    // in that gap; 12 fps keeps the old step cadence over the two extra walk
+    // frames.
+    id: "herald",
+    cell: 32,
+    displaySize: 86,
+    clips: { idle: 10, walk: 12, attack: 12 },
+  },
+  {
+    // Horned ogre with a glowing seam down its body.
+    id: "splitter",
+    cell: 32,
+    displaySize: 88,
+    clips: { idle: 10, walk: 12, attack: 12 },
+  },
+  {
+    // Hooded shaman with a bone skull face and a skull-topped staff.
+    id: "shaman",
+    cell: 32,
+    displaySize: 84,
+    clips: { idle: 10, walk: 12, attack: 12 },
+  },
 ];
 
-/** Every archetype across its three tiers: only the colours differ. */
+/** Every archetype across its tiers: only the colours differ. */
 const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = ENEMY_BASE_ART.flatMap(
   (art) =>
-    ENEMY_TIER_SUFFIXES.map((tier) => ({ ...art, id: `${art.id}${tier}` })),
+    ENEMY_TIER_SUFFIXES.map((tier) => ({
+      ...art,
+      id: `${art.id}${tier}`,
+    })),
 );
 
 const sheetTextureKey = (
@@ -260,12 +303,17 @@ export function enemySheetAnimCardinal(
  * attack clip is a one-shot (registered with `repeat: 0`), so a finished attack
  * holds its last frame for the rest of the swing instead of restarting; looping
  * clips are left to `ignoreIfPlaying`.
+ *
+ * `attackSwingMs` stretches the attack clip over that many milliseconds
+ * (`timeScale = clip duration / swing`), so the axe lands with the hit. Other
+ * clips play at their authored rate.
  */
 export function playEnemyAnim(
   sprite: Phaser.GameObjects.Sprite,
   sheet: EnemySpriteSheet,
   clip: EnemyAnimClip,
   card: PlayerCardinal,
+  attackSwingMs?: number,
 ): void {
   const playedClip = sheet.clips[clip] ? clip : "walk";
   const rowCard = enemySheetAnimCardinal(sheet, card);
@@ -282,6 +330,12 @@ export function playEnemyAnim(
   ) {
     return;
   }
+  // A scene without animations (tests) has no duration to read: play at rate 1.
+  const clipMs =
+    playedClip === "attack" && attackSwingMs
+      ? (sprite.scene?.anims.get?.(key)?.duration ?? 0)
+      : 0;
+  anims.timeScale = clipMs > 0 && attackSwingMs ? clipMs / attackSwingMs : 1;
   sprite.play(key, true);
 }
 

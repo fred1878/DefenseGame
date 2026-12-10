@@ -12,10 +12,12 @@ import { cancelEnemyMeleeFxTimer } from "../../combat/fx/enemyMeleeFxSchedule";
 import { enemySpriteDisplaySize } from "../../content/enemySpriteSheets";
 import { worldDisplayPx } from "../../config/worldScale";
 import { hideEliteAura, syncEliteEnemyLook } from "./EliteEnemyFx";
+import { applyEliteModifier } from "../../core/eliteModifiers";
 import {
   destroyEnemyNameplate,
   stashEnemyNameplateForPool,
 } from "../../ui/hud/enemyNameplate";
+import { splitChildren } from "./enemySplit";
 
 export type DefenseEnemySpawnerHooks = {
   onRemovedFromPlay: () => void;
@@ -39,6 +41,8 @@ export type DefenseEnemySpawnerHost = {
   notifySpawned?: (defId: string, name: string, wave: number | null) => void;
   /** A killing blow on an enemy; credited to what landed it. */
   notifyKilled?: (hit: DamageHit, defId: string) => void;
+  /** An elite with a death blast died (see `core/eliteModifiers.ts`). */
+  onEliteDeathBlast?: (enemy: EnemyInstance, def: EnemyDef) => void;
 };
 
 type SceneEnemyPool = {
@@ -157,7 +161,37 @@ export function spawnDefenseEnemyAt(
     hpOverride !== undefined ? { ...base, hp: hpOverride } : base;
   const id = nextDefenseEnemyId(host.scene);
   let enemy!: EnemyInstance;
-  const onDeath = () => retireDefenseEnemy(host, enemy);
+  const onDeath = () => {
+    if (spawnDef.eliteModifier === "volatile") {
+      host.onEliteDeathBlast?.(enemy, spawnDef);
+    }
+    // Splitter lines break into smaller bodies. The child def carries one less
+    // split depth, so the chain ends without a depth argument on the spawn. A
+    // child also drops the elite levers: a split cannot clone a volatile blast
+    // or an armour buff.
+    const split = enemy.combatTuning.split;
+    if (split) {
+      const children = splitChildren(
+        base,
+        split,
+        enemy.sprite.x,
+        enemy.sprite.y,
+        host.scene.registry,
+      );
+      for (const child of children) {
+        spawnDefenseEnemyAt(
+          host,
+          child.x,
+          child.y,
+          child.def,
+          defId,
+          undefined,
+          wave,
+        );
+      }
+    }
+    retireDefenseEnemy(host, enemy);
+  };
   const onTap = () => host.hooks.onFocusEnemy(id);
   const pooled = takePooledEnemy(host);
   if (pooled) {
@@ -184,6 +218,8 @@ export function spawnDefenseEnemyAt(
     // HP is already at zero and `alive` flips just after this hook.
     if (enemy.damageable.hp <= 0) host.notifyKilled?.(hit, defId);
   };
+  // Elite bonus levers (armour, speed) must be in place before the first tick.
+  applyEliteModifier(enemy, spawnDef);
   // Elites read as elite before their nameplate is read: bigger + amber aura.
   syncEliteEnemyLook(
     host.scene,
