@@ -1,7 +1,7 @@
 {
   "grunt": {
     "hp": 55,
-    "speedWu": 77,
+    "speedWu": 87,
     "damage": 8,
     "damageType": "impact",
     "behavior": "meleeChaser",
@@ -46,7 +46,7 @@
   },
   "grunt_t2": {
     "hp": 75,
-    "speedWu": 86,
+    "speedWu": 96,
     "damage": 14,
     "damageType": "impact",
     "behavior": "meleeChaser",
@@ -91,7 +91,7 @@
   },
   "grunt_t3": {
     "hp": 96,
-    "speedWu": 74,
+    "speedWu": 84,
     "damage": 20,
     "damageType": "impact",
     "behavior": "charger",
@@ -148,7 +148,7 @@
   },
   "grunt_t4": {
     "hp": 168,
-    "speedWu": 70,
+    "speedWu": 80,
     "damage": 31,
     "damageType": "impact",
     "behavior": "meleeChaser",
@@ -193,7 +193,7 @@
   },
   "grunt_t5": {
     "hp": 220,
-    "speedWu": 66,
+    "speedWu": 76,
     "damage": 40,
     "damageType": "impact",
     "behavior": "charger",
