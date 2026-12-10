@@ -35,6 +35,10 @@ import {
   trainingEndHudLines,
 } from "../../systems/nightEndMessaging";
 import { peekDataStore, setSave } from "../../core/registryKeys";
+import {
+  repairAllCost,
+  repairAllStructures,
+} from "../../structures/structureEconomy";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
   settleStructuresAtNightEnd,
@@ -271,6 +275,23 @@ export function runDefenseCampaignNightEnd(
   // The summary panel replaces the old HUD banner + floating return button.
   ctx.hudText.setVisible(false);
   let current = next;
+  // Repair all on the card: the same bill Fortify charges, paid from here.
+  // The card reads the gold actually spent, so its plate cannot go stale.
+  const cfg = getStructuresConfig();
+  const repair = structures
+    ? {
+        cost: repairAllCost(cfg, current.defense.structures),
+        run: () => {
+          const before = current.gold;
+          const result = repairAllStructures(cfg, current);
+          if (!result.ok) return 0;
+          current = result.save;
+          saveProgress(current);
+          setSave(ctx.registry, current);
+          return before - current.gold;
+        },
+      }
+    : undefined;
   const panel = new NightLootSummaryPanel(
     ctx.scene,
     resolved.summary,
@@ -296,11 +317,13 @@ export function runDefenseCampaignNightEnd(
         playerHpMax: ctx.player.damageable.maxHp,
         ...(input.telemetry ? { telemetry: input.telemetry } : {}),
       },
+      ...(repair ? { repair } : {}),
     },
   );
   ctx.setNightSummaryPanel(panel);
   ctx.registerUiDraw(panel.root);
   ctx.registerUiDraw(panel.returnBtn.container);
+  if (panel.repairBtn) ctx.registerUiDraw(panel.repairBtn.container);
   ctx.setReturnToTownBtn(panel.returnBtn);
   if (isE2EEnabled()) {
     publishE2E({

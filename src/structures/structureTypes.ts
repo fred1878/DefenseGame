@@ -63,6 +63,11 @@ export type StructureDef = {
   heroDetonateMul?: number | undefined;
   /** Consumed on use; rebuying it costs this percent of the gold invested in it (build + upgrades). */
   rebuyPct?: number | undefined;
+  /**
+   * Charges a won night uses up, as a percent of the type's max charges (the
+   * tar pit's upkeep). Absent or 0: charges drop only through use.
+   */
+  wonNightChargeWearPct?: number | undefined;
 };
 
 export type BreachConfig = {

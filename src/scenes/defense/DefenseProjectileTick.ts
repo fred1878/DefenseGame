@@ -22,6 +22,7 @@ import {
 import type { EnemyInstance } from "../../entities/Enemy";
 import { clearLobberAirborneTelegraph } from "../../entities/enemyRanged/lobberCombat";
 import { spawnLobberGroundImpactSmokeFx } from "../../combat/fx/LobberImpactSmokeFx";
+import { stampBattlefieldDecal } from "../../combat/fx/BattlefieldDecals";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
 import {
   destroyIceBoltProjectileFx,
@@ -495,6 +496,8 @@ function spawnDetonationFx(
       host.registerWorldDraw,
     );
   }
+  // A spent area shot always scars the ground, hit or miss.
+  stampBattlefieldDecal(host.scene, det.x, det.y, blastR);
   host.flashNova(det.x, det.y, blastR, {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });

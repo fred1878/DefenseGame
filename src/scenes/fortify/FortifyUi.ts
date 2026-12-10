@@ -77,6 +77,8 @@ export type FortifyUiView = {
   } | null;
   /** Gold "Repair all" costs (0 hides the button). */
   repairCost: number;
+  /** Gold the next won night's wear adds to the bill (0 hides it). */
+  wearCost: number;
   /** Sandbox session (free placement, all types and tiers), or null for the base layout. */
   sandbox: { name: string } | null;
   hint: string;
@@ -355,10 +357,13 @@ export class FortifyUi {
     const sandbox = view.sandbox;
     this.sandbox = sandbox !== null;
     this.head.title.setText(sandbox ? "Sandbox" : "Fortify");
+    // The wear tax is on the header line, so it reads before the night, not
+    // only on the night-end card.
+    const wear = view.wearCost > 0 ? ` · won-night wear ${view.wearCost}g` : "";
     this.head.subtitle.setText(
       sandbox
         ? `${cut(sandbox.name, 22)} · everything free`
-        : `Yard L${view.yardLevel} · ${view.used}/${view.cap} structures`,
+        : `Yard L${view.yardLevel} · ${view.used}/${view.cap} structures${wear}`,
     );
     this.head.gold.shrink(sandbox ? "free" : `${view.gold}g`, 62, 12);
     this.tabs.set(this.sandbox ? 1 : 0, ["", ""]);

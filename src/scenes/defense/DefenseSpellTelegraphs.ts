@@ -13,8 +13,7 @@ import {
   spawnSpellGroundAoeTelegraph,
   updateSpellGroundAoeTelegraph,
 } from "../../combat/fx/SpellGroundAoeTelegraph";
-import { spellCastMs, spellChannelTickMs } from "../../content/spellTargeting";
-import { channeledConeMaxTicks } from "../../combat/rules/channeledConeChannel";
+import { spellCastMs } from "../../content/spellTargeting";
 import {
   spellBlastRadiusWu,
   spellConeRangeWu,
@@ -196,26 +195,32 @@ export function tickDefenseConeOfFireIncinerateFx(
   if (!fx.isActive()) host.coneOfFireIncinerateFx = null;
 }
 
-export function interruptDefenseConeOfFireIncinerateFx(
+/**
+ * The channel stopped (done, cancelled or the run settled): the fan on screen
+ * plays out, then the FX goes.
+ */
+export function endDefenseConeOfFireIncinerateFx(
   host: DefenseSpellDirectorHost,
 ): void {
-  host.coneOfFireIncinerateFx?.onChannelInterrupt();
+  host.coneOfFireIncinerateFx?.onChannelEnd();
   if (!host.coneOfFireIncinerateFx?.isActive()) {
     host.coneOfFireIncinerateFx = null;
   }
 }
 
+/**
+ * Start the fan FX for any `channeled_cone` row and keep it on the caster.
+ * The fans themselves come from the damage ticks ({@link onWaves}), so the art
+ * cannot run on a beat of its own; the clock here only plays a fan out.
+ */
 export function syncDefenseConeOfFireIncinerateFx(
   host: DefenseSpellDirectorHost,
   def: SpellDefinition,
   phase: "windup" | "channeling",
   px: number,
   py: number,
-  _deltaMs: number,
 ): void {
-  if (def.id !== "cone_of_fire" || def.mechanicType !== "channeled_cone") {
-    return;
-  }
+  if (def.mechanicType !== "channeled_cone") return;
   if (phase !== "channeling") return;
   const facingRad = host.player.getFacingAngle();
   if (!host.coneOfFireIncinerateFx) {
@@ -225,17 +230,11 @@ export function syncDefenseConeOfFireIncinerateFx(
       py,
       facingRad,
       host.wu(spellConeRangeWu(def)),
-      {
-        arcDeg: def.coneArcDeg ?? 90,
-        tickMs: spellChannelTickMs(def),
-        waves: channeledConeMaxTicks(def),
-      },
+      def.coneArcDeg ?? 90,
       host.maskWorldObject,
     );
     host.coneOfFireIncinerateFx = fx;
   } else {
     host.coneOfFireIncinerateFx.follow(px, py, facingRad);
   }
-  // Elapsed time advances only in {@link tickDefenseConeOfFireIncinerateFx} so the
-  // channel + tail timeline stays aligned with wall clock (double updates skip the fade).
 }

@@ -38,7 +38,10 @@ const FIRE_CONE_ANGULAR_JITTER = 0.35;
 const FIRE_CONE_RADIAL_JITTER = 0.16;
 const FIRE_CONE_SIZE_JITTER = 0.18;
 
-/** Longest a fan stays on screen: the last ring's flame plays out. */
+/**
+ * Longest a fan stays on screen: the last ring's flame plays out. A channel
+ * that stops keeps its last fan on screen for this long.
+ */
 export const FIRE_CONE_FAN_LIFETIME_MS =
   FIRE_CONE_RING_STAGGER_MS * (FIRE_CONE_FLAME_RINGS.length - 1) +
   FIRE_CONE_RING_LIFETIME_MS;

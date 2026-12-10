@@ -12,6 +12,9 @@ import {
   type DefenseSpellDirectorHost,
 } from "./DefenseSpellDirector";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
+import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
+import { ICE_FX_ANIM, ICE_FX_ASSETS } from "../../content/iceFxAssets";
+import { asScene, fakeScene } from "../../test/fakeScene";
 
 applySpellInputTuning(
   normalizeSpellInput({
@@ -44,13 +47,24 @@ function makeHost(
   overrides: Partial<DefenseSpellDirectorHost> = {},
 ): DefenseSpellDirectorHost {
   return {
-    scene: {} as DefenseSpellDirectorHost["scene"],
+    // The cast windup draws a ground ring and PVFX art, so the scene carries
+    // those assets.
+    scene: asScene(
+      fakeScene({
+        textures: [
+          ...PVFX_FX_ASSETS.map((a) => a.key),
+          ...ICE_FX_ASSETS.map((a) => a.key),
+        ],
+        anims: [...Object.values(PVFX_ANIM), ...Object.values(ICE_FX_ANIM)],
+      }),
+    ),
     save: { buildings: {} } as DefenseSpellDirectorHost["save"],
     player: {
       canAttack: () => true,
       sprite: { x: 0, y: 0, setVelocity: vi.fn() },
       getFacingAngle: () => 0,
       faceToward: vi.fn(),
+      showSpellCast: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     projectiles: [],
     targeting: {
@@ -106,6 +120,7 @@ function makeHost(
     filterDeadEnemies: vi.fn(),
     timeNow: () => 0,
     delayedCall: vi.fn(),
+    maskWorldObject: vi.fn(),
     enemySpellStatus: {} as DefenseSpellDirectorHost["enemySpellStatus"],
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },

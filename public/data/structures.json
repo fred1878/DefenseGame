@@ -97,6 +97,7 @@
       "solid": false,
       "yardLevel": 3,
       "maxPerLayout": 0,
+      "wonNightChargeWearPct": 25,
       "levels": [
         {
           "hp": 0,
