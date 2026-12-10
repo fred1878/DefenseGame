@@ -4,8 +4,8 @@ import { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
 import { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import { INCINERATE_SOURCE_SIZE } from "../../combat/fx/ConeOfFireIncinerateFx";
-import { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
-import { spellUsesIceCastWindupFx } from "../../content/iceFxSpells";
+import { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
+import { spellCastWindupArt } from "../../content/spellCastWindupArt";
 import {
   destroySpellGroundAoeTelegraph,
   registerSpellGroundAoeTelegraphWorld,
@@ -35,8 +35,8 @@ export function clearDefenseGroundCastTelegraphs(
     host.healChannelFx = null;
     healFx.fadeOut();
   }
-  host.iceCastWindupFx?.stop();
-  host.iceCastWindupFx = null;
+  host.castWindupFx?.stop();
+  host.castWindupFx = null;
 }
 
 export function clearDefenseLingerAoeTelegraph(
@@ -154,37 +154,32 @@ export function pulseDefenseImpactAoeTelegraph(
   );
 }
 
-/** Ice VFX 2 Start on caster during frost spell windup. */
-export function syncDefenseIceCastWindupFx(
+/** Caster flare during a windup: ice art for frost, PVFX cast sheets otherwise. */
+export function syncDefenseCastWindupFx(
   host: DefenseSpellDirectorHost,
   def: SpellDefinition,
   phase: "windup" | "channeling",
   px: number,
   py: number,
 ): void {
-  if (!spellUsesIceCastWindupFx(def)) {
-    if (host.iceCastWindupFx) {
-      host.iceCastWindupFx.stop();
-      host.iceCastWindupFx = null;
-    }
+  const art = spellCastWindupArt(def);
+  if (!art || phase !== "windup") {
+    host.castWindupFx?.stop();
+    host.castWindupFx = null;
     return;
   }
-  if (phase === "windup") {
-    if (!host.iceCastWindupFx) {
-      host.iceCastWindupFx = new SpellIceCastWindupFx(host.scene);
-      host.iceCastWindupFx.start(
-        px,
-        py,
-        spellCastMs(def),
-        host.maskWorldObject,
-      );
-    } else {
-      host.iceCastWindupFx.follow(px, py);
-    }
+  if (!host.castWindupFx) {
+    host.castWindupFx = new SpellCastWindupFx(host.scene);
+    host.castWindupFx.start(
+      px,
+      py,
+      spellCastMs(def),
+      art,
+      host.maskWorldObject,
+    );
     return;
   }
-  host.iceCastWindupFx?.stop();
-  host.iceCastWindupFx = null;
+  host.castWindupFx.follow(px, py);
 }
 
 /** Manual frame incinerate cone FX during {@link cone_of_fire} channel; may outlive the cast while finishing a tail or 5→7 extension. */
