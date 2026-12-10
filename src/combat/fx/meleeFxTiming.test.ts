@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   finalizeEnemyMeleeFxTiming,
+  gruntSlashHitDelayMs,
   meleeFxPlaybackTimeScale,
   meleeFxRetimedStartMs,
   meleeFxStrikeWallClockMs,
@@ -87,5 +88,31 @@ describe("finalizeEnemyMeleeFxTiming", () => {
   it("does not touch non-grunt kits", () => {
     const melee = inlineEnemyMeleeCombat({ fxStartMs: 99 });
     expect(finalizeEnemyMeleeFxTiming("skirmisher", melee).fxStartMs).toBe(99);
+  });
+});
+
+describe("gruntSlashHitDelayMs", () => {
+  it("is the gap from the first active tick to the slash's strike frame", () => {
+    // Strike frame 2 of 5 at 300 ms from fx start 160 -> 280 ms; windup ends at 160.
+    expect(
+      gruntSlashHitDelayMs({
+        windupMs: 160,
+        fxStartMs: 160,
+        fxDurationMs: 300,
+      }),
+    ).toBe(120);
+  });
+
+  it("never goes negative and is 0 without an fx duration", () => {
+    expect(
+      gruntSlashHitDelayMs({ windupMs: 900, fxStartMs: 0, fxDurationMs: 100 }),
+    ).toBe(0);
+    expect(
+      gruntSlashHitDelayMs({
+        windupMs: 160,
+        fxStartMs: 160,
+        fxDurationMs: undefined,
+      }),
+    ).toBe(0);
   });
 });

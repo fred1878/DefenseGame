@@ -8,6 +8,7 @@ import {
   type EnemyMeleeFxSpec,
 } from "../../content/meleeFxAssets";
 import type { EnemyMeleeCombat } from "../../core/enemyTuning";
+import { spawnGruntSlashEcho, styleGruntSlash } from "./GruntSlashFx";
 import { acquireMeleeFxSprite, releaseMeleeFxSprite } from "./meleeFxPool";
 import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
@@ -164,10 +165,18 @@ function spawnEnemyMeleeAnim(
   const { rotation, flipX } = enemyMeleeFxTransform(facingRad, spec);
   sprite.setFlipX(flipX);
   sprite.setRotation(rotation);
+  const grunt = spec.clipId === "grunt";
   sprite.setDepth(DEFENSE_RENDER_DEPTH.enemyCombatFx);
   sprite.setAlpha(0.92);
   const naturalMs = meleeFxAnimDurationMs(spec.clipId);
-  sprite.anims.timeScale = meleeFxPlaybackTimeScale(naturalMs, fxDurationMs);
+  const timeScale = meleeFxPlaybackTimeScale(naturalMs, fxDurationMs);
+  sprite.anims.timeScale = timeScale;
+  if (grunt) {
+    const w = worldDisplayPx(vfxSize.vfxDisplayW, reg);
+    const h = worldDisplayPx(vfxSize.vfxDisplayH, reg);
+    styleGruntSlash(sprite, w, h);
+    spawnGruntSlashEcho(scene, sprite, spec.animKey, timeScale, w, h);
+  }
   sprite.play(spec.animKey);
   sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
     releaseMeleeFxSprite(scene, sprite);

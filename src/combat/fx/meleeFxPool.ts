@@ -70,6 +70,9 @@ export function releaseMeleeFxSprite(
   spriteOwners.delete(sprite);
   sprite.anims.stop();
   sprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
+  sprite.off(Phaser.Animations.Events.ANIMATION_UPDATE);
+  sprite.off(Phaser.Animations.Events.ANIMATION_START);
+  sprite.setBlendMode(Phaser.BlendModes.NORMAL);
   sprite.setActive(false).setVisible(false);
   const key = sprite.texture.key;
   const map = poolMap(scene);

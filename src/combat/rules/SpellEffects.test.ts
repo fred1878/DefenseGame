@@ -252,10 +252,10 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.incinerate);
   });
 
-  it("cone of cold adds the ice hit burst on top of the cone wash", () => {
+  it("cone of cold fans ice shatter art instead of the procedural wedge", () => {
     const scene = fakeScene({
-      textures: ICE_FX_ASSETS.map((a) => a.key),
-      anims: Object.values(ICE_FX_ANIM),
+      textures: PVFX_FX_ASSETS.map((a) => a.key),
+      anims: Object.values(PVFX_ANIM),
     });
     applySpellCone(
       asScene(scene),
@@ -264,14 +264,16 @@ describe("applySpellSwing / applySpellCone", () => {
       0,
       def({
         id: "cone_of_cold" as SpellDefinition["id"],
+        damageType: "frost",
         coneRangeWu: 100,
         coneArcDeg: 60,
       }),
       [],
       1,
     );
-    expect(scene.made("graphics")).toHaveLength(1);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(ICE_FX_TEXTURE.boltHit);
+    expect(scene.made("graphics")).toHaveLength(0);
+    expect(scene.made("sprite")).toHaveLength(6);
+    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.iceShatter);
   });
 });
 

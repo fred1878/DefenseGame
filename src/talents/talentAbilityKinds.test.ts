@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTalents } from "../core/data/normalizeTalents";
-import { abilityAtRank, talentAbilities } from "./talentLogic";
+import {
+  abilityAtRank,
+  emptyAbilities,
+  type TalentAbilities,
+  talentAbilities,
+} from "./talentLogic";
 import { abilityLine, formatModifierValue, modifierLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
 
-/** One sample of every ability kind (values picked to read clearly). */
+/**
+ * One sample of every ability kind (values picked to read clearly). The merge
+ * table below runs one case per sample, so a new kind needs a sample too.
+ */
 const SAMPLES: TalentAbility[] = [
   { kind: "wideArcStacks", pctPerStack: 5, maxStacks: 4, ms: 4000 },
   { kind: "sweepingStrikes", chancePct: 15 },
@@ -127,7 +135,8 @@ const SAMPLES: TalentAbility[] = [
   { kind: "sureCrit", hits: 21 },
   { kind: "critWeaponDamage", damage: 1, perCritPct: 10 },
   { kind: "snakeEyes" },
-  { kind: "luckySeven", every: 7, pctByRank: [50, 100, 777] },
+  // A plain list, so `as const` does not make the per-rank values readonly.
+  { kind: "luckySeven", every: 7, pctByRank: [50, 100, 777] as number[] },
   { kind: "critDamageAtLowHp", maxPct: 100 },
   { kind: "doubleCrit", bonusPct: 30 },
   { kind: "fateRoll", wardMs: 1000 },
@@ -159,7 +168,6 @@ const SAMPLES: TalentAbility[] = [
   { kind: "allyCrit", chancePct: 20, damagePct: 30 },
   { kind: "summonedMaxHp", pctPerAlly: 5 },
 ];
-
 /** Catalog with one node per ability (maxRank 2, all in station I). */
 function catalogFor(abilities: TalentAbility[]) {
   return normalizeTalents({
@@ -199,8 +207,12 @@ function learnedAt(abilities: TalentAbility[], rank: number) {
   return talentAbilities(catalog, { ranks, earned: 999 });
 }
 
-const byKind = (kind: TalentAbility["kind"]) =>
-  SAMPLES.find((a) => a.kind === kind)!;
+/** The one sample of a kind; a missing one fails with the kind's name. */
+function byKind(kind: TalentAbility["kind"]): TalentAbility {
+  const found = SAMPLES.find((a) => a.kind === kind);
+  if (!found) throw new Error(`No sample for ability kind "${kind}".`);
+  return found;
+}
 
 /** The other spell a pact's copy of a spell ability names. */
 const OTHER_SPELL: Record<string, string> = {
@@ -669,11 +681,11 @@ describe("talentAbilities (every kind)", () => {
     expect(out.momentum).toEqual({ pctPerStack: 5, maxStacks: 8, ms: 6000 });
     expect(out.sweeping).toEqual({ chancePct: 100 });
     expect(out.heavyBlow).toEqual({ chancePct: 100, multiplier: 2 });
-    // The first riposte wins; later ones don't override it.
+    // One parry: the wider window and longer stun win, the shorter cooldown wins.
     expect(out.riposte).toEqual({
-      windowMs: 500,
-      cooldownMs: 2000,
-      stunMs: 400,
+      windowMs: 900,
+      cooldownMs: 100,
+      stunMs: 900,
     });
     expect(out.riposteWardMs).toBe(300);
     expect(out.hangOn).toEqual({ maxMultiplier: 1.5 });
@@ -692,6 +704,194 @@ describe("talentAbilities (every kind)", () => {
     // The shortest cycle of certain crits wins.
     expect(out.sureCrit).toEqual({ hits: 14 });
   });
+});
+
+/**
+ * The documented merge rule per ability kind (`docs/TALENTS.md`, "Two sources
+ * add"): the runtime fields after a learned node and a doubled copy merge.
+ * Keyed by kind, so a new kind fails to compile until its rule is stated.
+ */
+const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
+  wideArcStacks: { wideArc: { pctPerStack: 15, maxStacks: 8, ms: 8000 } },
+  sweepingStrikes: { sweeping: { chancePct: 45 } },
+  riposte: { riposte: { windowMs: 1000, cooldownMs: 2000, stunMs: 800 } },
+  riposteWard: { riposteWardMs: 600 },
+  hangOn: { hangOn: { maxMultiplier: 3 } },
+  heavyBlow: { heavyBlow: { chancePct: 30, multiplier: 3 } },
+  flurryStacks: { flurry: { pctPerStack: 6, maxStacks: 10, ms: 8000 } },
+  crushingBlow: { crushingBlow: { knockbackPct: 80 } },
+  momentumStacks: { momentum: { pctPerStack: 9, maxStacks: 10, ms: 12000 } },
+  bloodthirst: { bloodthirst: { hpPerKill: 6 } },
+  spellEcho: { spellEcho: { chancePct: 30, powerPct: 150, chain: true } },
+  stillness: {
+    stillness: {
+      rampMs: 3000,
+      maxSpellDamagePct: 60,
+      lightningKnockbackPct: 90,
+    },
+  },
+  combustion: { combustion: { critChancePct: 6, critDamagePct: 15 } },
+  spellCritBurn: { spellCritBurn: { dps: 12 } },
+  powderKeg: { powderKeg: { damage: 90, fuseMs: 1500, radiusWu: 120 } },
+  damageVsControlPct: { damageVsControlPct: 24 },
+  critVsControlPct: { critVsControlPct: 18 },
+  meleeCritChance: { meleeCritChancePct: 12 },
+  critDamageOnMeleeKill: {
+    critDamageOnMeleeKill: { pctPerStack: 45, maxStacks: 4, ms: 12000 },
+  },
+  meleeCritBleed: { meleeCritBleed: { pct: 150, ms: 6000 } },
+  meleeHasteOnHit: {
+    meleeHaste: { attackSpeedPct: 9, moveSpeedPct: 18, ms: 2000 },
+  },
+  meleeDamageVsControl: { meleeDamageVsControlPct: 30 },
+  meleeCooldownRefund: { meleeCooldownRefund: { ms: 900 } },
+  meleeDamageVsBurning: { meleeDamageVsBurningPct: 30 },
+  spellDamageInMeleeRange: { spellDamageInMeleeRangePct: 75 },
+  meleeElementalRider: { meleeElementalRider: true },
+  spellPhysicalRider: { spellPhysicalRider: { rangeWu: 60 } },
+  armourPerEnemyInRange: {
+    armourPerEnemyInRange: { armour: 15, rangeWu: 240 },
+  },
+  armourFromMaxHp: { armourFromMaxHpPct: 30 },
+  lifestealFromMaxHp: { lifestealFromMaxHpPct: 3 },
+  allyKillWeaponDamage: { allyKillWeaponDamage: { pctPerKill: 9 } },
+  meleeKillHealAllies: { meleeKillHealAlliesPct: 60 },
+  elementSpellBurn: {
+    elementSpellBurn: {
+      burnPct: 60,
+      burnMs: 6000,
+      explodePct: 150,
+      radiusWu: 180,
+    },
+  },
+  controlDuration: { controlDurationPct: 60 },
+  critMoveSpeed: { critMoveSpeed: { meleePct: 30, spellPct: 30, ms: 8000 } },
+  frostCritDamage: { frostCritDamagePct: 150 },
+  controlCrit: { controlCrit: true },
+  lowHpNova: {
+    lowHpNova: { hpPct: 80, spellId: "frost_nova", radiusMult: 4 },
+  },
+  spellCritChance: { spellCritChancePct: 12 },
+  spellCritDamage: {
+    spellCritDamagePct: 30,
+    spellCritDamagePerKillPct: 3,
+  },
+  coinHeadsFreeSpell: { coinHeadsFreeSpell: { spellId: "fire_nova" } },
+  lowHpFreeCasts: {
+    lowHpFreeCasts: {
+      hpPct: 50,
+      spellId: "chain_lightning",
+      casts: 9,
+      intervalMs: 200,
+    },
+  },
+  empoweredBomb: { empoweredBomb: { cooldownMs: 8000, multiplier: 4 } },
+  rewind: { rewind: { windowMs: 6000, wardMs: 2000 } },
+  refuseDeath: { refuseDeath: { hpFloor: 2, wardMs: 3000 } },
+  channelGuard: { channelGuard: { damageTakenMult: 0.5 } },
+  holdTheLine: { holdTheLine: { stepMs: 500, decayMs: 500, maxSteps: 2 } },
+  lowHpReduction: { lowHpReduction: { maxBonus: 9, fromHpPct: 100 } },
+  gritStacks: { gritStacks: { perStack: 0.75, maxStacks: 8, holdMs: 8000 } },
+  cornered: { cornered: { hpPct: 70, damagePct: 30, flatReduction: 3 } },
+  armourStacks: { armourStacks: { armourPerRank: 9, maxStacks: 6, ms: 10000 } },
+  windHeal: {
+    windHeals: [
+      { hpPct: 10, healPct: 20, ms: 8000 },
+      { hpPct: 20, healPct: 40, ms: 16000 },
+    ],
+  },
+  healingReceived: { healingReceived: { pct: 30 } },
+  slashingArmour: { slashingArmour: { armour: 21 } },
+  outOfCombatRegen: { outOfCombatRegen: { hpPctPerSec: 3, delayMs: 3000 } },
+  mailRangedGuard: { mailRangedGuard: { reductionPct: 75 } },
+  critIgnore: { critIgnore: { chancePct: 75 } },
+  thunderousRebuke: {
+    thunderousRebuke: {
+      hits: 15,
+      weaponDamagePct: 600,
+      maxHpPct: 45,
+      knockbackWu: 140,
+      radiusWu: 280,
+    },
+  },
+  lowHpMeleeDamage: { lowHpMeleeDamage: { maxBonusPct: 90, fromHpPct: 100 } },
+  nineLives: { nineLives: { hits: 24 } },
+  castGuard: { castGuard: { pct: 20 } },
+  stillField: { stillField: { stillMs: 1000, multiplier: 4 } },
+  timeStop: { timeStop: { cooldownMs: 20000, radiusWu: 240, stunMs: 4000 } },
+  movingSpeed: { movingSpeed: { rampMs: 2000, minPct: 8, maxPct: 24 } },
+  cooldownReset: { cooldownReset: { cooldownMs: 30000 } },
+  enemyPhase: { enemyPhase: true },
+  dodgeHit: { dodge: { chancePct: 15 } },
+  reflectIgnoredHit: { reflectIgnoredHit: { stunMs: 1000 } },
+  stunDurationDouble: { stunDouble: { chancePct: 30, multiplier: 4 } },
+  slowTrail: {
+    slowTrail: { dropMs: 250, lifeMs: 4000, radiusWu: 60, slowPct: 75 },
+  },
+  slowStrength: { slowStrength: { pct: 15, aoeRadiusPct: 20 } },
+  lineStun: {
+    lineStun: { chancePct: 30, stunMs: 1200, widthWu: 40, lengthWu: 160 },
+  },
+  critReroll: { critReroll: { chancePct: 75 } },
+  coinFlip: { coin: { winChancePct: 100, payoutMs: 5000, penaltyMs: 2000 } },
+  coinBias: { coinBiasPct: 45 },
+  coinDouble: { coinDoubleMult: 8 },
+  coinGold: { coinGold: 3 },
+  coinHeadsHaste: { coinHeadsHaste: { attackSpeedPct: 30, moveSpeedPct: 30 } },
+  sureCrit: { sureCrit: { hits: 21 } },
+  // A second rate pays its damage at the learned 10% rate: 2 × 10 ÷ 20 = 1.
+  critWeaponDamage: { critWeaponDamage: { damage: 2, perCritPct: 10 } },
+  snakeEyes: { snakeEyes: true },
+  luckySeven: { luckySeven: { every: 7, pct: 100 } },
+  critDamageAtLowHp: { critDamageAtLowHp: { maxPct: 300 } },
+  doubleCrit: { doubleCrit: { bonusPct: 90 } },
+  fateRoll: { fateRoll: { wardMs: 2000 } },
+  risenZombie: { zombies: 3 },
+  risenWraith: { wraiths: 3, wraithLifeStealPct: 15 },
+  zombieRevive: {
+    zombieRevive: { kills: 50, allyKillsCount: 2, reductionPerRank: 15 },
+  },
+  allyOnHitSlow: {
+    allyOnHitSlow: { slowPct: 100, ms: 4000, windowMs: 10000 },
+  },
+  spellVampOnAllyHit: {
+    allySpellVamp: { pct: 15, ms: 4000 },
+  },
+  summonMaxHp: { summonMaxHp: 18 },
+  chorusSpeed: { chorusSpeed: { pctPerAlly: 12 } },
+  frostShadowRider: { frostShadowRiderPct: 150 },
+  gravePact: {
+    gravePact: { healPct: 60, ms: 8000, damageTakenMult: 0.5 },
+  },
+  deathlessShadowform: {
+    deathlessShadowform: {
+      durationMs: 100000,
+      spellDamagePct: 60,
+      shadowDamagePct: 300,
+      boltPowerPct: 300,
+    },
+  },
+  allyDamageHeal: { allyDamageHealPct: 90 },
+  allySlowAura: { allySlowAura: { radiusWu: 140, slowPct: 100 } },
+  coinHeadsSpellVamp: { coinHeadsSpellVampPct: 12 },
+  lowHpSpellVamp: { lowHpSpellVamp: { maxPct: 12, fromHpPct: 100 } },
+  allyCrit: { allyCrit: { chancePct: 60, damagePct: 90 } },
+  summonedMaxHp: { summonedMaxHp: { pctPerAlly: 15 } },
+};
+
+describe("documented merge rule per ability kind", () => {
+  it.each(Object.entries(MERGE_RULES))(
+    "merges a second %s by its documented rule",
+    (kind, merged) => {
+      const learned = byKind(kind as TalentAbility["kind"]);
+      // A learned node, then the same kind again as a pact copy with every
+      // number doubled.
+      expect(learnedAt([learned, pactCopy(learned, "up")], 1)).toEqual({
+        ...emptyAbilities(),
+        ...merged,
+      });
+    },
+  );
 });
 
 describe("abilityLine (every kind)", () => {
