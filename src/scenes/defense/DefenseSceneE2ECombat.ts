@@ -622,7 +622,7 @@ export function defenseSceneE2ePreviewShadowBoltFx(
     .setAlpha(0.92)
     .setDisplaySize(w, h)
     .setRotation(0);
-  applyShadowBoltOrigin(sprite);
+  applyShadowBoltOrigin(sprite, clip, frame);
   scene.run.registerWorldDraw(sprite);
   e2eShadowBoltPreviewSprite = sprite;
 }

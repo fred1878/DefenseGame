@@ -1,3 +1,4 @@
+import Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import {
   PVFX_SHADOW_BOLT_SOURCE_H,
@@ -5,86 +6,108 @@ import {
 } from "../../content/combatPvfxAssets";
 import {
   applyShadowBoltOrigin,
+  bindShadowBoltFlightOrigin,
   shadowBoltOriginNorm,
 } from "./shadowBoltPvfxOrigin";
 
+const W = PVFX_SHADOW_BOLT_SOURCE_W;
+const H = PVFX_SHADOW_BOLT_SOURCE_H;
+/** The flight art is drawn at this many display px per cell px (1.85x). */
+const DISPLAY_SCALE = 1.85;
+
 /**
- * Inline fixture, measured from the shipped sheets: each frame's trimmed
- * bounding-box origin inside the 112x56 cell, and the manifest `trimmed_pivot`
- * measured from that box's corner. Kept inline so the test holds up when the
- * art or the config changes.
+ * Inline fixture, measured from the shipped flight sheet: the comet head's
+ * centre in each of the 8 frames, in 112x56 cell px. The head streaks across
+ * the cell (x 13 -> 85) while the tail grows; it is not an in-place loop.
  */
-const FLIGHT_FRAMES: ReadonlyArray<{
-  trimOrigin: readonly [number, number];
-  trimmedPivot: readonly [number, number];
-}> = [
-  { trimOrigin: [2, 25], trimmedPivot: [84, 5] },
-  { trimOrigin: [5, 24], trimmedPivot: [81, 10] },
-  { trimOrigin: [8, 23], trimmedPivot: [78, 10] },
-  { trimOrigin: [8, 21], trimmedPivot: [78, 10] },
-  { trimOrigin: [8, 21], trimmedPivot: [78, 10] },
-  { trimOrigin: [8, 21], trimmedPivot: [78, 10] },
-  { trimOrigin: [7, 21], trimmedPivot: [79, 10] },
-  { trimOrigin: [8, 20], trimmedPivot: [78, 10] },
+const FLIGHT_HEADS: ReadonlyArray<readonly [number, number]> = [
+  [12.9, 29.4],
+  [24.2, 29.6],
+  [35.3, 29.4],
+  [47.0, 29.4],
+  [59.1, 29.5],
+  [70.1, 29.4],
+  [80.1, 29.4],
+  [85.3, 29.4],
 ];
 
-const IMPACT_FRAMES: typeof FLIGHT_FRAMES = [
-  { trimOrigin: [66, 11], trimmedPivot: [20, 19] },
-  { trimOrigin: [62, 17], trimmedPivot: [24, 20] },
-  { trimOrigin: [61, 15], trimmedPivot: [25, 21] },
-  { trimOrigin: [61, 14], trimmedPivot: [25, 22] },
-  { trimOrigin: [65, 14], trimmedPivot: [23, 22] },
-  { trimOrigin: [64, 15], trimmedPivot: [22, 15] },
-  { trimOrigin: [64, 16], trimmedPivot: [22, 14] },
-  { trimOrigin: [64, 18], trimmedPivot: [22, 12] },
-  { trimOrigin: [66, 21], trimmedPivot: [20, 9] },
-  { trimOrigin: [69, 26], trimmedPivot: [17, 4] },
+/** Inline fixture: the impact burst's real pivot (trim offset added back). */
+const IMPACT_PIVOTS: ReadonlyArray<readonly [number, number]> = [
+  [86, 30],
+  [86, 37],
+  [86, 36],
+  [86, 36],
+  [88, 36],
+  [86, 30],
+  [86, 30],
+  [86, 30],
+  [86, 30],
+  [86, 30],
 ];
+
+/** Display-px distance between the pinned origin and the head, per frame. */
+function headOffsetPx(frame: number): number {
+  const o = shadowBoltOriginNorm("flight", frame);
+  const [hx, hy] = FLIGHT_HEADS[frame]!;
+  return Math.hypot(
+    (hx - o.x * W) * DISPLAY_SCALE,
+    (hy - o.y * H) * DISPLAY_SCALE,
+  );
+}
 
 describe("shadowBoltPvfxOrigin", () => {
-  it("anchors at the (86, 30) cell pivot", () => {
-    expect(shadowBoltOriginNorm()).toEqual({
-      x: 86 / PVFX_SHADOW_BOLT_SOURCE_W,
-      y: 30 / PVFX_SHADOW_BOLT_SOURCE_H,
-    });
+  it("keeps the flight head within 3 display px of the physics point on every frame", () => {
+    for (let f = 0; f < FLIGHT_HEADS.length; f++) {
+      expect(headOffsetPx(f)).toBeLessThan(3);
+    }
   });
 
-  it.each([
-    ["flight", FLIGHT_FRAMES],
-    ["impact", IMPACT_FRAMES],
-  ])(
-    "stays within a few px of every %s frame's real pivot (trim offset added back)",
-    (_clip, frames) => {
-      const o = shadowBoltOriginNorm();
-      for (const f of frames) {
-        const cellX = f.trimOrigin[0] + f.trimmedPivot[0];
-        const cellY = f.trimOrigin[1] + f.trimmedPivot[1];
-        expect(Math.abs(o.x * PVFX_SHADOW_BOLT_SOURCE_W - cellX)).toBeLessThan(
-          3,
-        );
-        expect(Math.abs(o.y * PVFX_SHADOW_BOLT_SOURCE_H - cellY)).toBeLessThan(
-          8,
-        );
-      }
-    },
-  );
+  it("a single fixed origin would slide the head more than 100 px across a loop", () => {
+    const fixedX = 86;
+    const offsets = FLIGHT_HEADS.map(([hx]) => (fixedX - hx) * DISPLAY_SCALE);
+    expect(Math.max(...offsets) - Math.min(...offsets)).toBeGreaterThan(100);
+  });
 
-  it("does not use the raw trimmed pivots, which sit far from the cell pivot", () => {
-    const o = shadowBoltOriginNorm();
-    const rawFar = [...FLIGHT_FRAMES, ...IMPACT_FRAMES].filter(
-      (f) =>
-        Math.abs(o.x * PVFX_SHADOW_BOLT_SOURCE_W - f.trimmedPivot[0]) > 8 ||
-        Math.abs(o.y * PVFX_SHADOW_BOLT_SOURCE_H - f.trimmedPivot[1]) > 8,
+  it("clamps frames past the clip to the last head position", () => {
+    expect(shadowBoltOriginNorm("flight", 99)).toEqual(
+      shadowBoltOriginNorm("flight", 7),
     );
-    expect(rawFar.length).toBe(FLIGHT_FRAMES.length + IMPACT_FRAMES.length);
   });
 
-  it("sets the sprite origin to the cell pivot", () => {
+  it("anchors the impact burst within a few px of every frame's real pivot", () => {
+    const o = shadowBoltOriginNorm("impact", 3);
+    for (const [px, py] of IMPACT_PIVOTS) {
+      expect(Math.abs(o.x * W - px)).toBeLessThan(3);
+      expect(Math.abs(o.y * H - py)).toBeLessThan(8);
+    }
+  });
+
+  it("sets the sprite origin for the clip and frame", () => {
     const setOrigin = vi.fn();
-    applyShadowBoltOrigin({ setOrigin } as never);
-    expect(setOrigin).toHaveBeenCalledWith(
-      86 / PVFX_SHADOW_BOLT_SOURCE_W,
-      30 / PVFX_SHADOW_BOLT_SOURCE_H,
-    );
+    applyShadowBoltOrigin({ setOrigin } as never, "flight", 4);
+    expect(setOrigin).toHaveBeenLastCalledWith(59.1 / W, 29.5 / H);
+    applyShadowBoltOrigin({ setOrigin } as never, "impact");
+    expect(setOrigin).toHaveBeenLastCalledWith(86 / W, 30 / H);
+  });
+
+  it("re-pins on the texture frame (not Phaser's 1-based anim index) at start, update and repeat", () => {
+    const handlers = new Map<string, (a: unknown, f: unknown) => void>();
+    const setOrigin = vi.fn();
+    const sprite = {
+      setOrigin,
+      on: (event: string, fn: (a: unknown, f: unknown) => void) => {
+        handlers.set(event, fn);
+      },
+    };
+    bindShadowBoltFlightOrigin(sprite as never);
+    const { ANIMATION_START, ANIMATION_UPDATE, ANIMATION_REPEAT } =
+      Phaser.Animations.Events;
+    // `index` is 1-based and one ahead of `textureFrame`.
+    handlers.get(ANIMATION_START)!(null, { index: 1, textureFrame: 0 });
+    expect(setOrigin).toHaveBeenLastCalledWith(12.9 / W, 29.5 / H);
+    handlers.get(ANIMATION_UPDATE)!(null, { index: 4, textureFrame: 3 });
+    expect(setOrigin).toHaveBeenLastCalledWith(47.0 / W, 29.5 / H);
+    handlers.get(ANIMATION_REPEAT)!(null, { index: 1, textureFrame: 6 });
+    expect(setOrigin).toHaveBeenLastCalledWith(80.1 / W, 29.5 / H);
   });
 });

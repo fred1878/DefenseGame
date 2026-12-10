@@ -58,6 +58,7 @@ describe("combatPvfxAssets", () => {
         PVFX_ANIM.lightningFlight,
         PVFX_ANIM.lightningImpact,
         PVFX_ANIM.shadowBoltFlight,
+        PVFX_ANIM.shadowBoltFlightLoop,
         PVFX_ANIM.shadowBoltImpact,
         PVFX_ANIM.critHit,
         PVFX_ANIM.holyCast,

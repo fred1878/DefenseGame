@@ -1,7 +1,7 @@
 {
   "grunt": {
     "hp": 55,
-    "speedWu": 77,
+    "speedWu": 87,
     "damage": 8,
     "damageType": "impact",
     "behavior": "meleeChaser",
@@ -46,7 +46,7 @@
   },
   "grunt_t2": {
     "hp": 75,
-    "speedWu": 86,
+    "speedWu": 96,
     "damage": 14,
     "damageType": "impact",
     "behavior": "meleeChaser",
@@ -91,7 +91,7 @@
   },
   "grunt_t3": {
     "hp": 96,
-    "speedWu": 74,
+    "speedWu": 84,
     "damage": 20,
     "damageType": "impact",
     "behavior": "charger",
@@ -148,7 +148,7 @@
   },
   "grunt_t4": {
     "hp": 168,
-    "speedWu": 70,
+    "speedWu": 80,
     "damage": 31,
     "damageType": "impact",
     "behavior": "meleeChaser",
@@ -193,7 +193,7 @@
   },
   "grunt_t5": {
     "hp": 220,
-    "speedWu": 66,
+    "speedWu": 76,
     "damage": 40,
     "damageType": "impact",
     "behavior": "charger",
@@ -384,9 +384,9 @@
     "bodyRadiusWu": 34
   },
   "bruiser_t4": {
-    "hp": 700,
-    "speedWu": 55,
-    "damage": 31,
+    "hp": 880,
+    "speedWu": 60,
+    "damage": 36,
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser_t4",
@@ -395,7 +395,7 @@
     "breachDetourCells": 16,
     "combat": {
       "wall": {
-        "damage": 13,
+        "damage": 15,
         "triggerRangeWu": 60,
         "hitRangeWu": 52
       },
@@ -424,14 +424,14 @@
         }
       }
     },
-    "weight": 290,
-    "challengeRating": 50,
+    "weight": 320,
+    "challengeRating": 66,
     "bodyRadiusWu": 36
   },
   "bruiser_t5": {
-    "hp": 850,
-    "speedWu": 57,
-    "damage": 39,
+    "hp": 1200,
+    "speedWu": 65,
+    "damage": 46,
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser_t5",
@@ -440,7 +440,7 @@
     "breachDetourCells": 14,
     "combat": {
       "wall": {
-        "damage": 16,
+        "damage": 19,
         "triggerRangeWu": 64,
         "hitRangeWu": 56
       },
@@ -469,8 +469,8 @@
         }
       }
     },
-    "weight": 320,
-    "challengeRating": 60,
+    "weight": 360,
+    "challengeRating": 85,
     "bodyRadiusWu": 38
   },
   "arrow_rain_archer": {
