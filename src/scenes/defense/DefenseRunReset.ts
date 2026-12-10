@@ -43,6 +43,7 @@ export function resetDefenseRun(
   run.enemyIceRootFx.reset();
   run.enemyIceStunFx.reset();
   run.enemyBurnFx.reset();
+  run.enemyCurseFx.reset();
   run.iceCastWindupFx?.stop();
   run.iceCastWindupFx = null;
   run.spellChannelArea = null;

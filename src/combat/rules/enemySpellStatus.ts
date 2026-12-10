@@ -287,6 +287,12 @@ export class EnemySpellStatusMap {
     );
   }
 
+  /** Cursed: taking amplified damage until the curse timer runs out. */
+  isCursed(enemyId: string): boolean {
+    const s = this.byEnemyId.get(enemyId);
+    return s !== undefined && s.curseRemainingMs > 0 && s.cursePct > 0;
+  }
+
   /** Burning: a live fire damage-over-time tick (the fire-side reaction state). */
   isBurning(enemyId: string): boolean {
     const s = this.byEnemyId.get(enemyId);
