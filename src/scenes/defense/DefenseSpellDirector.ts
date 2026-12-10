@@ -64,6 +64,7 @@ import {
 import {
   DefenseSpellChannelTicks,
   resumeDefenseMovementFromStick,
+  showDefenseCastStartFx,
   spawnDefensePostChannelLinger,
   startDefenseChanneledGroundZone,
   updateDefenseSpellChanneling,
@@ -406,6 +407,14 @@ export class DefenseSpellDirector {
       this.host.player.sprite.setVelocity(0, 0);
       const target = this.host.targeting.facingTarget("ranged", true);
       if (target) this.host.player.faceToward(target.x, target.y);
+      // The cast FX and the cast pose start here, not on the first frame that
+      // reports the phase: a slow frame can swallow the whole windup.
+      const phase = begun === "windup" ? "windup" : "channeling";
+      this.host.player.showSpellCast(
+        phase,
+        this.host.spellCaster.getCastPhaseMs(),
+      );
+      showDefenseCastStartFx(this.host, this, def, phase);
       return;
     }
     if (typeof begun === "object") {
