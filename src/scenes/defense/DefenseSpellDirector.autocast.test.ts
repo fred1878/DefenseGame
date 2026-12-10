@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import {
@@ -8,16 +8,63 @@ import {
 import {
   getSpellCatalog,
   setSpellCatalog,
-  spellById,
+  type SpellDefinition,
 } from "../../content/spells";
 import { tuning } from "../../tuning/gameTuning";
 
-/** Meteor substitute owned by this file; auto-cast aim reads only the range. */
+/** Rows owned by this file; auto-cast aim reads only their target mode and range. */
 const GROUND_MAX_RANGE_WU = 240;
+const GROUND_BLAST_RADIUS_WU = 80;
+
+function row(
+  overrides: Partial<SpellDefinition> &
+    Pick<SpellDefinition, "id" | "mechanicType">,
+): SpellDefinition {
+  return {
+    name: overrides.id,
+    shortLabel: overrides.id.slice(0, 4),
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 0,
+    channelMs: 0,
+    iconFile: `${overrides.id}.png`,
+    ...overrides,
+  };
+}
+
+const groundRow = (id: string): SpellDefinition =>
+  row({
+    id,
+    mechanicType: "blast",
+    baseDamage: 10,
+    blastRadiusWu: GROUND_BLAST_RADIUS_WU,
+    damageType: "fire",
+    targetMode: "ground",
+    groundTargetMaxRangeWu: GROUND_MAX_RANGE_WU,
+  });
+
+const CATALOG_BEFORE = getSpellCatalog();
 setSpellCatalog([
-  ...getSpellCatalog().filter((spell) => spell.id !== "meteor"),
-  { ...spellById("meteor")!, groundTargetMaxRangeWu: GROUND_MAX_RANGE_WU },
+  groundRow("meteor"),
+  groundRow("flamestrike"),
+  row({
+    id: "water_totem",
+    mechanicType: "totem",
+    baseDamage: 6,
+    damageType: "water",
+    groundTargetMaxRangeWu: GROUND_MAX_RANGE_WU,
+  }),
+  row({
+    id: "fire_nova",
+    mechanicType: "blast",
+    baseDamage: 10,
+    blastRadiusWu: GROUND_BLAST_RADIUS_WU,
+    damageType: "fire",
+    centerOnCaster: true,
+  }),
 ]);
+// Shared workers keep modules: put the catalog back for the next file.
+afterAll(() => setSpellCatalog(CATALOG_BEFORE));
 
 function spellDirectorTestHost(
   overrides: Partial<DefenseSpellDirectorHost> & {
