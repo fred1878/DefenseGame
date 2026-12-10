@@ -14,6 +14,24 @@ import {
   waitForTapTargets,
 } from "./helpers/touch";
 
+/** HP of every living enemy: only the nova may lower it in the spell test. */
+function totalEnemyHp(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    (window.__DEFENSEGAME_E2E__?.api?.getLivingEnemyHps() ?? []).reduce(
+      (a, b) => a + b,
+      0,
+    ),
+  );
+}
+
+/** Casts of one spell started since the tally was reset. */
+function castCount(page: Page, spellId: string): Promise<number> {
+  return page.evaluate(
+    (id) => window.__DEFENSEGAME_E2E__?.api?.getCastTally().casts[id] ?? 0,
+    spellId,
+  );
+}
+
 test.describe("real pointer / touch input", () => {
   // Boot (and start the night) once for the spec: every test used to pay the
   // full page load again just to reach the same Defense HUD.
@@ -144,20 +162,61 @@ test.describe("real pointer / touch input", () => {
   });
 
   test("spell slot via canvas tap fires nova", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemy(80, 40),
+    // Tap the bar slot that holds the nova (slot 0 is Fire Bolt in the default
+    // bar), then prove two things no other damage can fake: the game recorded
+    // the cast, and the blast took the grunt's HP. Auto attack stays off, so
+    // the nova is the only source of damage.
+    const novaSlot = await page.evaluate(() =>
+      (
+        window.__DEFENSEGAME_E2E__?.api?.getSave()?.spellBar.slots ?? []
+      ).indexOf("fire_nova"),
     );
-    const slot = await getTapTarget(page, "spell-slot-0");
-    await tapCanvas(page, slot.x, slot.y);
+    expect(novaSlot, "the bar has no fire_nova slot").toBeGreaterThanOrEqual(0);
+
+    // A stone still in flight from the test above must not lower the grunt's HP.
     await expect
       .poll(
-        async () =>
+        () =>
           page.evaluate(
-            () => window.__DEFENSEGAME_E2E__?.flags.enemyCount ?? 99,
+            () => window.__DEFENSEGAME_E2E__?.api?.getProjectileCount() ?? 0,
           ),
-        { timeout: 20_000 },
+        { timeout: 10_000 },
       )
-      .toBeLessThan(99);
+      .toBe(0);
+
+    await page.evaluate(() => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      api?.setAutoAttackEnabled(false);
+      api?.killAllEnemies();
+      // Inside the blast radius, so the nova must hit it.
+      api?.spawnTestEnemy(80, 40);
+    });
+    await expect
+      .poll(() => totalEnemyHp(page), { timeout: 10_000 })
+      .toBeGreaterThan(0);
+    const hpBefore = await totalEnemyHp(page);
+    const castsBefore = await castCount(page, "fire_nova");
+
+    const slotId = `spell-slot-${novaSlot}`;
+    await waitForTapTargets(page, [slotId]);
+    const slot = await getTapTarget(page, slotId);
+    await tapCanvas(page, slot.x, slot.y);
+
+    // A cast is recorded once: tap the slot again only while none happened.
+    await expect
+      .poll(
+        async () => {
+          const casts = await castCount(page, "fire_nova");
+          if (casts <= castsBefore) await tapCanvas(page, slot.x, slot.y);
+          return casts;
+        },
+        { timeout: 20_000, message: "the slot tap never cast the nova" },
+      )
+      .toBeGreaterThan(castsBefore);
+
+    await expect
+      .poll(() => totalEnemyHp(page), { timeout: 20_000 })
+      .toBeLessThan(hpBefore);
   });
 
   test("stick does not start inside ATK cluster", async () => {
