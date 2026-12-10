@@ -47,6 +47,11 @@ const CHARGE_FLICKER_MS = 80;
 const SURGE_MS = 300;
 const SURGE_SPOKES = 10;
 const SURGE_REACH = scaleUiY(54);
+/**
+ * Minimum gap between burst starts. Auto-cast at a full charge lands a spell
+ * every ~450 ms, and a 300 ms burst on that rhythm strobes.
+ */
+const SURGE_GAP_MS = 700;
 /** Deterministic 0…1 noise: the same frame draws the same bolts. */
 function chargeNoise(seed: number): number {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
@@ -70,6 +75,8 @@ export class TalentHudFx {
   /** Static Charge's payoff burst, created on the first one. */
   private surge: Phaser.GameObjects.Graphics | null = null;
   private surgeAt: number | null = null;
+  /** When the last burst started, so back-to-back casts cannot restart it. */
+  private surgeLastAt = Number.NEGATIVE_INFINITY;
   /** When the saved beat started; null while it is not running. */
   private beatAt: number | null = null;
 
@@ -140,8 +147,14 @@ export class TalentHudFx {
     this.beatAt = now;
   }
 
-  /** Static Charge's payoff: a short lightning burst out from the hero. */
+  /**
+   * Static Charge's payoff: a short lightning burst out from the hero. A cast
+   * inside {@link SURGE_GAP_MS} of the last one is ignored, so a burst always
+   * finishes before the next starts.
+   */
   chargeBurst(now: number): void {
+    if (now - this.surgeLastAt < SURGE_GAP_MS) return;
+    this.surgeLastAt = now;
     this.surgeAt = now;
   }
 

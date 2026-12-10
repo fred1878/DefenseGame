@@ -148,6 +148,16 @@ describe("TalentHudFx", () => {
     expect(burst.callsTo("clear")).toHaveLength(clears + 1);
     fx.update(100 + 640, { x: 60, y: 80 }, null, 1);
     expect(burst.callsTo("clear")).toHaveLength(clears + 1);
+
+    // A cast inside the 700 ms gap does not start a new burst.
+    const outlines = burst.callsTo("strokeCircle").length;
+    fx.chargeBurst(740);
+    fx.update(740, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("strokeCircle")).toHaveLength(outlines);
+    // Past the gap the next cast does.
+    fx.chargeBurst(900);
+    fx.update(900, { x: 60, y: 80 }, null, 1);
+    expect(burst.callsTo("strokeCircle").length).toBeGreaterThan(outlines);
     // The charge itself is not spent, so the aura keeps painting.
     expect(aura.callsTo("clear").length).toBeGreaterThan(auraClears);
   });
