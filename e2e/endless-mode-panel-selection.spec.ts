@@ -72,10 +72,19 @@ test.describe("endless mode panel selection", () => {
 
     await tapCanvas(page, target!.point.x, target!.point.y);
 
-    const selected = await page.evaluate(
-      () => window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyIds() ?? [],
-    );
-    expect(selected).toContain(target!.enemyId);
+    // The game applies a tap on a later frame, so poll the roster instead of
+    // reading it once: a loaded runner reads before the tap lands.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyIds() ??
+              [],
+          ),
+        { timeout: 5_000, message: "the row tap never selected the enemy" },
+      )
+      .toContain(target!.enemyId);
   });
 
   test("cap plus/minus adjusts count without toggling selection", async () => {
@@ -99,12 +108,21 @@ test.describe("endless mode panel selection", () => {
     expect(plus).toBeTruthy();
     await tapCanvas(page, plus!.x, plus!.y);
 
-    const capAfter = await page.evaluate(
-      (id) =>
-        window.__DEFENSEGAME_E2E__?.api?.getEndlessEnemyConcurrentCap(id) ?? 0,
-      enemyId,
-    );
-    expect(capAfter).toBeGreaterThan(capBefore);
+    // The cap is what the plus changes, so wait for it to move before reading
+    // anything else on the row.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (id) =>
+              window.__DEFENSEGAME_E2E__?.api?.getEndlessEnemyConcurrentCap(
+                id,
+              ) ?? 0,
+            enemyId,
+          ),
+        { timeout: 5_000, message: "the plus tap never raised the cap" },
+      )
+      .toBeGreaterThan(capBefore);
 
     const selected = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyIds() ?? [],
@@ -125,7 +143,23 @@ test.describe("endless mode panel selection", () => {
         ],
     );
     expect(infiniteHp).toBeTruthy();
+    const toggleBefore = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.getEndlessInfiniteHp() ?? false,
+    );
     await tapCanvas(page, infiniteHp!.x, infiniteHp!.y);
+
+    // Wait for the footer toggle to flip: that proves the tap was applied, so
+    // the roster read below cannot happen before the game sees it.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.api?.getEndlessInfiniteHp() ?? false,
+          ),
+        { timeout: 5_000, message: "the infinite HP tap never landed" },
+      )
+      .toBe(!toggleBefore);
 
     const after = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyId() ?? "",
