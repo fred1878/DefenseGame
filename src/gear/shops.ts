@@ -25,8 +25,13 @@ import {
 } from "./itemGen";
 import { resolveItem } from "./itemStats";
 import { getLootConfig, type LootConfig } from "./loot";
-import type { GearCatalog } from "./gearTypes";
-import { randInt, type Rng } from "../core/rng";
+import type { GearCatalog, ItemType } from "./gearTypes";
+import {
+  GEAR_SHOP_CATEGORIES,
+  type GearShopCategory,
+  ITEM_TYPES_BY_SHOP_CATEGORY,
+} from "./itemCategories";
+import { pickWeighted, randInt, type Rng } from "../core/rng";
 
 export const SHOP_IDS = ["trader", "blacksmith"] as const;
 export type ShopId = (typeof SHOP_IDS)[number];
@@ -44,11 +49,28 @@ export type TraderLevelFields = {
   requestCount: number;
 };
 
+/** Relative weights for weapons / armour / jewellery before subtype picks. */
+export type TraderTypeWeights = Record<GearShopCategory, number>;
+
+/** Per-slot weights inside a category (armour defaults to equal slot types). */
+export type TraderSubtypeWeights = {
+  weapons?: Partial<Record<"meleeWeapon" | "rangedWeapon", number>>;
+  jewellery?: Partial<Record<"ring" | "trinket", number>>;
+};
+
 export type TraderConfig = TraderLevelFields & {
   title: string;
   consumables: { id: string; qty: number; chancePct: number }[];
   /** Nightly buy requests: payout and roll odds. */
   requests: BuyRequestsConfig;
+  /** When set, each gear slot picks category then subtype from `typeSubtypeWeights`. */
+  typeWeights?: TraderTypeWeights;
+  typeSubtypeWeights?: TraderSubtypeWeights;
+  /**
+   * At this shop upgrade level or above, at least one gear row targets jewellery
+   * (even when category rolls miss).
+   */
+  guaranteedJewelleryFromLevel?: number;
   /** Upgrade levels 1..N: each row overrides the fields of the level below. */
   levels: Partial<TraderLevelFields>[];
 };
@@ -161,6 +183,13 @@ function shopAt(
   return shop === "trader" ? traderAt(ctx, level) : blacksmithAt(ctx, level);
 }
 
+function traderItemLevel(t: TraderConfig, night: number, rng: Rng): number {
+  return Math.max(
+    1,
+    night + randInt(rng, t.minItemLevelOffset, t.maxItemLevelOffset),
+  );
+}
+
 /** One trader item slot at this level (before the shop knows what is owned). */
 function rollTraderItem(
   ctx: ShopContext,
@@ -168,17 +197,91 @@ function rollTraderItem(
   rng: Rng,
   level: number,
   claimedUniques?: ReadonlySet<string>,
+  types?: readonly ItemType[],
 ): ItemDraft | null {
   const t = traderAt(ctx, level);
   return rollItem(ctx.catalog, rng, {
-    itemLevel: Math.max(
-      1,
-      night + randInt(rng, t.minItemLevelOffset, t.maxItemLevelOffset),
-    ),
+    itemLevel: traderItemLevel(t, night, rng),
     rarityWeights: t.rarityWeights,
     source: "trader",
+    ...(types ? { types } : {}),
     ...(claimedUniques ? { claimedUniques } : {}),
   });
+}
+
+function shuffleInPlace<T>(rng: Rng, arr: T[]): void {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = randInt(rng, 0, i);
+    const swap = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = swap;
+  }
+}
+
+function pickTraderSlotType(
+  rng: Rng,
+  category: GearShopCategory,
+  subtypes: TraderSubtypeWeights | undefined,
+): ItemType {
+  if (category === "armour") {
+    const types = ITEM_TYPES_BY_SHOP_CATEGORY.armour;
+    return pickWeighted(rng, types, () => 1) ?? types[0]!;
+  }
+  if (category === "weapons") {
+    const types = ITEM_TYPES_BY_SHOP_CATEGORY.weapons;
+    const w = subtypes?.weapons;
+    return pickWeighted(rng, types, (type) => w?.[type] ?? 1) ?? types[0]!;
+  }
+  const types = ITEM_TYPES_BY_SHOP_CATEGORY.jewellery;
+  const w = subtypes?.jewellery;
+  return pickWeighted(rng, types, (type) => w?.[type] ?? 1) ?? types[0]!;
+}
+
+/**
+ * Per-slot item types for one restock: category weights, subtype weights,
+ * optional jewellery guarantee, then shuffled order.
+ */
+export function planTraderGearSlotTypes(
+  t: TraderConfig,
+  shopLevel: number,
+  rng: Rng,
+): ItemType[] {
+  const weights = t.typeWeights;
+  if (!weights) return [];
+  const categories: GearShopCategory[] = [];
+  for (let i = 0; i < t.itemCount; i++) {
+    const cat =
+      pickWeighted(rng, GEAR_SHOP_CATEGORIES, (c) => weights[c]) ?? "armour";
+    categories.push(cat);
+  }
+  const fromLevel = t.guaranteedJewelleryFromLevel ?? 0;
+  if (
+    fromLevel > 0 &&
+    shopLevel >= fromLevel &&
+    !categories.includes("jewellery")
+  ) {
+    categories[randInt(rng, 0, categories.length - 1)] = "jewellery";
+  }
+  const types = categories.map((cat) =>
+    pickTraderSlotType(rng, cat, t.typeSubtypeWeights),
+  );
+  shuffleInPlace(rng, types);
+  return types;
+}
+
+function rollTraderStockSlot(
+  ctx: ShopContext,
+  night: number,
+  rng: Rng,
+  level: number,
+  claimed: Set<string> | undefined,
+  types?: readonly ItemType[],
+): ItemDraft | null {
+  let item = rollTraderItem(ctx, night, rng, level, claimed, types);
+  if (!item && types) {
+    item = rollTraderItem(ctx, night, rng, level, claimed);
+  }
+  return item;
 }
 
 /** One blacksmith masterwork slot at this level. */
@@ -214,8 +317,13 @@ export function rollTraderStock(
   const t = traderAt(ctx, level);
   const claimed = claimedUniques ? new Set(claimedUniques) : undefined;
   const out: ShopOffer[] = [];
-  for (let i = 0; i < t.itemCount; i++) {
-    const item = rollTraderItem(ctx, night, rng, level, claimed);
+  const slotTypes = t.typeWeights
+    ? planTraderGearSlotTypes(t, level, rng)
+    : null;
+  const slots =
+    slotTypes ?? Array.from({ length: t.itemCount }, () => undefined);
+  for (const types of slots) {
+    const item = rollTraderStockSlot(ctx, night, rng, level, claimed, types);
     if (!item) continue;
     if (item.uniqueId && claimed) claimed.add(item.uniqueId);
     out.push({ kind: "item", item, qty: 1 });

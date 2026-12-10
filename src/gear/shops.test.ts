@@ -4,6 +4,7 @@ import { createRng } from "../core/rng";
 import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import { shopFixture } from "../test/shopFixture";
+import { gearShopCategoryForType } from "./itemCategories";
 import { createUniqueItem } from "./itemGen";
 import { normalizeSaveGear } from "./saveGear";
 import {
@@ -19,6 +20,7 @@ import {
   offerPrice,
   rerollTrader,
   rollBlacksmithStock,
+  planTraderGearSlotTypes,
   rollTraderStock,
   shopLevel,
   shopMaxLevel,
@@ -801,6 +803,66 @@ describe("shops", () => {
     expect(rerollTrader(save, ctx, createRng(1)).message).toBe(
       `Need ${cost}g (have ${cost - 1}g)`,
     );
+  });
+
+  it("plans category subtype slots and guarantees jewellery at trader level 4", () => {
+    const spread: ShopContext = {
+      ...ctx,
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          itemCount: 8,
+          typeWeights: { weapons: 25, armour: 60, jewellery: 0 },
+          typeSubtypeWeights: {
+            weapons: { meleeWeapon: 70, rangedWeapon: 30 },
+            jewellery: { ring: 70, trinket: 30 },
+          },
+          guaranteedJewelleryFromLevel: 4,
+        },
+      },
+    };
+    const trader = spread.shops.trader;
+    for (let seed = 0; seed < 100; seed++) {
+      const types = planTraderGearSlotTypes(trader, 4, createRng(seed));
+      expect(types).toHaveLength(8);
+      expect(types.some((ty) => ty === "ring" || ty === "trinket")).toBe(true);
+    }
+    expect(
+      planTraderGearSlotTypes(trader, 3, createRng(99)).every(
+        (ty) => ty !== "ring" && ty !== "trinket",
+      ),
+    ).toBe(true);
+  });
+
+  it("rolls trader stock with typeWeights deterministically", () => {
+    const spread: ShopContext = {
+      ...ctx,
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          itemCount: 4,
+          typeWeights: { weapons: 1, armour: 1, jewellery: 1 },
+          typeSubtypeWeights: {
+            weapons: { meleeWeapon: 1, rangedWeapon: 1 },
+            jewellery: { ring: 1, trinket: 1 },
+          },
+        },
+      },
+    };
+    const night = 3;
+    const a = rollTraderStock(spread, night, createRng(42), 0);
+    const b = rollTraderStock(spread, night, createRng(42), 0);
+    expect(a).toEqual(b);
+    const items = a.filter((o) => o.kind === "item");
+    expect(items).toHaveLength(4);
+    for (const o of items) {
+      if (o.kind !== "item") continue;
+      const base = catalog.bases[o.item.baseId];
+      expect(base).toBeDefined();
+      expect(gearShopCategoryForType(base!.type)).toBeDefined();
+    }
   });
 
   it("skips stock rows when no base can roll", () => {

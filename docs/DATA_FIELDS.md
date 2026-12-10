@@ -847,6 +847,9 @@ Trader:
 | `rarityWeights` | Rarity id → relative weight for trader items (rarity `minItemLevel` still applies; missing rarities never roll). |
 | `rerollCost` | Gold to reroll the day's trader stock from the shop panel; 0 hides the Reroll button. A paid reroll does not change the buy requests. |
 | `requestCount` | Buy requests the trader posts each night (Wants tab); 0 = none. |
+| `typeWeights` | Relative weights for each gear slot's shop category before subtype pick: `weapons`, `armour`, `jewellery`. Omitted = legacy unconstrained base rolls. |
+| `typeSubtypeWeights` | Optional `weapons` (`meleeWeapon`, `rangedWeapon`) and `jewellery` (`ring`, `trinket`) relative weights inside those categories. Armour subtypes default to equal across helm, chest, hands, legs, boots. |
+| `guaranteedJewelleryFromLevel` | At this trader upgrade level or above, at least one gear row per restock targets jewellery (ring/trinket roll; may widen to any type on miss per stock fallback). |
 | `requests` | Buy-request settings: `payoutPct`, `kindWeights`, `minRarityWeights` (below). Requests are rolled from every item in items.json, so the player may never own a match. |
 | `payoutPct` | Gold paid for a matching bag item as a percent of its value (its item price before shop markup); 150 = 1.5× value. Default 150. |
 | `kindWeights` | Relative odds of each request kind: `base` (one specific base item, any rarity), `type` (any item of a slot type at or above a minimum rarity, e.g. "Rare+ Ring") and `unique` (one specific unique). Kinds left out never roll. |
