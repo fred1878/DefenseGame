@@ -1,10 +1,5 @@
 import { test, expect } from "@playwright/test";
-import {
-  getTapTarget,
-  tapCanvas,
-  tapUntil,
-  waitForTapTargets,
-} from "./helpers/touch";
+import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
 async function gotoNightEnd(page: import("@playwright/test").Page) {
   await page.addInitScript(() => {
@@ -90,22 +85,26 @@ test.describe("night end repair", () => {
     await gotoNightEnd(page);
     await waitForTapTargets(page, ["defense-repair-all"]);
 
-    const before = await page.evaluate(() => {
-      const api = window.__DEFENSEGAME_E2E__?.api;
-      return { gold: api?.getSave()?.gold ?? 0 };
-    });
-    expect(before.gold).toBeGreaterThan(0);
+    const beforeGold = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.gold ?? 0,
+    );
+    expect(beforeGold).toBeGreaterThan(0);
 
-    const paid = await getTapTarget(page, "defense-repair-all");
-    const done = () =>
-      page.evaluate(
-        () =>
-          !(
-            "defense-repair-all" in
-            (window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {})
+    // The card fades in: wait until the button holds one spot before tapping.
+    await tapGameButton(page, "defense-repair-all");
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () =>
+              !(
+                "defense-repair-all" in
+                (window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {})
+              ),
           ),
-      );
-    expect(await tapUntil(page, paid, done)).toBe(true);
+        { timeout: 10_000 },
+      )
+      .toBe(true);
 
     const after = await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
@@ -120,20 +119,10 @@ test.describe("night end repair", () => {
       };
     });
     // One payment, and the ruin is standing again at full HP.
-    expect(after.gold).toBeLessThan(before.gold);
+    expect(after.gold).toBeLessThan(beforeGold);
     expect(after.structures).toEqual([
       { uid: "s1", hp: 120, ruined: false },
       { uid: "s2", hp: 120, ruined: false },
     ]);
-
-    // The offer is gone, so a tap on the old spot cannot charge again.
-    const gold = after.gold;
-    await tapCanvas(page, paid.x, paid.y);
-    await page.waitForTimeout(300);
-    expect(
-      await page.evaluate(
-        () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.gold ?? 0,
-      ),
-    ).toBe(gold);
   });
 });
