@@ -1,5 +1,18 @@
 import type { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
-import { buffSeconds, type TalentBuffEntry } from "./talentBuffBar";
+import {
+  buffSeconds,
+  type TalentBuffEntry,
+  type TalentBuffIcon,
+} from "./talentBuffBar";
+
+/** Talent-strip art (same sheet talent buffs use), one per player debuff. */
+const DEBUFF_ICONS = {
+  grievous: { sheet: "talent", name: "bleeding-wound" },
+  chilled: { sheet: "talent", name: "snowflake-2", tint: 0x9ed4ff },
+  dazed: { sheet: "talent", name: "pendulum-swing", tint: 0xd4c4a8 },
+  weakened: { sheet: "talent", name: "joint", tint: 0xb8b0a8 },
+  silence: { sheet: "talent", name: "magic-swirl", tint: 0x7a6e8a },
+} as const satisfies Record<string, TalentBuffIcon>;
 
 /** Buff strip shows whole seconds only; bucket remaining time to match. */
 function wholeSecondRemainingMs(ms: number): number {
@@ -15,6 +28,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_grievous",
       label: "Grievous",
+      icon: DEBUFF_ICONS.grievous,
       remainingMs: wholeSecondRemainingMs(status.grievousRemaining()),
       detail: "Healing received is reduced.",
     });
@@ -23,6 +37,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_chilled",
       label: "Chilled",
+      icon: DEBUFF_ICONS.chilled,
       remainingMs: wholeSecondRemainingMs(status.chilledRemaining()),
       detail: "Move speed is reduced.",
     });
@@ -31,6 +46,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_dazed",
       label: "Dazed",
+      icon: DEBUFF_ICONS.dazed,
       remainingMs: wholeSecondRemainingMs(status.dazedRemaining()),
       detail: "Move speed is reduced.",
     });
@@ -39,6 +55,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_weakened",
       label: "Weakened",
+      icon: DEBUFF_ICONS.weakened,
       remainingMs: wholeSecondRemainingMs(status.weakenedRemaining()),
       detail: "Weapon damage dealt is reduced.",
     });
@@ -47,6 +64,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_silence",
       label: "Silenced",
+      icon: DEBUFF_ICONS.silence,
       remainingMs: wholeSecondRemainingMs(status.silenceRemaining()),
       detail: "Spells cannot be started.",
     });

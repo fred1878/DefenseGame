@@ -13,7 +13,8 @@ describe("playerDebuffBuffEntries", () => {
       { kind: "weakened", ms: 2000, damageDealtPct: 25 },
       { kind: "silence", ms: 1500 },
     ]);
-    const ids = playerDebuffBuffEntries(status).map((e) => e.id);
+    const entries = playerDebuffBuffEntries(status);
+    const ids = entries.map((e) => e.id);
     expect(ids).toEqual([
       "debuff_grievous",
       "debuff_chilled",
@@ -21,6 +22,9 @@ describe("playerDebuffBuffEntries", () => {
       "debuff_weakened",
       "debuff_silence",
     ]);
+    for (const entry of entries) {
+      expect(entry.icon?.sheet).toBe("talent");
+    }
   });
 
   it("returns nothing when clean", () => {
