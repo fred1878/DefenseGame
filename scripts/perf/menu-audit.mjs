@@ -536,14 +536,76 @@ async function bootNightEnd(page) {
   );
 }
 
+/** Last console errors/warnings and page errors per page, for timeout reports. */
+const PAGE_LOGS = new WeakMap();
+const PAGE_LOG_LINES = 25;
+
+function watchPageConsole(page) {
+  const lines = [];
+  PAGE_LOGS.set(page, lines);
+  const push = (line) => {
+    lines.push(line.slice(0, 300));
+    if (lines.length > PAGE_LOG_LINES) lines.shift();
+  };
+  page.on("console", (m) => {
+    if (m.type() !== "error" && m.type() !== "warning") return;
+    // Chromium's GPU-stall and link-preload warnings are on every run.
+    if (/GL Driver Message|preloaded using link preload/.test(m.text())) return;
+    push(`console.${m.type()}: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => push(`pageerror: ${e.message}`));
+  page.on("requestfailed", (r) =>
+    push(`requestfailed: ${r.url()} (${r.failure()?.errorText ?? "?"})`),
+  );
+}
+
+/**
+ * `page.waitForFunction` that says what it was waiting for on a timeout, with
+ * the E2E state the page reports and its last console errors. The bare
+ * Playwright TimeoutError names neither (its `log` is empty for a polled
+ * predicate), which is all a CI log would otherwise show.
+ */
+async function waitForPage(page, what, fn, timeout, polling = 100) {
+  try {
+    await page.waitForFunction(fn, null, { timeout, polling });
+  } catch (err) {
+    if (err?.name !== "TimeoutError") throw err;
+    const state = await page
+      .evaluate(() => {
+        const g = window.__DEFENSEGAME_E2E__;
+        return g
+          ? JSON.stringify({
+              ready: g.ready,
+              scene: g.scene,
+              assetsLoaded: g.assetsLoaded,
+            })
+          : "window.__DEFENSEGAME_E2E__ is not set";
+      })
+      .catch((e) => `unreadable (${e.message})`);
+    const logs = PAGE_LOGS.get(page) ?? [];
+    throw new Error(
+      [
+        `Timed out after ${timeout / 1000}s waiting for ${what}.`,
+        `E2E state: ${state}`,
+        logs.length
+          ? `Page console (last ${logs.length}):\n${logs.map((l) => `  ${l}`).join("\n")}`
+          : "Page console: no errors or warnings.",
+      ].join("\n"),
+      { cause: err },
+    );
+  }
+}
+
 async function bootTown(page, origin) {
   await page.goto(`${origin}/?e2e=1`, { waitUntil: "load" });
-  await page.waitForFunction(
+  await waitForPage(
+    page,
+    "the Town scene to report ready",
     () =>
       window.__DEFENSEGAME_E2E__?.ready === true &&
       window.__DEFENSEGAME_E2E__.scene === "Town",
-    null,
-    { timeout: 90_000, polling: 50 },
+    90_000,
+    50,
   );
   // Same save every run: night 3 stock, enough gold that nothing is greyed.
   await page.evaluate(() =>
@@ -603,6 +665,7 @@ async function oneRun(browser, origin, build, run) {
     hasTouch: true,
   });
   const page = await context.newPage();
+  watchPageConsole(page);
   await page.addInitScript({ path: PROBE });
   const cdp = await context.newCDPSession(page);
   if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
@@ -610,10 +673,11 @@ async function oneRun(browser, origin, build, run) {
   const opens = EARLY
     ? await earlyOpens(page, { cdp, build, run, origin })
     : [];
-  await page.waitForFunction(
+  await waitForPage(
+    page,
+    "the Town prefetch to publish assetsLoaded (a 'Could not load town assets' error below means a batch timed out)",
     () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
-    null,
-    { timeout: 120_000, polling: 100 },
+    120_000,
   );
   await sleep(500);
   const townIds = MENU_IDS.filter((id) => !isReport(id));
