@@ -1239,7 +1239,7 @@ Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: 
 
 Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 
-Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
+Hit-flash timing and per-family `colorFade` / `alphaFade` live in `public/data/hit-flash.json` (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
 
 ### Mechanic-specific boot validation (reference only)
 

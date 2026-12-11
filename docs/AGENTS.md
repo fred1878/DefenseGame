@@ -34,6 +34,7 @@ npm run check:arch       # import cycles + layer rules vs scripts/data/architect
 npm run check:complexity # complexity ratchet: functions at/above 20 per file may not grow (CI gate; improvements reported; -- --changed limits to this branch)
 npm run check:data       # public/data refs + shop/building level drift, via config-editor validate.js (CI gate)
 npm run docs:sync        # rewrite the config-derived doc rows that docParity.test.ts checks
+npm run docs:check       # every doc test file: parity, links + heading anchors, DATA_FIELDS, coverage claims
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
 npm run test             # Vitest only (the economy-sim suite is NOT included)
 npm run test:sim         # economy-sim suite: opt-in only, never gates, sim.yml dispatch only
@@ -107,7 +108,7 @@ Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERS
 ## Conventions
 
 - **Content vs code:** new enemy = row in `enemies.json` + `src/ai/behaviors/*` if needed (ranged kiters reuse `behaviors/rangedKite.ts`). Changing boot-required JSON keys means updating `DATA_FIELDS.md` in the same PR (`dataFieldsDoc.test.ts` checks both ways).
-- **Config vs docs:** `docParity.test.ts` fails when `public/data` and the docs disagree (night rows and `rewardGold`, the README night bound, the structure Prices rows, talent tree headings, rarity labels). After a config edit run `npm run docs:sync`: it rewrites those parts and lists what it touched, adding a placeholder for a row or section that still needs a sentence. A talent tree dropped from `talents.json` is reported by line, not deleted: remove that section by hand. It never rewrites prose, so read the diff.
+- **Config vs docs:** `docParity.test.ts` fails when `public/data` and the docs disagree (night rows and `rewardGold`, the README night bound, the catalog counts README / ROADMAP quote — nights, spells, enemy families and tiers — the scene list, the structure Prices rows, talent tree headings, rarity labels). After a config edit run `npm run docs:sync`: it rewrites those parts and lists what it touched, adding a placeholder for a row or section that still needs a sentence. A talent tree dropped from `talents.json` is reported by line, not deleted: remove that section by hand. It never rewrites prose, so read the diff.
 - **Vitest:** don't assert against shipped `public/data/*.json` values; use inline fixtures.
 - **Combat:** Arcade bodies for movement; custom hitboxes for attacks. Player FSM `idle → windup → active → recovery` (damage only in `active`). Objective is `townWallHp`.
 - **Input:** one owner at a time via `src/input/inputModality.ts`. Modals use `acquireModalInput` + `bindModalDimBackdrop`; host scenes react to `INPUT_MODALITY_CHANGED`.
