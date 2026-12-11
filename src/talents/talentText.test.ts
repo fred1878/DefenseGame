@@ -77,11 +77,11 @@ describe("talentText", () => {
     ]);
   });
 
-  it("shows the chain a node sits behind, met or not", () => {
+  it("shows the chain a node waits on, and nothing once it is met", () => {
     expect(requirementLine(cat, empty, loc("a2y"))).toBe("Needs A One 0/1");
     expect(
       requirementLine(cat, { ranks: { a1: 1 }, earned: 9 }, loc("a2y")),
-    ).toBe("After A One 1/1");
+    ).toBe("");
     expect(requirementLine(cat, empty, loc("a1"))).toBe("");
   });
 
@@ -244,7 +244,7 @@ describe("talentText", () => {
     );
     expect(
       lockLine(cat, { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 }, loc("a2x")),
-    ).toBe("Needs A One 1/2");
+    ).toBe("Needs A One 0/1");
     expect(lockLine(cat, { ranks: { a1: 2 }, earned: 9 }, loc("a1"))).toBe("");
   });
 
