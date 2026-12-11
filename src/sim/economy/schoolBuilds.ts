@@ -9,9 +9,11 @@ import type {
 import type { SpellId } from "../../content/spells";
 import type { SaveSpellBar } from "../../core/save/saveTypes";
 import {
+  canLearn,
   clampTalentRanks,
   learnTalent,
   pointsSpent,
+  rowUnlocked,
   talentsLegal,
 } from "../../talents/talentLogic";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
@@ -226,11 +228,37 @@ function greedLearnList(
   return out;
 }
 
+/**
+ * Spend the preset's overflow until the station-III pick is legal. The row
+ * gates are global, so the fixed opener can leave the pick's row closed (7
+ * vigils against a gate of 10); open it from the preset's own overflow before
+ * the rest of that list takes the budget.
+ */
+function openGateFor(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  id: string,
+  budget: number,
+  ids: readonly string[],
+): SaveTalents {
+  let out = talents;
+  for (const next of ids) {
+    while (pointsSpent(out) < budget && !canLearn(catalog, out, id)) {
+      const learned = learnTalent(catalog, out, next);
+      if (learned === out) break;
+      out = learned;
+    }
+    if (canLearn(catalog, out, id) || pointsSpent(out) >= budget) break;
+  }
+  return out;
+}
+
 function spillFromSaveRanks(
   catalog: TalentCatalog,
   talents: SaveTalents,
   source: SaveTalents,
   budget: number,
+  filler: readonly string[],
 ): SaveTalents {
   const caster = catalog.trees.find((t) => t.id === "bonechoir");
   const casterIds = new Set(caster?.nodes.map((n) => n.id) ?? []);
@@ -247,12 +275,23 @@ function spillFromSaveRanks(
   );
   picks.sort((a, b) => a.station - b.station || a.tree - b.tree);
   let out = talents;
-  for (const { id } of picks) {
-    while (pointsSpent(out) < budget) {
-      const next = learnTalent(catalog, out, id);
-      if (next === out) break;
-      out = next;
+  // One rank per entry: the list already carries the save's rank count, so a
+  // node is re-placed as often as the save held it. Learning it to its max
+  // instead would starve the deeper stations of the same save. A rank whose
+  // row is still shut spends the preset's overflow until the row opens, so a
+  // deeper save rank is not lost to a gate the save itself had passed.
+  for (const { id, station } of picks) {
+    if (pointsSpent(out) >= budget) break;
+    if (!rowUnlocked(catalog, out, station)) {
+      for (const spare of filler) {
+        if (rowUnlocked(catalog, out, station)) break;
+        if (pointsSpent(out) >= budget) break;
+        const step = learnTalent(catalog, out, spare);
+        if (step !== out) out = step;
+      }
     }
+    const next = learnTalent(catalog, out, id);
+    if (next !== out) out = next;
   }
   return out;
 }
@@ -304,8 +343,12 @@ export function schoolTalents(
     out = learnUpTo(catalog, out, id, max);
   }
   out = learnUpTo(catalog, out, preset.tier3, 1);
+  if (!out.ranks[preset.tier3]) {
+    out = openGateFor(catalog, out, preset.tier3, budget, preset.overflow);
+    out = learnUpTo(catalog, out, preset.tier3, 1);
+  }
   if (preset.spillFromSave) {
-    out = spillFromSaveRanks(catalog, out, talents, budget);
+    out = spillFromSaveRanks(catalog, out, talents, budget, preset.overflow);
   }
   out = greedLearnList(catalog, out, budget, preset.overflow);
   out = spendRemainder(catalog, out, budget);

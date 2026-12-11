@@ -1591,7 +1591,14 @@ export function nightPressure(
       threatDamage,
       model,
     });
-  const ratio = (have: number, need: number) => (need > 0 ? have / need : 10);
+  // A component with nothing to beat (no HP, no incoming damage, no wall
+  // damage) is not 10x safe, it is unbound. The sentinel has to be high enough
+  // that the product of ratios still reads as a certain win under the fitted
+  // weights, and low enough to stay finite. No served night or stage has a
+  // zero component, so this only fires on a synthetic empty night.
+  const safeRatio = 1e3;
+  const ratio = (have: number, need: number) =>
+    need > 0 ? have / need : safeRatio;
   // Flat mitigation (Ironclad) comes off each hit after armour. A night lands at
   // least one hit per enemy, so that is the floor this prices; more hits would
   // only make it worth more.
