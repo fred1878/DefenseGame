@@ -39,11 +39,38 @@ function totalEnemyHp(page: Page): Promise<number> {
   );
 }
 
-/** Casts of one spell started since the tally was reset. */
-function castCount(page: Page, spellId: string): Promise<number> {
+/** The nova's own blast damage (`spells.json` baseDamage; a crit only adds). */
+const NOVA_MIN_DAMAGE = 67;
+
+/** `PVFX_TEXTURE.flameRing`: the blast ring only the nova draws. */
+const NOVA_RING_TEXTURE = "fx_pvfx_flame_ring";
+
+/**
+ * Start watching the scene for the nova's blast ring. The ring plays for about
+ * half a second, so a slow frame between two polls could miss it; this watch
+ * runs every frame and records the ring once it is on screen.
+ */
+function watchNovaRing(page: Page): Promise<void> {
+  return page.evaluate((key) => {
+    const watch = window as unknown as { novaRingSeen?: boolean };
+    watch.novaRingSeen = false;
+    const stopAt = performance.now() + 20_000;
+    const tick = () => {
+      if (window.__DEFENSEGAME_E2E__?.api?.countSpritesByTexture(key)) {
+        watch.novaRingSeen = true;
+        return;
+      }
+      if (performance.now() < stopAt) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, NOVA_RING_TEXTURE);
+}
+
+/** Whether the nova's blast ring has been on screen since the watch started. */
+function novaRingSeen(page: Page): Promise<boolean> {
   return page.evaluate(
-    (id) => window.__DEFENSEGAME_E2E__?.api?.getCastTally().casts[id] ?? 0,
-    spellId,
+    () =>
+      (window as unknown as { novaRingSeen?: boolean }).novaRingSeen === true,
   );
 }
 
@@ -182,9 +209,9 @@ test.describe("real pointer / touch input", () => {
 
   test("spell slot via canvas tap fires nova", async () => {
     // Tap the bar slot that holds the nova (slot 0 is Fire Bolt in the default
-    // bar), then prove two things no other damage can fake: the game recorded
-    // the cast, and the blast took the grunt's HP. Auto attack stays off, so
-    // the nova is the only source of damage.
+    // bar), then prove the cast through the spell itself: the nova's own blast
+    // ring appears, and the blast takes the grunt's HP by the nova's damage.
+    // Auto attack stays off, so the nova is the only source of damage.
     const novaSlot = await page.evaluate(() =>
       (
         window.__DEFENSEGAME_E2E__?.api?.getSave()?.spellBar.slots ?? []
@@ -207,35 +234,39 @@ test.describe("real pointer / touch input", () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       api?.setAutoAttackEnabled(false);
       api?.killAllEnemies();
-      // Inside the blast radius, so the nova must hit it.
-      api?.spawnTestEnemy(80, 40);
+      // Inside the blast radius, with enough HP to survive the blast so the
+      // damage can be read back.
+      api?.spawnTestEnemyByDef("grunt", 80, 40);
     });
     await expect
       .poll(() => totalEnemyHp(page), { timeout: 10_000 })
       .toBeGreaterThan(0);
     const hpBefore = await totalEnemyHp(page);
-    const castsBefore = await castCount(page, "fire_nova");
 
     const slotId = `spell-slot-${novaSlot}`;
     await waitForTapTargets(page, [slotId]);
     const slot = await getTapTarget(page, slotId);
+    await watchNovaRing(page);
     await tapCanvas(page, slot.x, slot.y);
 
-    // A cast is recorded once: tap the slot again only while none happened.
+    // A dropped tap starts no cast. Tap the slot again while neither the ring
+    // nor the blast damage has shown up, and stop on the first cast.
     await expect
       .poll(
         async () => {
-          const casts = await castCount(page, "fire_nova");
-          if (casts <= castsBefore) await tapCanvas(page, slot.x, slot.y);
-          return casts;
+          const ring = await novaRingSeen(page);
+          const total = await totalEnemyHp(page);
+          if (!ring && total >= hpBefore) await tapCanvas(page, slot.x, slot.y);
+          return { ring, damaged: total < hpBefore };
         },
         { timeout: 20_000, message: "the slot tap never cast the nova" },
       )
-      .toBeGreaterThan(castsBefore);
+      .toEqual({ ring: true, damaged: true });
 
-    await expect
-      .poll(() => totalEnemyHp(page), { timeout: 20_000 })
-      .toBeLessThan(hpBefore);
+    // The blast deals the nova's own damage (its burn and a crit only add), so
+    // the HP loss belongs to the nova and not to a stone still in flight.
+    const hpAfter = await totalEnemyHp(page);
+    expect(hpBefore - hpAfter).toBeGreaterThanOrEqual(NOVA_MIN_DAMAGE);
   });
 
   test("stick does not start inside ATK cluster", async () => {

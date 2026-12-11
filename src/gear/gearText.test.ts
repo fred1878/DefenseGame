@@ -87,7 +87,7 @@ describe("gearText labels", () => {
     });
 
     expect(rampLabel(ramp())).toBe(
-      "+5% Weapon damage per hit taken (up to 4 stacks; all expire after 4.25s without taking a hit)",
+      "+5% Physical damage bonus per hit taken (up to 4 stacks; all expire after 4.25s without taking a hit)",
     );
     expect(
       rampLabel(

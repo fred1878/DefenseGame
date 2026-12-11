@@ -23,8 +23,11 @@ import type { CompareRow } from "../../gear/gearCompare";
 import type { DetailView } from "./shopPanelView";
 import { type CardLabel, textLabel } from "./cardLabelAtlas";
 
-const DETAIL_LINES = 10;
-const DETAIL_ROWS = 8;
+/** Stat lines and compare rows the card builds up front; more are added on demand. */
+const INITIAL_LINES = 10;
+const INITIAL_ROWS = 8;
+/** Topmost the card may grow to when its table needs the room. */
+const CARD_TOP_FLOOR = 8;
 /** Row pitch for the detail lines: roomy by default, tighter when a roll is wide. */
 const LINE_PITCH = 22;
 const LINE_MIN_PITCH = 16;
@@ -102,7 +105,7 @@ export type DetailBox = {
 export type DetailLineFit = {
   /** Vertical step between lines, in px. */
   pitch: number;
-  /** How many lines are drawn; below the request only for absurd roll counts. */
+  /** How many lines are drawn; below the request only when the card is small. */
   shown: number;
 };
 
@@ -110,10 +113,12 @@ export type DetailLineFit = {
  * How many of an item's text lines fit in `area` — the room between the title
  * block and the compare table (or the card's bottom when it has none). Roomy
  * pitch while the roll allows it, tighter once it is wide, and only trimmed
- * (spending a note line) when even the tight pitch will not fit.
+ * (spending a note line) when even the tight pitch will not fit. The open card
+ * grows for every line, so this only trims the minimised card or a roll taller
+ * than the screen.
  */
 export function fitDetailLines(count: number, area: number): DetailLineFit {
-  const cap = Math.min(count, DETAIL_LINES);
+  const cap = count;
   if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
   if (cap * LINE_PITCH <= area) return { pitch: LINE_PITCH, shown: cap };
   if (cap * LINE_MIN_PITCH <= area) {
@@ -147,8 +152,8 @@ type CompareRowSlot = {
 
 /** The lazily built half of the card: everything an item needs to be painted. */
 type DetailContent = {
-  lines: readonly DetailLineSlot[];
-  rows: readonly CompareRowSlot[];
+  lines: DetailLineSlot[];
+  rows: CompareRowSlot[];
   divider: Box;
   cmpTitle: CardLabel;
   against: CardLabel;
@@ -162,7 +167,7 @@ export type CardPlan = {
   top: number;
   /** Stat lines that fit under the title block. */
   lines: DetailLineFit;
-  /** Compare rows the table shows; all of them whenever the card can hold them. */
+  /** Compare rows the table shows; every row unless the card is minimised. */
   rows: number;
 };
 
@@ -172,8 +177,6 @@ type DetailParts = {
   top: number;
   /** Top the card sits at when it needs no extra room. */
   baseTop: number;
-  /** Highest the card may grow to, covering the panel's content above it. */
-  growTop: number;
   bottom: number;
   panel: Box;
   /** Swallows taps on the card so the grid it covers never takes them. */
@@ -233,16 +236,15 @@ function detailPlate(skin: ShopSkin | undefined, border?: string): BoxStyle {
 /**
  * Detail + compare box (`top`..`bottom`): tile, name, subline, stat lines,
  * then "COMPARED WITH EQUIPPED" rows. The card keeps its base top for a short
- * item and grows for one with more to say: up to `growTop`, which may sit over
- * the panel's own content. A minimise button gives that content back. `skin`
- * paints it in a shop's material; without one it keeps the DG panel look.
+ * item and grows over the panel's own content for one with more to say. A
+ * minimise button gives that content back. `skin` paints it in a shop's
+ * material; without one it keeps the DG panel look.
  */
 export function createDetailBox(
   kit: DgKit,
   top: number,
   bottom: number,
   onInfo: ((view: ItemInfoView) => void) | null = null,
-  growTop = top,
   skin?: ShopSkin,
 ): DetailBox {
   const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, detailPlate(skin));
@@ -295,7 +297,6 @@ export function createDetailBox(
     kit,
     top,
     baseTop: top,
-    growTop,
     bottom,
     panel,
     blockTap,
@@ -355,12 +356,12 @@ export function createDetailBox(
     d
       ? planCard({
           baseTop: card.baseTop,
-          growTop: atBaseTop ? card.baseTop : card.growTop,
           bottom: card.bottom,
           header: d.tile ? HEADER_TILE : HEADER_PLAIN,
           lineCount: d.lines.length,
           rowCount: d.rows.length,
           hasTable: !!d.compareTitle,
+          grow: !atBaseTop,
         })
       : null;
   /** Corner buttons: built on first need, then kept in sync with the card. */
@@ -418,42 +419,42 @@ export function createDetailBox(
 }
 
 /**
- * Grow the card upward for an item whose roll and table need more room, then
- * decide how much of each it keeps. The compare table keeps every row as long
- * as the grown card can still hold DETAIL_MIN_LINES of the roll; only then
- * does it give up its last rows, so a wide roll never costs the card a row it
- * could have shown.
+ * Grow the card upward for an item whose roll and table need more room. The
+ * open card keeps every compare row and grows over the panel's content to make
+ * the space; only a minimised card (or a table taller than the screen) trims.
  */
 export function planCard(input: {
   baseTop: number;
-  /** Highest the card may grow: past this it covers the panel's content. */
-  growTop: number;
   bottom: number;
   header: number;
   lineCount: number;
   rowCount: number;
   hasTable: boolean;
+  /** False asks for the card's base box: the minimise button cut it down. */
+  grow?: boolean;
 }): CardPlan {
-  const cap = Math.min(input.lineCount, DETAIL_LINES);
-  // The card owns DETAIL_ROWS row slots; never plan for more than it can draw.
+  const cap = input.lineCount;
   // A table with no rows still prints "No stat change", so it keeps one row.
-  const rowCount = input.hasTable
-    ? Math.max(1, Math.min(input.rowCount, DETAIL_ROWS))
-    : 0;
+  const rowCount = input.hasTable ? Math.max(1, input.rowCount) : 0;
   const table = input.hasTable ? compareBlock(rowCount) : 0;
   const full = input.header + cap * LINE_MIN_PITCH + table + CARD_PAD;
-  const top = Math.max(
-    input.growTop,
-    Math.min(input.baseTop, input.bottom - full),
-  );
+  const grow = input.grow ?? true;
+  // Every row has a place: the card takes the height it needs, up to the top
+  // of the screen. A minimised card, or a table taller than the screen, is the
+  // only case that trims.
+  const top = grow
+    ? Math.max(CARD_TOP_FLOOR, Math.min(input.baseTop, input.bottom - full))
+    : input.baseTop;
   const area = input.bottom - CARD_PAD - (top + input.header);
-  // What the roll needs before the table may take the rest: every line it can
-  // keep at the tight pitch, plus the note when some are trimmed.
-  const floorLines = Math.min(cap, DETAIL_MIN_LINES);
-  const rollFloor =
-    floorLines * LINE_MIN_PITCH + (cap > floorLines ? COMPARE_NOTE : 0);
-  let rows = input.hasTable ? rowCount : 0;
-  while (rows > 0 && area - compareBlock(rows) < rollFloor) rows--;
+  let rows = rowCount;
+  if (!grow || input.bottom - full < CARD_TOP_FLOOR) {
+    // What the roll needs before the table may take the rest: every line it can
+    // keep at the tight pitch, plus the note when some are trimmed.
+    const floorLines = Math.min(cap, DETAIL_MIN_LINES);
+    const rollFloor =
+      floorLines * LINE_MIN_PITCH + (cap > floorLines ? COMPARE_NOTE : 0);
+    while (rows > 0 && area - compareBlock(rows) < rollFloor) rows--;
+  }
   const lines = fitDetailLines(
     input.lineCount,
     area - (rows ? compareBlock(rows) : 0),
@@ -483,19 +484,7 @@ function ensureContent(
 ): DetailContent {
   if (card.content) return card.content;
   const { kit } = card;
-  const lines: DetailLineSlot[] = Array.from({ length: DETAIL_LINES }, () => ({
-    icon: kit.icon(STAT_ICON_X, 0, "star", STAT_ICON_SIZE),
-    // Canvas Texts: a line can ask for a smaller size than its neighbours.
-    runs: Array.from({ length: 3 }, () =>
-      kit.text(TEXT_X, 0, "", { size: 14, originY: 0.5 }),
-    ),
-    tag: kit.label(DETAIL_RIGHT, 0, "", {
-      size: 12,
-      color: skin?.inkSoft ?? DG_THEME.textSecondary,
-      originX: 1,
-      originY: 0.5,
-    }),
-  }));
+  const lines = lineSlots(kit, INITIAL_LINES, skin);
   // Wrapped paragraph: the atlas draws one line, so this one stays a Text.
   const info = kit.text(TEXT_X, 0, "", {
     size: 13,
@@ -519,8 +508,51 @@ function ensureContent(
     originX: 1,
     originY: 0.5,
   });
+  const rows = rowSlots(kit, INITIAL_ROWS, skin);
+  card.content = { lines, rows, divider, cmpTitle, against, info };
+  return card.content;
+}
+
+/** One stat line's icon, text runs and tag. */
+function lineSlots(
+  kit: DgKit,
+  count: number,
+  skin: ShopSkin | undefined,
+): DetailLineSlot[] {
+  return Array.from({ length: count }, () => ({
+    icon: kit.icon(STAT_ICON_X, 0, "star", STAT_ICON_SIZE),
+    // Canvas Texts: a line can ask for a smaller size than its neighbours.
+    runs: Array.from({ length: 3 }, () =>
+      kit.text(TEXT_X, 0, "", { size: 14, originY: 0.5 }),
+    ),
+    tag: kit.label(DETAIL_RIGHT, 0, "", {
+      size: 12,
+      color: skin?.inkSoft ?? DG_THEME.textSecondary,
+      originX: 1,
+      originY: 0.5,
+    }),
+  }));
+}
+
+/** Build the extra stat-line slots a long roll needs; the card keeps them. */
+function ensureLines(
+  content: DetailContent,
+  kit: DgKit,
+  count: number,
+  skin: ShopSkin | undefined,
+): void {
+  if (content.lines.length >= count) return;
+  content.lines.push(...lineSlots(kit, count - content.lines.length, skin));
+}
+
+/** One compare row's four labels, in the card's column order. */
+function rowSlots(
+  kit: DgKit,
+  count: number,
+  skin: ShopSkin | undefined,
+): CompareRowSlot[] {
   const cols = compareColumns();
-  const rows: CompareRowSlot[] = Array.from({ length: DETAIL_ROWS }, () => ({
+  return Array.from({ length: count }, () => ({
     label: kit.label(TEXT_X, 0, "", {
       size: 14,
       color: skin?.inkSoft ?? DG_THEME.textSecondary,
@@ -547,8 +579,17 @@ function ensureContent(
       originY: 0.5,
     }),
   }));
-  card.content = { lines, rows, divider, cmpTitle, against, info };
-  return card.content;
+}
+
+/** Build the extra row slots a wide table needs; the card keeps them for reuse. */
+function ensureRows(
+  content: DetailContent,
+  kit: DgKit,
+  count: number,
+  skin: ShopSkin | undefined,
+): void {
+  if (content.rows.length >= count) return;
+  content.rows.push(...rowSlots(kit, count - content.rows.length, skin));
 }
 
 /** Hide the previous item, place the title, or show the empty hint. */
@@ -607,6 +648,8 @@ function paintCard(
   // A glowing name stays a canvas Text; the atlas label otherwise.
   const name = ensureName(card, !!d.glow, skin);
   const content = ensureContent(card, skin);
+  ensureLines(content, kit, d.lines.length, skin);
+  ensureRows(content, kit, plan.rows, skin);
   const textX = d.tile ? NAME_X : TEXT_X;
   panel.paint(detailPlate(skin, d.borderColor));
   name
@@ -847,49 +890,47 @@ function layoutCompareRows(input: {
       .setVisible(true);
     return;
   }
-  fitCompareRows(detail.rows, Math.min(DETAIL_ROWS, input.shown)).forEach(
-    (row, i) => {
-      const slot = rows[i]!;
-      const color = row.better ? good : bad;
-      if (row.effect) {
-        // One sentence across the row: there is no before/after number to
-        // line up in the stat columns.
-        slot.label
-          .setPosition(TEXT_X, y)
-          .fit(row.label, DETAIL_RIGHT - TEXT_X - 60)
-          .setColor(color)
-          .setVisible(true);
-        slot.from.setVisible(false);
-        slot.to.setVisible(false);
-        slot.delta
-          .setPosition(DETAIL_RIGHT, y)
-          .setText(row.delta)
-          .setColor(color)
-          .setVisible(true);
-        y += CMP_ROW_PITCH;
-        return;
-      }
-      // Slots are reused across items and rows, so the label takes the same
-      // ink as its numbers every time: a stale colour would outlive its row.
+  fitCompareRows(detail.rows, input.shown).forEach((row, i) => {
+    const slot = rows[i]!;
+    const color = row.better ? good : bad;
+    if (row.effect) {
+      // One sentence across the row: there is no before/after number to
+      // line up in the stat columns.
       slot.label
         .setPosition(TEXT_X, y)
-        .setText(row.label)
+        .fit(row.label, DETAIL_RIGHT - TEXT_X - 60)
         .setColor(color)
         .setVisible(true);
-      // No arrow between the old value and the result: the columns already
-      // read that way, and the delta carries its own ▲/▼.
-      slot.from.setPosition(cols.from, y).setText(row.from).setVisible(true);
-      slot.to
-        .setPosition(cols.right, y)
-        .setText(row.to)
-        .setColor(color)
-        .setVisible(true);
+      slot.from.setVisible(false);
+      slot.to.setVisible(false);
       slot.delta
-        .setPosition(cols.delta, y)
+        .setPosition(DETAIL_RIGHT, y)
         .setText(row.delta)
         .setColor(color)
         .setVisible(true);
       y += CMP_ROW_PITCH;
-    },
-  );
+      return;
+    }
+    // Slots are reused across items and rows, so the label takes the same
+    // ink as its numbers every time: a stale colour would outlive its row.
+    slot.label
+      .setPosition(TEXT_X, y)
+      .setText(row.label)
+      .setColor(color)
+      .setVisible(true);
+    // No arrow between the old value and the result: the columns already
+    // read that way, and the delta carries its own ▲/▼.
+    slot.from.setPosition(cols.from, y).setText(row.from).setVisible(true);
+    slot.to
+      .setPosition(cols.right, y)
+      .setText(row.to)
+      .setColor(color)
+      .setVisible(true);
+    slot.delta
+      .setPosition(cols.delta, y)
+      .setText(row.delta)
+      .setColor(color)
+      .setVisible(true);
+    y += CMP_ROW_PITCH;
+  });
 }
