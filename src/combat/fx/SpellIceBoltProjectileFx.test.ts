@@ -105,10 +105,11 @@ describe("SpellIceBoltProjectileFx", () => {
   it("plays a one-shot hit that destroys itself", () => {
     const scene = iceScene();
     const register = vi.fn();
-    playIceBoltHitFx(asScene(scene), 1, 2, 0.5, register);
+    playIceBoltHitFx(asScene(scene), 1, 2, 1.4, register);
     const [hit] = scene.made("sprite");
     expect(hit!.args).toEqual([1, 2, ICE_FX_TEXTURE.boltHit]);
-    expect(hit!.last("setRotation")).toEqual([0.5]);
+    // 360° impacts: the burst keeps the exact travel angle.
+    expect(hit!.last("setRotation")).toEqual([1.4]);
     expect(hit!.last("play")).toEqual([ICE_FX_ANIM.boltHit]);
     expect(register).toHaveBeenCalledWith(hit);
     hit!.emit("animationcomplete");
