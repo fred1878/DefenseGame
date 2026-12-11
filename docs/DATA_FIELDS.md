@@ -1189,6 +1189,7 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `groundTargetMaxRangeWu` | Cast/aim range in WU; required on every ground-target and instant_targeted row. Authored per spell — no global fallback. |
 | `healAmount` | HP restored by heal mechanic rows (channeled heals spread it over the channel). |
 | `burstBlastDamageScale` | Splash damage multiplier on instant_targeted rows that have blastRadiusWu: splash = burstDamage (or baseDamage when no burst) × this. |
+| `requiresBurningTarget` | Optional boolean on instant_targeted rows. When true, the burst and its splash run only if the primary target is already burning before the hit lands; the hit's own burn never opens them. |
 | `coneRangeWu` | WU cone length for cone and channeled_cone types. |
 | `coneArcDeg` | Cone arc width in degrees. |
 | `blinkDistanceWu` | Attempted blink travel distance in WU. |
@@ -1238,7 +1239,7 @@ Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: 
 
 Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 
-Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
+Hit-flash timing and per-family `colorFade` / `alphaFade` live in `public/data/hit-flash.json` (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
 
 ### Mechanic-specific boot validation (reference only)
 

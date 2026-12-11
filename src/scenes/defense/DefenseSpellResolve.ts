@@ -248,6 +248,19 @@ function resolveCone({
 
 function resolveInstantTargeted(f: SpellResolveFrame) {
   const { host, def, mult, px, py, angle, targets } = f;
+  // Combustion's splash reads as a fire nova drawn at its splash radius, so the
+  // ring comes from the splash callback and never from a plain hit.
+  const onSplash =
+    def.id === "combustion"
+      ? (x: number, y: number) =>
+          showFireNovaRingFx(
+            host.scene,
+            x,
+            y,
+            host.wu(spellBlastRadiusWu(def)),
+            host.maskWorldObject,
+          )
+      : undefined;
   const hitId = applyInstantTargeted(
     host.scene,
     def,
@@ -257,6 +270,7 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
     py,
     mult,
     host.enemySpellStatus,
+    onSplash,
   );
   const hitTarget = hitId ? host.targeting.getEnemyById(hitId) : null;
   if (def.id === "combustion" && hitTarget) {
@@ -264,7 +278,6 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
       host.scene,
       hitTarget.sprite.x,
       hitTarget.sprite.y,
-      host.wu(spellBlastRadiusWu(def)),
       host.maskWorldObject,
     );
   }

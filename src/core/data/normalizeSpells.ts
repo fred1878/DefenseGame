@@ -75,6 +75,7 @@ export const SPELL_OPTIONAL_RIDER_BOOT_FIELDS = [
   "curseMs",
   "curseDamageTakenPct",
   "shieldShockDamage",
+  "requiresBurningTarget",
 ] as const;
 
 /** Rows that must author their own cast/aim range — no global fallback. */
@@ -197,6 +198,14 @@ function validateSpellAmounts(def: SpellDefinition, path: string): void {
     requireFiniteNumber(
       def.burstBlastDamageScale,
       `${path}.burstBlastDamageScale`,
+    );
+  }
+  if (
+    def.requiresBurningTarget !== undefined &&
+    typeof def.requiresBurningTarget !== "boolean"
+  ) {
+    throw new ConfigLoadError(
+      `${path}.requiresBurningTarget must be a boolean`,
     );
   }
 }
