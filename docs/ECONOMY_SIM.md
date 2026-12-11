@@ -628,9 +628,9 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
   knobs are fitted to real headless fights (next section):
   - **Weapon:** single-target DPS (damage ÷ attack cycle + expected DoT
     procs) × uptime (melee 0.5, ranged 0.15 since the 29 November 2026
-    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (0) of the extra enemies in the
-    arc: real fights showed no measurable multi-hit gain, knockback scatters
-    packs.
+    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (1) of the extra enemies in the arc,
+    so the whole arc lands; the 11 Dec 2026 refit put it on the top of its
+    grid, so read it as a bound, not a measurement.
   - **Spells:** the default bar in the bot's auto-cast order (longest
     cooldown first) is replayed for a minute with the game's own
     `pickAutoCastSpell`, standing (whole bar) and moving (instant spells
