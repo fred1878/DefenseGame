@@ -104,17 +104,69 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `durationSegments` | 1, 2, or 3 |
 | `exclusive` | If true, hidden outside listed segments |
 | `unlockNight` / `flags` | Gates |
-| `kind` | `adventure` \| `quest` \| `town` \| … |
+| `kind` | `adventure` \| `menu` \| `town` \| `shopSession` \| `meta` |
+| `mapSize` | `none` \| `tiny` \| `small` \| `medium` \| `large` \| `xlarge` — see [Map size classes](#map-size-classes). Required when `kind === "adventure"`. |
+| `adventureMapId` | Id in `adventure-maps.json` (or `graphId` for node-runner). Omit when `mapSize === "none"`. |
+| `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)); may reference `rewardsProfile` instead. |
+| `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` scaled by `night` (optional). |
 
-### Examples (illustrative)
+Planner visibility: `canStart(save)` ⇔ current `day.segment` ∈ `segments` (or not `exclusive`), segment not in `day.spent`, `unlockNight` / `flags` satisfied, and if `durationSegments === 3` then `day.segment === "morning"` and enough unspent segments remain.
 
-| Activity | Segment | Duration | Exclusive? |
-|----------|---------|----------|------------|
-| Short hunt (small map) | morning or afternoon | 1 | — |
-| Caravan escort (medium) | afternoon | 2 | afternoon-only board |
-| Deep delve (large map) | morning only | 3 | whole day |
-| Shrine offering | evening | 1 | evening-only |
-| **Start night** | any | 0 | always on menu |
+### Map size classes
+
+| `mapSize` | Tile bounds (64 px) | Typical `durationSegments` | Encounter load |
+|-----------|---------------------|----------------------------|----------------|
+| `none` | — | 0–1 | Menu / town / shop only |
+| `tiny` | 12×16 – 14×18 | 1 | 0–1 fight or gather nodes |
+| `small` | 16×24 – 24×32 | 1 | 1–2 fights, one optional chest |
+| `medium` | 32×40 – 32×48 | 1–2 | 3–5 fights or escort route |
+| `large` | 48×64 – 48×80 | 3 | Multi-floor / boss |
+| `xlarge` | 56×96+ | 3 | Siege rehearsal, pilgrimage legs |
+
+Defense reference: **9×22** = `none` for adventures (defense-only).
+
+### Mapping constraints (validation)
+
+| Rule | Enforcement |
+|------|-------------|
+| `durationSegments === 3` | `segments` must include **only** `morning` as start; `mapSize` ≥ `large` unless `kind === "menu"` (pilgrimage cards). |
+| `durationSegments === 2` | Start ∈ `morning`, `afternoon`; not `evening` unless spec says overnight (none in v1). |
+| `exclusive: true` | `segments` lists exactly one segment name. |
+| `kind: adventure` | `mapSize` not `none`; `adventureMapId` required. |
+| `kind: menu` \| `town` \| `shopSession` | `mapSize: none`; rewards still allowed. |
+| `unlockShop` in rewards | Often paired with `segments: ["evening"]` on the shop session, not only the unlock activity. |
+| Fail v1 | Resolver skips entire `rewards` array; segment cost already applied at start. |
+
+### Examples (fully mapped)
+
+| `id` | `kind` | Start `segments` | `duration` | `exclusive` | `mapSize` | `adventureMapId` (illustrative) | Primary `rewards` |
+|------|--------|------------------|------------|-------------|-----------|--------------------------------|-------------------|
+| `short_hunt` | adventure | morning, afternoon | 1 | false | small | `adv-thicket-01` | `gold`, `loot` → `adventure-hunt-t1` |
+| `caravan_escort` | adventure | afternoon | 2 | true | medium | `adv-road-escort-02` | `gold`, `unlockShop` → `shop-caravan` |
+| `barrow_descent` | adventure | morning | 3 | false | large | `adv-barrow-deep` | `loot` → `adventure-delve-t3`, `permanentUpgrade` → `bag_row_5` |
+| `shrine_offering` | menu | evening | 1 | true | none | — | `nightBuff` → `wardens-blessing` |
+| `start_night` | meta | morning, afternoon, evening | 0 | false | none | — | — |
+
+### JSON row (illustrative)
+
+```json
+{
+  "id": "mist_hunt",
+  "kind": "adventure",
+  "label": "Mist hunt",
+  "segments": ["morning"],
+  "exclusive": true,
+  "durationSegments": 1,
+  "unlockNight": 4,
+  "mapSize": "small",
+  "adventureMapId": "adv-mist-grove",
+  "rewardsProfile": "morning_hunt_standard",
+  "rewards": [
+    { "kind": "gold", "amountNightScale": 25 },
+    { "kind": "loot", "tableId": "adventure-hunt-t1", "levelFromNight": true, "rolls": 1 }
+  ]
+}
+```
 
 **Existing town prep** (Fortify, shops, gear) remains available between segment commits unless a later milestone ties upgrades to segments.
 
@@ -286,81 +338,104 @@ One logical PR per phase when possible; each phase updates `DATA_FIELDS.md` / te
 
 ## Content ideas — things to do and things that can happen
 
-Backlog for designers and implementers. Not a commitment to ship every row. Each idea should map to an **activity id**, **segment gate**, **duration**, primary **reward archetype(s)**, and **map size** where relevant. Combat-heavy ideas reuse existing enemy families where possible; others are menu-, town-, or node-choice-driven (no new scene required beyond planner + optional light adventure).
+Backlog for designers and implementers. Not a commitment to ship every row. Each row below is a **full mapping**: `id`, `kind`, when it may **start**, time cost, **map**, and **reward bundle**. Combat adventures should name a concrete `adventureMapId` stub for data work.
 
 ### Morning-only (dawn, markets waking, scouts out)
 
-| Idea | Duration | What happens | Reward skew |
-|------|----------|--------------|-------------|
-| **Mist hunt** | 1 | Small map; limited visibility, elites shy until you clear lantern posts | `loot`, `gold` |
-| **Heartwood cutting** | 1 | Timed gather nodes; optional skirmish if you push deep | `townMaterial` |
-| **Refugee column** | 1 | Escort AI along a path; fail = time only, no casualties penalty | `allyContract` (1 night), `flag` |
-| **Dawn auction** | 1 | Menu minigame: bid gold for one rolled item or lose bids to NPCs | `loot` or `gold` (inverse) |
-| **Well blessing** | 1 | Choice: buff wall repair tonight vs buff player regen in next adventure | `nightBuff` |
-| **Scout report** | 0–1 | Reveal tonight’s wave modifiers (extra ranged group, north wind slow) — information only | None (prep) |
-| **Grave plot survey** | 1 | Unlock one extra Fortify tile cap material quest if you tag graves on a tiny map | `townMaterial`, `permanentUpgrade` (rare) |
+| `id` | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
+|------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
+| `mist_hunt` | adventure | morning | 1 | yes | small | `adv-mist-grove` | `gold` (night×25); `loot`×1 `adventure-hunt-t1` | Lantern posts lift fog |
+| `heartwood_cutting` | adventure | morning | 1 | yes | small | `adv-pine-edge` | `townMaterial` `heartwood`×2–4 | Deep nodes optional skirmish |
+| `refugee_column` | adventure | morning | 1 | yes | medium | `adv-west-path` | `allyContract` `militia-escort` 1n; `flag` `refugees_admitted` | Escort wagon abstract HP |
+| `dawn_auction` | menu | morning | 1 | yes | none | — | Win: `loot`×1 auction pool; Lose: `gold` −bid | No combat |
+| `well_blessing` | menu | morning | 1 | yes | none | — | Choice `nightBuff`: `wall_repair_boost` **or** `adventure_regen` | Mutually exclusive pick |
+| `scout_report` | meta | morning | 0 | yes | none | — | `flag` `scout_intel_n{N}` (UI wave hint) | Free if unlocked; optional 0-duration |
+| `grave_plot_survey` | adventure | morning | 1 | yes | tiny | `adv-churchyard` | `townMaterial` `mortar`×1; 15% `permanentUpgrade` `fortify_cap_+1` | Tag 3 plots objective |
 
 ### Afternoon-only (heat, trade roads, workers in the yard)
 
-| Idea | Duration | What happens | Reward skew |
-|------|----------|--------------|-------------|
-| **Caravan escort** | 2 | Medium map; waves from the road flanks, protect wagon HP | `gold`, `unlockShop` (caravan trader) |
-| **Quarry run** | 2 | Destroy choke-point nests to unlock stone haul; defence pauses between waves | `townMaterial` (bulk) |
-| **Bandit toll** | 1 | Pay gold, fight, or intimidate (stat check from gear score) — three outcomes | `gold` / `loot` / `flag` |
-| **Plague clinic field trial** | 1 | Choose one debuff to inoculate against for **next night** (less curse DOT, less slow) | `nightBuff` |
-| **Yard rush** | 1 | Abstract: spend segment to “workshop” — convert materials → half-price Fortify repair quote tonight | `flag` (economy) |
-| **Duelling pit** | 1 | Single champion enemy; no trash mobs | `loot` (weapon bias) |
-| **Smuggler’s crawl** | 2 | Stealth optional: triggering alarms spawns extra group but better chest | `unlockShop`, `loot` |
+| `id` | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
+|------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
+| `caravan_escort` | adventure | afternoon | 2 | yes | medium | `adv-trade-road-02` | `gold` (night×40); `unlockShop` `shop-caravan` | Spans afternoon block |
+| `quarry_run` | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×4–6 | Wave breaks between nests |
+| `bandit_toll` | menu | afternoon | 1 | yes | none | — | Pay: `gold` −80; Fight: `loot` `adventure-bandit`; Intimidate: `flag` `toll_intimidated` | Branch rewards |
+| `plague_clinic_trial` | menu | afternoon | 1 | yes | none | — | `nightBuff` pick: `resist_curse` / `resist_slow` | Ties Plague Clinic building |
+| `yard_rush` | town | afternoon | 1 | yes | none | — | `flag` `fortify_repair_discount_50` (tonight quote) | Requires `materials`≥1 to spend optional |
+| `duelling_pit` | adventure | afternoon | 1 | yes | tiny | `adv-pit-circle` | `loot`×1 `adventure-weapons-bias` | Single elite |
+| `smugglers_crawl` | adventure | afternoon | 2 | yes | medium | `adv-smuggler-tunnels` | `unlockShop` `shop-smuggler`; `loot`×1 quiet bonus table | Alarm swaps loot table id |
 
 ### Evening-only (lamps lit, councils, last doors open)
 
-| Idea | Duration | What happens | Reward skew |
-|------|----------|--------------|-------------|
-| **Twilight peddler** | 1 | Segment shop: weird consumables, one-night buff scrolls, request flip | `unlockShop`, `nightBuff` |
-| **Town council** | 1 | Pick one of three civic boons (trader −10% today, +1 structure cap material quota, +wall HP tomorrow) | mixed |
-| **Memorial rite** | 1 | Spend gold or material; morale buff = less enemy morale break resistance next night | `nightBuff` |
-| **Witching hour delve** | 1 | Small map; enemy spell damage up, player spell power up — high risk spell loot | `loot`, `nightBuff` |
-| **Buy request deadline** | 0 | Trader Wants tab bonus if you fulfill before night (extends existing shop loop) | `gold` |
-| **Night watch briefing** | 0 | Choose deployment: ally spawns north vs south next defense | `allyContract` positioning |
-| **Oath at the Gallows** | 0 | Pick a voluntary **wager** (wall −5% HP cap tonight for +loot table tier) | `nightBuff` / malus + `loot` |
+| `id` | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
+|------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
+| `twilight_peddler` | shopSession | evening | 1 | yes | none | — | Opens `shop-twilight` this segment; buy `nightBuff` scroll consumables | `unlockShop` prerequisite flag |
+| `town_council` | menu | evening | 1 | yes | none | — | Pick 1: `flag` trader_discount_10 / `townMaterial` quota +2 / `nightBuff` `wall_hp_tomorrow` | Civic boon |
+| `memorial_rite` | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break` OR cost `gold` 50 + stronger stack | Optional material cost variant |
+| `witching_hour_delve` | adventure | evening | 1 | yes | small | `adv-witching-crypt` | `loot` `adventure-spell-risk`; `nightBuff` `spell_power` | High enemy spell dmg modifier on map |
+| `buy_request_deadline` | meta | evening | 0 | no | none | — | `gold` +15% on fulfilled Wants turn-in | Hooks trader UI |
+| `night_watch_briefing` | menu | evening | 0 | yes | none | — | Sets `allyContract` spawn lane `north` \| `south` | Requires active ally |
+| `gallows_oath` | menu | evening | 0 | no | none | — | Accept: malus `nightBuff` `wall_hp_cap_-5pct`; bonus `loot` tier +1 tonight | From day planner / Gallows |
 
-### Whole-day commitments (morning start, 3 segments)
+### Whole-day commitments (morning start only, `durationSegments: 3`)
 
-| Idea | Duration | What happens | Reward skew |
-|------|----------|--------------|-------------|
-| **Barrow descent** | 3 | Large map; floors, miniboss, exit seal — classic delve | `permanentUpgrade`, `loot` |
-| **Burn the hive** | 3 | Multi-objective on large map: torches, eggs, boss | `townMaterial`, `flag` |
-| **Lost settlement** | 3 | Exploration + town ruin nodes that add **flavour flags** and a permanent shop unlock | `unlockShop`, `permanentUpgrade` |
-| **Siege rehearsal** | 3 | Mock defense on oversized map with **no wall lose**; score tiers materials | `townMaterial`, `nightBuff` |
-| **Pilgrimage loop** | 3 | Overland route with morning/afternoon/evening camp events (choice cards) | mixed archetypes |
+| `id` | `kind` | Start | Dur | Excl | `mapSize` | `adventureMapId` | `rewards` (success) | Notes |
+|------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
+| `barrow_descent` | adventure | morning | 3 | no | large | `adv-barrow-deep` | `loot`×2 `adventure-delve-t3`; `permanentUpgrade` one of pool | Miniboss node |
+| `burn_the_hive` | adventure | morning | 3 | no | large | `adv-hive-hollow` | `townMaterial` `resin`×8; `flag` `hive_burned` | Torch / egg objectives |
+| `lost_settlement` | adventure | morning | 3 | no | large | `adv-lost-hamlet` | `unlockShop` `shop-ruin-merchant`; `permanentUpgrade` `trader_request_slot` | Exploration flags on ruins |
+| `siege_rehearsal` | adventure | morning | 3 | no | xlarge | `adv-rehearsal-field` | Score S/A/B → `townMaterial` 6/4/2; `nightBuff` `rehearsal_focus` | No wall lose condition |
+| `pilgrimage_loop` | menu | morning | 3 | no | none | `graph-pilgrimage-01` | Camp AM: `gold`; PM: `townMaterial`; Eve: `nightBuff` + choice `loot` | Three in-menu card beats; optional skirmish `small` sub-maps per leg |
+
+### Reward profiles (scale by `save.night`)
+
+Profiles group repeated bundles; activities reference by id.
+
+| Profile id | Night band | Resolved bundle (typical) |
+|------------|------------|---------------------------|
+| `morning_hunt_standard` | 1–8 | `gold` night×20; `loot`×1 `adventure-hunt-t1` |
+| `morning_hunt_standard` | 9–16 | `gold` night×35; `loot`×1 `adventure-hunt-t2` |
+| `afternoon_escort_standard` | 6+ | `gold` night×40; 50% `unlockShop` if not owned |
+| `evening_witching` | 10+ | `loot` `adventure-spell-risk`; `nightBuff` `spell_power` 1n |
+| `whole_day_delve` | 12+ | `loot`×2 `adventure-delve-t3`; roll `permanentUpgrade` pool once |
+
+### Segment ↔ map size ↔ duration (quick reference)
+
+| If player commits… | Start segment | Duration | Map |
+|--------------------|-----------------|----------|-----|
+| 1-segment hunt / duel / witching delve | morning, afternoon, or evening (per row) | 1 | tiny – small |
+| 2-segment escort / quarry / smuggler | afternoon (usually) | 2 | medium |
+| Whole day delve / hive / rehearsal | **morning only** | 3 | large – xlarge |
+| Evening shop / council / rite | evening | 1 | none |
+| 0-duration briefing / oath / scout | matching segment | 0 | none |
+
+After a **3-segment** activity, **evening** may still be unspent (per open follow-up); only morning+afternoon are consumed by the activity start rules.
 
 ### Things that can happen **during** an adventure (events)
 
-Roll or place at nodes; keep JSON-driven.
+Placed on `adventureMapId` node graph or random tables. Events **modify** the parent activity’s reward resolve step (add lines or swap table id); they do not change segment/map sizing.
 
-| Event | Trigger | Effect |
-|-------|---------|--------|
-| **Ambush** | Enter choke tile | Extra spawn group behind |
-| **Merchant in distress** | Random node | Save → discount `unlockShop`; ignore → nothing |
-| **Shrine choice** | Interact | Pick one of two `nightBuff`s or curse-cleanse a debuff |
-| **Trap cache** | Search | Consumables now vs louder alarm later |
-| **Collapsing tunnel** | Timer | Rush to exit; slow = extra segment cost already paid, no loot penalty beyond missed chest |
-| **Rival adventurer** | Rare | Race to chest; lose = some gold loot, win = full bundle |
-| **Blood moon swell** | Night-themed delve only | Enemy count +20%, table tier +1 |
-| **Friendly fire hazard** | Tar / fire tiles | teaches positioning; no extra fail state |
-| **Ally introduction** | Quest flag | Mid-run NPC joins until map end → becomes `allyContract` |
-| **Map fork** | Node graph | Left: materials / right: gear / straight: boss |
-| **Extraction flare** | Any time after objective | End early with partial bundle (50%) — player agency |
+| Event `id` | Parent `mapSize` (typical) | Trigger | Reward mapping on success |
+|------------|--------------------------|---------|---------------------------|
+| `ambush` | small – medium | Choke tile | No extra archetype; clears path (fail = time only if wipe) |
+| `merchant_distress` | medium | Random node | Add `unlockShop` `shop-itinerant` OR `gold` night×15 |
+| `shrine_choice` | any | Interact | Pick one `nightBuff` from pair; no loot |
+| `trap_cache` | small – large | Search | Add consumable ids now OR add `flag` `alarm_raised` → harder spawn, `loot` table +1 tier |
+| `collapsing_tunnel` | medium – large | Timer | Missed optional chest only (`loot` roll skipped) |
+| `rival_adventurer` | medium | Rare node | Win: full parent bundle; Lose: 50% `gold` portion only |
+| `blood_moon_swell` | small (evening) | Map modifier | Enemy +20%; parent `loot` uses `tableId+1` tier |
+| `ally_introduction` | medium | Quest flag on map | Append `allyContract` 2n at run end |
+| `map_fork` | large | Node | Left: +`townMaterial`; Right: +`loot`; Straight: boss +`permanentUpgrade` chance |
+| `extraction_flare` | any | Player action | `applyDayRewards` at 50% numeric/`rolls` on all `gold`/`loot` lines |
 
 ### Town-side moments (no combat map)
 
-| Idea | Segment | What happens |
-|------|---------|--------------|
-| **Fortify inspector** | any | Free critique: highlights weakest palisade segment for tonight (UI hint) |
-| **Talent lecture** | afternoon | One free respec on a single node (consumes segment) |
-| **Blacksmith rush order** | morning | Pay premium for masterwork **tonight’s** stock refresh |
-| **Rumour at the stall** | evening | Unlocks one hidden planner activity tomorrow |
-| **Wall mourning** | evening | After a lost night, optional segment for small `nightBuff` (comeback mechanic) |
+| `id` | `kind` | Start | Dur | `mapSize` | `rewards` | Notes |
+|------|--------|-------|-----|-----------|-----------|-------|
+| `fortify_inspector` | meta | any | 0 | none | — (UI hint only) | Free |
+| `talent_lecture` | town | afternoon | 1 | none | One free single-node respec | Consumes segment |
+| `blacksmith_rush_order` | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Gold sink in blacksmith UI |
+| `rumour_at_stall` | meta | evening | 1 | none | `flag` `hidden_activity_{id}` tomorrow | Reveals one row in planner |
+| `wall_mourning` | menu | evening | 1 | none | `nightBuff` `comeback_morale` | Requires lost previous night |
 
 ### Pairing segments with tone
 
