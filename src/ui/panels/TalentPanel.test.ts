@@ -19,6 +19,7 @@ type Internals = {
   toggleView(): void;
   hoverNodeId: string | null;
   hoverLayer: FakeGameObject;
+  sheetLayer: FakeGameObject;
 };
 
 function textOf(t: FakeGameObject): string {
@@ -160,6 +161,26 @@ describe("TalentPanel", () => {
     p.tap(p.ui.learnBtn.container);
     expect(textOf(p.ui.statusText)).toBe("2 vigils to open this station");
     expect(p.onChange).not.toHaveBeenCalled();
+  });
+
+  it("shows only the station gate on a card behind a closed station", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 1 } });
+    p.ui.selectNode("a2y");
+    // Station II needs 2 vigils, so the chain behind it waits: one gate, not
+    // two prices on a node the save cannot reach.
+    expect(liveTexts(p.ui.sheetLayer)).toContain(
+      "2 vigils to open this station",
+    );
+    expect(liveTexts(p.ui.sheetLayer)).not.toContain("Needs A One 0/1");
+  });
+
+  it("shows the chain on a card once its station is open", () => {
+    const p = openPanel({ talents: { ranks: { b1: 1, b2: 1 }, earned: 4 } });
+    p.ui.selectNode("a2y");
+    expect(liveTexts(p.ui.sheetLayer)).not.toContain(
+      "2 vigils to open this station",
+    );
+    expect(liveTexts(p.ui.sheetLayer)).toContain("Needs A One 0/1");
   });
 
   it("tints an unselected tree that already has vigils spent", () => {

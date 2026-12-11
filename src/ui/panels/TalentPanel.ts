@@ -1275,7 +1275,13 @@ export class TalentPanel {
       }
     }
     const lock = lockLine(this.catalog, talents, loc);
-    const chain = requirementLine(this.catalog, talents, loc);
+    // A closed station comes first: its gate is what the card can act on, and
+    // the chain behind it would be a second price for a node no vigil can
+    // reach yet. The chain appears once the station opens.
+    const stationClosed = !rowUnlocked(this.catalog, talents, loc.node.station);
+    const chain = stationClosed
+      ? ""
+      : requirementLine(this.catalog, talents, loc);
     // A prerequisite lock is the same line the chain prints below it, so it is
     // not printed twice: the chain lists every parent, the lock only the first
     // unmet one. Every other lock reason (station, pick one, attunement) has no
