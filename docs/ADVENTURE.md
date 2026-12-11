@@ -794,79 +794,169 @@ Endless / wave planner: **skip** day model entirely (no `day` on those runs; Gal
 
 ---
 
-## Implementation phases and MVP checklist
+## Work breakdown, dependencies, and parallel tracks
 
-Phases stay coarse; **MVP** is the ordered checklist below (one PR per bullet unless noted). Do not ship later bullets until earlier ones are green in CI.
+Work is split into **work packages (WP)**. Each WP lists **depends on** (must merge first), **unblocks**, and **parallel OK** (safe to run in another branch/PR at the same time once dependencies are met).
 
-### Phase summary
+**Integration gates (G)** are serial milestones — run E2E and merge order at each gate before starting dependent WPs that touch the same files.
 
-| Phase | Deliverable |
-|-------|-------------|
-| **P0** | Data stubs + this doc; `DATA_FIELDS.md` rows; validator stubs |
-| **P1** | Planner shell + Gallows + segment save + start night |
-| **P2** | `mist_hunt` + `AdventureScene` + loot + fail=wasted time |
-| **P3** | Exclusive segment + `route_refugee_column` + evening board shell |
-| **P4** | Whole-day `route_barrow_descent` (content optional for MVP if P3 done) |
-| **P5** | `quest_courier_lost` + night buffs + one ally |
-| **P6** | Balance, sim profile, content fill |
+### Dependency overview
 
-### MVP exact steps (through P5 “minimum shippable”)
+```mermaid
+flowchart TD
+  WP0[WP0 Data stubs]
+  WP1[WP1 DATA_FIELDS + check:data]
+  WP2[WP2 Save + day pure rules]
+  WP3[WP3 Gallows routing]
+  WP4[WP4 DayPlanner UI shell]
+  WP5[WP5 Activity list + commit]
+  WP6[WP6 adventureEndRules + rewards]
+  WP7[WP7 AdventureScene kernel]
+  WP8[WP8 Encounter runner]
+  WP9[WP9 Route runner]
+  WP10[WP10 Content mist + loot tables]
+  WP11[WP11 Content refugee route]
+  WP12[WP12 Evening tab + board UI]
+  WP13[WP13 questRules]
+  WP14[WP14 Night buffs in Defense]
+  WP15[WP15 Quest courier content]
+  G0[G0 Foundation]
+  G1[G1 Planner playable]
+  G2[G2 First adventure E2E]
+  G3[G3 Routes + evening]
+  G4[G4 Quest E2E]
 
-**P0 — Data skeleton (no gameplay)**  
-1. Add empty/stub JSON: `day_activities.json`, `adventure-maps.json`, `adventure_routes.json`, `adventure_encounters.json`, `night_buffs.json`, `town_materials.json`, `permanents.json`, `quests.json` (courier only), `day_reward_profiles.json`.  
-2. Document every field in `DATA_FIELDS.md`.  
-3. Extend `check:data` with ref validation (map ids, enemy ids, activity ids).  
-4. Bump `SAVE_VERSION` sketch in doc only — implement migration in P1.
+  WP0 --> WP1
+  WP0 --> WP2
+  WP0 --> WP10
+  WP1 --> G0
+  WP2 --> WP3
+  WP2 --> WP5
+  WP2 --> WP6
+  WP3 --> WP4
+  WP4 --> WP5
+  WP5 --> G1
+  WP6 --> WP7
+  WP7 --> WP8
+  WP8 --> G2
+  WP7 --> WP9
+  WP5 --> WP10
+  WP10 --> G2
+  WP9 --> WP11
+  WP4 --> WP12
+  WP6 --> WP13
+  WP5 --> WP13
+  WP12 --> WP15
+  WP13 --> WP15
+  WP10 --> WP15
+  WP2 --> WP14
+  WP11 --> G3
+  WP12 --> G3
+  WP15 --> G4
+  WP14 -.-> G4
+```
 
-**P1 — Planner without adventures**  
-1. `town_buildings.json`: Gallows `opensDayPlanner: true`, remove `startsNight`.  
-2. `townBuildingMenu.ts` → open planner overlay; Town pauses like Fortify.  
-3. `save.day` + migration + `fixtures/save-vN.json`.  
-4. UI: segment strip (M/A/E), single tab **Activities** (empty list OK), **Start night** button.  
-5. `startNight` → existing `beginDefenseNight`.  
-6. Unit tests: `daySegment` advance rules, `canStart` night gates.  
-7. E2E: `e2e/day-planner-start-night.spec.ts` (see [Day planner UX and E2E](#day-planner-ux-and-e2e)).  
-8. Retarget `golden-path` / town-touch Gallows flows.
+### Work packages
 
-**P2 — First adventure**  
-1. Implement `adventure-maps.json` entry `adv-mist-grove` + encounter `enc_mist_grove` (appendix).  
-2. Activity `mist_hunt` (morning exclusive, nights 4–10).  
-3. Lazy `AdventureScene`: load map, spawn encounter, clear objective, return haul.  
-4. `systems/adventureEndRules.ts` + `applyDayRewards` (`gold`, `loot` from `adventure-hunt-t1`).  
-5. Planner lists `mist_hunt` with location **Morrow Copse**; committing spends morning segment.  
-6. Vitest: adventure end rules; scene smoke test.  
-7. E2E: `e2e/adventure-mist-hunt.spec.ts` — hunt → loot in bag → start night.
+| WP | Name | Depends on | Unblocks | Parallel OK (after deps) |
+|----|------|------------|----------|---------------------------|
+| **WP0** | JSON stubs + ids from this doc | — | WP1, WP2, WP10, WP11 | — |
+| **WP1** | `DATA_FIELDS.md` + `check:data` refs | WP0 | G0 | WP2, WP10 (content authors) |
+| **WP2** | `SAVE_VERSION` migration, `save.day`, `dayRules.ts` (`canStart`, advance segment) | WP0 | WP3, WP5, WP6, WP14 | WP1, WP10 |
+| **WP3** | Gallows `opensDayPlanner`, `townBuildingMenu` | WP2 | WP4 | WP6, WP7, WP10 |
+| **WP4** | `DayPlannerOverlay` shell (strip, tabs, start night, E2E ids) | WP3 | WP5, WP12 | WP6, WP7, WP8, WP10 |
+| **WP5** | Load `day_activities.json`, commit activity, spend segment | WP2, WP4 | G1, WP10 integration | WP8, WP9, WP11 |
+| **WP6** | `adventureEndRules.ts`, `applyDayRewards` (gold, loot) | WP2 | WP7, WP13 | WP4, WP10, WP14 |
+| **WP7** | `AdventureScene` bootstrap, map load, return to Town | WP6 | WP8, WP9 | WP4, WP10 (map art JSON only) |
+| **WP8** | Encounter runner + objectives | WP7 | G2 | WP9 (separate files) |
+| **WP9** | Route runner + travel beats + `activeRun.routeLeg` | WP7, WP8 | WP11, G3 | WP12 |
+| **WP10** | Content: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `loot.json` hunt-t1 | WP0 | G2 (with WP5+WP8) | WP11, WP14, WP1 |
+| **WP11** | Content: refugee maps, route, encounters, `refugee_column` | WP9, WP0 | G3 | WP12, WP15 |
+| **WP12** | Quests tab, evening board UI, one evening activity | WP4 | WP15, G3 | WP11, WP13, WP14 |
+| **WP13** | `questRules.ts`, hooks on adventure end / turn-in | WP6, WP5 | WP15 | WP14, WP11 |
+| **WP14** | `night_buffs.json`, `applyNightBuffMods` in Defense | WP2 | — (MVP nice-to-have) | WP13, WP12, WP11 |
+| **WP15** | `quest_courier_lost` data + evening turn-in + shop flag | WP13, WP12, WP10 | G4 | WP14 |
+| **WP16** | Allies in Defense (post-MVP core) | WP2, WP14 | — | Most WPs |
+| **WP17** | Whole-day barrow route + activity (P4 stretch) | WP9 | — | WP15 if no route file conflict |
+| **WP18** | E2E: `day-planner-start-night` | WP4 | G1 sign-off | WP7+ (different spec files) |
+| **WP19** | E2E: `adventure-mist-hunt` | G2 | — | WP19 with WP18 sequential specs OK |
+| **WP20** | E2E: `quest-courier-lost` | G4 | — | — |
 
-**P3 — Route + evening shell**  
-1. Maps `adv-west-path`, `adv-shanty-culvert` + route `route_refugee_column` + encounters.  
-2. Activity `refugee_column` (morning).  
-3. Route runner: leg transition + travel cutscene placeholder.  
-4. Evening **Quests** tab (empty) + **evening_board** placeholder for turn-ins.  
-5. Activity `witching_hour_delve` OR `memorial_rite` (one evening menu) — proves segment exclusive.  
-6. E2E: two-segment day (morning route + evening menu) then night.
+### Integration gates (serial checkpoints)
 
-**P4 — Whole-day (stretch for MVP+)**  
-1. `route_barrow_descent` maps + encounters.  
-2. Activity `barrow_descent`; planner warns “uses whole day”.  
-3. Partial extract / leg fail retry unchanged from v1 rules.
+| Gate | Requires merged WPs | Proof |
+|------|---------------------|--------|
+| **G0 Foundation** | WP0, WP1 | `npm run check:data` green; stubs parse at Boot |
+| **G1 Planner playable** | WP2–WP5, WP18 | Start night only from planner; segments advance; E2E planner spec |
+| **G2 First adventure** | WP6–WP8, WP10, WP5 | `adventure-mist-hunt` E2E; fail wastes time, win adds loot |
+| **G3 Routes + evening** | WP9, WP11, WP12 | Refugee route E2E; evening-exclusive activity visible only E |
+| **G4 Quest loop** | WP13, WP15 (+ WP14 optional) | `quest-courier-lost` E2E |
 
-**P5 — Quest + systems hooks**  
-1. `quests.json` `quest_courier_lost` tied to `mist_hunt` + evening turn-in.  
-2. `night_buffs.json`至少 `wall_repair_boost`, `spell_power`; wire `applyNightBuffMods`.  
-3. `quest_refugee_escort` optional second quest OR militia ally on courier capstone — pick one for MVP.  
-4. `systems/questRules.ts` + hooks from adventure end.  
-5. E2E: accept courier quest → hunt → evening report → itinerant shop flag.
+### Parallel execution plan (suggested)
 
-**MVP content bound (ship list)**  
+After **G0**, up to **four** streams can run until **G1** file collisions (touch `TownScene` / save only in one stream):
 
-| Include at MVP end | Exclude until post-MVP |
-|--------------------|-------------------------|
-| Planner, segments, start night | Whole-day barrow (P4 stretch) |
-| `mist_hunt`, `adv-mist-grove` | Smuggler 3-leg route |
-| `route_refugee_column` | Meta spines (full) |
-| `quest_courier_lost` | `sim:economy` adventurer |
-| 2–3 `night_buffs` | Ally in adventure maps |
-| Stub evening board + 1 evening activity | All 4 spines |
+| Stream | WPs | Owner focus |
+|--------|-----|-------------|
+| **A — Town UX** | WP3 → WP4 → WP5 → WP18 | Overlay, Gallows, segment UI |
+| **B — Adventure runtime** | WP6 → WP7 → WP8 | Scene + encounters (use stub map JSON locally) |
+| **C — Data / content** | WP10 (+ WP11 map JSON only) | Maps, encounters, loot rows, activities file |
+| **D — Defense buffs** | WP14 | Optional before G4; no planner dependency beyond WP2 |
+
+**Merge order for G1:** WP2 → WP3 → WP4 → WP5 (save first, then menu, then overlay, then bind activities).
+
+After **G1**, merge **WP6–WP8** then **WP10** for **G2** (adventure must call end rules before content E2E).
+
+After **G2**, **WP9** and **WP12** in parallel → **WP11** needs WP9 → **G3**.
+
+After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14** parallel if Defense-only.
+
+**High-conflict files** (avoid parallel edits): `TownScene.ts`, `townBuildingMenu.ts`, `GameState.ts` / migrations, `installE2E.ts`, `day_activities.json`.
+
+**Low-conflict parallel-friendly:** `adventure-maps.json`, `adventure_encounters.json`, `AdventureScene*.ts`, `questRules.ts`, `night_buffs.json`, dedicated `e2e/*.spec.ts`.
+
+### Phase summary (maps to gates)
+
+| Phase | Gate / WPs | Deliverable |
+|-------|------------|-------------|
+| **P0** | G0 / WP0–WP1 | Data stubs + validation |
+| **P1** | G1 / WP2–WP5, WP18 | Planner + start night |
+| **P2** | G2 / WP6–WP8, WP10, WP19 | `mist_hunt` + AdventureScene |
+| **P3** | G3 / WP9, WP11–WP12 | Refugee route + evening shell |
+| **P4** | WP17 | Whole-day barrow (stretch) |
+| **P5** | G4 / WP13–WP15, WP20 | Courier quest + buffs |
+| **P6** | WP16+ | Allies, sim, content fill |
+
+### MVP checklist by WP (detail)
+
+**WP0** — Add stub JSON files listed in [File inventory](#file-inventory-publicdata). Courier-only row in `quests.json`.
+
+**WP1** — `DATA_FIELDS.md`; `check:data` cross-refs (activity → map → encounter → `enemyId`).
+
+**WP2** — Migration + `dayRules.test.ts` (segment spend, night window, `durationSegments: 3` morning rule).
+
+**WP3–WP5** — See [Day planner UX and E2E](#day-planner-ux-and-e2e); retarget golden-path Gallows.
+
+**WP6–WP8** — Adventure end + scene + encounters; reuse loot pipeline from [Encounters appendix](#encounters-and-loot-appendix).
+
+**WP10** — First shippable content: Morrow Copse / `mist_hunt` only.
+
+**WP9 + WP11** — Refugee column route + two maps.
+
+**WP12** — `memorial_rite` or `witching_hour_delve` (evening exclusive).
+
+**WP13 + WP15** — `quest_courier_lost` two-step chain + itinerant shop flag.
+
+**WP14** — Wire 2–3 buffs; malus oath can wait.
+
+### MVP content bound (ship list)
+
+| Include at MVP end (through G4) | Exclude until post-MVP |
+|--------------------------------|-------------------------|
+| G1–G4 proof specs | G4 not required for first merge if quest deferred |
+| `mist_hunt` + refugee route | WP17 barrow, smuggler 3-leg |
+| `quest_courier_lost` | Full meta spines |
+| 2–3 night buffs (WP14) | Allies (WP16), `sim:economy` adventurer |
 
 **P1 migration note:** `town_special_gallows_square` loses `startsNight`, gains `opensDayPlanner`; night start only via menu.
 
@@ -1125,7 +1215,7 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 
 ## Open follow-ups (not blocking P0)
 
-- Whether **evening-only** activities can run after a whole-day adventure (recommend: yes — evening remains unless spent).
+- **Evening after whole-day:** confirmed in segment rules — evening remains unless spent (activity only consumes morning+afternoon for `durationSegments: 3`).
 - Music / title for planner vs town.
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
 
