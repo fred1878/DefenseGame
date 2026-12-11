@@ -876,9 +876,10 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
   // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
   // 1, so both edges are physical: a fit at 1 means "always in contact", not
-  // "wants to go further". They are deliberately not widened.
+  // "wants to go further". `rangedUptime` also goes to 0.05 on the low end:
+  // the 980-fight refit stopped at its old 0.15 floor and kept pulling down.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
-  rangedUptime: [0.15, 0.3, 0.5, 0.75, 1],
+  rangedUptime: [0.05, 0.1, 0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
   // Exponent on kill time ÷ fight time, multiplying damage taken: 0 (flat
   // threat) is the physical floor, so a fit at 0 is reported by `atBound`.
@@ -886,7 +887,9 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   threatScale: [0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   lifestealUptime: [0, 0.25, 0.5, 1],
   crowdControl: [0, 0.3, 0.6, 1],
-  graceSec: [10, 20, 30, 45],
+  // `graceSec` 0 and 5 were added on 11 Dec: the 980-fight refit stopped at
+  // 10, and the wins on the late nights end a few seconds after the last spawn.
+  graceSec: [0, 5, 10, 20, 30, 45],
   rangedThreat: [-1, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.5, 2],
 };
 
