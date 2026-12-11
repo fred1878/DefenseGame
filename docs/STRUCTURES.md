@@ -94,26 +94,27 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 
 ## Prices
 
-All build, upgrade and repair prices were halved after the PR #405 review; halves round **.5 up** to whole gold. `levels[n].cost` is the increment to reach that tier.
+All build, upgrade and repair prices were halved after the PR #405 review; halves round **.5 up** to whole gold. On 10 Dec 2026 the tar pit went up 3x and the arrow turret and ballista by 50%. `levels[n].cost` is the increment to reach that tier.
 
-| Structure | L1 build | L2 upgrade | L3 upgrade | Total to L3 (was) |
+| Structure | L1 build | L2 upgrade | L3 upgrade | Total to L3 |
 |---|---|---|---|---|
-| Palisade | 8 | 13 | 20 | 41 (80) |
-| Spike trap | 10 | 15 | 23 | 48 (95) |
-| Tar pit | 13 | 18 | 25 | 56 (110) |
-| Powder keg | 18 | 23 | 33 | 74 (145) |
-| Arrow turret | 23 | 30 | 45 | 98 (195) |
-| Ballista | 55 | 60 | 80 | 195 (390) |
-| Gravewright's Yard (L1 / L2 / L3) | 15 | 45 | 90 | 150 (300) |
+| Palisade | 8 | 13 | 20 | 41 |
+| Spike trap | 10 | 15 | 23 | 48 |
+| Tar pit | 39 | 54 | 75 | 168 |
+| Powder keg | 18 | 23 | 33 | 74 |
+| Arrow turret | 35 | 45 | 68 | 148 |
+| Ballista | 83 | 90 | 120 | 293 |
+| Gravewright's Yard (L1 / L2 / L3) | 15 | 45 | 90 | 150 |
 
-`repairGoldPerHp` is 0.12 (was 0.075, and 0.15 before that); `ruinRebuildPct`, `repairChargePct`, `rebuyPct` and `refundPct` are percents of the (now halved) gold invested, so they halve with it.
+Before the PR #405 halving the same totals were 80 / 95 / 110 / 145 / 195 / 390 / 300. `ruinRebuildPct`, `repairChargePct`, `rebuyPct` and `refundPct` are percents of the gold invested, so a price rise raises that type's upkeep and rebuild with it.
 
 ## Balance and sim (P11)
 
-- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). After the 50% price cut (60 runs, seed 1, `npm run sim:bands`): a fully spent base costs 78 / 404 / 1044 gold at Yard 1 / 2 / 3 (was 155 / 790 / 2060) and repairs 15 / 36 / 110 gold a night (was 23 / 63 / 196). Those repair figures come from `sim:bands`; the wear pass below has the current `sim:structures` figures. The fortifier fills the 20-structure cap by night 13 (was 17), structures kill about 41-50% of enemy HP in nights 7-11 (p50, at the 50% model cap; was 16-25%) and 23-34% in nights 13-20, and the gold saved goes into gear (final power ratio p50 2.87, was 2.43). Late losses fall a little below `balanced` (night 19: 0.10 vs 0.18 losses per run). Structures are now a strong buy, not just a gold sink; watch `maxKillShare` and the Yard-2 tier if they start to dominate.
+- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). After the 50% price cut (60 runs, seed 1, `npm run sim:bands`): a fully spent base costs 78 / 404 / 1044 gold at Yard 1 / 2 / 3 (was 155 / 790 / 2060) and repairs 15 / 36 / 110 gold a night (was 23 / 63 / 196). Those repair figures come from `sim:bands`; the wear pass below has the next `sim:structures` figures, and the 10 Dec bullet has the current ones. The fortifier fills the 20-structure cap by night 13 (was 17), structures kill about 41-50% of enemy HP in nights 7-11 (p50, at the 50% model cap; was 16-25%) and 23-34% in nights 13-20, and the gold saved goes into gear (final power ratio p50 2.87, was 2.43). Late losses fall a little below `balanced` (night 19: 0.10 vs 0.18 losses per run). Structures are now a strong buy, not just a gold sink; watch `maxKillShare` and the Yard-2 tier if they start to dominate.
 - **Breach time:** `breach.structureDmgMul` was lowered from 3 to 2 so three grunts hold on a palisade 3.2 / 5.9 / 9.6 s at L1 / L2 / L3 (the plan wanted a lone row to hold a standard wave about 8-12 s, which L3 meets). Sappers and siege keep `structureDamageMul` 6, so they are 3x a grunt on structures and stay the wall breakers (1.9 s and 2.6 s alone against an L1 palisade).
 - **Per-enemy thresholds** kept as shipped (`breachDetourCells`): sapper 4, siege 6, charger 14, bruiser 20, grunt 30, skirmisher 40, ward 45, javelineer 50, lobber 55, archers 60, reaver 70. Tune all of them with `breach.detourScale`.
 - **Weaker-fortifications pass (9 Dec 2026):** won nights now wear solids by `structureWinWearPct` 8 (was 0), `repairGoldPerHp` is 0.12 (was 0.075), and the tar pit and the ballista need Yard 3 (were Yard 2). Caps, structure damage and upgrade prices are unchanged. `npm run sim:structures`: repair a night 30 / 120 / 106 -> 48 / 151 / 144 gold at Yard 1 / 2 / 3; a fully spent Yard-2 base falls 1044 -> 954 gold and 525 -> 495 wall HP (no ballista or tar pit before Yard 3), and kill damage does not move because the 50% model cap binds. `npm run sim:economy -- --strategy fortifier --runs 60 --seed 1`: gear spend 6038 -> 5161, Yard + structures 5610 -> 6732, banked gold 1130 -> 869, purchasing power 3.84 -> 3.79, losses 0 either way. The `fortifier` row of `docs/sim-baselines/economy.json` (and its tolerances) now records this run.
+- **Re-price and ruins (10 Dec 2026):** the tar pit costs 3x and the arrow turret and ballista 50% more (see "Prices"); the sim now also prices the ruins a night leaves behind. A fully spent base costs 222 / 954 / 947 gold at Yard 1 / 2 / 3 and repairs 60 / 201 / 216 gold a night, which includes `ruinShare` (0.1) of the base's rebuild value. The old figures (78 / 404 / 1044 and 48 / 151 / 144) were measured at the halved prices and with no ruins.
 - **Not done:** `sim:fights` real-fight replays with `defense.structures` saves, and a "siege rage" knob. See the implementation review.
 
 ## Art pipeline

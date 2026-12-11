@@ -409,6 +409,8 @@ export class FortifyUi {
     this.rebuildBtn.set({ visible: card !== null && ruin });
     this.repairOneBtn.set({
       visible: card !== null && !ruin && card.repairCost > 0,
+      // Same rule as Repair all: a short purse greys the button out.
+      enabled: card !== null && card.repairCost <= view.gold,
       label: card ? `Repair ${card.repairCost}g` : "",
     });
     this.doneBtn.set({ visible: card !== null });
