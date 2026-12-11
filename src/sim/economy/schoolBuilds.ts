@@ -228,6 +228,24 @@ function greedLearnList(
   return out;
 }
 
+/** Spend the preset's overflow until `station`'s row gate opens. */
+function openRowFor(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  station: number,
+  budget: number,
+  filler: readonly string[],
+): SaveTalents {
+  let out = talents;
+  for (const spare of filler) {
+    if (rowUnlocked(catalog, out, station)) break;
+    if (pointsSpent(out) >= budget) break;
+    const step = learnTalent(catalog, out, spare);
+    if (step !== out) out = step;
+  }
+  return out;
+}
+
 /**
  * Spend the preset's overflow until the station-III pick is legal. The row
  * gates are global, so the fixed opener can leave the pick's row closed (7
@@ -283,12 +301,7 @@ function spillFromSaveRanks(
   for (const { id, station } of picks) {
     if (pointsSpent(out) >= budget) break;
     if (!rowUnlocked(catalog, out, station)) {
-      for (const spare of filler) {
-        if (rowUnlocked(catalog, out, station)) break;
-        if (pointsSpent(out) >= budget) break;
-        const step = learnTalent(catalog, out, spare);
-        if (step !== out) out = step;
-      }
+      out = openRowFor(catalog, out, station, budget, filler);
     }
     const next = learnTalent(catalog, out, id);
     if (next !== out) out = next;
