@@ -800,6 +800,20 @@ Work is split into **work packages (WP)**. Each WP lists **depends on** (must me
 
 **Integration gates (G)** are serial milestones — run E2E and merge order at each gate before starting dependent WPs that touch the same files.
 
+### Agent coordination (parallel agents)
+
+Multiple agents may implement daytime work at once. **Claim and release work in [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md)** — do not rely on chat alone.
+
+| When | Action |
+|------|--------|
+| **Pick up a WP** | Set Status → `in_progress`, Owner → your `cursor/...` branch (or agent run id), Updated → today |
+| **Finish (PR merged)** | Status → `done`, clear Owner, note PR # in **Notes** |
+| **Stop / hand off** | Status → `not_started` or leave `in_progress` with Note explaining blocker |
+
+Only one agent per WP in `in_progress`. Respect **depends on** in the [work packages](#work-packages) table before claiming. Prefer low-conflict WPs in parallel ([parallel execution plan](#parallel-execution-plan-suggested)). When your PR lands on `main`, update gates in `ADVENTURE_WORK_STATUS.md` if you closed the last required WP for that gate.
+
+Future agents: read **ADVENTURE_WORK_STATUS.md first**, then this section.
+
 ### Dependency overview
 
 ```mermaid
@@ -1221,4 +1235,4 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 
 ## Related docs
 
-[ROADMAP.md](../ROADMAP.md) · [AGENTS.md](./AGENTS.md) · [ITEMS.md](./ITEMS.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md)
+[ROADMAP.md](../ROADMAP.md) · [AGENTS.md](./AGENTS.md) · [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md) · [ITEMS.md](./ITEMS.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md)

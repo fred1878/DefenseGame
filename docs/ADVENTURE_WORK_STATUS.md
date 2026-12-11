@@ -1,0 +1,54 @@
+# Daytime / adventure work status (agent coordination)
+
+**Living tracker** for [ADVENTURE.md](./ADVENTURE.md) work packages (WP) and integration gates (G). Update this file in the **same PR branch** when you start or finish a WP so other agents do not duplicate work.
+
+## Rules for agents
+
+1. **Before coding:** Read this file. Pick a WP that is `not_started`, whose **depends on** rows are all `done` (see ADVENTURE.md), and that no other row marks `in_progress`.
+2. **Claim work:** Set that WP to `in_progress`, set **Owner** to your branch name (e.g. `cursor/day-planner-wp4-42c2`) or Cloud Agent id, set **Updated** to ISO date (`YYYY-MM-DD`).
+3. **While working:** Do not change another WP's row from `in_progress` unless you are explicitly taking it over (leave a one-line note in **Notes**).
+4. **When merged or abandoned:** Set `done` (merged to main via PR) or back to `not_started` (abandoned — say why in **Notes**). Clear **Owner** on `done` or `not_started`.
+5. **Gates:** Only mark gate `done` when the listed WPs are merged and the **Proof** in ADVENTURE.md is green (usually after PR merge).
+6. **Conflicts:** If two agents marked the same WP `in_progress`, newer agent stops and coordinates in PR comments; reset the stale row.
+
+Status values: `not_started` | `in_progress` | `done`
+
+---
+
+## Integration gates
+
+| Gate | Status | Owner | Updated | Notes |
+|------|--------|-------|---------|-------|
+| G0 Foundation | not_started | | | WP0, WP1 |
+| G1 Planner playable | not_started | | | WP2–WP5, WP18 |
+| G2 First adventure | not_started | | | WP6–WP8, WP10, WP19 |
+| G3 Routes + evening | not_started | | | WP9, WP11, WP12 |
+| G4 Quest loop | not_started | | | WP13, WP15, WP20 |
+
+---
+
+## Work packages
+
+| WP | Name | Status | Owner | Updated | Notes |
+|----|------|--------|-------|---------|-------|
+| WP0 | Data stubs | not_started | | | |
+| WP1 | DATA_FIELDS + check:data | not_started | | | |
+| WP2 | Save + day pure rules | not_started | | | |
+| WP3 | Gallows routing | not_started | | | |
+| WP4 | DayPlanner UI shell | not_started | | | |
+| WP5 | Activity list + commit | not_started | | | |
+| WP6 | adventureEndRules + rewards | not_started | | | |
+| WP7 | AdventureScene kernel | not_started | | | |
+| WP8 | Encounter runner | not_started | | | |
+| WP9 | Route runner | not_started | | | |
+| WP10 | Content mist + loot | not_started | | | |
+| WP11 | Content refugee route | not_started | | | |
+| WP12 | Evening tab + board | not_started | | | |
+| WP13 | questRules | not_started | | | |
+| WP14 | Night buffs in Defense | not_started | | | |
+| WP15 | Quest courier content | not_started | | | |
+| WP16 | Allies in Defense | not_started | | | post-MVP |
+| WP17 | Whole-day barrow | not_started | | | stretch |
+| WP18 | E2E day-planner-start-night | not_started | | | |
+| WP19 | E2E adventure-mist-hunt | not_started | | | |
+| WP20 | E2E quest-courier-lost | not_started | | | |
