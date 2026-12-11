@@ -18,17 +18,10 @@ export const COMBUSTION_INCINERATE_ORIGIN_X =
 export const COMBUSTION_INCINERATE_ORIGIN_Y =
   60 / COMBUSTION_INCINERATE_SOURCE_SIZE;
 
-/**
- * Horizontal flame reach from pivot at the widest visible frame (manifest frame 4).
- * Scales the splash clip so gameplay `blastRadiusWu` matches the fire read.
- */
-export const COMBUSTION_SPLASH_SOURCE_RADIUS_PX = 32;
-
-/** Tight pop on the primary target (smaller than splash diameter). */
+/** Tight pop on the primary target (the splash draws its own ring). */
 export const COMBUSTION_TARGET_DISPLAY_WU = 44;
 
 export const COMBUSTION_TARGET_ALPHA = 0.98;
-export const COMBUSTION_SPLASH_ALPHA = 0.62;
 
 /** Retimed from natural ~1.26 s so resolve reads with the spell's cast windup. */
 export const COMBUSTION_INCINERATE_PLAYBACK_MS = 450;
@@ -43,17 +36,6 @@ export function assertCombustionFxReady(
     COMBUSTION_INCINERATE_ANIM,
     context,
   );
-}
-
-export function combustionSplashDisplaySize(blastRadiusPx: number): {
-  width: number;
-  height: number;
-} {
-  const scale = blastRadiusPx / COMBUSTION_SPLASH_SOURCE_RADIUS_PX;
-  return {
-    width: COMBUSTION_INCINERATE_SOURCE_SIZE * scale,
-    height: COMBUSTION_INCINERATE_SOURCE_SIZE * scale,
-  };
 }
 
 export function combustionTargetDisplaySize(scene: Phaser.Scene): {

@@ -37,6 +37,7 @@ function instantHost(targets: SpellEnemyTarget[]): DefenseSpellDirectorHost {
     wu: (n: number) => n,
     enemySpellStatus: {
       applyDot: vi.fn(),
+      isBurning: vi.fn(() => false),
       applyCurse: vi.fn(),
       applyStun: vi.fn(),
       applySlow: vi.fn(),
