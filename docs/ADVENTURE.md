@@ -294,11 +294,192 @@ On success, grants the activity’s **reward bundle** (all archetypes in [Reward
 
 ---
 
-## Quests (phase after vertical slice)
+## Quests
 
-- `public/data/quests.json` + `save.quests.progress`.
-- Quest steps may require **segment-exclusive** turn-ins (evening board) or adventure clears.
-- Step rewards use the same **archetype** vocabulary (e.g. rescue → `allyContract`; smuggle → `unlockShop`; quarry → `townMaterial`).
+Quests are **optional** story and economy threads that stitch together **day segments**, **adventures**, and existing town loops (trader Wants, Fortify, nights). They pay with the same [reward archetypes](#reward-archetypes) as activities, often mixing several in one chain. Target implementation: **P5** after planner + adventures exist; data can land earlier as stubs.
+
+### Principles
+
+- **Well rewarded:** a finished chain should beat ad-hoc grinding the same segments (permanents, shops, allies, talent point on capstones).
+- **Never hard-block nights:** incomplete quests do not prevent **Start night**; at most they leave rewards unclaimed.
+- **Fail v1:** failing an adventure step loses **time** only; quest state stays on the current step (retry tomorrow). No quest “fail” state unless a step explicitly sets a timed deadline (none in v1).
+- **One active step** per quest; board shows available + active count.
+- **Segment flavour:** many turn-ins and petitions are **evening-only**; scouting and gathers skew **morning**.
+
+### Data (`public/data/quests.json`)
+
+```json
+{
+  "quests": [
+    {
+      "id": "quest_courier_lost",
+      "label": "The lost courier",
+      "giver": "town_special_market_stall_night",
+      "nightMin": 4,
+      "nightMax": 12,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "setsFlagOnComplete": "courier_rescued",
+      "steps": [
+        {
+          "id": "search",
+          "kind": "completeActivity",
+          "activityId": "mist_hunt",
+          "objective": "Search the mist grove",
+          "segments": ["morning", "afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 90 },
+            { "kind": "unlockShop", "shopId": "shop-itinerant" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `nightMin` / `nightMax` | Quest appears on board / auto-offers only in this campaign night window (same semantics as activities). |
+| `prerequisiteQuestIds` | All must be `completed` before this quest is **available**. |
+| `requiresFlags` / `setsFlagOnComplete` | Routing and activity unlocks. |
+| `giver` | Town building id or `evening_board` for planner-only pickup. |
+| `steps[]` | Linear order; `save.quests.progress[questId].stepIndex` points at current step. |
+
+### Step kinds (`steps[].kind`)
+
+| `kind` | Player action | Typical segment | Advances when |
+|--------|---------------|-----------------|---------------|
+| `completeActivity` | Run a `day_activities.json` id (adventure or menu) | per activity | Activity succeeds (fail = time only, no advance) |
+| `eveningTurnIn` | Open evening quest board / giver | evening | Player confirms turn-in |
+| `deliverItem` | Hand in gear from bag (tag or id) | evening | Item removed + validate |
+| `deliverMaterial` | Spend `save.materials` stacks | afternoon, evening | Qty satisfied |
+| `traderWant` | Complete existing buy-request line | any (Wants tab) | Request fulfilled |
+| `winNight` | Finish defense | — | Next day after won night (optional `minWallHpPct`) |
+| `buildInFortify` | Place / upgrade structure type | any (Fortify) | Layout validates |
+| `collectFlag` | Automatic | — | `save.flags` contains id |
+| `chooseMenu` | Branch narrative | per step | Menu choice id recorded |
+
+Rewards on a step may be **empty** (milestone only) or grant on advance via `applyDayRewards`. Capstone steps usually carry the **`permanentUpgrade`**, `talentPoint`, or `unlockShop`.
+
+### Save progress
+
+```ts
+type QuestProgress = {
+  status: "available" | "active" | "completed";
+  stepIndex: number;
+  /** Branch choices, partial counts, etc. */
+  counters?: Record<string, number>;
+  /** Night when activated; for UI “day 2 of quest” copy. */
+  startedNight?: number;
+};
+```
+
+`save.quests.progress` keyed by `questId`. **Available** quests show on the **Quest board** (evening segment tab in day planner, or giver building). Accepting sets **active**. Completing last step sets **completed** and applies `setsFlagOnComplete`.
+
+### UI surfaces
+
+| Surface | Role |
+|---------|------|
+| **Day planner → Quests tab** | Lists available/active; links to required activity with segment + night grey-out |
+| **Evening board** | Exclusive turn-ins (`eveningTurnIn`, `deliverItem`, council petitions) |
+| **Giver building plate** | Badge when a quest step targets that building |
+| **Adventure HUD** | Optional pin: “Quest: destroy ward nests (2/3)” |
+
+### Quest ↔ activity mapping
+
+| Relationship | Example |
+|--------------|---------|
+| Quest **requires** activity | Step `completeActivity` → `quarry_run` |
+| Activity **requires** quest flag | `smugglers_crawl` needs `quest_smuggler_intro` step 1 done |
+| Quest **unlocks** activity tomorrow | `rumour_at_stall` sets `hidden_activity_*` |
+| Parallel steps | v2; v1 stays linear chains |
+
+---
+
+### Quest ideas (catalog)
+
+**`Nights`** = quest window (`nightMin`–`nightMax`). **Steps** abbreviate segment (M/A/E) and step kind. All optional.
+
+#### Early campaign (nights 4–12)
+
+| `id` | Nights | Giver | Steps (summary) | Capstone rewards |
+|------|--------|-------|-----------------|------------------|
+| `quest_courier_lost` | 4–12 | Market Stall | M/A: `completeActivity` `mist_hunt` → E: `eveningTurnIn` report | `gold`; `unlockShop` `shop-itinerant` |
+| `quest_beacon_kindling` | 3–10 | Witchlight Beacon | M: `completeActivity` `heartwood_cutting` ×2 (counter) → E: deliver 4 `heartwood` | `townMaterial` bonus; `nightBuff` `wall_repair_boost` |
+| `quest_first_oath` | 5–14 | Gallows Square | E: `chooseMenu` oath path → `winNight` → E: `eveningTurnIn` | `loot` table; `flag` `oath_keeper` |
+| `quest_churchyard_tags` | 8–16 | Gravewright's Yard | M: `completeActivity` `grave_plot_survey` → `buildInFortify` 2 palisades | `permanentUpgrade` `fortify_cap_+1` (if not rolled on activity) |
+| `quest_trader_intro_want` | 6+ | Market Stall | `traderWant` any request → E: `eveningTurnIn` thanks | `gold` +20%; opens `buy_request_deadline` meta earlier |
+
+#### Mid campaign (nights 8–18)
+
+| `id` | Nights | Giver | Steps (summary) | Capstone rewards |
+|------|--------|-------|-----------------|------------------|
+| `quest_refugee_escort` | 5–15 | (auto after flag) | M: `completeActivity` `refugee_column` → A: `deliverMaterial` `rations` 3 → E: council petition | `allyContract` `militia-captain` 3n; `flag` |
+| `quest_caravan_rights` | 6–16 | Market Stall | A: `completeActivity` `caravan_escort` → E: `eveningTurnIn` charter | `unlockShop` `shop-caravan` (if not unlocked); `gold` |
+| `quest_smuggler_debt` | 12–22 | evening board | E: pay 200 `gold` OR A: `completeActivity` `smugglers_crawl` → E: turn-in | `unlockShop` `shop-smuggler`; `loot` |
+| `quest_quarry_charter` | 5–14 | town council | A: `completeActivity` `quarry_run` → `deliverMaterial` `stone` 8 → Fortify: place `spike_trap` | `townMaterial` lump; Yard discount `flag` |
+| `quest_clinic_sample` | 7–20 | Plague Clinic | A: `chooseMenu` sample → `winNight` without plague debuff death → E: turn-in | `nightBuff` `resist_plague`; `talentPoint` (optional one-time) |
+| `quest_duel_champion` | 10–20 | afternoon board | A: `completeActivity` `duelling_pit` → `winNight` melee only (flag) | `loot` unique weapon id; `permanentUpgrade` `crit_tutorial_done` |
+
+#### Late campaign (nights 14–25)
+
+| `id` | Nights | Giver | Steps (summary) | Capstone rewards |
+|------|--------|-------|-----------------|------------------|
+| `quest_barrow_witness` | 12–20 | evening board | E: hear witness → whole day: `completeActivity` `barrow_descent` → E: relic turn-in | `permanentUpgrade` pool; `loot`×2 |
+| `quest_hive_fumigation` | 14–22 | Plague Clinic | M: `completeActivity` `burn_the_hive` → `collectFlag` `hive_burned` → E: payment | `townMaterial` `resin`; `nightBuff` `swarm_weak` 2n |
+| `quest_lost_hamlet_deed` | 16–25 | evening board | 3-day: `completeActivity` `lost_settlement` → E: `deliverItem` deed unique → E: council | `unlockShop` `shop-ruin-merchant`; `permanentUpgrade` `trader_request_slot` |
+| `quest_siege_drill` | 10–18 | Gallows | M: `completeActivity` `siege_rehearsal` rank A → `winNight` wall HP ≥70% | `townMaterial`; `allyContract` `squire` 2n |
+| `quest_pilgrimage_relic` | 8–16 | evening board | whole day: `pilgrimage_loop` → E: shrine `eveningTurnIn` | `nightBuff` + `talentPoint` |
+| `quest_elite_hunter` | 18–25 | Market Stall | Win 2 adventures with `map_fork` boss branch → `traderWant` elite trophy tag | `gold`; `loot` epic bias |
+
+#### Ongoing / staple (open `nightMax`)
+
+| `id` | Nights | Giver | Steps (summary) | Capstone rewards |
+|------|--------|-------|-----------------|------------------|
+| `quest_memorial_name` | 3+ | evening board | E: `chooseMenu` name after **lost** night → E: `memorial_rite` activity | `nightBuff` `comeback_morale` |
+| `quest_well_patron` | 2+ | Haunted Well / morning | M: `well_blessing` ×3 (counter, non-consecutive OK) | `permanentUpgrade` `well_blessing_choice_both` |
+| `quest_scout_network` | 6+ | Gallows | M: `scout_report` ×5 nights (counter) | `flag` always show wave intel; small `gold` per step |
+
+---
+
+### Story arcs (quest chains by theme)
+
+Use `prerequisiteQuestIds` to string catalog rows.
+
+```text
+Trade spine:  quest_trader_intro_want → quest_caravan_rights → quest_smuggler_debt
+Fortify spine: quest_beacon_kindling → quest_churchyard_tags → quest_quarry_charter
+Companion spine: quest_refugee_escort → quest_siege_drill → quest_elite_hunter
+Delve spine: quest_barrow_witness → quest_hive_fumigation → quest_lost_hamlet_deed
+```
+
+Players can ignore entire spines; capstones sit at **late** windows so rushers are not punished.
+
+---
+
+### Sample fully mapped quest (reference)
+
+| Step | Nights (quest 12–20) | Segment | Kind | Target | On advance |
+|------|----------------------|---------|------|--------|------------|
+| 0 `hear_rumor` | 12+ | evening | `eveningTurnIn` | Quest board | `flag` `barrow_rumor` |
+| 1 `descent` | 12–20 | morning | `completeActivity` | `barrow_descent` | — |
+| 2 `relic` | 12–20 | evening | `deliverItem` | `unique_barrow_relic` | `permanentUpgrade` `relic_slot`; `gold` 200 |
+
+---
+
+### Implementation notes (P5)
+
+- Pure: `systems/questRules.ts` — `acceptQuest`, `advanceQuestStep`, `listAvailableQuests(save, segment, night)`.
+- Hook `resolveAdventureEndSave` and night end to call `onQuestHook(save, event)`.
+- Tests: step transitions, night window, prerequisite chain, deliverItem validation.
+- `check:data`: quest `activityId` refs exist in `day_activities.json`; quest night windows ⊆ activity windows or document exceptions.
 
 ---
 
@@ -342,7 +523,7 @@ One logical PR per phase when possible; each phase updates `DATA_FIELDS.md` / te
 
 | Phase | Deliverable |
 |-------|-------------|
-| **P0** | This doc + roadmap link; stub `day_activities.json`, `day_reward_profiles.json`, `adventure-maps.json` ids from mapping tables; planner wireframes / E2E ids |
+| **P0** | This doc + roadmap link; stub `day_activities.json`, `day_reward_profiles.json`, `adventure-maps.json`, `quests.json` ids from mapping tables; planner wireframes / E2E ids |
 | **P1** | Day planner shell from Gallows; segment state on save; **Start night** from menu; no adventures yet |
 | **P2** | One **small** adventure map + `AdventureScene` + fail=wasted time + success loot; 1-segment activity |
 | **P3** | Segment-exclusive activities (morning vs evening); medium map (2 segments) |
