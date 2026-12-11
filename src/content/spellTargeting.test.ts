@@ -96,6 +96,11 @@ describe("spellTargeting", () => {
     ).toBe(true);
     expect(
       spellAutoCastUsesRangedEnemyPick(
+        def({ id: "shadow_bolt", mechanicType: "tracking_projectile" }),
+      ),
+    ).toBe(true);
+    expect(
+      spellAutoCastUsesRangedEnemyPick(
         def({ id: "cone_of_cold", mechanicType: "cone" }),
       ),
     ).toBe(false);
@@ -103,6 +108,11 @@ describe("spellTargeting", () => {
 
   it("flags directed spells that need enemy aim on cast", () => {
     expect(spellCastUsesEnemyAim(def({ id: "fire_bolt" }))).toBe(true);
+    expect(
+      spellCastUsesEnemyAim(
+        def({ id: "shadow_bolt", mechanicType: "tracking_projectile" }),
+      ),
+    ).toBe(true);
     expect(
       spellCastUsesEnemyAim(def({ id: "heal", mechanicType: "heal" })),
     ).toBe(false);

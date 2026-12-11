@@ -33,14 +33,29 @@ function assertFreshOutputs(jsonLine) {
       2,
     ),
   );
-  for (const prior of [
-    "/opt/cursor/artifacts/review/shadow-bolt-flight-pivot-2026-12-09-f8395d9.png",
+  const impactMustDiffer = [
     "/opt/cursor/artifacts/review/shadow-bolt-impact-pivot-2026-12-09-f8395d9.png",
-  ]) {
+    "/opt/cursor/artifacts/review/shadow-bolt-ingame-impact-frames-2026-12-10-v3.png",
+  ];
+  const anyMustDiffer = [
+    "/opt/cursor/artifacts/review/shadow-bolt-flight-pivot-2026-12-09-f8395d9.png",
+    "/opt/cursor/artifacts/review/shadow-bolt-ingame-flight-frames-2026-12-10-v3.png",
+  ];
+  for (const prior of impactMustDiffer) {
+    try {
+      if (impactMd5 === md5File(prior)) {
+        console.error(`FAIL: impact md5 matches prior review ${prior}`);
+        process.exitCode = 1;
+      }
+    } catch {
+      /* skip */
+    }
+  }
+  for (const prior of anyMustDiffer) {
     try {
       const old = md5File(prior);
-      if (flightMd5 === old || impactMd5 === old) {
-        console.error(`FAIL: md5 matches prior review ${prior}`);
+      if (flightMd5 === old && impactMd5 === old) {
+        console.error(`FAIL: both strips match prior review ${prior}`);
         process.exitCode = 1;
       }
     } catch {

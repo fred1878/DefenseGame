@@ -36,7 +36,7 @@ import {
 } from "../../systems/nightEndMessaging";
 import { peekDataStore, setSave } from "../../core/registryKeys";
 import {
-  repairAllCost,
+  repairAllFullCost,
   repairAllStructures,
 } from "../../structures/structureEconomy";
 import { getStructuresConfig } from "../../structures/structuresConfig";
@@ -280,7 +280,7 @@ export function runDefenseCampaignNightEnd(
   const cfg = getStructuresConfig();
   const repair = structures
     ? {
-        cost: repairAllCost(cfg, current.defense.structures),
+        cost: repairAllFullCost(cfg, current.defense.structures),
         run: () => {
           const before = current.gold;
           const result = repairAllStructures(cfg, current);

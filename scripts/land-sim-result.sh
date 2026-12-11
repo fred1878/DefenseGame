@@ -89,8 +89,23 @@ land_on_result_branch() {
         # copies is safe. Untracked copies of files the branch carries (an
         # earlier landing's files left in the worktree) would block the merge,
         # so remove exactly those, then restore the tracked tree.
-        git ls-tree -r --name-only FETCH_HEAD | while IFS= read -r f; do
-          git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || rm -f -- "$f"
+        #
+        # Only a regular file or a symlink can be cleared with `rm -f`. A
+        # gitlink is a directory, and a stray path such as `node_modules` can
+        # sit over the installed dependency directory, so `rm -f` exited 1 and
+        # `set -e` stopped the landing after the commit and before the push
+        # (the fights-nights-6-25 report, run 48529786263). Skip those paths: a
+        # directory is left for the merge to handle, and the step no longer
+        # dies on it.
+        git ls-tree -r FETCH_HEAD | while IFS=$'\t' read -r meta f; do
+          case "${meta%% *}" in
+          100644 | 100755 | 120000) ;;
+          *) continue ;;
+          esac
+          if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+            continue
+          fi
+          if [ -f "$f" ] || [ -L "$f" ]; then rm -f -- "$f"; fi
         done
         git reset --quiet --hard HEAD
         # Earlier landings ride along in the merge. `-X ours` keeps this run's

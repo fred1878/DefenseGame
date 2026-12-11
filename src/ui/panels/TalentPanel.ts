@@ -578,14 +578,7 @@ export class TalentPanel {
     // The plate goes in first so it stays behind the text it measures.
     const plate = this.scene.add.graphics();
     this.hoverLayer.add(plate);
-    const label = this.layerText(
-      this.hoverLayer,
-      0,
-      0,
-      line,
-      11,
-      line.startsWith("Needs") ? DG.goldText : DG.textMuted,
-    );
+    const label = this.layerText(this.hoverLayer, 0, 0, line, 11, DG.goldText);
     const pad = 8;
     const width = label.width + pad * 2;
     const height = label.height + pad * 2;
@@ -1282,22 +1275,19 @@ export class TalentPanel {
       }
     }
     const lock = lockLine(this.catalog, talents, loc);
-    if (lock) {
+    const chain = requirementLine(this.catalog, talents, loc);
+    // A prerequisite lock is the same line the chain prints below it, so it is
+    // not printed twice: the chain lists every parent, the lock only the first
+    // unmet one. Every other lock reason (station, pick one, attunement) has no
+    // chain twin and still shows.
+    if (lock && !lock.startsWith("Needs ")) {
       this.layerText(this.sheetLayer, left, y + 6, lock, 11, DG.goldText);
       y += 30;
     }
-    // The chain, always: a met prerequisite reads "After Fifth Wind 1/1" so the
-    // capstone's price is on the card, not only in a lock reason.
-    const chain = requirementLine(this.catalog, talents, loc);
+    // Only an unmet chain prints: once the parents are past their gate the
+    // card says nothing about them.
     if (chain) {
-      this.layerText(
-        this.sheetLayer,
-        left,
-        y + 4,
-        chain,
-        11,
-        chain.startsWith("Needs") ? DG.goldText : DG.textMuted,
-      );
+      this.layerText(this.sheetLayer, left, y + 4, chain, 11, DG.goldText);
       y += 22;
     }
     // Description is flavour: it stays only when the card has room left, so a

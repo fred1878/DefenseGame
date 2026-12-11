@@ -42,7 +42,7 @@ export const FLAT_STAT_LABELS: Record<
 > = {
   meleeDamage: { label: "base Melee damage", pct: false },
   rangedDamage: { label: "base Ranged damage", pct: false },
-  damagePct: { label: "Weapon damage", pct: true },
+  damagePct: { label: "Physical damage bonus", pct: true },
   attackSpeedPct: { label: "Attack speed", pct: true },
   critChancePct: { label: "Crit chance", pct: true },
   critDamagePct: { label: "Crit damage", pct: true },
@@ -625,7 +625,11 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
-  { label: "Weapon damage", value: (s) => s.flat.damagePct, pct: true },
+  {
+    label: "Physical damage bonus",
+    value: (s) => s.flat.damagePct,
+    pct: true,
+  },
   { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
   { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },

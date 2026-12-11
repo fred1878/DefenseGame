@@ -2,7 +2,7 @@
 
 Between nights the player visits **Gravewright's Yard** (new Town building) and opens **Fortify**: a scrollable view of the real night field on its 64 px tile grid where they place palisades, traps and turrets. The layout **persists between nights** with wear and repair. At night the same structures fight alongside the hero, and enemies **break through** structures when walking around is too long or impossible.
 
-Status: implemented phase by phase on `feat/daytime-build-mode` (see the commit list in the PR). This page is the design and data reference; keep it in sync with `public/data/structures.json`.
+Status: implemented (Milestone J, phases P0-P12 done). This page is the design and data reference; keep it in sync with `public/data/structures.json`.
 
 ## Decisions (owner-confirmed)
 
@@ -51,9 +51,9 @@ Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row'
 
 - A **won** night wears every standing solid structure by `structureWinWearPct` (8) of its max HP (never below 1 HP, so wear alone destroys nothing). A **lost** night keeps the end-of-night state with no extra wear. Traps wear through use (charges), not time; the tar pit is the exception and pays a charge upkeep.
 - Structures destroyed during a night (or consumed, for kegs) become **ruins**: they keep their tile, show the ruin sprite and stop colliding. A ruin is rebuilt in Fortify for `ruinRebuildPct` of the gold invested in it (a keg uses its `rebuyPct`), or sold for nothing to clear the tile.
-- Fortify's **Repair all** restores HP (`repairGoldPerHp`, 0.12, per missing HP) and charges (`repairChargePct` of the invested gold for a full refill, pro rata) of every standing structure for one price. There is deliberately no free full repair: it is a gold sink. The selected structure's card also has a **Repair** button (`repairStructure`, priced by `structureRepairCost`) that restores just that one for its share of the bill; it is hidden while nothing is damaged, for ruins (rebuild them) and in the Sandbox.
+- Fortify's **Repair all** restores HP (`repairGoldPerHp`, 0.12, per missing HP) and charges (`repairChargePct` of the invested gold for a full refill, pro rata) of every standing structure, and rebuilds every ruin (`ruinRebuildPct` of the gold invested, `rebuyPct` for a consumed keg), for one price. The button greys out while the gold is short. There is deliberately no free full repair: it is a gold sink. The selected structure's card also has a **Repair** button (`repairStructure`, priced by `structureRepairCost`) that restores just that one for its share of the bill; it is hidden while nothing is damaged, for ruins (rebuild them) and in the Sandbox.
 - Fortify's header quotes the wear **before** the night: the layout line ends with `won-night wear 4g`, the gold the next won night's wear will add to that repair bill (`wonNightWearCost`). It prices the wear on the HP that still stands, so an already worn base shows the smaller real increase, and the Sandbox shows none.
-- Night end: `DefenseStructures.endStates()` feeds `settleStructuresAtNightEnd` (`src/structures/structureNightEnd.ts`) from `runDefenseCampaignNightEnd`; `NightResult.structures` is written back by `applyNightResultDetailed`, and the loot panel shows "Lost 2 palisades · repair 38g (won-night wear 4g)": the wear's own share of the bill is named, so the won-night tax is visible. The card also offers **Repair all · Ng** (`repairAllStructures`, the same bill Fortify charges), so the player can pay it before returning to town; after paying, the note reads "… · repaired for Ng" and the button hides. The button shows only when the player's gold covers the bill, and the note keeps the cost, so a short purse never leaves a tap that does nothing. Only a run whose `DefenseStructures.persists` is true writes back (campaign nights); Endless / Wave Planner copies never do.
+- Night end: `DefenseStructures.endStates()` feeds `settleStructuresAtNightEnd` (`src/structures/structureNightEnd.ts`) from `runDefenseCampaignNightEnd`; `NightResult.structures` is written back by `applyNightResultDetailed`, and the loot panel shows "Lost 2 palisades · repair 38g (won-night wear 4g)": the wear's own share of the bill is named, so the won-night tax is visible. The card also offers **Repair all · Ng** (`repairAllStructures`, the same bill Fortify charges, ruins included), so the player can pay it before returning to town; after paying, the note reads "… · repaired for Ng" and the button hides. The button shows only when the player's gold covers the bill, and the note keeps the cost, so a short purse never leaves a tap that does nothing. Only a run whose `DefenseStructures.persists` is true writes back (campaign nights); Endless / Wave Planner copies never do.
 
 ## Traps (P7)
 
@@ -94,26 +94,28 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 
 ## Prices
 
-All build, upgrade and repair prices were halved after the PR #405 review; halves round **.5 up** to whole gold. `levels[n].cost` is the increment to reach that tier.
+All build, upgrade and repair prices were halved after the PR #405 review; halves round **.5 up** to whole gold. On 10 Dec 2026 the tar pit went up 3x and the arrow turret and ballista by 50%. `levels[n].cost` is the increment to reach that tier.
 
-| Structure | L1 build | L2 upgrade | L3 upgrade | Total to L3 (was) |
+| Structure | L1 build | L2 upgrade | L3 upgrade | Total to L3 |
 |---|---|---|---|---|
-| Palisade | 8 | 13 | 20 | 41 (80) |
-| Spike trap | 10 | 15 | 23 | 48 (95) |
-| Tar pit | 13 | 18 | 25 | 56 (110) |
-| Powder keg | 18 | 23 | 33 | 74 (145) |
-| Arrow turret | 23 | 30 | 45 | 98 (195) |
-| Ballista | 55 | 60 | 80 | 195 (390) |
-| Gravewright's Yard (L1 / L2 / L3) | 15 | 45 | 90 | 150 (300) |
+| Palisade | 8 | 13 | 20 | 41 |
+| Spike trap | 10 | 15 | 23 | 48 |
+| Tar pit | 39 | 54 | 75 | 168 |
+| Powder keg | 18 | 23 | 33 | 74 |
+| Arrow turret | 35 | 45 | 68 | 148 |
+| Ballista | 83 | 90 | 120 | 293 |
+| Gravewright's Yard (L1 / L2 / L3) | 15 | 45 | 90 | 150 |
 
-`repairGoldPerHp` is 0.12 (was 0.075, and 0.15 before that); `ruinRebuildPct`, `repairChargePct`, `rebuyPct` and `refundPct` are percents of the (now halved) gold invested, so they halve with it.
+Before the PR #405 halving the same totals were 80 / 95 / 110 / 145 / 195 / 390 / 300. `ruinRebuildPct`, `repairChargePct`, `rebuyPct` and `refundPct` are percents of the gold invested, so a price rise raises that type's upkeep and rebuild with it.
 
 ## Balance and sim (P11)
 
-- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). After the 50% price cut (60 runs, seed 1, `npm run sim:bands`): a fully spent base costs 78 / 404 / 1044 gold at Yard 1 / 2 / 3 (was 155 / 790 / 2060) and repairs 15 / 36 / 110 gold a night (was 23 / 63 / 196). Those repair figures come from `sim:bands`; the wear pass below has the current `sim:structures` figures. The fortifier fills the 20-structure cap by night 13 (was 17), structures kill about 41-50% of enemy HP in nights 7-11 (p50, at the 50% model cap; was 16-25%) and 23-34% in nights 13-20, and the gold saved goes into gear (final power ratio p50 2.87, was 2.43). Late losses fall a little below `balanced` (night 19: 0.10 vs 0.18 losses per run). Structures are now a strong buy, not just a gold sink; watch `maxKillShare` and the Yard-2 tier if they start to dominate.
+- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). `sim:structures` prints a fully built base per Yard level: the greedy fill stops when the model's 50% kill cap binds or the structure cap is full. Yard 3 has 60 slots against Yard 2's 42, so it can show less invested gold and wall HP while it deals more kill damage; the 947 / 954 gold pair is that cap, not a policy bug. Structures are a strong buy, not just a gold sink; watch `maxKillShare` and the Yard-2 tier if they start to dominate. The 11 Dec bullet has the current figures.
 - **Breach time:** `breach.structureDmgMul` was lowered from 3 to 2 so three grunts hold on a palisade 3.2 / 5.9 / 9.6 s at L1 / L2 / L3 (the plan wanted a lone row to hold a standard wave about 8-12 s, which L3 meets). Sappers and siege keep `structureDamageMul` 6, so they are 3x a grunt on structures and stay the wall breakers (1.9 s and 2.6 s alone against an L1 palisade).
 - **Per-enemy thresholds** kept as shipped (`breachDetourCells`): sapper 4, siege 6, charger 14, bruiser 20, grunt 30, skirmisher 40, ward 45, javelineer 50, lobber 55, archers 60, reaver 70. Tune all of them with `breach.detourScale`.
 - **Weaker-fortifications pass (9 Dec 2026):** won nights now wear solids by `structureWinWearPct` 8 (was 0), `repairGoldPerHp` is 0.12 (was 0.075), and the tar pit and the ballista need Yard 3 (were Yard 2). Caps, structure damage and upgrade prices are unchanged. `npm run sim:structures`: repair a night 30 / 120 / 106 -> 48 / 151 / 144 gold at Yard 1 / 2 / 3; a fully spent Yard-2 base falls 1044 -> 954 gold and 525 -> 495 wall HP (no ballista or tar pit before Yard 3), and kill damage does not move because the 50% model cap binds. `npm run sim:economy -- --strategy fortifier --runs 60 --seed 1`: gear spend 6038 -> 5161, Yard + structures 5610 -> 6732, banked gold 1130 -> 869, purchasing power 3.84 -> 3.79, losses 0 either way. The `fortifier` row of `docs/sim-baselines/economy.json` (and its tolerances) now records this run.
+- **Re-price and ruins (10 Dec 2026):** the tar pit costs 3x and the arrow turret and ballista 50% more (see "Prices"); the sim now also prices the ruins a night leaves behind. A fully built base costs 222 / 954 / 947 gold at Yard 1 / 2 / 3, which includes `ruinShare` (0.1) of the solid base's rebuild value. The old figures (78 / 404 / 1044) were measured at the halved prices and with no ruins.
+- **Sim fix (11 Dec 2026):** `structureBoost` now gives up the solid share `ruinShare` over the night instead of fighting at full strength. `nightRepairGold` charges ruins on solids only (a spike trap or tar pit is never a breach target and stays alive), and it rounds each structure's bill up like `repairAllFullCost`. `sim:structures`: a fully built base costs 222 / 954 / 947 gold, has 257 / 470 / 428 wall HP and repairs 57 / 169 / 183 gold a night at Yard 1 / 2 / 3. The `fortifier` band was re-recorded on the compressed night 6-25 spawns (#749): gear spend p50 14306, banked gold 6457, final power ratio p50 22.29, and the median run has one loss.
 - **Not done:** `sim:fights` real-fight replays with `defense.structures` saves, and a "siege rage" knob. See the implementation review.
 
 ## Art pipeline

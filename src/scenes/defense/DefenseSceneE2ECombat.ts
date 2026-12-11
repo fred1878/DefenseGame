@@ -10,7 +10,8 @@ import {
 } from "../../combat/rules/DamageSystem";
 import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
-import { setShowHitboxes } from "../../debug/DebugState";
+import { setShowHitboxes, setShowTouchInput } from "../../debug/DebugState";
+import type { DefenseScene } from "../DefenseScene";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import {
@@ -596,15 +597,21 @@ export function defenseSceneE2ePreviewBlinkFx(
 
 let e2eShadowBoltPreviewSprite: Phaser.GameObjects.Sprite | null = null;
 
+function defenseSceneE2eHideCaptureHud(scene: DefenseSceneE2eDelegate): void {
+  setShowHitboxes(scene.registry, false);
+  setShowTouchInput(scene.registry, false);
+  (scene as DefenseScene).e2eSetHudChromeVisible(false);
+}
+
 /** E2E: freeze one shadow-bolt flight/impact frame at the player (ingame capture). */
 export function defenseSceneE2ePreviewShadowBoltFx(
   scene: DefenseSceneE2eDelegate,
   clip: ShadowBoltPvfxClip,
   frame: number,
 ): void {
-  defenseSceneE2eKillAllEnemies(scene);
-  scene.run.spawnPlanComplete = true;
-  setShowHitboxes(scene.registry, false);
+  // Do not kill all enemies here: with spawnPlanComplete that can end the
+  // night and paint loot tooltips into frame captures.
+  defenseSceneE2eHideCaptureHud(scene);
   const px = scene.run.player.sprite.x;
   const py = scene.run.player.sprite.y;
   scene.cameras.main.centerOn(px, py);

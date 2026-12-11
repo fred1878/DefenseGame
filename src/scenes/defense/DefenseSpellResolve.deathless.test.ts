@@ -89,6 +89,8 @@ describe("Deathless twin bolts", () => {
     expect(shadow.damage).toBe(100);
     expect(fire.talentHitSourceId).toBe("deathless");
     expect(shadow.talentHitSourceId).toBe("deathless");
+    expect(shadow.spellBehavior).toBe("tracking");
+    expect(shadow.trackEnemyId).toBe("e2");
     const fireV = (
       fire.sprite.body as unknown as { velocity: { x: number; y: number } }
     ).velocity;

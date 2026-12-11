@@ -73,8 +73,11 @@ src/
   entities/       # Player, Enemy, projectiles
   ai/             # EnemyBrain (entry) + brainShared (helpers) + behaviors/
   pathfinding/    # Nav grid, A*, LOS
-  scenes/         # Boot, Town, Defense, DebugMenu
+  scenes/         # Boot, Town, Defense, Fortify, EndlessModeSetup, WavePlannerSetup, DebugMenu
   scenes/defense/ # DefenseScene helpers (HUD, ticks, spells, e2e, night end)
+  scenes/fortify/ # Fortify (structure build) helpers
+  scenes/loading/ # Asset loading and chunk-failure screens
+  scenes/town/    # TownScene helpers (yard, spells, shops)
   systems/        # WaveSpawner, night-end rules, endless roster/scheduler, town building menu
   ui/             # hud/ (SpellBar, CastBar, HUD layout), panels/ (modal panels), touch/ (touch buttons), layout/ (screenLayout, text style), theme/, per-panel folders
   audio/          # SFX helpers (public/assets/audio/sfx)
@@ -85,7 +88,7 @@ public/data/      # Runtime JSON (Boot fetches via DataStore.loadAll; sim/tests 
 public/assets/    # Sprites/audio (do not edit binaries in Cursor)
 scripts/          # build/ (Phaser bundle, install, size asserts, version), assets/ (icons, MobileRPG sync), capture/ (local screenshot / video proofs), check-architecture, econ-sim, sim-fights, install-lean, data/
 vendor/           # Trimmed Phaser bundle; its sha256 in phaser-defense.manifest.json is checked on install
-docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, TOWN_ART, ROADMAP
+docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, TALENT_KITS, TALENT_FLAVOUR, STRUCTURES, ELITE_MODIFIERS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, TOWN_ART, DAMAGE, ROADMAP
 ```
 
 Prefer a new JSON row + a small behavior module over growing scene files.
@@ -96,7 +99,7 @@ Prefer a new JSON row + a small behavior module over growing scene files.
 |-------|------|--------|
 | Engine | `src/config/` | Canvas/layout, HUD px, render depths. **No gameplay numbers.** |
 | Code content | `src/content/` | Texture keys/paths (`assets.ts`), spell ids (`spells.ts`) |
-| Runtime JSON | `public/data/` | enemies, enemy-ai, gameplay, damage-numbers, player, defense-maps, spell_input, spells, entity-physics, hit-flash, waves, buildings, items, loot, consumables, shops, talents… Missing fields throw `ConfigLoadError`. Schema: [DATA_FIELDS.md](./DATA_FIELDS.md). Gear design: [ITEMS.md](./ITEMS.md). Talents: [TALENTS.md](./TALENTS.md). |
+| Runtime JSON | `public/data/` | enemies, enemy-ai, gameplay, damage-numbers, player, defense-maps, spell_input, spells, entity-physics, hit-flash, waves, buildings, structures, town_buildings, town_layout, items, loot, consumables, shops, talents… Missing fields throw `ConfigLoadError`. Schema: [DATA_FIELDS.md](./DATA_FIELDS.md). Gear design: [ITEMS.md](./ITEMS.md). Talents: [TALENTS.md](./TALENTS.md). |
 | Tuning store | `src/tuning/gameTuning.ts` | Read-only `tuning(key)` after Boot (and the sim) load JSON. Edit the JSON files, not this module. The same files are fetched at runtime and bundled for the sim/tests **on purpose**, so values stay easy to edit in `public/data/`. |
 
 Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERSION`). `SaveGame.runSeed` is the run's gameplay seed: every roll draws from it (`gameplayRandom()` in `src/core/rng.ts`), the debug menu shows it, and `?seed=<number>` replays a run. Reading stored saves goes through `saveRepository.parseStoredSave` (one validator for the autosave and slots). **Bumping `SAVE_VERSION` needs a step in `core/save/migrations.ts` plus a `fixtures/save-vN.json` fixture**; `migrations.test.ts` fails if a step is missing.

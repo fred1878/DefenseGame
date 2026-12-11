@@ -31,10 +31,10 @@ Verified against the current codebase (not a wish list):
 
 | Area | Detail |
 |------|--------|
-| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `DebugMenuScene` |
+| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
 | **Save** | `GameState` persist/restore (autosave); five manual slots from the daylit Market Stall; town reset (tap twice on Town) |
-| **Enemies** | **12 types**, JSON-driven stats/behaviors (`public/data/enemies.json`) |
-| **Waves** | **20 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |
+| **Enemies** | **17 enemy families** (85 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
+| **Waves** | **25 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |
 | **Town** | Layout from `town_layout.json`; wall upgrades via Witchlight Beacon; **Moon Brazier** opens blacksmith + gear; **night Market Stall** opens trader + gear; daylit beacon opens spell sort panel |
 | **Gear & inventory** | 11 equipment slots, 40-slot bag, compare/sell/equip; night drops from `loot.json`; stats and procs from `items.json` ([#362](https://github.com/fred1878/DefenseGame/pull/362)–[#363](https://github.com/fred1878/DefenseGame/pull/363)) |
 | **Shops & consumables** | Trader (random stock, rerolls each night) and blacksmith catalogue (unlock by night); potions/bombs in combat ([#364](https://github.com/fred1878/DefenseGame/pull/364)) |
@@ -45,12 +45,12 @@ Verified against the current codebase (not a wish list):
 | **Audio** | SFX for melee slashes, fire whoosh and coin gain/spend (`src/audio/`, `public/assets/audio/sfx/`) |
 | **Performance** | Enemy and projectile pooling in Defense |
 | **Combat** | Melee arcs, ranged shots, enemy melee/ranged/lob/arrow-rain behaviors, A* pathing, knockback, focus target |
-| **Spells** | **23 spells** in `spells.json`; **8 equipped slots** (4×2); channeling, ground targeting, auto-cast (long-press); cooldown UI |
+| **Spells** | **28 spells** in `spells.json`; **8 equipped slots** (4×2); channeling, ground targeting, auto-cast (long-press); cooldown UI |
 | **HUD** | Combat chrome, spell bar, cast bar under player, minimap, mode/auto toggles, wall/night status text |
-| **Debug** | Hitboxes, touch overlay, enemy paths, world pixel scale (session-only) |
+| **Debug** | Hitboxes, touch overlay, enemy paths (session-only); world pixel scale and cheats (stored in the save) |
 | **Deploy** | Versioned bundles + `version.json` cache bust on Pages |
 
-**Not implemented yet:** title/settings/pause menus, tutorial, music (SFX are partial), walk-cycle animation, **campaign nights past 20** (20 is the content limit, not the end; the night-20 wave repeats until 21+ are authored), spell combos, full upgradeable-town economy, wall-defense maze, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
+**Not implemented yet:** title/settings/pause menus, tutorial, music (SFX are partial), walk-cycle animation, **campaign nights past 25** (25 is the content limit, not the end; the night-25 wave repeats until 26+ are authored), spell combos, full upgradeable-town economy, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
 
 See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 
@@ -140,7 +140,7 @@ src/
   entities/            # Player, Enemy, Projectiles
   ai/                  # EnemyBrain + behaviors
   pathfinding/         # Nav grid, A*
-  scenes/              # Boot, Town, Defense, DebugMenu (+ scenes/defense/*, scenes/town/*)
+  scenes/              # Boot, Town, Defense, Fortify, setup screens, DebugMenu (+ scenes/defense/*, scenes/fortify/*, scenes/loading/*, scenes/town/*)
   systems/             # Wave spawner, night-end rules, endless roster/scheduler
   audio/               # SFX helpers
   ui/                  # HUD, panels, touch controls, theme, layout helpers
@@ -150,7 +150,7 @@ src/
 public/data/           # Runtime JSON (see below)
 scripts/               # build/, assets/, capture/, plus check-architecture, econ-sim, sim-fights
 e2e/                   # Playwright specs
-docs/                  # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, testing, CI, waves
+docs/                  # AGENTS, DATA_FIELDS, ITEMS, TALENTS, STRUCTURES, ECONOMY_SIM, TESTING, CI, WAVES
 ```
 
 ---
@@ -162,7 +162,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | File | Purpose |
 |------|---------|
 | `player.json` | Player combat/movement tuning, required `bodyRadius`, melee engage slack, `endlessPanelDefaultConcurrent` |
-| `defense-maps.json` | `defaultMapId`, per-map `field` (cols/rows), obstacle placements (`tileX`/`tileY`/`textureKey`) and optional ordered `art.layers` (scatter, strip, place) plus a wall `art.gate`; `?map=<id>` selects a map (e.g. `night-field`, `night-crossroads`, `night-plaza`) |
+| `defense-maps.json` | `defaultMapId`, per-map `field` (cols/rows), obstacle placements (`tileX`/`tileY`/`textureKey`), optional ordered `art.layers` (scatter, strip, place) plus a wall `art.gate`, and optional `gameplay` switches (side spawns, gate start, gate wall target and gate-only wall damage); `?map=<id>` selects a map (e.g. `night-field`, `night-crossroads`, `night-plaza`) |
 | `entity-physics.json` | Nav clearance margins + `knockbackVelocityCapMult` |
 | `enemy-ai.json` | Global chase/aggro (`playerAggroRadiusWu`, `playerChaseMemoryMs`, `wallVelocityBlendMs`, `northWallMeleeStandoffWu`), pathing and per-behaviour movement |
 | `gameplay.json` | Global rules: wall HP, wave spawn band, elite label threshold, shared combat timings, feel |
@@ -180,6 +180,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | `town_buildings.json` | Town menu labels, textures, `upgradeId` / `startsNight` / `opensSpellBar` / `opensShop` / `opensEndlessMode` / `opensWavePlanner` |
 | `town_layout.json` | Building slot positions on the town screen |
 | `spells.json` | Full spell catalog (damage, channeling, targeting, per-spell geometry/timing, knockback, icons) |
+| `structures.json` | Wall structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista): tiers, costs, HP, breach detour, layout limits, wear and repair |
 
 Edit these JSON files to change gameplay numbers. Boot fetches them at runtime; the economy sim and some tests also import the same files (that double path is intentional, so values stay easy to edit). After load, values are frozen in the read-only store `src/tuning/gameTuning.ts` (`tuning(key)`). Field reference: [docs/DATA_FIELDS.md](./docs/DATA_FIELDS.md). Prefer new JSON rows over growing scene files (the 2026 file-split history is in [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md)).
 

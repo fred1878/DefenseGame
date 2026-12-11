@@ -148,12 +148,13 @@
       {
         "priceMulPct": 80,
         "stockCount": 3,
-        "stockItemLevelOffset": 2,
+        "stockItemLevelOffset": 3,
         "unlockNightsEarly": 2,
         "stockRarityWeights": {
-          "magic": 40,
+          "magic": 35,
           "rare": 45,
-          "epic": 15
+          "epic": 18,
+          "legendary": 2
         }
       }
     ],
@@ -385,6 +386,26 @@
       {
         "baseId": "void_idol",
         "unlockNight": 24
+      },
+      {
+        "baseId": "annihilator_plate",
+        "unlockNight": 24
+      },
+      {
+        "baseId": "cataclysm_maul",
+        "unlockNight": 24
+      },
+      {
+        "baseId": "crown_sigil",
+        "unlockNight": 25
+      },
+      {
+        "baseId": "last_bastion_plate",
+        "unlockNight": 25
+      },
+      {
+        "baseId": "fortress_ballista",
+        "unlockNight": 25
       }
     ],
     "consumables": [

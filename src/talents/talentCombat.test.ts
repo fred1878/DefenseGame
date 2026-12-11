@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyDamage,
   enemyHit,
@@ -27,6 +27,7 @@ import {
   talentStunDurationMs,
 } from "../combat/rules/talentHooks";
 import { configureRamps, noteRampEvent, rampTick } from "../gear/affixRamps";
+import type { RampSource, StatModifier } from "../gear/gearTypes";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
   drainTalentHudEvents,
@@ -54,6 +55,7 @@ import {
   sweepingStrikeChance,
   talentStackBuffDefs,
   wideArcStacks,
+  windName,
 } from "./talentCombat";
 
 function install(patch: Partial<TalentAbilities>): void {
@@ -66,6 +68,7 @@ const never = () => 1;
 // The shared vitest project runs every file in one module graph, so leave no
 // armed talent behind for the next file's damage maths.
 afterEach(() => {
+  vi.restoreAllMocks();
   resetTalentCombat();
   configureRamps([]);
 });
@@ -276,6 +279,33 @@ describe("refused death", () => {
     noteTalentMovement(5001, false);
     expect(talentPlayerWarding()).toBe(false);
   });
+
+  it("names Second Chance when it is the refusal that paid the ward", () => {
+    const player = makePlayer(10, 100);
+    setTalentPlayer(player);
+    install({ refuseDeath: { hpFloor: 1, wardMs: 800 } });
+    expect(talentRefuseLethal()).toBe(1);
+    noteTalentDeathRefused();
+    const ward = talentBuffViews().find((view) => view.id === "ward");
+    expect(ward).toMatchObject({ label: "Ward", remainingMs: 800 });
+    expect(ward?.detail).toContain("1 HP with 0.8 s of ward");
+    // Second Chance has no rewind: the health is left where the hit put it.
+    expect(player.hp).toBe(10);
+  });
+
+  it("names Fate's Favour when its crit roll refuses the blow", () => {
+    const player = makePlayer(10, 100);
+    setTalentPlayer(player);
+    install({ fateRoll: { wardMs: 600 } });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    expect(talentRefuseLethal(50)).toBe(1);
+    noteTalentDeathRefused();
+    const ward = talentBuffViews().find((view) => view.id === "ward");
+    expect(ward).toMatchObject({ label: "Ward", remainingMs: 600 });
+    expect(ward?.detail).toContain("rolls your crit chance");
+    // No charge is left, so a second lethal blow lands.
+    expect(talentRefuseLethal(50)).toBeNull();
+  });
 });
 
 describe("survivor kit", () => {
@@ -309,6 +339,17 @@ describe("survivor kit", () => {
     expect(talentFlatReductionBonus()).toBe(3);
     noteTalentMovement(7500, false);
     expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("drops a lapsed Grit stack as the next hit lands", () => {
+    install({ gritStacks: { perStack: 1, maxStacks: 4, holdMs: 500 } });
+    noteTalentMovement(0, false);
+    noteTalentPlayerHitTaken();
+    noteTalentMovement(1000, false);
+    // The fresh hit banks first, then the banked one that is past its hold
+    // drops out, so only the new stack counts.
+    noteTalentPlayerHitTaken();
+    expect(talentFlatReductionBonus()).toBe(1);
   });
 
   it("gives Last Stand damage and reduction while cornered", () => {
@@ -471,6 +512,75 @@ describe("winds and regeneration", () => {
     expect(player.hp).toBe(75);
     tickTo(6000, 7000);
     expect(player.hp).toBeGreaterThan(75);
+  });
+
+  it("starts the ladder one wind at a time, 1.2 s apart", () => {
+    install({
+      windHeals: [
+        { hpPct: 50, healPct: 10, ms: 1000 },
+        { hpPct: 40, healPct: 10, ms: 1000 },
+      ],
+    });
+    setTalentPlayer(makePlayer(20, 100));
+    noteTalentMovement(0, false);
+    talentNightTick(0);
+    expect(drainTalentHudEvents()).toEqual([
+      { kind: "wind", label: "Sixth Wind", healPct: 10 },
+    ]);
+    // The second threshold is crossed too, but its wind waits for the gap.
+    noteTalentMovement(1200, false);
+    talentNightTick(1200);
+    expect(drainTalentHudEvents()).toEqual([
+      { kind: "wind", label: "Fifth Wind", healPct: 10 },
+    ]);
+  });
+
+  it("calls out a wind that heals nothing, and starts no heal", () => {
+    install({ windHeals: [{ hpPct: 50, healPct: 0, ms: 1000 }] });
+    const player = makePlayer(40, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(drainTalentHudEvents()).toEqual([
+      { kind: "wind", label: "Sixth Wind", healPct: 0 },
+    ]);
+    tickTo(1000, 3000);
+    expect(player.hp).toBe(40);
+  });
+
+  it("fires no wind while the player has no health pool", () => {
+    install({ windHeals: [{ hpPct: 50, healPct: 10, ms: 1000 }] });
+    // Alive, but a zero max HP gives no health percentage to compare.
+    setTalentPlayer(makePlayer(0, 0));
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(drainTalentHudEvents()).toEqual([]);
+  });
+
+  it("holds a fractional regeneration until it is a whole hit point", () => {
+    install({ outOfCombatRegen: { hpPctPerSec: 1, delayMs: 0 } });
+    const player = makePlayer(50, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    // 1% of 100 HP over a 16 ms frame is 0.016 HP: nothing to apply yet.
+    noteTalentMovement(1016, false);
+    talentNightTick(1016);
+    expect(player.hp).toBe(50);
+    // After enough frames it is a whole point, and it lands.
+    for (let at = 1016; at <= 3000; at += 16) {
+      noteTalentMovement(at, false);
+      talentNightTick(at);
+    }
+    expect(player.hp).toBe(52);
+  });
+});
+
+describe("wind names", () => {
+  it("names the known thresholds and falls back to Wind", () => {
+    expect(windName(10)).toBe("Second Wind");
+    expect(windName(50)).toBe("Sixth Wind");
+    expect(windName(35)).toBe("Wind");
   });
 });
 
@@ -834,6 +944,42 @@ describe("hud state", () => {
 
     rampTick(2500);
     expect(gearRampBuffViews(2500)).toEqual([]);
+  });
+
+  it("titles each ramp by the stat it raises", () => {
+    const ramp = (key: string, modifier: StatModifier) => ({
+      key,
+      source: "consecutiveHit" as RampSource,
+      perStack: 1,
+      maxStacks: 2,
+      decayMs: 2000,
+      modifier,
+    });
+    configureRamps([
+      ramp("r:haste", { stat: "attackSpeedPct", value: 2 }),
+      ramp("r:mastery", {
+        stat: "spellDamagePct",
+        spell: "fire_bolt",
+        value: 2,
+      }),
+      ramp("r:quickening", {
+        stat: "spellCooldownPct",
+        spell: "meteor",
+        value: 2,
+      }),
+      ramp("r:reprisal", { stat: "damagePct", value: 2 }),
+      ramp("r:other", { stat: "meleeDamage", value: 2 }),
+    ]);
+    noteRampEvent("consecutiveHit", 1000);
+    expect(gearRampBuffViews(1100).map((view) => view.label)).toEqual([
+      "Haste",
+      "Mastery",
+      "Quickening",
+      "Reprisal",
+      "Ramp",
+    ]);
+    // A ramp whose clock ran out drops out even before the tick clears it.
+    expect(gearRampBuffViews(3100)).toEqual([]);
   });
 
   it("reports the Nine Lives buffer for the pips", () => {

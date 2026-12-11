@@ -105,7 +105,10 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 - **Echo Step / Winds of Change:** trail dots live in `DefenseScene`; every
   spell blast radius goes through `combat/rules/spellRadius.ts`, which widens
   the area when the spell's on-hit applies a slow, so the damage radius,
-  telegraph and FX always match.
+  telegraph and FX always match. Each dot draws the 64-frame frost-patch loop
+  `fx_kairos_frost_trail` as a fading ground sprite (art credit in
+  `CREDITS.md`). A dot slows as soon as it drops, but draws no marker until the
+  deferred FX batch has loaded the sheet.
 - **Kairos' Due:** a weapon-hit hook (`gearProcs`) calls back into the talent
   runtime, which asks the scene to stun the target and the line behind it.
 

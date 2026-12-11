@@ -12,6 +12,7 @@ import {
   structuresFixture,
   useStructuresFixture,
 } from "../test/structuresFixture";
+import { structureRebuildCost } from "./structureEconomy";
 import type { PlacedStructure } from "./structureTypes";
 
 const cfg = () => getStructuresConfig();
@@ -151,7 +152,7 @@ describe("structureNightEnd", () => {
     expect(won.summary).toEqual(lost.summary);
   });
 
-  it("summarises what was lost and what repair costs (old ruins are not 'lost')", () => {
+  it("summarises what was lost and the full Repair all bill (old ruins are not 'lost')", () => {
     const before = [
       palisade("a", 120),
       palisade("b", 120),
@@ -169,7 +170,12 @@ describe("structureNightEnd", () => {
     expect(summary.lost).toEqual({ palisade: 1 });
     expect(summary.lostCount).toBe(1);
     expect(summary.damagedCount).toBe(1);
-    expect(summary.repairGold).toBe(Math.ceil(60 * cfg().repairGoldPerHp));
+    // The bill also covers the rebuild of the lost palisade and the old ruin.
+    expect(summary.repairGold).toBe(
+      Math.ceil(60 * cfg().repairGoldPerHp) +
+        structureRebuildCost(cfg(), before[1]!) +
+        structureRebuildCost(cfg(), before[2]!),
+    );
     expect(structures[2]?.ruined).toBe(true);
     expect(structureSummaryText(cfg(), summary)).toBe(
       `Lost 1 palisade · repair ${summary.repairGold}g`,

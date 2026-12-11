@@ -17,6 +17,160 @@ function withPatch(patch: (raw: LooseJson) => void): Record<string, unknown> {
   return raw;
 }
 
+describe("normalizeItems guard rails", () => {
+  const split = (effect: Record<string, unknown>) =>
+    withPatch((raw) => {
+      raw.affixes.brand = {
+        label: "Brand",
+        position: "suffix",
+        types: ["meleeWeapon"],
+        weight: 4,
+        effect,
+        tiers: [{ minItemLevel: 1, min: 20, max: 20 }],
+      };
+    });
+
+  it("rejects a gain split whose splash or radius is out of range", () => {
+    const gain = (extra: Record<string, unknown>) =>
+      split({ split: "gain", from: "physical", to: "fire", ...extra });
+    expect(() =>
+      normalizeItems(gain({ splashPct: 120, radiusWu: 100 })),
+    ).toThrow(/splashPct must be 0/);
+    expect(() =>
+      normalizeItems(gain({ splashPct: -1, radiusWu: 100 })),
+    ).toThrow(/splashPct must be 0/);
+    expect(() => normalizeItems(gain({ splashPct: 20, radiusWu: 0 }))).toThrow(
+      /radiusWu must be > 0/,
+    );
+  });
+
+  it("rejects an empty school list on a cooldown effect", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.affixes.of_quick.effect.schools = [];
+        }),
+      ),
+    ).toThrow(/schools must not be empty/);
+  });
+
+  it("keeps an affix with an empty requires block free of requirements", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.affixes.tough.requires = {};
+      }),
+    );
+    expect(c.affixes.tough!.requires).toBeUndefined();
+  });
+
+  it("rejects a fractional trait affix bonus but keeps a roll-time multiplier", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.traits = {
+            probe: {
+              label: "Probe",
+              weight: 5,
+              effects: { affixCountBonus: 1.5 },
+            },
+          };
+        }),
+      ),
+    ).toThrow(/affixCountBonus must be an integer/);
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.traits = {
+          probe: {
+            label: "Probe",
+            weight: 5,
+            effects: { affixValueMulPct: 20 },
+          },
+        };
+      }),
+    );
+    expect(c.traits.probe!.effects.affixValueMulPct).toBe(20);
+  });
+
+  it("rejects an empty tag match on a subtype set", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.subtypes = {
+            spear: { label: "Spear", family: "polearm", tags: ["reach"] },
+          };
+          raw.subtypeSets = {
+            polearms: { label: "Polearm", match: { tags: [] }, bonuses: [] },
+          };
+        }),
+      ),
+    ).toThrow(/tags: needs at least one tag/);
+  });
+
+  it("rejects a negative unique chance and an out-of-range pool rule", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.uniqueChanceByRarity.magic = -1;
+        }),
+      ),
+    ).toThrow(/must be between 0 and 100/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.generation.pools = {
+            mechanic: { weightMulByRarity: { magic: -1 } },
+          };
+        }),
+      ),
+    ).toThrow(/must be >= 0/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.generation.pools = {
+            mechanic: { maxPerItemByRarity: { rare: 0.5 } },
+          };
+        }),
+      ),
+    ).toThrow(/must be a whole number >= 0/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.generation.pools = {
+            mechanic: { maxPerItemByRarity: { rare: -1 } },
+          };
+        }),
+      ),
+    ).toThrow(/must be a whole number >= 0/);
+  });
+
+  it("rejects a per-source unique chance below -100", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.uniqueChanceBySource = { trader: -101 };
+        }),
+      ),
+    ).toThrow(/must be at least -100/);
+  });
+
+  it("rejects a fractional set bonus piece count", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.uniques.spark_band.setId = "sparks";
+          raw.sets = {
+            sparks: {
+              name: "Sparks",
+              members: ["spark_band"],
+              bonuses: [{ pieces: 1.5 }],
+            },
+          };
+        }),
+      ),
+    ).toThrow(/pieces must be a positive integer/);
+  });
+});
+
 describe("normalizeItems", () => {
   it("keeps the subtype tags an authored trait requires", () => {
     const c = normalizeItems(

@@ -1278,6 +1278,11 @@ Each map:
 | `rows` | Tile row count for defense field (>= 1). |
 | `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
 | `art` | Optional ordered ground-art layers and north-wall gate for this map. Omitted maps use the shared ground and wall band. |
+| `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP. |
+| `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band) or `"sides"`, which spawns them past the left and right field edges, out of camera, so they walk into view along the road. |
+| `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the north gate, just south of the wall). |
+| `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the gate. Target priority is unchanged. |
+| `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP; a hit beside the gate does nothing. |
 
 Each obstacle:
 
@@ -1369,7 +1374,7 @@ Each group:
 | `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Prefer a tier row (`grunt_t2`) over a multiplier when the group is meant to be a stronger kind of body. |
 | `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). |
 
-`DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–20 are authored; 20 is the current content limit, not a campaign end, so nights 21+ reuse the night-20 wave until more rows exist.
+`DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–25 are authored; 25 is the current content limit, not a campaign end, so nights 26+ reuse the night-25 wave until more rows exist.
 
 ---
 

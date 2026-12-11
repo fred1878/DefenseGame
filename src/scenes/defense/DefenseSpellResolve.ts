@@ -271,7 +271,13 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
   // The curse is a field, not an id: SpellEffects applies it to any row that
   // sets `curseMs`, so the impact art follows the same field.
   if (def.curseMs !== undefined && hitTarget) {
-    playShadowBoltImpactFx(host.scene, hitTarget.sprite.x, hitTarget.sprite.y);
+    // Instant curse bolt: the burst points from the caster to the target.
+    playShadowBoltImpactFx(
+      host.scene,
+      hitTarget.sprite.x,
+      hitTarget.sprite.y,
+      Math.atan2(hitTarget.sprite.y - py, hitTarget.sprite.x - px),
+    );
   }
   if (def.id === "deep_freeze" && hitTarget) {
     playIceShatterBursts(
@@ -468,6 +474,7 @@ function castDeathlessBolts(
       second.e.y,
       px,
       py,
+      second.e.id,
     );
   }
 }
@@ -481,11 +488,16 @@ function queueDeathlessBoltProjectile(
   ty: number,
   px: number,
   py: number,
+  trackEnemyId?: string | null,
 ): void {
   const boltDef = spellById(spellId);
   if (!boltDef) return;
   const angle = Math.atan2(ty - py, tx - px);
   const id = `spell_proj_${host.nextProjectileId()}`;
+  const tracking =
+    spellId === SHADOW_BOLT_SPELL_ID && trackEnemyId
+      ? { behavior: "tracking" as const, trackEnemyId }
+      : undefined;
   const projectile = spawnSpellProjectile(
     host.scene,
     px,
@@ -494,6 +506,7 @@ function queueDeathlessBoltProjectile(
     boltDef,
     1,
     id,
+    tracking,
   );
   projectile.damage = damage;
   projectile.talentHitSourceId = "deathless";

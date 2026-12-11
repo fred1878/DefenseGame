@@ -62,6 +62,14 @@ export type PowerModel = {
    */
   castMovingShare: number;
   /**
+   * Share of the auto-cast rotation's spell DPS that lands in a fight.
+   * Measured from the fight records, not fitted: the 980-fight sweep recorded
+   * 0.028 of the model's spell DPS (median; train nights 0.030, held out
+   * 0.026, ranged rows 0.034). The rotation prices every ready spell at its
+   * own cast rate, which the fights do not reach.
+   */
+  spellUptime: number;
+  /**
    * Share of single-target weapon DPS that lands over a fight (walking
    * between targets, knockback, kiting), melee and ranged.
    */
@@ -152,41 +160,55 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 30 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
-  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md.
-  // This constant is the shipped model; there is no file mirror. `defenceWeight`
-  // landed on the bottom of its grid, so read its 0 as unidentified, not as a
-  // measurement. A later 4 Dec fit (offence 0 / defence 0.3 / wall 0.8) was
-  // rejected — offence at 0 prices no damage — and is kept as history in
-  // docs/sim-baselines/power-model-refit-2026-12-04-rejected.json. `fit` fails
-  // on that fit now, so apply a refit here before treating it as the model.
+  // Refit 11 Dec 2026 on the 980-fight sweep (27 strategies, nights 7–20;
+  // train nights >= 13, held out 7–12): train log loss 0.413 → 0.261, held out
+  // 0.530 → 0.437. The full result is in
+  // docs/sim-baselines/power-model-refit-2026-12-11-spell.json. This constant is
+  // the shipped model; there is no file mirror.
+  // `meleeUptime`, `threatScale`, `weaponCrowd` and `wallWeight` landed on a
+  // grid edge, so read them as bounds, not measurements. `wallWeight` 0 is a
+  // real fit result: the wall ratio copies the offence ratio (r = 0.88), and a
+  // product of ratios cannot say "the wall broke before the clear".
   castStillShare: 0.1,
   castMovingShare: 0.25,
-  meleeUptime: 0.5,
-  rangedUptime: 0.15,
+  /**
+   * Measured, not fitted: the 980-fight sweep recorded a median 0.028 of the
+   * rotation's spell DPS (train nights 0.030, held out 0.026, ranged rows
+   * 0.034, melee rows 0.028; pooled 0.043). Kept out of `FIT_GRID`, because
+   * a fit that is free to move it trades it against the weapon terms instead
+   * of pricing the damage the fights show.
+   */
+  spellUptime: 0.028,
+  meleeUptime: 1,
+  /**
+   * Measured, not fitted: the ranged saves in the 980-fight sweep dealt 0.88
+   * of the model's single-target weapon DPS over the fight (median of the
+   * train nights). The fit used to pull this to 0 to price those saves' low
+   * win rate, which the recorded weapon hits contradict, so it is out of
+   * `FIT_GRID`.
+   */
+  rangedUptime: 0.88,
   weaponCrowd: 0,
-  graceSec: 45,
+  graceSec: 10,
   threatScale: 1,
   steepness: 1,
-  offenceWeight: 1.3,
-  defenceWeight: 0,
-  wallWeight: 0.4,
-  crowdAreaWu2: 640000,
+  offenceWeight: 1.5,
+  defenceWeight: 0.2,
+  wallWeight: 0,
+  crowdAreaWu2: 20000,
   meleePackAreaWu2: 80000,
-  exposure: 0,
-  lifestealUptime: 1,
-  crowdControl: 0,
+  exposure: 1.5,
+  lifestealUptime: 0.5,
+  crowdControl: 0.3,
   knockbackSpeedWu: 75,
   moveSpeedAvoidance: 0.5,
   nearWallShare: 0.5,
   // Composition is visible to `nightPressure` (the night carries its ranged /
-  // siege shares) but the 30 Nov 2026 refit never scored a fight with this
-  // knob off zero, so 0 is unidentified, not a measurement. `fit` searches
-  // 0 from the interior of its grid now that the sign matters.
-  rangedThreat: 0,
-  // Survivor pricing. None of these were scored by the 30 Nov 2026 refit:
-  // they are read-model assumptions, not measurements, and should be fitted
-  // once a tank profile is in the sim's strategies.
+  // siege shares). The 11 Dec 2026 refit scored it for the first time and put
+  // 0.75 on it: a night with more ranged bodies is harder than its HP says.
+  rangedThreat: 0.75,
+  // Survivor pricing. These are read-model assumptions, not measurements:
+  // they should be fitted once a tank profile is in the sim's strategies.
   talentStackShare: 0.5,
   lowHpShare: 0.2,
   outOfCombatShare: 0.3,
@@ -1458,6 +1480,9 @@ export function nightPressure(
         spellDpsFor(s, model, power.castStillShare, power.castMovingShare) *
         crowdTargets(crowdAlive(alive), s.areaWu2, model);
     }
+    // The bar's paper rotation is not what a fight casts: `spellUptime` is the
+    // share of it the records support.
+    spells *= model.spellUptime;
     let bonus = 0;
     for (const b of power.bonusDps) {
       bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);

@@ -1,6 +1,13 @@
 import { tuning } from "../tuning/gameTuning";
 import type Phaser from "phaser";
-import { DEFENSE_MAP, northWallApproachY, northWallAttackY } from "../config";
+import {
+  DEFENSE_MAP,
+  defenseHalfHeight,
+  defenseHalfWidth,
+  northWallApproachY,
+  northWallAttackY,
+} from "../config";
+import { defenseGateSpan, defenseWallTargetsGate } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
 import { findPath, type PathPoint } from "../pathfinding/astar";
 import { hasLineOfSight } from "../pathfinding/los";
@@ -272,13 +279,17 @@ export function resolveEnemyTarget(
   return { targetKind: "wall", goalX: wall.x, goalY: wall.y };
 }
 
-/** Movement / A* goal south of the wall plane. */
+/**
+ * Movement / A* goal south of the wall plane: the enemy's own column, or the
+ * gate centre when the map's wall target is the gate.
+ */
 export function wallTargetPoint(
   ex: number,
   _ey: number,
   registry?: Phaser.Data.DataManager,
 ): { x: number; y: number } {
-  return { x: ex, y: northWallApproachY(registry) };
+  const x = defenseWallTargetsGate() ? defenseGateSpan(registry).centerX : ex;
+  return { x, y: northWallApproachY(registry) };
 }
 
 /** Combat targeting plane on the wall (projectiles, swing arcs, range checks). */
@@ -373,10 +384,17 @@ export function replanEnemyPath(
       ? worldUnit(enemyPathClearancePx(enemy.defId), reg)
       : grid.clearancePx;
   const breach = allowBreach ? breachOptionsFor(nav, grid, enemy) : undefined;
+  // A side spawn stands outside the field, where the grid has no cell: plan
+  // from the nearest edge cell so the body walks in along the road instead of
+  // drifting on a straight line.
+  const halfW = defenseHalfWidth(reg);
+  const halfH = defenseHalfHeight(reg);
+  const fromX = Math.min(halfW - 1, Math.max(-halfW + 1, ex));
+  const fromY = Math.min(halfH - 1, Math.max(-halfH + 1, ey));
   const { path, reachedGoal, firstBreakId } = findPath(
     grid,
-    ex,
-    ey,
+    fromX,
+    fromY,
     goalX,
     goalY,
     peerAgents,
