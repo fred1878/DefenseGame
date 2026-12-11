@@ -35,7 +35,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 ## Execution order (agent / team)
 
-Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. **Next:** Milestone **B** (more campaign nights past 20 and night polish).
+Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. **Next:** Milestone **B** (more campaign nights past 25 and night polish).
 
 Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze (Milestone J) was **moved ahead of G/H/I**: it is a large pathfinding and placement feature and a gold sink, and its first deliverable is the enemy breach AI, so nothing else blocks it. G/H/I follow-ups continue after it. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
 
@@ -43,7 +43,7 @@ Spell interactions come next after remaining campaign polish because they sit on
 |------|------|--------|
 | **0** | Merge [docs PR #108](https://github.com/fred1878/DefenseGame/pull/108) (`REFACTOR_PLAN.md`, README, this roadmap) — **done** | S |
 | **1** | **DefenseScene refactor** — **done** (PRs 1–12, P1, P2; pooling landed in `5bc75e1`). Historical plan: [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md) | L |
-| **2** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
+| **2** | Milestone **B** remaining content (more campaign nights past 25, night polish) | M–L |
 | **3** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
 | **4** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — core **done** (see Recently landed); moved ahead of G/H/I by decision; follow-ups below, design in [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
 | **5** | Milestone **G** — Fully upgradeable town | L |
@@ -68,12 +68,12 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 
 ---
 
-## Milestone B — Core loop (nights 1–20+)
+## Milestone B — Core loop (nights 1–25+)
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
 | Waves nights 1–25 | M | Yes | Balance pass through night 25 (`WAVES.md`); nights 26+ still reuse the night-25 wave (`getWaveForNight`) until more rows exist |
-| 12 enemy types | L | Yes | More behaviors tied to buildings; tuning |
+| 17 enemy families (85 tiered rows) | L | Yes | More behaviors tied to buildings; tuning |
 | Wall win/lose + `NightResult` | M | Yes | Clearer lose UX; endless vs campaign rules |
 | Wall upgrades | M | Yes | More upgrade types — expanded in Milestone **G**. The smith damage upgrade was replaced by gear (Milestone **H**) |
 | Gallows / spell bar buildings | S | Yes | Art and copy |
@@ -87,7 +87,7 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| 23 spells in JSON | L | Yes | Balance, tooltips, VFX per spell |
+| 28 spells in JSON | L | Yes | Balance, tooltips, VFX per spell |
 | 8-slot spell bar + channeling | M | Yes | Cooldown UX, errors |
 | Town spell sort panel | M | Yes | Mobile drag edge cases |
 | Minimap + HUD chrome | M | Yes | Icons, scaling |
@@ -206,7 +206,7 @@ Candidates not yet in a milestone table above. Pull into execution order when a 
 | **Dependabot + secret scanning** | S | Repo settings — keep `package-lock.json` patchable without manual audit |
 | **Accessibility pass** | M | Touch targets audit, contrast on HUD text, reduced motion for screen shake |
 | **Spell bar mobile drag** | S | Town spell sort panel edge cases at screen borders (called out in Milestone C) |
-| **Night 20+ telemetry hooks** | S | Debug-only counters for how many saves sit past the current content limit (shows where to aim the next authored nights) |
+| **Night 25+ telemetry hooks** | S | Debug-only counters for how many saves sit past the current content limit (shows where to aim the next authored nights) |
 
 ---
 

@@ -14,6 +14,7 @@ let fieldTiles: { cols: number; rows: number } = { cols: 0, rows: 0 };
 let obstaclePlacements: DefenseObstaclePlacement[] = [];
 let obstacleRects: DefenseObstacleRect[] = [];
 let activeMapArt: DefenseMapArt | null = null;
+let activeMapGameplay: DefenseMapGameplay = {};
 
 /** A rectangle in field tiles: `x`/`y` are the top-left tile. */
 export type DefenseArtArea = {
@@ -113,6 +114,39 @@ export function defenseMapArt(): Readonly<DefenseMapArt> | null {
   return activeMapArt;
 }
 
+/**
+ * Per-map gameplay switches. Every field is optional: an omitted map block keeps
+ * the shared night rules (waves walk in from the south, the hero starts at the
+ * field centre, enemies go for the wall at their own column).
+ */
+export type DefenseMapGameplay = {
+  /**
+   * Where night waves enter: the south band (`"south"`), or off the left and
+   * right field edges, out of camera, walking in along the road (`"sides"`).
+   */
+  enemySpawn?: "south" | "sides";
+  /** Hero start: the field centre, or just inside the north gate. */
+  playerStart?: "center" | "gate";
+  /**
+   * Where an enemy goes when it heads for the wall: the wall at its own column
+   * (`"own-column"`), or the gate (`"gate"`). The hero and the risen dead are
+   * still attacked exactly as on any other map.
+   */
+  wallTarget?: "own-column" | "gate";
+  /** Only hits that land inside the gate span take wall HP. */
+  gateOnlyWallDamage?: boolean;
+};
+
+/** Gameplay switches of the map Boot applied (empty for the shared rules). */
+export function defenseMapGameplay(): Readonly<DefenseMapGameplay> {
+  return activeMapGameplay;
+}
+
+/** Whether the map's enemies walk to the gate when they go for the wall. */
+export function defenseWallTargetsGate(): boolean {
+  return activeMapGameplay.wallTarget === "gate";
+}
+
 /** Playable defense footprint in 64px ground tiles (set from `defense-maps.json` at Boot). */
 export function defenseFieldTiles(): Readonly<{ cols: number; rows: number }> {
   return fieldTiles;
@@ -163,6 +197,139 @@ export function defenseHalfWidth(registry?: Phaser.Data.DataManager): number {
 
 export function defenseHalfHeight(registry?: Phaser.Data.DataManager): number {
   return defenseFieldPx(registry).height / 2;
+}
+
+/** Height of the north wall band in authored world units (see `createWallBand`). */
+const DEFENSE_WALL_BAND_HEIGHT_WU = 60;
+
+/** World px height of one wall segment. */
+export function defenseWallBandPx(registry?: Phaser.Data.DataManager): number {
+  return registry
+    ? worldUnit(DEFENSE_WALL_BAND_HEIGHT_WU, registry)
+    : DEFENSE_WALL_BAND_HEIGHT_WU;
+}
+
+export type DefenseGateSpan = {
+  leftX: number;
+  rightX: number;
+  centerX: number;
+  widthPx: number;
+};
+
+/** Whole wall segments a band `width` px wide covers at `tileSize` px each. */
+export function wallBandSegmentCount(width: number, tileSize: number): number {
+  return Math.max(1, Math.ceil(width / tileSize));
+}
+
+/**
+ * Where a gate of `tilesWide` segments sits on a band of `segments`: whole
+ * segments, never fewer than two, centred on the band. The band art and the gate
+ * damage span both read this, so the two cannot drift apart.
+ */
+export function wallGatePlacement(
+  segments: number,
+  tilesWide = 4,
+): { start: number; count: number } {
+  const count = Math.min(
+    Math.max(Math.floor(tilesWide), 2),
+    Math.max(1, segments),
+  );
+  return { start: Math.floor((segments - count) / 2), count };
+}
+
+export type DefenseWallBandLayout = {
+  leftX: number;
+  topY: number;
+  width: number;
+  /** Segment size in world px, rounded the way the art draws it. */
+  tileSize: number;
+  segments: number;
+  /** First gate segment and its width in segments; null without gate art. */
+  gate: { start: number; count: number } | null;
+};
+
+/**
+ * Geometry of the north wall band: one source for drawing the band
+ * (`createWallBand`) and for the gate span that takes wall damage.
+ */
+export function defenseWallBandLayout(
+  registry?: Phaser.Data.DataManager,
+): DefenseWallBandLayout {
+  const halfW = defenseHalfWidth(registry);
+  const width = halfW * 2;
+  const tileSize = Math.max(1, Math.round(defenseWallBandPx(registry)));
+  const segments = wallBandSegmentCount(width, tileSize);
+  const gateArt = activeMapArt?.gate;
+  return {
+    leftX: -halfW,
+    topY: -defenseHalfHeight(registry),
+    width,
+    tileSize,
+    segments,
+    gate: gateArt ? wallGatePlacement(segments, gateArt.tilesWide) : null,
+  };
+}
+
+/**
+ * Span of the gate along the north wall, read from the same layout the band is
+ * drawn with: whole segments from the left field edge, the gate centred.
+ */
+export function defenseGateSpan(
+  registry?: Phaser.Data.DataManager,
+): DefenseGateSpan {
+  const band = defenseWallBandLayout(registry);
+  const gate = band.gate ?? wallGatePlacement(band.segments);
+  const leftX = band.leftX + band.tileSize * gate.start;
+  const widthPx = band.tileSize * gate.count;
+  return {
+    leftX,
+    rightX: leftX + widthPx,
+    centerX: leftX + widthPx / 2,
+    widthPx,
+  };
+}
+
+/** Gap between the wall's foot and the hero start, in authored world units. */
+const GATE_PLAYER_START_GAP_WU = 18;
+
+/** Hero start just inside the gate: gate centre, one step south of the wall foot. */
+export function defenseGatePlayerStart(registry?: Phaser.Data.DataManager): {
+  x: number;
+  y: number;
+} {
+  const gap = registry
+    ? worldUnit(GATE_PLAYER_START_GAP_WU, registry)
+    : GATE_PLAYER_START_GAP_WU;
+  const band = defenseWallBandLayout(registry);
+  return {
+    x: defenseGateSpan(registry).centerX,
+    y: band.topY + band.tileSize + gap,
+  };
+}
+
+/**
+ * The road band side waves walk in along: the centre line and half-height (world
+ * px) of the widest horizontal strip the map draws. Falls back to the field
+ * centre row when the map has no horizontal road.
+ */
+export function defenseSideSpawnBand(registry?: Phaser.Data.DataManager): {
+  centerY: number;
+  halfHeightPx: number;
+} {
+  let best: { y: number; widthTiles: number } | null = null;
+  for (const layer of activeMapArt?.layers ?? []) {
+    if (layer.kind !== "strip" || layer.axis !== "h") continue;
+    if (!best || layer.widthTiles > best.widthTiles) {
+      best = { y: layer.y, widthTiles: layer.widthTiles };
+    }
+  }
+  if (!best) return { centerY: 0, halfHeightPx: 0 };
+  const step = defenseGroundTileStep(registry);
+  const centerRow = best.y + best.widthTiles / 2;
+  return {
+    centerY: -defenseHalfHeight(registry) + centerRow * step,
+    halfHeightPx: (best.widthTiles * step) / 2,
+  };
 }
 
 /** North settlement wall — attack target plane (world y). */
@@ -346,6 +513,7 @@ export function applyDefenseMapLayout(
   field: { cols: number; rows: number },
   obstacles: DefenseObstaclePlacement[],
   art?: DefenseMapArt,
+  gameplay?: DefenseMapGameplay,
 ): void {
   fieldTiles = { ...field };
   obstaclePlacements = obstacles.map((p) => ({ ...p }));
@@ -353,4 +521,5 @@ export function applyDefenseMapLayout(
     defenseObstacleColliderFromPlacement(p),
   );
   activeMapArt = art ? { ...art } : null;
+  activeMapGameplay = gameplay ? { ...gameplay } : {};
 }

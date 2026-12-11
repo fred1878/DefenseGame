@@ -175,9 +175,12 @@ export function talentParents(
   });
 }
 
-/** One parent line for a locked node: "Needs Cleave 2/2". */
-export function requirementLabel(parent: TalentParent): string {
-  return `Needs ${parent.node.name} ${parent.minRank}/${parent.node.maxRank}`;
+/**
+ * One parent line for a locked node: "Needs Cleave 1/2" — the ranks held
+ * against the ranks needed, the same figure the orb badge shows.
+ */
+export function requirementLabel(parent: TalentParent, rank: number): string {
+  return `Needs ${parent.node.name} ${Math.min(rank, parent.minRank)}/${parent.minRank}`;
 }
 
 /**
@@ -208,7 +211,9 @@ export function lockReason(
   const unmet = talentParents(catalog, node).find(
     (p) => talentRank(talents, p.node.id) < p.minRank,
   );
-  if (unmet) return requirementLabel(unmet);
+  if (unmet) {
+    return requirementLabel(unmet, talentRank(talents, unmet.node.id));
+  }
   const gate = nodeAttunementGate(catalog, node);
   if (gate > 0 && attunementTier(catalog, talents, loc.tree) < gate) {
     return `Attunement ${romanNumeral(gate)} needed`;

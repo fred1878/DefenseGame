@@ -201,7 +201,7 @@ Per night attempt:
    nights × 4 attempts, then the run is "unfinished"). Drops come from
    `rollNightDrops` (won / lost table) into the bag; full bag ⇒ auto-sold.
    A win wears the wall by 2 HP; a loss knocks it down (rebuilt next night).
-   The sim plays the 20 authored nights (`waves.json`); the campaign itself continues past them in the game.
+   The sim plays the 25 authored nights (`waves.json`); the campaign itself continues past them in the game.
 3. **Town.** Shops restock (`ensureShopStock`: trader stock and blacksmith
    masterworks at the bought shop level), blacksmith catalogue unlocks by
    night. The strategy equips upgrades, sells surplus at `sellBackPct`, and
@@ -349,8 +349,10 @@ base is a list of `{ typeId, level }` and each term is a night average from
 spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
 turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
 damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
-`palisadeWallShare` of their HP to the wall. Structures never kill more than
-`maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
+`palisadeWallShare` of their HP to the wall. A solid gives up half of
+`ruinShare` over the night (the average point at which it falls); a trap is
+never a breach target, so its damage is unchanged. Structures never kill more
+than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
@@ -358,9 +360,9 @@ The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
 spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
-and `ruinShare` of the rest of the base rebuilt at the ruin price) before
-buying. `npm run sim:structures` prints the
-fully-spent power per night and the per-enemy breach table (threshold, hit
+and `ruinShare` of the solid base rebuilt at the ruin price) before buying.
+Each structure's bill is whole gold, like `repairAllFullCost`. `npm run sim:structures` prints the
+fully built power per night and the per-enemy breach table (threshold, hit
 damage, seconds to break a palisade of each tier); `--set
 structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
 are debug modes and are not simulated. `nights.csv` has `spentStructures`,
@@ -372,9 +374,9 @@ Structure prices are the shipped ones (`structures.json` costs, including the
 (`structureRepairCost` on a worn copy, `structureRebuildCost` for kegs, i.e.
 `rebuyPct` of the gold invested), caps and tiers with `structureCap` /
 `maxTier`, so it cannot drift from Fortify. A night also costs `ruinShare`
-(0.1) of the base's rebuild value, the ruins that "Repair all" would rebuild;
-that share is an assumption, not a measurement: refit it from real fights
-with structure saves.
+(0.1) of the solid base's rebuild value, the ruins that "Repair all" would
+rebuild; traps are excluded because they never become ruins. That share is an
+assumption, not a measurement: refit it from real fights with structure saves.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
 `fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
@@ -393,6 +395,13 @@ because it is the only strategy that buys structures: gear spend 15263 →
 13545, banked gold 10604 → 6906, final power ratio p50 30.64 → 26.93, losses 0
 either way. Every other strategy's row is unchanged, so the pooled block moves
 only in `meanDeficitPct` (14.24 → 14.25).
+
+Recorded again on **11 Dec 2026** for the ruins fix, on the compressed night
+6–25 spawns from #749 (same command, `--jobs 2`): `nightRepairGold` no longer
+charges ruins on traps and rounds each structure up, and `structureBoost`
+gives up the ruined share of the solids. Only `fortifier` moved: gear spend
+14306, banked gold 6457, final power ratio p50 22.29, deficit 11.9%, one loss
+in the median run.
 
 ### Talents
 

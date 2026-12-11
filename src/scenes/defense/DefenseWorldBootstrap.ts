@@ -2,6 +2,7 @@ import {
   defenseFieldTiles,
   defenseMapArt,
   defenseObstaclePlacements,
+  defenseWallBandLayout,
 } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
@@ -19,7 +20,6 @@ import { flashSpriteTint } from "../../combat/fx/HitFlash";
 import { playBlockedHitSfx } from "../../audio/blockedHitSfx";
 import { Player } from "../../entities/Player";
 import { DamageNumberFx } from "./DamageNumberFx";
-import { worldUnit } from "../../config/worldScale";
 import {
   correctPlayerObstacleBlockerOverlap,
   createDefenseObstacleCollider,
@@ -38,7 +38,10 @@ import {
 } from "../../world/defenseWorldAddHook";
 import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
 import { createWallBand, type WallBand } from "./WallBandArt";
-import { defensePlayerStart } from "../../world/defenseSpawns";
+import {
+  defensePlayerStart,
+  defenseSideSpawnGutter,
+} from "../../world/defenseSpawns";
 import {
   defensePlayAreaLayout,
   readSafeInsets,
@@ -81,7 +84,16 @@ export function bootstrapDefenseWorld(
   const halfW = defenseHalfWidth(reg);
   const halfH = defenseHalfHeight(reg);
   scene.registry.remove(DEFENSE_WORLD_LAYER_REGISTRY_KEY);
-  scene.physics.world.setBounds(-halfW, -halfH, halfW * 2, halfH * 2);
+  // Side waves spawn past the left/right edge so they are never seen to appear:
+  // the physics floor reaches into that gutter, while the camera stops at the
+  // field edge.
+  const spawnGutter = defenseSideSpawnGutter(reg);
+  scene.physics.world.setBounds(
+    -halfW - spawnGutter,
+    -halfH,
+    halfW * 2 + spawnGutter * 2,
+    halfH * 2,
+  );
   const mapArt = defenseMapArt();
   const field = defenseFieldTiles();
   const { ground: groundLayer, features: artFeatures } = buildGroundArtLayers(
@@ -98,7 +110,7 @@ export function bootstrapDefenseWorld(
   const safe = readSafeInsets();
   const playArea = defensePlayAreaLayout(scene, safe);
 
-  const start = defensePlayerStart();
+  const start = defensePlayerStart(reg);
   const player = new Player(scene, start.x, start.y, playerHpMax);
   player.damageable.hp = playerHpMax;
   player.damageable.alive = true;
@@ -142,14 +154,14 @@ export function bootstrapDefenseWorld(
   if (!endless) {
     // Runs from the field edge to the old 40 px face: the extra 20 px of
     // backdrop near doubles the masonry scale, so cracks read at gameplay zoom.
-    const wallTop = -halfH;
-    const bandHeight = worldUnit(60, scene.registry);
+    // The band and the gate damage span read the same layout.
+    const layout = defenseWallBandLayout(reg);
     wallBand = createWallBand({
       scene,
-      leftX: -halfW,
-      topY: wallTop,
-      width: halfW * 2,
-      tileSize: bandHeight,
+      leftX: layout.leftX,
+      topY: layout.topY,
+      width: layout.width,
+      tileSize: layout.tileSize,
       ...(mapArt?.gate
         ? {
             gate: {

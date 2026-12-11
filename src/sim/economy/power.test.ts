@@ -410,7 +410,12 @@ describe("power", () => {
     const r = nightPressure(p, crowd, 100, m);
     expect(r.alive).toBeGreaterThan(1);
     expect(r.weaponTargets).toBeGreaterThan(1);
-    expect(r.effectiveDps).toBeGreaterThan(p.offenceDps);
+    // `spellUptime` scales the spells in `effectiveDps` but not in
+    // `offenceDps` (paper DPS), so the single-target baseline is the same
+    // fight at one enemy.
+    expect(r.effectiveDps).toBeGreaterThan(
+      nightPressure(p, { ...crowd, enemyCount: 1 }, 100, m).effectiveDps,
+    );
     const ranged = nightPressure({ ...p, meleeBest: false }, crowd, 100, m);
     expect(ranged.weaponTargets).toBe(1);
     // The fitted default: swings hit one enemy (knockback scatters packs).
@@ -442,7 +447,15 @@ describe("power", () => {
       totalDamage: 400,
       totalWallDamage: 200,
     };
-    const m = { ...DEFAULT_POWER_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
+    // `exposure: 0` holds incoming damage flat across kill times: at the
+    // shipped 1.5 the crowd also changes the kill time, so more than the
+    // crowd's damage would move.
+    const m = {
+      ...DEFAULT_POWER_MODEL,
+      weaponCrowd: 1,
+      crowdAreaWu2: 40000,
+      exposure: 0,
+    };
     const chaff = nightPressure(p, { ...crowd, eliteHpShare: 0 }, 100, m);
     // Half the night's HP is in one big body: no extra bodies per swing.
     const elites = nightPressure(p, { ...crowd, eliteHpShare: 0.5 }, 100, m);
@@ -467,8 +480,9 @@ describe("power", () => {
       composition: { rangedDamageShare: 0.6 },
     };
     // The night carries its mix even when the model does not price it.
-    expect(nightPressure(p, rangedNight, 100).threatDamage).toBe(
-      nightPressure(p, meleeNight, 100).threatDamage,
+    const unpriced = { ...DEFAULT_POWER_MODEL, rangedThreat: 0 };
+    expect(nightPressure(p, rangedNight, 100, unpriced).threatDamage).toBe(
+      nightPressure(p, meleeNight, 100, unpriced).threatDamage,
     );
     const reach = { ...DEFAULT_POWER_MODEL, rangedThreat: 1 };
     const plain = nightPressure(p, meleeNight, 100, reach);
@@ -676,8 +690,14 @@ describe("power", () => {
       totalDamage: 300,
       totalWallDamage: 150,
     };
-    expect(nightPressure(winds, crowd, 100).effectiveDps).toBeGreaterThan(
-      nightPressure(plain, crowd, 100).effectiveDps,
+    // A wide crowd spread keeps the bar's areas below the spread, so the
+    // widened blasts catch more targets; at the shipped 20000 the areas
+    // saturate and the bump cannot show.
+    const wideSpread = { ...DEFAULT_POWER_MODEL, crowdAreaWu2: 640000 };
+    expect(
+      nightPressure(winds, crowd, 100, wideSpread).effectiveDps,
+    ).toBeGreaterThan(
+      nightPressure(plain, crowd, 100, wideSpread).effectiveDps,
     );
     // Sands of Time is priced at 60% of its moving-speed cap.
     const fast = playerPower(

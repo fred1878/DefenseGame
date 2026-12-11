@@ -43,3 +43,6 @@ tools/config-editor/public/sample-data.js.*.tmp
 
 # Focused mutation run report (scripts/mutation-test.mjs)
 mutation-report.json
+
+# Impact-direction capture frames and videos (scripts/capture/impact-directions-video.mjs)
+captures/

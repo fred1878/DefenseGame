@@ -16,7 +16,7 @@ import {
 } from "./structurePower";
 
 /**
- * `npm run sim:structures`: how strong a fully spent structure budget is per
+ * `npm run sim:structures`: how strong a fully built structure budget is per
  * night (share of the night's enemy HP it kills, wall time it buys, repair
  * gold) and how each enemy kind resolves the walk-around vs bash decision.
  * A tuning aid for P11; the economy sim itself runs the `fortifier` strategy.
@@ -138,7 +138,7 @@ const f = (v: number, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : "inf");
 export function structureReportText(data: SimData, raw: SimRawData): string {
   const lines: string[] = [];
   lines.push(
-    "Fully spent structure budget (greedy by damage per gold; Yard 1 from night 3, 2 from 6, 3 from 11)",
+    "Fully built structure budget (greedy by damage per gold; stops at the kill cap or the slot cap; Yard 1 from night 3, 2 from 6, 3 from 11)",
   );
   lines.push(
     "night  yard  structs  gold  killDmg  kill%  wallHp  repair/night",

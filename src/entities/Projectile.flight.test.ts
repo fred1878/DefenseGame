@@ -175,6 +175,13 @@ describe("updateProjectile", () => {
     expect((p.sprite as unknown as unknown as FakeSprite).visible).toBe(false);
   });
 
+  it("caches the travel angle before the hit stops the body", () => {
+    const p = spawn(fakeScene(), Math.PI, 200);
+    moveTo(p, 10, 0);
+    expect(updateProjectile(p, 16, [enemyAt("e", 20, 0)], 0).alive).toBe(false);
+    expect(p.travelAngleRad).toBeCloseTo(Math.PI);
+  });
+
   it("aoe projectiles that run out of range leave a detonation", () => {
     const p = spawn(fakeScene(), 0, 1000);
     p.spellBehavior = "aoe_on_hit";

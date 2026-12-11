@@ -271,7 +271,13 @@ function resolveInstantTargeted(f: SpellResolveFrame) {
   // The curse is a field, not an id: SpellEffects applies it to any row that
   // sets `curseMs`, so the impact art follows the same field.
   if (def.curseMs !== undefined && hitTarget) {
-    playShadowBoltImpactFx(host.scene, hitTarget.sprite.x, hitTarget.sprite.y);
+    // Instant curse bolt: the burst points from the caster to the target.
+    playShadowBoltImpactFx(
+      host.scene,
+      hitTarget.sprite.x,
+      hitTarget.sprite.y,
+      Math.atan2(hitTarget.sprite.y - py, hitTarget.sprite.x - px),
+    );
   }
   if (def.id === "deep_freeze" && hitTarget) {
     playIceShatterBursts(

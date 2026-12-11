@@ -363,10 +363,11 @@ export function lockLine(
 }
 
 /**
- * The chain a node sits behind, with each prerequisite's rank against the rank
- * it needs: "Needs Fifth Wind 1/1". Survivor's station V is a five-node wind
- * chain into Nine Lives, so the price of the capstone should read on the card
- * before the points are spent, not only as a lock reason.
+ * The chain a node still waits on, with each prerequisite's rank against the
+ * rank it needs: "Needs Fifth Wind 1/1". Survivor's station V is a five-node
+ * wind chain into Nine Lives, so the price of the capstone should read on the
+ * card before the points are spent, not only as a lock reason. A chain already
+ * met prints nothing: a requirement met is not a requirement.
  */
 export function requirementLine(
   catalog: TalentCatalog,
@@ -378,10 +379,11 @@ export function requirementLine(
   const nodes = catalog.trees.flatMap((tree) => tree.nodes);
   const parts = reqs.map((req) => {
     const node = nodes.find((n) => n.id === req.node);
-    return `${node?.name ?? req.node} ${talentRank(talents, req.node)}/${req.minRank}`;
+    const rank = Math.min(talentRank(talents, req.node), req.minRank);
+    return `${node?.name ?? req.node} ${rank}/${req.minRank}`;
   });
   const unmet = reqs.some((req) => talentRank(talents, req.node) < req.minRank);
-  return `${unmet ? "Needs" : "After"} ${parts.join(" · ")}`;
+  return unmet ? `Needs ${parts.join(" · ")}` : "";
 }
 
 /** "PACT · BLADE + HEX". */
