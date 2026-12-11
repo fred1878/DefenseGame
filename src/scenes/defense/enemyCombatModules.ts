@@ -215,7 +215,9 @@ const stationaryRangedCombat: EnemyCombatTick = (ctx) => {
     }
     boltProj.sourceEnemyId = e.id;
     boltProj.attackerCrit = tune;
-    boltProj.onHitPlayerDebuffs = tune.onHitPlayer;
+    if (tune.onHitPlayer?.length) {
+      boltProj.onHitPlayerDebuffs = tune.onHitPlayer;
+    }
     ctx.maskWorldObject?.(boltProj.sprite);
     ctx.addProjectile(boltProj);
   }

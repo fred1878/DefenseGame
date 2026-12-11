@@ -407,7 +407,7 @@ export function requireEnemyStationaryRangedCombat(
   const resolved = withAttackMovement(
     raw,
     path,
-    section<Omit<EnemyStationaryRangedCombat, "attackMovement">>(
+    section<Omit<EnemyStationaryRangedCombat, "attackMovement" | "onHitPlayer">>(
       raw,
       path,
       ENEMY_COMBAT_STATIONARY_RANGED_KEYS,
@@ -476,7 +476,7 @@ export function requireEnemyStructureCastCombat(
   const resolved = withAttackMovement(
     raw,
     path,
-    section<Omit<EnemyStructureCastCombat, "attackMovement">>(
+    section<Omit<EnemyStructureCastCombat, "attackMovement" | "onHitPlayer">>(
       raw,
       path,
       ENEMY_COMBAT_STRUCTURE_CAST_KEYS,

@@ -265,10 +265,7 @@ function installCombatHooks(): void {
       hit.amount *
       runtime.mechanics.damageDealtMult(target, hit, { playerHpPct }) *
       typeMult;
-    if (
-      hit.origin === "player" &&
-      (hit.cause === "melee" || hit.cause === "ranged")
-    ) {
+    if (hit.origin === "player" && hit.cause === "weapon") {
       amount *= playerStatusWeaponDamageMult();
     }
     return Math.max(0, amount);
