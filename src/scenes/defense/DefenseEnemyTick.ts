@@ -32,6 +32,7 @@ import { interruptEnemyAttack } from "../../entities/enemyRanged/attackInterrupt
 import type { StructureTarget } from "../../entities/EnemyRangedCombat";
 import type { EnemyProjectile } from "../../entities/Projectile";
 import type { Damageable, DamageType } from "../../combat/rules/DamageSystem";
+import type { EnemyOnHitPlayerDebuff } from "../../combat/rules/playerDebuffs";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import {
   decayEnemyKnockback,
@@ -80,6 +81,8 @@ export type DefenseEnemyTickHost = {
   onPlayerHit?: () => void;
   /** A melee hit landed on the player, with the enemy that dealt it. */
   onPlayerMeleeHit?: (enemyId: string) => void;
+  /** Enemy kit debuffs after a player hit (melee or zone). */
+  onPlayerDebuffs?: (debuffs: readonly EnemyOnHitPlayerDebuff[]) => void;
   /** A wall / structure took a hit: impact point and what it is made of. */
   onWallImpact?: (x: number, y: number, material: ImpactMaterial) => void;
   /** HP the night wall actually lost to a hit (structures report separately). */
@@ -303,6 +306,9 @@ function landSwingOn(
   if (!player) return playerInvulnMs;
   host.onPlayerHit?.();
   host.onPlayerMeleeHit?.(enemy.id);
+  if (hit.onHitPlayerDebuffs?.length) {
+    host.onPlayerDebuffs?.(hit.onHitPlayerDebuffs);
+  }
   playerDamageable.alive = playerDamageable.hp > 0;
   return playerTuning().playerHitInvulnMs;
 }

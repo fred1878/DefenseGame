@@ -29,6 +29,7 @@ import {
 import { spellPoolSchool } from "../content/spellPoolSchools";
 import { spellById } from "../content/spells";
 import { frostArmorMitigateMelee } from "../combat/rules/frostArmorRuntime";
+import { playerStatusWeaponDamageMult } from "../combat/rules/playerStatusRuntime";
 import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
@@ -260,12 +261,17 @@ function installCombatHooks(): void {
       hit.origin === "player"
         ? gearDamageTypeMult(hit.type, hit.cause) * riderMult
         : 1;
-    return Math.max(
-      0,
+    let amount =
       hit.amount *
-        runtime.mechanics.damageDealtMult(target, hit, { playerHpPct }) *
-        typeMult,
-    );
+      runtime.mechanics.damageDealtMult(target, hit, { playerHpPct }) *
+      typeMult;
+    if (
+      hit.origin === "player" &&
+      (hit.cause === "melee" || hit.cause === "ranged")
+    ) {
+      amount *= playerStatusWeaponDamageMult();
+    }
+    return Math.max(0, amount);
   });
   setDamageSplitResolver((target, hit, physicalAmount) => {
     const plan = planAffixSplits(

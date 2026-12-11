@@ -286,7 +286,14 @@
           "windupMul": 0.5,
           "activeMul": 0.5,
           "recoveryMul": 0.5
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       }
     },
     "weight": 170,
@@ -331,7 +338,14 @@
           "recoveryMul": 0.5
         },
         "critChancePct": 20,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       }
     },
     "weight": 220,
@@ -376,7 +390,14 @@
           "recoveryMul": 0
         },
         "critChancePct": 20,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       }
     },
     "weight": 260,
@@ -421,7 +442,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       }
     },
     "weight": 320,
@@ -466,7 +494,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       }
     },
     "weight": 360,
@@ -2598,7 +2633,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4500,
+            "slowPct": 30
+          }
+        ]
       }
     },
     "weight": 400,
@@ -2639,7 +2681,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4500,
+            "slowPct": 30
+          }
+        ]
       }
     },
     "weight": 450,
@@ -2680,7 +2729,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4500,
+            "slowPct": 30
+          }
+        ]
       }
     },
     "weight": 500,
@@ -2721,7 +2777,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4500,
+            "slowPct": 30
+          }
+        ]
       }
     },
     "weight": 560,
@@ -2762,7 +2825,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4500,
+            "slowPct": 30
+          }
+        ]
       }
     },
     "weight": 630,
@@ -2807,7 +2877,14 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       },
       "stationaryRanged": {
         "critChancePct": 25,
@@ -2877,7 +2954,14 @@
           "recoveryMul": 0
         },
         "critChancePct": 25,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       },
       "stationaryRanged": {
         "damage": 11,
@@ -2947,7 +3031,14 @@
           "recoveryMul": 0
         },
         "critChancePct": 25,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       },
       "stationaryRanged": {
         "damage": 13,
@@ -3017,7 +3108,14 @@
           "recoveryMul": 0
         },
         "critChancePct": 25,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       },
       "stationaryRanged": {
         "damage": 15,
@@ -3094,7 +3192,14 @@
           "recoveryMul": 0
         },
         "critChancePct": 25,
-        "critDamagePct": 50
+        "critDamagePct": 50,
+        "onHitPlayer": [
+          {
+            "kind": "grievous",
+            "ms": 6000,
+            "healReceivedPct": 50
+          }
+        ]
       },
       "stationaryRanged": {
         "damage": 19,
@@ -3171,7 +3276,19 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4000,
+            "slowPct": 28
+          },
+          {
+            "kind": "weakened",
+            "ms": 4000,
+            "damageDealtPct": 25
+          }
+        ]
       },
       "ward": {
         "protectRadiusWu": 230,
@@ -3226,7 +3343,19 @@
           "recoveryMul": 0
         },
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4000,
+            "slowPct": 28
+          },
+          {
+            "kind": "weakened",
+            "ms": 4000,
+            "damageDealtPct": 25
+          }
+        ]
       },
       "ward": {
         "protectRadiusWu": 250,
@@ -3285,7 +3414,19 @@
           "recoveryMul": 0
         },
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4000,
+            "slowPct": 28
+          },
+          {
+            "kind": "weakened",
+            "ms": 4000,
+            "damageDealtPct": 25
+          }
+        ]
       },
       "ward": {
         "protectRadiusWu": 270,
@@ -3344,7 +3485,19 @@
           "recoveryMul": 0
         },
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4000,
+            "slowPct": 28
+          },
+          {
+            "kind": "weakened",
+            "ms": 4000,
+            "damageDealtPct": 25
+          }
+        ]
       },
       "ward": {
         "protectRadiusWu": 290,
@@ -3403,7 +3556,19 @@
           "recoveryMul": 0
         },
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "onHitPlayer": [
+          {
+            "kind": "dazed",
+            "ms": 4000,
+            "slowPct": 28
+          },
+          {
+            "kind": "weakened",
+            "ms": 4000,
+            "damageDealtPct": 25
+          }
+        ]
       },
       "ward": {
         "protectRadiusWu": 310,
@@ -3554,7 +3719,13 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "silence",
+            "ms": 2500
+          }
+        ]
       },
       "heal": {
         "radiusWu": 140,
@@ -3696,7 +3867,13 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "silence",
+            "ms": 2500
+          }
+        ]
       },
       "heal": {
         "radiusWu": 150,
@@ -3838,7 +4015,13 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "silence",
+            "ms": 2500
+          }
+        ]
       },
       "heal": {
         "radiusWu": 160,
@@ -3980,7 +4163,13 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "silence",
+            "ms": 2500
+          }
+        ]
       },
       "heal": {
         "radiusWu": 175,
@@ -4122,7 +4311,13 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "onHitPlayer": [
+          {
+            "kind": "silence",
+            "ms": 2500
+          }
+        ]
       },
       "heal": {
         "radiusWu": 190,
@@ -4132,6 +4327,246 @@
     },
     "weight": 155,
     "challengeRating": 44,
+    "bodyRadiusWu": 26
+  },
+  "rime_caster": {
+    "hp": 38,
+    "speedWu": 70,
+    "damage": 12,
+    "damageType": "frost",
+    "behavior": "caster",
+    "textureKey": "enemy_caster",
+    "placeholderArt": true,
+    "displayName": "Rime Caster",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 4,
+        "triggerRangeWu": 40,
+        "hitRangeWu": 32
+      },
+      "caster": {
+        "damage": 12,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 210,
+        "attackTriggerRangeWu": 320,
+        "kiteBandSlackWu": 30,
+        "castRangeWu": 340,
+        "zoneRadiusWu": 88,
+        "structureDamageScale": 2.5,
+        "windupMs": 900,
+        "activeMs": 240,
+        "recoveryMs": 600,
+        "cooldownMs": 3200,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "onHitPlayer": [
+          {
+            "kind": "chilled",
+            "ms": 5000,
+            "slowPct": 30
+          }
+        ]
+      }
+    },
+    "weight": 85,
+    "challengeRating": 16,
+    "bodyRadiusWu": 20
+  },
+  "rime_caster_t2": {
+    "hp": 50,
+    "speedWu": 72,
+    "damage": 15,
+    "damageType": "frost",
+    "behavior": "caster",
+    "textureKey": "enemy_caster_t2",
+    "placeholderArt": true,
+    "displayName": "Rime Caster Adept",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "caster": {
+        "damage": 15,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 220,
+        "attackTriggerRangeWu": 330,
+        "kiteBandSlackWu": 30,
+        "castRangeWu": 360,
+        "zoneRadiusWu": 92,
+        "structureDamageScale": 2.8,
+        "windupMs": 880,
+        "activeMs": 240,
+        "recoveryMs": 560,
+        "cooldownMs": 3000,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "onHitPlayer": [
+          {
+            "kind": "chilled",
+            "ms": 5000,
+            "slowPct": 30
+          }
+        ]
+      }
+    },
+    "weight": 90,
+    "challengeRating": 24,
+    "bodyRadiusWu": 21
+  },
+  "rime_caster_t3": {
+    "hp": 64,
+    "speedWu": 74,
+    "damage": 18,
+    "damageType": "frost",
+    "behavior": "caster",
+    "textureKey": "enemy_caster_t3",
+    "placeholderArt": true,
+    "displayName": "Rime Caster Archmage",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "caster": {
+        "damage": 18,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 230,
+        "attackTriggerRangeWu": 340,
+        "kiteBandSlackWu": 32,
+        "castRangeWu": 380,
+        "zoneRadiusWu": 100,
+        "structureDamageScale": 3.2,
+        "windupMs": 860,
+        "activeMs": 260,
+        "recoveryMs": 520,
+        "cooldownMs": 2800,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "onHitPlayer": [
+          {
+            "kind": "chilled",
+            "ms": 5000,
+            "slowPct": 30
+          }
+        ]
+      }
+    },
+    "weight": 95,
+    "challengeRating": 34,
+    "bodyRadiusWu": 22
+  },
+  "rime_caster_t4": {
+    "hp": 83,
+    "speedWu": 76,
+    "damage": 25,
+    "damageType": "frost",
+    "behavior": "caster",
+    "textureKey": "enemy_caster_t4",
+    "placeholderArt": true,
+    "displayName": "Rime Caster Warlock",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "caster": {
+        "damage": 25,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 240,
+        "attackTriggerRangeWu": 350,
+        "kiteBandSlackWu": 34,
+        "castRangeWu": 400,
+        "zoneRadiusWu": 106,
+        "structureDamageScale": 3.5,
+        "windupMs": 850,
+        "activeMs": 270,
+        "recoveryMs": 500,
+        "cooldownMs": 2700,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "onHitPlayer": [
+          {
+            "kind": "chilled",
+            "ms": 5000,
+            "slowPct": 30
+          }
+        ]
+      }
+    },
+    "weight": 105,
+    "challengeRating": 44,
+    "bodyRadiusWu": 24
+  },
+  "rime_caster_t5": {
+    "hp": 102,
+    "speedWu": 78,
+    "damage": 32,
+    "damageType": "frost",
+    "behavior": "caster",
+    "textureKey": "enemy_caster_t5",
+    "placeholderArt": true,
+    "displayName": "Rime Caster Archlich",
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 10,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "caster": {
+        "damage": 32,
+        "critChancePct": 0,
+        "critDamagePct": 0,
+        "preferredRangeWu": 250,
+        "attackTriggerRangeWu": 360,
+        "kiteBandSlackWu": 36,
+        "castRangeWu": 420,
+        "zoneRadiusWu": 112,
+        "structureDamageScale": 3.8,
+        "windupMs": 840,
+        "activeMs": 280,
+        "recoveryMs": 480,
+        "cooldownMs": 2600,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "onHitPlayer": [
+          {
+            "kind": "chilled",
+            "ms": 5000,
+            "slowPct": 30
+          }
+        ]
+      }
+    },
+    "weight": 120,
+    "challengeRating": 56,
     "bodyRadiusWu": 26
   }
 }

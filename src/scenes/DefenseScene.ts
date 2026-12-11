@@ -80,6 +80,7 @@ import {
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
 import { shadowformBuffEntry } from "../ui/hud/shadowformBuffHud";
 import { frostArmorBuffEntry } from "../ui/hud/frostArmorBuffHud";
+import { playerDebuffBuffEntries } from "../ui/hud/playerDebuffHud";
 import {
   clearFrostArmorDefense,
   wireFrostArmorDefense,
@@ -1116,6 +1117,7 @@ export class DefenseScene extends Phaser.Scene {
       now,
     );
     this.talentBuffBar?.update([
+      ...playerDebuffBuffEntries(this.run.playerStatus),
       ...talentBuffViews(),
       ...(shadowformBuff ? [shadowformBuff] : []),
       ...(frostArmorBuff ? [frostArmorBuff] : []),
