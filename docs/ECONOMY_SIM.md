@@ -50,9 +50,12 @@ scores the shipped model (`DEFAULT_POWER_MODEL`), so
 `commit_results_to: docs/sim-baselines/fights-nights-7-20.md` with `model`
 blank writes the shipped model's table there — the 7–20 counterpart of
 `fights-nights-5-12.md`. `fight_runs: 150`
-campaigns per strategy is the same runner budget as the default 600 over ten
+campaigns per strategy is the same runner budget as the default 600 over eight
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
-100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
+100 minutes on a 4-vCPU runner, against the job's 300-minute timeout. The
+default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
+fights, about an hour at the faster per-fight rate and about 2¼ hours at the
+slower one that put the 980-fight sweep past four hours.
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
