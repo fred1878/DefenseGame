@@ -47,6 +47,12 @@ export type StructurePowerModel = {
   maxKillShare: number;
   /** Share of each trap's charges used up in a night (drives repair gold). */
   trapChargeUse: number;
+  /**
+   * Share of the standing base (kegs aside) destroyed during a night, rebuilt
+   * at the game's ruin price (`ruinRebuildPct`). Not yet fitted: real-fight
+   * replays with structure saves would measure it.
+   */
+  ruinShare: number;
   /** Palisades the policy builds at most (about one row of the field). */
   maxPalisades: number;
 };
@@ -61,6 +67,7 @@ export const DEFAULT_STRUCTURE_MODEL: StructurePowerModel = {
   palisadeWallShare: 0.25,
   maxKillShare: 0.5,
   trapChargeUse: 0.5,
+  ruinShare: 0.1,
   maxPalisades: 9,
 };
 
@@ -82,6 +89,11 @@ export function structureBoost(
 ): StructureBoost {
   if (items.length === 0) return NO_STRUCTURE_BOOST;
   const fightSec = Math.max(1, night.spawnSpanSec + 45);
+  // A share `ruinShare` of the solid base falls during the night, so on
+  // average a solid gives its power for all but half of that share. Traps and
+  // pits are not breach targets and do not become ruins; a keg is priced as a
+  // spent keg, not as a ruin.
+  const survive = Math.max(0, 1 - model.ruinShare / 2);
   let turret = 0;
   let trap = 0;
   let kegs = 0;
@@ -92,16 +104,16 @@ export function structureBoost(
     const st = levelStats(def, s.level);
     switch (s.typeId) {
       case "palisade":
-        wallHp += st.hp * model.palisadeWallShare;
+        wallHp += st.hp * model.palisadeWallShare * survive;
         break;
       case "arrow_turret":
       case "ballista": {
         const per =
           ((st.damage ?? 0) * 1000) / Math.max(1, st.cooldownMs ?? 1000);
         const pierce = 1 + ((st.pierce ?? 1) - 1) * model.pierceHitShare;
-        turret += per * pierce * fightSec * model.turretUptime;
+        turret += per * pierce * fightSec * model.turretUptime * survive;
         // Turret HP is wall-like too: a breached turret soaks hits.
-        wallHp += st.hp * model.palisadeWallShare * 0.5;
+        wallHp += st.hp * model.palisadeWallShare * 0.5 * survive;
         break;
       }
       case "spike_trap": {
@@ -117,7 +129,7 @@ export function structureBoost(
         break;
       case "powder_keg":
         kegs += (st.damage ?? 0) * model.kegTargets;
-        wallHp += st.hp * model.palisadeWallShare * 0.5;
+        wallHp += st.hp * model.palisadeWallShare * 0.5 * survive;
         break;
     }
   }
@@ -193,7 +205,9 @@ export function applyFortifyBuy(state: FortState, buy: FortifyBuy): FortState {
  * (`structureEconomy.ts`): solid structures come back worn by
  * `structureWinWearPct` of their HP, traps with `trapChargeUse` of their
  * charges spent, and a keg is consumed and rebought (`rebuyPct` of the gold
- * invested in it).
+ * invested in it). A `ruinShare` of the solid base is destroyed and rebuilt
+ * at the ruin price, the same bill "Repair all" charges. A trap is never a
+ * ruin, so it owes no rebuild.
  */
 export function nightRepairGold(
   cfg: StructuresConfig,
@@ -229,7 +243,14 @@ export function nightRepairGold(
         ? {}
         : { charges: Math.round(st.charges * (1 - chargeUse)) }),
     };
+    // Each structure's bill is whole gold, like Repair all (`repairAllFullCost`).
     gold += structureRepairCost(cfg, worn);
+    // Ruins: only a solid can be breached and become one. A trap is never a
+    // breach target and stays alive, so it owes no rebuild. A keg is spent and
+    // re-bought above, so it is not counted twice.
+    if (def.solid && model.ruinShare > 0) {
+      gold += Math.ceil(model.ruinShare * structureRebuildCost(cfg, s) - 1e-9);
+    }
   }
-  return gold;
+  return Math.max(0, gold);
 }

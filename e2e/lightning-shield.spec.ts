@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { e2eApi, gotoE2E, startDefense } from "./helpers/game";
 
+/** The shock the shield deals on a plain hit (a crit deals more). */
+const SHOCK_MIN_DAMAGE = 12;
+
 /**
  * Lightning Shield's charges and attacker stun were only ever checked in manual
  * nights. This spec casts the spell on a real run, lets grunts hit the player,
@@ -41,17 +44,16 @@ test.describe("Lightning Shield", () => {
       window.__DEFENSEGAME_E2E__?.api?.setAutoAttackEnabled(false);
     });
 
-    // Cast, spawn the attackers and sample inside one page tick: a hit that
-    // landed between two separate calls would spend a charge before the first
-    // reading, and the run would look one short. The E2E night spawns no wave,
-    // so these grunts are the only attackers, and they walk in while the buff
-    // still holds.
     const evidence = await api.eval<{
       castActive: boolean;
       castCharges: number;
-      chargeSteps: number[];
-      peakStunMs: number;
-      answers: number;
+      rounds: Array<{
+        chargesBefore: number;
+        chargesAfter: number;
+        hpLoss: number;
+        peakStunMs: number;
+      }>;
+      sceneAtEnd: string;
     }>(`(async () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
@@ -64,54 +66,69 @@ test.describe("Lightning Shield", () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
         cast = api.getLightningShieldState();
       }
-      for (const offX of [40, 56, 72]) api.spawnTestEnemyByDef("grunt", offX, 0);
-      const chargeSteps = [api.getLightningShieldState().charges];
-      let peakStunMs = 0;
-      // One shock hit is recorded inside the hit handler for each charge the
-      // shield spends, so this count does not depend on whether the buff ends
-      // in the same tick as the last charge, or on a 50 ms sample catching it.
-      const shieldAnswers = () =>
-        api.getCastTally().bySource.lightning_shield?.hits ?? 0;
-      const end = performance.now() + 20000;
-      while (performance.now() < end) {
+      const rounds = [];
+      // One grunt at a time, each on its own side. Three spawned together at
+      // the same bearing crowd the hero and each other, and a round where two
+      // of them never land a swing in the buff's 8 s made this spec flaky.
+      for (const [offX, offY] of [[72, 0], [-72, 0], [0, 72]]) {
+        const chargesBefore = api.getLightningShieldState().charges;
+        api.spawnTestEnemyByDef("grunt", offX, offY);
+        const hpBefore = api.getLivingEnemyHps()[0];
+        let peakStunMs = 0;
+        // A grunt winds up for 160 ms and swings about once a second, so one
+        // spent charge inside 3 s also covers the night's spawn invulnerability.
+        // The charge count is read on the tick after the hit, while the buff
+        // still holds, so the spend is exact and cannot be confused with the
+        // buff ending (an inactive shield always reports 0 charges).
+        const hitBy = performance.now() + 3000;
+        while (
+          performance.now() < hitBy &&
+          api.getLightningShieldState().charges === chargesBefore
+        ) {
+          const stun = api.getLivingEnemyStunMs();
+          if (stun.length > 0) peakStunMs = Math.max(peakStunMs, ...stun);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        // The hit and its stun land in the same tick: read the stun once more
+        // before the body leaves the field.
         const stun = api.getLivingEnemyStunMs();
         if (stun.length > 0) peakStunMs = Math.max(peakStunMs, ...stun);
-        const shield = api.getLightningShieldState();
-        if (shield.charges !== chargeSteps[chargeSteps.length - 1]) {
-          chargeSteps.push(shield.charges);
-        }
-        if (
-          shieldAnswers() >= 3 &&
-          chargeSteps[chargeSteps.length - 1] === 0 &&
-          peakStunMs > 0
-        ) {
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        const chargesAfter = api.getLightningShieldState().charges;
+        const hpAfter = api.getLivingEnemyHps()[0];
+        rounds.push({
+          chargesBefore,
+          chargesAfter,
+          hpLoss: (hpBefore ?? 0) - (hpAfter ?? 0),
+          peakStunMs,
+        });
+        // Clear the field, so the next grunt is the only attacker.
+        api.killAllEnemies();
       }
       return {
         castActive: cast.active,
         castCharges: cast.charges,
-        chargeSteps,
-        peakStunMs,
-        answers: shieldAnswers(),
+        rounds,
+        sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene ?? "",
       };
     })()`);
 
     expect(evidence.castActive).toBe(true);
     expect(evidence.castCharges).toBe(3);
-    expect(evidence.chargeSteps[0]).toBe(3);
-    // Charges only go down, and they reach 0: all three were spent.
-    expect(evidence.chargeSteps).toEqual(
-      [...evidence.chargeSteps].sort((a, b) => b - a),
-    );
-    expect(evidence.chargeSteps.at(-1)).toBe(0);
-    // Three shock hits, one per charge. The tally counts them where they land,
-    // so it holds even when the buff ends in the same tick as the last charge
-    // and a sample only sees `active: false, charges: 0`.
-    expect(evidence.answers).toBe(3);
-    // The probe lists living enemies only, so a positive value is an attacker
-    // that took a shield hit and is still standing.
-    expect(evidence.peakStunMs).toBeGreaterThan(0);
+    expect(evidence.rounds).toHaveLength(3);
+    // One hit per attacker: each grunt spent one charge of its own.
+    expect(evidence.rounds.map((round) => round.chargesBefore)).toEqual([
+      3, 2, 1,
+    ]);
+    expect(evidence.rounds.map((round) => round.chargesAfter)).toEqual([
+      2, 1, 0,
+    ]);
+    // The melee hit answered with a shock on the attacker that threw it.
+    for (const round of evidence.rounds) {
+      expect(round.hpLoss).toBeGreaterThanOrEqual(SHOCK_MIN_DAMAGE);
+      expect(round.peakStunMs).toBeGreaterThan(0);
+    }
+    // The run outlived the test: the scene never left Defense, so the charges
+    // were spent by the shield, not read off after a night end.
+    expect(evidence.sceneAtEnd).toBe("Defense");
   });
 });

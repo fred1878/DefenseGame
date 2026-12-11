@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   noteTalentCrit,
+  noteTalentEnemyDied,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteTalentSpellHit,
   noteTalentWeaponHitTalent,
+  talentControlCritMult,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
   talentDamageDealtMult,
   talentDodgePlayerHit,
+  talentIncomingHitDamage,
   talentLightningKnockbackPct,
   talentSpellDamageMult,
   talentStunDurationMs,
@@ -39,6 +43,13 @@ function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
 }
 
+type BurnShape = {
+  burnPct: number;
+  burnMs: number;
+  explodePct: number;
+  radiusWu: number;
+};
+
 const FREE: TalentControlStatus = {
   rooted: false,
   stunned: false,
@@ -51,6 +62,8 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     burn: [] as Array<[string, number]>,
     reflect: [] as Array<[string, number, number]>,
     line: [] as Array<[string, number, number, number]>,
+    spellBurn: [] as Array<[string, number, number]>,
+    detonate: [] as Array<[string, number, number]>,
   };
   const h: TalentSceneHooks = {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
@@ -63,6 +76,9 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
       calls.reflect.push([id, amount, stunMs]),
     stunLine: (id, stunMs, w, l) => calls.line.push([id, stunMs, w, l]),
     coinFlip: () => undefined,
+    applySpellBurn: (id, total, ms) => calls.spellBurn.push([id, total, ms]),
+    detonateBurn: (id, damage, radiusWu) =>
+      calls.detonate.push([id, damage, radiusWu]),
   };
   setTalentSceneHooks(h);
   return calls;
@@ -350,5 +366,107 @@ describe("Kairos rolls", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     noteTalentWeaponHitTalent("e2");
     expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+  });
+
+  it("leaves a control's own crit roll alone at zero crit chance", () => {
+    install({ controlCrit: true });
+    applyEffectivePlayerTuning({ ...basePlayerTuning(), critChancePct: 0 });
+    try {
+      expect(talentControlCritMult("e1")).toBe(1);
+    } finally {
+      applyEffectivePlayerTuning(basePlayerTuning());
+    }
+  });
+
+  it("stretches a control by the crit damage when its own roll crits", () => {
+    install({ controlCrit: true });
+    applyEffectivePlayerTuning({
+      ...basePlayerTuning(),
+      critChancePct: 50,
+      critDamagePct: 100,
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      // The roll lands, so the control lasts twice as long.
+      expect(talentControlCritMult("e1")).toBeCloseTo(2);
+    } finally {
+      applyEffectivePlayerTuning(basePlayerTuning());
+    }
+  });
+});
+
+describe("Burning Effigy", () => {
+  const burn = (patch: Partial<BurnShape> = {}): BurnShape => ({
+    burnPct: 20,
+    burnMs: 1000,
+    explodePct: 50,
+    radiusWu: 30,
+    ...patch,
+  });
+
+  it("lights no burn for a spell outside fire and shadow", () => {
+    install({ elementSpellBurn: burn() });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 10, "impact");
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.spellBurn).toEqual([]);
+    expect(calls.detonate).toEqual([]);
+  });
+
+  it("lights no burn when the damage share is zero", () => {
+    install({ elementSpellBurn: burn({ burnPct: 0 }) });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 10, "fire");
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.spellBurn).toEqual([]);
+    expect(calls.detonate).toEqual([]);
+  });
+
+  it("detonates a live burn once for a share of the hit that lit it", () => {
+    install({ elementSpellBurn: burn() });
+    const calls = hooks();
+    noteTalentMovement(0, false);
+    noteTalentSpellHit("e1", 10, "shadow");
+    expect(calls.spellBurn).toEqual([["e1", 2, 1000]]);
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.detonate).toEqual([["e1", 5, 30]]);
+    // The window pays once, so a second death adds no blast.
+    noteTalentEnemyDied(200, "e1");
+    expect(calls.detonate).toHaveLength(1);
+  });
+
+  it("does not detonate a burn with no blast share", () => {
+    install({ elementSpellBurn: burn({ explodePct: 0 }) });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 10, "fire");
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.spellBurn).toEqual([["e1", 2, 1000]]);
+    expect(calls.detonate).toEqual([]);
+  });
+
+  it("does not detonate a burn that has lapsed", () => {
+    install({ elementSpellBurn: burn({ burnMs: 500 }) });
+    const calls = hooks();
+    noteTalentMovement(0, false);
+    noteTalentSpellHit("e1", 10, "fire");
+    noteTalentEnemyDied(1000, "e1");
+    expect(calls.detonate).toEqual([]);
+  });
+});
+
+describe("crit luck rows", () => {
+  it("adds Lucky 7's bonus on its crit cadence", () => {
+    install({ luckySeven: { every: 1, pct: 7 } });
+    expect(talentCritDamageBonusPct()).toBeCloseTo(7);
+    install({ luckySeven: { every: 2, pct: 7 } });
+    expect(talentCritDamageBonusPct()).toBe(0);
+  });
+
+  it("halves a hit taken when Fate's Favour's crit roll lands", () => {
+    install({ fateRoll: { wardMs: 500 } });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    expect(talentIncomingHitDamage(100, 100)).toBe(50);
+    // With no crit chance the roll cannot land.
+    expect(talentIncomingHitDamage(100, 0)).toBe(100);
   });
 });

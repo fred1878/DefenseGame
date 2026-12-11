@@ -1,4 +1,4 @@
-import { repairAllCost, structureRepairCost } from "./structureEconomy";
+import { repairAllFullCost, structureRepairCost } from "./structureEconomy";
 import {
   levelStats,
   type PlacedStructure,
@@ -100,8 +100,8 @@ export function wonNightWearCost(
   cfg: StructuresConfig,
   structures: readonly PlacedStructure[],
 ): number {
-  const now = repairAllCost(cfg, structures);
-  const worn = repairAllCost(cfg, wearForWonNight(cfg, structures));
+  const now = repairAllFullCost(cfg, structures);
+  const worn = repairAllFullCost(cfg, wearForWonNight(cfg, structures));
   return Math.max(0, worn - now);
 }
 
@@ -117,7 +117,6 @@ export function summarizeStructureNight(
   const lost: Partial<Record<StructureTypeId, number>> = {};
   let lostCount = 0;
   let damagedCount = 0;
-  let repairGold = 0;
   for (const s of after) {
     if (s.ruined === true) {
       if (!wasRuin.has(s.uid)) {
@@ -126,12 +125,10 @@ export function summarizeStructureNight(
       }
       continue;
     }
-    const cost = structureRepairCost(cfg, s);
-    if (cost > 0) {
-      damagedCount++;
-      repairGold += cost;
-    }
+    if (structureRepairCost(cfg, s) > 0) damagedCount++;
   }
+  // The bill is what Repair all takes: standing repairs plus every ruin's rebuild.
+  const repairGold = repairAllFullCost(cfg, after);
   // `wearGold` is filled by the caller, which is the only place that knows wear.
   return { lost, lostCount, damagedCount, repairGold, wearGold: 0 };
 }
@@ -144,7 +141,7 @@ export function settleStructuresAtNightEnd(
   won: boolean,
 ): { structures: PlacedStructure[]; summary: StructureNightSummary } {
   const ended = applyEndStates(before, ends);
-  const goldBeforeWear = repairAllCost(cfg, ended);
+  const goldBeforeWear = repairAllFullCost(cfg, ended);
   const structures = won ? wearForWonNight(cfg, ended) : ended;
   const summary = summarizeStructureNight(cfg, before, structures);
   // What the wear alone adds to the bill, so the night end can name it.

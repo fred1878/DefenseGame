@@ -65,6 +65,18 @@ describe("NightLootSummaryPanel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("e2eHideForCapture hides loot chrome for defense-world screenshots", () => {
+    const panel = new NightLootSummaryPanel(
+      asScene(fakeScene()),
+      summaryWon(),
+      vi.fn(),
+    );
+    panel.e2eHideForCapture();
+    expect(
+      (panel.root as unknown as FakeGameObject).last("setVisible"),
+    ).toEqual([false]);
+  });
+
   it("renders a won summary with rarity-coloured loot and a return button", () => {
     const scene = fakeScene();
     const onReturn = vi.fn();
@@ -731,5 +743,314 @@ describe("layoutNightLootSummary", () => {
     expect(linked.reportRow?.y ?? 0).toBeLessThan(linked.button.y);
     expect(linked.button.y).toBeGreaterThan(plain.button.y);
     expect(linked.cardTop + linked.cardH).toBeLessThanOrEqual(1200);
+  });
+});
+
+describe("NightLootSummaryPanel quirk branches", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A won card with `count` kept drops, each a Vital roll over the worn cap. */
+  function dropsScene(count: number) {
+    const wornItem = owned(1, "cap");
+    const drops = Array.from({ length: count }, (_, i) =>
+      owned(i + 2, "cap", { affixes: [{ id: "vital", value: 4 + i }] }),
+    );
+    let save = panelSave(3, 90, [wornItem, ...drops], { helm: 1 });
+    const equip = vi.fn((uid: number) => {
+      save = equipNightDrop(catalog, save, uid);
+      return save;
+    });
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        drops: {
+          catalog,
+          uids: drops.map((d) => d.uid),
+          getSave: () => save,
+          equip,
+        },
+      },
+    );
+    return { scene, panel, equip, save: () => save };
+  }
+
+  function zoneAt(
+    scene: ReturnType<typeof fakeScene>,
+    p: { x: number; y: number } | undefined,
+  ) {
+    return scene
+      .made("rectangle")
+      .find((z) => z.args[0] === p?.x && z.args[1] === p?.y) as unknown as {
+      emit(e: string): void;
+    };
+  }
+
+  function tapTarget(panel: NightLootSummaryPanel, id: string) {
+    const out: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(out);
+    const target = out[id];
+    if (!target) throw new Error(`missing tap target ${id}`);
+    return target;
+  }
+
+  function returnVisible(panel: NightLootSummaryPanel): boolean {
+    return Boolean(
+      (panel.returnBtn.container as unknown as FakeGameObject).visible,
+    );
+  }
+
+  it("pays from the repair plate and ignores presses after teardown", () => {
+    const scene = fakeScene();
+    const run = vi.fn(() => 6);
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      { ...summaryWon(), structureNote: "Lost 1 palisade · repair 6g" },
+      vi.fn(),
+      { repair: { cost: 6, run } },
+    );
+    const repair = panel.repairBtn?.container as unknown as FakeGameObject;
+    expect(repair.visible).toBe(true);
+
+    // A real press on the plate pays the bill and removes its tap target.
+    const pointer = { id: 1, x: repair.x, y: repair.y };
+    repair.emit("pointerdown", pointer, 0, 0, { stopPropagation: () => {} });
+    scene.input.emit("pointerup", pointer);
+    expect(run).toHaveBeenCalledOnce();
+    const targets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(targets);
+    expect(targets["defense-repair-all"]).toBeUndefined();
+
+    panel.destroy();
+    expect(repair.destroyed).toBe(true);
+    // A destroyed panel holds no tap targets and ignores a late press.
+    const after: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(after);
+    expect(after).toEqual({});
+    repair.emit("pointerdown", pointer, 0, 0, { stopPropagation: () => {} });
+    scene.input.emit("pointerup", pointer);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("lowers the gold plate for a payment with no structure line to rewrite", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        repair: { cost: 6, run: vi.fn(() => 6) },
+      },
+    );
+    panel.repairAll();
+    // summaryWon has no structureNote, so only the gold plate moves.
+    expect(textsOf(scene)).toContain("84");
+    expect(textsOf(scene)).not.toContain("repaired for 6g");
+  });
+
+  it("falls back to the stock empty note when the summary carries none", () => {
+    const scene = fakeScene();
+    new NightLootSummaryPanel(
+      asScene(scene),
+      { ...summaryLostEmpty(), emptyLootText: null },
+      vi.fn(),
+    );
+    expect(textsOf(scene)).toContain("No loot this night.");
+  });
+
+  it("draws the halo for a drop with two perfect affix rolls", () => {
+    const wornItem = owned(1, "cap");
+    const drop = owned(2, "cap", {
+      rarity: "magic",
+      affixes: [
+        { id: "vital", value: 4 },
+        { id: "hot", value: 3 },
+      ],
+    });
+    const save = panelSave(3, 90, [wornItem, drop], { helm: 1 });
+    const scene = fakeScene();
+    new NightLootSummaryPanel(asScene(scene), summaryWon(), vi.fn(), {
+      drops: { catalog, uids: [2], getSave: () => save, equip: () => save },
+    });
+    const halo = scene
+      .made("graphics")
+      .find((g) => g.callsTo("strokeRoundedRect").length === 2);
+    expect(halo).toBeDefined();
+    expect(halo?.callsTo("lineStyle").map((c) => c[0])).toEqual([4, 2]);
+  });
+
+  it("flips the compare tooltip above a row with no room below", () => {
+    const { scene, panel } = dropsScene(12);
+    const [last] = panel.dropTargets().slice(-1);
+    if (!last) throw new Error("missing drop row");
+    panel.openCompare(last.uid);
+    // The tooltip card is 508 wide too, but taller than a drop row.
+    const box = scene
+      .made("rectangle")
+      .filter((z) => z.args[2] === 508 && Number(z.args[3]) > 100)
+      .at(-1) as unknown as FakeGameObject;
+    expect(box).toBeDefined();
+    expect(Number(box.args[1])).toBeLessThan(last.info.y);
+  });
+
+  it("says so when a drop changes no stats", () => {
+    const wornItem = owned(1, "cap");
+    const drop = owned(2, "cap");
+    const save = panelSave(3, 90, [wornItem, drop], { helm: 1 });
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        drops: { catalog, uids: [2], getSave: () => save, equip: () => save },
+      },
+    );
+    panel.openCompare(2);
+    expect(textsOf(scene)).toContain("No stat changes.");
+  });
+
+  it("closes the pinned tooltip from its own Close and Keep current buttons", () => {
+    const wornItem = owned(1, "cap");
+    const drop = owned(2, "cap", { affixes: [{ id: "vital", value: 4 }] });
+    const build = (equipped: boolean) => {
+      const save = panelSave(3, 90, [wornItem, drop], {
+        helm: equipped ? 2 : 1,
+      });
+      const scene = fakeScene();
+      const panel = new NightLootSummaryPanel(
+        asScene(scene),
+        summaryWon(),
+        vi.fn(),
+        {
+          drops: {
+            catalog,
+            uids: [2],
+            getSave: () => save,
+            equip: () => save,
+          },
+        },
+      );
+      return { scene, panel };
+    };
+
+    const wornNow = build(true);
+    wornNow.panel.openCompare(2);
+    expect(textsOf(wornNow.scene)).toContain("Close");
+    zoneAt(
+      wornNow.scene,
+      tapTarget(wornNow.panel, "defense-drop-tip-dismiss"),
+    ).emit("pointerup");
+    expect(returnVisible(wornNow.panel)).toBe(true);
+
+    const asDrop = build(false);
+    asDrop.panel.openCompare(2);
+    expect(textsOf(asDrop.scene)).toContain("Keep current");
+    zoneAt(
+      asDrop.scene,
+      tapTarget(asDrop.panel, "defense-drop-tip-dismiss"),
+    ).emit("pointerup");
+    expect(returnVisible(asDrop.panel)).toBe(true);
+  });
+
+  it("ignores a hover while the pinned tooltip is already up", () => {
+    const { scene, panel } = dropsScene(1);
+    const [row] = panel.dropTargets();
+    if (!row) throw new Error("missing drop row");
+    panel.openCompare(row.uid);
+    const before = textsOf(scene).filter((t) => t === "NEW DROP").length;
+    expect(before).toBe(1);
+    zoneAt(scene, row.info).emit("pointerover");
+    expect(textsOf(scene).filter((t) => t === "NEW DROP")).toHaveLength(1);
+  });
+
+  it("equips a drop without a redraw when the gear did not change", () => {
+    const wornItem = owned(1, "cap");
+    const drop = owned(2, "cap", { affixes: [{ id: "vital", value: 4 }] });
+    const save = panelSave(3, 90, [wornItem, drop], { helm: 1 });
+    const equip = vi.fn(() => save);
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        drops: { catalog, uids: [2], getSave: () => save, equip },
+      },
+    );
+    const [row] = panel.dropTargets();
+    if (!row) throw new Error("missing drop row");
+    zoneAt(scene, row.equip).emit("pointerup");
+    expect(equip).toHaveBeenCalledWith(2);
+    // The row stays drawn from the unchanged gear.
+    expect(textsOf(scene)).toContain("BETTER");
+  });
+
+  it("ignores compare and equip after teardown, and a vanished drop", () => {
+    const { scene, panel, equip } = dropsScene(1);
+    const [row] = panel.dropTargets();
+    if (!row) throw new Error("missing drop row");
+    panel.destroy();
+    panel.openCompare(row.uid);
+    zoneAt(scene, row.equip).emit("pointerup");
+    expect(equip).not.toHaveBeenCalled();
+
+    // No drop context: there is nothing to compare.
+    const plainScene = fakeScene();
+    const plain = new NightLootSummaryPanel(
+      asScene(plainScene),
+      summaryWon(),
+      vi.fn(),
+    );
+    plain.openCompare(1);
+    expect(textsOf(plainScene)).not.toContain("NEW DROP");
+
+    // The row exists, but the drop left the save before the tooltip opened.
+    let save = panelSave(
+      3,
+      90,
+      [
+        owned(1, "cap"),
+        owned(2, "cap", { affixes: [{ id: "vital", value: 4 }] }),
+      ],
+      { helm: 1 },
+    );
+    const goneScene = fakeScene();
+    const gone = new NightLootSummaryPanel(
+      asScene(goneScene),
+      summaryWon(),
+      vi.fn(),
+      { drops: { catalog, uids: [2], getSave: () => save, equip: () => save } },
+    );
+    save = {
+      ...save,
+      gear: { ...save.gear, items: save.gear.items.filter((i) => i.uid !== 2) },
+    };
+    gone.openCompare(2);
+    expect(textsOf(goneScene)).not.toContain("Keep current");
+  });
+
+  it("re-fits the headline once the title font arrives", async () => {
+    vi.stubGlobal("document", {
+      fonts: {
+        check: () => false,
+        load: () => Promise.resolve(),
+      },
+    });
+    const scene = fakeScene();
+    new NightLootSummaryPanel(asScene(scene), summaryWon(), vi.fn());
+    const title = scene.made("text")[0] as unknown as FakeGameObject;
+    for (const t of scene.made("text")) {
+      (t as unknown as { style: { update: () => void } }).style = {
+        update: () => undefined,
+      };
+    }
+    await vi.waitFor(() =>
+      expect(title.callsTo("setText").length).toBeGreaterThan(0),
+    );
   });
 });

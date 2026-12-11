@@ -1,0 +1,335 @@
+#!/usr/bin/env node
+/**
+ * Focused mutation test run.
+ *
+ * Coverage says a line ran. It does not say the test would fail if the line
+ * were wrong. This runner changes one operator at a time in a small set of
+ * high-value modules, runs that module's tests, and checks that they fail.
+ *
+ *   node scripts/mutation-test.mjs                       # all targets
+ *   node scripts/mutation-test.mjs --target economy-policy --max-mutants 10
+ *   node scripts/mutation-test.mjs --list
+ *
+ * It is deliberately not part of `npm test` or `verify`: a mutant run is slow
+ * (one Vitest start per mutant), so `.github/workflows/quality.yml` runs it on
+ * a schedule and by hand. No new dependency: the TypeScript compiler that the
+ * repo already ships finds the mutation points.
+ */
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const VITEST = path.join(ROOT, "node_modules", ".bin", "vitest");
+
+/**
+ * One entry per module. `tests` is the smallest set that should notice a
+ * behaviour change; a mutant that survives them is a real gap in that set.
+ */
+const TARGETS = [
+  {
+    id: "save-migrations",
+    source: "src/core/save/migrations.ts",
+    tests: ["src/core/save/migrations.test.ts"],
+    floor: 85,
+  },
+  {
+    id: "economy-policy",
+    source: "src/core/economyPolicy.ts",
+    tests: ["src/core/economyPolicy.test.ts"],
+    floor: 30,
+  },
+  {
+    id: "night-end-rules",
+    source: "src/systems/nightEndRules.ts",
+    tests: ["src/systems/nightEndRules.test.ts"],
+    floor: 65,
+  },
+  {
+    id: "damage-system",
+    source: "src/combat/rules/DamageSystem.ts",
+    tests: [
+      "src/combat/rules/DamageSystem.test.ts",
+      "src/combat/rules/DamageSystem.talentRiders.test.ts",
+      "src/combat/rules/DamageSystem.structure.test.ts",
+    ],
+    floor: 55,
+  },
+  {
+    id: "gear-runtime",
+    source: "src/gear/gearRuntime.ts",
+    tests: ["src/gear/gearRuntime.test.ts"],
+    floor: 90,
+  },
+];
+
+/** Operator swaps that keep the expression well typed in almost every case. */
+const OPERATOR_SWAPS = new Map([
+  [ts.SyntaxKind.EqualsEqualsEqualsToken, "!=="],
+  [ts.SyntaxKind.ExclamationEqualsEqualsToken, "==="],
+  [ts.SyntaxKind.LessThanToken, "<="],
+  [ts.SyntaxKind.LessThanEqualsToken, "<"],
+  [ts.SyntaxKind.GreaterThanToken, ">="],
+  [ts.SyntaxKind.GreaterThanEqualsToken, ">"],
+  [ts.SyntaxKind.AmpersandAmpersandToken, "||"],
+  [ts.SyntaxKind.BarBarToken, "&&"],
+]);
+
+function option(name, fallback) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf(`--${name}`);
+  if (at === -1) return fallback;
+  const value = args[at + 1];
+  return value === undefined || value.startsWith("--") ? fallback : value;
+}
+
+function options(name) {
+  const args = process.argv.slice(2);
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] !== `--${name}`) continue;
+    const value = args[i + 1];
+    if (value !== undefined && !value.startsWith("--")) out.push(value);
+  }
+  return out;
+}
+
+const maxMutants = Number(option("max-mutants", "10"));
+const thresholdArg = option("threshold", null);
+const thresholdOverride = thresholdArg === null ? null : Number(thresholdArg);
+const outPath = path.resolve(ROOT, option("out", "mutation-report.json"));
+const only = new Set(options("target"));
+
+if (process.argv.includes("--list")) {
+  for (const target of TARGETS) {
+    process.stdout.write(
+      `${target.id}\t${target.source}\t${target.tests.join(",")}\n`,
+    );
+  }
+  process.exit(0);
+}
+
+if (!Number.isFinite(maxMutants) || maxMutants < 1) {
+  console.error("mutation-test: --max-mutants must be a positive number");
+  process.exit(2);
+}
+if (
+  thresholdOverride !== null &&
+  (!Number.isFinite(thresholdOverride) ||
+    thresholdOverride < 0 ||
+    thresholdOverride > 100)
+) {
+  console.error("mutation-test: --threshold must be between 0 and 100");
+  process.exit(2);
+}
+
+const selected = TARGETS.filter(
+  (target) => only.size === 0 || only.has(target.id),
+);
+if (selected.length === 0) {
+  console.error(
+    `mutation-test: no target named ${[...only].join(", ")} (use --list)`,
+  );
+  process.exit(2);
+}
+
+/** One place in the source that can be replaced, with its line for the log. */
+function mutationPoints(sourceFile) {
+  const points = new Map();
+  const add = (start, end, text, kind) => {
+    const key = `${start}:${end}`;
+    if (points.has(key)) return;
+    points.set(key, {
+      start,
+      end,
+      text,
+      kind,
+      line: sourceFile.getLineAndCharacterOfPosition(start).line + 1,
+    });
+  };
+  const visit = (node) => {
+    if (ts.isBinaryExpression(node)) {
+      const swap = OPERATOR_SWAPS.get(node.operatorToken.kind);
+      if (swap) {
+        add(
+          node.operatorToken.getStart(sourceFile),
+          node.operatorToken.getEnd(),
+          swap,
+          "operator",
+        );
+      }
+    }
+    if (node.kind === ts.SyntaxKind.TrueKeyword) {
+      add(node.getStart(sourceFile), node.getEnd(), "false", "boolean");
+    } else if (node.kind === ts.SyntaxKind.FalseKeyword) {
+      add(node.getStart(sourceFile), node.getEnd(), "true", "boolean");
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return [...points.values()].sort((a, b) => a.start - b.start);
+}
+
+/** Spread `max` picks over the file, so one dense function cannot take all. */
+function pickPoints(points, max) {
+  if (points.length <= max) return points;
+  const step = points.length / max;
+  return Array.from({ length: max }, (_, i) => points[Math.floor(i * step)]);
+}
+
+function isClean(source) {
+  const status = spawnSync("git", ["status", "--porcelain", "--", source], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  return status.status === 0 && status.stdout.trim() === "";
+}
+
+let active = null;
+function restoreActive() {
+  if (!active) return;
+  writeFileSync(active.path, active.original);
+  active = null;
+}
+process.on("exit", restoreActive);
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    restoreActive();
+    process.exit(1);
+  });
+}
+
+function runTests(tests) {
+  const result = spawnSync(
+    VITEST,
+    ["run", ...tests, "--reporter=dot", "--silent=passed-only"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 120_000,
+      env: { ...process.env, CI: "1", NO_COLOR: "1" },
+    },
+  );
+  if (result.error?.code === "ETIMEDOUT" || result.signal) return null;
+  return result.status;
+}
+
+const report = {
+  generatedAt: new Date().toISOString(),
+  threshold: thresholdOverride,
+  maxMutants,
+  targets: [],
+};
+
+process.stdout.write(
+  `Mutation run: ${selected.length} target(s), up to ${maxMutants} mutants each` +
+    `${thresholdOverride === null ? "" : `, floor ${thresholdOverride}%`}\n\n`,
+);
+
+for (const target of selected) {
+  const absolute = path.join(ROOT, target.source);
+  if (!isClean(target.source)) {
+    process.stdout.write(
+      `  ${target.id}: skipped (uncommitted changes; restore with git checkout -- ${target.source})\n`,
+    );
+    report.targets.push({
+      id: target.id,
+      source: target.source,
+      skipped: "uncommitted changes",
+    });
+    continue;
+  }
+
+  const original = readFileSync(absolute, "utf8");
+  const sourceFile = ts.createSourceFile(
+    target.source,
+    original,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const points = pickPoints(mutationPoints(sourceFile), maxMutants);
+  const counts = { killed: 0, survived: 0, errored: 0 };
+  const survivors = [];
+
+  for (const [index, point] of points.entries()) {
+    const mutated =
+      original.slice(0, point.start) + point.text + original.slice(point.end);
+    if (mutated === original) continue;
+    active = { path: absolute, original };
+    writeFileSync(absolute, mutated);
+    const status = runTests(target.tests);
+    restoreActive();
+
+    if (status === null) {
+      counts.errored += 1;
+    } else if (status === 0) {
+      counts.survived += 1;
+      survivors.push({
+        line: point.line,
+        from: original.slice(point.start, point.end),
+        to: point.text,
+      });
+    } else {
+      counts.killed += 1;
+    }
+    process.stdout.write(
+      `  ${target.id} ${index + 1}/${points.length}: ${
+        status === null ? "error" : status === 0 ? "SURVIVED" : "killed"
+      } L${point.line}\n`,
+    );
+  }
+
+  const scored = counts.killed + counts.survived;
+  const score =
+    scored === 0 ? 100 : Math.round((counts.killed / scored) * 1000) / 10;
+  const floor = thresholdOverride ?? target.floor;
+  const passed = score >= floor;
+  report.targets.push({
+    id: target.id,
+    source: target.source,
+    tests: target.tests,
+    mutants: points.length,
+    ...counts,
+    score,
+    floor,
+    passed,
+    survivors,
+  });
+  process.stdout.write(
+    `  ${target.id}: ${score}% (${counts.killed} killed, ${counts.survived} survived, ${counts.errored} errors), floor ${floor}%\n\n`,
+  );
+}
+
+const failed = report.targets.filter((target) => target.passed === false);
+writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+
+const lines = [
+  "| Target | Mutants | Killed | Survived | Errors | Score | Floor |",
+  "|:--|---:|---:|---:|---:|---:|---:|",
+  ...report.targets.map((target) => {
+    if (target.skipped) {
+      return `| ${target.id} | - | - | - | - | skipped | - |`;
+    }
+    return `| ${target.id} | ${target.mutants} | ${target.killed} | ${target.survived} | ${target.errored} | ${target.score}% | ${target.floor}% |`;
+  }),
+];
+const table = `${lines.join("\n")}\n`;
+process.stdout.write(table);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const dest = process.env.GITHUB_STEP_SUMMARY;
+  writeFileSync(
+    dest,
+    `${readFileSync(dest, "utf8")}\n### Mutation tests\n\n${table}`,
+  );
+}
+process.stdout.write(`Report: ${path.relative(ROOT, outPath)}\n`);
+
+if (failed.length > 0) {
+  process.stdout.write(
+    `\nBelow the floor: ${failed.map((target) => target.id).join(", ")}\n`,
+  );
+  process.exit(1);
+}

@@ -65,8 +65,9 @@ Per menu:
     tile badge and `i` glyph (`DgKit.tile`, `dgPanelKit.ts` L410, L437).
   * **The detail box is built eagerly though nothing is selected on open**:
     `createDetailBox` (`src/ui/gearPanel/gearPanelDetail.ts` L104–) makes
-    `DETAIL_LINES` 10 × (3 runs + tag) + 8 compare rows × 4 ≈ 75 Text
-    objects (65 ms of the trader open).
+    10 stat lines × (3 runs + tag) + 8 compare rows × 4 ≈ 75 Text objects
+    (65 ms of the trader open). A wider roll or table adds its extra slots only
+    when an item that needs them is selected.
   * `refresh()` (L266–371) then `card.show`s every card: `price.setText` +
     `setColor`, `name.setColor` + `setTextGlow` (`setShadow`), `fitText` on name
     and meta (`dgPanelKit.ts` L914–925 trims one character at a time, one

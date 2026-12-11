@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
-import { buildNightReport } from "../../gear/nightReportView";
+import { buildNightReport, type NightReport } from "../../gear/nightReportView";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { NightReportPanel } from "./NightReportPanel";
 
@@ -121,6 +121,13 @@ const telemetry = {
 
 function richReport() {
   return buildNightReport(summary(), { ...counters, telemetry });
+}
+
+/** A report from the current build, minus one runtime-optional board. */
+function reportWithout(key: "spells" | "field"): NightReport {
+  const report = { ...richReport() } as Record<string, unknown>;
+  delete report[key];
+  return report as unknown as NightReport;
 }
 
 function textsOf(scene: ReturnType<typeof fakeScene>): string[] {
@@ -322,7 +329,71 @@ describe("NightReportPanel", () => {
     expect(labels).toContain("None.");
   });
 
-  it("closes on the Back plate and on Escape", () => {
+  it("hides and shows the same built report", () => {
+    const scene = fakeScene();
+    const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
+    const built = scene.created.length;
+    const root = panel.root;
+
+    panel.hide();
+    expect(panel.isOpen).toBe(false);
+    expect(root.visible).toBe(false);
+    // Hiding an already hidden report changes nothing.
+    panel.hide();
+    expect(root.visible).toBe(false);
+
+    panel.show();
+    expect(panel.isOpen).toBe(true);
+    expect(root.visible).toBe(true);
+    // A reopen shows the cover board again and rebuilds nothing.
+    expect(panel.board()).toBe("overview");
+    expect(scene.created.length).toBe(built);
+    panel.show();
+    expect(panel.isOpen).toBe(true);
+  });
+
+  it("tears down once on scene shutdown and destroys once", () => {
+    const scene = fakeScene();
+    const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
+    const root = panel.root as unknown as FakeGameObject;
+
+    scene.events.emit("shutdown");
+    expect(panel.isOpen).toBe(false);
+    expect(root.destroyed).toBe(true);
+
+    // A late destroy, hide or show after teardown is a no-op.
+    panel.destroy();
+    panel.hide();
+    panel.show();
+    expect(root.destroyed).toBe(true);
+    expect(root.visible).toBe(true);
+  });
+
+  it("stays on the cover board when a board has no data", () => {
+    // Tabs come from the Damage board, so a report can offer that tab while a
+    // later board is empty; tapping it must leave the cover board in place.
+    const noSpells = fakeScene();
+    const spellsPanel = new NightReportPanel(
+      asScene(noSpells),
+      reportWithout("spells"),
+      vi.fn(),
+    );
+    tap(noSpells, "defense-report-tab-spells");
+    expect(spellsPanel.board()).toBe("overview");
+    tap(noSpells, "defense-report-tab-damage");
+    expect(spellsPanel.board()).toBe("damage");
+
+    const noField = fakeScene();
+    const fieldPanel = new NightReportPanel(
+      asScene(noField),
+      reportWithout("field"),
+      vi.fn(),
+    );
+    tap(noField, "defense-report-tab-field");
+    expect(fieldPanel.board()).toBe("overview");
+  });
+
+  it("closes on Back and Escape, and ignores both once hidden", () => {
     const listeners = new Map<string, EventListener>();
     vi.stubGlobal("window", {
       addEventListener: (type: string, fn: EventListener) => {
@@ -335,24 +406,52 @@ describe("NightReportPanel", () => {
     });
     const onClose = vi.fn();
     const scene = fakeScene();
-    new NightReportPanel(asScene(scene), richReport(), onClose);
+    const panel = new NightReportPanel(asScene(scene), richReport(), onClose);
+    const keydown = listeners.get("keydown");
+    expect(keydown).toBeTypeOf("function");
+
     tap(scene, "defense-report-close");
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    const escapeScene = fakeScene();
-    new NightReportPanel(asScene(escapeScene), richReport(), onClose);
-    const keydown = listeners.get("keydown");
-    expect(keydown).toBeTypeOf("function");
+    // A hidden report holds no keys and ignores its Back plate.
     const escapeKey = {
       key: "Escape",
       code: "Escape",
       preventDefault: vi.fn(),
     };
-    const other = { key: "s", code: "KeyS", preventDefault: vi.fn() };
-    keydown?.(other as unknown as Event);
+    keydown?.(escapeKey as unknown as Event);
+    tap(scene, "defense-report-close");
+    expect(escapeKey.preventDefault).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Reopened, Escape closes it again; other keys do nothing.
+    panel.show();
+    keydown?.({
+      key: "s",
+      code: "KeyS",
+      preventDefault: vi.fn(),
+    } as unknown as Event);
     expect(onClose).toHaveBeenCalledTimes(1);
     keydown?.(escapeKey as unknown as Event);
     expect(escapeKey.preventDefault).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(2);
+
+    panel.destroy();
+    expect(listeners.has("keydown")).toBe(false);
+    const targets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(targets);
+    expect(targets).toEqual({});
+  });
+
+  it("e2eHideForCapture hides the report root for defense-world captures", () => {
+    const panel = new NightReportPanel(
+      asScene(fakeScene()),
+      richReport(),
+      vi.fn(),
+    );
+    panel.e2eHideForCapture();
+    expect(
+      (panel.root as unknown as FakeGameObject).last("setVisible"),
+    ).toEqual([false]);
   });
 });
