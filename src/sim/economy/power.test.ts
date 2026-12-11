@@ -389,7 +389,10 @@ describe("power", () => {
       { ...night, totalHp: 0, totalDamage: 0, totalWallDamage: 0 },
       100,
     );
-    expect(empty.offenceRatio).toBe(10);
+    // A night with nothing to beat is capped at the safe-ratio sentinel, not
+    // infinite, so the win chance reads as certain instead of turning NaN.
+    expect(empty.offenceRatio).toBeGreaterThan(100);
+    expect(Number.isFinite(empty.offenceRatio)).toBe(true);
     // Lifesteal heals a share of weapon damage over the fight into EHP.
     const leech = nightPressure({ ...p, lifestealPct: 10 }, night, 100);
     expect(leech.defenceRatio).toBeGreaterThan(easy.defenceRatio);
@@ -1083,6 +1086,6 @@ describe("gear mechanics", () => {
       ...bare,
       gear: { ...bare.gear, aegisCharges: 1000, aegisCooldownMs: 1 },
     };
-    expect(nightPressure(big, busy, 100).defenceRatio).toBe(10);
+    expect(nightPressure(big, busy, 100).defenceRatio).toBeGreaterThan(100);
   });
 });
