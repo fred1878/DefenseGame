@@ -1415,13 +1415,12 @@ export class DefenseScene extends Phaser.Scene {
       .setAlpha(KAIROS_TRAIL_FX_ALPHA)
       .setTint(KAIROS_TRAIL_FX_TINT)
       .setDepth(DEFENSE_RENDER_DEPTH.groundDecal + 1)
-      .play(
-        KAIROS_TRAIL_FX_ANIM,
-        true,
+      .play({
+        key: KAIROS_TRAIL_FX_ANIM,
         // Each dot starts on its own frame, so the crystals do not glint in
         // step down the trail.
-        Phaser.Math.Between(0, KAIROS_TRAIL_FX_FRAME_COUNT - 1),
-      );
+        startFrame: Phaser.Math.Between(0, KAIROS_TRAIL_FX_FRAME_COUNT - 1),
+      });
   }
 
   /** Drop every trail dot (night over, scene shutdown). */
