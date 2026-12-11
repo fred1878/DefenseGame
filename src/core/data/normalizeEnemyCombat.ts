@@ -362,7 +362,11 @@ export function requireEnemyMeleeCombat(
     block.onHitPlayer,
     `${path}.onHitPlayer`,
   );
-  const melee = { ...preFx, attackMovement, ...(onHitPlayer ? { onHitPlayer } : {}) };
+  const melee = {
+    ...preFx,
+    attackMovement,
+    ...(onHitPlayer ? { onHitPlayer } : {}),
+  };
   return finalizeEnemyMeleeFxTiming(enemyId, melee);
 }
 
@@ -407,11 +411,9 @@ export function requireEnemyStationaryRangedCombat(
   const resolved = withAttackMovement(
     raw,
     path,
-    section<Omit<EnemyStationaryRangedCombat, "attackMovement" | "onHitPlayer">>(
-      raw,
-      path,
-      ENEMY_COMBAT_STATIONARY_RANGED_KEYS,
-    ),
+    section<
+      Omit<EnemyStationaryRangedCombat, "attackMovement" | "onHitPlayer">
+    >(raw, path, ENEMY_COMBAT_STATIONARY_RANGED_KEYS),
   );
   requireCritStats(resolved, path);
   const block = requireRecord(raw, path);

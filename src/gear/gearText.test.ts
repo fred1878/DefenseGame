@@ -584,9 +584,8 @@ describe("gear diffs", () => {
       nextUid: 2,
     };
     expect(
-      Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))[
-        "Knockback"
-      ],
+      Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))
+        .Knockback,
     ).toMatchObject({ text: "+10% Knockback", better: true });
   });
 
