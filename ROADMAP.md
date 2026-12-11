@@ -154,13 +154,16 @@ The player builds and expands defences in the night area over time, shaping how 
 
 ## Milestone K — Daytime adventuring
 
-Leave town during the day, then bring the proceeds back for the night's defense.
+Leave town during the day, then bring the proceeds back for the night's defense. **Full plan:** [docs/ADVENTURE.md](./docs/ADVENTURE.md).
+
+**Design locked in that doc:** all daytime content is **optional but well rewarded**; each calendar day has **morning / afternoon / evening** with **segment-exclusive** activities; activities cost **1–3 segments** (a long adventure can use the **whole day**); adventure **failure = wasted time only** (v1); **new adventure maps** (small through much larger than the 9×22 defense field); **Gallows Square** opens the **day / adventure menu** during the day — **Start night** moves there, not an instant tap on the square.
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Leave town and explore | XL | Town and defense only | A daytime map or route you can walk; encounters, risk, and a return to town |
-| Daytime quests | L | No | Pick up and complete quests during the day |
-| Money and loot for the night | M | Night gold only | Spend adventure gold and loot at shops, on town upgrades, gear, and wall defences |
+| Day planner + segments | L | Gallows starts night directly | Segment state on save; menu from Gallows; explicit night start |
+| Leave town and explore | XL | Town and defense only | `AdventureScene` + `adventure-maps.json` (larger than defense); duration 1–3 segments |
+| Daytime quests | L | No | Quests tied to segment-exclusive boards (e.g. evening) |
+| Money and loot for the night | M | Night gold only | High-reward adventure tables via `rollLoot`; spend in existing shops / Fortify |
 
 ---
 
