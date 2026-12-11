@@ -19,23 +19,36 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Failure** | For now, adventure **fail state = wasted time only** — no extra gold tax, no gear strip, no wall penalty. The player returns with whatever they still carry (typically no run haul). |
 | **Maps** | Adventures use **new maps** in dedicated data (`adventure-maps.json` or equivalent), **not** the night defense field. Defense maps are **very small** (e.g. campaign `night-road` is **9×22** tiles at 64 px — see `public/data/defense-maps.json`); adventure maps range from **small arenas** (still larger than defense) to **much larger** explorable spaces. |
 | **Gallows Square** | During the day, **Gallows Square opens the day / adventure menu** (planner UI). It does **not** immediately call `beginDefenseNight`. **Starting the night** is an explicit action from that menu (see below). |
+| **Segment cost** | Time is charged on **Commit** in the day planner (not on success). Fail still keeps the spend; voluntary **quit** on a route rolls back to the pre-commit snapshot (see [Day & activeRun state machine](#day--activerun-state-machine)). |
+| **Mid-route quit** | Player abandons a committed route → restore `day` from **commit snapshot**, clear `activeRun`, **unspend** segments for that activity. |
+| **Start night during adventure** | Allowed after a **warning** modal. **`activeRun` persists** across the defense night and into the **next** town day so the player can resume. |
+| **Defense loss** | **No** changes to `save.day`, `activeRun`, quest progress, or segment state — same town day as before the failed night. |
+| **Campaign start** | **Night 1** begins in **Defense**; there is **no day 1** in town. First calendar day (`save.day`) appears after the **first won** night. |
+| **Free town actions** | Anything **not** started from the day / adventure planner (shops, Fortify, gear, talents, trader Wants, etc.) is a **free action** — does not consume segments (v1). |
+| **Adventure difficulty** | **Authored per map/route**, not scaled from `save.night`. `nightMin` / `nightMax` on activities gate **availability** only. Encounters use fixed enemy sets, spawn points, timings, objectives, elite modifiers in data. |
+| **Loot** | Items grant when each loot line’s **trigger** fires (`lootOnComplete`, chest, group clear, etc.). **Auto-sell** uses the same rules as night defense when the bag is full. |
+| **Quests** | **Any number** of quests may be **active** at once. Every quest row has an **expiration**; expired quests fail or archive per quest rules. |
+| **Saves** | **Do not migrate** old campaign saves for daytime fields. Bump `SAVE_VERSION` and define the **new** `SaveGame` shape; existing saves outside QA are out of scope. |
+| **Adventure art** | **New** map assets and atlases for adventure maps — do **not** reuse defense field tile layers or wall kits as adventure spaces (shared code is fine; shared visuals are not). |
 
 ---
 
 ## Player-facing day loop (target)
 
 ```text
-Night end → Town (new day: morning)
-    → optional activities (shops, Fortify, talents, gear — existing)
+New game → Defense (night 1) — no town day yet
+Won night → Town (first calendar day: morning)
+    → free town prep (shops, Fortify, talents, gear — no segment cost)
     → Gallows Square → Day / Adventure menu
-         → pick segment activities OR commit a multi-segment adventure
+         → Commit segment activities OR commit multi-segment adventures
          → when ready (any segment): "Start night" → Defense (existing pipeline)
-Night end → …
+Won night → next town morning (day resets; deferred activeRun may resume)
+Lost night → Town unchanged (same segment, quests, activeRun as before that night)
 ```
 
-**Town buildings** (trader, blacksmith, Yard/Fortify, talents, spell sort) stay as today unless an activity explicitly moves them into a segment gate. Segment exclusivity applies to **new or routed** day content (quests, adventures, special vendors), not necessarily to every existing panel.
+**Town buildings** (trader, blacksmith, Yard/Fortify, talents, spell sort) are **[free actions](#free-town-actions-not-on-the-planner)** in v1 — available without spending a segment. Only rows in the **day planner** (activities, planner quests, segment shop sessions) consume segment time.
 
-**Skip-friendly path:** open Gallows menu → **Start night** with no segment spending. Player keeps trader stock and Fortify layout from normal town prep.
+**Skip-friendly path:** open Gallows menu → **Start night** with no segment commits. Player keeps trader stock and Fortify layout from normal town prep.
 
 ---
 
@@ -43,12 +56,25 @@ Night end → …
 
 ### Segment model
 
-Persist on `SaveGame` for the current calendar day (reset when a defense night **begins**, alongside `prepareDefenseNight`):
+Persist on `SaveGame` for the current calendar day (present only **after the first won defense night**; omitted during night 1 and before any town day):
 
-- `daySegment`: `"morning" | "afternoon" | "evening"`
-- Optionally `segmentsSpent`: bitmask or list of consumed segment ids for UI rewind.
+- `segment`: `"morning" | "afternoon" | "evening"`
+- `spent`: list of consumed segment ids for UI grey-out.
 
-**Advance segment** when an activity completes and its `durationSegments` is applied. If the next segment would pass `evening`, remaining segment-locked morning/afternoon-only offers **expire** (UI shows them greyed on the planner).
+**Charge segments on Commit** when the player confirms an activity in the day planner (`dayRules.commitActivity`):
+
+1. Validate `canStart(save)` (segment, duration, gates).
+2. Snapshot **`day.beforeCommit`** (segment + spent + quest segment UI state needed for rollback).
+3. Apply `durationSegments` to `spent` and advance `segment` to the next unspent slot (morning → afternoon → evening).
+4. Set `activeRun` for adventure/route kinds (menu/meta may complete without `activeRun`).
+
+Activity **success** grants rewards via `applyDayRewards`; **failure** does not refund segments. If the next segment would pass `evening`, remaining segment-locked morning/afternoon-only offers **expire** (planner grey-out).
+
+### Free town actions (not on the planner)
+
+**Free (v1):** Fortify, Blacksmith, Trader, talents, gear/bag, spell sort, town building menus that are **not** `opensDayPlanner` / planner-only shop sessions, and trader **Wants** (even when a quest step references `traderWant`).
+
+**Costs a segment:** only via day planner **Commit** on a `day_activities.json` row, accepting a quest that declares `consumesSegment: true` (if any), or opening a **segment shop session** row tied to an activity.
 
 | Duration | Behaviour |
 |----------|-----------|
@@ -56,17 +82,54 @@ Persist on `SaveGame` for the current calendar day (reset when a defense night *
 | `2` | Consumes current + next (e.g. morning + afternoon). |
 | `3` | **Whole day** — only startable from morning (or with a clear warning if started later); after completion or fail, only evening remains for menu/night. |
 
-**Exclusive activities** declare `segments: ["morning"]` (etc.). The planner only lists them when `daySegment` matches and the segment is not already spent.
+**Exclusive activities** declare `segments: ["morning"]` (etc.). The planner only lists them when `day.segment` matches and the segment is not already spent.
 
 ### Failure = wasted time
 
 When an adventure or timed activity **fails** (party wipe, flee without extract, objective failed):
 
-- Apply **segment cost** already committed at **start** (time is spent).
-- **No** run loot bundle, **no** quest completion, **no** fail tax (v1).
+- **Segment cost stays** (charged at Commit).
+- **No** activity bundle rewards, **no** quest step advance, **no** fail tax (v1). Loot that **already triggered** during the run (chest open, group clear) **stays** — auto-sell if needed.
+- Clear `activeRun`; keep `beforeCommit` cleared after fail.
 - Player returns to town / planner with narrative copy (“The day is lost; little to show for it.”).
 
+**Voluntary quit** (in-route **Abandon**): restore `day` from `beforeCommit`, clear `activeRun`, **no** segment spend for that activity (see state machine).
+
 Death inside defense at night is unchanged.
+
+---
+
+## Day & activeRun state machine
+
+| Event | `day.spent` / `segment` | `activeRun` | `beforeCommit` | Quests |
+|-------|-------------------------|-------------|----------------|--------|
+| **Commit** activity | Charge `durationSegments` | Set for adventure/route | Snapshot | Unchanged until success hooks |
+| **Adventure success** | Unchanged | Clear on final leg / single map | Clear | `advanceQuestStep` if hooks fire |
+| **Adventure fail (wipe)** | Unchanged (spent) | Clear | Clear | No advance |
+| **Abandon route/adventure** | Restore snapshot | Clear | Clear | No advance |
+| **Start night** (confirm warn if `activeRun`) | Unchanged until night resolves | **Keep** | — | Unchanged |
+| **Won defense night** | Reset → `morning`, `spent: []` | **Keep** if was set | — | Expirations tick; `winNight` hooks |
+| **Lost defense night** | **No change** | **No change** | — | **No change** |
+| First **won** night after night 1 | Create `day` at `morning` | — | — | Board unlocks per `nightMin` |
+
+**Start night with `activeRun`:** show confirm copy (“You’ll finish this outing tomorrow.”). On OK → `beginDefenseNight` / Defense as today. Do **not** clear `activeRun` in `prepareDefenseNight`. After a **won** night, town opens at **morning** with the same `activeRun` (player resumes from planner or auto-prompt).
+
+**Night 1:** `save.day` **absent**; Gallows / planner **not** offered until the first town visit after a won night (implementation may hide building or show “After tonight’s watch” stub).
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  TownFree --> PlannerOpen: Gallows
+  PlannerOpen --> Committed: Commit
+  Committed --> InAdventure: activeRun
+  InAdventure --> TownFree: success / fail wipe
+  InAdventure --> PlannerOpen: abandon rollback
+  PlannerOpen --> Defense: Start night warn
+  Committed --> Defense: Start night warn
+  InAdventure --> Defense: Start night warn
+  Defense --> TownFree: win reset day
+  Defense --> TownSame: lose no change
+```
 
 ---
 
@@ -85,7 +148,7 @@ Single hub (panel or lazy scene over Town, same pause pattern as Fortify / endle
 1. **Segment strip** — morning / afternoon / evening; shows current segment and spent segments.
 2. **Activity list** — filtered by segment, unlocks (`night`, `flags`, buildings), and remaining time.
 3. **Adventures** — area list, size/duration hint (“Uses whole day”), **reward archetype chips**, fail = time only.
-4. **Start night** — calls existing `beginDefenseNight` / `transitionToDefense` after confirming any in-progress day state is cleared.
+4. **Start night** — calls existing `beginDefenseNight` / `transitionToDefense`. If `activeRun` is set, show **warn-first** confirm; night proceeds and the run **continues next town day** (not abandoned).
 
 **Copy:** Gallows plate label might read “Plan the day” or “Gallows Square” with subtext “Adventures & night watch” (polish later).
 
@@ -152,7 +215,7 @@ Defense reference: **9×22** = `none` for adventures (defense-only).
 | `kind: adventure` | `mapSize` not `none`; `adventureMapId` required. |
 | `kind: menu` \| `town` \| `shopSession` | `mapSize: none`; rewards still allowed. |
 | `unlockShop` in rewards | Often paired with `segments: ["evening"]` on the shop session, not only the unlock activity. |
-| Fail v1 | Resolver skips entire `rewards` array; segment cost already applied at start. |
+| Fail v1 | Resolver skips activity `rewards` array; segment cost already applied at **Commit**. Per-trigger loot already granted stays. |
 | `nightMin` / `nightMax` | `nightMin` ≥ 1; if `nightMax` set, `nightMax` ≥ `nightMin`. Reward profiles still scale inside the window. |
 
 ### Night pacing (campaign bands)
@@ -193,12 +256,12 @@ Use **narrow windows** for tutorial or tuned rewards; use **open max** for stapl
   "rewardsProfile": "morning_hunt_standard",
   "rewards": [
     { "kind": "gold", "amountNightScale": 25 },
-    { "kind": "loot", "tableId": "adventure-hunt-t1", "levelFromNight": true, "rolls": 1 }
+    { "kind": "loot", "tableId": "adventure-hunt-t1", "level": 6, "rolls": 1 }
   ]
 }
 ```
 
-**Existing town prep** (Fortify, shops, gear) remains available between segment commits unless a later milestone ties upgrades to segments.
+**Existing town prep** (Fortify, shops, gear) remains **free** between segment commits ([free town actions](#free-town-actions-not-on-the-planner)).
 
 ---
 
@@ -245,6 +308,15 @@ Rewards are an array of discriminated objects on activities, quest steps, and ad
 
 Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line where needed (permanents, unlockShop once).
 
+**Loot lines** (activity bundle, encounter `lootOnComplete`, chests, `kind: "loot"` in rewards):
+
+| Rule | Behaviour |
+|------|-----------|
+| **Trigger** | Grant when the data **trigger** fires (objective complete, chest id, group cleared, etc.) — not deferred to end screen only. |
+| **Bag full** | Same **auto-sell** pipeline as defense night end / loot panel ([ITEMS.md](./ITEMS.md)). |
+| **Order** | Process lines in array order; gold before loot is fine — loot rolls use current bag state. |
+| **Fail wipe** | Activity `rewards` bundle skipped; loot from triggers **already applied** during the run is kept. |
+
 ### UI / planner
 
 - Activity cards show **reward chips** (archetype icons + short label: “Night buff”, “Heartwood ×2”, “Unlock: Twilight peddler”).
@@ -270,6 +342,7 @@ Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line w
 | Map class | Rough size (tiles @ 64 px) | Notes |
 |-----------|----------------------------|--------|
 | **Defense field** | 9×22 (campaign default) | Wall defense, Fortify band; **not** reused as adventure spaces |
+| **Adventure art** | — | **New** tiles/sprites/audio per `adventure-maps.json`; no copying defense-field layers into adventure maps |
 | **Small adventure** | e.g. 16×24 – 24×32 | One or two encounters, quick segment filler |
 | **Medium** | e.g. 32×48 | Multiple rooms / paths |
 | **Large** | e.g. 48×80+ | Whole-day commitment, more loot tables / bosses |
@@ -346,7 +419,8 @@ Some activities use **more than one** `adventureMapId` in sequence. Player clear
 | `routeId` on activity | Replaces lone `adventureMapId` when present |
 | `legs[]` | Alternating **map legs** and `travel` objects |
 | `travel.kind` | `cutscene` (default), `menu` (pilgrimage card), `townGate` (brief return to staging — rare) |
-| Fail v1 | Wipe on **current leg** only → retry leg; segment already spent for the day |
+| Fail v1 | Wipe on **current leg** → retry leg from leg start; segment already spent at **Commit** |
+| Abandon | **Roll back** entire route: restore `day.beforeCommit`, clear `activeRun` (no segment spend) |
 
 **Activities using routes (target):**
 
@@ -367,8 +441,9 @@ Single-map activities (`mist_hunt`, `quarry_run`, …) keep one `adventureMapId`
 
 - **`AdventureScene`** (lazy-loaded): top-down real-time like Defense, but win condition is **node/area objectives**, not `townWallHp`.
 - **Shared combat** gradually factored from `scenes/defense/*` (player, spells, consumables, damage, pooling).
-- **Spawning** from adventure JSON (encounter groups), not campaign `waves.json`.
-- **Loot** via `rollLoot(catalog, table, level, rng)` where tables appear in reward bundles; other archetypes use the same bundle resolver (not only item drops on the ground).
+- **Spawning** from **`adventure_encounters.json`** only — authored enemy ids, positions, `atSec` timings, elite modifiers, optional `level` on loot tables — **not** `waves.json` and **not** `tierForNight(save.night)` substitution.
+- **Availability** uses `nightMin` / `nightMax` on activities; encounter stats stay as authored (design targets a night band but is not clamped to current night).
+- **Loot** via `rollLoot` when a trigger fires; archetypes via `applyDayRewards` on activity success.
 
 ### End of adventure (invariant)
 
@@ -390,8 +465,9 @@ Quests are **optional** story and economy threads that stitch together **day seg
 
 - **Well rewarded:** a finished chain should beat ad-hoc grinding the same segments (permanents, shops, allies, talent point on capstones).
 - **Never hard-block nights:** incomplete quests do not prevent **Start night**; at most they leave rewards unclaimed.
-- **Fail v1:** failing an adventure step loses **time** only; quest state stays on the current step (retry tomorrow). No quest “fail” state unless a step explicitly sets a timed deadline (none in v1).
-- **One active step** per quest; board shows available + active count.
+- **Fail v1:** failing an adventure step loses **time** only (segments already spent at Commit); quest stays on the current step unless **expired**.
+- **Concurrency:** **Any number** of quests may be **active**; each tracks its own `stepIndex`.
+- **Expiration (required):** every quest defines when it **expires** if incomplete; on expiry set `status: "expired"` (or `failed`), clear rewards for that chain, optional `setsFlagOnExpire`.
 - **Segment flavour:** many turn-ins and petitions are **evening-only**; scouting and gathers skew **morning**.
 
 ### Data (`public/data/quests.json`)
@@ -405,6 +481,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
       "giver": "town_special_market_stall_night",
       "nightMin": 4,
       "nightMax": 12,
+      "expiresAfterNights": 4,
       "prerequisiteQuestIds": [],
       "requiresFlags": [],
       "setsFlagOnComplete": "courier_rescued",
@@ -435,6 +512,8 @@ Quests are **optional** story and economy threads that stitch together **day seg
 | Field | Meaning |
 |-------|---------|
 | `nightMin` / `nightMax` | Quest appears on board / auto-offers only in this campaign night window (same semantics as activities). |
+| `expiresAfterNights` | **Required.** From `startedNight` (or accept night), quest **expires** after this many **town calendar advances** (won nights that reset `day`), unless completed. Alternative: `expiresAtNight` (inclusive last night) — use one, not both. |
+| `expiresOnAbandon` | Optional: if player abandons a linked `activityId`, expire immediately. |
 | `prerequisiteQuestIds` | All must be `completed` before this quest is **available**. |
 | `requiresFlags` / `setsFlagOnComplete` | Routing and activity unlocks. |
 | `giver` | Town building id or `evening_board` for planner-only pickup. |
@@ -462,7 +541,7 @@ Rewards on a step may be **empty** (milestone only) or grant on advance via `app
 
 ```ts
 type QuestProgress = {
-  status: "available" | "active" | "completed";
+  status: "available" | "active" | "completed" | "expired";
   stepIndex: number;
   /** Branch choices, partial counts, etc. */
   counters?: Record<string, number>;
@@ -471,7 +550,9 @@ type QuestProgress = {
 };
 ```
 
-`save.quests.progress` keyed by `questId`. **Available** quests show on the **Quest board** (evening segment tab in day planner, or giver building). Accepting sets **active**. Completing last step sets **completed** and applies `setsFlagOnComplete`.
+`save.quests.progress` keyed by `questId`. **Available** quests show on the **Quest board** (evening segment tab in day planner, or giver building). Accepting sets **active** (multiple active allowed). Completing last step sets **completed** and applies `setsFlagOnComplete`. **`check:data`** requires `expiresAfterNights` or `expiresAtNight` on every quest.
+
+**Expiration tick:** on each **won** night → `prepareDefenseNight` / town return path calls `questRules.tickExpirations(save)` before resetting `day` (loss does not tick).
 
 ### UI surfaces
 
@@ -607,24 +688,24 @@ Players may enter a spine mid-way if `nightMin` allows and prerequisites are wai
 
 ---
 
-## Save shape (sketch)
+## Save shape
 
-Extend `SaveGame` with migration (`SAVE_VERSION` bump + fixture):
+Bump `SAVE_VERSION` for the daytime feature. **`normalizeSave` supplies defaults for new saves only** — do **not** ship migration logic for pre-daytime campaign saves (out of scope).
 
 ```ts
+/** Absent until first won night after night 1. */
 day?: {
   segment: "morning" | "afternoon" | "evening";
-  /** Segments already consumed today (planner grey-out). */
   spent: ("morning" | "afternoon" | "evening")[];
-  /** Active multi-segment run; cleared on return. */
+  /** Rollback target for Abandon; cleared after success/fail wipe. */
+  beforeCommit?: { segment: ...; spent: ... };
   activeRun?: {
     activityId: string;
-    /** When `routeId` set: 0-based leg index and per-leg state. */
     routeLeg?: number;
     adventureState: ...;
   };
 };
-quests?: { progress: Record<string, QuestProgress> };
+quests: { progress: Record<string, QuestProgress> }; // status includes "expired"
 adventure?: { unlockedAreaIds: string[] };
 /** Stacks for cap-raise spends (Milestone G/K). */
 materials?: Record<string, number>;
@@ -642,7 +723,7 @@ shops?: /* extends SaveShops */ {
 };
 ```
 
-Reset `day` when `prepareDefenseNight` runs (new calendar day after night). Consume or decrement `nightBuffs` / ally `nightsLeft` according to `night_buffs.json` rules when night starts or ends.
+On **won** night → `prepareDefenseNight`: reset `day.segment` / `day.spent` (new morning), **retain** `day.activeRun` if set, tick quest expirations, decrement `nightBuffs` / ally `nightsLeft`. On **lost** night → **do not** mutate `day`, `activeRun`, or quest progress.
 
 ---
 
@@ -776,19 +857,30 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
 | Topic | Rule |
 |-------|------|
 | Win | Leg `objective` met (see encounters appendix) |
-| Lose / wipe | Fail v1: no rewards; `activeRun` cleared; segment already spent |
+| Lose / wipe | Fail v1: no activity bundle; `activeRun` cleared; segments stay spent; triggered loot kept |
 | Flee | Treat as wipe (MVP) |
-| Mid-route save | Persist `activeRun.activityId` + `routeLeg` + leg objective state; resume same leg |
+| Abandon | Restore `day` from `beforeCommit`; clear `activeRun` |
+| Mid-route save | Persist `activeRun` + `routeLeg` + leg state; survives **won** night if player started night mid-run |
 | Wall | No `townWallHp`; player death = wipe |
 | Loadout | Same bag, spell bar, consumables as Defense |
 | Structures / breach | Not loaded in adventure |
 
-### Night integration (`prepareDefenseNight`)
+### Night integration (`prepareDefenseNight` / night end)
 
-1. Reset `day` → `segment: morning`, `spent: []`.  
-2. Decrement ally `nightsLeft`; remove expired allies and expired buffs.  
-3. Roll trader/blacksmith **day stock** (existing) — same calendar day as adventures just finished.  
-4. Persist save → `beginDefenseRun`.
+**Before a defense night (town → Defense):**
+
+1. If `activeRun` → planner already warned; proceed.  
+2. Existing stock / buff / ally prep unchanged unless other systems say otherwise.  
+3. Persist save → `beginDefenseRun`.
+
+**After won night (Defense → town):**
+
+1. `questRules.tickExpirations(save)`.  
+2. Reset `day` → `segment: morning`, `spent: []`, clear `beforeCommit`; **keep** `activeRun` when present.  
+3. Decrement ally `nightsLeft`; remove expired allies and expired buffs.  
+4. Roll trader/blacksmith stock (existing).
+
+**After lost night:** no daytime fields updated.
 
 Endless / wave planner: **skip** day model entirely (no `day` on those runs; Gallows unchanged for debug).
 
@@ -876,7 +968,7 @@ flowchart TD
 |----|------|------------|----------|---------------------------|
 | **WP0** | JSON stubs + ids from this doc | — | WP1, WP2, WP10, WP11 | — |
 | **WP1** | `DATA_FIELDS.md` + `check:data` refs | WP0 | G0 | WP2, WP10 (content authors) |
-| **WP2** | `SAVE_VERSION` migration, `save.day`, `dayRules.ts` (`canStart`, advance segment) | WP0 | WP3, WP5, WP6, WP14 | WP1, WP10 |
+| **WP2** | `SAVE_VERSION` bump, new `SaveGame` fields, `dayRules.ts` (`canStart`, `commitActivity`, abandon rollback) | WP0 | WP3, WP5, WP6, WP14 | WP1, WP10 |
 | **WP3** | Gallows `opensDayPlanner`, `townBuildingMenu` | WP2 | WP4 | WP6, WP7, WP10 |
 | **WP4** | `DayPlannerOverlay` shell (strip, tabs, start night, E2E ids) | WP3 | WP5, WP12 | WP6, WP7, WP8, WP10 |
 | **WP5** | Load `day_activities.json`, commit activity, spend segment | WP2, WP4 | G1, WP10 integration | WP8, WP9, WP11 |
@@ -925,7 +1017,7 @@ After **G2**, **WP9** and **WP12** in parallel → **WP11** needs WP9 → **G3**
 
 After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14** parallel if Defense-only.
 
-**High-conflict files** (avoid parallel edits): `TownScene.ts`, `townBuildingMenu.ts`, `GameState.ts` / migrations, `installE2E.ts`, `day_activities.json`.
+**High-conflict files** (avoid parallel edits): `TownScene.ts`, `townBuildingMenu.ts`, `GameState.ts` / `SAVE_VERSION`, `installE2E.ts`, `day_activities.json`.
 
 **Low-conflict parallel-friendly:** `adventure-maps.json`, `adventure_encounters.json`, `AdventureScene*.ts`, `questRules.ts`, `night_buffs.json`, dedicated `e2e/*.spec.ts`.
 
@@ -972,7 +1064,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 | `quest_courier_lost` | Full meta spines |
 | 2–3 night buffs (WP14) | Allies (WP16), `sim:economy` adventurer |
 
-**P1 migration note:** `town_special_gallows_square` loses `startsNight`, gains `opensDayPlanner`; night start only via menu.
+**P1 building note:** `town_special_gallows_square` loses `startsNight`, gains `opensDayPlanner`; night start only via menu (after first town day exists).
 
 ---
 
@@ -980,7 +1072,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 
 | Layer | Expectation |
 |-------|-------------|
-| Pure rules | Segment advance, fail consumes time without loot, `resolveAdventureEndSave`, `questRules`, `applyNightBuffMods` |
+| Pure rules | Commit charges segment; abandon rollback; fail keeps spend; loss leaves `day` unchanged; `activeRun` survives won night; quest expiration tick; `applyDayRewards` + auto-sell |
 | Scene | `DayPlanner` / `AdventureScene` `*.scene.test.ts`; route leg handoff |
 | E2E | `day-planner-start-night`, `adventure-mist-hunt`, `quest-courier` (P5) — [E2E](#day-planner-ux-and-e2e) |
 | Data | `check:data`, `docParity`, encounter ↔ enemy ids |
@@ -989,7 +1081,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 
 ## Encounters and loot appendix
 
-`adventure_encounters.json` rows reference **`enemyId`** keys from `public/data/enemies.json`. Scale by activity night: use `tierForNight(night)` helper (same bands as waves) to pick `grunt` vs `grunt_t2` etc.
+`adventure_encounters.json` rows reference **`enemyId`** keys from `public/data/enemies.json`. Use **authored** enemy ids per spawn — **no** runtime `tierForNight(save.night)` retargeting. Activity `nightMin` / `nightMax` gate planner visibility only; designers author stats appropriate for that band.
 
 ### Encounter row shape
 
@@ -999,16 +1091,26 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
   "adventureMapId": "adv-mist-grove",
   "objective": { "kind": "clearGroups" },
   "groups": [
-    { "atSec": 0, "enemyId": "skirmisher", "count": 4 },
-    { "atSec": 20, "enemyId": "grunt", "count": 3, "trigger": "lanternPostsLit" }
+    { "atSec": 0, "enemyId": "skirmisher", "count": 4, "spawn": { "zone": "north_thicket" } },
+    { "atSec": 20, "enemyId": "grunt_t2", "count": 3, "trigger": "lanternPostsLit", "elite": { "hpMul": 1.4, "affix": "thorn" } }
   ],
-  "lootOnComplete": { "tableId": "adventure-hunt-t1", "rolls": 1, "levelFromNight": true }
+  "chests": [
+    { "id": "grove_cache", "loot": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8 }, "trigger": "interact" }
+  ],
+  "lootOnComplete": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8, "trigger": "objectiveComplete" }
 }
 ```
 
+| Field | Meaning |
+|-------|---------|
+| `spawn` / zones | Named regions in `adventure-maps.json` (`spawnZones`) |
+| `elite` | Optional per-group modifier (hp/damage/affix id) |
+| `*.trigger` | When loot grants (`interact`, `groupDead`, `objectiveComplete`, …) |
+| `level` on loot | Fixed roll level unless table says otherwise — **not** `levelFromNight` by default |
+
 ### Map / leg → encounter → enemies → loot
 
-| Location | Map / route leg | Encounter `id` | Enemy families (night ~6–10) | Loot table (`loot.json` key) |
+| Location | Map / route leg | Encounter `id` | Authored enemies (design band ~6–10) | Loot table (`loot.json` key) |
 |----------|-----------------|----------------|----------------------------|------------------------------|
 | Morrow Copse | `adv-mist-grove` | `enc_mist_grove` | `skirmisher`, `grunt` | `adventure-hunt-t1` |
 | Lantern Pine Ridge | `adv-pine-edge` | `enc_pine_edge` | `grunt`, `ward` (rare) | `adventure-materials-t1` (material roll) |
@@ -1056,7 +1158,7 @@ Activity `rewards` in `day_activities.json` should prefer **`lootOnComplete`** o
 - **Segment strip:** three pills `Morning` / `Afternoon` / `Evening`; filled = spent; underline = current.  
 - **Activity card:** title, location line, segment + duration chips, reward archetype icons, **Commit** CTA.  
 - **Route preview:** subtitle “2 stops: Salt Ell Road → Copper Ford”.  
-- **Start night:** full-width; confirm if `activeRun` set (warn abandon — MVP: block until adventure cleared).
+- **Start night:** full-width; if `activeRun` set → confirm **warn** (“Resume after tonight’s watch”); do **not** block or auto-clear the run.
 
 ### `data-e2e` / test ids
 
