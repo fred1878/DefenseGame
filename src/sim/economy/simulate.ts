@@ -366,7 +366,7 @@ export type Profile = {
  * profile takes Kairos), so the generic profiles keep the builds they are
  * named for. Defender holds the old ranged nodes, so it takes Marksman's place
  * here. */
-const CORE_TREES = ["blade", "defender"] as const;
+export const CORE_TREES = ["blade", "defender"] as const;
 
 /** Fire bar: Destruction's blast and burn spells, with the fire-bolt filler. */
 const DESTRUCTION_BAR: readonly SpellId[] = [
@@ -1304,9 +1304,13 @@ class Run {
       if (cap !== null && spentIn(branchId) >= cap) continue;
       return ids;
     }
-    // A tree-capped profile stops when every named tree is full; the core-tree
-    // fallback below is only for profiles that never named a branch.
+    // A tree-capped profile stops when every named tree is full, and a profile
+    // that named branches stops when every one of them has no open node: the
+    // core-tree fallback below is only for profiles that named no branch, so
+    // spare points stay unspent instead of buying a tree the profile does not
+    // measure.
     if (cap !== null) return [];
+    if (this.profile.talentBranches?.length) return [];
     // A profile with no branch of its own spends in the core trees only. The
     // experimental trees (Kairos, Wager, Survivor) are opt-in through
     // `talentBranches`, so the generic profiles keep measuring the builds they
