@@ -33,7 +33,7 @@ Verified against the current codebase (not a wish list):
 |------|--------|
 | **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
 | **Save** | `GameState` persist/restore (autosave); five manual slots from the daylit Market Stall; town reset (tap twice on Town) |
-| **Enemies** | **17 enemy families** (85 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
+| **Enemies** | **18 enemy families** (90 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
 | **Waves** | **25 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |
 | **Town** | Layout from `town_layout.json`; wall upgrades via Witchlight Beacon; **Moon Brazier** opens blacksmith + gear; **night Market Stall** opens trader + gear; daylit beacon opens spell sort panel |
 | **Gear & inventory** | 11 equipment slots, 40-slot bag, compare/sell/equip; night drops from `loot.json`; stats and procs from `items.json` ([#362](https://github.com/fred1878/DefenseGame/pull/362)–[#363](https://github.com/fred1878/DefenseGame/pull/363)) |
