@@ -108,6 +108,14 @@ import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
+import {
+  KAIROS_TRAIL_FX_ALPHA,
+  KAIROS_TRAIL_FX_ANIM,
+  KAIROS_TRAIL_FX_FRAME_COUNT,
+  KAIROS_TRAIL_FX_KEY,
+  KAIROS_TRAIL_FX_TINT,
+  kairosTrailSpriteGeometry,
+} from "../content/kairosTrailFxAssets";
 import { spellById, type SpellDefinition } from "../content/spells";
 import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
@@ -214,6 +222,9 @@ const FALL_REPLAN_STAGGER_SLOTS = 8;
 /** ...this many ms apart (about one frame each). */
 const FALL_REPLAN_STAGGER_STEP_MS = 16;
 
+/** Echo Step marker alpha at the end of a dot's life, as a share of full. */
+const SLOW_TRAIL_FADE_FLOOR = 0.35;
+
 export class DefenseScene extends Phaser.Scene {
   private hudText!: Phaser.GameObjects.Text;
   private topHud!: DefenseTopHud;
@@ -231,7 +242,8 @@ export class DefenseScene extends Phaser.Scene {
     x: number;
     y: number;
     expiresAt: number;
-    sprite: Phaser.GameObjects.Arc;
+    /** The frost marker; null while the deferred FX batch is still loading. */
+    sprite: Phaser.GameObjects.Sprite | null;
   }> = [];
   private nextTrailDropAt = 0;
   /** One reused Wager coin cue; a crit does not spawn a text object. */
@@ -1344,11 +1356,8 @@ export class DefenseScene extends Phaser.Scene {
     const radius = this.wu(trail.radiusWu) * aoeRadiusMult();
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
-      const sprite = this.add
-        .circle(px, py, radius, 0x8fd3ff, 0.16)
-        .setStrokeStyle(1, 0xcdeaff, 0.4)
-        .setDepth(DEFENSE_RENDER_DEPTH.projectile);
-      this.registerWorldDraw(sprite);
+      const sprite = this.slowTrailMarker(px, py, radius);
+      if (sprite) this.registerWorldDraw(sprite);
       this.slowTrailDots.push({
         x: px,
         y: py,
@@ -1360,10 +1369,16 @@ export class DefenseScene extends Phaser.Scene {
     for (let i = this.slowTrailDots.length - 1; i >= 0; i--) {
       const dot = this.slowTrailDots[i]!;
       if (now >= dot.expiresAt) {
-        dot.sprite.destroy();
+        dot.sprite?.destroy();
         this.slowTrailDots.splice(i, 1);
         continue;
       }
+      // The marker thins out as its slow runs out.
+      const life = trail.lifeMs > 0 ? (dot.expiresAt - now) / trail.lifeMs : 0;
+      dot.sprite?.setAlpha(
+        KAIROS_TRAIL_FX_ALPHA *
+          (SLOW_TRAIL_FADE_FLOOR + (1 - SLOW_TRAIL_FADE_FLOOR) * life),
+      );
       for (const target of targets) {
         if (!target.damageable.alive) continue;
         const distance = Phaser.Math.Distance.Between(
@@ -1382,9 +1397,35 @@ export class DefenseScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * One Echo Step ground marker: the frost-patch loop, or null while the
+   * deferred FX batch that loads its sheet is still in flight. The slow itself
+   * never waits for the art.
+   */
+  private slowTrailMarker(
+    x: number,
+    y: number,
+    radius: number,
+  ): Phaser.GameObjects.Sprite | null {
+    if (!this.textures.exists(KAIROS_TRAIL_FX_KEY)) return null;
+    const { size, offsetY } = kairosTrailSpriteGeometry(radius);
+    return this.add
+      .sprite(x, y + offsetY, KAIROS_TRAIL_FX_KEY)
+      .setDisplaySize(size, size)
+      .setAlpha(KAIROS_TRAIL_FX_ALPHA)
+      .setTint(KAIROS_TRAIL_FX_TINT)
+      .setDepth(DEFENSE_RENDER_DEPTH.groundDecal + 1)
+      .play({
+        key: KAIROS_TRAIL_FX_ANIM,
+        // Each dot starts on its own frame, so the crystals do not glint in
+        // step down the trail.
+        startFrame: Phaser.Math.Between(0, KAIROS_TRAIL_FX_FRAME_COUNT - 1),
+      });
+  }
+
   /** Drop every trail dot (night over, scene shutdown). */
   private clearSlowTrail(): void {
-    for (const dot of this.slowTrailDots) dot.sprite.destroy();
+    for (const dot of this.slowTrailDots) dot.sprite?.destroy();
     this.slowTrailDots.length = 0;
     this.nextTrailDropAt = 0;
   }

@@ -46,6 +46,11 @@ import {
   BURN_STATUS_FX_ASSETS,
   registerBurnStatusFxAnimations,
 } from "../../content/burnStatusFxAssets";
+import {
+  KAIROS_TRAIL_FX_ASSETS,
+  KAIROS_TRAIL_FX_ROOT,
+  registerKairosTrailFxAnimations,
+} from "../../content/kairosTrailFxAssets";
 import { registerFrostNovaFxAnimations } from "../../content/frostNovaFxAssets";
 import { registerFireBlastFxAnimations } from "../../content/fireBlastFxAssets";
 import {
@@ -254,9 +259,9 @@ export function queueDefenseBootAssets(
   }
   // The flat projectile/melee/slash frames stay here: the player's first
   // strikes and the enemy that walks in use them within seconds of the start.
-  // The spell and special-effect *sheets* are ~430 KB no opening needs, so they
-  // are queued after this batch (queueDefenseFxAssets) and the night gate does
-  // not wait for them.
+  // The spell and special-effect *sheets* are not needed by an opening, so
+  // they are queued after this batch (queueDefenseFxAssets) and the night gate
+  // does not wait for them.
   for (const entry of COMBAT_FX_ASSETS) {
     loader.image(entry.key, `${ASSET_ROOT}/combat/fx/${entry.file}`);
   }
@@ -271,8 +276,8 @@ export function queueDefenseBootAssets(
 }
 
 /**
- * Deferred night art: the holy / ice / pvfx / melee / smoke effect sheets
- * (~430 KB). Queued after the field art, never part of the night gate;
+ * Deferred night art: the holy / ice / pvfx / kairos / melee / smoke effect
+ * sheets, queued after the field art, never part of the night gate;
  * `loaded` skips sheets another loader already finished (Defense re-queues
  * after Town shuts down).
  */
@@ -300,6 +305,8 @@ export function queueDefenseFxAssets(
   for (const entry of HOLY_FX_ASSETS) sheet(entry, HOLY_FX_ROOT);
   for (const entry of ICE_FX_ASSETS) sheet(entry, ICE_FX_ROOT);
   for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
+  for (const entry of KAIROS_TRAIL_FX_ASSETS)
+    sheet(entry, KAIROS_TRAIL_FX_ROOT);
   for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
   for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
   for (const entry of BURN_STATUS_FX_ASSETS) {
@@ -320,6 +327,7 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerHolyFxAnimations(scene);
   registerIceFxAnimations(scene);
   registerCombatPvfxAnimations(scene);
+  registerKairosTrailFxAnimations(scene);
   registerMeleeFxAnimations(scene);
   registerSmokeFxAnimations(scene);
   registerFrostNovaFxAnimations(scene);
