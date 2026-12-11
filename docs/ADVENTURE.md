@@ -108,7 +108,8 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `flags` | Extra gates (`requiresAll` / `requiresAny`); night range is separate. |
 | `kind` | `adventure` \| `menu` \| `town` \| `shopSession` \| `meta` |
 | `mapSize` | `none` \| `tiny` \| `small` \| `medium` \| `large` \| `xlarge` — see [Map size classes](#map-size-classes). Required when `kind === "adventure"`. |
-| `adventureMapId` | Id in `adventure-maps.json` (or `graphId` for node-runner). Omit when `mapSize === "none"`. |
+| `adventureMapId` | Single map in `adventure-maps.json`. Omit when `routeId` is set or `mapSize === "none"`. |
+| `routeId` | Multi-map journey in `adventure_routes.json` ([Multi-map adventures](#multi-map-adventures-travel-between-maps)). |
 | `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)); may reference `rewardsProfile` instead. |
 | `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` scaled by `night` (optional). |
 
@@ -275,6 +276,93 @@ Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line w
 
 Exact ids and dimensions live in **`public/data/adventure-maps.json`** (new file). Boot loads via `DataStore` like defense maps.
 
+**Defense anchor:** campaign wall night uses `night-road` — the **North Road approach** directly south of the palisade (9×22). Day content radiates **west, east, and north** from the settlement; copy should never confuse Fortify grid with adventure locales.
+
+### World geography (concrete locations)
+
+Each `adventureMapId` has a fixed place name for quests, travel UI, and rumour text.
+
+| `adventureMapId` | Location (player-facing) | Bearing from town | Notes |
+|------------------|---------------------------|-------------------|--------|
+| `adv-mist-grove` | **Morrow Copse** | West | Mist hunt; lantern posts along brook |
+| `adv-pine-edge` | **Lantern Pine Ridge** | Northwest | Heartwood; overlooks wall in distance |
+| `adv-churchyard` | **Saint Vey’s Outer Yard** | Adjacent (Gravewright) | Tiny; shares church trail with Yard |
+| `adv-west-path` | **West Debt Road** | West | Refugee leg 1 |
+| `adv-shanty-culvert` | **Shanty Culvert** | West | Refugee leg 2; wagons shelter under road |
+| `adv-trade-road-02` | **Salt Ell Road** (west bend) | Southwest | Caravan leg 1 |
+| `adv-copper-ford` | **Copper Ford** | South | Caravan leg 2; shallow crossing |
+| `adv-quarry-pit` | **Broken Tooth Quarry** | East bluffs | Stone nests; cranes abandoned |
+| `adv-pit-circle` | **Back Pit** (behind Gallows) | Town edge | Duels; not on public square |
+| `adv-smuggler-cellars` | **Market Undercellars** | Under market hill | Smuggler leg 1 |
+| `adv-smuggler-tunnels` | **Undercroft Slip** | Under town / river lip | Smuggler leg 2 |
+| `adv-smuggler-jetty` | **Blackwater Jetty** | South river | Smuggler leg 3 (quiet exit) |
+| `adv-witching-crypt` | **Widow’s Walk Crypt** | Northeast church crawl | Evening spell delve |
+| `adv-barrow-approach` | **Kings’ Sleeve** (barrow crown) | Far north | Barrow leg 1; grassy mounds |
+| `adv-barrow-deep` | **Barrow Deep** (ossuary hall) | Far north | Barrow leg 2; whole-day core |
+| `adv-hive-rim` | **Resin Hive Rim** | Northeast | Hive leg 1; burnt trees |
+| `adv-hive-hollow` | **Brood Hollow** | Northeast sink | Hive leg 2–3 interior |
+| `adv-hamlet-gate` | **Cinderford Gate** | Far east | Lost hamlet leg 1 |
+| `adv-lost-hamlet` | **Cinderford Forum** | Far east | Hamlet leg 2; ruined square |
+| `adv-hamlet-reliquary` | **Cinderford Reliquary** | Far east | Hamlet leg 3; deed vault |
+| `adv-rehearsal-field` | **Mustermead** | North of wall | Siege rehearsal; wide field |
+| `adv-waystone-heath` | **Waystone Heath** | Southeast pilgrimage | Standing stones |
+| `adv-sunken-chapel` | **Sunken Chapel of Kairos** | Southeast | Pilgrimage eve leg |
+
+Town hubs (no combat map): **Gallows Square**, **Night Market**, **Gravewright’s Yard**, **Witchlight Beacon**, **Evening Quest Board** (planner).
+
+### Multi-map adventures (travel between maps)
+
+Some activities use **more than one** `adventureMapId` in sequence. Player clears a leg → **travel beat** (loading interstitial or short menu card) → next leg. Segment cost is on the **activity**, not per leg (unless a leg specifies extra `travel.segments`).
+
+**Data:** `public/data/adventure_routes.json` (routes) referenced by activities:
+
+```json
+{
+  "routes": [
+    {
+      "id": "route_caravan_escort",
+      "legs": [
+        {
+          "adventureMapId": "adv-trade-road-02",
+          "locationLabel": "Salt Ell Road (west bend)",
+          "objective": "Clear the overlook ambush"
+        },
+        {
+          "travel": { "label": "Wagon descent to the ford", "kind": "cutscene" }
+        },
+        {
+          "adventureMapId": "adv-copper-ford",
+          "locationLabel": "Copper Ford",
+          "objective": "Hold the crossing until the wagon passes"
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `routeId` on activity | Replaces lone `adventureMapId` when present |
+| `legs[]` | Alternating **map legs** and `travel` objects |
+| `travel.kind` | `cutscene` (default), `menu` (pilgrimage card), `townGate` (brief return to staging — rare) |
+| Fail v1 | Wipe on **current leg** only → retry leg; segment already spent for the day |
+
+**Activities using routes (target):**
+
+| Activity `id` | `routeId` | Locations (in order) | Maps | Seg |
+|---------------|-----------|----------------------|------|-----|
+| `caravan_escort` | `route_caravan_escort` | Salt Ell Road → Copper Ford | 2× medium | 2 |
+| `refugee_column` | `route_refugee_column` | West Debt Road → **Shanty Culvert** (`adv-shanty-culvert`) | medium + small | 1 |
+| `smugglers_crawl` | `route_smuggler_crawl` | Undercellars → Undercroft Slip → Blackwater Jetty | small + medium + small | 2 |
+| `barrow_descent` | `route_barrow_descent` | Kings’ Sleeve → Barrow Deep | medium + large | 3 |
+| `burn_the_hive` | `route_hive_burn` | Resin Hive Rim → Brood Hollow | medium + large | 3 |
+| `lost_settlement` | `route_cinderford` | Cinderford Gate → Forum → Reliquary | 3× large-ish legs | 3 |
+| `pilgrimage_loop` | `route_pilgrimage` | Town gate → Waystone Heath → Sunken Chapel (+ return card) | 2× small + menu | 3 |
+| `siege_rehearsal` | — (single) | Mustermead only | xlarge | 3 |
+
+Single-map activities (`mist_hunt`, `quarry_run`, …) keep one `adventureMapId` and one location.
+
 ### Runtime
 
 - **`AdventureScene`** (lazy-loaded): top-down real-time like Defense, but win condition is **node/area objectives**, not `townWallHp`.
@@ -419,39 +507,39 @@ type QuestProgress = {
 
 ### Short chains — full mapping
 
-Each row is one **quest** (`chainRole: short`). **Seg** = segments spent that day on the step. **Maps** = `adventureMapId` when `completeActivity` applies.
+Each row is one **quest** (`chainRole: short`). **Seg** = segments spent that day on the step. **Where** lists player-facing locations in order; **Maps** = single `adventureMapId` or `routeId` legs.
 
-| `chainId` | `id` | Nights | Steps | Days | Seg | Segments (step order) | Maps (`mapSize`) | Rewards (per step → final) |
-|-----------|------|--------|-------|------|-----|------------------------|------------------|----------------------------|
-| `chain_courier` | `quest_courier_lost` | 4–12 | 2 | 1–2 | 2 | M/A hunt → E turn-in | `adv-mist-grove` (**small**) | — → `gold` 90, `unlockShop` `shop-itinerant` |
-| `chain_trade` | `quest_trader_intro_want` | 6+ | 2 | 1–2 | 0–1 | Wants tab → E thanks | — | step1 `gold` tip → `flag` `trader_favour` |
-| `chain_oath` | `quest_first_oath` | 5–14 | 3 | 2 | 1 | E menu → **night** → E seal | — | — → `loot` `adventure-oath` → `flag` `oath_keeper` |
-| `chain_memorial` | `quest_memorial_name` | 3+ | 2 | 1 | 2 | E name → E `memorial_rite` | — (`memorial_rite` **none**) | — → `nightBuff` `comeback_morale` |
-| `chain_duel` | `quest_duel_champion` | 10–20 | 2 | 2 | 1 | A pit → **night** melee | `adv-pit-circle` (**tiny**) | — → `loot` unique polearm |
-| `chain_kindling` | `quest_beacon_kindling` | 3–10 | 2 | 1–2 | 2 | M×2 heartwood → E deliver | `adv-pine-edge` (**small**) ×2 | per gather `townMaterial` +1 → `nightBuff` `wall_repair_boost` |
-| `chain_caravan` | `quest_caravan_rights` | 6–16 | 2 | 2 | 3 | A escort (2 seg) → E charter | `adv-trade-road-02` (**medium**) | — → `gold`, `unlockShop` `shop-caravan` |
-| `chain_churchyard` | `quest_churchyard_tags` | 8–16 | 2 | 1–2 | 2 | M survey → Fortify (0 seg town) | `adv-churchyard` (**tiny**) | — → `permanentUpgrade` `fortify_cap_+1` |
+| `chainId` | `id` | Nights | Steps | Days | Seg | Segments | Where (locations) | Maps / route | Rewards (→ final) |
+|-----------|------|--------|-------|------|-----|----------|-------------------|--------------|-------------------|
+| `chain_courier` | `quest_courier_lost` | 4–12 | 2 | 1–2 | 2 | M/A → E | **Morrow Copse** → Night Market stall | `adv-mist-grove` (small) | — → `gold` 90, `shop-itinerant` |
+| `chain_trade` | `quest_trader_intro_want` | 6+ | 2 | 1–2 | 0–1 | Wants → E | Night Market → Evening board | — | `gold` tip → `trader_favour` |
+| `chain_oath` | `quest_first_oath` | 5–14 | 3 | 2 | 1 | E → night → E | Gallows Square → (wall night) → Gallows | — | `loot` oath → `oath_keeper` |
+| `chain_memorial` | `quest_memorial_name` | 3+ | 2 | 1 | 2 | E → E | Evening board → **Saint Vey’s** memorial | `memorial_rite` (none) | → `comeback_morale` |
+| `chain_duel` | `quest_duel_champion` | 10–20 | 2 | 2 | 1 | A → night | **Back Pit** → North Road night | `adv-pit-circle` (tiny) | → unique polearm |
+| `chain_kindling` | `quest_beacon_kindling` | 3–10 | 2 | 1–2 | 2 | M×2 → E | **Lantern Pine Ridge** (×2 runs) → Witchlight Beacon | `adv-pine-edge` (small) | material → `wall_repair_boost` |
+| `chain_caravan` | `quest_caravan_rights` | 6–16 | 2 | 2 | 3 | A → E | **Salt Ell Road** → travel → **Copper Ford** → Evening board | `route_caravan_escort` | → `gold`, `shop-caravan` |
+| `chain_churchyard` | `quest_churchyard_tags` | 8–16 | 2 | 1–2 | 2 | M → Fortify | **Saint Vey’s Outer Yard** → Gravewright’s Yard | `adv-churchyard` (tiny) | → `fortify_cap_+1` |
 
-**Short chain design target:** completable in a focused week of campaign (one night window bump), **one** adventure map learnable, payout 1–2 archetypes.
+**Short chain design target:** 1–2 calendar days; **one map or one two-leg route**; payout 1–2 archetypes.
 
 ---
 
 ### Long chains — full mapping
 
-| `chainId` | `id` | Nights | Steps | Days | Seg (min) | Segment / night flow | Maps (`mapSize`) | Rewards (cumulative → capstone) |
-|-----------|------|--------|-------|------|-----------|----------------------|------------------|----------------------------------|
-| `chain_refugee` | `quest_refugee_escort` | 5–15 | 3 | 2–3 | 3 | M escort → A deliver mats → E council | `adv-west-path` (**medium**) | step2 `townMaterial` → `allyContract` `militia-captain` 3n |
-| `chain_smuggle` | `quest_smuggler_debt` | 12–22 | 3 | 2–3 | 3 | E pay branch OR A crawl (2) → E | `adv-smuggler-tunnels` (**medium**) | `gold` sink OR — → `unlockShop` `shop-smuggler`, `loot` |
-| `chain_quarry` | `quest_quarry_charter` | 5–14 | 3 | 2–3 | 3 | A quarry (2) → deliver stone → Fortify | `adv-quarry-pit` (**medium**) | `townMaterial` bulk → `flag` `yard_discount` |
-| `chain_clinic` | `quest_clinic_sample` | 7–20 | 3 | 3 | 1 | A menu → **night** survive → E | — | `nightBuff` trial → `resist_plague` + `talentPoint` |
-| `chain_barrow` | `quest_barrow_witness` | 12–20 | 3 | 2–3 | 4 | E rumor → M whole day delve → E relic | `adv-barrow-deep` (**large**, 3 seg) | `flag` → `loot`×2 → `permanentUpgrade` relic pool |
-| `chain_hive` | `quest_hive_fumigation` | 14–22 | 3 | 2–3 | 4 | M `burn_the_hive` (3) → auto flag → E pay | `adv-hive-hollow` (**large**, 3 seg) | `townMaterial` `resin` → `nightBuff` `swarm_weak` 2n |
-| `chain_hamlet` | `quest_lost_hamlet_deed` | 16–25 | 3 | **4+** | 4 | whole day hamlet → E deed → E council | `adv-lost-hamlet` (**large**, 3 seg) | `unlockShop` ruin merchant → `permanentUpgrade` `trader_request_slot` |
-| `chain_siege` | `quest_siege_drill` | 10–18 | 2 | 2 | 4 | M rehearsal (3) → **night** wall ≥70% | `adv-rehearsal-field` (**xlarge**, 3 seg) | rank loot → `allyContract` `squire` 2n |
-| `chain_pilgrim` | `quest_pilgrimage_relic` | 8–16 | 2 | 2 | 4 | M pilgrimage menu (3) → E shrine | graph only (+ optional `small` legs) | camp bundles → `nightBuff` + `talentPoint` |
-| `chain_elite` | `quest_elite_hunter` | 18–25 | 2 | 3+ | 2+ | 2× boss fork adventures → Wants trophy | parent map `medium`–`large` | `gold` → `loot` epic bias |
-| `chain_well` | `quest_well_patron` | 2+ | 3 | **3+** | 3 | M blessing ×3 (counter days) | — | per step `nightBuff` minor → `permanentUpgrade` `well_blessing_both` |
-| `chain_scout` | `quest_scout_network` | 6+ | 5 | **5+** | 0 | M scout ×5 mornings | — | each `gold` small → `flag` permanent intel |
+| `chainId` | `id` | Nights | Steps | Days | Seg | Flow | Where (locations in order) | Maps / route | Rewards (→ capstone) |
+|-----------|------|--------|-------|------|-----|------|----------------------------|--------------|----------------------|
+| `chain_refugee` | `quest_refugee_escort` | 5–15 | 3 | 2–3 | 3 | M → A → E | **West Debt Road** → **Shanty Culvert** → Town council | `route_refugee_column` | → `militia-captain` 3n |
+| `chain_smuggle` | `quest_smuggler_debt` | 12–22 | 3 | 2–3 | 3 | E / A → E | Evening board OR **Undercellars** → **Undercroft** → **Blackwater Jetty** | `route_smuggler_crawl` | → `shop-smuggler`, `loot` |
+| `chain_quarry` | `quest_quarry_charter` | 5–14 | 3 | 2–3 | 3 | A → deliver → Yard | **Broken Tooth Quarry** → Gravewright’s Yard | `adv-quarry-pit` (medium, 2 seg) | → `yard_discount` |
+| `chain_clinic` | `quest_clinic_sample` | 7–20 | 3 | 3 | 1 | A → night → E | **Plague Clinic** (menu) → North Road night → Clinic | — | → `resist_plague`, `talentPoint` |
+| `chain_barrow` | `quest_barrow_witness` | 12–20 | 3 | 2–3 | 4 | E → M → E | Evening board → **Kings’ Sleeve** → travel → **Barrow Deep** → Evening relic | `route_barrow_descent` | → `permanentUpgrade` relic pool |
+| `chain_hive` | `quest_hive_fumigation` | 14–22 | 3 | 2–3 | 4 | M → flag → E | **Resin Hive Rim** → **Brood Hollow** → Plague Clinic pay | `route_hive_burn` | → `swarm_weak` 2n |
+| `chain_hamlet` | `quest_lost_hamlet_deed` | 16–25 | 3 | 4+ | 4 | day → E → E | **Cinderford Gate** → **Forum** → **Reliquary** → council ×2 | `route_cinderford` | → ruin shop + `trader_request_slot` |
+| `chain_siege` | `quest_siege_drill` | 10–18 | 2 | 2 | 4 | M → night | **Mustermead** → North Road night (wall check) | `adv-rehearsal-field` (xlarge) | → `squire` 2n |
+| `chain_pilgrim` | `quest_pilgrimage_relic` | 8–16 | 2 | 2 | 4 | M → E | Town gate → **Waystone Heath** → travel → **Sunken Chapel** → Evening board | `route_pilgrimage` | → `nightBuff` + `talentPoint` |
+| `chain_elite` | `quest_elite_hunter` | 18–25 | 2 | 3+ | 2+ | 2× hunt → Wants | Player picks: e.g. **Brood Hollow** boss fork + **Barrow Deep** fork | 2× `large` legs | → epic `loot` |
+| `chain_well` | `quest_well_patron` | 2+ | 3 | 3+ | 3 | M×3 | **Haunted Well** (blessing menu) ×3 mornings | — | → `well_blessing_both` |
+| `chain_scout` | `quest_scout_network` | 6+ | 5 | 5+ | 0 | M×5 | Gallows scout reports (intel only) | — | → permanent wave intel |
 
 **Long chain design target:** memorable set-piece map or multi-day obligation; **3+ archetypes** on capstone; justifies narrow `nightMax` where permanents appear.
 
@@ -461,50 +549,52 @@ Each row is one **quest** (`chainRole: short`). **Seg** = segments spent that da
 
 Spines sequence **short → short → long/capstone** quests. **Total** columns are approximate if player runs minimal segment path.
 
-| Spine `chainId` | Quest order | `chainRole` | Nights (union) | Total steps | Est. days | Est. seg | Key maps (in order) | Spine capstone rewards |
-|-----------------|-------------|-------------|----------------|-------------|-----------|----------|---------------------|------------------------|
-| **`chain_trade`** | `quest_trader_intro_want` → `quest_caravan_rights` → `quest_smuggler_debt` | short → short → long | 6–22 | 7 | 5–7 | 6–8 | —, `adv-trade-road-02`, `adv-smuggler-tunnels` | `shop-caravan` + `shop-smuggler`; epic `loot` on debt |
-| **`chain_fortify`** | `quest_beacon_kindling` → `quest_churchyard_tags` → `quest_quarry_charter` | short → short → long | 3–14 | 7 | 4–6 | 7–8 | `adv-pine-edge`, `adv-churchyard`, `adv-quarry-pit` | `nightBuff` wall + `fortify_cap_+1` + Yard `flag` |
-| **`chain_companion`** | `quest_refugee_escort` → `quest_siege_drill` → `quest_elite_hunter` | long → long → long | 5–25 | 7 | 7–10 | 9–11 | `adv-west-path`, `adv-rehearsal-field`, boss forks | `militia-captain` → `squire` → epic trophy `loot` |
-| **`chain_delve`** | `quest_barrow_witness` → `quest_hive_fumigation` → `quest_lost_hamlet_deed` | long → long → long | 12–25 | 9 | 8–12 | 12+ | `adv-barrow-deep`, `adv-hive-hollow`, `adv-lost-hamlet` | relic `permanentUpgrade` → swarm buff → `trader_request_slot` + ruin shop |
+| Spine `chainId` | Quest order | Nights | Est. seg | Places touched (campaign arc) | Spine capstone rewards |
+|-----------------|-------------|--------|----------|--------------------------------|------------------------|
+| **`chain_trade`** | intro → caravan → smuggler debt | 6–22 | 6–8 | Night Market → Salt Ell / Copper Ford → Undercellars / Jetty | `shop-caravan` + `shop-smuggler` |
+| **`chain_fortify`** | kindling → churchyard → quarry | 3–14 | 7–8 | Lantern Pine → Saint Vey’s Yard → Broken Tooth → Gravewright | wall `nightBuff` + fortify cap + Yard flag |
+| **`chain_companion`** | refugee → siege drill → elite | 5–25 | 9–11 | West Debt / Culvert → Mustermead → far boss locales | militia → squire → epic trophy |
+| **`chain_delve`** | barrow → hive → hamlet | 12–25 | 12+ | Kings’ Sleeve / Deep → Resin Rim / Brood → Cinderford trilogy | relic permanent → swarm buff → ruin shop + request slot |
 
 Players may enter a spine mid-way if `nightMin` allows and prerequisites are waived by flags (v2); v1 requires full order.
 
 ---
 
-### Master map: idea → segment → map → reward
+### Master map: idea → segment → location(s) → map → reward
 
-Activities invoked by quests; standalone activities from [Content ideas](#content-ideas--things-to-do-and-things-that-can-happen) follow the same columns.
-
-| Activity `id` | Used in quests (examples) | Start seg | Dur | `mapSize` | `adventureMapId` | Primary rewards (activity alone) | Quest-only extra on capstone |
-|---------------|---------------------------|-----------|-----|-----------|------------------|--------------------------------|------------------------------|
-| `mist_hunt` | `quest_courier_lost` | M | 1 | small | `adv-mist-grove` | `gold`, `loot` | `unlockShop` itinerant |
-| `heartwood_cutting` | `quest_beacon_kindling` | M | 1 | small | `adv-pine-edge` | `townMaterial` | `nightBuff` wall repair |
-| `grave_plot_survey` | `quest_churchyard_tags` | M | 1 | tiny | `adv-churchyard` | `mortar`, chance `permanentUpgrade` | guaranteed cap `fortify_cap_+1` |
-| `refugee_column` | `quest_refugee_escort` | M | 1 | medium | `adv-west-path` | `allyContract` 1n | `militia-captain` 3n |
-| `caravan_escort` | `quest_caravan_rights` | A | 2 | medium | `adv-trade-road-02` | `gold`, caravan shop | charter `gold` |
-| `quarry_run` | `quest_quarry_charter` | A | 2 | medium | `adv-quarry-pit` | `stone`×4–6 | Yard discount `flag` |
-| `duelling_pit` | `quest_duel_champion` | A | 1 | tiny | `adv-pit-circle` | weapon `loot` | unique id lock |
-| `smugglers_crawl` | `quest_smuggler_debt` | A | 2 | medium | `adv-smuggler-tunnels` | smuggler shop, `loot` | — |
-| `barrow_descent` | `quest_barrow_witness` | M | 3 | large | `adv-barrow-deep` | `loot`×2, permanent pool | relic turn-in `gold` |
-| `burn_the_hive` | `quest_hive_fumigation` | M | 3 | large | `adv-hive-hollow` | `resin`, `flag` | `swarm_weak` buff |
-| `lost_settlement` | `quest_lost_hamlet_deed` | M | 3 | large | `adv-lost-hamlet` | ruin shop, request slot | deed item gate |
-| `siege_rehearsal` | `quest_siege_drill` | M | 3 | xlarge | `adv-rehearsal-field` | materials by score | `squire` ally |
-| `pilgrimage_loop` | `quest_pilgrimage_relic` | M | 3 | none (+ small legs) | `graph-pilgrimage-01` | mixed camps | `talentPoint` |
-| `memorial_rite` | `quest_memorial_name` | E | 1 | none | — | `nightBuff` morale | — |
-| `well_blessing` | `quest_well_patron` | M | 1 | none | — | chosen `nightBuff` | permanent both choices |
-| `scout_report` | `quest_scout_network` | M | 0 | none | — | intel `flag` | permanent always-on intel |
-| `witching_hour_delve` | (standalone / future quest) | E | 1 | small | `adv-witching-crypt` | spell `loot`, `nightBuff` | — |
+| Activity `id` | Quests | Start | Dur | Where | `mapId` / `routeId` | Rewards (activity) | Quest capstone extra |
+|---------------|--------|-------|-----|-------|---------------------|--------------------|-------------------------|
+| `mist_hunt` | courier | M | 1 | Morrow Copse | `adv-mist-grove` | `gold`, `loot` | `shop-itinerant` |
+| `heartwood_cutting` | kindling | M | 1 | Lantern Pine Ridge | `adv-pine-edge` | `townMaterial` | `wall_repair_boost` |
+| `grave_plot_survey` | churchyard | M | 1 | Saint Vey’s Outer Yard | `adv-churchyard` | `mortar`, chance cap | `fortify_cap_+1` |
+| `refugee_column` | refugee | M | 1 | West Debt Road → Shanty Culvert | `route_refugee_column` | `allyContract` 1n | militia captain |
+| `caravan_escort` | caravan | A | 2 | Salt Ell Road → Copper Ford | `route_caravan_escort` | `gold`, caravan shop | charter `gold` |
+| `quarry_run` | quarry | A | 2 | Broken Tooth Quarry | `adv-quarry-pit` | `stone` | Yard flag |
+| `duelling_pit` | duel | A | 1 | Back Pit | `adv-pit-circle` | weapon `loot` | unique polearm |
+| `smugglers_crawl` | smuggler | A | 2 | Undercellars → Undercroft → Jetty | `route_smuggler_crawl` | shop, `loot` | — |
+| `barrow_descent` | barrow | M | 3 | Kings’ Sleeve → Barrow Deep | `route_barrow_descent` | `loot`×2, permanent pool | relic `gold` |
+| `burn_the_hive` | hive | M | 3 | Hive Rim → Brood Hollow | `route_hive_burn` | `resin`, `flag` | `swarm_weak` |
+| `lost_settlement` | hamlet | M | 3 | Cinderford Gate → Forum → Reliquary | `route_cinderford` | ruin shop, request slot | deed gate |
+| `siege_rehearsal` | siege | M | 3 | Mustermead | `adv-rehearsal-field` | materials by score | `squire` |
+| `pilgrimage_loop` | pilgrim | M | 3 | Waystone Heath → Sunken Chapel | `route_pilgrimage` | camp bundles | `talentPoint` |
+| `witching_hour_delve` | (future) | E | 1 | Widow’s Walk Crypt | `adv-witching-crypt` | spell `loot` | — |
+| `memorial_rite` | memorial | E | 1 | Saint Vey’s (rite) | — | `nightBuff` | — |
+| `well_blessing` | well patron | M | 1 | Haunted Well | — | `nightBuff` pick | permanent both |
+| `scout_report` | scout net | M | 0 | Gallows (intel) | — | `flag` | permanent intel |
 
 ---
 
 ### Sample fully mapped quest (reference)
 
-| Step | Nights (quest 12–20) | Segment | Kind | Target | On advance |
-|------|----------------------|---------|------|--------|------------|
-| 0 `hear_rumor` | 12+ | evening | `eveningTurnIn` | Quest board | `flag` `barrow_rumor` |
-| 1 `descent` | 12–20 | morning | `completeActivity` | `barrow_descent` | — |
-| 2 `relic` | 12–20 | evening | `deliverItem` | `unique_barrow_relic` | `permanentUpgrade` `relic_slot`; `gold` 200 |
+`quest_barrow_witness` — **`route_barrow_descent`** (travel between barrow maps).
+
+| Step | Nights | Seg | Kind | Where / target | On advance |
+|------|--------|-----|------|----------------|------------|
+| 0 `hear_rumor` | 12+ | E | `eveningTurnIn` | Evening board, **Gallows** annexe | `flag` `barrow_rumor` |
+| 1a `approach` | 12–20 | M | *(route leg 1)* | **Kings’ Sleeve** barrow crown | clear overlook |
+| 1b `travel` | — | — | `travel` | Cutscene: descent stair | — |
+| 1c `descent` | 12–20 | M | *(route leg 2)* | **Barrow Deep** ossuary | activity `barrow_descent` complete |
+| 2 `relic` | 12–20 | E | `deliverItem` | Evening board · `unique_barrow_relic` | `permanentUpgrade` `relic_slot`; `gold` 200 |
 
 ---
 
@@ -513,7 +603,7 @@ Activities invoked by quests; standalone activities from [Content ideas](#conten
 - Pure: `systems/questRules.ts` — `acceptQuest`, `advanceQuestStep`, `listAvailableQuests(save, segment, night)`.
 - Hook `resolveAdventureEndSave` and night end to call `onQuestHook(save, event)`.
 - Tests: step transitions, night window, prerequisite chain, deliverItem validation.
-- `check:data`: quest `activityId` refs exist in `day_activities.json`; quest night windows ⊆ activity windows or document exceptions.
+- `check:data`: quest `activityId` refs exist in `day_activities.json`; each `routeId` leg references `adventure-maps.json`; quest night windows ⊆ activity windows or document exceptions.
 
 ---
 
@@ -527,7 +617,12 @@ day?: {
   /** Segments already consumed today (planner grey-out). */
   spent: ("morning" | "afternoon" | "evening")[];
   /** Active multi-segment run; cleared on return. */
-  activeRun?: { activityId: string; adventureState: ... };
+  activeRun?: {
+    activityId: string;
+    /** When `routeId` set: 0-based leg index and per-leg state. */
+    routeLeg?: number;
+    adventureState: ...;
+  };
 };
 quests?: { progress: Record<string, QuestProgress> };
 adventure?: { unlockedAreaIds: string[] };
@@ -557,7 +652,7 @@ One logical PR per phase when possible; each phase updates `DATA_FIELDS.md` / te
 
 | Phase | Deliverable |
 |-------|-------------|
-| **P0** | This doc + roadmap link; stub `day_activities.json`, `day_reward_profiles.json`, `adventure-maps.json`, `quests.json` ids from mapping tables; planner wireframes / E2E ids |
+| **P0** | This doc + roadmap link; stub `day_activities.json`, `adventure-maps.json`, `adventure_routes.json`, `day_reward_profiles.json`, `quests.json` (locations + routes from tables); planner wireframes / E2E ids |
 | **P1** | Day planner shell from Gallows; segment state on save; **Start night** from menu; no adventures yet |
 | **P2** | One **small** adventure map + `AdventureScene` + fail=wasted time + success loot; 1-segment activity |
 | **P3** | Segment-exclusive activities (morning vs evening); medium map (2 segments) |
