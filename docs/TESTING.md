@@ -207,7 +207,7 @@ GitHub `ubuntu-24.04` (4 vCPU), single job vs shards (slowest shard shown; run 1
 | 2 shards × 3 workers | 178 | | none |
 | 2 shards × 4 workers | 116 | 128 | none |
 | 3 shards × 2 workers | | 80 | none |
-| **3 shards × 3 workers** (CI default) | **98** | **75** | none |
+| **3 shards × 3 workers** (CI default then) | **98** | **75** | none |
 | 4 shards × 2 workers | 89 | 75 | none |
 
 More than 4 workers on a 4-vCPU runner gives nothing; sharding is what helps. 3 × 3 matched 4 × 2 with one fewer job of setup overhead.
@@ -227,7 +227,7 @@ Parallel PR e2e jobs are unchanged (no repo-wide queue); only per-spec file para
 | `town-spell-panel-layout.spec.ts`, `town-spell-panel-drag.spec.ts` | Redundant with tap-toggle behavior |
 | `fps.spec.ts` | Weak threshold (`> 5` fps); hook smoke only |
 
-CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/3` with `CI=true` in `.github/workflows/ci.yml`). The `mobile-chrome` project is optional for local device checks. Traces: **on-first-retry** in CI; **retain-on-failure** locally.
+CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/4` with `CI=true` in `.github/workflows/ci.yml`). The `mobile-chrome` project is optional for local device checks. Traces: **on-first-retry** in CI; **retain-on-failure** locally.
 
 ## Manual review captures vs e2e
 
