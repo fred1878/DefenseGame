@@ -13,6 +13,10 @@ import {
   type ItemSortMode,
 } from "../../gear/inventory";
 import {
+  ITEM_TYPE_DISPLAY_ORDER,
+  ITEM_TYPES_BY_SHOP_CATEGORY,
+} from "../../gear/itemCategories";
+import {
   resolveItem,
   sellValue,
   type ResolvedItem,
@@ -140,16 +144,12 @@ const FILTER_TYPES: Record<
   Exclude<GearFilter, "all" | "consumables">,
   ItemType[]
 > = {
-  weapons: ["meleeWeapon", "rangedWeapon"],
-  armour: ["helm", "chest", "hands", "legs", "boots"],
-  jewellery: ["ring", "trinket"],
+  weapons: [...ITEM_TYPES_BY_SHOP_CATEGORY.weapons],
+  armour: [...ITEM_TYPES_BY_SHOP_CATEGORY.armour],
+  jewellery: [...ITEM_TYPES_BY_SHOP_CATEGORY.jewellery],
 };
 
-const TYPE_ORDER: ItemType[] = [
-  ...FILTER_TYPES.weapons,
-  ...FILTER_TYPES.armour,
-  ...FILTER_TYPES.jewellery,
-];
+const TYPE_ORDER: ItemType[] = [...ITEM_TYPE_DISPLAY_ORDER];
 
 /** One card / tile in a panel list (shop offer, bag item or carried consumable). */
 export type PanelEntry =

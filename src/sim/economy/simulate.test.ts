@@ -98,6 +98,33 @@ describe("simulate", { timeout: 60_000 }, () => {
     expect(recs.filter((r) => !r.won).some((r) => r.stages > 1)).toBe(true);
   });
 
+  it("records trader stock category shares when restocking", () => {
+    const run = simulateRun(
+      data,
+      opts({
+        strategy: "shop-investor",
+        nights: 26,
+        winModel: "fixed",
+        winRate: 1,
+      }),
+      42,
+    );
+    const late = run.records.filter((r) => r.night >= 15 && r.traderLevel >= 3);
+    expect(late.length).toBeGreaterThan(0);
+    for (const r of late) {
+      const sum =
+        r.traderStockWeaponsPct +
+        r.traderStockArmourPct +
+        r.traderStockJewelleryPct;
+      expect(sum).toBeGreaterThan(90);
+      expect(sum).toBeLessThanOrEqual(100.1);
+      expect(r.traderStockArmourPct).toBeGreaterThan(30);
+    }
+    const avgJewellery =
+      late.reduce((a, r) => a + r.traderStockJewelleryPct, 0) / late.length;
+    expect(avgJewellery).toBeGreaterThan(5);
+  });
+
   it("records purchasing power, deficit nights and the forgone purchase", () => {
     const runs = simulateMany(
       data,

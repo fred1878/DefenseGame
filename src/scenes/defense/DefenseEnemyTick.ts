@@ -27,6 +27,11 @@ import {
   enemyPathClearancePx,
   enforceEnemyDefenseBounds,
 } from "../../entities/entityPhysics";
+import {
+  defenseGateSpan,
+  defenseHalfWidth,
+  defenseMapGameplay,
+} from "../../config/defense";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { interruptEnemyAttack } from "../../entities/enemyRanged/attackInterrupt";
 import type { StructureTarget } from "../../entities/EnemyRangedCombat";
@@ -188,6 +193,50 @@ function settleEnemyBody(
   enemy.sprite.setPosition(body.x, body.y);
 }
 
+/**
+ * A body spawned past the field's side edge is still walking in: it is not held
+ * to the play bounds until it steps onto the field, so its spawn stays off
+ * camera. Clears the flag on entry. A body merely knocked out of bounds was
+ * never flagged and is clamped as before.
+ */
+function stillEnteringField(
+  enemy: EnemyInstance,
+  bodyRadiusPx: number,
+  registry: Phaser.Data.DataManager,
+): boolean {
+  if (!enemy.enteringField) return false;
+  if (Math.abs(enemy.sprite.x) <= defenseHalfWidth(registry) - bodyRadiusPx) {
+    enemy.enteringField = false;
+    return false;
+  }
+  return true;
+}
+
+/** Clamp a body to the field, unless it is still walking in from the side. */
+function holdOrEnterField(
+  host: DefenseEnemyTickHost,
+  enemy: EnemyInstance,
+  bodyRadiusPx: number,
+): void {
+  if (stillEnteringField(enemy, bodyRadiusPx, host.registry)) return;
+  enforceEnemyDefenseBounds(enemy, bodyRadiusPx);
+}
+
+/**
+ * Keep a body on the field and out of rocks, zombies and the hero. A side-spawn
+ * walk-in is exempt until it steps onto the field, so its spawn stays off camera.
+ */
+function holdEnemyOnField(
+  host: DefenseEnemyTickHost,
+  enemy: EnemyInstance,
+  bodyRadiusPx: number,
+  blockers: readonly CircleBody[],
+): void {
+  if (stillEnteringField(enemy, bodyRadiusPx, host.registry)) return;
+  enforceEnemyDefenseBounds(enemy, bodyRadiusPx);
+  settleEnemyBody(host, enemy, bodyRadiusPx, blockers);
+}
+
 /** A zombie body used as a moving path obstacle, with the id that owns it. */
 type ZombiePathPeer = { id: string } & NavPeerAgent;
 
@@ -248,6 +297,12 @@ function resolveAttackTarget(
   };
 }
 
+/** Whether `x` lies under the gate span of the north wall. */
+function gateHoldsX(x: number, registry: Phaser.Data.DataManager): boolean {
+  const gate = defenseGateSpan(registry);
+  return x >= gate.leftX && x <= gate.rightX;
+}
+
 /** A landed wall hit: breach structures first, otherwise the night wall. */
 function wallHitHandler(
   host: DefenseEnemyTickHost,
@@ -264,6 +319,14 @@ function wallHitHandler(
     }
     const wallDamage = e.combatTuning.wall.damage;
     if (wallDamage <= 0) return;
+    // A gate-defense map only loses wall HP where the gate stands: a hit beside
+    // it shakes nothing.
+    if (
+      defenseMapGameplay().gateOnlyWallDamage &&
+      !gateHoldsX(impactAt.x, host.scene.registry)
+    ) {
+      return;
+    }
     subtractWallHp(wallDamage);
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
   };
@@ -477,7 +540,7 @@ export function tickDefenseEnemies(
       enemyCollisionBodyRadius(e.defId),
       host.registry,
     );
-    enforceEnemyDefenseBounds(e, bodyRadiusPx);
+    holdOrEnterField(host, e, bodyRadiusPx);
 
     const stunned = host.enemySpellStatus.isStunned(e.id);
     if (stunned) {
@@ -488,8 +551,7 @@ export function tickDefenseEnemies(
       e.knockbackVy = 0;
       setEnemyChaseVelocity(e, 0, 0);
       decayEnemyKnockback(e, delta);
-      enforceEnemyDefenseBounds(e, bodyRadiusPx);
-      settleEnemyBody(host, e, bodyRadiusPx, settleBlockers);
+      holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers);
       continue;
     }
     fillPeerRows(
@@ -599,8 +661,7 @@ export function tickDefenseEnemies(
     );
 
     decayEnemyKnockback(e, delta);
-    enforceEnemyDefenseBounds(e, bodyRadiusPx);
-    settleEnemyBody(host, e, bodyRadiusPx, settleBlockers);
+    holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers);
   }
 
   host.structures?.endTick();

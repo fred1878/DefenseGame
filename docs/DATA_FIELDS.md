@@ -851,6 +851,16 @@ Trader:
 | `rarityWeights` | Rarity id → relative weight for trader items (rarity `minItemLevel` still applies; missing rarities never roll). |
 | `rerollCost` | Gold to reroll the day's trader stock from the shop panel; 0 hides the Reroll button. A paid reroll does not change the buy requests. |
 | `requestCount` | Buy requests the trader posts each night (Wants tab); 0 = none. |
+| `typeWeights` | Relative weights for each gear slot's shop category before subtype pick. Omitted = legacy unconstrained base rolls. |
+| `weapons` | Under `typeWeights`: relative weight for a weapon slot (melee or ranged). |
+| `armour` | Under `typeWeights`: relative weight for an armour slot (any armour piece). |
+| `jewellery` | Under `typeWeights`: relative weight for a jewellery slot (ring or trinket). |
+| `typeSubtypeWeights` | Optional per-category subtype weights: a `weapons` map and/or a `jewellery` map (below). Armour subtypes default to equal across helm, chest, hands, legs, boots. |
+| `meleeWeapon` | Under `typeSubtypeWeights.weapons`: relative weight for melee weapons. |
+| `rangedWeapon` | Under `typeSubtypeWeights.weapons`: relative weight for ranged weapons. |
+| `ring` | Under `typeSubtypeWeights.jewellery`: relative weight for rings. |
+| `trinket` | Under `typeSubtypeWeights.jewellery`: relative weight for trinkets. |
+| `guaranteedJewelleryFromLevel` | At this trader upgrade level or above, at least one gear row per restock targets jewellery (ring/trinket roll; may widen to any type on miss per stock fallback). |
 | `requests` | Buy-request settings: `payoutPct`, `kindWeights`, `minRarityWeights` (below). Requests are rolled from every item in items.json, so the player may never own a match. |
 | `payoutPct` | Gold paid for a matching bag item as a percent of its value (its item price before shop markup); 150 = 1.5× value. Default 150. |
 | `kindWeights` | Relative odds of each request kind: `base` (one specific base item, any rarity), `type` (any item of a slot type at or above a minimum rarity, e.g. "Rare+ Ring") and `unique` (one specific unique). Kinds left out never roll. |
@@ -1272,6 +1282,11 @@ Each map:
 | `rows` | Tile row count for defense field (>= 1). |
 | `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
 | `art` | Optional ordered ground-art layers and north-wall gate for this map. Omitted maps use the shared ground and wall band. |
+| `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP. |
+| `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band) or `"sides"`, which spawns them past the left and right field edges, out of camera, so they walk into view along the road. |
+| `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the north gate, just south of the wall). |
+| `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the gate. Target priority is unchanged. |
+| `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP; a hit beside the gate does nothing. |
 
 Each obstacle:
 
@@ -1363,7 +1378,7 @@ Each group:
 | `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Prefer a tier row (`grunt_t2`) over a multiplier when the group is meant to be a stronger kind of body. |
 | `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). |
 
-`DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–20 are authored; 20 is the current content limit, not a campaign end, so nights 21+ reuse the night-20 wave until more rows exist.
+`DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–25 are authored; 25 is the current content limit, not a campaign end, so nights 26+ reuse the night-25 wave until more rows exist.
 
 ---
 
