@@ -13,7 +13,7 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | Topic | Decision |
 |-------|----------|
 | **Optional content** | All daytime activities are **optional**. Nothing in the campaign **requires** an adventure or a segment-locked chore to progress nights. |
-| **Reward shape** | Optional routes are **well rewarded** (gold, loot, quest payouts, flags, later talent points) so skipping them is viable but clearly leaves power on the table. |
+| **Reward shape** | Optional routes are **well rewarded** with **varied archetypes** (not only gold/gear): special shops, strong **temporary** buffs, support characters, **materials** that raise town/Fortify caps, **permanent** upgrades, plus classic loot — see [Reward archetypes](#reward-archetypes). Skipping day content stays viable but leaves distinct power on the table. |
 | **Calendar day** | Each day before a defense night is split into **three segments: morning, afternoon, evening**. Some activities are **exclusive** to one segment. |
 | **Duration** | Activities consume **time**: a short errand costs one segment; a **long adventure can consume the whole day** (all three segments) in one commitment. |
 | **Failure** | For now, adventure **fail state = wasted time only** — no extra gold tax, no gear strip, no wall penalty. The player returns with whatever they still carry (typically no run haul). |
@@ -84,7 +84,7 @@ Single hub (panel or lazy scene over Town, same pause pattern as Fortify / endle
 
 1. **Segment strip** — morning / afternoon / evening; shows current segment and spent segments.
 2. **Activity list** — filtered by segment, unlocks (`night`, `flags`, buildings), and remaining time.
-3. **Adventures** — area list, size/duration hint (“Uses whole day”), reward tier, fail = time only.
+3. **Adventures** — area list, size/duration hint (“Uses whole day”), **reward archetype chips**, fail = time only.
 4. **Start night** — calls existing `beginDefenseNight` / `transitionToDefense` after confirming any in-progress day state is cleared.
 
 **Copy:** Gallows plate label might read “Plan the day” or “Gallows Square” with subtext “Adventures & night watch” (polish later).
@@ -120,6 +120,67 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 
 ---
 
+## Reward archetypes
+
+Day and adventure payouts should **vary by arc**, not only by numeric tier. Each activity or quest row declares one or more **reward bundles**; the planner and end-of-run summary show **icons by archetype** so players know what they are giving up when they skip a segment.
+
+Design rules:
+
+- **Optional but compelling:** archetypes unlock shortcuts (shop access, caps, permanents) that night gold alone cannot buy.
+- **Failure (v1):** none of the bundle applies — time only.
+- **Application:** same invariant as night end — scenes emit an `AdventureResult` / `DayActivityResult`; pure `adventureEndRules.ts` (or shared `dayRewardRules.ts`) applies grants to `SaveGame` once.
+
+### Archetype catalog
+
+| Archetype | `kind` (data) | Player value | Typical source | Save / systems touchpoints |
+|-----------|---------------|--------------|----------------|----------------------------|
+| **Currency & gear** | `gold`, `loot` | Immediate spend / equip | Any activity | `gold`, `rollLoot` → bag ([ITEMS.md](./ITEMS.md)) |
+| **Special shop access** | `unlockShop` | Opens or upgrades a **vendor** not on the default town plate (segment-limited stock, better odds, unique catalogue) | Quest chain, evening exclusive, delve boss | `save.flags`, `save.shops` extension (`unlockedShopIds`, `activeVendorSessions`); town building or planner entry with `opensShop` + `requiresFlag` |
+| **Temporary buffs** | `nightBuff` | Strong boost for **the next defense night only** (or “remaining day” where relevant) | Shrine, caravan, risky delve | `save.nightBuffs[]` with `{ id, stacks?, expiresAfterNight: true }`; consumed in `prepareDefenseNight` / Defense tick (damage, wall repair, spawn debuff, etc.) — data in `public/data/night_buffs.json` |
+| **Support characters** | `allyUnlock` / `allyContract` | NPC **ally** for next night and/or next adventure (tank, healer, trapper, quartermaster) | Escort quests, rescue nodes | `save.allies` — roster id, contract nights remaining, loadout hooks; Defense spawns ally shell reusing enemy/player entity patterns |
+| **Cap materials** | `townMaterial` | Stackable **materials** spent in town to raise **building level caps** or Yard/Fortify limits beyond vanilla `buildings.json` | Morning gather, mine delve | `save.materials: Record<materialId, number>`; spend at Witchlight / Yard / future town centre; raises per-building `maxLevel` or `maxStructuresByYardLevel` ceiling stored on save |
+| **Permanent upgrades** | `permanentUpgrade` | One-time account-on-save unlock (new spell slot page, +bag row, trader request slot, structure type, talent point, damage vs elite) | Whole-day dungeon, storyline quest | `save.permanents: string[]` or typed map; checked by shop/talent/structure validators |
+| **Access & routing** | `flag`, `unlockArea` | Gates new planner activities or map routes | Any | Existing `save.flags`, `adventure.unlockedAreaIds` |
+| **Talent & meta** | `talentPoint` | +1 vigil (optional) | Boss quest, unbeaten bonus | `save.talents` ([TALENTS.md](./TALENTS.md)) |
+
+Not every run rolls every archetype. **Activity design** should skew rewards (e.g. evening shrine → `nightBuff`; quarry morning → `townMaterial`; smuggler quest → `unlockShop`).
+
+### Data shape (sketch)
+
+Rewards are an array of discriminated objects on activities, quest steps, and adventure node clears:
+
+```json
+"rewards": [
+  { "kind": "gold", "amount": 120 },
+  { "kind": "loot", "tableId": "adventure-shrine-t2", "level": 8 },
+  { "kind": "nightBuff", "buffId": "wardens-blessing", "durationNights": 1 },
+  { "kind": "townMaterial", "materialId": "heartwood", "qty": 2 },
+  { "kind": "unlockShop", "shopId": "twilight-peddler", "segments": ["evening"] },
+  { "kind": "allyContract", "allyId": "gravedigger-mina", "nights": 2 },
+  { "kind": "permanentUpgrade", "upgradeId": "bag_row_5" }
+]
+```
+
+Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line where needed (permanents, unlockShop once).
+
+### UI / planner
+
+- Activity cards show **reward chips** (archetype icons + short label: “Night buff”, “Heartwood ×2”, “Unlock: Twilight peddler”).
+- End screen groups haul by archetype (gear grid, buff banner, ally portrait, materials row).
+- Special shops appear on town plates or **inside the day menu** while `save.shops.activeVendorSessions` matches current segment.
+
+### Phasing (which archetypes when)
+
+| Phase | Archetypes to ship |
+|-------|-------------------|
+| **P2** | `gold`, `loot`, `flag`, `unlockArea` |
+| **P3** | `nightBuff`, first `townMaterial` + one cap spend site (e.g. Yard max structure count) |
+| **P4** | `unlockShop` (evening vendor), whole-day permanents on large maps |
+| **P5** | `allyContract`, quests mixing archetypes; `talentPoint` on select quests |
+| **P6** | Balance pass across archetypes; sim hooks for material/permanent economy |
+
+---
+
 ## Adventures and maps
 
 ### Scale vs defense
@@ -138,7 +199,7 @@ Exact ids and dimensions live in **`public/data/adventure-maps.json`** (new file
 - **`AdventureScene`** (lazy-loaded): top-down real-time like Defense, but win condition is **node/area objectives**, not `townWallHp`.
 - **Shared combat** gradually factored from `scenes/defense/*` (player, spells, consumables, damage, pooling).
 - **Spawning** from adventure JSON (encounter groups), not campaign `waves.json`.
-- **Loot** via `rollLoot(catalog, table, level, rng)` with **area tier** / `itemLevel` rules; tables in `loot.json` (`adventure-*` keys).
+- **Loot** via `rollLoot(catalog, table, level, rng)` where tables appear in reward bundles; other archetypes use the same bundle resolver (not only item drops on the ground).
 
 ### End of adventure (invariant)
 
@@ -148,7 +209,7 @@ Mirror night end:
 - Presentation only: `AdventureRunEnd` panel (haul, time spent).
 - Adventure code does **not** patch gold/gear field-by-field in the scene.
 
-On success, grants **well-rewarded** bundles (higher expected value per segment than passive town income — tune via sim later).
+On success, grants the activity’s **reward bundle** (all archetypes in [Reward archetypes](#reward-archetypes)); expected value per segment should beat passive town income — tune via sim later.
 
 ---
 
@@ -156,7 +217,7 @@ On success, grants **well-rewarded** bundles (higher expected value per segment 
 
 - `public/data/quests.json` + `save.quests.progress`.
 - Quest steps may require **segment-exclusive** turn-ins (evening board) or adventure clears.
-- Rewards: gold, items, flags, optional **talent point** (roadmap) — still optional to pursue.
+- Step rewards use the same **archetype** vocabulary (e.g. rescue → `allyContract`; smuggle → `unlockShop`; quarry → `townMaterial`).
 
 ---
 
@@ -174,9 +235,23 @@ day?: {
 };
 quests?: { progress: Record<string, QuestProgress> };
 adventure?: { unlockedAreaIds: string[] };
+/** Stacks for cap-raise spends (Milestone G/K). */
+materials?: Record<string, number>;
+/** Next-night (or tagged) buffs from day content. */
+nightBuffs?: Array<{ buffId: string; nightsLeft: number }>;
+/** Support roster contracts. */
+allies?: Array<{ allyId: string; nightsLeft: number }>;
+/** One-time unlock ids (bag rows, vendors, mechanics). */
+permanents?: string[];
+/** Extra shop sessions / unlocked vendor ids. */
+shops?: /* extends SaveShops */ {
+  unlockedShopIds?: string[];
+  /** Vendor available only in listed segments today. */
+  segmentShops?: Array<{ shopId: string; segments: ("morning"|"afternoon"|"evening")[] }>;
+};
 ```
 
-Reset `day` when `prepareDefenseNight` runs (new calendar day after night).
+Reset `day` when `prepareDefenseNight` runs (new calendar day after night). Consume or decrement `nightBuffs` / ally `nightsLeft` according to `night_buffs.json` rules when night starts or ends.
 
 ---
 
@@ -191,8 +266,8 @@ One logical PR per phase when possible; each phase updates `DATA_FIELDS.md` / te
 | **P2** | One **small** adventure map + `AdventureScene` + fail=wasted time + success loot; 1-segment activity |
 | **P3** | Segment-exclusive activities (morning vs evening); medium map (2 segments) |
 | **P4** | **Whole-day** large map + planner UX for 3-segment commit |
-| **P5** | Quests + evening-exclusive board; reward tuning (“well rewarded” pass) |
-| **P6** | More maps/content; optional `sim:economy` adventurer profile; art pass |
+| **P5** | Quests + evening-exclusive board; `allyContract`, `unlockShop`, mixed archetype rewards |
+| **P6** | More maps/content; reward balance across archetypes; optional `sim:economy` adventurer profile; art pass |
 
 **P1 migration note:** `town_special_gallows_square` loses `startsNight`, gains `opensDayPlanner`; night start only via menu (and tests updated).
 
