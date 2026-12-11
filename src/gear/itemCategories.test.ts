@@ -10,5 +10,6 @@ describe("itemCategories", () => {
     expect(gearShopCategoryForType("boots")).toBe("armour");
     expect(gearShopCategoryForType("trinket")).toBe("jewellery");
     expect(ITEM_TYPES_BY_SHOP_CATEGORY.armour).toHaveLength(5);
+    expect(gearShopCategoryForType("spell" as never)).toBeUndefined();
   });
 });

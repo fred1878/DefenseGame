@@ -847,8 +847,15 @@ Trader:
 | `rarityWeights` | Rarity id → relative weight for trader items (rarity `minItemLevel` still applies; missing rarities never roll). |
 | `rerollCost` | Gold to reroll the day's trader stock from the shop panel; 0 hides the Reroll button. A paid reroll does not change the buy requests. |
 | `requestCount` | Buy requests the trader posts each night (Wants tab); 0 = none. |
-| `typeWeights` | Relative weights for each gear slot's shop category before subtype pick: `weapons`, `armour`, `jewellery`. Omitted = legacy unconstrained base rolls. |
-| `typeSubtypeWeights` | Optional `weapons` (`meleeWeapon`, `rangedWeapon`) and `jewellery` (`ring`, `trinket`) relative weights inside those categories. Armour subtypes default to equal across helm, chest, hands, legs, boots. |
+| `typeWeights` | Relative weights for each gear slot's shop category before subtype pick. Omitted = legacy unconstrained base rolls. |
+| `weapons` | Under `typeWeights`: relative weight for a weapon slot (melee or ranged). |
+| `armour` | Under `typeWeights`: relative weight for an armour slot (any armour piece). |
+| `jewellery` | Under `typeWeights`: relative weight for a jewellery slot (ring or trinket). |
+| `typeSubtypeWeights` | Optional per-category subtype weights: a `weapons` map and/or a `jewellery` map (below). Armour subtypes default to equal across helm, chest, hands, legs, boots. |
+| `meleeWeapon` | Under `typeSubtypeWeights.weapons`: relative weight for melee weapons. |
+| `rangedWeapon` | Under `typeSubtypeWeights.weapons`: relative weight for ranged weapons. |
+| `ring` | Under `typeSubtypeWeights.jewellery`: relative weight for rings. |
+| `trinket` | Under `typeSubtypeWeights.jewellery`: relative weight for trinkets. |
 | `guaranteedJewelleryFromLevel` | At this trader upgrade level or above, at least one gear row per restock targets jewellery (ring/trinket roll; may widen to any type on miss per stock fallback). |
 | `requests` | Buy-request settings: `payoutPct`, `kindWeights`, `minRarityWeights` (below). Requests are rolled from every item in items.json, so the player may never own a match. |
 | `payoutPct` | Gold paid for a matching bag item as a percent of its value (its item price before shop markup); 150 = 1.5× value. Default 150. |

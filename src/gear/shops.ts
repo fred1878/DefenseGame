@@ -28,6 +28,7 @@ import { getLootConfig, type LootConfig } from "./loot";
 import type { GearCatalog, ItemType } from "./gearTypes";
 import {
   GEAR_SHOP_CATEGORIES,
+  gearShopCategoryForType,
   type GearShopCategory,
   ITEM_TYPES_BY_SHOP_CATEGORY,
 } from "./itemCategories";
@@ -307,6 +308,34 @@ function rollBlacksmithItem(
  * stay out of every row, and each rolled row joins that set, so one restock
  * can neither duplicate a unique it must not show nor hand out two copies.
  */
+/** Share of trader gear rows in each shop-filter category (0 when stock is empty). */
+export function traderGearCategoryShares(
+  catalog: GearCatalog,
+  stock: readonly ShopOffer[] | null | undefined,
+): Record<GearShopCategory, number> {
+  const counts: Record<GearShopCategory, number> = {
+    weapons: 0,
+    armour: 0,
+    jewellery: 0,
+  };
+  let total = 0;
+  if (!stock) return counts;
+  for (const offer of stock) {
+    if (offer.kind !== "item") continue;
+    total++;
+    const base = catalog.bases[offer.item.baseId];
+    if (!base) continue;
+    const cat = gearShopCategoryForType(base.type);
+    if (cat) counts[cat]++;
+  }
+  if (total === 0) return counts;
+  return {
+    weapons: (100 * counts.weapons) / total,
+    armour: (100 * counts.armour) / total,
+    jewellery: (100 * counts.jewellery) / total,
+  };
+}
+
 export function rollTraderStock(
   ctx: ShopContext,
   night: number,

@@ -22,6 +22,7 @@ import {
   rollBlacksmithStock,
   planTraderGearSlotTypes,
   rollTraderStock,
+  traderGearCategoryShares,
   shopLevel,
   shopMaxLevel,
   traderAt,
@@ -835,6 +836,39 @@ describe("shops", () => {
     ).toBe(true);
   });
 
+  it("returns no slot types when typeWeights are omitted", () => {
+    const legacy: ShopContext["shops"]["trader"] = {
+      ...ctx.shops.trader,
+      typeWeights: undefined,
+    };
+    expect(planTraderGearSlotTypes(legacy, 0, createRng(1))).toEqual([]);
+  });
+
+  it("widens a failed constrained trader roll (fallback B)", () => {
+    const narrow: ShopContext = {
+      ...ctx,
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          itemCount: 4,
+          typeWeights: { weapons: 0, armour: 0, jewellery: 100 },
+        },
+      },
+    };
+    let withItems = 0;
+    for (let s = 0; s < 200; s++) {
+      if (
+        rollTraderStock(narrow, 1, createRng(s), 0).some(
+          (o) => o.kind === "item",
+        )
+      ) {
+        withItems++;
+      }
+    }
+    expect(withItems).toBeGreaterThan(50);
+  });
+
   it("rolls trader stock with typeWeights deterministically", () => {
     const spread: ShopContext = {
       ...ctx,
@@ -876,5 +910,28 @@ describe("shops", () => {
         (o) => o.kind === "consumable",
       ),
     ).toBe(true);
+  });
+
+  it("traderGearCategoryShares counts gear rows only", () => {
+    expect(traderGearCategoryShares(catalog, null)).toEqual({
+      weapons: 0,
+      armour: 0,
+      jewellery: 0,
+    });
+    expect(traderGearCategoryShares(catalog, [])).toEqual({
+      weapons: 0,
+      armour: 0,
+      jewellery: 0,
+    });
+    const stock = rollTraderStock(ctx, 10, createRng(1), 4);
+    const shares = traderGearCategoryShares(catalog, stock);
+    const items = stock.filter((o) => o.kind === "item").length;
+    if (items === 0) {
+      expect(shares).toEqual({ weapons: 0, armour: 0, jewellery: 0 });
+      return;
+    }
+    expect(
+      shares.weapons + shares.armour + shares.jewellery,
+    ).toBeCloseTo(100, 1);
   });
 });

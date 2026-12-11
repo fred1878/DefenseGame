@@ -6208,6 +6208,22 @@ window.CONFIG_MOCK = {
         },
         "rerollCost": 0,
         "requestCount": 3,
+        "typeWeights": {
+          "weapons": 25,
+          "armour": 60,
+          "jewellery": 15
+        },
+        "typeSubtypeWeights": {
+          "weapons": {
+            "meleeWeapon": 70,
+            "rangedWeapon": 30
+          },
+          "jewellery": {
+            "ring": 70,
+            "trinket": 30
+          }
+        },
+        "guaranteedJewelleryFromLevel": 4,
         "requests": {
           "payoutPct": 150,
           "kindWeights": {

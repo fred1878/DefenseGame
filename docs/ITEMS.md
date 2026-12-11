@@ -11,7 +11,7 @@ and `shops.json`. The economy sim's HTML report embeds the same summary
 |---|---|---|---|
 | Night won | night − 1..0 (`nightWon.min/maxItemLevelOffset`, min 1), 2–3 items at night 1 rising to 3–5 by night 20 (`rollsByLevel`) | `nightWon.rarityByLevel`, first item boosted by `firstRollRarityMul` | – |
 | Night lost | night − 1..0 (min 1), **0 items** (`nightLost.maxRolls` 0) | `nightLost.rarityByLevel` | – |
-| Trader | night + 0..2, 6 items per restock (L3: night + 0..3, 9 items) | `shops.trader.rarityWeights` (15/52/25/7/1; better per level) | 125% (L2 115%, L3 105%) |
+| Trader | night − 1..+2 (L4: up to +3), 6 gear slots per restock (L4: 10 slots) | `shops.trader.rarityWeights` (15/52/25/7/1; better per level). Each gear slot picks a category from `typeWeights` (25% weapons / 60% armour / 15% jewellery), then a subtype (70/30 melee/ranged, 70/30 ring/trinket, equal armour slots); tier 4+ forces one jewellery slot. Jewellery bases span ilvl 1–28 with one authored base per ilvl 15–28. | 125% (L2 115%, L4 100%) |
 | Blacksmith | the base's own `minItemLevel` (always common, no affixes), unlocked by `unlockNight` | – | 100% (L1 90%, L2 85%, L3 80%) |
 | Blacksmith masterworks (upgrades only) | night + `stockItemLevelOffset` (L1 +0, L2 +1, L3 +2), 1–3 items per day | `shops.blacksmith.stockRarityWeights` | same as the blacksmith |
 
