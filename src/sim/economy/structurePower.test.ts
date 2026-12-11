@@ -75,6 +75,18 @@ describe("structureBoost", () => {
     );
   });
 
+  it("ruins lower solid power but not a trap's charge-limited damage", () => {
+    const ruined = { ...DEFAULT_STRUCTURE_MODEL, ruinShare: 0.4 };
+    const wall = { typeId: "palisade" as const, level: 3 };
+    expect(structureBoost(cfg, [wall], night, ruined).wallHp).toBeLessThan(
+      structureBoost(cfg, [wall], night).wallHp,
+    );
+    const trap = { typeId: "spike_trap" as const, level: 1 };
+    expect(structureBoost(cfg, [trap], night, ruined).damage).toBe(
+      structureBoost(cfg, [trap], night).damage,
+    );
+  });
+
   it("a trap is limited by its charges", () => {
     const small = { ...night, enemyCount: 1000 };
     const one = structureBoost(
@@ -165,6 +177,29 @@ describe("fortify policy helpers", () => {
     });
     expect(half).toBeGreaterThan(none);
     expect(half - none).toBeGreaterThanOrEqual(Math.floor(0.5 * rebuild));
+  });
+
+  it("charges ruins on solids only: a trap never becomes one", () => {
+    const model = { ...DEFAULT_STRUCTURE_MODEL, ruinShare: 0.5 };
+    const noRuins = { ...model, ruinShare: 0 };
+    const trap = { typeId: "spike_trap" as const, level: 1 };
+    expect(nightRepairGold(cfg, [trap], model)).toBe(
+      nightRepairGold(cfg, [trap], noRuins),
+    );
+    const wall = { typeId: "palisade" as const, level: 1 };
+    expect(nightRepairGold(cfg, [wall], model)).toBeGreaterThan(
+      nightRepairGold(cfg, [wall], noRuins),
+    );
+  });
+
+  it("charges each structure in whole gold, like Repair all", () => {
+    const model = { ...DEFAULT_STRUCTURE_MODEL, ruinShare: 0.5 };
+    const wall = { typeId: "palisade" as const, level: 1 };
+    const turret = { typeId: "arrow_turret" as const, level: 2 };
+    expect(nightRepairGold(cfg, [wall, turret], model)).toBe(
+      nightRepairGold(cfg, [wall], model) +
+        nightRepairGold(cfg, [turret], model),
+    );
   });
 
   it("does not charge a keg twice: it is spent and re-bought already", () => {
