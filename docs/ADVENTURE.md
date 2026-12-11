@@ -284,6 +284,98 @@ One logical PR per phase when possible; each phase updates `DATA_FIELDS.md` / te
 
 ---
 
+## Content ideas — things to do and things that can happen
+
+Backlog for designers and implementers. Not a commitment to ship every row. Each idea should map to an **activity id**, **segment gate**, **duration**, primary **reward archetype(s)**, and **map size** where relevant. Combat-heavy ideas reuse existing enemy families where possible; others are menu-, town-, or node-choice-driven (no new scene required beyond planner + optional light adventure).
+
+### Morning-only (dawn, markets waking, scouts out)
+
+| Idea | Duration | What happens | Reward skew |
+|------|----------|--------------|-------------|
+| **Mist hunt** | 1 | Small map; limited visibility, elites shy until you clear lantern posts | `loot`, `gold` |
+| **Heartwood cutting** | 1 | Timed gather nodes; optional skirmish if you push deep | `townMaterial` |
+| **Refugee column** | 1 | Escort AI along a path; fail = time only, no casualties penalty | `allyContract` (1 night), `flag` |
+| **Dawn auction** | 1 | Menu minigame: bid gold for one rolled item or lose bids to NPCs | `loot` or `gold` (inverse) |
+| **Well blessing** | 1 | Choice: buff wall repair tonight vs buff player regen in next adventure | `nightBuff` |
+| **Scout report** | 0–1 | Reveal tonight’s wave modifiers (extra ranged group, north wind slow) — information only | None (prep) |
+| **Grave plot survey** | 1 | Unlock one extra Fortify tile cap material quest if you tag graves on a tiny map | `townMaterial`, `permanentUpgrade` (rare) |
+
+### Afternoon-only (heat, trade roads, workers in the yard)
+
+| Idea | Duration | What happens | Reward skew |
+|------|----------|--------------|-------------|
+| **Caravan escort** | 2 | Medium map; waves from the road flanks, protect wagon HP | `gold`, `unlockShop` (caravan trader) |
+| **Quarry run** | 2 | Destroy choke-point nests to unlock stone haul; defence pauses between waves | `townMaterial` (bulk) |
+| **Bandit toll** | 1 | Pay gold, fight, or intimidate (stat check from gear score) — three outcomes | `gold` / `loot` / `flag` |
+| **Plague clinic field trial** | 1 | Choose one debuff to inoculate against for **next night** (less curse DOT, less slow) | `nightBuff` |
+| **Yard rush** | 1 | Abstract: spend segment to “workshop” — convert materials → half-price Fortify repair quote tonight | `flag` (economy) |
+| **Duelling pit** | 1 | Single champion enemy; no trash mobs | `loot` (weapon bias) |
+| **Smuggler’s crawl** | 2 | Stealth optional: triggering alarms spawns extra group but better chest | `unlockShop`, `loot` |
+
+### Evening-only (lamps lit, councils, last doors open)
+
+| Idea | Duration | What happens | Reward skew |
+|------|----------|--------------|-------------|
+| **Twilight peddler** | 1 | Segment shop: weird consumables, one-night buff scrolls, request flip | `unlockShop`, `nightBuff` |
+| **Town council** | 1 | Pick one of three civic boons (trader −10% today, +1 structure cap material quota, +wall HP tomorrow) | mixed |
+| **Memorial rite** | 1 | Spend gold or material; morale buff = less enemy morale break resistance next night | `nightBuff` |
+| **Witching hour delve** | 1 | Small map; enemy spell damage up, player spell power up — high risk spell loot | `loot`, `nightBuff` |
+| **Buy request deadline** | 0 | Trader Wants tab bonus if you fulfill before night (extends existing shop loop) | `gold` |
+| **Night watch briefing** | 0 | Choose deployment: ally spawns north vs south next defense | `allyContract` positioning |
+| **Oath at the Gallows** | 0 | Pick a voluntary **wager** (wall −5% HP cap tonight for +loot table tier) | `nightBuff` / malus + `loot` |
+
+### Whole-day commitments (morning start, 3 segments)
+
+| Idea | Duration | What happens | Reward skew |
+|------|----------|--------------|-------------|
+| **Barrow descent** | 3 | Large map; floors, miniboss, exit seal — classic delve | `permanentUpgrade`, `loot` |
+| **Burn the hive** | 3 | Multi-objective on large map: torches, eggs, boss | `townMaterial`, `flag` |
+| **Lost settlement** | 3 | Exploration + town ruin nodes that add **flavour flags** and a permanent shop unlock | `unlockShop`, `permanentUpgrade` |
+| **Siege rehearsal** | 3 | Mock defense on oversized map with **no wall lose**; score tiers materials | `townMaterial`, `nightBuff` |
+| **Pilgrimage loop** | 3 | Overland route with morning/afternoon/evening camp events (choice cards) | mixed archetypes |
+
+### Things that can happen **during** an adventure (events)
+
+Roll or place at nodes; keep JSON-driven.
+
+| Event | Trigger | Effect |
+|-------|---------|--------|
+| **Ambush** | Enter choke tile | Extra spawn group behind |
+| **Merchant in distress** | Random node | Save → discount `unlockShop`; ignore → nothing |
+| **Shrine choice** | Interact | Pick one of two `nightBuff`s or curse-cleanse a debuff |
+| **Trap cache** | Search | Consumables now vs louder alarm later |
+| **Collapsing tunnel** | Timer | Rush to exit; slow = extra segment cost already paid, no loot penalty beyond missed chest |
+| **Rival adventurer** | Rare | Race to chest; lose = some gold loot, win = full bundle |
+| **Blood moon swell** | Night-themed delve only | Enemy count +20%, table tier +1 |
+| **Friendly fire hazard** | Tar / fire tiles | teaches positioning; no extra fail state |
+| **Ally introduction** | Quest flag | Mid-run NPC joins until map end → becomes `allyContract` |
+| **Map fork** | Node graph | Left: materials / right: gear / straight: boss |
+| **Extraction flare** | Any time after objective | End early with partial bundle (50%) — player agency |
+
+### Town-side moments (no combat map)
+
+| Idea | Segment | What happens |
+|------|---------|--------------|
+| **Fortify inspector** | any | Free critique: highlights weakest palisade segment for tonight (UI hint) |
+| **Talent lecture** | afternoon | One free respec on a single node (consumes segment) |
+| **Blacksmith rush order** | morning | Pay premium for masterwork **tonight’s** stock refresh |
+| **Rumour at the stall** | evening | Unlocks one hidden planner activity tomorrow |
+| **Wall mourning** | evening | After a lost night, optional segment for small `nightBuff` (comeback mechanic) |
+
+### Pairing segments with tone
+
+- **Morning:** preparation, gathering, information, contracts that start pipelines.
+- **Afternoon:** travel, escort, economy, physical work (quarry, yard).
+- **Evening:** shops that vanish at night, councils, oaths, buffs that apply to **imminent** defense.
+
+### Anti-repetition knobs (later)
+
+- Weight activities by `night` band and `flags` so whole-day delves do not appear three days in a row.
+- “Rumour” flags rotate which evening vendor is available.
+- Seasonal pools (post-v1): harvest week = more `townMaterial`, plague week = more clinic events.
+
+---
+
 ## Open follow-ups (not blocking P0)
 
 - Whether **evening-only** activities can run after a whole-day adventure (recommend: yes — evening remains unless spent).
