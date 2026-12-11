@@ -174,7 +174,7 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `adventureMapId` | Single map in `adventure-maps.json`. Omit when `routeId` is set or `mapSize === "none"`. |
 | `routeId` | Multi-map journey in `adventure_routes.json` ([Multi-map adventures](#multi-map-adventures-travel-between-maps)). |
 | `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)); may reference `rewardsProfile` instead. |
-| `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` scaled by `night` (optional). |
+| `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` (optional). May scale **gold** tiers by `night`; does **not** scale encounter difficulty. |
 
 Planner visibility:
 
@@ -683,8 +683,8 @@ Players may enter a spine mid-way if `nightMin` allows and prerequisites are wai
 
 - Pure: `systems/questRules.ts` — `acceptQuest`, `advanceQuestStep`, `listAvailableQuests(save, segment, night)`.
 - Hook `resolveAdventureEndSave` and night end to call `onQuestHook(save, event)`.
-- Tests: step transitions, night window, prerequisite chain, deliverItem validation.
-- `check:data`: quest `activityId` refs exist in `day_activities.json`; each `routeId` leg references `adventure-maps.json`; quest night windows ⊆ activity windows or document exceptions.
+- Tests: step transitions, night window, prerequisite chain, deliverItem validation, **expiration** on won-night tick (loss does not tick), multiple concurrent active quests.
+- `check:data`: quest `activityId` refs exist in `day_activities.json`; each quest has `expiresAfterNights` or `expiresAtNight`; each `routeId` leg references `adventure-maps.json`; quest night windows ⊆ activity windows or document exceptions.
 
 ---
 
