@@ -137,7 +137,10 @@ describe("obstacle AABBs and overlap", () => {
     const { scene } = obstacleScene();
     expect(defenseSceneE2ePlayerBodyRadius(scene)).toBe(10);
     expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene)).toBeGreaterThan(0);
-    (scene.run.player.sprite.body as Body).center = { x: 500, y: 500 };
+    (scene.run.player.sprite.body as unknown as Body).center = {
+      x: 500,
+      y: 500,
+    };
     expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene)).toBe(0);
     expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene, 9)).toBe(0);
     scene.run.player.sprite.body = null;
