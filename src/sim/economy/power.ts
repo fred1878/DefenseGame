@@ -160,15 +160,19 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 11 Dec 2026 on the 980-fight sweep (27 strategies, nights 7–20;
-  // train nights >= 13, held out 7–12): train log loss 0.413 → 0.261, held out
-  // 0.530 → 0.437. The full result is in
-  // docs/sim-baselines/power-model-refit-2026-12-11-spell.json. This constant is
-  // the shipped model; there is no file mirror.
-  // `meleeUptime`, `threatScale`, `weaponCrowd` and `wallWeight` landed on a
-  // grid edge, so read them as bounds, not measurements. `wallWeight` 0 is a
-  // real fit result: the wall ratio copies the offence ratio (r = 0.88), and a
-  // product of ratios cannot say "the wall broke before the clear".
+  // Refit 11 Dec 2026 on the 980-fight sweep on the current waves (10 diverse
+  // builds, nights 6–25, 7 power tiers = 980 fights; train nights >= 13, held
+  // out 6–12): train log loss 0.321 → 0.240, held out 0.436 → 0.402. The full
+  // result is in docs/sim-baselines/power-model-refit-2026-12-11-spell.json.
+  // This constant is the shipped model; there is no file mirror.
+  // Six knobs landed on a grid edge, so read them as bounds, not
+  // measurements: `crowdAreaWu2` 640000, `meleeUptime` 1, `weaponCrowd` 1,
+  // `lifestealUptime` 1, `rangedThreat` −1 and `defenceWeight` 0.
+  // `rangedThreat` −1 also flipped sign: the fit now prices a night with more
+  // ranged damage as easier, so this sample does not identify the knob either
+  // way. `crowdControl` stays at 0.3: the run pinned it at 0
+  // (`--fix crowdControl=0`) because the sweep is a tie across 0–0.3, so its 0
+  // in the record is the harness's choice, not a fit result.
   castStillShare: 0.1,
   castMovingShare: 0.25,
   /**
@@ -188,25 +192,26 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    * `FIT_GRID`.
    */
   rangedUptime: 0.88,
-  weaponCrowd: 0,
-  graceSec: 10,
-  threatScale: 1,
+  weaponCrowd: 1,
+  graceSec: 5,
+  threatScale: 0.75,
   steepness: 1,
-  offenceWeight: 1.5,
-  defenceWeight: 0.2,
-  wallWeight: 0,
-  crowdAreaWu2: 20000,
+  offenceWeight: 1,
+  defenceWeight: 0,
+  wallWeight: 0.2,
+  crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
-  exposure: 1.5,
-  lifestealUptime: 0.5,
+  exposure: 0.5,
+  lifestealUptime: 1,
   crowdControl: 0.3,
   knockbackSpeedWu: 75,
   moveSpeedAvoidance: 0.5,
   nearWallShare: 0.5,
   // Composition is visible to `nightPressure` (the night carries its ranged /
-  // siege shares). The 11 Dec 2026 refit scored it for the first time and put
-  // 0.75 on it: a night with more ranged bodies is harder than its HP says.
-  rangedThreat: 0.75,
+  // siege shares). The 11 Dec 2026 refit on the current waves put −1 on it, the
+  // bottom of its signed grid and the opposite sign to the earlier fit: on
+  // these fights a night with more ranged bodies reads as easier. Unidentified.
+  rangedThreat: -1,
   // Survivor pricing. These are read-model assumptions, not measurements:
   // they should be fitted once a tank profile is in the sim's strategies.
   talentStackShare: 0.5,

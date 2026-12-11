@@ -480,6 +480,7 @@ stun as crowd control), spell power, cooldowns and the behaviour talents above.
 A melee swing's crowd is priced from its arc against a *pack* area
 (`meleePackAreaWu2`, 80 000 wu² — enemies converge on the player), so a wider
 swing banks more wide-arc stacks and sweeps more often; cleave damage itself is
-still damped by `weaponCrowd` (0, fitted to real fights). Ranged range and melee
-arc's extra targets therefore count only where a talent converts them, so Keen
-Eye and Long Draw's range are still underrated here.
+priced by `weaponCrowd` (1, the top of its grid after the 11 Dec 2026 refit, so
+a bound, not a measurement). Ranged range and melee arc's extra targets
+therefore count with the arc; Keen Eye and Long Draw's range are still
+underrated here.

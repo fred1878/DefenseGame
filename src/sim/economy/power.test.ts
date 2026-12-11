@@ -418,8 +418,13 @@ describe("power", () => {
     );
     const ranged = nightPressure({ ...p, meleeBest: false }, crowd, 100, m);
     expect(ranged.weaponTargets).toBe(1);
-    // The fitted default: swings hit one enemy (knockback scatters packs).
-    expect(nightPressure(p, crowd, 100).weaponTargets).toBe(1);
+    // The fitted default counts the whole arc: `weaponCrowd` sits on the top
+    // of its grid at 1 after the 11 Dec 2026 refit. At 0 a swing hits one
+    // enemy, the pre-refit default.
+    expect(nightPressure(p, crowd, 100).weaponTargets).toBeGreaterThan(1);
+    expect(
+      nightPressure(p, crowd, 100, { ...m, weaponCrowd: 0 }).weaponTargets,
+    ).toBe(1);
     // A tighter crowd (smaller spread area) means more targets per swing.
     const tight = nightPressure(p, crowd, 100, { ...m, crowdAreaWu2: 5000 });
     expect(tight.effectiveDps).toBeGreaterThan(r.effectiveDps);

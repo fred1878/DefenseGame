@@ -72,9 +72,11 @@ The earlier fit sat on four edges: `meleeUptime` = 1, `weaponCrowd` = 0,
 Read every "yes" row as a bound, not a measurement: the data wants to go past
 it, and the grid decides where it stops.
 
-This fit is not in `DEFAULT_POWER_MODEL` yet. The constant still holds the
-pre-spawn-refresh fit, so nothing changes in the game until the values above
-are applied there.
+This fit is now in `DEFAULT_POWER_MODEL` (`src/sim/economy/power.ts`). Every
+fitted value above is copied there except `crowdControl`, which stays at 0.3
+because the run pinned it at 0. The `Content:` stamp at the end names the
+shipped constant; the report body was scored with the fit file (hash
+`de3708e3`), which is not edited.
 
 ## Report
 
@@ -306,5 +308,5 @@ Residuals (predicted minus real): -4 pts overall, mean absolute +6 pts per night
 
 Real damage/s is the damage the player's weapon, spells, bombs and potions dealt, over the fight's game seconds (a fight that hits the time cap counts its capped seconds).
 
-Content: waves@83439884 enemies@2f457973 player@8c6c0688 spells@c8b7db4a items@1886ed8d model@de3708e3
+Content: waves@83439884 enemies@2f457973 player@8c6c0688 spells@c8b7db4a items@1886ed8d model@shipped
 
