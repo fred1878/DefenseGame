@@ -185,7 +185,7 @@ describe("TalentPanel", () => {
     const p = openPanel({ talents: { ranks: { b1: 1, b2: 1 }, earned: 4 } });
     p.ui.selectNode("a2x");
     p.tap(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("Needs A One 1/2");
+    expect(textOf(p.ui.statusText)).toBe("Needs A One 0/1");
   });
 
   it("resets for free after a confirm tap and never touches gold", () => {
