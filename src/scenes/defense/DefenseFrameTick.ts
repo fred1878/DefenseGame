@@ -5,6 +5,11 @@ import {
   shadowformActive,
   shadowformMoveSpeedMultiplier,
 } from "../../combat/rules/shadowform";
+import {
+  playerStatusMoveSpeedMult,
+  tickPlayerStatus,
+} from "../../combat/rules/playerStatusRuntime";
+import { applyPlayerDebuffsFromList } from "./defensePlayerDebuffs";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
   gearNotePlayerMotion,
@@ -110,6 +115,7 @@ export function tickDefensePlayer(
   delta: number,
 ): { px: number; py: number } {
   const { run } = h;
+  tickPlayerStatus(delta);
   // Enemy separation marks the body immovable (see the player/enemy collider
   // in DefenseWorldBootstrap); reset it before this frame's movement work, so
   // the flag never outlives the frame that set it.
@@ -187,6 +193,7 @@ export function tickDefensePlayer(
       tuning("shadowform"),
     ) *
     movingSpeedMult() *
+    playerStatusMoveSpeedMult() *
     (1 + coinHaste.moveSpeedPct / 100) *
     (1 + meleeHaste.moveSpeedPct / 100) *
     (1 + critSpeed.meleePct / 100) *
@@ -279,6 +286,12 @@ export function tickDefenseWorld(
     ...allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
     sprite: a.sprite,
   }));
+  const applyDebuffs = (
+    debuffs: readonly import("../../combat/rules/playerDebuffs").EnemyOnHitPlayerDebuff[],
+  ) => {
+    applyPlayerDebuffsFromList(run.playerStatus, debuffs, run.spellCaster);
+  };
+
   const projTick = tickDefenseProjectiles(
     {
       scene: h.scene,
@@ -304,6 +317,7 @@ export function tickDefenseWorld(
       findEnemyInstance: (id) => run.enemies.find((en) => en.id === id),
       registerWorldDraw: (go) => h.registerWorldDraw(go),
       allyBodies: () => allyBodies,
+      onPlayerProjectileDebuffs: applyDebuffs,
     },
     delta,
   );
@@ -377,6 +391,7 @@ export function tickDefenseWorld(
       maskWorldObject: (go) => h.registerWorldDraw(go),
       endlessInfiniteHp: run.endlessInfiniteHp,
       onPlayerHit: () => notePlayerHit(h.scene.time.now),
+      onPlayerDebuffs: applyDebuffs,
       obstacleBlockers: run.obstacleBlockers,
       allies: run.allies
         ?.targetableAllies()

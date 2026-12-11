@@ -10,6 +10,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { EnemyBehaviorId } from "../../core/enemyBehaviorIds";
+import type { EnemyOnHitPlayerDebuff } from "../../combat/rules/playerDebuffs";
 import { NO_CRIT_STATS, type EnemyCritStats } from "../../core/enemyTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { StructureTarget } from "../../entities/EnemyRangedCombat";
@@ -56,7 +57,10 @@ export type EnemyCombatTickContext = {
  * Player damage from one behaviour step this frame, with the crit stats of the
  * kit that dealt it (row `damage` uses the melee kit).
  */
-export type EnemyPlayerHit = { damage: number } & EnemyCritStats;
+export type EnemyPlayerHit = {
+  damage: number;
+  onHitPlayerDebuffs?: EnemyOnHitPlayerDebuff[];
+} & EnemyCritStats;
 
 const NO_HIT: EnemyPlayerHit = { damage: 0, ...NO_CRIT_STATS };
 
@@ -67,12 +71,14 @@ export type EnemyCombatTick = (ctx: EnemyCombatTickContext) => EnemyPlayerHit;
 function kitHit(
   damage: number,
   crit: EnemyCritStats | undefined,
+  onHitPlayerDebuffs?: EnemyOnHitPlayerDebuff[],
 ): EnemyPlayerHit {
   if (damage <= 0) return NO_HIT;
   return {
     damage,
     critChancePct: crit?.critChancePct ?? 0,
     critDamagePct: crit?.critDamagePct ?? 0,
+    ...(onHitPlayerDebuffs?.length ? { onHitPlayerDebuffs } : {}),
   };
 }
 
@@ -95,7 +101,11 @@ const meleeCombat: EnemyCombatTick = (ctx) => {
       ctx.maskWorldObject,
     );
   }
-  return kitHit(e.damage, e.combatTuning.melee);
+  return kitHit(
+    e.damage,
+    e.combatTuning.melee,
+    e.combatTuning.melee?.onHitPlayer,
+  );
 };
 
 const bruiserCombat: EnemyCombatTick = (ctx) => {
@@ -109,7 +119,11 @@ const bruiserCombat: EnemyCombatTick = (ctx) => {
       ctx.maskWorldObject,
     );
   }
-  return kitHit(e.damage, e.combatTuning.melee);
+  return kitHit(
+    e.damage,
+    e.combatTuning.melee,
+    e.combatTuning.melee?.onHitPlayer,
+  );
 };
 
 const arrowRainCombat: EnemyCombatTick = (ctx) => {
@@ -201,6 +215,9 @@ const stationaryRangedCombat: EnemyCombatTick = (ctx) => {
     }
     boltProj.sourceEnemyId = e.id;
     boltProj.attackerCrit = tune;
+    if (tune.onHitPlayer?.length) {
+      boltProj.onHitPlayerDebuffs = tune.onHitPlayer;
+    }
     ctx.maskWorldObject?.(boltProj.sprite);
     ctx.addProjectile(boltProj);
   }
@@ -238,7 +255,11 @@ const rangedHybridCombat: EnemyCombatTick = (ctx) => {
     ctx.maskWorldObject?.(hybridProj.sprite);
     ctx.addProjectile(hybridProj);
   }
-  return kitHit(hybrid.meleeHit ? e.damage : 0, e.combatTuning.melee);
+  return kitHit(
+    hybrid.meleeHit ? e.damage : 0,
+    e.combatTuning.melee,
+    e.combatTuning.melee?.onHitPlayer,
+  );
 };
 
 const casterCombat: EnemyCombatTick = (ctx) => {
@@ -253,7 +274,11 @@ const casterCombat: EnemyCombatTick = (ctx) => {
     ctx.damageStructure,
     ctx.onWallHit,
   );
-  return kitHit(spell.hitPlayer ? spell.damage : 0, e.combatTuning.caster);
+  return kitHit(
+    spell.hitPlayer ? spell.damage : 0,
+    e.combatTuning.caster,
+    e.combatTuning.caster?.onHitPlayer,
+  );
 };
 
 const artilleryCombat: EnemyCombatTick = (ctx) => {
@@ -268,7 +293,11 @@ const artilleryCombat: EnemyCombatTick = (ctx) => {
     ctx.damageStructure,
     ctx.onWallHit,
   );
-  return kitHit(shot.hitPlayer ? shot.damage : 0, e.combatTuning.artillery);
+  return kitHit(
+    shot.hitPlayer ? shot.damage : 0,
+    e.combatTuning.artillery,
+    e.combatTuning.artillery?.onHitPlayer,
+  );
 };
 
 const chargerCombat: EnemyCombatTick = (ctx) => {

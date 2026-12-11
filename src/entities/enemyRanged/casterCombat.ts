@@ -1,4 +1,7 @@
-import { CASTER_TELEGRAPH_PALETTE } from "../../combat/fx/ArrowRainTelegraph";
+import {
+  CASTER_TELEGRAPH_PALETTE,
+  RIME_CASTER_TELEGRAPH_PALETTE,
+} from "../../combat/fx/ArrowRainTelegraph";
 import type { EnemyInstance } from "../Enemy";
 import type { EnemyAttackTarget } from "../EnemyCombat";
 import { updateStructureCast } from "./structureCast";
@@ -66,7 +69,10 @@ export function updateCasterCombat(
     extra,
     deltaMs,
     kit: enemy.combatTuning.caster!,
-    palette: CASTER_TELEGRAPH_PALETTE,
+    palette:
+      enemy.damageType === "frost"
+        ? RIME_CASTER_TELEGRAPH_PALETTE
+        : CASTER_TELEGRAPH_PALETTE,
     aim: (live, castRangePx, zonePx) => {
       const cluster = densestStructureCluster(
         live,

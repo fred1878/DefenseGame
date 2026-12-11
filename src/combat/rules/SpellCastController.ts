@@ -5,6 +5,7 @@ import {
   type SpellId,
 } from "../../content/spells";
 import { spellCastMs } from "../../content/spellTargeting";
+import { playerStatusIsSilenced } from "./playerStatusRuntime";
 import { stickDeflectionInterruptsCast } from "./spellStickInterrupt";
 
 export type ChannelUpdateResult =
@@ -113,6 +114,7 @@ export class SpellCastController {
     stickX = 0,
     stickY = 0,
   ): SpellDefinition | "channel" | "windup" | false {
+    if (playerStatusIsSilenced()) return false;
     if (this.isChanneling()) return false;
     const def = spellById(spellId);
     if (!def) return false;
@@ -234,6 +236,12 @@ export class SpellCastController {
     def: SpellDefinition,
   ): boolean {
     return def.channelMs > 0;
+  }
+
+  /** Drops windup or channel when silence lands mid-cast. */
+  cancelForSilence(): void {
+    if (!this.activeSpellId) return;
+    this.clearCast();
   }
 
   private clearCast(): void {

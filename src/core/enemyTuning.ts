@@ -3,6 +3,7 @@ import {
   playerBodyRadiusPx,
 } from "../entities/entityPhysics";
 import { ConfigLoadError } from "./data/configValidation";
+import type { EnemyOnHitPlayerDebuff } from "../combat/rules/playerDebuffs";
 import {
   behaviorCombatKitSections,
   requireEnemyArrowRainCombat,
@@ -340,6 +341,8 @@ export type EnemyMeleeCombat = EnemyCritStats & {
   /** Per-enemy chase stop gap past combined body radii (WU); required for melee player chasers. */
   meleeChaseStandoffWu?: number;
   attackMovement: EnemyAttackMovement;
+  /** Debuffs applied when this melee kit damages the player. */
+  onHitPlayer?: EnemyOnHitPlayerDebuff[];
 };
 
 /** Behaviors that must author `combat.melee.meleeChaseStandoffWu` on each enemy row. */
@@ -412,6 +415,7 @@ export type EnemyStationaryRangedCombat = EnemyCritStats & {
   projectileSpeedWu: number;
   projectileMaxTravelWu: number;
   attackMovement: EnemyAttackMovement;
+  onHitPlayer?: EnemyOnHitPlayerDebuff[];
 };
 
 export type EnemyWallSiegeCombat = {
@@ -462,6 +466,7 @@ export type EnemyStructureCastCombat = EnemyCritStats & {
   recoveryMs: number;
   cooldownMs: number;
   attackMovement: EnemyAttackMovement;
+  onHitPlayer?: EnemyOnHitPlayerDebuff[];
 };
 
 export type EnemyWardCombat = {

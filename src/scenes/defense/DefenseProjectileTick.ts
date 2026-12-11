@@ -89,6 +89,9 @@ export type DefenseProjectileTickHost = {
   findEnemyInstance?: (id: string) => EnemyInstance | undefined;
   allyBodies?: () => EnemyProjectileBody[];
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void;
+  onPlayerProjectileDebuffs?: (
+    debuffs: readonly import("../../combat/rules/playerDebuffs").EnemyOnHitPlayerDebuff[],
+  ) => void;
 };
 
 export type DefenseProjectileTickResult = {
@@ -413,6 +416,12 @@ function stepEnemyProjectile(
       tuning("gameplay").combat.enemyProjectileKnockbackMul,
     playerIncomingDamageMult(),
     ctx.playerInvulnerable,
+    {
+      onPlayerDirectHit: (debuffs) => {
+        host.onPlayerHit?.();
+        if (debuffs?.length) host.onPlayerProjectileDebuffs?.(debuffs);
+      },
+    },
   );
   if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
     const owner = host.findEnemyInstance?.(p.sourceEnemyId);

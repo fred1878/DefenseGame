@@ -170,6 +170,7 @@ Every kit that can deal damage to the player — `melee`, `arrowRain`, `javeline
 | `meleeChaseStandoffWu` | WU | Extra WU gap when chase stops short of player body contact. |
 | `critChancePct` | percent 0–100 | Required. Chance each landed swipe (row `damage`) crits the player. `0` = never crits. |
 | `critDamagePct` | percent | Required. Extra damage a swipe crit adds (`50` = ×1.5). Required even at `0` chance. |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when this kit **damages the player** (melee swipe connect). Each entry is `{ kind, ms, … }` where `kind` is `grievous` (`healReceivedPct`), `chilled` or `dazed` (`slowPct`), `weakened` (`damageDealtPct`), or `silence`. |
 
 #### `combat.arrowRain` (`arrowRainArcher`)
 
@@ -227,6 +228,7 @@ Telegraphed ground zone ticks.
 | `projectileMaxTravelWu` | px | Maximum projectile travel in px. |
 | `critChancePct` | percent 0–100 | Required. Chance a thrown javelin crits the player (`0` = never). |
 | `critDamagePct` | percent | Required. Extra damage a javelin crit adds (`50` = ×1.5). |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when a bolt from this kit damages the player. Same schema as `combat.melee.onHitPlayer`. |
 
 #### `combat.wallSiege` (`wallSiege`)
 
@@ -289,6 +291,7 @@ Telegraphed building spell. The caster stops in its kite band, locks a zone on t
 | `activeMs` | ms | Ms the zone stays lit after the blast. |
 | `recoveryMs` | ms | Ms after active before returning to idle. |
 | `cooldownMs` | ms | Ms before this spell can be cast again. |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when the spell zone damages the player. Same schema as `combat.melee.onHitPlayer`. |
 
 #### `combat.artillery` (`artillery`)
 
@@ -309,6 +312,7 @@ Long-range building shot. The gun stops in its kite band, locks a shell on the n
 | `activeMs` | ms | Ms the zone stays lit after the shell lands. |
 | `recoveryMs` | ms | Ms after active before returning to idle. |
 | `cooldownMs` | ms | Ms before the gun can fire again. |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when the shell blast damages the player. Same schema as `combat.melee.onHitPlayer`. |
 
 #### `combat.ward` (`ward`)
 

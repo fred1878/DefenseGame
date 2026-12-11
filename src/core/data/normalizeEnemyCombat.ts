@@ -6,6 +6,7 @@ import {
   requireNumberFields,
   requireRecord,
 } from "./configValidation";
+import { parseOnHitPlayerDebuffs } from "./normalizeEnemyOnHitPlayer";
 import type {
   EnemyArrowRainCombat,
   EnemyAttackMovement,
@@ -60,6 +61,8 @@ export const ENEMY_COMBAT_MELEE_KEYS = [
   "vfxOffsetWu",
 ] as const;
 export const ENEMY_COMBAT_MELEE_OPTIONAL_KEYS = ["fxDurationMs"] as const;
+/** Optional debuffs when a kit damages the player (melee, bolts, caster/artillery zones). */
+export const ENEMY_COMBAT_ON_HIT_PLAYER_KEY = "onHitPlayer" as const;
 export const ENEMY_COMBAT_MELEE_BOOL_KEYS = [
   "fxRecycleOnDeath",
   "fxSurvivesStun",
@@ -355,7 +358,16 @@ export function requireEnemyMeleeCombat(
     block.attackMovement,
     `${path}.attackMovement`,
   );
-  return finalizeEnemyMeleeFxTiming(enemyId, { ...preFx, attackMovement });
+  const onHitPlayer = parseOnHitPlayerDebuffs(
+    block.onHitPlayer,
+    `${path}.onHitPlayer`,
+  );
+  const melee = {
+    ...preFx,
+    attackMovement,
+    ...(onHitPlayer ? { onHitPlayer } : {}),
+  };
+  return finalizeEnemyMeleeFxTiming(enemyId, melee);
 }
 
 export function requireEnemyArrowRainCombat(
@@ -399,14 +411,17 @@ export function requireEnemyStationaryRangedCombat(
   const resolved = withAttackMovement(
     raw,
     path,
-    section<Omit<EnemyStationaryRangedCombat, "attackMovement">>(
-      raw,
-      path,
-      ENEMY_COMBAT_STATIONARY_RANGED_KEYS,
-    ),
+    section<
+      Omit<EnemyStationaryRangedCombat, "attackMovement" | "onHitPlayer">
+    >(raw, path, ENEMY_COMBAT_STATIONARY_RANGED_KEYS),
   );
   requireCritStats(resolved, path);
-  return resolved;
+  const block = requireRecord(raw, path);
+  const onHitPlayer = parseOnHitPlayerDebuffs(
+    block.onHitPlayer,
+    `${path}.onHitPlayer`,
+  );
+  return onHitPlayer ? { ...resolved, onHitPlayer } : resolved;
 }
 
 export function requireEnemyWallSiegeCombat(
@@ -463,14 +478,19 @@ export function requireEnemyStructureCastCombat(
   const resolved = withAttackMovement(
     raw,
     path,
-    section<Omit<EnemyStructureCastCombat, "attackMovement">>(
+    section<Omit<EnemyStructureCastCombat, "attackMovement" | "onHitPlayer">>(
       raw,
       path,
       ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
     ),
   );
   requireCritStats(resolved, path);
-  return resolved;
+  const block = requireRecord(raw, path);
+  const onHitPlayer = parseOnHitPlayerDebuffs(
+    block.onHitPlayer,
+    `${path}.onHitPlayer`,
+  );
+  return onHitPlayer ? { ...resolved, onHitPlayer } : resolved;
 }
 
 export function requireEnemyWardCombat(

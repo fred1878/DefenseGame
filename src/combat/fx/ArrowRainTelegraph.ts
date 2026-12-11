@@ -20,6 +20,13 @@ export const CASTER_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
   inner: 0xe0f2fe,
 };
 
+/** Rime caster — frost bolt / blizzard-style zones (distinct from arcane caster). */
+export const RIME_CASTER_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
+  fill: 0x0e7490,
+  stroke: 0x67e8f9,
+  inner: 0xecfeff,
+};
+
 /** Lob explosive AoE — distinct from arrow-rain archer telegraph. */
 export const LOBBER_TELEGRAPH_PALETTE: ArrowRainTelegraphPalette = {
   fill: 0x7c3aed,

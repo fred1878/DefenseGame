@@ -12,6 +12,7 @@ import {
   playerWeaponHit,
   structureHit,
 } from "../combat/rules/DamageSystem";
+import type { EnemyOnHitPlayerDebuff } from "../combat/rules/playerDebuffs";
 import type { EnemyCritStats } from "../core/enemyTuning";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
 import { applyKnockbackFrom } from "../combat/rules/Knockback";
@@ -68,6 +69,8 @@ export type PlayerProjectile = {
   sourceEnemyId?: string;
   /** Crit stats of the enemy kit that fired it; player shots leave it unset. */
   attackerCrit?: EnemyCritStats;
+  /** Debuffs the firing enemy kit applies when this bolt hits the player. */
+  onHitPlayerDebuffs?: EnemyOnHitPlayerDebuff[];
   /** Owning Fortify turret (uid): damage source "structure", no on-hit procs. */
   sourceStructureId?: string;
   /** Ice Effect 01 travel overlay for `ice_bolt`. */
@@ -559,6 +562,12 @@ function firstBodyHit(
   return hit;
 }
 
+export type EnemyProjectilePlayerHitHooks = {
+  onPlayerDirectHit?: (
+    debuffs: readonly EnemyOnHitPlayerDebuff[] | undefined,
+  ) => void;
+};
+
 export function updateEnemyProjectile(
   projectile: EnemyProjectile,
   deltaMs: number,
@@ -567,6 +576,7 @@ export function updateEnemyProjectile(
   incomingDamageMult = 1,
   /** The player cannot be hurt (win-screen hold): shots fly straight past. */
   invulnerable = false,
+  hooks?: EnemyProjectilePlayerHitHooks,
 ): boolean {
   if (!projectile.sprite.active) return false;
 
@@ -610,6 +620,7 @@ export function updateEnemyProjectile(
           y0 + (y1 - y0) * hitT,
           knockback,
         );
+        hooks?.onPlayerDirectHit?.(projectile.onHitPlayerDebuffs);
       }
     }
     despawnProjectileSprite(projectile.sprite);
