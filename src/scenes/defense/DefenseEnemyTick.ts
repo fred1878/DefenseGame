@@ -209,6 +209,16 @@ function stillEnteringField(
   return true;
 }
 
+/** Clamp a body to the field, unless it is still walking in from the side. */
+function holdOrEnterField(
+  host: DefenseEnemyTickHost,
+  enemy: EnemyInstance,
+  bodyRadiusPx: number,
+): void {
+  if (stillEnteringField(enemy, bodyRadiusPx, host.registry)) return;
+  enforceEnemyDefenseBounds(enemy, bodyRadiusPx);
+}
+
 /**
  * Keep a body on the field and out of rocks, zombies and the hero. A side-spawn
  * walk-in is exempt until it steps onto the field, so its spawn stays off camera.
@@ -524,9 +534,7 @@ export function tickDefenseEnemies(
       enemyCollisionBodyRadius(e.defId),
       host.registry,
     );
-    if (!stillEnteringField(e, bodyRadiusPx, host.registry)) {
-      enforceEnemyDefenseBounds(e, bodyRadiusPx);
-    }
+    holdOrEnterField(host, e, bodyRadiusPx);
 
     const stunned = host.enemySpellStatus.isStunned(e.id);
     if (stunned) {
