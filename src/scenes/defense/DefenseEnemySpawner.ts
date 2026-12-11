@@ -11,6 +11,7 @@ import {
 import { cancelEnemyMeleeFxTimer } from "../../combat/fx/enemyMeleeFxSchedule";
 import { enemySpriteDisplaySize } from "../../content/enemySpriteSheets";
 import { worldDisplayPx } from "../../config/worldScale";
+import { defenseHalfWidth } from "../../config/defense";
 import { hideEliteAura, syncEliteEnemyLook } from "./EliteEnemyFx";
 import { applyEliteModifier } from "../../core/eliteModifiers";
 import {
@@ -210,6 +211,10 @@ export function spawnDefenseEnemyAt(
   } else {
     enemy = spawnEnemy(host.scene, id, x, y, spawnDef, defId, onDeath, onTap);
   }
+
+  // A side wave spawns past the field edge, off camera: flag it so the enemy
+  // tick lets it walk in instead of clamping it to the edge on the first frame.
+  enemy.enteringField = Math.abs(x) > defenseHalfWidth(host.scene.registry);
 
   enemy.damageable.onDamaged = (amount, hit, crit) => {
     flashSpriteTint(host.scene, enemy.sprite, hit.type);

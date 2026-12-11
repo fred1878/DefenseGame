@@ -137,6 +137,11 @@ export type EnemyInstance = {
   knockbackVy: number;
   /** Elite ground aura (see `scenes/defense/EliteEnemyFx`); null/absent for normal enemies. */
   eliteAura?: Phaser.GameObjects.Arc | null;
+  /**
+   * Set for a body that spawned past the field edge (a side wave): it walks in
+   * and is not held to the play bounds, so its spawn stays off camera.
+   */
+  enteringField?: boolean;
 };
 
 function defaultBehaviorExtra(

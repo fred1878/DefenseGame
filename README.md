@@ -162,7 +162,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | File | Purpose |
 |------|---------|
 | `player.json` | Player combat/movement tuning, required `bodyRadius`, melee engage slack, `endlessPanelDefaultConcurrent` |
-| `defense-maps.json` | `defaultMapId`, per-map `field` (cols/rows), obstacle placements (`tileX`/`tileY`/`textureKey`) and optional ordered `art.layers` (scatter, strip, place) plus a wall `art.gate`; `?map=<id>` selects a map (e.g. `night-field`, `night-crossroads`, `night-plaza`) |
+| `defense-maps.json` | `defaultMapId`, per-map `field` (cols/rows), obstacle placements (`tileX`/`tileY`/`textureKey`), optional ordered `art.layers` (scatter, strip, place) plus a wall `art.gate`, and optional `gameplay` switches (side spawns, gate start, gate wall target and gate-only wall damage); `?map=<id>` selects a map (e.g. `night-field`, `night-crossroads`, `night-plaza`) |
 | `entity-physics.json` | Nav clearance margins + `knockbackVelocityCapMult` |
 | `enemy-ai.json` | Global chase/aggro (`playerAggroRadiusWu`, `playerChaseMemoryMs`, `wallVelocityBlendMs`, `northWallMeleeStandoffWu`), pathing and per-behaviour movement |
 | `gameplay.json` | Global rules: wall HP, wave spawn band, elite label threshold, shared combat timings, feel |

@@ -10,6 +10,7 @@ import type {
   DefenseArtOverlay,
   DefenseMapArt,
   DefenseMapArtLayer,
+  DefenseMapGameplay,
   DefenseObstaclePlacement,
   DefensePlaceLayer,
   DefensePlaceTile,
@@ -29,6 +30,13 @@ export const DEFENSE_MAP_BOOT_KEYS = [
   "field",
   "obstacles",
   "art",
+  "gameplay",
+] as const;
+export const DEFENSE_MAP_GAMEPLAY_BOOT_KEYS = [
+  "enemySpawn",
+  "playerStart",
+  "wallTarget",
+  "gateOnlyWallDamage",
 ] as const;
 export const DEFENSE_MAP_FIELD_BOOT_KEYS = ["cols", "rows"] as const;
 export const DEFENSE_MAP_OBSTACLE_BOOT_KEYS = [
@@ -165,11 +173,19 @@ export type DefenseMapArtInput = {
   gate?: { textureKey?: string; tilesWide?: number };
 };
 
+export type DefenseMapGameplayInput = {
+  enemySpawn?: string;
+  playerStart?: string;
+  wallTarget?: string;
+  gateOnlyWallDamage?: boolean;
+};
+
 export type DefenseMapInput = {
   id?: string;
   field?: DefenseMapFieldInput;
   obstacles?: DefenseMapObstacleInput[];
   art?: DefenseMapArtInput;
+  gameplay?: DefenseMapGameplayInput;
 };
 
 export type DefenseMapsFileInput = {
@@ -185,6 +201,8 @@ export type DefenseMapDef = {
   obstacles: DefenseObstaclePlacement[];
   /** Optional night art; omitted maps keep the global ground and wall band. */
   art?: DefenseMapArt;
+  /** Optional gameplay switches; omitted maps keep the shared night rules. */
+  gameplay?: DefenseMapGameplay;
 };
 
 export type DefenseMapsRegistry = {
@@ -445,6 +463,59 @@ function normalizeArt(raw: unknown, path: string): DefenseMapArt | undefined {
   return art;
 }
 
+function requireEnum<T extends string>(
+  raw: unknown,
+  allowed: readonly T[],
+  path: string,
+): T {
+  if (
+    typeof raw !== "string" ||
+    !(allowed as readonly string[]).includes(raw)
+  ) {
+    throw new ConfigLoadError(
+      `Expected one of ${allowed.join(", ")} at ${path}`,
+    );
+  }
+  return raw as T;
+}
+
+function normalizeGameplay(
+  raw: unknown,
+  path: string,
+): DefenseMapGameplay | undefined {
+  if (raw === undefined) return undefined;
+  const block = requireRecord(raw, path);
+  const gameplay: DefenseMapGameplay = {};
+  if (block.enemySpawn !== undefined) {
+    gameplay.enemySpawn = requireEnum(
+      block.enemySpawn,
+      ["south", "sides"] as const,
+      `${path}.enemySpawn`,
+    );
+  }
+  if (block.playerStart !== undefined) {
+    gameplay.playerStart = requireEnum(
+      block.playerStart,
+      ["center", "gate"] as const,
+      `${path}.playerStart`,
+    );
+  }
+  if (block.wallTarget !== undefined) {
+    gameplay.wallTarget = requireEnum(
+      block.wallTarget,
+      ["own-column", "gate"] as const,
+      `${path}.wallTarget`,
+    );
+  }
+  if (block.gateOnlyWallDamage !== undefined) {
+    gameplay.gateOnlyWallDamage = requireBoolean(
+      block.gateOnlyWallDamage,
+      `${path}.gateOnlyWallDamage`,
+    );
+  }
+  return gameplay;
+}
+
 function normalizePlacement(
   row: DefenseMapObstacleInput,
   path: string,
@@ -478,12 +549,14 @@ function normalizeMap(row: DefenseMapInput, index: number): DefenseMapDef {
     normalizePlacement(o as DefenseMapObstacleInput, `${path}.obstacles[${i}]`),
   );
   const art = normalizeArt(block.art, `${path}.art`);
+  const gameplay = normalizeGameplay(block.gameplay, `${path}.gameplay`);
   const map: DefenseMapDef = {
     id: idRaw.trim(),
     field: { cols, rows },
     obstacles,
   };
   if (art) map.art = art;
+  if (gameplay) map.gameplay = gameplay;
   return map;
 }
 
