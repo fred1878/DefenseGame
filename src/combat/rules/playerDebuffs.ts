@@ -1,11 +1,3 @@
-/** Debuff the player can carry during a defense night. */
-export type PlayerDebuffKind =
-  | "grievous"
-  | "chilled"
-  | "dazed"
-  | "weakened"
-  | "silence";
-
 /** One debuff applied when an enemy kit damages the player. */
 export type EnemyOnHitPlayerDebuff =
   | { kind: "grievous"; ms: number; healReceivedPct: number }
