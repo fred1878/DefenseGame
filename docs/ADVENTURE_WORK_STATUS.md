@@ -8,7 +8,7 @@
 2. **Claim work:** Set that WP to `in_progress`, set **Owner** to your branch name (e.g. `cursor/day-planner-wp4-42c2`) or Cloud Agent id, set **Updated** to ISO date (`YYYY-MM-DD`).
 3. **While working:** Do not change another WP's row from `in_progress` unless you are explicitly taking it over (leave a one-line note in **Notes**).
 4. **When merged or abandoned:** Set `done` (merged to main via PR) or back to `not_started` (abandoned — say why in **Notes**). Clear **Owner** on `done` or `not_started`.
-5. **Gates:** Only mark gate `done` when the listed WPs are merged and the **Proof** in ADVENTURE.md is green (usually after PR merge).
+5. **Gates (strict):** Mark gate `done` only when **every** WP listed for that gate in ADVENTURE.md is merged **and** the gate **Proof** is green — no partial gate sign-off.
 6. **Conflicts:** If two agents marked the same WP `in_progress`, newer agent stops and coordinates in PR comments; reset the stale row.
 
 Status values: `not_started` | `in_progress` | `done`
@@ -21,9 +21,9 @@ Status values: `not_started` | `in_progress` | `done`
 |------|--------|-------|---------|-------|
 | G0 Foundation | not_started | | | WP0, WP1 |
 | G1 Planner playable | not_started | | | WP2–WP5, WP18 |
-| G2 First adventure | not_started | | | WP6–WP8, WP10, WP19 |
+| G2 First adventure | not_started | | | WP5, WP6–WP8, WP10, WP19 |
 | G3 Routes + evening | not_started | | | WP9, WP11, WP12 |
-| G4 Quest loop | not_started | | | WP13, WP15, WP20 |
+| G4 Quest loop | not_started | | | WP13, WP14, WP15, WP20 |
 
 ---
 

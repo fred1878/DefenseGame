@@ -30,6 +30,14 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Quests** | **Any number** of quests may be **active** at once. Every quest row has an **expiration**; expired quests fail or archive per quest rules. |
 | **Saves** | **Do not migrate** old campaign saves for daytime fields. Bump `SAVE_VERSION` and define the **new** `SaveGame` shape; existing saves outside QA are out of scope. |
 | **Adventure art** | **New** map assets and atlases for adventure maps — do **not** reuse defense field tile layers or wall kits as adventure spaces (shared code is fine; shared visuals are not). |
+| **MVP objectives** | **Full v1 set** on first shipped maps (`mist_hunt`, refugee route): `clearGroups`, `reachExit`, `interact`, `escortHp`, `surviveSec`, `boss` — see [Objective kinds (v1)](#objective-kinds-v1). |
+| **Menu / meta activities** | Same planner **Commit** as adventures; segment cost from `durationSegments` in data (`0` = no spend/advance). |
+| **`durationSegments: 0`** | **No** segment spend and **no** segment advance; flags/rewards may apply immediately after Commit (menus, zero-cost turn-ins). |
+| **Special shops** | **Commit** opens the shop session, **spends** the activity’s segments, rolls stock **once**; session ends when the segment window passes or the player dismisses. |
+| **Night buffs** | **Per-buff handlers** in code (no generic `mods` map in MVP); JSON lists `handler` id registered in a dispatch table. |
+| **Materials (phasing)** | **P3:** `townMaterial` rewards **stack** on `save.materials`; **cap spend UI / `save.caps`** deferred to a later WP (rewards-only until then). |
+| **Start night** | Always available from the planner; **zero commits** every town day is valid (no forced activities). |
+| **Gates G0–G4** | **Strict:** mark a gate `done` only when **every** WP listed for that gate is merged and Proof is green — no partial gate sign-off. |
 
 ---
 
@@ -65,8 +73,8 @@ Persist on `SaveGame` for the current calendar day (present only **after the fir
 
 1. Validate `canStart(save)` (segment, duration, gates).
 2. Snapshot **`day.beforeCommit`** (segment + spent + quest segment UI state needed for rollback).
-3. Apply `durationSegments` to `spent` and advance `segment` to the next unspent slot (morning → afternoon → evening).
-4. Set `activeRun` for adventure/route kinds (menu/meta may complete without `activeRun`).
+3. If `durationSegments > 0`: add segments to `spent` and advance `segment` to the next unspent slot. If **`durationSegments === 0`**: skip spend and advance (see [zero-duration commits](#zeroduration-commits)).
+4. Set `activeRun` only for `kind: adventure` with route/map; `menu` / `meta` / `shopSession` resolve in planner or shop overlay (no `AdventureScene` unless a branch starts a fight activity).
 
 Activity **success** grants rewards via `applyDayRewards`; **failure** does not refund segments. If the next segment would pass `evening`, remaining segment-locked morning/afternoon-only offers **expire** (planner grey-out).
 
@@ -74,7 +82,16 @@ Activity **success** grants rewards via `applyDayRewards`; **failure** does not 
 
 **Free (v1):** Fortify, Blacksmith, Trader, talents, gear/bag, spell sort, town building menus that are **not** `opensDayPlanner` / planner-only shop sessions, and trader **Wants** (even when a quest step references `traderWant`).
 
-**Costs a segment:** only via day planner **Commit** on a `day_activities.json` row, accepting a quest that declares `consumesSegment: true` (if any), or opening a **segment shop session** row tied to an activity.
+**Costs a segment:** only via day planner **Commit** on a `day_activities.json` row with **`durationSegments > 0`** (includes `shopSession` rows that open special vendors).
+
+### Zero-duration commits
+
+When `durationSegments === 0`:
+
+- Still requires normal `canStart` (segment window, night gates, flags).
+- **Does not** add to `day.spent` or advance `day.segment`.
+- May apply `applyDayRewards` / set flags **immediately** when the menu flow completes (no `activeRun`).
+- `beforeCommit` snapshot is optional (nothing to roll back unless a branch opens a fight adventure).
 
 | Duration | Behaviour |
 |----------|-----------|
@@ -103,7 +120,7 @@ Death inside defense at night is unchanged.
 
 | Event | `day.spent` / `segment` | `activeRun` | `beforeCommit` | Quests |
 |-------|-------------------------|-------------|----------------|--------|
-| **Commit** activity | Charge `durationSegments` | Set for adventure/route | Snapshot | Unchanged until success hooks |
+| **Commit** activity | Charge if `durationSegments > 0` | Set for adventure/route | Snapshot if spend > 0 | Unchanged until success hooks |
 | **Adventure success** | Unchanged | Clear on final leg / single map | Clear | `advanceQuestStep` if hooks fire |
 | **Adventure fail (wipe)** | Unchanged (spent) | Clear | Clear | No advance |
 | **Abandon route/adventure** | Restore snapshot | Clear | Clear | No advance |
@@ -148,7 +165,7 @@ Single hub (panel or lazy scene over Town, same pause pattern as Fortify / endle
 1. **Segment strip** — morning / afternoon / evening; shows current segment and spent segments.
 2. **Activity list** — filtered by segment, unlocks (`night`, `flags`, buildings), and remaining time.
 3. **Adventures** — area list, size/duration hint (“Uses whole day”), **reward archetype chips**, fail = time only.
-4. **Start night** — calls existing `beginDefenseNight` / `transitionToDefense`. If `activeRun` is set, show **warn-first** confirm; night proceeds and the run **continues next town day** (not abandoned).
+4. **Start night** — always enabled; calls existing `beginDefenseNight` / `transitionToDefense` with **zero commits** allowed. If `activeRun` is set, show **warn-first** confirm; night proceeds and the run **continues next town day** (not abandoned).
 
 **Copy:** Gallows plate label might read “Plan the day” or “Gallows Square” with subtext “Adventures & night watch” (polish later).
 
@@ -164,7 +181,7 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 |-------|---------|
 | `id` | Stable id |
 | `segments` | Which segments may **start** this (`["evening"]` only, etc.) |
-| `durationSegments` | 1, 2, or 3 |
+| `durationSegments` | `0` (no segment spend), `1`, `2`, or `3` |
 | `exclusive` | If true, hidden outside listed segments |
 | `nightMin` | First campaign **night** (`save.night`) this row appears in the planner (inclusive). Shorthand in tables: `6+` = `nightMin: 6`, no max. |
 | `nightMax` | Last night the row is offered (inclusive). **Omit** = no upper bound (stays available for nights 26+ with fallback wave content). |
@@ -185,7 +202,7 @@ canStart(save) :=
   ∧ current day.segment ∈ segments (and exclusive rules)
   ∧ segment not in day.spent
   ∧ (durationSegments < 3 ∨ day.segment === "morning")
-  ∧ enough unspent segments for durationSegments
+  ∧ (durationSegments === 0 ∨ enough unspent segments for durationSegments)
 ```
 
 **UI:** grey out with “Opens night N” or “Ended after night N”; rumour flags can surface a row one night before `nightMin` as “coming tomorrow” (optional).
@@ -328,7 +345,7 @@ Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line w
 | Phase | Archetypes to ship |
 |-------|-------------------|
 | **P2** | `gold`, `loot`, `flag`, `unlockArea` |
-| **P3** | `nightBuff`, first `townMaterial` + one cap spend site (e.g. Yard max structure count) |
+| **P3** | `nightBuff`, first `townMaterial` stacks (**spend/caps UI later**) |
 | **P4** | `unlockShop` (evening vendor), whole-day permanents on large maps |
 | **P5** | `allyContract`, quests mixing archetypes; `talentPoint` on select quests |
 | **P6** | Balance pass across archetypes; sim hooks for material/permanent economy |
@@ -751,6 +768,8 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
 
 ### `night_buffs.json`
 
+MVP uses **one handler function per buff id** — no open-ended `mods` object. Data references a **`handler`** string; `check:data` requires it to exist in `NIGHT_BUFF_HANDLERS` (or equivalent registry in `applyNightBuffMods.ts`).
+
 ```json
 {
   "buffs": [
@@ -760,7 +779,7 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
       "scope": "defense",
       "durationNights": 1,
       "stackRule": "replace",
-      "mods": { "structureRepairDiscountPct": 25 }
+      "handler": "structureRepairDiscount25"
     },
     {
       "id": "wall_hp_cap_-5pct",
@@ -768,7 +787,7 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
       "scope": "defense",
       "durationNights": 1,
       "stackRule": "replace",
-      "mods": { "townWallHpMaxMul": 0.95 }
+      "handler": "townWallHpMaxMul095"
     },
     {
       "id": "spell_power",
@@ -776,7 +795,7 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
       "scope": "defense",
       "durationNights": 1,
       "stackRule": "max",
-      "mods": { "spellDamagePct": 15 }
+      "handler": "spellDamagePct15"
     }
   ]
 }
@@ -784,23 +803,25 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
 
 | Field | Rule |
 |-------|------|
-| `scope` | `defense` (MVP) \| `adventure` \| `both` |
+| `scope` | `defense` (MVP) \| `adventure` \| `both` — handler must support scope |
 | `durationNights` | Decrement on `prepareDefenseNight`; remove at 0 |
-| `stackRule` | `replace` \| `max` \| `sum` (cap per buff in data) |
-| `mods` | Keys consumed by existing gear/tuning aggregators where possible; new keys need one helper in `applyNightBuffMods(save)` |
+| `stackRule` | `replace` \| `max` \| `sum` (applied before invoking handler when stacking) |
+| `handler` | Registered id → `(save, buffInstance) => SaveGame` or Defense-side modifier attachment |
 
-**Order on night start:** `normalizeSave` → `applyNightBuffMods` → enter Defense. **Malus buffs** (oath) use the same table with negative mods.
+**Order on night start:** `normalizeSave` → `applyNightBuffMods` (dispatch handlers for active `save.nightBuffs`) → enter Defense. New buff = **new handler** + JSON row (no generic mod keys in v1).
 
 ### `town_materials.json` + cap spends
 
-| Material `id` | Sources (examples) | Spend at | Effect on spend |
+| Material `id` | Sources (examples) | Spend at (when implemented) | Effect on spend |
 |---------------|-------------------|----------|-----------------|
 | `heartwood` | Lantern Pine, quests | Witchlight Beacon panel | +1 wall upgrade cap tier (campaign cap on save) |
 | `stone` | Broken Tooth, quarry quest | Gravewright's Yard | +1 max structure slot at current Yard level |
 | `mortar` | Saint Vey's Yard | Fortify header | +1 build-band row (cap, stacked slowly) |
 | `resin` | Hive burn | Plague Clinic / Yard | Temporary trap charge discount flag |
 
-`save.materials` stacks integers. Spend is a **town UI** action (not a segment). `save.caps` (optional) records raised ceilings; default caps come from `buildings.json` / `structures.json`.
+**Phasing (owner-confirmed):** from **P3**, `applyDayRewards` may grant `townMaterial` and increment `save.materials`. **Cap spend UI**, `save.caps`, and Fortify/Yard spend actions ship in a **later WP** (post–G3 content WP; track in work status when scoped). Until then, materials are **display-only stacks** — no gameplay effect.
+
+Spend (when live) is a **free town UI** action (not a planner segment).
 
 ### `permanents.json`
 
@@ -842,15 +863,22 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
 
 ### Special shops (`day_shops.json` or `shops.json`)
 
-| Shop `id` | Unlock | Active when |
-|-----------|--------|-------------|
-| `shop-itinerant` | `quest_courier_lost` | Morning planner only until spent |
-| `shop-caravan` | `quest_caravan_rights` / escort | Afternoon after charter |
-| `shop-twilight` | flag `twilight_unlock` | Evening segment session |
-| `shop-smuggler` | smuggler chain | Afternoon + evening |
-| `shop-ruin-merchant` | Cinderford deed | Any segment, rare stock |
+Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same **Commit** flow:
 
-`save.shops.unlockedShopIds` permanent; `segmentShops` lists **today's** session. Stock rolls use same gear pipeline as trader; tables keyed in `day_shops.json`.
+1. **Commit** → charge `durationSegments` (must be **> 0** for shop sessions unless a zero-cost preview row exists).
+2. Roll stock **once** into `save.shops.segmentShops[]` for that `shopId` + current segment.
+3. Open shop overlay (gear pipeline as trader); purchases write to save immediately.
+4. **Close** session when player dismisses **or** when the calendar segment advances past the session’s allowed segment (evening-only shops disappear after evening ends).
+
+| Shop `id` | Unlock | Typical activity segment |
+|-----------|--------|---------------------------|
+| `shop-itinerant` | `quest_courier_lost` | Morning |
+| `shop-caravan` | `quest_caravan_rights` / escort | Afternoon |
+| `shop-twilight` | flag `twilight_unlock` | Evening |
+| `shop-smuggler` | smuggler chain | Afternoon + evening |
+| `shop-ruin-merchant` | Cinderford deed | Any (rare stock) |
+
+`save.shops.unlockedShopIds` permanent; `segmentShops` holds **today’s** rolled sessions only. Stock tables keyed in `day_shops.json`.
 
 ### `AdventureScene` contract (MVP)
 
@@ -902,7 +930,7 @@ Multiple agents may implement daytime work at once. **Claim and release work in 
 | **Finish (PR merged)** | Status → `done`, clear Owner, note PR # in **Notes** |
 | **Stop / hand off** | Status → `not_started` or leave `in_progress` with Note explaining blocker |
 
-Only one agent per WP in `in_progress`. Respect **depends on** in the [work packages](#work-packages) table before claiming. Prefer low-conflict WPs in parallel ([parallel execution plan](#parallel-execution-plan-suggested)). When your PR lands on `main`, update gates in `ADVENTURE_WORK_STATUS.md` if you closed the last required WP for that gate.
+Only one agent per WP in `in_progress`. Respect **depends on** in the [work packages](#work-packages) table before claiming. Prefer low-conflict WPs in parallel ([parallel execution plan](#parallel-execution-plan-suggested)). When your PR lands on `main`, update gates in `ADVENTURE_WORK_STATUS.md` only when **all** WPs for that gate are merged **and** Proof is green (strict — no partial gate).
 
 Future agents: read **ADVENTURE_WORK_STATUS.md first**, then this section.
 
@@ -974,13 +1002,13 @@ flowchart TD
 | **WP5** | Load `day_activities.json`, commit activity, spend segment | WP2, WP4 | G1, WP10 integration | WP8, WP9, WP11 |
 | **WP6** | `adventureEndRules.ts`, `applyDayRewards` (gold, loot) | WP2 | WP7, WP13 | WP4, WP10, WP14 |
 | **WP7** | `AdventureScene` bootstrap, map load, return to Town | WP6 | WP8, WP9 | WP4, WP10 (map art JSON only) |
-| **WP8** | Encounter runner + objectives | WP7 | G2 | WP9 (separate files) |
+| **WP8** | Encounter runner + **all v1 objective kinds** | WP7 | G2 | WP9 (separate files) |
 | **WP9** | Route runner + travel beats + `activeRun.routeLeg` | WP7, WP8 | WP11, G3 | WP12 |
 | **WP10** | Content: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `loot.json` hunt-t1 | WP0 | G2 (with WP5+WP8) | WP11, WP14, WP1 |
 | **WP11** | Content: refugee maps, route, encounters, `refugee_column` | WP9, WP0 | G3 | WP12, WP15 |
 | **WP12** | Quests tab, evening board UI, one evening activity | WP4 | WP15, G3 | WP11, WP13, WP14 |
 | **WP13** | `questRules.ts`, hooks on adventure end / turn-in | WP6, WP5 | WP15 | WP14, WP11 |
-| **WP14** | `night_buffs.json`, `applyNightBuffMods` in Defense | WP2 | — (MVP nice-to-have) | WP13, WP12, WP11 |
+| **WP14** | `night_buffs.json`, per-handler `applyNightBuffMods` in Defense | WP2 | G4 | WP13, WP12, WP11 |
 | **WP15** | `quest_courier_lost` data + evening turn-in + shop flag | WP13, WP12, WP10 | G4 | WP14 |
 | **WP16** | Allies in Defense (post-MVP core) | WP2, WP14 | — | Most WPs |
 | **WP17** | Whole-day barrow route + activity (P4 stretch) | WP9 | — | WP15 if no route file conflict |
@@ -994,9 +1022,9 @@ flowchart TD
 |------|---------------------|--------|
 | **G0 Foundation** | WP0, WP1 | `npm run check:data` green; stubs parse at Boot |
 | **G1 Planner playable** | WP2–WP5, WP18 | Start night only from planner; segments advance; E2E planner spec |
-| **G2 First adventure** | WP6–WP8, WP10, WP5 | `adventure-mist-hunt` E2E; fail wastes time, win adds loot |
-| **G3 Routes + evening** | WP9, WP11, WP12 | Refugee route E2E; evening-exclusive activity visible only E |
-| **G4 Quest loop** | WP13, WP15 (+ WP14 optional) | `quest-courier-lost` E2E |
+| **G2 First adventure** | WP5, WP6–WP8, WP10, **WP19** | `adventure-mist-hunt` E2E; **all v1 objective kinds** on shipped encoders; fail wastes time, win adds loot |
+| **G3 Routes + evening** | WP9, WP11, WP12 | Refugee route E2E (uses route objectives); evening-exclusive activity visible only E |
+| **G4 Quest loop** | WP13, WP14, WP15, **WP20** | `quest-courier-lost` E2E; night buff handler wired in Defense |
 
 ### Parallel execution plan (suggested)
 
@@ -1107,6 +1135,21 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 | `elite` | Optional per-group modifier (hp/damage/affix id) |
 | `*.trigger` | When loot grants (`interact`, `groupDead`, `objectiveComplete`, …) |
 | `level` on loot | Fixed roll level unless table says otherwise — **not** `levelFromNight` by default |
+
+### Objective kinds (v1)
+
+Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (or leg override) sets `kind` + params.
+
+| `kind` | Win when | Fail when (v1) |
+|--------|----------|----------------|
+| `clearGroups` | All spawn `groups` defeated or skipped per design | Player wipe / flee |
+| `reachExit` | Player reaches `exitZone` (map zone id) | Wipe / flee before exit |
+| `interact` | Required `interactables[]` ids triggered (chest, lever, ward) | Wipe / flee; optional timeout none in v1 |
+| `escortHp` | Escort entity survives until `exitZone` or timer end | Escort hp ≤ 0 or player wipe |
+| `surviveSec` | Player alive at `durationSec` | Player dead before timer |
+| `boss` | `bossGroupId` or `bossEnemyId` killed | Player wipe |
+
+**G2 content expectation:** `enc_mist_grove` exercises `clearGroups` + `interact` (chest); refugee leg 2 uses at least one of `escortHp` / `reachExit` / `clearGroups` per authored JSON.
 
 ### Map / leg → encounter → enemies → loot
 
