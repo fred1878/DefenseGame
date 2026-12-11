@@ -80,13 +80,18 @@ function target(id: string, x: number, y: number, hp = 100): SpellEnemyTarget {
   };
 }
 
-function fakeStatus() {
+function fakeStatus(burning = false) {
   return {
     applyRoot: vi.fn(),
     applyStun: vi.fn(),
     applySlow: vi.fn(),
     applyDot: vi.fn(),
-  } as unknown as EnemySpellStatusMap & { applyStun: ReturnType<typeof vi.fn> };
+    isBurning: vi.fn(() => burning),
+  } as unknown as EnemySpellStatusMap & {
+    applyStun: ReturnType<typeof vi.fn>;
+    applyDot: ReturnType<typeof vi.fn>;
+    isBurning: ReturnType<typeof vi.fn>;
+  };
 }
 
 const hp = (t: SpellEnemyTarget) => t.damageable.hp;
@@ -412,6 +417,66 @@ describe("applyInstantTargeted", () => {
     expect(hp(neighbour)).toBe(87);
     expect(hp(primary)).toBe(67);
     expect(status.applyStun).toHaveBeenCalledWith("p", 9);
+  });
+
+  it("splashes only when the primary was already burning", () => {
+    const primary = target("p", 50, 0);
+    const neighbour = target("n", 60, 0);
+    const status = fakeStatus();
+    const onSplash = vi.fn();
+    applyInstantTargeted(
+      asScene(fakeScene()),
+      def({
+        groundTargetMaxRangeWu: 200,
+        baseDamage: 10,
+        burstDamage: 20,
+        blastRadiusWu: 110,
+        requiresBurningTarget: true,
+        onHit: { dotDps: 2.5, dotMs: 3500 },
+      }),
+      [primary, neighbour],
+      null,
+      0,
+      0,
+      1,
+      status,
+      onSplash,
+    );
+    // The hit (10) and its burn land; the burst and splash never run.
+    expect(hp(primary)).toBe(90);
+    expect(hp(neighbour)).toBe(100);
+    expect(status.applyDot).toHaveBeenCalledTimes(1);
+    expect(onSplash).not.toHaveBeenCalled();
+  });
+
+  it("splashes around a primary that was already burning", () => {
+    const primary = target("p", 50, 0);
+    const neighbour = target("n", 60, 0);
+    const status = fakeStatus(true);
+    const onSplash = vi.fn();
+    applyInstantTargeted(
+      asScene(fakeScene()),
+      def({
+        groundTargetMaxRangeWu: 200,
+        baseDamage: 10,
+        burstDamage: 20,
+        blastRadiusWu: 110,
+        requiresBurningTarget: true,
+        onHit: { dotDps: 2.5, dotMs: 3500 },
+      }),
+      [primary, neighbour],
+      null,
+      0,
+      0,
+      1,
+      status,
+      onSplash,
+    );
+    // primary: 10 + 20 + 13 splash; neighbour: 13 splash. Both burn.
+    expect(hp(primary)).toBe(57);
+    expect(hp(neighbour)).toBe(87);
+    expect(status.applyDot.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(onSplash).toHaveBeenCalledWith(50, 0);
   });
 
   it("a zero-damage spell still lets the splash push the primary", () => {
