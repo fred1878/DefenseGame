@@ -1,3 +1,7 @@
+Superseded: `power-model-refit-2026-12-11-spell.md` replaces this fit, because
+it pins the measured `rangedUptime` and applies the measured `spellUptime`.
+This file is kept as the record of what the widened grid alone did.
+
 Widened grid refit (11 Dec 2026). `graceSec` gained 0 and 5. `rangedUptime`
 gained 0.05 and 0.1. Nothing else changed, and `DEFAULT_POWER_MODEL` is still
 the shipped model: this file is a proposal, not a new default.

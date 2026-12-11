@@ -268,12 +268,13 @@ describe("fights", () => {
       expect(rows[i]!.predicted).toBeGreaterThan(rows[i - 1]!.predicted);
       expect(rows[i]!.fights).toBe(rows[0]!.fights);
     }
-    // On the shipped default the same sweep cannot move a prediction at all:
-    // `defenceWeight: 0` lifts the defence ratio out of the power ratio, which
-    // is what made the rangedThreat sweep read 0.573 at every value.
+    // With `defenceWeight: 0` the same sweep cannot move a prediction at all:
+    // the defence ratio is out of the power ratio, which is what made the
+    // rangedThreat sweep read 0.573 at every value. The shipped default now
+    // prices defence (0.2), so the check pins the weight, not the model.
     const inert = sweepKnob(
       samples,
-      DEFAULT_POWER_MODEL,
+      { ...DEFAULT_POWER_MODEL, defenceWeight: 0 },
       "crowdControl",
       [0, 0.3, 1],
     );

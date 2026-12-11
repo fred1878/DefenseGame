@@ -874,12 +874,15 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
-  // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
-  // 1, so both edges are physical: a fit at 1 means "always in contact", not
-  // "wants to go further". `rangedUptime` also goes to 0.05 on the low end:
-  // the 980-fight refit stopped at its old 0.15 floor and kept pulling down.
+  // `meleeUptime` and `lifestealUptime` are shares capped at 1, so both edges
+  // are physical: a fit at 1 means "always in contact", not "wants to go
+  // further". `rangedUptime` is not searched: it is measured from the fight
+  // records (see `power.ts`), because the fit used it as a "ranged builds are
+  // weak" dial and drove it to 0 while the recorded ranged weapons land hits.
+  // `spellUptime` is not searched either: it is measured from the same
+  // records, because the rotation's paper DPS is far above the spell damage
+  // the fights record.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
-  rangedUptime: [0.05, 0.1, 0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
   // Exponent on kill time ÷ fight time, multiplying damage taken: 0 (flat
   // threat) is the physical floor, so a fit at 0 is reported by `atBound`.
