@@ -63,6 +63,9 @@ export const NIGHT_METRICS = {
   shopAffordablePct: (r: NightRecord) =>
     r.shopItems ? (100 * r.shopAffordable) / r.shopItems : 0,
   traderMedianPrice: (r: NightRecord) => r.traderMedianPrice,
+  traderStockWeaponsPct: (r: NightRecord) => r.traderStockWeaponsPct,
+  traderStockArmourPct: (r: NightRecord) => r.traderStockArmourPct,
+  traderStockJewelleryPct: (r: NightRecord) => r.traderStockJewelleryPct,
   equippedFromDrops: (r: NightRecord) => r.equippedFromDrops,
   equippedFromShop: (r: NightRecord) => r.equippedFromShop,
   equippedFromTrader: (r: NightRecord) => r.equippedFromTrader,

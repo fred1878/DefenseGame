@@ -128,4 +128,29 @@ describe("normalizeShops", () => {
     notArr.trader.levels = 3;
     expect(() => normalizeShops(notArr)).toThrow(/levels/);
   });
+
+  it("normalizes trader type spread fields", () => {
+    const raw = clone();
+    raw.trader.typeWeights = { weapons: 1, armour: 2, jewellery: 3 };
+    raw.trader.typeSubtypeWeights = {
+      weapons: { meleeWeapon: 7, rangedWeapon: 3 },
+      jewellery: { ring: 1, trinket: 4 },
+    };
+    raw.trader.guaranteedJewelleryFromLevel = 4;
+    const cfg = normalizeShops(raw);
+    expect(cfg.trader.typeWeights).toEqual({
+      weapons: 1,
+      armour: 2,
+      jewellery: 3,
+    });
+    expect(cfg.trader.typeSubtypeWeights?.weapons).toEqual({
+      meleeWeapon: 7,
+      rangedWeapon: 3,
+    });
+    expect(cfg.trader.typeSubtypeWeights?.jewellery).toEqual({
+      ring: 1,
+      trinket: 4,
+    });
+    expect(cfg.trader.guaranteedJewelleryFromLevel).toBe(4);
+  });
 });

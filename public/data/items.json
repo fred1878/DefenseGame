@@ -3270,6 +3270,127 @@
         }
       ]
     },
+    "moonlit_band": {
+      "name": "Moonlit Band",
+      "type": "ring",
+      "minItemLevel": 15,
+      "price": 332,
+      "modifiers": [
+        {
+          "stat": "spellPowerPct",
+          "value": 13
+        },
+        {
+          "stat": "critChancePct",
+          "value": 4
+        }
+      ]
+    },
+    "gale_signet": {
+      "name": "Gale Signet",
+      "type": "ring",
+      "minItemLevel": 17,
+      "price": 348,
+      "modifiers": [
+        {
+          "stat": "attackSpeedPct",
+          "value": 7
+        },
+        {
+          "stat": "damagePct",
+          "value": 9
+        }
+      ]
+    },
+    "bloodruby_loop": {
+      "name": "Bloodruby Loop",
+      "type": "ring",
+      "minItemLevel": 19,
+      "price": 368,
+      "modifiers": [
+        {
+          "stat": "lifestealPct",
+          "value": 4
+        },
+        {
+          "stat": "damagePct",
+          "value": 11
+        }
+      ]
+    },
+    "umbral_band": {
+      "name": "Umbral Band",
+      "type": "ring",
+      "minItemLevel": 21,
+      "price": 408,
+      "modifiers": [
+        {
+          "stat": "elementDamagePct",
+          "element": "shadow",
+          "value": 17
+        },
+        {
+          "stat": "spellPowerPct",
+          "value": 8
+        }
+      ]
+    },
+    "bastion_seal": {
+      "name": "Bastion Seal",
+      "type": "ring",
+      "minItemLevel": 23,
+      "price": 448,
+      "modifiers": [
+        {
+          "stat": "maxHp",
+          "value": 26
+        },
+        {
+          "stat": "flatDamageReduction",
+          "value": 2
+        }
+      ]
+    },
+    "runelord_signet": {
+      "name": "Runelord Signet",
+      "type": "ring",
+      "minItemLevel": 25,
+      "price": 478,
+      "modifiers": [
+        {
+          "stat": "damagePct",
+          "value": 15
+        },
+        {
+          "stat": "critChancePct",
+          "value": 6
+        },
+        {
+          "stat": "critDamagePct",
+          "value": 8
+        }
+      ]
+    },
+    "astral_halo": {
+      "name": "Astral Halo",
+      "type": "ring",
+      "minItemLevel": 27,
+      "price": 518,
+      "modifiers": [
+        {
+          "stat": "spellPowerPct",
+          "value": 19
+        },
+        {
+          "stat": "damagePct",
+          "value": 11
+        },
+        {
+          "stat": "maxHp",
+          "value": 18
+        }
+      ]
+    },
     "lucky_charm": {
       "name": "Lucky Charm",
       "type": "trinket",
@@ -3345,6 +3466,138 @@
         },
         {
           "stat": "damagePct",
+          "value": 5
+        }
+      ]
+    },
+    "tideglass_charm": {
+      "name": "Tideglass Charm",
+      "type": "trinket",
+      "minItemLevel": 16,
+      "price": 338,
+      "modifiers": [
+        {
+          "stat": "elementDamagePct",
+          "element": "water",
+          "value": 16
+        },
+        {
+          "stat": "spellPowerPct",
+          "value": 6
+        }
+      ]
+    },
+    "voidheart_charm": {
+      "name": "Voidheart Charm",
+      "type": "trinket",
+      "minItemLevel": 18,
+      "price": 358,
+      "modifiers": [
+        {
+          "stat": "lifestealPct",
+          "value": 5
+        },
+        {
+          "stat": "spellPowerPct",
+          "value": 12
+        },
+        {
+          "stat": "maxHp",
+          "value": 10
+        }
+      ]
+    },
+    "thunderheart_idol": {
+      "name": "Thunderheart Idol",
+      "type": "trinket",
+      "minItemLevel": 20,
+      "price": 388,
+      "modifiers": [
+        {
+          "stat": "elementDamagePct",
+          "element": "lightning",
+          "value": 22
+        },
+        {
+          "stat": "attackSpeedPct",
+          "value": 4
+        }
+      ]
+    },
+    "nether_reliquary": {
+      "name": "Nether Reliquary",
+      "type": "trinket",
+      "minItemLevel": 22,
+      "price": 428,
+      "modifiers": [
+        {
+          "stat": "spellPowerPct",
+          "value": 20
+        },
+        {
+          "stat": "cooldownPct",
+          "value": 5
+        }
+      ]
+    },
+    "cataclysm_talisman": {
+      "name": "Cataclysm Talisman",
+      "type": "trinket",
+      "minItemLevel": 24,
+      "price": 458,
+      "modifiers": [
+        {
+          "stat": "elementDamagePct",
+          "element": "fire",
+          "value": 18
+        },
+        {
+          "stat": "damagePct",
+          "value": 8
+        },
+        {
+          "stat": "lifestealPct",
+          "value": 3
+        }
+      ]
+    },
+    "eclipse_reliquary": {
+      "name": "Eclipse Reliquary",
+      "type": "trinket",
+      "minItemLevel": 26,
+      "price": 498,
+      "modifiers": [
+        {
+          "stat": "spellPowerPct",
+          "value": 22
+        },
+        {
+          "stat": "cooldownPct",
+          "value": 6
+        },
+        {
+          "stat": "maxHp",
+          "value": 22
+        }
+      ]
+    },
+    "terminus_lantern": {
+      "name": "Terminus Lantern",
+      "type": "trinket",
+      "minItemLevel": 28,
+      "price": 538,
+      "modifiers": [
+        {
+          "stat": "elementDamagePct",
+          "element": "frost",
+          "value": 24
+        },
+        {
+          "stat": "spellPowerPct",
+          "value": 14
+        },
+        {
+          "stat": "moveSpeedPct",
           "value": 5
         }
       ]
@@ -10848,6 +11101,162 @@
       ],
       "procs": [],
       "note": "The wind answers only when you stop asking."
+    },
+    "lunar_compact": {
+      "name": "Lunar Compact",
+      "rarity": "rare",
+      "baseId": "moonlit_band",
+      "itemLevel": 15,
+      "maxItemLevel": 22,
+      "price": 268,
+      "modifiers": [
+        {
+          "stat": "spellPowerPct",
+          "value": 14
+        },
+        {
+          "stat": "critChancePct",
+          "value": 6
+        }
+      ],
+      "procs": [],
+      "note": "Moonlight pooled in silver remembers every spell you almost cast."
+    },
+    "brine_oracle": {
+      "name": "Brine Oracle",
+      "rarity": "rare",
+      "baseId": "tideglass_charm",
+      "itemLevel": 16,
+      "maxItemLevel": 23,
+      "price": 275,
+      "modifiers": [
+        {
+          "stat": "elementDamagePct",
+          "element": "water",
+          "value": 18
+        },
+        {
+          "stat": "cooldownPct",
+          "value": 4
+        }
+      ],
+      "procs": [],
+      "note": "Salt glass shows the tide line before the wave arrives."
+    },
+    "sanguine_loop": {
+      "name": "Sanguine Loop",
+      "rarity": "rare",
+      "baseId": "bloodruby_loop",
+      "itemLevel": 19,
+      "maxItemLevel": 26,
+      "price": 282,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [
+        {
+          "kind": "momentum",
+          "perStackPct": 4,
+          "maxStacks": 4,
+          "durationMs": 5000
+        }
+      ],
+      "note": "Each cut feeds the next until the rhythm owns you."
+    },
+    "voidheart_keepsake": {
+      "name": "Voidheart Keepsake",
+      "rarity": "rare",
+      "baseId": "voidheart_charm",
+      "itemLevel": 18,
+      "maxItemLevel": 25,
+      "price": 278,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [
+        {
+          "kind": "riposte",
+          "charges": 1,
+          "bonusPct": 28,
+          "durationMs": 3500
+        }
+      ],
+      "note": "It drinks a blow and hands the echo back sharpened."
+    },
+    "murmuring_stone": {
+      "name": "Murmuring Stone",
+      "rarity": "epic",
+      "baseId": "nether_reliquary",
+      "itemLevel": 22,
+      "maxItemLevel": 28,
+      "price": 415,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [
+        {
+          "kind": "spellEcho",
+          "chancePct": 18,
+          "powerPct": 45
+        }
+      ],
+      "note": "Whisper the incantation once; the vault repeats it at half voice."
+    },
+    "oathbound_seal": {
+      "name": "Oathbound Seal",
+      "rarity": "epic",
+      "baseId": "bastion_seal",
+      "itemLevel": 23,
+      "maxItemLevel": 29,
+      "price": 428,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [
+        {
+          "kind": "aegis",
+          "cooldownMs": 8000,
+          "charges": 1
+        }
+      ],
+      "note": "The oath is simple: one strike that never lands."
+    },
+    "cinder_core": {
+      "name": "Cinder Core",
+      "rarity": "epic",
+      "baseId": "cataclysm_talisman",
+      "itemLevel": 24,
+      "maxItemLevel": 30,
+      "price": 445,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [
+        {
+          "kind": "thermalShock",
+          "damageType": "fire",
+          "bonusPct": 52,
+          "stunMs": 950,
+          "cooldownMs": 3500,
+          "buffMs": 2000
+        }
+      ],
+      "note": "A coal that never cools, waiting on the right cold to rage."
+    },
+    "terminus_wick": {
+      "name": "Terminus Wick",
+      "rarity": "epic",
+      "baseId": "terminus_lantern",
+      "itemLevel": 28,
+      "maxItemLevel": 34,
+      "price": 495,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [
+        {
+          "kind": "thermalShock",
+          "damageType": "frost",
+          "bonusPct": 55,
+          "stunMs": 1100,
+          "cooldownMs": 4000
+        }
+      ],
+      "note": "Burns at the campaign's end with a light that stills the air."
     },
     "crown_of_hollows": {
       "name": "Crown of Hollows",

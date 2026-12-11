@@ -40,6 +40,7 @@ import {
   shopLevel,
   shopOffers,
   traderAt,
+  traderGearCategoryShares,
   type ShopContext,
   type ShopId,
 } from "../../gear/shops";
@@ -1017,6 +1018,10 @@ export type NightRecord = {
   /** Score of the best upgrade the strategy could not afford (counterfactual purchase). */
   forgoneScore: number;
   traderMedianPrice: number;
+  /** Trader gear rows entering town: % weapons / armour / jewellery (category weights). */
+  traderStockWeaponsPct: number;
+  traderStockArmourPct: number;
+  traderStockJewelleryPct: number;
   equippedCount: number;
   avgItemLevel: number;
   equippedRarity: RarityCounts;
@@ -1950,6 +1955,9 @@ type TownStats = {
   offers: GearOffer[];
   shopMedianPrice: number;
   traderMedianPrice: number;
+  traderStockWeaponsPct: number;
+  traderStockArmourPct: number;
+  traderStockJewelleryPct: number;
   purchasingPower: number;
   deficit: boolean;
   deficitGold: number;
@@ -1961,6 +1969,10 @@ function townPhase(run: Run): TownStats {
   const { opts } = run;
   run.allocateTalents();
   run.save = ensureShopStock(run.save, run.shopCtx, run.streams.shops);
+  const traderShares = traderGearCategoryShares(
+    run.data.catalog,
+    run.save.shops.trader,
+  );
   const requestsPosted = run.save.shops.requests?.length ?? 0;
   const goldInTown = run.save.gold;
   const offers = run.gearOffers();
@@ -1982,6 +1994,9 @@ function townPhase(run: Run): TownStats {
     traderMedianPrice: median(
       offers.filter((o) => o.shop === "trader").map((o) => o.price),
     ),
+    traderStockWeaponsPct: traderShares.weapons,
+    traderStockArmourPct: traderShares.armour,
+    traderStockJewelleryPct: traderShares.jewellery,
     purchasingPower: shopMedianPrice > 0 ? goldInTown / shopMedianPrice : 0,
     deficit,
     deficitGold: deficit ? wanted!.cost - goldInTown : 0,
@@ -2078,6 +2093,9 @@ function nightRecord(
     deficitGold: town.deficitGold,
     forgoneScore: town.forgoneScore,
     traderMedianPrice: town.traderMedianPrice,
+    traderStockWeaponsPct: town.traderStockWeaponsPct,
+    traderStockArmourPct: town.traderStockArmourPct,
+    traderStockJewelleryPct: town.traderStockJewelleryPct,
     equippedCount: equipped.length,
     avgItemLevel: mean(equipped.map((i) => i.itemLevel)),
     equippedRarity: rarityOf(equipped),
