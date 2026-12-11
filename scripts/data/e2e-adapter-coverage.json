@@ -1,0 +1,23 @@
+{
+  "note": "Measured coverage for the E2E-only defense adapters. Floors only ratchet up; refresh with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests.",
+  "files": {
+    "src/scenes/defense/DefenseSceneE2ECombat.ts": {
+      "lines": 48,
+      "statements": 47,
+      "functions": 55,
+      "branches": 30
+    },
+    "src/scenes/defense/DefenseSceneE2EHud.ts": {
+      "lines": 96,
+      "statements": 96,
+      "functions": 99,
+      "branches": 56
+    },
+    "src/scenes/defense/DefenseSceneE2EObstacles.ts": {
+      "lines": 99,
+      "statements": 97,
+      "functions": 99,
+      "branches": 93
+    }
+  }
+}

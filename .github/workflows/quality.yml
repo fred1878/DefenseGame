@@ -1,0 +1,61 @@
+name: Test quality
+
+# Slow checks that are useful to track but too expensive for every pull
+# request. Run by hand (Actions -> Test quality -> Run workflow) or weekly.
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays 04:00 UTC.
+    - cron: "0 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-quality-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  adapters:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - name: E2E adapter coverage (floors in scripts/data/e2e-adapter-coverage.json)
+        run: npm run check:adapters
+      - name: Upload the adapter coverage report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-adapter-coverage
+          path: coverage/adapters/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Mutation tests (focused modules)
+        # The floors live in scripts/mutation-test.mjs, at the measured level.
+        # Raise one when its module's tests get stronger; never lower it.
+        run: npm run test:mutation
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: mutation-report
+          path: mutation-report.json
+          if-no-files-found: ignore
+          retention-days: 30

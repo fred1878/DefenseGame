@@ -101,17 +101,23 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       exclude: [
         "src/**/*.test.ts",
+        // Test scaffolding (fake scenes, fixtures, harnesses). It is exercised
+        // by the tests, but it is not game code, and a new helper must not be
+        // held to the new-module floor.
+        "src/test/**",
         // Covered by the advisory sim suite, not by the gated run.
         "src/sim/**",
         "src/vite-env.d.ts",
         "src/bootstrap.ts",
         "src/gameMain.ts",
+        // E2E-only adapters: measured by the separate adapter coverage job,
+        // because their Playwright paths would dilute the unit-run totals.
         "src/scenes/defense/DefenseSceneE2ECombat.ts",
         "src/scenes/defense/DefenseSceneE2EHud.ts",
         "src/scenes/defense/DefenseSceneE2EObstacles.ts",
       ],
-      // Scene files are covered by the real-Phaser `scenes` project; the ones
-      // above are production entries and E2E-only adapters.
+      // Scene files are covered by the real-Phaser `scenes` project, including
+      // the E2E hooks that drive them.
       // Floors only ratchet up: add tests, never lower them.
       // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
       // talent / defense spell code under-tested; functions are back at 97.5 and
@@ -155,6 +161,16 @@ export default defineConfig({
           functions: 88,
           branches: 85,
           statements: 94,
+        },
+        // The two largest areas sit below the global branch average, so the
+        // average hides them: defense scenes were 87.3% and UI 91.4% on
+        // 11 Dec 2026. The floors leave half a point below the measured
+        // level, so normal run-to-run movement cannot turn CI red.
+        "src/scenes/defense/**": {
+          branches: 86.5,
+        },
+        "src/ui/**": {
+          branches: 90.5,
         },
       },
     },

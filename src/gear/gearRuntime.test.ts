@@ -277,7 +277,7 @@ describe("gearRuntime", () => {
     const showDetonation = vi.fn();
     const enemiesNear = vi.fn(() => ["e1"]);
     applyGearLoadout(REACTION_GEAR, REACTION_CATALOG);
-    setGearEffectHost({
+    const host = {
       playerPosition: () => ({ x: 10, y: 20 }),
       enemiesNear,
       damageEnemy,
@@ -287,7 +287,8 @@ describe("gearRuntime", () => {
       showArc,
       showAuraPulse: () => {},
       showDetonation,
-    });
+    };
+    setGearEffectHost(host);
     // First hit only fills the meter (every two hits arcs).
     gearNoteWeaponHit(0, "melee");
     expect(damageEnemy).not.toHaveBeenCalled();
@@ -309,6 +310,16 @@ describe("gearRuntime", () => {
     );
     expect(damageEnemy).toHaveBeenCalledWith("e1", 40, "fire");
     expect(showDetonation).toHaveBeenCalledWith(50, 60, 100, "fire");
+
+    // A chain with no player position must be dropped, not used as a point.
+    applyGearLoadout(REACTION_GEAR, REACTION_CATALOG);
+    setGearEffectHost({ ...host, playerPosition: () => null });
+    damageEnemy.mockClear();
+    expect(() => {
+      gearNoteWeaponHit(300, "melee");
+      gearNoteWeaponHit(400, "melee");
+    }).not.toThrow();
+    expect(damageEnemy).not.toHaveBeenCalled();
   });
 
   it("adds the element and class bonus into one, applied once per hit", () => {
@@ -539,6 +550,55 @@ describe("gearRuntime", () => {
     expect(gearPhysicalDamagePct()).toBe(12);
     noteRampEvent("hitTaken", 100);
     expect(gearPhysicalDamagePct()).toBe(17);
+    // The class ramp is weapon-only; the general ramp reaches a spell hit too.
+    expect(gearDamageTypeMult("impact", "weapon")).toBeCloseTo(1.17);
+    expect(gearDamageTypeMult("impact", "spell")).toBeCloseTo(1.09);
+  });
+
+  it("adds class and spell ramps to spell damage only where they belong", () => {
+    applyGearLoadout(createEmptyGear(), catalog, {
+      modifiers: [{ stat: "classDamagePct", class: "physical", value: 20 }],
+      procs: [],
+    });
+    configureRamps([
+      {
+        key: "1:ramp_phys",
+        source: "hitTaken",
+        perStack: 10,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "classDamagePct", class: "physical", value: 10 },
+      },
+      {
+        key: "2:ramp_magic",
+        source: "hitTaken",
+        perStack: 50,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "classDamagePct", class: "magic", value: 50 },
+      },
+      {
+        key: "3:ramp_spell",
+        source: "hitTaken",
+        perStack: 40,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "spellDamagePct", spell: "fire_bolt", value: 40 },
+      },
+    ]);
+    try {
+      noteRampEvent("hitTaken", 100);
+      // A physical spell takes the physical class rows (static + ramp).
+      expect(
+        gearSpellDamageMult({ id: "rend", damageType: "impact" }),
+      ).toBeCloseTo(1.3);
+      // A non-physical spell takes only its own spell row, not a class row.
+      expect(
+        gearSpellDamageMult({ id: "fire_bolt", damageType: "fire" }),
+      ).toBeCloseTo(1.4);
+    } finally {
+      configureRamps([]);
+    }
   });
 
   it("carries fractional lifesteal between hits", () => {
@@ -600,6 +660,9 @@ describe("gearRuntime", () => {
     const rnd = vi.spyOn(Math, "random").mockReturnValue(0.1);
     try {
       expect(gearSpellEchoRoll()).toEqual({ powerPct: 30, chain: false });
+      // Exactly at the chance cap is still a miss.
+      rnd.mockReturnValue(0.5);
+      expect(gearSpellEchoRoll()).toBeNull();
       rnd.mockReturnValue(0.9);
       expect(gearSpellEchoRoll()).toBeNull();
     } finally {
@@ -675,12 +738,15 @@ describe("gearRuntime", () => {
     setGearEnemyLookup((id) => (id === "e7" ? attacker : undefined));
     try {
       const player = damageable(50);
+      const onBlocked = vi.fn();
+      player.onBlocked = onBlocked;
       applyDamage(
         player,
         enemyHit(5, "impact", "weapon", "melee", { attackerId: "e7" }),
       );
       // Aegis blocks it, so no HP is lost — but thorns still retaliates.
       expect(player.hp).toBe(50);
+      expect(onBlocked).toHaveBeenCalledWith("impact");
       // Not lethal from inside the hit resolver: the attacker is untouched
       // until the frame flushes the queue.
       expect(attacker.hp).toBe(10);
@@ -817,6 +883,29 @@ const RIDER_CATALOG: GearCatalog = (() => {
     },
     tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
   };
+  affixes.moving_rider = {
+    label: "Moving",
+    position: "suffix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "armour",
+      rider: { condition: "whileMoving", value: 40 },
+    },
+    tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+  };
+  affixes.fired_rider = {
+    label: "Fired",
+    position: "prefix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "elementDamagePct",
+      element: "fire",
+      rider: { condition: "whileBelowHpPct", args: { pct: 50 }, value: 50 },
+    },
+    tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+  };
   return normalizeItems(raw);
 })();
 
@@ -855,6 +944,30 @@ const VITAL_GEAR = gearOf(
       rarity: "magic",
       itemLevel: 1,
       affixes: [{ id: "vital_rider", value: 0 }],
+    },
+  ],
+  ["helm"],
+);
+
+const MOVING_GEAR = gearOf(
+  [
+    {
+      baseId: "cap",
+      rarity: "magic",
+      itemLevel: 1,
+      affixes: [{ id: "moving_rider", value: 0 }],
+    },
+  ],
+  ["helm"],
+);
+
+const FIRE_RIDER_GEAR = gearOf(
+  [
+    {
+      baseId: "cap",
+      rarity: "magic",
+      itemLevel: 1,
+      affixes: [{ id: "fired_rider", value: 0 }],
     },
   ],
   ["helm"],
@@ -913,6 +1026,34 @@ describe("defensive riders", () => {
     expect(gearDamageTakenMult()).toBeCloseTo(1 - gearArmourReduction(10));
   });
 
+  it("starts not moving, so a whileMoving rider is off", () => {
+    applyGearLoadout(MOVING_GEAR, RIDER_CATALOG);
+    const player = damageable(80);
+    setGearPlayerLookup(() => player);
+    // No motion note yet: the runtime must start still. If the rider started
+    // on, the before and after values would be equal.
+    const still = gearDamageTakenMult();
+    gearNotePlayerMotion(1000, true);
+    expect(gearDamageTakenMult()).toBeLessThan(still);
+  });
+
+  it("applies an elemental rider only to hits of its own type", () => {
+    applyGearLoadout(FIRE_RIDER_GEAR, RIDER_CATALOG);
+    const player = damageable(40);
+    setGearPlayerLookup(() => player);
+    const fire = enemyTarget();
+    const impact = enemyTarget();
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    try {
+      applyDamage(fire, playerWeaponHit(10, "fire", "melee"));
+      applyDamage(impact, playerWeaponHit(10, "impact", "melee"));
+    } finally {
+      rnd.mockRestore();
+    }
+    expect(fire.hp).toBeCloseTo(85);
+    expect(impact.hp).toBeCloseTo(90);
+  });
+
   it("removes the rider's flat reduction in the damage-taken path", () => {
     applyGearLoadout(RIDER_GEAR, RIDER_CATALOG);
     const player = damageable(40);
@@ -939,6 +1080,22 @@ describe("defensive riders", () => {
     gearTick(2000);
     expect(player.maxHp).toBeCloseTo(baseMax);
     expect(player.hp).toBeCloseTo(baseMax);
+  });
+
+  it("shrinks the live max HP again after the max-HP gear is removed", () => {
+    const baseMax = basePlayerTuning().maxHp;
+    applyGearLoadout(VITAL_GEAR, RIDER_CATALOG);
+    const gearedMax = playerTuning().maxHp;
+    const player = damageable(40);
+    player.maxHp = gearedMax;
+    setGearPlayerLookup(() => player);
+    gearTick(1000);
+    expect(player.maxHp).toBeGreaterThan(gearedMax);
+
+    applyGearLoadout(createEmptyGear(), catalog);
+    setGearPlayerLookup(() => player);
+    gearTick(2000);
+    expect(player.maxHp).toBeCloseTo(baseMax);
   });
 });
 
