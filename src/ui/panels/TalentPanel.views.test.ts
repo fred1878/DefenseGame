@@ -367,7 +367,11 @@ describe("TalentPanel views", () => {
     );
     // Each tier's bonus sits under its chevron, so nothing needs opening.
     expect(p.texts()).toEqual(
-      expect.arrayContaining(["+2 Armour", "+4 Max HP", "+3% Weapon damage"]),
+      expect.arrayContaining([
+        "+2 Armour",
+        "+4 Max HP",
+        "+3% Physical damage bonus",
+      ]),
     );
     expect(p.texts()).not.toContain("1 TO GO");
     expect(p.panel.e2eTapTargets()["talents-attune-1"]).toBeUndefined();

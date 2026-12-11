@@ -296,14 +296,13 @@ export class ShopPanel {
       this.dispatch({ type: "page", delta }),
     );
 
-    // A wide item's card may cover the stock grid to show all of its compare
+    // A wide item's card grows over the stock grid to show all of its compare
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
       kit,
       DETAIL_TOP,
       DETAIL_BOTTOM,
       (view) => this.itemInfo.open(view),
-      GRID_TOP - 24,
       skin,
     );
     this.actionBar = createActionBar(
