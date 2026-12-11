@@ -9,6 +9,7 @@ import {
   assertIceCombatFxReady,
 } from "../../content/iceFxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import { projectileTravelAngle } from "./impactRotation";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -90,7 +91,7 @@ export function finishIceBoltProjectileHit(
 ): void {
   const x = projectile.iceBoltFx?.sprite.x ?? projectile.sprite.x;
   const y = projectile.iceBoltFx?.sprite.y ?? projectile.sprite.y;
-  const rotation = travelAngleRad(projectile);
+  const rotation = projectileTravelAngle(projectile);
   destroyIceBoltProjectileFx(projectile);
   playIceBoltHitFx(scene, x, y, rotation, registerWorldDraw);
 }

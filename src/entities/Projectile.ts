@@ -77,6 +77,11 @@ export type PlayerProjectile = {
   /** Committed lob landing (blast center) while in flight. */
   lobAimX?: number;
   lobAimY?: number;
+  /**
+   * Travel angle of the last live frame. Impact FX read it after the hit
+   * despawns the sprite, when `body.stop()` has already zeroed the velocity.
+   */
+  travelAngleRad?: number;
   /** Stopped Clock: the shot holds still until this clock (scene-owned). */
   frozenUntilMs?: number;
   frozenVx?: number;
@@ -110,13 +115,15 @@ function projectileRotOffset(textureKey: string): number {
     : STONE_THROW_ROT_OFFSET;
 }
 
+/** Points the sprite along its velocity and returns that travel angle. */
 function aimProjectileSprite(
   sprite: Phaser.Physics.Arcade.Sprite,
   textureKey: string,
-): void {
+): number {
   const body = sprite.body as Phaser.Physics.Arcade.Body;
   const angle = Math.atan2(body.velocity.y, body.velocity.x);
   sprite.setRotation(angle + projectileRotOffset(textureKey));
+  return angle;
 }
 
 function despawnProjectileSprite(sprite: Phaser.Physics.Arcade.Sprite): void {
@@ -206,7 +213,10 @@ export function updateProjectile(
   const x1 = projectile.sprite.x;
   const y1 = projectile.sprite.y;
 
-  aimProjectileSprite(projectile.sprite, projectile.sprite.texture.key);
+  projectile.travelAngleRad = aimProjectileSprite(
+    projectile.sprite,
+    projectile.sprite.texture.key,
+  );
 
   const seg = { x0, y0, x1, y1 };
   const hit = findFirstHit(enemies, seg, projectile.damagedEnemyIds);
@@ -565,7 +575,10 @@ export function updateEnemyProjectile(
   const x1 = projectile.sprite.x;
   const y1 = projectile.sprite.y;
 
-  aimProjectileSprite(projectile.sprite, projectile.sprite.texture.key);
+  projectile.travelAngleRad = aimProjectileSprite(
+    projectile.sprite,
+    projectile.sprite.texture.key,
+  );
 
   const hit = firstBodyHit(bodies, x0, y0, x1, y1, invulnerable);
   if (hit) {
