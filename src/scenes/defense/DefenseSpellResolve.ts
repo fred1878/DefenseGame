@@ -468,6 +468,7 @@ function castDeathlessBolts(
       second.e.y,
       px,
       py,
+      second.e.id,
     );
   }
 }
@@ -481,11 +482,16 @@ function queueDeathlessBoltProjectile(
   ty: number,
   px: number,
   py: number,
+  trackEnemyId?: string | null,
 ): void {
   const boltDef = spellById(spellId);
   if (!boltDef) return;
   const angle = Math.atan2(ty - py, tx - px);
   const id = `spell_proj_${host.nextProjectileId()}`;
+  const tracking =
+    spellId === SHADOW_BOLT_SPELL_ID && trackEnemyId
+      ? { behavior: "tracking" as const, trackEnemyId }
+      : undefined;
   const projectile = spawnSpellProjectile(
     host.scene,
     px,
@@ -494,6 +500,7 @@ function queueDeathlessBoltProjectile(
     boltDef,
     1,
     id,
+    tracking,
   );
   projectile.damage = damage;
   projectile.talentHitSourceId = "deathless";

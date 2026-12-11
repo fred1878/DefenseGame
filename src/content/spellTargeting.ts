@@ -89,7 +89,9 @@ export function spellAutoCastUsesRangedEnemyPick(
   def: SpellDefinition,
 ): boolean {
   return (
-    def.mechanicType === "projectile" || def.mechanicType === "projectile_aoe"
+    def.mechanicType === "projectile" ||
+    def.mechanicType === "projectile_aoe" ||
+    def.mechanicType === "tracking_projectile"
   );
 }
 
@@ -98,6 +100,7 @@ export function spellCastUsesEnemyAim(def: SpellDefinition): boolean {
   switch (def.mechanicType) {
     case "projectile":
     case "projectile_aoe":
+    case "tracking_projectile":
     case "cone":
     case "channeled_cone":
     case "swing":
