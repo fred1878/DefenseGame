@@ -27,7 +27,7 @@
       "id": "shadow_bolt",
       "name": "Shadow Bolt",
       "shortLabel": "Shadow",
-      "mechanicType": "projectile",
+      "mechanicType": "tracking_projectile",
       "castableInDefense": true,
       "implementationPhase": 5,
       "cooldownMs": 0,
