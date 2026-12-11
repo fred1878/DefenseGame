@@ -219,6 +219,14 @@ function shuffleInPlace<T>(rng: Rng, arr: T[]): void {
   }
 }
 
+/** Weight for `type` in a partial subtype map; unlisted types default to 1. */
+function subtypeWeight(
+  weights: Partial<Record<ItemType, number>> | undefined,
+  type: ItemType,
+): number {
+  return weights?.[type] ?? 1;
+}
+
 function pickTraderSlotType(
   rng: Rng,
   category: GearShopCategory,
@@ -231,11 +239,15 @@ function pickTraderSlotType(
   if (category === "weapons") {
     const types = ITEM_TYPES_BY_SHOP_CATEGORY.weapons;
     const w = subtypes?.weapons;
-    return pickWeighted(rng, types, (type) => w?.[type] ?? 1) ?? types[0]!;
+    return (
+      pickWeighted(rng, types, (type) => subtypeWeight(w, type)) ?? types[0]!
+    );
   }
   const types = ITEM_TYPES_BY_SHOP_CATEGORY.jewellery;
   const w = subtypes?.jewellery;
-  return pickWeighted(rng, types, (type) => w?.[type] ?? 1) ?? types[0]!;
+  return (
+    pickWeighted(rng, types, (type) => subtypeWeight(w, type)) ?? types[0]!
+  );
 }
 
 /**
@@ -349,10 +361,17 @@ export function rollTraderStock(
   const slotTypes = t.typeWeights
     ? planTraderGearSlotTypes(t, level, rng)
     : null;
-  const slots =
+  const slots: readonly (ItemType | undefined)[] =
     slotTypes ?? Array.from({ length: t.itemCount }, () => undefined);
-  for (const types of slots) {
-    const item = rollTraderStockSlot(ctx, night, rng, level, claimed, types);
+  for (const slotType of slots) {
+    const item = rollTraderStockSlot(
+      ctx,
+      night,
+      rng,
+      level,
+      claimed,
+      slotType === undefined ? undefined : [slotType],
+    );
     if (!item) continue;
     if (item.uniqueId && claimed) claimed.add(item.uniqueId);
     out.push({ kind: "item", item, qty: 1 });

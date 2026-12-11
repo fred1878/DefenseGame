@@ -109,9 +109,7 @@ describe("simulate", { timeout: 60_000 }, () => {
       }),
       42,
     );
-    const late = run.records.filter(
-      (r) => r.night >= 15 && r.traderLevel >= 3,
-    );
+    const late = run.records.filter((r) => r.night >= 15 && r.traderLevel >= 3);
     expect(late.length).toBeGreaterThan(0);
     for (const r of late) {
       const sum =

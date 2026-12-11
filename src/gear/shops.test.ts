@@ -837,10 +837,7 @@ describe("shops", () => {
   });
 
   it("returns no slot types when typeWeights are omitted", () => {
-    const legacy: ShopContext["shops"]["trader"] = {
-      ...ctx.shops.trader,
-      typeWeights: undefined,
-    };
+    const { typeWeights: _omitted, ...legacy } = ctx.shops.trader;
     expect(planTraderGearSlotTypes(legacy, 0, createRng(1))).toEqual([]);
   });
 
@@ -930,8 +927,9 @@ describe("shops", () => {
       expect(shares).toEqual({ weapons: 0, armour: 0, jewellery: 0 });
       return;
     }
-    expect(
-      shares.weapons + shares.armour + shares.jewellery,
-    ).toBeCloseTo(100, 1);
+    expect(shares.weapons + shares.armour + shares.jewellery).toBeCloseTo(
+      100,
+      1,
+    );
   });
 });

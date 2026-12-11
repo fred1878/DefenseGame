@@ -201,6 +201,40 @@ function normalizeRequests(raw: unknown, path: string): BuyRequestsConfig {
   };
 }
 
+type TraderSpreadFields = Pick<
+  TraderConfig,
+  "typeWeights" | "typeSubtypeWeights" | "guaranteedJewelleryFromLevel"
+>;
+
+/**
+ * Optional trader spread settings. Absent keys stay absent (not `undefined`),
+ * since `exactOptionalPropertyTypes` rejects an explicit `undefined`.
+ */
+function optionalTraderSpread(
+  row: Record<string, unknown>,
+  path: string,
+): TraderSpreadFields {
+  const typeWeights = normalizeTraderTypeWeights(
+    row.typeWeights,
+    `${path}.typeWeights`,
+  );
+  const typeSubtypeWeights = normalizeTraderSubtypeWeights(
+    row.typeSubtypeWeights,
+    `${path}.typeSubtypeWeights`,
+  );
+  const guaranteedJewelleryFromLevel = optionalFiniteNumber(
+    row.guaranteedJewelleryFromLevel,
+    `${path}.guaranteedJewelleryFromLevel`,
+  );
+  return {
+    ...(typeWeights !== undefined ? { typeWeights } : {}),
+    ...(typeSubtypeWeights !== undefined ? { typeSubtypeWeights } : {}),
+    ...(guaranteedJewelleryFromLevel !== undefined
+      ? { guaranteedJewelleryFromLevel }
+      : {}),
+  };
+}
+
 function normalizeTrader(raw: unknown): TraderConfig {
   const path = "shops.trader";
   const row = requireRecord(raw, path);
@@ -219,18 +253,7 @@ function normalizeTrader(raw: unknown): TraderConfig {
     requestCount:
       optionalFiniteNumber(row.requestCount, `${path}.requestCount`) ?? 0,
     requests: normalizeRequests(row.requests, `${path}.requests`),
-    typeWeights: normalizeTraderTypeWeights(
-      row.typeWeights,
-      `${path}.typeWeights`,
-    ),
-    typeSubtypeWeights: normalizeTraderSubtypeWeights(
-      row.typeSubtypeWeights,
-      `${path}.typeSubtypeWeights`,
-    ),
-    guaranteedJewelleryFromLevel: optionalFiniteNumber(
-      row.guaranteedJewelleryFromLevel,
-      `${path}.guaranteedJewelleryFromLevel`,
-    ),
+    ...optionalTraderSpread(row, path),
     rarityWeights: rarityWeights(row.rarityWeights, `${path}.rarityWeights`),
     consumables: requireArray(row.consumables, `${path}.consumables`).map(
       (c, i) => {

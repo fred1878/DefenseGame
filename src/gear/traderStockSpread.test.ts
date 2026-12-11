@@ -11,7 +11,7 @@ import {
   traderAt,
   traderGearCategoryShares,
 } from "./shops";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const NIGHTS = [5, 10, 15, 20, 25] as const;
 const TRIALS = 12_000;
@@ -82,9 +82,15 @@ describe("trader stock category spread (shipped config)", () => {
       expect(gearShopCategoryForType(base!.type)).toBeDefined();
     }
 
-    writeFileSync(
-      "/opt/cursor/artifacts/trader-spread-sim-after-merge.txt",
-      `${lines.join("\n")}\n`,
-    );
+    // Best-effort report for local review; skipped where /opt/cursor is absent.
+    try {
+      mkdirSync("/opt/cursor/artifacts", { recursive: true });
+      writeFileSync(
+        "/opt/cursor/artifacts/trader-spread-sim-after-merge.txt",
+        `${lines.join("\n")}\n`,
+      );
+    } catch {
+      // Not writable on this machine; the assertions above already ran.
+    }
   });
 });
