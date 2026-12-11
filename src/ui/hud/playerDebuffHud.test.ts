@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
+import { buffDurationText } from "./talentBuffBar";
 import { playerDebuffBuffEntries } from "./playerDebuffHud";
 
 describe("playerDebuffBuffEntries", () => {
@@ -24,5 +25,13 @@ describe("playerDebuffBuffEntries", () => {
 
   it("returns nothing when clean", () => {
     expect(playerDebuffBuffEntries(new PlayerStatusMap())).toEqual([]);
+  });
+
+  it("buckets remaining time to whole seconds for the buff strip", () => {
+    const status = new PlayerStatusMap();
+    status.applyDebuffs([{ kind: "silence", ms: 2500 }]);
+    const entry = playerDebuffBuffEntries(status)[0]!;
+    expect(entry.remainingMs).toBe(3000);
+    expect(buffDurationText(entry)).toBe("3");
   });
 });

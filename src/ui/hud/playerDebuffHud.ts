@@ -1,5 +1,11 @@
 import type { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
-import type { TalentBuffEntry } from "./talentBuffBar";
+import { buffSeconds, type TalentBuffEntry } from "./talentBuffBar";
+
+/** Buff strip shows whole seconds only; bucket remaining time to match. */
+function wholeSecondRemainingMs(ms: number): number {
+  const seconds = buffSeconds(ms);
+  return seconds !== undefined && seconds > 0 ? seconds * 1000 : 0;
+}
 
 export function playerDebuffBuffEntries(
   status: PlayerStatusMap,
@@ -9,7 +15,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_grievous",
       label: "Grievous",
-      remainingMs: status.grievousRemaining(),
+      remainingMs: wholeSecondRemainingMs(status.grievousRemaining()),
       detail: "Healing received is reduced.",
     });
   }
@@ -17,7 +23,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_chilled",
       label: "Chilled",
-      remainingMs: status.chilledRemaining(),
+      remainingMs: wholeSecondRemainingMs(status.chilledRemaining()),
       detail: "Move speed is reduced.",
     });
   }
@@ -25,7 +31,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_dazed",
       label: "Dazed",
-      remainingMs: status.dazedRemaining(),
+      remainingMs: wholeSecondRemainingMs(status.dazedRemaining()),
       detail: "Move speed is reduced.",
     });
   }
@@ -33,7 +39,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_weakened",
       label: "Weakened",
-      remainingMs: status.weakenedRemaining(),
+      remainingMs: wholeSecondRemainingMs(status.weakenedRemaining()),
       detail: "Weapon damage dealt is reduced.",
     });
   }
@@ -41,7 +47,7 @@ export function playerDebuffBuffEntries(
     out.push({
       id: "debuff_silence",
       label: "Silenced",
-      remainingMs: status.silenceRemaining(),
+      remainingMs: wholeSecondRemainingMs(status.silenceRemaining()),
       detail: "Spells cannot be started.",
     });
   }
