@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { WALL_BAND_TEXTURE, WALL_GATE_SETS } from "../../content/assets";
+import {
+  applyDefenseMapLayout,
+  defenseFieldTiles,
+  defenseGateSpan,
+  defenseObstaclePlacements,
+  defenseWallBandLayout,
+} from "../../config/defense";
 import type { WallBand } from "./WallBandArt";
 import {
   WALL_BAND_CRACKED_AT,
@@ -459,5 +466,41 @@ describe("syncWallBandDamage", () => {
   it("is a no-op without a band (endless runs)", () => {
     expect(() => syncWallBandDamage(null, 0.5)).not.toThrow();
     expect(() => syncWallBandDamage(undefined, 0.5)).not.toThrow();
+  });
+});
+
+describe("wall band / gate span parity", () => {
+  it("draws the gate exactly over the span that takes wall damage", () => {
+    const field = { ...defenseFieldTiles() };
+    const obstacles = defenseObstaclePlacements().map((p) => ({ ...p }));
+    try {
+      applyDefenseMapLayout({ cols: 15, rows: 18 }, [], {
+        layers: [],
+        gate: { textureKey: "wall_gate_night", tilesWide: 4 },
+      });
+      const layout = defenseWallBandLayout();
+      const span = defenseGateSpan();
+      const { made, scene } = fakeScene();
+      const band = createWallBand({
+        scene: scene as never,
+        leftX: layout.leftX,
+        topY: layout.topY,
+        width: layout.width,
+        tileSize: layout.tileSize,
+        gate: { setKey: "wall_gate_night", tilesWide: 4 },
+      });
+      const gateSections = band.gate!.sections as unknown as {
+        whole: ImageStub;
+      }[];
+      const half = layout.tileSize / 2;
+      expect(gateSections[0]!.whole.x - half).toBeCloseTo(span.leftX);
+      expect(gateSections[gateSections.length - 1]!.whole.x + half).toBeCloseTo(
+        span.rightX,
+      );
+      expect(span.widthPx).toBe(layout.tileSize * 4);
+      expect(made.length).toBeGreaterThan(0);
+    } finally {
+      applyDefenseMapLayout(field, obstacles);
+    }
   });
 });

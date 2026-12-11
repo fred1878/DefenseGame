@@ -398,6 +398,60 @@ describe("normalizeDefenseMaps validation", () => {
     expect(reg.maps[0]!.art?.layers).toEqual([]);
   });
 
+  it("normalizes per-map gameplay switches and rejects unknown values", () => {
+    const reg = normalizeDefenseMaps(
+      validMaps({
+        maps: [
+          {
+            id: "a",
+            field: { cols: 15, rows: 18 },
+            obstacles: [],
+            gameplay: {
+              enemySpawn: "sides",
+              playerStart: "gate",
+              wallTarget: "gate",
+              gateOnlyWallDamage: true,
+            },
+          },
+        ],
+      }),
+    );
+    expect(reg.maps[0]!.gameplay).toEqual({
+      enemySpawn: "sides",
+      playerStart: "gate",
+      wallTarget: "gate",
+      gateOnlyWallDamage: true,
+    });
+    expect(() =>
+      normalizeDefenseMaps(
+        validMaps({
+          maps: [
+            {
+              id: "a",
+              field: { cols: 15, rows: 18 },
+              obstacles: [],
+              gameplay: { enemySpawn: "top" },
+            },
+          ],
+        }),
+      ),
+    ).toThrow(/enemySpawn/);
+    expect(() =>
+      normalizeDefenseMaps(
+        validMaps({
+          maps: [
+            {
+              id: "a",
+              field: { cols: 15, rows: 18 },
+              obstacles: [],
+              gameplay: { gateOnlyWallDamage: "yes" },
+            },
+          ],
+        }),
+      ),
+    ).toThrow(/gateOnlyWallDamage/);
+  });
+
   it("rejects a missing or unknown default map id", () => {
     expect(() =>
       normalizeDefenseMaps(validMaps({ defaultMapId: "  " })),
