@@ -18,6 +18,8 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **80%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
+| `npm run test:mutation` | Focused mutation run on five high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Weekly and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Weekly and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -299,16 +301,22 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 
 `npm run test:coverage` (CI `verify` job) enforces thresholds in `vitest.config.ts`:
 
-| Metric | Floor | Typical actual |
-|--------|------:|---------------:|
-| lines | 97.8% | ~98.1% (scene files counted via real-Phaser scene tests) |
-| statements | 97% | ~97.2% |
-| functions | 97.5% | ~97.7% |
-| branches | 92% | ~92.0% — the tight one: there is almost no headroom, and a lean tree (Phaser suites skipped) sits right on the floor |
+<!-- coverage-floors:start -->
+| Scope | Lines | Statements | Functions | Branches |
+|:--|---:|---:|---:|---:|
+| all `src/**` | 98% | 97% | 97.5% | 92% |
+| `src/combat/rules/**` | 97.5% | 97% | 96.5% | 95% |
+| `src/core/data/DataStore.ts` | 96% | 94% | 88% | 85% |
+| `src/core/economyPolicy.ts` | 99% | 85% | 99% | 85% |
+| `src/core/save/**` | 99% | 98% | 98% | 93% |
+| `src/gear/**` | 97% | 96% | 97% | 92% |
+| `src/scenes/defense/**` | - | - | - | 86.5% |
+| `src/ui/**` | - | - | - | 90.5% |
+<!-- coverage-floors:end -->
 
-**Per-path floors** sit under the global four, where a wrong branch costs a player their save or their gold: `src/core/save/**` (99 lines / 93 branches), `src/core/economyPolicy.ts` (100 / 85), `src/combat/rules/**` (99 / 96), `src/gear/**` (98 / 93) and `src/core/data/DataStore.ts` (97 / 85). They sit at the measured level (1 Dec 2026), so those paths ratchet instead of hiding in the average.
+The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors sit under the global four, where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, sit below the global branch average, so they hold their own branch floor instead of hiding in it.
 
-**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
+**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), test scaffolding (`src/test/**`), and the E2E-only defense adapters (`DefenseSceneE2ECombat.ts`, `DefenseSceneE2EHud.ts`, `DefenseSceneE2EObstacles.ts`), which have their own coverage job (see below). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 
 CI's `verify` job writes those four numbers, their floors and any breach into the **job summary** (`scripts/coverage-job-summary.mjs`, run with `if: always()` right after the coverage step), so a red `test:coverage` is readable on the run page instead of a multi-megabyte log. The same script prints the table locally after `npm run test:coverage`; per-file numbers stay in the `vitest-coverage` artifact.
 
@@ -323,6 +331,32 @@ node scripts/check-coverage-baseline.mjs --update-baseline   # after adding a mo
 ```
 
 Local and CI agree on the rule but not always on the numbers (a lean tree skips the real-Phaser suites), so keep parity in mind when a module is covered only by `*.scene.test.ts`. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
+
+### Mutation tests (`npm run test:mutation`)
+
+Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in five modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
+
+| Target | Why | Floor (11 Dec 2026) |
+|--------|-----|--------------------:|
+| `src/core/save/migrations.ts` | a wrong migration loses a save | 85% |
+| `src/core/economyPolicy.ts` | gold and talent spending | 30% |
+| `src/systems/nightEndRules.ts` | win/loss and carried HP | 65% |
+| `src/combat/rules/DamageSystem.ts` | every hit and kill | 55% |
+| `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
+
+The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. `gearRuntime` reached 100% on the 10 sampled mutants after the boundary and rider tests landed, so its floor is 90%. The run is weekly and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
+
+### E2E adapter coverage (`npm run check:adapters`)
+
+The three files that implement the DefenseScene E2E hooks behind `window.__DEFENSEGAME_E2E__.api` have their own coverage run. They are excluded from the main totals because their Playwright-only paths would dilute the game-code numbers, but leaving them unmeasured hid a blind spot: the scene tests alone covered 37% of `DefenseSceneE2ECombat.ts`, 0% of `DefenseSceneE2EHud.ts` and 19% of `DefenseSceneE2EObstacles.ts`; the adapter tests added here lift them to 49%, 97% and 100%. `vitest.adapters.config.ts` runs the full suite with `coverage.include` set to those three files, and `scripts/check-e2e-adapter-coverage.mjs` checks each metric against `scripts/data/e2e-adapter-coverage.json`.
+
+| File | Lines | Statements | Functions | Branches |
+|------|------:|-----------:|----------:|---------:|
+| `DefenseSceneE2ECombat.ts` | 48% | 47% | 55% | 30% |
+| `DefenseSceneE2EHud.ts` | 96% | 96% | 99% | 56% |
+| `DefenseSceneE2EObstacles.ts` | 99% | 97% | 99% | 93% |
+
+The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs weekly in `.github/workflows/quality.yml`, never as a pull-request gate.
 
 ## Defense enemy-loop safety net
 

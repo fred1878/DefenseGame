@@ -68,4 +68,14 @@ describe("finishFireBoltProjectileHit", () => {
     const impact = scene.made("sprite")[1]!;
     expect(impact.args).toEqual([8, 9, PVFX_TEXTURE.fireballImpact]);
   });
+
+  it("turns the impact to the shot's exact travel direction", () => {
+    const scene = fakeScene({ textures: pvfxTextures });
+    // The body velocity is already stopped here: only the cached angle is left.
+    const projectile = projectileMovingEast();
+    projectile.travelAngleRad = -Math.PI * 0.45;
+    finishFireBoltProjectileHit(asScene(scene), projectile);
+    const [impact] = scene.made("sprite");
+    expect(impact!.last("setRotation")).toEqual([-Math.PI * 0.45]);
+  });
 });

@@ -609,7 +609,13 @@ export function applyChainLightning(
   );
   applyHopHit(start.id);
   if (def.id === CHAIN_LIGHTNING_SPELL_ID && pvfxPackLoaded(scene)) {
-    playLightningBoltImpactFx(scene, start.x, start.y);
+    // The bolt comes from the caster: point the burst along that travel.
+    playLightningBoltImpactFx(
+      scene,
+      start.x,
+      start.y,
+      Math.atan2(start.y - playerY, start.x - playerX),
+    );
   }
   let fromX = start.x;
   let fromY = start.y;
@@ -628,7 +634,13 @@ export function applyChainLightning(
     );
     applyHopHit(full.id);
     if (def.id === CHAIN_LIGHTNING_SPELL_ID && pvfxPackLoaded(scene)) {
-      playLightningBoltImpactFx(scene, hop.x, hop.y);
+      // Each hop arrives from the previous target, not from the caster.
+      playLightningBoltImpactFx(
+        scene,
+        hop.x,
+        hop.y,
+        Math.atan2(hop.y - fromY, hop.x - fromX),
+      );
     }
     fromX = hop.x;
     fromY = hop.y;

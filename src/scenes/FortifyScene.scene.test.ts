@@ -408,6 +408,17 @@ describe("FortifyScene (real Phaser)", () => {
     expect(first().hp).toBe(max);
     expect(fortify.e2eState().gold).toBeLessThan(goldBefore);
 
+    // A short purse greys the same button out: a tap leaves HP and gold alone.
+    press("done");
+    wearTo(10);
+    const short = inner.ctl.save;
+    inner.ctl.replaceSave({ ...short, gold: 1 });
+    inner.refresh();
+    fortify.e2eTapTile(to, 7);
+    press("repair-one");
+    expect(first().hp).toBe(10);
+    expect(fortify.e2eState().gold).toBe(1);
+
     // Repair all: wear it down again, then the header button restores it.
     press("done");
     wearTo(10);

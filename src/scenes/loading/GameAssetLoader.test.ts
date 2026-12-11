@@ -447,6 +447,34 @@ describe("ensure asset loaders", () => {
     }
   });
 
+  it("keeps a slow batch alive while files keep landing, and fails it once they stop", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(3);
+      const pending = runQueuedLoader(fakeScene(loader), () => undefined);
+      let outcome: "pending" | "resolved" | "rejected" = "pending";
+      pending.then(
+        () => {
+          outcome = "resolved";
+        },
+        () => {
+          outcome = "rejected";
+        },
+      );
+      // Well past BATCH_TIMEOUT_MS in total, but never that long between files.
+      for (const key of ["a", "b", "c"]) {
+        await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS - 1_000);
+        expect(outcome).toBe("pending");
+        loader.emit(Phaser.Loader.Events.FILE_COMPLETE, key, "image");
+      }
+      const rejection = expect(pending).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clears a failed gate batch so Retry queues it again", async () => {
     resetGameAssetLoaderForTests();
     const fluffLoader = fakeLoader(2);

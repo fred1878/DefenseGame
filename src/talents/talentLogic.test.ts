@@ -153,9 +153,13 @@ describe("talentLogic", () => {
     const noParent: SaveTalents = { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 };
     expect(canLearn(cat, spread, "a2x")).toBe(true);
     expect(nodeState(cat, noParent, loc("a2x"))).toBe("prereqLocked");
-    expect(lockReason(cat, noParent, loc("a2x"))).toBe("Needs A One 1/2");
-    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!)).toBe(
-      "Needs A One 1/2",
+    expect(lockReason(cat, noParent, loc("a2x"))).toBe("Needs A One 0/1");
+    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!, 0)).toBe(
+      "Needs A One 0/1",
+    );
+    // A parent held past the needed rank still reads as met, not "3/1".
+    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!, 3)).toBe(
+      "Needs A One 1/1",
     );
   });
 

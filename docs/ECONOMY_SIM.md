@@ -349,8 +349,10 @@ base is a list of `{ typeId, level }` and each term is a night average from
 spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
 turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
 damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
-`palisadeWallShare` of their HP to the wall. Structures never kill more than
-`maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
+`palisadeWallShare` of their HP to the wall. A solid gives up half of
+`ruinShare` over the night (the average point at which it falls); a trap is
+never a breach target, so its damage is unchanged. Structures never kill more
+than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
@@ -358,9 +360,9 @@ The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
 spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
-and `ruinShare` of the rest of the base rebuilt at the ruin price) before
-buying. `npm run sim:structures` prints the
-fully-spent power per night and the per-enemy breach table (threshold, hit
+and `ruinShare` of the solid base rebuilt at the ruin price) before buying.
+Each structure's bill is whole gold, like `repairAllFullCost`. `npm run sim:structures` prints the
+fully built power per night and the per-enemy breach table (threshold, hit
 damage, seconds to break a palisade of each tier); `--set
 structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
 are debug modes and are not simulated. `nights.csv` has `spentStructures`,
@@ -372,9 +374,9 @@ Structure prices are the shipped ones (`structures.json` costs, including the
 (`structureRepairCost` on a worn copy, `structureRebuildCost` for kegs, i.e.
 `rebuyPct` of the gold invested), caps and tiers with `structureCap` /
 `maxTier`, so it cannot drift from Fortify. A night also costs `ruinShare`
-(0.1) of the base's rebuild value, the ruins that "Repair all" would rebuild;
-that share is an assumption, not a measurement: refit it from real fights
-with structure saves.
+(0.1) of the solid base's rebuild value, the ruins that "Repair all" would
+rebuild; traps are excluded because they never become ruins. That share is an
+assumption, not a measurement: refit it from real fights with structure saves.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
 `fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
@@ -393,6 +395,13 @@ because it is the only strategy that buys structures: gear spend 15263 →
 13545, banked gold 10604 → 6906, final power ratio p50 30.64 → 26.93, losses 0
 either way. Every other strategy's row is unchanged, so the pooled block moves
 only in `meanDeficitPct` (14.24 → 14.25).
+
+Recorded again on **11 Dec 2026** for the ruins fix, on the compressed night
+6–25 spawns from #749 (same command, `--jobs 2`): `nightRepairGold` no longer
+charges ruins on traps and rounds each structure up, and `structureBoost`
+gives up the ruined share of the solids. Only `fortifier` moved: gear spend
+14306, banked gold 6457, final power ratio p50 22.29, deficit 11.9%, one loss
+in the median run.
 
 ### Talents
 
@@ -1203,7 +1212,7 @@ grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
 ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
 of the curve. `mode=fights` is still the arbiter for the late nights, and
 `docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
-The live nights 13–20 were retimed after this pass: the same groups and counts, with `atMs` and `intervalMs` spread so the last spawn falls at 52–80 s (see [WAVES.md](./WAVES.md)). The windows described above are the ones this re-author measured.
+The live nights 13–20 were retimed after this pass, and compressed again on 11 December 2026: the same groups and counts, with `atMs` and `intervalMs` spread so the last spawn now falls at 42–65 s (see [WAVES.md](./WAVES.md)). The windows described above are the ones this re-author measured.
 
 ### Composition re-author, nights 5–12 (30 November 2026)
 
@@ -1573,29 +1582,29 @@ to 68–72%. The waves themselves do not get easier:
 
 | Night | Groups | Enemies | Total HP | Total damage | Spawn span | Required DPS | Gold | Elite HP share | Required DPS per gold |
 |---|---|---|---|---|---|---|---|---|---|
-| 13 | 13 | 77 | 8,475 | 935 | 52 s | 87 | 400 | 0.44 | 0.219 |
-| 14 | 13 | 83 | 9,284 | 1,026 | 56 s | 92 | 500 | 0.44 | 0.184 |
-| 15 | 14 | 98 | 11,713 | 1,226 | 60 s | 112 | 600 | 0.47 | 0.186 |
-| 16 | 14 | 110 | 14,471 | 1,431 | 64 s | 133 | 700 | 0.47 | 0.190 |
-| 17 | 15 | 114 | 17,353 | 1,772 | 68 s | 154 | 800 | 0.45 | 0.192 |
-| 18 | 16 | 147 | 23,559 | 2,292 | 72 s | 201 | 1,000 | 0.46 | 0.201 |
-| 19 | 16 | 174 | 28,098 | 2,722 | 76 s | 232 | 1,500 | 0.44 | 0.155 |
-| 20 | 17 | 223 | 39,698 | 3,529 | 80 s | 318 | 2,000 | 0.51 | 0.159 |
+| 13 | 18 | 99 | 10,723 | 1,217 | 42 s | 123 | 400 | 0.38 | 0.307 |
+| 14 | 18 | 107 | 11,624 | 1,337 | 46 s | 128 | 500 | 0.38 | 0.256 |
+| 15 | 20 | 128 | 15,483 | 1,693 | 49 s | 165 | 600 | 0.41 | 0.275 |
+| 16 | 20 | 146 | 20,190 | 1,972 | 53 s | 206 | 700 | 0.47 | 0.294 |
+| 17 | 21 | 140 | 21,422 | 2,228 | 55 s | 214 | 800 | 0.41 | 0.268 |
+| 18 | 24 | 184 | 30,644 | 3,032 | 59 s | 295 | 1,000 | 0.45 | 0.295 |
+| 19 | 23 | 211 | 36,436 | 3,454 | 62 s | 341 | 1,500 | 0.46 | 0.227 |
+| 20 | 27 | 275 | 51,729 | 4,769 | 65 s | 470 | 2,000 | 0.50 | 0.235 |
 
 (Total HP, damage and required DPS are `NightDifficulty`'s own sums: HP over
-the spawn span plus `graceSec` 45. Required DPS rises every night, ×1.31, ×1.15
-and ×1.37 at 18/19/20.)
+the spawn span plus `graceSec` 45. Required DPS rises every night, ×1.38, ×1.16
+and ×1.38 at 18/19/20.)
 
 The reward curve is what moves out of step: 17 pays 800, 18 pays 1,000, 19
 pays 1,500 and 20 pays 2,000, so the last three nights pay 44% of the whole
-campaign's 10,210 night gold while required DPS per gold falls from 0.18–0.20
-(14–18) to 0.155 and 0.159. Night 19 is the outlier: +50% gold for +15%
-required DPS and +19% damage. That is a ~20% price cut on the two nights where
+campaign's 10,210 night gold while required DPS per gold falls from 0.26–0.30
+(14–18) to 0.23 and 0.24. Night 19 is the outlier: +50% gold for +16%
+required DPS and +14% damage. That is a 15–18% price cut on the two nights where
 gear power compounds hardest.
 
 What does *not* escalate is the roster. All eleven tier-3 bodies are already
 in play by night 13 and 18–20 only add count and tighten intervals (the spawn
-span grows 68 → 80 s while HP grows ×2.3); there is no boss stage and no new
+span grows 55 → 65 s while HP grows ×2.4); there is no boss stage and no new
 enemy. The tier-3 sentry archer exists in `enemies.json` and is in no wave at
 all, so there is an unused late-night body to spend that extra HP on.
 
@@ -1604,12 +1613,12 @@ replay wins 93% of 54 saves (94%, 89%, 94% by night) and neither armour, wall
 HP nor the control swap moves it, so a geared build clears those nights; the
 wide 4 December sample was harsher (84%, 76%, 79% over 90 fights a night), but
 both agree the last three nights are the cheapest required DPS per gold in the
-late campaign — every night from 10 to 18 sits at 0.17–0.22. The ratio jump is
+late campaign — every night from 10 to 18 sits at 0.25–0.31. The ratio jump is
 therefore a spend curve, not a wave curve, and it is testable in one dispatch:
 run the Kairos sweep with `sets: waves.19.rewardGold=1000,waves.20.rewardGold=1200`
 and see whether the ratio at 19–20 falls back into the 13–17 band. If it does,
-the lever is the reward table (19 especially, 1,500 → ~1,100 puts required DPS
-per gold back at 0.21) rather than more HP; if it does not, the waves need the
+the lever is the reward table (19 especially, 1,500 → ~1,300 puts required DPS
+per gold back at 0.26) rather than more HP; if it does not, the waves need the
 thing they currently lack — sentry archers, elites or a boss stage at 18–20.
 
 ## Reading the output
