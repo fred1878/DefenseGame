@@ -3,9 +3,11 @@ import { tuning } from "../tuning/gameTuning";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import { describe, expect, it } from "vitest";
 import {
+  applyDefenseMapLayout,
   DEFENSE_MAP,
   northWallApproachY,
   northWallAttackY,
+  type DefenseMapArt,
 } from "../config/defense";
 import { playerPathClearancePx } from "../entities/entityPhysics";
 import {
@@ -266,6 +268,60 @@ describe("wallPathingPlayerClearancePx", () => {
     expect(wallPathingPlayerClearancePx(undefined)).toBe(
       playerPathClearancePx(),
     );
+  });
+});
+
+describe("gate wall target maps", () => {
+  const plazaArt: DefenseMapArt = {
+    layers: [
+      {
+        kind: "strip",
+        axis: "h",
+        x: 0,
+        y: 8,
+        lengthTiles: 15,
+        widthTiles: 6,
+        textureKeys: ["ground_night_road"],
+      },
+    ],
+    gate: { textureKey: "wall_gate_night", tilesWide: 4 },
+  };
+
+  it("keeps normal hero aggro and walks to the gate when it heads for the wall", () => {
+    applyDefenseMapLayout({ cols: 15, rows: 18 }, [], plazaArt, {
+      wallTarget: "gate",
+      gateOnlyWallDamage: true,
+    });
+    const grid = buildNavGrid([], 16, maxNavObstacleClearancePx());
+    const radius = tuning("enemyAi").playerAggroRadiusWu;
+    // The hero stands right beside the enemy: chased like on any other map.
+    const chased = resolveEnemyTarget(
+      createEnemyNav(),
+      grid,
+      300,
+      300,
+      290,
+      300,
+      16,
+      radius,
+    );
+    expect(chased.targetKind).toBe("player");
+    expect(
+      pickEnemyTarget(grid, 300, 300, 290, 300, radius, "defendWall"),
+    ).toBe("player");
+    // With no body in aggro reach, the wall goal is the gate centre.
+    const toWall = resolveEnemyTarget(
+      createEnemyNav(),
+      grid,
+      300,
+      300,
+      300,
+      4000,
+      16,
+      radius,
+    );
+    expect(toWall.targetKind).toBe("wall");
+    expect(toWall.goalX).toBe(0);
   });
 });
 

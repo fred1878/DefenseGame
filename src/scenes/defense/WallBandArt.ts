@@ -4,6 +4,7 @@ import {
   WALL_GATE_SETS,
   type WallGateSetKey,
 } from "../../content/assets";
+import { wallBandSegmentCount, wallGatePlacement } from "../../config/defense";
 
 /**
  * The settlement wall used to be a flat grey rectangle. It is now a band of
@@ -283,7 +284,7 @@ function layGate(gate: WallGate, look: WallBandLook): void {
 export function createWallBand(input: WallBandInput): WallBand {
   const { scene, leftX, topY, registerWorldDraw } = input;
   const tile = Math.max(1, Math.round(input.tileSize));
-  const count = Math.max(1, Math.ceil(input.width / tile));
+  const count = wallBandSegmentCount(input.width, tile);
   const scale = tile / WALL_BAND_TILE_SOURCE_PX;
   const tiles: WallBandSection[] = [];
   for (let i = 0; i < count; i++) {
@@ -308,12 +309,11 @@ export function createWallBand(input: WallBandInput): WallBand {
   let gate: WallGate | null = null;
   if (input.gate) {
     const set = WALL_GATE_SETS[input.gate.setKey];
-    const gateCount = Phaser.Math.Clamp(
-      Math.floor(input.gate.tilesWide ?? 4),
-      2,
-      count,
-    );
-    const start = Math.floor((count - gateCount) / 2);
+    // The gate's place comes from the shared layout, the one the damage span
+    // also reads: the drawn gate and the gate that takes hits cannot drift.
+    const placement = wallGatePlacement(count, input.gate.tilesWide ?? 4);
+    const gateCount = placement.count;
+    const start = placement.start;
     const sections: WallGateSection[] = [];
     for (let i = 0; i < gateCount; i++) {
       const key =

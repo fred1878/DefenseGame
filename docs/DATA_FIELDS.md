@@ -1268,6 +1268,11 @@ Each map:
 | `rows` | Tile row count for defense field (>= 1). |
 | `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
 | `art` | Optional ordered ground-art layers and north-wall gate for this map. Omitted maps use the shared ground and wall band. |
+| `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP. |
+| `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band) or `"sides"`, which spawns them past the left and right field edges, out of camera, so they walk into view along the road. |
+| `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the north gate, just south of the wall). |
+| `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the gate. Target priority is unchanged. |
+| `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP; a hit beside the gate does nothing. |
 
 Each obstacle:
 

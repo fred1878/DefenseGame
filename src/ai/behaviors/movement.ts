@@ -1,6 +1,7 @@
 import { tuning } from "../../tuning/gameTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { northWallAttackY } from "../../config";
+import { defenseGateSpan, defenseWallTargetsGate } from "../../config/defense";
 import { setEnemyChaseVelocity } from "../../combat/rules/enemyKnockback";
 import {
   requireMeleeChaseStandoffWu,
@@ -300,6 +301,15 @@ export function shouldHoldAtWallMelee(
   if (targetKind !== "wall") return false;
   const { wall } = enemy.combatTuning;
   const reg = enemy.sprite.scene.registry;
+  // A gate-only wall takes hits at the gate: a body that reached the wall
+  // beside it keeps walking until it is inside the gate span, or it would swing
+  // at stone that never gets hurt.
+  if (defenseWallTargetsGate()) {
+    const gate = defenseGateSpan(reg);
+    if (Math.abs(enemy.sprite.x - gate.centerX) > gate.widthPx / 2) {
+      return false;
+    }
+  }
   const dist = wallMeleeDistToAttackPlane(enemy);
   if (dist > worldUnit(wall.triggerRangeWu, reg)) return false;
   if (enemyIsAttacking(enemy.combat)) return true;

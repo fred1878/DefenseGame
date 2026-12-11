@@ -1,11 +1,47 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { seedGameplay } from "../core/rng";
+import {
+  applyDefenseMapLayout,
+  defenseFieldTiles,
+  defenseObstaclePlacements,
+  type DefenseMapArt,
+} from "../config/defense";
 import { defensePlayerStart, pickWaveSpawnPoint } from "./defenseSpawns";
 import { fakeScene } from "../test/fakeScene";
+
+const plazaField = { cols: 15, rows: 18 };
+
+const plazaArt: DefenseMapArt = {
+  layers: [
+    {
+      kind: "strip",
+      axis: "h",
+      x: 0,
+      y: 8,
+      lengthTiles: 15,
+      widthTiles: 6,
+      textureKeys: ["ground_night_road"],
+    },
+  ],
+  gate: { textureKey: "wall_gate_night", tilesWide: 4 },
+};
+
+const originalField = { ...defenseFieldTiles() };
+const originalObstacles = defenseObstaclePlacements().map((p) => ({ ...p }));
+
+function applyPlazaGameplay(): void {
+  applyDefenseMapLayout(plazaField, [], plazaArt, {
+    enemySpawn: "sides",
+    playerStart: "gate",
+    wallTarget: "gate",
+    gateOnlyWallDamage: true,
+  });
+}
 
 describe("defenseSpawns", () => {
   afterEach(() => {
     seedGameplay(null);
+    applyDefenseMapLayout(originalField, originalObstacles);
   });
 
   it("pins spawn Y in e2e mode", () => {
@@ -34,5 +70,24 @@ describe("defenseSpawns", () => {
 
   it("returns player origin for defense start", () => {
     expect(defensePlayerStart()).toEqual({ x: 0, y: 0 });
+  });
+
+  it("spawns side waves past the field edges on the road band", () => {
+    applyPlazaGameplay();
+    seedGameplay(7);
+    const point = pickWaveSpawnPoint(false);
+    // 15 tiles wide = 480 px half-width; the camera stops at that edge.
+    expect(Math.abs(point.x)).toBeGreaterThan(480);
+    // Road band rows 8-14 of an 18-row field: centre row 11.
+    expect(point.y).toBeGreaterThan(0);
+    expect(point.y).toBeLessThan(576);
+  });
+
+  it("starts the hero beside the gate", () => {
+    applyPlazaGameplay();
+    const start = defensePlayerStart();
+    expect(start.x).toBe(0);
+    // Just south of the wall foot on the 18-row field (-576 + 60 + 18).
+    expect(start.y).toBe(-498);
   });
 });
