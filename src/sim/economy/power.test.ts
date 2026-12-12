@@ -918,7 +918,13 @@ describe("power", () => {
       still.get("lightning_bolt")!,
     );
     expect(autoCastRates([], 0, false).size).toBe(0);
-    const zero = autoCastRates(["lightning_bolt", "fire_bolt"], 0, false, 0, true);
+    const zero = autoCastRates(
+      ["lightning_bolt", "fire_bolt"],
+      0,
+      false,
+      0,
+      true,
+    );
     expect(zero.get("lightning_bolt")!).toBeGreaterThan(
       still.get("lightning_bolt")!,
     );
