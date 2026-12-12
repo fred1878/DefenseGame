@@ -91,10 +91,14 @@ describe("entityPhysics", () => {
   it("holds the hero south of the wall face, not the field edge", () => {
     const registry = { get: () => undefined } as never;
     const face = northWallAttackY(registry);
+    const body = {
+      velocity: { x: 60, y: -200 },
+      setVelocityY: vi.fn(),
+    } as unknown as Phaser.Physics.Arcade.Body;
     const sprite = {
       x: 0,
       y: face - 40,
-      body: { velocity: { x: 60, y: -200 }, setVelocityY: vi.fn() },
+      body,
       setY: vi.fn(function (this: { y: number }, y: number) {
         this.y = y;
       }),
@@ -103,8 +107,8 @@ describe("entityPhysics", () => {
     clampPlayerSouthOfWall(sprite, registry);
     expect(sprite.y).toBe(face + worldUnit(playerBodyRadiusPx(), registry));
     // Only the northward push is stopped; the side speed is kept.
-    expect(sprite.body.setVelocityY).toHaveBeenCalledWith(0);
-    expect(sprite.body.velocity.x).toBe(60);
+    expect(body.setVelocityY).toHaveBeenCalledWith(0);
+    expect(body.velocity.x).toBe(60);
   });
 
   it("tunes bounce, friction, and pushable", () => {
