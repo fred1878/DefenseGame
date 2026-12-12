@@ -23,13 +23,31 @@ function wholeInt(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) ? v : null;
 }
 
-function normalizeLayoutStructure(raw: unknown): LayoutStructure | null {
+/**
+ * Old saves had one ballista ladder, its L2 the catapult and its L3 the
+ * trebuchet. The two engines are separate types now, so a saved ballista above
+ * L1 becomes the catapult of the tier below it.
+ */
+function migrateType(
+  typeId: LayoutStructure["typeId"],
+  level: number,
+): { typeId: LayoutStructure["typeId"]; level: number } {
+  return typeId === "ballista" && level > 1
+    ? { typeId: "catapult", level: level - 1 }
+    : { typeId, level };
+}
+
+function normalizeLayoutStructure(
+  raw: unknown,
+  cfg: StructuresConfig,
+): LayoutStructure | null {
   if (!isRecord(raw) || !isStructureTypeId(raw.typeId)) return null;
   const tileX = wholeInt(raw.tileX);
   const tileY = wholeInt(raw.tileY);
   if (tileX === null || tileY === null) return null;
-  const level = Math.min(3, Math.max(1, wholeInt(raw.level) ?? 1));
-  return { typeId: raw.typeId, tileX, tileY, level };
+  const moved = migrateType(raw.typeId, Math.max(1, wholeInt(raw.level) ?? 1));
+  const level = Math.min(cfg.types[moved.typeId].levels.length, moved.level);
+  return { typeId: moved.typeId, tileX, tileY, level };
 }
 
 /** Drop footprints outside the field / overlapping an earlier entry. */
@@ -64,7 +82,7 @@ function normalizePlaced(
   raw: unknown,
   cfg: StructuresConfig,
 ): PlacedStructure | null {
-  const base = normalizeLayoutStructure(raw);
+  const base = normalizeLayoutStructure(raw, cfg);
   if (!base || !isRecord(raw)) return null;
   const uid =
     typeof raw.uid === "string" && raw.uid.length > 0 ? raw.uid : null;
@@ -109,7 +127,7 @@ function normalizeLayout(
   const list = Array.isArray(raw.structures) ? raw.structures : [];
   const structures = dropInvalidFootprints(
     list
-      .map(normalizeLayoutStructure)
+      .map((s) => normalizeLayoutStructure(s, cfg))
       .filter((s): s is LayoutStructure => s !== null),
     cfg,
   ).slice(0, cfg.sandboxMaxStructures);
@@ -127,8 +145,9 @@ function normalizeLayout(
 /**
  * Tolerant read of `SaveGame.defense`: saves without the field, bad entries
  * and unknown types normalise to something safe (dropped, clamped or empty)
- * instead of failing the load. No migration: older layouts are simply
- * re-validated against today's `structures.json` (boot loads it first).
+ * instead of failing the load. The one migration is the ballista split (see
+ * `migrateType`); everything else is re-validated against today's
+ * `structures.json` (boot loads it first).
  */
 export function normalizeSaveDefense(raw: unknown): SaveDefense {
   if (!isRecord(raw)) return createEmptySaveDefense();

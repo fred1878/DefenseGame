@@ -40,7 +40,7 @@ function deepMerge(
   return out;
 }
 
-/** Fixture defaults: three levels per type, round numbers, wear ON (10%). */
+/** Fixture defaults: round numbers, wear ON (10%). */
 function baseRaw(): Record<string, unknown> {
   return {
     buildRowMin: 2,
@@ -208,14 +208,33 @@ function baseRaw(): Record<string, unknown> {
             minRangeWu: 100,
             pierce: 3,
           },
+        ],
+      },
+      catapult: {
+        label: "Catapult",
+        w: 2,
+        h: 2,
+        solid: true,
+        yardLevel: 2,
+        maxPerLayout: 0,
+        levels: [
+          {
+            hp: 240,
+            cost: 60,
+            damage: 55,
+            cooldownMs: 2400,
+            rangeWu: 420,
+            minRangeWu: 100,
+            radiusWu: 55,
+          },
           {
             hp: 340,
             cost: 80,
-            damage: 90,
-            cooldownMs: 2200,
-            rangeWu: 420,
+            damage: 75,
+            cooldownMs: 2400,
+            rangeWu: 440,
             minRangeWu: 100,
-            pierce: 3,
+            radiusWu: 70,
           },
         ],
       },
