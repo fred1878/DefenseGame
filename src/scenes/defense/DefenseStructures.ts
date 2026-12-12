@@ -3,8 +3,10 @@ import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
+  facingFrame,
   STRUCTURE_FX,
   STRUCTURE_FX_FRAMES,
+  structureRowFrames,
   turretFacingRow,
 } from "../../content/structureAssets";
 import {
@@ -81,8 +83,20 @@ export type StructureCombatHost = {
   fireTurretShot: (uid: string, shot: TurretShot, rangePx: number) => void;
 };
 
+/** Ms one whole swing of a multi-frame attack sheet takes (cocked to rest). */
+const ATTACK_SWING_MS = 320;
+
+/** Time into a swing at which the arm is forward, the frame the bolt leaves on. */
+function forwardMs(frames: number): number {
+  return (ATTACK_SWING_MS * (frames - 1)) / frames;
+}
+
 type StructureEntry = {
   animMs: number;
+  /** Attack-sheet clock of an animated turret, 0 at rest. */
+  fireMs: number;
+  /** Facing row the turret art shows (0 S, 1 E, 2 N, 3 W). */
+  facingRow: number;
   runtime: StructureRuntime;
   art: StructureArt;
   collider: Phaser.GameObjects.Rectangle | null;
@@ -296,7 +310,27 @@ export class DefenseStructures {
       aim,
     );
     if (aim.angle !== null) this.faceTurret(entry, aim.angle);
-    if (shot) host.fireTurretShot(r.uid, shot, rangePx);
+    const frames = this.swingFrames(entry);
+    if (shot) {
+      if (frames > 1 && entry.fireMs <= 0) {
+        // Ready, but no wind-up ran (the first shot of a night, or a target that
+        // showed up after the reload ended). Start one now and take the shot
+        // when the arm is forward, instead of snapping the art there.
+        entry.fireMs = 1;
+        r.timerMs = forwardMs(frames);
+      } else {
+        host.fireTurretShot(r.uid, shot, rangePx);
+      }
+    } else if (
+      frames > 1 &&
+      aim.angle !== null &&
+      r.timerMs <= forwardMs(frames)
+    ) {
+      // A target is in the ring and the reload is nearly done: wind up now, so
+      // the arm reaches forward on the tick the reload ends.
+      if (entry.fireMs <= 0) entry.fireMs = 1;
+    }
+    this.animateAttack(entry, dtMs, frames);
   }
 
   private tickKeg(
@@ -319,7 +353,40 @@ export class DefenseStructures {
   private faceTurret(entry: StructureEntry, angleRad: number): void {
     if (!entry.runtime.alive || !("setFrame" in entry.art)) return;
     const row = turretFacingRow(angleRad);
-    if (String(entry.art.frame.name) !== String(row)) entry.art.setFrame(row);
+    entry.facingRow = row;
+    // The swing owns the frame until it finishes.
+    if (entry.fireMs > 0) return;
+    const frame = facingFrame(entry.art.texture.key, row);
+    if (Number(entry.art.frame.name) !== frame) entry.art.setFrame(frame);
+  }
+
+  /** Frames in each facing row of the turret's art (1 for a still sheet). */
+  private swingFrames(entry: StructureEntry): number {
+    return "setFrame" in entry.art
+      ? structureRowFrames(entry.art.texture.key)
+      : 1;
+  }
+
+  /**
+   * Step an attack sheet from the cocked frame to the arm-forward one and back,
+   * snapped to rest when the swing ends. Nothing runs while `fireMs` is 0, so a
+   * still turret sheet and an idle turret are no-ops.
+   */
+  private animateAttack(
+    entry: StructureEntry,
+    dtMs: number,
+    frames: number,
+  ): void {
+    if (entry.fireMs <= 0 || !("setFrame" in entry.art)) return;
+    const key = entry.art.texture.key;
+    entry.fireMs += dtMs;
+    if (entry.fireMs >= ATTACK_SWING_MS) {
+      entry.fireMs = 0;
+      entry.art.setFrame(facingFrame(key, entry.facingRow));
+      return;
+    }
+    const step = Math.floor((entry.fireMs / ATTACK_SWING_MS) * frames);
+    entry.art.setFrame(facingFrame(key, entry.facingRow, step));
   }
 
   private heroTouchesKeg(
@@ -533,6 +600,8 @@ export class DefenseStructures {
     this.input.registerWorld(art);
     const entry: StructureEntry = {
       animMs: 0,
+      fireMs: 0,
+      facingRow: 0,
       runtime,
       art,
       collider: null,

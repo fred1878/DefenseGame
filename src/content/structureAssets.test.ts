@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  facingFrame,
   palisadeConnectTexture,
   STRUCTURE_IMAGE_ASSETS,
   STRUCTURE_SHEET_ASSETS,
   structureBodyTexture,
+  structureRowFrames,
   turretFacingRow,
 } from "./structureAssets";
 
@@ -20,6 +22,22 @@ describe("turretFacingRow", () => {
     expect(turretFacingRow(0.4)).toBe(1);
     expect(turretFacingRow(Math.PI / 2 - 0.4)).toBe(0);
     expect(turretFacingRow((3 * Math.PI) / 2 + 0.3)).toBe(2);
+  });
+});
+
+describe("facingFrame", () => {
+  it("indexes a still sheet by its facing row", () => {
+    expect(structureRowFrames("structure_ballista")).toBe(1);
+    for (const row of [0, 1, 2, 3]) {
+      expect(facingFrame("structure_ballista", row)).toBe(row);
+    }
+  });
+
+  it("walks the frames of the ballista L2 attack row", () => {
+    expect(structureRowFrames("structure_ballista_l2")).toBe(6);
+    expect(facingFrame("structure_ballista_l2", 0, 0)).toBe(0);
+    expect(facingFrame("structure_ballista_l2", 2, 5)).toBe(17);
+    expect(facingFrame("structure_ballista_l2", 3, 3)).toBe(21);
   });
 });
 

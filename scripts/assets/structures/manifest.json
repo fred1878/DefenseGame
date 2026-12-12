@@ -211,8 +211,8 @@
   {
     "id": "ballista_l2",
     "pixor": "catapult",
-    "cell": 64,
-    "frames": 1,
+    "cell": 80,
+    "frames": 6,
     "rows": 4,
     "mode": "material",
     "over": {

@@ -67,11 +67,13 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 72,
     frameHeight: 72,
   },
+  // The catapult attack sheet: six frames per facing row, cocked to arm
+  // forward, so a facing row's frames are `row * 6 .. row * 6 + 5`.
   {
     key: "structure_ballista_l2",
     file: "ballista_l2.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 80,
+    frameHeight: 80,
   },
   {
     key: "structure_ballista_l3",
@@ -119,6 +121,23 @@ export function turretFacingRow(angleRad: number): number {
   const a = ((angleRad % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   const q = Math.round(a / quarter) % 4; // 0 E, 1 S, 2 W, 3 N
   return [1, 0, 3, 2][q]!;
+}
+
+/**
+ * Frames in each facing row of a body sheet (1 for a still piece). Only the
+ * ballista L2 carries a swing: its rows hold six frames of the catapult shot.
+ */
+export function structureRowFrames(textureKey: string): number {
+  return textureKey === "structure_ballista_l2" ? 6 : 1;
+}
+
+/**
+ * Frame of a body sheet's facing row (0 S, 1 E, 2 N, 3 W) at animation step
+ * `step` (0 = at rest). A still sheet has one frame per row, so its frame is
+ * the row itself.
+ */
+export function facingFrame(textureKey: string, row: number, step = 0): number {
+  return row * structureRowFrames(textureKey) + step;
 }
 
 /** Frames in each effect sheet. */

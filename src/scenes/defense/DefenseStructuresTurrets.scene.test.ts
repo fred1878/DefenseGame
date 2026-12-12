@@ -21,13 +21,14 @@ function turretSave(base: SaveGame): SaveGame {
     typeId: "arrow_turret" | "ballista",
     tileX: number,
     tileY: number,
+    level = 1,
   ) => ({
     uid,
     typeId,
     tileX,
     tileY,
-    level: 1,
-    hp: cfg.types[typeId].levels[0]!.hp,
+    level,
+    hp: cfg.types[typeId].levels[level - 1]!.hp,
   });
   return {
     ...base,
@@ -35,10 +36,33 @@ function turretSave(base: SaveGame): SaveGame {
       structures: [
         mk("arrow", "arrow_turret", 1, 14),
         mk("ballista", "ballista", 6, 14),
+        // L2 has an attack sheet: six frames per facing row.
+        mk("ballista2", "ballista", 2, 14, 2),
       ],
       layouts: [],
     },
   };
+}
+
+/** The world-layer sprite drawn from a texture (the night's structure art). */
+function findArt(
+  scene: DefenseScene,
+  textureKey: string,
+): Phaser.GameObjects.Image | undefined {
+  const walk = (
+    nodes: readonly Phaser.GameObjects.GameObject[],
+  ): Phaser.GameObjects.Image | undefined => {
+    for (const node of nodes) {
+      const n = node as Phaser.GameObjects.Image & {
+        list?: Phaser.GameObjects.GameObject[];
+      };
+      if (n.frame && n.texture?.key === textureKey) return n;
+      const found = n.list ? walk(n.list) : undefined;
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return walk(scene.children.list);
 }
 
 describe("turrets in a night (real Phaser)", () => {
@@ -127,6 +151,47 @@ describe("turrets in a night (real Phaser)", () => {
     }
     expect(a.damageable.hp).toBeLessThan(a.damageable.maxHp);
     expect(b.damageable.hp).toBeLessThan(b.damageable.maxHp);
+    clear();
+  });
+
+  it("the L2 ballista winds up so its bolt leaves on the arm-forward frame", () => {
+    const art = findArt(defense, "structure_ballista_l2");
+    expect(art).toBeDefined();
+    const stats = getStructuresConfig().types.ballista.levels[1]!;
+    const scale = worldUnit(1, defense.registry);
+    const minPx = (stats.minRangeWu ?? 0) * scale;
+    const t = state("ballista2");
+    // Above the turret: the aim is north, so the art shows facing row 2, whose
+    // resting frame is 2 * 6 = 12 and arm-forward frame is 17.
+    spawn(t.x, t.y - minPx * 1.6);
+    const seen = new Set<string>();
+    /** Art frame on the tick each bolt of this turret appeared. */
+    const framesAtShot: string[] = [];
+    const boltOf = () =>
+      defense.run.projectiles.some((p) => p.sourceStructureId === "ballista2");
+    let hadBolt = false;
+    let firstBoltTick = -1;
+    for (let i = 0; i < 200 && framesAtShot.length < 2; i++) {
+      boot.h.step(1);
+      seen.add(String(art!.frame.name));
+      const bolt = boltOf();
+      if (bolt && !hadBolt) {
+        framesAtShot.push(String(art!.frame.name));
+        if (firstBoltTick < 0) firstBoltTick = i;
+      }
+      hadBolt = bolt;
+    }
+    // Two shots, each leaving while the arm is forward, never while it is cocked.
+    expect(framesAtShot).toEqual(["17", "17"]);
+    // The turret is ready when the target appears, so the first shot waits for
+    // the swing instead of snapping the art forward.
+    expect(firstBoltTick).toBeGreaterThan(8);
+    // The swing is a real animation (12 cocked .. 17 forward) on the way there.
+    expect(seen.has("12")).toBe(true);
+    expect(seen.size).toBeGreaterThan(2);
+    // It ends back at rest rather than stuck forward.
+    boot.h.step(40);
+    expect(String(art!.frame.name)).toBe("12");
     clear();
   });
 
