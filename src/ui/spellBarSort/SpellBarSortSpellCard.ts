@@ -23,7 +23,7 @@ import { talentEffectAt } from "../../talents/talentEffects";
 import {
   talentAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import { findTalent } from "../../talents/talentRanks";
 import { modifierLine } from "../../talents/talentText";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";

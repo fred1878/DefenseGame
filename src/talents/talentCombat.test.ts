@@ -28,7 +28,7 @@ import {
 } from "../combat/rules/talentHooks";
 import { configureRamps, noteRampEvent, rampTick } from "../gear/affixRamps";
 import type { RampSource, StatModifier } from "../gear/gearTypes";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   drainTalentHudEvents,
   gearRampBuffViews,

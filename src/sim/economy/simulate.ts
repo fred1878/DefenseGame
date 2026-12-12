@@ -73,7 +73,7 @@ import { canLearn, learnTalent } from "../../talents/talentLearning";
 import {
   talentAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import { pointsAvailable, talentRank } from "../../talents/talentRanks";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 import type { SpellId } from "../../content/spells";

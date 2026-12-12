@@ -18,7 +18,7 @@ import { autoCastOrder } from "./spellBars";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import type { NightDifficulty } from "./simData";
 import { loadSimFixture } from "./simFixture";
 
