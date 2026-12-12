@@ -170,7 +170,8 @@ jobs:
           fi
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - run: npm run test:coverage
+      - id: coverage
+        run: npm run test:coverage
         env:
           SCENE_SNAPSHOT_DIR: scene-snapshots
       - name: Coverage summary (job summary)
@@ -181,7 +182,7 @@ jobs:
       - name: Menu build counters (headless; a panel may not build more objects/texts)
         run: npm run perf:menus:check
       - name: Upload scene snapshots (real Phaser canvas renders)
-        if: failure()
+        if: failure() && steps.coverage.outcome == 'failure'
         uses: actions/upload-artifact@v6
         with:
           name: scene-snapshots
@@ -190,15 +191,19 @@ jobs:
           # A green run's renders are never opened. Uploading them on every run
           # left 1,392 scene-snapshot and 1,356 coverage artifacts (6.0 GB) on
           # 12 Dec 2026, and Actions storage is billed on the total. Upload only
-          # when a step failed, keep it 3 days, and `cleanup-artifacts.yml`
-          # deletes whatever outlives that.
+          # when the step that writes them failed, keep it 3 days, and
+          # `cleanup-artifacts.yml` deletes whatever outlives that.
           retention-days: 3
-      - name: Upload coverage report
-        if: failure()
+      # The summary is 170 KiB; the full report is about 4.3 MiB zipped
+      # (`coverage-final.json` alone is 7.8 MiB raw, the HTML ~14 MiB). Nobody
+      # reads the HTML from an artifact: reproduce it with `npm run
+      # test:coverage`. Only the per-file totals are worth the upload.
+      - name: Upload coverage summary
+        if: failure() && steps.coverage.outcome == 'failure'
         uses: actions/upload-artifact@v6
         with:
           name: vitest-coverage
-          path: coverage/
+          path: coverage/coverage-summary.json
           if-no-files-found: ignore
           retention-days: 3
       # Production build only: the e2e shards build their own VITE_E2E dist.
@@ -283,6 +288,7 @@ jobs:
           MATRIX_SHARD: ${{ matrix.shard }}
 
       - name: Playwright e2e
+        id: e2e
         if: needs.changes.outputs.run_e2e == 'true'
         run: |
           read -r -a files <<< "$E2E_SHARD_FILES"
@@ -294,21 +300,26 @@ jobs:
       # read from the top, so the failing spec had to be found by hand. This
       # puts each failed test on the check run and in the job summary.
       - name: Name failing e2e tests
-        if: failure() && needs.changes.outputs.run_e2e == 'true'
+        if: failure() && steps.e2e.outcome == 'failure' && needs.changes.outputs.run_e2e == 'true'
         run: node scripts/e2e-failure-summary.mjs playwright-report/report.json
 
       - name: Name report artifact
-        if: failure() && needs.changes.outputs.run_e2e == 'true'
+        if: failure() && steps.e2e.outcome == 'failure' && needs.changes.outputs.run_e2e == 'true'
         id: report
         run: echo "name=playwright-report-shard-$(echo '${{ matrix.shard }}' | cut -d/ -f1)" >> "$GITHUB_OUTPUT"
 
+      # `report.json` (about 120 KiB) carries every failed test, its error and
+      # its stack, which is what `e2e-failure-summary.mjs` reads. The rest of
+      # the folder was 95% of a 23 MB artifact: one trace zip is 9.3 MiB and
+      # the trace-viewer assets 0.9 MiB. Download the trace from the Playwright
+      # job log or reproduce it locally with `npm run test:e2e`.
       - name: Upload Playwright report
-        if: failure() && needs.changes.outputs.run_e2e == 'true'
+        if: failure() && steps.e2e.outcome == 'failure' && needs.changes.outputs.run_e2e == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.report.outputs.name }}
-          path: playwright-report/
-          # 23 MB a shard, the largest single artifact CI makes.
+          path: playwright-report/report.json
+          if-no-files-found: ignore
           retention-days: 3
 
   # Single status for the sharded run (keeps one "e2e" check name).
