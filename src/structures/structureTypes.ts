@@ -6,8 +6,14 @@ export const STRUCTURE_TYPE_IDS = [
   "powder_keg",
   "arrow_turret",
   "ballista",
+  "catapult",
 ] as const;
 export type StructureTypeId = (typeof STRUCTURE_TYPE_IDS)[number];
+
+/** Types that fire a bolt at a target in reach: arrow turret, ballista, catapult. */
+export function isTurretType(id: StructureTypeId): boolean {
+  return id === "arrow_turret" || id === "ballista" || id === "catapult";
+}
 
 export function isStructureTypeId(value: unknown): value is StructureTypeId {
   return (
@@ -41,7 +47,7 @@ export type StructureLevelStats = {
   slowPct?: number | undefined;
   /** Tar pit slow duration (ms, refreshed while inside). */
   slowMs?: number | undefined;
-  /** Keg blast radius (world units). */
+  /** Blast radius (world units): the keg's explosion, or a catapult bolt's. */
   radiusWu?: number | undefined;
   /** Keg proximity trigger (world units). */
   triggerWu?: number | undefined;
@@ -158,7 +164,7 @@ export type SaveDefense = {
 
 /**
  * Stats row for a level, clamped to 1..levels.length (config validation
- * guarantees at least three rows). The one level lookup every caller uses.
+ * guarantees at least two rows). The one level lookup every caller uses.
  */
 export function levelStats(
   def: Pick<StructureDef, "levels">,

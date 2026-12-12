@@ -35,8 +35,8 @@ export type StructurePowerModel = {
   trapHitShare: number;
   /** Extra enemies a ballista bolt hits beyond the first, per pierce slot. */
   pierceHitShare: number;
-  /** Average enemies one keg blast catches. */
-  kegTargets: number;
+  /** Average enemies one keg or catapult blast catches. */
+  blastTargets: number;
   /** Tar pit slow raises turret and trap damage by slowPct × this per pit. */
   tarSlowGain: number;
   /** Largest uplift tar pits can give. */
@@ -61,7 +61,7 @@ export const DEFAULT_STRUCTURE_MODEL: StructurePowerModel = {
   turretUptime: 0.4,
   trapHitShare: 0.35,
   pierceHitShare: 0.3,
-  kegTargets: 2.5,
+  blastTargets: 2.5,
   tarSlowGain: 0.3,
   tarMaxGain: 0.4,
   palisadeWallShare: 0.25,
@@ -107,11 +107,16 @@ export function structureBoost(
         wallHp += st.hp * model.palisadeWallShare * survive;
         break;
       case "arrow_turret":
-      case "ballista": {
+      case "ballista":
+      case "catapult": {
         const per =
           ((st.damage ?? 0) * 1000) / Math.max(1, st.cooldownMs ?? 1000);
-        const pierce = 1 + ((st.pierce ?? 1) - 1) * model.pierceHitShare;
-        turret += per * pierce * fightSec * model.turretUptime * survive;
+        // A bolt hits one enemy plus its pierce slots; a stone bursts.
+        const hits =
+          s.typeId === "catapult"
+            ? model.blastTargets
+            : 1 + ((st.pierce ?? 1) - 1) * model.pierceHitShare;
+        turret += per * hits * fightSec * model.turretUptime * survive;
         // Turret HP is wall-like too: a breached turret soaks hits.
         wallHp += st.hp * model.palisadeWallShare * 0.5 * survive;
         break;
@@ -128,7 +133,7 @@ export function structureBoost(
         tar += (st.slowPct ?? 0) / 100;
         break;
       case "powder_keg":
-        kegs += (st.damage ?? 0) * model.kegTargets;
+        kegs += (st.damage ?? 0) * model.blastTargets;
         wallHp += st.hp * model.palisadeWallShare * 0.5 * survive;
         break;
     }

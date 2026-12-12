@@ -38,6 +38,10 @@ import {
   setDebugWorldTextureFilter,
 } from "../core/render/pixelRenderDebug";
 import {
+  debugZeroSpellCooldown,
+  setDebugZeroSpellCooldown,
+} from "../debug/debugCombat";
+import {
   debugInfiniteGold,
   debugInfiniteTalentPoints,
   setDebugInfiniteGold,
@@ -49,8 +53,10 @@ import {
   setSfxVolumePercent,
 } from "../audio/sfxVolume";
 import { gameplaySeed } from "../core/rng";
+import { applySandboxNightCheats } from "../debug/debugPresets";
 import {
   type DebugMenuRowCtx,
+  actionButtonRow,
   footerButton,
   fullscreenRow,
   seedRow,
@@ -290,6 +296,22 @@ export class DebugMenuScene extends Phaser.Scene {
       "Infinite talent points",
       () => debugInfiniteTalentPoints(reg),
       (on) => setDebugInfiniteTalentPoints(reg, on),
+    );
+    toggleRow(
+      ctx,
+      "zerocd",
+      rowY("zerocd"),
+      "Zero spell cooldown",
+      () => debugZeroSpellCooldown(reg),
+      (on) => setDebugZeroSpellCooldown(reg, on),
+    );
+    actionButtonRow(
+      ctx,
+      "sandbox",
+      rowY("sandbox"),
+      "Sandbox night",
+      "Apply",
+      () => applySandboxNightCheats(reg),
     );
 
     // Footer.
