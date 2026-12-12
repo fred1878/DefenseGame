@@ -22,7 +22,9 @@ function tapExtents(
     )
     .at(-1);
   if (!zone) throw new Error(`no zone for ${id}`);
-  const hw = zone.width / 2;
+  const w = zone.width;
+  if (typeof w !== "number") throw new Error(`bad zone width for ${id}`);
+  const hw = w / 2;
   return { left: at.x - hw, right: at.x + hw };
 }
 
