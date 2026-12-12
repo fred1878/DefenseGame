@@ -6,9 +6,11 @@ import type { ChipView } from "../gearPanel/shopPanelView";
 import { hexToInt } from "../theme/dgTheme";
 import type { ShopSkin } from "../theme/shopTheme";
 
-/** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
+/** Chips row under the tab belt; caps sized to match the shop's larger tabs. */
 const SHOP_CHIP_Y = 158;
 const SHOP_CHIP_H = 26;
+/** Category chip label size (All, Weapons, …). */
+const CHIP_FACE = 13;
 /** Pad either side of a chip's caps, inside its 2px edge. */
 const CHIP_PAD_X = 7;
 /** Left edge of the first chip. */
@@ -59,7 +61,7 @@ export class ShopFilterChips {
         SHOP_CHIP_Y + SHOP_CHIP_H / 2,
         "",
         {
-          size: 10,
+          size: CHIP_FACE,
           color: skin.chipInk,
           originY: 0.5,
         },
