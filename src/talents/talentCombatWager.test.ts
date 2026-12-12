@@ -316,7 +316,7 @@ describe("Snake Eyes", () => {
 
 const WEAPON_HIT = {
   amount: 10,
-  type: "physical" as const,
+  type: "impact" as const,
   cause: "weapon" as const,
   delivery: "melee" as const,
   origin: "player" as const,
