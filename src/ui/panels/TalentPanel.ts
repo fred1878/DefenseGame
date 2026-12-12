@@ -20,24 +20,26 @@ import {
   rankLabel,
 } from "../../talents/talentText";
 import {
-  attunementOf,
-  attunementTier,
   canLearn,
   canResetTalents,
+  learnTalent,
+  resetTalents,
+} from "../../talents/talentLearning";
+import {
+  attunementOf,
+  attunementTier,
   createEmptyTalents,
   earnedPacts,
   findTalent,
-  learnTalent,
   nodeState,
   pactRank,
   pointsAvailable,
-  resetTalents,
   romanNumeral,
   rowUnlocked,
   talentParents,
   talentRank,
   treePointsSpent,
-} from "../../talents/talentLogic";
+} from "../../talents/talentRanks";
 import type {
   SaveTalents,
   TalentCatalog,

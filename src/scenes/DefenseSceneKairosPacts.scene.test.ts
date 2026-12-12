@@ -11,13 +11,15 @@ import {
 import * as rng from "../core/rng";
 import { playerTuning } from "../config/player";
 import { gearElementDamagePct } from "../gear/gearRuntime";
-import { emptyAbilities, learnTalent, pactRank } from "../talents/talentLogic";
 import { getTalentCatalog } from "../talents/talentCatalog";
 import {
   critMoveSpeedPct,
   setTalentAbilities,
   talentCombatAbilities,
 } from "../talents/talentCombat";
+import { learnTalent } from "../talents/talentLearning";
+import { emptyAbilities } from "../talents/talentLogic";
+import { pactRank } from "../talents/talentRanks";
 import type { SaveTalents } from "../talents/talentTypes";
 import {
   bootToTown,

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../test/fixtures/pact-ranks.json";
 import { normalizeTalents } from "../core/data/normalizeTalents";
+import { talentBonus } from "./talentEffects";
 import {
   emptyAbilities,
   talentAbilities,
-  talentBonus,
   type TalentAbilities,
 } from "./talentLogic";
 import type { TalentCatalog, TalentPactDef } from "./talentTypes";

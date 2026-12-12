@@ -10,10 +10,10 @@ import { normalizeTalents } from "../core/data/normalizeTalents";
 import { applyGearLoadout } from "../gear/gearRuntime";
 import { createEmptyGear } from "../gear/saveGear";
 import { gearFixture } from "../test/gearFixture";
+import { talentBonus } from "./talentEffects";
 import {
   emptyAbilities,
   talentAbilities,
-  talentBonus,
   type TalentAbilities,
 } from "./talentLogic";
 import {

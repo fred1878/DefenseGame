@@ -7,7 +7,7 @@ import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { effectLines } from "../../talents/talentText";
-import { attunementThreshold } from "../../talents/talentLogic";
+import { attunementThreshold } from "../../talents/talentRanks";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { TalentPanel } from "./TalentPanel";
 

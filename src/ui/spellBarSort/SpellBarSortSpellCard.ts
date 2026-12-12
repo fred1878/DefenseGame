@@ -19,12 +19,12 @@ import { getGearCatalog } from "../../gear/gearCatalog";
 import { modifierLabel } from "../../gear/gearText";
 import { gearStatsFor, resolveItem } from "../../gear/itemStats";
 import { getTalentCatalog } from "../../talents/talentCatalog";
+import { talentEffectAt } from "../../talents/talentEffects";
 import {
-  findTalent,
   talentAbilities,
-  talentEffectAt,
   type TalentAbilities,
 } from "../../talents/talentLogic";
+import { findTalent } from "../../talents/talentRanks";
 import { modifierLine } from "../../talents/talentText";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 import { uiTextStyle } from "../layout/uiTextStyle";
