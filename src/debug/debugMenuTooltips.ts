@@ -45,4 +45,9 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
       "Switches the browser to fullscreen. Not available on iOS, where it shows N/A.",
     footnote: "No performance cost.",
   },
+  zerocd: {
+    intro:
+      "Your spell bar ignores cooldowns: spells are always ready and casts do not start a timer.",
+    footnote: "Defense only. Saved with this run.",
+  },
 };

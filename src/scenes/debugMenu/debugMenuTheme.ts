@@ -41,5 +41,6 @@ export function debugMenuItems(): DebugMenuItem[] {
     { kind: "section", label: "CHEATS" },
     { kind: "row", id: "gold" },
     { kind: "row", id: "talents" },
+    { kind: "row", id: "zerocd" },
   ];
 }

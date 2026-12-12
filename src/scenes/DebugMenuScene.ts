@@ -38,6 +38,10 @@ import {
   setDebugWorldTextureFilter,
 } from "../core/render/pixelRenderDebug";
 import {
+  debugZeroSpellCooldown,
+  setDebugZeroSpellCooldown,
+} from "../debug/debugCombat";
+import {
   debugInfiniteGold,
   debugInfiniteTalentPoints,
   setDebugInfiniteGold,
@@ -290,6 +294,14 @@ export class DebugMenuScene extends Phaser.Scene {
       "Infinite talent points",
       () => debugInfiniteTalentPoints(reg),
       (on) => setDebugInfiniteTalentPoints(reg, on),
+    );
+    toggleRow(
+      ctx,
+      "zerocd",
+      rowY("zerocd"),
+      "Zero spell cooldown",
+      () => debugZeroSpellCooldown(reg),
+      (on) => setDebugZeroSpellCooldown(reg, on),
     );
 
     // Footer.
