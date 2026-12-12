@@ -2,7 +2,11 @@ import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
-import { applyKitDamage } from "../../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  applyKitDamage,
+  structureHit,
+} from "../../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -285,7 +289,13 @@ function stepPlayerProjectile(
     }
   }
   if (result.hitEnemyId) applyProjectileHit(host, p, result.hitEnemyId);
-  if (result.detonation) detonatePlayerProjectile(host, p, result.detonation);
+  if (result.detonation) {
+    if (p.sourceStructureId) {
+      detonateStructureShot(host, p, result.detonation, result.hitEnemyId);
+    } else {
+      detonatePlayerProjectile(host, p, result.detonation);
+    }
+  }
   // A weapon shot that reaches max travel without touching anything breaks the
   // consecutive-hit chain; turret bolts and spell projectiles are not weapons.
   if (
@@ -320,6 +330,37 @@ function applyProjectileHit(
     def.id,
     host.spellDamageMult(def),
   );
+}
+
+/**
+ * A catapult bolt's blast: structure-sourced damage (no crit, no gear mods) to
+ * every enemy in the radius except the one the bolt itself struck.
+ */
+function detonateStructureShot(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  detonation: SpellProjectileDetonation,
+  struckEnemyId?: string,
+): void {
+  const radiusPx = host.wu(detonation.radiusWu);
+  for (const t of host.enemyTargets()) {
+    if (t.id === struckEnemyId) continue;
+    if (
+      Math.hypot(t.x - detonation.x, t.y - detonation.y) - t.radius >
+      radiusPx
+    ) {
+      continue;
+    }
+    applyDamage(
+      t.damageable,
+      structureHit(p.damage, p.damageType, "blast", {
+        sourceId: p.sourceStructureId ?? "structure",
+      }),
+    );
+  }
+  host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
+    blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+  });
 }
 
 /** Blast damage + nova flash when a player projectile detonates. */

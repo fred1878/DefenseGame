@@ -12,7 +12,7 @@ const sandbox = (page: Page) =>
 test.describe("Fortify Sandbox layouts for the debug modes", () => {
   // Boot, Fortify, Town and a night in one test: slow on a loaded CI runner.
   test.setTimeout(150_000);
-  test("save an L3 ballista layout at Yard 1, start Wave Planner with it, base untouched", async ({
+  test("save an L2 ballista layout at Yard 1, start Wave Planner with it, base untouched", async ({
     page,
   }) => {
     await gotoE2E(page);
@@ -43,16 +43,16 @@ test.describe("Fortify Sandbox layouts for the debug modes", () => {
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(6, 12),
     );
-    // Tap it again to select it, then buy tiers 2 and 3 (free in the sandbox).
+    // Tap it again to select it, then buy tier 2 (free in the sandbox; the
+    // ballista has two tiers).
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(6, 12),
     );
     await tapGameButton(page, "upgrade");
-    await tapGameButton(page, "upgrade");
     const state = await sandbox(page);
     expect(state?.layouts).toHaveLength(1);
     expect(state?.layouts[0]?.structures).toEqual([
-      { typeId: "ballista", tileX: 6, tileY: 12, level: 3 },
+      { typeId: "ballista", tileX: 6, tileY: 12, level: 2 },
     ]);
     expect(state?.baseStructures).toEqual([]);
     expect(
@@ -117,7 +117,7 @@ test.describe("Fortify Sandbox layouts for the debug modes", () => {
       .toBe(1);
     expect(states[0]).toMatchObject({
       typeId: "ballista",
-      level: 3,
+      level: 2,
       alive: true,
     });
     const base = await page.evaluate(
