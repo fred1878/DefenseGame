@@ -5,7 +5,7 @@ import {
   attunementTier,
   romanNumeral,
   treePointsSpent,
-} from "../../talents/talentLogic";
+} from "../../talents/talentRanks";
 import { effectLines } from "../../talents/talentText";
 import {
   ATTUNEMENT_TIERS,

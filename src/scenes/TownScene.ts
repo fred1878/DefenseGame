@@ -16,7 +16,7 @@ import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { applySaveLoadout } from "../talents/talentRuntime";
-import { pointsAvailable } from "../talents/talentLogic";
+import { pointsAvailable } from "../talents/talentRanks";
 import {
   DEBUG_MENU_CLOSE,
   resumeFromDebugMenu,

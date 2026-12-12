@@ -19,18 +19,15 @@ import * as rng from "../core/rng";
 import { talentCritDamageBonusPct } from "../combat/rules/talentHooks";
 import type { SaveGear } from "../gear/gearTypes";
 import { gearPhysicalDamagePct, gearSpellPowerPct } from "../gear/gearRuntime";
-import {
-  emptyAbilities,
-  learnTalent,
-  pactRank,
-  type TalentAbilities,
-} from "../talents/talentLogic";
 import { getTalentCatalog } from "../talents/talentCatalog";
 import {
   meleeHastePct,
   setTalentAbilities,
   talentCombatAbilities,
 } from "../talents/talentCombat";
+import { learnTalent } from "../talents/talentLearning";
+import { emptyAbilities, type TalentAbilities } from "../talents/talentLogic";
+import { pactRank } from "../talents/talentRanks";
 import type { SaveTalents } from "../talents/talentTypes";
 import {
   bootToTown,

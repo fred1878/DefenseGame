@@ -26,6 +26,8 @@ const modules = {
   power: "src/sim/economy/power.ts",
   fights: "src/sim/economy/fights.ts",
   talentLogic: "src/talents/talentLogic.ts",
+  talentEffects: "src/talents/talentEffects.ts",
+  talentRanks: "src/talents/talentRanks.ts",
 };
 fs.writeFileSync(
   entry,
@@ -41,7 +43,15 @@ const { module: lib } = await runnerImport(entry, {
   configFile: false,
   logLevel: "error",
 });
-const { simulate: sim, simData, power, fights, talentLogic } = lib;
+const {
+  simulate: sim,
+  simData,
+  power,
+  fights,
+  talentLogic,
+  talentEffects,
+  talentRanks,
+} = lib;
 
 const argv = process.argv.slice(2);
 const flags = new Map();
@@ -74,7 +84,7 @@ function variant(save, kind) {
 
 /** Power and night pressure for one variant, with the save's own bar. */
 function rate(save) {
-  const bonus = talentLogic.talentBonus(data.talents, save.talents);
+  const bonus = talentEffects.talentBonus(data.talents, save.talents);
   const abilities = talentLogic.talentAbilities(data.talents, save.talents);
   const p = power.playerPower(
     data.catalog,
@@ -114,7 +124,7 @@ for (const strategy of strategies) {
             seed,
             night: save.night,
             spentGear: save.gear.items.length,
-            talentPoints: talentLogic.pointsSpent(save.talents),
+            talentPoints: talentRanks.pointsSpent(save.talents),
             both: rate(save),
             gear: rate(variant(save, "gear")),
             talents: rate(variant(save, "talents")),

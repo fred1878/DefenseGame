@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTalents } from "../core/data/normalizeTalents";
-import { learnTalent, talentAbilities } from "./talentLogic";
+import { learnTalent } from "./talentLearning";
+import { talentAbilities } from "./talentLogic";
 import type { SaveTalents, TalentAbility } from "./talentTypes";
 
 function rawCatalog(nodes: unknown[]): Record<string, unknown> {

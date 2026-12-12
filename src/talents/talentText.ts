@@ -1,9 +1,9 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
+import { nodeEffectAt } from "./talentLogic";
 import {
   lockReason,
-  nodeEffectAt,
   pactRank,
   pointsSpent,
   romanNumeral,
@@ -11,7 +11,7 @@ import {
   talentRank,
   treePointsSpent,
   type TalentLocation,
-} from "./talentLogic";
+} from "./talentRanks";
 import {
   ATTUNEMENT_TIERS,
   type SaveTalents,
