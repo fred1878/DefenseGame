@@ -62,6 +62,7 @@ import {
   defenseAutoCastCombatTarget,
   defenseAutoCastGroundTarget,
 } from "./DefenseSpellAutoCastTargets";
+import { prepareManualSpellCastTargeting } from "./defenseSpellManualTargeting";
 import {
   DefenseSpellChannelTicks,
   resumeDefenseMovementFromStick,
@@ -346,48 +347,9 @@ export class DefenseSpellDirector {
     this.beginSpellCast(spellId, "manual", stickX, stickY);
   }
 
-  /**
-   * Auto-acquire nearest valid target when the player has not picked one manually.
-   * Returns false when no valid target exists for spells that need one.
-   */
+  /** @see prepareManualSpellCastTargeting */
   prepareManualCastTargeting(def: SpellDefinition): boolean {
-    this.host.targeting.syncFocusTarget?.();
-    const mode = spellTargetMode(def);
-    const target = defenseAutoCastCombatTarget(this.host, def);
-
-    if (def.requireEnemyTarget === true && mode === "enemy") {
-      if (!this.host.targeting.focusEnemyId && !target) return false;
-      if (!this.host.targeting.focusEnemyId && target) {
-        this.host.targeting.setFocusEnemy(target.id);
-        this.host.player.faceToward(target.x, target.y);
-      }
-      if (
-        this.host.targeting.focusEnemyId &&
-        typeof this.host.targeting.getEnemyById === "function"
-      ) {
-        const focused = this.host.targeting.getEnemyById(
-          this.host.targeting.focusEnemyId,
-        );
-        if (!focused?.damageable.alive) return false;
-      }
-      return true;
-    }
-
-    if (spellGroundTapAutoCasts(def.id) && mode === "ground") {
-      // Ground AoE needs no target: enemy aim when one is picked, else the
-      // facing direction. A press-drag placement is kept by `beginSpellCast`.
-      this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-      return true;
-    }
-
-    if (target && mode === "enemy" && !this.host.targeting.focusEnemyId) {
-      this.host.targeting.setFocusEnemy(target.id);
-      this.host.player.faceToward(target.x, target.y);
-    }
-    if (target && mode === "ground" && !this.host.groundAim) {
-      this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-    }
-    return true;
+    return prepareManualSpellCastTargeting(this.host, def);
   }
 
   private flushQueuedManualAttack(): void {
