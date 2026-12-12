@@ -51,6 +51,14 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **`deliverMaterial` in G4** | Allowed in G4 quest data **only after WP21** merges; courier chain stays item/gold until caps exist. |
 | **Abandon UI** | Pause menu / gear panel: **“Abandon outing”** for any committed run (single-map or route). |
 | **WP21 proof** | **Vitest** scene/unit test for cap spend + `save.caps` (no new Playwright for G3). |
+| **`relic_slot`** | **In MVP:** `permanents.json` + validator hook in WP6; grant can be barrow capstone (WP17) or test grant — type must work before post-MVP content. |
+| **Random events** | **G2:** at most **one** optional random roll per `mist_hunt` run (data in `adventure_encounters` or `adventure_random_events.json`); no full random table until post-G4. |
+| **`kind: town` planner** | **G3:** ship **one** row (default `talent_lecture` afternoon); other `town` rows stay backlog. |
+| **Evening turn-in** | **Free** (no segment); must be current **evening** segment; quest step or board UI only. |
+| **Quest expiry** | Always `status: "expired"` (never `failed`). |
+| **`unlockArea`** | Wire in **G3** (WP11 refugee unlock + planner filter on `save.adventure.unlockedAreaIds`). |
+| **Flee vs Abandon** | **Flee** button → **wipe** (time spent, cooldown anchor kept, no rollback). **Abandon** → rollback snapshot. |
+| **Combat code** | **Incremental extract** to `src/combat/` during WP7–WP8; `AdventureScene` imports shared modules (no big-bang pre-scene). |
 
 ---
 
@@ -116,7 +124,7 @@ When `durationSegments === 0`:
 
 ### Failure = wasted time
 
-When an adventure or timed activity **fails** (party wipe, flee without extract, objective failed):
+When an adventure or timed activity **fails** (party wipe, **Flee** button, objective failed):
 
 - **Segment cost stays** (charged at Commit).
 - **No** activity bundle rewards, **no** quest step advance, **no** fail tax (v1). Loot that **already triggered** during the run (chest open, group clear) **stays** — auto-sell if needed.
@@ -135,7 +143,7 @@ Death inside defense at night is unchanged.
 |-------|-------------------------|-------------|----------------|--------|
 | **Commit** activity | Charge if `durationSegments > 0` | Set for adventure/route | Snapshot if spend > 0 | Unchanged until success hooks |
 | **Adventure success** | Unchanged | Clear on final leg / single map | Clear | `advanceQuestStep` if hooks fire |
-| **Adventure fail (wipe)** | Unchanged (spent) | Clear | Clear | No advance |
+| **Adventure fail (wipe / Flee)** | Unchanged (spent) | Clear | Clear | No advance |
 | **Abandon** (pause menu; single-map or route) | Restore snapshot; clear cooldown anchor | Clear | Clear | No advance |
 | **Start night** (confirm warn if `activeRun`) | Unchanged until night resolves | **Keep** | — | Unchanged |
 | **Won defense night** | Reset → `morning`, `spent: []` | **Keep** if was set | — | Expirations tick; `winNight` hooks |
@@ -218,7 +226,7 @@ canStart(save) :=
   ∧ segment not in day.spent
   ∧ (durationSegments < 3 ∨ day.segment === "morning")
   ∧ (durationSegments === 0 ∨ enough unspent segments for durationSegments)
-  ∧ cooldown satisfied (if `cooldownNights` set — track `save.day.activityCooldowns[activityId]` or `save.activityLastCompletedNight`)
+  ∧ cooldown satisfied (if `cooldownNights` set — compare `save.night` to `save.day.activityCooldownAnchor[activityId]`)
 ```
 
 **UI:** grey out with “Opens night N” or “Ended after night N”. **Teaser:** show “Coming tomorrow” only when the activity or quest sets a `rumour_*` / `activity_*` teaser flag (not for every row at `nightMin - 1`).
@@ -373,7 +381,8 @@ Resolver: `applyDayRewards(save, rewards, rng)` — idempotent per reward line w
 
 | Phase | Archetypes to ship |
 |-------|-------------------|
-| **P2** | `gold`, `loot`, `flag`, `unlockArea` |
+| **P2** | `gold`, `loot`, `flag` |
+| **P3 / G3** | `unlockArea` → `save.adventure.unlockedAreaIds` (refugee column proof) |
 | **P3** | `nightBuff`, first `townMaterial` stacks (**spend/caps UI later**) |
 | **P4** | `unlockShop` (evening vendor), whole-day permanents on large maps |
 | **P5** | `allyContract`, quests mixing archetypes; `talentPoint` on select quests |
@@ -513,7 +522,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 - **Never hard-block nights:** incomplete quests do not prevent **Start night**; at most they leave rewards unclaimed.
 - **Fail v1:** failing an adventure step loses **time** only (segments already spent at Commit); quest stays on the current step unless **expired**.
 - **Concurrency:** **Any number** of quests may be **active**; each tracks its own `stepIndex`.
-- **Expiration (required):** every quest defines when it **expires** if incomplete; on expiry set `status: "expired"` (or `failed`), clear rewards for that chain, optional `setsFlagOnExpire`.
+- **Expiration (required):** every quest defines when it **expires** if incomplete; on expiry set `status: "expired"` only, clear rewards for that chain, optional `setsFlagOnExpire`.
 - **Segment flavour:** many turn-ins and petitions are **evening-only**; scouting and gathers skew **morning**.
 
 ### Data (`public/data/quests.json`)
@@ -574,7 +583,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 | `kind` | Player action | Typical segment | Advances when |
 |--------|---------------|-----------------|---------------|
 | `completeActivity` | Run a `day_activities.json` id (adventure or menu) | per activity | Activity succeeds (fail = time only, no advance) |
-| `eveningTurnIn` | Open evening quest board / giver | evening | Player confirms turn-in |
+| `eveningTurnIn` | Open evening quest board / giver | evening | Player confirms turn-in (**free** — does not consume a segment) |
 | `deliverItem` | Hand in gear from bag (tag or id) | evening | Item removed + validate |
 | `deliverMaterial` | Spend `save.materials` stacks | afternoon, evening | Qty satisfied |
 | `traderWant` | Complete existing buy-request line | any (Wants tab) | Request fulfilled |
@@ -737,7 +746,7 @@ Players may enter a spine mid-way if `nightMin` allows and prerequisites are wai
 
 | Step | Nights | Seg | Kind | Where / target | On advance |
 |------|--------|-----|------|----------------|------------|
-| 0 `hear_rumor` | 12+ | E | `eveningTurnIn` | Evening board, **Gallows** annexe | `flag` `barrow_rumor` |
+| 0 `hear_rumor` | 12+ | E | `eveningTurnIn` | Evening board, **Gallows** annexe | `flag` `rumour_barrow_eve` |
 | 1a `approach` | 12–20 | M | *(route leg 1)* | **Kings’ Sleeve** barrow crown | clear overlook |
 | 1b `travel` | — | — | `travel` | Cutscene: descent stair | — |
 | 1c `descent` | 12–20 | M | *(route leg 2)* | **Barrow Deep** ossuary | activity `barrow_descent` complete |
@@ -810,6 +819,7 @@ Pure rules live under `src/systems/` (and `src/gear/` for loot). Scenes call the
 | `adventure-maps.json` | Tile fields + spawn zones + `locationLabel` |
 | `adventure_routes.json` | Multi-map legs + travel |
 | `adventure_encounters.json` | Per-map or per-leg spawn groups (references `enemies.json` ids) |
+| `adventure_random_events.json` | Optional **G2** pool: ≤1 roll per `mist_hunt` run (e.g. `ambush`, `shrine_choice`) |
 | `day_reward_profiles.json` | Night-band reward bundles |
 | `quests.json` | Chains and steps |
 | `night_buffs.json` | Buff definitions for `save.nightBuffs` |
@@ -899,7 +909,7 @@ Spend is a **free town UI** action (not a planner segment).
 | `trader_request_slot` | +1 concurrent buy request |
 | `bag_row_5` | +5 bag slots |
 | `well_blessing_both` | Well menu grants both blessing effects |
-| `relic_slot` | Trinket-style passive slot (data TBD) |
+| `relic_slot` | **MVP:** +1 passive relic/trinket equip slot; hook in gear validators when granted |
 
 Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear validators by id.
 
@@ -954,8 +964,8 @@ Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same *
 |-------|------|
 | Win | Leg `objective` met (see encounters appendix) |
 | Lose / wipe | Fail v1: no activity bundle; `activeRun` cleared; segments stay spent; triggered loot kept |
-| Flee | Treat as wipe (MVP) |
-| Abandon | Restore `day` from `beforeCommit`; clear `activeRun` |
+| Flee | In-HUD/pause **Flee** → wipe (segments spent, cooldown anchor kept, no activity bundle) |
+| Abandon | Pause **Abandon outing** → restore `day` from `beforeCommit`; clear `activeRun` + cooldown anchor |
 | Mid-route save | Persist `activeRun` + `routeLeg` + leg state; survives **won** night if player started night mid-run |
 | Wall | No `townWallHp`; player death = wipe |
 | Loadout | Same bag, spell bar as Defense |
@@ -1073,12 +1083,12 @@ flowchart TD
 | **WP4** | `DayPlannerOverlay` shell (strip, tabs, start night, E2E ids) | WP3 | WP5, WP12 | WP6, WP7, WP8, WP10 |
 | **WP5** | Load `day_activities.json`, commit activity, spend segment | WP2, WP4 | G1, WP10 integration | WP8, WP9, WP11 |
 | **WP6** | `adventureEndRules.ts`, `applyDayRewards` (gold, loot) | WP2 | WP7, WP13 | WP4, WP10, WP14 |
-| **WP7** | `AdventureScene` bootstrap, map load, return to Town | WP6 | WP8, WP9 | WP4, WP10 (map art JSON only) |
-| **WP8** | Encounter runner + **all v1 objective kinds** | WP7 | G2 | WP9 (separate files) |
+| **WP7** | `AdventureScene` bootstrap, map load, return to Town; start `src/combat/` extract | WP6 | WP8, WP9 | WP4, WP10 (map art JSON only) |
+| **WP8** | Encounter runner + **all v1 objective kinds**; continue combat extract; **mist random** (≤1/run) | WP7 | G2 | WP9 (separate files) |
 | **WP9** | Route runner + travel beats + `activeRun.routeLeg` | WP7, WP8 | WP11, G3 | WP12 |
 | **WP10** | Content: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `loot.json` hunt-t1 | WP0 | G2 (with WP5+WP8) | WP11, WP14, WP1 |
-| **WP11** | Content: refugee maps, route, encounters, `refugee_column` | WP9, WP0 | G3 | WP12, WP15 |
-| **WP12** | Quests tab, evening board UI, one evening activity | WP4 | WP15, G3 | WP11, WP13, WP14 |
+| **WP11** | Content: refugee maps, route, encounters, `refugee_column`; **`unlockArea` reward** | WP9, WP0 | G3 | WP12, WP15 |
+| **WP12** | Quests tab, evening board UI; **one `kind: town` row** (`talent_lecture`) + one evening activity | WP4 | WP15, G3 | WP11, WP13, WP14 |
 | **WP21** | `save.caps`, material spend UI (Yard / Witchlight / Fortify per data) | WP2, WP6 | G3 | WP11, WP12 |
 | **WP13** | `questRules.ts`, hooks on adventure end / turn-in | WP6, WP5 | WP15 | WP14, WP11 |
 | **WP14** | `night_buffs.json`, per-handler `applyNightBuffMods` in Defense | WP2 | G4 | WP13, WP12, WP11 |
@@ -1096,7 +1106,7 @@ flowchart TD
 | **G0 Foundation** | WP0, WP1 | `npm run check:data` green; stubs parse at Boot |
 | **G1 Planner playable** | WP2–WP5, WP18 | Start night only from planner; segments advance; E2E planner spec |
 | **G2 First adventure** | WP5, WP6–WP8, WP10, **WP19** | `adventure-mist-hunt` E2E; **all v1 objective kinds** on shipped encoders; fail wastes time, win adds loot |
-| **G3 Routes + evening** | WP9, WP11, WP12, **WP21** | Refugee route E2E; evening-exclusive activity; WP21 **Vitest** proves cap spend + `save.caps` |
+| **G3 Routes + evening** | WP9, WP11, WP12, **WP21** | Refugee route E2E; **`unlockArea`**; `talent_lecture` town row; evening activity; WP21 **Vitest** cap spend |
 | **G4 Quest loop** | WP13, WP14, WP15, **WP20** | `quest-courier-lost` E2E; night buff handler wired in Defense |
 
 ### Parallel execution plan (suggested)
@@ -1146,7 +1156,9 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 
 **WP6–WP8** — Adventure end + scene + encounters; reuse loot pipeline from [Encounters appendix](#encounters-and-loot-appendix).
 
-**WP10** — First shippable content: Morrow Copse / `mist_hunt` only.
+**WP10** — Morrow Copse / `mist_hunt` + **one** random-event stub for mist (≤1/run).
+
+**WP7–WP8** — Move shared player/spell/damage helpers into `src/combat/` incrementally; Defense and Adventure both import.
 
 **WP9 + WP11** — Refugee column route + two maps.
 
@@ -1229,6 +1241,8 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 | `boss` | `bossGroupId` or `bossEnemyId` killed | Player wipe |
 
 **G2 content expectation:** `enc_mist_grove` exercises `clearGroups` + `interact` (chest); refugee leg 2 uses at least one of `escortHp` / `reachExit` / `clearGroups` per authored JSON.
+
+**G2 random (mist only):** after encounter load, roll **at most once** per run from `adventure_random_events.json` entries tagged `activityId: mist_hunt` (e.g. one extra skirmisher group or shrine_choice buff). No random rolls on refugee route in MVP.
 
 ### Map / leg → encounter → enemies → loot
 
