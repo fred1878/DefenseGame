@@ -17,6 +17,8 @@ const CHIP_PAD_X = 7;
 const CHIP_X = 16;
 /** Air between two chips. */
 const CHIP_GAP = 6;
+/** Left edge of the sort control; the chip row must stay left of this. */
+export const SHOP_SORT_TAP_LEFT = 470;
 
 type Chip = {
   id: GearFilter | null;
@@ -91,8 +93,12 @@ export class ShopFilterChips {
       12,
       skin.btnNeutralInk,
     );
-    this.sortTap = kit.tap(470, SHOP_CHIP_Y - 4, 60, SHOP_CHIP_H + 8, () =>
-      handlers.sort(),
+    this.sortTap = kit.tap(
+      SHOP_SORT_TAP_LEFT,
+      SHOP_CHIP_Y - 4,
+      60,
+      SHOP_CHIP_H + 8,
+      () => handlers.sort(),
     );
   }
 
