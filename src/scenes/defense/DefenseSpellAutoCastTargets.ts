@@ -1,6 +1,12 @@
 import { tuning } from "../../tuning/gameTuning";
 import { pickAutoCastCombatEnemy } from "../../combat/rules/spellAutoCastCombatEnemy";
 import {
+  hasLivingEnemyWithinRange,
+  pickNearestEnemyForAoEReach,
+  spellAutoCastAoEEnemyReachMaxWu,
+} from "../../combat/rules/spellAutoCastReach";
+import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
+import {
   AUTO_CAST_GROUND_ENEMY_SEARCH_RANGE,
   resolveAutoCastGroundAim,
 } from "../../combat/rules/spellGroundAim";
@@ -38,6 +44,23 @@ export function defenseGroundAimEnemies(host: AutoCastHost): GroundAimEnemy[] {
   }));
 }
 
+/** True when a living enemy is close enough for auto-cast ground or nova AoE. */
+export function defenseAutoCastAoEEnemyInReach(
+  host: AutoCastHost,
+  def: SpellDefinition,
+): boolean {
+  const reachWu = spellAutoCastAoEEnemyReachMaxWu(def);
+  if (reachWu === null) return true;
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  return hasLivingEnemyWithinRange(
+    px,
+    py,
+    defenseGroundAimEnemies(host),
+    host.wu(reachWu),
+  );
+}
+
 /** Ground point an auto-cast (or short-tapped) ground spell lands on. */
 export function defenseAutoCastGroundTarget(
   host: AutoCastHost,
@@ -67,6 +90,17 @@ export function defenseAutoCastCombatTarget(
 ): { id: string; x: number; y: number } | null {
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
+  const enemies = defenseGroundAimEnemies(host);
+  if (def.mechanicType === "blast" && def.centerOnCaster) {
+    const novaR = host.wu(spellBlastRadiusWu(def));
+    return pickNearestEnemyForAoEReach(
+      px,
+      py,
+      host.targeting.focusEnemyId,
+      enemies,
+      novaR,
+    );
+  }
   const searchR =
     spellTargetMode(def) === "ground"
       ? AUTO_CAST_GROUND_ENEMY_SEARCH_RANGE
@@ -83,7 +117,7 @@ export function defenseAutoCastCombatTarget(
       px,
       py,
       host.targeting.focusEnemyId,
-      defenseGroundAimEnemies(host),
+      enemies,
       strike,
       host.wu(playerTuning().autoAttackMeleeRange),
       host.wu(playerTuning().autoAttackRangedRange),
