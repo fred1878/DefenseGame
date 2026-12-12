@@ -20,7 +20,10 @@ import {
   gearWallbondRangeWu,
   setGearSpellArmourBonus,
 } from "../../gear/gearRuntime";
-import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import {
+  clampPlayerSouthOfWall,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
 import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
 import { e2eWallHpOverride } from "../../e2e/wallHpOverride";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -120,6 +123,9 @@ export function tickDefensePlayer(
   // in DefenseWorldBootstrap); reset it before this frame's movement work, so
   // the flag never outlives the frame that set it.
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
+  // The wall band sits inside the field: a walk north stops at its face, not
+  // at the field edge behind it.
+  clampPlayerSouthOfWall(run.player.sprite, h.scene.registry);
   run.spellCaster.tickCooldowns(delta);
   const nowMs = h.scene.time.now;
   syncFrostArmorDefenseClock(run, nowMs);

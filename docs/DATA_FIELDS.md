@@ -1286,8 +1286,8 @@ Each map:
 | `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP. |
 | `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band) or `"sides"`, which spawns them past the left and right field edges, out of camera, so they walk into view along the road. |
 | `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the north gate, just south of the wall). |
-| `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the gate. Target priority is unchanged. |
-| `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP; a hit beside the gate does nothing. |
+| `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the nearest point of the gate span, so the crowd spreads across the gate. Target priority is unchanged. |
+| `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP. An enemy beside the gate aims at the nearest point of the gate, so it keeps walking instead of swinging at stone. |
 
 Each obstacle:
 

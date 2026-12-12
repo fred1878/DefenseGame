@@ -1,6 +1,11 @@
 import { playerTuning } from "../config/player";
 import type Phaser from "phaser";
-import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
+import {
+  defenseHalfHeight,
+  defenseHalfWidth,
+  northWallAttackY,
+} from "../config/defense";
+import { worldUnit } from "../config/worldScale";
 import { ConfigLoadError } from "../core/data/configValidation";
 import type { EnemyDef } from "../core/data/DataStore";
 import type { EnemyKnockbackCarrier } from "../combat/rules/enemyKnockback";
@@ -145,6 +150,13 @@ export function enforceEnemyDefenseBounds(
 ): boolean {
   const registry = enemy.sprite.scene?.registry;
   const bounds = defensePlayBoundsInset(bodyRadiusPx, registry);
+  // The wall band is drawn inside the field, not on its edge: a body crowded
+  // north of the wall face would stand in the masonry and slide along it. Stop
+  // it at the face instead, so it joins the crowd in front of the wall.
+  bounds.minY = Math.max(
+    bounds.minY,
+    northWallBodyMinY(bodyRadiusPx, registry),
+  );
   const clamped = clampToDefensePlayBounds(
     enemy.sprite.x,
     enemy.sprite.y,
@@ -156,6 +168,32 @@ export function enforceEnemyDefenseBounds(
   enemy.knockbackVy = 0;
   enemy.sprite.setVelocity(0, 0);
   return true;
+}
+
+/**
+ * Lowest y a body's center may take at the north wall: the face plus its own
+ * radius. The band is drawn inside the field, so the physics floor alone would
+ * let a body into the strip behind the wall.
+ */
+export function northWallBodyMinY(
+  bodyRadiusPx: number,
+  registry?: Phaser.Data.DataManager,
+): number {
+  return northWallAttackY(registry) + bodyRadiusPx;
+}
+
+/** Holds the hero south of the wall face after a walk or knockback into it. */
+export function clampPlayerSouthOfWall(
+  sprite: Phaser.Physics.Arcade.Sprite,
+  registry: Phaser.Data.DataManager,
+): void {
+  const minY = northWallBodyMinY(
+    worldUnit(playerBodyRadiusPx(), registry),
+    registry,
+  );
+  if (sprite.y >= minY) return;
+  sprite.setY(minY);
+  (sprite.body as Phaser.Physics.Arcade.Body | undefined)?.setVelocityY(0);
 }
 
 export function tuneArcadeDynamicBody(
