@@ -9,6 +9,7 @@ import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import {
   noteTalentCrit,
   noteTalentEnemyKilled,
+  noteTalentNonCrit,
   talentCritChanceBonusPct,
   talentCritRerollPct,
   talentDamageDealtMult,
@@ -310,6 +311,41 @@ describe("Snake Eyes", () => {
       }),
     );
     expect(p.hp).toBe(25); // 10 × 1.5
+  });
+});
+
+const WEAPON_HIT = {
+  amount: 10,
+  type: "physical" as const,
+  cause: "weapon" as const,
+  delivery: "melee" as const,
+  origin: "player" as const,
+};
+
+describe("Wildcard", () => {
+  it("can flip the coin when a hit fails to crit", () => {
+    const { flips } = hooks();
+    install({ coin: COIN, wildcard: { chancePct: 100 } });
+    applyEffectivePlayerTuning({
+      ...BASE_TUNING,
+      critChancePct: 20,
+      critDamagePct: 100,
+    });
+    noteTalentMovement(0, false);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    noteTalentNonCrit("e1", WEAPON_HIT);
+    expect(flips).toEqual([true]);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(1.4, 5);
+  });
+
+  it("does not flip when the wildcard roll fails", () => {
+    const { flips } = hooks();
+    install({ coin: COIN, wildcard: { chancePct: 100 } });
+    noteTalentMovement(0, false);
+    const random = vi.spyOn(Math, "random").mockReturnValue(1);
+    noteTalentNonCrit("e1", WEAPON_HIT);
+    expect(flips).toEqual([]);
+    random.mockRestore();
   });
 });
 

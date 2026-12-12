@@ -2144,10 +2144,10 @@
           "maxRank": 2,
           "description": "Any card can be the one.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "damagePct",
-                "value": 2
+                "kind": "wildcard",
+                "chancePct": 5
               }
             ]
           },
