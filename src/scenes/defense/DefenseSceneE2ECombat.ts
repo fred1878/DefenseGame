@@ -17,6 +17,7 @@ import { setShowHitboxes, setShowTouchInput } from "../../debug/DebugState";
 import type { DefenseScene } from "../DefenseScene";
 import { fixedStepActive } from "../../e2e/fixedStep";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
+import { refreshDefenseEnemyTargets } from "./DefenseEnemyTargets";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import {
   enemyMeleeFxSpec,
@@ -251,6 +252,10 @@ export function defenseSceneE2eOffsetEnemyById(
   );
   if (!enemy) return false;
   enemy.sprite.setPosition(enemy.sprite.x + dx, enemy.sprite.y + dy);
+  const { enemyTargetCache, enemyTargetPool, enemies, wu } = scene.run;
+  if (enemyTargetCache && enemyTargetPool) {
+    refreshDefenseEnemyTargets(enemies, wu, enemyTargetCache, enemyTargetPool);
+  }
   return true;
 }
 
