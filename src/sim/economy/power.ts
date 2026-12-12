@@ -1371,8 +1371,7 @@ function coinMult(power: PlayerPower): number {
     Math.max(0, (power.abilities.wildcard?.chancePct ?? 0) / 100),
   );
   // Crits flip the coin; Wildcard flips on a failed crit at its own chance.
-  const flipChancePerEvent =
-    critRate + (1 - critRate) * wildcardRate;
+  const flipChancePerEvent = critRate + (1 - critRate) * wildcardRate;
   const flipsPerSec = Math.min(
     COIN_FLIPS_PER_SEC,
     power.critEventsPerSec * flipChancePerEvent,
