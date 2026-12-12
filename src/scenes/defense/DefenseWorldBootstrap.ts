@@ -3,6 +3,7 @@ import {
   defenseMapArt,
   defenseObstaclePlacements,
   defenseWallBandLayout,
+  REGISTRY_WALL_FACE_KEY,
 } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
@@ -148,7 +149,8 @@ export function bootstrapDefenseWorld(
   registerWorld(groundLayer);
   registerWorld(decorLayer);
   registerWorld(artFeatures);
-  registerWorld(player.sprite);
+  // Endless draws no band, so nothing stops a body at an invisible line.
+  reg.set(REGISTRY_WALL_FACE_KEY, !endless);
 
   let wallBand: WallBand | null = null;
   if (!endless) {
@@ -173,6 +175,10 @@ export function bootstrapDefenseWorld(
       registerWorldDraw: registerWorld,
     });
   }
+
+  // The band goes under the hero and the crowd: a body stopped at the wall
+  // still draws in front of the masonry instead of vanishing into it.
+  registerWorld(player.sprite);
 
   const obstacleGroup = scene.physics.add.staticGroup();
   const obstacleBlockers = defenseObstacleBlockerRects(scene.registry);

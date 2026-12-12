@@ -54,6 +54,7 @@ import {
   defenseHalfHeight,
   defenseHalfWidth,
 } from "../../config";
+import { defenseWallFaceActive } from "../../config/defense";
 import { spellTargetMode } from "../../content/spellTargeting";
 import {
   COMBAT_FX_TEXTURE,
@@ -65,7 +66,10 @@ import {
   defenseObstacleBlockerAabb,
   readArcadeStaticBodyWorldAabb,
 } from "../../world/defenseObstacleBlocker";
-import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import {
+  heroWallStopY,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
 import {
   playFireWhooshSfx,
   spellPlaysFireWhooshOnResolve,
@@ -564,10 +568,12 @@ export function castDefenseBlink(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const playerR = host.wu(playerBodyRadiusPx());
+  // A blink is a move the physics step never sees: keep its landing south of
+  // the wall foot, or the hero would land inside the masonry.
   const bounds = {
     minX: -halfW + inset,
     maxX: halfW - inset,
-    minY: -halfH + inset,
+    minY: defenseWallFaceActive(reg) ? heroWallStopY(reg) : -halfH + inset,
     maxY: halfH - inset,
   };
   const enemies = host

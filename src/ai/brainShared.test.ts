@@ -361,6 +361,15 @@ describe("wall standing spots", () => {
       gateOnlyWallDamage: true,
     });
   };
+  /** Gate standing spots, the same line `wallStandGoal` walks. */
+  const wallSpotXsForTest = (spacing: number): number[] => {
+    const gate = defenseGateSpan();
+    const xs: number[] = [];
+    for (let x = gate.leftX + spacing / 2; x < gate.rightX; x += spacing) {
+      xs.push(x);
+    }
+    return xs;
+  };
   const useOpenWall = (): void => {
     applyDefenseMapLayout({ cols: 15, rows: 18 }, [], { layers: [] }, {});
   };
@@ -402,6 +411,32 @@ describe("wall standing spots", () => {
       atWall(100),
     ]);
     expect(goal.x).toBe(100 - spacing);
+  });
+
+  it("frees a spot when its holder turns on the player or dies", () => {
+    useGateMap();
+    // A body that left the wall for the hero holds nothing, and a dead body
+    // never reaches this list, so both free the spot its column wanted.
+    const chasing = [{ ...atWall(0), wallBound: false }];
+    expect(wallStandGoal(createEnemyNav(), 0, 200, undefined, chasing)).toEqual(
+      atWall(0),
+    );
+  });
+
+  it("joins the lightest column when every spot is taken", () => {
+    useGateMap();
+    const spacing = wallSpotSpacingPx();
+    // Three bodies queue on the enemy's own column, one stands on each spot.
+    const crowd = [
+      ...Array.from({ length: 3 }, () => atWall(0)),
+      ...wallSpotXsForTest(spacing).map((x) => atWall(x)),
+    ];
+    const nav = createEnemyNav();
+    const goal = wallStandGoal(nav, 0, 200, undefined, crowd);
+    // The two columns next to its own read as crowded by the queue, so it
+    // joins the nearest light column instead of adding a fourth body here.
+    expect(goal.x).toBe(-spacing * 1.5);
+    expect(nav.wallSlotX).toBe(goal.x);
   });
 
   it("keeps the spot it picked while it stays free", () => {

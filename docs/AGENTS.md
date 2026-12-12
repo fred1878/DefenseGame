@@ -105,6 +105,17 @@ Prefer a new JSON row + a small behavior module over growing scene files.
 
 Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERSION`). `SaveGame.runSeed` is the run's gameplay seed: every roll draws from it (`gameplayRandom()` in `src/core/rng.ts`), the debug menu shows it, and `?seed=<number>` replays a run. Reading stored saves goes through `saveRepository.parseStoredSave` (one validator for the autosave and slots). **Bumping `SAVE_VERSION` needs a step in `core/save/migrations.ts` plus a `fixtures/save-vN.json` fixture**; `migrations.test.ts` fails if a step is missing.
 
+## The north wall face
+
+The band of stone at the north edge is drawn inside the field (`defenseWallBandLayout`). Its face is `northWallAttackY`. Its foot is the band's bottom edge (`defenseWallFootY`), where a body's feet stand.
+
+- An enemy stops with its circle on the face: `northWallBodyMinY`, used by `enforceEnemyDefenseBounds`.
+- The hero stops with its circle clear of the foot: `heroWallStopY`, used by `clampPlayerSouthOfWall` at the start of `tickDefensePlayer` and again after its movement step.
+- A move that skips the physics step clamps itself: a hero blink (`castDefenseBlink`) and a stalker blink (`blinkStalker`) both stop south of the line.
+- An endless run draws no band. `bootstrapDefenseWorld` clears `defenseWallFace`, so `defenseWallFaceActive` reads false and the north strip stays open to the hero and the crowd.
+- The band is built before the hero sprite, so a body at the wall draws in front of the masonry, not behind it.
+- A body that turns on the hero holds no wall standing spot (`wallBound`), so its spot frees for the crowd. A dead body leaves the same list, so its spot frees too. When more bodies than spots arrive, the next body joins the lightest column.
+
 ## Conventions
 
 - **Content vs code:** new enemy = row in `enemies.json` + `src/ai/behaviors/*` if needed (ranged kiters reuse `behaviors/rangedKite.ts`). Changing boot-required JSON keys means updating `DATA_FIELDS.md` in the same PR (`dataFieldsDoc.test.ts` checks both ways).
