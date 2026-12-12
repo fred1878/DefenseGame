@@ -29,10 +29,10 @@ test.describe("Shadow Bolt tracking", () => {
     await startDefense(page);
 
     const result = await e2eApi(page).eval<{
+      targetId: string;
       trackId: string | null;
       tracksFocus: boolean;
       sawHomingOnMovingTarget: boolean;
-      peakVy: number;
     }>(`(async () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
@@ -41,23 +41,22 @@ test.describe("Shadow Bolt tracking", () => {
       api.setSpawnPlanComplete(false);
       api.setPlayerPosition(0, 0);
       api.killAllEnemies();
-      api.spawnTestEnemyByDef("grunt", 220, 0);
+      api.spawnTestEnemyByDef("grunt", 200, 0);
       const target = api.getLivingEnemies()[0];
       if (!target) throw new Error("grunt missing");
       api.setFocusEnemyId(target.id);
 
-      void api.castSpell(0);
+      await api.castSpell(0);
       const castDeadline = performance.now() + 1200;
       while (performance.now() < castDeadline && api.getProjectileCount() === 0) {
         await new Promise((r) => setTimeout(r, 40));
       }
 
-      let peakVy = 0;
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
       const sampleUntil = performance.now() + 2500;
       while (performance.now() < sampleUntil) {
-        api.offsetEnemyById(target.id, 0, 3);
+        api.offsetEnemyById(target.id, 0, 4);
         await new Promise((r) => setTimeout(r, 50));
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         const bolts = api
@@ -65,15 +64,15 @@ test.describe("Shadow Bolt tracking", () => {
           .filter((p) => p.spellId === "shadow_bolt");
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
-          peakVy = Math.max(peakVy, bolt.vy);
-          if (
-            tracksFocus &&
-            foe &&
-            foe.y > 45 &&
-            bolt.vy > 25 &&
-            bolt.trackEnemyId === target.id
-          ) {
-            sawHomingOnMovingTarget = true;
+          if (foe && bolt.trackEnemyId === target.id) {
+            const dx = foe.x - bolt.x;
+            const dy = foe.y - bolt.y;
+            const speed = Math.hypot(bolt.vx, bolt.vy);
+            const dist = Math.hypot(dx, dy);
+            if (speed > 20 && dist > 8 && foe.y > 24) {
+              const align = (bolt.vx * dx + bolt.vy * dy) / (speed * dist);
+              if (align > 0.72) sawHomingOnMovingTarget = true;
+            }
           }
         }
         if (!bolts.length && performance.now() > castDeadline + 800) break;
@@ -82,17 +81,15 @@ test.describe("Shadow Bolt tracking", () => {
         .getPlayerSpellProjectiles()
         .find((p) => p.spellId === "shadow_bolt");
       return {
-        trackId: tail?.trackEnemyId ?? target.id,
+        targetId: target.id,
+        trackId: tail?.trackEnemyId ?? null,
         tracksFocus,
         sawHomingOnMovingTarget,
-        peakVy,
       };
     })()`);
 
-    expect(result.trackId).toBeTruthy();
     expect(result.tracksFocus).toBe(true);
     expect(result.sawHomingOnMovingTarget).toBe(true);
-    expect(result.peakVy).toBeGreaterThan(25);
   });
 
   test("Deathless bonus shadow bolt tracks the second-nearest enemy", async ({

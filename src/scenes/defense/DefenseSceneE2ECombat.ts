@@ -2,7 +2,10 @@ import Phaser from "phaser";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
 import { spellById } from "../../content/spells";
-import { spellRequiresStationary } from "../../content/spellTargeting";
+import {
+  spellCastMs,
+  spellRequiresStationary,
+} from "../../content/spellTargeting";
 import {
   applyDamage,
   enemyHit,
@@ -349,8 +352,11 @@ export function defenseSceneE2eCastSpellSlot(
   if (!id) return Promise.resolve();
   scene.onSpellCastRequest(id);
   const def = spellById(id);
-  if (!def || def.channelMs <= 0) return Promise.resolve();
-  const waitMs = def.channelMs + 120;
+  if (!def) return Promise.resolve();
+  const castMs = spellCastMs(def);
+  const waitMs =
+    def.channelMs > 0 ? def.channelMs + 120 : castMs > 0 ? castMs + 120 : 0;
+  if (waitMs <= 0) return Promise.resolve();
   return new Promise((resolve) => {
     scene.time.delayedCall(waitMs, () => resolve());
   });
