@@ -1104,7 +1104,7 @@ flowchart TD
 | **WP16** | Allies in Defense (post-MVP core) | WP2, WP14 | — | Most WPs |
 | **WP17** | Whole-day barrow route + activity (P4 stretch) | WP9 | — | WP15 if no route file conflict |
 | **WP18** | E2E: `day-planner-start-night` | WP4 | G1 sign-off | WP7+ (different spec files) |
-| **WP19** | E2E: `adventure-mist-hunt` | G2 | — | WP19 with WP18 sequential specs OK |
+| **WP19** | E2E: `adventure-mist-hunt` (win + Flee wipe) | G2 | — | WP19 with WP18 sequential specs OK |
 | **WP20** | E2E: `quest-courier-lost` | G4 | — | — |
 
 ### Integration gates (serial checkpoints)
@@ -1113,7 +1113,7 @@ flowchart TD
 |------|---------------------|--------|
 | **G0 Foundation** | WP0, WP1 | `npm run check:data` green; stubs parse at Boot |
 | **G1 Planner playable** | WP2–WP5, WP18 | Start night only from planner; segments advance; E2E planner spec |
-| **G2 First adventure** | WP5, WP6–WP8, WP10, **WP19** | `adventure-mist-hunt` E2E; **all v1 objective kinds** on shipped encoders; fail wastes time, win adds loot |
+| **G2 First adventure** | WP5, WP6–WP8, WP10, **WP19** | `adventure-mist-hunt` E2E: **win + Flee** paths; all v1 objective kinds on shipped encounters |
 | **G3 Routes + evening** | WP9, WP11, WP12, **WP21** | Refugee route E2E; **`unlockArea`**; `talent_lecture` town row; evening activity; WP21 **Vitest** cap spend |
 | **G4 Quest loop** | WP13, WP14, WP15, **WP20** | `quest-courier-lost` E2E; night buff handler wired in Defense |
 
