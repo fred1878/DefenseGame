@@ -305,7 +305,7 @@ export function applyNightResultDetailed(
     };
   }
   if (result.drops?.length) {
-    const added = addLootToSave(next, result.drops, catalog, loot);
+    const added = addLootToSave(next, result.drops, catalog, loot, save.night);
     return {
       save: added.save,
       soldGold: added.soldGold,

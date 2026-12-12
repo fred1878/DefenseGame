@@ -25,6 +25,7 @@ import {
 } from "./itemGen";
 import { resolveItem } from "./itemStats";
 import { getLootConfig, type LootConfig } from "./loot";
+import { recordUniqueDiscovery } from "./uniqueCodex";
 import type { GearCatalog, ItemType } from "./gearTypes";
 import {
   GEAR_SHOP_CATEGORIES,
@@ -717,7 +718,14 @@ export function buyOffer(
     if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
       return { save, ok: false, message: "Bag is full — sell something first" };
     }
-    next = { ...save, gear: addItem(save.gear, offer.item).gear };
+    const gear = addItem(save.gear, offer.item).gear;
+    next = offer.item.uniqueId
+      ? recordUniqueDiscovery(
+          { ...save, gear },
+          offer.item.uniqueId,
+          save.night,
+        )
+      : { ...save, gear };
     name = resolveItem(ctx.catalog, { ...offer.item, uid: 0 })?.name ?? "item";
   } else {
     const r = addConsumable(save, offer.id, 1, ctx.consumables);

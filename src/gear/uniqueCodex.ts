@@ -1,30 +1,29 @@
 import type { SaveGame } from "../core/save/saveTypes";
-import type { SaveGear } from "./gearTypes";
-import { ownedUniqueIds } from "./inventory";
+
+/** Clamp a night to a positive whole number; a bad value counts as night 1. */
+function firstNight(night: number): number {
+  return Number.isFinite(night) && night >= 1 ? Math.floor(night) : 1;
+}
 
 /**
- * Record the uniques `after` carries that `before` did not, each with the night
- * it was first found. Returns `save` unchanged (same object) when nothing is
- * new, so callers can skip a write.
+ * Record one unique at the night it was found. Returns `save` unchanged (same
+ * object) when the id is already known, so a repeat cannot overwrite the first
+ * night and a caller can skip a write.
  *
- * Acquisition is a diff on purpose: `ownedUniqueIds` is the same set the
- * one-unique rule uses, so a unique cannot be found twice or missed when it
- * arrives inside a batch.
+ * Callers pass the id of the unique that entered the save (a drop, a sold
+ * full-bag drop, a purchase); the save never writes the field directly.
  */
-export function noteUniqueDiscoveries(
+export function recordUniqueDiscovery(
   save: SaveGame,
-  before: SaveGear,
-  after: SaveGear,
+  uniqueId: string,
   night: number,
 ): SaveGame {
-  const firstNight =
-    Number.isFinite(night) && night >= 1 ? Math.floor(night) : 1;
-  const held = ownedUniqueIds(before);
-  let next: Record<string, number> | null = null;
-  for (const id of ownedUniqueIds(after)) {
-    if (held.has(id) || save.discoveredUniques[id] !== undefined) continue;
-    next ??= { ...save.discoveredUniques };
-    next[id] = firstNight;
-  }
-  return next ? { ...save, discoveredUniques: next } : save;
+  if (save.discoveredUniques[uniqueId] !== undefined) return save;
+  return {
+    ...save,
+    discoveredUniques: {
+      ...save.discoveredUniques,
+      [uniqueId]: firstNight(night),
+    },
+  };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createNewSave } from "../core/save/GameState";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { gearFixture } from "../test/gearFixture";
-import type { ItemDraft } from "./itemGen";
+import { createUniqueItem, type ItemDraft } from "./itemGen";
 import {
   addLootToSave,
   firstRollWeightsAt,
@@ -263,6 +263,32 @@ describe("loot rolls", () => {
     expect(r.soldCount).toBe(2);
     expect(r.soldGold).toBe(10);
     expect(r.save.gold).toBe(20);
+  });
+
+  it("records a unique drop in the codex", () => {
+    const save = createNewSave();
+    save.night = 6;
+    const r = addLootToSave(
+      save,
+      [createUniqueItem(catalog, "flamebrand")],
+      catalog,
+      loot,
+    );
+    expect(r.save.discoveredUniques).toEqual({ flamebrand: 6 });
+  });
+
+  it("records a unique sold because the bag is full", () => {
+    const save = createNewSave();
+    save.night = 4;
+    const r = addLootToSave(
+      save,
+      [draft("cap"), draft("band"), createUniqueItem(catalog, "flamebrand")],
+      catalog,
+      loot,
+    );
+    expect(r.soldCount).toBe(1);
+    expect(r.save.gear.items.map((i) => i.baseId)).toEqual(["cap", "band"]);
+    expect(r.save.discoveredUniques).toEqual({ flamebrand: 4 });
   });
 
   it("rerolls a unique the save already carries", () => {

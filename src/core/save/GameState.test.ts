@@ -7,6 +7,7 @@ import {
   type DefenseSpellDirectorHost,
 } from "../../scenes/defense/DefenseSpellDirector";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { createUniqueItem } from "../../gear/itemGen";
 import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveStorageKey } from "./storageKeys";
 import {
@@ -406,6 +407,22 @@ describe("discovered uniques", () => {
       },
     } as unknown as SaveGame);
     expect(next.discoveredUniques).toEqual({ [ids[0]!]: 3 });
+  });
+
+  it("records a night drop at the night that was played", () => {
+    const catalog = getGearCatalog();
+    const id = Object.keys(catalog.uniques)[0]!;
+    const save = createNewSave();
+    save.night = 5;
+    const next = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 5,
+      drops: [createUniqueItem(catalog, id)],
+    });
+    expect(next.night).toBe(6);
+    expect(next.discoveredUniques).toEqual({ [id]: 5 });
   });
 
   it("defaults a missing or non-object block to an empty map", () => {
