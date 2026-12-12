@@ -250,7 +250,7 @@ export function resolveEnemyTarget(
   registry?: Phaser.Data.DataManager,
   probe?: PlayerAggroProbe,
   /** Living allies that may stand on the wall spot this enemy wants (no self). */
-  wallAllies?: readonly { x: number; y: number }[],
+  wallAllies?: readonly WallSpotBody[],
 ): EnemyTargetResolution {
   if (objective === "huntPlayer") {
     nav.lastKnownPlayerX = px;
@@ -343,33 +343,86 @@ function wallSpotXs(
   return xs;
 }
 
+/** A body in the wall crowd, and whether it still heads for the wall. */
+export type WallSpotBody = {
+  x: number;
+  y: number;
+  /** `false` once the body turned on the player: it no longer holds a spot. */
+  wallBound?: boolean;
+};
+
+/** Spot x reach in spot spacings: a full spot, or the narrow column behind it. */
+const SPOT_WINDOW = 0.8;
+const COLUMN_WINDOW = 0.4;
+
+/**
+ * Bodies on or queued behind one spot. A body that left for the player holds
+ * no spot, so the spot frees as soon as it turns away.
+ */
+function wallSpotCrowd(
+  x: number,
+  approachY: number,
+  spacing: number,
+  allies?: readonly WallSpotBody[],
+  window = SPOT_WINDOW,
+): number {
+  let crowd = 0;
+  for (const ally of allies ?? []) {
+    if (ally.wallBound === false) continue;
+    if (Math.abs(ally.x - x) >= spacing * window) continue;
+    if (Math.abs(ally.y - approachY) < spacing * 2) crowd += 1;
+  }
+  return crowd;
+}
+
 /** A spot is taken when a body stands on it or queues right behind it. */
 function wallSpotTaken(
   x: number,
   approachY: number,
   spacing: number,
-  allies?: readonly { x: number; y: number }[],
+  allies?: readonly WallSpotBody[],
 ): boolean {
-  if (!allies?.length) return false;
-  for (const ally of allies) {
-    if (Math.abs(ally.x - x) >= spacing * 0.8) continue;
-    if (Math.abs(ally.y - approachY) < spacing * 2) return true;
+  return wallSpotCrowd(x, approachY, spacing, allies) > 0;
+}
+
+/**
+ * The lightest standing spot near `ex`, or null when none is lighter than the
+ * own column. Only a strictly lighter column pulls a body off its own line;
+ * among equal light columns it takes the nearest one.
+ */
+function lightestSpotX(
+  ideal: { x: number; y: number },
+  ex: number,
+  spacing: number,
+  registry?: Phaser.Data.DataManager,
+  allies?: readonly WallSpotBody[],
+): number | null {
+  let lightestX = ideal.x;
+  let lightest = wallSpotCrowd(ideal.x, ideal.y, spacing, allies);
+  for (const x of wallSpotXs(ex, spacing, registry)) {
+    const crowd = wallSpotCrowd(x, ideal.y, spacing, allies);
+    if (crowd > lightest) continue;
+    if (crowd < lightest || Math.abs(x - ex) < Math.abs(lightestX - ex)) {
+      lightest = crowd;
+      lightestX = x;
+    }
   }
-  return false;
+  return lightestX === ideal.x ? null : lightestX;
 }
 
 /**
  * Wall goal that slips past a crowd: the enemy's own column while it is clear,
  * otherwise the nearest free standing spot. A shared wall keeps the spot it
  * picked while the spot stays free, so the body does not zigzag. When every
- * spot is taken, the enemy queues on its own column as before.
+ * spot is taken, the enemy queues on its own column; a column that is already
+ * crowded sends it to the lightest spot instead.
  */
 export function wallStandGoal(
   nav: EnemyNavState,
   ex: number,
   ey: number,
   registry?: Phaser.Data.DataManager,
-  allies?: readonly { x: number; y: number }[],
+  allies?: readonly WallSpotBody[],
 ): { x: number; y: number } {
   const ideal = wallTargetPoint(ex, ey, registry);
   const spacing = wallSpotSpacingPx(registry);
@@ -396,7 +449,22 @@ export function wallStandGoal(
       bestX = x;
     }
   }
-  if (bestX === null) return ideal;
+  if (bestX === null) {
+    // Every spot has a body. An empty own column still queues as before; a
+    // crowded one sends the newcomer to the lightest nearby spot, so more
+    // bodies than spots still spread along the wall.
+    const crowdedOwnColumn =
+      wallSpotCrowd(ex, ideal.y, spacing, allies, COLUMN_WINDOW) > 0;
+    const spreadX = crowdedOwnColumn
+      ? lightestSpotX(ideal, ex, spacing, registry, allies)
+      : null;
+    if (spreadX !== null) {
+      nav.wallSlotX = spreadX;
+      return { x: spreadX, y: ideal.y };
+    }
+    nav.wallSlotX = undefined;
+    return ideal;
+  }
   nav.wallSlotX = bestX;
   return { x: bestX, y: ideal.y };
 }
