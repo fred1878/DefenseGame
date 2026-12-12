@@ -98,6 +98,11 @@ export default defineConfig({
       provider: "v8",
       // `json` feeds scripts/coverage-gaps.mjs (uncovered branches per file).
       reporter: ["text", "json-summary", "json", "html"],
+      // A failing test otherwise ends the run before any report is written, so
+      // the CI step that uploads `coverage/coverage-summary.json` found no file
+      // (proof run 49025216477, 12 Dec 2026). Write the report anyway: it is
+      // the only per-file evidence a red `verify` has, and it is 190 KB.
+      reportOnFailure: true,
       include: ["src/**/*.ts"],
       exclude: [
         "src/**/*.test.ts",
