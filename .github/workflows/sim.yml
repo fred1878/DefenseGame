@@ -108,13 +108,13 @@ on:
         default: ""
 
 permissions:
-  # Read for the checkout; write so the results steps can commit, open the pull
-  # request that lands a result when the branch rejects a direct push, and ask
-  # `ci.yml` for a run on that branch: a pull request opened with `GITHUB_TOKEN`
-  # starts no checks by itself.
+  # Read for the checkout; write so the results steps can commit and open the
+  # pull request that lands a result when the branch rejects a direct push. The
+  # landing starts no checks itself: it fails with an error that names
+  # `AUTO_UPDATE_TOKEN`, because only a real pull request event gives the head
+  # checks the ruleset counts.
   contents: write
   pull-requests: write
-  actions: write
 
 concurrency:
   # One group per run, not one group per workflow: GitHub keeps a single
@@ -133,11 +133,11 @@ concurrency:
 env:
   # The result steps commit and, on a protected branch, open a pull request. A
   # pull request opened with `GITHUB_TOKEN` starts no checks at all: GitHub runs
-  # no workflow for an event that token created. The landing asks `ci.yml` for a
-  # run on the result branch so `verify` and `e2e` can be read, but the ruleset
-  # does not count a `workflow_dispatch` suite, so that step fails and says so.
-  # `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull requests write) makes the
-  # pull request start and count its own checks; without it no landing merges.
+  # no workflow for an event that token created, and a dispatched run would not
+  # be counted by the ruleset either, so the landing does not dispatch one. It
+  # fails with an error that names the secret. `AUTO_UPDATE_TOKEN` (a PAT with
+  # Contents + Pull requests write) makes the pull request start and count its
+  # own checks.
   GITHUB_TOKEN: ${{ github.token }}
   RESULT_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN }}
 
