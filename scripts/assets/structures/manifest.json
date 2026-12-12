@@ -72,6 +72,31 @@
     "file": "spike_trap.png"
   },
   {
+    "id": "spike_trap_l2",
+    "pixor": "saw-trap",
+    "cell": 64,
+    "frames": 12,
+    "rows": 1,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.0
+    },
+    "file": "spike_trap_l2.png"
+  },
+  {
+    "id": "spike_trap_l3",
+    "pixor": "fire-trap",
+    "cell": 64,
+    "frames": 12,
+    "rows": 1,
+    "mode": "ember",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 1.05
+    },
+    "file": "spike_trap_l3.png"
+  },
+  {
     "id": "tar_pit",
     "pixor": "puddle",
     "cell": 64,
@@ -82,6 +107,26 @@
     "file": "tar_pit.png"
   },
   {
+    "id": "tar_pit_l2",
+    "pixor": "quicksand",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "tar",
+    "over": {},
+    "file": "tar_pit_l2.png"
+  },
+  {
+    "id": "tar_pit_l3",
+    "pixor": "mud-pool",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "tar",
+    "over": {},
+    "file": "tar_pit_l3.png"
+  },
+  {
     "id": "powder_keg",
     "pixor": "barrel",
     "cell": 64,
@@ -90,6 +135,26 @@
     "mode": "material",
     "over": {},
     "file": "powder_keg.png"
+  },
+  {
+    "id": "powder_keg_l2",
+    "pixor": "barrel-open",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "powder_keg_l2.png"
+  },
+  {
+    "id": "powder_keg_l3",
+    "pixor": "bomb-big",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "powder_keg_l3.png"
   },
   {
     "id": "arrow_turret",
@@ -105,6 +170,32 @@
     "file": "arrow_turret.png"
   },
   {
+    "id": "arrow_turret_l2",
+    "pixor": "watchtower",
+    "cell": 64,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "arrow_turret_l2.png"
+  },
+  {
+    "id": "arrow_turret_l3",
+    "pixor": "castle-tower",
+    "cell": 64,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "arrow_turret_l3.png"
+  },
+  {
     "id": "ballista",
     "pixor": "ballista",
     "cell": 72,
@@ -116,6 +207,32 @@
       "chroma_warm": 0.9
     },
     "file": "ballista.png"
+  },
+  {
+    "id": "ballista_l2",
+    "pixor": "catapult",
+    "cell": 64,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "ballista_l2.png"
+  },
+  {
+    "id": "ballista_l3",
+    "pixor": "trebuchet",
+    "cell": 64,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "ballista_l3.png"
   },
   {
     "id": "fx_explosion",
