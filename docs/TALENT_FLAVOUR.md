@@ -111,7 +111,7 @@ Each entry reads: what it owns, what it carries, and where the rest goes.
   allowed to make the player weaker for a window, and the only one that pays
   gold.
 - **Secondary:** attack and move speed while heads is up, and flat damage
-  (Wildcard, The Twenty-First) as the payout's floor.
+  (Copper Coin, The Twenty-First) as the payout's floor.
 - **Not here:** control, allies, armour as a plan, spell power.
 - **Test:** does the node change the *odds* or the *payout*? If neither, it is
   secondary.
@@ -164,7 +164,7 @@ are left out: a pact is supposed to mix two trees.
 | Flat damage reduction | Survivor (attunement, Unbowed, Last Stand, Hold the Line) and one Kairos line (Still Field) | Fixed. Blade's Ironclad is armour, Bone Choir's two nodes are ally-side only, and Rewind now refunds cooldowns. No new player-side flat reduction outside Survivor. |
 | Max HP | Survivor (all), one Blade line (Iron Hide), three Kairos lines (Still Hour, Second Chance, Rewind), two Bone Choir lines (attunement, Deathless Vow) | Survivor owns it. Blade lost its attunement tier and Grave Gift lost its +4. Kairos keeps three by decision; every new HP line outside Survivor must pay for that tree's own mechanic. |
 | Attack speed | 5 trees: Blade, Bone Choir, Kairos (Borrowed Hour), Wager (Card Sharp), Defender (attunement, Quick Nock, Suppressing Fire, Volley) | Blade owns the stack; flat haste is seasoning. Defender leaning on it is a warning for its kit, not an identity. |
-| Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, Wildcard, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
+| Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
 | Spell power | Destruction (attunement, Overcharge, Master Artificer) and Bone Choir (attunement, Grave Touch) | Destruction owns spell damage. Bone Choir's spell power is a support stat: the tree's spells feed its spell vamp. Keep it that way; no new spell-power node in Bone Choir. |
 | Dodge or negate a hit | Kairos (De-sync), Survivor (Stubborn), Wager (Snake Eyes) | Kairos owns it. Survivor's stops an enemy crit, Wager's is a crit roll — one node each, tied to that tree's own roll. No fourth tree. |
 | Answer a hit | Blade (Riposte, Counterguard), Kairos (Stolen Frame) | Blade answers with a stun; Kairos reflects. Two different answers are fine. Do not copy one into the other's tree. |
@@ -262,7 +262,7 @@ remaining overlaps are:
 |------|---------|-----------|------|
 | 1 | Kairos max HP | Still Hour `+10%`, Second Chance `+12`, Rewind `+15` — 3 of 19 nodes | Direct result of keeping Still Hour. Two of the three sit in the refusal chain, so the third is the one to drop if this grows again. |
 | 2 | Blade armour | 6 touches: attunement, Thick Skin, Riposte, Iron Hide, Undying, Ironclad — about a third of the tree | Fix 1 caused this: Ironclad used to be the one Blade line that was not armour. It is still the right trade (a flat-reduction node in four trees was worse), but Blade is now the second armour tree. Do not add a seventh. |
-| 3 | Wager raw damage | attunement, Copper Coin, Wildcard, The Twenty-First | Wager is the odds tree. Damage is the payout floor, so this is support, but it is the most damage-heavy tree after the change. |
+| 3 | Wager raw damage | attunement, Copper Coin, The Twenty-First | Wager is the odds tree. Damage is the payout floor, so this is support, but it is the most damage-heavy tree after the change. |
 | 4 | Attack speed | Blade (owner), Kairos' Borrowed Hour, Wager's Card Sharp, Bone Choir's ally lines | Fine at one line each. No action. |
 
 ## Pacts: mixing two trees is the point, not three

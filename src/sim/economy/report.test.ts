@@ -8,6 +8,8 @@ import {
   nightsCsv,
   runsCsv,
   stackedBars,
+  traderStockBandSummary,
+  traderStockBandsCsv,
   type ReportMeta,
 } from "./report";
 import {
@@ -33,6 +35,17 @@ const meta: ReportMeta = {
 };
 
 describe("report", () => {
+  it("prints trader stock bands when runs are provided", () => {
+    const byStrategy = new Map([["balanced", runs]] as const);
+    const text = consoleSummary([summary], prices, meta, byStrategy);
+    expect(text).toMatch(/Trader stock mix by night band/);
+    expect(text).toMatch(/balanced\s+5–10/);
+    const csv = traderStockBandsCsv(byStrategy).trim().split("\n");
+    expect(csv[0]).toMatch(/^strategy,band,samples/);
+    expect(csv.length).toBeGreaterThan(3);
+    expect(traderStockBandSummary(new Map()).length).toBe(0);
+  });
+
   it("prints strategy and per-night tables", () => {
     const text = consoleSummary([summary], prices, meta);
     expect(text).toMatch(

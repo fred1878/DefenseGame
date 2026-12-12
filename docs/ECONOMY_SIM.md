@@ -138,6 +138,7 @@ Output goes to `sim-output/` (gitignored):
 |---|---|
 | `report.html` | Self-contained report (no scripts/network): strategy table, charts (gold, power vs difficulty, rarity mix, affordability), per-night tables, blacksmith price table, item-system explainer |
 | `nights.csv` | One row per strategy × night: reach %, losses, flag, rarity mix, and p10/p50/p90 of every per-night metric |
+| `trader-stock-bands.csv` | Per strategy and night band (5–10, 11–20, 21–25): mean and min % of trader gear rows in weapons / armour / jewellery (after each town restock). Console and `report.html` show the same table; when both ran, `balanced` and `shop-investor` are listed first. |
 | `runs.csv` | One row per run (totals, losses, final power) |
 | `summary.json` | Everything above, machine-readable |
 
@@ -486,10 +487,12 @@ ramp averages in that zone, the same read-model assumption as `lowHpShare`
 its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
 priced separately. The coin is priced in `nightPressure` from the talent
 runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
-flip, but the refresh gate allows at most two a second, one window is up at a
-time, and the window's damage is the heads share times its payout (plus The
-House Always Wins' attack speed) blended with the tails share times its cut,
-weighted by the share of the fight a window is up. Its payout is
+flip, and **Wildcard** adds a flip on a failed crit at its chance, so the
+model's flip rate is `c + (1 − c) × wildcard` per crit-roll event before the
+refresh cap. The refresh gate allows at most two a second, one window is up
+at a time, and the window's damage is the heads share times its payout (plus
+The House Always Wins' attack speed) blended with the tails share times its
+cut, weighted by the share of the fight a window is up. Its payout is
 `crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
 Double or Nothing — so the coin reads as damage and cost from the build's own
 crit. `--strategy wager` spends in that tree.
