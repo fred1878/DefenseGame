@@ -10,12 +10,9 @@ on:
   # merge queues to organization-owned repositories, so this is inert while
   # fred1878/DefenseGame belongs to a personal account.
   merge_group:
-  # The sim landing asks for this run on the result branch. A pull request
-  # opened with `GITHUB_TOKEN` starts no workflow, and `workflow_dispatch` is
-  # one of the two events that rule exempts, so `scripts/land-sim-result.sh`
-  # dispatches this file and the checks land on the pull request's head. The
-  # `changes` job then compares that branch with the default branch, so a
-  # result pull request (docs only) still skips the e2e shards.
+  # Run it on a branch by hand (`gh workflow run ci.yml --ref <branch>`, or
+  # Actions → CI → Run workflow). The `changes` job compares that branch with the
+  # default branch, so a docs-only branch still skips the e2e shards.
   workflow_dispatch:
 
 concurrency:
