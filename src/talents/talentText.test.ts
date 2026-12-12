@@ -265,4 +265,9 @@ describe("talentText", () => {
       "R3 · 3 EACH · 2 + 2 TO GO",
     ]);
   });
+
+  // Temporary: proves the failure-only coverage upload (proof run, 12 Dec 2026).
+  it("fails on purpose: coverage upload proof", () => {
+    expect(1).toBe(2);
+  });
 });
