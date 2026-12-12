@@ -13,18 +13,14 @@ export {
 } from "./gearStatParts";
 export type { StatPart } from "./gearStatParts";
 export {
-  traitModifierStart,
   implicitDetailLine,
   itemEffectLines,
-  itemRolledLines,
   setProgressDetailLines,
-  inherentDetailLine,
   itemDetailLines,
-  traitDetailLines,
   splitRollValue,
   itemSubline,
 } from "./gearDetailLines";
-export type { DetailSegment, DetailLine } from "./gearDetailLines";
+export type { DetailLine } from "./gearDetailLines";
 export {
   ownedItemCompare,
   draftItemCompare,
@@ -38,4 +34,3 @@ export {
 export type { CompareView, TileView } from "./gearItemViews";
 export { totalStatRows } from "./gearStatRows";
 export type { StatRow } from "./gearStatRows";
-export { round2, secs } from "./gearNumberText";
