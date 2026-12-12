@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   palisadeConnectTexture,
+  STRUCTURE_IMAGE_ASSETS,
+  STRUCTURE_SHEET_ASSETS,
   structureBodyTexture,
-  structureTierTint,
   turretFacingRow,
 } from "./structureAssets";
 
@@ -23,17 +24,34 @@ describe("turretFacingRow", () => {
 });
 
 describe("structureBodyTexture", () => {
-  it("has a body for every shipped type", () => {
-    for (const t of [
-      "palisade",
-      "spike_trap",
-      "tar_pit",
-      "powder_keg",
-      "arrow_turret",
-      "ballista",
-    ] as const) {
-      expect(structureBodyTexture(t, 1)).toBeTruthy();
+  const types = [
+    "palisade",
+    "spike_trap",
+    "tar_pit",
+    "powder_keg",
+    "arrow_turret",
+    "ballista",
+  ] as const;
+  const loaded = new Set<string>([
+    ...STRUCTURE_IMAGE_ASSETS.map((a) => a.key),
+    ...STRUCTURE_SHEET_ASSETS.map((a) => a.key),
+  ]);
+
+  it("names a loaded sprite for every type and tier", () => {
+    for (const t of types) {
+      const keys = [1, 2, 3].map((level) => structureBodyTexture(t, level));
+      expect(new Set(keys).size).toBe(3);
+      for (const key of keys) expect(loaded.has(key)).toBe(true);
     }
+  });
+
+  it("clamps a junk level to the tiers it has", () => {
+    expect(structureBodyTexture("tar_pit", Number.NaN)).toBe(
+      structureBodyTexture("tar_pit", 1),
+    );
+    expect(structureBodyTexture("tar_pit", 9)).toBe(
+      structureBodyTexture("tar_pit", 3),
+    );
   });
 
   it("draws a linked palisade from its connection variant", () => {
@@ -60,17 +78,5 @@ describe("palisadeConnectTexture", () => {
     expect(palisadeConnectTexture(1, 0b1111)).toBeNull();
     expect(palisadeConnectTexture(2, 0)).toBeNull();
     expect(palisadeConnectTexture(Number.NaN, 0b0011)).toBeNull();
-  });
-});
-
-describe("structureTierTint", () => {
-  it("recolours upgraded traps, turrets and the keg, never palisades or L1", () => {
-    expect(structureTierTint("arrow_turret", 1)).toBeNull();
-    expect(structureTierTint("palisade", 3)).toBeNull();
-    const l2 = structureTierTint("ballista", 2);
-    const l3 = structureTierTint("powder_keg", 3);
-    expect(l2).not.toBeNull();
-    expect(l3).not.toBeNull();
-    expect(l2).not.toBe(l3);
   });
 });

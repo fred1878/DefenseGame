@@ -2,7 +2,6 @@ import type Phaser from "phaser";
 import {
   structureArtKey,
   structureBodyTexture,
-  structureTierTint,
 } from "../content/structureAssets";
 import type { NavStructureRect } from "../pathfinding/grid";
 import type { StructureTypeId } from "../structures/structureTypes";
@@ -50,8 +49,9 @@ export function createStructureArt(
 }
 
 /**
- * Texture (ruin, cracked palisade or body) and tier tint for the structure's
- * current state. Ruins never carry a tint; a placeholder ruin is dimmed.
+ * Texture (ruin, cracked palisade or body) for the structure's current state.
+ * Every tier has its own art, so the only tint a structure carries is a hit
+ * flash, and this drops it. A placeholder ruin is dimmed.
  */
 export function applyStructureLook(
   scene: Phaser.Scene,
@@ -68,8 +68,5 @@ export function applyStructureLook(
   const textured = "setTexture" in art && scene.textures.exists(key);
   if (textured && art.texture.key !== key) art.setTexture(key);
   if (look.ruined && !textured) art.setAlpha(0.35);
-  if (!("setTint" in art)) return;
-  art.clearTint();
-  const tint = look.ruined ? null : structureTierTint(look.typeId, look.level);
-  if (tint !== null) art.setTint(tint);
+  if ("clearTint" in art) art.clearTint();
 }

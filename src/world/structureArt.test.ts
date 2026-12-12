@@ -1,10 +1,13 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
-import { structureTierTint } from "../content/structureAssets";
+import {
+  structureBodyTexture,
+  STRUCTURE_TEXTURE,
+} from "../content/structureAssets";
 import { applyStructureLook, type StructureArt } from "./structureArt";
 
 function fakeArt() {
-  const calls = { tints: [] as number[], cleared: 0, alpha: 1 };
+  const calls = { cleared: 0, alpha: 1 };
   const art = {
     texture: { key: "none" },
     setTexture(k: string) {
@@ -17,10 +20,6 @@ function fakeArt() {
     },
     clearTint() {
       calls.cleared++;
-      return this;
-    },
-    setTint(t: number) {
-      calls.tints.push(t);
       return this;
     },
   };
@@ -41,25 +40,20 @@ const look = (level: number, ruined = false) => ({
 });
 
 describe("applyStructureLook", () => {
-  it("tints an upgraded turret by tier and leaves plain art alone", () => {
-    const { art, calls } = fakeArt();
-    applyStructureLook(scene(true), art, look(3));
+  it("swaps to the tier's own body sprite", () => {
+    const { art, raw } = fakeArt();
     applyStructureLook(scene(true), art, look(1));
-    const t3 = structureTierTint("arrow_turret", 3);
-    const t1 = structureTierTint("arrow_turret", 1);
-    expect(calls.tints).toEqual([t3, t1].filter((t) => t !== null));
-    expect(calls.cleared).toBe(2);
+    expect(raw.texture.key).toBe(structureBodyTexture("arrow_turret", 1));
+    applyStructureLook(scene(true), art, look(3));
+    expect(raw.texture.key).toBe(structureBodyTexture("arrow_turret", 3));
   });
 
-  it("B5: a ruin drops the tier tint it carried", () => {
+  it("a ruin shows the ruin sprite and drops the hit-flash tint", () => {
     const { art, raw, calls } = fakeArt();
     applyStructureLook(scene(true), art, look(3));
     applyStructureLook(scene(true), art, look(3, true));
-    expect(calls.tints).toHaveLength(
-      structureTierTint("arrow_turret", 3) === null ? 0 : 1,
-    );
+    expect(raw.texture.key).toBe(STRUCTURE_TEXTURE.ruin);
     expect(calls.cleared).toBe(2);
-    expect(raw.texture.key).not.toBe("none");
     expect(calls.alpha).toBe(1);
   });
 
@@ -67,6 +61,5 @@ describe("applyStructureLook", () => {
     const { art, calls } = fakeArt();
     applyStructureLook(scene(false), art, look(2, true));
     expect(calls.alpha).toBe(0.35);
-    expect(calls.tints).toEqual([]);
   });
 });
