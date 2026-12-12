@@ -14,9 +14,8 @@ import {
   talentDamageDealtMult,
 } from "../combat/rules/talentHooks";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { coinHeadsBuffPct, coinHeadsSpellVampPct } from "./talentCoin";
 import {
-  coinHeadsBuffPct,
-  coinHeadsSpellVampPct,
   noteTalentMovement,
   resetTalentCombat,
   setTalentAbilities,

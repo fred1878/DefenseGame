@@ -68,8 +68,10 @@ vi.mock("../../gear/gearRuntime", () => ({
   gearWallbondRangeWu: mocks.gearWallbondRangeWu,
   setGearSpellArmourBonus: mocks.setGearSpellArmourBonus,
 }));
-vi.mock("../../talents/talentCombat", () => ({
+vi.mock("../../talents/talentCoin", () => ({
   coinHeadsBuffPct: mocks.coinHeadsBuffPct,
+}));
+vi.mock("../../talents/talentCombat", () => ({
   critMoveSpeedPct: mocks.critMoveSpeedPct,
   crushingBlowKnockbackMul: mocks.crushingBlowKnockbackMul,
   meleeHastePct: mocks.meleeHastePct,

@@ -46,11 +46,11 @@ import { INPUT_MODALITY_CHANGED } from "../../input/inputModality";
 import { configureSceneInput } from "../../input/inputTuning";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
-  coinHeadsSpellVampPct,
   setTalentPlayer,
   setTalentSceneHooks,
   talentCombatAbilities,
 } from "../../talents/talentCombat";
+import { coinHeadsSpellVampPct } from "../../talents/talentCoin";
 import {
   lowHpSpellVampPct,
   noteAllyDeath,

@@ -35,7 +35,7 @@ import {
   COIN_REFRESH_MS,
   coinHeadsPct,
   coinTailsPct,
-} from "../../talents/talentCombat";
+} from "../../talents/talentCoin";
 import {
   armourReduction,
   effectivePlayerTuning,

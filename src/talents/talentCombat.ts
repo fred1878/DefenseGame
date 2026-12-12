@@ -8,12 +8,10 @@ import type {
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
-import { applyHealAmount } from "../combat/rules/healAmount";
 import { playerTuning } from "../config/player";
 import {
   gearArmourIsAllMail,
   gearElementDamagePct,
-  gearMeleeDamageType,
   gearPhysicalDamagePct,
   gearSpellPowerPct,
 } from "../gear/gearRuntime";
@@ -22,14 +20,38 @@ import { rampLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
 import type { TalentAbilities } from "./talentLogic";
 import {
+  adaptiveArmourBonus,
+  armourWindowRemainingMs,
+  liveArmour,
+  noteArmourStack,
+  resetArmourState,
+} from "./talentArmour";
+import { bankReviveKill, gravePactDamageTakenMult } from "./talentBoneChoir";
+import {
+  coinCutPct,
+  coinDamageMult as coinWindowDamageMult,
+  coinIsHeads,
+  coinPayoutPct,
+  coinWindowCrit,
+  coinWindowRemainingMs,
+  flipCoin,
+  resetCoinState,
+  type CoinCritBasis,
+} from "./talentCoin";
+import {
   combatAbilities,
   combatClockMs,
   noteCombatClock,
   setCombatAbilities,
 } from "./talentCombatState";
-import { bankReviveKill, gravePactDamageTakenMult } from "./talentBoneChoir";
 import { abilityLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
+import {
+  resetWindHeals,
+  tickOutOfCombatRegen,
+  tickWindHeals,
+  triggerWinds,
+} from "./talentWinds";
 
 /**
  * Combat state for the talent behaviours a flat stat cannot express: wide-arc
@@ -70,29 +92,14 @@ let holdAt = 0;
 let holdCarryMs = 0;
 /** When each hit taken landed, for Grit's stacks. */
 const hitTakenAt: number[] = [];
-/** Adaptive Armor: stacks banked and when the refreshed buff lapses. */
-let armourStacks = 0;
-let armourStacksUntil = 0;
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
-/** Winds: which thresholds have fired, and the heals still running. */
-const windsFired = new Set<number>();
-const windHeals: Array<{
-  remaining: number;
-  perMs: number;
-  endsAt: number;
-}> = [];
-/** Fractional healing carried between frames (winds and Regenerate). */
-let windCarry = 0;
-let regenCarry = 0;
 /** When the player last took a hit (null = not yet this night). */
 let lastHitAt: number | null = null;
 /** Last clock `talentNightTick` saw, for the frame delta. */
 let lastTickAt = 0;
 /** Thunderous Rebuke: hits taken since the last shockwave. */
 let rebukeHits = 0;
-/** Winds may not start closer together than `WIND_STAGGER_MS`. */
-let nextWindAt = 0;
 /** Nine Lives: armed, and the hits it still ignores. */
 let nineLivesArmed = false;
 let nineLivesCharges = 0;
@@ -173,17 +180,6 @@ export function windName(hpPct: number): string {
   };
   return names[hpPct] ?? "Wind";
 }
-/**
- * Wager coin: the side that is up and when its window ends. One window only —
- * the side that lands next replaces the other instead of stacking with it.
- */
-let coinHeadsUp = false;
-let coinWindowUntil = 0;
-/** When the window may be replaced again (a crit inside the gap is no flip). */
-let coinRefreshAt = 0;
-/** Crit chance and crit damage of the crit that opened the window. */
-let coinCritChancePct = 0;
-let coinCritDamagePct = 0;
 /** Player hits whose crit was rolled (The Twenty-First counts them). */
 let critHits = 0;
 /** Player crits this night (Lucky 7 counts them). */
@@ -192,8 +188,6 @@ let critCount = 0;
 const hpHistory: Array<{ at: number; hp: number }> = [];
 /** Rewind samples HP this often; the window itself is the node's. */
 const HP_SAMPLE_MS = 250;
-/** The coin is re-flipped at most this often, so a crit burst is not a flip burst. */
-export const COIN_REFRESH_MS = 500;
 
 export type TalentControlStatus = {
   rooted: boolean;
@@ -416,31 +410,12 @@ function gritStacks(): number {
   return Math.min(grit.maxStacks, hitTakenAt.length);
 }
 
-/** Adaptive Armor: a hit adds a stack (to the cap) and refreshes the window. */
-function bankArmourStack(): void {
-  const armour = combatAbilities().armourStacks;
-  if (!armour) return;
-  armourStacks = Math.min(armour.maxStacks, armourStacks + 1);
-  armourStacksUntil = combatClockMs() + armour.ms;
-}
-
-/** Armour Adaptive Armor currently adds, or 0 once the window has lapsed. */
-export function adaptiveArmourBonus(): number {
-  const armour = combatAbilities().armourStacks;
-  if (!armour) return 0;
-  if (combatClockMs() >= armourStacksUntil) {
-    armourStacks = 0;
-    return 0;
-  }
-  return armourStacks * armour.armourPerRank;
-}
-
 /** Scene hook: a hit taken landed (Grit and Adaptive Armor bank a stack). */
 export function noteTalentPlayerHitTaken(): void {
   const abilities = combatAbilities();
   const now = combatClockMs();
   lastHitAt = now;
-  bankArmourStack();
+  noteArmourStack();
   const grit = abilities.gritStacks;
   if (grit) {
     hitTakenAt.push(now);
@@ -536,28 +511,9 @@ function ignoreEnemyCrit(): boolean {
   return turned;
 }
 
-/** Armour from Adaptive Armor's stacks and a slashing Bulwark Stance. */
-function slashingArmourBonus(): number {
-  const slashing = combatAbilities().slashingArmour;
-  if (!slashing || gearMeleeDamageType() !== "slashing") return 0;
-  return slashing.armour;
-}
-
-/** Bone Guard: armour for every enemy standing within range of the player. */
-function armourPerEnemyBonus(): number {
-  const per = combatAbilities().armourPerEnemyInRange;
-  if (!per) return 0;
-  return (sceneHooks?.enemiesInRange?.(per.rangeWu) ?? 0) * per.armour;
-}
-
 /** A flat stat worth `pct` of the player's max HP (Sentinel). */
 function maxHpShare(pct: number): number {
   return playerRef && pct > 0 ? (playerRef.maxHp * pct) / 100 : 0;
-}
-
-/** Sentinel: armour worth a share of the player's max HP. */
-function armourFromMaxHpBonus(): number {
-  return maxHpShare(combatAbilities().armourFromMaxHpPct);
 }
 
 /** Sentinel: lifesteal worth a share of the player's max HP. */
@@ -664,12 +620,10 @@ function detonateBurn(targetId: string): void {
 
 /** Armour talents add live this frame (the scene pushes it into the resolver). */
 export function talentLiveArmour(): number {
-  return (
-    adaptiveArmourBonus() +
-    slashingArmourBonus() +
-    armourPerEnemyBonus() +
-    armourFromMaxHpBonus()
-  );
+  return liveArmour({
+    maxHp: playerRef?.maxHp ?? 0,
+    enemiesInRange: (rangeWu) => sceneHooks?.enemiesInRange?.(rangeWu) ?? 0,
+  });
 }
 
 /** Arm Nine Lives once the player sits at 1 HP (a refused death lands there). */
@@ -755,7 +709,7 @@ function armourBuffView(): TalentBuffView | null {
   if (!armour) return null;
   const bonus = adaptiveArmourBonus();
   const stacks = armour.armourPerRank > 0 ? bonus / armour.armourPerRank : 0;
-  const remaining = armourStacksUntil - combatClockMs();
+  const remaining = armourWindowRemainingMs();
   if (stacks <= 0 || remaining <= 0) return null;
   return {
     id: "armourStacks",
@@ -876,14 +830,16 @@ function meleeKillBuffView(): TalentBuffView | null {
 
 function coinBuffView(): TalentBuffView | null {
   const coin = combatAbilities().coin;
-  if (!coin || combatClockMs() >= coinWindowUntil) return null;
+  const remainingMs = coinWindowRemainingMs();
+  if (!coin || remainingMs <= 0) return null;
+  const heads = coinIsHeads();
   return {
     id: "coin",
-    label: coinHeadsUp ? "Coin: heads" : "Coin: tails",
+    label: heads ? "Coin: heads" : "Coin: tails",
     icon: { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
     detail: abilityLine({ kind: "coinFlip", ...coin }),
-    remainingMs: coinWindowUntil - combatClockMs(),
-    durationMs: coinHeadsUp ? coin.payoutMs : coin.penaltyMs,
+    remainingMs,
+    durationMs: heads ? coin.payoutMs : coin.penaltyMs,
   };
 }
 
@@ -999,67 +955,6 @@ export function gearRampBuffViews(now: number): TalentBuffView[] {
 }
 
 /**
- * A burst that skips several thresholds would otherwise fire the whole ladder
- * at once, so each wind starts `WIND_STAGGER_MS` after the last one began: the
- * cascade is the same total heal, paid over a few extra seconds.
- */
-const WIND_STAGGER_MS = 1200;
-
-function triggerWinds(now: number): void {
-  const player = playerRef;
-  const hpPct = playerHpPct();
-  if (!player || hpPct === null) return;
-  for (const wind of combatAbilities().windHeals) {
-    if (hpPct > wind.hpPct || windsFired.has(wind.hpPct)) continue;
-    // Not yet: leave it unfired so a later tick starts it in order.
-    if (now < nextWindAt) return;
-    windsFired.add(wind.hpPct);
-    hudEvents.push({
-      kind: "wind",
-      label: windName(wind.hpPct),
-      healPct: wind.healPct,
-    });
-    const total = (player.maxHp * wind.healPct) / 100;
-    if (total <= 0 || wind.ms <= 0) continue;
-    windHeals.push({
-      remaining: total,
-      perMs: total / wind.ms,
-      endsAt: now + wind.ms,
-    });
-    nextWindAt = now + WIND_STAGGER_MS;
-  }
-}
-
-function tickWindHeals(now: number, deltaMs: number): void {
-  const player = playerRef;
-  if (!player?.alive) return;
-  for (let i = windHeals.length - 1; i >= 0; i--) {
-    const heal = windHeals[i]!;
-    const amount = Math.min(heal.remaining, heal.perMs * deltaMs);
-    heal.remaining -= amount;
-    windCarry += amount;
-    const whole = Math.floor(windCarry);
-    if (whole > 0) {
-      windCarry -= whole;
-      applyHealAmount(player, whole);
-    }
-    if (heal.remaining <= 0.01 || now >= heal.endsAt) windHeals.splice(i, 1);
-  }
-}
-
-function tickRegen(now: number, deltaMs: number): void {
-  const regen = combatAbilities().outOfCombatRegen;
-  const player = playerRef;
-  if (!regen || !player?.alive || deltaMs <= 0) return;
-  if (lastHitAt !== null && now - lastHitAt < regen.delayMs) return;
-  regenCarry += (player.maxHp * regen.hpPctPerSec * deltaMs) / (100 * 1000);
-  const whole = Math.floor(regenCarry);
-  if (whole <= 0) return;
-  regenCarry -= whole;
-  applyHealAmount(player, whole);
-}
-
-/**
  * One frame of Survivor upkeep: arm Nine Lives, fire any wind whose threshold
  * the player has reached, and pay out the heals and out-of-combat regeneration.
  * The scene calls it after reporting movement, so `nowMs` is current.
@@ -1069,12 +964,22 @@ export function talentNightTick(now: number): void {
     lastTickAt > 0 ? Math.min(250, Math.max(0, now - lastTickAt)) : 0;
   lastTickAt = now;
   armNineLives();
-  if (!playerRef?.alive) return;
+  const player = playerRef;
+  if (!player?.alive) return;
   maybeFireLowHpCasts();
   maybeFireLowHpNova();
-  triggerWinds(now);
-  tickWindHeals(now, deltaMs);
-  tickRegen(now, deltaMs);
+  const hpPct = playerHpPct();
+  if (hpPct !== null) {
+    for (const wind of triggerWinds(now, player, hpPct)) {
+      hudEvents.push({
+        kind: "wind",
+        label: windName(wind.hpPct),
+        healPct: wind.healPct,
+      });
+    }
+  }
+  tickWindHeals(now, deltaMs, player);
+  tickOutOfCombatRegen(now, deltaMs, player, lastHitAt);
 }
 
 /**
@@ -1155,17 +1060,12 @@ export function resetTalentCombat(): void {
   holdAt = 0;
   holdCarryMs = 0;
   hitTakenAt.length = 0;
-  armourStacks = 0;
-  armourStacksUntil = 0;
+  resetArmourState();
   wardUntilMs = 0;
-  windsFired.clear();
-  windHeals.length = 0;
-  windCarry = 0;
-  regenCarry = 0;
+  resetWindHeals();
   lastHitAt = null;
   lastTickAt = 0;
   rebukeHits = 0;
-  nextWindAt = 0;
   nineLivesArmed = false;
   nineLivesCharges = 0;
   meleeKillAt.length = 0;
@@ -1178,11 +1078,7 @@ export function resetTalentCombat(): void {
   nightKills = 0;
   lowHpCastsFired = false;
   hudEvents.length = 0;
-  coinHeadsUp = false;
-  coinWindowUntil = 0;
-  coinRefreshAt = 0;
-  coinCritChancePct = 0;
-  coinCritDamagePct = 0;
+  resetCoinState();
   critHits = 0;
   critCount = 0;
   hpHistory.length = 0;
@@ -1568,7 +1464,9 @@ function talentDamageMult(targetId: string, hit?: DamageHit): number {
     pct += abilities.spellDamageInMeleeRangePct;
   }
   return (
-    (pct > 0 ? 1 + pct / 100 : 1) * coinDamageMult() * corneredDamageMult()
+    (pct > 0 ? 1 + pct / 100 : 1) *
+    coinWindowDamageMult(coinBasis()) *
+    corneredDamageMult()
   );
 }
 
@@ -1726,94 +1624,24 @@ function critRerollPct(): number {
 }
 
 /**
- * The heads bonus of one coin window: the build's own crit, crit chance × crit
- * damage ÷ 50 (base 10% / +50% pays 10%), doubled by Double or Nothing. The cut
- * on a lost flip is half of it, so the upside outweighs the downside.
- */
-export function coinHeadsPct(
-  critChancePct: number,
-  critDamagePct: number,
-  doubleMult = 1,
-): number {
-  return (
-    ((Math.max(0, Math.min(100, critChancePct)) * Math.max(0, critDamagePct)) /
-      50) *
-    Math.max(0, doubleMult)
-  );
-}
-
-/** The cut a lost flip takes: half the heads bonus. */
-export function coinTailsPct(
-  critChancePct: number,
-  critDamagePct: number,
-  doubleMult = 1,
-): number {
-  return coinHeadsPct(critChancePct, critDamagePct, doubleMult) / 2;
-}
-
-/**
  * Crit chance and crit damage the coin is priced on right now: the crit that
  * opened the window with its own bonuses (Lucky 7, The Twenty-First), or the
  * player's current stats when those have moved since (All In at low health,
  * Combustion stacks, a gear swap) — whichever is higher. The window is read
  * live, so a change re-prices it without waiting for another flip.
  */
-function coinBasis(): { chancePct: number; damagePct: number } {
+function coinBasis(): CoinCritBasis {
+  const window = coinWindowCrit();
   return {
     chancePct: Math.max(
       playerTuning().critChancePct + stackedCritChancePct(),
-      coinCritChancePct,
+      window.chancePct,
     ),
     damagePct: Math.max(
       playerTuning().critDamagePct + stackedCritDamagePct(),
-      coinCritDamagePct,
+      window.damagePct,
     ),
   };
-}
-
-/** The coin's heads bonus as the window stands now. */
-function coinPayoutPct(): number {
-  const basis = coinBasis();
-  return coinHeadsPct(
-    basis.chancePct,
-    basis.damagePct,
-    combatAbilities().coinDoubleMult,
-  );
-}
-
-/** The coin's cut as the window stands now: half the heads bonus. */
-function coinCutPct(): number {
-  const basis = coinBasis();
-  return coinTailsPct(
-    basis.chancePct,
-    basis.damagePct,
-    combatAbilities().coinDoubleMult,
-  );
-}
-
-/** Damage multiplier of the coin window running right now (1 = none). */
-function coinDamageMult(): number {
-  if (!combatAbilities().coin || combatClockMs() >= coinWindowUntil) return 1;
-  return coinHeadsUp
-    ? 1 + coinPayoutPct() / 100
-    : Math.max(0, 1 - coinCutPct() / 100);
-}
-
-const NO_HASTE = { attackSpeedPct: 0, moveSpeedPct: 0 };
-
-/**
- * The House Always Wins: attack and move speed while the coin is heads. Read
- * per frame by the defense scene; zeros when the coin is tails, lapsed or not
- * learned.
- */
-export function coinHeadsBuffPct(): {
-  attackSpeedPct: number;
-  moveSpeedPct: number;
-} {
-  const abilities = combatAbilities();
-  const haste = abilities.coinHeadsHaste;
-  if (!haste || !abilities.coin || !coinHeadsUp) return NO_HASTE;
-  return combatClockMs() < coinWindowUntil ? haste : NO_HASTE;
 }
 
 const NO_MELEE_HASTE = { attackSpeedPct: 0, moveSpeedPct: 0 };
@@ -1836,7 +1664,8 @@ export function meleeHastePct(): {
 
 /** The payout (heads) or cut (tails) of the coin as it stands now. */
 export function wagerCoinPct(heads: boolean): number {
-  return heads ? coinPayoutPct() : coinCutPct();
+  const basis = coinBasis();
+  return heads ? coinPayoutPct(basis) : coinCutPct(basis);
 }
 
 /**
@@ -1847,23 +1676,10 @@ export function wagerCoinPct(heads: boolean): number {
  * window; Jackpot banks gold on a win.
  */
 function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
-  const abilities = combatAbilities();
-  const coin = abilities.coin;
-  if (!coin || combatClockMs() < coinRefreshAt) return;
-  coinCritChancePct = critChancePct;
-  coinCritDamagePct = critDamagePct;
-  coinRefreshAt = combatClockMs() + COIN_REFRESH_MS;
-  const headsChancePct = Math.min(
-    100,
-    coin.winChancePct + abilities.coinBiasPct,
-  );
-  coinHeadsUp = gameplayRandom() * 100 < headsChancePct;
-  coinWindowUntil =
-    combatClockMs() + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
-  sceneHooks?.coinFlip(coinHeadsUp, coinHeadsUp ? abilities.coinGold : 0);
-  // Reckless Spellweaving: heads costs nothing and casts the spell for free.
-  const free = abilities.coinHeadsFreeSpell;
-  if (coinHeadsUp && free) sceneHooks?.castFreeSpell?.(free.spellId);
+  const flip = flipCoin(critChancePct, critDamagePct);
+  if (!flip) return;
+  sceneHooks?.coinFlip(flip.heads, flip.jackpotGold);
+  if (flip.freeSpellId) sceneHooks?.castFreeSpell?.(flip.freeSpellId);
 }
 
 /** "Sweeping Strikes" chance for this build (0 = off). */
@@ -1880,15 +1696,4 @@ export function lifestealMultiplier(hp: number, maxHp: number): number {
   if (!hang || maxHp <= 0) return 1;
   const missing = Math.min(1, Math.max(0, 1 - hp / maxHp));
   return 1 + missing * (hang.maxMultiplier - 1);
-}
-
-/**
- * Roll the Bones: spell vamp while the wager coin is heads. Zero on tails, on
- * a lapsed window, or when the coin node itself is not learned.
- */
-export function coinHeadsSpellVampPct(): number {
-  const abilities = combatAbilities();
-  const pct = abilities.coinHeadsSpellVampPct;
-  if (pct <= 0 || !abilities.coin || !coinHeadsUp) return 0;
-  return combatClockMs() < coinWindowUntil ? pct : 0;
 }
