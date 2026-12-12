@@ -10,6 +10,8 @@ import type { NightReport } from "../../gear/nightReportView";
 /** Type scale of the report, matching the night-end card's own scale. */
 export const REPORT_TYPE = {
   kicker: 10,
+  /** Overview / Damage / Spells / Field tab labels. */
+  tab: 13,
   title: 28,
   sub: 11,
   seal: 10,
