@@ -407,17 +407,16 @@ gives up the ruined share of the solids. Only `fortifier` moved: gear spend
 in the median run.
 
 Recorded again on **11 Dec 2026**, after the 980-fight power-model refit
-(#763) changed both the win chance and the power ratio (same command,
-`--jobs 2`; no `--band-seeds`, so the file still carries no fitted
+(#763) changed both the win chance and the power ratio, and after the
+talent-candidate fix in #765 changed how the profiles spend points (same
+command, `--jobs 2`; no `--band-seeds`, so the file still carries no fitted
 tolerances). All 30 rows moved. The ratio scale rises everywhere: the median
-final power ratio goes 15.06 → 68.49, gear-led builds gain most (walls-first
-17.4 → 82.8) and the old outliers come down (wager 3595.7 → 1685.4,
-destruction 130.9 → 86.1). The model also wins less than the old bands did:
-mean nights 27.2 → 28.7, mean losses 2.2 → 3.7, mean win rate 0.92 → 0.87,
-nearer the model's own 0.85. Mean earned gold 24893 → 24142, mean deficit
-14.2% → 21.2%, mean easy nights 24.1 → 23.8 and hard 0.13 → 0. This run is
-against `main` before the talent-candidate fix in #765, which changes talent
-spend; re-record once that lands.
+final power ratio goes 15.06 → 52.24, gear-led builds gain most (walls-first
+17.4 → 82.8) and the old outliers come back to the fleet (wager 3595.7 →
+41.3, destruction 130.9 → 52.2). The model also wins less than the old bands
+did: mean nights 27.2 → 29.0, mean losses 2.2 → 4.0, mean win rate 0.92 →
+0.86, nearer the model's own 0.85. Mean earned gold 24893 → 24254, mean
+deficit 14.2% → 21.7%, mean easy nights 24.1 → 23.7 and hard 0.13 → 0.
 
 ### Talents
 
