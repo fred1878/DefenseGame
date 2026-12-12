@@ -125,11 +125,11 @@ describe("night plaza gameplay (real Phaser)", () => {
 
     quietField();
     // On the wall, beside the gate.
-    const beside = gate.rightX + 90;
+    const beside = gate.rightX + worldUnit(90, defense.registry);
     expect(beside).toBeLessThan(halfW);
     const outside = swingsOnWallAt(beside);
-    // Swings land on the wall there, but take no wall HP.
-    expect(outside.swings).toBeGreaterThan(0);
+    // A body beside the gate does not swing at stone: it walks to the gate.
+    expect(outside.swings).toBe(0);
     expect(outside.hpDrop).toBe(0);
 
     quietField();

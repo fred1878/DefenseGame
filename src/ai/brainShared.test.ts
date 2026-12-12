@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDefenseMapLayout,
   DEFENSE_MAP,
+  defenseGateSpan,
   northWallApproachY,
   northWallAttackY,
   type DefenseMapArt,
@@ -27,6 +28,8 @@ import {
   resolveEnemyTarget,
   wallCombatPoint,
   wallPathingPlayerClearancePx,
+  wallSpotSpacingPx,
+  wallStandGoal,
   wallTargetPoint,
 } from "./brainShared";
 import { useDefenseMap } from "../test/defenseMapFixture";
@@ -309,7 +312,7 @@ describe("gate wall target maps", () => {
     expect(
       pickEnemyTarget(grid, 300, 300, 290, 300, radius, "defendWall"),
     ).toBe("player");
-    // With no body in aggro reach, the wall goal is the gate centre.
+    // With no body in aggro reach, the wall goal is the nearest gate point.
     const toWall = resolveEnemyTarget(
       createEnemyNav(),
       grid,
@@ -321,7 +324,146 @@ describe("gate wall target maps", () => {
       radius,
     );
     expect(toWall.targetKind).toBe("wall");
-    expect(toWall.goalX).toBe(0);
+    expect(toWall.goalX).toBe(defenseGateSpan().rightX);
+    // Under the gate, a body keeps its own column so the crowd spreads out.
+    expect(wallTargetPoint(60, 300).x).toBe(60);
+  });
+
+  it("aims a swing beside the gate at the nearest point of the gate", () => {
+    applyDefenseMapLayout({ cols: 15, rows: 18 }, [], plazaArt, {
+      wallTarget: "gate",
+      gateOnlyWallDamage: true,
+    });
+    const gate = defenseGateSpan();
+    expect(wallCombatPoint(gate.rightX + 200)).toEqual({
+      x: gate.rightX,
+      y: northWallAttackY(),
+    });
+    expect(wallCombatPoint(gate.centerX).x).toBe(gate.centerX);
+  });
+});
+
+describe("wall standing spots", () => {
+  const gateArt: DefenseMapArt = {
+    layers: [],
+    gate: { textureKey: "wall_gate_night", tilesWide: 4 },
+  };
+  const openGrid = (): ReturnType<typeof buildNavGrid> =>
+    buildNavGrid([], 16, 0);
+  const atWall = (x: number): { x: number; y: number } => ({
+    x,
+    y: northWallApproachY(),
+  });
+
+  const useGateMap = (): void => {
+    applyDefenseMapLayout({ cols: 15, rows: 18 }, [], gateArt, {
+      wallTarget: "gate",
+      gateOnlyWallDamage: true,
+    });
+  };
+  const useOpenWall = (): void => {
+    applyDefenseMapLayout({ cols: 15, rows: 18 }, [], { layers: [] }, {});
+  };
+
+  it("takes its own column when nothing stands there", () => {
+    useGateMap();
+    expect(wallStandGoal(createEnemyNav(), 40, 200, undefined, [])).toEqual(
+      atWall(40),
+    );
+  });
+
+  it("steps to the nearest free gate spot when its column is taken", () => {
+    useGateMap();
+    const nav = createEnemyNav();
+    const goal = wallStandGoal(nav, 0, 200, undefined, [atWall(0)]);
+    const spacing = wallSpotSpacingPx();
+    expect(goal.y).toBe(northWallApproachY());
+    expect(Math.abs(goal.x)).toBe(spacing * 1.5);
+    expect(nav.wallSlotX).toBe(goal.x);
+  });
+
+  it("queues on its own column when every gate spot is taken", () => {
+    useGateMap();
+    const nav = createEnemyNav();
+    const spacing = wallSpotSpacingPx();
+    const gate = defenseGateSpan();
+    const taken = Array.from(
+      { length: Math.floor(gate.widthPx / spacing) },
+      (_, i) => atWall(gate.leftX + spacing * (i + 0.5)),
+    );
+    expect(wallStandGoal(nav, 0, 200, undefined, taken)).toEqual(atWall(0));
+    expect(nav.wallSlotX).toBeUndefined();
+  });
+
+  it("shifts one spot sideways on a shared wall", () => {
+    useOpenWall();
+    const spacing = wallSpotSpacingPx();
+    const goal = wallStandGoal(createEnemyNav(), 100, 200, undefined, [
+      atWall(100),
+    ]);
+    expect(goal.x).toBe(100 - spacing);
+  });
+
+  it("keeps the spot it picked while it stays free", () => {
+    useGateMap();
+    const nav = createEnemyNav();
+    const spacing = wallSpotSpacingPx();
+    nav.wallSlotX = spacing * 1.5;
+    const goal = wallStandGoal(nav, 0, 200, undefined, [atWall(0)]);
+    expect(goal.x).toBe(spacing * 1.5);
+  });
+
+  it.each([
+    ["turns on a nearby player", 0, 260, undefined],
+    ["hunts the player", 0, 4000, "huntPlayer"],
+    ["follows a lost player", 400, 4000, undefined],
+  ] as const)(
+    "drops the stored spot when it %s",
+    (_name, playerY, enemyY, mode) => {
+      useGateMap();
+      const nav = createEnemyNav();
+      nav.wallSlotX = 60;
+      if (playerY !== 0) {
+        nav.chaseMemoryMs = 500;
+        nav.lastKnownPlayerX = 0;
+        nav.lastKnownPlayerY = playerY;
+      }
+      const resolved = resolveEnemyTarget(
+        nav,
+        openGrid(),
+        0,
+        200,
+        0,
+        enemyY,
+        16,
+        100,
+        mode,
+      );
+      expect(resolved.targetKind).toBe("player");
+      expect(nav.wallSlotX).toBeUndefined();
+    },
+  );
+
+  it("reports the free spot through target resolution", () => {
+    useGateMap();
+    const grid = openGrid();
+    const nav = createEnemyNav();
+    const resolved = resolveEnemyTarget(
+      nav,
+      grid,
+      0,
+      200,
+      0,
+      4000,
+      16,
+      100,
+      "defendWall",
+      undefined,
+      undefined,
+      [atWall(0)],
+    );
+    expect(resolved.targetKind).toBe("wall");
+    expect(Math.abs(resolved.goalX)).toBe(wallSpotSpacingPx() * 1.5);
   });
 });
 

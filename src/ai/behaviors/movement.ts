@@ -1,7 +1,7 @@
 import { tuning } from "../../tuning/gameTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { northWallAttackY } from "../../config";
-import { defenseGateSpan, defenseWallTargetsGate } from "../../config/defense";
+import { defenseWallHitPoint } from "../../config/defense";
 import { setEnemyChaseVelocity } from "../../combat/rules/enemyKnockback";
 import {
   requireMeleeChaseStandoffWu,
@@ -287,10 +287,14 @@ export function shouldHoldMeleeChaseChordBlocked(
   return false;
 }
 
-/** Distance to the north-wall swing plane (same x as the enemy). */
+/**
+ * Distance to the point of the wall this body can hit: its own column on a
+ * normal map, the nearest point of the gate on a gate map.
+ */
 export function wallMeleeDistToAttackPlane(enemy: EnemyInstance): number {
   const reg = enemy.sprite.scene?.registry;
-  return Math.abs(enemy.sprite.y - northWallAttackY(reg));
+  const hit = defenseWallHitPoint(enemy.sprite.x, reg);
+  return Math.hypot(hit.x - enemy.sprite.x, hit.y - enemy.sprite.y);
 }
 
 /** Hold at the wall standoff while in range but not free to close (cooldown / swing). */
@@ -301,15 +305,9 @@ export function shouldHoldAtWallMelee(
   if (targetKind !== "wall") return false;
   const { wall } = enemy.combatTuning;
   const reg = enemy.sprite.scene.registry;
-  // A gate-only wall takes hits at the gate: a body that reached the wall
-  // beside it keeps walking until it is inside the gate span, or it would swing
-  // at stone that never gets hurt.
-  if (defenseWallTargetsGate()) {
-    const gate = defenseGateSpan(reg);
-    if (Math.abs(enemy.sprite.x - gate.centerX) > gate.widthPx / 2) {
-      return false;
-    }
-  }
+  // A gate-only wall is hit at the gate, so this distance is measured to the
+  // gate edge: a body that reached the wall beside it is out of range and keeps
+  // walking instead of swinging at stone that never gets hurt.
   const dist = wallMeleeDistToAttackPlane(enemy);
   if (dist > worldUnit(wall.triggerRangeWu, reg)) return false;
   if (enemyIsAttacking(enemy.combat)) return true;

@@ -209,6 +209,18 @@ export function defenseWallBandPx(registry?: Phaser.Data.DataManager): number {
     : DEFENSE_WALL_BAND_HEIGHT_WU;
 }
 
+/**
+ * Ground tiles of grass the wall band and its damage plane sit below the field
+ * edge. One row keeps the band off the top of the camera frame, so the enemy
+ * nameplates at the wall clear the HUD.
+ */
+export const DEFENSE_WALL_INSET_TILES = 1;
+
+/** World px between the field edge and the wall band's top. */
+export function defenseWallInsetPx(registry?: Phaser.Data.DataManager): number {
+  return DEFENSE_WALL_INSET_TILES * defenseGroundTileStep(registry);
+}
+
 export type DefenseGateSpan = {
   leftX: number;
   rightX: number;
@@ -262,7 +274,7 @@ export function defenseWallBandLayout(
   const gateArt = activeMapArt?.gate;
   return {
     leftX: -halfW,
-    topY: -defenseHalfHeight(registry),
+    topY: -defenseHalfHeight(registry) + defenseWallInsetPx(registry),
     width,
     tileSize,
     segments,
@@ -336,7 +348,7 @@ export function defenseSideSpawnBand(registry?: Phaser.Data.DataManager): {
 export function northWallAttackY(registry?: Phaser.Data.DataManager): number {
   const half = defenseHalfHeight(registry);
   const inset = registry ? worldUnit(20, registry) : 20;
-  return -half + inset + inset;
+  return -half + defenseWallInsetPx(registry) + inset + inset;
 }
 
 /**
@@ -348,6 +360,21 @@ export function northWallApproachY(
 ): number {
   const standoffPx = registry ? worldUnit(standoffWu, registry) : standoffWu;
   return northWallAttackY(registry) + standoffPx;
+}
+
+/**
+ * Where a body at `x` strikes the north wall. A gate map has one gate to hit:
+ * the strike lands on the nearest point of the gate span, so a body still
+ * walking in beside the wall does not swing at stone that never breaks.
+ */
+export function defenseWallHitPoint(
+  x: number,
+  registry?: Phaser.Data.DataManager,
+): { x: number; y: number } {
+  const y = northWallAttackY(registry);
+  if (!defenseWallTargetsGate()) return { x, y };
+  const gate = defenseGateSpan(registry);
+  return { x: Math.min(Math.max(x, gate.leftX), gate.rightX), y };
 }
 
 /** Center of a ground tile in world space (same layout as `buildGroundLayer`). */

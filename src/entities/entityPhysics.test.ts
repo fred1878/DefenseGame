@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EnemyKnockbackCarrier } from "../combat/rules/enemyKnockback";
 import {
+  clampPlayerSouthOfWall,
   clampToDefensePlayBounds,
   defensePlayBoundsInset,
   enemyCollisionBodyRadius,
@@ -12,7 +13,12 @@ import {
   playerPathClearancePx,
   tuneArcadeDynamicBody,
 } from "./entityPhysics";
-import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
+import {
+  defenseHalfHeight,
+  defenseHalfWidth,
+  northWallAttackY,
+} from "../config/defense";
+import { worldUnit } from "../config/worldScale";
 import { ConfigLoadError } from "../core/data/configValidation";
 
 describe("entityPhysics", () => {
@@ -80,6 +86,29 @@ describe("entityPhysics", () => {
     const bounds = defensePlayBoundsInset(r);
     expect(sprite.x).toBeLessThanOrEqual(bounds.maxX);
     expect(sprite.x).toBeGreaterThanOrEqual(bounds.minX);
+  });
+
+  it("holds the hero south of the wall face, not the field edge", () => {
+    const registry = { get: () => undefined } as never;
+    const face = northWallAttackY(registry);
+    const body = {
+      velocity: { x: 60, y: -200 },
+      setVelocityY: vi.fn(),
+    } as unknown as Phaser.Physics.Arcade.Body;
+    const sprite = {
+      x: 0,
+      y: face - 40,
+      body,
+      setY: vi.fn(function (this: { y: number }, y: number) {
+        this.y = y;
+      }),
+    } as unknown as Phaser.Physics.Arcade.Sprite;
+
+    clampPlayerSouthOfWall(sprite, registry);
+    expect(sprite.y).toBe(face + worldUnit(playerBodyRadiusPx(), registry));
+    // Only the northward push is stopped; the side speed is kept.
+    expect(body.setVelocityY).toHaveBeenCalledWith(0);
+    expect(body.velocity.x).toBe(60);
   });
 
   it("tunes bounce, friction, and pushable", () => {
