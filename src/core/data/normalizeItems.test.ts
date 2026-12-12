@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { gearFixtureRaw } from "../../test/gearFixture";
 import { ConfigLoadError } from "./configValidation";
+import { parseHexColor } from "./normalizeItemFields";
+import { normalizeItems } from "./normalizeItems";
 import {
-  normalizeItems,
   normalizeOnHitProc,
   normalizeStatModifier,
-  parseHexColor,
-} from "./normalizeItems";
+} from "./normalizeModifiers";
 
 // biome-ignore lint/suspicious/noExplicitAny: tests patch arbitrary JSON paths
 type LooseJson = Record<string, any>;

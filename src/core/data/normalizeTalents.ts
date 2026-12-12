@@ -19,7 +19,10 @@ import {
   requirePositiveInt,
   requireWholeNumber,
 } from "./configValidation";
-import { normalizeOnHitProc, normalizeStatModifier } from "./normalizeItems";
+import {
+  normalizeOnHitProc,
+  normalizeStatModifier,
+} from "./normalizeModifiers";
 
 export const TALENTS_FILE_BOOT_KEYS = ["config", "trees", "pacts"] as const;
 export const TALENTS_CONFIG_BOOT_KEYS = [
