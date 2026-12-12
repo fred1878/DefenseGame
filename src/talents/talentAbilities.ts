@@ -186,6 +186,8 @@ export type TalentAbilities = {
   } | null;
   /** Chance a failed crit roll is taken again (Loaded Dice). */
   critReroll: { chancePct: number } | null;
+  /** Chance a failed crit still flips the wager coin (Wildcard). */
+  wildcard: { chancePct: number } | null;
   /** The wager coin's own windows (Copper Coin); null = no coin. */
   coin: {
     winChancePct: number;
@@ -340,6 +342,7 @@ export function emptyAbilities(): TalentAbilities {
     slowStrength: null,
     lineStun: null,
     critReroll: null,
+    wildcard: null,
     coin: null,
     coinBiasPct: 0,
     coinDoubleMult: 1,
@@ -393,6 +396,7 @@ export function abilityAtRank(
     case "stunDurationDouble":
     case "lineStun":
     case "critReroll":
+    case "wildcard":
     case "coinBias":
       return { ...ability, chancePct: ability.chancePct * rank };
     case "coinDouble":
@@ -932,6 +936,11 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "critReroll":
       out.critReroll = {
         chancePct: addChance(out.critReroll?.chancePct, a.chancePct),
+      };
+      return true;
+    case "wildcard":
+      out.wildcard = {
+        chancePct: addChance(out.wildcard?.chancePct, a.chancePct),
       };
       return true;
     case "coinFlip":
