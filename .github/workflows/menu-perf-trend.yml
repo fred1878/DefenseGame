@@ -84,4 +84,5 @@ jobs:
           name: menu-performance-trend
           path: ${{ env.RESULTS }}/
           if-no-files-found: ignore
-          retention-days: 30
+          # One artifact a day: a week is plenty of trend history.
+          retention-days: 7

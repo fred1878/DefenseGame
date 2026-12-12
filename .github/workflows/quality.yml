@@ -35,7 +35,8 @@ jobs:
           name: e2e-adapter-coverage
           path: coverage/adapters/
           if-no-files-found: ignore
-          retention-days: 30
+          # Weekly, so a week of history is the whole of it.
+          retention-days: 7
 
   mutation:
     runs-on: ubuntu-24.04
@@ -58,4 +59,4 @@ jobs:
           name: mutation-report
           path: mutation-report.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 7
