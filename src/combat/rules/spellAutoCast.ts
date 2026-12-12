@@ -9,6 +9,8 @@ export type SpellAutoCastCandidate = {
 /**
  * Spell auto-cast priority: top row left→right, then bottom row (indices 0–5).
  * When moving, spells with a cast or channel wind-up are skipped so movement can interrupt them.
+ * {@link DefenseSpellDirector.tryAutoCastSpells} re-scans from the next slot when the pick
+ * cannot aim or find a target yet.
  */
 export function pickAutoCastSpell(
   slots: SpellId[],
@@ -16,10 +18,12 @@ export function pickAutoCastSpell(
   isMoving: boolean,
   cooldownRemaining: (id: SpellId) => number,
   isChanneling: boolean,
+  /** First bar index to consider (director skips slots that fail targeting). */
+  startSlotIndex = 0,
 ): SpellAutoCastCandidate | null {
   if (isChanneling) return null;
   const auto = new Set(autoCastSpellIds);
-  for (let i = 0; i < slots.length; i++) {
+  for (let i = Math.max(0, startSlotIndex); i < slots.length; i++) {
     const spellId = slots[i] ?? "";
     if (!spellId || !auto.has(spellId)) continue;
     const def = spellById(spellId);

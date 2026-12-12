@@ -10,8 +10,6 @@ import {
   setSpellCatalog,
   type SpellDefinition,
 } from "../../content/spells";
-import { tuning } from "../../tuning/gameTuning";
-
 /** Rows owned by this file; auto-cast aim reads only their target mode and range. */
 const GROUND_MAX_RANGE_WU = 240;
 const GROUND_BLAST_RADIUS_WU = 80;
@@ -58,9 +56,15 @@ setSpellCatalog([
     id: "fire_nova",
     mechanicType: "blast",
     baseDamage: 10,
-    blastRadiusWu: GROUND_BLAST_RADIUS_WU,
+    blastRadiusWu: 100,
     damageType: "fire",
     centerOnCaster: true,
+  }),
+  row({
+    id: "heal",
+    mechanicType: "heal",
+    baseDamage: 0,
+    damageType: "arcane",
   }),
 ]);
 // Shared workers keep modules: put the catalog back for the next file.
@@ -148,7 +152,32 @@ function spellDirectorTestHost(
 }
 
 describe("DefenseSpellDirector auto-cast target guard", () => {
-  it("casts ground AoE along the facing direction when no living enemies exist", () => {
+  it("tries the next auto slot when the first cannot target yet", () => {
+    const save = {
+      buildings: {},
+      spellBar: {
+        slots: ["meteor", "heal", "", "", "", "", "", ""],
+        autoCastSpellIds: ["meteor", "heal"],
+      },
+    };
+    const director = new DefenseSpellDirector(
+      spellDirectorTestHost({
+        spellInputQueue: new SpellInputQueue(),
+        spellCaster: new SpellCastController(),
+        save: save as unknown as DefenseSpellDirectorHost["save"],
+        enemies: [],
+      }),
+    );
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    director.tryAutoCastSpells(0, 0);
+
+    expect(beginSpy).toHaveBeenCalledWith("heal", "auto", 0, 0);
+  });
+
+  it("does not auto-cast ground AoE when no enemy is within place range plus radius", () => {
     const host = spellDirectorTestHost({
       spellInputQueue: new SpellInputQueue(),
       spellCaster: new SpellCastController(),
@@ -160,11 +189,8 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
 
     director.tryAutoCastSpells(0, 0);
 
-    expect(beginSpy).toHaveBeenCalledWith("meteor", "auto", 0, 0);
-    const facingReach =
-      GROUND_MAX_RANGE_WU * tuning("spellInput").groundAimFacingRangeFrac;
-    expect(host.groundAim?.x).toBeCloseTo(facingReach, 5);
-    expect(host.groundAim?.y).toBeCloseTo(0, 5);
+    expect(beginSpy).not.toHaveBeenCalled();
+    expect(host.groundAim).toBeNull();
   });
 
   it("casts ground AoE when a combat target exists", () => {
@@ -174,7 +200,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
       enemies: [
         {
           id: "e1",
-          sprite: { x: 100, y: 0 },
+          sprite: { x: 100, y: 0, displayWidth: 40 },
           damageable: { alive: true },
         },
       ] as unknown as DefenseSpellDirectorHost["enemies"],
@@ -205,12 +231,12 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
       enemies: [
         {
           id: "e1",
-          sprite: { x: 0, y: 90 },
+          sprite: { x: 0, y: 90, displayWidth: 40 },
           damageable: { alive: true },
         },
         {
           id: "e2",
-          sprite: { x: 180, y: 0 },
+          sprite: { x: 180, y: 0, displayWidth: 40 },
           damageable: { alive: true },
         },
       ] as unknown as DefenseSpellDirectorHost["enemies"],
@@ -226,7 +252,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
     expect(host.groundAim).toEqual({ x: 0, y: 90 });
   });
 
-  it("auto-casts ground AoE toward max range when enemy is beyond ground max range", () => {
+  it("does not auto-cast ground AoE when the only enemy is beyond place range plus blast radius", () => {
     const host = spellDirectorTestHost({
       spellInputQueue: new SpellInputQueue(),
       spellCaster: new SpellCastController(),
@@ -234,6 +260,29 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
         {
           id: "e1",
           sprite: { x: 500, y: 0, displayWidth: 40 },
+          damageable: { alive: true },
+        },
+      ] as unknown as DefenseSpellDirectorHost["enemies"],
+    });
+    const director = new DefenseSpellDirector(host);
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    director.tryAutoCastSpells(0, 0);
+
+    expect(beginSpy).not.toHaveBeenCalled();
+  });
+
+  it("auto-casts ground AoE toward max range when enemy is beyond ground max but inside reach plus radius", () => {
+    const reach = GROUND_MAX_RANGE_WU + GROUND_BLAST_RADIUS_WU;
+    const host = spellDirectorTestHost({
+      spellInputQueue: new SpellInputQueue(),
+      spellCaster: new SpellCastController(),
+      enemies: [
+        {
+          id: "e1",
+          sprite: { x: reach - 10, y: 0, displayWidth: 40 },
           damageable: { alive: true },
         },
       ] as unknown as DefenseSpellDirectorHost["enemies"],
@@ -296,7 +345,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
     expect(faceToward).toHaveBeenCalledWith(120, 40);
   });
 
-  it("still auto-casts self-centered spells with no enemies", () => {
+  it("does not auto-cast nova until an enemy is inside blast radius", () => {
     const save = {
       buildings: {},
       spellBar: {
@@ -317,6 +366,46 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
 
     director.tryAutoCastSpells(0, 0);
 
+    expect(beginSpy).not.toHaveBeenCalled();
+  });
+
+  it("auto-casts nova when an enemy is within blast radius", () => {
+    const save = {
+      buildings: {},
+      spellBar: {
+        slots: ["fire_nova", "", "", "", "", "", "", ""],
+        autoCastSpellIds: ["fire_nova"],
+      },
+    };
+    const faceToward = vi.fn();
+    const director = new DefenseSpellDirector(
+      spellDirectorTestHost({
+        spellInputQueue: new SpellInputQueue(),
+        spellCaster: new SpellCastController(),
+        save: save as unknown as DefenseSpellDirectorHost["save"],
+        enemies: [
+          {
+            id: "e1",
+            sprite: { x: 50, y: 0, displayWidth: 40 },
+            damageable: { alive: true },
+          },
+        ] as unknown as DefenseSpellDirectorHost["enemies"],
+        player: {
+          canAttack: () => true,
+          mode: "auto" as const,
+          sprite: { x: 0, y: 0, setVelocity: vi.fn() },
+          getFacingAngle: () => 0,
+          faceToward,
+        } as unknown as DefenseSpellDirectorHost["player"],
+      }),
+    );
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    director.tryAutoCastSpells(0, 0);
+
     expect(beginSpy).toHaveBeenCalledWith("fire_nova", "auto", 0, 0);
+    expect(faceToward).toHaveBeenCalledWith(50, 0);
   });
 });
