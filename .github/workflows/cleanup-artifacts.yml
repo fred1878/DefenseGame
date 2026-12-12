@@ -9,9 +9,11 @@ name: Cleanup artifacts
 # short retention; this job deletes the ephemeral outputs again once they are a
 # few days old, so a retention edit that is missed cannot rebuild the backlog.
 #
-# Only the names in PRUNE are touched. The `fight-model-*` corpus is kept 90
-# days on purpose (its rebuild is a 100-minute run) and a shipped file such as
-# the APK is never deleted here.
+# Only the names in PRUNE are touched: the artifacts that declare 3 days. A
+# longer retention is left to expire on its own, so a declared 7 or 90 days
+# means 7 or 90. The `fight-model-*` corpus is kept 90 days on purpose (its
+# rebuild is a 100-minute run) and a shipped file such as the APK is never
+# deleted here.
 #
 # Run it by hand with `dry_run` first: Actions -> Cleanup artifacts -> Run
 # workflow.
@@ -52,9 +54,14 @@ jobs:
       - name: Delete ephemeral artifacts older than ${{ inputs.older_than_days || '3' }} days
         run: |
           set -euo pipefail
-          # Every name here is rebuilt by the next run of the workflow that made
-          # it. Add a name only when that is true.
-          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+|economy-sim|e2e-adapter-coverage|mutation-report|menu-performance|menu-performance-trend|perf-boot-ab|github-pages)$'
+          # Only the names that declare a 3-day retention (Pages sets its own,
+          # shorter). Each is rebuilt by the next run of the workflow that made
+          # it, so deleting it early loses nothing. The weekly and on-demand
+          # results (`economy-sim`, `e2e-adapter-coverage`, `mutation-report`,
+          # `menu-performance*`, `perf-boot-ab`) declare 7 days and hold one
+          # small JSON or markdown file: pruning them at 3 days deleted the
+          # week-over-week history their own retention was set to keep.
+          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+|github-pages)$'
           cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
           echo "Deleting artifacts created before $cutoff (older than ${DAYS} days)."
 
