@@ -219,6 +219,29 @@ export function fullscreenRow(
   });
 }
 
+/** One-shot action (applies a preset; does not show ON/OFF state). */
+export function actionButtonRow(
+  ctx: DebugMenuRowCtx,
+  id: string,
+  y: number,
+  label: string,
+  buttonLabel: string,
+  onTap: () => void,
+): void {
+  const right = rowRight(ctx.scene);
+  ctx.captureRow(y, () => {
+    const info = !!DEBUG_TOOLTIPS[id];
+    ctx.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
+    const bw = 88;
+    const x0 = (info ? right - 2 * INFO_R - 14 : right) - bw;
+    const frame = addUiFrame(ctx.scene, "btnGreen", x0, y - 17, bw, 34);
+    frame?.setDepth(DEPTH).setScrollFactor(0);
+    ctx.label(x0 + bw / 2, y, buttonLabel, 15, C.text).setOrigin(0.5);
+    ctx.zone(x0, y - ctx.rowH / 2, bw, ctx.rowH, onTap);
+    if (info) ctx.infoButton(id, right - INFO_R, y, ctx.rowH);
+  });
+}
+
 /** Read-only row: the seed the night's gameplay rolls come from. */
 export function seedRow(ctx: DebugMenuRowCtx, y: number, seed: number): void {
   const right = rowRight(ctx.scene);

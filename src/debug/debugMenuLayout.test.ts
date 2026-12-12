@@ -20,6 +20,7 @@ const items: DebugMenuItem[] = [
   { kind: "row", id: "gold" },
   { kind: "row", id: "talents" },
   { kind: "row", id: "zerocd" },
+  { kind: "row", id: "sandbox" },
 ];
 
 describe("layoutDebugMenu", () => {
@@ -27,7 +28,7 @@ describe("layoutDebugMenu", () => {
     const l = layoutDebugMenu(540, 1200, noSafe, items);
     expect(l.titleY).toBeGreaterThan(0);
     expect(l.y.hitboxes).toBeGreaterThan(l.titleY);
-    expect(l.y.zerocd).toBeLessThan(l.footerY - 40);
+    expect(l.y.sandbox).toBeLessThan(l.footerY - 40);
     expect(l.footerY + 30).toBeLessThanOrEqual(1200);
     expect(l.rowH).toBe(50);
   });
@@ -37,7 +38,7 @@ describe("layoutDebugMenu", () => {
     const l = layoutDebugMenu(540, 700, safe, items);
     expect(l.sheet.y).toBe(64);
     expect(l.rowH).toBeLessThan(50);
-    expect(l.y.zerocd).toBeLessThan(l.footerY - 30);
+    expect(l.y.sandbox).toBeLessThan(l.footerY - 30);
     expect(l.footerY + 30).toBeLessThanOrEqual(700 - 34);
     expect(l.y["section:0"]).toBeGreaterThan(l.titleY);
   });

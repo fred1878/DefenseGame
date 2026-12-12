@@ -71,6 +71,7 @@ npm run sim:economy -- [options]
   --exposure N         incoming damage × (kill time / fight time)^N (default ${DEFAULT_POWER_MODEL.exposure})
   --move-avoid P       share of damage a +100% move speed bonus avoids (default ${DEFAULT_POWER_MODEL.moveSpeedAvoidance})
   --near-wall P        share of the fight within a Wallbond item's range of the wall (default ${DEFAULT_POWER_MODEL.nearWallShare})
+  --zero-spell-cd      power model: spells ignore cooldown (debug / cadence sweeps)
   --grace N            seconds after the last spawn to clear a wave (default ${DEFAULT_POWER_MODEL.graceSec})
   --threat N           share of enemy hits that land (default ${DEFAULT_POWER_MODEL.threatScale})
   --steepness N        win-chance curve steepness (default ${DEFAULT_POWER_MODEL.steepness})
@@ -201,6 +202,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       bands: { type: "string" },
       "write-bands": { type: "string" },
       "band-seeds": { type: "string" },
+      "zero-spell-cd": { type: "boolean" },
       quiet: { type: "boolean" },
       help: { type: "boolean" },
     },
@@ -260,6 +262,8 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       graceSec: positive("grace", values.grace, base.graceSec),
       threatScale: positive("threat", values.threat, base.threatScale),
       steepness: positive("steepness", values.steepness, base.steepness),
+      zeroSpellCooldown:
+        values["zero-spell-cd"] === true || base.zeroSpellCooldown,
       ...parseWeights(values.weights, base),
     },
     flags: {

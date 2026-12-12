@@ -53,8 +53,10 @@ import {
   setSfxVolumePercent,
 } from "../audio/sfxVolume";
 import { gameplaySeed } from "../core/rng";
+import { applySandboxNightCheats } from "../debug/debugPresets";
 import {
   type DebugMenuRowCtx,
+  actionButtonRow,
   footerButton,
   fullscreenRow,
   seedRow,
@@ -302,6 +304,14 @@ export class DebugMenuScene extends Phaser.Scene {
       "Zero spell cooldown",
       () => debugZeroSpellCooldown(reg),
       (on) => setDebugZeroSpellCooldown(reg, on),
+    );
+    actionButtonRow(
+      ctx,
+      "sandbox",
+      rowY("sandbox"),
+      "Sandbox night",
+      "Apply",
+      () => applySandboxNightCheats(reg),
     );
 
     // Footer.
