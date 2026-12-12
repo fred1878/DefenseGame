@@ -7,13 +7,6 @@ import {
 } from "./DefenseSpellAutoCastTargets";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 
-function focusIsAlive(host: DefenseSpellDirectorHost): boolean {
-  if (!host.targeting.focusEnemyId) return false;
-  if (typeof host.targeting.getEnemyById !== "function") return true;
-  const focused = host.targeting.getEnemyById(host.targeting.focusEnemyId);
-  return focused?.damageable.alive === true;
-}
-
 function prepareRequiredEnemyManual(
   host: DefenseSpellDirectorHost,
   target: { id: string; x: number; y: number } | null,
@@ -23,7 +16,14 @@ function prepareRequiredEnemyManual(
     host.targeting.setFocusEnemy(target.id);
     host.player.faceToward(target.x, target.y);
   }
-  return focusIsAlive(host);
+  if (
+    host.targeting.focusEnemyId &&
+    typeof host.targeting.getEnemyById === "function"
+  ) {
+    const focused = host.targeting.getEnemyById(host.targeting.focusEnemyId);
+    if (!focused?.damageable.alive) return false;
+  }
+  return true;
 }
 
 function applyOptionalManualTarget(
