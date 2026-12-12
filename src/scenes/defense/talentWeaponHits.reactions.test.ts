@@ -3,7 +3,7 @@ import type { EnemyInstance } from "../../entities/Enemy";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import {
   meleeHitMultiplier,
   notePlayerHit,

@@ -6,7 +6,7 @@ import {
   emptyAbilities,
   talentAbilities,
   type TalentAbilities,
-} from "./talentLogic";
+} from "./talentAbilities";
 import type { TalentCatalog, TalentPactDef } from "./talentTypes";
 
 type FixtureRaw = {

@@ -18,7 +18,7 @@ import {
 import { liveRamps, type LiveRamp } from "../gear/affixRamps";
 import { rampLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
-import type { TalentAbilities } from "./talentLogic";
+import type { TalentAbilities } from "./talentAbilities";
 import {
   adaptiveArmourBonus,
   armourWindowRemainingMs,

@@ -10,7 +10,7 @@ import {
   nightTalentPoints,
   resetTalents,
 } from "./talentLearning";
-import { abilityAtRank, talentAbilities } from "./talentLogic";
+import { abilityAtRank, talentAbilities } from "./talentAbilities";
 import { normalizeSaveTalents, talentsLegal } from "./talentNormalize";
 import {
   attunementOf,
@@ -53,7 +53,7 @@ const deepCat = () => {
   return c;
 };
 
-describe("talentLogic", () => {
+describe("talents", () => {
   it("reads attunement below tier 1 and past the last tier as nothing", () => {
     expect(attunementEffect(alpha, 0)).toEqual({ modifiers: [], procs: [] });
     expect(attunementEffect(alpha, 9)).toEqual({ modifiers: [], procs: [] });
