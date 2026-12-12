@@ -22,7 +22,7 @@ Status values: `not_started` | `in_progress` | `done`
 | G0 Foundation | not_started | | | WP0, WP1 |
 | G1 Planner playable | not_started | | | WP2–WP5, WP18 |
 | G2 First adventure | not_started | | | WP5, WP6–WP8, WP10, WP19 |
-| G3 Routes + evening | not_started | | | WP9, WP11, WP12 |
+| G3 Routes + evening | not_started | | | WP9, WP11, WP12, WP21 |
 | G4 Quest loop | not_started | | | WP13, WP14, WP15, WP20 |
 
 ---
@@ -52,3 +52,4 @@ Status values: `not_started` | `in_progress` | `done`
 | WP18 | E2E day-planner-start-night | not_started | | | |
 | WP19 | E2E adventure-mist-hunt | not_started | | | |
 | WP20 | E2E quest-courier-lost | not_started | | | |
+| WP21 | Material caps + spend UI | not_started | | | G3 required |
