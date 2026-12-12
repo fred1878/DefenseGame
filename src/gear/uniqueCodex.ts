@@ -1,7 +1,14 @@
 import type { SaveGame } from "../core/save/saveTypes";
+import {
+  activeAbilityLabel,
+  mechanicCardLabel,
+  mechanicLabel,
+} from "./gearText";
+import { RARITY_IDS, type GearCatalog, type RarityId } from "./gearTypes";
+import { ownedUniqueIds } from "./inventory";
 
 /** Clamp a night to a positive whole number; a bad value counts as night 1. */
-function firstNight(night: number): number {
+function clampNight(night: number): number {
   return Number.isFinite(night) && night >= 1 ? Math.floor(night) : 1;
 }
 
@@ -23,7 +30,108 @@ export function recordUniqueDiscovery(
     ...save,
     discoveredUniques: {
       ...save.discoveredUniques,
-      [uniqueId]: firstNight(night),
+      [uniqueId]: clampNight(night),
     },
+  };
+}
+
+/** One row of the codex: a unique, found or still missing. */
+export type UniqueCodexEntry = {
+  id: string;
+  name: string;
+  rarity: RarityId;
+  /** Authored level gate, shown for life (it gates rolls, not the item). */
+  itemLevel: number;
+  found: boolean;
+  /** Night first acquired; null when not found, or found with no record. */
+  firstNight: number | null;
+  /** Compact card lines, joined; "" when the unique has no mechanics. */
+  mechanicText: string;
+  /** Full mechanic lines, same wording as the item card; "" when none. */
+  mechanicDetail: string;
+  /** Tap-to-use line; "" when the unique grants no active. */
+  activeText: string;
+};
+
+export type UniqueCodexCount = {
+  found: number;
+  total: number;
+};
+
+export type UniqueCodexSummary = {
+  found: number;
+  total: number;
+  byRarity: Record<RarityId, UniqueCodexCount>;
+  /** First unfound entry in codex order, or null when the codex is complete. */
+  nextUnfound: UniqueCodexEntry | null;
+};
+
+/**
+ * Ids the save has found: the recorded codex plus what the bag still carries.
+ * The union is the self-heal rule, so an older save (or a grant that skipped
+ * the hook) still shows a unique the player owns.
+ */
+function foundIds(save: SaveGame): Set<string> {
+  const ids = new Set(Object.keys(save.discoveredUniques));
+  for (const id of ownedUniqueIds(save.gear)) ids.add(id);
+  return ids;
+}
+
+function compareEntries(a: UniqueCodexEntry, b: UniqueCodexEntry): number {
+  if (a.found !== b.found) return a.found ? -1 : 1;
+  // Higher rarity sorts first (`RARITY_IDS` runs common → legendary).
+  const rank = RARITY_IDS.indexOf(b.rarity) - RARITY_IDS.indexOf(a.rarity);
+  if (rank !== 0) return rank;
+  if (a.name === b.name) return a.id < b.id ? -1 : 1;
+  return a.name < b.name ? -1 : 1;
+}
+
+/**
+ * Every authored unique as a codex row: found first, then the higher rarity,
+ * then name. Unknown ids in the save are ignored, so a removed unique leaves
+ * the list instead of showing a blank row.
+ */
+export function uniqueCodexEntries(
+  catalog: GearCatalog,
+  save: SaveGame,
+): UniqueCodexEntry[] {
+  const found = foundIds(save);
+  return Object.values(catalog.uniques)
+    .map((unique) => ({
+      id: unique.id,
+      name: unique.name,
+      rarity: unique.rarity,
+      itemLevel: unique.itemLevel,
+      found: found.has(unique.id),
+      firstNight: save.discoveredUniques[unique.id] ?? null,
+      mechanicText: unique.mechanics.map(mechanicCardLabel).join(" · "),
+      mechanicDetail: unique.mechanics.map(mechanicLabel).join(" · "),
+      activeText: unique.active ? activeAbilityLabel(unique.active) : "",
+    }))
+    .sort(compareEntries);
+}
+
+/** Codex progress: found / total, a count per rarity, and the next target. */
+export function uniqueCodexSummary(
+  catalog: GearCatalog,
+  save: SaveGame,
+): UniqueCodexSummary {
+  const entries = uniqueCodexEntries(catalog, save);
+  const byRarity = Object.fromEntries(
+    RARITY_IDS.map((id) => [id, { found: 0, total: 0 }]),
+  ) as Record<RarityId, UniqueCodexCount>;
+  let found = 0;
+  for (const entry of entries) {
+    const count = byRarity[entry.rarity];
+    count.total += 1;
+    if (!entry.found) continue;
+    count.found += 1;
+    found += 1;
+  }
+  return {
+    found,
+    total: entries.length,
+    byRarity,
+    nextUnfound: entries.find((entry) => !entry.found) ?? null,
   };
 }

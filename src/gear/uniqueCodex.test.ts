@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createNewSave } from "../core/save/GameState";
-import { recordUniqueDiscovery } from "./uniqueCodex";
+import { gearFixture } from "../test/gearFixture";
+import type { UniqueDef } from "./gearTypes";
+import { addItem } from "./inventory";
+import { createUniqueItem } from "./itemGen";
+import { createEmptyGear } from "./saveGear";
+import {
+  recordUniqueDiscovery,
+  uniqueCodexEntries,
+  uniqueCodexSummary,
+} from "./uniqueCodex";
 
 describe("recordUniqueDiscovery", () => {
   it("records a unique with the night it was found", () => {
@@ -34,5 +43,130 @@ describe("recordUniqueDiscovery", () => {
     expect(
       recordUniqueDiscovery(save, "c", Number.NaN).discoveredUniques,
     ).toEqual({ c: 1 });
+  });
+});
+
+const rallyRing: UniqueDef = {
+  id: "rally_ring",
+  name: "Rally Ring",
+  rarity: "epic",
+  baseId: "band",
+  itemLevel: 5,
+  maxItemLevel: 20,
+  price: 200,
+  modifiers: [],
+  procs: [],
+  mechanics: [{ kind: "thorns", flat: 6 }],
+  active: {
+    id: "rally",
+    name: "Rally",
+    cooldownMs: 20_000,
+    effect: {
+      kind: "rally",
+      healPct: 15,
+      attackSpeedPct: 20,
+      durationMs: 5_000,
+    },
+  },
+  note: "Prickly.",
+};
+
+const fixture = gearFixture();
+const catalog = {
+  ...fixture,
+  uniques: { ...fixture.uniques, [rallyRing.id]: rallyRing },
+};
+
+function saveWith(
+  recorded: Record<string, number>,
+  worn: string[] = [],
+): ReturnType<typeof createNewSave> {
+  let gear = createEmptyGear();
+  for (const id of worn)
+    gear = addItem(gear, createUniqueItem(catalog, id)).gear;
+  return { ...createNewSave(), gear, discoveredUniques: recorded };
+}
+
+describe("uniqueCodexEntries", () => {
+  it("lists found uniques first, then rarity, then name", () => {
+    const entries = uniqueCodexEntries(
+      catalog,
+      saveWith({ warden_idol: 3 }, ["spark_band"]),
+    );
+    expect(entries.map((entry) => entry.id)).toEqual([
+      "warden_idol",
+      "spark_band",
+      "flamebrand",
+      "prism_cap",
+      "rally_ring",
+    ]);
+    expect(entries.map((entry) => entry.found)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("keeps the recorded night and leaves an unrecorded one empty", () => {
+    const entries = uniqueCodexEntries(
+      catalog,
+      saveWith({ warden_idol: 3 }, ["spark_band"]),
+    );
+    const warden = entries.find((entry) => entry.id === "warden_idol")!;
+    const spark = entries.find((entry) => entry.id === "spark_band")!;
+    expect(warden.firstNight).toBe(3);
+    expect(spark.firstNight).toBeNull();
+  });
+
+  it("carries the unique's card and detail wording", () => {
+    const entries = uniqueCodexEntries(catalog, saveWith({}));
+    const rally = entries.find((entry) => entry.id === "rally_ring")!;
+    expect(rally.mechanicText).toBe("6 dmg back");
+    expect(rally.mechanicDetail).toBe("6 damage back to melee attackers");
+    expect(rally.activeText).toContain("Rally (tap): +15% HP");
+    const plain = entries.find((entry) => entry.id === "flamebrand")!;
+    expect(plain.mechanicText).toBe("");
+    expect(plain.activeText).toBe("");
+  });
+
+  it("ignores ids that are not in the catalog", () => {
+    const entries = uniqueCodexEntries(catalog, saveWith({ ghost: 5 }));
+    expect(entries).toHaveLength(Object.keys(catalog.uniques).length);
+    expect(entries.some((entry) => entry.found)).toBe(false);
+  });
+});
+
+describe("uniqueCodexSummary", () => {
+  it("counts found rows overall and per rarity", () => {
+    const summary = uniqueCodexSummary(
+      catalog,
+      saveWith({ warden_idol: 3 }, ["spark_band"]),
+    );
+    expect(summary.found).toBe(2);
+    expect(summary.total).toBe(5);
+    expect(summary.byRarity.magic).toEqual({ found: 1, total: 1 });
+    expect(summary.byRarity.rare).toEqual({ found: 1, total: 1 });
+    expect(summary.byRarity.epic).toEqual({ found: 0, total: 2 });
+    expect(summary.byRarity.legendary).toEqual({ found: 0, total: 1 });
+    expect(summary.byRarity.common).toEqual({ found: 0, total: 0 });
+    expect(summary.nextUnfound?.id).toBe("flamebrand");
+  });
+
+  it("reports no target when every unique is found", () => {
+    const summary = uniqueCodexSummary(
+      catalog,
+      saveWith({
+        spark_band: 1,
+        warden_idol: 2,
+        prism_cap: 3,
+        flamebrand: 4,
+        rally_ring: 5,
+      }),
+    );
+    expect(summary.found).toBe(5);
+    expect(summary.total).toBe(5);
+    expect(summary.nextUnfound).toBeNull();
   });
 });
