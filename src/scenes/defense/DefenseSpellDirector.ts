@@ -223,26 +223,42 @@ export class DefenseSpellDirector {
   tryAutoCastSpells(stickX: number, stickY: number): void {
     if (this.host.spellInputQueue.peek()) return;
     const moving = isStickMoving(stickX, stickY);
-    const pick = pickAutoCastSpell(
-      this.host.save.spellBar.slots,
-      this.host.save.spellBar.autoCastSpellIds,
-      moving,
-      (id) => this.host.spellCaster.getCooldownRemaining(id),
-      this.host.spellCaster.isChanneling(),
-    );
-    if (!pick) return;
-    const def = spellById(pick.spellId);
-    if (!def) return;
-    if (!defenseAutoCastAoEEnemyInReach(this.host, def)) return;
+    const { slots } = this.host.save.spellBar;
+    let startSlot = 0;
+    while (startSlot < slots.length) {
+      const pick = pickAutoCastSpell(
+        slots,
+        this.host.save.spellBar.autoCastSpellIds,
+        moving,
+        (id) => this.host.spellCaster.getCooldownRemaining(id),
+        this.host.spellCaster.isChanneling(),
+        startSlot,
+      );
+      if (!pick) return;
+      const def = spellById(pick.spellId);
+      if (!def || !this.prepareAutoCastSpell(def)) {
+        startSlot = pick.slotIndex + 1;
+        continue;
+      }
+      this.beginSpellCast(pick.spellId, "auto", stickX, stickY);
+      return;
+    }
+  }
+
+  /** Aim / target setup for auto-cast; false when this slot should not fire yet. */
+  private prepareAutoCastSpell(def: SpellDefinition): boolean {
+    if (!defenseAutoCastAoEEnemyInReach(this.host, def)) return false;
     if (spellTargetMode(def) === "ground") {
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-    } else if (spellAutoCastRequiresCombatTarget(def)) {
+      return true;
+    }
+    if (spellAutoCastRequiresCombatTarget(def)) {
       const target = defenseAutoCastCombatTarget(this.host, def);
-      if (!target) return;
+      if (!target) return false;
       this.host.targeting.setFocusEnemy(target.id);
       this.host.player.faceToward(target.x, target.y);
     }
-    this.beginSpellCast(pick.spellId, "auto", stickX, stickY);
+    return true;
   }
 
   /**

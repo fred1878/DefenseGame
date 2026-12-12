@@ -60,6 +60,12 @@ setSpellCatalog([
     damageType: "fire",
     centerOnCaster: true,
   }),
+  row({
+    id: "heal",
+    mechanicType: "heal",
+    baseDamage: 0,
+    damageType: "arcane",
+  }),
 ]);
 // Shared workers keep modules: put the catalog back for the next file.
 afterAll(() => setSpellCatalog(CATALOG_BEFORE));
@@ -146,6 +152,31 @@ function spellDirectorTestHost(
 }
 
 describe("DefenseSpellDirector auto-cast target guard", () => {
+  it("tries the next auto slot when the first cannot target yet", () => {
+    const save = {
+      buildings: {},
+      spellBar: {
+        slots: ["meteor", "heal", "", "", "", "", "", ""],
+        autoCastSpellIds: ["meteor", "heal"],
+      },
+    };
+    const director = new DefenseSpellDirector(
+      spellDirectorTestHost({
+        spellInputQueue: new SpellInputQueue(),
+        spellCaster: new SpellCastController(),
+        save: save as unknown as DefenseSpellDirectorHost["save"],
+        enemies: [],
+      }),
+    );
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    director.tryAutoCastSpells(0, 0);
+
+    expect(beginSpy).toHaveBeenCalledWith("heal", "auto", 0, 0);
+  });
+
   it("does not auto-cast ground AoE when no enemy is within place range plus radius", () => {
     const host = spellDirectorTestHost({
       spellInputQueue: new SpellInputQueue(),
