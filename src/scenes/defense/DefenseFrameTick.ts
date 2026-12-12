@@ -53,7 +53,6 @@ import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
 import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
-  coinHeadsBuffPct,
   critMoveSpeedPct,
   crushingBlowKnockbackMul,
   meleeHastePct,
@@ -67,6 +66,7 @@ import {
   talentNightTick,
 } from "../../talents/talentCombat";
 import { chorusAttackSpeedPct } from "../../talents/talentBoneChoir";
+import { coinHeadsBuffPct } from "../../talents/talentCoin";
 
 /** A risen body as the enemy tick sees it (id, position, hurt radius). */
 function allyBody(

@@ -46,7 +46,6 @@ import {
   noteTalentKill,
   noteTalentPlayerHitTaken,
   noteTalentMovement,
-  adaptiveArmourBonus,
   resetTalentCombat,
   talentNightTick,
   setTalentAbilities,
@@ -57,6 +56,7 @@ import {
   wideArcStacks,
   windName,
 } from "./talentCombat";
+import { adaptiveArmourBonus } from "./talentArmour";
 
 function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
