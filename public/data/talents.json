@@ -2147,7 +2147,7 @@
             "abilities": [
               {
                 "kind": "wildcard",
-                "chancePct": 5
+                "chancePct": 15
               }
             ]
           },
