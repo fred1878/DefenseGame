@@ -59,6 +59,14 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **`unlockArea`** | Wire in **G3** (WP11 refugee unlock + planner filter on `save.adventure.unlockedAreaIds`). |
 | **Flee vs Abandon** | **Flee** button → **wipe** (time spent, cooldown anchor kept, no rollback). **Abandon** → rollback snapshot. |
 | **Combat code** | **Incremental extract** to `src/combat/` during WP7–WP8; `AdventureScene` imports shared modules (no big-bang pre-scene). |
+| **`relic_slot` UX** | New **Relic** row on gear panel (separate from rings/amulet). |
+| **Mist random** | **~25%** per `mist_hunt` run — one weighted roll from pool, else no event. |
+| **`talent_lecture`** | Planner **Commit** (`durationSegments: 1`) → talents **single-node respec** sub-panel. |
+| **`unlockArea` UX** | Newly unlocked activity rows only (existing night/flag gates); no cutscene/toast required in MVP. |
+| **Evening turn-in UI** | **Quests** tab: pin active step + **Turn in** (`evening-board-turn-in`). |
+| **Adventure spells** | Same spell bar, loadout, and **cooldown rules** as Defense. |
+| **Resume `activeRun`** | **Planner banner** + **Resume** on activity card after deferred night (no auto-enter scene). |
+| **`mist_hunt` E2E** | WP19 asserts **win + Flee wipe** (time spent, no activity bundle). |
 
 ---
 
@@ -150,7 +158,7 @@ Death inside defense at night is unchanged.
 | **Lost defense night** | **No change** | **No change** | — | **No change** |
 | First **won** night after night 1 | Create `day` at `morning` | — | — | Board unlocks per `nightMin` |
 
-**Start night with `activeRun`:** show confirm copy (“You’ll finish this outing tomorrow.”). On OK → `beginDefenseNight` / Defense as today. Do **not** clear `activeRun` in `prepareDefenseNight`. After a **won** night, town opens at **morning** with the same `activeRun` (player resumes from planner or auto-prompt).
+**Start night with `activeRun`:** show confirm copy (“You’ll finish this outing tomorrow.”). On OK → `beginDefenseNight` / Defense as today. Do **not** clear `activeRun` in `prepareDefenseNight`. After a **won** night, town opens at **morning** with the same `activeRun`; planner shows a **resume banner** and **Resume** on the committed activity card (do not auto-load `AdventureScene`).
 
 **Night 1:** `save.day` **absent**; Gallows / planner **not** offered until the first town visit after a won night (implementation may hide building or show “After tonight’s watch” stub).
 
@@ -339,7 +347,7 @@ Design rules:
 | **Support characters** | `allyUnlock` / `allyContract` | NPC **ally** for next night and/or next adventure (tank, healer, trapper, quartermaster) | Escort quests, rescue nodes | `save.allies` — roster id, contract nights remaining, loadout hooks; Defense spawns ally shell reusing enemy/player entity patterns |
 | **Cap materials** | `townMaterial` | Stackable **materials** spent in town to raise **building level caps** or Yard/Fortify limits beyond vanilla `buildings.json` | Morning gather, mine delve | `save.materials: Record<materialId, number>`; spend at Witchlight / Yard / future town centre; raises per-building `maxLevel` or `maxStructuresByYardLevel` ceiling stored on save |
 | **Permanent upgrades** | `permanentUpgrade` | One-time account-on-save unlock (new spell slot page, +bag row, trader request slot, structure type, talent point, damage vs elite) | Whole-day dungeon, storyline quest | `save.permanents: string[]` or typed map; checked by shop/talent/structure validators |
-| **Access & routing** | `flag`, `unlockArea` | Gates new planner activities or map routes | Any | Existing `save.flags`, `adventure.unlockedAreaIds` |
+| **Access & routing** | `flag`, `unlockArea` | Gates planner rows (`unlockedAreaIds` + flags); MVP = filter new cards only | Any | Existing `save.flags`, `adventure.unlockedAreaIds` |
 | **Talent & meta** | `talentPoint` | +1 vigil (optional) | Boss quest, unbeaten bonus | `save.talents` ([TALENTS.md](./TALENTS.md)) |
 
 Not every run rolls every archetype. **Activity design** should skew rewards (e.g. evening shrine → `nightBuff`; quarry morning → `townMaterial`; smuggler quest → `unlockShop`).
@@ -618,7 +626,7 @@ type QuestProgress = {
 | Surface | Role |
 |---------|------|
 | **Day planner → Quests tab** | Lists available/active; links to required activity with segment + night grey-out |
-| **Evening board** | Exclusive turn-ins (`eveningTurnIn`, `deliverItem`, council petitions) |
+| **Quests tab** | Active quest pins; **Turn in** for free `eveningTurnIn` steps (`evening-board-turn-in`) |
 | **Giver building plate** | Badge when a quest step targets that building |
 | **Adventure HUD** | Optional pin: “Quest: destroy ward nests (2/3)” |
 
@@ -909,9 +917,9 @@ Spend is a **free town UI** action (not a planner segment).
 | `trader_request_slot` | +1 concurrent buy request |
 | `bag_row_5` | +5 bag slots |
 | `well_blessing_both` | Well menu grants both blessing effects |
-| `relic_slot` | **MVP:** +1 passive relic/trinket equip slot; hook in gear validators when granted |
+| `relic_slot` | **MVP:** +1 equip on gear panel **Relic** row (not shared with ring/amulet); validators reject overflow |
 
-Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear validators by id.
+Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear validators by id. **`relic_slot` ships in MVP** (WP6 validators) even if the first grant is barrow / WP17 content.
 
 ### `allies.json` + `save.allies`
 
@@ -968,7 +976,7 @@ Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same *
 | Abandon | Pause **Abandon outing** → restore `day` from `beforeCommit`; clear `activeRun` + cooldown anchor |
 | Mid-route save | Persist `activeRun` + `routeLeg` + leg state; survives **won** night if player started night mid-run |
 | Wall | No `townWallHp`; player death = wipe |
-| Loadout | Same bag, spell bar as Defense |
+| Loadout | Same bag and spell bar as Defense (cooldowns apply as in night) |
 | Consumables | **Shared** `save.consumables` — bombing/potion uses in adventure **deplete** the same charges as the next defense night |
 | Player HP | **Full heal** at adventure start (each Commit → scene load); town HP unchanged until next night |
 | Abandon UI | Pause / gear menu → **Abandon outing** → `dayRules.abandonRun` (rollback when snapshot exists) |
@@ -1242,7 +1250,7 @@ Ship **all** of these in **WP8** before **G2** sign-off. `encounter.objective` (
 
 **G2 content expectation:** `enc_mist_grove` exercises `clearGroups` + `interact` (chest); refugee leg 2 uses at least one of `escortHp` / `reachExit` / `clearGroups` per authored JSON.
 
-**G2 random (mist only):** after encounter load, roll **at most once** per run from `adventure_random_events.json` entries tagged `activityId: mist_hunt` (e.g. one extra skirmisher group or shrine_choice buff). No random rolls on refugee route in MVP.
+**G2 random (mist only):** after encounter load, **one Bernoulli roll ~25%**; on success pick **one** entry from `adventure_random_events.json` tagged `activityId: mist_hunt` (else no event). No random on refugee route in MVP.
 
 ### Map / leg → encounter → enemies → loot
 
@@ -1291,6 +1299,7 @@ Activity `rewards` in `day_activities.json` should prefer **`lootOnComplete`** o
 - **Open:** Gallows tap → `DayPlannerOverlay` (new) on paused Town (same input stack as Fortify / spell sort).  
 - **Layout (portrait):** header (gold, night #, segment strip) → tabs → scroll list → pinned **Start night**.  
 - **Tabs (MVP):** `Activities` | `Quests` (P3+) | optional `Shops` (P5+ evening sessions).  
+- **Resume:** if `day.activeRun` set → top **banner** (“Continue your outing”) + **Resume** on matching activity card.  
 - **Segment strip:** three pills `Morning` / `Afternoon` / `Evening`; filled = spent; underline = current.  
 - **Activity card:** title, location line, segment + duration chips, reward archetype icons, **Commit** CTA.  
 - **Route preview:** subtitle “2 stops: Salt Ell Road → Copper Ford”.  
@@ -1334,7 +1343,7 @@ Optional dev helpers (local debugging only, not used in CI night specs):
 | Spec | Asserts |
 |------|---------|
 | `e2e/day-planner-start-night.spec.ts` | Tap Gallows → overlay → `day-start-night` → Defense |
-| `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → clear → bag loot → planner → night |
+| `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → **win** (loot) → planner → night; second flow or same spec: **Flee** → segments spent, no activity bundle, return planner |
 | `e2e/quest-courier-lost.spec.ts` | **Accept** side quest → hunt → evening turn-in → `quest_*` flag / shop |
 | `e2e/day-segment-exclusive.spec.ts` | Morning activity greys evening-only row |
 
@@ -1432,6 +1441,8 @@ After a **3-segment** activity, **evening** may still be unspent (per open follo
 
 ### Things that can happen **during** an adventure (events)
 
+**MVP:** only **`mist_hunt`** uses this table — **≤1 random roll per run** (`adventure_random_events.json`). Other activities use authored encounters only until post-G4.
+
 Placed on `adventureMapId` node graph or random tables. Events **modify** the parent activity’s reward resolve step (add lines or swap table id); they do not change segment/map sizing.
 
 | Event `id` | Parent `mapSize` (typical) | Trigger | Reward mapping on success |
@@ -1452,7 +1463,7 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 | `id` | Nights | `kind` | Start | Dur | `mapSize` | `rewards` | Notes |
 |------|--------|--------|-------|-----|-----------|-----------|-------|
 | `fortify_inspector` | 4+ | meta | any | 0 | none | — (UI hint only) | Yard era |
-| `talent_lecture` | 6–22 | town | afternoon | 1 | none | One free single-node respec | Consumes segment |
+| `talent_lecture` | 6–22 | town | afternoon | 1 | none | One free single-node respec | **Commit** → talent respec sub-panel (G3 ship) |
 | `blacksmith_rush_order` | 8+ | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Gold sink in blacksmith UI |
 | `rumour_at_stall` | 5+ | meta | evening | 1 | none | `flag` `activity_{id}_unlocked` tomorrow | Reveals one row in planner |
 | `wall_mourning` | 2+ | menu | evening | 1 | none | `nightBuff` `comeback_morale` | `flags` lost previous night |
