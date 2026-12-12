@@ -265,4 +265,9 @@ describe("talentText", () => {
       "R3 · 3 EACH · 2 + 2 TO GO",
     ]);
   });
+
+  // Temporary: proves the failure-only coverage artifact upload (PR proof run).
+  it("fails on purpose: artifact upload proof", () => {
+    expect(1).toBe(2);
+  });
 });

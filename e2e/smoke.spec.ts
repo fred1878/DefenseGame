@@ -52,4 +52,9 @@ test.describe("smoke", () => {
     );
     expect(player).not.toBeNull();
   });
+
+  // Temporary: proves the failure-only Playwright report upload (PR proof run).
+  test("fails on purpose: artifact upload proof", () => {
+    expect(1).toBe(2);
+  });
 });
