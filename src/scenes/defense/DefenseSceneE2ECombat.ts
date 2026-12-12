@@ -15,6 +15,7 @@ import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { setShowHitboxes, setShowTouchInput } from "../../debug/DebugState";
 import type { DefenseScene } from "../DefenseScene";
+import { fixedStepActive } from "../../e2e/fixedStep";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import {
@@ -357,6 +358,19 @@ export function defenseSceneE2eCastSpellSlot(
   const waitMs =
     def.channelMs > 0 ? def.channelMs + 120 : castMs > 0 ? castMs + 120 : 0;
   if (waitMs <= 0) return Promise.resolve();
+  const game = scene.game;
+  if (fixedStepActive()) {
+    return new Promise((resolve) => {
+      const start = game.loop.time;
+      const onStep = (): void => {
+        if (game.loop.time - start >= waitMs) {
+          game.events.off("step", onStep);
+          resolve();
+        }
+      };
+      game.events.on("step", onStep);
+    });
+  }
   return new Promise((resolve) => {
     scene.time.delayedCall(waitMs, () => resolve());
   });
