@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SpellDefinition } from "../../content/spells";
 import {
   hasLivingEnemyWithinRange,
+  pickNearestEnemyForAoEReach,
   spellAutoCastAoEEnemyReachMaxWu,
 } from "./spellAutoCastReach";
 
@@ -74,8 +75,31 @@ describe("hasLivingEnemyWithinRange", () => {
     ).toBe(false);
   });
 
-  it("respects max range", () => {
+  it("respects base reach without enemy radius", () => {
     expect(hasLivingEnemyWithinRange(0, 0, enemies, 80)).toBe(true);
-    expect(hasLivingEnemyWithinRange(0, 0, enemies, 30)).toBe(false);
+    expect(hasLivingEnemyWithinRange(0, 0, enemies, 35)).toBe(false);
+  });
+
+  it("extends reach by each enemy pick radius", () => {
+    expect(hasLivingEnemyWithinRange(0, 0, enemies, 35)).toBe(false);
+    expect(
+      hasLivingEnemyWithinRange(
+        0,
+        0,
+        [{ id: "n", x: 45, y: 0, radius: 10, alive: true }],
+        35,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("pickNearestEnemyForAoEReach", () => {
+  it("prefers focus when inside effective nova reach", () => {
+    const enemies = [
+      { id: "a", x: 20, y: 0, radius: 5, alive: true },
+      { id: "b", x: 48, y: 0, radius: 10, alive: true },
+    ];
+    const pick = pickNearestEnemyForAoEReach(0, 0, "b", enemies, 40);
+    expect(pick?.id).toBe("b");
   });
 });

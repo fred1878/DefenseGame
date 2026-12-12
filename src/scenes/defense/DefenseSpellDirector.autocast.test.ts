@@ -169,7 +169,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
       enemies: [
         {
           id: "e1",
-          sprite: { x: 100, y: 0 },
+          sprite: { x: 100, y: 0, displayWidth: 40 },
           damageable: { alive: true },
         },
       ] as unknown as DefenseSpellDirectorHost["enemies"],
@@ -200,12 +200,12 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
       enemies: [
         {
           id: "e1",
-          sprite: { x: 0, y: 90 },
+          sprite: { x: 0, y: 90, displayWidth: 40 },
           damageable: { alive: true },
         },
         {
           id: "e2",
-          sprite: { x: 180, y: 0 },
+          sprite: { x: 180, y: 0, displayWidth: 40 },
           damageable: { alive: true },
         },
       ] as unknown as DefenseSpellDirectorHost["enemies"],

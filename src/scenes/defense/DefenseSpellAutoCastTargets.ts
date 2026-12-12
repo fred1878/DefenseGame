@@ -2,6 +2,7 @@ import { tuning } from "../../tuning/gameTuning";
 import { pickAutoCastCombatEnemy } from "../../combat/rules/spellAutoCastCombatEnemy";
 import {
   hasLivingEnemyWithinRange,
+  pickNearestEnemyForAoEReach,
   spellAutoCastAoEEnemyReachMaxWu,
 } from "../../combat/rules/spellAutoCastReach";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
@@ -92,17 +93,12 @@ export function defenseAutoCastCombatTarget(
   const enemies = defenseGroundAimEnemies(host);
   if (def.mechanicType === "blast" && def.centerOnCaster) {
     const novaR = host.wu(spellBlastRadiusWu(def));
-    return (
-      pickAutoCastCombatEnemy(
-        px,
-        py,
-        host.targeting.focusEnemyId,
-        enemies,
-        "ranged",
-        novaR,
-        novaR,
-        novaR,
-      ) ?? null
+    return pickNearestEnemyForAoEReach(
+      px,
+      py,
+      host.targeting.focusEnemyId,
+      enemies,
+      novaR,
     );
   }
   const searchR =
