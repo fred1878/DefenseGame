@@ -87,7 +87,7 @@ describe("defenseSpawns", () => {
     applyPlazaGameplay();
     const start = defensePlayerStart();
     expect(start.x).toBe(0);
-    // Just south of the wall foot on the 18-row field (-576 + 60 + 18).
-    expect(start.y).toBe(-498);
+    // Just south of the wall foot on the 18-row field (-576 + 64 + 60 + 18).
+    expect(start.y).toBe(-434);
   });
 });

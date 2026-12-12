@@ -440,18 +440,16 @@ const DIVERSE_STRATEGIES = [
   "walls-first", // wall spend first, melee bar: the wall axis
   "gear-first", // gear spend first, no wall: the other spend end
   "no-spend", // drops only: the zero-spend floor
-  "balanced", // best upgrade per gold: the median policy
   "destruction", // low gear, fastest clears: the cheap high-damage build
   "ranged", // ranged DPS gear: kiting
-  "frost-caster", // element bar, spell gear: the spell axis
   "tank", // wall HP and survivability
-  "survivor", // survivor gear profile (the other survivability build)
-  "kairos", // control build, longest campaigns
+  "survivor", // survivor gear: the lowest power ratio and item level
+  "kairos", // control build, spell bar, longest campaigns
 ];
 
 /**
  * `--strategies all` is the 30-strategy roster, not the sweeps;
- * `--strategies diverse` is the ten varied builds above.
+ * `--strategies diverse` is the eight varied builds above.
  */
 function requestedStrategies() {
   const requested = list(

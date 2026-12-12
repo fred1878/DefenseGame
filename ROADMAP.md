@@ -73,7 +73,7 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
 | Waves nights 1–25 | M | Yes | Balance pass through night 25 (`WAVES.md`); nights 26+ still reuse the night-25 wave (`getWaveForNight`) until more rows exist |
-| 17 enemy families (85 tiered rows) | L | Yes | More behaviors tied to buildings; tuning |
+| 18 enemy families (90 tiered rows) | L | Yes | More behaviors tied to buildings; tuning |
 | Wall win/lose + `NightResult` | M | Yes | Clearer lose UX; endless vs campaign rules |
 | Wall upgrades | M | Yes | More upgrade types — expanded in Milestone **G**. The smith damage upgrade was replaced by gear (Milestone **H**) |
 | Gallows / spell bar buildings | S | Yes | Art and copy |
@@ -209,7 +209,7 @@ Candidates not yet in a milestone table above. Pull into execution order when a 
 | **Dependabot + secret scanning** | S | Repo settings — keep `package-lock.json` patchable without manual audit |
 | **Accessibility pass** | M | Touch targets audit, contrast on HUD text, reduced motion for screen shake |
 | **Spell bar mobile drag** | S | Town spell sort panel edge cases at screen borders (called out in Milestone C) |
-| **Night 25+ telemetry hooks** | S | Debug-only counters for how many saves sit past the current content limit (shows where to aim the next authored nights) |
+| **Night 26+ telemetry hooks** | S | Debug-only counters for how many saves sit past the current content limit (shows where to aim the next authored nights) |
 
 ---
 

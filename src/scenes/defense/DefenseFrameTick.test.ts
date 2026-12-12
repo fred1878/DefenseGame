@@ -68,8 +68,10 @@ vi.mock("../../gear/gearRuntime", () => ({
   gearWallbondRangeWu: mocks.gearWallbondRangeWu,
   setGearSpellArmourBonus: mocks.setGearSpellArmourBonus,
 }));
-vi.mock("../../talents/talentCombat", () => ({
+vi.mock("../../talents/talentCoin", () => ({
   coinHeadsBuffPct: mocks.coinHeadsBuffPct,
+}));
+vi.mock("../../talents/talentCombat", () => ({
   critMoveSpeedPct: mocks.critMoveSpeedPct,
   crushingBlowKnockbackMul: mocks.crushingBlowKnockbackMul,
   meleeHastePct: mocks.meleeHastePct,
@@ -79,9 +81,11 @@ vi.mock("../../talents/talentCombat", () => ({
   noteTalentCastPhase: mocks.noteTalentCastPhase,
   noteTalentMovement: mocks.noteTalentMovement,
   noteTalentShadowform: mocks.noteTalentShadowform,
-  chorusAttackSpeedPct: mocks.chorusAttackSpeedPct,
   talentLiveArmour: mocks.talentLiveArmour,
   talentNightTick: mocks.talentNightTick,
+}));
+vi.mock("../../talents/talentBoneChoir", () => ({
+  chorusAttackSpeedPct: mocks.chorusAttackSpeedPct,
 }));
 vi.mock("../../ai/brainShared", () => ({
   wallCombatPoint: () => ({ x: 0, y: 0 }),

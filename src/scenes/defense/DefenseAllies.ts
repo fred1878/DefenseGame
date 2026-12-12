@@ -17,12 +17,12 @@ import {
   gearArmourReduction,
   gearWeaponDamageType,
 } from "../../gear/gearRuntime";
+import { talentCombatAbilities } from "../../talents/talentCombat";
 import {
   noteAllyKillingBlow,
   reviveCharge,
   spendReviveCharge,
-  talentCombatAbilities,
-} from "../../talents/talentCombat";
+} from "../../talents/talentBoneChoir";
 import type { TalentAbilities } from "../../talents/talentLogic";
 import type { EnemyInstance } from "../../entities/Enemy";
 import {

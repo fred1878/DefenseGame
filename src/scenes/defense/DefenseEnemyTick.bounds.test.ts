@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
-import { defenseHalfWidth } from "../../config/defense";
+import { defenseHalfWidth, northWallAttackY } from "../../config/defense";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
 
 function spriteStub(x: number, y: number) {
@@ -79,5 +79,19 @@ describe("tickDefenseEnemies field bounds", () => {
     expect(enemy.sprite.x).toBeGreaterThanOrEqual(-halfW + r);
     expect(enemy.knockbackVx).toBe(0);
     expect(enemy.knockbackVy).toBe(0);
+  });
+
+  it("keeps a body south of the wall face", () => {
+    const r = enemyCollisionBodyRadius("grunt");
+    const faceY = northWallAttackY();
+    const enemy = mockEnemyInstance({
+      defId: "grunt",
+      behavior: "meleeChaser",
+      sprite: spriteStub(0, faceY - 40),
+    });
+
+    tickDefenseEnemies(minimalTickHost([enemy], new Set([enemy.id])), 16);
+
+    expect(enemy.sprite.y).toBeGreaterThanOrEqual(faceY + r - 1e-6);
   });
 });

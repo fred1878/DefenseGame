@@ -67,14 +67,14 @@ on:
         description: Fight mode - comma-separated nights to replay
         default: "7,8,9,10,11,12,13,14,15,16,17,18,19,20"
       fight_strategies:
-        description: Fight mode - all, diverse (ten varied builds) or comma-separated ids
+        description: Fight mode - all, diverse (eight varied builds) or comma-separated ids
         default: "diverse"
       fight_runs:
         description: Fight mode - campaigns per strategy the night saves are sampled from
         default: "600"
       fight_tiers:
         description: Fight mode - power quantiles replayed per night (each one is a fight)
-        default: "p05,p20,p35,p50,p65,p80,p95"
+        default: "p05,p25,p50,p75,p95"
       fight_stratify:
         description: Fight mode - power ranks by the model's power ratio (the committed baselines' axis); gear ranks by summed item levels (opt-in, not the model's own axis)
         type: choice
@@ -383,13 +383,13 @@ jobs:
 
       - name: Play the real fights
         if: inputs.task != 'perturb'
-        # The refit's sample: ten varied builds instead of the 30-strategy
-        # roster (whose near neighbours restate each other), 600 campaigns per
-        # strategy and seven power quantiles a night. That is the same runner
-        # budget as 30 strategies at p10/p50/p90, but 98 fights per strategy
-        # instead of 42, seven points on each night's power spread instead of
-        # three, and saves sampled from four times as many campaigns. `nights`
-        # defaults to the whole campaign span the refit scores on.
+        # The sweep sample: eight varied builds (one per archetype and spend
+        # plan), 600 campaigns each and five evenly spaced power tiers a night:
+        # 8 builds x 14 nights x 5 tiers = 560 fights. That is 4/7 of the old
+        # 980-fight sample, which took 100 minutes at the fast rate and over
+        # four hours at the slow one, so expect about 1 to 2 1/4 hours, inside
+        # the job's 300-minute timeout. `nights` defaults to the whole campaign
+        # span the refit scores on.
         env:
           NIGHTS: ${{ inputs.nights }}
           STRATEGIES: ${{ inputs.fight_strategies }}

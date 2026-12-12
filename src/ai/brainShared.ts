@@ -5,9 +5,12 @@ import {
   defenseHalfHeight,
   defenseHalfWidth,
   northWallApproachY,
-  northWallAttackY,
 } from "../config";
-import { defenseGateSpan, defenseWallTargetsGate } from "../config/defense";
+import {
+  defenseGateSpan,
+  defenseWallHitPoint,
+  defenseWallTargetsGate,
+} from "../config/defense";
 import { worldUnit } from "../config/worldScale";
 import { findPath, type PathPoint } from "../pathfinding/astar";
 import { hasLineOfSight } from "../pathfinding/los";
@@ -45,6 +48,12 @@ export type EnemyNavState = {
   /** Sticky pack/hold frame while the player cell is unreachable (small knockback ignored). */
   meleePackAnchorX?: number | undefined;
   meleePackAnchorY?: number | undefined;
+  /**
+   * Wall standing spot this enemy walks to while its own column is taken; kept
+   * until the spot is taken by another body, unreachable, or the enemy turns on
+   * the player (so it does not run back to an old spot after the fight).
+   */
+  wallSlotX?: number | undefined;
   /**
    * Structure this enemy bashes: the first one on the cheapest breach-aware
    * path, or (`stall: true`) the one it was stuck against for
@@ -240,6 +249,8 @@ export function resolveEnemyTarget(
   objective: EnemyObjectiveMode = "defendWall",
   registry?: Phaser.Data.DataManager,
   probe?: PlayerAggroProbe,
+  /** Living allies that may stand on the wall spot this enemy wants (no self). */
+  wallAllies?: readonly { x: number; y: number }[],
 ): EnemyTargetResolution {
   if (objective === "huntPlayer") {
     nav.lastKnownPlayerX = px;
@@ -247,6 +258,7 @@ export function resolveEnemyTarget(
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
     nav.targetKind = "player";
     nav.wallTransitionMs = 0;
+    nav.wallSlotX = undefined;
     return { targetKind: "player", goalX: px, goalY: py };
   }
   if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
@@ -255,6 +267,7 @@ export function resolveEnemyTarget(
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
     nav.targetKind = "player";
     nav.wallTransitionMs = 0;
+    nav.wallSlotX = undefined;
     return { targetKind: "player", goalX: px, goalY: py };
   }
 
@@ -262,6 +275,7 @@ export function resolveEnemyTarget(
     nav.chaseMemoryMs = Math.max(0, nav.chaseMemoryMs - deltaMs);
     if (nav.chaseMemoryMs > 0) {
       nav.targetKind = "player";
+      nav.wallSlotX = undefined;
       return {
         targetKind: "player",
         goalX: nav.lastKnownPlayerX,
@@ -275,21 +289,116 @@ export function resolveEnemyTarget(
   if (wasChasingPlayer) {
     nav.wallTransitionMs = tuning("enemyAi").wallVelocityBlendMs;
   }
-  const wall = wallTargetPoint(ex, ey, registry);
+  const wall = wallStandGoal(nav, ex, ey, registry, wallAllies);
   return { targetKind: "wall", goalX: wall.x, goalY: wall.y };
 }
 
 /**
  * Movement / A* goal south of the wall plane: the enemy's own column, or the
- * gate centre when the map's wall target is the gate.
+ * nearest point of the gate when the map's wall target is the gate. Bodies
+ * spread across the gate instead of queueing on one point, and a body still
+ * walking in beside the wall cuts in diagonally rather than along the stone.
  */
 export function wallTargetPoint(
   ex: number,
   _ey: number,
   registry?: Phaser.Data.DataManager,
 ): { x: number; y: number } {
-  const x = defenseWallTargetsGate() ? defenseGateSpan(registry).centerX : ex;
-  return { x, y: northWallApproachY(registry) };
+  const y = northWallApproachY(registry);
+  if (!defenseWallTargetsGate()) return { x: ex, y };
+  const gate = defenseGateSpan(registry);
+  return { x: Math.min(Math.max(ex, gate.leftX), gate.rightX), y };
+}
+
+/** Spacing between the wall standing spots, in authored world units. */
+const WALL_SPOT_SPACING_WU = 40;
+
+/** Spots tried either side of an enemy's own column on a shared wall. */
+const WALL_SPOT_SIDE_SPOTS = 2;
+
+export function wallSpotSpacingPx(registry?: Phaser.Data.DataManager): number {
+  return registry
+    ? worldUnit(WALL_SPOT_SPACING_WU, registry)
+    : WALL_SPOT_SPACING_WU;
+}
+
+/** Standing spots along the wall line: the gate, or both sides of a column. */
+function wallSpotXs(
+  ex: number,
+  spacing: number,
+  registry?: Phaser.Data.DataManager,
+): number[] {
+  if (!defenseWallTargetsGate()) {
+    const xs: number[] = [];
+    for (let k = 1; k <= WALL_SPOT_SIDE_SPOTS; k++) {
+      xs.push(ex - k * spacing, ex + k * spacing);
+    }
+    return xs;
+  }
+  const gate = defenseGateSpan(registry);
+  const xs: number[] = [];
+  for (let x = gate.leftX + spacing / 2; x < gate.rightX; x += spacing) {
+    xs.push(x);
+  }
+  return xs;
+}
+
+/** A spot is taken when a body stands on it or queues right behind it. */
+function wallSpotTaken(
+  x: number,
+  approachY: number,
+  spacing: number,
+  allies?: readonly { x: number; y: number }[],
+): boolean {
+  if (!allies?.length) return false;
+  for (const ally of allies) {
+    if (Math.abs(ally.x - x) >= spacing * 0.8) continue;
+    if (Math.abs(ally.y - approachY) < spacing * 2) return true;
+  }
+  return false;
+}
+
+/**
+ * Wall goal that slips past a crowd: the enemy's own column while it is clear,
+ * otherwise the nearest free standing spot. A shared wall keeps the spot it
+ * picked while the spot stays free, so the body does not zigzag. When every
+ * spot is taken, the enemy queues on its own column as before.
+ */
+export function wallStandGoal(
+  nav: EnemyNavState,
+  ex: number,
+  ey: number,
+  registry?: Phaser.Data.DataManager,
+  allies?: readonly { x: number; y: number }[],
+): { x: number; y: number } {
+  const ideal = wallTargetPoint(ex, ey, registry);
+  const spacing = wallSpotSpacingPx(registry);
+
+  if (
+    nav.wallSlotX !== undefined &&
+    !wallSpotTaken(nav.wallSlotX, ideal.y, spacing, allies)
+  ) {
+    return { x: nav.wallSlotX, y: ideal.y };
+  }
+
+  if (!wallSpotTaken(ideal.x, ideal.y, spacing, allies)) {
+    nav.wallSlotX = undefined;
+    return ideal;
+  }
+
+  let bestX: number | null = null;
+  let bestCost = Infinity;
+  for (const x of wallSpotXs(ex, spacing, registry)) {
+    if (wallSpotTaken(x, ideal.y, spacing, allies)) continue;
+    const cost = Math.abs(x - ex);
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestX = x;
+    }
+  }
+  if (bestX === null) return ideal;
+  nav.wallSlotX = bestX;
+  return { x: bestX, y: ideal.y };
 }
 
 /** Combat targeting plane on the wall (projectiles, swing arcs, range checks). */
@@ -297,7 +406,7 @@ export function wallCombatPoint(
   ex: number,
   registry?: Phaser.Data.DataManager,
 ): { x: number; y: number } {
-  return { x: ex, y: northWallAttackY(registry) };
+  return defenseWallHitPoint(ex, registry);
 }
 
 /** World-scaled player nav footprint while routing to the wall. */

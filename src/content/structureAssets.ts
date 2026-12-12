@@ -15,7 +15,11 @@ export const STRUCTURE_IMAGE_ASSETS = [
   { key: "structure_wall_ruin", file: "wall_ruin.png" },
   { key: "structure_debris_wood", file: "debris_wood.png" },
   { key: "structure_tar_pit", file: "tar_pit.png" },
+  { key: "structure_tar_pit_l2", file: "tar_pit_l2.png" },
+  { key: "structure_tar_pit_l3", file: "tar_pit_l3.png" },
   { key: "structure_powder_keg", file: "powder_keg.png" },
+  { key: "structure_powder_keg_l2", file: "powder_keg_l2.png" },
+  { key: "structure_powder_keg_l3", file: "powder_keg_l3.png" },
 ] as const;
 
 /** Animated sheets (frames side by side, `frameWidth` px each). */
@@ -23,6 +27,18 @@ export const STRUCTURE_SHEET_ASSETS = [
   {
     key: "structure_spike_trap",
     file: "spike_trap.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_spike_trap_l2",
+    file: "spike_trap_l2.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_spike_trap_l3",
+    file: "spike_trap_l3.png",
     frameWidth: 64,
     frameHeight: 64,
   },
@@ -34,10 +50,34 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameHeight: 48,
   },
   {
+    key: "structure_arrow_turret_l2",
+    file: "arrow_turret_l2.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_arrow_turret_l3",
+    file: "arrow_turret_l3.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
     key: "structure_ballista",
     file: "ballista.png",
     frameWidth: 72,
     frameHeight: 72,
+  },
+  {
+    key: "structure_ballista_l2",
+    file: "ballista_l2.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_ballista_l3",
+    file: "ballista_l3.png",
+    frameWidth: 64,
+    frameHeight: 64,
   },
   {
     key: "structure_fx_explosion",
@@ -67,13 +107,10 @@ export const STRUCTURE_SHEET_ASSETS = [
 
 /** Texture keys of the trap / blast effects. */
 export const STRUCTURE_FX = {
-  spikeSheet: "structure_spike_trap",
   explosion: "structure_fx_explosion",
   fire: "structure_fx_fire_small",
   sparks: "structure_fx_spark_burst",
   smoke: "structure_fx_smoke_puff",
-  arrowTurretSheet: "structure_arrow_turret",
-  ballistaSheet: "structure_ballista",
 } as const;
 
 /** Sheet row (0 S, 1 E, 2 N, 3 W) of the facing closest to `angleRad` (0 = east, +y = south). */
@@ -94,11 +131,6 @@ export const STRUCTURE_FX_FRAMES = {
 } as const;
 
 export const STRUCTURE_TEXTURE = {
-  palisade: [
-    "structure_palisade_l1",
-    "structure_palisade_l2",
-    "structure_palisade_l3",
-  ],
   damaged: "structure_wall_damaged",
   ruin: "structure_wall_ruin",
   debris: "structure_debris_wood",
@@ -114,53 +146,37 @@ export function palisadeConnectTexture(
   level: number,
   mask: number,
 ): string | null {
-  if (!Number.isFinite(level) || level < 2) return null;
+  const t = tier(level);
   const links = Number.isFinite(mask) ? Math.trunc(mask) & 0b1111 : 0;
-  if (links === 0) return null;
-  const tier = Math.min(3, Math.floor(level));
-  return `structure_palisade_l${tier}_c${links}`;
+  if (t === 1 || links === 0) return null;
+  return `structure_palisade_l${t}_c${links}`;
+}
+
+/** Tier (1..3) of a structure level, clamped; junk levels read as L1. */
+function tier(level: number): number {
+  if (!Number.isFinite(level)) return 1;
+  return Math.min(3, Math.max(1, Math.floor(level)));
 }
 
 /**
- * Body texture for a structure type at a level (1..3). Every type has art.
- * `connections` is the palisade link mask: a wall tile with neighbours is drawn
- * from its connected variant instead of the bare segment.
+ * Body texture for a structure type at a level (1..3). Every type has its own
+ * art per tier, under the type's own name: `structure_ballista`, then
+ * `structure_ballista_l2` / `_l3` (a palisade carries the level on the plain
+ * key). `connections` is the palisade link mask: a wall tile with neighbours is
+ * drawn from its connected variant instead of the bare segment.
  */
 export function structureBodyTexture(
   typeId: StructureTypeId,
   level: number,
   connections = 0,
 ): string {
-  switch (typeId) {
-    case "palisade":
-      return (
-        palisadeConnectTexture(level, connections) ??
-        STRUCTURE_TEXTURE.palisade[Math.min(2, Math.max(0, level - 1))]!
-      );
-    case "spike_trap":
-      return STRUCTURE_FX.spikeSheet;
-    case "tar_pit":
-      return "structure_tar_pit";
-    case "powder_keg":
-      return "structure_powder_keg";
-    case "arrow_turret":
-      return STRUCTURE_FX.arrowTurretSheet;
-    case "ballista":
-      return STRUCTURE_FX.ballistaSheet;
+  const t = tier(level);
+  if (typeId === "palisade") {
+    return (
+      palisadeConnectTexture(level, connections) ?? `structure_palisade_l${t}`
+    );
   }
-}
-
-/**
- * Recolour for upgraded tiers of the types that share one sprite across levels
- * (traps, turrets, keg): multiplicative tint, cool steel at L2 and warm gold
- * at L3. Palisades have real per-tier art, so they return null.
- */
-export function structureTierTint(
-  typeId: StructureTypeId,
-  level: number,
-): number | null {
-  if (typeId === "palisade" || level < 2) return null;
-  return level === 2 ? 0xb4c8ff : 0xffd27a;
+  return t === 1 ? `structure_${typeId}` : `structure_${typeId}_l${t}`;
 }
 
 /** Palisade-style bodies swap to the cracked sprite below this HP share. */
