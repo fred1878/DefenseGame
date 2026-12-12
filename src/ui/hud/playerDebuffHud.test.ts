@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import { buffDurationText } from "./talentBuffBar";
-import { playerDebuffBuffEntries } from "./playerDebuffHud";
+import {
+  playerDebuffBuffEntries,
+  playerDebuffDetailText,
+} from "./playerDebuffHud";
 
 describe("playerDebuffBuffEntries", () => {
   it("returns one entry per active debuff", () => {
@@ -29,6 +32,21 @@ describe("playerDebuffBuffEntries", () => {
 
   it("returns nothing when clean", () => {
     expect(playerDebuffBuffEntries(new PlayerStatusMap())).toEqual([]);
+  });
+
+  it("writes tooltip detail with live potencies like talent buffs", () => {
+    const status = new PlayerStatusMap();
+    status.applyDebuffs([
+      { kind: "grievous", ms: 5000, healReceivedPct: 50 },
+      { kind: "weakened", ms: 4000, damageDealtPct: 25 },
+    ]);
+    expect(playerDebuffDetailText("grievous", status)).toContain("50%");
+    expect(playerDebuffDetailText("weakened", status)).toContain("25%");
+    expect(playerDebuffDetailText("silence", status)).toMatch(/Cannot start/);
+    const grievous = playerDebuffBuffEntries(status).find(
+      (e) => e.id === "debuff_grievous",
+    );
+    expect(grievous?.detail).toContain("50%");
   });
 
   it("buckets remaining time to whole seconds for the buff strip", () => {
