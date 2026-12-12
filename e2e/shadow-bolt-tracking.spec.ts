@@ -51,6 +51,7 @@ test.describe("Shadow Bolt tracking", () => {
       void api.castSpell(0);
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
+      let hadBolt = false;
       for (let i = 0; i < 200; i++) {
         if (i >= 32) api.offsetEnemyById(target.id, 0, 2.5);
         api.stepGame(1);
@@ -58,7 +59,8 @@ test.describe("Shadow Bolt tracking", () => {
         const bolts = api
           .getPlayerSpellProjectiles()
           .filter((p) => p.spellId === "shadow_bolt");
-        if (!bolts.length) break;
+        if (bolts.length) hadBolt = true;
+        else if (hadBolt) break;
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
           if (foe && bolt.trackEnemyId === target.id) {
