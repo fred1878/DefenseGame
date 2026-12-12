@@ -18,7 +18,7 @@ function turretSave(base: SaveGame): SaveGame {
   const cfg = getStructuresConfig();
   const mk = (
     uid: string,
-    typeId: "arrow_turret" | "ballista",
+    typeId: "arrow_turret" | "ballista" | "catapult",
     tileX: number,
     tileY: number,
     level = 1,
@@ -36,8 +36,10 @@ function turretSave(base: SaveGame): SaveGame {
       structures: [
         mk("arrow", "arrow_turret", 1, 14),
         mk("ballista", "ballista", 6, 14),
-        // L2 has an attack sheet: six frames per facing row.
-        mk("ballista2", "ballista", 2, 14, 2),
+        // The catapult and trebuchet have attack sheets: six and five frames
+        // per facing row.
+        mk("catapult", "catapult", 2, 14),
+        mk("catapult2", "catapult", 4, 14, 2),
       ],
       layouts: [],
     },
@@ -154,44 +156,98 @@ describe("turrets in a night (real Phaser)", () => {
     clear();
   });
 
-  it("the L2 ballista winds up so its bolt leaves on the arm-forward frame", () => {
-    const art = findArt(defense, "structure_ballista_l2");
-    expect(art).toBeDefined();
-    const stats = getStructuresConfig().types.ballista.levels[1]!;
+  /**
+   * Aim a turret north (row 2) by spawning a target above it, then run until two
+   * of its bolts have appeared and collect the art frame each one left on.
+   */
+  function boltsOf(uid: string, art: Phaser.GameObjects.Image, level: number) {
     const scale = worldUnit(1, defense.registry);
-    const minPx = (stats.minRangeWu ?? 0) * scale;
-    const t = state("ballista2");
-    // Above the turret: the aim is north, so the art shows facing row 2, whose
-    // resting frame is 2 * 6 = 12 and arm-forward frame is 17.
-    spawn(t.x, t.y - minPx * 1.6);
+    const stats = getStructuresConfig().types.catapult.levels[level - 1]!;
+    const t = state(uid);
+    spawn(t.x, t.y - (stats.minRangeWu ?? 0) * scale * 1.6);
     const seen = new Set<string>();
-    /** Art frame on the tick each bolt of this turret appeared. */
     const framesAtShot: string[] = [];
-    const boltOf = () =>
-      defense.run.projectiles.some((p) => p.sourceStructureId === "ballista2");
     let hadBolt = false;
     let firstBoltTick = -1;
-    for (let i = 0; i < 200 && framesAtShot.length < 2; i++) {
+    for (let i = 0; i < 420 && framesAtShot.length < 2; i++) {
       boot.h.step(1);
-      seen.add(String(art!.frame.name));
-      const bolt = boltOf();
+      seen.add(String(art.frame.name));
+      const bolt = defense.run.projectiles.some(
+        (p) => p.sourceStructureId === uid,
+      );
       if (bolt && !hadBolt) {
-        framesAtShot.push(String(art!.frame.name));
+        framesAtShot.push(String(art.frame.name));
         if (firstBoltTick < 0) firstBoltTick = i;
       }
       hadBolt = bolt;
     }
+    return { seen, framesAtShot, firstBoltTick };
+  }
+
+  it.each([
+    {
+      uid: "catapult",
+      key: "structure_catapult",
+      level: 1,
+      rest: "12",
+      forward: "17",
+    },
+    {
+      uid: "catapult2",
+      key: "structure_catapult_l2",
+      level: 2,
+      rest: "10",
+      forward: "14",
+    },
+  ])("$key swings so its bolt leaves on the arm-forward frame", (tier) => {
+    const art = findArt(defense, tier.key);
+    expect(art).toBeDefined();
+    const { seen, framesAtShot, firstBoltTick } = boltsOf(
+      tier.uid,
+      art!,
+      tier.level,
+    );
     // Two shots, each leaving while the arm is forward, never while it is cocked.
-    expect(framesAtShot).toEqual(["17", "17"]);
+    expect(framesAtShot).toEqual([tier.forward, tier.forward]);
     // The turret is ready when the target appears, so the first shot waits for
     // the swing instead of snapping the art forward.
     expect(firstBoltTick).toBeGreaterThan(8);
-    // The swing is a real animation (12 cocked .. 17 forward) on the way there.
-    expect(seen.has("12")).toBe(true);
+    // A real swing that passes through the rest pose and more than one step.
+    expect(seen.has(tier.rest)).toBe(true);
     expect(seen.size).toBeGreaterThan(2);
     // It ends back at rest rather than stuck forward.
     boot.h.step(40);
-    expect(String(art!.frame.name)).toBe("12");
+    expect(String(art!.frame.name)).toBe(tier.rest);
+    clear();
+  });
+
+  it("a catapult stone bursts and damages a cluster", () => {
+    const stats = getStructuresConfig().types.catapult.levels[0]!;
+    const scale = worldUnit(1, defense.registry);
+    const minPx = (stats.minRangeWu ?? 0) * scale;
+    const t = state("catapult");
+    // Two grunts close together in the ring: the stone strikes one and its
+    // blast catches the other, so both lose HP on the same tick.
+    const a = spawn(t.x, t.y - minPx * 1.6);
+    const b = spawn(t.x + 24, t.y - minPx * 1.6 - 12);
+    const hpA = a.damageable.hp;
+    const hpB = b.damageable.hp;
+    // The arrow turret shares the ring, so look for the one tick that damages
+    // both grunts: that is the stone's blast, not a single-target bolt.
+    let blastTick = -1;
+    let prevA = hpA;
+    let prevB = hpB;
+    for (let i = 0; i < 200 && blastTick < 0; i++) {
+      boot.h.step(1);
+      const dA = prevA - a.damageable.hp;
+      const dB = prevB - b.damageable.hp;
+      prevA = a.damageable.hp;
+      prevB = b.damageable.hp;
+      if (dA > 0 && dB > 0) blastTick = i;
+    }
+    expect(blastTick).toBeGreaterThanOrEqual(0);
+    expect(hpA - a.damageable.hp).toBeGreaterThanOrEqual(stats.damage!);
+    expect(hpB - b.damageable.hp).toBeGreaterThanOrEqual(stats.damage!);
     clear();
   });
 
