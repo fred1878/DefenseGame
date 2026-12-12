@@ -7,6 +7,7 @@ import {
   type BuffTooltipAnchor,
   type BuffTooltipInfo,
 } from "./talentBuffTooltip";
+import type { BuffTooltipDetailSegment } from "./buffTooltipDetailLayout";
 
 /**
  * Talent buffs over the play area's top-left corner: one icon per live buff on
@@ -36,6 +37,9 @@ export type TalentBuffEntry = {
   counter?: { current: number; max: number };
   /** One-line explanation shown when the tooltip is expanded. */
   detail?: string;
+  /** When set, expanded detail uses coloured runs (values take `detailValueColor`). */
+  detailSegments?: readonly BuffTooltipDetailSegment[];
+  detailValueColor?: string;
 };
 
 /** Where the play area starts, in logical px. */
@@ -397,11 +401,18 @@ export function createTalentBuffBar(
   let lastKey = "";
 
   const tileLeft = (i: number): number => L.left + i * (L.tile + L.gap);
-  const tooltipInfo = (entry: TalentBuffEntry): BuffTooltipInfo => ({
-    name: entry.label,
-    status: buffStatusText(entry),
-    detail: entry.detail ?? "",
-  });
+  const tooltipInfo = (entry: TalentBuffEntry): BuffTooltipInfo => {
+    const base: BuffTooltipInfo = {
+      name: entry.label,
+      status: buffStatusText(entry),
+      detail: entry.detail ?? "",
+    };
+    if (entry.detailSegments) {
+      base.detailSegments = entry.detailSegments;
+      if (entry.detailValueColor) base.detailValueColor = entry.detailValueColor;
+    }
+    return base;
+  };
   const tooltipAnchor = (i: number): BuffTooltipAnchor => ({
     left: tileLeft(i),
     top: L.top,

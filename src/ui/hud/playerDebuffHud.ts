@@ -1,9 +1,15 @@
+import {
+  debuffTooltipDetailPlain,
+  playerDebuffTooltipDetail,
+  type PlayerDebuffTooltipKind,
+} from "../../combat/rules/playerDebuffTooltipCopy";
 import type { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import {
   buffSeconds,
   type TalentBuffEntry,
   type TalentBuffIcon,
 } from "./talentBuffBar";
+import type { BuffTooltipDetailSegment } from "./buffTooltipDetailLayout";
 
 /** Talent-strip art (same sheet talent buffs use), one per player debuff. */
 const DEBUFF_ICONS = {
@@ -14,41 +20,32 @@ const DEBUFF_ICONS = {
   silence: { sheet: "talent", name: "magic-swirl", tint: 0x7a6e8a },
 } as const satisfies Record<string, TalentBuffIcon>;
 
+type DebuffKind = keyof typeof DEBUFF_ICONS;
+
 /** Buff strip shows whole seconds only; bucket remaining time to match. */
 function wholeSecondRemainingMs(ms: number): number {
   const seconds = buffSeconds(ms);
   return seconds !== undefined && seconds > 0 ? seconds * 1000 : 0;
 }
 
-function roundPct(pct: number): number {
-  return Math.round(pct * 10) / 10;
+function debuffDetail(kind: DebuffKind, status: PlayerStatusMap) {
+  const line = playerDebuffTooltipDetail(
+    kind as PlayerDebuffTooltipKind,
+    status,
+  );
+  return {
+    detail: debuffTooltipDetailPlain(line),
+    detailSegments: line.segments as BuffTooltipDetailSegment[],
+    detailValueColor: line.valueColor,
+  };
 }
 
 /** Expanded tooltip copy (tap the buff plate), with live potencies. */
 export function playerDebuffDetailText(
-  kind: keyof typeof DEBUFF_ICONS,
+  kind: DebuffKind,
   status: PlayerStatusMap,
 ): string {
-  switch (kind) {
-    case "grievous": {
-      const pct = roundPct(status.grievousHealReceivedPct());
-      return `Healing from every source restores ${pct}% less until the wound closes.`;
-    }
-    case "chilled": {
-      const pct = roundPct(status.chilledSlowPct());
-      return `Frost slows movement by ${pct}%. If you are also dazed, only the stronger slow applies.`;
-    }
-    case "dazed": {
-      const pct = roundPct(status.dazedSlowPct());
-      return `Disoriented: movement slowed by ${pct}%. If you are also chilled, only the stronger slow applies.`;
-    }
-    case "weakened": {
-      const pct = roundPct(status.weakenedDamageDealtPct());
-      return `Melee and ranged weapon hits deal ${pct}% less damage.`;
-    }
-    case "silence":
-      return `Cannot start new spells. Silence applied while you are casting stops the cast in progress.`;
-  }
+  return debuffDetail(kind, status).detail;
 }
 
 export function playerDebuffBuffEntries(
@@ -61,7 +58,7 @@ export function playerDebuffBuffEntries(
       label: "Grievous",
       icon: DEBUFF_ICONS.grievous,
       remainingMs: wholeSecondRemainingMs(status.grievousRemaining()),
-      detail: playerDebuffDetailText("grievous", status),
+      ...debuffDetail("grievous", status),
     });
   }
   if (status.chilledActive()) {
@@ -70,7 +67,7 @@ export function playerDebuffBuffEntries(
       label: "Chilled",
       icon: DEBUFF_ICONS.chilled,
       remainingMs: wholeSecondRemainingMs(status.chilledRemaining()),
-      detail: playerDebuffDetailText("chilled", status),
+      ...debuffDetail("chilled", status),
     });
   }
   if (status.dazedActive()) {
@@ -79,7 +76,7 @@ export function playerDebuffBuffEntries(
       label: "Dazed",
       icon: DEBUFF_ICONS.dazed,
       remainingMs: wholeSecondRemainingMs(status.dazedRemaining()),
-      detail: playerDebuffDetailText("dazed", status),
+      ...debuffDetail("dazed", status),
     });
   }
   if (status.weakenedActive()) {
@@ -88,7 +85,7 @@ export function playerDebuffBuffEntries(
       label: "Weakened",
       icon: DEBUFF_ICONS.weakened,
       remainingMs: wholeSecondRemainingMs(status.weakenedRemaining()),
-      detail: playerDebuffDetailText("weakened", status),
+      ...debuffDetail("weakened", status),
     });
   }
   if (status.isSilenced()) {
@@ -97,7 +94,7 @@ export function playerDebuffBuffEntries(
       label: "Silenced",
       icon: DEBUFF_ICONS.silence,
       remainingMs: wholeSecondRemainingMs(status.silenceRemaining()),
-      detail: playerDebuffDetailText("silence", status),
+      ...debuffDetail("silence", status),
     });
   }
   return out;

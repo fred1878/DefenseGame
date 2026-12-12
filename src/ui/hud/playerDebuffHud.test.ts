@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import { buffDurationText } from "./talentBuffBar";
+import { PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR } from "../../combat/rules/playerDebuffTooltipCopy";
 import {
   playerDebuffBuffEntries,
   playerDebuffDetailText,
@@ -47,6 +48,10 @@ describe("playerDebuffBuffEntries", () => {
       (e) => e.id === "debuff_grievous",
     );
     expect(grievous?.detail).toContain("50%");
+    expect(
+      grievous?.detailSegments?.some((s) => s.value && s.text === "50%"),
+    ).toBe(true);
+    expect(grievous?.detailValueColor).toBe(PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR);
   });
 
   it("buckets remaining time to whole seconds for the buff strip", () => {
