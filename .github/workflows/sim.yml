@@ -387,9 +387,9 @@ jobs:
         # plan), 600 campaigns each and five evenly spaced power tiers a night:
         # 8 builds x 14 nights x 5 tiers = 560 fights. That is 4/7 of the old
         # 980-fight sample, which took 100 minutes at the fast rate and over
-        # four hours at the slow one, so expect about 1 to 2 1/4 hours, inside
-        # the job's 300-minute timeout. `nights` defaults to the whole campaign
-        # span the refit scores on.
+        # four hours at the slow one. This sample measured 1 hour 43 minutes on
+        # run 120 (12 Dec 2026), inside the job's 300-minute timeout. `nights`
+        # defaults to the whole campaign span the refit scores on.
         env:
           NIGHTS: ${{ inputs.nights }}
           STRATEGIES: ${{ inputs.fight_strategies }}
