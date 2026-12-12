@@ -126,4 +126,4 @@ jobs:
           name: menu-performance
           path: ${{ env.RESULTS }}/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7

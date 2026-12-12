@@ -184,20 +184,26 @@ jobs:
       - name: Menu build counters (headless; a panel may not build more objects/texts)
         run: npm run perf:menus:check
       - name: Upload scene snapshots (real Phaser canvas renders)
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: scene-snapshots
           path: scene-snapshots/
           if-no-files-found: ignore
-          retention-days: 14
+          # A green run's renders are never opened. Uploading them on every run
+          # left 1,392 scene-snapshot and 1,356 coverage artifacts (6.0 GB) on
+          # 12 Dec 2026, and Actions storage is billed on the total. Upload only
+          # when a step failed, keep it 3 days, and `cleanup-artifacts.yml`
+          # deletes whatever outlives that.
+          retention-days: 3
       - name: Upload coverage report
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: vitest-coverage
           path: coverage/
-          retention-days: 14
+          if-no-files-found: ignore
+          retention-days: 3
       # Production build only: the e2e shards build their own VITE_E2E dist.
       - name: Production build
         run: npm run build:app
@@ -305,7 +311,8 @@ jobs:
         with:
           name: ${{ steps.report.outputs.name }}
           path: playwright-report/
-          retention-days: 7
+          # 23 MB a shard, the largest single artifact CI makes.
+          retention-days: 3
 
   # Single status for the sharded run (keeps one "e2e" check name).
   e2e:

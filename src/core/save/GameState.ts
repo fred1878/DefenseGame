@@ -20,11 +20,9 @@ import {
 import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
 import type { NightResult, SaveGame, SaveSpellBar } from "./saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
-import {
-  awardNightTalentPoints,
-  createEmptyTalents,
-  normalizeSaveTalents,
-} from "../../talents/talentLogic";
+import { awardNightTalentPoints } from "../../talents/talentLearning";
+import { normalizeSaveTalents } from "../../talents/talentNormalize";
+import { createEmptyTalents } from "../../talents/talentRanks";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 
 export function createNewSave(): SaveGame {

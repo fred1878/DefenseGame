@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createNewSave, normalizeSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { SaveGear } from "../../gear/gearTypes";
-import { talentsLegal } from "../../talents/talentLogic";
+import { talentsLegal } from "../../talents/talentNormalize";
 import { defaultRawData, loadSimData } from "./simData";
 import {
   schoolGear,

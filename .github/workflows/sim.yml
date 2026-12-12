@@ -292,7 +292,8 @@ jobs:
           name: economy-sim
           path: sim-output/
           if-no-files-found: ignore
-          retention-days: 14
+          # A hand-dispatched run repeats in minutes; 116 of these were 85 MB.
+          retention-days: 7
 
   fights:
     if: inputs.mode == 'fight-model'
