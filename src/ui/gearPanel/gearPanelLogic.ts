@@ -1,5 +1,5 @@
 export { clampPage, gearPanelActions } from "./gearPanelActions";
-export type { GearPanelActions } from "./gearPanelActions";
+
 export type { PanelEntry } from "./gearPanelEntries";
 export { reduceGearPanel } from "./gearPanelReduce";
 
@@ -11,8 +11,6 @@ export {
   createGearPanelState,
 } from "./gearPanelState";
 export type {
-  GearPanelTab,
-  GearPanelView,
   GearFilter,
   GearPanelState,
   GearPanelCommand,
