@@ -1856,7 +1856,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 3
+                "value": 1
               }
             ],
             "abilities": [
@@ -1962,7 +1962,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 2
+                "value": 1.5
               }
             ],
             "abilities": [
