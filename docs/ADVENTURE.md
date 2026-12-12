@@ -44,7 +44,13 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Activity cooldown** | Optional `cooldownNights` per activity; planner greys “Available in N nights”. |
 | **Abandon** | **Any** committed adventure or route (single-map included) rolls back via `beforeCommit`. |
 | **Consumables** | Adventures use **shared** `save.consumables` with Defense — spends in adventure deplete night stock. |
-| **Quest activation** | **Story** quests (`activate: "story"`) auto-**active** when prerequisites + night window match; **side** quests need **Accept**. |
+| **Quest activation** | **Catalog rule:** `chainRole: capstone` or membership in a documented **meta-spine** `chainId` → `activate: "story"`; all other quests → `activate: "side"` (Accept). Story quests auto-**active** on **Town enter** after a won night when available. |
+| **Cooldown clock** | `cooldownNights` starts on **Commit** (fail/abandon still starts cooldown unless rolled back before any fail — Abandon rollback clears commit as if never started; see below). |
+| **Adventure HP** | **Full heal** at adventure start (Commit → `AdventureScene` bootstrap). |
+| **Rumour teaser** | “Coming tomorrow” row only when data sets a `rumour_*` or `activity_*` teaser flag — not global for all `nightMin`. |
+| **`deliverMaterial` in G4** | Allowed in G4 quest data **only after WP21** merges; courier chain stays item/gold until caps exist. |
+| **Abandon UI** | Pause menu / gear panel: **“Abandon outing”** for any committed run (single-map or route). |
+| **WP21 proof** | **Vitest** scene/unit test for cap spend + `save.caps` (no new Playwright for G3). |
 
 ---
 
@@ -130,7 +136,7 @@ Death inside defense at night is unchanged.
 | **Commit** activity | Charge if `durationSegments > 0` | Set for adventure/route | Snapshot if spend > 0 | Unchanged until success hooks |
 | **Adventure success** | Unchanged | Clear on final leg / single map | Clear | `advanceQuestStep` if hooks fire |
 | **Adventure fail (wipe)** | Unchanged (spent) | Clear | Clear | No advance |
-| **Abandon** (single-map or route) | Restore snapshot | Clear | Clear | No advance |
+| **Abandon** (pause menu; single-map or route) | Restore snapshot; clear cooldown anchor | Clear | Clear | No advance |
 | **Start night** (confirm warn if `activeRun`) | Unchanged until night resolves | **Keep** | — | Unchanged |
 | **Won defense night** | Reset → `morning`, `spent: []` | **Keep** if was set | — | Expirations tick; `winNight` hooks |
 | **Lost defense night** | **No change** | **No change** | — | **No change** |
@@ -199,7 +205,7 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `routeId` | Multi-map journey in `adventure_routes.json` ([Multi-map adventures](#multi-map-adventures-travel-between-maps)). |
 | `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)); may reference `rewardsProfile` instead. |
 | `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` (optional). May scale **gold** tiers by `night`; does **not** scale encounter difficulty. |
-| `cooldownNights` | Optional. After last **successful** complete (or Commit+success for menus), hide until `save.night` advances this many won-night calendar steps; UI “Available in N nights”. Omit = no cooldown. |
+| `cooldownNights` | Optional. Clock starts on **Commit** (`save.day.activityCooldownAnchor[activityId] = save.night` or timestamp night); hide until enough **won-night** advances; UI “Available in N nights”. **Abandon rollback** removes anchor for that activity. Omit = no cooldown. |
 | `setsFlagOnComplete` | Optional activity-local flag (use `activity_*` prefix) for unlock chains. |
 
 Planner visibility:
@@ -215,7 +221,7 @@ canStart(save) :=
   ∧ cooldown satisfied (if `cooldownNights` set — track `save.day.activityCooldowns[activityId]` or `save.activityLastCompletedNight`)
 ```
 
-**UI:** grey out with “Opens night N” or “Ended after night N”; rumour flags can surface a row one night before `nightMin` as “coming tomorrow” (optional).
+**UI:** grey out with “Opens night N” or “Ended after night N”. **Teaser:** show “Coming tomorrow” only when the activity or quest sets a `rumour_*` / `activity_*` teaser flag (not for every row at `nightMin - 1`).
 
 **Legacy:** single-threshold `unlockNight` in old drafts = `nightMin`; migrate rows when `day_activities.json` lands.
 
@@ -560,7 +566,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 | `giver` | Town building id or `evening_board` for planner-only pickup. |
 | `chainId` | Optional.group for UI (`chain_trade`, `chain_delve`). Short/long rules below. |
 | `chainRole` | `short` \| `long` \| `capstone` (within a spine) — documentation + planner badge. |
-| `activate` | **`story`** \| **`side`** (required). **Story:** auto-`active` when available. **Side:** shows **Accept** on Quest tab / giver until player accepts. |
+| `activate` | **`story`** \| **`side`** (required). **Authoring rule:** default `side`; set **`story`** when `chainRole === "capstone"` or `chainId` is a listed [meta-spine](#meta-spine-chainids-story-auto) (`chain_trade`, `chain_delve`, …). |
 | `steps[]` | Linear order; `save.quests.progress[questId].stepIndex` points at current step. |
 
 ### Step kinds (`steps[].kind`)
@@ -592,7 +598,7 @@ type QuestProgress = {
 };
 ```
 
-`save.quests.progress` keyed by `questId`. **Story** quests (`activate: "story"`) flip to **active** automatically when they become available. **Side** quests stay **available** until **Accept** on the Quest tab or giver building. Multiple **active** quests allowed. Completing last step sets **completed** and applies `setsFlagOnComplete` (must use `quest_*` prefix). **`check:data`** requires `expiresAfterNights` or `expiresAtNight`, and `activate`, on every quest.
+`save.quests.progress` keyed by `questId`. **Story** quests flip to **active** on **Town enter** (after a won night) when `listAvailableQuests` says available — before the player opens the planner. **Side** quests stay **available** until **Accept** on the Quest tab or giver building. Multiple **active** quests allowed. Completing last step sets **completed** and applies `setsFlagOnComplete` (must use `quest_*` prefix). **`check:data`** requires `expiresAfterNights` or `expiresAtNight`, and `activate`, on every quest; warns if `story` without capstone/meta-spine, or `side` on a capstone row.
 
 **Activity menu branches:** while resolving `kind: menu` / `chooseMenu`, write `save.day.lastMenuChoices[activityId] = choiceId` (cleared on won-night `day` reset). Quest steps use `progress[questId].choices[stepId]` instead.
 
@@ -617,6 +623,20 @@ type QuestProgress = {
 | Parallel steps | v2; v1 stays linear chains |
 
 ---
+
+### Meta-spine `chainId`s (story auto)
+
+Quests on these spines use **`activate: "story"`** (auto-active on town enter). All other quests default **`side`** unless explicitly documented as story in the catalog tables.
+
+| `chainId` | Theme | Example capstone quest ids |
+|-----------|-------|----------------------------|
+| `chain_trade` | Caravan, smuggler, market | `quest_caravan_rights` (capstone) |
+| `chain_delve` | Barrow, hive, Cinderford | `quest_barrow_witness` (capstone) |
+| `chain_fortify` | Yard, siege rehearsal | `quest_siege_charter` (capstone) |
+| `chain_clinic` | Plague / resist | `quest_clinic_sample` (capstone) |
+| `chain_well` | Haunted well blessings | `quest_well_patron` (capstone) |
+
+`chainRole: "capstone"` on any quest also implies **`activate: "story"`** (`check:data` enforces consistency).
 
 ### Chain length classes
 
@@ -681,7 +701,9 @@ Spines sequence **short → short → long/capstone** quests. **Total** columns 
 | **`chain_companion`** | refugee → siege drill → elite | 5–25 | 9–11 | West Debt / Culvert → Mustermead → far boss locales | militia → squire → epic trophy |
 | **`chain_delve`** | barrow → hive → hamlet | 12–25 | 12+ | Kings’ Sleeve / Deep → Resin Rim / Brood → Cinderford trilogy | relic permanent → swarm buff → ruin shop + request slot |
 
-Players may enter a spine mid-way if `nightMin` allows and prerequisites are waived by flags (v2); v1 requires full order.
+Players may enter a spine mid-way if `nightMin` allows and prerequisites are waived by flags (v2); v1 requires full order. **G4 MVP** `quest_courier_lost` remains **`side`** (not on a meta-spine table).
+
+**`deliverMaterial` quest steps:** do not ship in quest JSON until **WP21** is merged; then validate stacks and spend via free town UI.
 
 ---
 
@@ -751,7 +773,8 @@ day?: {
   /** Menu branch picks for current calendar day (cleared on won-night day reset). */
   lastMenuChoices?: Record<string, string>;
   /** Optional: activityId → night when last succeeded (for cooldownNights). */
-  activityLastCompletedNight?: Record<string, number>;
+  /** night when cooldown started (set on Commit). */
+  activityCooldownAnchor?: Record<string, number>;
 };
 quests: { progress: Record<string, QuestProgress> }; // status includes "expired"
 adventure?: { unlockedAreaIds: string[] };
@@ -864,7 +887,7 @@ MVP uses **one handler function per buff id** — no open-ended `mods` object. D
 | `mortar` | Saint Vey's Yard | Fortify header | +1 build-band row (cap, stacked slowly) |
 | `resin` | Hive burn | Plague Clinic / Yard | Temporary trap charge discount flag |
 
-From **P3** content, `applyDayRewards` grants `townMaterial` into `save.materials`. **WP21** (required for **G3**) adds `save.caps`, spend actions at Witchlight / Yard / Fortify (per `town_materials.json`), and UI to raise caps — prove with at least one spend path in E2E or scene test.
+From **P3** content, `applyDayRewards` grants `townMaterial` into `save.materials`. **WP21** (required for **G3**) adds `save.caps`, spend actions at Witchlight / Yard / Fortify (per `town_materials.json`), and UI to raise caps — **G3 proof:** Vitest scene/unit test only (no new Playwright).
 
 Spend is a **free town UI** action (not a planner segment).
 
@@ -937,6 +960,8 @@ Planner row `kind: shopSession` (or activity linked to `shopId`) uses the same *
 | Wall | No `townWallHp`; player death = wipe |
 | Loadout | Same bag, spell bar as Defense |
 | Consumables | **Shared** `save.consumables` — bombing/potion uses in adventure **deplete** the same charges as the next defense night |
+| Player HP | **Full heal** at adventure start (each Commit → scene load); town HP unchanged until next night |
+| Abandon UI | Pause / gear menu → **Abandon outing** → `dayRules.abandonRun` (rollback when snapshot exists) |
 | Structures / breach | Not loaded in adventure |
 
 ### Night integration (`prepareDefenseNight` / night end)
@@ -1071,7 +1096,7 @@ flowchart TD
 | **G0 Foundation** | WP0, WP1 | `npm run check:data` green; stubs parse at Boot |
 | **G1 Planner playable** | WP2–WP5, WP18 | Start night only from planner; segments advance; E2E planner spec |
 | **G2 First adventure** | WP5, WP6–WP8, WP10, **WP19** | `adventure-mist-hunt` E2E; **all v1 objective kinds** on shipped encoders; fail wastes time, win adds loot |
-| **G3 Routes + evening** | WP9, WP11, WP12, **WP21** | Refugee route E2E; evening-exclusive activity; **one material cap spend** works (e.g. stone → Yard cap) |
+| **G3 Routes + evening** | WP9, WP11, WP12, **WP21** | Refugee route E2E; evening-exclusive activity; WP21 **Vitest** proves cap spend + `save.caps` |
 | **G4 Quest loop** | WP13, WP14, WP15, **WP20** | `quest-courier-lost` E2E; night buff handler wired in Defense |
 
 ### Parallel execution plan (suggested)
@@ -1127,7 +1152,13 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 
 **WP12** — `memorial_rite` or `witching_hour_delve` (evening exclusive).
 
-**WP13 + WP15** — `quest_courier_lost` two-step chain + itinerant shop flag.
+**WP21** — `save.caps` + spend at Yard or Witchlight; **`*.scene.test.ts` or `dayRules`/materials unit test** (G3 proof — no Playwright).
+
+**TownScene** — on enter after won night, call `questRules.activateStoryQuests(save)` before UI.
+
+**WP13 + WP15** — `quest_courier_lost` (`activate: side`) two-step chain + itinerant shop flag.
+
+**WP18+** — Retarget existing campaign e2e to planner-only night ([E2E policy](#e2e-policy-planner-only-night)).
 
 **WP14** — Wire 2–3 buffs; malus oath can wait.
 
@@ -1420,7 +1451,7 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 
 ### Anti-repetition (`cooldownNights`)
 
-Per-activity optional **`cooldownNights`** in `day_activities.json` (see [Activities](#activities-catalog)). After a successful run, `dayRules` records completion night; planner hides the card until enough **won-night** advances pass. UI copy: “Available in **N** nights”.
+Per-activity optional **`cooldownNights`** in `day_activities.json` (see [Activities](#activities-catalog)). Anchor night is set on **Commit**; planner hides the card until enough **won-night** advances pass. **Abandon** with rollback clears the anchor for that activity. UI copy: “Available in **N** nights”.
 
 Additional content knobs (post-v1): rumour flags rotating evening vendors; seasonal activity pools.
 
