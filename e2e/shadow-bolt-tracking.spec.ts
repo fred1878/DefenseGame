@@ -46,37 +46,39 @@ test.describe("Shadow Bolt tracking", () => {
       if (!target) throw new Error("grunt missing");
       api.setFocusEnemyId(target.id);
 
-      const stepMs = 1000 / 60;
-      api.startFixedStep(stepMs, 42, 0);
-      void api.castSpell(0);
+      await api.castSpell(0);
+      const deadline = performance.now() + 2500;
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
-      let hadBolt = false;
-      for (let i = 0; i < 200; i++) {
-        if (i >= 28) api.offsetEnemyById(target.id, 0, 2.5);
-        api.stepGame(1);
+      let samples = 0;
+      while (performance.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 16));
+        samples += 1;
+        if (samples >= 10) api.offsetEnemyById(target.id, 0, 2.5);
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         const bolts = api
           .getPlayerSpellProjectiles()
           .filter((p) => p.spellId === "shadow_bolt");
-        if (bolts.length) hadBolt = true;
-        else if (hadBolt) break;
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
-          if (foe && bolt.trackEnemyId === target.id && foe.y > 36) {
+          if (foe && bolt.trackEnemyId === target.id && Math.abs(foe.y) > 28) {
             const speed = Math.hypot(bolt.vx, bolt.vy);
-            // Tracking steers velocity toward the jogged target; southward drift
-            // is easier to observe in fixed-step than heading angle in one sample.
-            if (speed > 20 && bolt.vy > speed * 0.1) {
+            const dy = foe.y - bolt.y;
+            if (
+              speed > 20 &&
+              Math.abs(dy) > 8 &&
+              dy * bolt.vy > 0 &&
+              Math.abs(bolt.vy) > 8
+            ) {
               sawHomingOnMovingTarget = true;
             }
           }
         }
+        if (tracksFocus && sawHomingOnMovingTarget) break;
       }
       const tail = api
         .getPlayerSpellProjectiles()
         .find((p) => p.spellId === "shadow_bolt");
-      api.stopFixedStep();
       return {
         targetId: target.id,
         trackId: tail?.trackEnemyId ?? null,
