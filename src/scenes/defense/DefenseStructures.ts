@@ -33,6 +33,7 @@ import {
 import type { SaveGame } from "../../core/save/saveTypes";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
+  isTurretType,
   levelStats,
   type PlacedStructure,
   type StructureLevelStats,
@@ -173,12 +174,11 @@ export class DefenseStructures {
     const out: MinimapStructure[] = [];
     for (const r of this.runtimes) {
       if (!r.alive) continue;
-      const kind =
-        r.typeId === "arrow_turret" || r.typeId === "ballista"
-          ? "turret"
-          : r.solid
-            ? "wall"
-            : "trap";
+      const kind = isTurretType(r.typeId)
+        ? "turret"
+        : r.solid
+          ? "wall"
+          : "trap";
       out.push({ x: r.rect.x, y: r.rect.y, w: r.rect.w, h: r.rect.h, kind });
     }
     return out;
@@ -264,7 +264,7 @@ export class DefenseStructures {
       } else if (r.typeId === "tar_pit") {
         tickTarPit(r, stats, targets, dtMs, sinks);
         this.refreshSpent(entry);
-      } else if (r.typeId === "arrow_turret" || r.typeId === "ballista") {
+      } else if (isTurretType(r.typeId)) {
         this.tickShooter(entry, stats, targets, dtMs, host);
       } else if (r.typeId === "powder_keg" && structureArmed(r)) {
         this.tickKeg(entry, stats, targets, host);
