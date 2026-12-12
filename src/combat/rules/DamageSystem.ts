@@ -710,7 +710,7 @@ function applyCrit(
   if (!roll.crit) {
     // A split hit never rolled: it must not feed the non-crit pity counters.
     if (hit.gain !== true && target.team === "enemy" && hitCansCrit(hit)) {
-      noteTalentNonCrit();
+      noteTalentNonCrit(target.id, hit);
     }
     return dealt;
   }
