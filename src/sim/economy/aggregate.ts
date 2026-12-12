@@ -471,3 +471,89 @@ export function rarityShares(counts: RarityCounts): Record<RarityId, number> {
     RARITY_IDS.map((r) => [r, total ? (100 * counts[r]) / total : 0]),
   ) as Record<RarityId, number>;
 }
+
+/** Night ranges for trader stock category mix in economy sim reports. */
+export const TRADER_STOCK_NIGHT_BANDS = [
+  { label: "5–10", from: 5, to: 10 },
+  { label: "11–20", from: 11, to: 20 },
+  { label: "21–25", from: 21, to: 25 },
+] as const;
+
+export type TraderStockCategoryStats = {
+  mean: number;
+  min: number;
+};
+
+export type TraderStockBandAggregate = {
+  label: string;
+  /** Town visits with at least one trader gear row in stock. */
+  samples: number;
+  weapons: TraderStockCategoryStats;
+  armour: TraderStockCategoryStats;
+  jewellery: TraderStockCategoryStats;
+};
+
+const mean = (values: readonly number[]) =>
+  values.length ? sum(values) / values.length : 0;
+const minValue = (values: readonly number[]) =>
+  values.length ? Math.min(...values) : 0;
+
+function stats(values: readonly number[]): TraderStockCategoryStats {
+  return { mean: mean(values), min: minValue(values) };
+}
+
+/** Pool every town visit in `runs` into fixed night bands. */
+export function traderStockBandsForRuns(
+  runs: readonly RunResult[],
+): TraderStockBandAggregate[] {
+  return TRADER_STOCK_NIGHT_BANDS.map((band) => {
+    const weapons: number[] = [];
+    const armour: number[] = [];
+    const jewellery: number[] = [];
+    for (const run of runs) {
+      for (const r of run.records) {
+        if (r.night < band.from || r.night > band.to) continue;
+        const total =
+          r.traderStockWeaponsPct +
+          r.traderStockArmourPct +
+          r.traderStockJewelleryPct;
+        if (total < 1) continue;
+        weapons.push(r.traderStockWeaponsPct);
+        armour.push(r.traderStockArmourPct);
+        jewellery.push(r.traderStockJewelleryPct);
+      }
+    }
+    return {
+      label: band.label,
+      samples: weapons.length,
+      weapons: stats(weapons),
+      armour: stats(armour),
+      jewellery: stats(jewellery),
+    };
+  });
+}
+
+/** Strategies compared by default when both ran (`balanced` vs shop upgrades first). */
+export const TRADER_STOCK_BAND_STRATEGIES = [
+  "balanced",
+  "shop-investor",
+] as const satisfies readonly AnyStrategyId[];
+
+/** Pick strategies for the band report: prefer balanced + shop-investor when present. */
+export function traderStockBandStrategies(
+  runsByStrategy: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
+): AnyStrategyId[] {
+  const preferred = TRADER_STOCK_BAND_STRATEGIES.filter((id) =>
+    runsByStrategy.has(id),
+  );
+  return preferred.length ? [...preferred] : [...runsByStrategy.keys()];
+}
+
+export function traderStockBandsByStrategy(
+  runsByStrategy: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
+): Array<{ strategy: AnyStrategyId; bands: TraderStockBandAggregate[] }> {
+  return traderStockBandStrategies(runsByStrategy).map((strategy) => ({
+    strategy,
+    bands: traderStockBandsForRuns(runsByStrategy.get(strategy) ?? []),
+  }));
+}

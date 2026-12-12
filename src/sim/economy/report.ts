@@ -2,13 +2,18 @@ import { RARITY_IDS } from "../../gear/gearTypes";
 import {
   NIGHT_METRICS,
   rarityShares,
+  traderStockBandsByStrategy,
   type FlagThresholds,
   type NightMetric,
   type PriceRow,
   type StrategySummary,
+  type TraderStockBandAggregate,
 } from "./aggregate";
-import type { RunResult } from "./simulate";
-import { STRATEGY_LABELS, type AnyStrategyId } from "./simulate";
+import {
+  STRATEGY_LABELS,
+  type AnyStrategyId,
+  type RunResult,
+} from "./simulate";
 import { ITEM_SYSTEM_HTML } from "./itemSystem";
 
 export type ReportMeta = {
@@ -42,6 +47,70 @@ export function nightList(nights: readonly number[]): string {
 const fmt = (v: number, digits = 0) =>
   Number.isFinite(v) ? v.toFixed(digits) : "∞";
 
+const fmtPair = (mean: number, min: number, digits = 1) =>
+  `${fmt(mean, digits)} / ${fmt(min, digits)}`;
+
+function traderStockBandRows(
+  bands: readonly TraderStockBandAggregate[],
+): string[][] {
+  return bands.map((b) => [
+    b.label,
+    fmtPair(b.weapons.mean, b.weapons.min),
+    fmtPair(b.armour.mean, b.armour.min),
+    fmtPair(b.jewellery.mean, b.jewellery.min),
+    String(b.samples),
+  ]);
+}
+
+/** Plain-text trader category mix by night band (mean / min %). */
+export function traderStockBandSummary(
+  runsByStrategy: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
+): string {
+  const rows = traderStockBandsByStrategy(runsByStrategy).flatMap(
+    ({ strategy, bands }) =>
+      traderStockBandRows(bands).map((cells) => [strategy, ...cells]),
+  );
+  if (!rows.length) return "";
+  return [
+    "Trader stock mix by night band (mean / min % of gear rows)",
+    table(["strategy", "band", "weapons", "armour", "jewellery", "n"], rows),
+  ].join("\n");
+}
+
+/** CSV rows for trader-stock-bands.csv */
+export function traderStockBandsCsv(
+  runsByStrategy: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
+): string {
+  const header = [
+    "strategy",
+    "band",
+    "samples",
+    "weapons_mean",
+    "weapons_min",
+    "armour_mean",
+    "armour_min",
+    "jewellery_mean",
+    "jewellery_min",
+  ];
+  const rows = traderStockBandsByStrategy(runsByStrategy).flatMap(
+    ({ strategy, bands }) =>
+      bands.map((b) =>
+        csvLine([
+          strategy,
+          b.label,
+          b.samples,
+          +b.weapons.mean.toFixed(3),
+          +b.weapons.min.toFixed(3),
+          +b.armour.mean.toFixed(3),
+          +b.armour.min.toFixed(3),
+          +b.jewellery.mean.toFixed(3),
+          +b.jewellery.min.toFixed(3),
+        ]),
+      ),
+  );
+  return `${[csvLine(header), ...rows].join("\n")}\n`;
+}
+
 function table(headers: string[], rows: string[][]): string {
   const widths = headers.map((h, i) =>
     Math.max(h.length, ...rows.map((r) => r[i]!.length)),
@@ -60,6 +129,7 @@ export function consoleSummary(
   summaries: readonly StrategySummary[],
   prices: readonly PriceRow[],
   meta: ReportMeta,
+  runsByStrategy?: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
 ): string {
   const out: string[] = [];
   out.push(
@@ -203,6 +273,13 @@ export function consoleSummary(
       ]),
     ),
   );
+  if (runsByStrategy?.size) {
+    const bandText = traderStockBandSummary(runsByStrategy);
+    if (bandText) {
+      out.push("");
+      out.push(bandText);
+    }
+  }
   out.push("");
   out.push(
     `Flags: "too easy" = median power ratio ≥ ${meta.flags.easy}; "too hard" = below ${meta.flags.hard} (≤50% win chance).`,
@@ -478,6 +555,7 @@ export function htmlReport(
   summaries: readonly StrategySummary[],
   prices: readonly PriceRow[],
   meta: ReportMeta,
+  runsByStrategy?: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
 ): string {
   const series = (
     pick: (
@@ -711,6 +789,19 @@ export function htmlReport(
       fmt(p.nightsOfPay, 1),
     ]),
   );
+  const traderBandRows = runsByStrategy?.size
+    ? traderStockBandsByStrategy(runsByStrategy).flatMap(
+        ({ strategy, bands }) =>
+          traderStockBandRows(bands).map((cells) => [strategy, ...cells]),
+      )
+    : [];
+  const traderBandSection =
+    traderBandRows.length > 0
+      ? `<h2>Trader stock mix by night band</h2><p>Share of trader <em>gear</em> rows by category after each town restock (mean / min % across runs). Bands: 5–10, 11–20, 21–25.</p>${htmlTable(
+          ["strategy", "band", "weapons", "armour", "jewellery", "n"],
+          traderBandRows,
+        )}`
+      : "";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>DefenseGame economy sim</title>
 <style>
@@ -726,6 +817,7 @@ td.easy{background:#dcfce7}td.hard{background:#fee2e2}
 <h1>DefenseGame economy and progression sim</h1>
 <div class="meta">${meta.runs} runs per strategy · seed ${meta.seed} · win model <b>${esc(meta.winModel)}</b>${meta.winModel === "fixed" ? ` (${meta.winRate})` : ""} · generated ${esc(meta.generatedAt)}${meta.overrides.length ? ` · overrides: <code>${esc(meta.overrides.join(", "))}</code>` : ""}</div>
 <h2>Strategies</h2>${summaryTable}
+${traderBandSection}
 <div class="charts">${charts.map((c) => `<div class="card">${c}</div>`).join("")}</div>
 <h2>Per night</h2><p>Each row uses the attempt that ended the night (the win, or the last loss for runs that gave up). Power ratio 1 = even fight (50% win chance); green ≥ ${meta.flags.easy} "too easy", red &lt; ${meta.flags.hard} "too hard".</p>${nightTables}
 <h2>Blacksmith prices</h2>${priceTable}

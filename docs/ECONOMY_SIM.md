@@ -138,6 +138,7 @@ Output goes to `sim-output/` (gitignored):
 |---|---|
 | `report.html` | Self-contained report (no scripts/network): strategy table, charts (gold, power vs difficulty, rarity mix, affordability), per-night tables, blacksmith price table, item-system explainer |
 | `nights.csv` | One row per strategy × night: reach %, losses, flag, rarity mix, and p10/p50/p90 of every per-night metric |
+| `trader-stock-bands.csv` | Per strategy and night band (5–10, 11–20, 21–25): mean and min % of trader gear rows in weapons / armour / jewellery (after each town restock). Console and `report.html` show the same table; when both ran, `balanced` and `shop-investor` are listed first. |
 | `runs.csv` | One row per run (totals, losses, final power) |
 | `summary.json` | Everything above, machine-readable |
 
