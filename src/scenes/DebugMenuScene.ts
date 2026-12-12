@@ -18,21 +18,13 @@ import { readSafeInsets } from "../ui/layout/screenLayout";
 import { uiTextStyle } from "../ui/layout/uiTextStyle";
 import { setDebugWorldPixelScale } from "../core/render/worldPixelScale";
 import { getWorldPixelScale } from "../config/worldScale";
-import { fullscreenAvailable, toggleFullscreen } from "../ui/layout/fullscreen";
 import {
   DEBUG_MENU_CLOSE,
   isDefenseDebugHost,
 } from "../debug/debugMenuLifecycle";
-import {
-  type DebugMenuItem,
-  debugMenuPushedRow,
-  layoutDebugMenu,
-} from "../debug/debugMenuLayout";
-import { DEBUG_TOOLTIPS } from "../debug/debugMenuTooltips";
-import { FpsSmoother, formatFpsStrip } from "../debug/FpsDebugOverlay";
+import { debugMenuPushedRow, layoutDebugMenu } from "../debug/debugMenuLayout";
 import type { WorldTextureFilterMode } from "../core/render/pixelArtTextures";
-import { uiPartKey } from "../content/uiParts";
-import { addUiFrame, hasUiPart } from "../ui/layout/uiFrame";
+import { addUiFrame } from "../ui/layout/uiFrame";
 import { transitionDefenseToTown } from "./defense/DefenseNightEnd";
 import {
   applyPixelRenderDebugSettings,
@@ -57,23 +49,18 @@ import {
   setSfxVolumePercent,
 } from "../audio/sfxVolume";
 import { gameplaySeed } from "../core/rng";
-import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
-
-const DEPTH = 401;
-const C = {
-  text: "#F4EDE1",
-  gold: "#F2C75C",
-  goldInt: 0xf2c75c,
-  on: "#8BE39A",
-  off: "#9A8F82",
-  muted: "#B5AA9A",
-  rule: 0x3d342c,
-  segOn: 0x4a3a18,
-};
-const FPS_STRIP_COLOR = "#9BF0A8";
-const W_TOGGLE = 78;
-const H_TOGGLE = 45;
-const INFO_R = 15;
+import {
+  type DebugMenuRowCtx,
+  footerButton,
+  fullscreenRow,
+  seedRow,
+  segmentedRow,
+  toggleRow,
+} from "./debugMenu/debugMenuRows";
+import { DebugMenuFpsStrip } from "./debugMenu/debugMenuFpsStrip";
+import { C, DEPTH, debugMenuItems, INFO_R } from "./debugMenu/debugMenuTheme";
+import { buildDebugTooltip } from "./debugMenu/debugMenuTooltip";
+import { isPointerOverInteractive } from "./debugMenu/debugMenuPointer";
 
 /** Plain, big-text debug sheet (DefenseUIbot mockup `debug-menu.html`). */
 export class DebugMenuScene extends Phaser.Scene {
@@ -96,8 +83,7 @@ export class DebugMenuScene extends Phaser.Scene {
   }> = [];
   private rowH = 0;
   private rowLimitY = 0;
-  private fpsStrip: Phaser.GameObjects.Text | null = null;
-  private readonly fpsSmoother = new FpsSmoother();
+  private readonly fpsStrip = new DebugMenuFpsStrip();
 
   constructor() {
     super({ key: "DebugMenu" });
@@ -113,28 +99,7 @@ export class DebugMenuScene extends Phaser.Scene {
     const h = this.scale.height;
     const fromDefense = isDefenseDebugHost(this);
     const reg = this.game.registry;
-    const items: DebugMenuItem[] = [
-      { kind: "section", label: "OVERLAYS" },
-      { kind: "row", id: "hitboxes" },
-      { kind: "row", id: "ranges" },
-      { kind: "row", id: "touch" },
-      { kind: "row", id: "paths" },
-      { kind: "row", id: "fps" },
-      { kind: "section", label: "GRAPHICS" },
-      { kind: "row", id: "filter" },
-      { kind: "row", id: "cam" },
-      { kind: "row", id: "renderer" },
-      { kind: "row", id: "autoround" },
-      { kind: "row", id: "world" },
-      { kind: "row", id: "fullscreen" },
-      { kind: "section", label: "AUDIO" },
-      { kind: "row", id: "sfx" },
-      { kind: "section", label: "RUN" },
-      { kind: "row", id: "seed" },
-      { kind: "section", label: "CHEATS" },
-      { kind: "row", id: "gold" },
-      { kind: "row", id: "talents" },
-    ];
+    const items = debugMenuItems();
     const L = layoutDebugMenu(w, h, safe, items);
     this.rowH = L.rowH;
     this.rowLimitY = L.footerY - 40;
@@ -191,134 +156,60 @@ export class DebugMenuScene extends Phaser.Scene {
       );
     }
 
-    const right = w - 30;
-    const toggle = (
-      id: string,
-      label: string,
-      get: () => boolean,
-      set: (on: boolean) => void,
-    ) =>
-      this.captureRow(rowY(id), () => {
-        const y = rowY(id);
-        const info = !!DEBUG_TOOLTIPS[id];
-        const tx = (info ? right - 2 * INFO_R - 14 : right) - W_TOGGLE / 2;
-        this.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
-        const state = this.label(
-          tx - W_TOGGLE / 2 - 10,
-          y,
-          "",
-          15,
-          C.off,
-        ).setOrigin(1, 0.5);
-        const sw = this.switchArt(tx, y);
-        const paint = () => {
-          const on = get();
-          state.setText(on ? "ON" : "OFF").setColor(on ? C.on : C.off);
-          sw(on);
-        };
-        paint();
-        this.zone(
-          20,
-          y - L.rowH / 2,
-          (info ? right - 2 * INFO_R - 8 : right + 10) - 20,
-          L.rowH,
-          () => {
-            set(!get());
-            commitLiveDebugSettings(this.registry);
-            paint();
-          },
-        );
-        if (info) this.infoButton(id, right - INFO_R, y, L.rowH);
-      });
+    const ctx: DebugMenuRowCtx = {
+      scene: this,
+      registry: this.registry,
+      rowH: L.rowH,
+      captureRow: (y, build) => this.captureRow(y, build),
+      label: (x, y, str, size, color) => this.label(x, y, str, size, color),
+      zone: (x, y, zw, zh, onTap) => this.zone(x, y, zw, zh, onTap),
+      infoButton: (id, cx, cy, rowH) => this.infoButton(id, cx, cy, rowH),
+    };
 
-    const segmented = (
-      id: string,
-      label: string,
-      options: Array<{ label: string; value: string }>,
-      get: () => string,
-      set: (v: string) => void,
-      segW: number,
-    ) =>
-      this.captureRow(rowY(id), () => {
-        const y = rowY(id);
-        this.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
-        const totalW = segW * options.length + 12;
-        const x1 = right - 2 * INFO_R - 14;
-        const x0 = x1 - totalW;
-        const box = addUiFrame(this, "btn", x0, y - 17, totalW, 34);
-        box?.setDepth(DEPTH).setScrollFactor(0);
-        const hi = this.add.graphics().setDepth(DEPTH).setScrollFactor(0);
-        const texts = options.map((o, i) =>
-          this.label(
-            x0 + 6 + segW * i + segW / 2,
-            y,
-            o.label,
-            15,
-            C.muted,
-          ).setOrigin(0.5),
-        );
-        const paint = () => {
-          hi.clear();
-          const cur = get();
-          options.forEach((o, i) => {
-            const sx = x0 + 6 + segW * i;
-            if (i > 0) hi.fillStyle(0x4a4238, 1).fillRect(sx, y - 11, 1, 22);
-            const on = o.value === cur;
-            texts[i]!.setColor(on ? C.gold : C.muted);
-            if (on) {
-              hi.fillStyle(C.segOn, 1).fillRect(sx + 2, y - 12, segW - 4, 24);
-              hi.lineStyle(2, C.goldInt, 1).strokeRect(
-                sx + 3,
-                y - 11,
-                segW - 6,
-                22,
-              );
-            }
-          });
-        };
-        paint();
-        options.forEach((o, i) => {
-          this.zone(x0 + 6 + segW * i, y - L.rowH / 2, segW, L.rowH, () => {
-            set(o.value);
-            commitLiveDebugSettings(this.registry);
-            paint();
-          });
-        });
-        this.infoButton(id, right - INFO_R, y, L.rowH);
-      });
-
-    toggle(
+    toggleRow(
+      ctx,
       "hitboxes",
+      rowY("hitboxes"),
       "Hitboxes",
       () => showHitboxes(this.registry),
       (on) => setShowHitboxes(this.registry, on),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "ranges",
+      rowY("ranges"),
       "Combat ranges",
       () => showCombatRanges(this.registry),
       (on) => setShowCombatRanges(this.registry, on),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "touch",
+      rowY("touch"),
       "Touch input",
       () => showTouchInput(this.registry),
       (on) => setShowTouchInput(this.registry, on),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "paths",
+      rowY("paths"),
       "Enemy paths",
       () => showEnemyPaths(this.registry),
       (on) => setShowEnemyPaths(this.registry, on),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "fps",
+      rowY("fps"),
       "FPS / frame time",
       () => showFpsCounter(this.registry),
       (on) => setShowFpsCounter(this.registry, on),
     );
-    segmented(
+    segmentedRow(
+      ctx,
       "filter",
+      rowY("filter"),
       "Texture filter",
       [
         { label: "Nearest", value: "nearest" },
@@ -340,34 +231,42 @@ export class DebugMenuScene extends Phaser.Scene {
           applyPixelRenderDebugSettings(this.game);
         },
       ] as const;
-    toggle(
+    toggleRow(
+      ctx,
       "cam",
+      rowY("cam"),
       "Camera round px",
       ...pixelToggle(getDebugCameraRoundPixels, setDebugCameraRoundPixels),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "renderer",
+      rowY("renderer"),
       "Renderer round px",
       ...pixelToggle(getDebugRendererRoundPixels, setDebugRendererRoundPixels),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "autoround",
+      rowY("autoround"),
       "Scale auto-round",
       ...pixelToggle(getDebugScaleAutoRound, setDebugScaleAutoRound),
     );
-    segmented(
+    segmentedRow(
+      ctx,
       "world",
+      rowY("world"),
       "World scale",
       [1, 2, 3].map((n) => ({ label: `${n}×`, value: String(n) })),
       () => String(getWorldPixelScale(this.registry)),
       (v) => setDebugWorldPixelScale(this.game, Number(v)),
       40,
     );
-    this.captureRow(rowY("fullscreen"), () =>
-      this.fullscreenRow(rowY("fullscreen"), right, L.rowH),
-    );
-    segmented(
+    fullscreenRow(ctx, "fullscreen", rowY("fullscreen"));
+    segmentedRow(
+      ctx,
       "sfx",
+      rowY("sfx"),
       "SFX volume",
       SFX_VOLUME_STEPS.map((n) => ({ label: String(n), value: String(n) })),
       () => String(getSfxVolumePercent()),
@@ -375,22 +274,19 @@ export class DebugMenuScene extends Phaser.Scene {
       34,
     );
     // Read-only: the seed this run's gameplay rolls come from (`?seed=` replays it).
-    this.captureRow(rowY("seed"), () => {
-      const y = rowY("seed");
-      this.label(30, y, "Run seed", 20, C.text).setOrigin(0, 0.5);
-      this.label(right, y, String(gameplaySeed()), 15, C.muted).setOrigin(
-        1,
-        0.5,
-      );
-    });
-    toggle(
+    seedRow(ctx, rowY("seed"), gameplaySeed());
+    toggleRow(
+      ctx,
       "gold",
+      rowY("gold"),
       "Infinite gold",
       () => debugInfiniteGold(reg),
       (on) => setDebugInfiniteGold(reg, on),
     );
-    toggle(
+    toggleRow(
+      ctx,
       "talents",
+      rowY("talents"),
       "Infinite talent points",
       () => debugInfiniteTalentPoints(reg),
       (on) => setDebugInfiniteTalentPoints(reg, on),
@@ -401,35 +297,19 @@ export class DebugMenuScene extends Phaser.Scene {
     rules.fillStyle(C.rule, 1).fillRect(24, fy - 40, w - 48, 1);
     const bw = (w - 60 - 12) / 2;
     if (fromDefense) {
-      this.footerButton(30, fy, bw, "Go to town", "btnRed", () =>
+      footerButton(ctx, 30, fy, bw, "Go to town", "btnRed", () =>
         this.leaveDefenseForTown(),
       );
-      this.footerButton(30 + bw + 12, fy, bw, "Close", "btnDark", () =>
+      footerButton(ctx, 30 + bw + 12, fy, bw, "Close", "btnDark", () =>
         this.closeMenu(),
       );
     } else {
-      this.footerButton(w / 2 - bw / 2, fy, bw, "Close", "btnDark", () =>
+      footerButton(ctx, w / 2 - bw / 2, fy, bw, "Close", "btnDark", () =>
         this.closeMenu(),
       );
     }
 
-    // FPS / frame-time strip above the sheet while the FPS overlay is on.
-    this.fpsStrip = this.add
-      .text(
-        10,
-        safe.top + 4,
-        "",
-        uiTextStyle(this, {
-          fontSize: "14px",
-          color: FPS_STRIP_COLOR,
-          fontStyle: "bold",
-          stroke: "#0b0806",
-          strokeThickness: 2,
-        }),
-      )
-      .setScrollFactor(0)
-      .setDepth(DEPTH + 7)
-      .setVisible(false);
+    this.fpsStrip.create(this, safe.top + 4);
 
     this.touchDebug = new TouchInputDebugDraw(this);
     this.events.on("shutdown", () => this.touchDebug.destroy());
@@ -471,40 +351,6 @@ export class DebugMenuScene extends Phaser.Scene {
       });
   }
 
-  /** Gothic Pixel UI toggle (AbyssOwl); vector pill fallback. Returns a painter. */
-  private switchArt(cx: number, cy: number): (on: boolean) => void {
-    if (hasUiPart(this, "gp-toggle-on")) {
-      const img = this.add
-        .image(cx, cy, uiPartKey("gp-toggle-off"))
-        .setDisplaySize(W_TOGGLE, H_TOGGLE)
-        .setScrollFactor(0)
-        .setDepth(DEPTH + 1);
-      return (on) =>
-        img
-          .setTexture(uiPartKey(on ? "gp-toggle-on" : "gp-toggle-off"))
-          .setDisplaySize(W_TOGGLE, H_TOGGLE);
-    }
-    const g = this.add
-      .graphics()
-      .setScrollFactor(0)
-      .setDepth(DEPTH + 1);
-    return (on) => {
-      g.clear();
-      g.fillStyle(on ? 0x6b5a1e : 0x2a2b26, 1).fillRoundedRect(
-        cx - 34,
-        cy - 16,
-        68,
-        32,
-        16,
-      );
-      g.fillStyle(on ? C.goldInt : 0x6b625a, 1).fillCircle(
-        on ? cx + 18 : cx - 18,
-        cy,
-        12,
-      );
-    };
-  }
-
   private infoButton(id: string, cx: number, cy: number, rowH: number): void {
     const g = this.add
       .graphics()
@@ -544,59 +390,20 @@ export class DebugMenuScene extends Phaser.Scene {
   }
 
   private showTooltip(id: string, top: number): void {
-    const tip = DEBUG_TOOLTIPS[id];
-    if (!tip) return;
-    this.tooltipFor = id;
-    const x = 24;
-    const w = this.scale.width - 48;
-    const parts: Phaser.GameObjects.GameObject[] = [];
-    const lines: Phaser.GameObjects.Text[] = [];
-    let y = top + 20;
-    const add = (str: string, color: string, size = 15) => {
-      const t = this.label(x + 22, y, str, size, color)
-        .setDepth(DEPTH + 4)
-        .setWordWrapWidth(w - 44, true);
-      lines.push(t);
-      y += (t.height || size + 4) + 8;
-      return t;
-    };
-    add(tip.intro, C.text);
-    for (const o of tip.options ?? []) {
-      const name = this.label(x + 22, y, o.name, 15, C.gold).setDepth(
-        DEPTH + 4,
-      );
-      const rest = this.label(
-        x + 22 + (name.width || 0),
-        y,
-        ` - ${o.text}`,
-        15,
-        C.text,
-      ).setDepth(DEPTH + 4);
-      lines.push(name, rest);
-      y += (rest.height || 19) + 8;
-    }
-    add(tip.footnote, C.muted, 13);
-    const h = y - top + 12;
-    const bg = this.add
-      .rectangle(x, top, w, h, 0x26241f, 1)
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(DEPTH + 3);
-    parts.push(bg, ...lines);
-    const frame = addUiFrame(this, "ornate", x, top, w, h);
-    if (frame) parts.push(frame.setScrollFactor(0).setDepth(DEPTH + 3.5));
-    // Tap inside the tooltip closes it.
-    parts.push(
-      this.add
-        .rectangle(x + w / 2, top + h / 2, w, h, 0x000000, 0.001)
-        .setScrollFactor(0)
-        .setDepth(DEPTH + 6)
-        .setInteractive()
-        .on("pointerup", () => this.hideTooltip()),
+    const built = buildDebugTooltip(
+      {
+        scene: this,
+        label: (x, y, str, size, color) => this.label(x, y, str, size, color),
+      },
+      id,
+      top,
+      () => this.hideTooltip(),
     );
-    this.tooltip = parts;
+    if (!built) return;
+    this.tooltipFor = id;
+    this.tooltip = built.parts;
     // Push the rows below down so the tooltip never covers them.
-    this.pushRowsBelow(top - this.rowH / 2 - 4, h + 8);
+    this.pushRowsBelow(top - this.rowH / 2 - 4, built.height + 8);
   }
 
   /** Tag every object `build` creates as part of the row centred at `y`. */
@@ -643,114 +450,18 @@ export class DebugMenuScene extends Phaser.Scene {
     this.events.emit("debug-tooltip-hidden");
   }
 
-  private fullscreenRow(y: number, right: number, rowH: number): void {
-    this.label(30, y, "Fullscreen", 20, C.text).setOrigin(0, 0.5);
-    const bw = 76;
-    const x0 = right - 2 * INFO_R - 14 - bw;
-    const frame = addUiFrame(this, "btn", x0, y - 17, bw, 34);
-    frame?.setDepth(DEPTH).setScrollFactor(0);
-    const t = this.label(x0 + bw / 2, y, "", 15, C.text).setOrigin(0.5);
-    const paint = () => {
-      if (!fullscreenAvailable(this.scale)) t.setText("N/A");
-      else t.setText(this.scale.isFullscreen ? "Exit" : "Enter");
-    };
-    paint();
-    this.add
-      .rectangle(x0 + bw / 2, y, bw + 10, rowH, 0x000000, 0.001)
-      .setScrollFactor(0)
-      .setDepth(DEPTH + 2)
-      .setInteractive()
-      .on("pointerup", () => {
-        toggleFullscreen(this.scale);
-        paint();
-      });
-    this.infoButton("fullscreen", right - INFO_R, y, rowH);
-  }
-
-  private footerButton(
-    x: number,
-    cy: number,
-    w: number,
-    label: string,
-    frame: "btnRed" | "btnDark",
-    onTap: () => void,
-  ): void {
-    const h = 52;
-    const art = addUiFrame(this, frame, x, cy - h / 2 + 5, w, h - 5);
-    if (art) art.setScrollFactor(0).setDepth(DEPTH);
-    else
-      this.add
-        .rectangle(
-          x,
-          cy - h / 2,
-          w,
-          h,
-          frame === "btnRed" ? 0x5a1d1d : 0x2a241e,
-          1,
-        )
-        .setOrigin(0)
-        .setStrokeStyle(2, C.goldInt)
-        .setScrollFactor(0)
-        .setDepth(DEPTH);
-    this.label(x + w / 2, cy + 3, label, 20, C.text).setOrigin(0.5);
-    this.add
-      .rectangle(x + w / 2, cy, w, h + 8, 0x000000, 0.001)
-      .setScrollFactor(0)
-      .setDepth(DEPTH + 2)
-      .setInteractive()
-      .on("pointerup", onTap);
-  }
-
   override update(_time: number, delta: number): void {
-    this.tickFpsStrip(delta);
+    this.fpsStrip.tick(this.registry, delta, this.game.loop.actualFps);
     if (!showTouchInput(this.registry)) {
       this.touchDebug.clear();
       return;
     }
     this.touchDebug.draw({
-      pointerUiBlocked: (pointer) => this.isPointerOverInteractive(pointer),
+      pointerUiBlocked: (pointer) => isPointerOverInteractive(this, pointer),
       uiScreenRects: collectInteractiveScreenRects(this, {
         skip: [this.touchDebug.uiGraphics(), this.touchDebug.worldGraphics()],
       }),
     });
-  }
-
-  private tickFpsStrip(delta: number): void {
-    const strip = this.fpsStrip;
-    if (!strip) return;
-    if (!showFpsCounter(this.registry)) {
-      strip.setVisible(false);
-      return;
-    }
-    const { fps, ms } = this.fpsSmoother.sample(
-      delta,
-      this.game.loop.actualFps,
-    );
-    strip.setText(formatFpsStrip(fps, ms)).setVisible(true);
-  }
-
-  private isPointerOverInteractive(pointer: Phaser.Input.Pointer): boolean {
-    const hits = this.input.hitTestPointer(pointer);
-    for (const hit of hits) {
-      if (this.hasInteractiveInput(hit as Phaser.GameObjects.GameObject))
-        return true;
-    }
-    return false;
-  }
-
-  private hasInteractiveInput(obj: Phaser.GameObjects.GameObject): boolean {
-    let node: Phaser.GameObjects.GameObject | null = obj;
-    while (node) {
-      if (node.input?.enabled) return true;
-      const parent: Phaser.GameObjects.Container | null =
-        (
-          node as Phaser.GameObjects.GameObject & {
-            parentContainer?: Phaser.GameObjects.Container;
-          }
-        ).parentContainer ?? null;
-      node = parent;
-    }
-    return false;
   }
 
   private closeMenu(): void {
