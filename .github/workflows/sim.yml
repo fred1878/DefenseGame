@@ -133,12 +133,11 @@ concurrency:
 env:
   # The result steps commit and, on a protected branch, open a pull request. A
   # pull request opened with `GITHUB_TOKEN` starts no checks at all: GitHub runs
-  # no workflow for an event that token created. The landing therefore asks
-  # `ci.yml` for a run on the result branch, because `workflow_dispatch` is one
-  # of the two events that rule exempts; that run's `verify` and `e2e` land on
-  # the pull request's head. `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull
-  # requests write) starts the checks the usual way instead, and the dispatch is
-  # then skipped.
+  # no workflow for an event that token created. The landing asks `ci.yml` for a
+  # run on the result branch so `verify` and `e2e` can be read, but the ruleset
+  # does not count a `workflow_dispatch` suite, so that step fails and says so.
+  # `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull requests write) makes the
+  # pull request start and count its own checks; without it no landing merges.
   GITHUB_TOKEN: ${{ github.token }}
   RESULT_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN }}
 
