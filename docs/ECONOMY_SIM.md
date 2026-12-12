@@ -349,10 +349,11 @@ the Kairos sweep it is opt-in and not part of `all`. Run
 
 Structures are modelled without tiles (`src/sim/economy/structurePower.ts`): a
 base is a list of `{ typeId, level }` and each term is a night average from
-`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce;
-spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
-turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
-damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
+`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce,
+and a catapult × `blastTargets` instead of pierce; spike traps: min(charges,
+enemies × `trapHitShare`) × damage; tar pits lift turret and trap damage by
+slow% × `tarSlowGain` (capped `tarMaxGain`); kegs: damage × `blastTargets`;
+palisades (and half of a turret or keg's HP) add
 `palisadeWallShare` of their HP to the wall. A solid gives up half of
 `ruinShare` over the night (the average point at which it falls); a trap is
 never a breach target, so its damage is unchanged. Structures never kill more
@@ -360,8 +361,8 @@ than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressur
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
-spike traps, arrow turrets and powder kegs only. After each night the
+The tar pit, the ballista and the catapult need Yard 3, so a Yard-2 fortifier
+buys palisades, spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
 and `ruinShare` of the solid base rebuilt at the ruin price) before buying.

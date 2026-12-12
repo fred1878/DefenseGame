@@ -50,6 +50,11 @@ export function fireTurretShot(
     p.spellBehavior = "pierce";
     p.pierceRemaining = shot.hits - 1;
   }
+  // A catapult stone bursts where it lands; the blast is structure-sourced.
+  if (shot.blastRadiusWu) {
+    p.spellBehavior = "aoe_on_hit";
+    p.blastRadiusWu = shot.blastRadiusWu;
+  }
   if (arrow) {
     attachPvfxProjectileFx(
       scene,

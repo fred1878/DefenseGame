@@ -889,7 +889,7 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 
 **TypeScript:** [StructuresConfig](../src/structures/structureTypes.ts) — [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts), [placement.ts](../src/structures/placement.ts). Design notes: [STRUCTURES.md](./STRUCTURES.md).
 
-Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret` and `ballista`; each one needs an entry under `types`.
+Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret`, `ballista` and `catapult`; each one needs an entry under `types`.
 
 | Field | Meaning |
 |-------|---------|
@@ -912,7 +912,7 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `maxSavedLayouts` | Sandbox layouts the player can save (Endless / Wave Planner debug modes). |
 | `layoutNameMaxLen` | Longest saved layout name, in characters. |
 | `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |
-| `turretBoltSpeedWu` | Flight speed of arrow turret and ballista bolts, in world units per second. Structure bolts never knock enemies back. |
+| `turretBoltSpeedWu` | Flight speed of arrow turret, ballista and catapult bolts, in world units per second. Structure bolts never knock enemies back. |
 | `breach` | Enemy breach AI settings (below). |
 | `types` | Structure type id to its definition (below). |
 
@@ -941,23 +941,23 @@ Structure type (`types.<id>`):
 | `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
 | `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
 | `wonNightChargeWearPct` | Tar pit only: percent of the type's max charges a won night uses up, on top of the charges spent slowing enemies, so the pit pays a repair like the walls; 0 or absent means charges drop only through use. |
-| `levels` | Array of 3 level rows (tier 1, 2, 3), see below. |
+| `levels` | Array of 2 or more level rows (tier 1, 2, ...), see below. |
 
 Level row (`levels[i]`):
 
 | Field | Meaning |
 |-------|---------|
 | `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
-| `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
+| `cost` | Gold: the build price on level 1, the upgrade price on later levels. |
 | `damage` | Damage per trap trigger, turret shot or keg blast. |
 | `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
 | `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
 | `rangeWu` | Turret firing range in world units (WU). |
-| `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |
+| `minRangeWu` | Ballista and catapult minimum range in WU; closer enemies are ignored. |
 | `pierce` | Enemies one ballista bolt can hit in total (3 = the first target and two more). |
 | `slowPct` | Tar pit move-speed reduction in percent (0-100), the same unit as the gear and talent `slowPct` fields (`spells.json` `slowPct` is a 0-1 fraction). Structure slows ignore the hero's slow-strength talents. |
 | `slowMs` | Tar pit slow duration in ms, refreshed while the enemy stands in it. |
-| `radiusWu` | Powder keg blast radius in WU. |
+| `radiusWu` | Blast radius in WU: the powder keg's explosion, or the burst a catapult bolt leaves where it lands. |
 | `triggerWu` | Distance in WU at which an enemy walking past sets a powder keg off. |
 
 ---

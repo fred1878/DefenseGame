@@ -245,6 +245,36 @@ describe("turrets", () => {
     expect(tickTurret(runtime, stats, [e], 1300, g, aim)).not.toBeNull();
   });
 
+  it("a catapult shot carries its blast radius and a ballista shot carries none", () => {
+    const g = { rangePx: 400, minRangePx: 100, wallY: -5000 };
+    const aim = { angle: null as number | null };
+    const cat = make("catapult");
+    const cShot = tickTurret(
+      cat.runtime,
+      cat.stats,
+      [at(cat.runtime.rect.x + 200, cat.runtime.rect.y, "e")],
+      16,
+      g,
+      aim,
+    );
+    expect(cShot).toMatchObject({
+      damage: cat.stats.damage,
+      hits: 1,
+      blastRadiusWu: cat.stats.radiusWu,
+    });
+    const ball = make("ballista");
+    const bShot = tickTurret(
+      ball.runtime,
+      ball.stats,
+      [at(ball.runtime.rect.x + 200, ball.runtime.rect.y, "e")],
+      16,
+      g,
+      aim,
+    );
+    expect(bShot?.hits).toBe(ball.stats.pierce);
+    expect(bShot?.blastRadiusWu).toBeUndefined();
+  });
+
   it("an arrow turret fires single-hit shots and stops when destroyed or idle", () => {
     const { runtime, stats } = make("arrow_turret");
     const e = at(runtime.rect.x, runtime.rect.y + 100, "e");
