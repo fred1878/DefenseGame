@@ -1282,12 +1282,13 @@ Each map:
 | `cols` | Tile column count for defense field (>= 1). |
 | `rows` | Tile row count for defense field (>= 1). |
 | `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
-| `art` | Optional ordered ground-art layers and north-wall gate for this map. Omitted maps use the shared ground and wall band. |
-| `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP. |
-| `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band) or `"sides"`, which spawns them past the left and right field edges, out of camera, so they walk into view along the road. |
-| `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the north gate, just south of the wall). |
+| `art` | Optional ordered ground-art layers and wall gate for this map. Omitted maps use the shared ground and wall band. |
+| `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP, the wall stands on the north edge. |
+| `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band), `"sides"` (past the left and right field edges, out of camera, so they walk in along the road), or `"roads"` (the same two side edges plus the top edge, down the vertical road). |
+| `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the gate, on the field side of the wall). |
 | `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the nearest point of the gate span, so the crowd spreads across the gate. Target priority is unchanged. |
 | `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP. An enemy beside the gate aims at the nearest point of the gate, so it keeps walking instead of swinging at stone. |
+| `wallSide` | Inside `gameplay`: the field edge the wall band stands on. `"north"` (the shared edge) or `"south"`, which puts the band on the bottom edge, so the crowd walks down the field to reach it and the hero starts just north of the gate. |
 
 Each obstacle:
 

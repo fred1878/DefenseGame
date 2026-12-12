@@ -32,6 +32,7 @@ type ImageStub = {
   scale: number;
   flipX: boolean;
   visible: boolean;
+  depth: number;
   crop: Crop | null;
   setCrop: (
     x?: number,
@@ -39,6 +40,7 @@ type ImageStub = {
     width?: number,
     height?: number,
   ) => ImageStub;
+  setDepth: (depth: number) => ImageStub;
   setScale: (scale: number) => ImageStub;
   setFlipX: (flip: boolean) => ImageStub;
   setVisible: (visible: boolean) => ImageStub;
@@ -52,6 +54,7 @@ function imageStub(key: string, x: number, y: number): ImageStub {
     scale: 1,
     flipX: false,
     visible: true,
+    depth: 0,
     crop: null,
     setCrop: (cropX, cropY, width, height) => {
       image.crop =
@@ -66,6 +69,10 @@ function imageStub(key: string, x: number, y: number): ImageStub {
     },
     setFlipX: (flip) => {
       image.flipX = flip;
+      return image;
+    },
+    setDepth: (depth) => {
+      image.depth = depth;
       return image;
     },
     setVisible: (visible) => {
@@ -257,6 +264,32 @@ describe("createWallBand", () => {
     });
     expect(register).toHaveBeenCalledTimes(12);
     for (const piece of made) expect(register).toHaveBeenCalledWith(piece);
+  });
+
+  it("draws every stone and gate piece at the depth it is given", () => {
+    const front = fakeScene();
+    createWallBand({
+      scene: front.scene as never,
+      leftX: -300,
+      topY: 0,
+      width: 600,
+      tileSize: 60,
+      gate: { setKey: "wall_gate_night", tilesWide: 4 },
+      depth: 9,
+    });
+    expect(front.made.length).toBeGreaterThan(0);
+    for (const piece of front.made) expect(piece.depth).toBe(9);
+
+    // No depth: the band stays on the default layer, under the bodies.
+    const plain = fakeScene();
+    createWallBand({
+      scene: plain.scene as never,
+      leftX: 0,
+      topY: 0,
+      width: 100,
+      tileSize: 40,
+    });
+    for (const piece of plain.made) expect(piece.depth).toBe(0);
   });
 
   it("rounds a fractional tile height instead of drawing slivers", () => {
