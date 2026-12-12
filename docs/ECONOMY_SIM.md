@@ -50,9 +50,12 @@ scores the shipped model (`DEFAULT_POWER_MODEL`), so
 `commit_results_to: docs/sim-baselines/fights-nights-7-20.md` with `model`
 blank writes the shipped model's table there — the 7–20 counterpart of
 `fights-nights-5-12.md`. `fight_runs: 150`
-campaigns per strategy is the same runner budget as the default 600 over ten
+campaigns per strategy is the same runner budget as the default 600 over eight
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
-100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
+100 minutes on a 4-vCPU runner, against the job's 300-minute timeout. The
+default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
+fights, about an hour at the faster per-fight rate and about 2¼ hours at the
+slower one that put the 980-fight sweep past four hours.
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
@@ -402,6 +405,18 @@ charges ruins on traps and rounds each structure up, and `structureBoost`
 gives up the ruined share of the solids. Only `fortifier` moved: gear spend
 14306, banked gold 6457, final power ratio p50 22.29, deficit 11.9%, one loss
 in the median run.
+
+Recorded again on **11 Dec 2026**, after the 980-fight power-model refit
+(#763) changed both the win chance and the power ratio, and after the
+talent-candidate fix in #765 changed how the profiles spend points (same
+command, `--jobs 2`; no `--band-seeds`, so the file still carries no fitted
+tolerances). All 30 rows moved. The ratio scale rises everywhere: the median
+final power ratio goes 15.06 → 52.24, gear-led builds gain most (walls-first
+17.4 → 82.8) and the old outliers come back to the fleet (wager 3595.7 →
+41.3, destruction 130.9 → 52.2). The model also wins less than the old bands
+did: mean nights 27.2 → 29.0, mean losses 2.2 → 4.0, mean win rate 0.92 →
+0.86, nearer the model's own 0.85. Mean earned gold 24893 → 24254, mean
+deficit 14.2% → 21.7%, mean easy nights 24.1 → 23.7 and hard 0.13 → 0.
 
 ### Talents
 
