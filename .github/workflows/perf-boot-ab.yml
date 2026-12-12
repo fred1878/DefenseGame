@@ -18,7 +18,11 @@ on:
         required: false
       baseline_ref:
         description: Commit holding the pre-repack atlas JSON
-        default: "53e052df"
+        # The parent of the repack (`07378f1f0`, "Cut the Town boot cost and
+        # measure the atlas repack"). An older ref fails the control step:
+        # `53e052df` predates the `traitwright_hall` frame, so its frame set
+        # differs from the current sheet and the control cannot be built.
+        default: "435622b00"
         required: false
       profile:
         description: Link profile for the boot scenario (4g / fast3g / slow3g)
@@ -38,7 +42,7 @@ jobs:
     timeout-minutes: 45
     env:
       # Dispatch inputs may be blank; keep the defaults here too.
-      BASELINE_REF: ${{ inputs.baseline_ref || '53e052df' }}
+      BASELINE_REF: ${{ inputs.baseline_ref || '435622b00' }}
       RUNS: ${{ inputs.runs || '10' }}
       PROFILE: ${{ inputs.profile || '4g' }}
       CPU: ${{ inputs.cpu || '4' }}
@@ -94,6 +98,7 @@ jobs:
         run: npm run build:e2e
 
       - name: Layout parity (old rects vs new rects, same pixels)
+        id: parity
         # Both sides lossless: q90 is not translation-invariant, so a lossy pair
         # differs by encoder noise (78.5k px, max 16/255) even when every frame is
         # right. Lossless makes any difference a real geometry bug.
@@ -116,15 +121,29 @@ jobs:
           # of pixels when the sheets change size; anything above that is a bug.
           node scripts/perf/visual-parity.mjs --compare "$RESULTS/parity/packed" "$RESULTS/parity/baseline" --tolerance 2
 
-      # The results folder is the measurement: one small JSON per profiled run
-      # (its top self-time functions are inside it), the paired `boot-ab.md`, and
-      # the two parity PNGs. Nothing here writes a Playwright HTML report, so
-      # that path only ever matched bytes nobody read.
+      # The numbers: one 8 KB JSON per profiled run (its top 25 self-time
+      # functions are inside it), the paired `boot-ab.md` and its JSON twin.
+      # 37 KB zipped for a run of this workflow, and enough to re-run
+      # `compare-boot-ab.mjs` without repeating the measurement.
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: perf-boot-ab
-          path: docs/perf-results/*-boot-ab/
+          path: |
+            docs/perf-results/*-boot-ab/*.json
+            docs/perf-results/*-boot-ab/*.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The parity PNGs are 2.15 MB of a 2.4 MB results folder and nobody opens
+      # a green pair: the pixel count and tolerance are in the log. Upload them
+      # only when the parity check failed, where they are the evidence.
+      - name: Upload parity images on a parity failure
+        if: failure() && steps.parity.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: perf-boot-ab
+          path: docs/perf-results/*-boot-ab/parity/
           if-no-files-found: ignore
           retention-days: 7
