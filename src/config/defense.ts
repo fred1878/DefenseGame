@@ -301,8 +301,12 @@ export function defenseGateSpan(
   };
 }
 
-/** Gap between the wall's foot and the hero start, in authored world units. */
-const GATE_PLAYER_START_GAP_WU = 18;
+/**
+ * Gap between the wall's foot and the hero start, in authored world units. It
+ * clears the hero body radius (21 wu), so the start is on or south of
+ * `heroWallStopY` and the first frame does not snap the hero.
+ */
+const GATE_PLAYER_START_GAP_WU = 24;
 
 /** Hero start just inside the gate: gate centre, one step south of the wall foot. */
 export function defenseGatePlayerStart(registry?: Phaser.Data.DataManager): {

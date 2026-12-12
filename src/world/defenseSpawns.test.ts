@@ -7,6 +7,7 @@ import {
   type DefenseMapArt,
 } from "../config/defense";
 import { defensePlayerStart, pickWaveSpawnPoint } from "./defenseSpawns";
+import { heroWallStopY } from "../entities/entityPhysics";
 import { fakeScene } from "../test/fakeScene";
 
 const plazaField = { cols: 15, rows: 18 };
@@ -85,9 +86,13 @@ describe("defenseSpawns", () => {
 
   it("starts the hero beside the gate", () => {
     applyPlazaGameplay();
-    const start = defensePlayerStart();
+    const { registry } = fakeScene();
+    const start = defensePlayerStart(registry as never);
     expect(start.x).toBe(0);
-    // Just south of the wall foot on the 18-row field (-576 + 64 + 60 + 18).
-    expect(start.y).toBe(-434);
+    // South of the hero wall stop on the 18-row field (-576 + 64 + 60 + 24).
+    expect(start.y).toBe(-428);
+    // The start gap must clear the stop line: a smaller gap would snap the
+    // hero south on the first frame.
+    expect(start.y).toBeGreaterThanOrEqual(heroWallStopY(registry as never));
   });
 });
