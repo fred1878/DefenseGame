@@ -24,7 +24,7 @@ import {
 import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
 import type { GearCatalog } from "../../gear/gearTypes";
 import { createEmptyGear } from "../../gear/saveGear";
-import { talentBonus } from "../../talents/talentLogic";
+import { talentBonus } from "../../talents/talentEffects";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
 import { asScene, fakeScene } from "../../test/fakeScene";

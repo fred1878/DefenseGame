@@ -68,15 +68,13 @@ import {
 } from "./structurePower";
 import { resolveNightStages, type NightOutcome } from "./stages";
 import type { NightDifficulty, SimData } from "./simData";
+import { talentBonus } from "../../talents/talentEffects";
+import { canLearn, learnTalent } from "../../talents/talentLearning";
 import {
-  canLearn,
-  learnTalent,
-  pointsAvailable,
   talentAbilities,
-  talentBonus,
-  talentRank,
   type TalentAbilities,
 } from "../../talents/talentLogic";
+import { pointsAvailable, talentRank } from "../../talents/talentRanks";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 import type { SpellId } from "../../content/spells";
 import { SPELL_BAR } from "../../config";

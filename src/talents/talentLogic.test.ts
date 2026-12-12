@@ -1,40 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
+import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
 import {
-  abilityAtRank,
-  attunementEffect,
-  attunementOf,
-  attunementThreshold,
-  attunementTier,
   awardNightTalentPoints,
   canLearn,
   canResetTalents,
+  learnTalent,
+  nightTalentPoints,
+  resetTalents,
+} from "./talentLearning";
+import { abilityAtRank, talentAbilities } from "./talentLogic";
+import { normalizeSaveTalents, talentsLegal } from "./talentNormalize";
+import {
+  attunementOf,
+  attunementThreshold,
+  attunementTier,
   choiceTakenElsewhere,
   createEmptyTalents,
   earnedPacts,
   findTalent,
-  learnTalent,
   lockReason,
-  nightTalentPoints,
   nodeAttunementGate,
   nodeState,
-  normalizeSaveTalents,
   pactRank,
   pointsAvailable,
   pointsSpent,
   requirementLabel,
-  resetTalents,
   romanNumeral,
   rowGate,
   rowUnlocked,
-  talentAbilities,
-  talentBonus,
-  talentEffectAt,
   talentParents,
-  talentsLegal,
   treePointsSpent,
-} from "./talentLogic";
+} from "./talentRanks";
 import type { SaveTalents, TalentCatalog } from "./talentTypes";
 
 const cat = talentFixture();
