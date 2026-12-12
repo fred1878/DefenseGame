@@ -45,9 +45,9 @@ target="refs/heads/${result_branch}"
 base_branch="main"
 api_base="${GITHUB_API_URL:-https://api.github.com}"
 # A pull request opened with `GITHUB_TOKEN` starts no checks at all (GitHub
-# does not run workflows for events that token created; closing and reopening
-# the pull request starts them), so use the `AUTO_UPDATE_TOKEN` PAT when the
-# secret exists.
+# does not run workflows for events that token created), so use the
+# `AUTO_UPDATE_TOKEN` PAT when the secret exists, and otherwise start the
+# checks with a `workflow_dispatch` (see `start_checks`).
 token="${RESULT_TOKEN:-${GITHUB_TOKEN:-}}"
 
 # A result must not be committed onto a code branch: the commit would be that
@@ -230,6 +230,9 @@ open_pull_request() {
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       printf 'Sim result landing (%s): %s\n' "$method" "$url" >> "$GITHUB_STEP_SUMMARY"
     fi
+    # A PAT makes the pull request event real, so its checks already run; a
+    # `GITHUB_TOKEN` pull request carries none until this asks for them.
+    if [ -z "${RESULT_TOKEN:-}" ]; then start_checks; fi
     return 0
   fi
   detail=$(jq -r '.message // empty' "$reply" 2>/dev/null || true)
@@ -240,6 +243,37 @@ open_pull_request() {
   fi
   echo "::error title=Sim result has no pull request::GitHub answered ${status:-?} for ${method} ${result_branch}: ${detail:-$(head -c 400 "$reply")}.${hint} The branch is pushed; open a pull request from it by hand."
   exit 1
+}
+
+# Start the landing's checks. A pull request opened with `GITHUB_TOKEN` starts
+# no workflow run (GitHub skips the events that token created), so without a
+# PAT its head would carry no `verify` and no `e2e` and the ruleset would never
+# let it merge. `workflow_dispatch` is exempt from that rule, so ask `ci.yml`
+# for a run on the result branch: its check runs land on the pull request's
+# head like any other PR's. This is a separate run from a `pull_request` one,
+# so it is made only when no PAT started one; it needs `actions: write` on the
+# token, and its `changes` job sees a docs-only diff (the result files) and
+# skips the e2e shards.
+start_checks() {
+  local status reply
+  if [ -z "${GITHUB_TOKEN:-}" ] || [ -z "${GITHUB_REPOSITORY:-}" ] || ! command -v jq >/dev/null 2>&1; then
+    echo "::warning title=Sim landing has no checks::this is not a GitHub run (or it has no token / jq): close and reopen the pull request by hand to start verify and e2e"
+    return 0
+  fi
+  reply=$(mktemp)
+  status=$(curl -sS -o "$reply" -w '%{http_code}' \
+    -X POST \
+    -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+    -H "Accept: application/vnd.github+json" \
+    -H "Content-Type: application/json" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
+    --data "$(jq -n --arg ref "${result_branch}" '{ref: $ref}')" \
+    "${api_base}/repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/dispatches") || status=000
+  if [ "$status" = "204" ]; then
+    echo "Started the checks on ${result_branch}: ci.yml (verify and e2e) is queued."
+    return 0
+  fi
+  echo "::warning title=Sim landing has no checks::ci.yml did not start on ${result_branch} (GitHub answered ${status:-?}; is the sim workflow allowed actions: write?): close and reopen the pull request by hand to start verify and e2e. $(head -c 200 "$reply")"
 }
 
 if git fetch --quiet origin "${branch}"; then
