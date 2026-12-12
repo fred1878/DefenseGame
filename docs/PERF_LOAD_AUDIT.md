@@ -129,7 +129,8 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
    1,400–1,406 ms), which is why the effect is visible at all with 10 pairs. The
    narrower lit sheet compresses slightly worse, so the boot downloads 8 KB
    (+0.4 %) more. Raw summary: `docs/perf-results/2026-11-30-load/after-boot-ab/`;
-   the workflow keeps every run's profile inside its JSON artifact.
+   the workflow keeps every run's profile inside its JSON artifact, and uploads the parity
+   PNGs only when the parity check fails.
 
    **Rendering is unchanged.** Two independent checks, both in the same workflow:
    the committed `e2e/visual-screens.spec.ts` baselines pass on the repacked build,

@@ -66,9 +66,10 @@ export function spellAutoCastNeedsEnemyTarget(def: SpellDefinition): boolean {
 
 /**
  * Auto-cast waits for a living combat target before firing (manual cast unchanged).
- * Ground AoE needs no target: it aims at a picked enemy, else along the facing
- * direction. Self-centered buffs/heals and caster-centered novas may still
- * auto-cast with no enemies.
+ * Ground AoE waits until an enemy is within place range plus blast radius; it
+ * still aims at a picked enemy or along facing once that gate passes.
+ * Caster-centered novas wait for an enemy inside blast radius. Other self casts
+ * (heal, buff, blink) may still auto-cast with no enemies.
  */
 export function spellAutoCastRequiresCombatTarget(
   def: SpellDefinition,
@@ -77,6 +78,7 @@ export function spellAutoCastRequiresCombatTarget(
   if (mode === "ground") return false;
   if (mode === "enemy") return true;
   if (spellAutoCastNeedsEnemyTarget(def)) return true;
+  if (def.mechanicType === "blast" && def.centerOnCaster) return true;
   // A summoned totem is only worth its cooldown with something to shoot at.
   if (def.mechanicType === "totem") return true;
   return (

@@ -405,6 +405,7 @@ window.CONFIG_VALIDATE = (() => {
     slowStrength: { nums: ["pctPerRank", "aoeRadiusPct"] },
     lineStun: { ints: ["stunMs"], nums: ["chancePct", "widthWu", "lengthWu"] },
     critReroll: { nums: ["chancePct"] },
+    wildcard: { nums: ["chancePct"] },
     coinFlip: { ints: ["payoutMs", "penaltyMs"], nums: ["winChancePct"] },
     coinBias: { nums: ["chancePct"] },
     coinDouble: { nums: ["multiplier"] },
