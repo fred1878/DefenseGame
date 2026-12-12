@@ -58,6 +58,7 @@ import type { CastBar } from "../../ui/hud/CastBar";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { DefenseTargeting } from "./DefenseTargeting";
 import {
+  defenseAutoCastAoEEnemyInReach,
   defenseAutoCastCombatTarget,
   defenseAutoCastGroundTarget,
 } from "./DefenseSpellAutoCastTargets";
@@ -232,9 +233,8 @@ export class DefenseSpellDirector {
     if (!pick) return;
     const def = spellById(pick.spellId);
     if (!def) return;
+    if (!defenseAutoCastAoEEnemyInReach(this.host, def)) return;
     if (spellTargetMode(def) === "ground") {
-      // Ground AoE never waits for a target: enemy aim when one is picked,
-      // else the facing direction (manual ground aim is placed before casting).
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
     } else if (spellAutoCastRequiresCombatTarget(def)) {
       const target = defenseAutoCastCombatTarget(this.host, def);
