@@ -385,3 +385,37 @@ describe("GameState leftover branches", () => {
     expect(wallHpBonusFromBuildings({})).toBe(0);
   });
 });
+
+describe("discovered uniques", () => {
+  it("defaults to an empty map on a save without the field", () => {
+    const raw: Partial<SaveGame> = { ...createNewSave() };
+    delete raw.discoveredUniques;
+    const next = normalizeSave(raw as SaveGame);
+    expect(next.discoveredUniques).toEqual({});
+  });
+
+  it("keeps catalog ids with a positive whole night and drops the rest", () => {
+    const ids = Object.keys(getGearCatalog().uniques);
+    const next = normalizeSave({
+      ...createNewSave(),
+      discoveredUniques: {
+        [ids[0]!]: 3.9,
+        ghost_unique: 2,
+        [ids[1]!]: 0,
+        other: "nope",
+      },
+    } as unknown as SaveGame);
+    expect(next.discoveredUniques).toEqual({ [ids[0]!]: 3 });
+  });
+
+  it("defaults a missing or non-object block to an empty map", () => {
+    const base = createNewSave();
+    for (const raw of [undefined, null, 5, "x"]) {
+      const next = normalizeSave({
+        ...base,
+        discoveredUniques: raw,
+      } as unknown as SaveGame);
+      expect(next.discoveredUniques).toEqual({});
+    }
+  });
+});
