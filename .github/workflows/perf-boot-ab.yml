@@ -116,13 +116,15 @@ jobs:
           # of pixels when the sheets change size; anything above that is a bug.
           node scripts/perf/visual-parity.mjs --compare "$RESULTS/parity/packed" "$RESULTS/parity/baseline" --tolerance 2
 
+      # The results folder is the measurement: one small JSON per profiled run
+      # (its top self-time functions are inside it), the paired `boot-ab.md`, and
+      # the two parity PNGs. Nothing here writes a Playwright HTML report, so
+      # that path only ever matched bytes nobody read.
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: perf-boot-ab
-          path: |
-            docs/perf-results/*-boot-ab/
-            playwright-report/
+          path: docs/perf-results/*-boot-ab/
           if-no-files-found: ignore
           retention-days: 7
