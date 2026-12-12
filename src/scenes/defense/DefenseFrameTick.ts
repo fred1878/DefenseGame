@@ -232,6 +232,9 @@ export function tickDefensePlayer(
     }
     run.castBar.setVisible(false);
   }
+  // The movement step above can carry the hero north, so clamp again before
+  // the attacks read the body.
+  clampPlayerSouthOfWall(run.player.sprite, h.scene.registry);
 
   if (!run.spellCaster.isChanneling()) {
     h.combat.tryAutoAttack();

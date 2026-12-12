@@ -6,6 +6,7 @@ import type {
   EnemyObjectiveMode,
   EnemyTargetKind,
   PlayerAggroProbe,
+  WallSpotBody,
 } from "../brainShared";
 
 export type BehaviorMoveResult = {
@@ -14,12 +15,10 @@ export type BehaviorMoveResult = {
   targetKind: EnemyTargetKind;
 };
 
-export type EnemyPeerAlly = {
+export type EnemyPeerAlly = WallSpotBody & {
   id: string;
   behavior: EnemyBehaviorId;
   defId: string;
-  x: number;
-  y: number;
 };
 
 export type EnemyBehaviorContext = {

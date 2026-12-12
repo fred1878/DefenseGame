@@ -7,8 +7,10 @@ import {
   enemyCollisionBodyRadius,
   enemyPathClearancePx,
   enforceEnemyDefenseBounds,
+  heroWallStopY,
   isMeleeBodyCollisionBehavior,
   maxNavObstacleClearancePx,
+  northWallBodyMinY,
   playerBodyRadiusPx,
   playerPathClearancePx,
   tuneArcadeDynamicBody,
@@ -105,10 +107,65 @@ describe("entityPhysics", () => {
     } as unknown as Phaser.Physics.Arcade.Sprite;
 
     clampPlayerSouthOfWall(sprite, registry);
-    expect(sprite.y).toBe(face + worldUnit(playerBodyRadiusPx(), registry));
+    // The hero stops in front of the band's foot, not inside the masonry.
+    expect(sprite.y).toBe(heroWallStopY(registry));
+    expect(sprite.y).toBeGreaterThan(
+      face + worldUnit(playerBodyRadiusPx(), registry) - 1,
+    );
     // Only the northward push is stopped; the side speed is kept.
     expect(body.setVelocityY).toHaveBeenCalledWith(0);
     expect(body.velocity.x).toBe(60);
+  });
+
+  it("leaves the hero free north of the line on a run with no wall band", () => {
+    const endless = {
+      get: (key: string) => (key === "defenseWallFace" ? false : undefined),
+    } as never;
+    const body = {
+      velocity: { x: 0, y: -200 },
+      setVelocityY: vi.fn(),
+    } as unknown as Phaser.Physics.Arcade.Body;
+    const sprite = {
+      x: 0,
+      y: northWallAttackY(endless) - 40,
+      body,
+      setY: vi.fn(),
+    } as unknown as Phaser.Physics.Arcade.Sprite;
+
+    clampPlayerSouthOfWall(sprite, endless);
+    expect(sprite.setY).not.toHaveBeenCalled();
+    expect(body.setVelocityY).not.toHaveBeenCalled();
+  });
+
+  it("does not raise a body to the wall face on a run with no band", () => {
+    const endless = {
+      get: (key: string) => (key === "defenseWallFace" ? false : undefined),
+    } as never;
+    const r = enemyCollisionBodyRadius("grunt");
+    const y = northWallBodyMinY(r, endless) - 10;
+    const sprite = {
+      x: 0,
+      y,
+      scene: { registry: endless },
+      setPosition: vi.fn(function (
+        this: { x: number; y: number },
+        nx: number,
+        ny: number,
+      ) {
+        this.x = nx;
+        this.y = ny;
+      }),
+      setVelocity: vi.fn(),
+    };
+    const enemy = {
+      sprite,
+      knockbackVx: 0,
+      knockbackVy: 0,
+      weight: 100,
+    } as unknown as EnemyKnockbackCarrier;
+
+    expect(enforceEnemyDefenseBounds(enemy, r)).toBe(false);
+    expect(sprite.y).toBe(y);
   });
 
   it("tunes bounce, friction, and pushable", () => {

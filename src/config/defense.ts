@@ -351,6 +351,25 @@ export function northWallAttackY(registry?: Phaser.Data.DataManager): number {
   return -half + defenseWallInsetPx(registry) + inset + inset;
 }
 
+/** World y of the wall band's foot: the ground line a body's feet stand on. */
+export function defenseWallFootY(registry?: Phaser.Data.DataManager): number {
+  const band = defenseWallBandLayout(registry);
+  return band.topY + band.tileSize;
+}
+
+/** Registry key: whether this run draws the north wall band. */
+export const REGISTRY_WALL_FACE_KEY = "defenseWallFace";
+
+/**
+ * Whether the run has a wall face to stop bodies at. Endless runs draw no band
+ * (`bootstrapDefenseWorld` clears this), so their north strip stays open.
+ */
+export function defenseWallFaceActive(
+  registry?: Phaser.Data.DataManager,
+): boolean {
+  return registry ? registry.get(REGISTRY_WALL_FACE_KEY) !== false : true;
+}
+
 /**
  * Pathing stop line south of the wall so enemies hold attack range instead of walking into the barricade.
  */

@@ -3,6 +3,8 @@ import type Phaser from "phaser";
 import {
   defenseHalfHeight,
   defenseHalfWidth,
+  defenseWallFaceActive,
+  defenseWallFootY,
   northWallAttackY,
 } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
@@ -152,11 +154,14 @@ export function enforceEnemyDefenseBounds(
   const bounds = defensePlayBoundsInset(bodyRadiusPx, registry);
   // The wall band is drawn inside the field, not on its edge: a body crowded
   // north of the wall face would stand in the masonry and slide along it. Stop
-  // it at the face instead, so it joins the crowd in front of the wall.
-  bounds.minY = Math.max(
-    bounds.minY,
-    northWallBodyMinY(bodyRadiusPx, registry),
-  );
+  // it at the face instead, so it joins the crowd in front of the wall. An
+  // endless run draws no band, so its north strip stays open.
+  if (defenseWallFaceActive(registry)) {
+    bounds.minY = Math.max(
+      bounds.minY,
+      northWallBodyMinY(bodyRadiusPx, registry),
+    );
+  }
   const clamped = clampToDefensePlayBounds(
     enemy.sprite.x,
     enemy.sprite.y,
@@ -182,15 +187,22 @@ export function northWallBodyMinY(
   return northWallAttackY(registry) + bodyRadiusPx;
 }
 
+/**
+ * Hero center y at the wall: its circle stands just clear of the band's foot,
+ * so the hero stops in front of the masonry instead of inside it.
+ */
+export function heroWallStopY(registry: Phaser.Data.DataManager): number {
+  return defenseWallFootY(registry) + worldUnit(playerBodyRadiusPx(), registry);
+}
+
 /** Holds the hero south of the wall face after a walk or knockback into it. */
 export function clampPlayerSouthOfWall(
   sprite: Phaser.Physics.Arcade.Sprite,
   registry: Phaser.Data.DataManager,
 ): void {
-  const minY = northWallBodyMinY(
-    worldUnit(playerBodyRadiusPx(), registry),
-    registry,
-  );
+  // No band on this run (endless): the north strip is open ground, not a wall.
+  if (!defenseWallFaceActive(registry)) return;
+  const minY = heroWallStopY(registry);
   if (sprite.y >= minY) return;
   sprite.setY(minY);
   (sprite.body as Phaser.Physics.Arcade.Body | undefined)?.setVelocityY(0);

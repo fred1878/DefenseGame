@@ -261,6 +261,8 @@ function fillPeerRows(
     const ally = allyRows[i]!;
     agent.x = ally.x = o.sprite.x;
     agent.y = ally.y = o.sprite.y;
+    // A body that turned on the hero no longer holds a wall standing spot.
+    ally.wallBound = o.nav.targetKind !== "player";
     peerAgents.push(agent);
     peerAllies.push(ally);
   }
