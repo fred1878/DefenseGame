@@ -487,25 +487,6 @@ export function buildSpellBarSortPanelUi(
   };
 }
 
-export {
-  SLOT_NAME_STRIP_PAD_Y_PX,
-  fitSlotNameStrip,
-  addAutoCastFrame,
-  addSlotFrame,
-  updateSlotFrame,
-} from "./spellBarSlotFrames";
-export {
-  CHIP_HEIGHT_PX,
-  PANEL_SIDE_MARGIN_PX,
-  renderPoolHeader,
-  parchmentButton,
-  renderSpellPoolSchoolChips,
-  renderSpellPoolGrid,
-  townSpellPoolCatalog,
-} from "./spellBarPoolParts";
-export type {
-  PoolChip,
-  SpellPoolGrid,
-  SpellBarSortPanelHandlers,
-  SpellPoolChipRow,
-} from "./spellBarPoolParts";
+export { fitSlotNameStrip } from "./spellBarSlotFrames";
+export { renderSpellPoolSchoolChips } from "./spellBarPoolParts";
+export type { PoolChip, SpellPoolChipRow } from "./spellBarPoolParts";
