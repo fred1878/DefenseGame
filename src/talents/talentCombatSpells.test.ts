@@ -24,7 +24,7 @@ import {
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   drainTalentHudEvents,
   noteTalentMovement,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { talentIncomingDamageMult } from "../combat/rules/talentHooks";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   noteTalentKill,
   noteTalentMovement,

@@ -6,7 +6,7 @@ import type { GearStats } from "../gear/itemStats";
 import { getTalentCatalog } from "./talentCatalog";
 import { setTalentAbilities, talentStackBuffDefs } from "./talentCombat";
 import { talentBonus } from "./talentEffects";
-import { talentAbilities } from "./talentLogic";
+import { talentAbilities } from "./talentAbilities";
 import type { TalentCatalog } from "./talentTypes";
 
 /** Learned talents of a save as a gear stat bonus. */

@@ -35,7 +35,7 @@ import {
   WEIGHT_GRID,
 } from "./fights";
 import { createEmptyGear } from "../../gear/saveGear";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import { defaultRawData, loadSimData } from "./simData";
 

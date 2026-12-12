@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
 import type { EnemyInstance } from "../../entities/Enemy";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import {
   meleeHitMultiplier,
   resetTalentCombat,
