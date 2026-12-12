@@ -172,7 +172,10 @@ describe("school builds", () => {
         heavy_swing: 2,
         bloodletting: 1,
         iron_hide: 3,
-        executioner: 1,
+        // A station-III rank: the save-first preset can re-place it. Its
+        // deeper station-V nodes need the row gate and capstone attunement
+        // II, which a 20-vigil rebuild cannot hold.
+        wide_arc: 1,
       },
       earned: 20,
     };
@@ -182,7 +185,7 @@ describe("school builds", () => {
     expect(Object.values(frost.ranks).reduce((a, b) => a + b, 0)).toBe(20);
     expect(talentsLegal(data.talents, frost.ranks)).toBe(true);
     const mixed = schoolTalents(data.talents, save, "frost", "save-then-choir");
-    expect(mixed.ranks.executioner).toBe(1);
+    expect(mixed.ranks.wide_arc).toBe(1);
     expect(Object.values(mixed.ranks).reduce((a, b) => a + b, 0)).toBe(20);
     expect(talentsLegal(data.talents, mixed.ranks)).toBe(true);
     // Six vigils fill the caster opener only: station III needs six spent

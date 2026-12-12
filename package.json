@@ -24,6 +24,7 @@
     "config-studio:snapshot": "node tools/config-editor/scripts/make-snapshot.mjs",
     "config-studio": "npm run config-studio:snapshot && python3 -m http.server 8790 --bind 127.0.0.1 --directory tools/config-editor/public",
     "docs:sync": "node scripts/sync-config-docs.mjs",
+    "docs:check": "vitest run doc",
     "check:coverage": "node scripts/check-coverage-baseline.mjs",
     "check:adapters": "node scripts/check-e2e-adapter-coverage.mjs",
     "check:sim-stamp": "node scripts/check-sim-stamp.mjs",

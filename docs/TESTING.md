@@ -437,3 +437,21 @@ committed yet. `--update-baseline` always re-records the whole tree, so a
 narrowed run can never drop a file from the baseline. It has no per-file
 exceptions: split a function, or record the deliberate new one in the baseline
 so the review sees it.
+
+## Other scripts
+
+Commands that do not fit the sections above. `docScripts.test.ts` fails when a
+`package.json` script is missing here and in [AGENTS.md](./AGENTS.md).
+
+| Script | Use |
+|--------|-----|
+| `npm run typecheck:lean` | Typecheck `tsconfig.lean-stub.json` without the full toolchain. |
+| `npm run config-studio` | Serve the local JSON config editor on :8790 (needs `python3`; takes `config-studio:snapshot` first). |
+| `npm run check:sim-stamp` | Recompute the sim baselines' stamp and fail when a committed report no longer matches the data. |
+| `npm run sim:fights` | Replay sim saves in headless Chromium to fit the win model (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)). |
+| `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
+| `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
+| `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
+| `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
+| `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
+| `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |
