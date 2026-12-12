@@ -46,40 +46,44 @@ test.describe("Shadow Bolt tracking", () => {
       if (!target) throw new Error("grunt missing");
       api.setFocusEnemyId(target.id);
 
-      await api.castSpell(0);
-      const castDeadline = performance.now() + 1200;
-      while (performance.now() < castDeadline && api.getProjectileCount() === 0) {
-        await new Promise((r) => setTimeout(r, 40));
+      const stepMs = 1000 / 60;
+      api.startFixedStep(stepMs, 42, 0);
+      const castPromise = api.castSpell(0);
+      for (let i = 0; i < 180 && api.getProjectileCount() === 0; i++) {
+        api.stepGame(1);
       }
+      await castPromise;
 
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
-      const sampleUntil = performance.now() + 2500;
-      while (performance.now() < sampleUntil) {
-        api.offsetEnemyById(target.id, 0, 4);
-        await new Promise((r) => setTimeout(r, 50));
+      for (let i = 0; i < 180; i++) {
+        api.offsetEnemyById(target.id, 0, 2.5);
+        api.stepGame(1);
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         const bolts = api
           .getPlayerSpellProjectiles()
           .filter((p) => p.spellId === "shadow_bolt");
+        if (!bolts.length) break;
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
           if (foe && bolt.trackEnemyId === target.id) {
-            const dx = foe.x - bolt.x;
-            const dy = foe.y - bolt.y;
             const speed = Math.hypot(bolt.vx, bolt.vy);
-            const dist = Math.hypot(dx, dy);
-            if (speed > 20 && dist > 8 && foe.y > 24) {
-              const align = (bolt.vx * dx + bolt.vy * dy) / (speed * dist);
-              if (align > 0.72) sawHomingOnMovingTarget = true;
+            if (speed > 20 && foe.y > 36) {
+              const wantAngle = Math.atan2(foe.y - bolt.y, foe.x - bolt.x);
+              const flyAngle = Math.atan2(bolt.vy, bolt.vx);
+              const delta = Math.atan2(
+                Math.sin(wantAngle - flyAngle),
+                Math.cos(wantAngle - flyAngle),
+              );
+              if (Math.abs(delta) < 0.35) sawHomingOnMovingTarget = true;
             }
           }
         }
-        if (!bolts.length && performance.now() > castDeadline + 800) break;
       }
       const tail = api
         .getPlayerSpellProjectiles()
         .find((p) => p.spellId === "shadow_bolt");
+      api.stopFixedStep();
       return {
         targetId: target.id,
         trackId: tail?.trackEnemyId ?? null,
