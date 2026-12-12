@@ -74,7 +74,7 @@ import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import {
   deathlessCastBolts,
   deathlessShadowformDurationMs,
-} from "../../talents/talentCombat";
+} from "../../talents/talentBoneChoir";
 import { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import { syncFrostArmorFromRun } from "../../combat/rules/frostArmorRuntime";
 

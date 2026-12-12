@@ -8,6 +8,8 @@ alwaysApply: false
 ---
 
 - `DefenseScene` orchestrates modules under `src/scenes/defense/`. Put new night-loop behavior there, not as more methods on the scene class.
+- The night startup steps live in `DefenseSceneSetup.ts`; `create()` calls `runNightSetup` and nothing else. A step writes only `run.*` and hands its handles back; `adoptNight` in the scene assigns the fields.
+- The scene members marked `@internal` are the rest of the surface that module reads. Keep that list small: pass a value into a step before you widen another member.
 - Already split: WorldBootstrap, HudController, WaveSpawner, EnemySpawner, EnemyTick, ProjectileTick, NightEnd, Targeting, SpellDirector, SpellWorldTick, PlayerCombat, GroundAim, DebugDraw, EndlessSpawn, RunSetup, SceneLifecycle, SceneE2E, defenseGroundAimInput. Extend these; don't re-extract them.
 - Never mutate town/save rules from the scene. End a night through the night-end module and a `NightResult`.
 - E2E hooks are `scene.e2e.*` (`DefenseSceneE2EHost.ts` binds every `defenseSceneE2e*` helper). Add a helper to `DefenseSceneE2E{Combat,Obstacles,Hud}.ts`; don't add `e2e*` methods to the scene.
