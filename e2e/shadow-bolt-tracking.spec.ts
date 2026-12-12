@@ -48,11 +48,11 @@ test.describe("Shadow Bolt tracking", () => {
 
       const stepMs = 1000 / 60;
       api.startFixedStep(stepMs, 42, 0);
-      const castPromise = api.castSpell(0);
+      void api.castSpell(0);
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
       for (let i = 0; i < 200; i++) {
-        if (i >= 28) api.offsetEnemyById(target.id, 0, 2.5);
+        if (i >= 32) api.offsetEnemyById(target.id, 0, 2.5);
         api.stepGame(1);
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         const bolts = api
@@ -75,7 +75,6 @@ test.describe("Shadow Bolt tracking", () => {
           }
         }
       }
-      await castPromise;
       const tail = api
         .getPlayerSpellProjectiles()
         .find((p) => p.spellId === "shadow_bolt");

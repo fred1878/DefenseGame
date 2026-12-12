@@ -358,19 +358,9 @@ export function defenseSceneE2eCastSpellSlot(
   const waitMs =
     def.channelMs > 0 ? def.channelMs + 120 : castMs > 0 ? castMs + 120 : 0;
   if (waitMs <= 0) return Promise.resolve();
-  const game = scene.game;
-  if (fixedStepActive()) {
-    return new Promise((resolve) => {
-      const start = game.loop.time;
-      const onStep = (): void => {
-        if (game.loop.time - start >= waitMs) {
-          game.events.off("step", onStep);
-          resolve();
-        }
-      };
-      game.events.on("step", onStep);
-    });
-  }
+  // Fixed-step harness advances time via stepGame; scene.time.delayedCall and
+  // game.events "step" do not track that clock in the browser e2e build.
+  if (fixedStepActive()) return Promise.resolve();
   return new Promise((resolve) => {
     scene.time.delayedCall(waitMs, () => resolve());
   });
