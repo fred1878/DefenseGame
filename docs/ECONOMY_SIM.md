@@ -54,8 +54,9 @@ campaigns per strategy is the same runner budget as the default 600 over eight
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
 100 minutes on a 4-vCPU runner, against the job's 300-minute timeout. The
 default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
-fights, about an hour at the faster per-fight rate and about 2¼ hours at the
-slower one that put the 980-fight sweep past four hours.
+fights, measured at 1 hour 43 minutes on run 120 (12 Dec 2026) — about a third
+of the job's 300-minute timeout, and well under the 2¼ hours the slow per-fight
+rate that put the 980-fight sweep past four hours would predict.
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
