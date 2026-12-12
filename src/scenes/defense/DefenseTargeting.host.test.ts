@@ -76,6 +76,16 @@ describe("DefenseTargeting with a live host", () => {
     expect(indicator.detach).toHaveBeenCalled();
   });
 
+  it("clears stale focus on the next facingTarget read after the enemy dies", () => {
+    const h = harness([{ id: "a", x: 10, y: 0 }]);
+    h.t.setFocusEnemy("a");
+    h.setEnemies([{ id: "a", x: 10, y: 0, alive: false }]);
+    expect(h.t.focusEnemyId).toBe("a");
+    expect(h.t.facingTarget("ranged", true)).toBeNull();
+    expect(h.t.focusEnemyId).toBeNull();
+    expect(h.indicator.detach).toHaveBeenCalled();
+  });
+
   it("drops focus when the focused enemy is dead or gone", () => {
     const h = harness([{ id: "a", x: 5, y: 0 }]);
     h.t.setFocusEnemy("a");
