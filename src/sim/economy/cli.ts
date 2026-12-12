@@ -26,6 +26,7 @@ import {
   htmlReport,
   nightsCsv,
   runsCsv,
+  traderStockBandsCsv,
   type ReportMeta,
 } from "./report";
 import {
@@ -377,11 +378,12 @@ function buildOutput(
       winRate: opts.winRate,
       nights,
     }),
-    console: consoleSummary(summaries, prices, meta),
+    console: consoleSummary(summaries, prices, meta, ordered),
     files: {
-      "report.html": htmlReport(summaries, prices, meta),
+      "report.html": htmlReport(summaries, prices, meta, ordered),
       "nights.csv": nightsCsv(summaries),
       "runs.csv": runsCsv(ordered),
+      "trader-stock-bands.csv": traderStockBandsCsv(ordered),
       "summary.json": `${JSON.stringify({ meta, prices, summaries }, null, 2)}\n`,
     },
   };
