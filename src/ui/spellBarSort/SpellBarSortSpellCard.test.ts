@@ -545,7 +545,8 @@ describe("spellCardModel extras", () => {
 
   it("shows Homing on the shipped shadow_bolt spell card", () => {
     const shadow = spellById("shadow_bolt");
-    const { labels } = render(cardFor(shadow));
+    expect(shadow).toBeDefined();
+    const { labels } = render(cardFor(shadow!));
     expect(labels).toContain("Homing");
   });
 });
