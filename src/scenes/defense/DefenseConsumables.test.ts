@@ -3,7 +3,7 @@ import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { setConsumablesConfig } from "../../gear/consumables";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import { setTalentAbilities } from "../../talents/talentCombat";
 import { consumablesFixture } from "../../test/consumablesFixture";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";

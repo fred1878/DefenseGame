@@ -30,7 +30,7 @@ import { SPELL_ECHO_CHANCE_CAP } from "../../gear/gearMechanics";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import {
   COIN_REFRESH_MS,
   coinHeadsPct,

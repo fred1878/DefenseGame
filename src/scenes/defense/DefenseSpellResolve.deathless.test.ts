@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
 import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { SpellDefinition } from "../../content/spells";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,

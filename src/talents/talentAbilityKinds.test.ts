@@ -5,7 +5,7 @@ import {
   emptyAbilities,
   type TalentAbilities,
   talentAbilities,
-} from "./talentLogic";
+} from "./talentAbilities";
 import { abilityLine, formatModifierValue, modifierLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
 

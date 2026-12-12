@@ -13,7 +13,7 @@ import {
   talentCritRerollPct,
   talentDamageDealtMult,
 } from "../combat/rules/talentHooks";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import { coinHeadsBuffPct, coinHeadsSpellVampPct } from "./talentCoin";
 import {
   noteTalentMovement,

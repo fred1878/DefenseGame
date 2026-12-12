@@ -1,6 +1,6 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { talentBonus } from "../../talents/talentEffects";
-import { talentAbilities } from "../../talents/talentLogic";
+import { talentAbilities } from "../../talents/talentAbilities";
 import {
   consumableBoost,
   DEFAULT_POWER_MODEL,
