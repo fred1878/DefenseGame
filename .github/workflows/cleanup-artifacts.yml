@@ -58,11 +58,15 @@ jobs:
           cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
           echo "Deleting artifacts created before $cutoff (older than ${DAYS} days)."
 
+          work=$(mktemp -d)
+          artifacts="$work/artifacts.tsv"
+          prune="$work/prune.tsv"
+
           gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" \
             --jq '.artifacts[] | [.id, .size_in_bytes, .created_at, .name] | @tsv' \
-            > artifacts.tsv
+            > "$artifacts"
 
-          : > prune.tsv
+          : > "$prune"
           kept=0
           kept_bytes=0
           while IFS=$'\t' read -r id size created name; do
@@ -73,16 +77,18 @@ jobs:
               continue
             fi
             if [[ "$created" < "$cutoff" ]]; then
-              printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> prune.tsv
+              printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> "$prune"
             fi
-          done < artifacts.tsv
+          done < "$artifacts"
 
-          count=$(wc -l < prune.tsv | tr -d ' ')
-          bytes=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' prune.tsv)
+          count=$(wc -l < "$prune" | tr -d ' ')
+          bytes=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$prune")
           mb=$((bytes / 1024 / 1024))
           echo "$count artifact(s) match, $mb MiB. Next 10, largest first:"
-          sort -t$'\t' -k2,2nr prune.tsv | head -10 | awk -F'\t' \
-            '{ printf "  %8.2f MiB  %s\n", $2 / 1048576, $3 }'
+          # awk, not `head`: the step runs with `pipefail`, and a `head` that
+          # exits first makes `sort` fail with a broken pipe and reddens the job.
+          sort -t$'\t' -k2,2nr "$prune" | awk -F'\t' \
+            'NR <= 10 { printf "  %8.2f MiB  %s\n", $2 / 1048576, $3 }'
 
           summary() {
             {
@@ -112,7 +118,7 @@ jobs:
           # Four at a time: a full backlog is thousands of artifacts and each
           # DELETE is one API call.
           failed=0
-          cut -f1 prune.tsv | xargs -r -P 4 -I{} \
+          cut -f1 "$prune" | xargs -r -P 4 -I{} \
             gh api -X DELETE "repos/$REPO/actions/artifacts/{}" > /dev/null || failed=1
           if [ "$failed" -ne 0 ]; then
             echo "::error::Some deletes failed; see the step log."
