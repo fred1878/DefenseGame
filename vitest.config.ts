@@ -96,6 +96,9 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
+      // A failing test otherwise writes no report at all, so the CI upload of
+      // coverage-summary.json finds no file. Temporary in this proof branch.
+      reportOnFailure: true,
       // `json` feeds scripts/coverage-gaps.mjs (uncovered branches per file).
       reporter: ["text", "json-summary", "json", "html"],
       include: ["src/**/*.ts"],
