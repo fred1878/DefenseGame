@@ -45,7 +45,7 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Abandon** | **Any** committed adventure or route (single-map included) rolls back via `beforeCommit`. |
 | **Consumables** | Adventures use **shared** `save.consumables` with Defense — spends in adventure deplete night stock. |
 | **Quest activation** | **Catalog rule:** `chainRole: capstone` or membership in a documented **meta-spine** `chainId` → `activate: "story"`; all other quests → `activate: "side"` (Accept). Story quests auto-**active** on **Town enter** after a won night when available. |
-| **Cooldown clock** | `cooldownNights` starts on **Commit** (fail/abandon still starts cooldown unless rolled back before any fail — Abandon rollback clears commit as if never started; see below). |
+| **Cooldown clock** | `cooldownNights` anchor set on **Commit**; **fail/wipe** keeps anchor; **Abandon** rollback clears anchor + segment snapshot. |
 | **Adventure HP** | **Full heal** at adventure start (Commit → `AdventureScene` bootstrap). |
 | **Rumour teaser** | “Coming tomorrow” row only when data sets a `rumour_*` or `activity_*` teaser flag — not global for all `nightMin`. |
 | **`deliverMaterial` in G4** | Allowed in G4 quest data **only after WP21** merges; courier chain stays item/gold until caps exist. |
