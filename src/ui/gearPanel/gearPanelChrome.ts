@@ -8,11 +8,11 @@
  * material (`../theme/shopTheme`) decides every colour, so the smith's blued
  * steel and the trader's oiled oak are the same card with a different face.
  */
-export type { OverlayRoot } from "./chromeOverlayRoot";
+
 export { createOverlayRoot } from "./chromeOverlayRoot";
 export type { Card } from "./gearCard";
 export { createCard } from "./gearCard";
 export type { ActionBar } from "./chromeActionBar";
 export { createActionBar } from "./chromeActionBar";
-export { CARD_H, CARD_W } from "./cardGeometry";
+export { CARD_H } from "./cardGeometry";
 export { createDetailBox, type DetailBox } from "./gearPanelDetail";
