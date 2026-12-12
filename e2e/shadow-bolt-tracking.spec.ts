@@ -30,7 +30,8 @@ test.describe("Shadow Bolt tracking", () => {
 
     const result = await e2eApi(page).eval<{
       trackId: string | null;
-      sawCurvedFlight: boolean;
+      tracksFocus: boolean;
+      sawHomingOnMovingTarget: boolean;
       peakVy: number;
     }>(`(async () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
