@@ -445,8 +445,4 @@ export function buildEndlessModePanelUi(
   };
 }
 
-export type {
-  EndlessRowGeo,
-  EndlessModePanelBuildHandlers,
-  EnemyRow,
-} from "./endlessPanelRow";
+export type { EnemyRow } from "./endlessPanelRow";
