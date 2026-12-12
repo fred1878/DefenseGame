@@ -934,7 +934,7 @@ the result names to see where it split.
 
 ### Refit (29 November 2026)
 
-After the talent rework, crits, 69 uniques and the enemy changes, the
+After the talent rework, crits, 98 uniques and the enemy changes, the
 previous defaults no longer matched real fights. 1134 fixed-step fights (all
 27 strategies on the roster then — it now carries 30, the three Survivor tank
 profiles included — nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)

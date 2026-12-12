@@ -55,12 +55,15 @@ allowed, and how strong affix values are. It also raises the price.
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
 | Magic | 24 | 1–18 | 65–105g |
-| Rare | 21 | 3–28 | 155–290g |
-| Epic | 21 | 7–30 | 300–510g |
-| Legendary | 24 | 8–30 | 390–660g |
+| Rare | 25 | 3–23 | 155–290g |
+| Epic | 25 | 7–28 | 300–510g |
+| Legendary | 24 | 8–25 | 410–660g |
 
-Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
-because magic and rare uniques are what most nights actually roll. A unique
+Every row is in `public/data/items.json`. The tiers are even by count: 49 magic
+and rare rows, 49 epic and legendary. Magic and rare still roll most often
+because those rarities dominate the drop bands. "From ilvl" is the first level
+a row can drop, so a row authored below its rarity's minimum starts at that
+minimum (Quickdraw Charm is authored at ilvl 2, but rare needs 3). A unique
 shows its own `itemLevel` in the tooltip for life, even though the item keeps
 whatever level it rolled at (that level only gates which rolls can pick it).
 
@@ -84,7 +87,7 @@ nor hide or reroll the forge's copy.
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
 stats and procs are unchanged, so they are still magic-sized stat lines and
-sit at the bottom of the rare price band (155g and 225g under the §6 budget
+sit at the bottom of the rare price band (225g and 155g under the §6 budget
 rule). They also roll less often in practice, because rare rolls are a much
 smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of
 ilvl 2 is below rare's minimum, so it still first appears on ilvl 3 rolls. Most magic uniques are plain-stat
@@ -140,7 +143,7 @@ Signature mechanics the authored uniques cover (stats and procs resolve through
   `bulwark_plate`) and siege pieces (`worldsplitter`, `siegebreaker`) were
   rebased onto ilvl 23–25 weapon and plate bases so they still drop in the
   endgame band.
-- **Statless uniques.** Those nine rows carry no `modifiers` and no `procs`:
+- **Statless uniques.** Those fifteen rows carry no `modifiers` and no `procs`:
   they are a base item plus one ability, priced near the top of their tier so
   the power outlier is paid for, not smuggled in as stats.
 
