@@ -190,6 +190,18 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getProjectileCount() {
       return activeDefenseE2e(game)?.projectileCount() ?? 0;
     },
+    getPlayerSpellProjectiles() {
+      return activeDefenseE2e(game)?.playerSpellProjectiles() ?? [];
+    },
+    getLivingEnemies() {
+      return activeDefenseE2e(game)?.livingEnemies() ?? [];
+    },
+    setFocusEnemyId(enemyId: string | null) {
+      activeDefenseE2e(game)?.setFocusEnemyId(enemyId);
+    },
+    primeDeathlessShadowform() {
+      activeDefenseE2e(game)?.primeDeathlessShadowform();
+    },
     getAttackMode() {
       return activeDefenseE2e(game)?.attackMode() ?? null;
     },

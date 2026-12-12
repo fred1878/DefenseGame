@@ -64,6 +64,19 @@ export type DefenseGameE2EApi = {
   /** Melee swings started since the run began (monotone; a slow frame cannot hide one). */
   getMeleeSwingCount(): number;
   getProjectileCount(): number;
+  getPlayerSpellProjectiles(): Array<{
+    spellId: string | null;
+    trackEnemyId: string | null;
+    talentHitSourceId: string | null;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  }>;
+  getLivingEnemies(): Array<{ id: string; x: number; y: number }>;
+  setFocusEnemyId(enemyId: string | null): void;
+  /** Deathless Shadowform + talent bolt procs for the rest of the defense run. */
+  primeDeathlessShadowform(): void;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
   /** HP of each living enemy in the active Defense scene. */

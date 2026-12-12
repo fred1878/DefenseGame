@@ -44,6 +44,8 @@ import {
   gearActiveCooldownRemaining,
   gearUseActiveAbility,
 } from "../../gear/gearRuntime";
+import { setTalentAbilities } from "../../talents/talentCombat";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
 import type { ReportTab } from "../../ui/panels/NightReportPanel";
 
@@ -182,6 +184,71 @@ export function defenseSceneE2eProjectileCount(
   scene: DefenseSceneE2eDelegate,
 ): number {
   return scene.run.projectiles.filter((p) => p.sprite.active).length;
+}
+
+export type DefenseSceneE2eSpellProjectileSnapshot = {
+  spellId: string | null;
+  trackEnemyId: string | null;
+  talentHitSourceId: string | null;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+};
+
+/** Active player spell projectiles (tracking probes, Deathless bolts). */
+export function defenseSceneE2ePlayerSpellProjectiles(
+  scene: DefenseSceneE2eDelegate,
+): DefenseSceneE2eSpellProjectileSnapshot[] {
+  return scene.run.projectiles
+    .filter((p) => p.sprite.active)
+    .map((p) => {
+      const body = p.sprite.body as Phaser.Physics.Arcade.Body;
+      return {
+        spellId: p.spellId ?? null,
+        trackEnemyId: p.trackEnemyId ?? null,
+        talentHitSourceId: p.talentHitSourceId ?? null,
+        x: p.sprite.x,
+        y: p.sprite.y,
+        vx: body.velocity.x,
+        vy: body.velocity.y,
+      };
+    });
+}
+
+export function defenseSceneE2eLivingEnemies(
+  scene: DefenseSceneE2eDelegate,
+): Array<{ id: string; x: number; y: number }> {
+  return scene.run.enemies
+    .filter((e) => e.damageable.alive)
+    .map((e) => ({
+      id: e.id,
+      x: e.sprite.x,
+      y: e.sprite.y,
+    }));
+}
+
+export function defenseSceneE2eSetFocusEnemyId(
+  scene: DefenseSceneE2eDelegate,
+  enemyId: string | null,
+): void {
+  scene.run.targeting.setFocusEnemy(enemyId);
+}
+
+/** Deathless twin bolts for the rest of this defense run (E2E only). */
+export function defenseSceneE2ePrimeDeathlessShadowform(
+  scene: DefenseSceneE2eDelegate,
+): void {
+  setTalentAbilities({
+    ...emptyAbilities(),
+    deathlessShadowform: {
+      durationMs: 50_000,
+      spellDamagePct: 20,
+      shadowDamagePct: 100,
+      boltPowerPct: 100,
+    },
+  });
+  scene.run.shadowformEndsAt = scene.time.now + 50_000;
 }
 
 export function defenseSceneE2eEnemyCount(
