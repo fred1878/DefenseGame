@@ -5,12 +5,14 @@ import type { NavGrid } from "../../pathfinding/grid";
 import type { TalentAbilities } from "../../talents/talentLogic";
 import { emptyAbilities } from "../../talents/talentLogic";
 import {
-  noteAllyKillingBlow,
-  resetAllyTalentState,
   resetTalentCombat,
-  reviveCharge,
   setTalentAbilities,
 } from "../../talents/talentCombat";
+import {
+  noteAllyKillingBlow,
+  resetAllyTalentState,
+  reviveCharge,
+} from "../../talents/talentBoneChoir";
 import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
 import type { SolidRect } from "../../entities/allyBodySeparation";

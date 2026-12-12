@@ -63,10 +63,10 @@ import {
   noteTalentCastPhase,
   noteTalentMovement,
   noteTalentShadowform,
-  chorusAttackSpeedPct,
   talentLiveArmour,
   talentNightTick,
 } from "../../talents/talentCombat";
+import { chorusAttackSpeedPct } from "../../talents/talentBoneChoir";
 
 /** A risen body as the enemy tick sees it (id, position, hurt radius). */
 function allyBody(

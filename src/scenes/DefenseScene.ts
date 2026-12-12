@@ -1,11 +1,9 @@
 import {
   applyDamage,
-  playerProcHit,
   playerReflectHit,
   playerTalentHit,
-  structureHit,
 } from "../combat/rules/DamageSystem";
-import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
+
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
@@ -18,24 +16,13 @@ import {
   DEFENSE_MAP,
   type AttackMode,
   type DefenseObstacleRect,
-  northWallAttackY,
 } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
-import { reportFatal } from "../ui/panels/FatalErrorPanel";
-import {
-  ensureNightExtras,
-  ensureNightReady,
-  isNightReady,
-} from "./loading/GameAssetLoader";
-import { applySaveLoadout } from "../talents/talentRuntime";
+
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
 import { destroyBattlefieldDecals } from "../combat/fx/BattlefieldDecals";
-import { showChainLightningFx } from "../combat/fx/ChainLightningFx";
-import {
-  showGearAuraPulseFx,
-  showGearDetonationFx,
-} from "../combat/fx/GearReactionFx";
+
 import {
   gearActiveCooldownRemaining,
   gearBombDamageMult,
@@ -47,64 +34,45 @@ import {
   setGearEffectHost,
   setGearEnemyLookup,
   setGearPlayerLookup,
-  takeLifestealHeal,
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
 import {
-  applyTalentMeleeSwing,
   applyTalentWeaponHit,
   clearCrushingBlows,
 } from "./defense/talentWeaponHits";
 import {
-  drainGravePactHeal,
   drainTalentHudEvents,
   holdTheLineRing,
   nineLivesState,
-  noteAllyDeath,
-  noteAllyHit,
-  requiemSpellVampPct,
-  resetAllyTalentState,
   setTalentPlayer,
   setTalentSceneHooks,
   aoeRadiusMult,
-  summonMaxHpBonus,
-  summonedMaxHpPct,
-  coinHeadsSpellVampPct,
-  lowHpSpellVampPct,
   gearRampBuffViews,
   talentBuffViews,
   stillnessRamp,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
+import { drainGravePactHeal } from "../talents/talentBoneChoir";
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
 import { shadowformBuffEntry } from "../ui/hud/shadowformBuffHud";
 import { frostArmorBuffEntry } from "../ui/hud/frostArmorBuffHud";
 import { playerDebuffBuffEntries } from "../ui/hud/playerDebuffHud";
-import {
-  clearFrostArmorDefense,
-  wireFrostArmorDefense,
-} from "./defense/frostArmorDefense";
-import { TalentHudFx } from "./defense/TalentHudFx";
+import { clearFrostArmorDefense } from "./defense/frostArmorDefense";
+import type { TalentHudFx } from "./defense/TalentHudFx";
 import {
   applyHealAmount,
   applySpellBlastAt,
 } from "../combat/rules/SpellEffects";
-import {
-  clearSpellVampSink,
-  setSpellVampSink,
-} from "../combat/rules/spellVamp";
+import { clearSpellVampSink } from "../combat/rules/spellVamp";
 import {
   clearLifeStealSink,
-  noteLifeStealHeal,
   setLifeStealHealSink,
-  setLifeStealSink,
 } from "../combat/rules/lifeSteal";
 import { setPlayerHitGuardSink } from "../combat/rules/DamageSystem";
-import { talentLifestealScale } from "../combat/rules/talentHooks";
+
 import { setPlayerDamagedEnemySink } from "../combat/rules/allyAggro";
-import { gearSpellVampPct } from "../gear/gearRuntime";
-import { DefenseAllies } from "./defense/DefenseAllies";
+
 import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
 import { dotDamageMult } from "../combat/rules/dotDamage";
@@ -119,13 +87,11 @@ import {
 } from "../content/kairosTrailFxAssets";
 import { spellById, type SpellDefinition } from "../content/spells";
 import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
-import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
+
 import { worldUnit } from "../config/worldScale";
-import { DefenseConsumables } from "./defense/DefenseConsumables";
+import type { DefenseConsumables } from "./defense/DefenseConsumables";
 import { buildNavGrid, type NavGrid } from "../pathfinding/grid";
-import { createEnemyBreachInfoLookup } from "./defense/DefenseEnemyBreach";
-import { createRunStructures } from "./defense/DefenseStructures";
-import { fireTurretShot } from "./defense/DefenseTurretShots";
+
 import { showTouchInput } from "../debug/DebugState";
 import {
   DEBUG_MENU_CLOSE,
@@ -139,19 +105,18 @@ import {
   INPUT_MODALITY_CHANGED,
   popInputModality,
 } from "../input/inputModality";
-import { configureSceneInput } from "../input/inputTuning";
+
 import type { TouchButtonHandle } from "../ui/touch/touchButton";
 import type { PlateToggle } from "../ui/hud/combatPlateToggle";
-import { TargetIndicator } from "../ui/hud/TargetIndicator";
-import { GroundTargetReticle } from "../ui/hud/GroundTargetReticle";
+import type { TargetIndicator } from "../ui/hud/TargetIndicator";
+
 import { cameraWorldPoint } from "../ui/layout/screenLayout";
-import type { CombatHudChrome } from "../ui/hud/combatHudChrome";
 import type {
   DefenseMinimap,
   defenseMinimapLayout,
 } from "../ui/hud/defenseMinimap";
 import { isE2EEnabled } from "../e2e/e2eMode";
-import { e2eWallHpOverride } from "../e2e/wallHpOverride";
+
 import type { DefenseSceneE2eHost } from "./defense/DefenseSceneE2EHost";
 import { createRegisteredDefenseSceneE2eHost } from "./defense/defenseSceneE2eHook";
 import { DefenseRunState } from "./defense/DefenseRunState";
@@ -160,28 +125,18 @@ import {
   type DefenseRunModeStrategy,
   defenseRunModeStrategy,
 } from "./defense/DefenseRunModes";
-import {
-  poolDefenseEnemy,
-  spawnDefenseEnemyAt,
-} from "./defense/DefenseEnemySpawner";
+import { spawnDefenseEnemyAt } from "./defense/DefenseEnemySpawner";
 import {
   checkDefenseRunEnd,
   runDefenseEndlessNightEnd,
   transitionDefenseToTown,
 } from "./defense/DefenseNightEnd";
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
-import { DefenseTargeting } from "./defense/DefenseTargeting";
-import { createDefenseHudController } from "./defense/DefenseHudController";
-import { getStructuresConfig } from "../structures/structuresConfig";
-import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
-import {
-  bindPlayerObstacleCorrection,
-  bootstrapDefenseWorld,
-} from "./defense/DefenseWorldBootstrap";
+
 import type { DamageNumberFx } from "./defense/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
 import { spawnEnemySpawnFx } from "../combat/fx/ImpactDebrisFx";
-import { DefenseSpellDirector } from "./defense/DefenseSpellDirector";
+import type { DefenseSpellDirector } from "./defense/DefenseSpellDirector";
 import { DefensePlayerCombat } from "./defense/DefensePlayerCombat";
 import {
   DefenseGroundAim,
@@ -189,34 +144,25 @@ import {
 } from "./defense/DefenseGroundAim";
 import { ensureEndlessSpawnCap } from "./defense/DefenseEndlessSpawn";
 import {
-  ensureDefenseSaveSpellBar,
-  resolveDefenseRunSetup,
-} from "./defense/DefenseRunSetup";
-import {
   destroyDefenseSceneObjects,
   syncDefenseBaseInput,
 } from "./defense/DefenseSceneLifecycle";
-import { getDataStore, getSave } from "../core/registryKeys";
-import { DefenseDebugOverlays } from "./defense/DefenseDebugOverlays";
-import { resetDefenseRun } from "./defense/DefenseRunReset";
-import {
-  type DefenseWaveProgress,
-  startDefenseSpawnPlanWhenReady,
-} from "./defense/DefenseSpawnPlan";
+import { getDataStore } from "../core/registryKeys";
+import type { DefenseDebugOverlays } from "./defense/DefenseDebugOverlays";
+
+import type { DefenseWaveProgress } from "./defense/DefenseSpawnPlan";
 import {
   type DefenseFrameHost,
   tickDefensePlayer,
   tickDefenseWorld,
 } from "./defense/DefenseFrameTick";
-import {
-  defenseEnemyTarget,
-  refreshDefenseEnemyTargets,
-} from "./defense/DefenseEnemyTargets";
+import { refreshDefenseEnemyTargets } from "./defense/DefenseEnemyTargets";
 import {
   defenseEnemySpawnerHost,
   defenseNightEndContext,
   publishDefenseE2eState,
 } from "./defense/DefenseSceneHosts";
+import { runNightSetup, type NightHandles } from "./defense/DefenseSceneSetup";
 
 /** After a structure falls, other enemies' replans spread over this many slots... */
 const FALL_REPLAN_STAGGER_SLOTS = 8;
@@ -226,10 +172,16 @@ const FALL_REPLAN_STAGGER_STEP_MS = 16;
 /** Echo Step marker alpha at the end of a dot's life, as a share of full. */
 const SLOW_TRAIL_FADE_FLOOR = 0.35;
 
+/**
+ * The night scene. It owns the run state and wires the modules; the startup
+ * steps live in `DefenseSceneSetup`. The members marked `@internal` are the
+ * surface that module reads, so keep that surface small.
+ */
 export class DefenseScene extends Phaser.Scene {
   private hudText!: Phaser.GameObjects.Text;
   private topHud!: DefenseTopHud;
-  private readonly waveProgress: DefenseWaveProgress = {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  readonly waveProgress: DefenseWaveProgress = {
     spawned: 0,
     slain: 0,
     total: 0,
@@ -252,10 +204,10 @@ export class DefenseScene extends Phaser.Scene {
   attackButton!: Phaser.GameObjects.Container;
   autoToggle!: PlateToggle;
   modeToggle!: PlateToggle;
-  private uiBlockers: Phaser.GameObjects.GameObject[] = [];
   private navGrid!: NavGrid;
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Solid structures that fell since the nav grid was last rebuilt. */
-  private fallenStructureUids = new Set<string>();
+  fallenStructureUids = new Set<string>();
   /** Rock footprints only; structures enter the nav grid separately. */
   private rockBlockers: DefenseObstacleRect[] = [];
   private debugOverlays!: DefenseDebugOverlays;
@@ -263,11 +215,14 @@ export class DefenseScene extends Phaser.Scene {
   debugBtn!: TouchButtonHandle;
   potionBtn?: TouchButtonHandle;
   bombBtn?: TouchButtonHandle;
-  activeAbilityBtns: ActiveAbilityButton[] = [];
-  private onPointerUpBound = (p: Phaser.Input.Pointer) => this.onScreenTap(p);
-  private onPointerDownBound = (p: Phaser.Input.Pointer) =>
+  private activeAbilityBtns: ActiveAbilityButton[] = [];
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  onPointerUpBound = (p: Phaser.Input.Pointer) => this.onScreenTap(p);
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  onPointerDownBound = (p: Phaser.Input.Pointer) =>
     this.groundAimCtl.onPointerDown(p);
-  private onPointerMoveBound = (p: Phaser.Input.Pointer) =>
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  onPointerMoveBound = (p: Phaser.Input.Pointer) =>
     this.groundAimCtl.onPointerMove(p);
   private setHudChromeVisible = (visible: boolean): void => {
     this.hudSetChromeVisible?.(visible);
@@ -278,7 +233,8 @@ export class DefenseScene extends Phaser.Scene {
   private reviveBtn: AllyReviveButton | null = null;
   private hudSetChromeVisible: ((visible: boolean) => void) | null = null;
   private hudSetGroundAim: ((spellId: string | null) => void) | null = null;
-  private readonly onInputModalityChanged = (): void =>
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  readonly onInputModalityChanged = (): void =>
     syncDefenseBaseInput(this, {
       attackButton: this.attackButton,
       modeToggle: this.modeToggle,
@@ -287,12 +243,14 @@ export class DefenseScene extends Phaser.Scene {
       returnToTownBtn: this.run.returnToTownBtn,
       debugBtn: this.debugBtn,
     });
-  private onDebugMenuClose = (): void => {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  onDebugMenuClose = (): void => {
     popInputModality(this, INPUT_MODALITY.debugMenu.id);
     this.setHudChromeVisible(true);
     resumeFromDebugMenu(this);
   };
-  private onDefenseShutdown = (): void => {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  onDefenseShutdown = (): void => {
     this.hudSetGroundAim = null;
     this.consumables?.destroy();
     this.consumables = null;
@@ -369,19 +327,21 @@ export class DefenseScene extends Phaser.Scene {
       this.hudSetGroundAim?.(v);
     },
   });
-  private readonly combat = new DefensePlayerCombat(this.run);
-  private readonly groundAimCtl = new DefenseGroundAim(this.run);
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  readonly combat = new DefensePlayerCombat(this.run);
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  readonly groundAimCtl = new DefenseGroundAim(this.run);
   /** Services for the per-frame player / world ticks (`DefenseFrameTick`). */
   private frameHost!: DefenseFrameHost;
   private enemyGroup!: Phaser.Physics.Arcade.Group;
-  hudChrome!: CombatHudChrome;
   private minimap!: DefenseMinimap;
   minimapLayout!: ReturnType<typeof defenseMinimapLayout>;
   private registerWorldDraw!: (go: Phaser.GameObjects.GameObject) => void;
   private registerUiDraw!: (go: Phaser.GameObjects.GameObject) => void;
   private uiCamera!: Phaser.Cameras.Scene2D.Camera;
   private damageNumbers!: DamageNumberFx;
-  private readonly allyNameplates = new DefenseAllyNameplates();
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  readonly allyNameplates = new DefenseAllyNameplates();
   /** Talent buffs in the top bar (stacks / seconds) and their scene feedback. */
   private talentBuffBar: TalentBuffBar | null = null;
   private talentFx: TalentHudFx | null = null;
@@ -390,12 +350,14 @@ export class DefenseScene extends Phaser.Scene {
     super({ key: "Defense" });
   }
 
-  private wu(atDefault2x: number): number {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  wu(atDefault2x: number): number {
     return worldUnit(atDefault2x, this.registry);
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Lifesteal, gear procs and talent reactions for player auto-attacks. */
-  private onWeaponHit(
+  onWeaponHit(
     enemyId: string,
     damage: number,
     source: "melee" | "ranged",
@@ -438,8 +400,9 @@ export class DefenseScene extends Phaser.Scene {
     return this.navGrid;
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Rebuild the nav grid from rocks + the structures still standing. */
-  private rebuildNavGrid(): void {
+  rebuildNavGrid(): void {
     const grid = buildNavGrid(
       this.rockBlockers,
       worldUnit(DEFENSE_MAP.cellSize, this.registry),
@@ -452,8 +415,9 @@ export class DefenseScene extends Phaser.Scene {
     this.navGrid = grid;
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** A solid structure fell: rebuild and re-path lazily (a keg chain is one rebuild). */
-  private onStructureFell(uid: string): void {
+  onStructureFell(uid: string): void {
     this.fallenStructureUids.add(uid);
   }
 
@@ -481,521 +445,60 @@ export class DefenseScene extends Phaser.Scene {
     });
   }
 
+  /** The night's startup: the ordered steps live in `DefenseSceneSetup`. */
   create(): void {
-    configureSceneInput(this);
-    // A night can start before the Town prefetch settles its deferred art: Town's
-    // loader stops with Town, so this scene re-queues the effect sheets and SFX
-    // that are still missing (the night gate does not wait for them).
-    ensureNightExtras(this);
-    this.fallenStructureUids.clear();
-    applyPixelRenderDebugSettings(this.game);
-    this.run.save = { ...getSave(this.registry) };
-    ensureDefenseSaveSpellBar(this.run.save);
-    applySaveLoadout(this.run.save);
-    resetDefenseRun(this.run, {
-      combat: this.combat,
-      groundAim: this.groundAimCtl,
-    });
-    this.run.wallHp = Math.max(0, this.run.save.townWallHp);
-    this.run.wallHpStart = this.run.wallHp;
-    // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
-    const e2eWallHp = e2eWallHpOverride(this.registry);
-    if (e2eWallHp !== null) {
-      this.run.wallHp = Math.max(this.run.wallHp, e2eWallHp);
-      this.run.wallHpStart = this.run.wallHp;
-    }
-    const store = getDataStore(this.registry);
-    const setup = resolveDefenseRunSetup(
-      this.registry,
-      store,
-      this.run.save.night,
-    );
-    const { endless, wavePlanner, wave } = setup;
-    this.run.endlessSelections = setup.endlessSelections;
-    this.run.endlessInfiniteHp = setup.endlessInfiniteHp;
-    this.run.wavePlannerMode = wavePlanner;
-    this.runMode = defenseRunModeStrategy(
-      wavePlanner
-        ? "wavePlanner"
-        : (setup.endlessSelections?.length ?? 0) > 0
-          ? "endless"
-          : "campaign",
-    );
-    this.run.rewardGold = setup.rewardGold;
-    this.run.jackpotGold = 0;
-
-    const world = bootstrapDefenseWorld({
-      scene: this,
-      night: this.run.save.night,
-      playerHpMax: this.run.save.player.hpMax,
-      endless,
-      onPlayerHit: (amount, hit) => this.run.telemetry.recordTaken(hit, amount),
-      onPlayerHealed: (amount) => this.run.telemetry.recordHealed(amount),
-    });
-    setPlayerHitGuardSink({
-      dodged: () => this.run.telemetry.recordDodge(),
-      mitigated: (incoming, landed) =>
-        this.run.telemetry.recordMitigated(incoming, landed),
-    });
-    this.run.player = world.player;
-    this.run.wallBand = world.wallBand;
-    setTalentPlayer(world.player.damageable);
-    setTalentSceneHooks({
-      controlStatus: (id) => ({
-        rooted: this.run.enemySpellStatus.isRooted(id),
-        stunned: this.run.enemySpellStatus.isStunned(id),
-        slowed: this.run.enemySpellStatus.isSlowed(id),
-      }),
-      spawnKeg: (targetId) => this.spawnPowderKeg(targetId),
-      applyBurn: (targetId, dps) => this.applyIgnite(targetId, dps),
-      applyBleed: (targetId, totalDamage, ms) =>
-        this.applyBleed(targetId, totalDamage, ms),
-      isBurning: (enemyId) => this.run.enemySpellStatus.isBurning(enemyId),
-      inMeleeRange: (enemyId, extraWu) =>
-        this.talentEnemyInMeleeRange(enemyId, extraWu),
-      enemiesInRange: (rangeWu) => this.talentEnemiesInRange(rangeWu),
-      healAllies: (healPct) => this.run.allies?.healAll(healPct),
-      applySpellBurn: (targetId, totalDamage, ms) =>
-        this.applySpellBurn(targetId, totalDamage, ms),
-      detonateBurn: (targetId, damage, radiusWu) =>
-        this.detonateBurn(targetId, damage, radiusWu),
-      castFreeSpell: (spellId, radiusMult) =>
-        this.castTalentFreeSpell(spellId, radiusMult),
-      castFreeSpellBurst: (spellId, casts, intervalMs) => {
-        for (let i = 0; i < casts; i++) {
-          this.time.delayedCall(i * intervalMs, () =>
-            this.castTalentFreeSpell(spellId),
-          );
-        }
-      },
-      reflectHit: (attackerId, amount, stunMs) =>
-        this.reflectTalentHit(attackerId, amount, stunMs),
-      stunLine: (targetId, stunMs, widthWu, lengthWu) =>
-        this.stunTalentLine(targetId, stunMs, widthWu, lengthWu),
-      coinFlip: (heads, jackpotGold) => {
-        // Jackpot: a won flip banks gold, paid only if the night is won.
-        if (jackpotGold > 0) this.run.jackpotGold += jackpotGold;
-        this.showCoinFlip(heads, jackpotGold);
-      },
-      rebuke: (weaponDamagePct, maxHpPct, knockbackWu, radiusWu) => {
-        // Thunderous Rebuke: a lightning shockwave centred on the player.
-        const body = this.run.player;
-        const px = body.sprite.x;
-        const py = body.sprite.y;
-        const radius = this.wu(radiusWu);
-        const amount =
-          (playerTuning().meleeDamage * weaponDamagePct) / 100 +
-          (body.damageable.maxHp * maxHpPct) / 100;
-        for (const target of this.enemyTargets()) {
-          const reach = target.radius + radius;
-          if (Math.hypot(target.x - px, target.y - py) > reach) continue;
-          applyDamage(
-            target.damageable,
-            playerTalentHit(amount, "lightning", "instant", {
-              sourceId: "thunderous_rebuke",
-            }),
-          );
-          applyEnemyKnockbackFrom(target.enemy, px, py, knockbackWu);
-        }
-        this.combat.flashNova(px, py, radius);
-      },
-    });
-    // Drift: enemies are scenery to walk through, not bodies to bump into.
-    if (talentCombatAbilities().enemyPhase) {
-      world.playerEnemyCollider.active = false;
-    }
-    this.run.playerInvulnMs = world.playerInvulnMs;
-    this.run.obstacleBlockers = [...world.obstacleBlockers];
-    this.rockBlockers = world.obstacleBlockers;
-    this.run.obstacleGroup = world.obstacleGroup;
-    this.enemyGroup = world.enemyGroup;
-    // Enemy shells are retired on death and pooled as `filterDeadEnemies`
-    // removes them, so a listed enemy is never handed to a new spawn.
-    this.run.onEnemyRemoved = (enemy) => {
-      // Ignite can leave a permanent burn behind; do not keep it for a shell.
-      this.run.enemySpellStatus.clear(enemy.id);
-      this.waveProgress.slain += 1;
-      poolDefenseEnemy(this.enemySpawnerHost(), enemy);
-    };
-    bindPlayerObstacleCorrection(
+    runNightSetup(
       this,
-      () => this.run.player,
-      () => this.run.obstacleBlockers,
-    );
-    this.registerWorldDraw = world.registerWorldDraw;
-    const runStructures = createRunStructures({
-      scene: this,
-      save: this.run.save,
-      setup,
-      obstacleGroup: world.obstacleGroup,
-      obstacleBlockers: this.run.obstacleBlockers,
-      registerWorld: world.registerWorldDraw,
-      enemyBreachInfo: createEnemyBreachInfoLookup(store),
-      onSolidDestroyed: (fallen) => {
-        this.run.telemetry.recordStructureLost(fallen.typeId, this.time.now);
-        this.onStructureFell(fallen.uid);
-      },
-      onDamaged: (amount, typeId) => {
-        this.run.telemetry.recordStructureTaken(typeId, amount);
-        this.run.telemetry.recordLanded("structures", amount);
-      },
-    });
-    this.run.structures = runStructures;
-    if (runStructures) {
-      // The report names a structure's kind from the uid its hits carry.
-      const structureCfg = getStructuresConfig();
-      this.run.telemetry.registerStructures(
-        runStructures.runtimes.map((r) => ({
-          uid: r.uid,
-          id: r.typeId,
-          label: structureCfg.types[r.typeId].label,
-        })),
-      );
-    }
-    this.rebuildNavGrid();
-    this.registerUiDraw = world.registerUiDraw;
-    this.uiCamera = world.cameraRig.uiCamera;
-    this.damageNumbers = world.damageNumbers;
-    this.talentFx = new TalentHudFx(this, this.registerUiDraw, (go) =>
-      this.registerWorldDraw(go),
-    );
-
-    const hud = createDefenseHudController({
-      scene: this,
-      save: this.run.save,
-      player: this.run.player,
-      endless,
-      wavePlanner,
-      registerUiDraw: world.registerUiDraw,
-      onManualAttack: () => {
-        if (this.run.playerCanAct) this.combat.manualAttack();
-      },
-      onSpellCastRequest: (id) => this.onSpellCastRequest(id),
-      onSpellAutoCastToggle: (slot) =>
-        this.spellDirector.onSpellAutoCastToggle(slot),
-      onGroundCastArm: (id, pointer) => this.onGroundCastArm(id, pointer),
-      onGroundCastCancel: () => this.cancelPendingGroundCast(),
-      onOpenDebugMenu: () => this.openDebugMenu(),
-      onLeaveEndless: () => this.leaveTrainingRun(),
-      onUsePotion: () => this.consumables?.use("heal"),
-      onUseBomb: () => this.consumables?.use("bomb"),
-      onUseActive: (abilityId) => this.useActiveAbility(abilityId),
-      onRevive: () => {
-        if (this.run.nightEnded) return;
-        this.run.allies?.raiseZombie();
-      },
-      getAutoAttackEnabled: () => this.run.autoAttackEnabled,
-      setAutoAttackEnabled: (on) => {
-        this.run.autoAttackEnabled = on;
-      },
-    });
-    this.run.safe = hud.safe;
-    this.hudChrome = hud.hudChrome;
-    this.attackButton = hud.attackButton;
-    this.modeToggle = hud.modeToggle;
-    this.autoToggle = hud.autoToggle;
-    this.run.spellCaster = hud.spellCaster;
-    this.run.castBar = hud.castBar;
-    this.run.spellBar = hud.spellBar;
-    this.hudText = hud.hudText;
-    this.topHud = hud.topHud;
-    this.talentBuffBar = hud.talentBuffBar;
-    this.debugBtn = hud.debugBtn;
-    this.potionBtn = hud.potionBtn;
-    this.bombBtn = hud.bombBtn;
-    this.activeAbilityBtns = hud.activeAbilityBtns;
-    setGearEnemyLookup(
-      (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
-    );
-    setGearPlayerLookup(() => this.run.player?.damageable);
-    // Reaction mechanics (thermal shock, stormchain, soulflare, arc aura) read
-    // positions, enemy states and a damage sink through this host.
-    setGearEffectHost({
-      playerPosition: () =>
-        this.run.player
-          ? { x: this.run.player.sprite.x, y: this.run.player.sprite.y }
-          : null,
-      enemiesNear: (x, y, radiusWu, limit, excludeId) => {
-        const radius = this.wu(radiusWu);
-        return this.run.enemies
-          .filter((e) => e.damageable.alive && e.id !== excludeId)
-          .map((e) => ({
-            id: e.id,
-            distance: Math.hypot(e.sprite.x - x, e.sprite.y - y),
-          }))
-          .filter((e) => e.distance <= radius)
-          .sort((a, b) => a.distance - b.distance)
-          .slice(0, limit)
-          .map((e) => e.id);
-      },
-      damageEnemy: (id, amount, damageType) => {
-        const enemy = this.run.enemies.find((e) => e.id === id);
-        if (!enemy?.damageable.alive) return;
-        applyDamage(
-          enemy.damageable,
-          playerProcHit(amount, damageType, "instant", { sourceId: "gear" }),
-        );
-      },
-      isChilled: (id) => this.run.enemySpellStatus.isChilled(id),
-      isBurning: (id) => this.run.enemySpellStatus.isBurning(id),
-      applyStun: (id, ms) => this.run.enemySpellStatus.applyStun(id, ms),
-      showArc: (from, ids) => {
-        const hops = ids
-          .map((id) => this.run.enemies.find((e) => e.id === id))
-          .filter((e) => e !== undefined)
-          .map((e) => ({ x: e.sprite.x, y: e.sprite.y }));
-        showChainLightningFx(this, from, hops, (go) =>
-          this.registerWorldDraw(go),
-        );
-      },
-      showAuraPulse: (x, y, radiusWu, damageType) =>
-        showGearAuraPulseFx(this, x, y, this.wu(radiusWu), damageType, (go) =>
-          this.registerWorldDraw(go),
-        ),
-      showDetonation: (x, y, radiusWu, damageType) =>
-        showGearDetonationFx(this, x, y, this.wu(radiusWu), damageType, (go) =>
-          this.registerWorldDraw(go),
-        ),
-    });
-    this.reviveBtn = hud.reviveBtn;
-    // Bone Choir: raise the night's roster from the gear and talent state the
-    // run already applied, and wire the two combat sinks the tree's identity
-    // hangs on (spell vamp heals, and the wraith's held target).
-    this.run.allies?.clear();
-    this.allyNameplates.clear();
-    resetAllyTalentState();
-    // Undying: every living ally carries a share of the player's max HP. The
-    // bonus goes when the ally does, including a roster cleared by the night.
-    const dropSummonedMaxHp = (allies: number): void => {
-      const perAllyPct = summonedMaxHpPct();
-      if (perAllyPct <= 0 || allies <= 0) return;
-      const body = this.run.player.damageable;
-      const lost = ((playerTuning().maxHp * perAllyPct) / 100) * allies;
-      body.maxHp = Math.max(1, body.maxHp - lost);
-      body.hp = Math.min(body.hp, body.maxHp);
-    };
-    this.run.allies = new DefenseAllies({
-      scene: this,
-      wu: (n) => this.wu(n),
-      timeNow: () => this.time.now,
-      player: () => ({
-        x: this.run.player.sprite.x,
-        y: this.run.player.sprite.y,
-        damageable: this.run.player.damageable,
-      }),
-      enemies: () => this.run.enemies,
-      navGrid: () => this.getNavGrid(),
-      obstacles: () => this.run.obstacleBlockers,
-      applySlow: (id, pct, ms) =>
-        this.run.enemySpellStatus.applySlow(id, pct, ms),
-      healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
-      onBodyRescue: () => this.run.telemetry.recordBodyRescue(),
-      onWraithRetarget: () => this.run.telemetry.recordWraithRetarget(),
-      onSummon: () => {
-        this.run.telemetry.recordAllyRaised();
-        const perAllyPct = summonedMaxHpPct();
-        const bonus =
-          summonMaxHpBonus() + (playerTuning().maxHp * perAllyPct) / 100;
-        if (bonus <= 0) return;
-        const body = this.run.player.damageable;
-        body.maxHp += bonus;
-        body.hp = Math.min(body.maxHp, body.hp + bonus);
-      },
-      onAllyDeath: () => {
-        this.run.telemetry.recordAllyLost();
-        dropSummonedMaxHp(1);
-        noteAllyDeath(this.run.player.damageable.maxHp);
-      },
-      onAlliesCleared: dropSummonedMaxHp,
-      onAllyHit: (allyId) => noteAllyHit(allyId),
-      bounds: () => this.physics.world.bounds,
-    });
-    this.run.allies.spawnNight();
-    setPlayerDamagedEnemySink((enemyId) =>
-      this.run.allies?.notePlayerDamaged(enemyId),
-    );
-    setSpellVampSink({
-      ratePct: () => {
-        const body = this.run.player.damageable;
-        return (
-          gearSpellVampPct() +
-          requiemSpellVampPct() +
-          coinHeadsSpellVampPct() +
-          lowHpSpellVampPct(body.hp, body.maxHp)
-        );
-      },
-      heal: (n) => applyHealAmount(this.run.player.damageable, n),
-    });
-    // Physical proc damage pays lifesteal through DamageSystem, not gearProcs.
-    setLifeStealSink({
-      healHit: (damage) => {
-        const body = this.run.player.damageable;
-        const heal = takeLifestealHeal(
-          damage,
-          talentLifestealScale(body.hp, body.maxHp),
-        );
-        if (heal > 0) {
-          const beforeHp = body.hp;
-          applyHealAmount(body, heal);
-          noteLifeStealHeal(body.hp - beforeHp);
-        }
-      },
-    });
-    setLifeStealHealSink((healed) =>
-      this.run.telemetry.recordLifesteal(healed),
-    );
-    this.run.leaveEndlessBtn = hud.leaveEndlessBtn;
-    this.minimap = hud.minimap;
-    this.minimapLayout = hud.minimapLayout;
-    this.run.stick = hud.stick;
-    this.uiBlockers = hud.uiBlockers;
-    this.hudSetChromeVisible = hud.setHudChromeVisible;
-    this.hudSetGroundAim = hud.setGroundAim;
-    this.consumables?.destroy();
-    this.consumables = new DefenseConsumables({
-      scene: this,
-      save: this.run.save,
-      player: this.run.player,
-      potionBtn: hud.potionBtn,
-      bombBtn: hud.bombBtn,
-      enemyTargets: () => this.enemyTargets(),
-      focusEnemyId: () => this.run.targeting?.focusEnemyId ?? null,
-      enemySpellStatus: () => this.run.enemySpellStatus,
-      wu: (n) => this.wu(n),
-      flashNova: (x, y, r, def) => this.combat.flashNova(x, y, r, def),
-      registerWorldDraw: (go) => this.registerWorldDraw(go),
-      registerUiDraw: world.registerUiDraw,
-      canAct: () => this.run.playerCanAct && this.scene.isActive(),
-    });
-    this.refreshModeToggle = hud.refreshModeToggle;
-
-    this.targetIndicator = new TargetIndicator(this);
-    this.registerWorldDraw(this.targetIndicator.worldRoot());
-    this.run.targeting = new DefenseTargeting({
-      scene: this,
-      registry: this.registry,
-      scale: this.scale,
-      input: this.input,
-      player: this.run.player,
-      getEnemies: () => this.run.enemies,
-      targetIndicator: this.targetIndicator,
-      uiBlockers: this.uiBlockers,
-      safe: this.run.safe,
-      wu: (n) => this.wu(n),
-    });
-    this.run.groundReticle = new GroundTargetReticle(this);
-    this.registerWorldDraw(this.run.groundReticle.worldGraphics());
-    this.spellDirector = new DefenseSpellDirector(this.run);
-    wireFrostArmorDefense(this.run, this.run);
-    this.frameHost = {
-      scene: this,
-      run: this.run,
-      combat: this.combat,
-      spellDirector: this.spellDirector,
-      navGrid: () => this.getNavGrid(),
-      wu: (n) => this.wu(n),
-      onWeaponHit: (enemyId, damage, source) =>
-        this.onWeaponHit(enemyId, damage, source),
-      onMeleeSwingLanded: () =>
-        applyTalentMeleeSwing({
-          reduceSpellCooldowns: (ms) =>
-            this.run.spellCaster.reduceCooldowns(ms),
-        }),
-      enemyTarget: (e) => defenseEnemyTarget(e, (n) => this.wu(n)),
-      enemyTargets: () => this.enemyTargets(),
-      registerWorldDraw: (go) => this.registerWorldDraw(go),
-    };
-    this.run.structures?.attachCombat({
-      targets: () => this.run.enemyTargetCache,
-      hurt: (id, amount, damageType, delivery, sourceId) => {
-        const target = this.run.enemyTargetCache.find((t) => t.id === id);
-        if (target?.damageable.alive) {
-          applyDamage(
-            target.damageable,
-            structureHit(amount, damageType, delivery, { sourceId }),
-          );
-        }
-      },
-      // Structure slows ignore the hero's slow-strength talents.
-      slow: (id, fraction, ms) =>
-        this.run.enemySpellStatus.applySlow(id, fraction, ms, { raw: true }),
-      wu: (n) => this.wu(n),
-      playerProjectiles: () => this.run.projectiles,
-      heroSwingHits: (x, y, r) => this.run.player.meleeSwingHitsCircle(x, y, r),
-      wallY: () => northWallAttackY(this.registry),
-      fireTurretShot: (uid, shot, rangePx) =>
-        fireTurretShot(
-          {
-            scene: this,
-            projectiles: () => this.run.projectiles,
-            wu: (n) => this.wu(n),
-            registerWorldDraw: (go) => this.registerWorldDraw(go),
-            nextId: this.run.nextPlayerProjectileId,
-          },
-          uid,
-          shot,
-          rangePx,
-        ),
-    });
-    this.debugOverlays = new DefenseDebugOverlays({
-      scene: this,
-      run: this.run,
-      navGrid: () => this.getNavGrid(),
-      wu: (n) => this.wu(n),
-      registerWorldDraw: this.registerWorldDraw,
-      registerUiDraw: this.registerUiDraw,
-    });
-    for (const go of this.run.castBar.worldRoots()) {
-      this.registerWorldDraw(go);
-    }
-    this.input.on("pointerup", this.onPointerUpBound);
-    this.input.on("pointerdown", this.onPointerDownBound);
-    this.input.on("pointermove", this.onPointerMoveBound);
-
-    this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
-    this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
-
-    // A night started before Town's gate settled (a debug or API start) has no
-    // field art yet: wait for it instead of spawning enemies with no texture.
-    // A ready night arms here and now.
-    startDefenseSpawnPlanWhenReady(
       {
-        scene: this,
-        store,
-        wave,
-        endless,
-        wavePlanner,
-        progress: this.waveProgress,
-        setSpawnPlanComplete: (done) => {
-          this.run.spawnPlanComplete = done;
-        },
-        spawnEnemyAt: (x, y, def, defId, hpOverride, wave) =>
-          this.spawnEnemyAt(x, y, def, defId, hpOverride, wave),
-        ensureEndlessSpawnCap: () => this.ensureEndlessSpawnCap(),
+        consumables: () => this.consumables,
+        spellDirector: () => this.spellDirector,
       },
-      {
-        isReady: () => isNightReady(this.game, store),
-        ensureReady: () => ensureNightReady(this, store),
-        onFailure: (error) => {
-          if (!this.scene?.isActive()) return;
-          reportFatal(this, {
-            title: "Could not load defense",
-            message: "Check your connection and try again.",
-            error,
-            onRetry: () => this.scene.restart(),
-            onClose: () => this.scene.start("Town"),
-          });
-        },
-      },
+      (handles) => this.adoptNight(handles),
     );
+  }
 
-    const saveNotice = createSaveFailureNotice(this);
-    this.events.once("shutdown", () => saveNotice.destroy());
-
-    if (isE2EEnabled()) publishDefenseE2eState(this.e2e, false);
-
-    this.events.off("shutdown", this.onDefenseShutdown);
-    this.events.once("shutdown", this.onDefenseShutdown);
+  /** Copy a startup step's handles onto this scene's own fields, in step order. */
+  private adoptNight(handles: NightHandles): void {
+    switch (handles.step) {
+      case "run":
+        this.runMode = handles.runMode;
+        return;
+      case "world":
+        this.rockBlockers = handles.world.obstacleBlockers;
+        this.enemyGroup = handles.world.enemyGroup;
+        this.registerWorldDraw = handles.world.registerWorldDraw;
+        this.registerUiDraw = handles.world.registerUiDraw;
+        this.uiCamera = handles.world.cameraRig.uiCamera;
+        this.damageNumbers = handles.world.damageNumbers;
+        return;
+      case "hud": {
+        const { build, talentFx, consumables } = handles.hud;
+        this.talentFx = talentFx;
+        this.consumables = consumables;
+        this.hudText = build.hudText;
+        this.topHud = build.topHud;
+        this.talentBuffBar = build.talentBuffBar;
+        this.reviveBtn = build.reviveBtn;
+        this.minimap = build.minimap;
+        this.attackButton = build.attackButton;
+        this.modeToggle = build.modeToggle;
+        this.autoToggle = build.autoToggle;
+        this.debugBtn = build.debugBtn;
+        this.potionBtn = build.potionBtn;
+        this.bombBtn = build.bombBtn;
+        this.activeAbilityBtns = build.activeAbilityBtns;
+        this.minimapLayout = build.minimapLayout;
+        this.refreshModeToggle = build.refreshModeToggle;
+        this.hudSetChromeVisible = build.setHudChromeVisible;
+        this.hudSetGroundAim = build.setGroundAim;
+        return;
+      }
+      case "services":
+        this.targetIndicator = handles.services.targetIndicator;
+        this.spellDirector = handles.services.spellDirector;
+        this.frameHost = handles.services.frameHost;
+        this.debugOverlays = handles.services.debugOverlays;
+    }
   }
 
   override update(_time: number, delta: number): void {
@@ -1171,8 +674,9 @@ export class DefenseScene extends Phaser.Scene {
     }
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Powder Keg: a crit leaves a keg that blows after its fuse. */
-  private spawnPowderKeg(targetId: string): void {
+  spawnPowderKeg(targetId: string): void {
     const keg = talentCombatAbilities().powderKeg;
     if (!keg) return;
     const target = this.run.enemyTargetCache.find((e) => e.id === targetId);
@@ -1233,11 +737,12 @@ export class DefenseScene extends Phaser.Scene {
     });
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /**
    * Wager: the coin's heads window or cut, shown over the player. One label is
    * kept and re-floated on every flip, so a crit build pays no text churn.
    */
-  private showCoinFlip(heads: boolean, jackpotGold = 0): void {
+  showCoinFlip(heads: boolean, jackpotGold = 0): void {
     if (this.run.nightEnded || !talentCombatAbilities().coin) return;
     let label = this.coinCue;
     if (!label?.active) {
@@ -1432,12 +937,9 @@ export class DefenseScene extends Phaser.Scene {
     this.nextTrailDropAt = 0;
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Stolen Frame: an ignored hit is thrown back, scaled by spell power. */
-  private reflectTalentHit(
-    attackerId: string,
-    amount: number,
-    stunMs: number,
-  ): void {
+  reflectTalentHit(attackerId: string, amount: number, stunMs: number): void {
     const target = this.run.enemies.find((e) => e.id === attackerId);
     if (!target?.damageable.alive) return;
     // Arcane reflect: a cause of its own, still magic, so it pays spell vamp.
@@ -1452,8 +954,9 @@ export class DefenseScene extends Phaser.Scene {
     });
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Kairos' Due: stun the target, then everyone in a line behind it. */
-  private stunTalentLine(
+  stunTalentLine(
     targetId: string,
     stunMs: number,
     widthWu: number,
@@ -1483,13 +986,14 @@ export class DefenseScene extends Phaser.Scene {
     }
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /**
    * Gambler's Edge: a melee crit's bleed, spread evenly over its window as a
    * physical DoT (so it pays lifesteal, not spell vamp). It uses the bleed
    * channel, so it never takes the tick from a fire DoT and turns off
    * Fury of Flames rank 1.
    */
-  private applyBleed(targetId: string, totalDamage: number, ms: number): void {
+  applyBleed(targetId: string, totalDamage: number, ms: number): void {
     if (totalDamage <= 0 || ms <= 0) return;
     if (!this.run.enemies.some((e) => e.id === targetId)) return;
     this.run.enemySpellStatus.applyBleed(
@@ -1500,8 +1004,9 @@ export class DefenseScene extends Phaser.Scene {
     );
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Bone Guard: how many enemies stand within `rangeWu` of the player? */
-  private talentEnemiesInRange(rangeWu: number): number {
+  talentEnemiesInRange(rangeWu: number): number {
     const px = this.run.player.sprite.x;
     const py = this.run.player.sprite.y;
     const reach = this.wu(rangeWu);
@@ -1512,8 +1017,9 @@ export class DefenseScene extends Phaser.Scene {
     return count;
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Fury of Flames: is the enemy inside melee reach plus `extraWu`? */
-  private talentEnemyInMeleeRange(enemyId: string, extraWu: number): boolean {
+  talentEnemyInMeleeRange(enemyId: string, extraWu: number): boolean {
     const enemy = this.run.enemies.find((e) => e.id === enemyId);
     if (!enemy) return false;
     const reach = this.wu(playerTuning().meleeStrikeRangeWu + extraWu);
@@ -1527,15 +1033,12 @@ export class DefenseScene extends Phaser.Scene {
     );
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /**
    * Burning Effigy: a fire or shadow spell leaves its target burning as fire
    * for a share of the hit, spread over the window as a DoT.
    */
-  private applySpellBurn(
-    targetId: string,
-    totalDamage: number,
-    ms: number,
-  ): void {
+  applySpellBurn(targetId: string, totalDamage: number, ms: number): void {
     if (totalDamage <= 0 || ms <= 0) return;
     if (!this.run.enemies.some((e) => e.id === targetId)) return;
     this.run.enemySpellStatus.applyDot(
@@ -1548,16 +1051,13 @@ export class DefenseScene extends Phaser.Scene {
     );
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /**
    * Burning Effigy: the burn's death blast. The damage lands at once; the
    * procedural purple circle stays for 0.3 s and fades, so the blast is seen
    * even though it has already been paid.
    */
-  private detonateBurn(
-    targetId: string,
-    damage: number,
-    radiusWu: number,
-  ): void {
+  detonateBurn(targetId: string, damage: number, radiusWu: number): void {
     const cached = this.run.enemyTargetCache.find((e) => e.id === targetId);
     const sprite = this.run.enemies.find((e) => e.id === targetId)?.sprite;
     const x = cached?.x ?? sprite?.x;
@@ -1594,11 +1094,12 @@ export class DefenseScene extends Phaser.Scene {
     }
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /**
    * Free-cast talents: resolve a spell with no cast, no cooldown and no cost.
    * Returns false when nothing cast, so the caller can try again.
    */
-  private castTalentFreeSpell(spellId: string, radiusMult = 1): boolean {
+  castTalentFreeSpell(spellId: string, radiusMult = 1): boolean {
     if (this.run.nightEnded || !this.run.playerCanAct) return false;
     const def = spellById(spellId);
     if (!def) return false;
@@ -1612,8 +1113,9 @@ export class DefenseScene extends Phaser.Scene {
     return true;
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Ignite: a spell crit burns until the target dies. */
-  private applyIgnite(targetId: string, dps: number): void {
+  applyIgnite(targetId: string, dps: number): void {
     const status = this.run.enemySpellStatus;
     if (!this.run.enemies.some((e) => e.id === targetId)) return;
     status.applyDot(
@@ -1626,8 +1128,9 @@ export class DefenseScene extends Phaser.Scene {
     );
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Tap-to-use gear ability (rally: heal + attack speed). */
-  private useActiveAbility(abilityId: string): void {
+  useActiveAbility(abilityId: string): void {
     if (!this.run.playerCanAct || this.run.player.damageable.hp <= 0) return;
     gearUseActiveAbility(this.time.now, this.run.player.damageable, abilityId);
   }
@@ -1714,7 +1217,8 @@ export class DefenseScene extends Phaser.Scene {
     this.run.targeting.trySelectEnemyAt(world.x, world.y);
   }
 
-  private openDebugMenu(): void {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  openDebugMenu(): void {
     openDebugMenuFromHost(this, {
       beforeLaunch: () => this.setHudChromeVisible(false),
     });
@@ -1757,14 +1261,16 @@ export class DefenseScene extends Phaser.Scene {
     });
   }
 
+  /** @internal Surface read by `DefenseSceneSetup`. */
   /** Combat targets for this frame (rebuilt once per `update`). */
-  private enemyTargets() {
+  enemyTargets() {
     return this.run.enemyTargetCache;
   }
 
   refreshModeToggle!: (mode: AttackMode) => void;
 
-  private ensureEndlessSpawnCap(): void {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  ensureEndlessSpawnCap(): void {
     ensureEndlessSpawnCap({
       selections: this.run.endlessSelections,
       nightEnded: this.run.nightEnded,
@@ -1781,7 +1287,8 @@ export class DefenseScene extends Phaser.Scene {
     this.time.delayedCall(0, () => this.ensureEndlessSpawnCap());
   }
 
-  private enemySpawnerHost() {
+  /** @internal Surface read by `DefenseSceneSetup`. */
+  enemySpawnerHost() {
     return defenseEnemySpawnerHost({
       scene: this,
       store: getDataStore(this.registry),

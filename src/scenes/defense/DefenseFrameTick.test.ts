@@ -79,9 +79,11 @@ vi.mock("../../talents/talentCombat", () => ({
   noteTalentCastPhase: mocks.noteTalentCastPhase,
   noteTalentMovement: mocks.noteTalentMovement,
   noteTalentShadowform: mocks.noteTalentShadowform,
-  chorusAttackSpeedPct: mocks.chorusAttackSpeedPct,
   talentLiveArmour: mocks.talentLiveArmour,
   talentNightTick: mocks.talentNightTick,
+}));
+vi.mock("../../talents/talentBoneChoir", () => ({
+  chorusAttackSpeedPct: mocks.chorusAttackSpeedPct,
 }));
 vi.mock("../../ai/brainShared", () => ({
   wallCombatPoint: () => ({ x: 0, y: 0 }),

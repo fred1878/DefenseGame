@@ -20,7 +20,14 @@ import {
 import { liveRamps, type LiveRamp } from "../gear/affixRamps";
 import { rampLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import type { TalentAbilities } from "./talentLogic";
+import {
+  combatAbilities,
+  combatClockMs,
+  noteCombatClock,
+  setCombatAbilities,
+} from "./talentCombatState";
+import { bankReviveKill, gravePactDamageTakenMult } from "./talentBoneChoir";
 import { abilityLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
 
@@ -32,9 +39,11 @@ import type { TalentAbility } from "./talentTypes";
  * Flurry and momentum are *not* here: they are stacking buffs, so they ride the
  * shared `StackBuffs` runtime that gear mechanics use. `talentStackBuffDefs`
  * hands their defs to `gearRuntime`; the ids are source-scoped, so a talent's
- * flurry keeps its own stacks and timer next to every item's flurry.
+ * stacks never merge with an item's.
+ *
+ * The learned abilities and the frame clock live in `talentCombatState`, so a
+ * split module such as `talentBoneChoir` reads them without importing this one.
  */
-let abilities: TalentAbilities = emptyAbilities();
 /** When each recent melee hit landed, oldest first (wide-arc stacks). */
 let stackTimes: number[] = [];
 /** Whether the last `meleeHitMultiplier` roll was a heavy blow. */
@@ -45,8 +54,6 @@ let riposteCooldownUntil = 0;
 let playerRef: Damageable | null = null;
 /** Combustion stacks: hits that could crit and did not, since the last crit. */
 let nonCritStacks = 0;
-/** Last clock the scene reported, for the stillness ramp. */
-let nowMs = 0;
 /** Shadowform is up (the scene reports it): Deathless's bonuses need it. */
 let shadowformUp = false;
 /** When the player last moved (0 = not tracked yet). */
@@ -253,7 +260,7 @@ let sceneHooks: TalentSceneHooks | null = null;
 
 /** Install the learned talents' behaviours; clears any live combat state. */
 export function setTalentAbilities(next: TalentAbilities): void {
-  abilities = next;
+  setCombatAbilities(next);
   resetTalentCombat();
   // Gear owns lifesteal and enemies own the death, so they reach these two
   // behaviours through the shared hook registry instead of importing talents.
@@ -262,7 +269,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     onEnemyKilled: noteTalentKill,
     onEnemyDied: noteTalentEnemyDied,
     onSpellHit: noteTalentSpellHit,
-    spellEcho: () => abilities.spellEcho,
+    spellEcho: () => combatAbilities().spellEcho,
     spellDamageMult,
     lightningKnockbackPct: stillnessLightningKnockbackPct,
     critChanceBonusPct: critChanceBonus,
@@ -296,7 +303,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     nineLivesAbsorb,
     nineLivesSave,
     onPlayerHitTaken: noteTalentPlayerHitTaken,
-    frostShadowRiderPct: () => abilities.frostShadowRiderPct,
+    frostShadowRiderPct: () => combatAbilities().frostShadowRiderPct,
     meleeElementalRiderPct,
     spellPhysicalRiderPct,
     lifestealBonusPct,
@@ -305,7 +312,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
 }
 
 export function talentCombatAbilities(): TalentAbilities {
-  return abilities;
+  return combatAbilities();
 }
 
 /**
@@ -354,7 +361,7 @@ export function noteTalentCastPhase(
 }
 
 export function noteTalentMovement(now: number, moving: boolean): void {
-  nowMs = now;
+  noteCombatClock(now);
   updateHoldSteps(now, moving);
   if (moving || stillSince <= 0) stillSince = now;
   if (moving) {
@@ -367,7 +374,7 @@ export function noteTalentMovement(now: number, moving: boolean): void {
 
 /** Hold the Line: one step per `stepMs` planted, one lost per `decayMs` moving. */
 function updateHoldSteps(now: number, moving: boolean): void {
-  const line = abilities.holdTheLine;
+  const line = combatAbilities().holdTheLine;
   const dt = holdAt > 0 ? Math.max(0, now - holdAt) : 0;
   holdAt = now;
   if (!line) {
@@ -398,9 +405,12 @@ function playerHpPct(): number | null {
 
 /** Grit's banked stacks: hits taken inside the window, dropped after the hold. */
 function gritStacks(): number {
-  const grit = abilities.gritStacks;
+  const grit = combatAbilities().gritStacks;
   if (!grit) return 0;
-  while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
+  while (
+    hitTakenAt.length > 0 &&
+    combatClockMs() - hitTakenAt[0]! > grit.holdMs
+  ) {
     hitTakenAt.shift();
   }
   return Math.min(grit.maxStacks, hitTakenAt.length);
@@ -408,17 +418,17 @@ function gritStacks(): number {
 
 /** Adaptive Armor: a hit adds a stack (to the cap) and refreshes the window. */
 function bankArmourStack(): void {
-  const armour = abilities.armourStacks;
+  const armour = combatAbilities().armourStacks;
   if (!armour) return;
   armourStacks = Math.min(armour.maxStacks, armourStacks + 1);
-  armourStacksUntil = nowMs + armour.ms;
+  armourStacksUntil = combatClockMs() + armour.ms;
 }
 
 /** Armour Adaptive Armor currently adds, or 0 once the window has lapsed. */
 export function adaptiveArmourBonus(): number {
-  const armour = abilities.armourStacks;
+  const armour = combatAbilities().armourStacks;
   if (!armour) return 0;
-  if (nowMs >= armourStacksUntil) {
+  if (combatClockMs() >= armourStacksUntil) {
     armourStacks = 0;
     return 0;
   }
@@ -427,12 +437,14 @@ export function adaptiveArmourBonus(): number {
 
 /** Scene hook: a hit taken landed (Grit and Adaptive Armor bank a stack). */
 export function noteTalentPlayerHitTaken(): void {
-  lastHitAt = nowMs;
+  const abilities = combatAbilities();
+  const now = combatClockMs();
+  lastHitAt = now;
   bankArmourStack();
   const grit = abilities.gritStacks;
   if (grit) {
-    hitTakenAt.push(nowMs);
-    while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
+    hitTakenAt.push(now);
+    while (hitTakenAt.length > 0 && now - hitTakenAt[0]! > grit.holdMs) {
       hitTakenAt.shift();
     }
   }
@@ -464,6 +476,7 @@ function talentFlatReductionContext(): {
   cornered: number;
   grit: number;
 } {
+  const abilities = combatAbilities();
   const line = abilities.holdTheLine;
   const low = abilities.lowHpReduction;
   const cornered = abilities.cornered;
@@ -491,20 +504,20 @@ function talentFlatReductionContext(): {
 
 /** Iron Stomach: every heal the player receives is this much larger. */
 function healingReceivedMult(): number {
-  const heal = abilities.healingReceived;
+  const heal = combatAbilities().healingReceived;
   return heal ? 1 + heal.pct / 100 : 1;
 }
 
 /** Shieldwall: ranged hits land softer while every armour slot is mail. */
 function rangedHitMult(): number {
-  const guard = abilities.mailRangedGuard;
+  const guard = combatAbilities().mailRangedGuard;
   if (!guard || !gearArmourIsAllMail()) return 1;
   return Math.max(0, 1 - guard.reductionPct / 100);
 }
 
 /** Undying Will: melee damage rising as health falls below `fromHpPct`. */
 function meleeDamageMult(): number {
-  const low = abilities.lowHpMeleeDamage;
+  const low = combatAbilities().lowHpMeleeDamage;
   const hpPct = playerHpPct();
   if (!low || hpPct === null || low.fromHpPct <= 0) return 1;
   const missing = Math.min(
@@ -516,7 +529,7 @@ function meleeDamageMult(): number {
 
 /** Stubborn: a chance to shrug off an enemy crit. */
 function ignoreEnemyCrit(): boolean {
-  const ignore = abilities.critIgnore;
+  const ignore = combatAbilities().critIgnore;
   if (!ignore) return false;
   const turned = gameplayRandom() * 100 < ignore.chancePct;
   if (turned) hudEvents.push({ kind: "critTurned" });
@@ -525,14 +538,14 @@ function ignoreEnemyCrit(): boolean {
 
 /** Armour from Adaptive Armor's stacks and a slashing Bulwark Stance. */
 function slashingArmourBonus(): number {
-  const slashing = abilities.slashingArmour;
+  const slashing = combatAbilities().slashingArmour;
   if (!slashing || gearMeleeDamageType() !== "slashing") return 0;
   return slashing.armour;
 }
 
 /** Bone Guard: armour for every enemy standing within range of the player. */
 function armourPerEnemyBonus(): number {
-  const per = abilities.armourPerEnemyInRange;
+  const per = combatAbilities().armourPerEnemyInRange;
   if (!per) return 0;
   return (sceneHooks?.enemiesInRange?.(per.rangeWu) ?? 0) * per.armour;
 }
@@ -544,23 +557,23 @@ function maxHpShare(pct: number): number {
 
 /** Sentinel: armour worth a share of the player's max HP. */
 function armourFromMaxHpBonus(): number {
-  return maxHpShare(abilities.armourFromMaxHpPct);
+  return maxHpShare(combatAbilities().armourFromMaxHpPct);
 }
 
 /** Sentinel: lifesteal worth a share of the player's max HP. */
 function lifestealBonusPct(): number {
-  return maxHpShare(abilities.lifestealFromMaxHpPct);
+  return maxHpShare(combatAbilities().lifestealFromMaxHpPct);
 }
 
 /** Bone Guard: weapon damage multiplier bought by ally kills this fight. */
 function weaponDamageMult(): number {
-  const stack = abilities.allyKillWeaponDamage;
+  const stack = combatAbilities().allyKillWeaponDamage;
   return stack ? 1 + (allyKillStacks * stack.pctPerKill) / 100 : 1;
 }
 
 /** Warlock: every control the player applies lasts this much longer. */
 function controlDurationMult(): number {
-  const pct = abilities.controlDurationPct;
+  const pct = combatAbilities().controlDurationPct;
   return pct > 0 ? 1 + pct / 100 : 1;
 }
 
@@ -570,7 +583,7 @@ function controlDurationMult(): number {
  * lasts longer by the player's bonus crit damage.
  */
 function controlCritMult(targetId: string): number {
-  if (!abilities.controlCrit) return 1;
+  if (!combatAbilities().controlCrit) return 1;
   const chancePct =
     playerTuning().critChancePct + talentCritChance(targetId, true);
   if (chancePct <= 0) return 1;
@@ -583,7 +596,7 @@ function controlCritMult(targetId: string): number {
 
 /** Fate's Clock rank 2: crit damage worth a share of the frost bonus. */
 function frostCritDamageBonus(): number {
-  const sharePct = abilities.frostCritDamagePct;
+  const sharePct = combatAbilities().frostCritDamagePct;
   if (sharePct <= 0) return 0;
   return (gearElementDamagePct("frost") * sharePct) / 100;
 }
@@ -596,11 +609,11 @@ const NO_CRIT_SPEED = { meleePct: 0, spellPct: 0 };
  * Read per frame by the defense scene; zeros once a window lapses.
  */
 export function critMoveSpeedPct(): { meleePct: number; spellPct: number } {
-  const speed = abilities.critMoveSpeed;
+  const speed = combatAbilities().critMoveSpeed;
   if (!speed) return NO_CRIT_SPEED;
   return {
-    meleePct: nowMs < meleeCritSpeedUntil ? speed.meleePct : 0,
-    spellPct: nowMs < spellCritSpeedUntil ? speed.spellPct : 0,
+    meleePct: combatClockMs() < meleeCritSpeedUntil ? speed.meleePct : 0,
+    spellPct: combatClockMs() < spellCritSpeedUntil ? speed.spellPct : 0,
   };
 }
 
@@ -613,14 +626,14 @@ function noteTalentSpellHit(
   dealt: number,
   type: DamageType,
 ): void {
-  const burn = abilities.elementSpellBurn;
+  const burn = combatAbilities().elementSpellBurn;
   if (!burn || dealt <= 0) return;
   if (type !== "fire" && type !== "shadow") return;
   const total = (dealt * burn.burnPct) / 100;
   if (total <= 0) return;
   sceneHooks?.applySpellBurn?.(targetId, total, burn.burnMs);
   burnWindows.set(targetId, {
-    until: nowMs + burn.burnMs,
+    until: combatClockMs() + burn.burnMs,
     initial: dealt,
   });
 }
@@ -630,7 +643,7 @@ function noteTalentSpellHit(
  * Burning Effigy's blast pays here; kill-scoped talents use `noteTalentKill`.
  */
 function noteTalentEnemyDied(now: number, targetId: string): void {
-  nowMs = now;
+  noteCombatClock(now);
   detonateBurn(targetId);
 }
 
@@ -639,11 +652,11 @@ function noteTalentEnemyDied(now: number, targetId: string): void {
  * hit that lit it. Each window pays once, and only while it is still running.
  */
 function detonateBurn(targetId: string): void {
-  const burn = abilities.elementSpellBurn;
+  const burn = combatAbilities().elementSpellBurn;
   const window = burnWindows.get(targetId);
   if (!burn || !window) return;
   burnWindows.delete(targetId);
-  if (nowMs >= window.until) return;
+  if (combatClockMs() >= window.until) return;
   const damage = (window.initial * burn.explodePct) / 100;
   if (damage <= 0) return;
   sceneHooks?.detonateBurn?.(targetId, damage, burn.radiusWu);
@@ -661,7 +674,7 @@ export function talentLiveArmour(): number {
 
 /** Arm Nine Lives once the player sits at 1 HP (a refused death lands there). */
 function armNineLives(): void {
-  const lives = abilities.nineLives;
+  const lives = combatAbilities().nineLives;
   const player = playerRef;
   if (!lives || nineLivesArmed || !player?.alive) return;
   if (player.hp > 1) return;
@@ -676,14 +689,14 @@ function armNineLives(): void {
  */
 function nineLivesAbsorb(dealt: number): boolean {
   if (nineLivesCharges <= 0) return false;
-  if (!abilities.nineLives || dealt < 1) return false;
+  if (!combatAbilities().nineLives || dealt < 1) return false;
   nineLivesCharges -= 1;
   return true;
 }
 
 /** A lethal hit Nine Lives has not armed on yet: survive it and arm. */
 function nineLivesSave(): boolean {
-  const lives = abilities.nineLives;
+  const lives = combatAbilities().nineLives;
   if (!lives || nineLivesArmed) return false;
   nineLivesArmed = true;
   nineLivesCharges = lives.hits;
@@ -697,7 +710,7 @@ export function nineLivesState(): {
   charges: number;
   max: number;
 } | null {
-  const lives = abilities.nineLives;
+  const lives = combatAbilities().nineLives;
   if (!lives) return null;
   return { armed: nineLivesArmed, charges: nineLivesCharges, max: lives.hits };
 }
@@ -709,7 +722,7 @@ export function nineLivesState(): {
  * Null when the tree did not learn the talent.
  */
 export function holdTheLineRing(): number | null {
-  const line = abilities.holdTheLine;
+  const line = combatAbilities().holdTheLine;
   if (!line) return null;
   const max = Math.max(1, line.maxSteps);
   let filled = holdSteps / max;
@@ -717,7 +730,10 @@ export function holdTheLineRing(): number | null {
     const losing = Math.min(holdSteps, holdCarryMs / Math.max(1, line.decayMs));
     filled -= losing / max;
   } else if (holdSteps < line.maxSteps) {
-    const into = Math.max(0, nowMs - stillSince - holdSteps * line.stepMs);
+    const into = Math.max(
+      0,
+      combatClockMs() - stillSince - holdSteps * line.stepMs,
+    );
     filled += Math.min(1, into / Math.max(1, line.stepMs)) / max;
   }
   return Math.min(1, Math.max(0, filled));
@@ -725,6 +741,7 @@ export function holdTheLineRing(): number | null {
 
 /** The refusal that paid a ward: Rewind, Second Chance, or Fate's Favour. */
 function wardSource(): TalentAbility | null {
+  const abilities = combatAbilities();
   const rewind = abilities.rewind;
   if (rewind) return { kind: "rewind", ...rewind };
   const secondChance = abilities.refuseDeath;
@@ -734,11 +751,11 @@ function wardSource(): TalentAbility | null {
 }
 
 function armourBuffView(): TalentBuffView | null {
-  const armour = abilities.armourStacks;
+  const armour = combatAbilities().armourStacks;
   if (!armour) return null;
   const bonus = adaptiveArmourBonus();
   const stacks = armour.armourPerRank > 0 ? bonus / armour.armourPerRank : 0;
-  const remaining = armourStacksUntil - nowMs;
+  const remaining = armourStacksUntil - combatClockMs();
   if (stacks <= 0 || remaining <= 0) return null;
   return {
     id: "armourStacks",
@@ -755,7 +772,7 @@ function armourBuffView(): TalentBuffView | null {
 }
 
 function gritBuffView(): TalentBuffView | null {
-  const grit = abilities.gritStacks;
+  const grit = combatAbilities().gritStacks;
   if (!grit) return null;
   const stacks = gritStacks();
   const newest = hitTakenAt[hitTakenAt.length - 1];
@@ -767,13 +784,13 @@ function gritBuffView(): TalentBuffView | null {
     detail: abilityLine({ kind: "gritStacks", ...grit }),
     stacks,
     stacksMax: grit.maxStacks,
-    remainingMs: Math.max(0, grit.holdMs - (nowMs - newest)),
+    remainingMs: Math.max(0, grit.holdMs - (combatClockMs() - newest)),
     durationMs: grit.holdMs,
   };
 }
 
 function holdLineBuffView(): TalentBuffView | null {
-  const line = abilities.holdTheLine;
+  const line = combatAbilities().holdTheLine;
   if (!line || holdSteps <= 0) return null;
   return {
     id: "holdTheLine",
@@ -786,7 +803,7 @@ function holdLineBuffView(): TalentBuffView | null {
 }
 
 function staticChargeBuffView(): TalentBuffView | null {
-  const still = abilities.stillness;
+  const still = combatAbilities().stillness;
   const ramp = stillnessRamp();
   if (!still || ramp <= 0) return null;
   return {
@@ -801,7 +818,7 @@ function staticChargeBuffView(): TalentBuffView | null {
 }
 
 function rebukeBuffView(): TalentBuffView | null {
-  const rebuke = abilities.thunderousRebuke;
+  const rebuke = combatAbilities().thunderousRebuke;
   if (!rebuke) return null;
   return {
     id: "thunderousRebuke",
@@ -813,7 +830,7 @@ function rebukeBuffView(): TalentBuffView | null {
 }
 
 function wardBuffView(): TalentBuffView | null {
-  if (wardUntilMs <= nowMs) return null;
+  if (wardUntilMs <= combatClockMs()) return null;
   const source = wardSource();
   return {
     id: "ward",
@@ -822,25 +839,25 @@ function wardBuffView(): TalentBuffView | null {
     // A ward only exists because a refusal fired, so the source is there in
     // play; no source means no description rather than a stale sentence.
     detail: source ? abilityLine(source) : "",
-    remainingMs: wardUntilMs - nowMs,
+    remainingMs: wardUntilMs - combatClockMs(),
   };
 }
 
 function meleeHasteBuffView(): TalentBuffView | null {
-  const haste = abilities.meleeHaste;
-  if (!haste || nowMs >= meleeHasteUntil) return null;
+  const haste = combatAbilities().meleeHaste;
+  if (!haste || combatClockMs() >= meleeHasteUntil) return null;
   return {
     id: "meleeHaste",
     label: "Second Cut",
     icon: { sheet: "talent", name: "windy-stripes" },
     detail: abilityLine({ kind: "meleeHasteOnHit", ...haste }),
-    remainingMs: meleeHasteUntil - nowMs,
+    remainingMs: meleeHasteUntil - combatClockMs(),
     durationMs: haste.ms,
   };
 }
 
 function meleeKillBuffView(): TalentBuffView | null {
-  const stack = abilities.critDamageOnMeleeKill;
+  const stack = combatAbilities().critDamageOnMeleeKill;
   if (!stack) return null;
   const stacks = meleeKillStacks();
   const newest = meleeKillAt[meleeKillAt.length - 1];
@@ -852,20 +869,20 @@ function meleeKillBuffView(): TalentBuffView | null {
     detail: abilityLine({ kind: "critDamageOnMeleeKill", ...stack }),
     stacks,
     stacksMax: stack.maxStacks,
-    remainingMs: Math.max(0, stack.ms - (nowMs - newest)),
+    remainingMs: Math.max(0, stack.ms - (combatClockMs() - newest)),
     durationMs: stack.ms,
   };
 }
 
 function coinBuffView(): TalentBuffView | null {
-  const coin = abilities.coin;
-  if (!coin || nowMs >= coinWindowUntil) return null;
+  const coin = combatAbilities().coin;
+  if (!coin || combatClockMs() >= coinWindowUntil) return null;
   return {
     id: "coin",
     label: coinHeadsUp ? "Coin: heads" : "Coin: tails",
     icon: { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
     detail: abilityLine({ kind: "coinFlip", ...coin }),
-    remainingMs: coinWindowUntil - nowMs,
+    remainingMs: coinWindowUntil - combatClockMs(),
     durationMs: coinHeadsUp ? coin.payoutMs : coin.penaltyMs,
   };
 }
@@ -892,6 +909,7 @@ export function talentBuffViews(): TalentBuffView[] {
 
 /** Icons the HUD may need this night — baked during load, not on first hit. */
 export function talentBuffWarmIcons(): TalentBuffIcon[] {
+  const abilities = combatAbilities();
   const icons: TalentBuffIcon[] = [];
   if (abilities.armourStacks) {
     icons.push({ sheet: "talent", name: "armadillo" });
@@ -991,7 +1009,7 @@ function triggerWinds(now: number): void {
   const player = playerRef;
   const hpPct = playerHpPct();
   if (!player || hpPct === null) return;
-  for (const wind of abilities.windHeals) {
+  for (const wind of combatAbilities().windHeals) {
     if (hpPct > wind.hpPct || windsFired.has(wind.hpPct)) continue;
     // Not yet: leave it unfired so a later tick starts it in order.
     if (now < nextWindAt) return;
@@ -1030,7 +1048,7 @@ function tickWindHeals(now: number, deltaMs: number): void {
 }
 
 function tickRegen(now: number, deltaMs: number): void {
-  const regen = abilities.outOfCombatRegen;
+  const regen = combatAbilities().outOfCombatRegen;
   const player = playerRef;
   if (!regen || !player?.alive || deltaMs <= 0) return;
   if (lastHitAt !== null && now - lastHitAt < regen.delayMs) return;
@@ -1064,7 +1082,7 @@ export function talentNightTick(now: number): void {
  * a few times in a row for free. The scene owns the spacing.
  */
 function maybeFireLowHpCasts(): void {
-  const burst = abilities.lowHpFreeCasts;
+  const burst = combatAbilities().lowHpFreeCasts;
   if (!burst || lowHpCastsFired) return;
   const hpPct = playerHpPct();
   if (hpPct === null || hpPct > burst.hpPct) return;
@@ -1081,7 +1099,7 @@ function maybeFireLowHpCasts(): void {
  * off at a multiple radius. Once a night, and no cooldown is touched.
  */
 function maybeFireLowHpNova(): void {
-  const nova = abilities.lowHpNova;
+  const nova = combatAbilities().lowHpNova;
   if (!nova || lowHpNovaFired) return;
   const hpPct = playerHpPct();
   if (hpPct === null || hpPct > nova.hpPct) return;
@@ -1105,7 +1123,7 @@ function sampleHp(now: number): void {
   const last = hpHistory[hpHistory.length - 1];
   if (last && now - last.at < HP_SAMPLE_MS) return;
   hpHistory.push({ at: now, hp: player.hp });
-  const keepMs = (abilities.rewind?.windowMs ?? 0) + 1000;
+  const keepMs = (combatAbilities().rewind?.windowMs ?? 0) + 1000;
   while (hpHistory.length > 1 && now - hpHistory[0]!.at > keepMs) {
     hpHistory.shift();
   }
@@ -1129,7 +1147,7 @@ export function resetTalentCombat(): void {
   nonCritStacks = 0;
   stillSince = 0;
   movingSince = -1;
-  nowMs = 0;
+  noteCombatClock(0);
   shadowformUp = false;
   refusalUsed = false;
   castPhase = null;
@@ -1171,7 +1189,7 @@ export function resetTalentCombat(): void {
 }
 
 function pruneStacks(now: number): void {
-  const wide = abilities.wideArc;
+  const wide = combatAbilities().wideArc;
   if (!wide) {
     stackTimes = [];
     return;
@@ -1193,6 +1211,7 @@ export function meleeHitMultiplier(
   now: number,
   rng: () => number = gameplayRandom,
 ): number {
+  const abilities = combatAbilities();
   const wide = abilities.wideArc;
   let mult =
     1 + ((wide ? wideArcStacks(now) : 0) * (wide?.pctPerStack ?? 0)) / 100;
@@ -1207,14 +1226,14 @@ export function meleeHitMultiplier(
  * a heavy blow (100% extra), and is 1 for every other hit.
  */
 export function crushingBlowKnockbackMul(): number {
-  const crushing = abilities.crushingBlow;
+  const crushing = combatAbilities().crushingBlow;
   if (!crushing || !heavyLanded) return 1;
   return 1 + crushing.knockbackPct / 100;
 }
 
 /** An enemy hit the player: open the riposte window unless still cooling. */
 export function notePlayerHit(now: number): void {
-  const riposte = abilities.riposte;
+  const riposte = combatAbilities().riposte;
   if (!riposte || now < riposteCooldownUntil) return;
   riposteArmedUntil = now + riposte.windowMs;
   riposteCooldownUntil = now + riposte.cooldownMs;
@@ -1228,6 +1247,7 @@ export function noteMeleeHit(now: number): {
   riposteStunMs: number;
   wardMs: number;
 } {
+  const abilities = combatAbilities();
   // Second Cut: a melee hit opens a short attack and move speed window.
   const haste = abilities.meleeHaste;
   if (haste) meleeHasteUntil = now + haste.ms;
@@ -1242,7 +1262,10 @@ export function noteMeleeHit(now: number): {
     return { riposteStunMs: 0, wardMs: 0 };
   }
   riposteArmedUntil = 0;
-  return { riposteStunMs: riposte.stunMs, wardMs: abilities.riposteWardMs };
+  return {
+    riposteStunMs: riposte.stunMs,
+    wardMs: abilities.riposteWardMs,
+  };
 }
 
 /**
@@ -1251,7 +1274,8 @@ export function noteMeleeHit(now: number): {
  * stacks are the shared stack runtime's job, fed from the same kill.
  */
 export function noteTalentKill(now: number, hit?: DamageHit): void {
-  nowMs = now;
+  const abilities = combatAbilities();
+  noteCombatClock(now);
   // Reckless Spellweaving: every kill of the night adds spell crit damage.
   if (abilities.spellCritDamagePerKillPct > 0) nightKills += 1;
   // Gambler's Edge: a melee kill banks a crit damage stack, capped and timed.
@@ -1286,9 +1310,12 @@ export function noteTalentKill(now: number, hit?: DamageHit): void {
  * tile show as "off".
  */
 export function stillnessRamp(): number {
-  const still = abilities.stillness;
+  const still = combatAbilities().stillness;
   if (!still || stillSince <= 0 || still.rampMs <= 0) return 0;
-  return Math.min(1, Math.max(0, (nowMs - stillSince) / still.rampMs));
+  return Math.min(
+    1,
+    Math.max(0, (combatClockMs() - stillSince) / still.rampMs),
+  );
 }
 
 /**
@@ -1308,6 +1335,7 @@ export function noteTalentSpellCast(): void {
 function spellDamageMult(def?: {
   damageType?: DamageType | undefined;
 }): number {
+  const abilities = combatAbilities();
   let mult = 1;
   const still = abilities.stillness;
   if (still) mult *= 1 + (stillnessRamp() * still.maxSpellDamagePct) / 100;
@@ -1322,7 +1350,7 @@ function spellDamageMult(def?: {
 }
 
 function stillnessLightningKnockbackPct(): number {
-  const still = abilities.stillness;
+  const still = combatAbilities().stillness;
   return still ? stillnessRamp() * still.lightningKnockbackPct : 0;
 }
 
@@ -1342,18 +1370,21 @@ function isHardControlled(enemyId: string): boolean {
 
 /** Combat crit chance from talent state alone (Combustion stacks). */
 function stackedCritChancePct(): number {
-  const comb = abilities.combustion;
+  const comb = combatAbilities().combustion;
   return comb ? nonCritStacks * comb.critChancePct : 0;
 }
 
 /** Live melee-kill crit stacks, dropping every stack past its window. */
 function meleeKillStacks(): number {
-  const stack = abilities.critDamageOnMeleeKill;
+  const stack = combatAbilities().critDamageOnMeleeKill;
   if (!stack) {
     meleeKillAt.length = 0;
     return 0;
   }
-  while (meleeKillAt.length > 0 && nowMs - meleeKillAt[0]! >= stack.ms) {
+  while (
+    meleeKillAt.length > 0 &&
+    combatClockMs() - meleeKillAt[0]! >= stack.ms
+  ) {
     meleeKillAt.shift();
   }
   return meleeKillAt.length;
@@ -1361,6 +1392,7 @@ function meleeKillStacks(): number {
 
 /** Combat crit damage from talent state alone (Combustion, All In, kills). */
 function stackedCritDamagePct(): number {
+  const abilities = combatAbilities();
   const comb = abilities.combustion;
   let bonus = comb ? nonCritStacks * comb.critDamagePct : 0;
   const killStack = abilities.critDamageOnMeleeKill;
@@ -1380,6 +1412,7 @@ function stackedCritDamagePct(): number {
  * stat. `spell` marks a spell roll, which also earns the spell-only rows.
  */
 function talentCritChance(targetId: string, spell: boolean): number {
+  const abilities = combatAbilities();
   let bonus = stackedCritChancePct();
   if (abilities.critVsControlPct > 0 && isHardControlled(targetId)) {
     bonus += abilities.critVsControlPct;
@@ -1389,6 +1422,7 @@ function talentCritChance(targetId: string, spell: boolean): number {
 }
 
 function critChanceBonus(targetId: string, hit?: DamageHit): number {
+  const abilities = combatAbilities();
   let bonus = talentCritChance(targetId, hit?.cause === "spell");
   // Gambler's Edge: the crit chance is bought for melee weapon hits only.
   if (hit !== undefined && isMeleeWeaponHit(hit)) {
@@ -1405,6 +1439,7 @@ function critChanceBonus(targetId: string, hit?: DamageHit): number {
 }
 
 function critDamageBonus(cause?: DamageCause): number {
+  const abilities = combatAbilities();
   let bonus = stackedCritDamagePct();
   // Fate's Clock rank 2: a share of the frost damage bonus is crit damage.
   bonus += frostCritDamageBonus();
@@ -1422,7 +1457,7 @@ function critDamageBonus(cause?: DamageCause): number {
 
 /** Sharp Edge: flat weapon damage from the player's crit chance. */
 function weaponFlatDamage(critChancePct: number): number {
-  const sharp = abilities.critWeaponDamage;
+  const sharp = combatAbilities().critWeaponDamage;
   if (!sharp || sharp.perCritPct <= 0) return 0;
   return (
     Math.floor(Math.max(0, critChancePct) / sharp.perCritPct) * sharp.damage
@@ -1431,7 +1466,7 @@ function weaponFlatDamage(critChancePct: number): number {
 
 /** Fate's Favour: a crit on the defence halves the hit taken. */
 function incomingHitDamage(amount: number, critChancePct: number): number {
-  const fate = abilities.fateRoll;
+  const fate = combatAbilities().fateRoll;
   if (!fate || gameplayRandom() * 100 >= critChancePct) return amount;
   return amount / 2;
 }
@@ -1441,13 +1476,13 @@ function negatePlayerHit(
   critChancePct: number,
   incomingCrit: boolean,
 ): boolean {
-  if (!abilities.snakeEyes || !incomingCrit) return false;
+  if (!combatAbilities().snakeEyes || !incomingCrit) return false;
   return gameplayRandom() * 100 < critChancePct;
 }
 
 /** Oddsmaker: the extra damage of a double crit (0 = no double-crit node). */
 function doubleCritBonusPct(): number {
-  return abilities.doubleCrit?.bonusPct ?? 0;
+  return combatAbilities().doubleCrit?.bonusPct ?? 0;
 }
 
 /** A burn or ground-zone tick, not the spell hit that applied it. */
@@ -1463,6 +1498,7 @@ function noteCrit(
   dealt = 0,
   delivery?: DamageDelivery,
 ): void {
+  const abilities = combatAbilities();
   if (abilities.combustion) nonCritStacks = 0;
   if (abilities.powderKeg) sceneHooks?.spawnKeg(targetId);
   const burn = abilities.spellCritBurn;
@@ -1478,9 +1514,9 @@ function noteCrit(
   const speed = abilities.critMoveSpeed;
   if (speed) {
     if (cause === "weapon" && delivery === "melee") {
-      meleeCritSpeedUntil = nowMs + speed.ms;
+      meleeCritSpeedUntil = combatClockMs() + speed.ms;
     } else if (cause === "spell" && !isDamageOverTime(delivery)) {
-      spellCritSpeedUntil = nowMs + speed.ms;
+      spellCritSpeedUntil = combatClockMs() + speed.ms;
     }
   }
   critCount += 1;
@@ -1488,7 +1524,7 @@ function noteCrit(
 }
 
 function noteNonCrit(): void {
-  if (abilities.combustion) nonCritStacks += 1;
+  if (combatAbilities().combustion) nonCritStacks += 1;
 }
 
 /** A melee swing with the equipped weapon (never a shot, spell or proc). */
@@ -1511,6 +1547,7 @@ function isInMeleeRange(targetId: string, extraWu: number): boolean {
  * inside melee reach, then the coin and Last Stand.
  */
 function talentDamageMult(targetId: string, hit?: DamageHit): number {
+  const abilities = combatAbilities();
   const controlled = isControlled(targetId);
   let pct = controlled ? abilities.damageVsControlPct : 0;
   if (hit !== undefined && isMeleeWeaponHit(hit)) {
@@ -1537,19 +1574,21 @@ function talentDamageMult(targetId: string, hit?: DamageHit): number {
 
 /** Fury of Flames: melee hits carry extra damage worth the spell power bonus. */
 function meleeElementalRiderPct(): number {
-  return abilities.meleeElementalRider ? Math.max(0, gearSpellPowerPct()) : 0;
+  return combatAbilities().meleeElementalRider
+    ? Math.max(0, gearSpellPowerPct())
+    : 0;
 }
 
 /** Fury of Flames: spells on a close target carry a slashing rider. */
 function spellPhysicalRiderPct(targetId: string): number {
-  const rider = abilities.spellPhysicalRider;
+  const rider = combatAbilities().spellPhysicalRider;
   if (!rider || !isInMeleeRange(targetId, rider.rangeWu)) return 0;
   return Math.max(0, gearPhysicalDamagePct());
 }
 
 /** Last Stand: more damage while cornered. */
 function corneredDamageMult(): number {
-  const cornered = abilities.cornered;
+  const cornered = combatAbilities().cornered;
   const hpPct = playerHpPct();
   if (!cornered || hpPct === null || hpPct > cornered.hpPct) return 1;
   return 1 + cornered.damagePct / 100;
@@ -1561,6 +1600,7 @@ function corneredDamageMult(): number {
  * nothing on top of it.
  */
 function activeRefusal(): { hpFloor: number; wardMs: number } | null {
+  const abilities = combatAbilities();
   const rewind = abilities.rewind;
   if (rewind) return { hpFloor: 1, wardMs: rewind.wardMs };
   return abilities.refuseDeath;
@@ -1573,7 +1613,7 @@ function activeRefusal(): { hpFloor: number; wardMs: number } | null {
  */
 function refuseLethal(critChancePct: number): number | null {
   if (refusalUsed) return null;
-  const fate = abilities.fateRoll;
+  const fate = combatAbilities().fateRoll;
   if (fate && gameplayRandom() * 100 < critChancePct) {
     refusalUsed = true;
     return 1;
@@ -1586,21 +1626,22 @@ function refuseLethal(critChancePct: number): number | null {
 
 /** Payload of a refused death: the ward, then Rewind's health restore. */
 function deathRefused(): void {
+  const abilities = combatAbilities();
   const wardMs = Math.max(
     activeRefusal()?.wardMs ?? 0,
     abilities.fateRoll?.wardMs ?? 0,
   );
-  if (wardMs > 0) wardUntilMs = nowMs + wardMs;
+  if (wardMs > 0) wardUntilMs = combatClockMs() + wardMs;
   const rewind = abilities.rewind;
   const player = playerRef;
   if (!rewind || !player) return;
-  const snapshot = hpAt(nowMs - rewind.windowMs);
+  const snapshot = hpAt(combatClockMs() - rewind.windowMs);
   if (snapshot === null) return;
   player.hp = Math.max(player.hp, Math.min(player.maxHp, snapshot));
 }
 
 function playerWarding(): boolean {
-  return wardUntilMs > 0 && nowMs < wardUntilMs;
+  return wardUntilMs > 0 && combatClockMs() < wardUntilMs;
 }
 
 /**
@@ -1608,6 +1649,7 @@ function playerWarding(): boolean {
  * (Grave Pact, Still Hour's channel guard, Due Time's cast guard).
  */
 function damageTakenMult(): number {
+  const abilities = combatAbilities();
   let mult = gravePactDamageTakenMult();
   if (castPhase === "channeling" && abilities.channelGuard) {
     mult *= abilities.channelGuard.damageTakenMult;
@@ -1621,26 +1663,31 @@ function damageTakenMult(): number {
 }
 
 function flatReductionMult(): number {
-  const field = abilities.stillField;
+  const field = combatAbilities().stillField;
   if (!field || stillSince <= 0) return 1;
-  return nowMs - stillSince >= field.stillMs ? field.multiplier : 1;
+  return combatClockMs() - stillSince >= field.stillMs ? field.multiplier : 1;
 }
 
 /** Move speed multiplier from Sands of Time: ramps while the player moves. */
 export function movingSpeedMult(): number {
-  const speed = abilities.movingSpeed;
+  const speed = combatAbilities().movingSpeed;
   if (!speed || movingSince < 0 || speed.rampMs <= 0) return 1;
-  const ramp = Math.min(1, Math.max(0, (nowMs - movingSince) / speed.rampMs));
+  const ramp = Math.min(
+    1,
+    Math.max(0, (combatClockMs() - movingSince) / speed.rampMs),
+  );
   const pct = speed.minPct + (speed.maxPct - speed.minPct) * ramp;
   return 1 + pct / 100;
 }
 
 function slowStrength(): number {
+  const abilities = combatAbilities();
   return abilities.slowStrength ? 1 + abilities.slowStrength.pct / 100 : 1;
 }
 
 /** Radius multiplier for every area the player casts, and Echo Step's trail. */
 export function aoeRadiusMult(): number {
+  const abilities = combatAbilities();
   return abilities.slowStrength
     ? 1 + abilities.slowStrength.aoeRadiusPct / 100
     : 1;
@@ -1648,34 +1695,34 @@ export function aoeRadiusMult(): number {
 
 /** Time Well: a stun may last twice as long. */
 function stunAfterRoll(ms: number): number {
-  const dbl = abilities.stunDouble;
+  const dbl = combatAbilities().stunDouble;
   if (!dbl || dbl.chancePct <= 0) return ms;
   return gameplayRandom() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
 }
 
 /** De-sync: a hit taken deals no damage. */
 function dodgePlayerHit(): boolean {
-  const dodge = abilities.dodge;
+  const dodge = combatAbilities().dodge;
   return Boolean(
     dodge && dodge.chancePct > 0 && gameplayRandom() * 100 < dodge.chancePct,
   );
 }
 
 function reflectIgnoredHit(amount: number, attackerId?: string): void {
-  const reflect = abilities.reflectIgnoredHit;
+  const reflect = combatAbilities().reflectIgnoredHit;
   if (!reflect || !attackerId) return;
   sceneHooks?.reflectHit(attackerId, amount, reflect.stunMs);
 }
 
 function lineStunOnHit(targetId: string): void {
-  const line = abilities.lineStun;
+  const line = combatAbilities().lineStun;
   if (!line || gameplayRandom() * 100 >= line.chancePct) return;
   sceneHooks?.stunLine(targetId, line.stunMs, line.widthWu, line.lengthWu);
 }
 
 /** Loaded Dice: the share of failed crit rolls that are taken again. */
 function critRerollPct(): number {
-  return abilities.critReroll?.chancePct ?? 0;
+  return combatAbilities().critReroll?.chancePct ?? 0;
 }
 
 /**
@@ -1730,7 +1777,7 @@ function coinPayoutPct(): number {
   return coinHeadsPct(
     basis.chancePct,
     basis.damagePct,
-    abilities.coinDoubleMult,
+    combatAbilities().coinDoubleMult,
   );
 }
 
@@ -1740,13 +1787,13 @@ function coinCutPct(): number {
   return coinTailsPct(
     basis.chancePct,
     basis.damagePct,
-    abilities.coinDoubleMult,
+    combatAbilities().coinDoubleMult,
   );
 }
 
 /** Damage multiplier of the coin window running right now (1 = none). */
 function coinDamageMult(): number {
-  if (!abilities.coin || nowMs >= coinWindowUntil) return 1;
+  if (!combatAbilities().coin || combatClockMs() >= coinWindowUntil) return 1;
   return coinHeadsUp
     ? 1 + coinPayoutPct() / 100
     : Math.max(0, 1 - coinCutPct() / 100);
@@ -1763,9 +1810,10 @@ export function coinHeadsBuffPct(): {
   attackSpeedPct: number;
   moveSpeedPct: number;
 } {
+  const abilities = combatAbilities();
   const haste = abilities.coinHeadsHaste;
   if (!haste || !abilities.coin || !coinHeadsUp) return NO_HASTE;
-  return nowMs < coinWindowUntil ? haste : NO_HASTE;
+  return combatClockMs() < coinWindowUntil ? haste : NO_HASTE;
 }
 
 const NO_MELEE_HASTE = { attackSpeedPct: 0, moveSpeedPct: 0 };
@@ -1778,8 +1826,8 @@ export function meleeHastePct(): {
   attackSpeedPct: number;
   moveSpeedPct: number;
 } {
-  const haste = abilities.meleeHaste;
-  if (!haste || nowMs >= meleeHasteUntil) return NO_MELEE_HASTE;
+  const haste = combatAbilities().meleeHaste;
+  if (!haste || combatClockMs() >= meleeHasteUntil) return NO_MELEE_HASTE;
   return {
     attackSpeedPct: haste.attackSpeedPct,
     moveSpeedPct: haste.moveSpeedPct,
@@ -1799,17 +1847,19 @@ export function wagerCoinPct(heads: boolean): number {
  * window; Jackpot banks gold on a win.
  */
 function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
+  const abilities = combatAbilities();
   const coin = abilities.coin;
-  if (!coin || nowMs < coinRefreshAt) return;
+  if (!coin || combatClockMs() < coinRefreshAt) return;
   coinCritChancePct = critChancePct;
   coinCritDamagePct = critDamagePct;
-  coinRefreshAt = nowMs + COIN_REFRESH_MS;
+  coinRefreshAt = combatClockMs() + COIN_REFRESH_MS;
   const headsChancePct = Math.min(
     100,
     coin.winChancePct + abilities.coinBiasPct,
   );
   coinHeadsUp = gameplayRandom() * 100 < headsChancePct;
-  coinWindowUntil = nowMs + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
+  coinWindowUntil =
+    combatClockMs() + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
   sceneHooks?.coinFlip(coinHeadsUp, coinHeadsUp ? abilities.coinGold : 0);
   // Reckless Spellweaving: heads costs nothing and casts the spell for free.
   const free = abilities.coinHeadsFreeSpell;
@@ -1818,7 +1868,7 @@ function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
 
 /** "Sweeping Strikes" chance for this build (0 = off). */
 export function sweepingStrikeChance(): number {
-  return abilities.sweeping?.chancePct ?? 0;
+  return combatAbilities().sweeping?.chancePct ?? 0;
 }
 
 /**
@@ -1826,91 +1876,10 @@ export function sweepingStrikeChance(): number {
  * `maxMultiplier` on the last hit point.
  */
 export function lifestealMultiplier(hp: number, maxHp: number): number {
-  const hang = abilities.hangOn;
+  const hang = combatAbilities().hangOn;
   if (!hang || maxHp <= 0) return 1;
   const missing = Math.min(1, Math.max(0, 1 - hp / maxHp));
   return 1 + missing * (hang.maxMultiplier - 1);
-}
-
-// --- Bone Choir: the risen roster ------------------------------------------
-
-/** Kills banked toward Gravecall's revive this night. */
-let reviveKills = 0;
-/** Grave Pact's window: when it ends and the healing it still owes. */
-let gravePactUntil = 0;
-let gravePactHealRemaining = 0;
-let gravePactHealCarry = 0;
-/** Requiem: per-ally spell-vamp windows, keyed by ally id. */
-const requiemUntil = new Map<string, number>();
-
-function reviveRequirement(): number {
-  const revive = abilities.zombieRevive;
-  if (!revive) return 0;
-  return Math.max(5, revive.kills - revive.reductionPerRank);
-}
-
-function bankReviveKill(count: number): void {
-  const need = reviveRequirement();
-  if (need <= 0) return;
-  reviveKills = Math.min(need, reviveKills + count);
-}
-
-/** Gravecall's charge, for the HUD button. */
-export function reviveCharge(): {
-  learned: boolean;
-  kills: number;
-  required: number;
-} {
-  return {
-    learned: abilities.zombieRevive !== null,
-    kills: reviveKills,
-    required: reviveRequirement(),
-  };
-}
-
-/** An ally landed the killing blow: the charge counts it `allyKillsCount`. */
-export function noteAllyKillingBlow(): void {
-  bankReviveKill(abilities.zombieRevive?.allyKillsCount ?? 1);
-}
-
-/** Spend the charge when the button raises a zombie. */
-export function spendReviveCharge(): void {
-  reviveKills = 0;
-}
-
-/** Requiem: record one ally's hit window. */
-export function noteAllyHit(allyId: string): void {
-  const requiem = abilities.allySpellVamp;
-  if (!requiem) return;
-  requiemUntil.set(allyId, nowMs + requiem.ms);
-}
-
-/** Spell vamp from Requiem's live windows, in percent. */
-export function requiemSpellVampPct(): number {
-  const requiem = abilities.allySpellVamp;
-  if (!requiem) return 0;
-  let pct = 0;
-  for (const [id, until] of requiemUntil) {
-    if (until <= nowMs) requiemUntil.delete(id);
-    else pct += requiem.pct;
-  }
-  return pct;
-}
-
-/** Chorus Master: attack speed the player gains per living ally. */
-export function chorusAttackSpeedPct(aliveAllies: number): number {
-  const chorus = abilities.chorusSpeed;
-  return chorus ? chorus.pctPerAlly * Math.max(0, aliveAllies) : 0;
-}
-
-/** Choir Initiate: max HP one summon grants. */
-export function summonMaxHpBonus(): number {
-  return abilities.summonMaxHp;
-}
-
-/** Undying: max HP each ally currently summoned adds, as a share of base max HP. */
-export function summonedMaxHpPct(): number {
-  return abilities.summonedMaxHp?.pctPerAlly ?? 0;
 }
 
 /**
@@ -1918,73 +1887,8 @@ export function summonedMaxHpPct(): number {
  * a lapsed window, or when the coin node itself is not learned.
  */
 export function coinHeadsSpellVampPct(): number {
+  const abilities = combatAbilities();
   const pct = abilities.coinHeadsSpellVampPct;
   if (pct <= 0 || !abilities.coin || !coinHeadsUp) return 0;
-  return nowMs < coinWindowUntil ? pct : 0;
-}
-
-/**
- * Undying: spell vamp rising from `fromHpPct` down to 0 HP, reaching `maxPct`.
- * Full health (or above the threshold) pays nothing.
- */
-export function lowHpSpellVampPct(hp: number, maxHp: number): number {
-  const vamp = abilities.lowHpSpellVamp;
-  if (!vamp || maxHp <= 0 || vamp.fromHpPct <= 0) return 0;
-  const hpPct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
-  if (hpPct >= vamp.fromHpPct) return 0;
-  return vamp.maxPct * (1 - hpPct / vamp.fromHpPct);
-}
-
-/** Deathless: Shadowform's length, or the spell's own when not learned. */
-export function deathlessShadowformDurationMs(fallback: number): number {
-  return abilities.deathlessShadowform?.durationMs ?? fallback;
-}
-
-/** Deathless: the twin bolts one cast adds (null when not learned). */
-export function deathlessCastBolts(): { powerPct: number } | null {
-  const deathless = abilities.deathlessShadowform;
-  return deathless ? { powerPct: deathless.boltPowerPct } : null;
-}
-
-/** An ally died: Grave Pact heals and halves incoming damage for its window. */
-export function noteAllyDeath(maxHp: number): void {
-  const pact = abilities.gravePact;
-  if (!pact) return;
-  gravePactUntil = nowMs + pact.ms;
-  gravePactHealRemaining = Math.max(
-    gravePactHealRemaining,
-    (maxHp * pact.healPct) / 100,
-  );
-}
-
-function gravePactDamageTakenMult(): number {
-  const pact = abilities.gravePact;
-  if (!pact || nowMs >= gravePactUntil) return 1;
-  return pact.damageTakenMult;
-}
-
-/** Per frame: hand back the HP Grave Pact owes (whole numbers). */
-export function drainGravePactHeal(deltaMs: number): number {
-  if (gravePactHealRemaining <= 0) return 0;
-  if (nowMs >= gravePactUntil) {
-    gravePactHealRemaining = 0;
-    gravePactHealCarry = 0;
-    return 0;
-  }
-  const msLeft = Math.max(deltaMs, gravePactUntil - nowMs + deltaMs);
-  const slice = gravePactHealRemaining * Math.min(1, deltaMs / msLeft);
-  gravePactHealRemaining = Math.max(0, gravePactHealRemaining - slice);
-  gravePactHealCarry += slice;
-  const whole = Math.floor(gravePactHealCarry);
-  gravePactHealCarry -= whole;
-  return whole;
-}
-
-/** New night: no charge, no pact window, no Requiem windows. */
-export function resetAllyTalentState(): void {
-  reviveKills = 0;
-  gravePactUntil = 0;
-  gravePactHealRemaining = 0;
-  gravePactHealCarry = 0;
-  requiemUntil.clear();
+  return combatClockMs() < coinWindowUntil ? pct : 0;
 }
