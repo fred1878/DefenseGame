@@ -417,6 +417,7 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         lengthWu: n("lengthWu"),
       };
     case "critReroll":
+    case "wildcard":
       return { kind, chancePct: n("chancePct") };
     case "coinFlip":
       return {

@@ -237,6 +237,8 @@ export function abilityLine(ability: TalentAbility): string {
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":
       return `+${round1(ability.chancePct)}% chance a failed crit roll is taken again`;
+    case "wildcard":
+      return `+${round1(ability.chancePct)}% chance a failed crit still flips the coin`;
     case "coinFlip":
       return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and half that on a loss`;
     case "coinBias":

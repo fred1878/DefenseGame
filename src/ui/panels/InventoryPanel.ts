@@ -61,6 +61,8 @@ const BAG_BOTTOM =
 const DETAIL_TOP = BAG_BOTTOM + 16;
 const DETAIL_BOTTOM = 1108;
 const STAT_ROWS = 8;
+/** Gear / Consumables tabs: match the shop panel macrotab size. */
+const MACRO_TAB_FACE = 14;
 
 /** One equipment slot cell, with the `i` badge's item info. */
 type SlotCell = {
@@ -127,18 +129,21 @@ export class InventoryPanel {
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
-    this.tabs = kit.tabs([
-      {
-        label: "Gear",
-        icon: "sword",
-        onTap: () => this.dispatch({ type: "view", view: "gear" }),
-      },
-      {
-        label: "Consumables",
-        icon: "potion",
-        onTap: () => this.dispatch({ type: "view", view: "consumables" }),
-      },
-    ]);
+    this.tabs = kit.tabs(
+      [
+        {
+          label: "Gear",
+          icon: "sword",
+          onTap: () => this.dispatch({ type: "view", view: "gear" }),
+        },
+        {
+          label: "Consumables",
+          icon: "potion",
+          onTap: () => this.dispatch({ type: "view", view: "consumables" }),
+        },
+      ],
+      MACRO_TAB_FACE,
+    );
 
     // Equipment card.
     kit.box(16, 176, 508, 384, {

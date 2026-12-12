@@ -1365,9 +1365,16 @@ function coinMult(power: PlayerPower): number {
   if (!coin) return 1;
   const headsShare =
     Math.min(100, coin.winChancePct + power.abilities.coinBiasPct) / 100;
+  const critRate = Math.min(1, Math.max(0, power.critChancePct / 100));
+  const wildcardRate = Math.min(
+    1,
+    Math.max(0, (power.abilities.wildcard?.chancePct ?? 0) / 100),
+  );
+  // Crits flip the coin; Wildcard flips on a failed crit at its own chance.
+  const flipChancePerEvent = critRate + (1 - critRate) * wildcardRate;
   const flipsPerSec = Math.min(
     COIN_FLIPS_PER_SEC,
-    power.critEventsPerSec * (power.critChancePct / 100),
+    power.critEventsPerSec * flipChancePerEvent,
   );
   if (flipsPerSec <= 0) return 1;
   const windowSec =
