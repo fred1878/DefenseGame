@@ -280,7 +280,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 - Audio is off (`noAudio`); `FontFace` is polyfilled in
   `src/test/scene/sceneTestSetup.ts` by registering the font bytes with
   `@napi-rs/canvas`. Set `SCENE_SNAPSHOT_DIR` to write rendered PNGs (CI does
-  this and uploads them as the `scene-snapshots` artifact).
+  this and uploads them as the `scene-snapshots` artifact when a step fails).
 - Rendering uses Phaser's **Canvas** renderer, not WebGL: WebGL-only paths are
   not exercised and pixels will not match the game exactly.
 - Coverage: every scene file is counted (see "Coverage notes"); only
@@ -318,7 +318,7 @@ The table is generated from `vitest.config.ts` and checked by `src/build/coverag
 
 **Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), test scaffolding (`src/test/**`), and the E2E-only defense adapters (`DefenseSceneE2ECombat.ts`, `DefenseSceneE2EHud.ts`, `DefenseSceneE2EObstacles.ts`), which have their own coverage job (see below). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 
-CI's `verify` job writes those four numbers, their floors and any breach into the **job summary** (`scripts/coverage-job-summary.mjs`, run with `if: always()` right after the coverage step), so a red `test:coverage` is readable on the run page instead of a multi-megabyte log. The same script prints the table locally after `npm run test:coverage`; per-file numbers stay in the `vitest-coverage` artifact.
+CI's `verify` job writes those four numbers, their floors and any breach into the **job summary** (`scripts/coverage-job-summary.mjs`, run with `if: always()` right after the coverage step), so a red `test:coverage` is readable on the run page instead of a multi-megabyte log. The same script prints the table locally after `npm run test:coverage`; per-file numbers stay in the `vitest-coverage` artifact, which a failed run uploads for 3 days.
 
 ### New-module floor (`npm run check:coverage`)
 

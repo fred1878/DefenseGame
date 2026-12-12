@@ -1,0 +1,129 @@
+name: Cleanup artifacts
+
+# Actions storage is billed on the total bytes of every stored artifact, not on
+# how long a run stays useful. CI used to upload coverage (3.7 MB) and scene
+# snapshots (0.2 MB) on every run -- green or red -- and a red shard adds a
+# 23 MB Playwright report, so about 1,100 runs (3 days of PRs and merges) left
+# 6.3 GiB stored and the account reached 90 % of its plan. `ci.yml` now uploads
+# coverage and snapshots only when a step failed, and every upload step sets a
+# short retention; this job deletes the ephemeral outputs again once they are a
+# few days old, so a retention edit that is missed cannot rebuild the backlog.
+#
+# Only the names in PRUNE are touched. The `fight-model-*` corpus is kept 90
+# days on purpose (its rebuild is a 100-minute run) and a shipped file such as
+# the APK is never deleted here.
+#
+# Run it by hand with `dry_run` first: Actions -> Cleanup artifacts -> Run
+# workflow.
+on:
+  schedule:
+    # 03:37 UTC daily, off the hour so it does not queue with the night's jobs.
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+    inputs:
+      older_than_days:
+        description: Delete ephemeral artifacts created more than this many days ago
+        default: "3"
+        required: false
+      dry_run:
+        description: Only list what would be deleted, delete nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # Deleting an artifact is an `actions` write.
+  actions: write
+
+concurrency:
+  group: cleanup-artifacts
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DAYS: ${{ inputs.older_than_days || '3' }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Delete ephemeral artifacts older than ${{ inputs.older_than_days || '3' }} days
+        run: |
+          set -euo pipefail
+          # Every name here is rebuilt by the next run of the workflow that made
+          # it. Add a name only when that is true.
+          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+|economy-sim|e2e-adapter-coverage|mutation-report|menu-performance|menu-performance-trend|perf-boot-ab|github-pages)$'
+          cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+          echo "Deleting artifacts created before $cutoff (older than ${DAYS} days)."
+
+          work=$(mktemp -d)
+          artifacts="$work/artifacts.tsv"
+          prune="$work/prune.tsv"
+
+          gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | [.id, .size_in_bytes, .created_at, .name] | @tsv' \
+            > "$artifacts"
+
+          : > "$prune"
+          kept=0
+          kept_bytes=0
+          while IFS=$'\t' read -r id size created name; do
+            [ -n "$id" ] || continue
+            if [[ ! "$name" =~ $PRUNE ]]; then
+              kept=$((kept + 1))
+              kept_bytes=$((kept_bytes + size))
+              continue
+            fi
+            if [[ "$created" < "$cutoff" ]]; then
+              printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> "$prune"
+            fi
+          done < "$artifacts"
+
+          count=$(wc -l < "$prune" | tr -d ' ')
+          bytes=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$prune")
+          mb=$((bytes / 1024 / 1024))
+          echo "$count artifact(s) match, $mb MiB. Next 10, largest first:"
+          # awk, not `head`: the step runs with `pipefail`, and a `head` that
+          # exits first makes `sort` fail with a broken pipe and reddens the job.
+          sort -t$'\t' -k2,2nr "$prune" | awk -F'\t' \
+            'NR <= 10 { printf "  %8.2f MiB  %s\n", $2 / 1048576, $3 }'
+
+          summary() {
+            {
+              echo "## Artifact cleanup"
+              echo ""
+              echo "| | |"
+              echo "|---|---|"
+              echo "| Cutoff | \`$cutoff\` (older than ${DAYS} days) |"
+              echo "| Matched | $count artifact(s), $mb MiB |"
+              echo "| Deleted | $1 |"
+              echo "| Kept (not on the prune list or still inside retention) | $kept artifact(s), $((kept_bytes / 1024 / 1024)) MiB |"
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            echo "Dry run: nothing deleted."
+            summary "0 (dry run)"
+            exit 0
+          fi
+
+          if [ "$count" -eq 0 ]; then
+            echo "Nothing to delete."
+            summary "0"
+            exit 0
+          fi
+
+          # Four at a time: a full backlog is thousands of artifacts and each
+          # DELETE is one API call.
+          failed=0
+          cut -f1 "$prune" | xargs -r -P 4 -I{} \
+            gh api -X DELETE "repos/$REPO/actions/artifacts/{}" > /dev/null || failed=1
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::Some deletes failed; see the step log."
+            summary "$((count - 1)) or fewer (some deletes failed)"
+            exit 1
+          fi
+          echo "Deleted $count artifact(s), $mb MiB."
+          summary "$count ($mb MiB)"
