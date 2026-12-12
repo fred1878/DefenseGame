@@ -74,6 +74,8 @@ export type DefenseGameE2EApi = {
     vy: number;
   }>;
   getLivingEnemies(): Array<{ id: string; x: number; y: number }>;
+  /** World-space delta for a living enemy (E2E moving-target probes). */
+  offsetEnemyById(enemyId: string, dx: number, dy: number): boolean;
   setFocusEnemyId(enemyId: string | null): void;
   /** Deathless Shadowform + talent bolt procs for the rest of the defense run. */
   primeDeathlessShadowform(): void;

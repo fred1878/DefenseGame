@@ -126,6 +126,25 @@ describe("spell projectile probes", () => {
     host.setFocusEnemyId("a");
     expect(setFocusEnemy).toHaveBeenCalledWith("a");
   });
+
+  it("offsets a living enemy by id", () => {
+    const setPosition = vi.fn();
+    const scene = {
+      run: {
+        enemies: [
+          {
+            id: "a",
+            damageable: { alive: true },
+            sprite: { x: 10, y: 20, setPosition },
+          },
+        ],
+      },
+    } as unknown as DefenseSceneE2eDelegate;
+    const host = createDefenseSceneE2eHost(scene);
+    expect(host.offsetEnemyById("a", 2, 3)).toBe(true);
+    expect(setPosition).toHaveBeenCalledWith(12, 23);
+    expect(host.offsetEnemyById("missing", 0, 0)).toBe(false);
+  });
 });
 
 describe("primeDeathlessShadowform", () => {

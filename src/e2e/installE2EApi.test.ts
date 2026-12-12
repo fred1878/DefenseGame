@@ -23,6 +23,7 @@ const E2E_METHODS = [
   "projectileCount",
   "playerSpellProjectiles",
   "livingEnemies",
+  "offsetEnemyById",
   "setFocusEnemyId",
   "primeDeathlessShadowform",
   "attackMode",

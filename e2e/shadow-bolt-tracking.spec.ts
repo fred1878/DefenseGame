@@ -52,44 +52,46 @@ test.describe("Shadow Bolt tracking", () => {
       }
 
       let peakVy = 0;
-      let sawCurvedFlight = false;
+      let tracksFocus = false;
+      let sawHomingOnMovingTarget = false;
       const sampleUntil = performance.now() + 2500;
       while (performance.now() < sampleUntil) {
-        api.setStick(0, -0.85);
+        api.offsetEnemyById(target.id, 0, 3);
         await new Promise((r) => setTimeout(r, 50));
-        api.setStick(0, 0);
-        const enemies = api.getLivingEnemies();
-        const foe = enemies.find((e) => e.id === target.id);
+        const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         const bolts = api
           .getPlayerSpellProjectiles()
           .filter((p) => p.spellId === "shadow_bolt");
         for (const bolt of bolts) {
+          if (bolt.trackEnemyId === target.id) tracksFocus = true;
           peakVy = Math.max(peakVy, bolt.vy);
           if (
+            tracksFocus &&
             foe &&
-            foe.y > 35 &&
-            bolt.vy > 40 &&
+            foe.y > 45 &&
+            bolt.vy > 25 &&
             bolt.trackEnemyId === target.id
           ) {
-            sawCurvedFlight = true;
+            sawHomingOnMovingTarget = true;
           }
         }
         if (!bolts.length && performance.now() > castDeadline + 800) break;
       }
-      api.clearStick();
       const tail = api
         .getPlayerSpellProjectiles()
         .find((p) => p.spellId === "shadow_bolt");
       return {
         trackId: tail?.trackEnemyId ?? target.id,
-        sawCurvedFlight,
+        tracksFocus,
+        sawHomingOnMovingTarget,
         peakVy,
       };
     })()`);
 
     expect(result.trackId).toBeTruthy();
-    expect(result.sawCurvedFlight).toBe(true);
-    expect(result.peakVy).toBeGreaterThan(40);
+    expect(result.tracksFocus).toBe(true);
+    expect(result.sawHomingOnMovingTarget).toBe(true);
+    expect(result.peakVy).toBeGreaterThan(25);
   });
 
   test("Deathless bonus shadow bolt tracks the second-nearest enemy", async ({

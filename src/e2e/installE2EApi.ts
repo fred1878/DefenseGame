@@ -196,6 +196,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getLivingEnemies() {
       return activeDefenseE2e(game)?.livingEnemies() ?? [];
     },
+    offsetEnemyById(enemyId: string, dx: number, dy: number) {
+      return activeDefenseE2e(game)?.offsetEnemyById(enemyId, dx, dy) ?? false;
+    },
     setFocusEnemyId(enemyId: string | null) {
       activeDefenseE2e(game)?.setFocusEnemyId(enemyId);
     },

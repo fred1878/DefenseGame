@@ -235,6 +235,21 @@ export function defenseSceneE2eSetFocusEnemyId(
   scene.run.targeting.setFocusEnemy(enemyId);
 }
 
+/** E2E: jog a living enemy (moving-target homing probes). */
+export function defenseSceneE2eOffsetEnemyById(
+  scene: DefenseSceneE2eDelegate,
+  enemyId: string,
+  dx: number,
+  dy: number,
+): boolean {
+  const enemy = scene.run.enemies.find(
+    (e) => e.id === enemyId && e.damageable.alive,
+  );
+  if (!enemy) return false;
+  enemy.sprite.setPosition(enemy.sprite.x + dx, enemy.sprite.y + dy);
+  return true;
+}
+
 /** Deathless twin bolts for the rest of this defense run (E2E only). */
 export function defenseSceneE2ePrimeDeathlessShadowform(
   scene: DefenseSceneE2eDelegate,
