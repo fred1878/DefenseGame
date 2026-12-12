@@ -316,20 +316,30 @@ export class DefenseSpellDirector {
   tryFlushQueuedSpellCast(stickX: number, stickY: number): void {
     if (!this.host.player.canAttack()) return;
     if (this.host.spellCaster.isChanneling()) return;
+    const peek = this.host.spellInputQueue.peek();
+    if (!peek) return;
+    if (peek.kind === "manual_attack") {
+      const queued = this.host.spellInputQueue.consumeIfReady(
+        stickX,
+        stickY,
+        spellById,
+      );
+      if (queued?.kind === "manual_attack") this.flushQueuedManualAttack();
+      return;
+    }
+    const def = spellById(peek.spellId);
+    if (!def) {
+      this.host.spellInputQueue.clear();
+      return;
+    }
+    if (!this.prepareManualCastTargeting(def)) return;
     const queued = this.host.spellInputQueue.consumeIfReady(
       stickX,
       stickY,
       spellById,
     );
-    if (!queued) return;
-    if (queued.kind === "manual_attack") {
-      this.flushQueuedManualAttack();
-      return;
-    }
+    if (queued?.kind !== "spell") return;
     const spellId = queued.spellId;
-    const def = spellById(spellId);
-    if (!def) return;
-    if (!this.prepareManualCastTargeting(def)) return;
     if (spellTargetMode(def) === "ground") {
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
     }
@@ -341,6 +351,7 @@ export class DefenseSpellDirector {
    * Returns false when no valid target exists for spells that need one.
    */
   prepareManualCastTargeting(def: SpellDefinition): boolean {
+    this.host.targeting.syncFocusTarget?.();
     const mode = spellTargetMode(def);
     const target = defenseAutoCastCombatTarget(this.host, def);
 
@@ -349,6 +360,15 @@ export class DefenseSpellDirector {
       if (!this.host.targeting.focusEnemyId && target) {
         this.host.targeting.setFocusEnemy(target.id);
         this.host.player.faceToward(target.x, target.y);
+      }
+      if (
+        this.host.targeting.focusEnemyId &&
+        typeof this.host.targeting.getEnemyById === "function"
+      ) {
+        const focused = this.host.targeting.getEnemyById(
+          this.host.targeting.focusEnemyId,
+        );
+        if (!focused?.damageable.alive) return false;
       }
       return true;
     }
