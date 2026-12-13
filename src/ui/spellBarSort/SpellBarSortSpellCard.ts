@@ -5,15 +5,9 @@
  */
 export {
   spellCardModel,
-  type SpellCardColumn,
-  type SpellCardContext,
-  type SpellCardContributor,
-  type SpellCardModel,
   type SpellCardRow,
 } from "./spellCardModel";
 export {
-  mechanicLabel,
-  paperButton,
   renderSpellCard,
   spellCardSchoolLabel,
   type SpellCardRender,
