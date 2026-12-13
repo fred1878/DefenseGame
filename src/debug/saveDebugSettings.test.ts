@@ -16,10 +16,7 @@ import {
   type SaveGame,
 } from "../core/save/saveTypes";
 import { saveSlotStorageKey, saveStorageKey } from "../core/save/storageKeys";
-import {
-  debugDisablePlayerAggro,
-  debugZeroSpellCooldown,
-} from "./debugCombat";
+import { debugDisablePlayerAggro, debugZeroSpellCooldown } from "./debugCombat";
 import { debugInfiniteGold, debugInfiniteTalentPoints } from "./debugEconomy";
 import { setShowHitboxes, showHitboxes } from "./DebugState";
 import {
