@@ -73,7 +73,7 @@ describe("Traitwright view", () => {
         enabled: false,
       }),
     ]);
-    expect(v.footnote.text).toMatch(/Pick a bag item/);
+    expect(v.footnote.text).toBe("");
     expect(v.sortLabel).toBe("Level");
     expect(v.subtitle).toBe("0 traits known · 0 in bag");
   });
@@ -84,7 +84,7 @@ describe("Traitwright view", () => {
       label: "Salvage · learn Keen",
       enabled: true,
     });
-    expect(v.footnote.text).toMatch(/teaches Keen/);
+    expect(v.footnote.text).toBe("");
   });
 
   it("lists only learnable traits the player knows and stops offering salvage", () => {

@@ -75,10 +75,8 @@ function idleDetail(
   const info = shopUpgradeInfo(ctx, save);
   d.idle = true;
   d.name = shopTitle(shop.ctx, shop.id);
-  d.subline =
-    state.tab === "shop"
-      ? "Tap a card to see its stats and compare."
-      : "Tap an item in your bag to sell it.";
+  void state;
+  d.subline = "";
   if (info) {
     d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
     d.info.push(`Now: ${info.current}`);
@@ -89,7 +87,6 @@ function idleDetail(
     );
   }
   if (shop.id === "trader") {
-    d.info.push("Stock changes after every night.");
   } else {
     const next = nextBlacksmithUnlock(
       shop.ctx,

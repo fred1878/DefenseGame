@@ -181,13 +181,6 @@ export function shopFootnote(
 ): { text: string; color: string } {
   if (state.status)
     return { text: state.status, color: DG_THEME.accentGoldBright };
-  if (state.tab === "requests" && ctx.shop) {
-    const pays = ctx.shop.ctx.shops.trader.requests.payoutPct;
-    return {
-      text: `Requests pay ${pays}%.`,
-      color: DG_THEME.textSecondary,
-    };
-  }
   if (state.tab === "bag") {
     return { text: bagPurseLine(ctx, save), color: DG_THEME.textSecondary };
   }

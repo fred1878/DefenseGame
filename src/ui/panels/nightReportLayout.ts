@@ -255,7 +255,7 @@ function cardLayout(
   // A borrowed frame pins the footer to its bottom edge, so both boards share
   // the same button and hint; a board-sized card keeps the button after its body.
   const buttonRelY = frame ? cardH - 24 - 8 - 52 : bodyEndY + gapBeforeButton;
-  const hintRelY = buttonRelY + 52 + 8;
+  const hintRelY = buttonRelY + 52;
   return {
     off,
     header: {

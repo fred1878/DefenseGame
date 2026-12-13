@@ -235,10 +235,10 @@ describe("shopPanelView", () => {
       "Fully upgraded.",
       "Full catalogue unlocked.",
     ]);
-    expect(shopDetail(trader, s, sell()).info.at(-1)).toBe(
+    expect(shopDetail(trader, s, sell()).info.at(-1)).not.toBe(
       "Stock changes after every night.",
     );
-    expect(shopDetail(shopPanelCtx("trader"), s, buy()).info.at(-1)).toBe(
+    expect(shopDetail(shopPanelCtx("trader"), s, buy()).info.at(-1)).not.toBe(
       "Stock changes after every night.",
     );
 

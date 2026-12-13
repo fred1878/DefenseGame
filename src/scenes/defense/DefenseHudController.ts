@@ -539,9 +539,7 @@ export function formatDefenseHudText(input: DefenseHudTextInput): string {
   const auto = input.autoAttackEnabled ? "ON" : "OFF";
   const castLine = (() => {
     if (!input.castPhase) {
-      return input.attackPhase !== "idle"
-        ? `ATK: ${input.attackPhase}`
-        : "Spells · tap enemy to focus · drag to move";
+      return input.attackPhase !== "idle" ? `ATK: ${input.attackPhase}` : "";
     }
     const verb = input.castPhase === "windup" ? "Casting" : "Channeling";
     return `${verb}… ${input.castPct}%`;
@@ -551,5 +549,7 @@ export function formatDefenseHudText(input: DefenseHudTextInput): string {
     `HP ${Math.floor(input.playerHp)}/${input.playerHpMax}${input.infiniteHp ? " · ∞" : ""}${input.invulnerable ? " (i-frames)" : ""}`,
     `Enemies ${input.livingEnemies}${focus} · ${mode} · Auto ${auto}`,
     castLine,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

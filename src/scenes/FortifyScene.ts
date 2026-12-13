@@ -241,7 +241,7 @@ export class FortifyScene extends Phaser.Scene {
       this.ui?.destroy();
       this.ui = null;
     });
-    this.hint = "Pick a structure below, then tap a tile";
+    this.hint = "";
     this.refresh();
     // Opened by a setup panel's Edit button: straight into the Sandbox.
     if (this.launch.startInSandbox) this.toggleMode();
@@ -594,7 +594,7 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private defaultHint(): string {
-    return "Pick a structure below, then tap a tile";
+    return "";
   }
 
   /** Repaint the field overlay, structure art and UI from the controller. */
