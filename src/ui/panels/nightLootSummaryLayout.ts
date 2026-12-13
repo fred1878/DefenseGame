@@ -106,7 +106,7 @@ export function layoutNightLootSummary(
   const button = { y, w: innerW, h: 60 };
   y += 60 + 10;
   const hintY = y;
-  y += 30;
+  y += 4;
   const cardH = y;
   const cardTop = Math.max(56, Math.round((GAME.height - cardH) / 2));
   const off = (v: number) => cardTop + v;

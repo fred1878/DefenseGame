@@ -328,11 +328,6 @@ export class NightLootSummaryPanel {
         : null;
 
     const returnBtn = paintReturnButton(scene, L, () => this.returnToTown());
-    kit.label(L.centerX, L.hintY, "Enter or Space", {
-      size: 11,
-      color: DG_THEME.textMuted,
-      originX: 0.5,
-    });
     return { root, returnBtn, repairBtn };
   }
 

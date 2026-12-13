@@ -314,7 +314,7 @@ export class TraitwrightPanel {
       chip.label.fit(c.label, CHIP_W - 10);
     });
 
-    this.detail.show(v.detail, "Pick a bag item to work on.");
+    this.detail.show(v.detail, "");
     this.emptyArt.setVisible(!v.detail.tile);
     this.setAction(this.salvage, v, "salvage");
     this.setAction(this.imprint, v, "imprint");

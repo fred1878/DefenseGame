@@ -14,9 +14,7 @@ import type {
 } from "../../gear/gearTypes";
 import {
   checkImprint,
-  itemTraits,
   salvageLesson,
-  traitSlots,
   type ImprintRefusal,
 } from "../../gear/traitSmith";
 import type { UiIconName } from "../icons/uiIcons";
@@ -205,18 +203,10 @@ export function traitwrightView(
     detail.infoView = itemInfoView(catalog, resolved);
   }
 
-  const slots = selected ? traitSlots(selected.rarity) : 0;
-  const carried = selected ? itemTraits(catalog, selected).length : 0;
-  const hint = (() => {
-    if (!selected) return "Pick a bag item, then a known trait to imprint it.";
-    if (imprint && !imprint.ok && selectedTrait) {
-      return imprintRefusalText(catalog, imprint.reason, selectedTrait);
-    }
-    if (lesson) {
-      return `Salvaging destroys the item and teaches ${lesson.label} for good.`;
-    }
-    return `Traits ${carried}/${slots} on this item. Salvage an item to learn its trait.`;
-  })();
+  const refusal =
+    selected && imprint && !imprint.ok && selectedTrait
+      ? imprintRefusalText(catalog, imprint.reason, selectedTrait)
+      : null;
 
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
@@ -252,7 +242,7 @@ export function traitwrightView(
       },
     ],
     footnote: {
-      text: state.note ?? hint,
+      text: state.note ?? refusal ?? "",
       color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
     },
   };
