@@ -445,6 +445,23 @@ The split is the point: the per-frame cost here is text re-rasterisation, not tr
 
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
+### Foot-y depth sort
+
+Same opt-in `npm run perf` (`src/world/worldDepth.perf.test.ts`): the sync that gives the hero, the allies and the enemies the draw order of their foot, with a night's worst crowd (120 bodies walking at 100 px/s) and 20 standing props. Median of 5 × 200 frames on the agent box (2026-12-13, Node 24). `writes` counts `setDepth` calls the sync made; `ties` counts bodies whose depth equaled a prop's depth, which is the palisade case. Run by hand, one step at a time, by editing `FOOT_SORT_STEP` in `src/world/worldDepth.ts`:
+
+| Band step | ms/frame | writes/frame (of 120) | ties/frame |
+|---|---:|---:|---:|
+| 0.001 (shipped) | 0.008 ms | 118.7 | 0.79 |
+| 0.002 | 0.009 ms | 118.6 | 1.61 |
+| 0.005 | 0.009 ms | 80.8 | 3.60 |
+| 0.01 | 0.008 ms | 40.5 | 7.03 |
+| 0.02 | 0.006 ms | 20.3 | 13.97 |
+| 0.05 | 0.009 ms | 8.2 | 35.10 |
+
+The millisecond column does not move: the sync costs about **0.008 ms of a 16.67 ms frame** at every step (0.05%), and the spread across rows is the box's noise. A coarser step does cut the writes, but a write is nearly free here — `setDepth` in the project's Phaser build only stores the number, and the display list sorts once per frame whatever the count is. The ties are what the step buys back with: one step covers `step × 489` px of foot y (3.4 depth units over a 1664 px field), so a resting body ties a palisade only when its foot is that close to the prop's foot. The `night-plaza` readings found a body 2 px south of a palisade foot, so 0.001 (0.49 px) keeps that clear, 0.002 (0.98 px) still does, and 0.005 (2.44 px) would tie it again. That is why the step stays at 0.001: a coarser step saves no measured time.
+
+The bench runs in Node with a stub sprite: it times the sync loop, not the render pass or the display-list sort. Re-record the table after changing `footDepth`, `syncFootDepth`, the band in `DEFENSE_RENDER_DEPTH`, or the prop set a night stands.
+
 ## Complexity gate
 
 Biome's `noExcessiveCognitiveComplexity` runs as an error with a cap of

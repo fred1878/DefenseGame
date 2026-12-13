@@ -65,6 +65,8 @@ function benchEnemy(
     },
     damageable: { id: `e${x}`, hp, maxHp: 100, alive: true, team: "enemy" },
     nameplate: plate,
+    // The facing sync reads the melee clip; a bench grunt has no swing.
+    combatTuning: {},
   } as unknown as EnemyInstance;
 }
 
