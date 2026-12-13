@@ -33,6 +33,7 @@ import type {
 const cleared = (state: GearPanelState): GearPanelState => ({
   ...state,
   page: 0,
+  codexGroup: "all",
   selectedOffer: null,
   selectedUid: null,
   selectedConsumable: null,
@@ -59,6 +60,7 @@ type NavCommand = Extract<
       | "page"
       | "sort"
       | "filter"
+      | "codexGroup"
       | "view"
       | "tab"
       | "selectOffer";
@@ -124,6 +126,11 @@ function reduceGearPanelNav(
       };
     case "filter":
       return { save, state: { ...cleared(state), filter: cmd.filter } };
+    case "codexGroup":
+      return {
+        save,
+        state: { ...state, codexGroup: cmd.group, page: 0, status: "" },
+      };
     case "view":
       return { save, state: { ...cleared(state), view: cmd.view } };
     case "tab":
