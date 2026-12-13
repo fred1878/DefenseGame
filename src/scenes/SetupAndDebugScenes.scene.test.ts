@@ -51,6 +51,17 @@ function labelScreenBounds(t: Phaser.GameObjects.Text): Phaser.Geom.Rectangle {
   );
 }
 
+type ScreenRect = { x: number; y: number; width: number; height: number };
+
+function screenRectsOverlap(a: ScreenRect, b: ScreenRect): boolean {
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
 /** Wide band so footer taps are skipped even when text metrics are not laid out yet. */
 function footerSkipBands(
   scene: Phaser.Scene,
@@ -80,7 +91,13 @@ function tapEveryControl(
     const r = interactiveObjectScreenRect(obj);
     if (!r || r.width <= 0 || r.height <= 0) continue;
     if (r.y + r.height / 2 > footerCutoff) continue;
-    const covers = avoid.some((b) => Phaser.Geom.Rectangle.Overlaps(b, r));
+    const hit = r;
+    const covers = avoid.some((b) =>
+      screenRectsOverlap(
+        { x: b.x, y: b.y, width: b.width, height: b.height },
+        hit,
+      ),
+    );
     if (covers) continue;
     // Skip full-screen backdrops: tapping them only dismisses tooltips.
     if (r.width >= scene.scale.width && r.height >= scene.scale.height)
