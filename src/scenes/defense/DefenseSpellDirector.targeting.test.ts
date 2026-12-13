@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import { applySpellInputTuning } from "../../config/spellInput";
 import { normalizeSpellInput } from "../../core/data/normalizeSpellInput";
-import { setSpellCatalog } from "../../content/spells";
+import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import { groundSpellFixture } from "../../test/spellFixture";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
@@ -240,6 +240,108 @@ describe("DefenseSpellDirector.armGroundCast", () => {
     director.armGroundCast("fire_bolt");
     expect(h.pendingGroundCast).toBeNull();
     expect(h.groundReticle.showAt).not.toHaveBeenCalled();
+  });
+});
+
+/** A channeled area that is aimed at the enemy: skips the ground branch. */
+const AREA_CAST: SpellDefinition = {
+  id: "test_area_cast",
+  name: "Area Cast",
+  shortLabel: "Area",
+  mechanicType: "channeled_area",
+  targetMode: "none",
+  castableInDefense: true,
+  implementationPhase: 1,
+  cooldownMs: 0,
+  channelMs: 0,
+  castMs: 0,
+  iconFile: "test_area_cast.png",
+};
+
+/** An instant projectile: no windup and no channel. */
+const INSTANT_BOLT: SpellDefinition = {
+  id: "test_instant_bolt",
+  name: "Instant Bolt",
+  shortLabel: "Bolt",
+  mechanicType: "projectile",
+  castableInDefense: true,
+  implementationPhase: 1,
+  cooldownMs: 0,
+  channelMs: 0,
+  castMs: 0,
+  baseDamage: 10,
+  projectileTextureKey: "fx_spell_fire_bolt",
+  projectileSpeedWu: 300,
+  projectileMaxTravelWu: 400,
+  damageType: "fire",
+  knockbackWu: 0,
+  iconFile: "test_instant_bolt.png",
+};
+
+const CATALOG_BEFORE = getSpellCatalog();
+
+describe("DefenseSpellDirector cast fallbacks", () => {
+  beforeEach(() => setSpellCatalog([AREA_CAST, INSTANT_BOLT]));
+  afterEach(() => {
+    setSpellCatalog(CATALOG_BEFORE);
+    vi.restoreAllMocks();
+  });
+
+  it("anchors an area cast on the target the player faces", () => {
+    const facingTarget = vi.fn().mockReturnValue({ x: 20, y: 5 });
+    const h = makeHost({
+      targeting: {
+        focusEnemyId: null,
+        setFocusEnemy: vi.fn(),
+        facingTarget,
+      } as unknown as DefenseSpellDirectorHost["targeting"],
+    });
+    const director = new DefenseSpellDirector(h);
+    vi.spyOn(director, "resolveSpellEffect").mockImplementation(() => {});
+
+    director.beginSpellCast(AREA_CAST.id);
+
+    expect(facingTarget).toHaveBeenCalled();
+    expect(h.spellChannelArea).toEqual({ x: 20, y: 5 });
+  });
+
+  it("anchors an area cast on the player when nothing is in front", () => {
+    const h = makeHost();
+    const director = new DefenseSpellDirector(h);
+    vi.spyOn(director, "resolveSpellEffect").mockImplementation(() => {});
+
+    director.beginSpellCast(AREA_CAST.id);
+
+    expect(h.spellChannelArea).toEqual({ x: 0, y: 0 });
+  });
+
+  it("faces an instant projectile at the facing target when no enemy is near", () => {
+    const facingTarget = vi.fn().mockReturnValue({ x: 40, y: 0 });
+    const h = makeHost({
+      enemies: [],
+      enemyTargets: () => [],
+      targeting: {
+        focusEnemyId: null,
+        setFocusEnemy: vi.fn(),
+        facingTarget,
+      } as unknown as DefenseSpellDirectorHost["targeting"],
+    });
+    const director = new DefenseSpellDirector(h);
+    vi.spyOn(director, "resolveSpellEffect").mockImplementation(() => {});
+
+    director.beginSpellCast(INSTANT_BOLT.id);
+
+    expect(h.player.faceToward).toHaveBeenCalledWith(40, 0);
+  });
+
+  it("keeps the facing when an instant projectile has no target either", () => {
+    const h = makeHost({ enemies: [], enemyTargets: () => [] });
+    const director = new DefenseSpellDirector(h);
+    vi.spyOn(director, "resolveSpellEffect").mockImplementation(() => {});
+
+    director.beginSpellCast(INSTANT_BOLT.id);
+
+    expect(h.player.faceToward).not.toHaveBeenCalled();
   });
 });
 

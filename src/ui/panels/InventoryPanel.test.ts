@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
   panelLoot,
   panelSave,
-  resetGearPanelMemory,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
 import { InventoryPanel } from "./InventoryPanel";
@@ -19,11 +18,6 @@ function open(save = panelSave(1, 100), textures?: string[]) {
 }
 
 describe("InventoryPanel", () => {
-  // Tapping the sort control leaves the bag on "Rarity" in the module-level
-  // tab memory; start every case fresh and leave the defaults for later files.
-  beforeEach(resetGearPanelMemory);
-  afterEach(resetGearPanelMemory);
-
   it("shows 11 slots, an empty bag and disabled actions", () => {
     const h = open();
     const ids = h.ids();

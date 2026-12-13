@@ -29,6 +29,10 @@ import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
 import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
 import { SFX_ASSETS } from "../../content/audioAssets";
 
+// The loader memos (in-flight promises) outlive a test, so a case that leaves
+// one set would hand its load to the next case in this file.
+beforeEach(resetGameAssetLoaderForTests);
+
 function fakeLoader(listSize = 0) {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
   const loader = {
@@ -244,10 +248,6 @@ describe("runQueuedLoader", () => {
 });
 
 describe("ensure asset loaders", () => {
-  afterEach(() => {
-    vi.resetModules();
-  });
-
   it("returns immediately when registry flags are already set", async () => {
     const loader = fakeLoader(0);
     const scene = fakeScene(loader, {
@@ -371,7 +371,8 @@ describe("ensure asset loaders", () => {
     expect(fluffScene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
 
     const loader = fakeLoader(2);
-    const scene = fakeScene(loader);
+    // The field art is already in, so only the deferred FX sheets queue here.
+    const scene = fakeScene(loader, { [DEFENSE_ASSETS_READY_KEY]: true });
     const fx = ensureDefenseFxLoaded(scene);
     expect(loader.spritesheet).not.toHaveBeenCalled();
     loader.emit(Phaser.Loader.Events.COMPLETE);
@@ -499,10 +500,6 @@ describe("ensure asset loaders", () => {
 });
 
 describe("a night that interrupts the town prefetch", () => {
-  beforeEach(() => {
-    resetGameAssetLoaderForTests();
-  });
-
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

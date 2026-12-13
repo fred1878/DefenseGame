@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { sellValue, resolveItem } from "../../gear/itemStats";
 import {
   inventoryPanelCtx as ctx,
@@ -6,26 +6,19 @@ import {
   panelCatalog,
   panelLoot,
   panelSave,
-  resetGearPanelMemory,
 } from "../../test/gearPanelFixture";
 import { DG_THEME } from "../theme/dgTheme";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
 import { inventoryView } from "./inventoryPanelView";
 
-/** A bag state on the default sort, whatever the panel memory holds. */
 const st = (o: Partial<GearPanelState> = {}): GearPanelState => ({
   ...createGearPanelState("bag"),
-  filter: "all",
-  sort: "slot",
   ...o,
 });
 
 const legendary = panelCatalog.uniques.emberbrand;
 
 describe("inventoryView", () => {
-  beforeEach(resetGearPanelMemory);
-  afterEach(resetGearPanelMemory);
-
   it("lays out an empty inventory", () => {
     const v = inventoryView(ctx, panelSave(3, 77), st());
     expect(v).toMatchObject({
