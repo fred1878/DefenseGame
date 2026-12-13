@@ -11,8 +11,11 @@ import { DG_THEME } from "../theme/dgTheme";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
 import { inventoryView } from "./inventoryPanelView";
 
+/** A bag state on the default sort, whatever the panel memory holds. */
 const st = (o: Partial<GearPanelState> = {}): GearPanelState => ({
   ...createGearPanelState("bag"),
+  filter: "all",
+  sort: "slot",
   ...o,
 });
 
