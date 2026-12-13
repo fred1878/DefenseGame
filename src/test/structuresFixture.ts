@@ -82,9 +82,17 @@ function baseRaw(): Record<string, unknown> {
         maxPerLayout: 0,
         levels: [
           { hp: 120, cost: 8 },
-          { hp: 220, cost: 13 },
           { hp: 360, cost: 20 },
         ],
+      },
+      wall: {
+        label: "Wall",
+        w: 1,
+        h: 1,
+        solid: true,
+        yardLevel: 2,
+        maxPerLayout: 0,
+        levels: [{ hp: 220, cost: 13 }],
       },
       spike_trap: {
         label: "Spike Trap",

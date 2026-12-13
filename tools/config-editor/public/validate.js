@@ -262,7 +262,7 @@ window.CONFIG_VALIDATE = (() => {
       if (!whole(t.maxPerLayout) || t.maxPerLayout < 0) {
         out.push({ path: `types.${id}.maxPerLayout`, message: "must be a whole number, 0 or more" });
       }
-      if (levels.length < 2) out.push({ path: `types.${id}.levels`, message: "needs at least 2 levels" });
+      if (levels.length < 1) out.push({ path: `types.${id}.levels`, message: "needs at least 1 level" });
       levels.forEach((lv, i) => {
         const at = `types.${id}.levels.${i}`;
         if (Number.isFinite(lv?.hp) && lv.hp < 0) out.push({ path: `${at}.hp`, message: "must be 0 or more" });

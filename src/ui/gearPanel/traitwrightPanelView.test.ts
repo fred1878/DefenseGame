@@ -87,6 +87,30 @@ describe("Traitwright view", () => {
     expect(v.footnote.text).toBe("");
   });
 
+  it("turns salvage off on a locked piece and still imprints it", () => {
+    const save = panelSave(1, 1000, [withTrait(1)]);
+    const locked = { ...save, gear: { ...save.gear, lockedUids: [1] } };
+    const v = view(locked, { selectedUid: 1 });
+    // The lesson is there, so only the lock keeps the button off.
+    expect(v.actions[0]).toMatchObject({
+      label: "Salvage · learn Keen",
+      enabled: false,
+    });
+    expect(v.footnote.text).toMatch(/Locked/);
+    const imprinting = view(learned(locked, "runed"), {
+      selectedUid: 1,
+      selectedTrait: "runed",
+    });
+    expect(imprinting.actions[1]?.enabled).toBe(true);
+    // A refused imprint explains itself first; the lock is only the fallback.
+    const refused = view(learned(locked, "runed"), {
+      selectedUid: 1,
+      selectedTrait: "keen",
+    });
+    expect(refused.footnote.text).toMatch(/Learn Keen first/);
+    expect(refused.footnote.text).not.toMatch(/Locked/);
+  });
+
   it("lists only learnable traits the player knows and stops offering salvage", () => {
     const save = learned(panelSave(1, 100, [withTrait(1)]), "runed", "keen");
     const v = view(save, { selectedUid: 1 });

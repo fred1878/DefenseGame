@@ -1,6 +1,7 @@
 /** Structure ids that can be placed on the night field (`structures.json -> types`). */
 export const STRUCTURE_TYPE_IDS = [
   "palisade",
+  "wall",
   "spike_trap",
   "tar_pit",
   "powder_keg",
@@ -164,7 +165,7 @@ export type SaveDefense = {
 
 /**
  * Stats row for a level, clamped to 1..levels.length (config validation
- * guarantees at least two rows). The one level lookup every caller uses.
+ * guarantees at least one row). The one level lookup every caller uses.
  */
 export function levelStats(
   def: Pick<StructureDef, "levels">,
