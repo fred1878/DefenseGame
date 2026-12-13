@@ -407,21 +407,37 @@ describe("normalizeDefenseMaps validation", () => {
             field: { cols: 15, rows: 18 },
             obstacles: [],
             gameplay: {
-              enemySpawn: "sides",
+              enemySpawn: "roads",
               playerStart: "gate",
               wallTarget: "gate",
               gateOnlyWallDamage: true,
+              wallSide: "south",
             },
           },
         ],
       }),
     );
     expect(reg.maps[0]!.gameplay).toEqual({
-      enemySpawn: "sides",
+      enemySpawn: "roads",
       playerStart: "gate",
       wallTarget: "gate",
       gateOnlyWallDamage: true,
+      wallSide: "south",
     });
+    expect(() =>
+      normalizeDefenseMaps(
+        validMaps({
+          maps: [
+            {
+              id: "a",
+              field: { cols: 15, rows: 18 },
+              obstacles: [],
+              gameplay: { wallSide: "east" },
+            },
+          ],
+        }),
+      ),
+    ).toThrow(/wallSide/);
     expect(() =>
       normalizeDefenseMaps(
         validMaps({

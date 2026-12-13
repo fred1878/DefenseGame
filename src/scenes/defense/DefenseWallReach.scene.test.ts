@@ -17,7 +17,7 @@ import { worldUnit } from "../../config/worldScale";
 import {
   enemyCollisionBodyRadius,
   heroWallStopY,
-  northWallBodyMinY,
+  wallBodyLimitY,
 } from "../../entities/entityPhysics";
 import type { EnemyInstance } from "../../entities/Enemy";
 
@@ -80,7 +80,7 @@ describe("player reach at the broken wall (real Phaser)", () => {
     const hero = defense.run.player.sprite;
 
     const radiusWu = enemyCollisionBodyRadius(defId);
-    const enemyY = northWallBodyMinY(worldUnit(radiusWu, reg), reg);
+    const enemyY = wallBodyLimitY(worldUnit(radiusWu, reg), reg);
     const offsetWu = playerTuning().bodyRadiusWu + radiusWu + 6;
     const enemyX = gate.centerX + worldUnit(offsetWu, reg);
 
