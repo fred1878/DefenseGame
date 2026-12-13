@@ -36,8 +36,8 @@ function turretSave(base: SaveGame): SaveGame {
       structures: [
         mk("arrow", "arrow_turret", 1, 14),
         mk("ballista", "ballista", 6, 14),
-        // The catapult and trebuchet have attack sheets: six and five frames
-        // per facing row.
+        // The catapult and trebuchet have attack sheets: six and five frames,
+        // all on one drawing, so the sprite turns to the shot.
         mk("catapult", "catapult", 2, 14),
         mk("catapult2", "catapult", 4, 14, 2),
       ],
@@ -157,14 +157,14 @@ describe("turrets in a night (real Phaser)", () => {
   });
 
   /**
-   * Aim a turret north (row 2) by spawning a target above it, then run until two
+   * Aim a siege engine east by spawning a target beside it, then run until two
    * of its bolts have appeared and collect the art frame each one left on.
    */
   function boltsOf(uid: string, art: Phaser.GameObjects.Image, level: number) {
     const scale = worldUnit(1, defense.registry);
     const stats = getStructuresConfig().types.catapult.levels[level - 1]!;
     const t = state(uid);
-    spawn(t.x, t.y - (stats.minRangeWu ?? 0) * scale * 1.6);
+    spawn(t.x + (stats.minRangeWu ?? 0) * scale * 1.6, t.y);
     const seen = new Set<string>();
     const framesAtShot: string[] = [];
     let hadBolt = false;
@@ -189,15 +189,15 @@ describe("turrets in a night (real Phaser)", () => {
       uid: "catapult",
       key: "structure_catapult",
       level: 1,
-      rest: "12",
-      forward: "17",
+      rest: "0",
+      forward: "5",
     },
     {
       uid: "catapult2",
       key: "structure_catapult_l2",
       level: 2,
-      rest: "10",
-      forward: "14",
+      rest: "0",
+      forward: "4",
     },
   ])("$key swings so its bolt leaves on the arm-forward frame", (tier) => {
     const art = findArt(defense, tier.key);
@@ -215,6 +215,9 @@ describe("turrets in a night (real Phaser)", () => {
     // A real swing that passes through the rest pose and more than one step.
     expect(seen.has(tier.rest)).toBe(true);
     expect(seen.size).toBeGreaterThan(2);
+    // The sheet holds one drawing drawn throwing west, so the sprite mirrored
+    // to fire east (a turn would put its wheels on their side).
+    expect(art!.flipX).toBe(true);
     // It ends back at rest rather than stuck forward.
     boot.h.step(40);
     expect(String(art!.frame.name)).toBe(tier.rest);

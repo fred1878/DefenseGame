@@ -82,22 +82,20 @@ describe("SaveGame.defense", () => {
     expect(byUid.n?.hp).toBe(0);
   });
 
-  it("migrates an old ballista ladder onto the catapult", () => {
+  it("keeps a ballista above L1 a ballista, clamping past its top tier", () => {
     const out = normalizeSaveDefense({
       structures: [
         { uid: "b1", typeId: "ballista", tileX: 1, tileY: 5, level: 1, hp: 1 },
         { uid: "b2", typeId: "ballista", tileX: 3, tileY: 5, level: 2, hp: 1 },
-        { uid: "b3", typeId: "ballista", tileX: 5, tileY: 5, level: 3, hp: 1 },
-        { uid: "b4", typeId: "ballista", tileX: 7, tileY: 5, level: 9, hp: 1 },
+        { uid: "b3", typeId: "ballista", tileX: 5, tileY: 5, level: 9, hp: 1 },
       ],
     });
     const byUid = Object.fromEntries(out.structures.map((s) => [s.uid, s]));
-    // L1 stays a ballista; the old catapult and trebuchet tiers are the new
-    // type's two tiers, and a level past the ladder clamps to its top.
+    // The old three-tier ladder is converted by the v3 → v4 save migration, so
+    // reading a save never turns a ballista tier 2 back into a catapult.
     expect(byUid.b1).toMatchObject({ typeId: "ballista", level: 1 });
-    expect(byUid.b2).toMatchObject({ typeId: "catapult", level: 1 });
-    expect(byUid.b3).toMatchObject({ typeId: "catapult", level: 2 });
-    expect(byUid.b4).toMatchObject({ typeId: "catapult", level: 2 });
+    expect(byUid.b2).toMatchObject({ typeId: "ballista", level: 2 });
+    expect(byUid.b3).toMatchObject({ typeId: "ballista", level: 2 });
   });
 
   it("normalises saved layouts: names, caps, duplicates", () => {
