@@ -21,8 +21,10 @@ export function gearCommandSfx(
     case "fillRequest":
       return changed ? "coinSpend" : "error";
     case "sell":
-    case "sellAll":
       return changed ? "sell" : "error";
+    case "sellAll":
+      // The first press only arms the button, so it is a tap, not a refusal.
+      return changed ? "sell" : "click";
     case "upgradeShop":
       return changed ? "upgrade" : "error";
     case "equip":

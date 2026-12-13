@@ -7,6 +7,7 @@ import { PALETTE, PALETTE_CSS } from "../../theme/uiPalette";
 import { DG_THEME, hexToInt } from "../../theme/dgTheme";
 import type { CardLabel } from "../cardLabelAtlas";
 import type { TileView } from "../gearPanelView";
+import { bindHold } from "../holdToLock";
 import type { Box, KitPaint, Tile, TileSkin } from "./kitTypes";
 
 /**
@@ -66,7 +67,12 @@ export function createTile(
   y0: number,
   size: number,
   onTap: (() => void) | null,
-  opts: { onInfo?: (() => void) | null; skin?: TileSkin } = {},
+  opts: {
+    onInfo?: (() => void) | null;
+    /** Hold on the tile: the panel locks or unlocks the item. */
+    onHold?: (() => void) | null;
+    skin?: TileSkin;
+  } = {},
 ): Tile {
   // Mutable so the tile can be moved (and repainted) with its card.
   let x = x0;
@@ -161,7 +167,17 @@ export function createTile(
         onInfo();
       })
     : null;
-  const tap = onTap ? kit.tap(x, y, size, size, onTap) : null;
+  const onHold = opts.onHold ?? null;
+  /** Answers true for the release that ends a hold, so it is not also a tap. */
+  let takeHold: (() => boolean) | null = null;
+  const tap =
+    onTap || onHold
+      ? kit.tap(x, y, size, size, () => {
+          if (takeHold?.()) return;
+          onTap?.();
+        })
+      : null;
+  if (tap && onHold) takeHold = bindHold(kit.scene, tap.zone, onHold);
   // The `i` badge sits after the tile's own taps, as it did when eager.
   const infoAnchor: Phaser.GameObjects.GameObject = tap?.zone ?? badgeAnchor;
   let infoBox: Box | null = null;
@@ -189,6 +205,22 @@ export function createTile(
   };
   let lastView: TileView | null = null;
   let lastOpts: Parameters<Tile["show"]>[1] = {};
+  // The lock mark: a small gold padlock in the corner, built on first use.
+  let lockIcon: Phaser.GameObjects.Image | null = null;
+  const paintLock = () => {
+    const on = visible && !!lastView?.lock;
+    if (on && !lockIcon) {
+      lockIcon = kit.icon(
+        x + 13,
+        y + 13,
+        "lock",
+        18,
+        DG_THEME.accentGoldBright,
+      );
+      if (lockIcon) kit.root.moveTo(lockIcon, kit.root.getIndex(ring) + 1);
+    }
+    lockIcon?.setVisible(on);
+  };
   const paintInfo = () => {
     const on = visible && infoOn;
     if (on) ensureInfo();
@@ -214,6 +246,7 @@ export function createTile(
       lastOpts = opts;
       const empty = view === null;
       paintTileFace(box, ring, tileSkin, view, x, y, size);
+      paintLock();
       infoOn = !empty && !!opts.info;
       paintInfo();
       const iconName = view?.icon ?? opts.emptyIcon ?? "sparkles";
@@ -246,6 +279,7 @@ export function createTile(
         x + size - badgeInset - bw / 2,
         y + size - badgeInset - bh / 2,
       );
+      lockIcon?.setPosition(x + 13, y + 13);
       const infoX = x + size - infoD - 3;
       const infoY = y + 3;
       infoBox?.move(infoX, infoY, infoD, infoD);
@@ -265,6 +299,7 @@ export function createTile(
       }
       tap?.setEnabled(on);
       paintInfo();
+      paintLock();
     },
   };
   tile.show(null);

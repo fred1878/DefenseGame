@@ -125,6 +125,36 @@ describe("pickEnemyTarget", () => {
     expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThanOrEqual(40);
   });
 
+  it("ignores the player when ignorePlayerAggro is set", () => {
+    const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "defendWall",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "huntPlayer",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+  });
+
   it("targets wall when rock blocks LOS even if close", () => {
     const rock = defenseObstacles()[0]!;
     const ex = rock.x - 30;
@@ -206,6 +236,76 @@ describe("resolveEnemyTarget", () => {
     expect(r.targetKind).toBe("wall");
     expect(nav.chaseMemoryMs).toBe(0);
     expect(nav.wallTransitionMs).toBe(tuning("enemyAi").wallVelocityBlendMs);
+  });
+});
+
+describe("ignorePlayerAggro (debug cheat)", () => {
+  const grid = buildNavGrid(
+    defenseObstacles(),
+    16,
+    maxNavObstacleClearancePx(),
+  );
+  const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
+
+  it("drops chase memory and sieges the wall while the player is in aggro range", () => {
+    const nav = createEnemyNav();
+    nav.targetKind = "player";
+    nav.lastKnownPlayerX = 12;
+    nav.lastKnownPlayerY = 8;
+    nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
+
+    const r = resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      aggroRadius,
+      "defendWall",
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(r.targetKind).toBe("wall");
+    expect(nav.chaseMemoryMs).toBe(0);
+    expect(nav.targetKind).toBe("wall");
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "defendWall",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+  });
+
+  it("does not hunt the player when the wave objective is huntPlayer", () => {
+    const nav = createEnemyNav();
+    const r = resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      aggroRadius,
+      "huntPlayer",
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(r.targetKind).toBe("wall");
+    expect(nav.chaseMemoryMs).toBe(0);
   });
 });
 

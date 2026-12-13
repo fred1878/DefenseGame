@@ -26,6 +26,8 @@ export class ShopCardGrid {
     /** The sheet built before the grid: a slip stays under its face. */
     private readonly under: Phaser.GameObjects.GameObject,
     private readonly onTap: (card: Card) => void,
+    /** Hold on a slip: the shop locks the bag item it shows. */
+    private readonly onHold?: (card: Card) => void,
   ) {}
 
   /** Paint the page: `null` in a slot shows its hint instead of an item. */
@@ -38,7 +40,11 @@ export class ShopCardGrid {
           COLS_X[i % 2]!,
           GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
           this.onTap,
-          { skin: this.skin, under: this.under },
+          {
+            skin: this.skin,
+            under: this.under,
+            ...(this.onHold ? { onHold: this.onHold } : {}),
+          },
         ),
       );
     }

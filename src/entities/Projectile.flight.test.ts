@@ -292,6 +292,17 @@ describe("updateProjectile", () => {
     expect(v.x).toBeCloseTo(0);
     expect(v.y).toBeCloseTo(300);
   });
+
+  it("hits when a tracking step stays inside the enemy hurtbox", () => {
+    const p = spawn(fakeScene(), 0, 80);
+    p.spellBehavior = "tracking";
+    const e = enemyAt("e", 0, 0);
+    moveTo(p, 6, 0);
+    p.prevX = 4;
+    p.prevY = 0;
+    const res = updateProjectile(p, 16, [e], 0);
+    expect(res).toMatchObject({ alive: false, hitEnemyId: "e" });
+  });
 });
 
 describe("updateEnemyProjectile", () => {

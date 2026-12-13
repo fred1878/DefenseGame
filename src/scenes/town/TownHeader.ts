@@ -321,7 +321,7 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     hintText.setText(
       growth.nextStageTownLevel === null
         ? `${stageName} · Max stage`
-        : `${stageName} · Grows at Town Lv ${growth.nextStageTownLevel}`,
+        : stageName,
     );
     hintText.setX(lvText.x + lvText.width + 10);
     const w = Math.max(0, (barW - 4) * growth.progress);

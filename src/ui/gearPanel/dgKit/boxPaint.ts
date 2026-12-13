@@ -80,13 +80,22 @@ export function paintBoxFace(
     g.fillRect(box.x, box.y, box.w, 1);
   }
   if (!s.rim) return;
-  const inset = s.rimInset ?? 2;
-  g.lineStyle(1, hexToInt(s.rim), 1);
+  paintBoxRim(g, box, s.rim, s.rimInset);
+}
+
+/** The shop slips' inner 1px rim, drawn inside the card border. */
+export function paintBoxRim(
+  g: Phaser.GameObjects.Graphics,
+  box: { x: number; y: number; w: number; h: number },
+  rim: string,
+  rimInset = 2,
+): void {
+  g.lineStyle(1, hexToInt(rim), 1);
   g.strokeRect(
-    box.x + inset + 0.5,
-    box.y + inset + 0.5,
-    box.w - inset * 2 - 1,
-    box.h - inset * 2 - 1,
+    box.x + rimInset + 0.5,
+    box.y + rimInset + 0.5,
+    box.w - rimInset * 2 - 1,
+    box.h - rimInset * 2 - 1,
   );
 }
 

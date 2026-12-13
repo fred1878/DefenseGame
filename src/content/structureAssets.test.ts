@@ -4,8 +4,11 @@ import {
   palisadeConnectTexture,
   STRUCTURE_IMAGE_ASSETS,
   STRUCTURE_SHEET_ASSETS,
+  structureArtScale,
   structureBodyTexture,
+  structureMirrorToFire,
   structureRowFrames,
+  structureTurnsToFire,
   turretFacingRow,
 } from "./structureAssets";
 import { getStructuresConfig } from "../structures/structuresConfig";
@@ -46,6 +49,33 @@ describe("facingFrame", () => {
     expect(facingFrame("structure_catapult_l2", 0, 0)).toBe(0);
     expect(facingFrame("structure_catapult_l2", 2, 4)).toBe(14);
     expect(facingFrame("structure_catapult_l2", 3, 2)).toBe(17);
+  });
+});
+
+describe("structureMirrorToFire", () => {
+  it("mirrors the drawn-west art for an eastward shot and leaves it as drawn west", () => {
+    expect(structureMirrorToFire(Math.PI)).toBe(false); // west: as drawn
+    expect(structureMirrorToFire(0)).toBe(true); // east
+    expect(structureMirrorToFire(-Math.PI / 2)).toBe(false); // north
+    expect(structureMirrorToFire(Math.PI / 2)).toBe(false); // south
+    expect(structureMirrorToFire(-0.4)).toBe(true);
+    expect(structureMirrorToFire(Number.NaN)).toBe(false);
+  });
+});
+
+describe("structureTurnsToFire", () => {
+  it("turns the catapult and its trebuchet tier, not the ballista", () => {
+    expect(structureTurnsToFire("catapult")).toBe(true);
+    expect(structureTurnsToFire("ballista")).toBe(false);
+    expect(structureTurnsToFire("arrow_turret")).toBe(false);
+  });
+});
+
+describe("structureArtScale", () => {
+  it("draws the trebuchet at the catapult's pixel scale", () => {
+    expect(structureArtScale("structure_catapult_l2")).toBe(80 / 64);
+    expect(structureArtScale("structure_catapult")).toBe(1);
+    expect(structureArtScale("structure_ballista_l2")).toBe(1);
   });
 });
 

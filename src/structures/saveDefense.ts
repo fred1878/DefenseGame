@@ -23,31 +23,6 @@ function wholeInt(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) ? v : null;
 }
 
-/**
- * Old saves had one ballista ladder, its L2 the catapult and its L3 the
- * trebuchet. The two engines are separate types now, so a saved ballista above
- * L1 becomes the catapult of the tier below it.
- *
- * The palisade ladder lost its middle rung: L3 art became the L2 palisade again
- * and the old L2 stone fence is the `wall` type, so a saved palisade keeps its
- * look by stepping down or, at L2, changing type.
- */
-function migrateType(
-  typeId: LayoutStructure["typeId"],
-  level: number,
-): { typeId: LayoutStructure["typeId"]; level: number } {
-  if (typeId === "ballista" && level > 1) {
-    return { typeId: "catapult", level: level - 1 };
-  }
-  if (typeId === "palisade" && level >= 3) {
-    return { typeId: "palisade", level: 2 };
-  }
-  if (typeId === "palisade" && level === 2) {
-    return { typeId: "wall", level: 1 };
-  }
-  return { typeId, level };
-}
-
 function normalizeLayoutStructure(
   raw: unknown,
   cfg: StructuresConfig,
@@ -56,9 +31,13 @@ function normalizeLayoutStructure(
   const tileX = wholeInt(raw.tileX);
   const tileY = wholeInt(raw.tileY);
   if (tileX === null || tileY === null) return null;
-  const moved = migrateType(raw.typeId, Math.max(1, wholeInt(raw.level) ?? 1));
-  const level = Math.min(cfg.types[moved.typeId].levels.length, moved.level);
-  return { typeId: moved.typeId, tileX, tileY, level };
+  // Type renames and ladder reshapes are save migrations (`SAVE_MIGRATIONS`),
+  // not read-time fix-ups: a fix-up here would run on every load.
+  const level = Math.min(
+    cfg.types[raw.typeId].levels.length,
+    Math.max(1, wholeInt(raw.level) ?? 1),
+  );
+  return { typeId: raw.typeId, tileX, tileY, level };
 }
 
 /** Drop footprints outside the field / overlapping an earlier entry. */
@@ -156,9 +135,9 @@ function normalizeLayout(
 /**
  * Tolerant read of `SaveGame.defense`: saves without the field, bad entries
  * and unknown types normalise to something safe (dropped, clamped or empty)
- * instead of failing the load. The one migration is the ballista split (see
- * `migrateType`); everything else is re-validated against today's
- * `structures.json` (boot loads it first).
+ * instead of failing the load, and each entry is re-validated against today's
+ * `structures.json` (boot loads it first). Type renames belong in
+ * `SAVE_MIGRATIONS`, not here: a read-time fix-up would run on every load.
  */
 export function normalizeSaveDefense(raw: unknown): SaveDefense {
   if (!isRecord(raw)) return createEmptySaveDefense();

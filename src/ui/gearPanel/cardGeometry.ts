@@ -13,8 +13,9 @@ export const TEXT_X = PAD + TILE + PAD;
 export const TEXT_R = CARD_W - 9;
 /** Rows of the slip, top to bottom. */
 export const NAME_Y = 6;
-export const META_Y = 30;
-export const STAT_Y = 47;
+/** Single-line title: meta and stats sit higher so the spare name row fits a stat line. */
+export const META_Y = 26;
+export const STAT_Y = 41;
 export const STAT_PITCH = 15;
 export const FLAG_Y = 80;
 /**
@@ -34,8 +35,15 @@ export const FLAG_TALL_Y = 82;
  */
 export const NAME_PX = 14;
 export const NAME_TALL_PX = 12;
-export const BAND_Y = 104;
+/** Compare band height and its foot row inside the slip. */
 export const BAND_H = 24;
+/**
+ * Leave a strip of `cardFace` above the band and inside the inner rim — the
+ * same inset the selection gold uses — so the darker row never meets the border.
+ */
+export const BAND_RIM_INSET = 3;
+export const BAND_FACE_GAP = 2;
+export const BAND_Y = CARD_H - BAND_RIM_INSET - BAND_FACE_GAP - BAND_H;
 /** Middle of the compare band: its lead and its changes share this line. */
 export const BAND_MID = BAND_Y + BAND_H / 2;
 /** Gap between two changes in the band. */
@@ -44,7 +52,11 @@ export const BAND_GAP = 8;
 export const BAND_LONE_MIN = 48;
 /** Tag row: two lozenges, the count the mockup's slips carry. */
 export const TAGS = 2;
-export const FLAG_H = 13;
+/** Tag lozenge height and label size — bumped from 13/9 so chips read on a phone. */
+export const FLAG_H = 17;
+export const FLAG_FONT = 11;
+/** Horizontal pad inside a tag chip, each side. */
+export const FLAG_PAD_X = 6;
 /** A stat line's separator run: a dim dot with the space around it. */
 export const SEPARATOR = /^[\s·]+$/;
 

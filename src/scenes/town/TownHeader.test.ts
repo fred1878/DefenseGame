@@ -176,9 +176,10 @@ describe("TownHeader", () => {
     );
     expect(num?.text).toBe("12");
     expect(gold?.text).toBe("5");
-    expect(
-      texts.some((t) => String(t.text).includes("Grows at Town Lv 3")),
-    ).toBe(true);
+    expect(texts.some((t) => String(t.text) === "Ruined Camp")).toBe(true);
+    expect(texts.some((t) => String(t.text).includes("Grows at Town Lv"))).toBe(
+      false,
+    );
     hud.update(
       { night: 12, gold: 5 } as never,
       { ...(growth as object), nextStageTownLevel: null } as never,

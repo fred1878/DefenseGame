@@ -1,4 +1,5 @@
 import type { StructureTypeId } from "../structures/structureTypes";
+import { isWallTileType } from "../structures/wallConnections";
 
 /**
  * Fortify structure art under `public/assets/structures/`: Pixor CC0 sprites,
@@ -116,6 +117,45 @@ export const STRUCTURE_FX = {
   smoke: "structure_fx_smoke_puff",
 } as const;
 
+/**
+ * On-screen scale of a body sheet. Most sheets draw the engine at the same
+ * pixel scale inside their frame, so stretching them to the footprint keeps
+ * them the same size. The trebuchet (the catapult's tier 2) is cut at 64 px
+ * against the catapult's 80, so it needs that ratio back to read as the same
+ * size engine on the field.
+ */
+const BODY_ART_SCALE: Record<string, number> = {
+  structure_catapult_l2: 80 / 64,
+};
+
+/** Scale a body sheet is drawn at (`structureArtScale`). */
+export function structureArtScale(textureKey: string): number {
+  return BODY_ART_SCALE[textureKey] ?? 1;
+}
+
+/**
+ * Types whose sheet holds one drawing (the Pixor side elevation) instead of a
+ * drawing per facing: the catapult and its trebuchet tier. Their sprite mirrors
+ * to the shot; the ballista swaps rows because it has real art for all four.
+ */
+export function structureTurnsToFire(typeId: StructureTypeId): boolean {
+  return typeId === "catapult";
+}
+
+/**
+ * Whether a drawn-west siege engine must be mirrored to face the shot. Pixor
+ * draws its catapult and trebuchet throwing west, so a shot with an eastward
+ * component shows the sheet mirrored and a westward one shows it as drawn.
+ * The sheet holds no drawing for the other two directions, and rotating the
+ * side elevation puts the wheels on their side, so the engine mirrors and
+ * stays upright instead of turning.
+ */
+export function structureMirrorToFire(angleRad: number): boolean {
+  if (!Number.isFinite(angleRad)) return false;
+  // A straight north or south shot is not eastward: cos(+/-pi/2) is ~6e-17.
+  return Math.cos(angleRad) > 1e-9;
+}
+
 /** Sheet row (0 S, 1 E, 2 N, 3 W) of the facing closest to `angleRad` (0 = east, +y = south). */
 export function turretFacingRow(angleRad: number): number {
   const quarter = Math.PI / 2;
@@ -163,18 +203,23 @@ export const STRUCTURE_TEXTURE = {
 } as const;
 
 /**
- * Texture key of a connected palisade variant: the tier's own sprite plus a
- * 4-bit link mask (`palisadeLinkMasks`), baked at runtime by
- * `ensurePalisadeWallTexture`. Level 1 has no connection art (it is a fence row,
- * not a wall) and an isolated tile (mask 0) keeps the plain sprite.
+ * Texture key of a connected wall variant: the wall's own sprite plus a 4-bit
+ * link mask (`wallLinkMasks`), baked at runtime by `ensureWallTexture`. Only the
+ * autotiling types have one (`isWallTileType`); a palisade L1 has none (it is a
+ * fence row, not a wall) and an isolated tile (mask 0) keeps the plain sprite.
+ * The `wall` type has a single tier, so its key carries no level.
  */
-export function palisadeConnectTexture(
+export function wallConnectTexture(
+  typeId: StructureTypeId,
   level: number,
   mask: number,
 ): string | null {
-  const t = Math.min(ART_TIERS.palisade, tier(level));
+  if (!isWallTileType(typeId)) return null;
   const links = Number.isFinite(mask) ? Math.trunc(mask) & 0b1111 : 0;
-  if (t === 1 || links === 0) return null;
+  if (links === 0) return null;
+  if (typeId === "wall") return `structure_wall_c${links}`;
+  const t = Math.min(ART_TIERS.palisade, tier(level));
+  if (t === 1) return null;
   return `structure_palisade_l${t}_c${links}`;
 }
 
@@ -210,7 +255,7 @@ function artTier(typeId: StructureTypeId, level: number): number {
  * Body texture for a structure type at a level (1..3). Every type has its own
  * art per tier, under the type's own name: `structure_ballista`, then
  * `structure_ballista_l2` / `_l3` (a palisade carries the level on the plain
- * key). `connections` is the palisade link mask: a wall tile with neighbours is
+ * key). `connections` is the wall link mask: a wall tile with neighbours is
  * drawn from its connected variant instead of the bare segment.
  */
 export function structureBodyTexture(
@@ -219,15 +264,16 @@ export function structureBodyTexture(
   connections = 0,
 ): string {
   const t = artTier(typeId, level);
-  if (typeId === "palisade") {
-    return (
-      palisadeConnectTexture(level, connections) ?? `structure_palisade_l${t}`
-    );
-  }
-  return t === 1 ? `structure_${typeId}` : `structure_${typeId}_l${t}`;
+  const plain =
+    typeId === "palisade"
+      ? `structure_palisade_l${t}`
+      : t === 1
+        ? `structure_${typeId}`
+        : `structure_${typeId}_l${t}`;
+  return wallConnectTexture(typeId, level, connections) ?? plain;
 }
 
-/** Palisade-style bodies swap to the cracked sprite below this HP share. */
+/** Autotiling wall bodies swap to the cracked sprite below this HP share. */
 export const STRUCTURE_DAMAGED_HP_SHARE = 0.5;
 
 /** Texture for a structure as it looks right now: ruin, cracked, or its normal body. */
@@ -237,12 +283,12 @@ export function structureArtKey(s: {
   hp: number;
   hpMax: number;
   ruined: boolean;
-  /** Palisade link mask (`palisadeLinkMasks`). */
+  /** Wall link mask (`wallLinkMasks`). */
   connections?: number | undefined;
 }): string {
   if (s.ruined) return STRUCTURE_TEXTURE.ruin;
   const body = structureBodyTexture(s.typeId, s.level, s.connections ?? 0);
-  if (s.typeId === "palisade" && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
+  if (isWallTileType(s.typeId) && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
     return STRUCTURE_TEXTURE.damaged;
   }
   return body;

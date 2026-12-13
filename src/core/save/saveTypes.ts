@@ -9,8 +9,14 @@ import type {
 } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 
-/** v2: gear (items + equipped slots) added; `player.weaponId` removed. */
-export const SAVE_VERSION = 3;
+/**
+ * v2: gear (items + equipped slots) added; `player.weaponId` removed.
+ * v3: item traits and the learned-trait list added.
+ * v4: the siege engine split; an old ballista above L1 becomes a catapult.
+ * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
+ * change that cannot be read as-is.
+ */
+export const SAVE_VERSION = 4;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */
@@ -45,6 +51,17 @@ export type SaveGame = {
     hpMax: number;
   };
   gear: SaveGear;
+  /**
+   * Unique ids this save has found, and the night each was first acquired.
+   * Older saves omit it; `normalizeSave` fills `{}`.
+   */
+  discoveredUniques: Record<string, number>;
+  /**
+   * Codex set ids this run has been paid for (`UNIQUE_SETS`). A set pays once,
+   * so a second run can pay it again. Older saves omit it; `normalizeSave`
+   * fills `[]`.
+   */
+  claimedUniqueSets: string[];
   /** Potion / bomb charges by `consumables.json` id. */
   consumables: Record<string, number>;
   /** Trader stock for the current day. */
@@ -80,6 +97,10 @@ export type SaveDebug = {
   infiniteTalentPoints: boolean;
   /** Debug cheat: player spells ignore cooldown. */
   zeroSpellCooldown: boolean;
+  /** Debug cheat: enemies do not aggro on or swing at the player. */
+  disablePlayerAggro: boolean;
+  /** Debug cheat: the night wall does not lose HP from enemy hits. */
+  infiniteWallHp: boolean;
 };
 
 export type NightResult = {

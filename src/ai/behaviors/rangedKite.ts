@@ -60,6 +60,7 @@ export function beginBehaviorFrame(
     reg,
     ctx.playerAggroProbe,
     ctx.peerAllies,
+    ctx.ignorePlayerAggro,
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
   return {
