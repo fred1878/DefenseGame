@@ -50,12 +50,22 @@
           "cost": 8
         },
         {
+          "hp": 360,
+          "cost": 33
+        }
+      ]
+    },
+    "wall": {
+      "label": "Wall",
+      "w": 1,
+      "h": 1,
+      "solid": true,
+      "yardLevel": 2,
+      "maxPerLayout": 0,
+      "levels": [
+        {
           "hp": 220,
           "cost": 13
-        },
-        {
-          "hp": 360,
-          "cost": 20
         }
       ]
     },
@@ -204,15 +214,6 @@
           "hp": 160,
           "cost": 83,
           "damage": 45,
-          "cooldownMs": 2200,
-          "rangeWu": 420,
-          "minRangeWu": 100,
-          "pierce": 3
-        },
-        {
-          "hp": 240,
-          "cost": 90,
-          "damage": 65,
           "cooldownMs": 2200,
           "rangeWu": 420,
           "minRangeWu": 100,

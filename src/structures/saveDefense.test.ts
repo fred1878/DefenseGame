@@ -78,7 +78,7 @@ describe("SaveGame.defense", () => {
     expect(byUid.a?.hp).toBe(cfg.types.palisade.levels[0]?.hp);
     expect(byUid.t?.charges).toBe(cfg.types.spike_trap.levels[0]?.charges);
     expect(byUid.u?.charges).toBe(cfg.types.spike_trap.levels[1]?.charges);
-    expect(byUid.n?.level).toBe(3);
+    expect(byUid.n?.level).toBe(cfg.types.palisade.levels.length);
     expect(byUid.n?.hp).toBe(0);
   });
 

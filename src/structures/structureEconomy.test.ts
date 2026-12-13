@@ -129,9 +129,9 @@ describe("structureEconomy", () => {
     expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 1 })).toBe(
       l[0]!.cost,
     );
-    expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 3 })).toBe(
-      l[0]!.cost + l[1]!.cost + l[2]!.cost,
-    );
+    expect(
+      structureInvestedGold(cfg(), { typeId: "palisade", level: l.length }),
+    ).toBe(l.reduce((sum, row) => sum + row.cost, 0));
   });
 
   it("moving is free, keeps hp, and re-validates the target", () => {

@@ -47,16 +47,12 @@ describe("facingFrame", () => {
     expect(facingFrame("structure_catapult_l2", 2, 4)).toBe(14);
     expect(facingFrame("structure_catapult_l2", 3, 2)).toBe(17);
   });
-
-  it("keeps the heavier ballista still", () => {
-    expect(structureRowFrames("structure_ballista_l2")).toBe(1);
-    expect(facingFrame("structure_ballista_l2", 2, 0)).toBe(2);
-  });
 });
 
 describe("structureBodyTexture", () => {
   const types = [
     "palisade",
+    "wall",
     "spike_trap",
     "tar_pit",
     "powder_keg",
@@ -94,8 +90,9 @@ describe("structureBodyTexture", () => {
     expect(structureBodyTexture("palisade", 2, 0b0101)).toBe(
       "structure_palisade_l2_c5",
     );
+    // Two art tiers now: a higher level clamps to the top sprite.
     expect(structureBodyTexture("palisade", 3, 0b1111)).toBe(
-      "structure_palisade_l3_c15",
+      "structure_palisade_l2_c15",
     );
     expect(structureBodyTexture("palisade", 2, 0)).toBe(
       "structure_palisade_l2",
@@ -106,8 +103,8 @@ describe("structureBodyTexture", () => {
 describe("palisadeConnectTexture", () => {
   it("names a variant per tier and link mask", () => {
     expect(palisadeConnectTexture(2, 0b0010)).toBe("structure_palisade_l2_c2");
-    expect(palisadeConnectTexture(3, 0b1000)).toBe("structure_palisade_l3_c8");
-    expect(palisadeConnectTexture(9, 0b0001)).toBe("structure_palisade_l3_c1");
+    expect(palisadeConnectTexture(3, 0b1000)).toBe("structure_palisade_l2_c8");
+    expect(palisadeConnectTexture(9, 0b0001)).toBe("structure_palisade_l2_c1");
   });
 
   it("has no variant for level 1, an isolated tile or junk input", () => {

@@ -27,14 +27,25 @@ function wholeInt(v: unknown): number | null {
  * Old saves had one ballista ladder, its L2 the catapult and its L3 the
  * trebuchet. The two engines are separate types now, so a saved ballista above
  * L1 becomes the catapult of the tier below it.
+ *
+ * The palisade ladder lost its middle rung: L3 art became the L2 palisade again
+ * and the old L2 stone fence is the `wall` type, so a saved palisade keeps its
+ * look by stepping down or, at L2, changing type.
  */
 function migrateType(
   typeId: LayoutStructure["typeId"],
   level: number,
 ): { typeId: LayoutStructure["typeId"]; level: number } {
-  return typeId === "ballista" && level > 1
-    ? { typeId: "catapult", level: level - 1 }
-    : { typeId, level };
+  if (typeId === "ballista" && level > 1) {
+    return { typeId: "catapult", level: level - 1 };
+  }
+  if (typeId === "palisade" && level >= 3) {
+    return { typeId: "palisade", level: 2 };
+  }
+  if (typeId === "palisade" && level === 2) {
+    return { typeId: "wall", level: 1 };
+  }
+  return { typeId, level };
 }
 
 function normalizeLayoutStructure(

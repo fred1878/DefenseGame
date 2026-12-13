@@ -10,7 +10,7 @@ export const STRUCTURE_ASSET_ROOT = "assets/structures";
 export const STRUCTURE_IMAGE_ASSETS = [
   { key: "structure_palisade_l1", file: "palisade_l1.png" },
   { key: "structure_palisade_l2", file: "palisade_l2.png" },
-  { key: "structure_palisade_l3", file: "palisade_l3.png" },
+  { key: "structure_wall", file: "wall_low.png" },
   { key: "structure_wall_damaged", file: "wall_damaged.png" },
   { key: "structure_wall_ruin", file: "wall_ruin.png" },
   { key: "structure_debris_wood", file: "debris_wood.png" },
@@ -64,13 +64,6 @@ export const STRUCTURE_SHEET_ASSETS = [
   {
     key: "structure_ballista",
     file: "ballista.png",
-    frameWidth: 72,
-    frameHeight: 72,
-  },
-  // The heavier ballista: the same engine in side elevation, still.
-  {
-    key: "structure_ballista_l2",
-    file: "ballista_l2.png",
     frameWidth: 72,
     frameHeight: 72,
   },
@@ -179,7 +172,7 @@ export function palisadeConnectTexture(
   level: number,
   mask: number,
 ): string | null {
-  const t = tier(level);
+  const t = Math.min(ART_TIERS.palisade, tier(level));
   const links = Number.isFinite(mask) ? Math.trunc(mask) & 0b1111 : 0;
   if (t === 1 || links === 0) return null;
   return `structure_palisade_l${t}_c${links}`;
@@ -189,6 +182,28 @@ export function palisadeConnectTexture(
 function tier(level: number): number {
   if (!Number.isFinite(level)) return 1;
   return Math.min(3, Math.max(1, Math.floor(level)));
+}
+
+/**
+ * Art tiers loaded per type (one sprite per tier under `assets/structures/`).
+ * A level above the count clamps to the top sprite, so junk data can never ask
+ * for a texture that is not loaded. `structureAssets.test.ts` keeps this in
+ * step with the level ladders in `structures.json`.
+ */
+const ART_TIERS: Record<StructureTypeId, number> = {
+  palisade: 2,
+  wall: 1,
+  spike_trap: 3,
+  tar_pit: 3,
+  powder_keg: 3,
+  arrow_turret: 3,
+  ballista: 1,
+  catapult: 2,
+};
+
+/** Level of art to draw for a type: the level, clamped to that type's tiers. */
+function artTier(typeId: StructureTypeId, level: number): number {
+  return Math.min(ART_TIERS[typeId], tier(level));
 }
 
 /**
@@ -203,7 +218,7 @@ export function structureBodyTexture(
   level: number,
   connections = 0,
 ): string {
-  const t = tier(level);
+  const t = artTier(typeId, level);
   if (typeId === "palisade") {
     return (
       palisadeConnectTexture(level, connections) ?? `structure_palisade_l${t}`
