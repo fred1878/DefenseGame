@@ -187,7 +187,11 @@ export function pickEnemyTarget(
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
   objective: EnemyObjectiveMode = "defendWall",
   probe?: PlayerAggroProbe,
+  ignorePlayerAggro?: boolean,
 ): EnemyTargetKind {
+  if (ignorePlayerAggro) {
+    return "wall";
+  }
   if (objective === "huntPlayer") {
     return "player";
   }
@@ -251,8 +255,12 @@ export function resolveEnemyTarget(
   probe?: PlayerAggroProbe,
   /** Living allies that may stand on the wall spot this enemy wants (no self). */
   wallAllies?: readonly WallSpotBody[],
+  ignorePlayerAggro?: boolean,
 ): EnemyTargetResolution {
-  if (objective === "huntPlayer") {
+  if (ignorePlayerAggro) {
+    nav.chaseMemoryMs = 0;
+  }
+  if (objective === "huntPlayer" && !ignorePlayerAggro) {
     nav.lastKnownPlayerX = px;
     nav.lastKnownPlayerY = py;
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
@@ -261,7 +269,10 @@ export function resolveEnemyTarget(
     nav.wallSlotX = undefined;
     return { targetKind: "player", goalX: px, goalY: py };
   }
-  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
+  if (
+    !ignorePlayerAggro &&
+    hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)
+  ) {
     nav.lastKnownPlayerX = px;
     nav.lastKnownPlayerY = py;
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
@@ -271,7 +282,7 @@ export function resolveEnemyTarget(
     return { targetKind: "player", goalX: px, goalY: py };
   }
 
-  if (nav.chaseMemoryMs > 0) {
+  if (!ignorePlayerAggro && nav.chaseMemoryMs > 0) {
     nav.chaseMemoryMs = Math.max(0, nav.chaseMemoryMs - deltaMs);
     if (nav.chaseMemoryMs > 0) {
       nav.targetKind = "player";
