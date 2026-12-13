@@ -25,6 +25,7 @@ import {
 } from "./itemGen";
 import { resolveItem } from "./itemStats";
 import { getLootConfig, type LootConfig } from "./loot";
+import { recordUniqueDiscovery } from "./uniqueCodex";
 import type { GearCatalog, ItemType } from "./gearTypes";
 import {
   GEAR_SHOP_CATEGORIES,
@@ -682,6 +683,38 @@ export function offerPrice(
 
 export type BuyResult = { save: SaveGame; ok: boolean; message: string };
 
+type ItemOffer = Extract<ShopOffer, { kind: "item" }>;
+type ItemTake = { next: SaveGame; name: string } | { fail: BuyResult };
+
+/**
+ * Take one item offer: refuse a unique the save already owns or a full bag,
+ * else add the item (and record a first-find unique).
+ */
+function takeItemOffer(
+  save: SaveGame,
+  ctx: ShopContext,
+  offer: ItemOffer,
+): ItemTake {
+  const uniqueId = offer.item.uniqueId;
+  if (uniqueId && ownedUniqueIds(save.gear).has(uniqueId)) {
+    return {
+      fail: { save, ok: false, message: "You already own that unique" },
+    };
+  }
+  if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
+    return {
+      fail: { save, ok: false, message: "Bag is full — sell something first" },
+    };
+  }
+  const gear = addItem(save.gear, offer.item).gear;
+  return {
+    next: uniqueId
+      ? recordUniqueDiscovery({ ...save, gear }, uniqueId, save.night)
+      : { ...save, gear },
+    name: resolveItem(ctx.catalog, { ...offer.item, uid: 0 })?.name ?? "item",
+  };
+}
+
 /** Buy one unit of an offer: checks gold, bag space and stack size. */
 export function buyOffer(
   save: SaveGame,
@@ -708,17 +741,10 @@ export function buyOffer(
     // stock row written before the rule) must not be able to hand out a
     // second copy: the rule is enforced here too, not only when the grid reads
     // the offer.
-    if (
-      offer.item.uniqueId &&
-      ownedUniqueIds(save.gear).has(offer.item.uniqueId)
-    ) {
-      return { save, ok: false, message: "You already own that unique" };
-    }
-    if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
-      return { save, ok: false, message: "Bag is full — sell something first" };
-    }
-    next = { ...save, gear: addItem(save.gear, offer.item).gear };
-    name = resolveItem(ctx.catalog, { ...offer.item, uid: 0 })?.name ?? "item";
+    const taken = takeItemOffer(save, ctx, offer);
+    if ("fail" in taken) return taken.fail;
+    next = taken.next;
+    name = taken.name;
   } else {
     const r = addConsumable(save, offer.id, 1, ctx.consumables);
     if (r.added === 0) {

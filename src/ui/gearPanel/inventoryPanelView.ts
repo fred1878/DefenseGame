@@ -10,6 +10,8 @@ import {
   type ItemSortMode,
 } from "../../gear/inventory";
 import { resolveItem, sellValue } from "../../gear/itemStats";
+import { uniqueCodexSummary } from "../../gear/uniqueCodex";
+import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { iconForSlot, type UiIconName } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
@@ -77,6 +79,10 @@ export type InventoryView = {
   detail: DetailView | null;
   actions: ActionView[];
   footnote: { text: string; color: string };
+  /** Uniques tab badge: found / total over every authored unique. */
+  codexBadge: string;
+  /** The page of the codex to draw; null on the other tabs. */
+  codex: CodexPageView | null;
 };
 
 const SORT_LABELS: Record<ItemSortMode, string> = {
@@ -215,6 +221,8 @@ export function inventoryView(
   const page = Math.min(state.page, pages - 1);
   const shown = visibleRows(entries, page, BAG_TILES_PER_PAGE);
   const consumables = state.view === "consumables";
+  const uniques = state.view === "uniques";
+  const codexSummary = uniqueCodexSummary(ctx.catalog, save);
   const tiles: BagTileView[] = Array.from(
     { length: BAG_TILES_PER_PAGE },
     (_, i) => {
@@ -248,22 +256,40 @@ export function inventoryView(
     slots: slotViews(ctx, save, state),
     heroCaption: `Hero · Night ${save.night}`,
     stats: totalStatRows(ctx.catalog, save.gear, 8, saveTalentBonus(save)),
-    bagLabel: consumables ? "Potions & bombs" : `Bag · ${bag}/${cap}`,
+    bagLabel: uniques
+      ? ""
+      : consumables
+        ? "Potions & bombs"
+        : `Bag · ${bag}/${cap}`,
     sortLabel: SORT_LABELS[state.sort],
     page,
     pages,
     tiles,
-    detail: consumables
-      ? consumableDetail(ctx, save, state)
-      : itemDetail(ctx, save, state),
-    actions: actions(ctx, save, state),
+    detail: uniques
+      ? null
+      : consumables
+        ? consumableDetail(ctx, save, state)
+        : itemDetail(ctx, save, state),
+    actions: uniques ? [] : actions(ctx, save, state),
     footnote: state.status
       ? { text: state.status, color: DG_THEME.accentGoldBright }
-      : {
-          text: consumables
-            ? "Buy potions and bombs from the trader or blacksmith; use them in combat."
-            : "Tap a slot or bag item.",
-          color: DG_THEME.textSecondary,
-        },
+      : uniques
+        ? {
+            text:
+              codexSummary.found === codexSummary.total
+                ? "Every unique found — the codex is complete."
+                : "Uniques are one-of-a-kind — the trader rolls them hotter.",
+            color: DG_THEME.textSecondary,
+          }
+        : {
+            text: consumables
+              ? "Buy potions and bombs from the trader or blacksmith; use them in combat."
+              : "Tap a slot or bag item.",
+            color: DG_THEME.textSecondary,
+          },
+    codexBadge: `${codexSummary.found}/${codexSummary.total}`,
+    codex: uniques
+      ? codexPageView(ctx.catalog, save, state.page, ctx.loot.sellBackPct)
+      : null,
   };
 }
