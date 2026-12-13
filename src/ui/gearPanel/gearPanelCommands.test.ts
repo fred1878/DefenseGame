@@ -97,10 +97,11 @@ describe("gear panel commands", () => {
     refuses(trader, save, shop(), { type: "fillRequest" });
   });
 
-  it("refuses a bag item for an unequip", () => {
+  it("refuses a worn item for a sale and a bag item for an unequip", () => {
     const save = panelSave(1, 0, [owned(1, "cap"), owned(2, "band")], {
       helm: 1,
     });
+    refuses(bag, save, st({ selectedUid: 1 }), { type: "sell" });
     refuses(bag, save, st({ selectedUid: 2 }), { type: "unequip" });
   });
 
