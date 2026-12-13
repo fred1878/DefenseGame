@@ -28,8 +28,8 @@ export type BreachRow = {
   threshold: number;
   hitDamage: number;
   dps: number;
-  /** Seconds this enemy alone needs to break a palisade of tier 1 / 2 / 3. */
-  breakSec: [number, number, number];
+  /** Seconds this enemy alone needs to break a palisade, one entry per tier. */
+  breakSec: number[];
 };
 
 export function breachRows(
@@ -62,7 +62,7 @@ export function breachRows(
       threshold: info.threshold,
       hitDamage: info.hitDamage,
       dps: info.dps,
-      breakSec: [t(0), t(1), t(2)],
+      breakSec: hp.map((_, i) => t(i)),
     };
   });
 }
@@ -152,18 +152,27 @@ export function structureReportText(data: SimData, raw: SimRawData): string {
   lines.push(
     "Breach decision per enemy (T = detour in cells above which it bashes a full-HP L1 palisade)",
   );
-  lines.push("enemy                  T     hit   dps   L1(s)  L2(s)  L3(s)");
+  // One column per palisade tier, so a two-rung ladder still fits the table.
+  const tierCols = data.structures.types.palisade.levels.length;
+  const tierHead = Array.from({ length: tierCols }, (_, i) =>
+    `L${i + 1}(s)`.padStart(7),
+  ).join("");
+  lines.push(`enemy                  T     hit   dps${tierHead}`);
   for (const r of breachRows(raw, data.structures)) {
+    const cells = r.breakSec.map((s) => f(s, 1).padStart(7)).join("");
     lines.push(
-      `${r.id.padEnd(20)} ${f(r.threshold).padStart(4)}  ${f(r.hitDamage).padStart(4)}  ${f(r.dps, 1).padStart(5)}  ${f(r.breakSec[0], 1).padStart(5)}  ${f(r.breakSec[1], 1).padStart(5)}  ${f(r.breakSec[2], 1).padStart(5)}`,
+      `${r.id.padEnd(20)} ${f(r.threshold).padStart(4)}  ${f(r.hitDamage).padStart(4)}  ${f(r.dps, 1).padStart(5)}${cells}`,
     );
   }
   const grunt = breachRows(raw, data.structures).find((r) => r.id === "grunt");
   if (grunt) {
     const hold = grunt.breakSec.map((t) => f(t / 3, 1)).join(" / ");
     lines.push("");
+    const tiers = data.structures.types.palisade.levels
+      .map((_, i) => `L${i + 1}`)
+      .join(" / ");
     lines.push(
-      `Three grunts on one palisade (L1 / L2 / L3): ${hold} s (plan: a lone row holds a standard wave about 8-12 s)`,
+      `Three grunts on one palisade (${tiers}): ${hold} s (plan: a lone row holds a standard wave about 8-12 s)`,
     );
   }
   return lines.join("\n");

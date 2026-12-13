@@ -189,6 +189,23 @@ export function requestMatchesInBag(
     .sort((a, b) => b.price - a.price);
 }
 
+/**
+ * Bag items that match a request but are locked, best payout first. These are
+ * the pieces `requestMatchesInBag` leaves out, so the Wants tab can say why a
+ * request looks unfillable instead of showing a bare "No match".
+ */
+export function lockedMatchesInBag(
+  save: SaveGame,
+  catalog: GearCatalog,
+  request: BuyRequest,
+): ResolvedItem[] {
+  return bagItems(save.gear)
+    .filter((i) => isItemLocked(save.gear, i.uid))
+    .map((i) => resolveItem(catalog, i))
+    .filter((r): r is ResolvedItem => !!r && requestMatches(request, r))
+    .sort((a, b) => b.price - a.price);
+}
+
 /** Display name and colour for a request row. */
 export function describeRequest(
   catalog: GearCatalog,

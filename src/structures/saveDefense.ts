@@ -31,8 +31,8 @@ function normalizeLayoutStructure(
   const tileX = wholeInt(raw.tileX);
   const tileY = wholeInt(raw.tileY);
   if (tileX === null || tileY === null) return null;
-  // The ballista split is a save migration (v3 → v4), not a read-time fix-up:
-  // from v4 a ballista L2 is its own tier, not an old catapult.
+  // Type renames and ladder reshapes are save migrations (`SAVE_MIGRATIONS`),
+  // not read-time fix-ups: a fix-up here would run on every load.
   const level = Math.min(
     cfg.types[raw.typeId].levels.length,
     Math.max(1, wholeInt(raw.level) ?? 1),
