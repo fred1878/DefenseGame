@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Damage-number labels: canvas Text vs glyph atlas</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #2a2f3a;
+      }
+      /* Same faces index.html loads for the game. */
+      @font-face {
+        font-family: "Pixelify Sans";
+        src: url("/fonts/pixelify-sans/PixelifySans-Variable.woff2")
+          format("woff2");
+        font-weight: 400 700;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "DG Digits";
+        src: url("/fonts/departure-mono/DepartureMono-Regular.woff2")
+          format("woff2");
+        font-weight: 400 700;
+        font-style: normal;
+        unicode-range: U+0030-0039, U+0025;
+      }
+      #game {
+        width: 540px;
+        height: 560px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <script type="module" src="/scripts/perf/damage-number-glyphs.page.js"></script>
+  </body>
+</html>

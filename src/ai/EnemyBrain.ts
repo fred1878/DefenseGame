@@ -11,12 +11,15 @@ import {
   type EnemyTargetKind,
   noteEnemyPathProgress,
   type PlayerAggroProbe,
+  type WallSpotCrowd,
 } from "./brainShared";
 
 /** Optional per-tick inputs for one enemy's brain step. */
 type EnemyBrainOptions = {
   peerAgents?: readonly NavPeerAgent[] | undefined;
   peerAllies?: readonly EnemyPeerAlly[] | undefined;
+  /** Frame scan of the wall bodies (wall spot crowd). */
+  wallCrowd?: WallSpotCrowd | undefined;
   objective?: EnemyObjectiveMode;
   /** Shared target-resolution cache; the tick reuses it for the combat target. */
   playerAggroProbe?: PlayerAggroProbe | undefined;
@@ -56,6 +59,7 @@ export function updateEnemyBrain(
     deltaMs,
     peerAgents: options.peerAgents,
     peerAllies: options.peerAllies,
+    wallCrowd: options.wallCrowd,
     objective: options.objective ?? "defendWall",
     playerAggroProbe: options.playerAggroProbe,
     ignorePlayerAggro: options.ignorePlayerAggro,

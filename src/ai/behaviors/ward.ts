@@ -255,6 +255,7 @@ export const wardBehavior: EnemyBehavior = (ctx) => {
       ctx.playerAggroProbe,
       ctx.peerAllies,
       ctx.ignorePlayerAggro,
+      ctx.wallCrowd,
     );
     goalX = resolved.goalX;
     goalY = resolved.goalY;

@@ -7,6 +7,7 @@ import type {
   EnemyTargetKind,
   PlayerAggroProbe,
   WallSpotBody,
+  WallSpotCrowd,
 } from "../brainShared";
 
 export type BehaviorMoveResult = {
@@ -30,6 +31,8 @@ export type EnemyBehaviorContext = {
   deltaMs: number;
   peerAgents?: readonly NavPeerAgent[] | undefined;
   peerAllies?: readonly EnemyPeerAlly[] | undefined;
+  /** Frame scan of the wall bodies: the wall spot crowd without a peer scan. */
+  wallCrowd?: WallSpotCrowd | undefined;
   objective?: EnemyObjectiveMode;
   /** This tick's cached player-aggro LOS probe (shared with the enemy tick). */
   playerAggroProbe?: PlayerAggroProbe | undefined;
