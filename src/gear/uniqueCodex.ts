@@ -58,6 +58,18 @@ export type UniqueCodexCount = {
   total: number;
 };
 
+/** The codex's group chips: every row, one rarity, or the rows still missing. */
+export const CODEX_GROUPS = [
+  "all",
+  "magic",
+  "rare",
+  "epic",
+  "legendary",
+  "missing",
+] as const;
+
+export type CodexGroup = (typeof CODEX_GROUPS)[number];
+
 export type UniqueCodexSummary = {
   found: number;
   total: number;
@@ -109,6 +121,37 @@ export function uniqueCodexEntries(
       activeText: unique.active ? activeAbilityLabel(unique.active) : "",
     }))
     .sort(compareEntries);
+}
+
+/**
+ * The rows one group shows: every row, one rarity's rows, or the unfound ones.
+ * Found-first order is kept, so a group still reads as the codex does.
+ */
+export function codexGroupEntries(
+  entries: readonly UniqueCodexEntry[],
+  group: CodexGroup,
+): UniqueCodexEntry[] {
+  if (group === "all") return [...entries];
+  if (group === "missing") return entries.filter((entry) => !entry.found);
+  return entries.filter((entry) => entry.rarity === group);
+}
+
+/**
+ * Found / total without building the rows: the tab badge shows on every tab,
+ * so it must not pay for 98 sorted rows and their mechanic text.
+ */
+export function uniqueCodexProgress(
+  catalog: GearCatalog,
+  save: SaveGame,
+): UniqueCodexCount {
+  const found = foundIds(save);
+  let known = 0;
+  let total = 0;
+  for (const id of Object.keys(catalog.uniques)) {
+    total += 1;
+    if (found.has(id)) known += 1;
+  }
+  return { found: known, total };
 }
 
 /** Codex progress: found / total, a count per rarity, and the next target. */

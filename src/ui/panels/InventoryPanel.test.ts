@@ -133,6 +133,28 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("filters the codex to the missing rows and back", () => {
+    const s = panelSave(3, 0);
+    s.discoveredUniques = { emberbrand: 2 };
+    const h = open(s);
+    h.tap("inv-tab-uniques");
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "inv-codex-group-all",
+        "inv-codex-group-magic",
+        "inv-codex-group-missing",
+      ]),
+    );
+    expect(h.ids()).toContain("inv-codex-0");
+    h.tap("inv-codex-group-missing");
+    expect(h.ids()).not.toContain("inv-codex-0");
+    expect(h.texts().join("\n")).not.toContain("Emberbrand");
+    h.tap("inv-codex-group-all");
+    expect(h.ids()).toContain("inv-codex-0");
+    expect(h.texts().join("\n")).toContain("Emberbrand");
+    h.panel.destroy();
+  });
+
   it("pages a full bag and lists consumables, without icon textures", () => {
     const items = Array.from({ length: 25 }, (_, i) =>
       owned(i + 1, "leather_cap"),

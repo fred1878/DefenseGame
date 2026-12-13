@@ -1,5 +1,6 @@
 import type { ItemSortMode } from "../../gear/inventory";
 import type { LootConfig } from "../../gear/loot";
+import type { CodexGroup } from "../../gear/uniqueCodex";
 import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { Rng } from "../../core/rng";
@@ -44,6 +45,8 @@ export type GearPanelState = {
   selectedOffer: number | null;
   sort: ItemSortMode;
   page: number;
+  /** Uniques tab: the group chips (all / one rarity / missing). */
+  codexGroup: CodexGroup;
   /** Selected owned item (bag or equipped). */
   selectedUid: number | null;
   /** Selected consumable id (inventory Consumables tab). */
@@ -58,6 +61,7 @@ export type GearPanelCommand =
   | { type: "page"; delta: number }
   | { type: "sort" }
   | { type: "filter"; filter: GearFilter }
+  | { type: "codexGroup"; group: CodexGroup }
   | { type: "view"; view: GearPanelView }
   | { type: "equip" }
   | { type: "unequip" }
@@ -98,6 +102,7 @@ export function createGearPanelState(
     selectedOffer: null,
     sort: "slot",
     page: 0,
+    codexGroup: "all",
     selectedUid: null,
     selectedConsumable: null,
     status: "",

@@ -10,7 +10,7 @@ import {
   type ItemSortMode,
 } from "../../gear/inventory";
 import { resolveItem, sellValue } from "../../gear/itemStats";
-import { uniqueCodexSummary } from "../../gear/uniqueCodex";
+import { uniqueCodexProgress } from "../../gear/uniqueCodex";
 import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { iconForSlot, type UiIconName } from "../icons/uiIcons";
@@ -222,7 +222,7 @@ export function inventoryView(
   const shown = visibleRows(entries, page, BAG_TILES_PER_PAGE);
   const consumables = state.view === "consumables";
   const uniques = state.view === "uniques";
-  const codexSummary = uniqueCodexSummary(ctx.catalog, save);
+  const codexProgress = uniqueCodexProgress(ctx.catalog, save);
   const tiles: BagTileView[] = Array.from(
     { length: BAG_TILES_PER_PAGE },
     (_, i) => {
@@ -276,7 +276,7 @@ export function inventoryView(
       : uniques
         ? {
             text:
-              codexSummary.found === codexSummary.total
+              codexProgress.found === codexProgress.total
                 ? "Every unique found — the codex is complete."
                 : "Uniques are one-of-a-kind — the trader rolls them hotter.",
             color: DG_THEME.textSecondary,
@@ -287,9 +287,15 @@ export function inventoryView(
               : "Tap a slot or bag item.",
             color: DG_THEME.textSecondary,
           },
-    codexBadge: `${codexSummary.found}/${codexSummary.total}`,
+    codexBadge: `${codexProgress.found}/${codexProgress.total}`,
     codex: uniques
-      ? codexPageView(ctx.catalog, save, state.page, ctx.loot.sellBackPct)
+      ? codexPageView(
+          ctx.catalog,
+          save,
+          state.page,
+          state.codexGroup,
+          ctx.loot.sellBackPct,
+        )
       : null,
   };
 }

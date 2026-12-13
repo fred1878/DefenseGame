@@ -21,6 +21,28 @@ describe("codexPageView", () => {
     expect(locked.name).toBe("???");
     expect(locked.info).toBeNull();
     expect(locked.line).toContain("Not yet found");
+    // A locked row names the item level where the unique starts to roll.
+    expect(locked.night).toMatch(/^Rolls at ilvl \d+\+$/);
+  });
+
+  it("groups the rows by rarity and by what is still missing", () => {
+    const save = saveWith({ spark_band: 2 });
+    const magic = codexPageView(catalog, save, 0, "magic");
+    expect(magic.cards.length).toBeGreaterThan(0);
+    expect(magic.cards.every((card) => card.meta.startsWith("MAGIC"))).toBe(
+      true,
+    );
+    const missing = codexPageView(catalog, save, 0, "missing");
+    expect(missing.cards).toHaveLength(3);
+    expect(missing.cards.every((card) => !card.found)).toBe(true);
+    // The chips count their own group, over the whole codex.
+    expect(missing.chips.find((chip) => chip.id === "missing")?.count).toBe(
+      "3",
+    );
+    expect(missing.chips.find((chip) => chip.id === "all")?.count).toBe("1/4");
+    expect(missing.chips.find((chip) => chip.id === "missing")?.active).toBe(
+      true,
+    );
   });
 
   it("gives a found card its rarity, slot and info card", () => {

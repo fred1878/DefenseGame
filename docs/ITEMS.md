@@ -87,7 +87,11 @@ point a unique is acquired: a night drop or a purchase. An id already in the
 map keeps its first night, so a second copy never rewrites it, and selling the
 item keeps the row found. The codex also counts uniques still in the bag, so an
 older save still shows them. The Gear panel's **Uniques** tab lists every
-authored unique: found first, then the higher rarity, then name.
+authored unique: found first, then the higher rarity, then name. Its chip row
+groups that list — All, one chip per rarity, and Missing — and each chip carries
+its own count, so a player can see which tier is short and jump straight to what
+is left. A locked row keeps its rarity, slot and item-level gate: it says where
+the unique starts to roll, but never its name.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their

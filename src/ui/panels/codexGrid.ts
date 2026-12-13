@@ -1,10 +1,15 @@
 /**
- * The Uniques tab: a full-body grid of codex cards over the gear card and the
- * bag, with its own heading and pager. A found card opens the item info card;
- * a locked card stays a dim "???" row, so a name is the reward.
+ * The Uniques tab: a group chip row, a full-body grid of codex cards over the
+ * gear card and the bag, and its own pager. A found card opens the item info
+ * card; a locked card stays a dim "???" row with its item-level gate, so a name
+ * is the reward.
+ *
+ * Everything is drawn from the shared label atlas (a wrapped run included), and
+ * a page that did not change repaints nothing: the panel refreshes on every
+ * command, so a warm repaint has to be free.
  */
-import type Phaser from "phaser";
 import type { ItemInfoView } from "../../gear/itemInfo";
+import type { CodexGroup } from "../../gear/uniqueCodex";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   codexPagerText,
@@ -22,6 +27,15 @@ const ROW_PITCH = 148;
 const TILE = 40;
 const TEXT_X = 8 + TILE + 8;
 const TEXT_W = CARD_W - TEXT_X - 8;
+/** Mechanic lines a card may draw before the info card holds the rest. */
+const LINE_LINES = 4;
+
+/** Group chips: one fixed slot each, so the row never shifts with the counts. */
+const CHIP_Y = 190;
+const CHIP_H = 22;
+const CHIP_GAP = 4;
+const CHIP_PAD = 6;
+const CHIP_W = [58, 64, 58, 58, 54, 72] as const;
 
 type Slot = {
   card: CodexCardView | null;
@@ -30,23 +44,38 @@ type Slot = {
   name: CardLabel;
   meta: CardLabel;
   night: CardLabel;
-  line: Phaser.GameObjects.Text;
+  line: CardLabel;
+  tap: Tap;
+  /** What the tap was last armed for, so a repaint does not re-arm it. */
+  tapOn: boolean;
+};
+
+type Chip = {
+  id: CodexGroup | null;
+  box: Box;
+  label: CardLabel;
   tap: Tap;
 };
 
 export type CodexGridHandlers = {
   page: (delta: number) => void;
   info: (view: ItemInfoView) => void;
+  group: (group: CodexGroup) => void;
 };
 
 export class CodexGrid {
-  /** The backdrop, heading and pager; the cards paint themselves in `show`. */
+  /** The backdrop, heading, pager, chips; the cards paint themselves in `show`. */
   private readonly shown: { setVisible(on: boolean): unknown }[] = [];
   private readonly slots: Slot[] = [];
+  private readonly chips: Chip[] = [];
   private readonly head: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   /** "2/6" between the arrows; hidden for a one-page codex. */
   private readonly pageLabel: CardLabel;
+  /** What the grid last drew; a matching refresh paints nothing. */
+  private paintKey = "";
+  /** True while the grid is off (its first paint must not be skipped). */
+  private hidden = true;
 
   constructor(kit: DgKit, handlers: CodexGridHandlers) {
     // The backing panel hides the gear card and the bag underneath.
@@ -72,6 +101,32 @@ export class CodexGrid {
       this.pager.prev.zone,
       this.pager.next.zone,
     );
+
+    let chipX = COLS_X[0];
+    for (const width of CHIP_W) {
+      const box = kit.box(chipX, CHIP_Y, width, CHIP_H, {
+        fill: DG_THEME.bgPanel,
+        stroke: DG_THEME.borderIron,
+        radius: 6,
+      });
+      const label = kit.label(chipX + CHIP_PAD, CHIP_Y + CHIP_H / 2, "", {
+        size: 9,
+        color: DG_THEME.textSecondary,
+        originY: 0.5,
+      });
+      const chip: Chip = {
+        id: null,
+        box,
+        label,
+        tap: kit.tap(chipX, CHIP_Y - 4, width, CHIP_H + 8, () => {
+          if (chip.id) handlers.group(chip.id);
+        }),
+      };
+      this.chips.push(chip);
+      this.shown.push(box.g, label.obj, chip.tap.zone);
+      chipX += width + CHIP_GAP;
+    }
+
     for (let i = 0; i < COLS_X.length * 6; i++) {
       const x = COLS_X[i % COLS_X.length]!;
       const y = GRID_TOP + Math.floor(i / COLS_X.length) * ROW_PITCH;
@@ -93,11 +148,10 @@ export class CodexGrid {
         size: 9,
         color: DG_THEME.textMuted,
       });
-      const line = kit.text(x + 9, y + 58, "", {
+      // An atlas label, wrapped by measured advances: no canvas texture per card.
+      const line = kit.label(x + 9, y + 58, "", {
         size: 10,
         color: DG_THEME.textSecondary,
-        wrap: CARD_W - 18,
-        lineSpacing: 2,
       });
       const slot: Slot = {
         card: null,
@@ -110,6 +164,7 @@ export class CodexGrid {
         tap: kit.tap(x, y, CARD_W, CARD_H, () => {
           if (slot.card?.info) handlers.info(slot.card.info);
         }),
+        tapOn: true,
       };
       this.slots.push(slot);
     }
@@ -117,11 +172,20 @@ export class CodexGrid {
 
   /** Show one page of the codex (and the grid itself). */
   show(page: CodexPageView): void {
+    const key = this.keyFor(page);
+    const wasShown = !this.hidden;
+    this.hidden = false;
+    // A settled page (a reopen, a status line) repaints nothing.
+    if (wasShown && key === this.paintKey) return;
+    this.paintKey = key;
     for (const part of this.shown) part.setVisible(true);
     this.head.left.setText("UNIQUE CODEX");
     this.head.right.setText(`${page.found}/${page.total} FOUND`);
     this.pager.set(page.page, page.pages);
     this.pageLabel.setText(codexPagerText(page)).setVisible(page.pages > 1);
+    this.chips.forEach((chip, i) => {
+      this.paintChip(chip, page.chips[i] ?? null);
+    });
     this.slots.forEach((slot, i) => {
       this.paint(slot, page.cards[i] ?? null);
     });
@@ -129,11 +193,55 @@ export class CodexGrid {
 
   /** Leave the tab: hide the grid without destroying it. */
   hide(): void {
+    if (this.hidden) return;
+    this.hidden = true;
+    this.paintKey = "";
     for (const part of this.shown) part.setVisible(false);
+    for (const chip of this.chips) {
+      chip.id = null;
+      chip.label.setText("");
+    }
     for (const slot of this.slots) this.paint(slot, null);
     // `pager.set` owns the arrow boxes and glyphs, so hiding the grid must
     // park it on one page: the arrows would otherwise stay over the gear card.
     this.pager.set(0, 1);
+  }
+
+  private keyFor(page: CodexPageView): string {
+    const chips = page.chips
+      .map((chip) => `${chip.id}:${chip.count}:${chip.active ? 1 : 0}`)
+      .join(",");
+    const cards = page.cards
+      .map(
+        (card) => `${card.id}:${card.found ? 1 : 0}:${card.night}:${card.line}`,
+      )
+      .join(",");
+    return `${page.page}/${page.pages}/${page.found}/${page.total}|${chips}|${cards}`;
+  }
+
+  private paintChip(
+    chip: Chip,
+    view: CodexPageView["chips"][number] | null,
+  ): void {
+    chip.id = view?.id ?? null;
+    const on = view !== null;
+    chip.box.g.setVisible(on);
+    chip.label.setVisible(on);
+    chip.tap.setEnabled(on);
+    if (!view) return;
+    const active = view.active;
+    chip.label
+      .setColor(active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary)
+      .setFontStyle(active ? "bold" : "normal")
+      .fit(
+        `${view.label.toUpperCase()} ${view.count}`,
+        chip.box.w - CHIP_PAD * 2,
+      );
+    chip.box.paint({
+      fill: active ? DG_THEME.bgSelected : DG_THEME.bgPanel,
+      stroke: active ? DG_THEME.accentGold : DG_THEME.borderIron,
+      radius: 6,
+    });
   }
 
   private paint(slot: Slot, card: CodexCardView | null): void {
@@ -144,8 +252,12 @@ export class CodexGrid {
     slot.name.obj.setVisible(on);
     slot.meta.obj.setVisible(on);
     slot.night.obj.setVisible(on);
-    slot.line.setVisible(on);
-    slot.tap.setEnabled(on && !!card?.info);
+    slot.line.obj.setVisible(on);
+    const tapOn = on && !!card?.info;
+    if (slot.tapOn !== tapOn) {
+      slot.tapOn = tapOn;
+      slot.tap.setEnabled(tapOn);
+    }
     if (!card) return;
     slot.box.paint({
       fill: DG_THEME.bgPanel,
@@ -161,13 +273,20 @@ export class CodexGrid {
     slot.meta.setText(card.meta).fit(card.meta, TEXT_W);
     slot.night.setText(card.night);
     slot.line
-      .setText(card.line)
-      .setColor(card.found ? DG_THEME.textSecondary : DG_THEME.textMuted);
+      .setColor(card.found ? DG_THEME.textSecondary : DG_THEME.textMuted)
+      .wrap(card.line, TEXT_W, LINE_LINES);
   }
 
   /** The codex pager's taps (both disabled when the codex has one page). */
   pagerTaps(): { prev: Tap; next: Tap } {
     return { prev: this.pager.prev, next: this.pager.next };
+  }
+
+  /** The group chips' taps, one per drawn chip. */
+  groupTaps(): Array<{ id: CodexGroup; tap: Tap }> {
+    return this.chips.flatMap((chip) =>
+      chip.id ? [{ id: chip.id, tap: chip.tap }] : [],
+    );
   }
 
   /** The found cards on the page, with the slot index each answers to. */
