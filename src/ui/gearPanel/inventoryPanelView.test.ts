@@ -21,10 +21,7 @@ const legendary = panelCatalog.uniques.emberbrand;
 
 describe("inventoryView", () => {
   beforeEach(resetGearPanelMemory);
-<<<<<<< HEAD
-=======
   afterEach(resetGearPanelMemory);
->>>>>>> origin/main
 
   it("lays out an empty inventory", () => {
     const v = inventoryView(ctx, panelSave(3, 77), st());
