@@ -9,6 +9,8 @@ GitHub and saves by committing to a branch and opening a PR.
 - Preview: <https://defensegame-config-studio-da5p6g-preview.freebuff.site>
   (Sites project `d2994a99-20c6-42f0-a84e-ab37dcf82be8`, manifest `freebuff.json`).
 
+Boot/editor vocabulary drift is guarded by tests — see [PARITY.md](./PARITY.md).
+
 ## Modes
 
 - **Snapshot** (default, no token): renders `public/sample-data.js` (generated from the real files at
