@@ -196,6 +196,27 @@ describe("addPaperGrain", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
+  it("steps over a child that is not an object, and over a repeat", () => {
+    const { scene, remove } = paperScene();
+    for (let i = 1; i <= PARCHMENT_GRAIN_CACHE_LIMIT; i++) {
+      addPaperGrain(scene, 0, 0, 100, 50 + i);
+    }
+    // A texture scan walks the display list. A stray null or number, and a
+    // child that lists itself, must not count as a use and must not loop.
+    const cyclic: { texture: { key: string }; list: unknown[] } = {
+      texture: { key: "other" },
+      list: [],
+    };
+    cyclic.list.push(cyclic);
+    (scene as { children: { list: unknown[] } }).children.list.push(
+      null,
+      7,
+      cyclic,
+    );
+    addPaperGrain(scene, 0, 0, 100, 50 + PARCHMENT_GRAIN_CACHE_LIMIT + 1);
+    expect(remove).toHaveBeenCalledWith("ui_parch_grain_paper_100x51_0_0");
+  });
+
   it("reuses the baked grain for a repeated surface size", () => {
     const { scene, createCanvas } = paperScene();
     addPaperGrain(scene, 0, 0, 100, 50);

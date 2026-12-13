@@ -1,6 +1,11 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeGameObject,
+  fakeScene,
+  type FakeGameObject,
+} from "../../test/fakeScene";
 import { textLabel } from "./cardLabelAtlas";
 import {
   DgKit,
@@ -80,6 +85,74 @@ describe("DgKit boxes", () => {
     expect(g.last("fillRoundedRect")).toBeDefined();
   });
 
+  it("keeps a cleared frame hidden and follows the box's alpha", () => {
+    // The kit re-assigns `g.setVisible` / `g.setAlpha`. The shared fake answers
+    // every call with its own method, so this test needs a plain object whose
+    // assigned methods are the ones that run.
+    const calls: Array<[string, unknown[]]> = [];
+    const target: Record<string, unknown> = { visible: true };
+    let g: Record<string, unknown>;
+    target.setVisible = (v: boolean) => {
+      calls.push(["setVisible", [v]]);
+      target.visible = v;
+      return g;
+    };
+    target.setAlpha = (a?: number) => {
+      calls.push(["setAlpha", [a]]);
+      return g;
+    };
+    target.destroy = (fromScene?: boolean) => {
+      calls.push(["destroy", [fromScene]]);
+    };
+    target.clear = () => g;
+    g = new Proxy(target, {
+      get(t, prop) {
+        if (typeof prop === "symbol") return Reflect.get(t, prop);
+        if (prop in t) return t[prop];
+        return (...a: unknown[]) => {
+          calls.push([prop, a]);
+          return g;
+        };
+      },
+      set(t, prop, value) {
+        t[prop as string] = value;
+        return true;
+      },
+    });
+
+    const frame = fake(fakeGameObject("nineslice"));
+    const scene = {
+      add: { graphics: () => g, nineslice: () => frame },
+      textures: { exists: () => true },
+    };
+    const root = fake(fakeGameObject("container"));
+    const kit = new DgKit(
+      asScene(scene as never),
+      root as unknown as Phaser.GameObjects.Container,
+    );
+    const box = kit.box(16, 20, 100, 40, {
+      fill: "#1a1a1a",
+      frame: "ornate",
+    });
+    const show = (v: boolean) => (g.setVisible as (on: boolean) => void)(v);
+
+    // The vector face takes the box back: showing the box keeps the frame hidden.
+    box.paint({ fill: "#333333" });
+    show(true);
+    expect(frame.last("setVisible")).toEqual([false]);
+
+    // Frame art again: the box and its frame hide and show together.
+    box.paint({ fill: "#1a1a1a", frame: "ornate" });
+    show(false);
+    expect(frame.last("setVisible")).toEqual([false]);
+    show(true);
+    expect(frame.last("setVisible")).toEqual([true]);
+
+    // No argument: the frame goes fully opaque.
+    (g.setAlpha as (a?: number) => void)();
+    expect(frame.last("setAlpha")).toEqual([1]);
+  });
+
   it("draws the vector box and its stroke without frame art", () => {
     const { kit } = makeKit(false);
     const box = kit.box(16, 20, 100, 40, {
@@ -120,6 +193,31 @@ describe("DgKit controls", () => {
     fake(pager.prev.zone).emit("pointerup");
     fake(pager.next.zone).emit("pointerup");
     expect(onPage.mock.calls).toEqual([[-1], [1]]);
+  });
+
+  it("sizes a tap zone that starts with no width, as a chip does", () => {
+    const { kit } = makeKit();
+    const onTap = vi.fn();
+    // A chip's width comes from its label, so it is armed before it has one.
+    // Phaser builds no hit area from a zero-sided shape, hence the one pixel.
+    const tap = kit.tap(16, 186, 0, 30, onTap);
+    const zone = fake(tap.zone);
+    const hit = () =>
+      (zone.input as { hitArea: { width: number; height: number } }).hitArea;
+    expect([zone.width, zone.height]).toEqual([1, 30]);
+    expect([hit().width, hit().height]).toEqual([1, 30]);
+    zone.emit("pointerup");
+    expect(onTap).toHaveBeenCalledTimes(1);
+
+    // The first paint moves and widens it; the hit area has to follow.
+    tap.move(16, 186, 88, 30);
+    expect([zone.x, zone.y]).toEqual([60, 201]);
+    expect([zone.width, zone.height]).toEqual([88, 30]);
+    expect([hit().width, hit().height]).toEqual([88, 30]);
+
+    // A chip that grows a character keeps taking taps on its new width.
+    tap.move(16, 186, 96, 30);
+    expect(hit().width).toBe(96);
   });
 
   it("ignores button taps while disabled or hidden", () => {

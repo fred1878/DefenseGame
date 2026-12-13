@@ -4,6 +4,10 @@
  * card; a locked card stays a dim "???" row with its item-level gate, so a name
  * is the reward.
  *
+ * The chip row and the pager are shared with the Sets view (`CodexSets`), which
+ * draws set rows in the cards' place: on that page the grid gives up its cards
+ * and its pager, but keeps the heading, the overall count and the chips.
+ *
  * Everything is drawn from the shared label atlas (a wrapped run included), and
  * a page that did not change repaints nothing: the panel refreshes on every
  * command, so a warm repaint has to be free.
@@ -196,6 +200,7 @@ export class CodexGrid {
   show(page: CodexPageView): void {
     const key = this.keyFor(page);
     const wasShown = !this.hidden;
+    const setsView = page.sets !== null;
     this.hidden = false;
     // A settled page (a reopen, a status line) repaints nothing.
     if (wasShown && key === this.paintKey) return;
@@ -203,11 +208,14 @@ export class CodexGrid {
     for (const part of this.shown) part.setVisible(true);
     this.head.left.setText("UNIQUE CODEX");
     this.head.right.setText(`${page.found}/${page.total} FOUND`);
-    this.pager.set(page.page, page.pages);
-    this.pageLabel.setText(codexPagerText(page)).setVisible(page.pages > 1);
+    // One set page: the set rows draw under this chrome, so no pager and no cards.
+    this.pager.set(setsView ? 0 : page.page, setsView ? 1 : page.pages);
+    this.pageLabel
+      .setText(setsView ? "" : codexPagerText(page))
+      .setVisible(!setsView && page.pages > 1);
     this.paintChips(page.chips);
     this.slots.forEach((slot, i) => {
-      this.paint(slot, page.cards[i] ?? null);
+      this.paint(slot, setsView ? null : (page.cards[i] ?? null));
     });
   }
 
@@ -237,7 +245,9 @@ export class CodexGrid {
           `${card.id}:${card.found ? 1 : 0}:${card.night}:${card.line}:${card.sets.join("+")}`,
       )
       .join(",");
-    return `${page.page}/${page.pages}/${page.found}/${page.total}|${chips}|${cards}`;
+    // The Sets page draws its own rows, so its chrome repaints on the switch.
+    const view = page.sets ? "sets" : "cards";
+    return `${view}|${page.page}/${page.pages}/${page.found}/${page.total}|${chips}|${cards}`;
   }
 
   /**

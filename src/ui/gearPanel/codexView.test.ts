@@ -85,6 +85,65 @@ describe("codexPageView", () => {
   });
 });
 
+describe("codexPageView sets view", () => {
+  it("lists every set with its progress, reward and pieces", () => {
+    const page = codexPageView(panelCatalog, saveWith({}), 0, "sets");
+    // No card rows on the set page: the rows are the sets themselves.
+    expect(page.cards).toEqual([]);
+    expect(page.sets).toHaveLength(UNIQUE_SETS.length);
+    const embers = page.sets!.find((set) => set.id === "embers")!;
+    expect(embers.name).toBe("Emberwake");
+    expect(embers.found).toBe(0);
+    expect(embers.total).toBe(5);
+    expect(embers.complete).toBe(false);
+    expect(embers.reward).toBe(250);
+    // A missing piece names its rarity and slot, never the unique's name.
+    expect(embers.pieces[0]).toEqual({
+      id: "emberbrand",
+      found: false,
+      label: "??? · Legendary Melee",
+      color: "",
+    });
+  });
+
+  it("names a found piece and counts the complete sets on the chip", () => {
+    const page = codexPageView(
+      panelCatalog,
+      saveWith({ emberbrand: 2 }),
+      0,
+      "sets",
+    );
+    const embers = page.sets!.find((set) => set.id === "embers")!;
+    expect(embers.found).toBe(1);
+    expect(embers.pieces[0]).toEqual({
+      id: "emberbrand",
+      found: true,
+      label: "Emberbrand",
+      color: panelCatalog.rarities.legendary.color,
+    });
+    const chip = page.chips.find((row) => row.id === "sets")!;
+    expect(chip.count).toBe("0/4");
+    expect(chip.active).toBe(true);
+  });
+
+  it("marks a set this run has paid for", () => {
+    const embers = UNIQUE_SETS.find((set) => set.id === "embers")!;
+    const all = {
+      ...createNewSave(),
+      discoveredUniques: Object.fromEntries(
+        embers.members.map((id) => [id, 1]),
+      ),
+      claimedUniqueSets: ["embers"],
+    };
+    const page = codexPageView(panelCatalog, all, 0, "sets");
+    const row = page.sets!.find((set) => set.id === "embers")!;
+    expect(row.found).toBe(5);
+    expect(row.complete).toBe(true);
+    expect(row.claimed).toBe(true);
+    expect(page.chips.find((chip) => chip.id === "sets")?.count).toBe("1/4");
+  });
+});
+
 describe("codexPagerText", () => {
   it("reads the page and the page count", () => {
     expect(codexPagerText({ page: 0, pages: 6 })).toBe("1/6");
