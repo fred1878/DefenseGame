@@ -1,8 +1,9 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
-import { SHOP_SKINS } from "../theme/shopTheme";
+import { SHOP_SKINS, type ShopSkin } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
+import { FLAG_H, STAT_Y, STAT_TALL_Y } from "./cardGeometry";
 import { CARD_H, createCard } from "./gearPanelChrome";
 import type { ShopCardView } from "./shopPanelView";
 
@@ -27,7 +28,7 @@ function registerWideFont(scene: ReturnType<typeof fakeScene>) {
 function makeCard(
   opts: {
     wideFont?: boolean;
-    skin?: typeof SKIN;
+    skin?: ShopSkin;
     x?: number;
     /** Build an item sheet first, so the card has one to stay under. */
     sheet?: boolean;
@@ -114,6 +115,20 @@ const view = (patch: Partial<ShopCardView> = {}): ShopCardView => ({
 });
 
 describe("createCard", () => {
+  it("steps catalog rarity and roll colours down on the trader sheet", () => {
+    const { card, ink } = makeCard({ skin: SHOP_SKINS.trader });
+    card.show(
+      view({
+        tile: { icon: "sword", color: "#fb923c", badge: "10" },
+        metaRarity: "LEGENDARY",
+        metaSlot: "Sword",
+        statParts: [{ text: "+12 damage", color: "#FB923C" }],
+      }),
+    );
+    expect(ink("LEGENDARY")).toBe("#a0491b");
+    expect(ink("+12 damage")).toBe("#a0491b");
+  });
+
   it("builds no item label until a view fills the card", () => {
     const { texts } = makeCard();
     expect(texts()).toHaveLength(0);
@@ -260,6 +275,31 @@ describe("createCard", () => {
     }
   });
 
+  it("starts stat rows higher when the title stays on one line", () => {
+    const { card, label } = makeCard();
+    card.show(view({ name: "Sword", stat: "12 damage" }));
+    expect(label("12 damage")!.y).toBe(40 + STAT_Y);
+    card.show(
+      view({
+        name: "Sturdy Mithril Cuirass of Mastery",
+        stat: "12 damage",
+        metaRarity: "RARE",
+        metaSlot: "Chest",
+      }),
+    );
+    expect(label("12 damage")!.y).toBe(40 + STAT_Y);
+    const tall = makeCard({ wideFont: true });
+    tall.card.show(
+      view({
+        name: "Sturdy Mithril Cuirass of Mastery",
+        stat: "12 damage",
+        metaRarity: "RARE",
+        metaSlot: "Chest",
+      }),
+    );
+    expect(tall.label("12 damage")!.y).toBe(40 + STAT_TALL_Y);
+  });
+
   it("gives a rolled-long name a second line and tightens the rows under it", () => {
     const { card, label, images } = makeCard({ wideFont: true });
     card.show(
@@ -279,8 +319,8 @@ describe("createCard", () => {
     // "of" keeps its noun, and the rows beneath tighten around the name.
     expect(label("RARE")!.y).toBe(40 + 35);
     expect(label("12 damage")!.y).toBe(40 + 51);
-    // The tag sits 3 px down in its lozenge, as on the short slip.
-    expect(label("Honed")!.y).toBe(40 + 82 + 3);
+    // The tag is vertically centred in its lozenge.
+    expect(label("Honed")!.y).toBe(40 + 82 + FLAG_H / 2);
     // The price and the level tag stay on the title row.
     expect(label("10")!.y).toBe(40 + 6);
     expect(images().length).toBeGreaterThan(0);
@@ -301,11 +341,11 @@ describe("createCard", () => {
       text: `Fact ${i} is long`,
     }));
     card.show(view({ statParts: parts, stat: "" }));
-    // One fact a line at this face: rows at 47, 62 and 77, where the tags
+    // One fact a line at this face: rows at 41, 56 and 71, where the tags
     // would sit.
-    expect(label(parts[0]!.text)!.y).toBe(40 + 47);
-    expect(label(parts[1]!.text)!.y).toBe(40 + 62);
-    expect(label(parts[2]!.text)!.y).toBe(40 + 77);
+    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
+    expect(label(parts[1]!.text)!.y).toBe(40 + 56);
+    expect(label(parts[2]!.text)!.y).toBe(40 + 71);
     expect(label(parts[4]!.text)?.visible).toBe(false);
   });
 
@@ -322,9 +362,9 @@ describe("createCard", () => {
       }),
     );
     // The rest of the facts are cut short on row two instead of a new row.
-    expect(label(parts[0]!.text)!.y).toBe(40 + 47);
-    expect(label(parts[1]!.text)!.y).toBe(40 + 62);
+    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
+    expect(label(parts[1]!.text)!.y).toBe(40 + 56);
     expect(label(parts[2]!.text)).toBeUndefined();
-    expect(label("Honed")!.y).toBe(40 + 80 + 3);
+    expect(label("Honed")!.y).toBe(40 + 80 + FLAG_H / 2);
   });
 });

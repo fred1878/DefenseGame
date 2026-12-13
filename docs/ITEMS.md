@@ -81,6 +81,14 @@ row out of the shop. Selling or salvaging an item frees its unique id again. A p
 forge is showing, and heals only its own rows, so it can neither duplicate one
 nor hide or reroll the forge's copy.
 
+**The codex keeps the first find.** `save.discoveredUniques` maps a unique id to
+the night it entered the save. `recordUniqueDiscovery` writes it at the one
+point a unique is acquired: a night drop or a purchase. An id already in the
+map keeps its first night, so a second copy never rewrites it, and selling the
+item keeps the row found. The codex also counts uniques still in the bag, so an
+older save still shows them. The Gear panel's **Uniques** tab lists every
+authored unique: found first, then the higher rarity, then name.
+
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
 stats and procs are unchanged, so they are still magic-sized stat lines and
@@ -140,6 +148,25 @@ Signature mechanics the authored uniques cover (stats and procs resolve through
   `bulwark_plate`) and siege pieces (`worldsplitter`, `siegebreaker`) were
   rebased onto ilvl 23–25 weapon and plate bases so they still drop in the
   endgame band.
+
+**Ascendant unique index** (authored for ilvl **23+**; `items.json` `uniques`):
+
+| id | baseId | Rarity | From ilvl | Price |
+|---|---|---|---|---|
+| `eclipse_covenant` | `eclipse_band` | rare | 23 | 275g |
+| `nether_shroud` | `planeweaver_robes` | legendary | 24 | 650g |
+| `archon_mantle` | `archon_robes` | epic | 25 | 510g |
+| `tempest_sovereign_cloak` | `wind_sovereign_jerkin` | epic | 25 | 485g |
+| `crown_of_hollows` | `crown_sigil` | legendary | 25 | 630g |
+| `stonebound_plate` | `cataclysm_cuirass` | epic | 20 | 420g |
+| `bulwark_plate` | `last_bastion_plate` | legendary | 18 | 520g |
+| `heart_of_the_wall` | `last_bastion_plate` | legendary | 20 | 580g |
+| `worldsplitter` | `cataclysm_war_axe` | legendary | 18 | 620g |
+| `siegebreaker` | `cataclysm_maul` | legendary | 20 | 560g |
+
+Rebased Wall / siege rows keep lower `itemLevel` gates so the set still rolls
+through nights **20–25**.
+
 - **Statless uniques.** Those nine rows carry no `modifiers` and no `procs`:
   they are a base item plus one ability, priced near the top of their tier so
   the power outlier is paid for, not smuggled in as stats.
@@ -435,10 +462,10 @@ rather than at the floor.
 
 ## 7. Shop upgrades
 
-Both shops have three upgrade levels, bought with the Upgrade button in the
-shop panel (title shows `L1/3` etc.). Costs are in `buildings.json`; what each
-level does is `levels` in `shops.json`. Buying a level restocks that shop at
-the new level straight away.
+The trader upgrades to **four** levels and the blacksmith to **three**; costs
+are in `buildings.json` and behaviour in `shops.json`. Buying a level restocks
+that shop at the new level straight away. The shop panel title shows `Lx/y`
+against each building's `maxLevel`.
 
 Upgrade costs were cut in the nights 13–20 pass (trader 90/160/260 →
 60/120/200, blacksmith 100/180/280 → 80/140/220; rerolls 30/25/20 →
@@ -450,14 +477,25 @@ Selling still pays 30%.
 | L0 | – | 6 | night + 0..2 | 125% | 15/52/25/7/1 | – |
 | L1 | 60g | 7 | night + 0..2 | 125% | 15/52/25/7/1 | 20g |
 | L2 | 120g | 8 | night + 0..2 | 115% | 10/50/30/9/1 | 18g |
-| L3 | 200g | 9 | night + 0..3 | 105% | 5/45/35/13/2 | 15g |
+| L3 | 180g | 9 | night −1..+3 | 105% | 5/45/35/13/2 | 15g |
+| L4 | 240g | 10 | night −1..+3 | 100% | 5/45/35/13/2 | 12g |
 
-| Blacksmith level | Cost | Price | Masterworks per day | Masterwork item level | Masterwork rarity (magic/rare/epic) | Catalogue unlocks |
+| Blacksmith level | Cost | Price | Masterworks per day | Masterwork item level | Masterwork rarity (magic/rare/epic/legendary) | Catalogue unlocks |
 |---|---|---|---|---|---|---|
 | L0 | – | 100% | 0 | – | – | on `unlockNight` |
-| L1 | 80g | 90% | 1 | night + 0 | 80/20/0 | on `unlockNight` |
-| L2 | 140g | 85% | 2 | night + 1 | 60/40/0 | 1 night early |
+| L1 | 80g | 90% | 1 | night + 0 | 80/20/0/0 | on `unlockNight` |
+| L2 | 140g | 85% | 2 | night + 1 | 60/40/0/0 | 1 night early |
 | L3 | 220g | 80% | 3 | night + 3 | 35/45/18/2 | 2 nights early |
+
+**Endgame split (night 23+, both shops upgraded).** The trader rolls **ten**
+random items at night −1..+3 with full pool `typeWeights` (armour-heavy) and
+can reroll for 12g; legendaries stay at **2%** on L3 and L4 so high-tier
+rerolls do not outrun drop rates. The blacksmith sells **three** masterworks at
+night **+3** (80% prices, same 2% legendary cap) plus **catalogue** commissions
+for ascendant bases unlocked from night 21–25 (two nights early at L3). Drops
+and trader stock remain the main source of jewellery; the forge is where you
+buy a known ilvl **25** base cheaply and chase rare/epic masterworks without
+paying the trader markup.
 
 Masterworks are rolled items (qty 1, restocked after every night) listed above
 the catalogue. Rare and epic still need item level 3 / 6.

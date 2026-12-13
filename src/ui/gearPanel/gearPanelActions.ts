@@ -7,6 +7,8 @@ import {
   pageCount,
   selectedItem,
 } from "./gearPanelEntries";
+import { uniqueCodexEntries } from "../../gear/uniqueCodex";
+import { CODEX_CARDS_PER_PAGE } from "./gearPanelState";
 import type { GearPanelState, GearPanelContext } from "./gearPanelState";
 
 export type GearPanelActions = {
@@ -44,6 +46,10 @@ export function clampPage(
   state: GearPanelState,
   perPage = pageSize(ctx),
 ): GearPanelState {
-  const pages = pageCount(listEntries(ctx, save, state).length, perPage);
+  const uniques = state.view === "uniques";
+  const rows = uniques
+    ? uniqueCodexEntries(ctx.catalog, save).length
+    : listEntries(ctx, save, state).length;
+  const pages = pageCount(rows, uniques ? CODEX_CARDS_PER_PAGE : perPage);
   return { ...state, page: Math.min(Math.max(0, state.page), pages - 1) };
 }

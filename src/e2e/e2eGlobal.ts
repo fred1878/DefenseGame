@@ -194,6 +194,8 @@ export type DefenseGameE2EApi = {
   >;
   setShowEnemyPaths(on: boolean): void;
   setShowHitboxes(on: boolean): void;
+  /** E2E A/B for fire nova plume Y scale; omit arg to clear override. */
+  setFlameRingVerticalStretch(stretch: number | null): void;
   setShowTouchInput(on: boolean): void;
   getTownBuildingDebugRectCount(): number;
   getTownTouchDebugRectCount(): number;

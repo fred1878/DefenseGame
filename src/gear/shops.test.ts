@@ -440,6 +440,19 @@ describe("shops", () => {
     expect(r.save).toBe(save);
   });
 
+  it("records a unique bought from the trader", () => {
+    const save = richSave(4);
+    save.shops = {
+      trader: [uniqueOffer("flamebrand")],
+      blacksmith: null,
+      requests: [],
+    };
+    const r = buyOffer(save, ctx, "trader", 0);
+    expect(r.ok).toBe(true);
+    expect(r.save.discoveredUniques).toEqual({ flamebrand: 4 });
+    expect(save.discoveredUniques).toEqual({});
+  });
+
   it("refills a forge row that repeats a unique the trader shows", () => {
     const save = richSave(5);
     save.buildings.blacksmith = 1;
