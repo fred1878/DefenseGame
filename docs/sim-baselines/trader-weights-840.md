@@ -12,7 +12,9 @@ and the same with `--overrides docs/sim-presets/trader-shops-pre-840.json`.
 | shop-investor | `requestGoldMean` | 5196 | 5433 |
 | shop-investor | `finalFromTraderPct` | 59.8% | 64.4% |
 | shop-investor | `finalFromBlacksmithPct` | 29.8% | 25.2% |
-| balanced | `requestFillPct` | (see `sim-output/balanced-*`) | |
+| balanced | `requestFillPct` | 6.94% | 7.04% |
+| balanced | `requestGoldMean` | 5171 | 5327 |
+| balanced | `finalFromTraderPct` | 59.4% | 65.3% |
 | request-flipper | `requestFillPct` | 16.30% | 16.31% |
 | request-flipper | `requestGoldMean` | 11834 | 12277 |
 | request-flipper | `finalFromTraderPct` | 59.4% | 64.8% |
