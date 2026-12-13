@@ -82,7 +82,9 @@ describe("createStructureArt", () => {
     const art = createStructureArt(scene, rect, "catapult", 1);
     const img = art as unknown as ReturnType<typeof fakeImage>;
     expect(img.texture.key).toBe(structureBodyTexture("catapult", 1));
-    expect(img.displayWidth).toBe(120);
+    // The siege frames are taller than their art, so the box grows with the
+    // cell (120 x 96 / 80) and the engine keeps its pixel size.
+    expect(img.displayWidth).toBe(144);
     applyStructureLook(scene, art, {
       typeId: "catapult",
       level: 2,
@@ -91,8 +93,8 @@ describe("createStructureArt", () => {
       ruined: false,
     });
     expect(img.texture.key).toBe(structureBodyTexture("catapult", 2));
-    expect(img.displayWidth).toBe(150);
-    expect(img.displayHeight).toBe(150);
+    expect(img.displayWidth).toBe(168.75);
+    expect(img.displayHeight).toBe(168.75);
   });
 });
 

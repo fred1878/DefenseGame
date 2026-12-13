@@ -56,9 +56,13 @@ describe("facingFrame", () => {
 });
 
 describe("structureArtScale", () => {
-  it("draws the trebuchet at the catapult's pixel scale", () => {
-    expect(structureArtScale("structure_catapult_l2")).toBe(80 / 64);
-    expect(structureArtScale("structure_catapult")).toBe(1);
+  it("puts the taller siege cells back at their old pixel scale", () => {
+    // Both siege sheets sit in taller cells than the Pixor art they are cut
+    // from, so the frame maps to a bigger box and the scale pulls the art back.
+    expect(structureArtScale("structure_catapult")).toBe(96 / 80);
+    expect(structureArtScale("structure_catapult_l2")).toBe(
+      (80 / 64) * (72 / 64),
+    );
     expect(structureArtScale("structure_ballista_l2")).toBe(1);
   });
 });

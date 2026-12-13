@@ -78,18 +78,19 @@ export const STRUCTURE_SHEET_ASSETS = [
   // The catapult attack sheet: four drawings (south, east, north, west), six
   // frames each, cocked to arm forward, so a facing row's frames are
   // `row * 6 .. row * 6 + 5`. The trebuchet sheet is the same idea with five
-  // frames per row.
+  // frames per row. Both cells are taller than the Pixor cells they are cut
+  // from, because the front and back drawings put the arm over the engine.
   {
     key: "structure_catapult",
     file: "catapult.png",
-    frameWidth: 80,
-    frameHeight: 80,
+    frameWidth: 96,
+    frameHeight: 96,
   },
   {
     key: "structure_catapult_l2",
     file: "catapult_l2.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 72,
+    frameHeight: 72,
   },
   {
     key: "structure_fx_explosion",
@@ -126,14 +127,14 @@ export const STRUCTURE_FX = {
 } as const;
 
 /**
- * On-screen scale of a body sheet. Most sheets draw the engine at the same
- * pixel scale inside their frame, so stretching them to the footprint keeps
- * them the same size. The trebuchet (the catapult's tier 2) is cut at 64 px
- * against the catapult's 80, so it needs that ratio back to read as the same
- * size engine on the field.
+ * On-screen scale of a body sheet. A sheet is stretched to the structure's
+ * footprint, so a taller cell draws its art smaller: these put the siege
+ * engines back at the pixel scale they had in an 80 px cell. The trebuchet is
+ * also cut at 64 px against the catapult's 80, so it carries that ratio too.
  */
 const BODY_ART_SCALE: Record<string, number> = {
-  structure_catapult_l2: 80 / 64,
+  structure_catapult: 96 / 80,
+  structure_catapult_l2: (80 / 64) * (72 / 64),
 };
 
 /** Scale a body sheet is drawn at (`structureArtScale`). */
