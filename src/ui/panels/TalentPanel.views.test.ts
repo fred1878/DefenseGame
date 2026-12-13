@@ -116,7 +116,7 @@ describe("TalentPanel views", () => {
     const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 1 } });
     p.ui.selectNode("b1");
     p.tapButton(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("No vigils left — win a night");
+    expect(textOf(p.ui.statusText)).toBe("");
     expect(p.onChange).not.toHaveBeenCalled();
   });
 

@@ -4,7 +4,7 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { goldAfterRow, type CompareRow } from "../../gear/gearCompare";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
-import { nextBlacksmithUnlock, shopLevel, shopTitle } from "../../gear/shops";
+import { shopTitle } from "../../gear/shops";
 import { DG_THEME } from "../theme/dgTheme";
 import type { GearPanelContext, GearPanelState } from "./gearPanelLogic";
 import {
@@ -79,25 +79,6 @@ function idleDetail(
   d.subline = "";
   if (info) {
     d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
-    d.info.push(`Now: ${info.current}`);
-    d.info.push(
-      info.next
-        ? `Next (${info.nextCost ?? "?"}g): ${info.next}`
-        : "Fully upgraded.",
-    );
-  }
-  if (shop.id === "trader") {
-  } else {
-    const next = nextBlacksmithUnlock(
-      shop.ctx,
-      save.night,
-      shopLevel(save, shop.ctx, "blacksmith"),
-    );
-    d.info.push(
-      next === null
-        ? "Full catalogue unlocked."
-        : `More stock unlocks at night ${next}.`,
-    );
   }
   return d;
 }
