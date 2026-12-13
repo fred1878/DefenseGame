@@ -50,6 +50,7 @@ function paperScene(
   });
   const scene = {
     game: { renderer: { type: options.renderer ?? 2 } },
+    children: { list: [] as unknown[] },
     textures: {
       exists: (key: string) =>
         options.textures !== false &&
@@ -178,6 +179,21 @@ describe("addPaperGrain", () => {
     }
     expect(remove).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledWith("ui_parch_grain_paper_100x51_0_0");
+  });
+
+  it("defers eviction while a baked grain is still drawn on the scene", () => {
+    const { scene, remove } = paperScene();
+    for (let i = 1; i <= PARCHMENT_GRAIN_CACHE_LIMIT; i++) {
+      addPaperGrain(scene, 0, 0, 100, 50 + i);
+    }
+    const oldestKey = "ui_parch_grain_paper_100x51_0_0";
+    const nested = {
+      texture: { key: oldestKey },
+      list: [{ texture: { key: "other" } }],
+    };
+    (scene as { children: { list: unknown[] } }).children.list.push(nested);
+    addPaperGrain(scene, 0, 0, 100, 50 + PARCHMENT_GRAIN_CACHE_LIMIT + 1);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("reuses the baked grain for a repeated surface size", () => {

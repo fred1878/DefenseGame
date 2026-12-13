@@ -399,6 +399,18 @@ describe("SpellCastController leftover complete paths", () => {
     expect(c.getCooldownRemaining("flash_heal")).toBe(0);
   });
 
+  it("drops an active cast on silence and ignores silence when idle", () => {
+    const idle = new SpellCastController();
+    idle.cancelForSilence();
+    expect(idle.isChanneling()).toBe(false);
+
+    const casting = new SpellCastController();
+    expect(casting.tryBeginCast("heal", "manual")).toBe("channel");
+    casting.cancelForSilence();
+    expect(casting.isChanneling()).toBe(false);
+    expect(casting.getCastPhase()).toBeNull();
+  });
+
   it("skips cooldown when the zero-cooldown debug cheat is on", () => {
     const c = new SpellCastController({ zeroSpellCooldown: () => true });
     const def = spellById("fire_bolt");
