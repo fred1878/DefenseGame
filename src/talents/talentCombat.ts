@@ -15,9 +15,6 @@ import {
   gearPhysicalDamagePct,
   gearSpellPowerPct,
 } from "../gear/gearRuntime";
-import { liveRamps, type LiveRamp } from "../gear/affixRamps";
-import { rampLabel } from "../gear/gearText";
-import type { StatModifier } from "../gear/gearTypes";
 import type { TalentAbilities } from "./talentAbilities";
 import {
   adaptiveArmourBonus,
@@ -44,14 +41,28 @@ import {
   noteCombatClock,
   setCombatAbilities,
 } from "./talentCombatState";
-import { abilityLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
+import {
+  buffViewsFrom,
+  clearTalentHudEvents,
+  queueTalentHudEvent,
+  type TalentBuffIcon,
+  type TalentBuffView,
+  warmIconsFor,
+} from "./talentCombatHud";
 import {
   resetWindHeals,
   tickOutOfCombatRegen,
   tickWindHeals,
   triggerWinds,
 } from "./talentWinds";
+
+export type {
+  TalentBuffIcon,
+  TalentBuffView,
+  TalentHudEvent,
+} from "./talentCombatHud";
+export { drainTalentHudEvents, gearRampBuffViews } from "./talentCombatHud";
 
 /**
  * Combat state for the talent behaviours a flat stat cannot express: wide-arc
@@ -120,54 +131,6 @@ const burnWindows = new Map<string, { until: number; initial: number }>();
 let nightKills = 0;
 /** Last Ember: the low-health free cast fires once a night. */
 let lowHpCastsFired = false;
-
-/**
- * Notifications the HUD shows for a moment (wind callouts, the Nine Lives
- * save that arms the buffer, a turned crit, a rebuke wave). The runtime queues
- * them; the defense scene drains the queue once a frame and turns each into a
- * callout. Spending a charge is already visible as a pip going dark, so it is
- * not a second full-screen beat.
- */
-export type TalentHudEvent =
-  | { kind: "wind"; label: string; healPct: number }
-  | { kind: "saved" }
-  | { kind: "critTurned" }
-  | { kind: "rebuke" }
-  | { kind: "staticSurge" };
-
-const hudEvents: TalentHudEvent[] = [];
-
-/** Take every event queued since the last call (empty when nothing happened). */
-export function drainTalentHudEvents(): TalentHudEvent[] {
-  if (hudEvents.length === 0) return [];
-  const out = hudEvents.slice();
-  hudEvents.length = 0;
-  return out;
-}
-
-/**
- * The art a HUD buff tile draws: a talent-strip silhouette (tinted) or a
- * coloured spell icon. Plain names/keys only, so the talent layer stays out of
- * the UI's icon modules.
- */
-export type TalentBuffIcon =
-  | { sheet: "talent"; name: string; tint?: number }
-  | { sheet: "spell"; key: string };
-
-/** One live buff the HUD strip shows: stacks and/or the seconds left. */
-export type TalentBuffView = {
-  id: string;
-  label: string;
-  icon: TalentBuffIcon;
-  stacks?: number;
-  stacksMax?: number;
-  remainingMs?: number;
-  durationMs?: number;
-  /** A hit counter rather than stacks (Thunderous Rebuke). */
-  counter?: { current: number; max: number };
-  /** One-line explanation for the HUD tooltip. */
-  detail?: string;
-};
 
 /** "Second Wind" … "Sixth Wind" for a threshold; the tree's own order. */
 export function windName(hpPct: number): string {
@@ -428,7 +391,7 @@ export function noteTalentPlayerHitTaken(): void {
     rebukeHits += 1;
     if (rebukeHits >= rebuke.hits) {
       rebukeHits = 0;
-      hudEvents.push({ kind: "rebuke" });
+      queueTalentHudEvent({ kind: "rebuke" });
       sceneHooks?.rebuke?.(
         rebuke.weaponDamagePct,
         rebuke.maxHpPct,
@@ -507,7 +470,7 @@ function ignoreEnemyCrit(): boolean {
   const ignore = combatAbilities().critIgnore;
   if (!ignore) return false;
   const turned = gameplayRandom() * 100 < ignore.chancePct;
-  if (turned) hudEvents.push({ kind: "critTurned" });
+  if (turned) queueTalentHudEvent({ kind: "critTurned" });
   return turned;
 }
 
@@ -654,7 +617,7 @@ function nineLivesSave(): boolean {
   if (!lives || nineLivesArmed) return false;
   nineLivesArmed = true;
   nineLivesCharges = lives.hits;
-  hudEvents.push({ kind: "saved" });
+  queueTalentHudEvent({ kind: "saved" });
   return true;
 }
 
@@ -704,254 +667,35 @@ function wardSource(): TalentAbility | null {
   return fate ? { kind: "fateRoll", ...fate } : null;
 }
 
-function armourBuffView(): TalentBuffView | null {
-  const armour = combatAbilities().armourStacks;
-  if (!armour) return null;
-  const bonus = adaptiveArmourBonus();
-  const stacks = armour.armourPerRank > 0 ? bonus / armour.armourPerRank : 0;
-  const remaining = armourWindowRemainingMs();
-  if (stacks <= 0 || remaining <= 0) return null;
-  return {
-    id: "armourStacks",
-    label: "Adaptive Armor",
-    icon: { sheet: "talent", name: "armadillo" },
-    // Worded and numbered by the talent card's own helper: a rebalance cannot
-    // leave the strip quoting the old numbers.
-    detail: abilityLine({ kind: "armourStacks", ...armour }),
-    stacks,
-    stacksMax: armour.maxStacks,
-    remainingMs: remaining,
-    durationMs: armour.ms,
-  };
-}
-
-function gritBuffView(): TalentBuffView | null {
-  const grit = combatAbilities().gritStacks;
-  if (!grit) return null;
-  const stacks = gritStacks();
-  const newest = hitTakenAt[hitTakenAt.length - 1];
-  if (stacks <= 0 || newest === undefined) return null;
-  return {
-    id: "grit",
-    label: "Grit",
-    icon: { sheet: "spell", key: "spell_icon_rend" },
-    detail: abilityLine({ kind: "gritStacks", ...grit }),
-    stacks,
-    stacksMax: grit.maxStacks,
-    remainingMs: Math.max(0, grit.holdMs - (combatClockMs() - newest)),
-    durationMs: grit.holdMs,
-  };
-}
-
-function holdLineBuffView(): TalentBuffView | null {
-  const line = combatAbilities().holdTheLine;
-  if (!line || holdSteps <= 0) return null;
-  return {
-    id: "holdTheLine",
-    label: "Hold the Line",
-    icon: { sheet: "talent", name: "spears" },
-    detail: abilityLine({ kind: "holdTheLine", ...line }),
-    stacks: holdSteps,
-    stacksMax: line.maxSteps,
-  };
-}
-
-function staticChargeBuffView(): TalentBuffView | null {
-  const still = combatAbilities().stillness;
-  const ramp = stillnessRamp();
-  if (!still || ramp <= 0) return null;
-  return {
-    id: "staticCharge",
-    label: "Static Charge",
-    icon: { sheet: "talent", name: "static" },
-    // The percents are the ramp itself: 0 at rest, 100 at full charge.
-    stacks: Math.round(ramp * 100),
-    stacksMax: 100,
-    detail: abilityLine({ kind: "stillness", ...still }),
-  };
-}
-
-function rebukeBuffView(): TalentBuffView | null {
-  const rebuke = combatAbilities().thunderousRebuke;
-  if (!rebuke) return null;
-  return {
-    id: "thunderousRebuke",
-    label: "Thunderous Rebuke",
-    icon: { sheet: "spell", key: "spell_icon_chain_lightning" },
-    detail: abilityLine({ kind: "thunderousRebuke", ...rebuke }),
-    counter: { current: rebukeHits, max: rebuke.hits },
-  };
-}
-
-function wardBuffView(): TalentBuffView | null {
-  if (wardUntilMs <= combatClockMs()) return null;
-  const source = wardSource();
-  return {
-    id: "ward",
-    label: "Ward",
-    icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
-    // A ward only exists because a refusal fired, so the source is there in
-    // play; no source means no description rather than a stale sentence.
-    detail: source ? abilityLine(source) : "",
-    remainingMs: wardUntilMs - combatClockMs(),
-  };
-}
-
-function meleeHasteBuffView(): TalentBuffView | null {
-  const haste = combatAbilities().meleeHaste;
-  if (!haste || combatClockMs() >= meleeHasteUntil) return null;
-  return {
-    id: "meleeHaste",
-    label: "Second Cut",
-    icon: { sheet: "talent", name: "windy-stripes" },
-    detail: abilityLine({ kind: "meleeHasteOnHit", ...haste }),
-    remainingMs: meleeHasteUntil - combatClockMs(),
-    durationMs: haste.ms,
-  };
-}
-
-function meleeKillBuffView(): TalentBuffView | null {
-  const stack = combatAbilities().critDamageOnMeleeKill;
-  if (!stack) return null;
-  const stacks = meleeKillStacks();
-  const newest = meleeKillAt[meleeKillAt.length - 1];
-  if (stacks <= 0 || newest === undefined) return null;
-  return {
-    id: "critDamageOnMeleeKill",
-    label: "Gambler's Edge",
-    icon: { sheet: "talent", name: "bloody-sword" },
-    detail: abilityLine({ kind: "critDamageOnMeleeKill", ...stack }),
-    stacks,
-    stacksMax: stack.maxStacks,
-    remainingMs: Math.max(0, stack.ms - (combatClockMs() - newest)),
-    durationMs: stack.ms,
-  };
-}
-
-function coinBuffView(): TalentBuffView | null {
-  const coin = combatAbilities().coin;
-  const remainingMs = coinWindowRemainingMs();
-  if (!coin || remainingMs <= 0) return null;
-  const heads = coinIsHeads();
-  return {
-    id: "coin",
-    label: heads ? "Coin: heads" : "Coin: tails",
-    icon: { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
-    detail: abilityLine({ kind: "coinFlip", ...coin }),
-    remainingMs,
-    durationMs: heads ? coin.payoutMs : coin.penaltyMs,
-  };
-}
-
 /**
- * Every buff the HUD strip shows right now, in a stable order: armour stacks,
- * Grit, the planted line, the rebuke counter, the refusal ward and the coin.
- * Only live buffs are returned — a lapsed window drops out instead of showing
- * a zero-second entry.
+ * Every buff the HUD strip shows right now, in the runtime's stable order.
+ * The tiles themselves live in `talentCombatHud`: this gathers the live state
+ * into one snapshot and hands it over, so the strip reads no globals.
  */
 export function talentBuffViews(): TalentBuffView[] {
-  return [
-    armourBuffView(),
-    gritBuffView(),
-    holdLineBuffView(),
-    staticChargeBuffView(),
-    rebukeBuffView(),
-    wardBuffView(),
-    meleeHasteBuffView(),
-    meleeKillBuffView(),
-    coinBuffView(),
-  ].filter((view): view is TalentBuffView => view !== null);
+  return buffViewsFrom({
+    abilities: combatAbilities(),
+    clockMs: combatClockMs(),
+    armourBonus: adaptiveArmourBonus(),
+    armourRemainingMs: armourWindowRemainingMs(),
+    gritStacks: gritStacks(),
+    newestHitTakenAt: hitTakenAt[hitTakenAt.length - 1],
+    holdSteps,
+    stillnessRamp: stillnessRamp(),
+    rebukeHits,
+    wardUntilMs,
+    wardSource: wardSource(),
+    meleeHasteUntil,
+    meleeKillStacks: meleeKillStacks(),
+    newestMeleeKillAt: meleeKillAt[meleeKillAt.length - 1],
+    coinRemainingMs: coinWindowRemainingMs(),
+    coinHeads: coinIsHeads(),
+  });
 }
 
 /** Icons the HUD may need this night — baked during load, not on first hit. */
 export function talentBuffWarmIcons(): TalentBuffIcon[] {
-  const abilities = combatAbilities();
-  const icons: TalentBuffIcon[] = [];
-  if (abilities.armourStacks) {
-    icons.push({ sheet: "talent", name: "armadillo" });
-  }
-  if (abilities.gritStacks) {
-    icons.push({ sheet: "spell", key: "spell_icon_rend" });
-  }
-  if (abilities.holdTheLine) {
-    icons.push({ sheet: "talent", name: "spears" });
-  }
-  if (abilities.thunderousRebuke) {
-    icons.push({ sheet: "spell", key: "spell_icon_chain_lightning" });
-  }
-  if (abilities.stillness) {
-    icons.push({ sheet: "talent", name: "static" });
-  }
-  if (abilities.rewind || abilities.refuseDeath || abilities.fateRoll) {
-    icons.push({ sheet: "talent", name: "templar-shield", tint: 0xf2c96b });
-  }
-  if (abilities.coin) {
-    icons.push({ sheet: "talent", name: "coinflip", tint: 0xe8c46a });
-  }
-  if (abilities.meleeHaste) {
-    icons.push({ sheet: "talent", name: "windy-stripes" });
-  }
-  if (abilities.critDamageOnMeleeKill) {
-    icons.push({ sheet: "talent", name: "bloody-sword" });
-  }
-  return icons;
-}
-
-/** A ramp's HUD title and icon, keyed by the stat it raises. */
-function rampBuffLook(stat: StatModifier["stat"]): {
-  label: string;
-  icon: TalentBuffIcon;
-} {
-  switch (stat) {
-    case "attackSpeedPct":
-      return {
-        label: "Haste",
-        icon: { sheet: "talent", name: "windy-stripes" },
-      };
-    case "spellDamagePct":
-      return {
-        label: "Mastery",
-        icon: { sheet: "talent", name: "magic-swirl" },
-      };
-    case "spellCooldownPct":
-      return {
-        label: "Quickening",
-        icon: { sheet: "talent", name: "hourglass" },
-      };
-    case "damagePct":
-      return {
-        label: "Reprisal",
-        icon: { sheet: "talent", name: "bloody-sword" },
-      };
-    default:
-      return {
-        label: "Ramp",
-        icon: { sheet: "talent", name: "crossed-swords" },
-      };
-  }
-}
-
-/** One HUD row per live gear ramp: current stacks and the decay clock. */
-function rampBuffView(ramp: LiveRamp, now: number): TalentBuffView | null {
-  const remainingMs = ramp.decayMs - Math.max(0, now - ramp.lastAt);
-  if (remainingMs <= 0 || ramp.stacks <= 0) return null;
-  const look = rampBuffLook(ramp.modifier.stat);
-  return {
-    id: ramp.key,
-    label: look.label,
-    icon: look.icon,
-    stacks: ramp.stacks,
-    remainingMs,
-    durationMs: ramp.decayMs,
-    detail: rampLabel(ramp),
-  };
-}
-
-/** Gear ramp stacks for the HUD strip, in the equipped ramp order. */
-export function gearRampBuffViews(now: number): TalentBuffView[] {
-  return liveRamps()
-    .map((ramp) => rampBuffView(ramp, now))
-    .filter((view): view is TalentBuffView => view !== null);
+  return warmIconsFor(combatAbilities());
 }
 
 /**
@@ -971,7 +715,7 @@ export function talentNightTick(now: number): void {
   const hpPct = playerHpPct();
   if (hpPct !== null) {
     for (const wind of triggerWinds(now, player, hpPct)) {
-      hudEvents.push({
+      queueTalentHudEvent({
         kind: "wind",
         label: windName(wind.hpPct),
         healPct: wind.healPct,
@@ -1077,7 +821,7 @@ export function resetTalentCombat(): void {
   burnWindows.clear();
   nightKills = 0;
   lowHpCastsFired = false;
-  hudEvents.length = 0;
+  clearTalentHudEvents();
   resetCoinState();
   critHits = 0;
   critCount = 0;
@@ -1221,7 +965,7 @@ export function stillnessRamp(): number {
  */
 export function noteTalentSpellCast(): void {
   if (stillnessRamp() < 1) return;
-  hudEvents.push({ kind: "staticSurge" });
+  queueTalentHudEvent({ kind: "staticSurge" });
 }
 
 /**

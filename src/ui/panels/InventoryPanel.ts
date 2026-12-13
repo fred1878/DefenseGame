@@ -22,13 +22,12 @@ import {
   BAG_TILES_PER_PAGE,
   carriedConsumables,
   createGearPanelState,
-  reduceGearPanel,
-  rememberTabChoices,
   type GearPanelCommand,
   type GearPanelContext,
   type GearPanelState,
 } from "../gearPanel/gearPanelLogic";
 import { inventoryView } from "../gearPanel/inventoryPanelView";
+import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
   type ItemInfoOverlay,
@@ -315,21 +314,21 @@ export class InventoryPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
-    this.itemInfo.close();
-    const prev = this.getSave();
-    const { save, state } = reduceGearPanel(
-      this.ctx,
-      prev,
-      this.state,
+    dispatchGearPanelCommand({
+      ctx: this.ctx,
+      save: this.getSave(),
+      state: this.state,
       cmd,
-      BAG_TILES_PER_PAGE,
-    );
-    // The reducer is pure: the panel keeps the tab's chip and order.
-    rememberTabChoices(cmd, state);
-    this.state = state;
-    playPanelSfx(this.kit.scene, gearCommandSfx(cmd.type, save !== prev));
-    if (save !== prev) this.onSaveChange(save);
-    this.refresh();
+      perPage: BAG_TILES_PER_PAGE,
+      closeItemInfo: () => this.itemInfo.close(),
+      setState: (next) => {
+        this.state = next;
+      },
+      playSfx: (type, changed) =>
+        playPanelSfx(this.kit.scene, gearCommandSfx(type, changed)),
+      onSaveChange: this.onSaveChange,
+      refresh: () => this.refresh(),
+    });
   }
 
   private refresh(): void {
