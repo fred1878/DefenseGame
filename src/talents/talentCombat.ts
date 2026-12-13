@@ -57,11 +57,7 @@ import {
   triggerWinds,
 } from "./talentWinds";
 
-export type {
-  TalentBuffIcon,
-  TalentBuffView,
-  TalentHudEvent,
-} from "./talentCombatHud";
+export type { TalentBuffIcon, TalentBuffView } from "./talentCombatHud";
 export { drainTalentHudEvents, gearRampBuffViews } from "./talentCombatHud";
 
 /**
