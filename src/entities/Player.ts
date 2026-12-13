@@ -128,11 +128,6 @@ export class Player {
     return this.attackMode;
   }
 
-  /** @deprecated use cycleAttackMode */
-  toggleAttackMode(): AttackMode {
-    return this.cycleAttackMode();
-  }
-
   faceToward(x: number, y: number): void {
     const dx = x - this.sprite.x;
     const dy = y - this.sprite.y;

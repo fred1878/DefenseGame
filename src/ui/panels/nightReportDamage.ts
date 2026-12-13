@@ -17,9 +17,11 @@ import {
   TONE_COLOR,
 } from "./nightReportColors";
 import {
+  reportBarRow,
   reportFooter,
   reportFrame,
   reportHeader,
+  reportNoneRow,
   reportPanelHeader,
   reportTabBar,
 } from "./nightReportChrome";
@@ -100,11 +102,7 @@ function sharePanel(
   reportPanelHeader(kit, L, panel.y, panel.h, label, value, valueColor);
   shareBar(kit, L, panel, rows);
   if (rows.length === 0) {
-    kit.label(L.innerL + 12, panel.rowsY + panel.rowH / 2, "None.", {
-      size: T.row,
-      color: DG_THEME.textMuted,
-      originY: 0.5,
-    });
+    reportNoneRow(kit, L, panel.rowsY, panel.rowH);
     return;
   }
   const trackX = L.innerL + 142;
@@ -113,14 +111,14 @@ function sharePanel(
     const cy = panel.rowsY + i * panel.rowH + panel.rowH / 2;
     const color = SHARE_COLOR[row.source];
     const g = kit.scene.add.graphics();
-    g.fillStyle(hexToInt(color), 1);
-    g.fillRect(L.innerL + 12, cy - 3, 6, 6);
-    g.fillStyle(0x1a1613, 1).fillRect(trackX, cy - 4, trackW, 8);
-    const fillW = Math.round((trackW - 2) * row.pct);
-    if (fillW > 0) {
-      g.fillStyle(hexToInt(color), 1);
-      g.fillRect(trackX + 1, cy - 3, fillW, 6);
-    }
+    reportBarRow(g, {
+      cy,
+      dotX: L.innerL + 12,
+      trackX,
+      trackW,
+      pct: row.pct,
+      color: hexToInt(color),
+    });
     kit.root.add(g);
     kit
       .label(L.innerL + 26, cy, row.label, {

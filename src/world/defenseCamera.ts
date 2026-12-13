@@ -1,9 +1,5 @@
 import type Phaser from "phaser";
-import {
-  DEFENSE_FIELD_PX,
-  defenseFieldPx,
-  defenseHalfWidth,
-} from "../config/defense";
+import { defenseFieldPx, defenseHalfWidth } from "../config/defense";
 import type { DefensePlayArea } from "../ui/layout/screenLayout";
 import { snapCameraLikePhaser3 } from "../core/render/phaser3PixelParity";
 import {
@@ -98,9 +94,7 @@ export function configureDefenseFollowCamera(
   playArea: DefensePlayArea,
   registry?: Phaser.Data.DataManager,
 ): void {
-  const fieldW = registry
-    ? defenseFieldPx(registry).width
-    : DEFENSE_FIELD_PX.width;
+  const fieldW = defenseFieldPx(registry).width;
 
   const fitsHorizontally = fieldW <= playArea.width;
 

@@ -182,6 +182,26 @@ export function coinValue(
     .setStroke("#000000", 3);
 }
 
+/**
+ * The 10px wall fill bar: black bed, coloured share, gold frame. The night card
+ * and the night report's Field board both draw it, so it lives here.
+ */
+export function wallBar(
+  kit: DgKit,
+  x: number,
+  y: number,
+  w: number,
+  ratio: number,
+  fill: number,
+): void {
+  const g = kit.scene.add.graphics();
+  g.fillStyle(0x000000, 0.7).fillRect(x, y, w, 10);
+  const fw = Math.round((w - 4) * Math.max(0, Math.min(1, ratio)));
+  if (fw > 0) g.fillStyle(fill, 1).fillRect(x + 2, y + 2, fw, 6);
+  g.lineStyle(1, hexToInt(DG_THEME.accentGold), 1).strokeRect(x, y, w, 10);
+  kit.root.add(g);
+}
+
 export function wallValue(
   kit: DgKit,
   x: number,
@@ -201,15 +221,7 @@ export function wallValue(
     color: DG_THEME.textSecondary,
     originY: 0.5,
   });
-  const bx = x + 12;
-  const bw = s.w - 24;
-  const by = s.y + 54;
-  const g = kit.scene.add.graphics();
-  g.fillStyle(0x000000, 0.7).fillRect(bx, by, bw, 10);
-  const fw = Math.round((bw - 4) * summary.wallRatio);
-  if (fw > 0) g.fillStyle(summary.wallFill, 1).fillRect(bx + 2, by + 2, fw, 6);
-  g.lineStyle(1, hexToInt(DG_THEME.accentGold), 1).strokeRect(bx, by, bw, 10);
-  kit.root.add(g);
+  wallBar(kit, x + 12, s.y + 54, s.w - 24, summary.wallRatio, summary.wallFill);
 }
 
 export function tipRow(
