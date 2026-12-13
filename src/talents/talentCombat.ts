@@ -1419,8 +1419,28 @@ function noteCrit(
   flipWagerCoin(critChancePct, critDamagePct);
 }
 
-function noteNonCrit(): void {
+/** Crit stats that price a coin window, without spending a sure-crit hit. */
+function coinCritBasisFromHit(
+  targetId: string,
+  hit: DamageHit,
+): { chancePct: number; critDamagePct: number } {
+  let chanceBonus = talentCritChance(targetId, hit.cause === "spell");
+  if (isMeleeWeaponHit(hit)) {
+    chanceBonus += combatAbilities().meleeCritChancePct;
+  }
+  return {
+    chancePct: playerTuning().critChancePct + chanceBonus,
+    critDamagePct: playerTuning().critDamagePct + critDamageBonus(hit.cause),
+  };
+}
+
+function noteNonCrit(targetId: string, hit: DamageHit): void {
   if (combatAbilities().combustion) nonCritStacks += 1;
+  const wild = combatAbilities().wildcard;
+  if (!wild || wild.chancePct <= 0) return;
+  if (gameplayRandom() * 100 >= wild.chancePct) return;
+  const basis = coinCritBasisFromHit(targetId, hit);
+  flipWagerCoin(basis.chancePct, basis.critDamagePct);
 }
 
 /** A melee swing with the equipped weapon (never a shot, spell or proc). */
