@@ -81,6 +81,14 @@ row out of the shop. Selling or salvaging an item frees its unique id again. A p
 forge is showing, and heals only its own rows, so it can neither duplicate one
 nor hide or reroll the forge's copy.
 
+**The codex keeps the first find.** `save.discoveredUniques` maps a unique id to
+the night it entered the save. `recordUniqueDiscovery` writes it at the one
+point a unique is acquired: a night drop or a purchase. An id already in the
+map keeps its first night, so a second copy never rewrites it, and selling the
+item keeps the row found. The codex also counts uniques still in the bag, so an
+older save still shows them. The Gear panel's **Uniques** tab lists every
+authored unique: found first, then the higher rarity, then name.
+
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
 stats and procs are unchanged, so they are still magic-sized stat lines and

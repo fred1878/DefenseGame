@@ -45,6 +45,11 @@ export type SaveGame = {
     hpMax: number;
   };
   gear: SaveGear;
+  /**
+   * Unique ids this save has found, and the night each was first acquired.
+   * Older saves omit it; `normalizeSave` fills `{}`.
+   */
+  discoveredUniques: Record<string, number>;
   /** Potion / bomb charges by `consumables.json` id. */
   consumables: Record<string, number>;
   /** Trader stock for the current day. */
@@ -82,6 +87,8 @@ export type SaveDebug = {
   zeroSpellCooldown: boolean;
   /** Debug cheat: enemies do not aggro on or swing at the player. */
   disablePlayerAggro: boolean;
+  /** Debug cheat: the night wall does not lose HP from enemy hits. */
+  infiniteWallHp: boolean;
 };
 
 export type NightResult = {

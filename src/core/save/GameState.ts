@@ -39,6 +39,7 @@ export function createNewSave(): SaveGame {
       hpMax: basePlayerTuning().maxHp,
     },
     gear: createEmptyGear(),
+    discoveredUniques: {},
     consumables: {},
     shops: { trader: null, blacksmith: null, requests: null },
     talents: createEmptyTalents(getTalentCatalog()),
@@ -121,6 +122,7 @@ function migrateSave(
     player: mergePlayerWithoutLegacyMoveSpeed(base.player, save.player),
     runSeed: normalizeRunSeed(save.runSeed),
     gear: normalizeSaveGear(save.gear, getGearCatalog()),
+    discoveredUniques: normalizeDiscoveredUniques(save.discoveredUniques),
     consumables: normalizeSaveConsumables(save.consumables),
     shops: normalizeSaveShops(save.shops),
     talents: normalizeSaveTalents(
@@ -164,6 +166,24 @@ function normalizeLearnedTraits(raw: unknown): string[] {
     if (typeof id === "string" && traits[id]) out.add(id);
   }
   return [...out];
+}
+
+/**
+ * Unique ids that still exist in the catalog, each mapped to a positive whole
+ * night. Unknown ids, bad nights and removed uniques are dropped.
+ */
+function normalizeDiscoveredUniques(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object") return {};
+  const uniques = getGearCatalog().uniques;
+  const out: Record<string, number> = {};
+  for (const [id, night] of Object.entries(raw)) {
+    if (!uniques[id]) continue;
+    if (typeof night !== "number" || !Number.isFinite(night) || night < 1) {
+      continue;
+    }
+    out[id] = Math.floor(night);
+  }
+  return out;
 }
 
 function normalizeSaveConsumables(raw: unknown): Record<string, number> {
@@ -285,7 +305,7 @@ export function applyNightResultDetailed(
     };
   }
   if (result.drops?.length) {
-    const added = addLootToSave(next, result.drops, catalog, loot);
+    const added = addLootToSave(next, result.drops, catalog, loot, save.night);
     return {
       save: added.save,
       soldGold: added.soldGold,

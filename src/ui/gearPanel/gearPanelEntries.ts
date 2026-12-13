@@ -207,6 +207,8 @@ export function listEntries(
   if (!ctx.shop && state.view === "consumables") {
     return carriedConsumables(ctx, save);
   }
+  // The Uniques tab draws the codex, not the bag.
+  if (!ctx.shop && state.view === "uniques") return [];
   // Buy requests are listed by requestPanelLogic, not as cards.
   if (state.tab === "requests") return [];
   const all =

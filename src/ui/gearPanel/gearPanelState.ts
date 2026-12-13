@@ -14,6 +14,8 @@ export const SHOP_CARDS_PER_PAGE = 8;
 
 /** Inventory bag grid: 7 × 3 tiles per page. */
 export const BAG_TILES_PER_PAGE = 21;
+/** Uniques tab: 3 × 6 codex cards per page. */
+export const CODEX_CARDS_PER_PAGE = 18;
 
 /**
  * `shop` = Buy tab, `bag` = Sell tab (shops) / the bag grid (inventory),
@@ -22,7 +24,7 @@ export const BAG_TILES_PER_PAGE = 21;
 export type GearPanelTab = "bag" | "shop" | "requests";
 
 /** Inventory tabs. */
-export type GearPanelView = "gear" | "consumables";
+export type GearPanelView = "gear" | "consumables" | "uniques";
 
 export const GEAR_FILTERS = [
   "all",

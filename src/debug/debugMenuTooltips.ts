@@ -55,6 +55,12 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
       "Enemies keep sieging the wall and ignore you: no chase, no chase memory, and no melee swings on the player.",
     footnote: "Defense only. Saved with this run.",
   },
+  infwall: {
+    intro:
+      "Enemy hits still play wall impact effects, but the night's wall HP bar does not drop.",
+    footnote:
+      "Defense only. Saved with this run. Fortified structures can still be damaged.",
+  },
   sandbox: {
     intro:
       "Turns on infinite gold, zero spell cooldown, and 100% SFX for quick stream or repro nights.",
