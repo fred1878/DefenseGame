@@ -228,6 +228,32 @@ describe("Config Studio write path", () => {
     expect(dirtyPages()).toEqual(["enemies"]);
   });
 
+  it("reshapes an onHitPlayer row when debuff kind changes", () => {
+    selectEnemy("bruiser");
+    const select = q<HTMLSelectElement>(
+      'select[data-debuff-kind][data-debuff-array-path="bruiser.combat.melee.onHitPlayer"]',
+    );
+    select.value = "chilled";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(
+      document.querySelector(
+        'input[data-path="bruiser.combat.melee.onHitPlayer.0.healReceivedPct"]',
+      ),
+    ).toBeNull();
+    expect(valueOf("bruiser.combat.melee.onHitPlayer.0.slowPct")).toBe("25");
+
+    const doc = readDoc() as {
+      bruiser: { combat: { melee: { onHitPlayer: Record<string, unknown>[] } } };
+    };
+    expect(doc.bruiser.combat.melee.onHitPlayer[0]).toEqual({
+      kind: "chilled",
+      ms: 6000,
+      slowPct: 25,
+    });
+    expect(q("#schemaPill").textContent).toContain("schema ok");
+  });
+
   it("writes through the stepper buttons like typing", () => {
     const id = selectEnemy(firstEnemyId());
     const before = Number(valueOf(`${id}.hp`));
