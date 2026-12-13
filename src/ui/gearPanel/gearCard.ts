@@ -82,9 +82,7 @@ export function createCard(
     stroke: skin.cardEdge,
     strokeWidth: 2,
     radius: 0,
-    // Selection gold is painted on `selRim` above the compare band (see below).
-    rim: selected ? undefined : skin.cardRim,
-    rimInset: 2,
+    ...(!selected ? { rim: skin.cardRim, rimInset: 2 } : {}),
   });
   const box = kit.box(x, y, CARD_W, CARD_H, paintFrame(false, false));
   /** Selection ring drawn above the band so it rings the whole slip. */
@@ -126,7 +124,7 @@ export function createCard(
     const bump = (
       obj: Phaser.GameObjects.GameObject | null | undefined,
     ): void => {
-      if (!obj?.visible) return;
+      if (!obj || !("visible" in obj) || !obj.visible) return;
       const at = kit.root.getIndex(obj);
       if (at >= 0) idx = Math.max(idx, at);
     };
