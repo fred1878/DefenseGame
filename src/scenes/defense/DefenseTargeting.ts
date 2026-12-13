@@ -111,7 +111,10 @@ export class DefenseTargeting {
   ): { x: number; y: number } | null {
     if (!this.focusEnemyId) return null;
     const e = this.getEnemyById(this.focusEnemyId);
-    if (!e?.damageable.alive) return null;
+    if (!e?.damageable.alive) {
+      this.setFocusEnemy(null);
+      return null;
+    }
     const px = this.host.player.sprite.x;
     const py = this.host.player.sprite.y;
     const d = Phaser.Math.Distance.Between(px, py, e.sprite.x, e.sprite.y);

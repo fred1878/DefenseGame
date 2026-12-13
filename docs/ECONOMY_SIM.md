@@ -138,6 +138,7 @@ Output goes to `sim-output/` (gitignored):
 |---|---|
 | `report.html` | Self-contained report (no scripts/network): strategy table, charts (gold, power vs difficulty, rarity mix, affordability), per-night tables, blacksmith price table, item-system explainer |
 | `nights.csv` | One row per strategy × night: reach %, losses, flag, rarity mix, and p10/p50/p90 of every per-night metric |
+| `trader-stock-bands.csv` | Per strategy and night band (5–10, 11–20, 21–25): mean and min % of trader gear rows in weapons / armour / jewellery (after each town restock). Console and `report.html` show the same table; when both ran, `balanced` and `shop-investor` are listed first. |
 | `runs.csv` | One row per run (totals, losses, final power) |
 | `summary.json` | Everything above, machine-readable |
 
@@ -349,10 +350,11 @@ the Kairos sweep it is opt-in and not part of `all`. Run
 
 Structures are modelled without tiles (`src/sim/economy/structurePower.ts`): a
 base is a list of `{ typeId, level }` and each term is a night average from
-`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce;
-spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
-turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
-damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
+`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce,
+and a catapult × `blastTargets` instead of pierce; spike traps: min(charges,
+enemies × `trapHitShare`) × damage; tar pits lift turret and trap damage by
+slow% × `tarSlowGain` (capped `tarMaxGain`); kegs: damage × `blastTargets`;
+palisades (and half of a turret or keg's HP) add
 `palisadeWallShare` of their HP to the wall. A solid gives up half of
 `ruinShare` over the night (the average point at which it falls); a trap is
 never a breach target, so its damage is unchanged. Structures never kill more
@@ -360,8 +362,8 @@ than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressur
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-The tar pit and the ballista need Yard 3, so a Yard-2 fortifier buys palisades,
-spike traps, arrow turrets and powder kegs only. After each night the
+The tar pit, the ballista and the catapult need Yard 3, so a Yard-2 fortifier
+buys palisades, spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
 and `ruinShare` of the solid base rebuilt at the ruin price) before buying.
@@ -486,10 +488,12 @@ ramp averages in that zone, the same read-model assumption as `lowHpShare`
 its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
 priced separately. The coin is priced in `nightPressure` from the talent
 runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
-flip, but the refresh gate allows at most two a second, one window is up at a
-time, and the window's damage is the heads share times its payout (plus The
-House Always Wins' attack speed) blended with the tails share times its cut,
-weighted by the share of the fight a window is up. Its payout is
+flip, and **Wildcard** adds a flip on a failed crit at its chance, so the
+model's flip rate is `c + (1 − c) × wildcard` per crit-roll event before the
+refresh cap. The refresh gate allows at most two a second, one window is up
+at a time, and the window's damage is the heads share times its payout (plus
+The House Always Wins' attack speed) blended with the tails share times its
+cut, weighted by the share of the fight a window is up. Its payout is
 `crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
 Double or Nothing — so the coin reads as damage and cost from the build's own
 crit. `--strategy wager` spends in that tree.
@@ -1726,16 +1730,11 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
-model now prices every damaging spell on the bar at its own cycle, so seed 1's
-power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
-no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
-with a median of 0 losses. The `fortifier` row and its tolerances were refitted
-on 10 December 2026, on the same seeds 2-20, after the weaker-fortifications
-pass; every other row is from the 9 December fit. The fitted medians over the
-450 tolerances are ±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192
-of them are 0. The 29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022
-power ratio and ±0.33 points, so the new bands are looser than that fit.
+Last fitted on **12 December 2026** on the post–ilvl **25** baseline (seed **1**,
+60 runs, 25 nights, 8 jobs): `docs/sim-baselines/economy.json` medians match the
+10 December stamp with trader **L4**, structure re-price, and talent-candidate
+fixes; tolerances were refit from reseeds **2–20** on the same command. Older
+paragraphs below describe the 9–10 December fits before this tolerance pass.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and

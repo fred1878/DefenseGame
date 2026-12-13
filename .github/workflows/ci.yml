@@ -194,10 +194,13 @@ jobs:
           # when the step that writes them failed, keep it 3 days, and
           # `cleanup-artifacts.yml` deletes whatever outlives that.
           retention-days: 3
-      # The summary is 170 KiB; the full report is about 4.3 MiB zipped
-      # (`coverage-final.json` alone is 7.8 MiB raw, the HTML ~14 MiB). Nobody
-      # reads the HTML from an artifact: reproduce it with `npm run
-      # test:coverage`. Only the per-file totals are worth the upload.
+      # The summary is 190 KiB open, 16 KiB zipped; the full report is about
+      # 4.3 MiB zipped (`coverage-final.json` alone is 7.8 MiB raw, the HTML ~14
+      # MiB). Nobody reads the HTML from an artifact: reproduce it with `npm run
+      # test:coverage`. Only the per-file totals are worth the upload. The file
+      # exists on a failed test too: `vitest.config.ts` sets
+      # `coverage.reportOnFailure`, without which Vitest stops before writing
+      # any report and this step found nothing (proof run 49025216477).
       - name: Upload coverage summary
         if: failure() && steps.coverage.outcome == 'failure'
         uses: actions/upload-artifact@v6

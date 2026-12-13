@@ -5,7 +5,9 @@ import {
   percentile,
   percentiles,
   rarityShares,
+  traderStockBandsForRuns,
 } from "./aggregate";
+import type { NightRecord, RunResult } from "./simulate";
 import { defaultSimOptions, emptyRarityCounts, simulateMany } from "./simulate";
 import { defaultRawData, loadSimData } from "./simData";
 
@@ -93,6 +95,44 @@ describe("aggregate", () => {
     }));
     const s = aggregateRuns("balanced", [{ ...run, records }], data);
     expect(s.nights[0]!.metrics.shopAffordablePct.p50).toBe(0);
+  });
+
+  it("pools trader stock shares into night bands", () => {
+    const rec = (night: number, w: number, a: number, j: number): NightRecord =>
+      ({
+        night,
+        traderStockWeaponsPct: w,
+        traderStockArmourPct: a,
+        traderStockJewelleryPct: j,
+      }) as NightRecord;
+    const runs: RunResult[] = [
+      {
+        seed: 1,
+        finished: true,
+        records: [rec(6, 20, 70, 10), rec(15, 25, 60, 15), rec(22, 30, 55, 15)],
+      },
+      {
+        seed: 2,
+        finished: true,
+        records: [rec(8, 30, 50, 20)],
+      },
+    ];
+    const bands = traderStockBandsForRuns(runs);
+    expect(bands.map((b) => b.label)).toEqual(["5–10", "11–20", "21–25"]);
+    const early = bands[0]!;
+    expect(early.samples).toBe(2);
+    expect(early.weapons.mean).toBe(25);
+    expect(early.weapons.min).toBe(20);
+    expect(early.jewellery.min).toBe(10);
+    expect(bands[2]!.samples).toBe(1);
+    const skip = traderStockBandsForRuns([
+      {
+        seed: 3,
+        finished: true,
+        records: [rec(6, 0, 0, 0), rec(7, 10, 90, 0)],
+      },
+    ])[0]!;
+    expect(skip.samples).toBe(1);
   });
 
   it("converts rarity counts to shares", () => {

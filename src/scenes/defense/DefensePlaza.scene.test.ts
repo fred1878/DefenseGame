@@ -19,6 +19,7 @@ import {
   northWallAttackY,
 } from "../../config/defense";
 import { worldUnit } from "../../config/worldScale";
+import { wallBandPieces } from "../../test/scene/wallBandPieces";
 
 /**
  * The night plaza plays by its own rules: waves walk in from the side roads, the
@@ -49,6 +50,14 @@ describe("night plaza gameplay (real Phaser)", () => {
   afterAll(async () => {
     await boot?.teardown();
     registerDefenseSceneE2eHostFactory(null);
+  });
+
+  it("keeps the north wall behind the bodies", () => {
+    const pieces = wallBandPieces(defense);
+    expect(pieces.length).toBeGreaterThan(0);
+    // The field lies south of a north wall: the bodies stand in front of it.
+    const heroDepth = defense.run.player.sprite.depth;
+    for (const piece of pieces) expect(piece.depth).toBeLessThan(heroDepth);
   });
 
   it("starts the hero beside the gate", () => {

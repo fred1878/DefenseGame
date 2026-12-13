@@ -29,6 +29,7 @@ const BAND_FREE = themeInt("statePositive");
 const BAND_BLOCKED = themeInt("stateNegative");
 const SELECT_COLOR = themeInt("accentGoldBright");
 const RANGE_COLOR = themeInt("schoolFrost");
+const BLAST_COLOR = themeInt("accentGold");
 
 type TileRef = { tileX: number; tileY: number };
 type Corner = (tileX: number, tileY: number) => { left: number; top: number };
@@ -212,7 +213,11 @@ export function paintGhost(
   g.strokeRect(b.x - padX, b.y - padY, b.width + 2 * padX, b.height + 2 * padY);
 }
 
-/** Turret reach: the filled circle plus its minimum-range ring when it has one. */
+/**
+ * Turret reach: the filled circle, its minimum-range ring when it has one, and
+ * the burst ring of a catapult stone. The stone lands anywhere in the reach, so
+ * the burst draws half way up the reachable band as a size read against it.
+ */
 export function paintRangePreview(
   g: Phaser.GameObjects.Graphics,
   p: RangePaint,
@@ -238,5 +243,13 @@ export function paintRangePreview(
   if (stats.minRangeWu) {
     g.lineStyle(2, RANGE_COLOR, 0.45);
     g.strokeCircle(x, y, worldUnit(stats.minRangeWu, p.registry));
+  }
+  if (stats.radiusWu) {
+    // The stone lands anywhere in the reach, so the burst is a size read: it
+    // draws at mid-reach towards the wall, where the reach is wide enough to
+    // show it clear of the sprite.
+    const mid = (worldUnit(stats.minRangeWu ?? 0, p.registry) + range) / 2;
+    g.lineStyle(2, BLAST_COLOR, 0.6);
+    g.strokeCircle(x, y - mid, worldUnit(stats.radiusWu, p.registry));
   }
 }

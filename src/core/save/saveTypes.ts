@@ -83,6 +83,8 @@ export type SaveDebug = {
   sfxVolumePercent: number;
   infiniteGold: boolean;
   infiniteTalentPoints: boolean;
+  /** Debug cheat: player spells ignore cooldown. */
+  zeroSpellCooldown: boolean;
 };
 
 export type NightResult = {

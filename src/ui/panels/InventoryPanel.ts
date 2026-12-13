@@ -62,6 +62,8 @@ const BAG_BOTTOM =
 const DETAIL_TOP = BAG_BOTTOM + 16;
 const DETAIL_BOTTOM = 1108;
 const STAT_ROWS = 8;
+/** Gear / Consumables tabs: match the shop panel macrotab size. */
+const MACRO_TAB_FACE = 14;
 
 /** One equipment slot cell, with the `i` badge's item info. */
 type SlotCell = {
@@ -131,23 +133,26 @@ export class InventoryPanel {
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
-    this.tabs = kit.tabs([
-      {
-        label: "Gear",
-        icon: "sword",
-        onTap: () => this.dispatch({ type: "view", view: "gear" }),
-      },
-      {
-        label: "Consumables",
-        icon: "potion",
-        onTap: () => this.dispatch({ type: "view", view: "consumables" }),
-      },
-      {
-        label: "Uniques",
-        icon: "star",
-        onTap: () => this.dispatch({ type: "view", view: "uniques" }),
-      },
-    ]);
+    this.tabs = kit.tabs(
+      [
+        {
+          label: "Gear",
+          icon: "sword",
+          onTap: () => this.dispatch({ type: "view", view: "gear" }),
+        },
+        {
+          label: "Consumables",
+          icon: "potion",
+          onTap: () => this.dispatch({ type: "view", view: "consumables" }),
+        },
+        {
+          label: "Uniques",
+          icon: "star",
+          onTap: () => this.dispatch({ type: "view", view: "uniques" }),
+        },
+      ],
+      MACRO_TAB_FACE,
+    );
 
     // Equipment card.
     kit.box(16, 176, 508, 384, {
@@ -282,12 +287,6 @@ export class InventoryPanel {
     this.dispatch({ type: "select", uid: key });
   }
 
-  private onAction(id: ActionView["id"]): void {
-    if (id === "equip" || id === "unequip" || id === "sell") {
-      this.dispatch({ type: id });
-    }
-  }
-
   /** Build the codex grid on its first open, above everything built before. */
   private ensureCodex(): CodexGrid {
     this.codex ??= new CodexGrid(this.kit, {
@@ -295,6 +294,12 @@ export class InventoryPanel {
       info: (view) => this.itemInfo.open(view),
     });
     return this.codex;
+  }
+
+  private onAction(id: ActionView["id"]): void {
+    if (id === "equip" || id === "unequip" || id === "sell") {
+      this.dispatch({ type: id });
+    }
   }
 
   private dispatch(cmd: GearPanelCommand): void {

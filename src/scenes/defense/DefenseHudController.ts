@@ -10,6 +10,7 @@ import { isE2EEnabled } from "../../e2e/e2eMode";
 import { VirtualStick } from "../../input/VirtualStick";
 import type { Player } from "../../entities/Player";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
+import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import { CastBar } from "../../ui/hud/CastBar";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { ActiveAbilityButton } from "../../ui/hud/ActiveAbilityButton";
@@ -226,7 +227,9 @@ function buildDefenseHudController(
   );
   registerUi(autoToggle.container);
 
-  const spellCaster = new SpellCastController();
+  const spellCaster = new SpellCastController({
+    zeroSpellCooldown: () => debugZeroSpellCooldown(scene.registry),
+  });
   const castBar = new CastBar(scene);
   const spellBar = new SpellBar(
     scene,

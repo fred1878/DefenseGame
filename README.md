@@ -162,7 +162,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | File | Purpose |
 |------|---------|
 | `player.json` | Player combat/movement tuning, required `bodyRadius`, melee engage slack, `endlessPanelDefaultConcurrent` |
-| `defense-maps.json` | `defaultMapId`, per-map `field` (cols/rows), obstacle placements (`tileX`/`tileY`/`textureKey`), optional ordered `art.layers` (scatter, strip, place) plus a wall `art.gate`, and optional `gameplay` switches (side spawns, gate start, gate wall target and gate-only wall damage); `?map=<id>` selects a map (e.g. `night-field`, `night-crossroads`, `night-plaza`) |
+| `defense-maps.json` | `defaultMapId`, per-map `field` (cols/rows), obstacle placements (`tileX`/`tileY`/`textureKey`), optional ordered `art.layers` (scatter, strip, place) plus a wall `art.gate`, and optional `gameplay` switches (south, side or road spawns, gate start, gate wall target, gate-only wall damage and a north or south wall); `?map=<id>` selects a map (e.g. `night-field`, `night-crossroads`, `night-plaza`) |
 | `entity-physics.json` | Nav clearance margins + `knockbackVelocityCapMult` |
 | `enemy-ai.json` | Global chase/aggro (`playerAggroRadiusWu`, `playerChaseMemoryMs`, `wallVelocityBlendMs`, `northWallMeleeStandoffWu`), pathing and per-behaviour movement |
 | `gameplay.json` | Global rules: wall HP, wave spawn band, elite label threshold, shared combat timings, feel |
@@ -180,7 +180,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | `town_buildings.json` | Town menu labels, textures, `upgradeId` / `startsNight` / `opensSpellBar` / `opensShop` / `opensEndlessMode` / `opensWavePlanner` |
 | `town_layout.json` | Building slot positions on the town screen |
 | `spells.json` | Full spell catalog (damage, channeling, targeting, per-spell geometry/timing, knockback, icons) |
-| `structures.json` | Wall structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista): tiers, costs, HP, breach detour, layout limits, wear and repair |
+| `structures.json` | Wall structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista, catapult): tiers, costs, HP, breach detour, layout limits, wear and repair |
 
 Edit these JSON files to change gameplay numbers. Boot fetches them at runtime; the economy sim and some tests also import the same files (that double path is intentional, so values stay easy to edit). After load, values are frozen in the read-only store `src/tuning/gameTuning.ts` (`tuning(key)`). Field reference: [docs/DATA_FIELDS.md](./docs/DATA_FIELDS.md). Prefer new JSON rows over growing scene files (the 2026 file-split history is in [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md)).
 

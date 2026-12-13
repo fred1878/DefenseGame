@@ -32,7 +32,6 @@ import {
   pageSize,
   reduceGearPanel,
   SHOP_CARDS_PER_PAGE,
-  SHOP_CARDS_PER_PAGE_WITH_LOCKED,
   shopEntries,
   sortEntries,
   visibleRows,
@@ -51,9 +50,9 @@ describe("gearPanelLogic lists", () => {
     expect(pageCount(0, 21)).toBe(1);
     expect(pageCount(22, 21)).toBe(2);
     expect(visibleRows([1, 2, 3, 4], 1, 3)).toEqual([4]);
-    expect(pageSize(ctx, false)).toBe(BAG_TILES_PER_PAGE);
-    expect(pageSize(smith, false)).toBe(SHOP_CARDS_PER_PAGE);
-    expect(pageSize(smith, true)).toBe(SHOP_CARDS_PER_PAGE_WITH_LOCKED);
+    expect(pageSize(ctx)).toBe(BAG_TILES_PER_PAGE);
+    expect(pageSize(smith)).toBe(SHOP_CARDS_PER_PAGE);
+    expect(pageSize(smith)).not.toBe(BAG_TILES_PER_PAGE);
 
     const save = panelSave(1, 0, [
       owned(1, "cap"),

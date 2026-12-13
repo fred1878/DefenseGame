@@ -62,6 +62,7 @@ import {
   defenseAutoCastCombatTarget,
   defenseAutoCastGroundTarget,
 } from "./DefenseSpellAutoCastTargets";
+import { prepareManualSpellCastTargeting } from "./defenseSpellManualTargeting";
 import {
   DefenseSpellChannelTicks,
   resumeDefenseMovementFromStick,
@@ -316,58 +317,39 @@ export class DefenseSpellDirector {
   tryFlushQueuedSpellCast(stickX: number, stickY: number): void {
     if (!this.host.player.canAttack()) return;
     if (this.host.spellCaster.isChanneling()) return;
+    const peek = this.host.spellInputQueue.peek();
+    if (!peek) return;
+    if (peek.kind === "manual_attack") {
+      const queued = this.host.spellInputQueue.consumeIfReady(
+        stickX,
+        stickY,
+        spellById,
+      );
+      if (queued?.kind === "manual_attack") this.flushQueuedManualAttack();
+      return;
+    }
+    const def = spellById(peek.spellId);
+    if (!def) {
+      this.host.spellInputQueue.clear();
+      return;
+    }
+    if (!this.prepareManualCastTargeting(def)) return;
     const queued = this.host.spellInputQueue.consumeIfReady(
       stickX,
       stickY,
       spellById,
     );
-    if (!queued) return;
-    if (queued.kind === "manual_attack") {
-      this.flushQueuedManualAttack();
-      return;
-    }
+    if (queued?.kind !== "spell") return;
     const spellId = queued.spellId;
-    const def = spellById(spellId);
-    if (!def) return;
-    if (!this.prepareManualCastTargeting(def)) return;
     if (spellTargetMode(def) === "ground") {
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
     }
     this.beginSpellCast(spellId, "manual", stickX, stickY);
   }
 
-  /**
-   * Auto-acquire nearest valid target when the player has not picked one manually.
-   * Returns false when no valid target exists for spells that need one.
-   */
+  /** @see prepareManualSpellCastTargeting */
   prepareManualCastTargeting(def: SpellDefinition): boolean {
-    const mode = spellTargetMode(def);
-    const target = defenseAutoCastCombatTarget(this.host, def);
-
-    if (def.requireEnemyTarget === true && mode === "enemy") {
-      if (!this.host.targeting.focusEnemyId && !target) return false;
-      if (!this.host.targeting.focusEnemyId && target) {
-        this.host.targeting.setFocusEnemy(target.id);
-        this.host.player.faceToward(target.x, target.y);
-      }
-      return true;
-    }
-
-    if (spellGroundTapAutoCasts(def.id) && mode === "ground") {
-      // Ground AoE needs no target: enemy aim when one is picked, else the
-      // facing direction. A press-drag placement is kept by `beginSpellCast`.
-      this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-      return true;
-    }
-
-    if (target && mode === "enemy" && !this.host.targeting.focusEnemyId) {
-      this.host.targeting.setFocusEnemy(target.id);
-      this.host.player.faceToward(target.x, target.y);
-    }
-    if (target && mode === "ground" && !this.host.groundAim) {
-      this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-    }
-    return true;
+    return prepareManualSpellCastTargeting(this.host, def);
   }
 
   private flushQueuedManualAttack(): void {

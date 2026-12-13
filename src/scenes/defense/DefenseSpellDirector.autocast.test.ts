@@ -66,6 +66,12 @@ setSpellCatalog([
     baseDamage: 0,
     damageType: "arcane",
   }),
+  row({
+    id: "fire_bolt",
+    mechanicType: "projectile",
+    baseDamage: 10,
+    damageType: "fire",
+  }),
 ]);
 // Shared workers keep modules: put the catalog back for the next file.
 afterAll(() => setSpellCatalog(CATALOG_BEFORE));
@@ -152,6 +158,36 @@ function spellDirectorTestHost(
 }
 
 describe("DefenseSpellDirector auto-cast target guard", () => {
+  it("falls through cooldown and missing combat target to heal on slot three", () => {
+    const spellCaster = new SpellCastController();
+    vi.spyOn(spellCaster, "getCooldownRemaining").mockImplementation((id) =>
+      id === "meteor" ? 5000 : 0,
+    );
+    const save = {
+      buildings: {},
+      spellBar: {
+        slots: ["meteor", "fire_bolt", "heal", "", "", "", "", ""],
+        autoCastSpellIds: ["meteor", "fire_bolt", "heal"],
+      },
+    };
+    const director = new DefenseSpellDirector(
+      spellDirectorTestHost({
+        spellInputQueue: new SpellInputQueue(),
+        spellCaster,
+        save: save as unknown as DefenseSpellDirectorHost["save"],
+        enemies: [],
+      }),
+    );
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    director.tryAutoCastSpells(0, 0);
+
+    expect(beginSpy).toHaveBeenCalledTimes(1);
+    expect(beginSpy).toHaveBeenCalledWith("heal", "auto", 0, 0);
+  });
+
   it("tries the next auto slot when the first cannot target yet", () => {
     const save = {
       buildings: {},
@@ -407,5 +443,27 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
 
     expect(beginSpy).toHaveBeenCalledWith("fire_nova", "auto", 0, 0);
     expect(faceToward).toHaveBeenCalledWith(50, 0);
+  });
+});
+
+describe("DefenseSpellDirector manual vs auto-cast ground reach", () => {
+  it("tap-casts meteor with no enemies while auto-cast waits for reach", () => {
+    const host = spellDirectorTestHost({
+      spellInputQueue: new SpellInputQueue(),
+      spellCaster: new SpellCastController(),
+      enemies: [],
+    });
+    const director = new DefenseSpellDirector(host);
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    director.tryAutoCastSpells(0, 0);
+    expect(beginSpy).not.toHaveBeenCalled();
+
+    director.onSpellCastRequest("meteor");
+    expect(beginSpy).toHaveBeenCalledWith("meteor", "manual", 0, 0);
+    expect(host.groundAim).not.toBeNull();
+    expect(host.pendingGroundCast).toBeNull();
   });
 });

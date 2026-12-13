@@ -67,6 +67,7 @@ import {
   readArcadeStaticBodyWorldAabb,
 } from "../../world/defenseObstacleBlocker";
 import {
+  clampYOffWall,
   heroWallStopY,
   playerBodyRadiusPx,
 } from "../../entities/entityPhysics";
@@ -568,13 +569,16 @@ export function castDefenseBlink(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const playerR = host.wu(playerBodyRadiusPx());
-  // A blink is a move the physics step never sees: keep its landing south of
-  // the wall foot, or the hero would land inside the masonry.
+  // A blink is a move the physics step never sees: keep its landing on the
+  // field side of the wall foot, or the hero would land inside the masonry.
+  const wallStop = defenseWallFaceActive(reg) ? heroWallStopY(reg) : null;
+  const offWall = (y: number) =>
+    wallStop === null ? y : clampYOffWall(y, wallStop);
   const bounds = {
     minX: -halfW + inset,
     maxX: halfW - inset,
-    minY: defenseWallFaceActive(reg) ? heroWallStopY(reg) : -halfH + inset,
-    maxY: halfH - inset,
+    minY: offWall(-halfH + inset),
+    maxY: offWall(halfH - inset),
   };
   const enemies = host
     .enemyTargets()

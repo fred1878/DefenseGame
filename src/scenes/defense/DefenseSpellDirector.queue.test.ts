@@ -1,10 +1,72 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  type SpellDefinition,
+} from "../../content/spells";
 import {
   DefenseSpellDirector,
   type DefenseSpellDirectorHost,
 } from "./DefenseSpellDirector";
+
+const CATALOG_BEFORE = getSpellCatalog();
+setSpellCatalog([
+  {
+    id: "heal",
+    name: "Heal",
+    shortLabel: "Heal",
+    mechanicType: "heal",
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 0,
+    channelMs: 2000,
+    iconFile: "heal.png",
+  },
+  {
+    id: "fire_nova",
+    name: "Fire Nova",
+    shortLabel: "Nova",
+    mechanicType: "blast",
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 0,
+    channelMs: 0,
+    blastRadiusWu: 100,
+    iconFile: "fire_nova.png",
+    centerOnCaster: true,
+    damageType: "fire",
+  },
+  {
+    id: "fire_bolt",
+    name: "Fire Bolt",
+    shortLabel: "Bolt",
+    mechanicType: "projectile",
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 0,
+    channelMs: 0,
+    castMs: 100,
+    iconFile: "fire_bolt.png",
+    damageType: "fire",
+  },
+  {
+    id: "deep_freeze",
+    name: "Deep Freeze",
+    shortLabel: "DF",
+    mechanicType: "instant_targeted",
+    castableInDefense: true,
+    implementationPhase: 4,
+    cooldownMs: 1000,
+    channelMs: 0,
+    iconFile: "deep_freeze.png",
+    targetMode: "enemy",
+    requireEnemyTarget: true,
+    damageType: "frost",
+  },
+] as SpellDefinition[]);
+afterAll(() => setSpellCatalog(CATALOG_BEFORE));
 
 function peekSpellId(q: SpellInputQueue): string | null {
   const item = q.peek();
@@ -32,6 +94,9 @@ function spellDirectorTestHost(
     targeting: {
       focusEnemyId: null,
       facingTarget: vi.fn(),
+      syncFocusTarget: vi.fn(),
+      getEnemyById: vi.fn(),
+      setFocusEnemy: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["targeting"],
     spellBar: {} as DefenseSpellDirectorHost["spellBar"],
     castBar: {
@@ -242,6 +307,23 @@ describe("DefenseSpellDirector spell queue", () => {
     spellInputQueue.enqueue("fire_nova");
     director.tryAutoCastSpells(0, 0);
 
+    expect(beginSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the queued spell when flush cannot acquire a target yet", () => {
+    const spellInputQueue = new SpellInputQueue();
+    const spellCaster = new SpellCastController();
+    const director = new DefenseSpellDirector(
+      spellDirectorTestHost({ spellInputQueue, spellCaster, enemies: [] }),
+    );
+    const beginSpy = vi
+      .spyOn(director, "beginSpellCast")
+      .mockImplementation(() => {});
+
+    spellInputQueue.enqueue("deep_freeze");
+    director.tryFlushQueuedSpellCast(0, 0);
+
+    expect(peekSpellId(spellInputQueue)).toBe("deep_freeze");
     expect(beginSpy).not.toHaveBeenCalled();
   });
 
