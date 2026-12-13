@@ -102,6 +102,13 @@ describe("Traitwright view", () => {
       selectedTrait: "runed",
     });
     expect(imprinting.actions[1]?.enabled).toBe(true);
+    // A refused imprint explains itself first; the lock is only the fallback.
+    const refused = view(learned(locked, "runed"), {
+      selectedUid: 1,
+      selectedTrait: "keen",
+    });
+    expect(refused.footnote.text).toMatch(/Learn Keen first/);
+    expect(refused.footnote.text).not.toMatch(/Locked/);
   });
 
   it("lists only learnable traits the player knows and stops offering salvage", () => {

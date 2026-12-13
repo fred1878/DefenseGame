@@ -27,7 +27,6 @@ import {
   applySpellBlastAt,
   applySpellCone,
   applySpellSwing,
-  spawnChanneledFireball,
   spawnSpellProjectile,
   strikeSpellCone,
   type SpellEnemyTarget,
@@ -762,7 +761,7 @@ describe("spawnSpellProjectile", () => {
     expect(tracking.spellBehavior).toBe("tracking");
     expect(tracking.trackEnemyId).toBe("e7");
 
-    const forced = spawnChanneledFireball(scene, 0, 0, 0, bolt({}), 1, "f");
+    const forced = spawnSpellProjectile(scene, 0, 0, 0, bolt({}), 1, "f");
     expect(forced.spellBehavior).toBe("default");
     const pierced = spawnSpellProjectile(scene, 0, 0, 0, bolt({}), 1, "x", {
       pierce: true,

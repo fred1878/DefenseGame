@@ -20,10 +20,9 @@ import {
   listEntries,
   pageCount,
   pageSize,
-  reduceGearPanel,
-  rememberTabChoices,
   visibleRows,
 } from "../gearPanel/gearPanelLogic";
+import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
   type ItemInfoOverlay,
@@ -280,21 +279,21 @@ export class ShopPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
-    this.itemInfo.close();
-    const prev = this.getSave();
-    const { save, state } = reduceGearPanel(
-      this.ctx,
-      prev,
-      this.state,
+    dispatchGearPanelCommand({
+      ctx: this.ctx,
+      save: this.getSave(),
+      state: this.state,
       cmd,
-      this.perPage,
-    );
-    // The reducer is pure: the panel keeps the tab's chip and order.
-    rememberTabChoices(cmd, state);
-    this.state = state;
-    playPanelSfx(this.kit.scene, gearCommandSfx(cmd.type, save !== prev));
-    if (save !== prev) this.onSaveChange(save);
-    this.refresh();
+      perPage: this.perPage,
+      closeItemInfo: () => this.itemInfo.close(),
+      setState: (next) => {
+        this.state = next;
+      },
+      playSfx: (type, changed) =>
+        playPanelSfx(this.kit.scene, gearCommandSfx(type, changed)),
+      onSaveChange: this.onSaveChange,
+      refresh: () => this.refresh(),
+    });
   }
 
   /** Last save + view the slips were painted for. A matching reopen paints nothing. */

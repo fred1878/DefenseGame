@@ -52,8 +52,9 @@ export class ConeOfFireIncinerateChannelFx {
   }
 
   /**
-   * `count` damage ticks landed this frame: throw the fan they share. A fan
-   * replaces the one on screen, as the channel never shows two at once.
+   * `count` damage ticks landed this frame: throw the fan they share. The fan
+   * before it plays out under the new one, so the fire reads as one breath
+   * rather than a pop at every tick.
    */
   onWaves(count: number): void {
     if (!this.active || this.ending || count <= 0) return;
@@ -93,17 +94,17 @@ export class ConeOfFireIncinerateChannelFx {
 
   /** Throw one wave and keep its sprites for teardown on stop. */
   private volley(): void {
-    for (const sprite of this.sprites) {
-      if (sprite.active) sprite.destroy();
-    }
-    this.sprites = spawnFireConeFan(
-      this.scene,
-      this.centerX,
-      this.centerY,
-      this.facingRad,
-      this.rangePx,
-      this.coneArcDeg,
-      this.registerWorldDraw,
+    this.sprites = this.sprites.filter((sprite) => sprite.active);
+    this.sprites.push(
+      ...spawnFireConeFan(
+        this.scene,
+        this.centerX,
+        this.centerY,
+        this.facingRad,
+        this.rangePx,
+        this.coneArcDeg,
+        this.registerWorldDraw,
+      ),
     );
   }
 }

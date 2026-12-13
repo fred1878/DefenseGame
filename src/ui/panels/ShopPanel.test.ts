@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
@@ -27,6 +27,7 @@ describe("ShopPanel", () => {
   // A reopened panel keeps the tab's chip and order, so each case starts on
   // the defaults rather than on the last case's chip.
   beforeEach(resetGearPanelMemory);
+  afterEach(resetGearPanelMemory);
 
   it("needs a shop context", () => {
     expect(() =>

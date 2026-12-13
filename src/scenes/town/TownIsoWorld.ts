@@ -226,7 +226,7 @@ export class TownIsoWorld {
     return this.track(obj);
   }
 
-  /** Dashed diamond on the ground and a grey plate: "Empty plot · Unlocks at Town Lv N". */
+  /** Dashed diamond on the ground and a grey plate for a locked expansion plot. */
   private buildLockedPlot(unlockTownLevel: number): void {
     const { x, y } = TOWN_LOCKED_PLOT_SCREEN;
     const hw = 58;
@@ -270,7 +270,7 @@ export class TownIsoWorld {
       y + hh + 4,
       {
         name: "Empty plot",
-        action: `Unlocks at Town Lv ${unlockTownLevel}`,
+        action: `Town Lv ${unlockTownLevel}`,
         locked: true,
       },
       TOWN_LOCKED_PLATE_DEPTH,
