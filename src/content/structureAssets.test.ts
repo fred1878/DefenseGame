@@ -5,9 +5,7 @@ import {
   STRUCTURE_SHEET_ASSETS,
   structureArtScale,
   structureBodyTexture,
-  structureMirrorToFire,
   structureRowFrames,
-  structureTurnsToFire,
   turretFacingRow,
   wallConnectTexture,
 } from "./structureAssets";
@@ -57,29 +55,14 @@ describe("facingFrame", () => {
   });
 });
 
-describe("structureMirrorToFire", () => {
-  it("mirrors the drawn-west art for an eastward shot and leaves it as drawn west", () => {
-    expect(structureMirrorToFire(Math.PI)).toBe(false); // west: as drawn
-    expect(structureMirrorToFire(0)).toBe(true); // east
-    expect(structureMirrorToFire(-Math.PI / 2)).toBe(false); // north
-    expect(structureMirrorToFire(Math.PI / 2)).toBe(false); // south
-    expect(structureMirrorToFire(-0.4)).toBe(true);
-    expect(structureMirrorToFire(Number.NaN)).toBe(false);
-  });
-});
-
-describe("structureTurnsToFire", () => {
-  it("turns the catapult and its trebuchet tier, not the ballista", () => {
-    expect(structureTurnsToFire("catapult")).toBe(true);
-    expect(structureTurnsToFire("ballista")).toBe(false);
-    expect(structureTurnsToFire("arrow_turret")).toBe(false);
-  });
-});
-
 describe("structureArtScale", () => {
-  it("draws the trebuchet at the catapult's pixel scale", () => {
-    expect(structureArtScale("structure_catapult_l2")).toBe(80 / 64);
-    expect(structureArtScale("structure_catapult")).toBe(1);
+  it("puts the taller siege cells back at their old pixel scale", () => {
+    // Both siege sheets sit in taller cells than the Pixor art they are cut
+    // from, so the frame maps to a bigger box and the scale pulls the art back.
+    expect(structureArtScale("structure_catapult")).toBe(96 / 80);
+    expect(structureArtScale("structure_catapult_l2")).toBe(
+      (80 / 64) * (72 / 64),
+    );
     expect(structureArtScale("structure_ballista")).toBe(1);
     expect(structureArtScale("structure_ballista_l2")).toBe(1);
   });
