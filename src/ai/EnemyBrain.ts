@@ -20,6 +20,7 @@ type EnemyBrainOptions = {
   objective?: EnemyObjectiveMode;
   /** Shared target-resolution cache; the tick reuses it for the combat target. */
   playerAggroProbe?: PlayerAggroProbe | undefined;
+  ignorePlayerAggro?: boolean | undefined;
 };
 
 /**
@@ -57,5 +58,6 @@ export function updateEnemyBrain(
     peerAllies: options.peerAllies,
     objective: options.objective ?? "defendWall",
     playerAggroProbe: options.playerAggroProbe,
+    ignorePlayerAggro: options.ignorePlayerAggro,
   });
 }

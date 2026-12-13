@@ -33,6 +33,8 @@ export type EnemyBehaviorContext = {
   objective?: EnemyObjectiveMode;
   /** This tick's cached player-aggro LOS probe (shared with the enemy tick). */
   playerAggroProbe?: PlayerAggroProbe | undefined;
+  /** Debug cheat: enemies ignore the player for aggro (injected by the enemy tick). */
+  ignorePlayerAggro?: boolean | undefined;
 };
 
 export type EnemyBehavior = (ctx: EnemyBehaviorContext) => BehaviorMoveResult;

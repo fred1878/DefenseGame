@@ -125,6 +125,36 @@ describe("pickEnemyTarget", () => {
     expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThanOrEqual(40);
   });
 
+  it("ignores the player when ignorePlayerAggro is set", () => {
+    const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "defendWall",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "huntPlayer",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+  });
+
   it("targets wall when rock blocks LOS even if close", () => {
     const rock = defenseObstacles()[0]!;
     const ex = rock.x - 30;

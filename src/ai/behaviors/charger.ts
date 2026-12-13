@@ -95,6 +95,7 @@ export const chargerBehavior: EnemyBehavior = (ctx) => {
     reg,
     ctx.playerAggroProbe,
     ctx.peerAllies,
+    ctx.ignorePlayerAggro,
   );
   const goal = { x: resolved.goalX, y: resolved.goalY };
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);

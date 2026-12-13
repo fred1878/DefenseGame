@@ -2,7 +2,10 @@ import Phaser from "phaser";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
 import { spellById } from "../../content/spells";
-import { spellRequiresStationary } from "../../content/spellTargeting";
+import {
+  spellCastMs,
+  spellRequiresStationary,
+} from "../../content/spellTargeting";
 import {
   applyDamage,
   enemyHit,
@@ -12,7 +15,9 @@ import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { setShowHitboxes, setShowTouchInput } from "../../debug/DebugState";
 import type { DefenseScene } from "../DefenseScene";
+import { fixedStepActive } from "../../e2e/fixedStep";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
+import { refreshDefenseEnemyTargets } from "./DefenseEnemyTargets";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import {
   enemyMeleeFxSpec,
@@ -44,6 +49,8 @@ import {
   gearActiveCooldownRemaining,
   gearUseActiveAbility,
 } from "../../gear/gearRuntime";
+import { setTalentAbilities } from "../../talents/talentCombat";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
 import type { ReportTab } from "../../ui/panels/NightReportPanel";
 
@@ -184,6 +191,90 @@ export function defenseSceneE2eProjectileCount(
   return scene.run.projectiles.filter((p) => p.sprite.active).length;
 }
 
+export type DefenseSceneE2eSpellProjectileSnapshot = {
+  spellId: string | null;
+  trackEnemyId: string | null;
+  talentHitSourceId: string | null;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+};
+
+/** Active player spell projectiles (tracking probes, Deathless bolts). */
+export function defenseSceneE2ePlayerSpellProjectiles(
+  scene: DefenseSceneE2eDelegate,
+): DefenseSceneE2eSpellProjectileSnapshot[] {
+  return scene.run.projectiles
+    .filter((p) => p.sprite.active)
+    .map((p) => {
+      const body = p.sprite.body as Phaser.Physics.Arcade.Body;
+      return {
+        spellId: p.spellId ?? null,
+        trackEnemyId: p.trackEnemyId ?? null,
+        talentHitSourceId: p.talentHitSourceId ?? null,
+        x: p.sprite.x,
+        y: p.sprite.y,
+        vx: body.velocity.x,
+        vy: body.velocity.y,
+      };
+    });
+}
+
+export function defenseSceneE2eLivingEnemies(
+  scene: DefenseSceneE2eDelegate,
+): Array<{ id: string; x: number; y: number }> {
+  return scene.run.enemies
+    .filter((e) => e.damageable.alive)
+    .map((e) => ({
+      id: e.id,
+      x: e.sprite.x,
+      y: e.sprite.y,
+    }));
+}
+
+export function defenseSceneE2eSetFocusEnemyId(
+  scene: DefenseSceneE2eDelegate,
+  enemyId: string | null,
+): void {
+  scene.run.targeting.setFocusEnemy(enemyId);
+}
+
+/** E2E: jog a living enemy (moving-target homing probes). */
+export function defenseSceneE2eOffsetEnemyById(
+  scene: DefenseSceneE2eDelegate,
+  enemyId: string,
+  dx: number,
+  dy: number,
+): boolean {
+  const enemy = scene.run.enemies.find(
+    (e) => e.id === enemyId && e.damageable.alive,
+  );
+  if (!enemy) return false;
+  enemy.sprite.setPosition(enemy.sprite.x + dx, enemy.sprite.y + dy);
+  const { enemyTargetCache, enemyTargetPool, enemies, wu } = scene.run;
+  if (enemyTargetCache && enemyTargetPool) {
+    refreshDefenseEnemyTargets(enemies, wu, enemyTargetCache, enemyTargetPool);
+  }
+  return true;
+}
+
+/** Deathless twin bolts for the rest of this defense run (E2E only). */
+export function defenseSceneE2ePrimeDeathlessShadowform(
+  scene: DefenseSceneE2eDelegate,
+): void {
+  setTalentAbilities({
+    ...emptyAbilities(),
+    deathlessShadowform: {
+      durationMs: 50_000,
+      spellDamagePct: 20,
+      shadowDamagePct: 100,
+      boltPowerPct: 100,
+    },
+  });
+  scene.run.shadowformEndsAt = scene.time.now + 50_000;
+}
+
 export function defenseSceneE2eEnemyCount(
   scene: DefenseSceneE2eDelegate,
 ): number {
@@ -267,8 +358,14 @@ export function defenseSceneE2eCastSpellSlot(
   if (!id) return Promise.resolve();
   scene.onSpellCastRequest(id);
   const def = spellById(id);
-  if (!def || def.channelMs <= 0) return Promise.resolve();
-  const waitMs = def.channelMs + 120;
+  if (!def) return Promise.resolve();
+  const castMs = spellCastMs(def);
+  const waitMs =
+    def.channelMs > 0 ? def.channelMs + 120 : castMs > 0 ? castMs + 120 : 0;
+  if (waitMs <= 0) return Promise.resolve();
+  // Fixed-step harness advances time via stepGame; scene.time.delayedCall and
+  // game.events "step" do not track that clock in the browser e2e build.
+  if (fixedStepActive()) return Promise.resolve();
   return new Promise((resolve) => {
     scene.time.delayedCall(waitMs, () => resolve());
   });
