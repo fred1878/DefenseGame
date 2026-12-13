@@ -58,6 +58,8 @@ describe("playerDebuffTooltipDetail", () => {
       "grievous",
       statusWith([{ kind: "grievous", ms: 1000, healReceivedPct: 10 }]),
     );
-    expect(debuffTooltipDetailPlain(line)).toBe(line.segments.map((s) => s.text).join(""));
+    expect(debuffTooltipDetailPlain(line)).toBe(
+      line.segments.map((s) => s.text).join(""),
+    );
   });
 });
