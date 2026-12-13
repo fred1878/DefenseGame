@@ -9,11 +9,12 @@
  * command, so a warm repaint has to be free.
  */
 import type { ItemInfoView } from "../../gear/itemInfo";
-import type { CodexGroup } from "../../gear/uniqueCodex";
+import { CODEX_GROUPS, type CodexGroup } from "../../gear/uniqueCodex";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   codexPagerText,
   type CodexCardView,
+  type CodexGroupChip,
   type CodexPageView,
 } from "../gearPanel/codexView";
 import type { Box, DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
@@ -30,12 +31,11 @@ const TEXT_W = CARD_W - TEXT_X - 8;
 /** Mechanic lines a card may draw before the info card holds the rest. */
 const LINE_LINES = 4;
 
-/** Group chips: one fixed slot each, so the row never shifts with the counts. */
+/** Group chips: laid out left to right from each label's own width. */
 const CHIP_Y = 190;
 const CHIP_H = 22;
 const CHIP_GAP = 4;
 const CHIP_PAD = 6;
-const CHIP_W = [58, 64, 58, 58, 54, 72] as const;
 
 type Slot = {
   card: CodexCardView | null;
@@ -103,14 +103,13 @@ export class CodexGrid {
       this.pager.next.zone,
     );
 
-    let chipX = COLS_X[0];
-    for (const width of CHIP_W) {
-      const box = kit.box(chipX, CHIP_Y, width, CHIP_H, {
+    for (let i = 0; i < CODEX_GROUPS.length; i++) {
+      const box = kit.box(COLS_X[0], CHIP_Y, 0, CHIP_H, {
         fill: DG_THEME.bgPanel,
         stroke: DG_THEME.borderIron,
         radius: 6,
       });
-      const label = kit.label(chipX + CHIP_PAD, CHIP_Y + CHIP_H / 2, "", {
+      const label = kit.label(COLS_X[0] + CHIP_PAD, CHIP_Y + CHIP_H / 2, "", {
         size: 9,
         color: DG_THEME.textSecondary,
         originY: 0.5,
@@ -119,13 +118,12 @@ export class CodexGrid {
         id: null,
         box,
         label,
-        tap: kit.tap(chipX, CHIP_Y - 4, width, CHIP_H + 8, () => {
+        tap: kit.tap(COLS_X[0], CHIP_Y - 4, 0, CHIP_H + 8, () => {
           if (chip.id) handlers.group(chip.id);
         }),
       };
       this.chips.push(chip);
       this.shown.push(box.g, label.obj, chip.tap.zone);
-      chipX += width + CHIP_GAP;
     }
 
     for (let i = 0; i < COLS_X.length * 6; i++) {
@@ -190,9 +188,7 @@ export class CodexGrid {
     this.head.right.setText(`${page.found}/${page.total} FOUND`);
     this.pager.set(page.page, page.pages);
     this.pageLabel.setText(codexPagerText(page)).setVisible(page.pages > 1);
-    this.chips.forEach((chip, i) => {
-      this.paintChip(chip, page.chips[i] ?? null);
-    });
+    this.paintChips(page.chips);
     this.slots.forEach((slot, i) => {
       this.paint(slot, page.cards[i] ?? null);
     });
@@ -227,29 +223,39 @@ export class CodexGrid {
     return `${page.page}/${page.pages}/${page.found}/${page.total}|${chips}|${cards}`;
   }
 
-  private paintChip(
-    chip: Chip,
-    view: CodexPageView["chips"][number] | null,
-  ): void {
-    chip.id = view?.id ?? null;
-    const on = view !== null;
-    chip.box.g.setVisible(on);
-    chip.label.setVisible(on);
-    chip.tap.setEnabled(on);
-    if (!view) return;
-    const active = view.active;
-    chip.label
-      .setColor(active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary)
-      .setFontStyle(active ? "bold" : "normal")
-      .fit(
-        `${view.label.toUpperCase()} ${view.count}`,
-        chip.box.w - CHIP_PAD * 2,
-      );
-    chip.box.paint({
-      fill: active ? DG_THEME.bgSelected : DG_THEME.bgPanel,
-      stroke: active ? DG_THEME.accentGold : DG_THEME.borderIron,
-      radius: 6,
-    });
+  /**
+   * Lay the chips out from their own labels. Each chip is measured in bold
+   * (the widest weight it ever draws) and keeps that width, so a count like
+   * `98/98` is never trimmed: the row grows to the right instead.
+   */
+  private paintChips(chips: readonly CodexGroupChip[]): void {
+    let cx = COLS_X[0];
+    for (const [i, chip] of this.chips.entries()) {
+      const view = chips[i];
+      chip.id = view?.id ?? null;
+      const on = view !== null;
+      chip.box.g.setVisible(on);
+      chip.label.setVisible(on);
+      chip.tap.setEnabled(on);
+      if (!view) continue;
+      const text = `${view.label.toUpperCase()} ${view.count}`;
+      chip.label.setFontStyle("bold").setText(text);
+      const w = chip.label.width() + CHIP_PAD * 2;
+      chip.label
+        .setFontStyle(view.active ? "bold" : "normal")
+        .setColor(
+          view.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+        )
+        .setPosition(cx + CHIP_PAD, CHIP_Y + CHIP_H / 2);
+      chip.box.move(cx, CHIP_Y, w, CHIP_H);
+      chip.box.paint({
+        fill: view.active ? DG_THEME.bgSelected : DG_THEME.bgPanel,
+        stroke: view.active ? DG_THEME.accentGold : DG_THEME.borderIron,
+        radius: 6,
+      });
+      chip.tap.move(cx, CHIP_Y - 4, w, CHIP_H + 8);
+      cx += w + CHIP_GAP;
+    }
   }
 
   private paint(slot: Slot, card: CodexCardView | null): void {
