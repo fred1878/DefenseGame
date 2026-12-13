@@ -331,7 +331,7 @@ export class ShopPanel {
 
     // The page decides which slips get their compare band: only the cards on
     // screen pay for walking the equipped gear (or the bag, on a request).
-    this.perPage = pageSize(ctx, !wants);
+    this.perPage = pageSize(ctx);
     const entries = wants ? null : listEntries(ctx, save, st);
     const total = wants
       ? traderRequests(ctx, save).length

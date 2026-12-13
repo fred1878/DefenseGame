@@ -7,12 +7,10 @@ import type { ShopContext, ShopId } from "../../gear/shops";
 
 /**
  * Shop card grid: 2 columns × 4 rows of the taller comparison slips. Locked
- * catalogue rows are no longer a separate band, so the page size is the same
- * either way; the constant is kept because the panels pass it through.
+ * catalogue rows are dimmed slips in the same grid, not a separate band, so
+ * there is one page size for a shop.
  */
 export const SHOP_CARDS_PER_PAGE = 8;
-
-export const SHOP_CARDS_PER_PAGE_WITH_LOCKED = 8;
 
 /** Inventory bag grid: 7 × 3 tiles per page. */
 export const BAG_TILES_PER_PAGE = 21;
