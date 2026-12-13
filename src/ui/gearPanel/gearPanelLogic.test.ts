@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { normalizeLoot } from "../../core/data/normalizeLoot";
 import { createRng } from "../../core/rng";
 import { createUniqueItem } from "../../gear/itemGen";
@@ -17,6 +17,7 @@ import {
   panelCatalog,
   panelSave,
   panelShopCtx,
+  resetGearPanelMemory,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import {
@@ -185,6 +186,9 @@ describe("gearPanelLogic lists", () => {
 });
 
 describe("gearPanelLogic reducer", () => {
+  // The tab memory outlives a panel, so each case starts from the defaults.
+  beforeEach(resetGearPanelMemory);
+
   it("selects, toggles, filters, sorts and pages", () => {
     const items = Array.from({ length: 25 }, (_, i) => owned(i + 1, "cap"));
     const save = panelSave(1, 0, items, { helm: 1 });

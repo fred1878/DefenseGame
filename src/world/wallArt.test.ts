@@ -2,12 +2,12 @@ import { createCanvas } from "@napi-rs/canvas";
 import type Phaser from "phaser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  ensurePalisadeWallTexture,
+  ensureWallTexture,
   opaqueBounds,
   verticalEndsOnFace,
   verticalWallBands,
   verticalWallWidth,
-} from "./palisadeWallArt";
+} from "./wallArt";
 
 /** A stubbed 2D context: records draws, reports an opaque box of `box`. */
 function paintContext(box: { x: number; y: number; w: number; h: number }) {
@@ -75,18 +75,18 @@ describe("opaqueBounds", () => {
   });
 });
 
-describe("ensurePalisadeWallTexture", () => {
+describe("ensureWallTexture", () => {
   it("bakes each linked variant once, from the tier's own sprite", () => {
     const { ctx, draws } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
     const { scene, createCanvas } = sceneWith([PALISADE_L2], ctx);
-    const key = ensurePalisadeWallTexture(scene, "palisade", 2, 2 /* east */);
+    const key = ensureWallTexture(scene, "palisade", 2, 2 /* east */);
     expect(key).toBe(`${PALISADE_L2}_c2`);
     expect(createCanvas).toHaveBeenCalledTimes(1);
     // The probe draw, then the wall itself: a run end has nothing else to draw.
     expect(draws).toHaveLength(2);
     expect(draws[1]).toHaveLength(2); // the sprite, at its own position
     // Cached: the same variant is never baked twice.
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 2)).toBe(key);
+    expect(ensureWallTexture(scene, "palisade", 2, 2)).toBe(key);
     expect(createCanvas).toHaveBeenCalledTimes(1);
   });
 
@@ -96,7 +96,7 @@ describe("ensurePalisadeWallTexture", () => {
     for (const mask of [0b1010 /* east+west */, 0b0101 /* north+south */]) {
       const { ctx, draws } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
       const { scene } = sceneWith([PALISADE_L2], ctx);
-      expect(ensurePalisadeWallTexture(scene, "palisade", 2, mask)).toBe(
+      expect(ensureWallTexture(scene, "palisade", 2, mask)).toBe(
         `${PALISADE_L2}_c${mask}`,
       );
       expect(draws).toHaveLength(2);
@@ -104,7 +104,7 @@ describe("ensurePalisadeWallTexture", () => {
     // A turn draws both walls, each cut to its own half of the tile.
     const { ctx, draws } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
     const { scene } = sceneWith([PALISADE_L2], ctx);
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 0b0110)).toBe(
+    expect(ensureWallTexture(scene, "palisade", 2, 0b0110)).toBe(
       `${PALISADE_L2}_c6`,
     );
     expect(draws).toHaveLength(3);
@@ -113,15 +113,26 @@ describe("ensurePalisadeWallTexture", () => {
   it("gives corner, T and four-way masks their own textures", () => {
     const { ctx } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
     const { scene } = sceneWith([PALISADE_L2], ctx);
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 0b0110)).toBe(
+    expect(ensureWallTexture(scene, "palisade", 2, 0b0110)).toBe(
       `${PALISADE_L2}_c6`,
     );
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 0b0111)).toBe(
+    expect(ensureWallTexture(scene, "palisade", 2, 0b0111)).toBe(
       `${PALISADE_L2}_c7`,
     );
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 0b1111)).toBe(
+    expect(ensureWallTexture(scene, "palisade", 2, 0b1111)).toBe(
       `${PALISADE_L2}_c15`,
     );
+  });
+
+  it("bakes a linked wall from the wall's own sprite", () => {
+    const { ctx, draws } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
+    const { scene, createCanvas } = sceneWith(["structure_wall"], ctx);
+    expect(ensureWallTexture(scene, "wall", 1, 0b0110)).toBe(
+      "structure_wall_c6",
+    );
+    expect(createCanvas).toHaveBeenCalledTimes(1);
+    // The probe draw, then the two walls of a turn.
+    expect(draws).toHaveLength(3);
   });
 
   it("does not bake what the plain sprite already draws", () => {
@@ -130,18 +141,18 @@ describe("ensurePalisadeWallTexture", () => {
       [PALISADE_L2, "structure_palisade_l1"],
       ctx,
     );
-    expect(ensurePalisadeWallTexture(scene, "palisade", 1, 0b1111)).toBeNull();
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 0)).toBeNull();
-    expect(ensurePalisadeWallTexture(scene, "ballista", 2, 0b1111)).toBeNull();
+    expect(ensureWallTexture(scene, "palisade", 1, 0b1111)).toBeNull();
+    expect(ensureWallTexture(scene, "palisade", 2, 0)).toBeNull();
+    expect(ensureWallTexture(scene, "ballista", 2, 0b1111)).toBeNull();
     expect(createCanvas).not.toHaveBeenCalled();
   });
 
   it("falls back to the plain sprite without a base texture or a canvas", () => {
     const { ctx } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
     const missing = sceneWith([], ctx).scene;
-    expect(ensurePalisadeWallTexture(missing, "palisade", 2, 2)).toBeNull();
+    expect(ensureWallTexture(missing, "palisade", 2, 2)).toBeNull();
     const noCanvas = sceneWith([PALISADE_L2], null);
-    const baked = ensurePalisadeWallTexture(noCanvas.scene, "palisade", 2, 2);
+    const baked = ensureWallTexture(noCanvas.scene, "palisade", 2, 2);
     // A DOM-backed run can still paint the variant; a stubbed one cannot.
     expect(baked === null || baked === `${PALISADE_L2}_c2`).toBe(true);
   });
@@ -150,9 +161,7 @@ describe("ensurePalisadeWallTexture", () => {
     "returns null when the scene cannot make a canvas at all",
     () => {
       const { scene } = sceneWith([PALISADE_L2], null);
-      expect(
-        ensurePalisadeWallTexture(scene, "palisade", 2, 0b0101),
-      ).toBeNull();
+      expect(ensureWallTexture(scene, "palisade", 2, 0b0101)).toBeNull();
     },
   );
 });
@@ -230,7 +239,7 @@ describe("horizontal wall width", () => {
     };
     const { scene } = sceneWith([PALISADE_L2], ctx);
     // A straight left-right run: the 4px art box in an 8px tile doubles.
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 10 /* e+w */)).toBe(
+    expect(ensureWallTexture(scene, "palisade", 2, 10 /* e+w */)).toBe(
       "structure_palisade_l2_c10",
     );
     expect(scale).toHaveBeenCalledWith(2, 1);
@@ -273,7 +282,7 @@ describe("turned wall", () => {
         createCanvas: () => null,
       },
     };
-    const key = ensurePalisadeWallTexture(
+    const key = ensureWallTexture(
       scene as unknown as Phaser.Scene,
       "palisade",
       2,
@@ -342,7 +351,7 @@ describe("cut corners", () => {
       clip,
     };
     const { scene } = sceneWith([PALISADE_L2], ctx);
-    expect(ensurePalisadeWallTexture(scene, "palisade", 2, 0b0110)).toBe(
+    expect(ensureWallTexture(scene, "palisade", 2, 0b0110)).toBe(
       `${PALISADE_L2}_c6`,
     );
     // 8 px tile, 4 px art, 3 px leg: the horizontal arm reaches 2 px (half the

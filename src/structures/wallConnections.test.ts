@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  palisadeLinkMasks,
+  wallLinkMasks,
   WALL_LINK,
   WALL_LINK_ALL,
   WALL_LINK_HORIZONTAL,
@@ -14,11 +14,15 @@ function wall(tileX: number, tileY: number): WallTile {
   return { typeId: "palisade", tileX, tileY };
 }
 
-function maskOf(tiles: readonly WallTile[], tile: WallTile): number {
-  return palisadeLinkMasks(tiles).get(wallTileKey(tile.tileX, tile.tileY)) ?? 0;
+function stone(tileX: number, tileY: number): WallTile {
+  return { typeId: "wall", tileX, tileY };
 }
 
-describe("palisadeLinkMasks", () => {
+function maskOf(tiles: readonly WallTile[], tile: WallTile): number {
+  return wallLinkMasks(tiles).get(wallTileKey(tile.tileX, tile.tileY)) ?? 0;
+}
+
+describe("wallLinkMasks", () => {
   it("links a wall to the palisades it shares an edge with", () => {
     const centre = wall(4, 5);
     expect(maskOf([centre], centre)).toBe(0);
@@ -61,8 +65,18 @@ describe("palisadeLinkMasks", () => {
     }
   });
 
-  it("keys one mask per palisade tile", () => {
-    const masks = palisadeLinkMasks([wall(1, 1), wall(2, 1), wall(1, 1)]);
+  it("links the wall type with palisades and with itself", () => {
+    const stoneWall = stone(4, 5);
+    expect(maskOf([stoneWall, wall(5, 5)], stoneWall)).toBe(WALL_LINK.east);
+    expect(maskOf([stoneWall, stone(5, 5)], stoneWall)).toBe(WALL_LINK.east);
+    // The palisade sees the stone wall too, so a run joins from both sides.
+    expect(maskOf([wall(4, 5), stone(5, 5)], wall(4, 5))).toBe(WALL_LINK.east);
+    // Nothing else joins a stone wall either.
+    expect(maskOf([stoneWall, stone(5, 4)], stoneWall)).toBe(0);
+  });
+
+  it("keys one mask per wall tile", () => {
+    const masks = wallLinkMasks([wall(1, 1), wall(2, 1), wall(1, 1)]);
     expect(masks.size).toBe(2);
     expect(masks.get("1,1")).toBe(WALL_LINK.east);
     expect(masks.get("2,1")).toBe(WALL_LINK.west);

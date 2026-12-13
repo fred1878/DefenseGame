@@ -6,7 +6,7 @@ import {
 } from "../content/structureAssets";
 import type { NavStructureRect } from "../pathfinding/grid";
 import type { StructureTypeId } from "../structures/structureTypes";
-import { ensurePalisadeWallTexture } from "./palisadeWallArt";
+import { ensureWallTexture } from "./wallArt";
 
 /** A structure's sprite, or a plain placeholder box when its texture is not loaded (tests). */
 export type StructureArt =
@@ -37,14 +37,14 @@ export type StructureLook = {
   hp: number;
   hpMax: number;
   ruined: boolean;
-  /** Palisade link mask (`palisadeLinkMasks`): which sides this wall joins. */
+  /** Wall link mask (`wallLinkMasks`): which sides this wall joins. */
   connections?: number | undefined;
 };
 
 /**
  * Body sprite sized to the footprint (shared by Fortify and the night).
- * `connections` is the palisade link mask, so a wall tile with neighbours is
- * drawn from its corner / T / crossing variant (see `palisadeWallArt.ts`).
+ * `connections` is the wall link mask, so a wall tile with neighbours is drawn
+ * from its corner / T / crossing variant (see `wallArt.ts`).
  */
 export function createStructureArt(
   scene: Phaser.Scene,
@@ -53,10 +53,10 @@ export function createStructureArt(
   level: number,
   connections = 0,
 ): StructureArt {
-  // A linked palisade bakes its variant and returns that key; anything else is
-  // just its body sprite.
+  // A linked wall bakes its variant and returns that key; anything else is just
+  // its body sprite.
   const key =
-    ensurePalisadeWallTexture(scene, typeId, level, connections) ??
+    ensureWallTexture(scene, typeId, level, connections) ??
     structureBodyTexture(typeId, level, connections);
   if (scene.textures.exists(key)) {
     const image = scene.add.image(rect.x, rect.y, key);
@@ -70,7 +70,7 @@ export function createStructureArt(
 }
 
 /**
- * Texture (ruin, cracked palisade or body) for the structure's current state.
+ * Texture (ruin, cracked wall or body) for the structure's current state.
  * Every tier has its own art, so the only tint a structure carries is a hit
  * flash, and this drops it. A placeholder ruin is dimmed.
  */
@@ -79,12 +79,7 @@ export function applyStructureLook(
   art: StructureArt,
   look: StructureLook,
 ): void {
-  ensurePalisadeWallTexture(
-    scene,
-    look.typeId,
-    look.level,
-    look.connections ?? 0,
-  );
+  ensureWallTexture(scene, look.typeId, look.level, look.connections ?? 0);
   const key = structureArtKey(look);
   const textured = "setTexture" in art && scene.textures.exists(key);
   if (textured && art.texture.key !== key) {

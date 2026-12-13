@@ -889,7 +889,7 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 
 **TypeScript:** [StructuresConfig](../src/structures/structureTypes.ts) — [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts), [placement.ts](../src/structures/placement.ts). Design notes: [STRUCTURES.md](./STRUCTURES.md).
 
-Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret`, `ballista` and `catapult`; each one needs an entry under `types`.
+Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `wall`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret`, `ballista` and `catapult`; each one needs an entry under `types`.
 
 | Field | Meaning |
 |-------|---------|
@@ -941,7 +941,7 @@ Structure type (`types.<id>`):
 | `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
 | `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
 | `wonNightChargeWearPct` | Tar pit only: percent of the type's max charges a won night uses up, on top of the charges spent slowing enemies, so the pit pays a repair like the walls; 0 or absent means charges drop only through use. |
-| `levels` | Array of 2 or more level rows (tier 1, 2, ...), see below. |
+| `levels` | Array of 1 or more level rows (tier 1, 2, ...), see below. |
 
 Level row (`levels[i]`):
 

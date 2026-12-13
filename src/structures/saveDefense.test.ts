@@ -78,11 +78,11 @@ describe("SaveGame.defense", () => {
     expect(byUid.a?.hp).toBe(cfg.types.palisade.levels[0]?.hp);
     expect(byUid.t?.charges).toBe(cfg.types.spike_trap.levels[0]?.charges);
     expect(byUid.u?.charges).toBe(cfg.types.spike_trap.levels[1]?.charges);
-    expect(byUid.n?.level).toBe(3);
+    expect(byUid.n?.level).toBe(cfg.types.palisade.levels.length);
     expect(byUid.n?.hp).toBe(0);
   });
 
-  it("keeps a ballista above L1 a ballista, clamping past its top tier", () => {
+  it("clamps a ballista to its two levels", () => {
     const out = normalizeSaveDefense({
       structures: [
         { uid: "b1", typeId: "ballista", tileX: 1, tileY: 5, level: 1, hp: 1 },
@@ -91,8 +91,8 @@ describe("SaveGame.defense", () => {
       ],
     });
     const byUid = Object.fromEntries(out.structures.map((s) => [s.uid, s]));
-    // The old three-tier ladder is converted by the v3 → v4 save migration, so
-    // reading a save never turns a ballista tier 2 back into a catapult.
+    // The old ladders are converted by the save migrations, so the read path
+    // only has to clamp a level to the count the type has today.
     expect(byUid.b1).toMatchObject({ typeId: "ballista", level: 1 });
     expect(byUid.b2).toMatchObject({ typeId: "ballista", level: 2 });
     expect(byUid.b3).toMatchObject({ typeId: "ballista", level: 2 });

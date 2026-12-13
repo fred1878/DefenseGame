@@ -192,8 +192,13 @@ export function shopFootnote(
         ? undefined
         : shopEntries(ctx, save).find((e) => e.key === state.selectedOffer);
     if (entry?.kind === "item" && bagIsFull(ctx, save)) {
+      // A locked piece holds a cell it cannot be sold out of, so the line
+      // counts it: "sell something" is not an option for those.
+      const locked = bagEntries(ctx, save).filter((e) =>
+        isItemLocked(save.gear, e.key),
+      ).length;
       return {
-        text: "Bag is full — sell something first",
+        text: `Bag is full — sell something first${locked > 0 ? ` (${locked} locked)` : ""}`,
         color: DG_THEME.stateNegative,
       };
     }

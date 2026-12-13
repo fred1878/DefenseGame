@@ -16,6 +16,7 @@ import type {
   ItemTraitDef,
   RarityId,
 } from "./gearTypes";
+import { isItemLocked } from "./inventory";
 import { canAddTrait, rarityRank } from "./traits";
 
 /**
@@ -155,7 +156,8 @@ export function imprintTrait(
 
 /**
  * Destroy a bag item to learn one of its traits. Equipped gear is refused as
- * well as hidden, so no caller can disarm the hero through salvage.
+ * well as hidden, so no caller can disarm the hero through salvage; a locked
+ * piece is refused too, because a lock means the item stays.
  */
 export function salvageTrait(
   catalog: GearCatalog,
@@ -163,6 +165,8 @@ export function salvageTrait(
   uid: number,
 ): { save: SaveGame; learned: ItemTraitDef } | null {
   if (isEquipped(save, uid)) return null;
+  // A locked piece stays put, whatever the panel offers.
+  if (isItemLocked(save.gear, uid)) return null;
   const item = save.gear.items.find((i) => i.uid === uid);
   if (!item) return null;
   const lesson = salvageLesson(catalog, item, save.learnedTraits);

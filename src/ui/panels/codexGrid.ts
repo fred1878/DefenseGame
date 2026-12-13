@@ -32,11 +32,6 @@ const TEXT_W = CARD_W - TEXT_X - 8;
 const LINE_LINES = 4;
 /** Clear space between the set block and the card's bottom edge. */
 const SETS_MARGIN = 10;
-/**
- * Room left before a trimmed name's "…": the last glyph's ink spills past its
- * advance, so a name fitted to the full width puts the dots on the glyph.
- */
-const NAME_ROOM = 3;
 /** Card text rows, in card-local pixels. */
 const NAME_Y = 12;
 const META_Y = 32;
@@ -308,7 +303,7 @@ export class CodexGrid {
     slot.name
       .setText(card.name)
       .setColor(card.found ? card.tile.color : DG_THEME.textMuted)
-      .wrap(card.name, TEXT_W - NAME_ROOM, NAME_LINES);
+      .wrap(card.name, TEXT_W, NAME_LINES);
     const nameLines = slot.name.text.split("\n").length;
     const drop = nameLines > 1 ? Math.round(slot.name.height() / nameLines) : 0;
     slot.meta
