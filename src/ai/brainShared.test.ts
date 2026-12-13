@@ -33,18 +33,8 @@ import {
   wallTargetPoint,
 } from "./brainShared";
 import { useDefenseMap } from "../test/defenseMapFixture";
-import { setDebugDisablePlayerAggro } from "../debug/debugCombat";
 
 useDefenseMap();
-
-function fakeRegistry(store: Record<string, unknown> = {}) {
-  return {
-    get: (key: string) => store[key],
-    set: (key: string, value: unknown) => {
-      store[key] = value;
-    },
-  } as Phaser.Data.DataManager;
-}
 
 describe("player aggro probe", () => {
   const grid = buildNavGrid(
@@ -135,10 +125,8 @@ describe("pickEnemyTarget", () => {
     expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThanOrEqual(40);
   });
 
-  it("ignores the player when disable-player-aggro cheat is on", () => {
-    const reg = fakeRegistry();
+  it("ignores the player when ignorePlayerAggro is set", () => {
     const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
-    setDebugDisablePlayerAggro(reg, true);
     expect(
       pickEnemyTarget(
         grid,
@@ -149,7 +137,7 @@ describe("pickEnemyTarget", () => {
         aggroRadius,
         "defendWall",
         undefined,
-        reg,
+        true,
       ),
     ).toBe("wall");
     expect(
@@ -162,7 +150,7 @@ describe("pickEnemyTarget", () => {
         aggroRadius,
         "huntPlayer",
         undefined,
-        reg,
+        true,
       ),
     ).toBe("wall");
   });

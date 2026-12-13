@@ -522,6 +522,7 @@ export function tickDefenseEnemies(
   // One LOS cache for the tick: the brain resolves the movement target and the
   // combat pick below resolves the attack target from the same positions.
   const playerAggroProbe = createPlayerAggroProbe();
+  const ignorePlayerAggro = debugDisablePlayerAggro(host.registry);
   // One peer row per live enemy per frame (not per enemy pair). Positions are
   // refreshed before each enemy's brain update so earlier bound clamps this
   // frame are still seen, exactly as when the rows were rebuilt per enemy.
@@ -613,6 +614,7 @@ export function tickDefenseEnemies(
         peerAgents,
         peerAllies,
         playerAggroProbe,
+        ignorePlayerAggro,
       },
     );
     host.enemyPathGoals.set(e.id, {
@@ -636,7 +638,7 @@ export function tickDefenseEnemies(
       combatAggroPx,
       "defendWall",
       playerAggroProbe,
-      host.registry,
+      ignorePlayerAggro,
     );
     const breachAttack = host.structures
       ? resolveBreachAttack(host.structures, e, combatTargetKind, px, py, delta)

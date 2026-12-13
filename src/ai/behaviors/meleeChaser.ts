@@ -46,6 +46,7 @@ export const meleeChaserBehavior: EnemyBehavior = (ctx) => {
     reg,
     ctx.playerAggroProbe,
     ctx.peerAllies,
+    ctx.ignorePlayerAggro,
   );
   const desired = resolved.targetKind;
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
