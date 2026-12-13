@@ -98,17 +98,51 @@ export type GearPanelContext = {
   };
 };
 
+/** The filter and sort each tab was last left on. */
+type TabChoices = {
+  filter: Record<GearPanelTab, GearFilter>;
+  sort: Record<GearPanelTab, ItemSortMode>;
+};
+
+const DEFAULT_TAB_FILTER: Record<GearPanelTab, GearFilter> = {
+  bag: "all",
+  shop: "all",
+  requests: "all",
+};
+const DEFAULT_TAB_SORT: Record<GearPanelTab, ItemSortMode> = {
+  bag: "slot",
+  shop: "slot",
+  requests: "slot",
+};
+
+/**
+ * The last chip and order each tab was left on, so a reopened panel comes back
+ * the way it was left. Module level on purpose: which chip and order a player
+ * likes is a UI preference, not game state, so it is never written to the save
+ * and needs no schema change.
+ */
+const remembered: TabChoices = {
+  filter: { ...DEFAULT_TAB_FILTER },
+  sort: { ...DEFAULT_TAB_SORT },
+};
+
+/** Keep a state's per-tab filter and sort for the next panel of this kind. */
+export function rememberTabChoices(state: GearPanelState): void {
+  remembered.filter = { ...state.tabFilter };
+  remembered.sort = { ...state.tabSort };
+}
+
 export function createGearPanelState(
   tab: GearPanelTab = "bag",
 ): GearPanelState {
   return {
     tab,
     view: "gear",
-    filter: "all",
-    tabFilter: { bag: "all", shop: "all", requests: "all" },
-    tabSort: { bag: "slot", shop: "slot", requests: "slot" },
+    filter: remembered.filter[tab],
+    tabFilter: { ...remembered.filter },
+    tabSort: { ...remembered.sort },
     selectedOffer: null,
-    sort: "slot",
+    sort: remembered.sort[tab],
     page: 0,
     codexGroup: "all",
     selectedUid: null,

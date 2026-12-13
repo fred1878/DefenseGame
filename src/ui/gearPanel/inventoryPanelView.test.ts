@@ -45,8 +45,8 @@ describe("inventoryView", () => {
       ["sell", false, "Sell"],
     ]);
     // The sell-back rate is not repeated here; the Sell button labels carry
-    // the real sale value.
-    expect(v.footnote.text).toBe("Tap a bag item; hold it to lock it.");
+    // the real sale value, and the bar stays bare with nothing picked.
+    expect(v.footnote.text).toBe("");
   });
 
   it("selects bag items with equip + real sell value", () => {

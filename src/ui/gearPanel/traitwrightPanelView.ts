@@ -4,7 +4,7 @@
  * so the rules read the same in tests as on screen.
  */
 import type { SaveGame } from "../../core/save/saveTypes";
-import { bagItems } from "../../gear/inventory";
+import { bagItems, isItemLocked } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import type {
@@ -160,7 +160,7 @@ export function traitwrightView(
       return [
         {
           uid: item.uid,
-          tile: itemTile(r),
+          tile: itemTile(r, { locked: isItemLocked(save.gear, item.uid) }),
           selected: item.uid === state.selectedUid,
           info: itemInfoView(catalog, r),
         },
@@ -190,6 +190,7 @@ export function traitwrightView(
   const lesson = selected
     ? salvageLesson(catalog, selected, save.learnedTraits)
     : undefined;
+  const locked = selected ? isItemLocked(save.gear, selected.uid) : false;
   const imprint =
     selected && selectedTrait
       ? checkImprint(catalog, save, selected, selectedTrait.id)
@@ -212,6 +213,7 @@ export function traitwrightView(
     if (imprint && !imprint.ok && selectedTrait) {
       return imprintRefusalText(catalog, imprint.reason, selectedTrait);
     }
+    if (locked) return "Locked — hold it to unlock it in the gear bag.";
     if (lesson) {
       return `Salvaging destroys the item and teaches ${lesson.label} for good.`;
     }
@@ -237,7 +239,7 @@ export function traitwrightView(
         label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
         style: "sell",
         icon: "hammer",
-        enabled: !!lesson,
+        enabled: !!lesson && !locked,
       },
       {
         id: "imprint",

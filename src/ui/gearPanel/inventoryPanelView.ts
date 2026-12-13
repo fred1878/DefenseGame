@@ -292,7 +292,7 @@ export function inventoryView(
         : {
             text: consumables
               ? "Buy potions and bombs from the trader or blacksmith; use them in combat."
-              : "Tap a bag item; hold it to lock it.",
+              : "",
             color: DG_THEME.textSecondary,
           },
     codexBadge: `${codexProgress.found}/${codexProgress.total}`,
