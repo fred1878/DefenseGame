@@ -9,6 +9,7 @@ import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   fireNovaRingDurationMs,
   FLAME_RING_PEAK_OUTER_RADIUS_PX,
+  FLAME_RING_PEAK_OUTER_RADIUS_Y_PX,
   flameRingDisplaySize,
   showFireNovaRingFx,
 } from "./FireNovaRingFx";
@@ -52,8 +53,10 @@ describe("flameRingDisplaySize", () => {
     const blastRadiusPx = 104;
     const { width, height } = flameRingDisplaySize(blastRadiusPx);
     const scale = blastRadiusPx / FLAME_RING_PEAK_OUTER_RADIUS_PX;
+    const verticalStretch =
+      FLAME_RING_PEAK_OUTER_RADIUS_PX / FLAME_RING_PEAK_OUTER_RADIUS_Y_PX;
     expect(width / 112).toBeCloseTo(scale, 5);
-    expect(height / 80).toBeCloseTo(scale, 5);
+    expect(height / 80).toBeCloseTo(scale * verticalStretch, 5);
   });
 });
 
