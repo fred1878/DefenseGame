@@ -235,6 +235,4 @@ export {
   fitCompareRows,
   fitDetailLines,
   planCard,
-  type CardPlan,
-  type DetailLineFit,
 } from "./detailCardPlan";
