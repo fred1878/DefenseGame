@@ -20,8 +20,8 @@ export const FLAME_RING_ORIGIN_Y = 60 / FLAME_RING_SOURCE_H;
  * `blastRadiusPx / this` scales the sheet so the ring matches `blastRadiusWu` via `worldUnit`.
  */
 export const FLAME_RING_PEAK_OUTER_RADIUS_PX = 52;
-/** Peak vertical outer radius on the same frame (see frame 11 trim on `fire-flame-ring.png`). */
-export const FLAME_RING_PEAK_OUTER_RADIUS_Y_PX = 50;
+/** Extra Y display scale so rising plumes read round against the circular blast hitbox. */
+export const FLAME_RING_VERTICAL_DISPLAY_STRETCH = 1.3;
 
 /** Expand duration when the spell has no windup/channel (instant nova); unused by PVFX playback. */
 const INSTANT_RING_BASE_MS = 360;
@@ -48,15 +48,13 @@ export function flameRingDisplaySize(blastRadiusPx: number): {
   height: number;
 } {
   const scale = blastRadiusPx / FLAME_RING_PEAK_OUTER_RADIUS_PX;
-  const verticalStretch =
-    FLAME_RING_PEAK_OUTER_RADIUS_PX / FLAME_RING_PEAK_OUTER_RADIUS_Y_PX;
   return {
     width: FLAME_RING_SOURCE_W * scale,
-    height: FLAME_RING_SOURCE_H * scale * verticalStretch,
+    height: FLAME_RING_SOURCE_H * scale * FLAME_RING_VERTICAL_DISPLAY_STRETCH,
   };
 }
 
-/** PVFX `fire/flame-ring` centered on blast; horizontal peak matches `blastRadiusPx`, height stretched to the same world radius. */
+/** PVFX `fire/flame-ring` centered on blast; ring width matches `blastRadiusPx`, height stretched for plume silhouette. */
 export function showFireNovaRingFx(
   scene: Phaser.Scene,
   centerX: number,
