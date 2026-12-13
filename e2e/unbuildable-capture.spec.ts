@@ -60,7 +60,12 @@ test.describe("@manual unbuildable tiles capture", () => {
     await shot(page, "04-hover-rock");
     await hover(4, 11);
     await shot(page, "05-hover-hero-clearing");
+    // The tap on the rock's halo is refused: it must not add a structure.
+    const count = () =>
+      api<number | undefined>(page, "api.getSave()?.defense.structures.length");
+    const before = await count();
     await api(page, "api.fortifyTapTile(arg[0], arg[1])", [5, 7]);
+    expect(await count()).toBe(before);
     await shot(page, "06-tap-rock-refused");
   });
 });

@@ -9,6 +9,7 @@ import {
   debugZeroSpellCooldown,
   setDebugZeroSpellCooldown,
 } from "../debug/debugCombat";
+import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { setShowHitboxes, setShowTouchInput } from "../debug/DebugState";
 import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
@@ -395,6 +396,15 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       const scene = activeDefense(game);
       if (!scene) return;
       setShowHitboxes(scene.registry, on);
+    },
+    setFlameRingVerticalStretch(stretch: number | null) {
+      const scene = activeDefense(game);
+      if (!scene) return;
+      if (stretch === null || stretch === undefined) {
+        scene.registry.remove(E2E_FLAME_RING_VERTICAL_STRETCH_KEY);
+        return;
+      }
+      scene.registry.set(E2E_FLAME_RING_VERTICAL_STRETCH_KEY, stretch);
     },
     setShowTouchInput(on: boolean) {
       setShowTouchInput(game.registry, on);
