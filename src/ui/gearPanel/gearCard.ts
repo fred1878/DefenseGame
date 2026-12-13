@@ -241,10 +241,14 @@ export function createCard(
     // A rolled name wider than the row takes a second line on the smaller
     // face, as the mockup's tall slip does, instead of losing its suffix.
     name.setSize(NAME_PX);
-    tall = !name.wrap(v.name, maxW, 1);
-    if (tall) {
+    if (name.wrap(v.name, maxW, 1)) {
+      tall = false;
+    } else {
       name.setSize(NAME_TALL_PX);
       name.wrap(v.name, maxW, 2);
+      // A name that only trims with "…" still draws on one line; reserve the
+      // tall rows only when it actually wraps to two.
+      tall = name.text.includes("\n");
     }
     name.setPosition(x + TEXT_X, y + (tall ? NAME_TALL_Y : NAME_Y));
     return pw;
@@ -397,10 +401,9 @@ export function createCard(
       // The right edge is card-local like TEXT_X: >0 card x offset otherwise
       // puts it left of the line's start, and a second-column card lost every
       // stat it had.
-      const statParts = (v.statParts ?? [{ text: v.stat }]).map((part) => ({
-        ...part,
-        color: part.color ? skinInk(skin, part.color) : part.color,
-      }));
+      const statParts = (v.statParts ?? [{ text: v.stat }]).map((part) =>
+        part.color ? { ...part, color: skinInk(skin, part.color) } : part,
+      );
       stats.layout(
         statParts,
         x + TEXT_X,

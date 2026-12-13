@@ -13,8 +13,9 @@ export const TEXT_X = PAD + TILE + PAD;
 export const TEXT_R = CARD_W - 9;
 /** Rows of the slip, top to bottom. */
 export const NAME_Y = 6;
-export const META_Y = 30;
-export const STAT_Y = 47;
+/** Single-line title: meta and stats sit higher so the spare name row fits a stat line. */
+export const META_Y = 26;
+export const STAT_Y = 41;
 export const STAT_PITCH = 15;
 export const FLAG_Y = 80;
 /**
