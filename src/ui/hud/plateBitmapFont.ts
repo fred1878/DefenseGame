@@ -21,6 +21,12 @@ export type PlateFontStyle = {
   stroke: string;
   strokeThickness: number;
   shadow?: { offsetX: number; offsetY: number; color: string; blur: number };
+  /** Face to bake; defaults to the UI stack. */
+  fontFamily?: string;
+  /** Weight of the baked face (`bold` for floating damage numbers). */
+  fontWeight?: string;
+  /** Glyphs to bake; defaults to printable ASCII. */
+  charset?: string;
 };
 
 /** Printable ASCII: names and `hp/max` digits. */
@@ -116,6 +122,18 @@ export function plateFontData(key: string, layout: PlateFontLayout) {
   };
 }
 
+/** CSS font shorthand for one baked face (`bold 24px "DG Digits", ...`). */
+function fontShorthand(size: number, style: PlateFontStyle): string {
+  const family = style.fontFamily ?? UI_FONT_FAMILY;
+  const weight = style.fontWeight ? `${style.fontWeight} ` : "";
+  return `${weight}${size}px ${family}`;
+}
+
+/** Glyphs to bake: the caller's set, or the printable ASCII of a plate. */
+function plateCharset(style: PlateFontStyle): string {
+  return style.charset ?? PLATE_CHARSET;
+}
+
 /** Bake (once per scene's texture manager) and register a plate font. */
 export function ensurePlateFont(
   scene: Phaser.Scene,
@@ -125,7 +143,7 @@ export function ensurePlateFont(
   const res = uiTextResolution(scene);
   if (scene.cache.bitmapFont.exists(key)) return res;
   const size = Math.round(style.fontPx * res);
-  const font = `${size}px ${UI_FONT_FAMILY}`;
+  const font = fontShorthand(size, style);
   const shadow = style.shadow;
   const pad = Math.ceil(
     (style.strokeThickness * res) / 2 +
@@ -143,7 +161,7 @@ export function ensurePlateFont(
   const ascent = Math.ceil(m?.fontBoundingBoxAscent || size * 0.8);
   const descent = Math.ceil(m?.fontBoundingBoxDescent || size * 0.2);
   const layout = layoutPlateFont(
-    PLATE_CHARSET,
+    plateCharset(style),
     (ch) => probe?.measureText(ch).width ?? size * 0.6,
     size,
     pad,
