@@ -540,7 +540,7 @@ export class FortifyScene extends Phaser.Scene {
     this.previewTile = null;
     this.ghostTile = null;
     this.hint = typeId
-      ? `Tap a free tile to build · ${structureBuildCost(getStructuresConfig(), typeId)}g`
+      ? `${structureBuildCost(getStructuresConfig(), typeId)}g`
       : this.defaultHint();
     this.refresh();
   }
