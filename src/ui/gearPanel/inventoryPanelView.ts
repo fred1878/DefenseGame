@@ -183,8 +183,9 @@ function actions(
   const equipped = r
     ? equippedSlotOf(save.gear, r.item.uid) !== undefined
     : false;
-  // A locked piece stays put until it is unlocked.
-  const sellable = !!r && !isItemLocked(save.gear, r.item.uid);
+  // Only bag items sell: a worn item has to come off first, and a locked one
+  // has to be unlocked.
+  const sellable = !!r && !equipped && !isItemLocked(save.gear, r.item.uid);
   const sell = r ? sellValue(r.price, ctx.loot.sellBackPct) : null;
   return [
     equipped

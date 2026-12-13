@@ -40,6 +40,39 @@ export const SAVE_MIGRATIONS: Readonly<
       learnedTraits: Array.isArray(raw.learnedTraits) ? raw.learnedTraits : [],
     };
   },
+  /**
+   * v3 → v4: the siege engine split. One ballista ladder used to carry all three
+   * tiers, its L2 the catapult and its L3 the trebuchet, so a saved ballista
+   * above L1 becomes the catapult of the tier below it. From v4 a ballista L2 is
+   * its own second tier and is left alone.
+   */
+  3: (raw) => {
+    const split = (s: unknown): unknown => {
+      if (typeof s !== "object" || s === null) return s;
+      const item = { ...(s as Record<string, unknown>) };
+      const level = typeof item.level === "number" ? item.level : 1;
+      if (item.typeId === "ballista" && level > 1) {
+        item.typeId = "catapult";
+        item.level = level - 1;
+      }
+      return item;
+    };
+    const list = (v: unknown): unknown => (Array.isArray(v) ? v.map(split) : v);
+    if (typeof raw.defense !== "object" || raw.defense === null) {
+      return { ...raw };
+    }
+    const defense = { ...(raw.defense as Record<string, unknown>) };
+    if (Array.isArray(defense.layouts)) {
+      defense.layouts = defense.layouts.map((l) => {
+        if (typeof l !== "object" || l === null) return l;
+        const layout = { ...(l as Record<string, unknown>) };
+        layout.structures = list(layout.structures);
+        return layout;
+      });
+    }
+    defense.structures = list(defense.structures);
+    return { ...raw, defense };
+  },
 };
 
 export type SaveMigrationResult =

@@ -282,6 +282,14 @@ function reduceGearPanelBag(
     case "sell": {
       if (!sel)
         return { save, state: { ...state, status: "Pick a bag item first" } };
+      // Only bag items sell. The bar greys Sell on a worn item; this keeps a
+      // queued command from slipping past it.
+      if (equippedSlotOf(save.gear, sel.item.uid)) {
+        return {
+          save,
+          state: { ...state, status: `Unequip ${sel.name} to sell it` },
+        };
+      }
       // A locked piece stays put until it is unlocked.
       if (isItemLocked(save.gear, sel.item.uid)) {
         return {
