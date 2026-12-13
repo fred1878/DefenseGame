@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import saveV1 from "./fixtures/save-v1.json";
 import saveV2 from "./fixtures/save-v2.json";
+import saveV3 from "./fixtures/save-v3.json";
 import { migrateRawSave, SAVE_MIGRATIONS } from "./migrations";
 import { SAVE_VERSION } from "./saveTypes";
 
@@ -23,6 +24,55 @@ describe("save migrations", () => {
     expect(r.save.flags).toEqual(["met_blacksmith"]);
     // pure: the input is untouched
     expect(saveV1.save.player.weaponId).toBe("sword");
+  });
+
+  it("v3 → v4 turns an old ballista above L1 into the catapult below it", () => {
+    const r = migrateRawSave(3, saveV3.save);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.migratedFrom).toBe(3);
+    const defense = r.save.defense as {
+      structures: { typeId: string; level: number }[];
+      layouts: { structures: { typeId: string; level: number }[] }[];
+    };
+    expect(defense.structures.map((s) => [s.typeId, s.level])).toEqual([
+      ["ballista", 1],
+      ["catapult", 1],
+      ["catapult", 2],
+    ]);
+    expect(
+      defense.layouts[0]?.structures.map((s) => [s.typeId, s.level]),
+    ).toEqual([["catapult", 2]]);
+    // pure: the fixture is untouched
+    expect(saveV3.save.defense.structures[1]?.typeId).toBe("ballista");
+  });
+
+  it("v3 → v4 leaves missing or malformed defense data alone", () => {
+    const noDefense = migrateRawSave(3, { night: 1, gold: 0 });
+    expect(noDefense.ok && noDefense.save.night).toBe(1);
+
+    const r = migrateRawSave(3, {
+      defense: {
+        structures: [
+          null,
+          { typeId: "ballista" },
+          { typeId: "ballista", level: 2 },
+        ],
+        layouts: [null, { structures: "nope" }],
+      },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const defense = r.save.defense as {
+      structures: unknown[];
+      layouts: unknown[];
+    };
+    expect(defense.structures).toEqual([
+      null,
+      { typeId: "ballista" },
+      { typeId: "catapult", level: 1 },
+    ]);
+    expect(defense.layouts).toEqual([null, { structures: "nope" }]);
   });
 
   it("passes a current-version save through unchanged", () => {
