@@ -20,7 +20,6 @@ import {
 } from "../../gear/shops";
 import {
   SHOP_CARDS_PER_PAGE,
-  SHOP_CARDS_PER_PAGE_WITH_LOCKED,
   BAG_TILES_PER_PAGE,
   type GearFilter,
   type GearPanelState,
@@ -220,10 +219,9 @@ export function listEntries(
   );
 }
 
-/** Cards / tiles per page for this panel and tab. */
-export function pageSize(ctx: GearPanelContext, hasLockedRow: boolean): number {
-  if (!ctx.shop) return BAG_TILES_PER_PAGE;
-  return hasLockedRow ? SHOP_CARDS_PER_PAGE_WITH_LOCKED : SHOP_CARDS_PER_PAGE;
+/** Cards / tiles per page for this panel. */
+export function pageSize(ctx: GearPanelContext): number {
+  return ctx.shop ? SHOP_CARDS_PER_PAGE : BAG_TILES_PER_PAGE;
 }
 
 export function pageCount(rowCount: number, perPage: number): number {
