@@ -31,8 +31,9 @@ export function gearPanelActions(
   return {
     canEquip: !equipped,
     canUnequip: equipped,
-    // A locked piece stays put until it is unlocked.
-    canSell: !isItemLocked(save.gear, sel.item.uid),
+    // Only bag items sell: a worn one has to come off first, and a locked
+    // one has to be unlocked.
+    canSell: !equipped && !isItemLocked(save.gear, sel.item.uid),
     sellPrice: sellValue(sel.price, ctx.loot.sellBackPct),
   };
 }

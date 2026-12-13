@@ -282,6 +282,31 @@ describe("gearPanelLogic reducer", () => {
     });
   });
 
+  it("will not sell a worn item until it comes off", () => {
+    let save = panelSave(4, 0, [owned(1, "cap"), owned(2, "band")], {
+      helm: 1,
+    });
+    let state = reduceGearPanel(ctx, save, createGearPanelState(), {
+      type: "select",
+      uid: 1,
+    }).state;
+    expect(gearPanelActions(ctx, save, state)).toMatchObject({
+      canEquip: false,
+      canUnequip: true,
+      canSell: false,
+      sellPrice: sellValue(10, 30),
+    });
+    const refused = reduceGearPanel(ctx, save, state, { type: "sell" });
+    expect(refused.save).toBe(save);
+    expect(refused.state.status).toBe("Unequip Cap to sell it");
+    ({ save, state } = reduceGearPanel(ctx, save, state, { type: "unequip" }));
+    expect(gearPanelActions(ctx, save, state).canSell).toBe(true);
+    const sold = reduceGearPanel(ctx, save, state, { type: "sell" });
+    expect(sold.save.gold).toBe(sellValue(10, 30));
+    expect(sold.state.status).toBe("Sold Cap for 3g");
+    expect(sold.save.gear.items.map((i) => i.uid)).toEqual([2]);
+  });
+
   it("sells every bag item at once and keeps the worn gear", () => {
     const save = panelSave(
       1,
