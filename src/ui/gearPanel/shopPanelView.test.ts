@@ -417,6 +417,11 @@ describe("shopPanelView", () => {
     expect(
       shopFootnote(smith, full, buy({ selectedOffer: item!.key })).text,
     ).toBe("Bag is full — sell something first");
+    // Locked pieces hold a cell they cannot be sold out of: the line counts them.
+    const held = { ...full, gear: { ...full.gear, lockedUids: [1, 2] } };
+    expect(
+      shopFootnote(smith, held, buy({ selectedOffer: item!.key })).text,
+    ).toBe("Bag is full — sell something first (2 locked)");
     // A potion still stacks in the satchel, so Buy stays live for it.
     const pot = cards.find((c) => c.band?.lead?.includes("in your bag"));
     if (pot) {

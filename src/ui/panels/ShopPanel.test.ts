@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
   panelBuildings,
   panelSave,
+  resetGearPanelMemory,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
@@ -23,6 +24,10 @@ function open(
 }
 
 describe("ShopPanel", () => {
+  // A reopened panel keeps the tab's chip and order, so each case starts on
+  // the defaults rather than on the last case's chip.
+  beforeEach(resetGearPanelMemory);
+
   it("needs a shop context", () => {
     expect(() =>
       openPanel(

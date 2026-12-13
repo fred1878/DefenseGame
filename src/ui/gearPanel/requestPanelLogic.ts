@@ -1,5 +1,6 @@
 import {
   describeRequest,
+  lockedMatchesInBag,
   requestMatchesInBag,
   requestPayout,
   type BuyRequest,
@@ -71,15 +72,19 @@ type Match = ReturnType<typeof requestMatchesInBag>[number];
 
 /**
  * The band a request carries: what the payout is over the bag's own sale of the
- * same piece, so the slip answers "which counter pays better?".
+ * same piece, so the slip answers "which counter pays better?". With no free
+ * match, a locked copy is the answer: the band says so and how to free it.
  */
 function requestBand(
   best: Match | undefined,
   payout: number | null,
   sellPct: number,
+  locked?: Match,
 ): CardBand {
   if (!best || payout === null) {
-    return { lead: "Nothing in your bag", changes: [] };
+    return locked
+      ? { lead: "Your locked copy — hold it to unlock", changes: [] }
+      : { lead: "Nothing in your bag", changes: [] };
   }
   const over = payout - sellValue(best.price, sellPct);
   return {
@@ -98,13 +103,14 @@ function requestFlags(
   request: BuyRequest,
   onPage: boolean,
   matches: number,
+  locked: number,
 ): CardFlag[] {
   const flags: CardFlag[] = [{ text: kindLabel(request), tone: "blue" }];
   if (onPage) {
     flags.push(
       matches > 0
         ? { text: `${matches} in bag`, tone: "gold" }
-        : { text: "No match", tone: "rose" },
+        : { text: locked > 0 ? "Locked" : "No match", tone: "rose" },
     );
   }
   return flags;
@@ -123,9 +129,15 @@ function requestCard(
   const { name, color } = describeRequest(ctx.catalog, request);
   const type = requestItemType(ctx.catalog, request);
   const matches = onPage ? requestMatchesInBag(save, ctx.catalog, request) : [];
+  const locked = onPage ? lockedMatchesInBag(save, ctx.catalog, request) : [];
   const best = matches[0];
   const payout = best ? requestPayout(best, config) : null;
-  const stat = best ? `Your ${best.name}` : "No match in your bag";
+  // A locked copy is the reason a request can show nothing to sell.
+  const stat = best
+    ? `Your ${best.name}`
+    : locked.length > 0
+      ? "Your copy is locked"
+      : "No match in your bag";
   return {
     key,
     tile: {
@@ -137,9 +149,9 @@ function requestCard(
     nameColor: color,
     metaRarity: requestRarity(ctx, request),
     metaSlot: type ? itemTypeShort(type) : "Item",
-    flags: requestFlags(request, onPage, matches.length),
+    flags: requestFlags(request, onPage, matches.length, locked.length),
     ...(onPage
-      ? { band: requestBand(best, payout, ctx.loot.sellBackPct) }
+      ? { band: requestBand(best, payout, ctx.loot.sellBackPct, locked[0]) }
       : {}),
     meta: `${kindLabel(request)} · pays ${config.payoutPct}%`,
     metaColor: DG_THEME.textSecondary,
@@ -225,6 +237,7 @@ export function requestDetail(
   const type = requestItemType(ctx.catalog, request);
   const config = ctx.shop.ctx.shops.trader.requests;
   const matches = requestMatchesInBag(save, ctx.catalog, request);
+  const locked = lockedMatchesInBag(save, ctx.catalog, request);
   d.tile = { icon: type ? iconForItemType(type) : "coins", color, badge: "" };
   d.name = name;
   d.nameColor = color;
@@ -237,7 +250,9 @@ export function requestDetail(
           .join(", ")}`,
         "Selling uses up the request.",
       ]
-    : ["Nothing in your bag matches (equipped gear doesn't count)."];
+    : locked.length
+      ? ["Your matching piece is locked — hold it to unlock it."]
+      : ["Nothing in your bag matches (equipped gear doesn't count)."];
   return d;
 }
 
