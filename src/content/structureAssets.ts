@@ -253,9 +253,8 @@ function artTier(typeId: StructureTypeId, level: number): number {
 
 /**
  * Body texture for a structure type at a level (1..3). Every type has its own
- * art per tier, under the type's own name: `structure_ballista`, then
- * `structure_ballista_l2` / `_l3` (a palisade carries the level on the plain
- * key). `connections` is the wall link mask: a wall tile with neighbours is
+ * art per tier, under the type's own name: `structure_catapult`, then
+ * `structure_catapult_l2` (a palisade carries the level on the plain key). `connections` is the wall link mask: a wall tile with neighbours is
  * drawn from its connected variant instead of the bare segment.
  */
 export function structureBodyTexture(

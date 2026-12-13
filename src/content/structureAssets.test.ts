@@ -75,7 +75,7 @@ describe("structureArtScale", () => {
   it("draws the trebuchet at the catapult's pixel scale", () => {
     expect(structureArtScale("structure_catapult_l2")).toBe(80 / 64);
     expect(structureArtScale("structure_catapult")).toBe(1);
-    expect(structureArtScale("structure_ballista_l2")).toBe(1);
+    expect(structureArtScale("structure_ballista")).toBe(1);
   });
 });
 
