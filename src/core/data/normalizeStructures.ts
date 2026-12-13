@@ -170,8 +170,8 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   const levels = requireArray(r.levels, `${path}.levels`).map((l, i) =>
     normalizeLevel(l, `${path}.levels[${i}]`, solid),
   );
-  if (levels.length < 3) {
-    throw new ConfigLoadError(`Expected at least 3 levels at ${path}.levels`);
+  if (levels.length < 2) {
+    throw new ConfigLoadError(`Expected at least 2 levels at ${path}.levels`);
   }
   const def: StructureDef = {
     label: requireString(r.label, `${path}.label`),

@@ -16,6 +16,7 @@ import {
   type SaveGame,
 } from "../core/save/saveTypes";
 import { saveSlotStorageKey, saveStorageKey } from "../core/save/storageKeys";
+import { debugZeroSpellCooldown } from "./debugCombat";
 import { debugInfiniteGold, debugInfiniteTalentPoints } from "./debugEconomy";
 import { setShowHitboxes, showHitboxes } from "./DebugState";
 import {
@@ -80,6 +81,7 @@ describe("applySaveDebugSettings", () => {
       sfxVolumePercent: 25,
       infiniteGold: true,
       infiniteTalentPoints: true,
+      zeroSpellCooldown: true,
     };
     applySaveDebugSettings(game, {
       ...custom,
@@ -95,6 +97,7 @@ describe("applySaveDebugSettings", () => {
     expect(getSfxVolumePercent()).toBe(25);
     expect(debugInfiniteGold(game.registry)).toBe(true);
     expect(debugInfiniteTalentPoints(game.registry)).toBe(true);
+    expect(debugZeroSpellCooldown(game.registry)).toBe(true);
     expect(game.scale.autoRound).toBe(false);
 
     applySaveDebugSettings(game, createDefaultSaveDebug());

@@ -61,10 +61,10 @@ const DETAIL_BOTTOM = 1086;
 const ACTION_Y = 1100;
 
 /**
- * Tabs and section headings: a step above the shared DG panels' 9 px, so they
- * sit beside the shop's larger slips instead of under them.
+ * Tabs and section headings: larger than the shared DG panels' 9 px macrotabs,
+ * so Buy / Sell / Wants read clearly beside the shop's comparison slips.
  */
-const HEAD_FACE = 11;
+const HEAD_FACE = 14;
 
 /**
  * Blacksmith / Trader overlay: Buy / Sell / Wants tabs, filter chips and a

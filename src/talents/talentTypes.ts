@@ -289,6 +289,8 @@ export type TalentAbility =
     }
   /** A failed crit roll is taken again `chancePct`% of the time. */
   | { kind: "critReroll"; chancePct: number }
+  /** A failed crit roll may still flip the wager coin `chancePct`% of the time. */
+  | { kind: "wildcard"; chancePct: number }
   /**
    * The wager coin: each crit flips it. Heads pays damage for `payoutMs`;
    * tails costs half that for `penaltyMs`. Both scale with the crit chance and

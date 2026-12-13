@@ -178,7 +178,7 @@ window.CONFIG_VALIDATE = (() => {
     "triggerWu",
   ];
 
-  /** Mirrors `normalizeStructures`: at least 3 tiers per type, one cap/tier row per Yard level. */
+  /** Mirrors `normalizeStructures`: at least 2 tiers per type, one cap/tier row per Yard level. */
   function validateStructures(doc, _ctx, out) {
     for (const key of STRUCTURES_ROOT) {
       if (!(key in doc)) out.push({ path: key, message: "is required by boot" });
@@ -262,7 +262,7 @@ window.CONFIG_VALIDATE = (() => {
       if (!whole(t.maxPerLayout) || t.maxPerLayout < 0) {
         out.push({ path: `types.${id}.maxPerLayout`, message: "must be a whole number, 0 or more" });
       }
-      if (levels.length < 3) out.push({ path: `types.${id}.levels`, message: "needs at least 3 levels" });
+      if (levels.length < 2) out.push({ path: `types.${id}.levels`, message: "needs at least 2 levels" });
       levels.forEach((lv, i) => {
         const at = `types.${id}.levels.${i}`;
         if (Number.isFinite(lv?.hp) && lv.hp < 0) out.push({ path: `${at}.hp`, message: "must be 0 or more" });
@@ -405,6 +405,7 @@ window.CONFIG_VALIDATE = (() => {
     slowStrength: { nums: ["pctPerRank", "aoeRadiusPct"] },
     lineStun: { ints: ["stunMs"], nums: ["chancePct", "widthWu", "lengthWu"] },
     critReroll: { nums: ["chancePct"] },
+    wildcard: { nums: ["chancePct"] },
     coinFlip: { ints: ["payoutMs", "penaltyMs"], nums: ["winChancePct"] },
     coinBias: { nums: ["chancePct"] },
     coinDouble: { nums: ["multiplier"] },

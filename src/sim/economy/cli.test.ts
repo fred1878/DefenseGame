@@ -200,6 +200,7 @@ describe("econ sim CLI", { timeout: 60_000 }, () => {
       "report.html",
       "runs.csv",
       "summary.json",
+      "trader-stock-bands.csv",
     ]);
     expect(JSON.parse(out.files["summary.json"]!).meta.generatedAt).toBe(
       "2026-01-01T00:00:00.000Z",
@@ -219,6 +220,7 @@ describe("econ sim CLI", { timeout: 60_000 }, () => {
       "report.html",
       "runs.csv",
       "summary.json",
+      "trader-stock-bands.csv",
     ]);
     expect(lines.join("\n")).toMatch(/no-spend: Never buy/);
     expect(lines.at(-1)).toMatch(/Wrote /);
