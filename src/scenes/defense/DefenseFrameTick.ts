@@ -441,6 +441,9 @@ export function tickDefenseWorld(
   syncFieldFootDepths(h, run);
 }
 
+/** The elite ground aura sits a hair under the body that owns it. */
+const AURA_DEPTH_GAP = 0.01;
+
 /**
  * Foot-y draw order for every standing body, after this frame's movement: the
  * hero, the risen allies and the living enemies each take a depth from the
@@ -456,6 +459,6 @@ function syncFieldFootDepths(h: DefenseFrameHost, run: DefenseRunState): void {
   for (const enemy of run.enemies) {
     if (!enemy.damageable.alive || !enemy.sprite.active) continue;
     const depth = syncFootDepth(enemy.sprite, halfH);
-    enemy.eliteAura?.setDepth(depth - 0.01);
+    enemy.eliteAura?.setDepth(depth - AURA_DEPTH_GAP);
   }
 }

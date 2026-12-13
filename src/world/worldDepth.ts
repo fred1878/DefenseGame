@@ -1,4 +1,3 @@
-import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 
 /**
@@ -44,6 +43,16 @@ export type FootedObject = {
 };
 
 /**
+ * The slice a body's depth is written back to. Structural, so a bare stub
+ * counts: the lean install has no Phaser typings and the tests use plain
+ * objects.
+ */
+export type DepthObject = FootedObject & {
+  depth?: number | undefined;
+  setDepth?: ((value: number) => unknown) | undefined;
+};
+
+/**
  * World y of the bottom of an object's art, from its origin and display height.
  * Reads a loose `object` because the lean install has no Phaser typings, so a
  * sprite is a bare stub there.
@@ -84,11 +93,8 @@ export function propDepth(art: object, halfH: number): number {
  * Put a body in the band from its own foot. The depth is only written when the
  * value changes, so a still body costs nothing. Returns the depth it holds.
  */
-export function syncFootDepth(
-  go: FootedObject & Phaser.GameObjects.Components.Depth,
-  halfH: number,
-): number {
+export function syncFootDepth(go: DepthObject, halfH: number): number {
   const depth = footDepth(spriteFootY(go), halfH);
-  if (go.depth !== depth) go.setDepth(depth);
+  if (go.depth !== depth) go.setDepth?.(depth);
   return depth;
 }

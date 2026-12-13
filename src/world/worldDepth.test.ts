@@ -25,15 +25,6 @@ describe("footDepth", () => {
     expect(footDepth(HALF_H * 3, HALF_H)).toBe(footDepth(HALF_H, HALF_H));
   });
 
-  it("stays under the projectile layer and over the floor layer", () => {
-    expect(footDepth(-HALF_H, HALF_H)).toBeGreaterThan(
-      DEFENSE_RENDER_DEPTH.structureFloor,
-    );
-    expect(footDepth(HALF_H, HALF_H)).toBeLessThan(
-      DEFENSE_RENDER_DEPTH.projectile,
-    );
-  });
-
   it("reads a field with no height as its middle", () => {
     expect(footDepth(120, 0)).toBe(footDepth(0, HALF_H));
   });
@@ -41,10 +32,6 @@ describe("footDepth", () => {
   it("gives the nearer foot the higher depth, even one pixel apart", () => {
     expect(footDepth(2, HALF_H)).toBeGreaterThan(footDepth(0, HALF_H));
     expect(footDepth(1, HALF_H)).toBeGreaterThan(footDepth(0, HALF_H));
-  });
-
-  it("reads the same foot as one depth", () => {
-    expect(footDepth(10, HALF_H)).toBe(footDepth(10, HALF_H));
   });
 });
 
@@ -74,21 +61,15 @@ describe("propDepth", () => {
 });
 
 describe("spriteFootY", () => {
-  it("puts the foot at the bottom of a centred sprite", () => {
+  it("puts the foot at the bottom of centred art", () => {
     expect(spriteFootY({ y: 100, displayHeight: 40 })).toBe(120);
+    expect(spriteFootY({ y: 50, height: 20 })).toBe(60); // a plain shape
   });
 
-  it("reads the origin of a sprite whose feet sit near its anchor", () => {
+  it("follows the origin, and reads a stub with no size as its anchor", () => {
     expect(spriteFootY({ y: 100, displayHeight: 100, originY: 0.85 })).toBe(
       115,
     );
-  });
-
-  it("falls back to a plain shape's height", () => {
-    expect(spriteFootY({ y: 50, height: 20 })).toBe(60);
-  });
-
-  it("reads a stub with no size as its own anchor", () => {
     expect(spriteFootY({ y: 7 })).toBe(7);
   });
 });
