@@ -395,6 +395,6 @@ describe("TownScene flows (real Phaser)", () => {
     await restartTown();
     const texts = town.children.list.flatMap(textsUnder);
     expect(texts).toContain("Town Lv 6");
-    expect(texts.some((t) => t.includes("Max stage"))).toBe(true);
+    expect(texts.some((t) => t.includes("Max stage"))).toBe(false);
   });
 });

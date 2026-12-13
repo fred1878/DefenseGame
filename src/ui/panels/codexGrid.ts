@@ -30,12 +30,28 @@ const TEXT_X = 8 + TILE + 8;
 const TEXT_W = CARD_W - TEXT_X - 8;
 /** Mechanic lines a card may draw before the info card holds the rest. */
 const LINE_LINES = 4;
+/** Clear space between the set block and the card's bottom edge. */
+const SETS_MARGIN = 10;
+/** Card text rows, in card-local pixels. */
+const NAME_Y = 12;
+const META_Y = 32;
+const NIGHT_Y = 47;
+const LINE_Y = 58;
+/** Name lines a card may use before the run is trimmed. */
+const NAME_LINES = 2;
+/** Line pitch of the 10px mechanic run, for counting the lines that fit. */
+const MECH_LINE_H = 12;
 
 /** Group chips: laid out left to right from each label's own width. */
 const CHIP_Y = 190;
 const CHIP_H = 22;
 const CHIP_GAP = 4;
-const CHIP_PAD = 6;
+const CHIP_PAD = 8;
+/**
+ * Room for the last glyph's ink, which spills past its advance. Measured
+ * advances size the box; without this the final character sits on the border.
+ */
+const CHIP_INK = 3;
 
 type Slot = {
   card: CodexCardView | null;
@@ -135,25 +151,26 @@ export class CodexGrid {
         radius: 10,
       });
       const tile = kit.tile(x + 8, y + 8, TILE, null);
-      const name = kit.label(x + TEXT_X, y + 12, "", {
+      const name = kit.label(x + TEXT_X, y + NAME_Y, "", {
         size: 12,
         bold: true,
       });
-      const meta = kit.label(x + TEXT_X, y + 32, "", {
+      const meta = kit.label(x + TEXT_X, y + META_Y, "", {
         size: 9,
         color: DG_THEME.textSecondary,
       });
-      const night = kit.label(x + TEXT_X, y + 47, "", {
+      const night = kit.label(x + TEXT_X, y + NIGHT_Y, "", {
         size: 9,
         color: DG_THEME.textMuted,
       });
       // An atlas label, wrapped by measured advances: no canvas texture per card.
-      const line = kit.label(x + 9, y + 58, "", {
+      const line = kit.label(x + 9, y + LINE_Y, "", {
         size: 10,
         color: DG_THEME.textSecondary,
       });
-      // The sets this unique belongs to, under the mechanic.
-      const sets = kit.label(x + 9, y + 110, "", {
+      // The sets this unique belongs to, under the mechanic. Its paint moves it
+      // up by its own height; this parks it on the card's bottom edge.
+      const sets = kit.label(x + 9, y + CARD_H - SETS_MARGIN, "", {
         size: 9,
         color: DG_THEME.textMuted,
       });
@@ -240,7 +257,7 @@ export class CodexGrid {
       if (!view) continue;
       const text = `${view.label.toUpperCase()} ${view.count}`;
       chip.label.setFontStyle("bold").setText(text);
-      const w = chip.label.width() + CHIP_PAD * 2;
+      const w = chip.label.width() + CHIP_PAD * 2 + CHIP_INK;
       chip.label
         .setFontStyle(view.active ? "bold" : "normal")
         .setColor(
@@ -281,22 +298,44 @@ export class CodexGrid {
       radius: 10,
     });
     slot.tile.show(card.tile, { dim: !card.found });
+    // A longer name takes a second line and pushes the rows under it down, so no
+    // name is cut while the two-line title ("Cinderweave Grips") still reads.
     slot.name
       .setText(card.name)
       .setColor(card.found ? card.tile.color : DG_THEME.textMuted)
-      .fit(card.name, TEXT_W);
-    slot.meta.setText(card.meta).fit(card.meta, TEXT_W);
-    slot.night.setText(card.night);
-    slot.line
-      .setColor(card.found ? DG_THEME.textSecondary : DG_THEME.textMuted)
-      .wrap(card.line, TEXT_W, LINE_LINES);
+      .wrap(card.name, TEXT_W, NAME_LINES);
+    const nameLines = slot.name.text.split("\n").length;
+    const drop = nameLines > 1 ? Math.round(slot.name.height() / nameLines) : 0;
+    slot.meta
+      .setPosition(slot.box.x + TEXT_X, slot.box.y + META_Y + drop)
+      .setText(card.meta)
+      .fit(card.meta, TEXT_W);
+    slot.night
+      .setPosition(slot.box.x + TEXT_X, slot.box.y + NIGHT_Y + drop)
+      .setText(card.night);
+    // One set per line, the block sat above the card's bottom edge by its own
+    // drawn height: a two-set card gets two lines, and neither crosses the frame.
+    const setText = card.sets.join("\n");
     slot.sets
+      .setText(setText)
       .setColor(
         card.sets.some((line) => line.endsWith("paid"))
           ? DG_THEME.accentGoldBright
           : DG_THEME.textMuted,
-      )
-      .wrap(card.sets.join(" · "), TEXT_W, 2);
+      );
+    const setsTop =
+      slot.box.y + CARD_H - SETS_MARGIN - (setText ? slot.sets.height() : 0);
+    // The mechanic gets the lines left between its row and the set block.
+    const room = setsTop - (slot.box.y + LINE_Y + drop);
+    slot.line
+      .setPosition(slot.box.x + 9, slot.box.y + LINE_Y + drop)
+      .setColor(card.found ? DG_THEME.textSecondary : DG_THEME.textMuted)
+      .wrap(
+        card.line,
+        TEXT_W,
+        Math.max(1, Math.min(LINE_LINES, Math.floor(room / MECH_LINE_H))),
+      );
+    slot.sets.setPosition(slot.box.x + 9, setsTop);
   }
 
   /** The codex pager's taps (both disabled when the codex has one page). */

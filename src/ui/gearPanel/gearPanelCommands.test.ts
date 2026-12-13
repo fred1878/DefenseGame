@@ -3,11 +3,16 @@
  * changes the save or says on the status line why it did not. A refusal is
  * never silent, so the bar always has something to show after a tap.
  */
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { normalizeLoot } from "../../core/data/normalizeLoot";
 import { gearFixture } from "../../test/gearFixture";
-import { owned, panelSave, shopPanelCtx } from "../../test/gearPanelFixture";
+import {
+  owned,
+  panelSave,
+  resetGearPanelMemory,
+  shopPanelCtx,
+} from "../../test/gearPanelFixture";
 import {
   createGearPanelState,
   reduceGearPanel,
@@ -62,6 +67,9 @@ function takes(
 }
 
 describe("gear panel commands", () => {
+  // The tab memory outlives a panel, so each case starts from the defaults.
+  beforeEach(resetGearPanelMemory);
+
   it("never changes the save on a nav command", () => {
     const save = panelSave(1, 0, [owned(1, "cap"), owned(2, "band")], {
       helm: 1,

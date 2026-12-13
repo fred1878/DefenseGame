@@ -4,7 +4,7 @@
  * so the rules read the same in tests as on screen.
  */
 import type { SaveGame } from "../../core/save/saveTypes";
-import { bagItems } from "../../gear/inventory";
+import { bagItems, isItemLocked } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import type {
@@ -14,9 +14,8 @@ import type {
 } from "../../gear/gearTypes";
 import {
   checkImprint,
-  itemTraits,
   salvageLesson,
-  traitSlots,
+  type ImprintCheck,
   type ImprintRefusal,
 } from "../../gear/traitSmith";
 import type { UiIconName } from "../icons/uiIcons";
@@ -133,6 +132,24 @@ export function imprintRefusalText(
   }
 }
 
+/** Why the panel will not act on the selected item, in the panel's words. */
+function refusalText(
+  catalog: GearCatalog,
+  selected: ItemInstance | undefined,
+  locked: boolean,
+  imprint: ImprintCheck | null,
+  trait: ItemTraitDef | null,
+): string | null {
+  if (!selected) return null;
+  // The imprint refusal wins: it explains the selected trait. The lock is the
+  // fallback for a piece that would otherwise act.
+  if (imprint && !imprint.ok && trait) {
+    return imprintRefusalText(catalog, imprint.reason, trait);
+  }
+  if (locked) return "Locked — hold it to unlock it in the gear bag.";
+  return null;
+}
+
 /** Bag tiles in display order: highest level first, or bag order. */
 function bagOrder(save: SaveGame, sort: TraitwrightSort): ItemInstance[] {
   const items = bagItems(save.gear);
@@ -160,7 +177,7 @@ export function traitwrightView(
       return [
         {
           uid: item.uid,
-          tile: itemTile(r),
+          tile: itemTile(r, { locked: isItemLocked(save.gear, item.uid) }),
           selected: item.uid === state.selectedUid,
           info: itemInfoView(catalog, r),
         },
@@ -190,6 +207,7 @@ export function traitwrightView(
   const lesson = selected
     ? salvageLesson(catalog, selected, save.learnedTraits)
     : undefined;
+  const locked = selected ? isItemLocked(save.gear, selected.uid) : false;
   const imprint =
     selected && selectedTrait
       ? checkImprint(catalog, save, selected, selectedTrait.id)
@@ -205,18 +223,13 @@ export function traitwrightView(
     detail.infoView = itemInfoView(catalog, resolved);
   }
 
-  const slots = selected ? traitSlots(selected.rarity) : 0;
-  const carried = selected ? itemTraits(catalog, selected).length : 0;
-  const hint = (() => {
-    if (!selected) return "Pick a bag item, then a known trait to imprint it.";
-    if (imprint && !imprint.ok && selectedTrait) {
-      return imprintRefusalText(catalog, imprint.reason, selectedTrait);
-    }
-    if (lesson) {
-      return `Salvaging destroys the item and teaches ${lesson.label} for good.`;
-    }
-    return `Traits ${carried}/${slots} on this item. Salvage an item to learn its trait.`;
-  })();
+  const refusal = refusalText(
+    catalog,
+    selected,
+    locked,
+    imprint,
+    selectedTrait,
+  );
 
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
@@ -237,7 +250,7 @@ export function traitwrightView(
         label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
         style: "sell",
         icon: "hammer",
-        enabled: !!lesson,
+        enabled: !!lesson && !locked,
       },
       {
         id: "imprint",
@@ -252,7 +265,7 @@ export function traitwrightView(
       },
     ],
     footnote: {
-      text: state.note ?? hint,
+      text: state.note ?? refusal ?? "",
       color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
     },
   };

@@ -63,7 +63,7 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
   },
   sandbox: {
     intro:
-      "Turns on infinite gold, zero spell cooldown, and 100% SFX for quick stream or repro nights.",
+      "Turns on infinite gold, zero spell cooldown, ignore player aggro, infinite wall HP, and 100% SFX for stream or repro nights.",
     footnote: "Saved with this run. Does not change overlays or graphics.",
   },
 };

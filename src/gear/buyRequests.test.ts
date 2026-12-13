@@ -6,6 +6,7 @@ import {
   describeRequest,
   fillBuyRequest,
   normalizeSaveRequests,
+  lockedMatchesInBag,
   requestMatches,
   requestMatchesInBag,
   requestPayout,
@@ -163,6 +164,26 @@ describe("buyRequests", () => {
     const r = resolved(item(1, "blade"));
     expect(requestPayout(r, config)).toBe(Math.round(r.price * 1.5));
     expect(requestPayout(r, { ...config, payoutPct: 0 })).toBe(1);
+  });
+
+  it("names the locked copies a request cannot take", () => {
+    const requests: BuyRequest[] = [{ kind: "base", baseId: "blade" }];
+    const other = item(1, "band");
+    const cheap = item(2, "blade");
+    const pricey = item(3, "blade", "rare");
+    const save = saveWith([other, cheap, pricey], requests);
+    save.gear.lockedUids = [2, 3];
+    // The free bag has no match: the locked copies are what it skipped.
+    expect(requestMatchesInBag(save, catalog, requests[0]!)).toEqual([]);
+    expect(
+      lockedMatchesInBag(save, catalog, requests[0]!).map((r) => r.item.uid),
+    ).toEqual([3, 2]);
+    // Worn and free copies are not "locked matches" either.
+    save.gear.equipped = { meleeWeapon: 3 };
+    save.gear.lockedUids = [2];
+    expect(
+      lockedMatchesInBag(save, catalog, requests[0]!).map((r) => r.item.uid),
+    ).toEqual([2]);
   });
 
   it("describes requests with rarity labels", () => {

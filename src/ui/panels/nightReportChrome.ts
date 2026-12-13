@@ -251,9 +251,4 @@ export function reportFooter(
     ctx.close(),
   );
   back.zone.setData("testid", "defense-report-close");
-  kit.label(L.centerX, L.hintY, "Esc to close · Enter returns to town", {
-    size: T.hint,
-    color: DG_THEME.textMuted,
-    originX: 0.5,
-  });
 }

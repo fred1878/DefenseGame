@@ -104,6 +104,7 @@ export function structureBoost(
     const st = levelStats(def, s.level);
     switch (s.typeId) {
       case "palisade":
+      case "wall":
         wallHp += st.hp * model.palisadeWallShare * survive;
         break;
       case "arrow_turret":

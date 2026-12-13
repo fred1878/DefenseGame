@@ -56,10 +56,7 @@ import {
   type EnemyBreachInfo,
   type NavBreachField,
 } from "../../structures/breach";
-import {
-  palisadeLinkMasks,
-  wallTileKey,
-} from "../../structures/wallConnections";
+import { wallLinkMasks, wallTileKey } from "../../structures/wallConnections";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -141,7 +138,7 @@ export class DefenseStructures {
   private readonly hpBuckets: number[];
   /** uid -> index into `solids` (nav order). */
   private readonly solidIndex: Map<string, number>;
-  /** Palisade link masks by tile (`wallTileKey`): which sides each wall joins. */
+  /** Wall link masks by tile (`wallTileKey`): which sides each wall joins. */
   private wallMasks = new Map<string, number>();
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
@@ -159,12 +156,12 @@ export class DefenseStructures {
     for (const runtime of this.runtimes) this.create(runtime);
   }
 
-  /** Link masks of the palisades still standing (a fallen wall does not join). */
+  /** Link masks of the walls still standing (a fallen wall does not join). */
   private computeWallMasks(): Map<string, number> {
-    return palisadeLinkMasks(this.runtimes.filter((r) => r.alive));
+    return wallLinkMasks(this.runtimes.filter((r) => r.alive));
   }
 
-  /** Sides this wall tile joins, `0` for a tile with no palisade neighbours. */
+  /** Sides this wall tile joins, `0` for a tile with no wall neighbours. */
   private wallMask(tileX: number, tileY: number): number {
     return this.wallMasks.get(wallTileKey(tileX, tileY)) ?? 0;
   }

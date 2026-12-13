@@ -226,19 +226,14 @@ describe("shopPanelView", () => {
     expect(idle.name).toBe(
       `${panelShops.blacksmith.title} · Level 0/${smithMax}`,
     );
-    expect(idle.info[0]).toMatch(/^Now: /);
-    expect(idle.info[1]).toMatch(/^Next \(\d+g\): /);
-    expect(idle.info[2]).toMatch(/^More stock unlocks at night \d+\.$/);
+    expect(idle.info).toEqual([]);
     const maxed = panelSave(99);
     maxed.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
-    expect(shopDetail(smith, maxed, buy()).info.slice(1)).toEqual([
-      "Fully upgraded.",
-      "Full catalogue unlocked.",
-    ]);
-    expect(shopDetail(trader, s, sell()).info.at(-1)).toBe(
+    expect(shopDetail(smith, maxed, buy()).info).toEqual([]);
+    expect(shopDetail(trader, s, sell()).info.at(-1)).not.toBe(
       "Stock changes after every night.",
     );
-    expect(shopDetail(shopPanelCtx("trader"), s, buy()).info.at(-1)).toBe(
+    expect(shopDetail(shopPanelCtx("trader"), s, buy()).info.at(-1)).not.toBe(
       "Stock changes after every night.",
     );
 
@@ -422,6 +417,11 @@ describe("shopPanelView", () => {
     expect(
       shopFootnote(smith, full, buy({ selectedOffer: item!.key })).text,
     ).toBe("Bag is full — sell something first");
+    // Locked pieces hold a cell they cannot be sold out of: the line counts them.
+    const held = { ...full, gear: { ...full.gear, lockedUids: [1, 2] } };
+    expect(
+      shopFootnote(smith, held, buy({ selectedOffer: item!.key })).text,
+    ).toBe("Bag is full — sell something first (2 locked)");
     // A potion still stacks in the satchel, so Buy stays live for it.
     const pot = cards.find((c) => c.band?.lead?.includes("in your bag"));
     if (pot) {

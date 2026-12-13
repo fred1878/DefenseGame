@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
   panelBuildings,
   panelSave,
-  panelShopCtx,
+  resetGearPanelMemory,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
@@ -24,6 +24,10 @@ function open(
 }
 
 describe("ShopPanel", () => {
+  // A reopened panel keeps the tab's chip and order, so each case starts on
+  // the defaults rather than on the last case's chip.
+  beforeEach(resetGearPanelMemory);
+
   it("needs a shop context", () => {
     expect(() =>
       openPanel(
@@ -345,9 +349,7 @@ describe("ShopPanel", () => {
     h.tap("shop-tab-wants");
     let t = h.texts().join("\n");
     expect(t).toMatch(/TRADER WANTS/i);
-    expect(t).toContain(
-      `Requests pay ${panelShopCtx.shops.trader.requests.payoutPct}%`,
-    );
+    expect(t).not.toMatch(/Requests pay \d+%/);
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");
     expect(h.ids()).not.toContain("shop-fill");
@@ -424,8 +426,7 @@ describe("ShopPanel", () => {
     stocked.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
     const h = open("trader", stocked);
     const texts = h.texts().join("\n");
-    // The idle card keeps its hint, but no longer paints the shop info block.
-    expect(texts).toContain("Tap a card to see its stats and compare.");
+    expect(texts).not.toContain("Tap a card to see its stats and compare.");
     expect(texts).not.toContain("Stock changes after every night.");
     const atOpen = h.scene.made("text").length;
     h.tap("shop-card-0");

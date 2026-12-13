@@ -94,12 +94,7 @@ export function paintSpoilsHeader(
   hasDrops: boolean,
 ): void {
   sectionLabel(kit, L.innerL, L.spoilsY, "SPOILS OF THE NIGHT");
-  kit.label(
-    L.innerL + L.innerW,
-    L.spoilsY + 6,
-    hasDrops ? "tap i to compare" : "",
-    { size: 11, color: DG_THEME.textMuted, originX: 1, originY: 0.5 },
-  );
+  void hasDrops;
 }
 
 /** The empty-loot box of a night that kept nothing. */
@@ -276,7 +271,7 @@ export function paintReturnButton(
   const returnBtn = createTouchButton(
     scene,
     L.centerX,
-    L.button.y,
+    L.button.y + L.button.h / 2,
     "Back to Town",
     onReturn,
     {
