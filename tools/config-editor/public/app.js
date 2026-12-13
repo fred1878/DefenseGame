@@ -253,16 +253,75 @@
   function rowsOf(obj, skip = [], base = PATH) {
     return Object.entries(obj)
       .filter(([k, v]) => !skip.includes(k) && (isScalar(v) || Array.isArray(v)))
-      .map(([k, v]) => autoField(k, v, base))
+      .map(([k, v]) => {
+        if (k === "onHitPlayer" && Array.isArray(v)) {
+          return objectList(v, [...base, k], "Player debuff");
+        }
+        return autoField(k, v, base);
+      })
       .join("");
   }
+  /** Smallest legal `onHitPlayer` row for a debuff kind (mirrors boot). */
+  function debuffTemplate(kind) {
+    const row = { kind, ms: 1000 };
+    if (kind === "grievous") row.healReceivedPct = 25;
+    else if (kind === "chilled" || kind === "dazed") row.slowPct = 25;
+    else if (kind === "weakened") row.damageDealtPct = 25;
+    return row;
+  }
+
+  function setDebuffKind(arrayPath, index, kind) {
+    const segs = String(arrayPath).split(".");
+    let node = dataRoot();
+    for (const seg of segs) node = node?.[seg];
+    const rows = Array.isArray(node) ? node : null;
+    const row = rows?.[index];
+    if (!row || typeof row !== "object") return;
+    const next = debuffTemplate(kind);
+    if (Number.isFinite(row.ms)) next.ms = row.ms;
+    for (const key of Object.keys(next)) {
+      if (key !== "kind" && row[key] !== undefined && key in next) next[key] = row[key];
+    }
+    if (JSON.stringify(next) === JSON.stringify(row)) return;
+    rows[index] = next;
+    structural(`${arrayPath}.${index}`);
+    refresh();
+  }
+
   /** An array of small objects (modifiers, mechanics, ranks, set thresholds): scalars editable. */
   function objectList(list, base, title, actions) {
-    return (list || []).map((entry, i) => `<div class="subblock">
+    const debuffKinds = () =>
+      (window.CONFIG_VALIDATE && window.CONFIG_VALIDATE.ON_HIT_PLAYER_DEBUFF_KINDS) || [];
+    const arrayPath = base.join(".");
+    const isDebuffList = arrayPath.endsWith(".onHitPlayer");
+    return (list || []).map((entry, i) => {
+      const rowBase = [...base, i];
+      const kinds = debuffKinds();
+      const kindRow =
+        entry && typeof entry === "object" && "kind" in entry && kinds.length
+          ? isDebuffList
+            ? `<div class="field${isMarked(pathOf("kind", rowBase)) ? " changed" : ""}">
+                <div class="field-label"><span class="name">Kind</span></div>
+                <select class="select-input" data-debuff-kind data-debuff-index="${i}" data-debuff-array-path="${esc(arrayPath)}">
+                  ${kinds.map((k) => `<option${k === entry.kind ? " selected" : ""}>${esc(k)}</option>`).join("")}
+                </select>
+                <div class="field-key">kind</div>
+              </div>`
+            : field({
+                key: "kind",
+                value: entry.kind,
+                type: "enum",
+                options: kinds,
+                path: pathOf("kind", rowBase),
+              })
+          : "";
+      return `<div class="subblock">
       <div class="subhead">${esc(title)} ${i + 1}</div>
-      ${rowsOf(entry || {}, [], [...base, i])}
+      ${kindRow}
+      ${rowsOf(entry || {}, ["kind"], rowBase)}
       ${actions ? actions(i) : ""}
-    </div>`).join("");
+    </div>`;
+    }).join("");
   }
 
   /* ---------------------------------------------------------------- editing */
@@ -4034,6 +4093,7 @@
     // The ability kind is not a plain write: `setAbilityKind` reshapes the row on
     // `change`, so committing the pick first would leave the old keys for a moment.
     if (el.dataset.abilityKind !== undefined) return undefined;
+    if (el.dataset.debuffKind !== undefined) return undefined;
     if (el.matches("input, select, textarea") && el.dataset.path) return commitInput(el);
   });
 
@@ -4042,6 +4102,13 @@
     // An ability's kind decides which fields boot reads, so the row is rebuilt.
     if (e.target.dataset.abilityKind !== undefined) {
       return setAbilityKind(Number(e.target.dataset.abilityKind), e.target.value);
+    }
+    if (e.target.dataset.debuffKind !== undefined) {
+      return setDebuffKind(
+        e.target.dataset.debuffArrayPath,
+        Number(e.target.dataset.debuffIndex),
+        e.target.value,
+      );
     }
     if (e.target.matches("[data-path]")) refresh();
   });

@@ -28,7 +28,202 @@ window.CONFIG_VALIDATE = (() => {
     "combat",
   ];
 
+  /** Combat kits that may carry `onHitPlayer` (`normalizeEnemyCombat.ts`). */
+  const ENEMY_COMBAT_ON_HIT_KITS = ["melee", "stationaryRanged", "caster", "artillery"];
+
+  /** Debuff kinds `parseOnHitPlayerDebuffs` accepts (`normalizeEnemyOnHitPlayer.ts`). */
+  const ON_HIT_PLAYER_DEBUFF_KINDS = ["grievous", "chilled", "dazed", "weakened", "silence"];
+
+  /** Required scalar keys per `combat.<kit>` block (mirrors `ENEMY_COMBAT_KIT_KEY_LISTS`). */
+  const ENEMY_COMBAT_KIT_KEYS = {
+    wall: ["damage", "triggerRangeWu", "hitRangeWu"],
+    melee: [
+      "critChancePct",
+      "critDamagePct",
+      "triggerRangeWu",
+      "rangeWu",
+      "arcDeg",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+      "fxStartMs",
+      "vfxDisplayW",
+      "vfxDisplayH",
+      "vfxOffsetWu",
+    ],
+    arrowRain: [
+      "damage",
+      "critChancePct",
+      "critDamagePct",
+      "preferredRangeWu",
+      "attackTriggerRangeWu",
+      "kiteBandSlackWu",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+      "zoneRadiusWu",
+      "tickIntervalMs",
+      "tickDamageScale",
+      "maxTicks",
+    ],
+    javelineer: [
+      "damage",
+      "critChancePct",
+      "critDamagePct",
+      "minRangeWu",
+      "maxRangeWu",
+      "kiteBandSlackWu",
+      "strafeSpeedMul",
+      "orbitFlipMs",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+      "projectileSpeedWu",
+      "projectileMaxTravelWu",
+    ],
+    stationaryRanged: [
+      "damage",
+      "critChancePct",
+      "critDamagePct",
+      "preferredRangeWu",
+      "attackTriggerRangeWu",
+      "kiteBandSlackWu",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+      "projectileSpeedWu",
+      "projectileMaxTravelWu",
+    ],
+    wallSiege: ["playerAggroRadiusWu"],
+    charger: [
+      "chargeDamage",
+      "critChancePct",
+      "critDamagePct",
+      "dashMinRangeWu",
+      "dashTriggerRangeWu",
+      "dashWindupMs",
+      "dashDurationMs",
+      "dashSpeedMul",
+      "dashCooldownMs",
+      "dashOvershootRangeWu",
+    ],
+    lobber: [
+      "damage",
+      "critChancePct",
+      "critDamagePct",
+      "preferredRangeWu",
+      "attackTriggerRangeWu",
+      "kiteBandSlackWu",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+      "projectileSpeedWu",
+      "blastRadiusWu",
+      "blastDamageScale",
+      "impactVfxBlastMul",
+      "attackCreepSpeedMul",
+    ],
+    caster: [
+      "damage",
+      "critChancePct",
+      "critDamagePct",
+      "preferredRangeWu",
+      "attackTriggerRangeWu",
+      "kiteBandSlackWu",
+      "castRangeWu",
+      "zoneRadiusWu",
+      "structureDamageScale",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+    ],
+    artillery: [
+      "damage",
+      "critChancePct",
+      "critDamagePct",
+      "preferredRangeWu",
+      "attackTriggerRangeWu",
+      "kiteBandSlackWu",
+      "castRangeWu",
+      "zoneRadiusWu",
+      "structureDamageScale",
+      "windupMs",
+      "activeMs",
+      "recoveryMs",
+      "cooldownMs",
+    ],
+    ward: [
+      "protectRadiusWu",
+      "screenOffsetWu",
+      "playerAggroRadiusWu",
+      "postHoldRadiusWu",
+      "postHoldExitRadiusWu",
+      "postBreakMoveWu",
+      "postGraceMs",
+      "postFacingSlackDeg",
+    ],
+    hybrid: ["closeMeleeRadiusWu", "preferredRangeWu", "maxMeleeSwings", "retreatRangeSlackWu"],
+    shield: ["blockRadiusWu", "blockCooldownMs"],
+    blink: [
+      "blinkMinRangeWu",
+      "blinkMaxRangeWu",
+      "blinkWindupMs",
+      "blinkCooldownMs",
+      "blinkLandingRangeWu",
+    ],
+    aura: ["radiusWu", "speedMul"],
+    split: ["count", "hpPct", "radiusWu", "maxDepth"],
+    heal: ["radiusWu", "amount", "cooldownMs"],
+  };
+
+  const ENEMY_ATTACK_MOVEMENT_KEYS = ["windupMul", "activeMul", "recoveryMul"];
+
+  const GEAR_SHOP_CATEGORIES = ["weapons", "armour", "jewellery"];
+
   const whole = (v) => Number.isInteger(v);
+
+  /** Mirrors `parseOnHitPlayerDebuffs` for save-time checks. */
+  function validateOnHitPlayer(raw, path, out) {
+    if (raw === undefined) return;
+    if (!Array.isArray(raw)) {
+      out.push({ path, message: "must be an array" });
+      return;
+    }
+    if (raw.length === 0) return;
+    raw.forEach((row, i) => {
+      const at = `${path}[${i}]`;
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        out.push({ path: at, message: "must be an object" });
+        return;
+      }
+      const kind = row.kind;
+      if (typeof kind !== "string" || !ON_HIT_PLAYER_DEBUFF_KINDS.includes(kind)) {
+        out.push({
+          path: `${at}.kind`,
+          message: `must be one of ${ON_HIT_PLAYER_DEBUFF_KINDS.join(", ")}`,
+        });
+        return;
+      }
+      if (!Number.isFinite(row.ms)) {
+        out.push({ path: `${at}.ms`, message: "must be a number" });
+      }
+      if (kind === "grievous" && !Number.isFinite(row.healReceivedPct)) {
+        out.push({ path: `${at}.healReceivedPct`, message: "is required by boot" });
+      }
+      if ((kind === "chilled" || kind === "dazed") && !Number.isFinite(row.slowPct)) {
+        out.push({ path: `${at}.slowPct`, message: "is required by boot" });
+      }
+      if (kind === "weakened" && !Number.isFinite(row.damageDealtPct)) {
+        out.push({ path: `${at}.damageDealtPct`, message: "is required by boot" });
+      }
+    });
+  }
 
   /** Json with sorted keys, so key order never decides whether two entries match. */
   function stableKey(value) {
@@ -114,6 +309,82 @@ window.CONFIG_VALIDATE = (() => {
         if (gap === undefined) out.push({ path: at, message: "is required for this behaviour" });
         else if (Number.isFinite(gap) && gap < 0) out.push({ path: at, message: "must be 0 or more" });
       }
+      const combat = row.combat;
+      if (combat && typeof combat === "object") {
+        for (const kit of ENEMY_COMBAT_ON_HIT_KITS) {
+          const block = combat[kit];
+          if (block && typeof block === "object" && block.onHitPlayer !== undefined) {
+            validateOnHitPlayer(block.onHitPlayer, `${id}.combat.${kit}.onHitPlayer`, out);
+          }
+        }
+        for (const [kit, block] of Object.entries(combat)) {
+          if (!block || typeof block !== "object" || !block.attackMovement) continue;
+          const movement = block.attackMovement;
+          if (typeof movement !== "object") continue;
+          for (const key of ENEMY_ATTACK_MOVEMENT_KEYS) {
+            const v = movement[key];
+            if (v === undefined) continue;
+            const at = `${id}.combat.${kit}.attackMovement.${key}`;
+            if (!Number.isFinite(v)) out.push({ path: at, message: "must be a number" });
+            else if (v < 0) out.push({ path: at, message: "must be 0 or more" });
+          }
+        }
+      }
+    }
+  }
+
+  /** Trader spread knobs on `shops.json` (`normalizeShops.ts`). */
+  function validateShops(doc, _ctx, out) {
+    const trader = doc?.trader;
+    if (!trader || typeof trader !== "object") return;
+    const tw = trader.typeWeights;
+    if (tw !== undefined) {
+      if (!tw || typeof tw !== "object" || Array.isArray(tw)) {
+        out.push({ path: "trader.typeWeights", message: "must be an object" });
+      } else {
+        for (const cat of GEAR_SHOP_CATEGORIES) {
+          const key = cat;
+          if (!(key in tw)) out.push({ path: `trader.typeWeights.${key}`, message: "is required by boot" });
+          else if (!Number.isFinite(tw[key])) out.push({ path: `trader.typeWeights.${key}`, message: "must be a number" });
+        }
+      }
+    }
+    const sub = trader.typeSubtypeWeights;
+    if (sub !== undefined) {
+      if (!sub || typeof sub !== "object" || Array.isArray(sub)) {
+        out.push({ path: "trader.typeSubtypeWeights", message: "must be an object" });
+      } else {
+        if (sub.weapons !== undefined) {
+          const w = sub.weapons;
+          if (!w || typeof w !== "object") {
+            out.push({ path: "trader.typeSubtypeWeights.weapons", message: "must be an object" });
+          } else {
+            for (const key of ["meleeWeapon", "rangedWeapon"]) {
+              const v = w[key];
+              if (v !== undefined && !Number.isFinite(v)) {
+                out.push({ path: `trader.typeSubtypeWeights.weapons.${key}`, message: "must be a number" });
+              }
+            }
+          }
+        }
+        if (sub.jewellery !== undefined) {
+          const w = sub.jewellery;
+          if (!w || typeof w !== "object") {
+            out.push({ path: "trader.typeSubtypeWeights.jewellery", message: "must be an object" });
+          } else {
+            for (const key of ["ring", "trinket"]) {
+              const v = w[key];
+              if (v !== undefined && !Number.isFinite(v)) {
+                out.push({ path: `trader.typeSubtypeWeights.jewellery.${key}`, message: "must be a number" });
+              }
+            }
+          }
+        }
+      }
+    }
+    const jewelFrom = trader.guaranteedJewelleryFromLevel;
+    if (jewelFrom !== undefined && !Number.isFinite(jewelFrom)) {
+      out.push({ path: "trader.guaranteedJewelleryFromLevel", message: "must be a number" });
     }
   }
 
@@ -934,6 +1205,7 @@ window.CONFIG_VALIDATE = (() => {
   const BY_FILE = {
     "enemies.json": validateEnemies,
     "items.json": validateItems,
+    "shops.json": validateShops,
     "structures.json": validateStructures,
     "buildings.json": validateBuildings,
     "talents.json": validateTalents,
@@ -1073,6 +1345,11 @@ window.CONFIG_VALIDATE = (() => {
     isWholeBandParam,
     AFFIX_WHOLE_PARAMS,
     MELEE_CHASE,
+    ENEMY_COMBAT_KIT_KEYS,
+    ENEMY_COMBAT_ON_HIT_KITS,
+    ENEMY_ATTACK_MOVEMENT_KEYS,
+    ON_HIT_PLAYER_DEBUFF_KINDS,
+    GEAR_SHOP_CATEGORIES,
     ABILITY_SPECS,
     TALENT_STATS,
     DAMAGE_TYPES,

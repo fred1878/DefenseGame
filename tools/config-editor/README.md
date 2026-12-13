@@ -20,9 +20,10 @@ GitHub and saves by committing to a branch and opening a PR.
 Save validates every loaded document first (`public/validate.js`, mirroring
 `src/core/data/normalize*.ts`): non-finite numbers (a number field typed as `1e999` becomes
 `Infinity`, which JSON writes as `null`), empty strings, `null`, the enemy checks boot enforces —
-damage above 0, challenge rating 0 or more, a known behaviour and damage type, and
-`combat.melee.meleeChaseStandoffWu` for melee chasers — and the structures rules boot enforces
-(three or more tiers per type, one Yard cap/tier row per level, whole-number costs and caps,
+damage above 0, challenge rating 0 or more, a known behaviour and damage type,
+`combat.melee.meleeChaseStandoffWu` for melee chasers, and optional `onHitPlayer` debuff rows
+on melee, bolt and spell kits (a known `kind`, `ms`, and the percent field that kind needs) — and the structures rules boot enforces
+(at least one level per type, three or more Yard cap/tier rows, whole-number costs and caps,
 `tierByYardLevel` inside the longest ladder, breach percentages in `(0, 1]` and
 `defaultDetourCells <= maxDetourCells`), the buildings rules boot enforces (a `costByLevel` with
 at least one level, a whole-number `maxLevel` that matches its length, and whole-number costs of 0
@@ -34,7 +35,9 @@ max never below the min, `rollsByLevel` and `rollWeights` never sit on the same 
 list holds exactly one 0-or-more weight per count from `minRolls` to `maxRolls`, a non-empty `rollsByLevel`
 holds bands that each carry numeric `fromLevel`/`minRolls`/`maxRolls` with their own max not under their
 min and no band's `fromLevel` below the band before it, and a `firstRollRarityMul` names a known rarity
-and is never negative). It also checks references *between* files: a wave group's
+and is never negative), and the trader spread rules boot enforces (`typeWeights` across
+weapons/armour/jewellery, optional `typeSubtypeWeights`, and `guaranteedJewelleryFromLevel`).
+It also checks references *between* files: a wave group's
 `enemyId`, a unique's `baseId`, a shop's consumables, a town slot's `buildingId`, a town building's
 `opensShop` (a `shops.json` id) and `upgradeId` (a `buildings.json` id), the default map and a
 pact's trees must all exist, and a shop's `levels` needs one row per `buildings.<id>.costByLevel`
