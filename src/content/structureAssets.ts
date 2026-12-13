@@ -68,6 +68,14 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 72,
     frameHeight: 72,
   },
+  // The heavier ballista: a copy of the L1 sheet until dedicated art lands, so
+  // it keeps all four facings.
+  {
+    key: "structure_ballista_l2",
+    file: "ballista_l2.png",
+    frameWidth: 72,
+    frameHeight: 72,
+  },
   // The catapult attack sheet: six frames per facing row, cocked to arm
   // forward, so a facing row's frames are `row * 6 .. row * 6 + 5`.
   // The trebuchet sheet is the same idea, five frames per facing row.
@@ -242,7 +250,7 @@ const ART_TIERS: Record<StructureTypeId, number> = {
   tar_pit: 3,
   powder_keg: 3,
   arrow_turret: 3,
-  ballista: 1,
+  ballista: 2,
   catapult: 2,
 };
 

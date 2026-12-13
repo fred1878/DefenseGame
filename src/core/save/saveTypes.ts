@@ -14,7 +14,7 @@ import type { SaveTalents } from "../../talents/talentTypes";
  * v3: item traits and the learned-trait list added.
  * v4: the siege engine split; an old ballista above L1 becomes a catapult.
  * v5: the palisade ladder lost its middle rung (its L3 art is the L2 again and
- *     the old L2 stone fence is the `wall` type); the ballista has one level.
+ *     the old L2 stone fence is the `wall` type).
  * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
  * change that cannot be read as-is.
  */

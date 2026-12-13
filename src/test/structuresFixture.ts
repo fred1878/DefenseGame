@@ -207,6 +207,15 @@ function baseRaw(): Record<string, unknown> {
             minRangeWu: 100,
             pierce: 3,
           },
+          {
+            hp: 240,
+            cost: 60,
+            damage: 65,
+            cooldownMs: 2200,
+            rangeWu: 420,
+            minRangeWu: 100,
+            pierce: 3,
+          },
         ],
       },
       catapult: {

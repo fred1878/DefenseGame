@@ -59,8 +59,7 @@ export const SAVE_MIGRATIONS: Readonly<
    * v4 → v5: the palisade ladder lost its middle rung. Its L3 art is the L2
    * palisade again and the old L2 stone fence is the `wall` type, so a saved
    * palisade keeps the look it had: L3 steps down to L2, and L2 changes type.
-   * The ballista has one level now, so its L2 has no rung to stand on and drops
-   * to L1.
+   * A saved ballista L2 is left alone: it is its own tier since v4.
    */
   4: (raw) =>
     mapDefenseStructures(raw, (item) => {
@@ -69,8 +68,6 @@ export const SAVE_MIGRATIONS: Readonly<
         item.level = 2;
       } else if (item.typeId === "palisade" && level === 2) {
         item.typeId = "wall";
-        item.level = 1;
-      } else if (item.typeId === "ballista" && level > 1) {
         item.level = 1;
       }
       return item;

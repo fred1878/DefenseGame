@@ -209,6 +209,19 @@
     "file": "ballista.png"
   },
   {
+    "id": "ballista_l2",
+    "pixor": "ballista",
+    "cell": 72,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "ballista_l2.png"
+  },
+  {
     "id": "catapult",
     "pixor": "catapult",
     "cell": 80,

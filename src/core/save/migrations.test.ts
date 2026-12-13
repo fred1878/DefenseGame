@@ -48,7 +48,7 @@ describe("save migrations", () => {
     expect(saveV3.save.defense.structures[1]?.typeId).toBe("ballista");
   });
 
-  it("v4 → v5 reshapes the palisade ladder and drops the ballista tier", () => {
+  it("v4 → v5 reshapes the palisade ladder and leaves the ballista tier", () => {
     const r = migrateRawSave(4, saveV4.save);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -61,7 +61,7 @@ describe("save migrations", () => {
       ["palisade", 1],
       ["wall", 1],
       ["palisade", 2],
-      ["ballista", 1],
+      ["ballista", 2],
     ]);
     expect(
       defense.layouts[0]?.structures.map((s) => [s.typeId, s.level]),

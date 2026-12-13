@@ -50,6 +50,11 @@ describe("facingFrame", () => {
     expect(facingFrame("structure_catapult_l2", 2, 4)).toBe(14);
     expect(facingFrame("structure_catapult_l2", 3, 2)).toBe(17);
   });
+
+  it("keeps the heavier ballista still", () => {
+    expect(structureRowFrames("structure_ballista_l2")).toBe(1);
+    expect(facingFrame("structure_ballista_l2", 2, 0)).toBe(2);
+  });
 });
 
 describe("structureMirrorToFire", () => {
@@ -76,6 +81,7 @@ describe("structureArtScale", () => {
     expect(structureArtScale("structure_catapult_l2")).toBe(80 / 64);
     expect(structureArtScale("structure_catapult")).toBe(1);
     expect(structureArtScale("structure_ballista")).toBe(1);
+    expect(structureArtScale("structure_ballista_l2")).toBe(1);
   });
 });
 
