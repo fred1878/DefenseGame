@@ -1,13 +1,13 @@
 import type { StructureTypeId } from "./structureTypes";
 
 /**
- * A palisade is drawn from one horizontal segment per tile, so a line of them
- * leaves a band of ground between neighbours and a turn or a fork reads as two
- * separate blocks. Levels 2 (stone fence) and 3 (castle wall) are therefore
- * autotiled: every wall tile carries a link mask of the sides a neighbouring
- * palisade touches ({@link WALL_LINK}), and the tile is drawn from one or two
- * orientations of its own sprite — a wall that runs left-right, and the same
- * wall's top face turned a quarter turn for one that runs up-down.
+ * A wall is drawn from one horizontal segment per tile, so a line of them leaves
+ * a band of ground between neighbours and a turn or a fork reads as two separate
+ * blocks. The palisade L2 (castle wall) and the `wall` type (stone fence) are
+ * therefore autotiled: every wall tile carries a link mask of the sides a
+ * neighbouring wall touches ({@link WALL_LINK}), and the tile is drawn from one
+ * or two orientations of its own sprite — a wall that runs left-right, and the
+ * same wall's top face turned a quarter turn for one that runs up-down.
  *
  * Nothing is stretched between tiles and no pass is moved to meet its neighbour:
  * each orientation paints the whole tile — the horizontal wall edge to edge, the
@@ -16,7 +16,7 @@ import type { StructureTypeId } from "./structureTypes";
  * the leg of a T) rather than a plus; the horizontal wall's cut reaches half the
  * vertical wall's width past the middle, so an L closes on the leg's far edge.
  *
- * Level 1 keeps its single sprite: it is a row of stakes, not a wall.
+ * The palisade L1 keeps its single sprite: it is a row of stakes, not a wall.
  */
 
 /** One bit per side a palisade can link to (a 4-bit tile mask). */
@@ -36,6 +36,14 @@ export const WALL_LINK_HORIZONTAL = WALL_LINK.east | WALL_LINK.west;
 /** The sides a wall runs up-down. */
 export const WALL_LINK_VERTICAL = WALL_LINK.north | WALL_LINK.south;
 
+/**
+ * Whether a type autotiles. The palisade and the `wall` are walls: each joins
+ * the wall tiles beside it, whatever their tier or type.
+ */
+export function isWallTileType(typeId: StructureTypeId): boolean {
+  return typeId === "palisade" || typeId === "wall";
+}
+
 /** What the link mask needs from a placed structure. */
 export type WallTile = {
   typeId: StructureTypeId;
@@ -43,28 +51,27 @@ export type WallTile = {
   tileY: number;
 };
 
-/** Key of a wall tile in the {@link palisadeLinkMasks} map. */
+/** Key of a wall tile in the {@link wallLinkMasks} map. */
 export function wallTileKey(tileX: number, tileY: number): string {
   return `${tileX},${tileY}`;
 }
 
 /**
- * Link mask of every palisade among `tiles`, keyed by {@link wallTileKey}.
- * Two palisades link whenever they share an edge — the tier does not matter, so
- * a stone fence still joins the castle wall beside it. Non-palisades never link.
+ * Link mask of every wall among `tiles`, keyed by {@link wallTileKey}. Two walls
+ * link whenever they share an edge — neither the tier nor the type matters, so a
+ * stone `wall` still joins the castle palisade beside it. Anything else (traps,
+ * turrets) never links.
  */
-export function palisadeLinkMasks(
-  tiles: readonly WallTile[],
-): Map<string, number> {
+export function wallLinkMasks(tiles: readonly WallTile[]): Map<string, number> {
   const walls = new Set<string>();
   for (const tile of tiles) {
-    if (tile.typeId === "palisade") {
+    if (isWallTileType(tile.typeId)) {
       walls.add(wallTileKey(tile.tileX, tile.tileY));
     }
   }
   const masks = new Map<string, number>();
   for (const tile of tiles) {
-    if (tile.typeId !== "palisade") continue;
+    if (!isWallTileType(tile.typeId)) continue;
     const { tileX, tileY } = tile;
     let mask = 0;
     if (walls.has(wallTileKey(tileX, tileY - 1))) mask |= WALL_LINK.north;

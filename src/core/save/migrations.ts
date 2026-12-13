@@ -46,34 +46,71 @@ export const SAVE_MIGRATIONS: Readonly<
    * above L1 becomes the catapult of the tier below it. From v4 a ballista L2 is
    * its own second tier and is left alone.
    */
-  3: (raw) => {
-    const split = (s: unknown): unknown => {
-      if (typeof s !== "object" || s === null) return s;
-      const item = { ...(s as Record<string, unknown>) };
-      const level = typeof item.level === "number" ? item.level : 1;
+  3: (raw) =>
+    mapDefenseStructures(raw, (item) => {
+      const level = rawLevel(item);
       if (item.typeId === "ballista" && level > 1) {
         item.typeId = "catapult";
         item.level = level - 1;
       }
       return item;
-    };
-    const list = (v: unknown): unknown => (Array.isArray(v) ? v.map(split) : v);
-    if (typeof raw.defense !== "object" || raw.defense === null) {
-      return { ...raw };
-    }
-    const defense = { ...(raw.defense as Record<string, unknown>) };
-    if (Array.isArray(defense.layouts)) {
-      defense.layouts = defense.layouts.map((l) => {
-        if (typeof l !== "object" || l === null) return l;
-        const layout = { ...(l as Record<string, unknown>) };
-        layout.structures = list(layout.structures);
-        return layout;
-      });
-    }
-    defense.structures = list(defense.structures);
-    return { ...raw, defense };
-  },
+    }),
+  /**
+   * v4 → v5: the palisade ladder lost its middle rung. Its L3 art is the L2
+   * palisade again and the old L2 stone fence is the `wall` type, so a saved
+   * palisade keeps the look it had: L3 steps down to L2, and L2 changes type.
+   * The ballista has one level now, so its L2 has no rung to stand on and drops
+   * to L1.
+   */
+  4: (raw) =>
+    mapDefenseStructures(raw, (item) => {
+      const level = rawLevel(item);
+      if (item.typeId === "palisade" && level >= 3) {
+        item.level = 2;
+      } else if (item.typeId === "palisade" && level === 2) {
+        item.typeId = "wall";
+        item.level = 1;
+      } else if (item.typeId === "ballista" && level > 1) {
+        item.level = 1;
+      }
+      return item;
+    }),
 };
+
+/**
+ * Apply `fix` to every placed structure and saved-layout entry in the raw save.
+ * A missing or malformed `defense` block is left as it is. The structure steps
+ * share the same shape, so they share this walk.
+ */
+function mapDefenseStructures(
+  raw: RawSave,
+  fix: (item: Record<string, unknown>) => Record<string, unknown>,
+): RawSave {
+  if (typeof raw.defense !== "object" || raw.defense === null) {
+    return { ...raw };
+  }
+  const one = (s: unknown): unknown =>
+    typeof s === "object" && s !== null
+      ? fix({ ...(s as Record<string, unknown>) })
+      : s;
+  const list = (v: unknown): unknown => (Array.isArray(v) ? v.map(one) : v);
+  const defense = { ...(raw.defense as Record<string, unknown>) };
+  if (Array.isArray(defense.layouts)) {
+    defense.layouts = defense.layouts.map((l) => {
+      if (typeof l !== "object" || l === null) return l;
+      const layout = { ...(l as Record<string, unknown>) };
+      layout.structures = list(layout.structures);
+      return layout;
+    });
+  }
+  defense.structures = list(defense.structures);
+  return { ...raw, defense };
+}
+
+/** Level of a raw structure entry; a missing or junk level reads as L1. */
+function rawLevel(item: Record<string, unknown>): number {
+  return typeof item.level === "number" ? item.level : 1;
+}
 
 export type SaveMigrationResult =
   | { ok: true; save: RawSave; migratedFrom: number | null }

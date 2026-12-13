@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   facingFrame,
-  palisadeConnectTexture,
   STRUCTURE_IMAGE_ASSETS,
   STRUCTURE_SHEET_ASSETS,
   structureArtScale,
@@ -10,6 +9,7 @@ import {
   structureRowFrames,
   structureTurnsToFire,
   turretFacingRow,
+  wallConnectTexture,
 } from "./structureAssets";
 import { getStructuresConfig } from "../structures/structuresConfig";
 
@@ -128,18 +128,36 @@ describe("structureBodyTexture", () => {
       "structure_palisade_l2",
     );
   });
+
+  it("draws a linked wall from its connection variant", () => {
+    expect(structureBodyTexture("wall", 1, 0b0101)).toBe("structure_wall_c5");
+    expect(structureBodyTexture("wall", 1, 0)).toBe("structure_wall");
+  });
 });
 
-describe("palisadeConnectTexture", () => {
-  it("names a variant per tier and link mask", () => {
-    expect(palisadeConnectTexture(2, 0b0010)).toBe("structure_palisade_l2_c2");
-    expect(palisadeConnectTexture(3, 0b1000)).toBe("structure_palisade_l2_c8");
-    expect(palisadeConnectTexture(9, 0b0001)).toBe("structure_palisade_l2_c1");
+describe("wallConnectTexture", () => {
+  it("names a palisade variant per tier and link mask", () => {
+    expect(wallConnectTexture("palisade", 2, 0b0010)).toBe(
+      "structure_palisade_l2_c2",
+    );
+    expect(wallConnectTexture("palisade", 3, 0b1000)).toBe(
+      "structure_palisade_l2_c8",
+    );
+    expect(wallConnectTexture("palisade", 9, 0b0001)).toBe(
+      "structure_palisade_l2_c1",
+    );
   });
 
-  it("has no variant for level 1, an isolated tile or junk input", () => {
-    expect(palisadeConnectTexture(1, 0b1111)).toBeNull();
-    expect(palisadeConnectTexture(2, 0)).toBeNull();
-    expect(palisadeConnectTexture(Number.NaN, 0b0011)).toBeNull();
+  it("names one variant per link mask for the wall, which has one tier", () => {
+    expect(wallConnectTexture("wall", 1, 0b0010)).toBe("structure_wall_c2");
+    expect(wallConnectTexture("wall", 1, 0b1111)).toBe("structure_wall_c15");
+  });
+
+  it("has no variant for level 1, an isolated tile or a type that is not a wall", () => {
+    expect(wallConnectTexture("palisade", 1, 0b1111)).toBeNull();
+    expect(wallConnectTexture("palisade", 2, 0)).toBeNull();
+    expect(wallConnectTexture("palisade", Number.NaN, 0b0011)).toBeNull();
+    expect(wallConnectTexture("wall", 1, 0)).toBeNull();
+    expect(wallConnectTexture("arrow_turret", 2, 0b1111)).toBeNull();
   });
 });
