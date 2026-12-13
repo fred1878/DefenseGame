@@ -13,8 +13,9 @@ export const TEXT_X = PAD + TILE + PAD;
 export const TEXT_R = CARD_W - 9;
 /** Rows of the slip, top to bottom. */
 export const NAME_Y = 6;
-export const META_Y = 30;
-export const STAT_Y = 47;
+/** Single-line title: meta and stats sit higher so the spare name row fits a stat line. */
+export const META_Y = 26;
+export const STAT_Y = 41;
 export const STAT_PITCH = 15;
 export const FLAG_Y = 80;
 /**
@@ -51,7 +52,11 @@ export const BAND_GAP = 8;
 export const BAND_LONE_MIN = 48;
 /** Tag row: two lozenges, the count the mockup's slips carry. */
 export const TAGS = 2;
-export const FLAG_H = 13;
+/** Tag lozenge height and label size — bumped from 13/9 so chips read on a phone. */
+export const FLAG_H = 17;
+export const FLAG_FONT = 11;
+/** Horizontal pad inside a tag chip, each side. */
+export const FLAG_PAD_X = 6;
 /** A stat line's separator run: a dim dot with the space around it. */
 export const SEPARATOR = /^[\s·]+$/;
 
