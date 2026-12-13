@@ -968,4 +968,6 @@ export type SaveGear = {
   items: ItemInstance[];
   equipped: Partial<Record<EquipSlot, number>>;
   nextUid: number;
+  /** Uids the player locked: a locked item never sells. */
+  lockedUids?: number[];
 };

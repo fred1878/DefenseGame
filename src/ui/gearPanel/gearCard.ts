@@ -43,6 +43,7 @@ import {
 } from "./cardGeometry";
 import { statRows } from "./cardStatRows";
 import type { Box, BoxStyle, DgKit, Tap, TileSkin } from "./dgPanelKit";
+import { bindHold } from "./holdToLock";
 import type { ShopCardView } from "./shopPanelView";
 
 export type Card = {
@@ -61,6 +62,8 @@ type CardOpts = {
    * the sheet would otherwise cover its face.
    */
   under?: Phaser.GameObjects.GameObject;
+  /** Hold on the slip: the panel locks or unlocks the bag item. */
+  onHold?: (card: Card) => void;
 };
 
 /**
@@ -427,7 +430,18 @@ export function createCard(
       selRim.paint(v.selected, true);
     },
   };
-  if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
+  if (onTap) {
+    const onHold = opts.onHold;
+    /** Answers true for the release that ends a hold, so it is not also a tap. */
+    let takeHold: (() => boolean) | null = null;
+    card.tap = kit.tap(x, y, CARD_W, CARD_H, () => {
+      if (takeHold?.()) return;
+      onTap(card);
+    });
+    if (onHold) {
+      takeHold = bindHold(kit.scene, card.tap.zone, () => onHold(card));
+    }
+  }
   // The sheet the slip draws under. Labels, tags and the band built later
   // anchor behind the slip's frame (`anchor`), so they follow it down.
   if (opts.under) {
@@ -472,6 +486,7 @@ function cardShowKey(v: ShopCardView): string {
     v.tile.color,
     v.tile.badge,
     v.tile.glow ? 1 : 0,
+    v.tile.lock ? 1 : 0,
     flags.join(","),
     v.band?.lead ?? "",
     v.band?.verdict ? `${v.band.verdict.action}:${v.band.verdict.reason}` : "",

@@ -25,14 +25,11 @@ function isItemInstance(raw: unknown): raw is ItemInstance {
   );
 }
 
-/**
- * Repair a loaded gear block: drop items whose base / unique left the data,
- * duplicate uids, and equipped entries that point at missing or wrong-slot items.
- */
-export function normalizeSaveGear(
+/** Items whose base and unique still resolve, one per uid. */
+function normalizeItems(
   raw: Partial<SaveGear> | undefined,
   catalog: GearCatalog,
-): SaveGear {
+): ItemInstance[] {
   const items: ItemInstance[] = [];
   const seen = new Set<number>();
   for (const it of Array.isArray(raw?.items) ? raw.items : []) {
@@ -49,6 +46,34 @@ export function normalizeSaveGear(
         : {}),
     });
   }
+  return items;
+}
+
+/** Locks that still point at a carried item, without duplicates. */
+function normalizeLocks(
+  raw: Partial<SaveGear> | undefined,
+  items: readonly ItemInstance[],
+): number[] {
+  const carried = new Set(items.map((i) => i.uid));
+  const list = Array.isArray(raw?.lockedUids) ? raw.lockedUids : [];
+  return [
+    ...new Set(
+      list.filter(
+        (uid): uid is number => typeof uid === "number" && carried.has(uid),
+      ),
+    ),
+  ];
+}
+
+/**
+ * Repair a loaded gear block: drop items whose base / unique left the data,
+ * duplicate uids, and equipped entries that point at missing or wrong-slot items.
+ */
+export function normalizeSaveGear(
+  raw: Partial<SaveGear> | undefined,
+  catalog: GearCatalog,
+): SaveGear {
+  const items = normalizeItems(raw, catalog);
   const equipped: SaveGear["equipped"] = {};
   const usedUids = new Set<number>();
   const rawEquipped = raw?.equipped ?? {};
@@ -68,5 +93,12 @@ export function normalizeSaveGear(
     typeof raw?.nextUid === "number" && raw.nextUid > maxUid
       ? raw.nextUid
       : maxUid + 1;
-  return { items, equipped, nextUid };
+  // A lock only means something while its item is still carried.
+  const lockedUids = normalizeLocks(raw, items);
+  return {
+    items,
+    equipped,
+    nextUid,
+    ...(lockedUids.length ? { lockedUids } : {}),
+  };
 }

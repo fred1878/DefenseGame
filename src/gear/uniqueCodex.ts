@@ -6,6 +6,7 @@ import {
 } from "./gearText";
 import { RARITY_IDS, type GearCatalog, type RarityId } from "./gearTypes";
 import { ownedUniqueIds } from "./inventory";
+import { uniqueSetStatus, type UniqueSetStatus } from "./uniqueSets";
 
 /** Clamp a night to a positive whole number; a bad value counts as night 1. */
 function clampNight(night: number): number {
@@ -26,13 +27,15 @@ export function recordUniqueDiscovery(
   night: number,
 ): SaveGame {
   if (save.discoveredUniques[uniqueId] !== undefined) return save;
-  return {
+  const found: SaveGame = {
     ...save,
     discoveredUniques: {
       ...save.discoveredUniques,
       [uniqueId]: clampNight(night),
     },
   };
+  // The id that completes a set pays it here, at the one acquire point.
+  return claimUniqueSetRewards(found).save;
 }
 
 /** One row of the codex: a unique, found or still missing. */
@@ -58,6 +61,18 @@ export type UniqueCodexCount = {
   total: number;
 };
 
+/** The codex's group chips: every row, one rarity, or the rows still missing. */
+export const CODEX_GROUPS = [
+  "all",
+  "magic",
+  "rare",
+  "epic",
+  "legendary",
+  "missing",
+] as const;
+
+export type CodexGroup = (typeof CODEX_GROUPS)[number];
+
 export type UniqueCodexSummary = {
   found: number;
   total: number;
@@ -71,7 +86,7 @@ export type UniqueCodexSummary = {
  * The union is the self-heal rule, so an older save (or a grant that skipped
  * the hook) still shows a unique the player owns.
  */
-function foundIds(save: SaveGame): Set<string> {
+export function foundUniqueIds(save: SaveGame): Set<string> {
   const ids = new Set(Object.keys(save.discoveredUniques));
   for (const id of ownedUniqueIds(save.gear)) ids.add(id);
   return ids;
@@ -95,7 +110,7 @@ export function uniqueCodexEntries(
   catalog: GearCatalog,
   save: SaveGame,
 ): UniqueCodexEntry[] {
-  const found = foundIds(save);
+  const found = foundUniqueIds(save);
   return Object.values(catalog.uniques)
     .map((unique) => ({
       id: unique.id,
@@ -109,6 +124,75 @@ export function uniqueCodexEntries(
       activeText: unique.active ? activeAbilityLabel(unique.active) : "",
     }))
     .sort(compareEntries);
+}
+
+/**
+ * The rows one group shows: every row, one rarity's rows, or the unfound ones.
+ * Found-first order is kept, so a group still reads as the codex does.
+ */
+export function codexGroupEntries(
+  entries: readonly UniqueCodexEntry[],
+  group: CodexGroup,
+): UniqueCodexEntry[] {
+  if (group === "all") return [...entries];
+  if (group === "missing") return entries.filter((entry) => !entry.found);
+  return entries.filter((entry) => entry.rarity === group);
+}
+
+/**
+ * Found / total without building the rows: the tab badge shows on every tab,
+ * so it must not pay for 98 sorted rows and their mechanic text.
+ */
+export function uniqueCodexProgress(
+  catalog: GearCatalog,
+  save: SaveGame,
+): UniqueCodexCount {
+  const found = foundUniqueIds(save);
+  let known = 0;
+  let total = 0;
+  for (const id of Object.keys(catalog.uniques)) {
+    total += 1;
+    if (found.has(id)) known += 1;
+  }
+  return { found: known, total };
+}
+
+/** One codex set's progress, and whether this run has been paid for it. */
+export type UniqueSetProgress = UniqueSetStatus & { claimed: boolean };
+
+/** Every codex set's progress from what this run has found. */
+export function uniqueSetProgress(save: SaveGame): UniqueSetProgress[] {
+  const claimed = new Set(save.claimedUniqueSets);
+  return uniqueSetStatus(foundUniqueIds(save)).map((set) => ({
+    ...set,
+    claimed: claimed.has(set.id),
+  }));
+}
+
+/**
+ * Pay every finished set this run has not been paid for yet, once each. The
+ * reward is gold, and the set ids stay in `save.claimedUniqueSets`, so a later
+ * find cannot pay the same set twice. Returns the same save when none is due.
+ */
+export function claimUniqueSetRewards(save: SaveGame): {
+  save: SaveGame;
+  paid: UniqueSetProgress[];
+} {
+  const due = uniqueSetProgress(save).filter(
+    (set) => set.complete && !set.claimed,
+  );
+  if (due.length === 0) return { save, paid: [] };
+  return {
+    save: {
+      ...save,
+      gold: save.gold + due.reduce((gold, set) => gold + set.reward, 0),
+      claimedUniqueSets: [
+        ...save.claimedUniqueSets,
+        ...due.map((set) => set.id),
+      ],
+    },
+    paid: due,
+  };
 }
 
 /** Codex progress: found / total, a count per rarity, and the next target. */

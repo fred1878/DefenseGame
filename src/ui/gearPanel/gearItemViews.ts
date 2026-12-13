@@ -132,6 +132,8 @@ export type TileView = {
   badge: string;
   /** Glow: the item rolled at least two top-5% affixes. */
   glow?: boolean;
+  /** The player locked it: a small lock in the tile's corner. */
+  lock?: boolean;
 };
 
 /** True when two or more rolled affixes are in the perfect top-5% band. */
@@ -139,12 +141,16 @@ export function perfectAffixGlow(r: ResolvedItem): boolean {
   return r.perfectAffixRolls >= 2;
 }
 
-export function itemTile(r: ResolvedItem): TileView {
+export function itemTile(
+  r: ResolvedItem,
+  opts: { locked?: boolean } = {},
+): TileView {
   return {
     icon: iconForItemType(r.base.type),
     color: r.rarity.color,
     badge: String(displayItemLevel(r)),
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
+    ...(opts.locked ? { lock: true } : {}),
   };
 }
 

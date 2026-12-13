@@ -4,6 +4,7 @@
  */
 import type { SaveGame } from "../../core/save/saveTypes";
 import { requestMatchesInBag, requestPayout } from "../../gear/buyRequests";
+import { isItemLocked } from "../../gear/inventory";
 import type { CompareRow } from "../../gear/gearCompare";
 import { setTotals } from "../../gear/setBonuses";
 import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
@@ -252,6 +253,14 @@ export function itemBand(
   if (soldOut) return { lead: "Sold out", changes: [] };
   if (!selling) {
     return compareBand(draftItemCompare(ctx.catalog, save.gear, entry.item));
+  }
+  // A locked piece has no verdict to give: the player already said no.
+  if (isItemLocked(save.gear, entry.key)) {
+    return {
+      lead: "",
+      changes: [],
+      verdict: { action: "keep", reason: "locked — hold it to unlock" },
+    };
   }
   const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key);
   return {

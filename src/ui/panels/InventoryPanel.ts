@@ -111,6 +111,8 @@ export class InventoryPanel {
   private readonly itemInfo: ItemInfoOverlay;
   /** Built on the first Uniques tab open; a save with no look costs nothing. */
   private codex: CodexGrid | null = null;
+  /** True while the codex holds the slots, bag, sort and bag pager. */
+  private underlayHeld = false;
   private state: GearPanelState = createGearPanelState("bag");
   private tornDown = false;
   /** Closed but kept built; `reopen()` shows it again without rebuilding. */
@@ -250,6 +252,8 @@ export class InventoryPanel {
           onInfo: () => {
             if (cell.infoView) this.itemInfo.open(cell.infoView);
           },
+          // Held, a tile locks its item against selling (or unlocks it).
+          onHold: () => this.onHold(cell.key),
         }),
         infoView: null,
       };
@@ -292,8 +296,15 @@ export class InventoryPanel {
     this.codex ??= new CodexGrid(this.kit, {
       page: (delta) => this.dispatch({ type: "page", delta }),
       info: (view) => this.itemInfo.open(view),
+      group: (group) => this.dispatch({ type: "codexGroup", group }),
     });
     return this.codex;
+  }
+
+  /** A held bag tile locks or unlocks its item; a consumable has no lock. */
+  private onHold(key: number | null): void {
+    if (!this.isOpen || key === null || this.state.view !== "gear") return;
+    this.dispatch({ type: "lock", uid: key });
   }
 
   private onAction(id: ActionView["id"]): void {
@@ -379,6 +390,10 @@ export class InventoryPanel {
    * badges; the next `show()` arms them again.
    */
   private setUnderlayInput(on: boolean): void {
+    // The state only changes on a tab switch: a settled refresh arms or holds
+    // nothing, so the tiles keep their interactive state untouched.
+    if (this.underlayHeld === !on) return;
+    this.underlayHeld = !on;
     for (const cell of [...this.slots, ...this.tiles]) {
       cell.tile.tap?.setEnabled(on);
       if (!on) cell.tile.infoTap?.setEnabled(false);
@@ -440,6 +455,8 @@ export class InventoryPanel {
     add("inv-tab-uniques", this.tabs.taps[2]!);
     for (const card of this.codex?.taps() ?? [])
       add(`inv-codex-${card.index}`, card.tap);
+    for (const chip of this.codex?.groupTaps() ?? [])
+      add(`inv-codex-group-${chip.id}`, chip.tap);
     const codexPager = this.codex?.pagerTaps();
     add("inv-codex-prev", codexPager?.prev ?? null);
     add("inv-codex-next", codexPager?.next ?? null);

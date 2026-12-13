@@ -77,11 +77,11 @@ export function shopHeader(
   // The belt replaces the old night/level line, so it is the one place that
   // says what the next level costs and whether the gold in hand reaches it.
   const reroll = info?.rerollCost ?? 0;
-  // A chip filters the tab it was tapped on, and switching tabs starts the new
-  // one on All. So each badge counts its own tab's current list, and the whole
-  // list of the other tab, which reopens unfiltered.
+  // A chip filters the tab it was tapped on, and each tab comes back with the
+  // chip it was left on. So each badge counts its own tab's list: the live one
+  // for the tab on screen, and the remembered filter for the other.
   const filterOn = (tab: "shop" | "bag"): GearFilter =>
-    state.tab === tab ? state.filter : "all";
+    state.tab === tab ? state.filter : state.tabFilter[tab];
   return {
     title: shopTitle(shop.ctx, shop.id),
     level: {

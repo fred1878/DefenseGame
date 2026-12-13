@@ -56,6 +56,12 @@ export type SaveGame = {
    * Older saves omit it; `normalizeSave` fills `{}`.
    */
   discoveredUniques: Record<string, number>;
+  /**
+   * Codex set ids this run has been paid for (`UNIQUE_SETS`). A set pays once,
+   * so a second run can pay it again. Older saves omit it; `normalizeSave`
+   * fills `[]`.
+   */
+  claimedUniqueSets: string[];
   /** Potion / bomb charges by `consumables.json` id. */
   consumables: Record<string, number>;
   /** Trader stock for the current day. */

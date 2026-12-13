@@ -87,7 +87,21 @@ point a unique is acquired: a night drop or a purchase. An id already in the
 map keeps its first night, so a second copy never rewrites it, and selling the
 item keeps the row found. The codex also counts uniques still in the bag, so an
 older save still shows them. The Gear panel's **Uniques** tab lists every
-authored unique: found first, then the higher rarity, then name.
+authored unique: found first, then the higher rarity, then name. Its chip row
+groups that list — All, one chip per rarity, and Missing — and each chip carries
+its own count, so a player can see which tier is short and jump straight to what
+is left. A locked row keeps its rarity, slot and item-level gate: it says where
+the unique starts to roll, but never its name.
+
+**Sets pay once per run.** A codex set is a list of unique ids, and one unique
+can sit in more than one set: Emberwake and Primal Reactions share two members.
+A found card carries a line per set it belongs to (`Emberwake 3/5`), and the
+line turns gold with `· paid` once that set's gold has been claimed. The reward
+is paid at the acquire point that completes the set (a drop or a purchase), and
+`save.claimedUniqueSets` keeps the ids that have paid, so a set pays once in a
+run and the next run can pay it again. A save that finished a set before this
+rule shipped is paid on its next unique find. The set lists live in
+`src/gear/uniqueSets.ts`; they grant no stats and are never stored on an item.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
@@ -529,6 +543,16 @@ gone. They reroll with the trader stock after each night and are kept in the
 save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
 is enabled when a bag item matches (best payout first). In the sim, a median
 balanced run fills about 2 requests for about 500g over the campaign.
+
+### Locks
+
+A bag item can be **locked** (hold its tile on the Inventory screen, or its slip
+on a shop's Sell tab; hold again to unlock). A locked item stays in the bag and
+in every list, but it never sells: Sell greys out for it, and it is left out of
+Sell all and of the trader's requests (so a request matches the next best piece
+instead). Locks live in `save.gear.lockedUids` and are dropped with the item.
+The Sell tab's **Sell all** takes two presses: the first marks every piece it
+would sell and shows the gold, the second sells them.
 
 ## 9. Gear mechanics and active abilities
 

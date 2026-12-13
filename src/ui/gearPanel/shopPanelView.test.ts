@@ -372,6 +372,71 @@ describe("shopPanelView", () => {
     ).toMatchObject({ id: "sellAll", label: "Sell all", enabled: false });
   });
 
+  it("marks the pieces an armed Sell all would take", () => {
+    const bag = panelSave(1, 0, [
+      owned(2, "iron_sword"),
+      owned(3, "leather_cap"),
+    ]);
+    bag.gear.lockedUids = [3];
+    const idle = shopActions(smith, bag, sell({ selectedUid: 2 }));
+    expect(idle[2]).toMatchObject({ id: "sellAll", label: /^Sell all · / });
+    // A locked piece never sells: Sell greys, the total leaves it out.
+    expect(idle[0]!.enabled).toBe(true);
+    expect(shopActions(smith, bag, sell({ selectedUid: 3 }))[0]!.enabled).toBe(
+      false,
+    );
+    const armed = shopActions(smith, bag, sell({ sellAllArmed: true }))[2]!;
+    expect(armed.label).toMatch(/^Confirm · \d+g$/);
+    const cards = shopCards(smith, bag, sell({ sellAllArmed: true }), {
+      visible: new Set([2, 3]),
+    });
+    expect(cards.map((c) => [c.key, c.selected])).toEqual([
+      [2, true],
+      [3, false],
+    ]);
+    expect(cards[1]!.flags?.map((f) => f.text)).toContain("Locked");
+    expect(cards[1]!.tile.lock).toBe(true);
+    // A bag that is all locked has nothing to arm.
+    const allLocked = panelSave(1, 0, [owned(2, "iron_sword")]);
+    allLocked.gear.lockedUids = [2];
+    expect(shopActions(smith, allLocked, sell())[2]).toMatchObject({
+      id: "sellAll",
+      label: "Sell all",
+      enabled: false,
+    });
+  });
+
+  it("greys Buy when the bag has no room, and says why", () => {
+    // The fixture bag holds 12, so 12 free items fill it.
+    const items = Array.from({ length: panelLoot.inventoryCapacity }, (_, i) =>
+      owned(i + 1, "leather_cap"),
+    );
+    const full = panelSave(1, 5000, items);
+    const cards = shopCards(smith, full, buy());
+    const item = cards.find((c) => c.price !== "—" && c.name);
+    expect(item).toBeDefined();
+    const actions = shopActions(smith, full, buy({ selectedOffer: item!.key }));
+    expect(actions[0]).toMatchObject({ id: "buy", enabled: false });
+    // The line is about the chosen item, so it waits for one to be picked.
+    expect(shopFootnote(smith, full, buy()).text).toBe("");
+    expect(
+      shopFootnote(smith, full, buy({ selectedOffer: item!.key })).text,
+    ).toBe("Bag is full — sell something first");
+    // A potion still stacks in the satchel, so Buy stays live for it.
+    const pot = cards.find((c) => c.band?.lead?.includes("in your bag"));
+    if (pot) {
+      expect(
+        shopActions(smith, full, buy({ selectedOffer: pot.key }))[0]?.enabled,
+      ).toBe(true);
+    }
+    // With room again, the same card is payable.
+    const roomy = panelSave(1, 5000, [owned(1, "leather_cap")]);
+    expect(
+      shopActions(smith, roomy, buy({ selectedOffer: item!.key }))[0]!.enabled,
+    ).toBe(true);
+    expect(shopFootnote(smith, roomy, buy()).text).toBe("");
+  });
+
   it("treats shop offers as affordable when debug infinite gold is on", () => {
     const broke = panelSave(1, 1);
     const ctx = withInfiniteGold(smith);

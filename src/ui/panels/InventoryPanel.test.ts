@@ -31,6 +31,18 @@ describe("InventoryPanel", () => {
     );
   });
 
+  it("locks a held bag item and greys its Sell", () => {
+    const h = open(panelSave(1, 0, [owned(1, "leather_cap")]));
+    h.hold("inv-bag-0");
+    expect(h.save().gear.lockedUids).toEqual([1]);
+    expect(h.texts().join("\n")).toMatch(/Locked Leather Cap/);
+    // A hold is not a tap: the item is not selected, so Sell has no target.
+    expect(h.ids()).not.toContain("inv-sell");
+    h.hold("inv-bag-0");
+    expect(h.save().gear.lockedUids).toEqual([]);
+    expect(h.texts().join("\n")).toMatch(/Unlocked Leather Cap/);
+  });
+
   it("selects, equips, unequips and sells", () => {
     const h = open(
       panelSave(2, 0, [owned(1, "leather_cap"), owned(2, "iron_sword")]),
@@ -126,10 +138,34 @@ describe("InventoryPanel", () => {
     expect(text).toContain("Emberbrand");
     expect(text).toContain("Night 2");
     expect(text).toContain("1/1");
+    // Its set row counts the other Emberwake members still missing.
+    expect(text).toContain("Emberwake 1/5");
     expect(h.ids()).toContain("inv-codex-0");
     h.tap("inv-codex-0");
     // The info card's identity fields prove the overlay opened.
     expect(h.texts().join("\n")).toContain("uid");
+    h.panel.destroy();
+  });
+
+  it("filters the codex to the missing rows and back", () => {
+    const s = panelSave(3, 0);
+    s.discoveredUniques = { emberbrand: 2 };
+    const h = open(s);
+    h.tap("inv-tab-uniques");
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "inv-codex-group-all",
+        "inv-codex-group-magic",
+        "inv-codex-group-missing",
+      ]),
+    );
+    expect(h.ids()).toContain("inv-codex-0");
+    h.tap("inv-codex-group-missing");
+    expect(h.ids()).not.toContain("inv-codex-0");
+    expect(h.texts().join("\n")).not.toContain("Emberbrand");
+    h.tap("inv-codex-group-all");
+    expect(h.ids()).toContain("inv-codex-0");
+    expect(h.texts().join("\n")).toContain("Emberbrand");
     h.panel.destroy();
   });
 

@@ -1,5 +1,6 @@
 import type { ItemSortMode } from "../../gear/inventory";
 import type { LootConfig } from "../../gear/loot";
+import type { CodexGroup } from "../../gear/uniqueCodex";
 import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { Rng } from "../../core/rng";
@@ -40,14 +41,21 @@ export type GearPanelState = {
   tab: GearPanelTab;
   view: GearPanelView;
   filter: GearFilter;
+  /** The filter and sort each tab was left on, so a tab reopens as it was. */
+  tabFilter: Record<GearPanelTab, GearFilter>;
+  tabSort: Record<GearPanelTab, ItemSortMode>;
   /** Selected shop offer index (shop tab) or request index (requests tab). */
   selectedOffer: number | null;
   sort: ItemSortMode;
   page: number;
+  /** Uniques tab: the group chips (all / one rarity / missing). */
+  codexGroup: CodexGroup;
   /** Selected owned item (bag or equipped). */
   selectedUid: number | null;
   /** Selected consumable id (inventory Consumables tab). */
   selectedConsumable: string | null;
+  /** True while "Sell all" shows what it would sell and waits for a confirm. */
+  sellAllArmed: boolean;
   status: string;
 };
 
@@ -58,11 +66,13 @@ export type GearPanelCommand =
   | { type: "page"; delta: number }
   | { type: "sort" }
   | { type: "filter"; filter: GearFilter }
+  | { type: "codexGroup"; group: CodexGroup }
   | { type: "view"; view: GearPanelView }
   | { type: "equip" }
   | { type: "unequip" }
   | { type: "sell" }
   | { type: "sellAll" }
+  | { type: "lock"; uid: number }
   | { type: "tab"; tab: GearPanelTab }
   | { type: "selectOffer"; index: number | null }
   | { type: "buy" }
@@ -95,11 +105,15 @@ export function createGearPanelState(
     tab,
     view: "gear",
     filter: "all",
+    tabFilter: { bag: "all", shop: "all", requests: "all" },
+    tabSort: { bag: "slot", shop: "slot", requests: "slot" },
     selectedOffer: null,
     sort: "slot",
     page: 0,
+    codexGroup: "all",
     selectedUid: null,
     selectedConsumable: null,
+    sellAllArmed: false,
     status: "",
   };
 }

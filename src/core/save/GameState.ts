@@ -24,6 +24,7 @@ import { awardNightTalentPoints } from "../../talents/talentLearning";
 import { normalizeSaveTalents } from "../../talents/talentNormalize";
 import { createEmptyTalents } from "../../talents/talentRanks";
 import { saveTalentBonus } from "../../talents/talentRuntime";
+import { UNIQUE_SETS } from "../../gear/uniqueSets";
 
 export function createNewSave(): SaveGame {
   const wallMax = tuning("gameplay").wall.baseHp;
@@ -40,6 +41,7 @@ export function createNewSave(): SaveGame {
     },
     gear: createEmptyGear(),
     discoveredUniques: {},
+    claimedUniqueSets: [],
     consumables: {},
     shops: { trader: null, blacksmith: null, requests: null },
     talents: createEmptyTalents(getTalentCatalog()),
@@ -123,6 +125,7 @@ function migrateSave(
     runSeed: normalizeRunSeed(save.runSeed),
     gear: normalizeSaveGear(save.gear, getGearCatalog()),
     discoveredUniques: normalizeDiscoveredUniques(save.discoveredUniques),
+    claimedUniqueSets: normalizeClaimedUniqueSets(save.claimedUniqueSets),
     consumables: normalizeSaveConsumables(save.consumables),
     shops: normalizeSaveShops(save.shops),
     talents: normalizeSaveTalents(
@@ -184,6 +187,20 @@ function normalizeDiscoveredUniques(raw: unknown): Record<string, number> {
     out[id] = Math.floor(night);
   }
   return out;
+}
+
+/**
+ * Set ids the codex knows, deduped. A removed set leaves the save, so a stale
+ * id cannot keep a reward paid for a set that no longer exists.
+ */
+function normalizeClaimedUniqueSets(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(UNIQUE_SETS.map((set) => set.id));
+  const out = new Set<string>();
+  for (const id of raw) {
+    if (typeof id === "string" && known.has(id)) out.add(id);
+  }
+  return [...out];
 }
 
 function normalizeSaveConsumables(raw: unknown): Record<string, number> {
