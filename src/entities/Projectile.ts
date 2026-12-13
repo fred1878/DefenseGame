@@ -222,7 +222,12 @@ export function updateProjectile(
   );
 
   const seg = { x0, y0, x1, y1 };
-  const hit = findFirstHit(enemies, seg, projectile.damagedEnemyIds);
+  const hit = findFirstHit(
+    enemies,
+    seg,
+    projectile.damagedEnemyIds,
+    projectile,
+  );
   if (hit) {
     const hitEnemyId = hitProjectileTarget(projectile, hit, seg, knockback);
     const behavior = projectile.spellBehavior ?? "default";
@@ -268,11 +273,14 @@ function findFirstHit(
   enemies: ProjectileTarget[],
   seg: ProjectileSegment,
   skipIds: Set<string> | undefined,
+  projectile: PlayerProjectile,
 ): { target: ProjectileTarget; t: number } | null {
   const slack = tuning("gameplay").combat.playerProjectileHitSlackPx;
+  const tracking = projectile.spellBehavior === "tracking";
   let best: { target: ProjectileTarget; t: number } | null = null;
   for (const e of enemies) {
     if (!e.damageable.alive || skipIds?.has(e.id)) continue;
+    const hitR = e.radius + slack;
     const t = segmentFirstCircleHitT(
       seg.x0,
       seg.y0,
@@ -280,10 +288,13 @@ function findFirstHit(
       seg.y1,
       e.x,
       e.y,
-      e.radius + slack,
+      hitR,
     );
-    if (t === null) continue;
-    if (!best || t < best.t) best = { target: e, t };
+    const insideEnd = Math.hypot(seg.x1 - e.x, seg.y1 - e.y) <= hitR;
+    // Tracking only: homing can orbit inside the hurtbox without crossing the rim.
+    const resolved = t ?? (tracking && insideEnd ? 1 : null);
+    if (resolved === null) continue;
+    if (!best || resolved < best.t) best = { target: e, t: resolved };
   }
   return best;
 }
