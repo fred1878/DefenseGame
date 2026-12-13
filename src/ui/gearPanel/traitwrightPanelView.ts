@@ -15,6 +15,7 @@ import type {
 import {
   checkImprint,
   salvageLesson,
+  type ImprintCheck,
   type ImprintRefusal,
 } from "../../gear/traitSmith";
 import type { UiIconName } from "../icons/uiIcons";
@@ -131,6 +132,22 @@ export function imprintRefusalText(
   }
 }
 
+/** Why the panel will not act on the selected item, in the panel's words. */
+function refusalText(
+  catalog: GearCatalog,
+  selected: ItemInstance | undefined,
+  locked: boolean,
+  imprint: ImprintCheck | null,
+  trait: ItemTraitDef | null,
+): string | null {
+  if (!selected) return null;
+  if (locked) return "Locked — hold it to unlock it in the gear bag.";
+  if (imprint && !imprint.ok && trait) {
+    return imprintRefusalText(catalog, imprint.reason, trait);
+  }
+  return null;
+}
+
 /** Bag tiles in display order: highest level first, or bag order. */
 function bagOrder(save: SaveGame, sort: TraitwrightSort): ItemInstance[] {
   const items = bagItems(save.gear);
@@ -204,12 +221,13 @@ export function traitwrightView(
     detail.infoView = itemInfoView(catalog, resolved);
   }
 
-  const refusal =
-    selected && locked
-      ? "Locked — hold it to unlock it in the gear bag."
-      : selected && imprint && !imprint.ok && selectedTrait
-        ? imprintRefusalText(catalog, imprint.reason, selectedTrait)
-        : null;
+  const refusal = refusalText(
+    catalog,
+    selected,
+    locked,
+    imprint,
+    selectedTrait,
+  );
 
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
