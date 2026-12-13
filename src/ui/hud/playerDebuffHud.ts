@@ -1,9 +1,15 @@
+import {
+  debuffTooltipDetailPlain,
+  playerDebuffTooltipDetail,
+  type PlayerDebuffTooltipKind,
+} from "../../combat/rules/playerDebuffTooltipCopy";
 import type { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import {
   buffSeconds,
   type TalentBuffEntry,
   type TalentBuffIcon,
 } from "./talentBuffBar";
+import type { BuffTooltipDetailSegment } from "./buffTooltipDetailLayout";
 
 /** Talent-strip art (same sheet talent buffs use), one per player debuff. */
 const DEBUFF_ICONS = {
@@ -14,10 +20,32 @@ const DEBUFF_ICONS = {
   silence: { sheet: "talent", name: "magic-swirl", tint: 0x7a6e8a },
 } as const satisfies Record<string, TalentBuffIcon>;
 
+type DebuffKind = keyof typeof DEBUFF_ICONS;
+
 /** Buff strip shows whole seconds only; bucket remaining time to match. */
 function wholeSecondRemainingMs(ms: number): number {
   const seconds = buffSeconds(ms);
   return seconds !== undefined && seconds > 0 ? seconds * 1000 : 0;
+}
+
+function debuffDetail(kind: DebuffKind, status: PlayerStatusMap) {
+  const line = playerDebuffTooltipDetail(
+    kind as PlayerDebuffTooltipKind,
+    status,
+  );
+  return {
+    detail: debuffTooltipDetailPlain(line),
+    detailSegments: line.segments as BuffTooltipDetailSegment[],
+    detailValueColor: line.valueColor,
+  };
+}
+
+/** Expanded tooltip copy (tap the buff plate), with live potencies. */
+export function playerDebuffDetailText(
+  kind: DebuffKind,
+  status: PlayerStatusMap,
+): string {
+  return debuffDetail(kind, status).detail;
 }
 
 export function playerDebuffBuffEntries(
@@ -30,7 +58,7 @@ export function playerDebuffBuffEntries(
       label: "Grievous",
       icon: DEBUFF_ICONS.grievous,
       remainingMs: wholeSecondRemainingMs(status.grievousRemaining()),
-      detail: "Healing received is reduced.",
+      ...debuffDetail("grievous", status),
     });
   }
   if (status.chilledActive()) {
@@ -39,7 +67,7 @@ export function playerDebuffBuffEntries(
       label: "Chilled",
       icon: DEBUFF_ICONS.chilled,
       remainingMs: wholeSecondRemainingMs(status.chilledRemaining()),
-      detail: "Move speed is reduced.",
+      ...debuffDetail("chilled", status),
     });
   }
   if (status.dazedActive()) {
@@ -48,7 +76,7 @@ export function playerDebuffBuffEntries(
       label: "Dazed",
       icon: DEBUFF_ICONS.dazed,
       remainingMs: wholeSecondRemainingMs(status.dazedRemaining()),
-      detail: "Move speed is reduced.",
+      ...debuffDetail("dazed", status),
     });
   }
   if (status.weakenedActive()) {
@@ -57,7 +85,7 @@ export function playerDebuffBuffEntries(
       label: "Weakened",
       icon: DEBUFF_ICONS.weakened,
       remainingMs: wholeSecondRemainingMs(status.weakenedRemaining()),
-      detail: "Weapon damage dealt is reduced.",
+      ...debuffDetail("weakened", status),
     });
   }
   if (status.isSilenced()) {
@@ -66,7 +94,7 @@ export function playerDebuffBuffEntries(
       label: "Silenced",
       icon: DEBUFF_ICONS.silence,
       remainingMs: wholeSecondRemainingMs(status.silenceRemaining()),
-      detail: "Spells cannot be started.",
+      ...debuffDetail("silence", status),
     });
   }
   return out;

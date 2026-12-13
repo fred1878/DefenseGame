@@ -4,6 +4,7 @@
  */
 import type Phaser from "phaser";
 import { DG_THEME } from "../theme/dgTheme";
+import { createCardSelRim } from "./cardSelectionRim";
 import { type ShopSkin, skinInk } from "../theme/shopTheme";
 import { type CardLabel, createCardLabel } from "./cardLabelAtlas";
 import {
@@ -19,7 +20,9 @@ import {
   BAND_Y,
   CARD_H,
   CARD_W,
+  FLAG_FONT,
   FLAG_H,
+  FLAG_PAD_X,
   FLAG_TALL_Y,
   FLAG_TONE,
   FLAG_Y,
@@ -81,9 +84,7 @@ export function createCard(
     stroke: skin.cardEdge,
     strokeWidth: 2,
     radius: 0,
-    // The chosen slip swaps its inner rim for the material's selection gold.
-    rim: selected ? skin.sel : skin.cardRim,
-    rimInset: selected ? 3 : 2,
+    ...(!selected ? { rim: skin.cardRim, rimInset: 2 } : {}),
   });
   const box = kit.box(x, y, CARD_W, CARD_H, paintFrame(false, false));
   // The mockup's pixel pass squares every tile: a flat plate with a 2px rim,
@@ -114,6 +115,14 @@ export function createCard(
   let bandVs: CardLabel | null = null;
   let bandLead: CardLabel | null = null;
   let bandChanges: CardLabel[] = [];
+  const selRim = createCardSelRim(kit, skin, x, y, anchor, () => ({
+    bandBox,
+    bandVs,
+    bandLead,
+    bandChanges,
+    tagBoxes,
+    tagLabels,
+  }));
 
   /** Price ink by what the price is saying (payable, short, unavailable). */
   const priceInk = (color: string): string => {
@@ -163,11 +172,17 @@ export function createCard(
         radius: 0,
       });
       tagBoxes.push(tagBox);
-      const tagLabel = kit.label(x + TEXT_X + 4, y + FLAG_Y + 3, "", {
-        size: 9,
-        bold: true,
-        color: skin.ink,
-      });
+      const tagLabel = kit.label(
+        x + TEXT_X + FLAG_PAD_X,
+        y + FLAG_Y + FLAG_H / 2,
+        "",
+        {
+          size: FLAG_FONT,
+          bold: true,
+          color: skin.ink,
+          originY: 0.5,
+        },
+      );
       tagLabels.push(tagLabel);
       // Built after the card's own parts: put them back at the card's z so the
       // detail card that grows up over the grid still draws above them.
@@ -233,10 +248,14 @@ export function createCard(
     // A rolled name wider than the row takes a second line on the smaller
     // face, as the mockup's tall slip does, instead of losing its suffix.
     name.setSize(NAME_PX);
-    tall = !name.wrap(v.name, maxW, 1);
-    if (tall) {
+    if (name.wrap(v.name, maxW, 1)) {
+      tall = false;
+    } else {
       name.setSize(NAME_TALL_PX);
       name.wrap(v.name, maxW, 2);
+      // A name that only trims with "…" still draws on one line; reserve the
+      // tall rows only when it actually wraps to two.
+      tall = name.text.includes("\n");
     }
     name.setPosition(x + TEXT_X, y + (tall ? NAME_TALL_Y : NAME_Y));
     return pw;
@@ -277,7 +296,7 @@ export function createCard(
       if (!flag) return;
       const tone = FLAG_TONE[flag.tone] ?? FLAG_TONE.gold!;
       label.setText(flag.text).setColor(tone.ink);
-      const w = label.width() + 8;
+      const w = label.width() + FLAG_PAD_X * 2;
       if (px + w > right) {
         tagBoxes[i]?.g.setVisible(false);
         label.setVisible(false);
@@ -291,7 +310,7 @@ export function createCard(
         strokeWidth: 1,
         radius: 3,
       });
-      label.setPosition(px + 4, flagsY + 3);
+      label.setPosition(px + FLAG_PAD_X, flagsY + FLAG_H / 2);
       px += w + 3;
     });
   };
@@ -363,6 +382,7 @@ export function createCard(
       const on = v !== null;
       card.key = v?.key ?? null;
       box.g.setVisible(on);
+      selRim.paint(!!v?.selected, on);
       tile.setVisible(on);
       card.tap?.setEnabled(on && !v?.locked);
       stats.hide();
@@ -389,8 +409,11 @@ export function createCard(
       // The right edge is card-local like TEXT_X: >0 card x offset otherwise
       // puts it left of the line's start, and a second-column card lost every
       // stat it had.
+      const statParts = (v.statParts ?? [{ text: v.stat }]).map((part) =>
+        part.color ? { ...part, color: skinInk(skin, part.color) } : part,
+      );
       stats.layout(
-        v.statParts ?? [{ text: v.stat }],
+        statParts,
         x + TEXT_X,
         y + (tall ? STAT_TALL_Y : STAT_Y),
         x + TEXT_R,
@@ -401,6 +424,7 @@ export function createCard(
       );
       paintTags(v);
       paintBand(v);
+      selRim.paint(v.selected, true);
     },
   };
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
