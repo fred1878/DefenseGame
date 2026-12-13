@@ -1,5 +1,6 @@
 import { tuning } from "../../tuning/gameTuning";
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { worldUnit } from "../../config/worldScale";
 import type { EnemyBehavior } from "./types";
 import { applyChaseVelocity } from "./movement";
@@ -30,7 +31,7 @@ export const stationaryRangedBehavior: EnemyBehavior = (ctx) => {
   if (desired === "wall") {
     const wallY = northWallAttackY(reg);
     return applyKiteBand(ctx, frame, {
-      dist: ey - wallY,
+      dist: (ey - wallY) * defenseWallFieldSign(),
       preferred,
       bandSlack,
       attackMax,

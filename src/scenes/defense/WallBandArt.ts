@@ -179,6 +179,11 @@ export type WallBandInput = {
   tileSize: number;
   /** Optional gate set drawn across the middle of the band. */
   gate?: { setKey: WallGateSetKey; tilesWide?: number };
+  /**
+   * Draw depth for every band piece. `0` keeps the band under the bodies; a
+   * south wall passes a depth above them, so a body at its foot is hidden.
+   */
+  depth?: number;
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void;
 };
 
@@ -286,6 +291,7 @@ export function createWallBand(input: WallBandInput): WallBand {
   const tile = Math.max(1, Math.round(input.tileSize));
   const count = wallBandSegmentCount(input.width, tile);
   const scale = tile / WALL_BAND_TILE_SOURCE_PX;
+  const depth = input.depth ?? 0;
   const tiles: WallBandSection[] = [];
   for (let i = 0; i < count; i++) {
     const centerX = leftX + tile * (i + 0.5);
@@ -296,7 +302,7 @@ export function createWallBand(input: WallBandInput): WallBand {
     const flipX = i % 2 === 1;
     const makePiece = () => {
       const piece = scene.add.image(centerX, topY + tile * 0.5, key);
-      piece.setFlipX(flipX).setScale(scale);
+      piece.setFlipX(flipX).setScale(scale).setDepth(depth);
       registerWorldDraw?.(piece);
       return piece;
     };
@@ -322,7 +328,7 @@ export function createWallBand(input: WallBandInput): WallBand {
       const centerY = topY + tile * 0.5;
       const makePiece = () => {
         const piece = scene.add.image(centerX, centerY, key);
-        piece.setScale(scale);
+        piece.setScale(scale).setDepth(depth);
         registerWorldDraw?.(piece);
         return piece;
       };

@@ -7,8 +7,9 @@ import { worldUnit } from "../../config/worldScale";
 import { defenseWallFaceActive } from "../../config/defense";
 import type { EnemyInstance } from "../../entities/Enemy";
 import {
+  clampYOffWall,
   enemyCollisionBodyRadius,
-  northWallBodyMinY,
+  wallBodyLimitY,
 } from "../../entities/entityPhysics";
 import { hasLineOfSight } from "../../pathfinding/los";
 import type { EnemyBehaviorContext } from "./types";
@@ -52,13 +53,16 @@ function blinkToPlayer(ctx: EnemyBehaviorContext): void {
   const x = playerX - dx * gap;
   // A blink skips the physics step, so the landing is held to the wall face
   // here; otherwise a stalker could land in the masonry behind the wall.
-  const faceY = defenseWallFaceActive(reg)
-    ? northWallBodyMinY(
-        worldUnit(enemyCollisionBodyRadius(enemy.defId), reg),
-        reg,
+  const landingY = playerY - dy * gap;
+  const y = defenseWallFaceActive(reg)
+    ? clampYOffWall(
+        landingY,
+        wallBodyLimitY(
+          worldUnit(enemyCollisionBodyRadius(enemy.defId), reg),
+          reg,
+        ),
       )
-    : Number.NEGATIVE_INFINITY;
-  const y = Math.max(playerY - dy * gap, faceY);
+    : landingY;
   enemy.sprite.setPosition(x, y);
   const body = enemy.sprite.body as Phaser.Physics.Arcade.Body | null;
   body?.reset(x, y);
