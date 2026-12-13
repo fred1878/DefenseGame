@@ -3,7 +3,10 @@
  * in sibling modules; this file keeps the names every panel part imports.
  */
 export { layoutTalentBoard } from "./talentBoardPlacement";
-export type { Connector, NodeSlot, TalentBoardLayout } from "./talentBoardGrid";
+export type {
+  Connector,
+  NodeSlot,
+} from "./talentBoardGrid";
 export {
   layoutPactRing,
   type PactChord,
