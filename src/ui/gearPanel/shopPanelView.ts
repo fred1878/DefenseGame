@@ -2,7 +2,6 @@ export {
   type CardBand,
   type CardBandChange,
   type CardFlag,
-  type CardFlagTone,
   type CardVerdict,
   sellVerdict,
 } from "./shopCardVerdict";
@@ -13,7 +12,6 @@ export {
 } from "./shopCardView";
 export {
   type ChipView,
-  type SectionView,
   type ShopHeaderView,
   filterChips,
   shopHeader,
@@ -27,7 +25,6 @@ export {
 export {
   type ActionStyle,
   type ActionView,
-  bagPurseLine,
   shopActions,
   shopFootnote,
 } from "./shopPanelActions";
