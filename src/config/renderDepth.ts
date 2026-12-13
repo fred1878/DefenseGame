@@ -7,12 +7,13 @@
  * | -9 | ground decor |
  * | -8 | permanent blast decals (enemy area attacks) |
  * | 1–2 | obstacle colliders (invisible gameplay blockers) |
- * | 2 | floor structures (traps, tar pits) |
+ * | 2 | floor structures (traps, tar pits) and see-through props |
  * | 3 | obstacleBlock + floor AoE telegraphs (arrow rain, spell windup) |
+ * | 3.3–6.7 | foot-y band: obstacles, standing structures, hero, enemies, allies |
  * | 3.5 | caster windup flare (behind the hero) |
- * | 4 | player sprite + spell ground windup |
- * | 5 | enemy sprites |
- * | 6 | obstacle cosmetic sprites (v2 art above entities) |
+ * | 4 | hero reference layer (spell ground windup, FX offsets) |
+ * | 5 | enemy reference layer (aura, FX offsets) |
+ * | 6 | nominal layer of the solid props (structure HP bars, FX) |
  * | 7 | projectiles |
  * | 8 | enemy-attached combat FX (swipes, telegraph particles) |
  * | 12 | player attack / spell cone FX |
@@ -25,18 +26,30 @@
 export const DEFENSE_RENDER_DEPTH = {
   /** Blast scars on the ground: above ground decor, under every entity. */
   groundDecal: -8,
-  /** Cosmetic obstacle art — above player/enemy sprites, below projectiles. */
+  /**
+   * Nominal layer of the solid props, for the offsets that ride on them (a
+   * structure's HP bar at `+1`, its invisible collider at `-1`). The props
+   * themselves — rocks, palisades, turrets — and the bodies sort by the y of
+   * their foot inside {@link footSortFar}–{@link footSortNear}; see
+   * `src/world/worldDepth.ts`.
+   */
   obstacleRock: 6,
   obstacleBlock: 3,
-  /** Solid structures (palisades, turrets): same layer as rocks. */
+  /** Solid structures' nominal layer; see {@link obstacleRock}. */
   structure: 6,
-  /** Floor structures (traps, tar): under entities. */
+  /** Floor structures (traps, tar) and fully transparent props: under bodies. */
   structureFloor: 2,
+  /** North (far) end of the foot-y band that sorts the field's props and bodies. */
+  footSortFar: 3.3,
+  /** South (near) end of that band: still under the projectiles. */
+  footSortNear: 6.7,
   floorTelegraph: 3,
   /** Caster windup flare: behind the hero so his body stays readable. */
   casterWindupFx: 3.5,
   spellGroundTelegraph: 4,
+  /** The hero's reference layer for FX offsets (its art sorts by foot). */
   player: 4,
+  /** The enemies' reference layer for FX offsets (their art sorts by foot). */
   enemy: 5,
   projectile: 7,
   enemyCombatFx: 8,

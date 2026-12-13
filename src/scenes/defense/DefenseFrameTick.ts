@@ -35,6 +35,8 @@ import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
+import { defenseHalfHeight } from "../../config/defense";
+import { syncFootDepth } from "../../world/worldDepth";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
 import type { AllyInstance } from "../../entities/Ally";
 import {
@@ -436,4 +438,24 @@ export function tickDefenseWorld(
     wu: (n) => h.wu(n),
     nowMs: h.scene.time.now,
   });
+  syncFieldFootDepths(h, run);
+}
+
+/**
+ * Foot-y draw order for every standing body, after this frame's movement: the
+ * hero, the risen allies and the living enemies each take a depth from the
+ * bottom of their art (see `worldDepth`). A body south of a rock covers it; a
+ * body north of it goes behind. The elite ground aura rides with its body.
+ */
+function syncFieldFootDepths(h: DefenseFrameHost, run: DefenseRunState): void {
+  const halfH = defenseHalfHeight(h.scene.registry);
+  syncFootDepth(run.player.sprite, halfH);
+  for (const ally of run.allies?.livingAllies() ?? []) {
+    syncFootDepth(ally.sprite, halfH);
+  }
+  for (const enemy of run.enemies) {
+    if (!enemy.damageable.alive || !enemy.sprite.active) continue;
+    const depth = syncFootDepth(enemy.sprite, halfH);
+    enemy.eliteAura?.setDepth(depth - 0.01);
+  }
 }

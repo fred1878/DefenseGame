@@ -1,7 +1,12 @@
 import type { MinimapStructure } from "../../ui/hud/defenseMinimap";
 import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import type Phaser from "phaser";
-import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
+import {
+  DEFENSE_RENDER_DEPTH,
+  type DefenseObstacleRect,
+  defenseHalfHeight,
+} from "../../config";
+import { propDepth } from "../../world/worldDepth";
 import {
   facingFrame,
   STRUCTURE_FX,
@@ -480,6 +485,8 @@ export class DefenseStructures {
     const spent =
       entry.runtime.charges !== undefined && entry.runtime.charges <= 0;
     entry.art.setAlpha(spent ? 0.4 : 1);
+    // A spent piece is now see-through, so its band changes with its alpha.
+    this.refreshDepth(entry);
   }
 
   private spawnSparks(r: StructureRuntime): void {
@@ -597,16 +604,14 @@ export class DefenseStructures {
   private create(runtime: StructureRuntime): void {
     const { scene } = this.input;
     const { rect } = runtime;
-    const depth = runtime.solid
-      ? DEFENSE_RENDER_DEPTH.structure
-      : DEFENSE_RENDER_DEPTH.structureFloor;
+    // The depth comes from the art's own foot in `refreshDepth` below.
     const art = createStructureArt(
       scene,
       rect,
       runtime.typeId,
       runtime.level,
       this.wallMask(runtime.tileX, runtime.tileY),
-    ).setDepth(depth);
+    );
     this.input.registerWorld(art);
     const entry: StructureEntry = {
       animMs: 0,
@@ -682,6 +687,26 @@ export class DefenseStructures {
       ruined: !runtime.alive,
       connections: this.wallMask(runtime.tileX, runtime.tileY),
     });
+    this.refreshDepth(entry);
+  }
+
+  /**
+   * Draw order of a structure's art. A solid structure takes its depth from the
+   * foot of its art (see `worldDepth`), so it joins the field's foot-y band with
+   * the bodies: a body south of it draws in front, a body north of it behind.
+   * Three cases leave the band: a floor structure (trap, tar pit) lies flat and
+   * stays under every body; a see-through piece (a spent trap, a displaced
+   * sprite) drops under the bodies so it cannot hide one; a ruin takes the floor
+   * layer.
+   */
+  private refreshDepth(entry: StructureEntry): void {
+    const { runtime } = entry;
+    if (!runtime.solid || !runtime.alive) {
+      entry.art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+      return;
+    }
+    const { registry } = this.input.scene;
+    entry.art.setDepth(propDepth(entry.art, defenseHalfHeight(registry)));
   }
 
   /**
@@ -711,7 +736,7 @@ export class DefenseStructures {
 
   private showRuin(entry: StructureEntry): void {
     entry.bar?.setVisible(false);
-    entry.art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+    // `refreshArt` puts a ruin on the floor layer.
     this.refreshArt(entry);
   }
 
