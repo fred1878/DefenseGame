@@ -15,6 +15,7 @@ import {
   playerAggroRadiusWu,
   playerIncomingDamageMult,
 } from "../../combat/rules/shadowformRuntime";
+import { debugInfiniteWallHp } from "../../debug/debugCombat";
 import type { NavGrid, NavPeerAgent } from "../../pathfinding/grid";
 import type { EnemyPeerAlly } from "../../ai/behaviors/types";
 import {
@@ -333,7 +334,9 @@ function wallHitHandler(
     ) {
       return;
     }
-    subtractWallHp(wallDamage);
+    if (!debugInfiniteWallHp(host.registry)) {
+      subtractWallHp(wallDamage);
+    }
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
   };
 }

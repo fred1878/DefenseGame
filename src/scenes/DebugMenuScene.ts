@@ -38,7 +38,9 @@ import {
   setDebugWorldTextureFilter,
 } from "../core/render/pixelRenderDebug";
 import {
+  debugInfiniteWallHp,
   debugZeroSpellCooldown,
+  setDebugInfiniteWallHp,
   setDebugZeroSpellCooldown,
 } from "../debug/debugCombat";
 import {
@@ -304,6 +306,14 @@ export class DebugMenuScene extends Phaser.Scene {
       "Zero spell cooldown",
       () => debugZeroSpellCooldown(reg),
       (on) => setDebugZeroSpellCooldown(reg, on),
+    );
+    toggleRow(
+      ctx,
+      "infwall",
+      rowY("infwall"),
+      "Infinite wall HP",
+      () => debugInfiniteWallHp(reg),
+      (on) => setDebugInfiniteWallHp(reg, on),
     );
     actionButtonRow(
       ctx,

@@ -16,7 +16,7 @@ import {
   type SaveGame,
 } from "../core/save/saveTypes";
 import { saveSlotStorageKey, saveStorageKey } from "../core/save/storageKeys";
-import { debugZeroSpellCooldown } from "./debugCombat";
+import { debugInfiniteWallHp, debugZeroSpellCooldown } from "./debugCombat";
 import { debugInfiniteGold, debugInfiniteTalentPoints } from "./debugEconomy";
 import { setShowHitboxes, showHitboxes } from "./DebugState";
 import {
@@ -82,6 +82,7 @@ describe("applySaveDebugSettings", () => {
       infiniteGold: true,
       infiniteTalentPoints: true,
       zeroSpellCooldown: true,
+      infiniteWallHp: true,
     };
     applySaveDebugSettings(game, {
       ...custom,
@@ -98,6 +99,7 @@ describe("applySaveDebugSettings", () => {
     expect(debugInfiniteGold(game.registry)).toBe(true);
     expect(debugInfiniteTalentPoints(game.registry)).toBe(true);
     expect(debugZeroSpellCooldown(game.registry)).toBe(true);
+    expect(debugInfiniteWallHp(game.registry)).toBe(true);
     expect(game.scale.autoRound).toBe(false);
 
     applySaveDebugSettings(game, createDefaultSaveDebug());
