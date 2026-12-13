@@ -51,7 +51,7 @@ test.describe("Shadow Bolt tracking", () => {
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
       let samples = 0;
-      let prevBolt: { x: number; y: number } | null = null;
+      let prevBolt = null;
       while (performance.now() < deadline) {
         await new Promise((r) => setTimeout(r, 16));
         samples += 1;
