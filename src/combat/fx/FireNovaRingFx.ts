@@ -5,7 +5,6 @@ import {
   PVFX_ANIM,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
-import { isE2EEnabled } from "../../e2e/e2eMode";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const RING_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
@@ -48,7 +47,7 @@ export function fireNovaRingDurationMs(
 }
 
 export function flameRingVerticalStretch(scene: Phaser.Scene): number {
-  if (isE2EEnabled()) {
+  if (import.meta.env.VITE_E2E === "true") {
     const v = scene.registry.get(E2E_FLAME_RING_VERTICAL_STRETCH_KEY);
     if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
   }
