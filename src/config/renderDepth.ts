@@ -16,6 +16,7 @@
  * | 7 | projectiles |
  * | 8 | enemy-attached combat FX (swipes, telegraph particles) |
  * | 12 | player attack / spell cone FX |
+ * | 13 | wall band on a south wall (drawn over the bodies and player FX behind it) |
  * | 18–19 | player cast bar (world) |
  * | 20 | enemy nameplate + HP bar |
  * | 20.5 | wall / structure hit impact (flash + debris) |
@@ -39,6 +40,13 @@ export const DEFENSE_RENDER_DEPTH = {
   enemy: 5,
   projectile: 7,
   enemyCombatFx: 8,
+  /**
+   * Wall band of a south wall: the wall stands between the camera and the
+   * field, so a body at its foot must go behind it, not float on its top face.
+   * Kept above `playerCombatFx` so the hero's slashes and cones stay behind the
+   * masonry too. A north wall keeps the default depth under the bodies.
+   */
+  wallBandFront: 13,
   /**
    * Wall / structure impact flash and material debris. Above the enemy
    * nameplates on purpose: attackers stand at the wall, so their plates sit
