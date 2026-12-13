@@ -409,7 +409,8 @@ export function createTalentBuffBar(
     };
     if (entry.detailSegments) {
       base.detailSegments = entry.detailSegments;
-      if (entry.detailValueColor) base.detailValueColor = entry.detailValueColor;
+      if (entry.detailValueColor)
+        base.detailValueColor = entry.detailValueColor;
     }
     return base;
   };
