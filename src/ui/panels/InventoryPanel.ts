@@ -394,6 +394,9 @@ export class InventoryPanel {
     // lands in a gap between its cards must not reach them.
     this.setUnderlayInput(v.codex === null);
     this.detail.show(v.detail, "");
+    // The blocker covers the bottom of the body, so it is armed only while a
+    // card is shown. The codex (no card) keeps its own cards and pager live.
+    this.detail.blockTap.setEnabled(v.detail !== null);
     this.actionBar.show(v.actions);
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
   }
