@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type Phaser from "phaser";
+import Phaser from "phaser";
 import type { TownScene } from "./TownScene";
 import type { EndlessModeSetupScene } from "./EndlessModeSetupScene";
 import type { FortifyScene } from "./FortifyScene";
@@ -15,7 +15,10 @@ import { createLayout } from "../structures/layouts";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
 import { setShowTouchInput, showHitboxes } from "../debug/DebugState";
+import { layoutDebugMenu } from "../debug/debugMenuLayout";
 import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
+import { readSafeInsets } from "../ui/layout/screenLayout";
+import { debugMenuItems } from "./debugMenu/debugMenuTheme";
 import {
   bootToTown,
   seedMathRandom,
@@ -34,25 +37,50 @@ import {
 const ENDLESS = "TownEndlessSetup";
 const PLANNER = "TownWavePlannerSetup";
 
+/** Headless Phaser may report 0×0 `getBounds()` until a render; use transform + size. */
+function labelScreenBounds(t: Phaser.GameObjects.Text): Phaser.Geom.Rectangle {
+  const b = t.getBounds();
+  if (b.width > 0 && b.height > 0) return b;
+  const w = t.displayWidth;
+  const h = t.displayHeight;
+  return new Phaser.Geom.Rectangle(
+    t.x - t.originX * w,
+    t.y - t.originY * h,
+    w,
+    h,
+  );
+}
+
+/** Wide band so footer taps are skipped even when text metrics are not laid out yet. */
+function footerSkipBands(
+  scene: Phaser.Scene,
+  labels: Phaser.GameObjects.Text[],
+): Phaser.Geom.Rectangle[] {
+  const pad = 60;
+  return labels.map(
+    (t) => new Phaser.Geom.Rectangle(0, t.y - pad, scene.scale.width, pad * 2),
+  );
+}
+
 /** Tap every interactive object in `scene` except ones covering `skip` labels. */
 function tapEveryControl(
   boot: TownBoot,
   scene: Phaser.Scene,
   skip: Phaser.GameObjects.Text[],
+  footerY: number,
 ): number {
-  const avoid = skip.map((t) => t.getBounds());
+  const avoid = [
+    ...skip.map((t) => labelScreenBounds(t)),
+    ...footerSkipBands(scene, skip),
+  ];
+  const footerCutoff = footerY - 44;
   let tapped = 0;
   for (const obj of interactiveObjects(scene)) {
     if (!obj.active) continue;
     const r = interactiveObjectScreenRect(obj);
     if (!r || r.width <= 0 || r.height <= 0) continue;
-    const covers = avoid.some(
-      (b) =>
-        b.centerX >= r.x &&
-        b.centerX <= r.x + r.width &&
-        b.centerY >= r.y &&
-        b.centerY <= r.y + r.height,
-    );
+    if (r.y + r.height / 2 > footerCutoff) continue;
+    const covers = avoid.some((b) => Phaser.Geom.Rectangle.Overlaps(b, r));
     if (covers) continue;
     // Skip full-screen backdrops: tapping them only dismisses tooltips.
     if (r.width >= scene.scale.width && r.height >= scene.scale.height)
@@ -267,18 +295,24 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
   it("DebugMenu from Town: every toggle / segment / info button responds", async () => {
     tapTown(h(), town, "town-debug");
     const menu = await waitForScene(h(), "DebugMenu");
-    const footer = [findText(menu, "Close")].filter(
-      (t): t is Phaser.GameObjects.Text => t !== null,
-    );
+    const footerY = layoutDebugMenu(
+      menu.scale.width,
+      menu.scale.height,
+      readSafeInsets(),
+      debugMenuItems(),
+    ).footerY;
+    const footer = ["Close", "Go to town"]
+      .map((label) => findText(menu, label))
+      .filter((t): t is Phaser.GameObjects.Text => t !== null);
     const before = showHitboxes(menu.registry);
     setShowTouchInput(menu.registry, true);
     h().step(2);
     setShowTouchInput(menu.registry, false);
     // Every toggle flips, segments switch, info buttons open tooltips.
-    expect(tapEveryControl(boot, menu, footer)).toBeGreaterThan(10);
+    expect(tapEveryControl(boot, menu, footer, footerY)).toBeGreaterThan(10);
     expect(showHitboxes(menu.registry)).toBe(!before);
     // Second pass (tooltips toggle closed, settings flip back).
-    tapEveryControl(boot, menu, footer);
+    tapEveryControl(boot, menu, footer, footerY);
     tapText(h(), menu, "Close");
     await h().stepUntil(() => !h().game.scene.isActive("DebugMenu"));
   });
