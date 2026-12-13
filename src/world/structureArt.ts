@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import {
   structureArtKey,
+  structureArtScale,
   structureBodyTexture,
 } from "../content/structureAssets";
 import type { NavStructureRect } from "../pathfinding/grid";
@@ -11,6 +12,23 @@ import { ensurePalisadeWallTexture } from "./palisadeWallArt";
 export type StructureArt =
   | Phaser.GameObjects.Image
   | Phaser.GameObjects.Rectangle;
+
+/** Sprite data key holding the footprint a body sprite was sized to. */
+const FOOTPRINT_DATA = "structureFootprint";
+
+/**
+ * Stretch a body sheet to the structure's footprint, times its art scale, so
+ * every tier of an engine reads at the same on-screen size.
+ */
+function sizeToFootprint(
+  art: StructureArt,
+  key: string,
+  w: number,
+  h: number,
+): void {
+  const s = structureArtScale(key);
+  art.setDisplaySize(w * s, h * s);
+}
 
 /** What decides how a structure looks right now. */
 export type StructureLook = {
@@ -41,7 +59,10 @@ export function createStructureArt(
     ensurePalisadeWallTexture(scene, typeId, level, connections) ??
     structureBodyTexture(typeId, level, connections);
   if (scene.textures.exists(key)) {
-    return scene.add.image(rect.x, rect.y, key).setDisplaySize(rect.w, rect.h);
+    const image = scene.add.image(rect.x, rect.y, key);
+    image.setData(FOOTPRINT_DATA, { w: rect.w, h: rect.h });
+    sizeToFootprint(image, key, rect.w, rect.h);
+    return image;
   }
   return scene.add
     .rectangle(rect.x, rect.y, rect.w, rect.h, 0x6b4f2a)
@@ -66,7 +87,16 @@ export function applyStructureLook(
   );
   const key = structureArtKey(look);
   const textured = "setTexture" in art && scene.textures.exists(key);
-  if (textured && art.texture.key !== key) art.setTexture(key);
+  if (textured && art.texture.key !== key) {
+    art.setTexture(key);
+    // A new tier can carry its own art scale (the trebuchet), so re-size.
+    if ("getData" in art) {
+      const fp = art.getData(FOOTPRINT_DATA) as
+        | { w: number; h: number }
+        | undefined;
+      if (fp) sizeToFootprint(art, key, fp.w, fp.h);
+    }
+  }
   if (look.ruined && !textured) art.setAlpha(0.35);
   if ("clearTint" in art) art.clearTint();
 }

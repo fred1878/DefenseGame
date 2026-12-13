@@ -7,6 +7,8 @@ import {
   STRUCTURE_FX,
   STRUCTURE_FX_FRAMES,
   structureRowFrames,
+  structureMirrorToFire,
+  structureTurnsToFire,
   turretFacingRow,
 } from "../../content/structureAssets";
 import {
@@ -349,9 +351,20 @@ export class DefenseStructures {
     this.destroyEntry(entry);
   }
 
-  /** Turn the turret art to the nearest of its four facings. */
+  /**
+   * Turn the turret art to the nearest of its four facings. The siege engines
+   * mirror the sprite itself, because their sheet holds one drawing and a
+   * turned side elevation puts the wheels on their side; everything else swaps
+   * to the facing row its sheet carries.
+   */
   private faceTurret(entry: StructureEntry, angleRad: number): void {
     if (!entry.runtime.alive || !("setFrame" in entry.art)) return;
+    if (structureTurnsToFire(entry.runtime.typeId)) {
+      if ("setFlipX" in entry.art) {
+        entry.art.setFlipX(structureMirrorToFire(angleRad));
+      }
+      return;
+    }
     const row = turretFacingRow(angleRad);
     entry.facingRow = row;
     // The swing owns the frame until it finishes.
