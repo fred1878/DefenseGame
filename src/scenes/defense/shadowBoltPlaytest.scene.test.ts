@@ -19,7 +19,7 @@ import {
 import { startNightFromTown } from "../../test/scene/sceneFlow";
 
 const MEDIA_DIR =
-  "/cursor/stores/bc-231c7aa6-7e8f-4ab4-8431-454b2117da2f/media";
+  process.env.SHADOW_BOLT_PLAYTEST_OUT_DIR ?? "/opt/cursor/artifacts";
 const DATE_TAG = "2026-12-10";
 const VERSION = process.env.SHADOW_BOLT_PLAYTEST_VERSION ?? "v1";
 const CLIP = 220;
@@ -127,7 +127,11 @@ describe.skipIf(!process.env.SHADOW_BOLT_PLAYTEST_CAPTURE)(
       const aim = e2e.worldPointToScreen(105, 0);
       e2e.castSpellSlot(0);
       const clips: Buffer[] = [];
+      const enemy = defense.run.enemies.find((e) => e.damageable.alive);
       for (let i = 0; i < CAPTURE_FRAMES; i += 1) {
+        if (enemy?.damageable.alive && i >= 8) {
+          enemy.sprite.y += 2.5;
+        }
         h().step(FRAME_STRIDE);
         clips.push(await cropClip(h().renderPng(), aim.x, aim.y));
       }
