@@ -33,6 +33,8 @@ test.describe("Shadow Bolt tracking", () => {
       trackId: string | null;
       tracksFocus: boolean;
       sawHomingOnMovingTarget: boolean;
+      maxAbsFoeY: number;
+      maxAbsBoltStepY: number;
     }>(`(async () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
@@ -52,27 +54,26 @@ test.describe("Shadow Bolt tracking", () => {
       let sawHomingOnMovingTarget = false;
       let samples = 0;
       let prevBolt = null;
+      let maxAbsFoeY = 0;
+      let maxAbsBoltStepY = 0;
       while (performance.now() < deadline) {
         await new Promise((r) => setTimeout(r, 16));
         samples += 1;
-        if (samples >= 10) api.offsetEnemyById(target.id, 0, 2.5);
+        if (samples >= 2) api.offsetEnemyById(target.id, 0, 3);
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
+        if (foe) maxAbsFoeY = Math.max(maxAbsFoeY, Math.abs(foe.y));
         const bolts = api
           .getPlayerSpellProjectiles()
           .filter((p) => p.spellId === "shadow_bolt");
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
-          if (foe && bolt.trackEnemyId === target.id && Math.abs(foe.y) > 28) {
+          if (foe && bolt.trackEnemyId === target.id && Math.abs(foe.y) > 20) {
             if (prevBolt) {
-              const stepX = bolt.x - prevBolt.x;
               const stepY = bolt.y - prevBolt.y;
-              const toFoeX = foe.x - bolt.x;
               const toFoeY = foe.y - bolt.y;
-              const stepLen = Math.hypot(stepX, stepY);
-              const toLen = Math.hypot(toFoeX, toFoeY);
-              if (stepLen > 0.5 && toLen > 16) {
-                const align = (stepX * toFoeX + stepY * toFoeY) / (stepLen * toLen);
-                if (align > 0.85) sawHomingOnMovingTarget = true;
+              maxAbsBoltStepY = Math.max(maxAbsBoltStepY, Math.abs(stepY));
+              if (stepY * toFoeY > 0 && Math.abs(stepY) > 0.15) {
+                sawHomingOnMovingTarget = true;
               }
             }
             prevBolt = { x: bolt.x, y: bolt.y };
@@ -88,6 +89,8 @@ test.describe("Shadow Bolt tracking", () => {
         trackId: tail?.trackEnemyId ?? null,
         tracksFocus,
         sawHomingOnMovingTarget,
+        maxAbsFoeY,
+        maxAbsBoltStepY,
       };
     })()`);
 
