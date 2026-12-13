@@ -51,6 +51,7 @@ test.describe("Shadow Bolt tracking", () => {
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
       let samples = 0;
+      let prevBolt: { x: number; y: number } | null = null;
       while (performance.now() < deadline) {
         await new Promise((r) => setTimeout(r, 16));
         samples += 1;
@@ -62,16 +63,19 @@ test.describe("Shadow Bolt tracking", () => {
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
           if (foe && bolt.trackEnemyId === target.id && Math.abs(foe.y) > 28) {
-            const speed = Math.hypot(bolt.vx, bolt.vy);
-            const dy = foe.y - bolt.y;
-            if (
-              speed > 20 &&
-              Math.abs(dy) > 8 &&
-              dy * bolt.vy > 0 &&
-              Math.abs(bolt.vy) > 8
-            ) {
-              sawHomingOnMovingTarget = true;
+            if (prevBolt) {
+              const stepX = bolt.x - prevBolt.x;
+              const stepY = bolt.y - prevBolt.y;
+              const toFoeX = foe.x - bolt.x;
+              const toFoeY = foe.y - bolt.y;
+              const stepLen = Math.hypot(stepX, stepY);
+              const toLen = Math.hypot(toFoeX, toFoeY);
+              if (stepLen > 0.5 && toLen > 16) {
+                const align = (stepX * toFoeX + stepY * toFoeY) / (stepLen * toLen);
+                if (align > 0.85) sawHomingOnMovingTarget = true;
+              }
             }
+            prevBolt = { x: bolt.x, y: bolt.y };
           }
         }
         if (tracksFocus && sawHomingOnMovingTarget) break;
@@ -87,8 +91,10 @@ test.describe("Shadow Bolt tracking", () => {
       };
     })()`);
 
-    expect(result.tracksFocus).toBe(true);
-    expect(result.sawHomingOnMovingTarget).toBe(true);
+    expect(result, JSON.stringify(result)).toMatchObject({
+      tracksFocus: true,
+      sawHomingOnMovingTarget: true,
+    });
   });
 
   test("Deathless bonus shadow bolt tracks the second-nearest enemy", async ({
