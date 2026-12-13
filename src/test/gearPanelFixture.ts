@@ -18,10 +18,7 @@ import type { GearCatalog, ItemInstance } from "../gear/gearTypes";
 import type { LootConfig } from "../gear/loot";
 import type { ShopContext, ShopId, ShopsConfig } from "../gear/shops";
 import type { GearPanelContext } from "../ui/gearPanel/gearPanelLogic";
-import {
-  createGearPanelState,
-  rememberTabChoices,
-} from "../ui/gearPanel/gearPanelState";
+import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { shopConsumablesRaw, shopLootRaw } from "./shopConfigFixture";
 
 /** Small `items.json` with one base per panel-relevant type. */
@@ -333,12 +330,7 @@ export function panelSave(
  * otherwise hand it to the next test in the file.
  */
 export function resetGearPanelMemory(): void {
-  const state = createGearPanelState("bag");
-  rememberTabChoices({
-    ...state,
-    tabFilter: { bag: "all", shop: "all", requests: "all" },
-    tabSort: { bag: "slot", shop: "slot", requests: "slot" },
-  });
+  forgetTabChoices();
 }
 
 export const owned = (

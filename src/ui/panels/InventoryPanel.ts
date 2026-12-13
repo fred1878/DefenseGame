@@ -23,6 +23,7 @@ import {
   carriedConsumables,
   createGearPanelState,
   reduceGearPanel,
+  rememberTabChoices,
   type GearPanelCommand,
   type GearPanelContext,
   type GearPanelState,
@@ -323,6 +324,8 @@ export class InventoryPanel {
       cmd,
       BAG_TILES_PER_PAGE,
     );
+    // The reducer is pure: the panel keeps the tab's chip and order.
+    rememberTabChoices(cmd, state);
     this.state = state;
     playPanelSfx(this.kit.scene, gearCommandSfx(cmd.type, save !== prev));
     if (save !== prev) this.onSaveChange(save);

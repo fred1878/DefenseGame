@@ -27,11 +27,10 @@ import {
 import { upgradeShop } from "../../systems/townBuildingMenu";
 import { clampPage } from "./gearPanelActions";
 import { filteredBagEntries, selectedItem } from "./gearPanelEntries";
-import {
-  rememberTabChoices,
-  type GearPanelState,
-  type GearPanelCommand,
-  type GearPanelContext,
+import type {
+  GearPanelState,
+  GearPanelCommand,
+  GearPanelContext,
 } from "./gearPanelState";
 
 const cleared = (state: GearPanelState): GearPanelState => ({
@@ -125,24 +124,25 @@ function reduceGearPanelNav(
       };
     case "sort": {
       const sort = nextSortMode(state.sort);
-      const next: GearPanelState = {
-        ...state,
-        sort,
-        tabSort: { ...state.tabSort, [state.tab]: sort },
-        page: 0,
+      return {
+        save,
+        state: {
+          ...state,
+          sort,
+          tabSort: { ...state.tabSort, [state.tab]: sort },
+          page: 0,
+        },
       };
-      rememberTabChoices(next);
-      return { save, state: next };
     }
-    case "filter": {
-      const next: GearPanelState = {
-        ...cleared(state),
-        filter: cmd.filter,
-        tabFilter: { ...state.tabFilter, [state.tab]: cmd.filter },
+    case "filter":
+      return {
+        save,
+        state: {
+          ...cleared(state),
+          filter: cmd.filter,
+          tabFilter: { ...state.tabFilter, [state.tab]: cmd.filter },
+        },
       };
-      rememberTabChoices(next);
-      return { save, state: next };
-    }
     case "codexGroup":
       return {
         save,
@@ -150,18 +150,18 @@ function reduceGearPanelNav(
       };
     case "view":
       return { save, state: { ...cleared(state), view: cmd.view } };
-    case "tab": {
+    case "tab":
       // A chip narrows the tab it was tapped on, and each tab comes back the
       // way it was left: Buy keeps its own filter and sort, Sell its own.
-      const next: GearPanelState = {
-        ...cleared(state),
-        tab: cmd.tab,
-        filter: state.tabFilter[cmd.tab],
-        sort: state.tabSort[cmd.tab],
+      return {
+        save,
+        state: {
+          ...cleared(state),
+          tab: cmd.tab,
+          filter: state.tabFilter[cmd.tab],
+          sort: state.tabSort[cmd.tab],
+        },
       };
-      rememberTabChoices(next);
-      return { save, state: next };
-    }
     case "selectOffer":
       return {
         save,

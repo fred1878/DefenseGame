@@ -21,6 +21,7 @@ import {
   pageCount,
   pageSize,
   reduceGearPanel,
+  rememberTabChoices,
   visibleRows,
 } from "../gearPanel/gearPanelLogic";
 import {
@@ -288,6 +289,8 @@ export class ShopPanel {
       cmd,
       this.perPage,
     );
+    // The reducer is pure: the panel keeps the tab's chip and order.
+    rememberTabChoices(cmd, state);
     this.state = state;
     playPanelSfx(this.kit.scene, gearCommandSfx(cmd.type, save !== prev));
     if (save !== prev) this.onSaveChange(save);

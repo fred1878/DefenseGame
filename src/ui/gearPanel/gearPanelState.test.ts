@@ -1,6 +1,7 @@
 /**
  * The tab memory: a new panel starts on the chip and order its tab was last
- * left on, so closing the panel does not forget a player's choice.
+ * left on, so closing the panel does not forget a player's choice. The reducer
+ * stays pure, so a panel writes the memory after it applies a command.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -10,21 +11,30 @@ import {
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { reduceGearPanel } from "./gearPanelReduce";
-import { createGearPanelState } from "./gearPanelState";
+import {
+  createGearPanelState,
+  type GearPanelCommand,
+  type GearPanelState,
+  rememberTabChoices,
+} from "./gearPanelState";
 
 const smith = shopPanelCtx("blacksmith");
 const save = panelSave(1, 0, [owned(1, "cap")]);
+
+/** Apply one command the way a panel does: reduce, then keep the choice. */
+function apply(state: GearPanelState, cmd: GearPanelCommand): GearPanelState {
+  const next = reduceGearPanel(smith, save, state, cmd).state;
+  rememberTabChoices(cmd, next);
+  return next;
+}
 
 describe("gear panel tab memory", () => {
   beforeEach(resetGearPanelMemory);
 
   it("brings a reopened panel back on its tab's last filter and sort", () => {
     let state = createGearPanelState("shop");
-    state = reduceGearPanel(smith, save, state, {
-      type: "filter",
-      filter: "armour",
-    }).state;
-    state = reduceGearPanel(smith, save, state, { type: "sort" }).state;
+    state = apply(state, { type: "filter", filter: "armour" });
+    state = apply(state, { type: "sort" });
     const sort = state.sort;
     expect(sort).not.toBe("slot");
 
@@ -38,6 +48,16 @@ describe("gear panel tab memory", () => {
     const bag = createGearPanelState("bag");
     expect(bag.filter).toBe("all");
     expect(bag.sort).toBe("slot");
+  });
+
+  it("writes nothing while the reducer alone runs", () => {
+    const state = reduceGearPanel(smith, save, createGearPanelState("shop"), {
+      type: "filter",
+      filter: "armour",
+    }).state;
+    expect(state.filter).toBe("armour");
+    // The same state, but the memory did not move: the reducer is pure.
+    expect(createGearPanelState("shop").filter).toBe("all");
   });
 
   it("starts on the defaults before anything is remembered", () => {

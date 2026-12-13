@@ -9,6 +9,7 @@ export {
   CODEX_CARDS_PER_PAGE,
   GEAR_FILTERS,
   createGearPanelState,
+  rememberTabChoices,
 } from "./gearPanelState";
 export type {
   GearFilter,

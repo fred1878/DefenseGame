@@ -126,10 +126,25 @@ const remembered: TabChoices = {
   sort: { ...DEFAULT_TAB_SORT },
 };
 
-/** Keep a state's per-tab filter and sort for the next panel of this kind. */
-export function rememberTabChoices(state: GearPanelState): void {
+/**
+ * Keep the chip and order a command left its tab on, so the next panel of this
+ * kind starts there. The reducer is pure, so the panel calls this after it
+ * applies the command. Any other command changes no choice and writes nothing.
+ */
+export function rememberTabChoices(
+  cmd: GearPanelCommand,
+  state: GearPanelState,
+): void {
+  if (cmd.type !== "filter" && cmd.type !== "sort" && cmd.type !== "tab")
+    return;
   remembered.filter = { ...state.tabFilter };
   remembered.sort = { ...state.tabSort };
+}
+
+/** Put the memory back on its defaults, so a test starts from a known panel. */
+export function forgetTabChoices(): void {
+  remembered.filter = { ...DEFAULT_TAB_FILTER };
+  remembered.sort = { ...DEFAULT_TAB_SORT };
 }
 
 export function createGearPanelState(
