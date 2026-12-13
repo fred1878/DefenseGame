@@ -7,6 +7,7 @@ import type { GearCatalog } from "../../gear/gearTypes";
 import {
   CODEX_GROUPS,
   codexGroupEntries,
+  foundUniqueIds,
   uniqueCodexEntries,
   uniqueCodexProgress,
   uniqueSetProgress,
@@ -54,6 +55,32 @@ export type CodexPageView = {
   found: number;
   total: number;
   chips: CodexGroupChip[];
+  /** The Sets view's rows; null on a card page. */
+  sets: CodexSetRow[] | null;
+};
+
+/** One piece of a set: named once it is found. */
+export type CodexSetPiece = {
+  id: string;
+  found: boolean;
+  /** The unique's name, or "??? · Legendary Melee" until it is found. */
+  label: string;
+  /** The unique's rarity colour; "" until it is found. */
+  color: string;
+};
+
+/** One row of the Sets view: a set's progress, its reward and its pieces. */
+export type CodexSetRow = {
+  id: string;
+  name: string;
+  found: number;
+  total: number;
+  complete: boolean;
+  /** Gold paid once per run, when every piece is found. */
+  reward: number;
+  /** True when this run has been paid for it. */
+  claimed: boolean;
+  pieces: CodexSetPiece[];
 };
 
 const GROUP_LABELS: Record<CodexGroup, string> = {
@@ -63,22 +90,27 @@ const GROUP_LABELS: Record<CodexGroup, string> = {
   epic: "Epic",
   legendary: "Leg",
   missing: "Missing",
+  sets: "Sets",
 };
 
 /** The codex's group chips, each showing its own found / total. */
 function groupChips(
   entries: readonly UniqueCodexEntry[],
   active: CodexGroup,
+  sets: readonly UniqueSetProgress[],
 ): CodexGroupChip[] {
   const total = entries.length;
   const found = entries.filter((entry) => entry.found).length;
+  const complete = sets.filter((set) => set.complete).length;
   return CODEX_GROUPS.map((id) => {
     const count =
       id === "missing"
         ? String(total - found)
         : id === "all"
           ? `${found}/${total}`
-          : rarityCounts(entries, id);
+          : id === "sets"
+            ? `${complete}/${sets.length}`
+            : rarityCounts(entries, id);
     return {
       id,
       label: GROUP_LABELS[id],
@@ -172,6 +204,49 @@ function cardView(
 }
 
 /**
+ * One set row: its progress and reward, and one piece per member. A missing
+ * piece names its rarity and slot, never the name: that is the find's reward.
+ */
+function setRows(
+  catalog: GearCatalog,
+  save: SaveGame,
+  progress: readonly UniqueSetProgress[],
+): CodexSetRow[] {
+  const found = foundUniqueIds(save);
+  return progress.map((set) => ({
+    id: set.id,
+    name: set.name,
+    found: set.found,
+    total: set.total,
+    complete: set.complete,
+    reward: set.reward,
+    claimed: set.claimed,
+    pieces: set.memberIds.map((id) => setPiece(catalog, found, id)),
+  }));
+}
+
+/** One set piece: the unique's name once found, its rarity and slot before. */
+function setPiece(
+  catalog: GearCatalog,
+  found: ReadonlySet<string>,
+  id: string,
+): CodexSetPiece {
+  const unique = catalog.uniques[id];
+  const isFound = found.has(id);
+  if (!unique)
+    return { id, found: isFound, label: isFound ? id : "???", color: "" };
+  const rarity = catalog.rarities[unique.rarity];
+  const base = catalog.bases[unique.baseId];
+  const slot = base ? itemTypeShort(base.type) : "Unique";
+  return {
+    id,
+    found: isFound,
+    label: isFound ? unique.name : `??? · ${rarity?.label ?? "Unique"} ${slot}`,
+    color: isFound ? (rarity?.color ?? "") : "",
+  };
+}
+
+/**
  * One page of the codex in found-first codex order, narrowed to `group`.
  * The rows are built once here: the page, its pager and the group chips all
  * read the same list, so a refresh walks the 98 authored uniques once.
@@ -184,10 +259,12 @@ export function codexPageView(
   sellBackPct?: number,
 ): CodexPageView {
   const entries = uniqueCodexEntries(catalog, save);
+  const setProgress = uniqueSetProgress(save);
+  const sets = group === "sets" ? setRows(catalog, save, setProgress) : null;
   const rows = codexGroupEntries(entries, group);
   const pages = pageCount(rows.length, CODEX_CARDS_PER_PAGE);
   const at = Math.min(Math.max(0, page), pages - 1);
-  const setLines = setLinesByUnique(uniqueSetProgress(save));
+  const setLines = setLinesByUnique(setProgress);
   return {
     cards: visibleRows(rows, at, CODEX_CARDS_PER_PAGE).map((entry) =>
       cardView(catalog, entry, sellBackPct, setLines.get(entry.id) ?? []),
@@ -196,7 +273,8 @@ export function codexPageView(
     pages,
     found: entries.filter((entry) => entry.found).length,
     total: entries.length,
-    chips: groupChips(entries, group),
+    chips: groupChips(entries, group, setProgress),
+    sets,
   };
 }
 
