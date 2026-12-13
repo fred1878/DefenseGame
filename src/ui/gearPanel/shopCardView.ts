@@ -5,9 +5,10 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
 import { consumableEffectLine } from "../../gear/consumables";
+import type { GearCatalog } from "../../gear/gearTypes";
 import { createBaseItem } from "../../gear/itemGen";
 import { isItemLocked } from "../../gear/inventory";
-import { resolveItem } from "../../gear/itemStats";
+import { type ResolvedItem, resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import {
   blacksmithAt,
@@ -72,6 +73,38 @@ export type ShopCardView = {
   info?: ItemInfoView | null;
 };
 
+/** Price text and its colour: muted when gone, red when out of reach. */
+function priceLine(
+  price: number | null,
+  soldOut: boolean,
+  unaffordable: boolean,
+): { text: string; color: string } {
+  const text = price === null ? "—" : soldOut ? "Sold out" : `${price}g`;
+  const color =
+    price === null || soldOut
+      ? DG_THEME.textMuted
+      : unaffordable
+        ? DG_THEME.stateNegative
+        : DG_THEME.accentGoldBright;
+  return { text, color };
+}
+
+/** " · 3 left" for a limited offer, else nothing. */
+function leftLabel(qty: number | null): string {
+  return qty !== null && qty > 0 ? ` · ${qty} left` : "";
+}
+
+/** The Locked tag first, then the item's own tags, at most two. */
+function cardFlags(
+  catalog: GearCatalog,
+  save: SaveGame,
+  r: ResolvedItem,
+  locked: boolean,
+): CardFlag[] {
+  const lock: CardFlag[] = locked ? [{ text: "Locked", tone: "rose" }] : [];
+  return [...lock, ...itemFlags(catalog, save, r)].slice(0, 2);
+}
+
 /**
  * One card's view. `onPage` asks for the row's expensive half — the compare
  * band and the tags, which walk the equipped gear — and is only true for the
@@ -91,17 +124,14 @@ function entryCard(
   const soldOut = entry.qty === 0;
   const unaffordable =
     !selling && price !== null && !hasEnoughGold(save, price, policy);
-  const priceText = price === null ? "—" : soldOut ? "Sold out" : `${price}g`;
-  const priceColor =
-    price === null || soldOut
-      ? DG_THEME.textMuted
-      : unaffordable
-        ? DG_THEME.stateNegative
-        : DG_THEME.accentGoldBright;
+  const { text: priceText, color: priceColor } = priceLine(
+    price,
+    soldOut,
+    unaffordable,
+  );
   // The meta line carries the type and what is left; the item level is the
   // tile's badge, so the line stays short enough to read beside the price.
-  const left =
-    entry.qty !== null && entry.qty > 0 ? ` · ${entry.qty} left` : "";
+  const left = leftLabel(entry.qty);
   if (entry.kind === "consumable") {
     return {
       key: entry.key,
@@ -134,14 +164,7 @@ function entryCard(
     nameColor: r.rarity.color,
     metaRarity: r.rarity.label.toUpperCase(),
     metaSlot: itemTypeShort(r.base.type),
-    ...(onPage
-      ? {
-          flags: [
-            ...(locked ? [{ text: "Locked", tone: "rose" as const }] : []),
-            ...itemFlags(catalog, save, r),
-          ].slice(0, 2),
-        }
-      : {}),
+    ...(onPage ? { flags: cardFlags(catalog, save, r, locked) } : {}),
     ...(band ? { band } : {}),
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
     // The tile badge already shows the item level; the row keeps type and stock.
