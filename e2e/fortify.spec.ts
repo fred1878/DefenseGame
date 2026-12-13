@@ -99,6 +99,18 @@ test.describe("Fortify (Gravewright's Yard)", () => {
         ?.structures.find((s) => s.tileX === 1 && s.tileY === 8),
     );
     expect(upgraded?.level).toBe(2);
+
+    // Select the catapult and buy its next tier: the trebuchet.
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(0, 12),
+    );
+    await tapGameButton(page, "upgrade");
+    const trebuchet = await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api
+        ?.fortifyState()
+        ?.structures.find((s) => s.typeId === "catapult"),
+    );
+    expect(trebuchet?.level).toBe(2);
     writeProofArtifact(
       "fortify-upgrade.png",
       await page.screenshot({ type: "png" }),
@@ -119,6 +131,11 @@ test.describe("Fortify (Gravewright's Yard)", () => {
     expect(states.map((s) => s.typeId)).toEqual(
       expect.arrayContaining(["arrow_turret", "ballista", "catapult"]),
     );
+    // The trebuchet stands in the night at the tier it was bought at.
+    expect(states.find((s) => s.typeId === "catapult")).toMatchObject({
+      level: 2,
+      alive: true,
+    });
     await page.waitForTimeout(500);
     writeProofArtifact(
       "fortify-night.png",
