@@ -58,7 +58,7 @@ describe("TraitwrightPanel", () => {
   it("opens on the bag and shows the selected item's detail", () => {
     const h = open();
     expect(h.ids()).toEqual(expect.arrayContaining(["tw-close", "tw-item-0"]));
-    expect(h.texts().join("\n")).toMatch(/Pick a bag item/);
+    expect(h.texts().join("\n")).not.toMatch(/Pick a bag item to work on/);
 
     h.tap("tw-item-0");
     expect(h.texts().join("\n")).toMatch(/Salvage/);

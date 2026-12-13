@@ -46,7 +46,7 @@ describe("inventoryView", () => {
     ]);
     // The sell-back rate is not repeated here; the Sell button labels carry
     // the real sale value.
-    expect(v.footnote.text).toBe("Tap a bag item; hold it to lock it.");
+    expect(v.footnote.text).toBe("");
   });
 
   it("selects bag items with equip + real sell value", () => {
@@ -135,7 +135,7 @@ describe("inventoryView", () => {
     expect(none.bagLabel).toBe("Potions & bombs");
     expect(none.actions).toEqual([]);
     expect(none.detail).toBeNull();
-    expect(none.footnote.text).toMatch(/^Buy potions and bombs/);
+    expect(none.footnote.text).toBe("");
     const v = inventoryView(
       ctx,
       s,

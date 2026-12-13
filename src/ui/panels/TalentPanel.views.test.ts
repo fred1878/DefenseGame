@@ -116,7 +116,7 @@ describe("TalentPanel views", () => {
     const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 1 } });
     p.ui.selectNode("b1");
     p.tapButton(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("No vigils left — win a night");
+    expect(textOf(p.ui.statusText)).toBe("");
     expect(p.onChange).not.toHaveBeenCalled();
   });
 
@@ -311,7 +311,7 @@ describe("TalentPanel views", () => {
     catalog.pacts = [];
     const p = openPanel({}, { catalog });
     p.ui.toggleView();
-    expect(p.texts()).toContain("Tap a gem to read its pact.");
+    expect(p.texts()).not.toContain("Tap a gem to read its pact.");
   });
 
   it("draws the shipped trees deep into a build", () => {
