@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
+import { CodexGrid } from "./codexGrid";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { SLOT_LABELS } from "../../gear/gearText";
@@ -81,7 +82,8 @@ type BagCell = {
 /**
  * Inventory overlay (town Gear button): 11 equipment slots around the hero
  * portrait, total stats, a 7×3 paged bag grid, item detail + compare,
- * Equip / Sell and Gear / Consumables tabs.
+ * Equip / Sell and Gear / Consumables / Uniques tabs. The Uniques tab draws
+ * the codex over the body instead of the bag.
  */
 export class InventoryPanel {
   private readonly kit: DgKit;
@@ -107,6 +109,10 @@ export class InventoryPanel {
   private readonly actionBar: ActionBar;
   private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
+  /** Built on the first Uniques tab open; a save with no look costs nothing. */
+  private codex: CodexGrid | null = null;
+  /** True while the codex holds the slots, bag, sort and bag pager. */
+  private underlayHeld = false;
   private state: GearPanelState = createGearPanelState("bag");
   private tornDown = false;
   /** Closed but kept built; `reopen()` shows it again without rebuilding. */
@@ -140,6 +146,11 @@ export class InventoryPanel {
           label: "Consumables",
           icon: "potion",
           onTap: () => this.dispatch({ type: "view", view: "consumables" }),
+        },
+        {
+          label: "Uniques",
+          icon: "star",
+          onTap: () => this.dispatch({ type: "view", view: "uniques" }),
         },
       ],
       MACRO_TAB_FACE,
@@ -241,6 +252,8 @@ export class InventoryPanel {
           onInfo: () => {
             if (cell.infoView) this.itemInfo.open(cell.infoView);
           },
+          // Held, a tile locks its item against selling (or unlocks it).
+          onHold: () => this.onHold(cell.key),
         }),
         infoView: null,
       };
@@ -267,7 +280,7 @@ export class InventoryPanel {
   }
 
   private onTile(key: number | null): void {
-    if (key === null) return;
+    if (key === null || this.state.view === "uniques") return;
     if (this.state.view === "consumables") {
       const e = carriedConsumables(this.ctx, this.getSave())[key];
       if (e?.kind === "consumable") {
@@ -276,6 +289,22 @@ export class InventoryPanel {
       return;
     }
     this.dispatch({ type: "select", uid: key });
+  }
+
+  /** Build the codex grid on its first open, above everything built before. */
+  private ensureCodex(): CodexGrid {
+    this.codex ??= new CodexGrid(this.kit, {
+      page: (delta) => this.dispatch({ type: "page", delta }),
+      info: (view) => this.itemInfo.open(view),
+      group: (group) => this.dispatch({ type: "codexGroup", group }),
+    });
+    return this.codex;
+  }
+
+  /** A held bag tile locks or unlocks its item; a consumable has no lock. */
+  private onHold(key: number | null): void {
+    if (!this.isOpen || key === null || this.state.view !== "gear") return;
+    this.dispatch({ type: "lock", uid: key });
   }
 
   private onAction(id: ActionView["id"]): void {
@@ -305,10 +334,15 @@ export class InventoryPanel {
     // Same 244px gap before the gold pill as the shop header.
     this.subtitle.shrink(v.subtitle, 244);
     this.goldText.shrink(v.gold, 62, 12);
-    this.tabs.set(this.state.view === "gear" ? 0 : 1, [
-      v.gearCount,
-      v.consumableCount,
-    ]);
+    const tab =
+      this.state.view === "gear"
+        ? 0
+        : this.state.view === "consumables"
+          ? 1
+          : 2;
+    this.tabs.set(tab, [v.gearCount, v.consumableCount, v.codexBadge]);
+    if (v.codex) this.ensureCodex().show(v.codex);
+    else this.codex?.hide();
     v.slots.forEach((s, i) => {
       const cell = this.slots[i]!;
       cell.infoView = s.info;
@@ -338,6 +372,9 @@ export class InventoryPanel {
       cell.infoView = t.info;
       cell.tile.show(t.tile, { selected: t.selected, info: !!t.info });
     });
+    // Slots, bag, sort and the bag pager sit under the codex grid: a tap that
+    // lands in a gap between its cards must not reach them.
+    this.setUnderlayInput(v.codex === null);
     this.detail.show(
       v.detail,
       this.state.view === "gear"
@@ -346,6 +383,26 @@ export class InventoryPanel {
     );
     this.actionBar.show(v.actions);
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
+  }
+
+  /**
+   * Arm or hold the controls under the codex. A hold also drops the `i`
+   * badges; the next `show()` arms them again.
+   */
+  private setUnderlayInput(on: boolean): void {
+    // The state only changes on a tab switch: a settled refresh arms or holds
+    // nothing, so the tiles keep their interactive state untouched.
+    if (this.underlayHeld === !on) return;
+    this.underlayHeld = !on;
+    for (const cell of [...this.slots, ...this.tiles]) {
+      cell.tile.tap?.setEnabled(on);
+      if (!on) cell.tile.infoTap?.setEnabled(false);
+    }
+    this.sortTap.setEnabled(on);
+    if (!on) {
+      this.pager.prev.setEnabled(false);
+      this.pager.next.setEnabled(false);
+    }
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */
@@ -395,6 +452,14 @@ export class InventoryPanel {
     add("inv-close", this.closeTap);
     add("inv-tab-gear", this.tabs.taps[0]!);
     add("inv-tab-consumables", this.tabs.taps[1]!);
+    add("inv-tab-uniques", this.tabs.taps[2]!);
+    for (const card of this.codex?.taps() ?? [])
+      add(`inv-codex-${card.index}`, card.tap);
+    for (const chip of this.codex?.groupTaps() ?? [])
+      add(`inv-codex-group-${chip.id}`, chip.tap);
+    const codexPager = this.codex?.pagerTaps();
+    add("inv-codex-prev", codexPager?.prev ?? null);
+    add("inv-codex-next", codexPager?.next ?? null);
     add("inv-sort", this.sortTap);
     add("inv-prev", this.pager.prev);
     add("inv-next", this.pager.next);

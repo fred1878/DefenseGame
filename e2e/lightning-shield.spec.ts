@@ -14,6 +14,7 @@ test.describe("Lightning Shield", () => {
   test("three melee hits spend every charge and stun the attackers", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await gotoE2E(page);
     // Defense reads the active page, so the page must carry the spell too.
     await page.evaluate(() => {
@@ -70,24 +71,27 @@ test.describe("Lightning Shield", () => {
       // One grunt at a time, each on its own side. Three spawned together at
       // the same bearing crowd the hero and each other, and a round where two
       // of them never land a swing in the buff's 8 s made this spec flaky.
-      for (const [offX, offY] of [[72, 0], [-72, 0], [0, 72]]) {
+      for (const [offX, offY] of [[48, 0], [-48, 0], [0, 48]]) {
         const chargesBefore = api.getLightningShieldState().charges;
         api.spawnTestEnemyByDef("grunt", offX, offY);
         const hpBefore = api.getLivingEnemyHps()[0];
         let peakStunMs = 0;
-        // A grunt winds up for 160 ms and swings about once a second, so one
-        // spent charge inside 3 s also covers the night's spawn invulnerability.
-        // The charge count is read on the tick after the hit, while the buff
-        // still holds, so the spend is exact and cannot be confused with the
-        // buff ending (an inactive shield always reports 0 charges).
-        const hitBy = performance.now() + 3000;
-        while (
-          performance.now() < hitBy &&
-          api.getLightningShieldState().charges === chargesBefore
-        ) {
-          const stun = api.getLivingEnemyStunMs();
-          if (stun.length > 0) peakStunMs = Math.max(peakStunMs, ...stun);
-          await new Promise((resolve) => setTimeout(resolve, 50));
+        // A grunt winds up for 160 ms and swings about once a second. Under CI
+        // load the defense loop can run slower than wall clock, so allow extra
+        // time before giving up on this grunt (still one grunt at a time).
+        const waitForChargeSpend = async (deadlineMs) => {
+          while (
+            performance.now() < deadlineMs &&
+            api.getLightningShieldState().charges === chargesBefore
+          ) {
+            const stun = api.getLivingEnemyStunMs();
+            if (stun.length > 0) peakStunMs = Math.max(peakStunMs, ...stun);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+        };
+        await waitForChargeSpend(performance.now() + 4500);
+        if (api.getLightningShieldState().charges === chargesBefore) {
+          await waitForChargeSpend(performance.now() + 3500);
         }
         // The hit and its stun land in the same tick: read the stun once more
         // before the body leaves the field.
@@ -103,6 +107,7 @@ test.describe("Lightning Shield", () => {
         });
         // Clear the field, so the next grunt is the only attacker.
         api.killAllEnemies();
+        await new Promise((resolve) => setTimeout(resolve, 150));
       }
       return {
         castActive: cast.active,

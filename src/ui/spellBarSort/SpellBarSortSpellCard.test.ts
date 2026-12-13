@@ -19,6 +19,7 @@ import {
 import {
   getSpellCatalog,
   setSpellCatalog,
+  spellById,
   type SpellDefinition,
 } from "../../content/spells";
 import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
@@ -540,6 +541,13 @@ describe("spellCardModel extras", () => {
       onClear: vi.fn(),
     });
     expect(labels).toContain("Weird Shape");
+  });
+
+  it("shows Homing on the shipped shadow_bolt spell card", () => {
+    const shadow = spellById("shadow_bolt");
+    expect(shadow).toBeDefined();
+    const { labels } = render(cardFor(shadow!));
+    expect(labels).toContain("Homing");
   });
 });
 

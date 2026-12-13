@@ -9,6 +9,7 @@ import {
   debugZeroSpellCooldown,
   setDebugZeroSpellCooldown,
 } from "../debug/debugCombat";
+import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { setShowHitboxes, setShowTouchInput } from "../debug/DebugState";
 import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
@@ -201,6 +202,21 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getProjectileCount() {
       return activeDefenseE2e(game)?.projectileCount() ?? 0;
+    },
+    getPlayerSpellProjectiles() {
+      return activeDefenseE2e(game)?.playerSpellProjectiles() ?? [];
+    },
+    getLivingEnemies() {
+      return activeDefenseE2e(game)?.livingEnemies() ?? [];
+    },
+    offsetEnemyById(enemyId: string, dx: number, dy: number) {
+      return activeDefenseE2e(game)?.offsetEnemyById(enemyId, dx, dy) ?? false;
+    },
+    setFocusEnemyId(enemyId: string | null) {
+      activeDefenseE2e(game)?.setFocusEnemyId(enemyId);
+    },
+    primeDeathlessShadowform() {
+      activeDefenseE2e(game)?.primeDeathlessShadowform();
     },
     getAttackMode() {
       return activeDefenseE2e(game)?.attackMode() ?? null;
@@ -395,6 +411,15 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       const scene = activeDefense(game);
       if (!scene) return;
       setShowHitboxes(scene.registry, on);
+    },
+    setFlameRingVerticalStretch(stretch: number | null) {
+      const scene = activeDefense(game);
+      if (!scene) return;
+      if (stretch === null || stretch === undefined) {
+        scene.registry.remove(E2E_FLAME_RING_VERTICAL_STRETCH_KEY);
+        return;
+      }
+      scene.registry.set(E2E_FLAME_RING_VERTICAL_STRETCH_KEY, stretch);
     },
     setShowTouchInput(on: boolean) {
       setShowTouchInput(game.registry, on);

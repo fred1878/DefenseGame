@@ -209,6 +209,7 @@ export class ShopPanel {
       this.skin,
       this.detail.under,
       this.onCardTap,
+      this.onCardHold,
     );
     this.refresh();
     kit.whenTitleFontReady(() => {
@@ -226,6 +227,12 @@ export class ShopPanel {
         ? { type: "select", uid: card.key }
         : { type: "selectOffer", index: card.key },
     );
+  };
+
+  /** A held Sell-tab slip locks or unlocks the bag item it shows. */
+  private readonly onCardHold = (card: Card): void => {
+    if (!this.isOpen || card.key === null || this.state.tab !== "bag") return;
+    this.dispatch({ type: "lock", uid: card.key });
   };
 
   private onAction(id: ActionView["id"]): void {
@@ -304,7 +311,10 @@ export class ShopPanel {
       tab: st.tab,
       view: st.view,
       filter: st.filter,
+      tabFilter: st.tabFilter,
       sort: st.sort,
+      tabSort: st.tabSort,
+      armed: st.sellAllArmed,
       page: st.page,
       offer: st.selectedOffer,
       uid: st.selectedUid,
@@ -432,6 +442,8 @@ export class ShopPanel {
   close(): void {
     if (this.tornDown || this.closed) return;
     this.closed = true;
+    // A confirm does not outlive the visit: a reopened shop sells on one press.
+    this.state = { ...this.state, sellAllArmed: false };
     playUiSfx(this.kit.scene, "panelClose");
     this.itemInfo.close();
     this.upgradeSheet.close();

@@ -9,10 +9,10 @@ describe("skinInk", () => {
     expect(skinInk(SHOP_SKINS.blacksmith, "#c084fc")).toBe("#c084fc");
     // Legendary drops to a burnt orange on oak, where a light orange on the
     // tan slip washes out; steel keeps the catalog colour.
-    expect(skinInk(SHOP_SKINS.trader, "#FB923C")).toBe("#9a3412");
+    expect(skinInk(SHOP_SKINS.trader, "#FB923C")).toBe("#a0491b");
     expect(skinInk(SHOP_SKINS.blacksmith, "#fb923c")).toBe("#fb923c");
-    // Rare and common stay the catalog colour on both sheets.
-    expect(skinInk(SHOP_SKINS.trader, "#facc15")).toBe("#facc15");
+    expect(skinInk(SHOP_SKINS.trader, "#facc15")).toBe("#8a6412");
+    expect(skinInk(SHOP_SKINS.trader, "#FACC15")).toBe("#8a6412");
   });
 
   it("still maps a shared palette role on either material", () => {

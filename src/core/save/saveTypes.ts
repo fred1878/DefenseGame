@@ -45,6 +45,17 @@ export type SaveGame = {
     hpMax: number;
   };
   gear: SaveGear;
+  /**
+   * Unique ids this save has found, and the night each was first acquired.
+   * Older saves omit it; `normalizeSave` fills `{}`.
+   */
+  discoveredUniques: Record<string, number>;
+  /**
+   * Codex set ids this run has been paid for (`UNIQUE_SETS`). A set pays once,
+   * so a second run can pay it again. Older saves omit it; `normalizeSave`
+   * fills `[]`.
+   */
+  claimedUniqueSets: string[];
   /** Potion / bomb charges by `consumables.json` id. */
   consumables: Record<string, number>;
   /** Trader stock for the current day. */
@@ -80,6 +91,10 @@ export type SaveDebug = {
   infiniteTalentPoints: boolean;
   /** Debug cheat: player spells ignore cooldown. */
   zeroSpellCooldown: boolean;
+  /** Debug cheat: enemies do not aggro on or swing at the player. */
+  disablePlayerAggro: boolean;
+  /** Debug cheat: the night wall does not lose HP from enemy hits. */
+  infiniteWallHp: boolean;
 };
 
 export type NightResult = {

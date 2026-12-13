@@ -21,7 +21,7 @@ import {
   setGearSpellArmourBonus,
 } from "../../gear/gearRuntime";
 import {
-  clampPlayerSouthOfWall,
+  clampPlayerOffWall,
   playerBodyRadiusPx,
 } from "../../entities/entityPhysics";
 import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
@@ -123,9 +123,9 @@ export function tickDefensePlayer(
   // in DefenseWorldBootstrap); reset it before this frame's movement work, so
   // the flag never outlives the frame that set it.
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
-  // The wall band sits inside the field: a walk north stops at its face, not
+  // The wall band sits inside the field: a walk into it stops at its face, not
   // at the field edge behind it.
-  clampPlayerSouthOfWall(run.player.sprite, h.scene.registry);
+  clampPlayerOffWall(run.player.sprite, h.scene.registry);
   run.spellCaster.tickCooldowns(delta);
   const nowMs = h.scene.time.now;
   syncFrostArmorDefenseClock(run, nowMs);
@@ -232,9 +232,9 @@ export function tickDefensePlayer(
     }
     run.castBar.setVisible(false);
   }
-  // The movement step above can carry the hero north, so clamp again before
-  // the attacks read the body.
-  clampPlayerSouthOfWall(run.player.sprite, h.scene.registry);
+  // The movement step above can carry the hero into the wall, so clamp again
+  // before the attacks read the body.
+  clampPlayerOffWall(run.player.sprite, h.scene.registry);
 
   if (!run.spellCaster.isChanneling()) {
     h.combat.tryAutoAttack();

@@ -237,7 +237,7 @@ export const wardBehavior: EnemyBehavior = (ctx) => {
     goalX = screen.x;
     goalY = screen.y;
     const distPlayer = Math.hypot(playerX - ex, playerY - ey);
-    if (distPlayer <= worldUnit(aggro, reg)) {
+    if (!ctx.ignorePlayerAggro && distPlayer <= worldUnit(aggro, reg)) {
       targetKind = "player";
     }
   } else {
@@ -254,6 +254,7 @@ export const wardBehavior: EnemyBehavior = (ctx) => {
       reg,
       ctx.playerAggroProbe,
       ctx.peerAllies,
+      ctx.ignorePlayerAggro,
     );
     goalX = resolved.goalX;
     goalY = resolved.goalY;

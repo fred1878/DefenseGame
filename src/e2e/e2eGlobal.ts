@@ -67,6 +67,21 @@ export type DefenseGameE2EApi = {
   /** Melee swings started since the run began (monotone; a slow frame cannot hide one). */
   getMeleeSwingCount(): number;
   getProjectileCount(): number;
+  getPlayerSpellProjectiles(): Array<{
+    spellId: string | null;
+    trackEnemyId: string | null;
+    talentHitSourceId: string | null;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  }>;
+  getLivingEnemies(): Array<{ id: string; x: number; y: number }>;
+  /** World-space delta for a living enemy (E2E moving-target probes). */
+  offsetEnemyById(enemyId: string, dx: number, dy: number): boolean;
+  setFocusEnemyId(enemyId: string | null): void;
+  /** Deathless Shadowform + talent bolt procs for the rest of the defense run. */
+  primeDeathlessShadowform(): void;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
   /** HP of each living enemy in the active Defense scene. */
@@ -179,6 +194,8 @@ export type DefenseGameE2EApi = {
   >;
   setShowEnemyPaths(on: boolean): void;
   setShowHitboxes(on: boolean): void;
+  /** E2E A/B for fire nova plume Y scale; omit arg to clear override. */
+  setFlameRingVerticalStretch(stretch: number | null): void;
   setShowTouchInput(on: boolean): void;
   getTownBuildingDebugRectCount(): number;
   getTownTouchDebugRectCount(): number;

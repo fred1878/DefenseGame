@@ -15,6 +15,10 @@ import {
   playerAggroRadiusWu,
   playerIncomingDamageMult,
 } from "../../combat/rules/shadowformRuntime";
+import {
+  debugDisablePlayerAggro,
+  debugInfiniteWallHp,
+} from "../../debug/debugCombat";
 import type { NavGrid, NavPeerAgent } from "../../pathfinding/grid";
 import type { EnemyPeerAlly } from "../../ai/behaviors/types";
 import {
@@ -29,6 +33,7 @@ import {
 } from "../../entities/entityPhysics";
 import {
   defenseGateSpan,
+  defenseHalfHeight,
   defenseHalfWidth,
   defenseMapGameplay,
 } from "../../config/defense";
@@ -127,15 +132,21 @@ function pickAggroTarget(
   playerRadius: number,
   playerDamageable: Damageable,
   allies: readonly EnemyAggroAlly[] | undefined,
+  registry: Phaser.Data.DataManager,
 ): EnemyAggroAlly {
-  let best: EnemyAggroAlly = {
-    id: "player",
-    x: px,
-    y: py,
-    radius: playerRadius,
-    damageable: playerDamageable,
-  };
-  let bestD = Math.hypot(px - enemy.sprite.x, py - enemy.sprite.y);
+  const ignorePlayer = debugDisablePlayerAggro(registry);
+  let best: EnemyAggroAlly | undefined;
+  let bestD = Number.POSITIVE_INFINITY;
+  if (!ignorePlayer) {
+    best = {
+      id: "player",
+      x: px,
+      y: py,
+      radius: playerRadius,
+      damageable: playerDamageable,
+    };
+    bestD = Math.hypot(px - enemy.sprite.x, py - enemy.sprite.y);
+  }
   for (const ally of allies ?? []) {
     if (!ally.damageable.alive) continue;
     const d = Math.hypot(ally.x - enemy.sprite.x, ally.y - enemy.sprite.y);
@@ -144,7 +155,15 @@ function pickAggroTarget(
       best = ally;
     }
   }
-  return best;
+  return (
+    best ?? {
+      id: "player",
+      x: px,
+      y: py,
+      radius: playerRadius,
+      damageable: playerDamageable,
+    }
+  );
 }
 
 export type DefenseEnemyTickResult = {
@@ -205,7 +224,10 @@ function stillEnteringField(
   registry: Phaser.Data.DataManager,
 ): boolean {
   if (!enemy.enteringField) return false;
-  if (Math.abs(enemy.sprite.x) <= defenseHalfWidth(registry) - bodyRadiusPx) {
+  const onField =
+    Math.abs(enemy.sprite.x) <= defenseHalfWidth(registry) - bodyRadiusPx &&
+    Math.abs(enemy.sprite.y) <= defenseHalfHeight(registry) - bodyRadiusPx;
+  if (onField) {
     enemy.enteringField = false;
     return false;
   }
@@ -329,7 +351,9 @@ function wallHitHandler(
     ) {
       return;
     }
-    subtractWallHp(wallDamage);
+    if (!debugInfiniteWallHp(host.registry)) {
+      subtractWallHp(wallDamage);
+    }
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
   };
 }
@@ -393,14 +417,18 @@ function resolveEnemyStrike(
   playerDamageable: Damageable,
 ): number {
   if (hit.damage <= 0) return playerInvulnMs;
-  let invuln = landSwingOn(
-    host,
-    enemy,
-    hit,
-    target,
-    playerInvulnMs,
-    playerDamageable,
-  );
+  const ignorePlayer = debugDisablePlayerAggro(host.registry);
+  let invuln = playerInvulnMs;
+  if (!(ignorePlayer && target.damageable.team === "player")) {
+    invuln = landSwingOn(
+      host,
+      enemy,
+      hit,
+      target,
+      playerInvulnMs,
+      playerDamageable,
+    );
+  }
   const melee = enemy.combatTuning.melee;
   if (!melee) return invuln;
   const arcHalf = Phaser.Math.DegToRad(melee.arcDeg / 2);
@@ -425,6 +453,7 @@ function resolveEnemyStrike(
   }
   const hurt = host.playerHurtbox;
   if (
+    !ignorePlayer &&
     target.damageable.team !== "player" &&
     hurt.damageable.alive &&
     catches(hurt.x, hurt.y, hurt.radius)
@@ -498,6 +527,7 @@ export function tickDefenseEnemies(
   // One LOS cache for the tick: the brain resolves the movement target and the
   // combat pick below resolves the attack target from the same positions.
   const playerAggroProbe = createPlayerAggroProbe();
+  const ignorePlayerAggro = debugDisablePlayerAggro(host.registry);
   // One peer row per live enemy per frame (not per enemy pair). Positions are
   // refreshed before each enemy's brain update so earlier bound clamps this
   // frame are still seen, exactly as when the rows were rebuilt per enemy.
@@ -571,6 +601,7 @@ export function tickDefenseEnemies(
       playerRadius,
       playerDamageable,
       host.allies,
+      host.registry,
     );
     // Plan around a zombie wall too, except for the body this enemy attacks:
     // that one has to stay reachable or the enemy can never close to swing.
@@ -588,6 +619,7 @@ export function tickDefenseEnemies(
         peerAgents,
         peerAllies,
         playerAggroProbe,
+        ignorePlayerAggro,
       },
     );
     host.enemyPathGoals.set(e.id, {
@@ -611,6 +643,7 @@ export function tickDefenseEnemies(
       combatAggroPx,
       "defendWall",
       playerAggroProbe,
+      ignorePlayerAggro,
     );
     const breachAttack = host.structures
       ? resolveBreachAttack(host.structures, e, combatTargetKind, px, py, delta)

@@ -3,6 +3,7 @@ import {
   defenseMapArt,
   defenseObstaclePlacements,
   defenseWallBandLayout,
+  defenseWallFieldSign,
   REGISTRY_WALL_FACE_KEY,
 } from "../../config/defense";
 import { playerTuning } from "../../config/player";
@@ -41,7 +42,7 @@ import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
 import { createWallBand, type WallBand } from "./WallBandArt";
 import {
   defensePlayerStart,
-  defenseSideSpawnGutter,
+  defenseSpawnGutter,
 } from "../../world/defenseSpawns";
 import {
   defensePlayAreaLayout,
@@ -88,12 +89,12 @@ export function bootstrapDefenseWorld(
   // Side waves spawn past the left/right edge so they are never seen to appear:
   // the physics floor reaches into that gutter, while the camera stops at the
   // field edge.
-  const spawnGutter = defenseSideSpawnGutter(reg);
+  const spawnGutter = defenseSpawnGutter(reg);
   scene.physics.world.setBounds(
-    -halfW - spawnGutter,
-    -halfH,
-    halfW * 2 + spawnGutter * 2,
-    halfH * 2,
+    -halfW - spawnGutter.x,
+    -halfH - spawnGutter.y,
+    halfW * 2 + spawnGutter.x * 2,
+    halfH * 2 + spawnGutter.y * 2,
   );
   const mapArt = defenseMapArt();
   const field = defenseFieldTiles();
@@ -158,6 +159,7 @@ export function bootstrapDefenseWorld(
     // backdrop near doubles the masonry scale, so cracks read at gameplay zoom.
     // The band and the gate damage span read the same layout.
     const layout = defenseWallBandLayout(reg);
+    const southWall = defenseWallFieldSign() < 0;
     wallBand = createWallBand({
       scene,
       leftX: layout.leftX,
@@ -173,6 +175,10 @@ export function bootstrapDefenseWorld(
           }
         : {}),
       registerWorldDraw: registerWorld,
+      // A south wall stands between the camera and the field: draw it over the
+      // bodies, so a body at its foot reads as behind the masonry. A north
+      // wall keeps the default depth, behind the bodies.
+      depth: southWall ? DEFENSE_RENDER_DEPTH.wallBandFront : 0,
     });
   }
 

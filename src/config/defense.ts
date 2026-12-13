@@ -117,15 +117,18 @@ export function defenseMapArt(): Readonly<DefenseMapArt> | null {
 /**
  * Per-map gameplay switches. Every field is optional: an omitted map block keeps
  * the shared night rules (waves walk in from the south, the hero starts at the
- * field centre, enemies go for the wall at their own column).
+ * field centre, enemies go for the wall at their own column, the wall is at the
+ * north edge).
  */
 export type DefenseMapGameplay = {
   /**
-   * Where night waves enter: the south band (`"south"`), or off the left and
-   * right field edges, out of camera, walking in along the road (`"sides"`).
+   * Where night waves enter: the south band (`"south"`), off the left and right
+   * field edges on the road band (`"sides"`), or off every open road the map
+   * draws — both side edges and the top edge (`"roads"`). A road spawn is out
+   * of camera, so the body walks in instead of appearing.
    */
-  enemySpawn?: "south" | "sides";
-  /** Hero start: the field centre, or just inside the north gate. */
+  enemySpawn?: "south" | "sides" | "roads";
+  /** Hero start: the field centre, or just inside the gate. */
   playerStart?: "center" | "gate";
   /**
    * Where an enemy goes when it heads for the wall: the wall at its own column
@@ -135,7 +138,20 @@ export type DefenseMapGameplay = {
   wallTarget?: "own-column" | "gate";
   /** Only hits that land inside the gate span take wall HP. */
   gateOnlyWallDamage?: boolean;
+  /**
+   * Field edge the wall band stands on: the north edge (`"north"`), or the
+   * south edge, so the crowd walks down the field to reach it (`"south"`).
+   */
+  wallSide?: "north" | "south";
 };
+
+/**
+ * `+1` when open ground lies south of the wall face, `-1` when it lies north (a
+ * `"south"` wall). Every wall stop line is measured into the field by this sign.
+ */
+export function defenseWallFieldSign(): 1 | -1 {
+  return activeMapGameplay.wallSide === "south" ? -1 : 1;
+}
 
 /** Gameplay switches of the map Boot applied (empty for the shared rules). */
 export function defenseMapGameplay(): Readonly<DefenseMapGameplay> {
@@ -261,20 +277,24 @@ export type DefenseWallBandLayout = {
 };
 
 /**
- * Geometry of the north wall band: one source for drawing the band
- * (`createWallBand`) and for the gate span that takes wall damage.
+ * Geometry of the wall band: one source for drawing the band
+ * (`createWallBand`) and for the gate span that takes wall damage. The band sits
+ * inside the field, on the side the map names.
  */
 export function defenseWallBandLayout(
   registry?: Phaser.Data.DataManager,
 ): DefenseWallBandLayout {
   const halfW = defenseHalfWidth(registry);
+  const halfH = defenseHalfHeight(registry);
   const width = halfW * 2;
   const tileSize = Math.max(1, Math.round(defenseWallBandPx(registry)));
   const segments = wallBandSegmentCount(width, tileSize);
   const gateArt = activeMapArt?.gate;
+  const inset = defenseWallInsetPx(registry);
   return {
     leftX: -halfW,
-    topY: -defenseHalfHeight(registry) + defenseWallInsetPx(registry),
+    topY:
+      defenseWallFieldSign() > 0 ? -halfH + inset : halfH - inset - tileSize,
     width,
     tileSize,
     segments,
@@ -303,12 +323,12 @@ export function defenseGateSpan(
 
 /**
  * Gap between the wall's foot and the hero start, in authored world units. It
- * clears the hero body radius (21 wu), so the start is on or south of
+ * clears the hero body radius (21 wu), so the start is on or past
  * `heroWallStopY` and the first frame does not snap the hero.
  */
 const GATE_PLAYER_START_GAP_WU = 24;
 
-/** Hero start just inside the gate: gate centre, one step south of the wall foot. */
+/** Hero start just inside the gate: gate centre, one step into the field of the foot. */
 export function defenseGatePlayerStart(registry?: Phaser.Data.DataManager): {
   x: number;
   y: number;
@@ -316,10 +336,30 @@ export function defenseGatePlayerStart(registry?: Phaser.Data.DataManager): {
   const gap = registry
     ? worldUnit(GATE_PLAYER_START_GAP_WU, registry)
     : GATE_PLAYER_START_GAP_WU;
-  const band = defenseWallBandLayout(registry);
   return {
     x: defenseGateSpan(registry).centerX,
-    y: band.topY + band.tileSize + gap,
+    y: defenseWallFootY(registry) + defenseWallFieldSign() * gap,
+  };
+}
+
+/**
+ * Centre line and width (field tiles) of the widest strip the map draws on
+ * `axis`, which is the road a wave walks in along. Null when the map draws no
+ * strip on that axis.
+ */
+function widestStrip(axis: "v" | "h"): {
+  centerTiles: number;
+  widthTiles: number;
+} | null {
+  let best: DefenseStripLayer | null = null;
+  for (const layer of activeMapArt?.layers ?? []) {
+    if (layer.kind !== "strip" || layer.axis !== axis) continue;
+    if (!best || layer.widthTiles > best.widthTiles) best = layer;
+  }
+  if (!best) return null;
+  return {
+    centerTiles: (axis === "h" ? best.y : best.x) + best.widthTiles / 2,
+    widthTiles: best.widthTiles,
   };
 }
 
@@ -332,33 +372,54 @@ export function defenseSideSpawnBand(registry?: Phaser.Data.DataManager): {
   centerY: number;
   halfHeightPx: number;
 } {
-  let best: { y: number; widthTiles: number } | null = null;
-  for (const layer of activeMapArt?.layers ?? []) {
-    if (layer.kind !== "strip" || layer.axis !== "h") continue;
-    if (!best || layer.widthTiles > best.widthTiles) {
-      best = { y: layer.y, widthTiles: layer.widthTiles };
-    }
-  }
-  if (!best) return { centerY: 0, halfHeightPx: 0 };
+  const road = widestStrip("h");
+  if (!road) return { centerY: 0, halfHeightPx: 0 };
   const step = defenseGroundTileStep(registry);
-  const centerRow = best.y + best.widthTiles / 2;
   return {
-    centerY: -defenseHalfHeight(registry) + centerRow * step,
-    halfHeightPx: (best.widthTiles * step) / 2,
+    centerY: -defenseHalfHeight(registry) + road.centerTiles * step,
+    halfHeightPx: (road.widthTiles * step) / 2,
   };
 }
 
-/** North settlement wall — attack target plane (world y). */
+/**
+ * The road band a top wave walks in along: the centre line and half-width (world
+ * px) of the widest vertical strip the map draws. Falls back to the field centre
+ * column when the map has no vertical road.
+ */
+export function defenseTopSpawnBand(registry?: Phaser.Data.DataManager): {
+  centerX: number;
+  halfWidthPx: number;
+} {
+  const road = widestStrip("v");
+  if (!road) return { centerX: 0, halfWidthPx: 0 };
+  const step = defenseGroundTileStep(registry);
+  return {
+    centerX: -defenseHalfWidth(registry) + road.centerTiles * step,
+    halfWidthPx: (road.widthTiles * step) / 2,
+  };
+}
+
+/** World px from the band's field edge to the face a body can reach (40 wu). */
+const WALL_FACE_INSET_WU = 40;
+
+/**
+ * Settlement wall — attack target plane (world y). It lies on the band, 40 wu in
+ * from the band's field edge, so it is the face a body can reach.
+ */
 export function northWallAttackY(registry?: Phaser.Data.DataManager): number {
-  const half = defenseHalfHeight(registry);
-  const inset = registry ? worldUnit(20, registry) : 20;
-  return -half + defenseWallInsetPx(registry) + inset + inset;
+  const band = defenseWallBandLayout(registry);
+  const face = registry
+    ? worldUnit(WALL_FACE_INSET_WU, registry)
+    : WALL_FACE_INSET_WU;
+  return defenseWallFieldSign() > 0
+    ? band.topY + face
+    : band.topY + band.tileSize - face;
 }
 
 /** World y of the wall band's foot: the ground line a body's feet stand on. */
 export function defenseWallFootY(registry?: Phaser.Data.DataManager): number {
   const band = defenseWallBandLayout(registry);
-  return band.topY + band.tileSize;
+  return defenseWallFieldSign() > 0 ? band.topY + band.tileSize : band.topY;
 }
 
 /** Registry key: whether this run draws the north wall band. */
@@ -375,14 +436,14 @@ export function defenseWallFaceActive(
 }
 
 /**
- * Pathing stop line south of the wall so enemies hold attack range instead of walking into the barricade.
+ * Pathing stop line in front of the wall so enemies hold attack range instead of walking into the barricade.
  */
 export function northWallApproachY(
   registry?: Phaser.Data.DataManager,
   standoffWu = tuning("enemyAi").northWallMeleeStandoffWu,
 ): number {
   const standoffPx = registry ? worldUnit(standoffWu, registry) : standoffWu;
-  return northWallAttackY(registry) + standoffPx;
+  return northWallAttackY(registry) + defenseWallFieldSign() * standoffPx;
 }
 
 /**

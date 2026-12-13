@@ -214,15 +214,23 @@ describe("gearPanelLogic reducer", () => {
       selectedUid: null,
     });
     expect(run({ type: "view", view: "consumables" }).view).toBe("consumables");
-    // A chip belongs to the tab it was tapped on: switching tabs resets it.
+    // A chip belongs to the tab it was tapped on: each tab comes back as it
+    // was left, filter and sort both.
     expect(run({ type: "tab", tab: "shop" })).toMatchObject({
       tab: "shop",
       filter: "all",
+      sort: "slot",
     });
     expect(run({ type: "filter", filter: "armour" }).filter).toBe("armour");
     expect(run({ type: "tab", tab: "bag" })).toMatchObject({
       tab: "bag",
-      filter: "all",
+      filter: "armour",
+      sort: "rarity",
+    });
+    expect(run({ type: "tab", tab: "shop" })).toMatchObject({
+      tab: "shop",
+      filter: "armour",
+      sort: "slot",
     });
     expect(clampPage(ctx, save, { ...state, page: 9 }).page).toBe(0);
   });
@@ -306,22 +314,34 @@ describe("gearPanelLogic reducer", () => {
       [owned(1, "cap"), owned(2, "cap"), owned(3, "band")],
       { helm: 1 },
     );
-    const r = reduceGearPanel(ctx, save, createGearPanelState(), {
+    // The first press only arms it: the pieces are marked and the button asks.
+    const armed = reduceGearPanel(ctx, save, createGearPanelState(), {
       type: "sellAll",
     });
+    expect(armed.save).toBe(save);
+    expect(armed.state).toMatchObject({
+      sellAllArmed: true,
+      status: "Sell 2 items for 12g? Press again",
+    });
+    const r = reduceGearPanel(ctx, save, armed.state, { type: "sellAll" });
     expect(r.save.gold).toBe(sellValue(10, 30) + sellValue(30, 30));
     expect(r.save.gear.items.map((i) => i.uid)).toEqual([1]);
     expect(r.save.gear.equipped.helm).toBe(1);
     expect(r.state).toMatchObject({
       selectedUid: null,
+      sellAllArmed: false,
       status: "Sold 2 items for 12g",
     });
-    // An empty bag sells nothing and leaves the save untouched.
+    // An empty bag sells nothing, leaves the save untouched and says so.
     const bare = panelSave(1, 0, [owned(1, "cap")], { helm: 1 });
-    expect(
-      reduceGearPanel(ctx, bare, createGearPanelState(), { type: "sellAll" })
-        .save,
-    ).toBe(bare);
+    const none = reduceGearPanel(ctx, bare, createGearPanelState(), {
+      type: "sellAll",
+    });
+    expect(none.save).toBe(bare);
+    expect(none.state).toMatchObject({
+      sellAllArmed: false,
+      status: "Nothing here to sell",
+    });
   });
 
   it("sells only the bag items the active filter shows", () => {
@@ -331,12 +351,10 @@ describe("gearPanelLogic reducer", () => {
       [owned(1, "cap"), owned(2, "cap"), owned(3, "band")],
       { helm: 1 },
     );
-    const r = reduceGearPanel(
-      ctx,
-      save,
-      { ...createGearPanelState(), filter: "armour" },
-      { type: "sellAll" },
-    );
+    const armour = { ...createGearPanelState(), filter: "armour" as const };
+    const armed = reduceGearPanel(ctx, save, armour, { type: "sellAll" });
+    expect(armed.state.status).toBe("Sell 1 item for 3g? Press again");
+    const r = reduceGearPanel(ctx, save, armed.state, { type: "sellAll" });
     // Uid 1 is worn, so only the spare cap (uid 2) is in the sell tab.
     expect(r.save.gold).toBe(sellValue(10, 30));
     expect(r.save.gear.items.map((i) => i.uid)).toEqual([1, 3]);
@@ -345,15 +363,77 @@ describe("gearPanelLogic reducer", () => {
       selectedUid: null,
       status: "Sold 1 item for 3g",
     });
-    // No bag item matches the filter: nothing is sold.
+    // No bag item matches the filter: nothing is sold, and the bar says so.
+    const weapons = { ...createGearPanelState(), filter: "weapons" as const };
+    const none = reduceGearPanel(ctx, save, weapons, { type: "sellAll" });
+    expect(none.save).toBe(save);
+    expect(none.state.status).toBe("Nothing here to sell");
+  });
+
+  it("locks a piece so it cannot be sold, and unlocks it again", () => {
+    let save = panelSave(1, 0, [owned(2, "cap"), owned(3, "band")]);
+    const state = createGearPanelState();
+    let r = reduceGearPanel(ctx, save, state, { type: "lock", uid: 2 });
+    expect(r.save.gear.lockedUids).toEqual([2]);
+    expect(r.state.status).toBe("Locked Cap — hold to unlock");
+    save = r.save;
+    // The bar and the command both refuse the sale.
     expect(
-      reduceGearPanel(
-        ctx,
-        save,
-        { ...createGearPanelState(), filter: "weapons" },
-        { type: "sellAll" },
-      ).save,
-    ).toBe(save);
+      gearPanelActions(ctx, save, { ...state, selectedUid: 2 }).canSell,
+    ).toBe(false);
+    const refused = reduceGearPanel(
+      ctx,
+      save,
+      { ...state, selectedUid: 2 },
+      {
+        type: "sell",
+      },
+    );
+    expect(refused.save).toBe(save);
+    expect(refused.state.status).toBe("Cap is locked — hold it to unlock");
+    // "Sell all" leaves it out and pays for the other piece only.
+    const armed = reduceGearPanel(ctx, save, state, { type: "sellAll" });
+    expect(armed.state.status).toBe("Sell 1 item for 9g? Press again");
+    const sold = reduceGearPanel(ctx, save, armed.state, { type: "sellAll" });
+    expect(sold.save.gear.items.map((i) => i.uid)).toEqual([2]);
+    expect(sold.save.gold).toBe(sellValue(30, 30));
+    // Unlocking gives the piece back to the sale list.
+    r = reduceGearPanel(ctx, sold.save, state, { type: "lock", uid: 2 });
+    expect(r.save.gear.lockedUids).toEqual([]);
+    expect(r.state.status).toBe("Unlocked Cap");
+    expect(
+      gearPanelActions(ctx, r.save, { ...state, selectedUid: 2 }).canSell,
+    ).toBe(true);
+  });
+
+  it("refuses Sell all when every listed piece is locked", () => {
+    const save = panelSave(1, 0, [owned(2, "cap")]);
+    save.gear.lockedUids = [2];
+    const r = reduceGearPanel(ctx, save, createGearPanelState(), {
+      type: "sellAll",
+    });
+    expect(r.save).toBe(save);
+    expect(r.state).toMatchObject({
+      sellAllArmed: false,
+      status: "Every item here is locked — hold one to unlock",
+    });
+  });
+
+  it("takes the Sell all confirm back on any other command", () => {
+    const save = panelSave(1, 0, [owned(2, "cap")]);
+    const armed = reduceGearPanel(ctx, save, createGearPanelState(), {
+      type: "sellAll",
+    }).state;
+    expect(armed.sellAllArmed).toBe(true);
+    const after = reduceGearPanel(ctx, save, armed, {
+      type: "page",
+      delta: 0,
+    }).state;
+    expect(after.sellAllArmed).toBe(false);
+    // The same command now sells, so a second press only sells when pressed twice.
+    expect(reduceGearPanel(ctx, save, after, { type: "sellAll" }).save).toBe(
+      save,
+    );
   });
 
   it("blocks unequip into a full bag", () => {
