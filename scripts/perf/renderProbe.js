@@ -1,4 +1,5 @@
-// Injected into the page (Playwright addInitScript) by render-audit.mjs.
+// Injected into the page (Playwright addInitScript) by the perf drivers through
+// scripts/perf/nightPage.mjs.
 // Counts WebGL / Canvas2D calls and Phaser per-frame churn; measure-only.
 (() => {
   const P = {
