@@ -91,6 +91,8 @@ describe("inventoryView", () => {
       "Melee weapon (meleeWeapon)",
     );
     expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: true });
+    // A worn item cannot be sold until it comes off.
+    expect(v.actions[1]).toMatchObject({ id: "sell", enabled: false });
     expect(v.detail?.compareTitle).toBe("If unequipped");
     expect(v.gearCount).toBe("0");
     expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);

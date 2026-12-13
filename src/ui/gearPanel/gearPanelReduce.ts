@@ -178,6 +178,14 @@ function reduceGearPanelBag(
     }
     case "sell": {
       if (!sel) return { save, state };
+      // Only bag items sell. The bar greys Sell on a worn item; this keeps a
+      // queued command from slipping past it.
+      if (equippedSlotOf(save.gear, sel.item.uid)) {
+        return {
+          save,
+          state: { ...state, status: `Unequip ${sel.name} to sell it` },
+        };
+      }
       const gold = sellValue(sel.price, ctx.loot.sellBackPct);
       const next = {
         ...save,

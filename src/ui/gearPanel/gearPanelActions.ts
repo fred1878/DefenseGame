@@ -29,7 +29,8 @@ export function gearPanelActions(
   return {
     canEquip: !equipped,
     canUnequip: equipped,
-    canSell: true,
+    // Only bag items sell; a worn one has to come off first.
+    canSell: !equipped,
     sellPrice: sellValue(sel.price, ctx.loot.sellBackPct),
   };
 }

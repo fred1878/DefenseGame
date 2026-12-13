@@ -172,6 +172,8 @@ function actions(
   const equipped = r
     ? equippedSlotOf(save.gear, r.item.uid) !== undefined
     : false;
+  // Only bag items sell: a worn item has to come off first.
+  const sellable = !!r && !equipped;
   const sell = r ? sellValue(r.price, ctx.loot.sellBackPct) : null;
   return [
     equipped
@@ -194,7 +196,7 @@ function actions(
       label: sell !== null ? `Sell · ${sell}g` : "Sell",
       icon: "coins",
       style: "sell",
-      enabled: !!r,
+      enabled: sellable,
     },
   ];
 }
