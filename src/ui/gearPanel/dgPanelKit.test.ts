@@ -42,7 +42,11 @@ describe("DgKit boxes", () => {
     const { scene, kit } = makeKit();
     const box = kit.box(16, 20, 100, 40, { fill: "#1a1a1a", frame: "ornate" });
     const frame = fake(scene.made("nineslice")[0]);
-    const g = fake(box.g);
+    const g = box.g as unknown as {
+      setAlpha: (a?: number) => unknown;
+      setVisible: (v: boolean) => unknown;
+      destroy: (fromScene?: boolean) => void;
+    };
 
     g.setAlpha();
     expect(frame.last("setAlpha")).toEqual([1]);
