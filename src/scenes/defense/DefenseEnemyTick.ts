@@ -29,6 +29,7 @@ import {
 } from "../../entities/entityPhysics";
 import {
   defenseGateSpan,
+  defenseHalfHeight,
   defenseHalfWidth,
   defenseMapGameplay,
 } from "../../config/defense";
@@ -205,7 +206,10 @@ function stillEnteringField(
   registry: Phaser.Data.DataManager,
 ): boolean {
   if (!enemy.enteringField) return false;
-  if (Math.abs(enemy.sprite.x) <= defenseHalfWidth(registry) - bodyRadiusPx) {
+  const onField =
+    Math.abs(enemy.sprite.x) <= defenseHalfWidth(registry) - bodyRadiusPx &&
+    Math.abs(enemy.sprite.y) <= defenseHalfHeight(registry) - bodyRadiusPx;
+  if (onField) {
     enemy.enteringField = false;
     return false;
   }

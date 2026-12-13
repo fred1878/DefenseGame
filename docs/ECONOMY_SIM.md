@@ -1730,16 +1730,11 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
-model now prices every damaging spell on the bar at its own cycle, so seed 1's
-power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
-no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
-with a median of 0 losses. The `fortifier` row and its tolerances were refitted
-on 10 December 2026, on the same seeds 2-20, after the weaker-fortifications
-pass; every other row is from the 9 December fit. The fitted medians over the
-450 tolerances are ±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192
-of them are 0. The 29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022
-power ratio and ±0.33 points, so the new bands are looser than that fit.
+Last fitted on **12 December 2026** on the post–ilvl **25** baseline (seed **1**,
+60 runs, 25 nights, 8 jobs): `docs/sim-baselines/economy.json` medians match the
+10 December stamp with trader **L4**, structure re-price, and talent-candidate
+fixes; tolerances were refit from reseeds **2–20** on the same command. Older
+paragraphs below describe the 9–10 December fits before this tolerance pass.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and
