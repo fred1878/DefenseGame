@@ -38,6 +38,27 @@ function makeKit(textured = true) {
 const fake = (go: unknown) => go as unknown as FakeGameObject;
 
 describe("DgKit boxes", () => {
+  it("mirrors visibility, alpha and destroy onto the paired nine-slice", () => {
+    const { scene, kit } = makeKit();
+    const box = kit.box(16, 20, 100, 40, { fill: "#1a1a1a", frame: "ornate" });
+    const frame = fake(scene.made("nineslice")[0]);
+    const g = box.g as unknown as {
+      setAlpha: (a?: number) => unknown;
+      setVisible: (v: boolean) => unknown;
+      destroy: (fromScene?: boolean) => void;
+    };
+
+    g.setAlpha();
+    expect(frame.last("setAlpha")).toEqual([1]);
+
+    box.paint({ fill: "#222222" });
+    g.setVisible(true);
+    expect(frame.last("setVisible")).toEqual([false]);
+
+    g.destroy(true);
+    expect(frame.destroyed).toBe(true);
+  });
+
   it("paints nine-slice frames, swaps art and washes a tint", () => {
     const { scene, kit } = makeKit();
     const box = kit.box(16, 20, 100, 40, { fill: "#1a1a1a", frame: "ornate" });
