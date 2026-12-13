@@ -33,8 +33,18 @@ import {
   wallTargetPoint,
 } from "./brainShared";
 import { useDefenseMap } from "../test/defenseMapFixture";
+import { setDebugDisablePlayerAggro } from "../debug/debugCombat";
 
 useDefenseMap();
+
+function fakeRegistry(store: Record<string, unknown> = {}) {
+  return {
+    get: (key: string) => store[key],
+    set: (key: string, value: unknown) => {
+      store[key] = value;
+    },
+  } as Phaser.Data.DataManager;
+}
 
 describe("player aggro probe", () => {
   const grid = buildNavGrid(
@@ -123,6 +133,38 @@ describe("pickEnemyTarget", () => {
   it("aggros player when close and LOS is clear", () => {
     expect(pickEnemyTarget(grid, 40, 0, 0, 0)).toBe("player");
     expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThanOrEqual(40);
+  });
+
+  it("ignores the player when disable-player-aggro cheat is on", () => {
+    const reg = fakeRegistry();
+    const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
+    setDebugDisablePlayerAggro(reg, true);
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "defendWall",
+        undefined,
+        reg,
+      ),
+    ).toBe("wall");
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "huntPlayer",
+        undefined,
+        reg,
+      ),
+    ).toBe("wall");
   });
 
   it("targets wall when rock blocks LOS even if close", () => {

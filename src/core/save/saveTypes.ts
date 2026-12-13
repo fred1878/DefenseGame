@@ -80,6 +80,8 @@ export type SaveDebug = {
   infiniteTalentPoints: boolean;
   /** Debug cheat: player spells ignore cooldown. */
   zeroSpellCooldown: boolean;
+  /** Debug cheat: enemies do not aggro on or swing at the player. */
+  disablePlayerAggro: boolean;
 };
 
 export type NightResult = {

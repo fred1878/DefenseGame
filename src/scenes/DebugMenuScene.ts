@@ -38,7 +38,9 @@ import {
   setDebugWorldTextureFilter,
 } from "../core/render/pixelRenderDebug";
 import {
+  debugDisablePlayerAggro,
   debugZeroSpellCooldown,
+  setDebugDisablePlayerAggro,
   setDebugZeroSpellCooldown,
 } from "../debug/debugCombat";
 import {
@@ -304,6 +306,14 @@ export class DebugMenuScene extends Phaser.Scene {
       "Zero spell cooldown",
       () => debugZeroSpellCooldown(reg),
       (on) => setDebugZeroSpellCooldown(reg, on),
+    );
+    toggleRow(
+      ctx,
+      "noaggro",
+      rowY("noaggro"),
+      "Ignore player aggro",
+      () => debugDisablePlayerAggro(reg),
+      (on) => setDebugDisablePlayerAggro(reg, on),
     );
     actionButtonRow(
       ctx,

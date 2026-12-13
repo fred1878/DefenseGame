@@ -1,4 +1,5 @@
 import { tuning } from "../tuning/gameTuning";
+import { debugDisablePlayerAggro } from "../debug/debugCombat";
 import type Phaser from "phaser";
 import {
   DEFENSE_MAP,
@@ -187,7 +188,11 @@ export function pickEnemyTarget(
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
   objective: EnemyObjectiveMode = "defendWall",
   probe?: PlayerAggroProbe,
+  registry?: Phaser.Data.DataManager,
 ): EnemyTargetKind {
+  if (debugDisablePlayerAggro(registry)) {
+    return "wall";
+  }
   if (objective === "huntPlayer") {
     return "player";
   }
@@ -252,7 +257,10 @@ export function resolveEnemyTarget(
   /** Living allies that may stand on the wall spot this enemy wants (no self). */
   wallAllies?: readonly WallSpotBody[],
 ): EnemyTargetResolution {
-  if (objective === "huntPlayer") {
+  if (debugDisablePlayerAggro(registry)) {
+    nav.chaseMemoryMs = 0;
+  }
+  if (objective === "huntPlayer" && !debugDisablePlayerAggro(registry)) {
     nav.lastKnownPlayerX = px;
     nav.lastKnownPlayerY = py;
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
@@ -261,7 +269,10 @@ export function resolveEnemyTarget(
     nav.wallSlotX = undefined;
     return { targetKind: "player", goalX: px, goalY: py };
   }
-  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
+  if (
+    !debugDisablePlayerAggro(registry) &&
+    hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)
+  ) {
     nav.lastKnownPlayerX = px;
     nav.lastKnownPlayerY = py;
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
@@ -271,7 +282,7 @@ export function resolveEnemyTarget(
     return { targetKind: "player", goalX: px, goalY: py };
   }
 
-  if (nav.chaseMemoryMs > 0) {
+  if (!debugDisablePlayerAggro(registry) && nav.chaseMemoryMs > 0) {
     nav.chaseMemoryMs = Math.max(0, nav.chaseMemoryMs - deltaMs);
     if (nav.chaseMemoryMs > 0) {
       nav.targetKind = "player";

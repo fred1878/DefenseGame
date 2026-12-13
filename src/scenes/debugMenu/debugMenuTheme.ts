@@ -42,6 +42,7 @@ export function debugMenuItems(): DebugMenuItem[] {
     { kind: "row", id: "gold" },
     { kind: "row", id: "talents" },
     { kind: "row", id: "zerocd" },
+    { kind: "row", id: "noaggro" },
     { kind: "row", id: "sandbox" },
   ];
 }
