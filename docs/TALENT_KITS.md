@@ -146,11 +146,11 @@ special crits. A cut never takes a hit that would land below 1 damage.
 
 | Node | Station | Kit |
 |------|---------|-----|
-| Loaded Dice | I | +3% crit chance, and 40% chance a failed crit roll is taken again |
+| Loaded Dice | I | +1% crit chance, and 40% chance a failed crit roll is taken again |
 | Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
 | Beginner's Luck | I | +5% crit damage/rank (which raises every coin payout) |
 | Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
-| House Odds | II | +2% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
+| House Odds | II | +1.5% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
 | Lucky Coin | II | +4% crit damage; the coin is 60/40 (needs Copper Coin) |
 | Roulette | II | +3% crit chance/rank |
 | Snake Eyes | III | +6% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
@@ -159,7 +159,7 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | Lucky 7 | III | every 7th crit deals +50 / +100 / +777% crit damage at ranks 1–3 |
 | Sharp Edge | IV | +1 weapon damage per rank for every 8% crit chance |
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
-| Wildcard | IV | +2% damage/rank |
+| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs a learned coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
 | Loaded Deck | IV | +3% crit chance and +3% crit damage per rank, 5 ranks |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
@@ -175,7 +175,9 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   lands replaces the other: a heads roll during tails turns the window to
   heads, a tails roll during heads turns it to tails. The window can only be
   replaced once every 0.5 s (`COIN_REFRESH_MS`), so a crit burst is one gamble
-  rather than a flip per hit.
+  rather than a flip per hit. **Wildcard** may also flip the coin when a hit
+  failed to crit, at its per-rank chance, priced from live crit stats without
+  spending a sure-crit hit.
 - **Pricing:** the payout is `crit chance × crit damage ÷ 50`, read live from
   the player's current stats and the crit that opened the window (whichever are
   higher; the flipping crit keeps its own Lucky 7 / The Twenty-First bonuses),

@@ -545,6 +545,9 @@ describe("buildApi", () => {
     api.setGodMode(true);
     expect(game.registryMap.get("e2eGodMode")).toBe(true);
     expect(getE2EState().flags.godMode).toBe(true);
+    expect(api.isZeroSpellCooldown()).toBe(false);
+    api.setZeroSpellCooldown(true);
+    expect(api.isZeroSpellCooldown()).toBe(true);
     expect(getE2EState().flags.lastEnemyMeleeFxSide).toBe("");
     expect(getE2EState().flags.enemyMeleeFxSpawned).toBe(0);
   });

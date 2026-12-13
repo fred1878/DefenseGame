@@ -5,7 +5,12 @@ import { setE2EMeleeKnockbackWu } from "./meleeKnockbackOverride";
 import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
 import type { SaveGame } from "../core/save/saveTypes";
 import { spellIconTextureKey } from "../content/assets";
+import {
+  debugZeroSpellCooldown,
+  setDebugZeroSpellCooldown,
+} from "../debug/debugCombat";
 import { setShowHitboxes, setShowTouchInput } from "../debug/DebugState";
+import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
   mergePlayerWithoutLegacyMoveSpeed,
   type LegacySavePlayer,
@@ -105,6 +110,13 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     setGodMode(on: boolean) {
       game.registry.set("e2eGodMode", on);
       getE2EState().flags.godMode = on;
+    },
+    setZeroSpellCooldown(on: boolean) {
+      setDebugZeroSpellCooldown(game.registry, on);
+      commitLiveDebugSettings(game.registry);
+    },
+    isZeroSpellCooldown() {
+      return debugZeroSpellCooldown(game.registry);
     },
     damagePlayer(amount: number) {
       activeDefenseE2e(game)?.damagePlayer(amount);

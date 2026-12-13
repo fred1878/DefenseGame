@@ -2,6 +2,7 @@ import { resetShadowformRuntimeMults } from "../../combat/rules/shadowformRuntim
 import { clearFrostArmorDefense } from "./frostArmorDefense";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
+import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { DefenseRunState } from "./DefenseRunState";
 import { syncFrostArmorPlayerFx } from "../../combat/fx/frostArmorPlayerFx";
@@ -37,7 +38,10 @@ export function resetDefenseRun(
   services.combat.resetForNewRun();
   run.autoAttackEnabled = true;
   run.playerInvulnMs = 0;
-  run.spellCaster = new SpellCastController();
+  run.spellCaster = new SpellCastController({
+    zeroSpellCooldown: () =>
+      run.scene ? debugZeroSpellCooldown(run.scene.registry) : false,
+  });
   run.spellInputQueue = new SpellInputQueue();
   run.enemySpellStatus = new EnemySpellStatusMap();
   run.enemyIceRootFx.reset();

@@ -29,6 +29,9 @@ export type DefenseGameE2EApi = {
   spawnTestEnemy(x?: number, y?: number): void;
   spawnTestEnemyByDef(defId: string, offX?: number, offY?: number): void;
   setGodMode(on: boolean): void;
+  /** Per-save debug cheat: spells ignore cooldown (persists via commitLiveDebugSettings). */
+  setZeroSpellCooldown(on: boolean): void;
+  isZeroSpellCooldown(): boolean;
   damagePlayer(amount: number): void;
   /** Melee swing on the player (attacker id set — shell / thorns path). */
   meleeHitPlayer(amount: number, attackerId?: string): void;

@@ -662,6 +662,24 @@ describe("power", () => {
     expect(nightPressure(cutOnly, night, 100).effectiveDps).toBeLessThan(
       plainNight.effectiveDps,
     );
+    // Wildcard flips the coin on failed crits, so coin uptime rises.
+    const coinBuild = {
+      ...emptyAbilities(),
+      coin: {
+        winChancePct: 50,
+        payoutMs: 400,
+        penaltyMs: 400,
+      },
+    };
+    const coinOnly = withAbilities(coinBuild);
+    const coinWildcard = withAbilities({
+      ...coinBuild,
+      wildcard: { chancePct: 100 },
+    });
+    expect(coinWildcard.critChancePct).toBe(coinOnly.critChancePct);
+    expect(
+      nightPressure(coinWildcard, night, 100).effectiveDps,
+    ).toBeGreaterThan(nightPressure(coinOnly, night, 100).effectiveDps);
   });
 
   it("prices spells as a control source and move speed as avoidance", () => {
@@ -918,6 +936,16 @@ describe("power", () => {
       still.get("lightning_bolt")!,
     );
     expect(autoCastRates([], 0, false).size).toBe(0);
+    const zero = autoCastRates(
+      ["lightning_bolt", "fire_bolt"],
+      0,
+      false,
+      0,
+      true,
+    );
+    expect(zero.get("lightning_bolt")!).toBeGreaterThan(
+      still.get("lightning_bolt")!,
+    );
   });
 
   it("maps ratio 1 to a coin flip", () => {
