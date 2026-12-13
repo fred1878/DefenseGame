@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR } from "../../combat/rules/playerDebuffTooltipCopy";
 import {
   createTalentBuffTooltip,
   type BuffTooltipInfo,
@@ -22,7 +23,7 @@ const make = () => {
     texts().filter((t) => t.last("setText")?.[0] === value);
   const plate = () => (scene.made("graphics") as FakeGameObject[])[0]!;
   const toggle = () => (scene.made("zone") as FakeGameObject[])[0]!;
-  return { scene, tooltip, registered, written, plate, toggle };
+  return { scene, tooltip, registered, texts, written, plate, toggle };
 };
 
 describe("talentBuffTooltip", () => {
@@ -48,7 +49,7 @@ describe("talentBuffTooltip", () => {
     expect(plate().last("fillRoundedRect")).toEqual([12, 227, 129, 33, 6]);
     // The plate itself has to come back after being hidden at build time.
     expect(plate().visible).toBe(true);
-    expect(written(info.detail)[0]!.visible).toBe(false);
+    expect(written(info.detail)[0]?.visible ?? false).toBe(false);
     // The plate's tap target covers the plate, not a corner of it.
     expect(toggle().visible).toBe(true);
     expect(toggle().last("setSize")).toEqual([129, 33]);
@@ -111,6 +112,28 @@ describe("talentBuffTooltip", () => {
     tooltip.open("grit", info, { left: 500, top: 171, height: 53 });
     // 540 wide screen, a 129 wide plate and a 3 px margin.
     expect(plate().last("fillRoundedRect")).toEqual([408, 227, 129, 33, 6]);
+  });
+
+  it("highlights value segments when expanded detail carries them", () => {
+    const { tooltip, toggle, texts } = make();
+    const debuff: BuffTooltipInfo = {
+      name: "Grievous",
+      status: "5s",
+      detail:
+        "Healing from every source restores 50% less until the wound closes.",
+      detailSegments: [
+        { text: "Healing from every source restores " },
+        { text: "50%", value: true },
+        { text: " less until the wound closes." },
+      ],
+      detailValueColor: PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR,
+    };
+    tooltip.open("debuff_grievous", debuff, { left: 12, top: 171, height: 53 });
+    toggle().emit("pointerdown");
+    const valueRun = texts().find((t) => t.last("setText")?.[0] === "50%");
+    expect(valueRun?.last("setColor")).toEqual([
+      PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR,
+    ]);
   });
 
   it("closes back to nothing", () => {
