@@ -208,6 +208,14 @@ function distanceToSegment(
 }
 
 /**
+ * Player hits (`Projectile.ts` `findFirstHit`) use collision-body radius plus
+ * `playerProjectileHitSlackPx` and, for tracking shots only, an endpoint-inside
+ * fallback when a step never crosses the rim. Shield screens are separate:
+ * `shieldBlocker` runs first and tests distance from the travel segment to the
+ * bearer using `shield.blockRadiusWu`, not body radius — so a graze inside body
+ * slack while the shield is on cooldown does not become a body hit, and a block
+ * destroys the shot before `updateSpellProjectile` runs.
+ *
  * A living shield bearer whose screen stops this shot, or undefined. The test
  * covers the shot's whole travel this frame: a fast bolt can step past a small
  * screen between two frames, or land a hit before the next screen check.

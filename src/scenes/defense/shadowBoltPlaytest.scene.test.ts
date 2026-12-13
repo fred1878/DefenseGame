@@ -18,7 +18,8 @@ import {
 } from "../../test/scene/townBoot";
 import { startNightFromTown } from "../../test/scene/sceneFlow";
 
-const MEDIA_DIR = "/opt/cursor/artifacts";
+const MEDIA_DIR =
+  process.env.SHADOW_BOLT_PLAYTEST_OUT_DIR ?? "/opt/cursor/artifacts";
 const DATE_TAG = "2026-12-12";
 const VERSION = process.env.SHADOW_BOLT_PLAYTEST_VERSION ?? "v2-tracking";
 const CLIP = 220;
