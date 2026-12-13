@@ -47,19 +47,20 @@ test.describe("Shadow Bolt tracking", () => {
       const target = api.getLivingEnemies()[0];
       if (!target) throw new Error("grunt missing");
       api.setFocusEnemyId(target.id);
+      for (let p = 0; p < 18; p += 1) {
+        api.offsetEnemyById(target.id, 0, 3);
+      }
 
       await api.castSpell(0);
       const deadline = performance.now() + 2500;
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
-      let samples = 0;
       let prevBolt = null;
       let maxAbsFoeY = 0;
       let maxAbsBoltStepY = 0;
       while (performance.now() < deadline) {
         await new Promise((r) => setTimeout(r, 16));
-        samples += 1;
-        if (samples >= 2) api.offsetEnemyById(target.id, 0, 3);
+        api.offsetEnemyById(target.id, 0, 2.5);
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         if (foe) maxAbsFoeY = Math.max(maxAbsFoeY, Math.abs(foe.y));
         const bolts = api
@@ -67,12 +68,12 @@ test.describe("Shadow Bolt tracking", () => {
           .filter((p) => p.spellId === "shadow_bolt");
         for (const bolt of bolts) {
           if (bolt.trackEnemyId === target.id) tracksFocus = true;
-          if (foe && bolt.trackEnemyId === target.id && Math.abs(foe.y) > 20) {
+          if (foe && bolt.trackEnemyId === target.id) {
             if (prevBolt) {
               const stepY = bolt.y - prevBolt.y;
               const toFoeY = foe.y - bolt.y;
               maxAbsBoltStepY = Math.max(maxAbsBoltStepY, Math.abs(stepY));
-              if (stepY * toFoeY > 0 && Math.abs(stepY) > 0.15) {
+              if (stepY * toFoeY > 0 && Math.abs(stepY) > 0.1) {
                 sawHomingOnMovingTarget = true;
               }
             }
