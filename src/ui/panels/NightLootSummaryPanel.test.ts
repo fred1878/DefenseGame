@@ -483,7 +483,13 @@ describe("NightLootSummaryPanel drops and tips", () => {
     expect(labels.some((t) => t.startsWith("Better."))).toBe(true);
   });
 
-  it("shows Tips on a lost night", () => {
+  it("skips the Tips chrome when no tips are passed", () => {
+    const scene = fakeScene();
+    new NightLootSummaryPanel(asScene(scene), summaryLostEmpty(), vi.fn());
+    expect(textsOf(scene)).not.toContain("TIPS");
+  });
+
+  it("shows Tips on a lost night when tips are provided", () => {
     const scene = fakeScene();
     new NightLootSummaryPanel(asScene(scene), summaryLostEmpty(), vi.fn(), {
       tips: [
@@ -722,6 +728,11 @@ describe("layoutNightLootSummary", () => {
     expect(noted.structuresY).not.toBeNull();
     expect(noted.structuresY ?? 0).toBeGreaterThan(noted.rows.y);
     expect(noted.button.y).toBeGreaterThan(plain.button.y);
+  });
+
+  it("omits Tips layout when tip count is zero", () => {
+    const L = layoutNightLootSummary(summaryLostEmpty(), { rows: 0, tips: 0 });
+    expect(L.tips).toBeNull();
   });
 
   it("uses the empty-loot box and Tips on a lost night", () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sellValue, resolveItem } from "../../gear/itemStats";
 import {
   inventoryPanelCtx as ctx,
@@ -20,10 +20,8 @@ const st = (o: Partial<GearPanelState> = {}): GearPanelState => ({
 const legendary = panelCatalog.uniques.emberbrand;
 
 describe("inventoryView", () => {
-  // The tab's last sort is remembered at module level and outlives other test
-  // files in the same worker (InventoryPanel.test.ts taps the sort control),
-  // so start each case on the default order.
   beforeEach(resetGearPanelMemory);
+  afterEach(resetGearPanelMemory);
 
   it("lays out an empty inventory", () => {
     const v = inventoryView(ctx, panelSave(3, 77), st());
