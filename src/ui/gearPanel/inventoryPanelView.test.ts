@@ -45,7 +45,7 @@ describe("inventoryView", () => {
       ["sell", false, "Sell"],
     ]);
     // The sell-back rate is not repeated here; the Sell button labels carry
-    // the real sale value, and the bar stays bare with nothing picked.
+    // the real sale value.
     expect(v.footnote.text).toBe("");
   });
 
@@ -135,7 +135,7 @@ describe("inventoryView", () => {
     expect(none.bagLabel).toBe("Potions & bombs");
     expect(none.actions).toEqual([]);
     expect(none.detail).toBeNull();
-    expect(none.footnote.text).toMatch(/^Buy potions and bombs/);
+    expect(none.footnote.text).toBe("");
     const v = inventoryView(
       ctx,
       s,

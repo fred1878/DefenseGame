@@ -3,7 +3,7 @@
  * left on, so closing the panel does not forget a player's choice. The reducer
  * stays pure, so a panel writes the memory after it applies a command.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   owned,
   panelSave,
@@ -30,6 +30,8 @@ function apply(state: GearPanelState, cmd: GearPanelCommand): GearPanelState {
 
 describe("gear panel tab memory", () => {
   beforeEach(resetGearPanelMemory);
+  // Shared module memory: leave the defaults for the files that run next.
+  afterEach(resetGearPanelMemory);
 
   it("brings a reopened panel back on its tab's last filter and sort", () => {
     let state = createGearPanelState("shop");

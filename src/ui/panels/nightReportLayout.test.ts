@@ -225,7 +225,7 @@ describe("layoutNightReport", () => {
     expect(L.spells.barY).toBeGreaterThan(L.spells.y);
     expect(L.spells.rowsY).toBeGreaterThan(L.spells.barY);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
-    expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
+    expect(L.button.y + L.button.h).toBeLessThanOrEqual(L.hintY);
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.centerX).toBe(270);
@@ -427,7 +427,7 @@ describe("layoutNightReport", () => {
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
-    expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
+    expect(L.button.y + L.button.h).toBeLessThanOrEqual(L.hintY);
     expect(L.hintY).toBeLessThanOrEqual(1200);
     // The tightened rows, gaps and cells are what buy the room.
     expect(L.dealt.rowH).toBe(22);

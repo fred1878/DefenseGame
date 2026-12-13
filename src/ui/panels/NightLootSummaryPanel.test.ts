@@ -99,7 +99,7 @@ describe("NightLootSummaryPanel", () => {
     expect(labels).toContain("82");
     expect(labels).toContain("/ 100 HP");
     expect(labels).toContain("Back to Town");
-    expect(labels).toContain("Enter or Space");
+    expect(labels).not.toContain("Enter or Space");
     expect((panel.root as unknown as FakeGameObject).last("setData")).toEqual([
       "testid",
       "defense-night-summary",
@@ -295,7 +295,7 @@ describe("NightLootSummaryPanel report link", () => {
     expect(labels).toContain("The wall held.");
     expect(labels).toContain("ENEMIES SLAIN");
     expect(labels).toContain("Back to summary");
-    expect(labels).toContain("Esc to close · Enter returns to town");
+    expect(labels).not.toContain("Esc to close · Enter returns to town");
     expect((panel.root as unknown as FakeGameObject).visible).toBe(false);
 
     // A second tap while the report is open is ignored.
@@ -447,7 +447,7 @@ describe("NightLootSummaryPanel drops and tips", () => {
     const labels = textsOf(scene);
     expect(labels).toContain("BETTER");
     expect(labels).toContain("Equip");
-    expect(labels.some((t) => t.includes("tap i to compare"))).toBe(true);
+    expect(labels.some((t) => t.includes("tap i to compare"))).toBe(false);
     const [target] = panel.dropTargets();
     expect(target?.uid).toBe(2);
     // Tap Equip: the zone under the button.

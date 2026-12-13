@@ -281,20 +281,7 @@ export function inventoryView(
     actions: uniques ? [] : actions(ctx, save, state),
     footnote: state.status
       ? { text: state.status, color: DG_THEME.accentGoldBright }
-      : uniques
-        ? {
-            text:
-              codexProgress.found === codexProgress.total
-                ? "Every unique found — the codex is complete."
-                : "Uniques are one-of-a-kind — the trader rolls them hotter.",
-            color: DG_THEME.textSecondary,
-          }
-        : {
-            text: consumables
-              ? "Buy potions and bombs from the trader or blacksmith; use them in combat."
-              : "",
-            color: DG_THEME.textSecondary,
-          },
+      : { text: "", color: DG_THEME.textSecondary },
     codexBadge: `${codexProgress.found}/${codexProgress.total}`,
     codex: uniques
       ? codexPageView(

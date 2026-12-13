@@ -61,7 +61,7 @@ const BAG_BOTTOM =
   BAG_TILE;
 /** Detail card: 16 px under the bag grid, down to the action bar. */
 const DETAIL_TOP = BAG_BOTTOM + 16;
-const DETAIL_BOTTOM = 1108;
+const DETAIL_BOTTOM = 1156;
 const STAT_ROWS = 8;
 /** Gear / Consumables tabs: match the shop panel macrotab size. */
 const MACRO_TAB_FACE = 14;
@@ -266,8 +266,8 @@ export class InventoryPanel {
     this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
       this.itemInfo.open(view),
     );
-    this.actionBar = createActionBar(kit, 1120, 48, (id) => this.onAction(id));
-    this.footnote = kit.label(270, 1184, "", {
+    this.actionBar = createActionBar(kit, 1168, 48, (id) => this.onAction(id));
+    this.footnote = kit.label(270, 1192, "", {
       size: 12,
       color: DG_THEME.textSecondary,
       originX: 0.5,
@@ -378,12 +378,7 @@ export class InventoryPanel {
     // Slots, bag, sort and the bag pager sit under the codex grid: a tap that
     // lands in a gap between its cards must not reach them.
     this.setUnderlayInput(v.codex === null);
-    this.detail.show(
-      v.detail,
-      this.state.view === "gear"
-        ? "Tap a slot or a bag item to see its stats."
-        : "Tap a potion or bomb to see what it does.",
-    );
+    this.detail.show(v.detail, "");
     this.actionBar.show(v.actions);
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
   }

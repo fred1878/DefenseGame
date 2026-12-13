@@ -192,7 +192,12 @@ describe("TalentPanel", () => {
     const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 4 } });
     expect(p.panel.e2eTapTargets()["talents-reset"]).toBeTruthy();
     p.tap(p.ui.resetBtn.container);
-    expect(textOf(p.ui.statusText)).toMatch(/Tap again/);
+    expect(
+      p.scene
+        .made("text")
+        .map(textOf)
+        .some((t) => t === "CONFIRM RESET"),
+    ).toBe(true);
     expect(p.onChange).not.toHaveBeenCalled();
     p.tap(p.ui.resetBtn.container);
     expect(p.save().talents.ranks).toEqual({});

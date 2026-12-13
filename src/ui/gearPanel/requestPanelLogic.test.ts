@@ -205,9 +205,7 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), null)).toBeNull();
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
-    expect(shopFootnote(trader, save(), wants()).text).toBe(
-      `Requests pay ${payoutPct}%.`,
-    );
+    expect(shopFootnote(trader, save(), wants()).text).toBe("");
   });
 
   it("fills the selected request through the panel reducer", () => {
