@@ -473,4 +473,29 @@ describe("DataStore wave lookup and prefetch", () => {
     await expect(store.loadTownBoot("/")).resolves.toBeUndefined();
     vi.unstubAllGlobals();
   });
+
+  it("retries after a dropped fetch and surfaces a typed error when retries exhaust", async () => {
+    vi.useFakeTimers();
+    const store = new DataStore();
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        attempts += 1;
+        throw "network down";
+      }),
+    );
+    const boot = store.loadTownBoot("/data/");
+    const settled = boot.then(
+      () => "ok" as const,
+      (err: unknown) => err,
+    );
+    await vi.runAllTimersAsync();
+    const err = await settled;
+    expect(err).toBeInstanceOf(Error);
+    expect(String(err)).toMatch(/network down|Failed to load/);
+    expect(attempts).toBeGreaterThanOrEqual(3);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 });
