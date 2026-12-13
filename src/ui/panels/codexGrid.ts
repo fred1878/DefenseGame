@@ -1,12 +1,15 @@
 /**
- * The Uniques tab: a group chip row, a full-body grid of codex cards over the
- * gear card and the bag, and its own pager. A found card opens the item info
- * card; a locked card stays a dim "???" row with its item-level gate, so a name
- * is the reward.
+ * The Uniques tab: a group chip row above the panel, a full-body grid of codex
+ * cards inside it over the gear card and the bag, and a pager under the last
+ * row. A found card opens the item info card; a locked card stays a dim "???"
+ * row with its item-level gate, so a name is the reward.
+ *
+ * The chips own no plate: they spread across the panel's width with even gaps
+ * and are centred, so the panel starts under them.
  *
  * The chip row and the pager are shared with the Sets view (`CodexSets`), which
  * draws set rows in the cards' place: on that page the grid gives up its cards
- * and its pager, but keeps the heading, the overall count and the chips.
+ * and its pager, but keeps the chips.
  *
  * Everything is drawn from the shared label atlas (a wrapped run included), and
  * a page that did not change repaints nothing: the panel refreshes on every
@@ -24,11 +27,17 @@ import {
 import type { Box, DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
 import { DG_THEME } from "../theme/dgTheme";
 
-const COLS_X = [16, 188, 360] as const;
-const GRID_TOP = 214;
+/** Panel edge and inner width, for the chip row and the backing plate. */
+const PANEL_X = 16;
+const PANEL_W = 508;
+const COLS_X = [PANEL_X, 188, 360] as const;
+/** The plate starts under the chips; the cards start 10 px inside its top. */
+const PANEL_TOP = 190;
+const PLATE_H = 1108 - PANEL_TOP;
+const GRID_TOP = 200;
 const CARD_W = 164;
 const CARD_H = 140;
-const ROW_PITCH = 148;
+const ROW_PITCH = 146;
 const TILE = 40;
 const TEXT_X = 8 + TILE + 8;
 const TEXT_W = CARD_W - TEXT_X - 8;
@@ -46,16 +55,22 @@ const NAME_LINES = 2;
 /** Line pitch of the 10px mechanic run, for counting the lines that fit. */
 const MECH_LINE_H = 12;
 
-/** Group chips: laid out left to right from each label's own width. */
-const CHIP_Y = 190;
+/** Group chips: one centred row across the panel, spaced by its own free room. */
+const CHIP_Y = 164;
 const CHIP_H = 22;
-const CHIP_GAP = 4;
+const CHIP_GAP_MIN = 3;
+const CHIP_GAP_MAX = 14;
 const CHIP_PAD = 8;
 /**
  * Room for the last glyph's ink, which spills past its advance. Measured
  * advances size the box; without this the final character sits on the border.
  */
 const CHIP_INK = 3;
+/** The pager's own strip under the last card row, centred on the panel. */
+const PAGER_Y = 1090;
+const PAGER_PREV_X = 236;
+const PAGER_NEXT_X = 306;
+const PAGER_LABEL_X = (PAGER_PREV_X + PAGER_NEXT_X) / 2;
 
 type Slot = {
   card: CodexCardView | null;
@@ -89,7 +104,6 @@ export class CodexGrid {
   private readonly shown: { setVisible(on: boolean): unknown }[] = [];
   private readonly slots: Slot[] = [];
   private readonly chips: Chip[] = [];
-  private readonly head: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   /** "2/6" between the arrows; hidden for a one-page codex. */
   private readonly pageLabel: CardLabel;
@@ -99,25 +113,23 @@ export class CodexGrid {
   private hidden = true;
 
   constructor(kit: DgKit, handlers: CodexGridHandlers) {
-    // The backing panel hides the gear card and the bag underneath.
+    // The backing panel hides the gear card and the bag underneath. It starts
+    // under the chips, which need no plate of their own.
     this.shown.push(
-      kit.box(16, 160, 508, 948, {
+      kit.box(PANEL_X, PANEL_TOP, PANEL_W, PLATE_H, {
         fill: DG_THEME.bgPanel,
         stroke: DG_THEME.borderIron,
         radius: 14,
       }).g,
     );
-    this.head = kit.section(176);
-    this.pager = kit.pager(316, 404, 176, handlers.page);
-    this.pageLabel = kit.label(360, 176, "", {
+    this.pager = kit.pager(PAGER_PREV_X, PAGER_NEXT_X, PAGER_Y, handlers.page);
+    this.pageLabel = kit.label(PAGER_LABEL_X, PAGER_Y, "", {
       size: 9,
       color: DG_THEME.textSecondary,
       originX: 0.5,
       originY: 0.5,
     });
     this.shown.push(
-      this.head.left.obj,
-      this.head.right.obj,
       this.pageLabel.obj,
       this.pager.prev.zone,
       this.pager.next.zone,
@@ -206,8 +218,6 @@ export class CodexGrid {
     if (wasShown && key === this.paintKey) return;
     this.paintKey = key;
     for (const part of this.shown) part.setVisible(true);
-    this.head.left.setText("UNIQUE CODEX");
-    this.head.right.setText(`${page.found}/${page.total} FOUND`);
     // One set page: the set rows draw under this chrome, so no pager and no cards.
     this.pager.set(setsView ? 0 : page.page, setsView ? 1 : page.pages);
     this.pageLabel
@@ -247,33 +257,57 @@ export class CodexGrid {
       .join(",");
     // The Sets page draws its own rows, so its chrome repaints on the switch.
     const view = page.sets ? "sets" : "cards";
-    return `${view}|${page.page}/${page.pages}/${page.found}/${page.total}|${chips}|${cards}`;
+    return `${view}|${page.page}/${page.pages}|${chips}|${cards}`;
   }
 
   /**
-   * Lay the chips out from their own labels. Each chip is measured in bold
-   * (the widest weight it ever draws) and keeps that width, so a count like
-   * `98/98` is never trimmed: the row grows to the right instead.
+   * Lay the chips out as one centred row across the panel. Each chip is
+   * measured in bold (the widest weight it ever draws) and keeps that width,
+   * so a count like `98/98` is never trimmed; the spare room goes evenly into
+   * the gaps, and the row is centred whatever the counts leave. The page always
+   * carries one view per group, so a chip and its view share an index.
    */
   private paintChips(chips: readonly CodexGroupChip[]): void {
-    let cx = COLS_X[0];
+    const widths = this.chips.map((chip, i) => {
+      const view = chips[i]!;
+      chip.id = view.id;
+      chip.label
+        .setFontStyle("bold")
+        .setText(`${view.label.toUpperCase()} ${view.count}`);
+      return chip.label.width();
+    });
+    const gaps = this.chips.length - 1;
+    const rowWidth = (pad: number) =>
+      widths.reduce(
+        (w, width) => w + Math.round(width) + pad * 2 + CHIP_INK,
+        0,
+      );
+    // Padding gives way before the gaps do, so a full codex (`ALL 98/98`)
+    // still reads as one row.
+    let pad = CHIP_PAD;
+    while (pad > 4 && rowWidth(pad) + CHIP_GAP_MIN * gaps > PANEL_W) pad -= 1;
+    const gap =
+      gaps === 0
+        ? 0
+        : Math.min(
+            CHIP_GAP_MAX,
+            Math.max(
+              CHIP_GAP_MIN,
+              Math.floor((PANEL_W - rowWidth(pad)) / gaps),
+            ),
+          );
+    // Centred: the spare room is split between the gaps and the two ends.
+    const used = rowWidth(pad) + gap * gaps;
+    let cx = PANEL_X + Math.max(0, Math.round((PANEL_W - used) / 2));
     for (const [i, chip] of this.chips.entries()) {
-      const view = chips[i];
-      chip.id = view?.id ?? null;
-      const on = view !== null;
-      chip.box.g.setVisible(on);
-      chip.label.setVisible(on);
-      chip.tap.setEnabled(on);
-      if (!view) continue;
-      const text = `${view.label.toUpperCase()} ${view.count}`;
-      chip.label.setFontStyle("bold").setText(text);
-      const w = chip.label.width() + CHIP_PAD * 2 + CHIP_INK;
+      const view = chips[i]!;
+      const w = Math.round(widths[i]!) + pad * 2 + CHIP_INK;
       chip.label
         .setFontStyle(view.active ? "bold" : "normal")
         .setColor(
           view.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
         )
-        .setPosition(cx + CHIP_PAD, CHIP_Y + CHIP_H / 2);
+        .setPosition(cx + pad, CHIP_Y + CHIP_H / 2);
       chip.box.move(cx, CHIP_Y, w, CHIP_H);
       chip.box.paint({
         fill: view.active ? DG_THEME.bgSelected : DG_THEME.bgPanel,
@@ -281,7 +315,7 @@ export class CodexGrid {
         radius: 6,
       });
       chip.tap.move(cx, CHIP_Y - 4, w, CHIP_H + 8);
-      cx += w + CHIP_GAP;
+      cx += w + gap;
     }
   }
 

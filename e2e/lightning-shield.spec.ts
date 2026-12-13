@@ -45,6 +45,14 @@ test.describe("Lightning Shield", () => {
       window.__DEFENSEGAME_E2E__?.api?.setAutoAttackEnabled(false);
     });
 
+    // Fixed steps from here on. The shield lasts 8 s on the scene clock, which
+    // follows the wall clock, while enemies swing on frame deltas that the loop
+    // clamps. On a loaded runner a grunt's first swing took 4-7 s of wall time,
+    // so the buff ran out before the third hit. Stepping the game by hand keeps
+    // both clocks in agreement, whatever the machine is doing.
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.startFixedStep(1000 / 60, 7),
+    );
     const evidence = await api.eval<{
       castActive: boolean;
       castCharges: number;
@@ -55,43 +63,37 @@ test.describe("Lightning Shield", () => {
         peakStunMs: number;
       }>;
       sceneAtEnd: string;
-    }>(`(async () => {
+    }>(`(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
+      // 60 steps a second: one second of game time is 60 frames.
+      const FRAMES_PER_S = 60;
       api.castSpell(0);
-      // Wait for the buff, but spawn nothing until it holds: the grunts must not
-      // be able to land a hit before the first charge reading.
-      const castBy = performance.now() + 3000;
+      // Step until the buff holds, but spawn nothing until then: the grunts must
+      // not be able to land a hit before the first charge reading.
       let cast = api.getLightningShieldState();
-      while (!cast.active && performance.now() < castBy) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
+      for (let i = 0; i < 3 * FRAMES_PER_S && !cast.active; i++) {
+        api.stepGame(1);
         cast = api.getLightningShieldState();
       }
       const rounds = [];
-      // One grunt at a time, each on its own side. Three spawned together at
-      // the same bearing crowd the hero and each other, and a round where two
-      // of them never land a swing in the buff's 8 s made this spec flaky.
+      // One grunt at a time, each on its own side.
       for (const [offX, offY] of [[48, 0], [-48, 0], [0, 48]]) {
         const chargesBefore = api.getLightningShieldState().charges;
         api.spawnTestEnemyByDef("grunt", offX, offY);
         const hpBefore = api.getLivingEnemyHps()[0];
         let peakStunMs = 0;
-        // A grunt winds up for 160 ms and swings about once a second. Under CI
-        // load the defense loop can run slower than wall clock, so allow extra
-        // time before giving up on this grunt (still one grunt at a time).
-        const waitForChargeSpend = async (deadlineMs) => {
-          while (
-            performance.now() < deadlineMs &&
-            api.getLightningShieldState().charges === chargesBefore
-          ) {
-            const stun = api.getLivingEnemyStunMs();
-            if (stun.length > 0) peakStunMs = Math.max(peakStunMs, ...stun);
-            await new Promise((resolve) => setTimeout(resolve, 50));
-          }
-        };
-        await waitForChargeSpend(performance.now() + 4500);
-        if (api.getLightningShieldState().charges === chargesBefore) {
-          await waitForChargeSpend(performance.now() + 3500);
+        // A grunt winds up for 160 ms and swings about once a second; give it
+        // up to 4 s of game time to spend this round's charge.
+        for (
+          let i = 0;
+          i < 4 * FRAMES_PER_S &&
+          api.getLightningShieldState().charges === chargesBefore;
+          i++
+        ) {
+          api.stepGame(1);
+          const stun = api.getLivingEnemyStunMs();
+          if (stun.length > 0) peakStunMs = Math.max(peakStunMs, ...stun);
         }
         // The hit and its stun land in the same tick: read the stun once more
         // before the body leaves the field.
@@ -107,7 +109,7 @@ test.describe("Lightning Shield", () => {
         });
         // Clear the field, so the next grunt is the only attacker.
         api.killAllEnemies();
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        api.stepGame(9);
       }
       return {
         castActive: cast.active,
@@ -116,6 +118,7 @@ test.describe("Lightning Shield", () => {
         sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene ?? "",
       };
     })()`);
+    await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.stopFixedStep());
 
     expect(evidence.castActive).toBe(true);
     expect(evidence.castCharges).toBe(3);

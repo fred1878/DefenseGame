@@ -18,6 +18,11 @@ import type { DetailView } from "./shopPanelView";
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
+  /**
+   * The card's tap blocker. A panel holds it off while another view (the
+   * codex) owns the body, so the card's area does not swallow those taps.
+   */
+  readonly blockTap: Tap;
   /** Expanded-info button for the shown item; null when the panel has none. */
   readonly infoTap: Tap | null;
   /**
@@ -204,6 +209,7 @@ export function createDetailBox(
 
   return {
     infoTap,
+    blockTap,
     under: panel.g,
     show: (d, hint) => {
       shown = d;
