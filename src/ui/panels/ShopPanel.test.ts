@@ -356,7 +356,8 @@ describe("ShopPanel", () => {
     expect(h.ids()).not.toContain("shop-fill");
     h.tap("shop-card-1"); // no ring in the bag: Sell stays disabled
     expect(h.ids()).not.toContain("shop-fill");
-    expect(h.texts().join("\n")).toMatch(/Nothing in your bag matches/);
+    expect(h.texts().join("\n")).not.toMatch(/Nothing in your bag matches/);
+    expect(h.texts().join("\n")).toMatch(/No match in your bag/);
     h.tap("shop-card-0");
     h.tap("shop-fill");
     expect(h.save().gold).toBeGreaterThan(0);
@@ -391,7 +392,7 @@ describe("ShopPanel", () => {
     // A request with nothing to sell says so in the band, not with an empty
     // strip: the slip looks the same in both states.
     expect(t).toContain("No match");
-    expect(t).toContain("Nothing in your bag");
+    expect(t).not.toMatch(/Nothing in your bag matches/);
   });
 
   it("puts a verdict in each bag slip's band and prices the bag", () => {

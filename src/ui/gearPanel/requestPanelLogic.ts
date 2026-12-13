@@ -244,11 +244,9 @@ export function requestDetail(
           .slice(0, 3)
           .map((m) => `${m.name} (${requestPayout(m, config)}g)`)
           .join(", ")}`,
-        "Selling uses up the request.",
       ]
-    : locked.length
-      ? ["Your matching piece is locked — hold it to unlock it."]
-      : ["Nothing in your bag matches (equipped gear doesn't count)."];
+    : [];
+  void locked;
   return d;
 }
 

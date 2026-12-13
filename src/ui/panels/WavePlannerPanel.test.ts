@@ -103,7 +103,20 @@ function open(enemyIds = ids, textures: string[] = []) {
   };
 }
 
+const COACHING_RE =
+  /^(Tap |Drag |Hold )|Press again|Enter returns|Esc to |win a night/i;
+
+function sceneTexts(scene: ReturnType<typeof fakeScene>): string[] {
+  return scene.created
+    .filter((o) => o.kind === "text")
+    .map((o) => String(o.args[2] ?? ""));
+}
+
 describe("WavePlannerPanel", () => {
+  it("shows no tap or keyboard coaching copy", () => {
+    const { scene } = open();
+    expect(sceneTexts(scene).some((t) => COACHING_RE.test(t))).toBe(false);
+  });
   it("preselects the first enemy, seeding counts from the endless default concurrency", () => {
     const { ui, row, selected } = open();
     expect(ui.rows.map((r) => r.enemyId)).toEqual(ids);
