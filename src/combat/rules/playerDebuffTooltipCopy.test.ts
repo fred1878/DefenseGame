@@ -31,4 +31,16 @@ describe("playerDebuffTooltipDetail", () => {
     expect(line.segments.some((s) => s.value)).toBe(false);
     expect(debuffTooltipDetailPlain(line)).toMatch(/Cannot start/);
   });
+
+  it("formats chilled and dazed slow with one decimal when needed", () => {
+    const status = new PlayerStatusMap();
+    status.applyDebuffs([
+      { kind: "chilled", ms: 4000, slowPct: 28.75 },
+      { kind: "dazed", ms: 3000, slowPct: 19.25 },
+    ]);
+    const chilled = playerDebuffTooltipDetail("chilled", status);
+    expect(chilled.segments.find((s) => s.value)?.text).toBe("28.8%");
+    const dazed = playerDebuffTooltipDetail("dazed", status);
+    expect(dazed.segments.find((s) => s.value)?.text).toBe("19.3%");
+  });
 });
