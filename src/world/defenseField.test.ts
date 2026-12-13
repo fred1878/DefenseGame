@@ -3,7 +3,6 @@ import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { GAME } from "../config/game";
 import {
-  DEFENSE_FIELD_PX,
   applyDefenseMapLayout,
   defenseFieldPx,
   defenseHalfHeight,
@@ -31,10 +30,10 @@ describe("defense field tiles", () => {
   });
 
   it("derives pixel size from 64px tiles", () => {
-    expect(DEFENSE_FIELD_PX.width).toBe(
+    expect(defenseFieldPx().width).toBe(
       defenseFieldTiles().cols * GROUND_TILE_SIZE,
     );
-    expect(DEFENSE_FIELD_PX.height).toBe(
+    expect(defenseFieldPx().height).toBe(
       defenseFieldTiles().rows * GROUND_TILE_SIZE,
     );
   });
@@ -43,13 +42,13 @@ describe("defense field tiles", () => {
     const colsOneScreen = Math.floor(GAME.width / GROUND_TILE_SIZE);
     applyDefenseMapLayout({ cols: colsOneScreen, rows: 22 }, []);
     expect(defenseFieldTiles()).toEqual({ cols: colsOneScreen, rows: 22 });
-    expect(DEFENSE_FIELD_PX.width).toBe(colsOneScreen * GROUND_TILE_SIZE);
-    expect(DEFENSE_FIELD_PX.width).toBeLessThanOrEqual(GAME.width);
-    expect(DEFENSE_FIELD_PX.height).toBeGreaterThan(GAME.height);
+    expect(defenseFieldPx().width).toBe(colsOneScreen * GROUND_TILE_SIZE);
+    expect(defenseFieldPx().width).toBeLessThanOrEqual(GAME.width);
+    expect(defenseFieldPx().height).toBeGreaterThan(GAME.height);
   });
 
   it("places north wall inside the north edge", () => {
-    expect(defenseHalfHeight() * 2).toBe(DEFENSE_FIELD_PX.height);
+    expect(defenseHalfHeight() * 2).toBe(defenseFieldPx().height);
   });
 
   it("scales field footprint with debug world pixel scale", () => {

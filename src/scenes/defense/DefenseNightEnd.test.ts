@@ -30,7 +30,7 @@ const mocks = vi.hoisted(() => ({
   summaryText: vi.fn(() => "note"),
   equip: vi.fn(),
   kept: vi.fn(() => [] as number[]),
-  tips: vi.fn(() => [{ icon: "shield", title: "Raise it", body: "Body" }]),
+  tips: vi.fn(() => []),
   panels: [] as PanelStub[],
 }));
 
@@ -365,7 +365,7 @@ describe("runDefenseCampaignNightEnd", () => {
     ...(won ? {} : { lossReason: "player" as const }),
   });
 
-  it("writes the settled save and offers the lost-night tips", () => {
+  it("writes the settled save and passes an empty lost-night tips list", () => {
     const t = nightRun();
     t.ctx.registry.set(REGISTRY_DATA_STORE_KEY, {
       townBuildings: {

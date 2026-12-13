@@ -9,7 +9,11 @@ import type {
   NightReportSpells,
 } from "../../gear/nightReportView";
 import { REPORT_FRAME, TONE_COLOR } from "./nightReportColors";
-import { reportPanelHeader } from "./nightReportChrome";
+import {
+  reportBarRow,
+  reportNoneRow,
+  reportPanelHeader,
+} from "./nightReportChrome";
 import {
   REPORT_TYPE as T,
   type NightReportCellsPanelLayout,
@@ -70,11 +74,7 @@ export function reportMeterBlock(
 ): void {
   reportPanelHeader(kit, L, panel.y, panel.h, label, meter.text);
   if (meter.rows.length === 0) {
-    kit.label(L.innerL + 12, panel.rowsY + panel.rowH / 2, "None.", {
-      size: T.row,
-      color: DG_THEME.textMuted,
-      originY: 0.5,
-    });
+    reportNoneRow(kit, L, panel.rowsY, panel.rowH);
     return;
   }
   const trackX = L.innerL + 132;
@@ -83,14 +83,14 @@ export function reportMeterBlock(
   kit.root.add(marks);
   meter.rows.forEach((row, i) => {
     const cy = panel.rowsY + i * panel.rowH + panel.rowH / 2;
-    marks.fillStyle(hexToInt(TONE_COLOR[row.tone]), 1);
-    marks.fillRect(L.innerL + 12, cy - 3, 6, 6);
-    marks.fillStyle(0x1a1613, 1).fillRect(trackX, cy - 4, trackW, 8);
-    const fillW = Math.round((trackW - 2) * Math.max(0, Math.min(1, row.pct)));
-    if (fillW > 0) {
-      marks.fillStyle(hexToInt(TONE_COLOR[row.tone]), 1);
-      marks.fillRect(trackX + 1, cy - 3, fillW, 6);
-    }
+    reportBarRow(marks, {
+      cy,
+      dotX: L.innerL + 12,
+      trackX,
+      trackW,
+      pct: row.pct,
+      color: hexToInt(TONE_COLOR[row.tone]),
+    });
     kit
       .label(L.innerL + 22, cy, row.label, {
         size: T.row,

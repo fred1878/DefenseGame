@@ -21,9 +21,7 @@ describe("TownIsoWorld", () => {
       .filter((i) => i.args[2] === "town_iso_light");
     expect(lights).toHaveLength(TOWN_ISO_STAGES[0]!.lights.length);
     expect(
-      scene
-        .made("text")
-        .some((t) => t.last("setText")?.[0] === "Unlocks at Town Lv 3"),
+      scene.made("text").some((t) => t.last("setText")?.[0] === "Town Lv 3"),
     ).toBe(true);
 
     // Same stage + hint: nothing rebuilt.

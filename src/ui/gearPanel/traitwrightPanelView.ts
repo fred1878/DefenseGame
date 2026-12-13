@@ -141,10 +141,12 @@ function refusalText(
   trait: ItemTraitDef | null,
 ): string | null {
   if (!selected) return null;
-  if (locked) return "Locked — hold it to unlock it in the gear bag.";
+  // The imprint refusal wins: it explains the selected trait. The lock is the
+  // fallback for a piece that would otherwise act.
   if (imprint && !imprint.ok && trait) {
     return imprintRefusalText(catalog, imprint.reason, trait);
   }
+  if (locked) return "Locked — hold it to unlock it in the gear bag.";
   return null;
 }
 

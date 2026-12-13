@@ -28,8 +28,8 @@ function coneOfFireRow(): SpellDefinition {
 const ROW = coneOfFireRow();
 const TICK_MS = spellChannelTickMs(ROW);
 const WAVES = channeledConeMaxTicks(ROW);
-/** Flames in one fan: 3 + 4 + 3. */
-const FLAMES_PER_WAVE = 10;
+/** Flames in one fan: 1 + 2 + 3 + 4 + 5 + 6. */
+const FLAMES_PER_WAVE = 21;
 const CONE_RANGE_PX = 220;
 
 function fireScene() {
@@ -92,11 +92,26 @@ describe("ConeOfFireIncinerateChannelFx", () => {
     expect(flameCount(scene)).toBe(0);
     expect(step(1)).toBe(1);
     expect(flameCount(scene)).toBe(FLAMES_PER_WAVE);
-    // Three ticks land in one long frame: one fan covers them, never two on screen.
+    // Three ticks land in one long frame: one fan covers them, not three.
     expect(step(999)).toBe(3);
     expect(step(250)).toBe(0);
     expect(flameCount(scene)).toBe(2 * FLAMES_PER_WAVE);
     expect(channeledConeMaxTicks(retuned)).toBe(4);
+  });
+
+  it("lets the last fan play out under the next one", () => {
+    const scene = fireScene();
+    const fx = startFx(scene);
+    fx.onWaves(1);
+    fx.onWaves(1);
+    const flames = scene
+      .made("sprite")
+      .filter((s) => s.args[2] === PVFX_TEXTURE.groundFlames);
+    // Neither fan is cut short when the next tick lands.
+    expect(flames).toHaveLength(2 * FLAMES_PER_WAVE);
+    expect(flames.every((s) => !s.destroyed)).toBe(true);
+    fx.stop();
+    expect(flames.every((s) => s.destroyed)).toBe(true);
   });
 
   it("keeps the fan on screen when the channel ends, then stops", () => {

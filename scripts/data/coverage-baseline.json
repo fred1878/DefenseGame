@@ -521,7 +521,6 @@
     "src/world/defenseWorldLayer.ts",
     "src/world/groundTileVariant.ts",
     "src/world/mapArtPlan.ts",
-    "src/world/palisadeWallArt.ts",
     "src/world/structureArt.ts",
     "src/world/townIso/isoGrid.ts",
     "src/world/townIso/townGrowth.ts",

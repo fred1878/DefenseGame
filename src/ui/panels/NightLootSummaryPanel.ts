@@ -307,7 +307,7 @@ export class NightLootSummaryPanel {
     if (summary.structureNote) {
       this.repairNote = paintStructureLine(kit, L, summary.structureNote);
     }
-    paintTips(kit, L, tips);
+    if (tips.length > 0) paintTips(kit, L, tips);
 
     if (L.reportRow) {
       this.reportTap = paintReportLink(
