@@ -24,6 +24,21 @@ describe("pickWeighted", () => {
   it("returns undefined when every weight is zero", () => {
     expect(pickWeighted(createRng(1), ["a"], () => 0)).toBeUndefined();
   });
+
+  it("skips a zero-weight item in the middle of the list", () => {
+    const items = [
+      { id: "zero", w: 0 },
+      { id: "light", w: 1 },
+      { id: "heavy", w: 3 },
+    ];
+    expect(
+      pickWeighted(
+        () => 0,
+        items,
+        (i) => i.w,
+      )?.id,
+    ).toBe("light");
+  });
 });
 
 describe("randInt", () => {
