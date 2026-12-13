@@ -185,7 +185,7 @@ export function paintTips(
   tips: readonly NightTip[],
 ): void {
   const block = L.tips;
-  if (!block) return;
+  if (!block || tips.length === 0) return;
   sectionLabel(kit, L.innerL, block.headerY, "TIPS");
   tips.forEach((tip, i) => {
     tipRow(kit, L.innerL, block.y + i * (TIP_H + ROW_GAP), L.innerW, tip);

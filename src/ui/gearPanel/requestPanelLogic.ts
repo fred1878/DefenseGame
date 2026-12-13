@@ -213,12 +213,8 @@ export function requestDetail(
   if (!request) {
     d.idle = true;
     d.name = "Trader wants";
-    d.subline = "Tap a request to see what you could sell.";
-    d.info = [
-      `The trader pays ${pct}% of an item's value for one item on this list.`,
-      "New requests every night, picked from every item in the game, so you may never find a match.",
-      "Only bag items count; unequip gear first to sell it here.",
-    ];
+    d.subline = "";
+    void pct;
     return d;
   }
   const { name, color } = describeRequest(ctx.catalog, request);

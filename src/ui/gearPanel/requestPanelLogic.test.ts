@@ -142,9 +142,8 @@ describe("requestPanelLogic", () => {
   it("details a request with matches, or explains requests when none is picked", () => {
     const idle = requestDetail(trader, save(), wants());
     expect(idle.name).toBe("Trader wants");
-    expect(idle.info[0]).toMatch(
-      new RegExp(`pays ${payoutPct}% of an item's value`),
-    );
+    expect(idle.subline).toBe("");
+    expect(idle.info).toEqual([]);
     const d = requestDetail(trader, save(), wants(0));
     expect(d.name).toBe(catalog.bases.rusty_sword!.name);
     expect(d.subline).toBe(
