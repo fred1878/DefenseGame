@@ -11,7 +11,7 @@ and `shops.json`. The economy sim's HTML report embeds the same summary
 |---|---|---|---|
 | Night won | night − 1..0 (`nightWon.min/maxItemLevelOffset`, min 1), 2–3 items at night 1 rising to 3–5 by night 20 (`rollsByLevel`) | `nightWon.rarityByLevel`, first item boosted by `firstRollRarityMul` | – |
 | Night lost | night − 1..0 (min 1), **0 items** (`nightLost.maxRolls` 0) | `nightLost.rarityByLevel` | – |
-| Trader | night − 1..+2 (L4: up to +3), 6 gear slots per restock (L4: 10 slots) | `shops.trader.rarityWeights` (15/52/25/7/1; better per level). Each gear slot picks a category from `typeWeights` (25% weapons / 60% armour / 15% jewellery), then a subtype (70/30 melee/ranged, 70/30 ring/trinket, equal armour slots); tier 4+ forces one jewellery slot. Jewellery bases span ilvl 1–28 with one authored base per ilvl 15–28. | 125% (L2 115%, L4 100%) |
+| Trader | night − 1..+2 (L4: up to +3), 4 gear slots per restock (L4: 10 slots) | `shops.trader.rarityWeights` (30/40/25/5/0 at L0; better per level). Each gear slot picks a category from `typeWeights` (25% weapons / 60% armour / 15% jewellery), then a subtype (70/30 melee/ranged, 70/30 ring/trinket, equal armour slots); tier 4+ forces one jewellery slot. Jewellery bases span ilvl 1–28 with one authored base per ilvl 15–28. | 125% (L2 115%, L4 100%) |
 | Blacksmith | the base's own `minItemLevel` (always common, no affixes), unlocked by `unlockNight` | – | 100% (L1 90%, L2 85%, L3 80%) |
 | Blacksmith masterworks (upgrades only) | night + `stockItemLevelOffset` (L1 +0, L2 +1, L3 +2), 1–3 items per day | `shops.blacksmith.stockRarityWeights` | same as the blacksmith |
 
@@ -488,11 +488,11 @@ Selling still pays 30%.
 
 | Trader level | Cost | Items | Item level | Price | Rarity weights (common/magic/rare/epic/legendary) | Reroll |
 |---|---|---|---|---|---|---|
-| L0 | – | 6 | night + 0..2 | 125% | 15/52/25/7/1 | – |
-| L1 | 60g | 7 | night + 0..2 | 125% | 15/52/25/7/1 | 20g |
-| L2 | 120g | 8 | night + 0..2 | 115% | 10/50/30/9/1 | 18g |
-| L3 | 180g | 9 | night −1..+3 | 105% | 5/45/35/13/2 | 15g |
-| L4 | 240g | 10 | night −1..+3 | 100% | 5/45/35/13/2 | 12g |
+| L0 | – | 4 | night + 0..2 | 125% | 30/40/25/5/0 | – |
+| L1 | 60g | 6 | night + 0..2 | 125% | 20/45/27/8/0 | 20g |
+| L2 | 120g | 8 | night + 0..2 | 115% | 15/47/28/9/1 | 18g |
+| L3 | 180g | 9 | night −1..+3 | 105% | 5/40/40/13.5/1.5 | 15g |
+| L4 | 240g | 10 | night −1..+3 | 100% | 0/35/45/17/3 | 12g |
 
 | Blacksmith level | Cost | Price | Masterworks per day | Masterwork item level | Masterwork rarity (magic/rare/epic/legendary) | Catalogue unlocks |
 |---|---|---|---|---|---|---|
@@ -503,8 +503,8 @@ Selling still pays 30%.
 
 **Endgame split (night 23+, both shops upgraded).** The trader rolls **ten**
 random items at night −1..+3 with full pool `typeWeights` (armour-heavy) and
-can reroll for 12g; legendaries stay at **2%** on L3 and L4 so high-tier
-rerolls do not outrun drop rates. The blacksmith sells **three** masterworks at
+can reroll for 12g; legendaries are **1.5%** on L3 and **3%** on L4 (when ilvl
+allows). The blacksmith sells **three** masterworks at
 night **+3** (80% prices, same 2% legendary cap) plus **catalogue** commissions
 for ascendant bases unlocked from night 21–25 (two nights early at L3). Drops
 and trader stock remain the main source of jewellery; the forge is where you

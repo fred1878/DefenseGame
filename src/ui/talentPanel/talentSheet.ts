@@ -45,17 +45,7 @@ export function paintSheet(ctx: TalentPanelPaintCtx, view: SheetView): void {
   const top = L.detailY + 14;
   if (view.view === "pacts") {
     const pact = view.catalog.pacts.find((p) => p.id === view.selectedPactId);
-    if (!pact) {
-      ctx.text(
-        view.layer,
-        left,
-        top,
-        "Tap a gem to read its pact.",
-        13,
-        DG.textMuted,
-      );
-      return;
-    }
+    if (!pact) return;
     pactSheet(ctx, view, pact, left, right, top);
     return;
   }

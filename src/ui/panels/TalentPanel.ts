@@ -720,7 +720,7 @@ export class TalentPanel {
       const loc = findTalent(this.catalog, id);
       this.statusText.setText(
         pointsAvailable(save.talents, reg) < 1
-          ? "No vigils left — win a night"
+          ? ""
           : loc
             ? (lockLine(this.catalog, save.talents, loc) ?? "")
             : "",
@@ -742,7 +742,7 @@ export class TalentPanel {
     if (!canResetTalents(save.talents)) return;
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.statusText.setText("Tap again to refund every vigil");
+      this.statusText.setText("");
       this.refresh();
       return;
     }
