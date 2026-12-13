@@ -74,7 +74,9 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`,
   `meleeKillHealAllies`).
   `talentAbilities()` collapses them into
-  one runtime profile, `talentCombat` holds the per-fight state, and the melee
+  one runtime profile, the talent combat modules hold the per-fight state (the
+  module map is in
+  [TALENT_KITS.md](./TALENT_KITS.md#where-the-combat-rules-live)), and the melee
   hit path in the defense scene feeds them. Chances scale with rank; windows,
   cooldowns and caps do not. Flurry and momentum are stacking buffs, so they are
   not written twice: `talentStackBuffDefs()` hands their defs to the gear
@@ -288,9 +290,10 @@ twice and pays a bonus when both land.
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
 
-The coin is state in `talentCombat`: one window, which side is up and when it
-ends. The side that lands replaces the other rather than stacking with it, and
-the payout is read from the player's current crit chance and crit damage (the
+The coin is state in `talentCoin`, which `talentCombatCrit` prices and
+`talentCombat` re-exports: one window, which side is up and when it ends. The
+side that lands replaces the other rather than stacking with it, and the payout
+is read from the player's current crit chance and crit damage (the
 crit that opened the window or the live stats, whichever are higher), so a
 change since the flip re-prices it. Double or Nothing multiplies both sides,
 Lucky Coin and The House Always Wins add heads, The House Always Wins also hastes

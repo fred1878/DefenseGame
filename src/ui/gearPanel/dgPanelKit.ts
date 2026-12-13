@@ -282,8 +282,17 @@ export class DgKit {
     h: number,
     onTap: (event?: TapEvent) => void,
   ): Tap {
+    // A zero-sided shape gets no hit area when it is armed, so the zone starts
+    // at one pixel: a chip sizes itself from its label on its first paint.
     const zone = this.scene.add
-      .rectangle(x + w / 2, y + h / 2, w, h, PALETTE.black, 0.001)
+      .rectangle(
+        x + w / 2,
+        y + h / 2,
+        Math.max(1, w),
+        Math.max(1, h),
+        PALETTE.black,
+        0.001,
+      )
       .setInteractive();
     zone.on(
       "pointerup",
@@ -303,6 +312,8 @@ export class DgKit {
       move: (nx, ny, nw, nh) => {
         zone.setPosition(nx + nw / 2, ny + nh / 2);
         zone.setSize(nw, nh);
+        // Phaser keeps the hit area it armed the zone with: resize that too, so
+        // a chip that grows a character can still be tapped on its new width.
         if (zone.input?.hitArea) {
           const hit = zone.input.hitArea as Phaser.Geom.Rectangle;
           hit.width = nw;

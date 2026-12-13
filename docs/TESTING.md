@@ -146,6 +146,36 @@ Hidden `[data-testid]` buttons track combat UI centers from `api.getUiTapTargets
 
 **Do not assert gameplay tuning from shipped `public/data/*.json` in unit tests.** Balance numbers change often; Vitest should use **inline minimal fixtures** and assert **normalization, validation, defaults, and wiring** only. Reserve reading shipped JSON for dedicated integration tests (for example `DataStore.integration.test.ts`, `dataFieldsDoc.test.ts`) that intentionally verify catalog shape or doc parity — not spell/enemy/player balance values.
 
+## Vitest shared workers and module memory
+
+Most unit tests run in the **`shared` Vitest project** with `isolate: false`, so one worker loads several test files and **module-level state survives** between them. Isolated files are only those that call `vi.mock` / `vi.doMock` (found automatically in `vitest.config.ts`). A test that passes alone can fail in `npm run test:coverage` if an earlier file in the same worker left module memory behind.
+
+**Gear panel tab filter/sort** is the common flake. `rememberTabChoices` in `src/ui/gearPanel/gearPanelState.ts` writes to module-level `remembered` (not save data). `createGearPanelState()` reads that memory on every new panel state. Any test that exercises filter/sort commands must call `rememberTabChoices` after the reducer (as real panels do via `panelDispatch`), and **any file that calls `createGearPanelState`, `inventoryView`, shop/inventory panel views, or `reduceGearPanel` should reset before each case**:
+
+```ts
+import { resetGearPanelMemory } from "../../test/gearPanelFixture";
+
+beforeEach(resetGearPanelMemory);
+afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next file in the worker
+```
+
+`resetGearPanelMemory()` wraps `forgetTabChoices()`. Symptom on CI: `inventoryPanelView` expects `sortLabel: "Slot"` but receives `"Rarity"` after another gear-panel test cycled sort in the same worker. Files that already reset include `gearPanelState.test.ts`, `inventoryPanelView.test.ts`, `gearPanelLogic.test.ts`, `gearPanelCommands.test.ts`, `panelDispatch.test.ts`, `ShopPanel.test.ts`, `InventoryPanel.test.ts`, and `menuBuild.perf.test.ts` (once per benchmark run).
+
+**Graphics method patching.** `DgKit.box` in `src/ui/gearPanel/dgPanelKit.ts` is today the only production code that replaces `setVisible`, `setAlpha`, or `destroy` on a `Graphics` object so a paired nine-slice stays in sync. `fakeGameObject` normally implements those methods on the proxy; when the **target** has its own property (the panel's replacement), the proxy must call that function instead — see `src/test/fakeScene.ts` and `src/test/fakeScene.test.ts` ("method replacement"). `src/ui/gearPanel/dgPanelKit.test.ts` exercises the DgKit path; if you add another frame-sync wrapper, extend the fake the same way or add a focused test.
+
+`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, and it calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent.
+
+**Other module-level state (audit).** Besides `gearPanelState.remembered`, few production modules keep cross-test globals:
+
+| Location | What persists | Typical risk |
+|----------|----------------|--------------|
+| `src/ui/gearPanel/gearPanelState.ts` | Tab filter/sort per inventory / shop tab | Shared-worker flakes (reset above) |
+| `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
+| `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
+| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes, catalogs, `forgetTabChoices` | Cleared each test **file** |
+
+When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or document + reset in the suites that touch it.
+
 ## Vitest suites (representative)
 
 | Area | File |
