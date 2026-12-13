@@ -28,11 +28,12 @@ import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 export const OPAQUE_PROP_ALPHA = 0.95;
 
 /**
- * Depth step of the band. A walking body crosses one step every few frames, so
- * the scene re-sorts a few times a second instead of on every frame; two things
- * inside one step keep their creation order, which is the older prop first.
+ * Depth step of the band, a third of a pixel of foot y. Two things tie only when
+ * their feet stand on the same line, so the nearer body wins the tie and is not
+ * hidden by a prop's older creation order. The depth is written only when this
+ * value changes, so a still body costs nothing.
  */
-const FOOT_SORT_STEP = 0.05;
+const FOOT_SORT_STEP = 0.001;
 
 /** The slice of a game object the foot of its art is read from. */
 export type FootedObject = {
@@ -81,8 +82,7 @@ export function propDepth(art: object, halfH: number): number {
 
 /**
  * Put a body in the band from its own foot. The depth is only written when the
- * step changes, so a still body costs nothing and a walking one re-sorts the
- * list a few times a second. Returns the depth the object now has.
+ * value changes, so a still body costs nothing. Returns the depth it holds.
  */
 export function syncFootDepth(
   go: FootedObject & Phaser.GameObjects.Components.Depth,

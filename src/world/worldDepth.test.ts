@@ -38,8 +38,13 @@ describe("footDepth", () => {
     expect(footDepth(120, 0)).toBe(footDepth(0, HALF_H));
   });
 
-  it("steps, so a small move does not re-sort the scene", () => {
-    expect(footDepth(10, HALF_H)).toBe(footDepth(11, HALF_H));
+  it("gives the nearer foot the higher depth, even one pixel apart", () => {
+    expect(footDepth(2, HALF_H)).toBeGreaterThan(footDepth(0, HALF_H));
+    expect(footDepth(1, HALF_H)).toBeGreaterThan(footDepth(0, HALF_H));
+  });
+
+  it("reads the same foot as one depth", () => {
+    expect(footDepth(10, HALF_H)).toBe(footDepth(10, HALF_H));
   });
 });
 
