@@ -197,16 +197,6 @@ export function defenseFieldPx(registry?: Phaser.Data.DataManager): {
   };
 }
 
-/** @deprecated Prefer {@link defenseFieldPx} when field size may change per map. */
-export const DEFENSE_FIELD_PX = {
-  get width() {
-    return defenseFieldPx().width;
-  },
-  get height() {
-    return defenseFieldPx().height;
-  },
-};
-
 export function defenseHalfWidth(registry?: Phaser.Data.DataManager): number {
   return defenseFieldPx(registry).width / 2;
 }

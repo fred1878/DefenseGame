@@ -8,7 +8,6 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
   attunementLabel,
-  lockLine,
   nextStationStrip,
   requirementLine,
 } from "../../talents/talentText";
@@ -22,10 +21,7 @@ import {
   attunementTier,
   createEmptyTalents,
   findTalent,
-  nodeState,
   pointsAvailable,
-  talentParents,
-  talentRank,
   treePointsSpent,
 } from "../../talents/talentRanks";
 import type {
@@ -67,27 +63,28 @@ import { paintChrome } from "../talentPanel/talentPanelChrome";
 import type { TalentPanelPaintCtx } from "../talentPanel/talentPanelCtx";
 import { paintSheet } from "../talentPanel/talentSheet";
 import { DG, PIXEL_FONT } from "../talentPanel/talentPanelTheme";
+import {
+  firstNodeId,
+  learnRefusalText,
+  prereqHint,
+  talentActionState,
+  talentPaintKey,
+  treeFirstNode,
+  type TalentView,
+} from "../talentPanel/talentPanelDecisions";
+import {
+  createTalentTapGesture,
+  type TalentTapRect,
+  tapIdAt,
+} from "../talentPanel/talentTapGesture";
 import { createTouchButton } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { rerenderTextsWhenFontReady } from "../layout/uiTextStyle";
 
 type Button = ReturnType<typeof createTouchButton>;
 
-type TalentTapRect = {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  onTap: () => void;
-};
-
 const DISABLED_ALPHA = 0.4;
 const REGISTRY_TREE = "talentTreeId";
-
-/** A tree opens on its station-1 node, or its first node when it has no gate. */
-function firstNodeId(tree: TalentTreeDef): string {
-  return tree.nodes.find((n) => n.station === 1)?.id ?? tree.nodes[0]?.id ?? "";
-}
 
 /**
  * Talent screen: one tree per screen on a flat five-station board, a scrollable
@@ -166,16 +163,22 @@ export class TalentPanel {
    * container never receive pointer events, so no node or chip was clickable.
    */
   private readonly taps = new Map<string, TalentTapRect>();
-  private view: "tree" | "pacts" = "tree";
+  private view: TalentView = "tree";
   private selectedTreeId: string;
   private selectedNodeId: string;
   private selectedPactId: string;
   private resetArmed = false;
-  private pressedTapId: string | null = null;
-  private pressedPointerId: number | null = null;
-  /** Last node tap, for "tap, then tap again to learn". */
-  private lastNodeTapId: string | null = null;
-  private lastNodeTapAt = 0;
+  /**
+   * Press/release and double-tap handling lives in its own module: the panel
+   * paints the rectangles and answers the gesture's calls.
+   */
+  private readonly gesture = createTalentTapGesture({
+    taps: () => this.taps,
+    stopped: () => this.tornDown,
+    hideHover: () => this.hideHoverPreview(),
+    showHover: (nodeId) => this.showHoverPreview(nodeId),
+    learn: () => this.learn(),
+  });
   private tornDown = false;
   private repaintQueued = false;
 
@@ -438,98 +441,23 @@ export class TalentPanel {
     this.taps.set(id, { x, y, w, h, onTap });
   }
 
-  /** Tap rect under a panel-space point, first registration wins. */
-  private tapAt(x: number, y: number): string | null {
-    for (const [id, tap] of this.taps) {
-      if (
-        x >= tap.x - tap.w / 2 &&
-        x <= tap.x + tap.w / 2 &&
-        y >= tap.y - tap.h / 2 &&
-        y <= tap.y + tap.h / 2
-      ) {
-        return id;
-      }
-    }
-    return null;
-  }
-
   /** Which target a panel-space point hits, or null for a miss (also used by tests). */
   tapTargetAt(x: number, y: number): string | null {
-    return this.tapAt(x, y);
+    return tapIdAt(this.taps, x, y);
   }
 
-  private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
-    this.pressedTapId = this.tornDown ? null : this.tapAt(pointer.x, pointer.y);
-    this.pressedPointerId = this.pressedTapId === null ? null : pointer.id;
-    // A press off a node is a tap elsewhere: it puts the hover preview away.
-    if (!this.pressedTapId?.startsWith("node-")) this.hideHoverPreview();
-  };
+  // The gesture module keeps the press/release and double-tap state; these
+  // handlers only forward the pointer.
+  private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void =>
+    this.gesture.down(pointer);
 
-  private readonly onPointerUp = (pointer: Phaser.Input.Pointer): void => {
-    const pressedTap = this.pressedTapId;
-    const pressedPointer = this.pressedPointerId;
-    this.pressedTapId = null;
-    this.pressedPointerId = null;
-    // A tap is a press and a release on the same target by the same pointer, so
-    // a drag that ends over a node does not select it.
-    if (this.tornDown || pressedTap === null || pressedPointer !== pointer.id)
-      return;
-    if (this.tapAt(pointer.x, pointer.y) !== pressedTap) return;
-    // Tap a node to read it, tap the same node again to learn a rank. The
-    // second tap re-selects first so it always spends on the node under the
-    // finger, even if the first tap only arrived in this frame.
-    const nodeTap = pressedTap.startsWith("node-");
-    const now = Date.now();
-    if (
-      nodeTap &&
-      this.lastNodeTapId === pressedTap &&
-      now - this.lastNodeTapAt <= 600
-    ) {
-      this.lastNodeTapId = null;
-      this.lastNodeTapAt = 0;
-      this.taps.get(pressedTap)?.onTap();
-      this.learn();
-      this.followNodeTap(pressedTap);
-      return;
-    }
-    this.lastNodeTapId = nodeTap ? pressedTap : null;
-    this.lastNodeTapAt = nodeTap ? now : 0;
-    this.taps.get(pressedTap)?.onTap();
-    this.followNodeTap(pressedTap);
-  };
+  private readonly onPointerUp = (pointer: Phaser.Input.Pointer): void =>
+    this.gesture.up(pointer);
 
-  /**
-   * The tap repainted the board, which dropped the preview. A touch has no
-   * hover to bring it back, so keep it on the node that was tapped: it is the
-   * only way to read a chain without spending, and the next tap elsewhere puts
-   * it away again.
-   */
-  private followNodeTap(tapId: string): void {
-    if (!tapId.startsWith("node-")) return;
-    this.showHoverPreview(tapId.slice("node-".length));
-  }
+  private readonly onPointerCancel = (): void => this.gesture.cancel();
 
-  private readonly onPointerCancel = (): void => {
-    this.pressedTapId = null;
-    this.pressedPointerId = null;
-    this.lastNodeTapId = null;
-    this.lastNodeTapAt = 0;
-  };
-
-  /**
-   * Hovering a node floats the same requirement line the card shows ("Needs
-   * Fifth Wind 1/1"), so the price of reaching it reads before a tap spends
-   * the point.
-   */
-  private readonly onPointerMove = (pointer: Phaser.Input.Pointer): void => {
-    if (this.tornDown) return;
-    const id = this.tapAt(pointer.x, pointer.y);
-    if (!id?.startsWith("node-")) {
-      this.hideHoverPreview();
-      return;
-    }
-    this.showHoverPreview(id.slice("node-".length));
-  };
+  private readonly onPointerMove = (pointer: Phaser.Input.Pointer): void =>
+    this.gesture.move(pointer);
 
   private showHoverPreview(nodeId: string): void {
     if (this.hoverNodeId === nodeId) return;
@@ -665,20 +593,19 @@ export class TalentPanel {
 
   /** Rim tree on the pact ring: close the ring and open that tree's board. */
   private openTree(id: string): void {
-    const tree = this.catalog.trees.find((t) => t.id === id);
-    if (!tree) return;
+    const nodeId = treeFirstNode(this.catalog, id);
+    if (nodeId === null) return;
     this.selectedTreeId = id;
     this.view = "tree";
-    this.selectedNodeId = firstNodeId(tree);
+    this.selectedNodeId = nodeId;
     this.refresh();
   }
 
   private selectTree(id: string): void {
     this.selectedTreeId = id;
     this.scene.registry.set(REGISTRY_TREE, id);
-    const tree = this.catalog.trees.find((t) => t.id === id);
     // A stub tree clears the selection so the card can say it is in progress.
-    this.selectedNodeId = tree ? firstNodeId(tree) : "";
+    this.selectedNodeId = treeFirstNode(this.catalog, id) ?? "";
     this.view = "tree";
     this.resetArmed = false;
     this.statusText.setText("");
@@ -689,15 +616,9 @@ export class TalentPanel {
     this.selectedNodeId = id;
     this.resetArmed = false;
     this.statusText.setText("");
-    const loc = findTalent(this.catalog, id);
-    const talents = this.talents();
-    if (loc && nodeState(this.catalog, talents, loc) === "prereqLocked") {
-      // Pulse the unmet parents: the cheap answer to "where do I go?".
-      const unmet = talentParents(this.catalog, loc.node).find(
-        (p) => talentRank(talents, p.node.id) < p.minRank,
-      );
-      if (unmet) this.statusText.setText(`Needs ${unmet.node.name}`);
-    }
+    // An unmet parent pulses by name: the cheap answer to "where do I go?".
+    const hint = prereqHint(this.catalog, this.talents(), id);
+    if (hint) this.statusText.setText(hint);
     this.refresh();
   }
 
@@ -717,13 +638,13 @@ export class TalentPanel {
     const id = this.selectedNodeId;
     const reg = debugEconomyPolicy(this.scene.registry);
     if (!canLearn(this.catalog, save.talents, id, reg)) {
-      const loc = findTalent(this.catalog, id);
       this.statusText.setText(
-        pointsAvailable(save.talents, reg) < 1
-          ? ""
-          : loc
-            ? (lockLine(this.catalog, save.talents, loc) ?? "")
-            : "",
+        learnRefusalText(
+          this.catalog,
+          save.talents,
+          id,
+          pointsAvailable(save.talents, reg),
+        ),
       );
       return;
     }
@@ -755,16 +676,15 @@ export class TalentPanel {
 
   /** Everything a repaint draws. Unchanged, the kept panel builds nothing. */
   private boardKey(talents: SaveTalents): string {
-    return JSON.stringify({
+    return talentPaintKey({
       view: this.view,
-      tree: this.selectedTreeId,
-      node: this.selectedNodeId,
-      pact: this.selectedPactId,
-      reset: this.resetArmed,
-      ranks: talents.ranks,
-      earned: talents.earned,
+      treeId: this.selectedTreeId,
+      nodeId: this.selectedNodeId,
+      pactId: this.selectedPactId,
+      resetArmed: this.resetArmed,
+      talents,
       free: pointsAvailable(talents, debugEconomyPolicy(this.scene.registry)),
-      art: this.scene.textures.exists(TALENT_ICON_SHEET.key),
+      artReady: this.scene.textures.exists(TALENT_ICON_SHEET.key),
     });
   }
 
@@ -842,26 +762,21 @@ export class TalentPanel {
     });
     this.buildAttunement(talents);
 
-    const loc = findTalent(this.catalog, this.selectedNodeId);
-    const learnable = loc
-      ? canLearn(
-          this.catalog,
-          talents,
-          loc.node.id,
-          debugEconomyPolicy(this.scene.registry),
-        )
-      : false;
-    const maxed = loc
-      ? talentRank(talents, loc.node.id) >= loc.node.maxRank
-      : true;
-    this.learnBtn.setLabel(maxed ? "MAXED" : "LEARN · 1 VIGIL");
-    this.learnBtn.container.setVisible(
-      this.view === "tree" && this.tree().nodes.length > 0,
+    const actions = talentActionState(this.catalog, talents, {
+      view: this.view,
+      tree: this.tree(),
+      nodeId: this.selectedNodeId,
+      resetArmed: this.resetArmed,
+      policy: debugEconomyPolicy(this.scene.registry),
+    });
+    this.learnBtn.setLabel(actions.learn.label);
+    this.learnBtn.container.setVisible(actions.learn.visible);
+    this.learnBtn.container.setAlpha(
+      actions.learn.enabled ? 1 : DISABLED_ALPHA,
     );
-    this.learnBtn.container.setAlpha(learnable ? 1 : DISABLED_ALPHA);
-    this.resetBtn.setLabel(this.resetArmed ? "CONFIRM RESET" : "RESET · FREE");
+    this.resetBtn.setLabel(actions.reset.label);
     this.resetBtn.container.setAlpha(
-      canResetTalents(talents) ? 1 : DISABLED_ALPHA,
+      actions.reset.enabled ? 1 : DISABLED_ALPHA,
     );
   }
 

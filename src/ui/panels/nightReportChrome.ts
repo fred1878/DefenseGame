@@ -3,6 +3,7 @@
  * board tabs, panel headers, label / value rows, wall bar and footer. All four
  * boards draw through these, so the screens stay one card.
  */
+import type Phaser from "phaser";
 import { fitText, type DgKit } from "../gearPanel/dgPanelKit";
 import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import type { NightReport } from "../../gear/nightReportView";
@@ -14,6 +15,7 @@ import {
   type ReportTab,
   TONE_COLOR,
 } from "./nightReportColors";
+import { wallBar } from "./nightLootSummaryDraw";
 import {
   REPORT_ROW_H,
   REPORT_TYPE as T,
@@ -210,6 +212,47 @@ export function reportLineRows(
   });
 }
 
+/** The muted "None." line a rows panel shows when it has nothing to list. */
+export function reportNoneRow(
+  kit: DgKit,
+  L: NightReportHeaderLayout,
+  rowsY: number,
+  rowH: number,
+): void {
+  kit.label(L.innerL + 12, rowsY + rowH / 2, "None.", {
+    size: T.row,
+    color: DG_THEME.textMuted,
+    originY: 0.5,
+  });
+}
+
+/**
+ * One bar row drawn into the caller's graphics: colour dot, dark track, then
+ * its filled share. Both boards that show such rows pass their own geometry.
+ */
+export function reportBarRow(
+  g: Phaser.GameObjects.Graphics,
+  row: {
+    cy: number;
+    dotX: number;
+    trackX: number;
+    trackW: number;
+    pct: number;
+    color: number;
+  },
+): void {
+  g.fillStyle(row.color, 1);
+  g.fillRect(row.dotX, row.cy - 3, 6, 6);
+  g.fillStyle(0x1a1613, 1).fillRect(row.trackX, row.cy - 4, row.trackW, 8);
+  const fillW = Math.round(
+    (row.trackW - 2) * Math.max(0, Math.min(1, row.pct)),
+  );
+  if (fillW > 0) {
+    g.fillStyle(row.color, 1);
+    g.fillRect(row.trackX + 1, row.cy - 3, fillW, 6);
+  }
+}
+
 /** The wall's fill bar: the share of the wall left standing. */
 export function reportWallBar(
   kit: DgKit,
@@ -218,14 +261,7 @@ export function reportWallBar(
   ratio: number,
   fill: number,
 ): void {
-  const x = L.innerL + 12;
-  const w = L.innerW - 24;
-  const g = kit.scene.add.graphics();
-  g.fillStyle(0x000000, 0.7).fillRect(x, y, w, 10);
-  const fw = Math.round((w - 4) * Math.max(0, Math.min(1, ratio)));
-  if (fw > 0) g.fillStyle(fill, 1).fillRect(x + 2, y + 2, fw, 6);
-  g.lineStyle(1, hexToInt(DG_THEME.accentGold), 1).strokeRect(x, y, w, 10);
-  kit.root.add(g);
+  wallBar(kit, L.innerL + 12, y, L.innerW - 24, ratio, fill);
 }
 
 /** Back to the night-end card: the card's inset plate, not a second primary. */

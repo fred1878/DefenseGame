@@ -24,6 +24,11 @@ type StunFxEntry = {
 const STUN_FX_DISPLAY_W = 120;
 const STUN_FX_DISPLAY_H = 76;
 
+type EnemyFrame = {
+  id: string;
+  sprite: Phaser.Physics.Arcade.Sprite;
+};
+
 /** Ice-shatter PVFX loop (first 3 frames) + release on stun end. */
 export class EnemyIceStunFxController {
   private readonly entries = new Map<string, StunFxEntry>();
@@ -38,10 +43,7 @@ export class EnemyIceStunFxController {
   }
 
   tick(
-    enemies: Array<{
-      id: string;
-      sprite: Phaser.Physics.Arcade.Sprite;
-    }>,
+    enemies: EnemyFrame[],
     status: EnemySpellStatusMap,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
@@ -50,6 +52,14 @@ export class EnemyIceStunFxController {
       return;
     }
     registerCombatPvfxAnimations(this.scene);
+    const { stunnedNow, posById } = this.scanEnemies(enemies, status);
+    this.spawnNewStuns(stunnedNow, posById, registerWorldDraw);
+    this.playEndedStuns(stunnedNow, posById, registerWorldDraw);
+    this.prevStunned = stunnedNow;
+    this.syncEntryPositions(posById);
+  }
+
+  private scanEnemies(enemies: EnemyFrame[], status: EnemySpellStatusMap) {
     const stunnedNow = new Set<string>();
     const posById = new Map<string, { x: number; y: number }>();
     for (const e of enemies) {
@@ -65,24 +75,38 @@ export class EnemyIceStunFxController {
         e.sprite.clearTint();
       }
     }
+    return { stunnedNow, posById };
+  }
 
+  private spawnNewStuns(
+    stunnedNow: Set<string>,
+    posById: Map<string, { x: number; y: number }>,
+    registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+  ): void {
     for (const id of stunnedNow) {
       if (!this.prevStunned.has(id) && !this.entries.has(id)) {
         this.spawnLoop(id, posById.get(id)!, registerWorldDraw);
       }
     }
+  }
 
+  private playEndedStuns(
+    stunnedNow: Set<string>,
+    posById: Map<string, { x: number; y: number }>,
+    registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+  ): void {
     for (const id of this.prevStunned) {
-      if (!stunnedNow.has(id)) {
-        const entry = this.entries.get(id);
-        if (entry?.mode === "loop") {
-          this.playRelease(id, posById.get(id), registerWorldDraw);
-        }
+      if (stunnedNow.has(id)) continue;
+      const entry = this.entries.get(id);
+      if (entry?.mode === "loop") {
+        this.playRelease(id, posById.get(id), registerWorldDraw);
       }
     }
+  }
 
-    this.prevStunned = stunnedNow;
-
+  private syncEntryPositions(
+    posById: Map<string, { x: number; y: number }>,
+  ): void {
     for (const [id, entry] of this.entries) {
       const pos = posById.get(id);
       if (!pos) continue;

@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
   panelLoot,
   panelSave,
+  resetGearPanelMemory,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
 import { InventoryPanel } from "./InventoryPanel";
@@ -18,6 +19,10 @@ function open(save = panelSave(1, 100), textures?: string[]) {
 }
 
 describe("InventoryPanel", () => {
+  // Same-file sort/filter tests; bootPublicConfig also forgets tab memory each file.
+  beforeEach(resetGearPanelMemory);
+  afterEach(resetGearPanelMemory);
+
   it("shows 11 slots, an empty bag and disabled actions", () => {
     const h = open();
     const ids = h.ids();
@@ -166,6 +171,24 @@ describe("InventoryPanel", () => {
     h.tap("inv-codex-group-all");
     expect(h.ids()).toContain("inv-codex-0");
     expect(h.texts().join("\n")).toContain("Emberbrand");
+    h.panel.destroy();
+  });
+
+  it("opens the sets view with each set's progress, pieces and reward", () => {
+    const s = panelSave(3, 0);
+    s.discoveredUniques = { emberbrand: 2 };
+    const h = open(s);
+    h.tap("inv-tab-uniques");
+    h.tap("inv-codex-group-sets");
+    const text = h.texts().join("\n");
+    expect(text).toContain("Emberwake");
+    expect(text).toContain("Reward 250g");
+    expect(text).toContain("1/5");
+    expect(text).toContain("Emberbrand");
+    // The set page gives the card grid up: no card is tappable.
+    expect(h.ids()).not.toContain("inv-codex-0");
+    h.tap("inv-codex-group-all");
+    expect(h.ids()).toContain("inv-codex-0");
     h.panel.destroy();
   });
 

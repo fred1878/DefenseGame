@@ -1,9 +1,7 @@
 import type { OnHitProc, StatModifier } from "../../gear/gearTypes";
-import { ATTUNEMENT_TIERS } from "../../talents/talentTypes";
 import type {
   TalentAbility,
   TalentCatalog,
-  TalentConfig,
   TalentEffect,
   TalentNodeDef,
   TalentPactDef,
@@ -13,194 +11,26 @@ import type {
 import {
   ConfigLoadError,
   requireArray,
-  requireRecord,
-  requireString,
   requireNonNegative,
   requirePositiveInt,
+  requireRecord,
+  requireString,
   requireWholeNumber,
 } from "./configValidation";
+import { normalizeConfig } from "./normalizeTalentConfig";
+import {
+  indexNodes,
+  requireAcyclic,
+  validateChains,
+} from "./normalizeTalentGraph";
+import { validatePacts } from "./normalizeTalentPacts";
 import {
   normalizeOnHitProc,
   normalizeStatModifier,
 } from "./normalizeModifiers";
 
-export const TALENTS_FILE_BOOT_KEYS = ["config", "trees", "pacts"] as const;
-export const TALENTS_CONFIG_BOOT_KEYS = [
-  "pointsPerNightWon",
-  "pointsPerNightLost",
-  "startingPoints",
-  "rowGates",
-  "capstoneAttunement",
-  "pactGates",
-  "freeResetAfterLoss",
-] as const;
-export const TALENTS_TREE_BOOT_KEYS = [
-  "id",
-  "name",
-  "icon",
-  "nodes",
-  "attunement",
-] as const;
-export const TALENTS_NODE_BOOT_KEYS = [
-  "station",
-  "attunement",
-  "maxRank",
-  "requires",
-  "description",
-  "perRank",
-  "modifiers",
-  "procs",
-  "abilities",
-] as const;
-export const TALENTS_ABILITY_BOOT_KEYS = [
-  "kind",
-  "pctPerStack",
-  "maxStacks",
-  "ms",
-  "chancePct",
-  "windowMs",
-  "cooldownMs",
-  "stunMs",
-  "invulnMs",
-  "maxMultiplier",
-  "multiplier",
-  "knockbackPct",
-  "hpPerKill",
-  "powerPct",
-  "chain",
-  "rampMs",
-  "maxSpellDamagePct",
-  "lightningKnockbackPct",
-  "critDamagePct",
-  "dps",
-  "damage",
-  "fuseMs",
-  "radiusWu",
-  "rangeWu",
-  "pct",
-  "pctPerKill",
-  "multiplier",
-  "windowMs",
-  "wardMs",
-  "hpFloor",
-  "stillMs",
-  "minPct",
-  "maxPct",
-  "dropMs",
-  "lifeMs",
-  "slowPct",
-  "pctPerRank",
-  "aoeRadiusPct",
-  "widthWu",
-  "lengthWu",
-  "every",
-  "pctByRank",
-  "perCritPct",
-  "gold",
-  "attackSpeedPct",
-  "moveSpeedPct",
-  "meleePct",
-  "spellPct",
-  "pctOfFrost",
-  "radiusMult",
-  "count",
-  "lifeStealPct",
-  "kills",
-  "allyKillsCount",
-  "reductionPerRank",
-  "hp",
-  "healPct",
-  "damageTakenMult",
-  "stepMs",
-  "decayMs",
-  "maxSteps",
-  "maxBonus",
-  "fromHpPct",
-  "perStack",
-  "maxStacks",
-  "holdMs",
-  "hpPct",
-  "damagePct",
-  "flatReduction",
-  "hpPctPerSec",
-  "delayMs",
-  "reductionPct",
-  "weaponDamagePct",
-  "knockbackWu",
-  "maxBonusPct",
-  "maxHpPct",
-  "armour",
-  "armourPerRank",
-  "durationMs",
-  "spellDamagePct",
-  "shadowDamagePct",
-  "boltPowerPct",
-  "pctPerAlly",
-  "burnPct",
-  "burnMs",
-  "explodePct",
-  "spellId",
-  "casts",
-  "intervalMs",
-] as const;
-export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
-export const TALENTS_PACT_BOOT_KEYS = [
-  "id",
-  "name",
-  "icon",
-  "trees",
-  "ranks",
-] as const;
-
-function ascending(values: number[], path: string): number[] {
-  for (let i = 1; i < values.length; i++) {
-    if (values[i]! <= values[i - 1]!) {
-      throw new ConfigLoadError(`Expected ascending values at ${path}`);
-    }
-  }
-  return values;
-}
-
-/** A non-empty, strictly ascending array of numbers (the ladder or the pact gates). */
-function ladder(row: Record<string, unknown>, key: string): number[] {
-  const path = `config.${key}`;
-  const values = ascending(
-    requireArray(row[key], path).map((v, i) =>
-      requireNonNegative(v, `${path}[${i}]`),
-    ),
-    path,
-  );
-  if (values.length === 0) {
-    throw new ConfigLoadError(`Expected at least one rung at ${path}`);
-  }
-  return values;
-}
-
-function normalizeConfig(raw: unknown): TalentConfig {
-  const row = requireRecord(raw, "config");
-  const rowGates = ladder(row, "rowGates");
-  return {
-    pointsPerNightWon: requireNonNegative(
-      row.pointsPerNightWon,
-      "config.pointsPerNightWon",
-    ),
-    pointsPerNightLost: requireNonNegative(
-      row.pointsPerNightLost,
-      "config.pointsPerNightLost",
-    ),
-    startingPoints: requireNonNegative(
-      row.startingPoints,
-      "config.startingPoints",
-    ),
-    rowGates,
-    capstoneAttunement: requireNonNegative(
-      row.capstoneAttunement,
-      "config.capstoneAttunement",
-    ),
-    pactGates: ladder(row, "pactGates"),
-    freeResetAfterLoss: row.freeResetAfterLoss === true,
-  };
-}
+/** The `talents.json` boot keys stay importable from here. */
+export * from "./talentBootKeys";
 
 function normalizeAbility(raw: unknown, path: string): TalentAbility {
   const row = requireRecord(raw, path);
@@ -709,217 +539,6 @@ function normalizePact(raw: unknown, path: string): TalentPactDef {
   };
 }
 
-type NodeIndex = Map<string, { station: number; treeId: string }>;
-
-/** Tree-level checks, and the id index every chain is resolved against. */
-function indexNodes(trees: TalentTreeDef[], config: TalentConfig): NodeIndex {
-  const ids: NodeIndex = new Map();
-  for (const tree of trees) {
-    requireAttunement(tree);
-    const groups = new Map<string, number>();
-    for (const node of tree.nodes) {
-      requireKnownStation(node, config, ids);
-      indexGroup(node, groups);
-      ids.set(node.id, { station: node.station, treeId: tree.id });
-    }
-  }
-  return ids;
-}
-
-function requireAttunement(tree: TalentTreeDef): void {
-  if (tree.attunement.length === ATTUNEMENT_TIERS) return;
-  throw new ConfigLoadError(
-    `Tree ${tree.id} lists ${tree.attunement.length} attunement tiers, expected ${ATTUNEMENT_TIERS}`,
-  );
-}
-
-function requireKnownStation(
-  node: TalentNodeDef,
-  config: TalentConfig,
-  ids: NodeIndex,
-): void {
-  if (ids.has(node.id)) {
-    throw new ConfigLoadError(`Duplicate talent id ${node.id}`);
-  }
-  if (node.station <= config.rowGates.length) return;
-  throw new ConfigLoadError(
-    `Talent ${node.id} sits at station ${node.station} but config.rowGates lists ${config.rowGates.length}`,
-  );
-}
-
-/** A pick-one group must stay on one station, or it would lock two rows at once. */
-function indexGroup(node: TalentNodeDef, groups: Map<string, number>): void {
-  if (!node.group) return;
-  const seen = groups.get(node.group);
-  if (seen !== undefined && seen !== node.station) {
-    throw new ConfigLoadError(
-      `Pick-one group ${node.group} spans stations ${seen} and ${node.station}`,
-    );
-  }
-  groups.set(node.group, node.station);
-}
-
-/**
- * Chains point down the same tree: a parent may sit on the child's station or a
- * lower one, never below it. Same-station links are what make the dependency
- * graph possibly cyclic, so `requireAcyclic` runs after this.
- */
-function validateChains(trees: TalentTreeDef[], ids: NodeIndex): void {
-  for (const tree of trees) {
-    for (const node of tree.nodes) {
-      for (const req of node.requires) {
-        requireChainParent(tree, node, req, ids);
-      }
-    }
-  }
-}
-
-function requireChainParent(
-  tree: TalentTreeDef,
-  node: TalentNodeDef,
-  req: TalentRequirement,
-  ids: NodeIndex,
-): void {
-  const parent = ids.get(req.node);
-  if (!parent) {
-    throw new ConfigLoadError(`Talent ${node.id} requires unknown ${req.node}`);
-  }
-  if (parent.treeId !== tree.id) {
-    throw new ConfigLoadError(
-      `Talent ${node.id} requires ${req.node} from another tree`,
-    );
-  }
-  if (parent.station > node.station) {
-    throw new ConfigLoadError(
-      `Talent ${node.id} requires ${req.node} at station ${parent.station}, which is below station ${node.station}`,
-    );
-  }
-}
-
-/** Same-station chains can loop; every tree's `requires` graph must stay acyclic. */
-function requireAcyclic(trees: TalentTreeDef[]): void {
-  for (const tree of trees) {
-    const byId = new Map(tree.nodes.map((n) => [n.id, n]));
-    const state = new Map<string, "visiting" | "done">();
-    const visit = (id: string): void => {
-      const seen = state.get(id);
-      if (seen === "done") return;
-      if (seen === "visiting") {
-        throw new ConfigLoadError(`Talent ${id} has a dependency cycle`);
-      }
-      state.set(id, "visiting");
-      for (const req of byId.get(id)?.requires ?? []) visit(req.node);
-      state.set(id, "done");
-    };
-    for (const node of tree.nodes) visit(node.id);
-  }
-}
-
-/** Every pair appears once, names two known trees, and has one rank per gate. */
-function validatePacts(
-  rawPacts: unknown,
-  trees: TalentTreeDef[],
-  config: TalentConfig,
-): TalentPactDef[] {
-  const pacts = requireArray(rawPacts, "pacts").map((p, i) =>
-    normalizePact(p, `pacts[${i}]`),
-  );
-  const ids = new Set<string>();
-  const pairs = new Set<string>();
-  for (const pact of pacts) {
-    requirePact(pact, trees, config, ids, pairs);
-  }
-  return pacts;
-}
-
-function requirePact(
-  pact: TalentPactDef,
-  trees: TalentTreeDef[],
-  config: TalentConfig,
-  ids: Set<string>,
-  pairs: Set<string>,
-): void {
-  if (ids.has(pact.id)) {
-    throw new ConfigLoadError(`Duplicate pact id ${pact.id}`);
-  }
-  ids.add(pact.id);
-  for (const treeId of pact.trees) {
-    if (!trees.some((t) => t.id === treeId)) {
-      throw new ConfigLoadError(`Pact ${pact.id} names unknown tree ${treeId}`);
-    }
-  }
-  if (pact.trees[0] === pact.trees[1]) {
-    throw new ConfigLoadError(`Pact ${pact.id} pairs a tree with itself`);
-  }
-  if (pact.ranks.length !== config.pactGates.length) {
-    throw new ConfigLoadError(
-      `Pact ${pact.id} lists ${pact.ranks.length} ranks but config.pactGates lists ${config.pactGates.length}`,
-    );
-  }
-  requireStackedRanks(pact);
-  const key = [...pact.trees].sort().join("+");
-  if (pairs.has(key)) throw new ConfigLoadError(`Duplicate pact for ${key}`);
-  pairs.add(key);
-}
-
-/**
- * Ranks stack: `pactEffectWith` reads only the rank held, so every rank must
- * repeat the bonuses of the rank below it. A rank that drops one silently
- * un-buys it for whoever reaches the next gate, and the card would preview a
- * bonus the player already holds as though the gate were paying it.
- */
-function requireStackedRanks(pact: TalentPactDef): void {
-  for (let i = 1; i < pact.ranks.length; i++) {
-    const remaining = effectEntries(pact.ranks[i - 1]!);
-    for (const entry of effectEntries(pact.ranks[i]!)) {
-      const at = remaining.findIndex((e) => e.key === entry.key);
-      if (at >= 0) remaining.splice(at, 1);
-    }
-    const dropped = remaining[0];
-    if (dropped) {
-      throw new ConfigLoadError(
-        `Pact ${pact.id} rank ${i + 1} drops ${dropped.label} from rank ${i}; every rank must repeat the bonuses of the ranks below it`,
-      );
-    }
-  }
-}
-
-type EffectEntry = { key: string; label: string };
-
-/**
- * One comparable entry per modifier, proc and behaviour. The key sorts object
- * keys so the same bonus compares equal however the json wrote it, and the
- * list is counted rather than deduped: a rank may add a second copy of a
- * bonus it already carries, and dropping one of the copies is still a drop.
- */
-function effectEntries(effect: TalentEffect): EffectEntry[] {
-  return [
-    ...effect.modifiers.map((m) => ({
-      key: `modifier:${stableKey(m)}`,
-      label: `${m.stat} ${m.value} (modifier)`,
-    })),
-    ...effect.procs.map((p) => ({
-      key: `proc:${stableKey(p)}`,
-      label: `${p.kind} (proc)`,
-    })),
-    ...(effect.abilities ?? []).map((a) => ({
-      key: `ability:${stableKey(a)}`,
-      label: `${a.kind} (behaviour)`,
-    })),
-  ];
-}
-
-/** Json with sorted keys, so key order never decides whether two entries match. */
-function stableKey(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`;
-  if (value && typeof value === "object") {
-    const row = value as Record<string, unknown>;
-    const keys = Object.keys(row).sort();
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${stableKey(row[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
-
 /**
  * Validate `talents.json`: unique ids, known trees, one attunement per gate,
  * chains only pointing at the same or a lower station (and never looping), and
@@ -937,6 +556,9 @@ export function normalizeTalents(raw: unknown): TalentCatalog {
   const ids = indexNodes(trees, config);
   validateChains(trees, ids);
   requireAcyclic(trees);
-  const pacts = validatePacts(file.pacts, trees, config);
+  const pacts = requireArray(file.pacts, "pacts").map((p, i) =>
+    normalizePact(p, `pacts[${i}]`),
+  );
+  validatePacts(pacts, trees, config);
   return { config, trees, pacts };
 }

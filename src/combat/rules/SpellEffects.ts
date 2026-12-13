@@ -672,27 +672,6 @@ export function applyChainLightning(
   }
 }
 
-/** @deprecated use spawnSpellProjectile */
-export function spawnChanneledFireball(
-  scene: Phaser.Scene,
-  playerX: number,
-  playerY: number,
-  angleRad: number,
-  def: SpellDefinition,
-  damageMult: number,
-  id: string,
-): PlayerProjectile {
-  return spawnSpellProjectile(
-    scene,
-    playerX,
-    playerY,
-    angleRad,
-    def,
-    damageMult,
-    id,
-  );
-}
-
 export { applyHealAmount };
 
 export function applyChanneledHeal(

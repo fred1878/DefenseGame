@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { CodexGrid } from "./codexGrid";
+import { CodexSets } from "./codexSets";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { SLOT_LABELS } from "../../gear/gearText";
@@ -22,13 +23,12 @@ import {
   BAG_TILES_PER_PAGE,
   carriedConsumables,
   createGearPanelState,
-  reduceGearPanel,
-  rememberTabChoices,
   type GearPanelCommand,
   type GearPanelContext,
   type GearPanelState,
 } from "../gearPanel/gearPanelLogic";
 import { inventoryView } from "../gearPanel/inventoryPanelView";
+import { dispatchGearPanelCommand } from "../gearPanel/panelDispatch";
 import {
   createItemInfoOverlay,
   type ItemInfoOverlay,
@@ -112,6 +112,8 @@ export class InventoryPanel {
   private readonly itemInfo: ItemInfoOverlay;
   /** Built on the first Uniques tab open; a save with no look costs nothing. */
   private codex: CodexGrid | null = null;
+  /** The codex's Sets view, built the first time its chip is tapped. */
+  private codexSets: CodexSets | null = null;
   /** True while the codex holds the slots, bag, sort and bag pager. */
   private underlayHeld = false;
   private state: GearPanelState = createGearPanelState("bag");
@@ -302,6 +304,12 @@ export class InventoryPanel {
     return this.codex;
   }
 
+  /** Build the codex's Sets view on its first open. */
+  private ensureCodexSets(): CodexSets {
+    this.codexSets ??= new CodexSets(this.kit);
+    return this.codexSets;
+  }
+
   /** A held bag tile locks or unlocks its item; a consumable has no lock. */
   private onHold(key: number | null): void {
     if (!this.isOpen || key === null || this.state.view !== "gear") return;
@@ -315,21 +323,21 @@ export class InventoryPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
-    this.itemInfo.close();
-    const prev = this.getSave();
-    const { save, state } = reduceGearPanel(
-      this.ctx,
-      prev,
-      this.state,
+    dispatchGearPanelCommand({
+      ctx: this.ctx,
+      save: this.getSave(),
+      state: this.state,
       cmd,
-      BAG_TILES_PER_PAGE,
-    );
-    // The reducer is pure: the panel keeps the tab's chip and order.
-    rememberTabChoices(cmd, state);
-    this.state = state;
-    playPanelSfx(this.kit.scene, gearCommandSfx(cmd.type, save !== prev));
-    if (save !== prev) this.onSaveChange(save);
-    this.refresh();
+      perPage: BAG_TILES_PER_PAGE,
+      closeItemInfo: () => this.itemInfo.close(),
+      setState: (next) => {
+        this.state = next;
+      },
+      playSfx: (type, changed) =>
+        playPanelSfx(this.kit.scene, gearCommandSfx(type, changed)),
+      onSaveChange: this.onSaveChange,
+      refresh: () => this.refresh(),
+    });
   }
 
   private refresh(): void {
@@ -344,8 +352,15 @@ export class InventoryPanel {
           ? 1
           : 2;
     this.tabs.set(tab, [v.gearCount, v.consumableCount, v.codexBadge]);
-    if (v.codex) this.ensureCodex().show(v.codex);
-    else this.codex?.hide();
+    if (v.codex) {
+      // The grid owns the heading, the chips and the pager on both pages.
+      this.ensureCodex().show(v.codex);
+      if (v.codex.sets) this.ensureCodexSets().show(v.codex.sets);
+      else this.codexSets?.hide();
+    } else {
+      this.codexSets?.hide();
+      this.codex?.hide();
+    }
     v.slots.forEach((s, i) => {
       const cell = this.slots[i]!;
       cell.infoView = s.info;
