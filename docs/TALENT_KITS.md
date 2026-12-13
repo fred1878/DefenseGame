@@ -16,11 +16,33 @@ shipped.
 | Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
 | Pacts | All 21 pairs of the seven trees, same 4 / 8 / 12 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
 | Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
-| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
+| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in the talent combat modules (map below), `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
 | Sim | `ranged` spends in Defender (where its nodes live) and `spell-caster` in Bone Choir; a profile with no `talentBranches` spends in the core trees (Blade, Defender), so the generic profiles keep measuring what they are named for |
 | Docs | `TALENTS.md` rewritten (seven-tree intro, per-tree station tables, 21-row pact table, sim paragraph); `ECONOMY_SIM.md` updated for the Bone Choir caster and the core-tree fallback |
 
-Blade and Destruction have combat kits (`src/talents/talentCombat.ts`).
+## Where the combat rules live
+
+The runtime is one face plus nine rule-family modules, all in `src/talents/`.
+Callers still import `talentCombat.ts`: it re-exports every family, so the old
+path keeps working.
+
+| Module | Owns |
+|--------|------|
+| `talentCombat.ts` | The face: hook wiring, the lifesteal and sweeping rows, stack buff defs, the live-state reset, the HUD snapshot |
+| `talentCombatScene.ts` | The player body, the night's hooks, control queries, live armour |
+| `talentCombatMovement.ts` | Stillness and movement ramps, Hold the Line's steps |
+| `talentCombatDefence.ts` | Hit stacks (Grit, Rebuke), mitigation, cast guards |
+| `talentCombatRefusal.ts` | The refused death, its ward, Rewind's HP history, Nine Lives |
+| `talentCombatCrit.ts` | Crit chance and damage, Fate's Clock, the wager coin |
+| `talentCombatStrike.ts` | Weapon hits, riposte, Second Cut, kill payouts |
+| `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
+| `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
+| `talentCombatNight.ts` | Night upkeep: Nine Lives, the winds, regeneration, the low-health casts |
+
+Each module owns its own state and clears it in a `reset*` function, and
+`resetTalentCombat()` calls them all.
+
+Blade and Destruction have combat kits, spread across the modules in that map.
 Blade: wide-arc stacks, sweeping strikes, riposte and its ward, hang on, heavy
 blow, flurry and momentum stacks, crushing blow, bloodthirst. Destruction:
 stillness ramp, Combustion stacks, Ignite burn, Powder Keg on crit, damage and
