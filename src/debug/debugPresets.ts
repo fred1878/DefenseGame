@@ -2,6 +2,7 @@ import { setSfxVolumePercent } from "../audio/sfxVolume";
 import { commitLiveDebugSettings } from "./saveDebugSettings";
 import {
   setDebugDisablePlayerAggro,
+  setDebugInfiniteStructureHp,
   setDebugInfiniteWallHp,
   setDebugZeroSpellCooldown,
 } from "./debugCombat";
@@ -15,6 +16,7 @@ export function applySandboxNightCheats(
   setDebugZeroSpellCooldown(registry, true);
   setDebugDisablePlayerAggro(registry, true);
   setDebugInfiniteWallHp(registry, true);
+  setDebugInfiniteStructureHp(registry, true);
   setSfxVolumePercent(100);
   commitLiveDebugSettings(registry);
 }

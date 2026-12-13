@@ -7,6 +7,7 @@ import {
   defenseHalfHeight,
 } from "../../config";
 import { propDepth } from "../../world/worldDepth";
+import { debugInfiniteStructureHp } from "../../debug/debugCombat";
 import {
   facingFrame,
   STRUCTURE_FX,
@@ -577,6 +578,8 @@ export class DefenseStructures {
   damage(uid: string, amount: number): boolean {
     const entry = this.entries.get(uid);
     if (!entry) return false;
+    // Debug cheat: a building holds its HP and nothing can break it.
+    if (debugInfiniteStructureHp(this.input.scene.registry)) return false;
     const { runtime } = entry;
     const hpBefore = runtime.hp;
     const destroyed = damageStructureRuntime(runtime, amount);
