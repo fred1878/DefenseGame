@@ -19,7 +19,7 @@ function open(save = panelSave(1, 100), textures?: string[]) {
 }
 
 describe("InventoryPanel", () => {
-  // Tab filter/sort is module-level; reset each case and after the file for workers.
+  // Same-file sort/filter tests; bootPublicConfig also forgets tab memory each file.
   beforeEach(resetGearPanelMemory);
   afterEach(resetGearPanelMemory);
 

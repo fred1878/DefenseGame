@@ -13,6 +13,7 @@ import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
+import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
@@ -42,7 +43,6 @@ import { normalizeHitFlash } from "../core/data/normalizeHitFlash";
 import { deriveGroundTapAutoCastSpellIds } from "../content/spellGroundTapCast";
 import type { SpellDefinition } from "../content/spells";
 import { setSpellCatalog } from "../content/spells";
-import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeSpellCatalog } from "../core/data/normalizeSpells";
 import { normalizeSpellInput } from "../core/data/normalizeSpellInput";
 import { normalizePlayerConfig } from "../core/data/normalizePlayer";
@@ -97,13 +97,15 @@ export function bootPublicConfigFixtures(): void {
  * may have left behind, then re-apply the shipped config.
  */
 function resetSharedModuleState(): void {
-  forgetTabChoices();
   resetGearRuntime();
   resetShadowformRuntimeMults();
   resetFrostArmorRuntime();
   resetCombatTally();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
+  // A panel writes the chip and sort its tab was left on; the next file must
+  // not inherit them.
+  forgetTabChoices();
   // Catalogs a test may have swapped; the game itself sets these at Boot.
   setGearCatalog(normalizeItems(readPublicJson("items.json")));
   setLootConfig(normalizeLoot(readPublicJson("loot.json")));

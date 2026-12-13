@@ -519,6 +519,48 @@ a common has no affixes, so a higher item level would only raise its price,
 not its stats. That is why the "stock at the night's item level" idea is done
 through masterworks instead.
 
+### Early nights: effective rarity (L0–L1)
+
+Trader **weights do not change by night**; night only sets each slot's ilvl
+(`night − 1` … `night + 2` at L0–L2). Tiers above the rolled ilvl count as
+weight 0 and the rest renormalize. Legendary weight is **0** on L0–L1, so
+legendaries never roll from the weight table until **L2** (still subject to
+ilvl ≥ 8).
+
+**L0** weights `30/40/25/5/0` — percent at a single ilvl (before unique rolls):
+
+| Ilvl | Common | Magic | Rare | Epic | Legendary |
+|------|--------|-------|------|------|-----------|
+| 1–2 | 42.9% | 57.1% | — | — | — |
+| 3–5 | 30.0% | 40.0% | 25.0% | 5.0% | — |
+| 6–7 | 30.0% | 40.0% | 25.0% | 5.0% | — |
+| ≥ 8 | 30.0% | 40.0% | 25.0% | 5.0% | 0% |
+
+**L1** weights `20/45/27/8/0` at ilvl ≥ 8: **20% / 45% / 27% / 8% / 0%**.
+At ilvl 1–2 only **20% / 80%** common/magic.
+
+**Campaign nights 1–5 (L0, uniform ilvl in band):**
+
+| Night | Ilvl band | Notes |
+|-------|-----------|--------|
+| 1 | 1–3 | Rare only on ilvl 3 rows; mostly magic |
+| 2 | 1–4 | Rare on ilvl 3–4; epic still blocked (needs 6) |
+| 3 | 2–5 | No epic/legendary in band |
+| 4 | 3–6 | Epic on ilvl 6 only |
+| 5 | 4–7 | Legendary weight still 0 at L0 |
+
+Computed in `src/gear/traderEffectiveRarity.ts`; tests in
+`traderEffectiveRarity.test.ts`.
+
+### Sim check (PR #840 trader tuning)
+
+120-run, seed 42, power win model — **shop-investor**: `requestFillPct` **6.4%**
+pre vs post (unchanged); mean buy-request gold **+4%** post; equipped-from-trader
+**60% → 64%**. **request-flipper**: fill **16.3%** both; flip gold **+3.7%**.
+No change to `requests.payoutPct` (155%) warranted. Preset for the old trader:
+`docs/sim-presets/trader-shops-pre-840.json`. Full numbers:
+`docs/sim-baselines/trader-weights-840.md`.
+
 
 ## 8. Trader buy requests
 
