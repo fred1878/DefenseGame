@@ -195,6 +195,31 @@ describe("DgKit controls", () => {
     expect(onPage.mock.calls).toEqual([[-1], [1]]);
   });
 
+  it("sizes a tap zone that starts with no width, as a chip does", () => {
+    const { kit } = makeKit();
+    const onTap = vi.fn();
+    // A chip's width comes from its label, so it is armed before it has one.
+    // Phaser builds no hit area from a zero-sided shape, hence the one pixel.
+    const tap = kit.tap(16, 186, 0, 30, onTap);
+    const zone = fake(tap.zone);
+    const hit = () =>
+      (zone.input as { hitArea: { width: number; height: number } }).hitArea;
+    expect([zone.width, zone.height]).toEqual([1, 30]);
+    expect([hit().width, hit().height]).toEqual([1, 30]);
+    zone.emit("pointerup");
+    expect(onTap).toHaveBeenCalledTimes(1);
+
+    // The first paint moves and widens it; the hit area has to follow.
+    tap.move(16, 186, 88, 30);
+    expect([zone.x, zone.y]).toEqual([60, 201]);
+    expect([zone.width, zone.height]).toEqual([88, 30]);
+    expect([hit().width, hit().height]).toEqual([88, 30]);
+
+    // A chip that grows a character keeps taking taps on its new width.
+    tap.move(16, 186, 96, 30);
+    expect(hit().width).toBe(96);
+  });
+
   it("ignores button taps while disabled or hidden", () => {
     const onTap = vi.fn();
     const { kit } = makeKit();
