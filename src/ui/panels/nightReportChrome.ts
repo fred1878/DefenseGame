@@ -114,7 +114,7 @@ export function reportTabBar(
       kit.root.add(g);
     }
     kit.label(x + tabs.w / 2, tabs.y + tabs.h / 2, label, {
-      size: T.kicker,
+      size: T.tab,
       bold: true,
       letterSpacing: 1.5,
       color: on ? DG_THEME.accentGoldBright : DG_THEME.textMuted,
