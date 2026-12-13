@@ -51,12 +51,20 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       window.__DEFENSEGAME_E2E__?.api?.fortifyHoverTile(1, 6),
     );
     expect((await fortify())?.ghost).toMatchObject({ problem: null });
-    for (const tx of [1, 2, 3, 6, 7]) {
+    for (const tx of [0, 1, 2, 6, 7]) {
       await page.evaluate(
         (x) => window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(x, 8),
         tx,
       );
     }
+    // The rock at 4,8 reserves 3-5 x 7-9, so its own tile is refused and adds
+    // nothing. Every other tap above must land.
+    const built = async () => (await fortify())?.structures.length ?? 0;
+    const beforeRockTap = await built();
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(3, 8),
+    );
+    expect(await built()).toBe(beforeRockTap);
     // Every type the Yard 3 palette offers, the 2x2 siege engines included.
     for (const [type, tx, ty] of [
       ["spike_trap", 0, 11],
@@ -75,8 +83,8 @@ test.describe("Fortify (Gravewright's Yard)", () => {
     const placements = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.structures ?? [],
     );
-    // 5 palisades and 6 other types, less the palisade the rock at 3,8 refuses.
-    expect(placements.length).toBeGreaterThanOrEqual(10);
+    // 5 palisades and 6 other types, and no tile may be silently refused.
+    expect(placements.length).toBe(11);
     expect(placements.find((s) => s.typeId === "catapult")).toMatchObject({
       tileX: 0,
       tileY: 12,
