@@ -3,6 +3,7 @@ import type Phaser from "phaser";
 export type BuffTooltipDetailSegment = { text: string; value?: boolean };
 
 type Token = { text: string; value: boolean };
+type LineRun = { text: string; value: boolean };
 
 /** Split segments into word and whitespace tokens, keeping highlight flags. */
 function tokenize(segments: readonly BuffTooltipDetailSegment[]): Token[] {
@@ -27,36 +28,19 @@ function measureWidth(t: Phaser.GameObjects.Text, str: string): number {
   return w;
 }
 
-/**
- * Lay out coloured segments with word wrap; returns total drawn height in px.
- * Reuses `runs` (hidden extras are fine); uses `measure` for width when runs are empty.
- */
-export function layoutBuffTooltipDetail(
-  runs: readonly Phaser.GameObjects.Text[],
-  segments: readonly BuffTooltipDetailSegment[],
-  x: number,
-  y: number,
+function mergeRun(line: LineRun[], run: LineRun): void {
+  const last = line[line.length - 1];
+  if (last && last.value === run.value) last.text += run.text;
+  else line.push({ ...run });
+}
+
+function wrapTokens(
+  measure: Phaser.GameObjects.Text,
+  tokens: readonly Token[],
   maxWidth: number,
-  baseColor: string,
-  valueColor: string,
-  lineGap: number,
-): number {
-  if (segments.length === 0 || runs.length === 0) return 0;
-  const measure = runs[0]!;
-  for (const r of runs) r.setVisible(false);
-
-  const tokens = tokenize(segments);
-  if (tokens.length === 0) return 0;
-
-  type LineRun = { text: string; value: boolean };
+): LineRun[][] {
   const lines: LineRun[][] = [[]];
   let lineW = 0;
-  const pushRun = (line: LineRun[], run: LineRun): void => {
-    const last = line[line.length - 1];
-    if (last && last.value === run.value) last.text += run.text;
-    else line.push({ ...run });
-  };
-
   for (const token of tokens) {
     const w = measureWidth(measure, token.text);
     if (lineW > 0 && lineW + w > maxWidth) {
@@ -64,10 +48,22 @@ export function layoutBuffTooltipDetail(
       lineW = 0;
     }
     const line = lines[lines.length - 1]!;
-    pushRun(line, token);
+    mergeRun(line, token);
     lineW += w;
   }
+  return lines;
+}
 
+function paintLines(
+  runs: readonly Phaser.GameObjects.Text[],
+  lines: readonly LineRun[][],
+  x: number,
+  y: number,
+  baseColor: string,
+  valueColor: string,
+  lineGap: number,
+  fallbackRowH: number,
+): number {
   let runIdx = 0;
   let cy = y;
   let totalH = 0;
@@ -85,7 +81,7 @@ export function layoutBuffTooltipDetail(
       rowH = Math.max(rowH, t.height);
       px += t.width;
     }
-    if (rowH <= 0) rowH = measure.height;
+    if (rowH <= 0) rowH = fallbackRowH;
     totalH += rowH;
     cy += rowH;
     if (li < lines.length - 1) {
@@ -94,4 +90,36 @@ export function layoutBuffTooltipDetail(
     }
   }
   return totalH;
+}
+
+/**
+ * Lay out coloured segments with word wrap; returns total drawn height in px.
+ * Reuses `runs` (hidden extras are fine); uses `measure` for width when runs are empty.
+ */
+export function layoutBuffTooltipDetail(
+  runs: readonly Phaser.GameObjects.Text[],
+  segments: readonly BuffTooltipDetailSegment[],
+  x: number,
+  y: number,
+  maxWidth: number,
+  baseColor: string,
+  valueColor: string,
+  lineGap: number,
+): number {
+  if (segments.length === 0 || runs.length === 0) return 0;
+  const measure = runs[0]!;
+  for (const r of runs) r.setVisible(false);
+  const tokens = tokenize(segments);
+  if (tokens.length === 0) return 0;
+  const lines = wrapTokens(measure, tokens, maxWidth);
+  return paintLines(
+    runs,
+    lines,
+    x,
+    y,
+    baseColor,
+    valueColor,
+    lineGap,
+    measure.height,
+  );
 }
