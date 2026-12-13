@@ -7,6 +7,7 @@ import { EQUIP_SLOTS, type EquipSlot } from "../../gear/gearTypes";
 import {
   bagItems,
   equippedSlotOf,
+  isItemLocked,
   type ItemSortMode,
 } from "../../gear/inventory";
 import { resolveItem, sellValue } from "../../gear/itemStats";
@@ -122,8 +123,9 @@ function itemDetail(
   const r = selectedItem(ctx, save, state);
   if (!r) return null;
   const cmp = ownedItemCompare(ctx.catalog, save.gear, r.item.uid);
+  const locked = isItemLocked(save.gear, r.item.uid);
   return {
-    tile: itemTile(r),
+    tile: itemTile(r, { locked }),
     name: r.name,
     nameColor: r.rarity.color,
     glow: perfectAffixGlow(r),
@@ -137,7 +139,10 @@ function itemDetail(
     against: cmp.against,
     againstColor: cmp.againstColor,
     rows: cmp.rows,
-    info: r.unique?.note ? [`“${r.unique.note}”`] : [],
+    info: [
+      ...(r.unique?.note ? [`“${r.unique.note}”`] : []),
+      ...(locked ? ["Locked — hold the item to unlock it"] : []),
+    ],
     infoView: itemInfoView(ctx.catalog, r, {
       sellBackPct: ctx.loot.sellBackPct,
     }),
@@ -178,6 +183,8 @@ function actions(
   const equipped = r
     ? equippedSlotOf(save.gear, r.item.uid) !== undefined
     : false;
+  // A locked piece stays put until it is unlocked.
+  const sellable = !!r && !isItemLocked(save.gear, r.item.uid);
   const sell = r ? sellValue(r.price, ctx.loot.sellBackPct) : null;
   return [
     equipped
@@ -200,7 +207,7 @@ function actions(
       label: sell !== null ? `Sell · ${sell}g` : "Sell",
       icon: "coins",
       style: "sell",
-      enabled: !!r,
+      enabled: sellable,
     },
   ];
 }
@@ -238,7 +245,7 @@ export function inventoryView(
       }
       return {
         key: e.key,
-        tile: itemTile(e.item),
+        tile: itemTile(e.item, { locked: isItemLocked(save.gear, e.key) }),
         selected: e.key === state.selectedUid,
         info: itemInfoView(ctx.catalog, e.item, {
           sellBackPct: ctx.loot.sellBackPct,
@@ -284,7 +291,7 @@ export function inventoryView(
         : {
             text: consumables
               ? "Buy potions and bombs from the trader or blacksmith; use them in combat."
-              : "Tap a slot or bag item.",
+              : "Tap a bag item; hold it to lock it.",
             color: DG_THEME.textSecondary,
           },
     codexBadge: `${codexSummary.found}/${codexSummary.total}`,

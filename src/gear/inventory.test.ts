@@ -6,10 +6,12 @@ import {
   equipItem,
   equippedSlotOf,
   findItem,
+  isItemLocked,
   nextSortMode,
   removeItem,
   sortItems,
   targetSlotFor,
+  toggleItemLock,
   unequipSlot,
 } from "./inventory";
 import type { ItemInstance, SaveGear } from "./gearTypes";
@@ -33,6 +35,20 @@ function gearOf(
 }
 
 describe("inventory", () => {
+  it("locks an item, and drops the lock with the item", () => {
+    const g = gearOf([item(1, "cap"), item(2, "band")]);
+    const locked = toggleItemLock(g, 2);
+    expect(isItemLocked(locked, 2)).toBe(true);
+    expect(isItemLocked(locked, 1)).toBe(false);
+    expect(isItemLocked(g, 2)).toBe(false);
+    // The lock stays in the bag and out of the equipped slots.
+    expect(bagItems(locked).map((i) => i.uid)).toEqual([1, 2]);
+    expect(toggleItemLock(locked, 2).lockedUids).toEqual([]);
+    // An unknown uid changes nothing at all.
+    expect(toggleItemLock(g, 99)).toBe(g);
+    expect(removeItem(locked, 2).lockedUids).toEqual([]);
+  });
+
   it("adds items with increasing uids and lists the bag", () => {
     let g = createEmptyGear();
     const a = addItem(g, {

@@ -1,4 +1,4 @@
-import { equippedSlotOf } from "../../gear/inventory";
+import { equippedSlotOf, isItemLocked } from "../../gear/inventory";
 import { sellValue } from "../../gear/itemStats";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
@@ -31,7 +31,8 @@ export function gearPanelActions(
   return {
     canEquip: !equipped,
     canUnequip: equipped,
-    canSell: true,
+    // A locked piece stays put until it is unlocked.
+    canSell: !isItemLocked(save.gear, sel.item.uid),
     sellPrice: sellValue(sel.price, ctx.loot.sellBackPct),
   };
 }

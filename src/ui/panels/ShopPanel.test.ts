@@ -233,6 +233,10 @@ describe("ShopPanel", () => {
     expect(h.save().gear.equipped.helm).toBeDefined();
     // "Sell all" empties the bag but keeps the worn cap.
     expect(h.ids()).toContain("shop-sellAll");
+    // The first press marks the pieces and asks; the second sells them.
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(14);
+    expect(h.texts().join("\n")).toMatch(/Press again/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
     expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
@@ -247,9 +251,45 @@ describe("ShopPanel", () => {
     h.tap("shop-chip-armour");
     expect(h.ids()).toContain("shop-sellAll");
     h.tap("shop-sellAll");
+    h.tap("shop-sellAll");
     // The sword stays: the "armour" chip was active.
     expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
     expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
+  });
+
+  it("locks a held bag slip on the Sell tab", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "leather_cap"), owned(2, "iron_sword")]),
+    );
+    h.tap("shop-tab-sell");
+    // The first slip is the sword: a weapon sorts before a cap.
+    h.hold("shop-card-0");
+    expect(h.save().gear.lockedUids).toEqual([2]);
+    expect(h.texts().join("\n")).toMatch(/Locked Iron Sword/);
+    // The hold does not select, so the bar has no Sell for it.
+    expect(h.ids()).not.toContain("shop-sell");
+    h.hold("shop-card-0");
+    expect(h.save().gear.lockedUids).toEqual([]);
+    expect(h.texts().join("\n")).toMatch(/Unlocked/);
+  });
+
+  it("drops the Sell all confirm when the shop closes", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "iron_sword"), owned(2, "leather_cap")]),
+    );
+    h.tap("shop-tab-sell");
+    h.tap("shop-sellAll");
+    expect(h.texts().join("\n")).toMatch(/Press again/);
+    // A confirm must not outlive the visit: reopening needs both presses.
+    h.panel.close();
+    h.panel.reopen();
+    expect(h.texts().join("\n")).toMatch(/Sell all/);
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(2);
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(0);
   });
 
   it("starts each tab on the whole list, not the other tab's chip", () => {

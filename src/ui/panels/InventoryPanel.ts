@@ -250,6 +250,8 @@ export class InventoryPanel {
           onInfo: () => {
             if (cell.infoView) this.itemInfo.open(cell.infoView);
           },
+          // Held, a tile locks its item against selling (or unlocks it).
+          onHold: () => this.onHold(cell.key),
         }),
         infoView: null,
       };
@@ -294,6 +296,12 @@ export class InventoryPanel {
       info: (view) => this.itemInfo.open(view),
     });
     return this.codex;
+  }
+
+  /** A held bag tile locks or unlocks its item; a consumable has no lock. */
+  private onHold(key: number | null): void {
+    if (!this.isOpen || key === null || this.state.view !== "gear") return;
+    this.dispatch({ type: "lock", uid: key });
   }
 
   private onAction(id: ActionView["id"]): void {

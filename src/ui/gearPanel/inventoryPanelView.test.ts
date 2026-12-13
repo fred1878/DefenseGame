@@ -46,7 +46,7 @@ describe("inventoryView", () => {
     ]);
     // The sell-back rate is not repeated here; the Sell button labels carry
     // the real sale value.
-    expect(v.footnote.text).toBe("Tap a slot or bag item.");
+    expect(v.footnote.text).toBe("Tap a bag item; hold it to lock it.");
   });
 
   it("selects bag items with equip + real sell value", () => {
@@ -94,6 +94,24 @@ describe("inventoryView", () => {
     expect(v.detail?.compareTitle).toBe("If unequipped");
     expect(v.gearCount).toBe("0");
     expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
+  });
+
+  it("locks a held item against selling", () => {
+    const s = panelSave(1, 0, [owned(2, "leather_cap")]);
+    s.gear.lockedUids = [2];
+    const v = inventoryView(ctx, s, st({ selectedUid: 2 }));
+    // The lock greys Sell and shows on the tile and in the detail box.
+    expect(v.actions[1]).toMatchObject({ id: "sell", enabled: false });
+    expect(v.tiles[0]!.tile?.lock).toBe(true);
+    expect(v.detail?.info).toContain("Locked — hold the item to unlock it");
+    // Unlocked, the same piece sells again.
+    const open = inventoryView(
+      ctx,
+      panelSave(1, 0, [owned(2, "leather_cap")]),
+      st({ selectedUid: 2 }),
+    );
+    expect(open.actions[1]).toMatchObject({ id: "sell", enabled: true });
+    expect(open.tiles[0]!.tile?.lock).toBeUndefined();
   });
 
   it("pages a big bag", () => {

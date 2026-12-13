@@ -40,6 +40,9 @@ export type GearPanelState = {
   tab: GearPanelTab;
   view: GearPanelView;
   filter: GearFilter;
+  /** The filter and sort each tab was left on, so a tab reopens as it was. */
+  tabFilter: Record<GearPanelTab, GearFilter>;
+  tabSort: Record<GearPanelTab, ItemSortMode>;
   /** Selected shop offer index (shop tab) or request index (requests tab). */
   selectedOffer: number | null;
   sort: ItemSortMode;
@@ -48,6 +51,8 @@ export type GearPanelState = {
   selectedUid: number | null;
   /** Selected consumable id (inventory Consumables tab). */
   selectedConsumable: string | null;
+  /** True while "Sell all" shows what it would sell and waits for a confirm. */
+  sellAllArmed: boolean;
   status: string;
 };
 
@@ -63,6 +68,7 @@ export type GearPanelCommand =
   | { type: "unequip" }
   | { type: "sell" }
   | { type: "sellAll" }
+  | { type: "lock"; uid: number }
   | { type: "tab"; tab: GearPanelTab }
   | { type: "selectOffer"; index: number | null }
   | { type: "buy" }
@@ -95,11 +101,14 @@ export function createGearPanelState(
     tab,
     view: "gear",
     filter: "all",
+    tabFilter: { bag: "all", shop: "all", requests: "all" },
+    tabSort: { bag: "slot", shop: "slot", requests: "slot" },
     selectedOffer: null,
     sort: "slot",
     page: 0,
     selectedUid: null,
     selectedConsumable: null,
+    sellAllArmed: false,
     status: "",
   };
 }

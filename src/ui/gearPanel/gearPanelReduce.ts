@@ -8,11 +8,14 @@ import {
   bagItems,
   equipItem,
   equippedSlotOf,
+  findItem,
+  isItemLocked,
   nextSortMode,
   removeItem,
+  toggleItemLock,
   unequipSlot,
 } from "../../gear/inventory";
-import { sellValue } from "../../gear/itemStats";
+import { resolveItem, sellValue } from "../../gear/itemStats";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   buyOffer,
@@ -117,21 +120,40 @@ function reduceGearPanelNav(
         save,
         state: clamp(save, { ...state, page: state.page + cmd.delta }),
       };
-    case "sort":
+    case "sort": {
+      const sort = nextSortMode(state.sort);
       return {
         save,
-        state: { ...state, sort: nextSortMode(state.sort), page: 0 },
+        state: {
+          ...state,
+          sort,
+          tabSort: { ...state.tabSort, [state.tab]: sort },
+          page: 0,
+        },
       };
+    }
     case "filter":
-      return { save, state: { ...cleared(state), filter: cmd.filter } };
+      return {
+        save,
+        state: {
+          ...cleared(state),
+          filter: cmd.filter,
+          tabFilter: { ...state.tabFilter, [state.tab]: cmd.filter },
+        },
+      };
     case "view":
       return { save, state: { ...cleared(state), view: cmd.view } };
     case "tab":
-      // A chip filters the tab it was tapped on, so a filter chosen on Buy
-      // does not narrow Sell (or Wants): every tab opens on All.
+      // A chip narrows the tab it was tapped on, and each tab comes back the
+      // way it was left: Buy keeps its own filter and sort, Sell its own.
       return {
         save,
-        state: { ...cleared(state), tab: cmd.tab, filter: "all" },
+        state: {
+          ...cleared(state),
+          tab: cmd.tab,
+          filter: state.tabFilter[cmd.tab],
+          sort: state.tabSort[cmd.tab],
+        },
       };
     case "selectOffer":
       return {
@@ -145,6 +167,69 @@ function reduceGearPanelNav(
   }
 }
 
+/**
+ * "Sell all": the first press shows what it would take, the second takes it.
+ * Only the active filter's bag items go, at their single-sale price; worn gear
+ * stays worn and locked gear stays put.
+ */
+function reduceSellAll(
+  ctx: GearPanelContext,
+  save: SaveGame,
+  state: GearPanelState,
+  clamp: (s: SaveGame, st: GearPanelState) => GearPanelState,
+): GearPanelReduceResult {
+  const entries = filteredBagEntries(ctx, save, state.filter);
+  const sellable = entries.filter((e) => !isItemLocked(save.gear, e.key));
+  if (entries.length === 0) {
+    return {
+      save,
+      state: { ...state, sellAllArmed: false, status: "Nothing here to sell" },
+    };
+  }
+  if (sellable.length === 0) {
+    return {
+      save,
+      state: {
+        ...state,
+        sellAllArmed: false,
+        status: "Every item here is locked — hold one to unlock",
+      },
+    };
+  }
+  const gold = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
+  const count = sellable.length;
+  const many = `${count} item${count === 1 ? "" : "s"}`;
+  if (!state.sellAllArmed) {
+    return {
+      save,
+      state: {
+        ...state,
+        sellAllArmed: true,
+        selectedUid: null,
+        status: `Sell ${many} for ${gold}g? Press again`,
+      },
+    };
+  }
+  const sold = new Set(sellable.map((e) => e.key));
+  const next = {
+    ...save,
+    gold: save.gold + gold,
+    gear: {
+      ...save.gear,
+      items: save.gear.items.filter((i) => !sold.has(i.uid)),
+    },
+  };
+  return {
+    save: next,
+    state: clamp(next, {
+      ...state,
+      sellAllArmed: false,
+      selectedUid: null,
+      status: `Sold ${many} for ${gold}g`,
+    }),
+  };
+}
+
 /** Equip, unequip and sell the selected item. */
 function reduceGearPanelBag(
   { ctx, save, state, sel, clamp }: GearPanelReduceFrame,
@@ -152,8 +237,13 @@ function reduceGearPanelBag(
 ): GearPanelReduceResult {
   switch (cmd.type) {
     case "equip": {
-      if (!sel || equippedSlotOf(save.gear, sel.item.uid))
-        return { save, state };
+      if (!sel)
+        return { save, state: { ...state, status: "Pick a bag item first" } };
+      if (equippedSlotOf(save.gear, sel.item.uid))
+        return {
+          save,
+          state: { ...state, status: `${sel.name} is already worn` },
+        };
       const gear = equipItem(ctx.catalog, save.gear, sel.item.uid);
       const next = { ...save, gear };
       return {
@@ -162,8 +252,14 @@ function reduceGearPanelBag(
       };
     }
     case "unequip": {
-      const slot = sel ? equippedSlotOf(save.gear, sel.item.uid) : undefined;
-      if (!sel || !slot) return { save, state };
+      if (!sel)
+        return { save, state: { ...state, status: "Pick an item first" } };
+      const slot = equippedSlotOf(save.gear, sel.item.uid);
+      if (!slot)
+        return {
+          save,
+          state: { ...state, status: "Only a worn item comes off" },
+        };
       if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
         return {
           save,
@@ -177,7 +273,18 @@ function reduceGearPanelBag(
       };
     }
     case "sell": {
-      if (!sel) return { save, state };
+      if (!sel)
+        return { save, state: { ...state, status: "Pick a bag item first" } };
+      // A locked piece stays put until it is unlocked.
+      if (isItemLocked(save.gear, sel.item.uid)) {
+        return {
+          save,
+          state: {
+            ...state,
+            status: `${sel.name} is locked — hold it to unlock`,
+          },
+        };
+      }
       const gold = sellValue(sel.price, ctx.loot.sellBackPct);
       const next = {
         ...save,
@@ -193,31 +300,8 @@ function reduceGearPanelBag(
         }),
       };
     }
-    case "sellAll": {
-      // Only what the active filter shows, each at its single-sale price;
-      // worn gear stays worn.
-      const entries = filteredBagEntries(ctx, save, state.filter);
-      if (entries.length === 0) return { save, state };
-      const sold = new Set(entries.map((e) => e.key));
-      const gold = entries.reduce((n, e) => n + (e.price ?? 0), 0);
-      const next = {
-        ...save,
-        gold: save.gold + gold,
-        gear: {
-          ...save.gear,
-          items: save.gear.items.filter((i) => !sold.has(i.uid)),
-        },
-      };
-      const count = entries.length;
-      return {
-        save: next,
-        state: clamp(next, {
-          ...state,
-          selectedUid: null,
-          status: `Sold ${count} item${count === 1 ? "" : "s"} for ${gold}g`,
-        }),
-      };
-    }
+    case "sellAll":
+      return reduceSellAll(ctx, save, state, clamp);
   }
 }
 
@@ -226,7 +310,10 @@ function reduceGearPanelBuy(
   { ctx, save, state, clamp }: GearPanelReduceFrame,
   equipAfter: boolean,
 ): GearPanelReduceResult {
-  if (!ctx.shop || state.selectedOffer === null) return { save, state };
+  if (!ctx.shop) return { save, state };
+  if (state.selectedOffer === null) {
+    return { save, state: { ...state, status: "Pick an item first" } };
+  }
   const offer = shopOffers(save, ctx.shop.ctx, ctx.shop.id)[
     state.selectedOffer
   ];
@@ -270,7 +357,12 @@ function reduceGearPanelShop(
     case "buyEquip":
       return reduceGearPanelBuy(frame, cmd.type === "buyEquip");
     case "upgradeShop": {
-      if (!ctx.shop?.buildings) return { save, state };
+      if (!ctx.shop?.buildings) {
+        return {
+          save,
+          state: { ...state, status: "This shop has no levels to buy" },
+        };
+      }
       const r = upgradeShop(
         ctx.shop.buildings,
         save,
@@ -295,7 +387,9 @@ function reduceGearPanelShop(
       };
     }
     case "reroll": {
-      if (ctx.shop?.id !== "trader") return { save, state };
+      if (ctx.shop?.id !== "trader") {
+        return { save, state: { ...state, status: "Only the trader rerolls" } };
+      }
       const r = rerollTrader(
         save,
         ctx.shop.ctx,
@@ -313,8 +407,9 @@ function reduceGearPanelShop(
       };
     }
     case "fillRequest": {
-      if (ctx.shop?.id !== "trader" || state.selectedOffer === null) {
-        return { save, state };
+      if (ctx.shop?.id !== "trader") return { save, state };
+      if (state.selectedOffer === null) {
+        return { save, state: { ...state, status: "Pick a request first" } };
       }
       const r = fillTraderRequest(save, ctx.shop.ctx, state.selectedOffer);
       return {
@@ -329,6 +424,27 @@ function reduceGearPanelShop(
   }
 }
 
+/** Lock or unlock a piece the player holds (a held tile or card). */
+function reduceGearPanelLock(
+  { ctx, save, state }: GearPanelReduceFrame,
+  uid: number,
+): GearPanelReduceResult {
+  const item = findItem(save.gear, uid);
+  const r = item ? resolveItem(ctx.catalog, item) : null;
+  if (!r) return { save, state: { ...state, status: "That item is gone" } };
+  const gear = toggleItemLock(save.gear, uid);
+  if (gear === save.gear) return { save, state };
+  return {
+    save: { ...save, gear },
+    state: {
+      ...state,
+      status: isItemLocked(gear, uid)
+        ? `Locked ${r.name} — hold to unlock`
+        : `Unlocked ${r.name}`,
+    },
+  };
+}
+
 /** Apply a panel command; returns the next save (unchanged unless gear / gold changed). */
 export function reduceGearPanel(
   ctx: GearPanelContext,
@@ -337,11 +453,15 @@ export function reduceGearPanel(
   cmd: GearPanelCommand,
   perPage?: number,
 ): GearPanelReduceResult {
+  // Anything but a "Sell all" press takes the confirm back, so a second press
+  // only sells when the player pressed the same button twice.
+  const base =
+    cmd.type === "sellAll" ? state : { ...state, sellAllArmed: false };
   const frame: GearPanelReduceFrame = {
     ctx,
     save,
-    state,
-    sel: selectedItem(ctx, save, state),
+    state: base,
+    sel: selectedItem(ctx, save, base),
     clamp: (s, st) => clampPage(ctx, s, st, perPage),
   };
   switch (cmd.type) {
@@ -356,6 +476,8 @@ export function reduceGearPanel(
     case "reroll":
     case "fillRequest":
       return reduceGearPanelShop(frame, cmd);
+    case "lock":
+      return reduceGearPanelLock(frame, cmd.uid);
     default:
       return reduceGearPanelNav(frame, cmd);
   }

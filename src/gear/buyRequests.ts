@@ -7,7 +7,7 @@ import {
   type ItemType,
   type RarityId,
 } from "./gearTypes";
-import { bagItems, removeItem } from "./inventory";
+import { bagItems, isItemLocked, removeItem } from "./inventory";
 import type { RarityWeights } from "./itemGen";
 import { resolveItem, type ResolvedItem } from "./itemStats";
 import { pickWeighted, type Rng } from "../core/rng";
@@ -173,13 +173,17 @@ export function requestPayout(
   return Math.max(1, Math.round((item.price * config.payoutPct) / 100));
 }
 
-/** Bag items (not equipped) that match, best payout first. */
+/**
+ * Bag items (not equipped, not locked) that match, best payout first. A lock
+ * keeps a piece out of every sale, the trader's requests included.
+ */
 export function requestMatchesInBag(
   save: SaveGame,
   catalog: GearCatalog,
   request: BuyRequest,
 ): ResolvedItem[] {
   return bagItems(save.gear)
+    .filter((i) => !isItemLocked(save.gear, i.uid))
     .map((i) => resolveItem(catalog, i))
     .filter((r): r is ResolvedItem => !!r && requestMatches(request, r))
     .sort((a, b) => b.price - a.price);

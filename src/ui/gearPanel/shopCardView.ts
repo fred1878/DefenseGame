@@ -6,6 +6,7 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
 import { consumableEffectLine } from "../../gear/consumables";
 import { createBaseItem } from "../../gear/itemGen";
+import { isItemLocked } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import {
@@ -125,14 +126,22 @@ function entryCard(
   const r = entry.item;
   const statParts = itemKeyStatParts(catalog, r);
   const band = onPage ? itemBand(entry, save, selling, ctx, soldOut) : null;
+  const locked = selling && isItemLocked(save.gear, entry.key);
   return {
     key: entry.key,
-    tile: itemTile(r),
+    tile: itemTile(r, { locked }),
     name: r.name,
     nameColor: r.rarity.color,
     metaRarity: r.rarity.label.toUpperCase(),
     metaSlot: itemTypeShort(r.base.type),
-    ...(onPage ? { flags: itemFlags(catalog, save, r) } : {}),
+    ...(onPage
+      ? {
+          flags: [
+            ...(locked ? [{ text: "Locked", tone: "rose" as const }] : []),
+            ...itemFlags(catalog, save, r),
+          ].slice(0, 2),
+        }
+      : {}),
     ...(band ? { band } : {}),
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
     // The tile badge already shows the item level; the row keeps type and stock.
@@ -159,17 +168,21 @@ export function shopCards(
   const selling = state.tab === "bag";
   const selectedKey = selling ? state.selectedUid : state.selectedOffer;
   const policy = shopEconomyPolicy(ctx);
-  return listEntries(ctx, save, state).map((e) =>
-    entryCard(
+  return listEntries(ctx, save, state).map((e) => {
+    // An armed "Sell all" marks every piece it would sell: the slips that are
+    // about to go stay lit while the button asks for the second press.
+    const marked =
+      selling && state.sellAllArmed && !isItemLocked(save.gear, e.key);
+    return entryCard(
       e,
       save,
-      e.key === selectedKey,
+      e.key === selectedKey || marked,
       selling,
       ctx,
       policy,
       !!opts.visible?.has(e.key),
-    ),
-  );
+    );
+  });
 }
 
 /**

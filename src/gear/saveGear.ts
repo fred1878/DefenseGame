@@ -68,5 +68,18 @@ export function normalizeSaveGear(
     typeof raw?.nextUid === "number" && raw.nextUid > maxUid
       ? raw.nextUid
       : maxUid + 1;
-  return { items, equipped, nextUid };
+  // A lock only means something while its item is still carried.
+  const lockedUids = [
+    ...new Set(
+      (Array.isArray(raw?.lockedUids) ? raw.lockedUids : []).filter(
+        (uid): uid is number => typeof uid === "number" && seen.has(uid),
+      ),
+    ),
+  ];
+  return {
+    items,
+    equipped,
+    nextUid,
+    ...(lockedUids.length ? { lockedUids } : {}),
+  };
 }

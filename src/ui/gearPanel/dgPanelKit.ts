@@ -329,14 +329,20 @@ export class DgKit {
 
   /**
    * Item tile: rarity border, centred icon, item-level badge, white double ring
-   * when selected, and an optional `i` badge in the corner (`onInfo`).
+   * when selected, an optional `i` badge in the corner (`onInfo`) and an
+   * optional hold (`onHold`) that locks the item.
    */
   tile(
     x0: number,
     y0: number,
     size: number,
     onTap: (() => void) | null,
-    opts: { onInfo?: (() => void) | null; skin?: TileSkin } = {},
+    opts: {
+      onInfo?: (() => void) | null;
+      /** Hold on the tile: the panel locks or unlocks the item. */
+      onHold?: (() => void) | null;
+      skin?: TileSkin;
+    } = {},
   ): Tile {
     return createTile(this, x0, y0, size, onTap, opts);
   }
