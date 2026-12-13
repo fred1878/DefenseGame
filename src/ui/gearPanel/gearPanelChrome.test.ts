@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import { SHOP_SKINS } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
+import { FLAG_H } from "./cardGeometry";
 import { CARD_H, createCard } from "./gearPanelChrome";
 import type { ShopCardView } from "./shopPanelView";
 
@@ -279,8 +280,8 @@ describe("createCard", () => {
     // "of" keeps its noun, and the rows beneath tighten around the name.
     expect(label("RARE")!.y).toBe(40 + 35);
     expect(label("12 damage")!.y).toBe(40 + 51);
-    // The tag sits 3 px down in its lozenge, as on the short slip.
-    expect(label("Honed")!.y).toBe(40 + 82 + 3);
+    // The tag is vertically centred in its lozenge.
+    expect(label("Honed")!.y).toBe(40 + 82 + FLAG_H / 2);
     // The price and the level tag stay on the title row.
     expect(label("10")!.y).toBe(40 + 6);
     expect(images().length).toBeGreaterThan(0);
@@ -325,6 +326,6 @@ describe("createCard", () => {
     expect(label(parts[0]!.text)!.y).toBe(40 + 47);
     expect(label(parts[1]!.text)!.y).toBe(40 + 62);
     expect(label(parts[2]!.text)).toBeUndefined();
-    expect(label("Honed")!.y).toBe(40 + 80 + 3);
+    expect(label("Honed")!.y).toBe(40 + 80 + FLAG_H / 2);
   });
 });

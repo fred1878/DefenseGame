@@ -44,7 +44,11 @@ export const BAND_GAP = 8;
 export const BAND_LONE_MIN = 48;
 /** Tag row: two lozenges, the count the mockup's slips carry. */
 export const TAGS = 2;
-export const FLAG_H = 13;
+/** Tag lozenge height and label size — bumped from 13/9 so chips read on a phone. */
+export const FLAG_H = 17;
+export const FLAG_FONT = 11;
+/** Horizontal pad inside a tag chip, each side. */
+export const FLAG_PAD_X = 6;
 /** A stat line's separator run: a dim dot with the space around it. */
 export const SEPARATOR = /^[\s·]+$/;
 
