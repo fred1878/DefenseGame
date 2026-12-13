@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
@@ -19,8 +19,8 @@ function open(save = panelSave(1, 100), textures?: string[]) {
 }
 
 describe("InventoryPanel", () => {
-  // Tapping the sort control leaves the bag on "Rarity" in the module-level
-  // tab memory; put the defaults back so later files in the worker start clean.
+  // Tab filter/sort is module-level; reset each case and after the file for workers.
+  beforeEach(resetGearPanelMemory);
   afterEach(resetGearPanelMemory);
 
   it("shows 11 slots, an empty bag and disabled actions", () => {

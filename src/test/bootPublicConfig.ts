@@ -42,6 +42,7 @@ import { normalizeHitFlash } from "../core/data/normalizeHitFlash";
 import { deriveGroundTapAutoCastSpellIds } from "../content/spellGroundTapCast";
 import type { SpellDefinition } from "../content/spells";
 import { setSpellCatalog } from "../content/spells";
+import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeSpellCatalog } from "../core/data/normalizeSpells";
 import { normalizeSpellInput } from "../core/data/normalizeSpellInput";
 import { normalizePlayerConfig } from "../core/data/normalizePlayer";
@@ -96,6 +97,7 @@ export function bootPublicConfigFixtures(): void {
  * may have left behind, then re-apply the shipped config.
  */
 function resetSharedModuleState(): void {
+  forgetTabChoices();
   resetGearRuntime();
   resetShadowformRuntimeMults();
   resetFrostArmorRuntime();

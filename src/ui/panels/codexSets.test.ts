@@ -171,6 +171,31 @@ describe("CodexSets", () => {
     expect(texts.filter((text) => text.includes("· paid"))).toHaveLength(1);
   });
 
+  it("hides rows and skips work when already hidden", () => {
+    const { scene, kit } = makeKit();
+    const sets = new CodexSets(kit);
+    sets.hide();
+    expect(rowBoxes(scene)).toHaveLength(0);
+    sets.show([row("a", 0, 3)]);
+    expect(rowBoxes(scene).filter((box) => box.visible)).toHaveLength(1);
+    const before = writes(scene);
+    sets.hide();
+    sets.hide();
+    expect(writes(scene)).toEqual(before);
+    expect(rowBoxes(scene).every((box) => !box.visible)).toBe(true);
+  });
+
+  it("hides the progress fill when no pieces are found yet", () => {
+    const { scene, kit } = makeKit();
+    new CodexSets(kit).show([row("a", 0, 4)]);
+    const fillBars = scene.made("graphics").filter((g) => {
+      const args = g.last("fillRoundedRect") as number[] | undefined;
+      return args && args[2] > 0 && args[2] < 100;
+    });
+    expect(fillBars.every((g) => g.visible === false)).toBe(true);
+    expect(shownTexts(scene).some((t) => t.text === "0/4")).toBe(true);
+  });
+
   it("draws nothing when the same sets are shown again", () => {
     const { scene, kit } = makeKit();
     const sets = new CodexSets(kit);
