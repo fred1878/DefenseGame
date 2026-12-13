@@ -35,14 +35,14 @@ export function gearPanelActions(
 }
 
 /**
- * Clamp the page to the list. `perPage` comes from the panel (the shop grid
- * loses a row when "Coming soon" shows).
+ * Clamp the page to the list. `perPage` comes from the panel, which passes its
+ * own page size for the tab it shows.
  */
 export function clampPage(
   ctx: GearPanelContext,
   save: SaveGame,
   state: GearPanelState,
-  perPage = pageSize(ctx, false),
+  perPage = pageSize(ctx),
 ): GearPanelState {
   const pages = pageCount(listEntries(ctx, save, state).length, perPage);
   return { ...state, page: Math.min(Math.max(0, state.page), pages - 1) };

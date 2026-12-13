@@ -5,7 +5,6 @@ export { reduceGearPanel } from "./gearPanelReduce";
 
 export {
   SHOP_CARDS_PER_PAGE,
-  SHOP_CARDS_PER_PAGE_WITH_LOCKED,
   BAG_TILES_PER_PAGE,
   GEAR_FILTERS,
   createGearPanelState,
