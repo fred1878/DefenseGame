@@ -174,6 +174,24 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("opens the sets view with each set's progress, pieces and reward", () => {
+    const s = panelSave(3, 0);
+    s.discoveredUniques = { emberbrand: 2 };
+    const h = open(s);
+    h.tap("inv-tab-uniques");
+    h.tap("inv-codex-group-sets");
+    const text = h.texts().join("\n");
+    expect(text).toContain("Emberwake");
+    expect(text).toContain("Reward 250g");
+    expect(text).toContain("1/5");
+    expect(text).toContain("Emberbrand");
+    // The set page gives the card grid up: no card is tappable.
+    expect(h.ids()).not.toContain("inv-codex-0");
+    h.tap("inv-codex-group-all");
+    expect(h.ids()).toContain("inv-codex-0");
+    h.panel.destroy();
+  });
+
   it("pages a full bag and lists consumables, without icon textures", () => {
     const items = Array.from({ length: 25 }, (_, i) =>
       owned(i + 1, "leather_cap"),
