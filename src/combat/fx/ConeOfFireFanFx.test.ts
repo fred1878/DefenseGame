@@ -14,11 +14,16 @@ import {
   spawnFireConeFan,
 } from "./ConeOfFireFanFx";
 
+/** How far past the wedge's walls a stray flame tip may poke, in degrees. */
+const EDGE_SLACK_DEG = 8;
+/** How far past the range arc a stray flame tip may poke, as a share of it. */
+const RANGE_SLACK = 0.06;
+
 /** Cone of Fire's authored arc: 72° wide, 220 WU long. */
 const CONE_ARC_DEG = 72;
 const CONE_RANGE_PX = 220;
 /** Ring counts of the fan, near to far. */
-const RING_COUNTS = [1, 2, 2, 3, 3, 4];
+const RING_COUNTS = [1, 2, 3, 4, 5, 6];
 
 function fireScene() {
   return fakeScene({
@@ -95,7 +100,11 @@ describe("cone of fire fan", () => {
       // And the ray stays inside the cone around the aim.
       const gap = ray - facing;
       const off = Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap)));
-      expect(off).toBeLessThanOrEqual(Phaser.Math.DegToRad(CONE_ARC_DEG / 2));
+      // Outer flames may lean a few degrees past the wall so their tips fill
+      // the edge; the ray itself stays close to the cone.
+      expect(off).toBeLessThanOrEqual(
+        Phaser.Math.DegToRad(CONE_ARC_DEG / 2 + EDGE_SLACK_DEG),
+      );
     }
   });
 
@@ -116,6 +125,14 @@ describe("cone of fire fan", () => {
       }));
       const hit = enemiesInCone(40, 25, facing, range, half, spots);
       expect(hit).toHaveLength(spots.length);
+      // Each outer flame's centre sits at most a little past a wall.
+      for (const spot of spots) {
+        const gap = Math.atan2(spot.y - 25, spot.x - 40) - facing;
+        const off = Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap)));
+        expect(off).toBeLessThanOrEqual(
+          half + Phaser.Math.DegToRad(EDGE_SLACK_DEG),
+        );
+      }
     }
   });
 
@@ -157,7 +174,8 @@ function flameCorners(slot: ReturnType<typeof fireConeFlameLayout>[number]) {
 describe("cone of fire flame layout", () => {
   const cones = [
     { range: 220, arc: 72 },
-    { range: 190, arc: 90 },
+    // Drain: the other channeled cone that draws this fan.
+    { range: 170, arc: 70 },
     { range: 90, arc: 72 },
   ];
 
@@ -166,13 +184,26 @@ describe("cone of fire flame layout", () => {
       const layout = fireConeFlameLayout(range, arc);
       const half = Phaser.Math.DegToRad(arc / 2);
 
-      it("keeps every corner of every flame inside the hit wedge", () => {
+      it("keeps every flame centre inside the hit wedge", () => {
+        for (const slot of layout) {
+          const r = Math.hypot(slot.along, slot.across);
+          expect(r).toBeLessThanOrEqual(range + 1e-6);
+          // Same half-angle test the damage uses.
+          const off = Math.abs(Math.atan2(slot.across, slot.along));
+          expect(off).toBeLessThanOrEqual(half + 1e-9);
+        }
+      });
+
+      it("lets only stray tips poke a little past the wedge walls and arc", () => {
         for (const slot of layout) {
           for (const c of flameCorners(slot)) {
-            expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(range + 1e-6);
-            // Same half-angle test the damage uses (within a degree of art slack).
+            expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(
+              range * (1 + RANGE_SLACK),
+            );
             const off = Math.abs(Math.atan2(c.y, c.x));
-            expect(off).toBeLessThanOrEqual(half + Phaser.Math.DegToRad(1));
+            expect(off).toBeLessThanOrEqual(
+              half + Phaser.Math.DegToRad(EDGE_SLACK_DEG),
+            );
           }
         }
       });
@@ -186,7 +217,7 @@ describe("cone of fire flame layout", () => {
         );
         expect(near).toBeLessThanOrEqual(range * 0.1);
         expect(far).toBeGreaterThanOrEqual(range * 0.95);
-        expect(far).toBeLessThanOrEqual(range + 1e-6);
+        expect(far).toBeLessThanOrEqual(range * (1 + RANGE_SLACK));
       });
 
       it("covers the arc: each ring spans most of the cone's width", () => {
@@ -202,7 +233,8 @@ describe("cone of fire flame layout", () => {
             2 *
             Math.tan(half) *
             (Math.hypot(centre.along, centre.across) - centre.length / 2);
-          expect(covered).toBeGreaterThanOrEqual(cone * 0.7);
+          // The ring reaches the walls: at least the full cone width.
+          expect(covered).toBeGreaterThanOrEqual(cone * 0.95);
         }
       });
     });

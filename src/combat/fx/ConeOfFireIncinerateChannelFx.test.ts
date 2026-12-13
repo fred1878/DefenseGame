@@ -28,8 +28,8 @@ function coneOfFireRow(): SpellDefinition {
 const ROW = coneOfFireRow();
 const TICK_MS = spellChannelTickMs(ROW);
 const WAVES = channeledConeMaxTicks(ROW);
-/** Flames in one fan: 1 + 2 + 2 + 3 + 3 + 4. */
-const FLAMES_PER_WAVE = 15;
+/** Flames in one fan: 1 + 2 + 3 + 4 + 5 + 6. */
+const FLAMES_PER_WAVE = 21;
 const CONE_RANGE_PX = 220;
 
 function fireScene() {

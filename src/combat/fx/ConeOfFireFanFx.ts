@@ -21,15 +21,15 @@ import {
 /**
  * Ring layout: `at` is the flame centre's distance as a fraction of the cone
  * range and `count` how many flames share the ring. Each ring is as wide as the
- * cone is at the ring's near edge, so counts widen 1 → 4.
+ * cone is at the ring's near edge, so counts widen 1 → 6.
  */
 const FIRE_CONE_FLAME_RINGS = [
   { at: 0.12, count: 1 },
   { at: 0.28, count: 2 },
-  { at: 0.44, count: 2 },
-  { at: 0.6, count: 3 },
-  { at: 0.76, count: 3 },
-  { at: 0.9, count: 4 },
+  { at: 0.44, count: 3 },
+  { at: 0.6, count: 4 },
+  { at: 0.76, count: 5 },
+  { at: 0.9, count: 6 },
 ] as const;
 
 /**
@@ -37,7 +37,7 @@ const FIRE_CONE_FLAME_RINGS = [
  * a little stretch along the tongues lets the rings overlap into one fire
  * instead of leaving dark gaps between thin arcs.
  */
-const FIRE_CONE_FLAME_ASPECT = 1.15;
+const FIRE_CONE_FLAME_ASPECT = 1.3;
 /**
  * The sheet draws the flame tongues pointing up (−Y) at rotation 0. Turning the
  * sprite by the aim plus a quarter turn points the tongues along the aim, with
@@ -46,8 +46,13 @@ const FIRE_CONE_FLAME_ASPECT = 1.15;
 const FIRE_CONE_ART_UP_TURN_RAD = Math.PI / 2;
 /** Flames spawn this near the caster, then travel out to their slot. */
 const FIRE_CONE_START_FRACTION = 0.04;
-/** Share of the cone width at a ring's near edge the flames may fill. */
-const FIRE_CONE_FILL = 0.8;
+/**
+ * Share of the cone width at a ring's near edge the flames fill. Over 1 so the
+ * outer flames of each ring sit on the arc walls and their tips may poke a
+ * little past them: that fills the wedge out to its edges instead of leaving a
+ * bare band along each wall.
+ */
+const FIRE_CONE_FILL = 1.08;
 /** Arcs wider than this are treated as this wide when sizing flames. */
 const FIRE_CONE_MAX_HALF_ARC_RAD = Phaser.Math.DegToRad(75);
 const FIRE_CONE_RING_STAGGER_MS = 30;

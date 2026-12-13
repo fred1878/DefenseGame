@@ -72,8 +72,8 @@ describe("showSpellConeFx", () => {
     showSpellConeFx(asScene(scene), 0, 0, 0, 100, 90, "fire");
     expect(scene.made("graphics")).toHaveLength(0);
     const sprites = scene.made("sprite");
-    // 1 + 2 + 2 + 3 + 3 + 4 travelling flames, nothing else.
-    expect(sprites).toHaveLength(15);
+    // 1 + 2 + 3 + 4 + 5 + 6 travelling flames, nothing else.
+    expect(sprites).toHaveLength(21);
     for (const sprite of sprites) {
       expect(sprite.args[2]).toBe(PVFX_TEXTURE.groundFlames);
     }
