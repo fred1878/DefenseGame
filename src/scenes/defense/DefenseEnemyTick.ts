@@ -10,6 +10,8 @@ import {
   createPlayerAggroProbe,
   pickEnemyTarget,
   wallCombatPoint,
+  type WallSpotCrowd,
+  type WallSpotScanEntry,
 } from "../../ai/brainShared";
 import {
   playerAggroRadiusWu,
@@ -57,9 +59,11 @@ import {
 import type { ImpactMaterial } from "../../combat/fx/ImpactDebrisFx";
 import { syncEliteAura } from "./EliteEnemyFx";
 import {
+  createSolidRectIndex,
   settleSolidBody,
   type CircleBody,
   type SolidRect,
+  type SolidRectIndex,
 } from "../../entities/allyBodySeparation";
 import { applyEnemySupport } from "./enemySupportTick";
 
@@ -191,6 +195,7 @@ function settleEnemyBody(
   enemy: EnemyInstance,
   bodyRadiusPx: number,
   blockers: readonly CircleBody[],
+  rectIndex: SolidRectIndex | undefined,
 ): void {
   const body = { x: enemy.sprite.x, y: enemy.sprite.y, radius: bodyRadiusPx };
   let safe = safeSpots.get(enemy);
@@ -203,6 +208,7 @@ function settleEnemyBody(
     {
       bounds: defensePlayBoundsInset(bodyRadiusPx, host.registry),
       obstacles: host.obstacleBlockers,
+      rectIndex,
       blockers,
     },
     safe,
@@ -253,41 +259,70 @@ function holdEnemyOnField(
   enemy: EnemyInstance,
   bodyRadiusPx: number,
   blockers: readonly CircleBody[],
+  rectIndex: SolidRectIndex | undefined,
 ): void {
   if (stillEnteringField(enemy, bodyRadiusPx, host.registry)) return;
   enforceEnemyDefenseBounds(enemy, bodyRadiusPx);
-  settleEnemyBody(host, enemy, bodyRadiusPx, blockers);
+  settleEnemyBody(host, enemy, bodyRadiusPx, blockers, rectIndex);
 }
 
 /** A zombie body used as a moving path obstacle, with the id that owns it. */
 type ZombiePathPeer = { id: string } & NavPeerAgent;
 
 /**
+ * Reused each frame: the wall scan rows and the crowd object a brain reads.
+ * Only one tick runs at a time, so pooling the rows keeps a busy night from
+ * allocating one row per body per frame.
+ */
+const wallScanRows: WallSpotScanEntry[] = [];
+const wallCrowd: WallSpotCrowd = { scan: wallScanRows, selfId: "" };
+
+/** Refresh the frame's wall scan: every live body, sorted by x. */
+function refreshWallScan(enemies: readonly EnemyInstance[]): void {
+  while (wallScanRows.length < enemies.length) {
+    wallScanRows.push({ x: 0, y: 0, id: "", wallBound: true });
+  }
+  wallScanRows.length = enemies.length;
+  for (let i = 0; i < enemies.length; i++) {
+    const enemy = enemies[i]!;
+    const row = wallScanRows[i]!;
+    row.x = enemy.sprite.x;
+    row.y = enemy.sprite.y;
+    row.id = enemy.id;
+    row.wallBound = enemy.nav.targetKind !== "player";
+  }
+  wallScanRows.sort((a, b) => a.x - b.x);
+}
+
+/**
  * One enemy's peer rows: every other live enemy, positions refreshed. The two
  * output arrays are refilled in place, so a crowd allocates no pair per enemy.
+ * `selfIndex` is the enemy's own row, which is skipped.
  */
 function fillPeerRows(
   liveEnemies: readonly EnemyInstance[],
-  selfId: string,
-  agentRows: NavPeerAgent[],
-  allyRows: EnemyPeerAlly[],
+  selfIndex: number,
+  agentRows: readonly NavPeerAgent[],
+  allyRows: readonly EnemyPeerAlly[],
   peerAgents: NavPeerAgent[],
   peerAllies: EnemyPeerAlly[],
 ): void {
-  peerAgents.length = 0;
-  peerAllies.length = 0;
+  let out = 0;
   for (let i = 0; i < liveEnemies.length; i++) {
+    if (i === selfIndex) continue;
     const o = liveEnemies[i]!;
-    if (o.id === selfId) continue;
     const agent = agentRows[i]!;
     const ally = allyRows[i]!;
     agent.x = ally.x = o.sprite.x;
     agent.y = ally.y = o.sprite.y;
     // A body that turned on the hero no longer holds a wall standing spot.
     ally.wallBound = o.nav.targetKind !== "player";
-    peerAgents.push(agent);
-    peerAllies.push(ally);
+    peerAgents[out] = agent;
+    peerAllies[out] = ally;
+    out++;
   }
+  peerAgents.length = out;
+  peerAllies.length = out;
 }
 
 /** The body or structure one enemy swings at this frame. */
@@ -567,7 +602,12 @@ export function tickDefenseEnemies(
   // One peer-array pair for the whole loop: refilled before each brain update.
   const peerAgents: NavPeerAgent[] = [];
   const peerAllies: EnemyPeerAlly[] = [];
-  for (const e of liveEnemies) {
+  // One broad phase for the frame's obstacle rects, and one sorted scan of the
+  // wall bodies: both replace a per-enemy pass over the same geometry.
+  const obstacleIndex = createSolidRectIndex(host.obstacleBlockers);
+  refreshWallScan(liveEnemies);
+  for (let enemyIndex = 0; enemyIndex < liveEnemies.length; enemyIndex++) {
+    const e = liveEnemies[enemyIndex]!;
     const bodyRadiusPx = worldUnit(
       enemyCollisionBodyRadius(e.defId),
       host.registry,
@@ -583,17 +623,18 @@ export function tickDefenseEnemies(
       e.knockbackVy = 0;
       setEnemyChaseVelocity(e, 0, 0);
       decayEnemyKnockback(e, delta);
-      holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers);
+      holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers, obstacleIndex);
       continue;
     }
     fillPeerRows(
       liveEnemies,
-      e.id,
+      enemyIndex,
       peerAgentRows,
       peerAllyRows,
       peerAgents,
       peerAllies,
     );
+    wallCrowd.selfId = e.id;
     const aggro = pickAggroTarget(
       e,
       px,
@@ -618,6 +659,7 @@ export function tickDefenseEnemies(
       {
         peerAgents,
         peerAllies,
+        wallCrowd,
         playerAggroProbe,
         ignorePlayerAggro,
       },
@@ -696,7 +738,7 @@ export function tickDefenseEnemies(
     );
 
     decayEnemyKnockback(e, delta);
-    holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers);
+    holdEnemyOnField(host, e, bodyRadiusPx, settleBlockers, obstacleIndex);
   }
 
   host.structures?.endTick();

@@ -256,6 +256,8 @@ export function resolveEnemyTarget(
   /** Living allies that may stand on the wall spot this enemy wants (no self). */
   wallAllies?: readonly WallSpotBody[],
   ignorePlayerAggro?: boolean,
+  /** Frame scan of the wall bodies; replaces the linear `wallAllies` scan. */
+  wallCrowd?: WallSpotCrowd,
 ): EnemyTargetResolution {
   if (ignorePlayerAggro) {
     nav.chaseMemoryMs = 0;
@@ -300,7 +302,7 @@ export function resolveEnemyTarget(
   if (wasChasingPlayer) {
     nav.wallTransitionMs = tuning("enemyAi").wallVelocityBlendMs;
   }
-  const wall = wallStandGoal(nav, ex, ey, registry, wallAllies);
+  const wall = wallStandGoal(nav, ex, ey, registry, wallAllies, wallCrowd);
   return { targetKind: "wall", goalX: wall.x, goalY: wall.y };
 }
 
@@ -366,6 +368,23 @@ export type WallSpotBody = {
 const SPOT_WINDOW = 0.8;
 const COLUMN_WINDOW = 0.4;
 
+/** One body of the per-frame wall scan. */
+export type WallSpotScanEntry = {
+  x: number;
+  y: number;
+  id: string;
+  wallBound: boolean;
+};
+
+/** Every wall body sorted by x, so a spot crowd is a short x-window. */
+export type WallSpotScan = readonly WallSpotScanEntry[];
+
+/** The scan plus the body that asks; a body is never in its own crowd. */
+export type WallSpotCrowd = {
+  scan: WallSpotScan;
+  selfId: string;
+};
+
 /**
  * Bodies on or queued behind one spot. A body that left for the player holds
  * no spot, so the spot frees as soon as it turns away.
@@ -386,14 +405,49 @@ function wallSpotCrowd(
   return crowd;
 }
 
-/** A spot is taken when a body stands on it or queues right behind it. */
-function wallSpotTaken(
+/** Same count as `wallSpotCrowd`, read from the sorted scan. */
+function scanSpotCrowd(
+  crowd: WallSpotCrowd,
   x: number,
   approachY: number,
   spacing: number,
-  allies?: readonly WallSpotBody[],
-): boolean {
-  return wallSpotCrowd(x, approachY, spacing, allies) > 0;
+  window: number,
+): number {
+  const reach = spacing * window;
+  const yReach = spacing * 2;
+  const rows = crowd.scan;
+  const right = x + reach;
+  // First body at or right of the left edge of the spot window.
+  const left = x - reach;
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rows[mid]!.x < left) lo = mid + 1;
+    else hi = mid;
+  }
+  let count = 0;
+  for (let i = lo; i < rows.length; i++) {
+    const body = rows[i]!;
+    if (body.x >= right) break;
+    if (!body.wallBound || body.id === crowd.selfId) continue;
+    if (Math.abs(body.y - approachY) < yReach) count += 1;
+  }
+  return count;
+}
+
+/** Spot crowd from the frame scan, or from a scan of `allies` without one. */
+function spotCrowdAt(
+  crowd: WallSpotCrowd | undefined,
+  allies: readonly WallSpotBody[] | undefined,
+  x: number,
+  approachY: number,
+  spacing: number,
+  window: number,
+): number {
+  return crowd
+    ? scanSpotCrowd(crowd, x, approachY, spacing, window)
+    : wallSpotCrowd(x, approachY, spacing, allies, window);
 }
 
 /**
@@ -407,14 +461,29 @@ function lightestSpotX(
   spacing: number,
   registry?: Phaser.Data.DataManager,
   allies?: readonly WallSpotBody[],
+  crowd?: WallSpotCrowd,
 ): number | null {
   let lightestX = ideal.x;
-  let lightest = wallSpotCrowd(ideal.x, ideal.y, spacing, allies);
+  let lightest = spotCrowdAt(
+    crowd,
+    allies,
+    ideal.x,
+    ideal.y,
+    spacing,
+    SPOT_WINDOW,
+  );
   for (const x of wallSpotXs(ex, spacing, registry)) {
-    const crowd = wallSpotCrowd(x, ideal.y, spacing, allies);
-    if (crowd > lightest) continue;
-    if (crowd < lightest || Math.abs(x - ex) < Math.abs(lightestX - ex)) {
-      lightest = crowd;
+    const spotCrowd = spotCrowdAt(
+      crowd,
+      allies,
+      x,
+      ideal.y,
+      spacing,
+      SPOT_WINDOW,
+    );
+    if (spotCrowd > lightest) continue;
+    if (spotCrowd < lightest || Math.abs(x - ex) < Math.abs(lightestX - ex)) {
+      lightest = spotCrowd;
       lightestX = x;
     }
   }
@@ -426,7 +495,8 @@ function lightestSpotX(
  * otherwise the nearest free standing spot. A shared wall keeps the spot it
  * picked while the spot stays free, so the body does not zigzag. When every
  * spot is taken, the enemy queues on its own column; a column that is already
- * crowded sends it to the lightest spot instead.
+ * crowded sends it to the lightest spot instead. `crowd` (the frame's sorted
+ * scan) replaces the linear scan of `allies` when the caller has one.
  */
 export function wallStandGoal(
   nav: EnemyNavState,
@@ -434,18 +504,20 @@ export function wallStandGoal(
   ey: number,
   registry?: Phaser.Data.DataManager,
   allies?: readonly WallSpotBody[],
+  crowd?: WallSpotCrowd,
 ): { x: number; y: number } {
   const ideal = wallTargetPoint(ex, ey, registry);
   const spacing = wallSpotSpacingPx(registry);
+  const ownY = ideal.y;
 
   if (
     nav.wallSlotX !== undefined &&
-    !wallSpotTaken(nav.wallSlotX, ideal.y, spacing, allies)
+    spotCrowdAt(crowd, allies, nav.wallSlotX, ownY, spacing, SPOT_WINDOW) === 0
   ) {
-    return { x: nav.wallSlotX, y: ideal.y };
+    return { x: nav.wallSlotX, y: ownY };
   }
 
-  if (!wallSpotTaken(ideal.x, ideal.y, spacing, allies)) {
+  if (spotCrowdAt(crowd, allies, ideal.x, ownY, spacing, SPOT_WINDOW) === 0) {
     nav.wallSlotX = undefined;
     return ideal;
   }
@@ -453,7 +525,7 @@ export function wallStandGoal(
   let bestX: number | null = null;
   let bestCost = Infinity;
   for (const x of wallSpotXs(ex, spacing, registry)) {
-    if (wallSpotTaken(x, ideal.y, spacing, allies)) continue;
+    if (spotCrowdAt(crowd, allies, x, ownY, spacing, SPOT_WINDOW) > 0) continue;
     const cost = Math.abs(x - ex);
     if (cost < bestCost) {
       bestCost = cost;
@@ -465,9 +537,9 @@ export function wallStandGoal(
     // crowded one sends the newcomer to the lightest nearby spot, so more
     // bodies than spots still spread along the wall.
     const crowdedOwnColumn =
-      wallSpotCrowd(ex, ideal.y, spacing, allies, COLUMN_WINDOW) > 0;
+      spotCrowdAt(crowd, allies, ex, ownY, spacing, COLUMN_WINDOW) > 0;
     const spreadX = crowdedOwnColumn
-      ? lightestSpotX(ideal, ex, spacing, registry, allies)
+      ? lightestSpotX(ideal, ex, spacing, registry, allies, crowd)
       : null;
     if (spreadX !== null) {
       nav.wallSlotX = spreadX;

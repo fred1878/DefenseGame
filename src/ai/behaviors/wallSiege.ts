@@ -36,6 +36,7 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
     ctx.playerAggroProbe,
     ctx.peerAllies,
     ctx.ignorePlayerAggro,
+    ctx.wallCrowd,
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
 
