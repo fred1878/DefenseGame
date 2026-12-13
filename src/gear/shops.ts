@@ -736,6 +736,7 @@ export function buyOffer(
   }
   let next: SaveGame;
   let name: string;
+  let setReward = 0;
   if (offer.kind === "item") {
     // The grids hide a unique the save carries, but a stale selection (or a
     // stock row written before the rule) must not be able to hand out a
@@ -745,6 +746,8 @@ export function buyOffer(
     if ("fail" in taken) return taken.fail;
     next = taken.next;
     name = taken.name;
+    // A set completed by this purchase paid its gold before the price came out.
+    setReward = taken.next.gold - save.gold;
   } else {
     const r = addConsumable(save, offer.id, 1, ctx.consumables);
     if (r.added === 0) {
@@ -762,7 +765,13 @@ export function buyOffer(
     else stock[index] = { ...offer, qty: offer.qty - 1 };
     next = { ...next, shops: { ...next.shops, [shop]: stock } };
   }
-  return { save: next, ok: true, message: `Bought ${name} for ${price}g` };
+  return {
+    save: next,
+    ok: true,
+    message: `Bought ${name} for ${price}g${
+      setReward > 0 ? ` · set reward +${setReward}g` : ""
+    }`,
+  };
 }
 
 /** Saved shop block with bad rows dropped (missing → restock on next visit). */

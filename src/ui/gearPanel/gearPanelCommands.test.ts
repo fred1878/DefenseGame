@@ -73,6 +73,7 @@ describe("gear panel commands", () => {
       { type: "page", delta: 1 },
       { type: "sort" },
       { type: "filter", filter: "armour" },
+      { type: "codexGroup", group: "rare" },
       { type: "view", view: "consumables" },
       { type: "tab", tab: "shop" },
       { type: "selectOffer", index: 0 },
@@ -167,6 +168,7 @@ describe("gear panel commands", () => {
       page: 1,
       sort: 1,
       filter: 1,
+      codexGroup: 1,
       view: 1,
       equip: 1,
       unequip: 1,
@@ -181,6 +183,6 @@ describe("gear panel commands", () => {
       fillRequest: 1,
       lock: 1,
     } satisfies Record<GearPanelCommand["type"], number>;
-    expect(Object.keys(covered)).toHaveLength(19);
+    expect(Object.keys(covered)).toHaveLength(20);
   });
 });
