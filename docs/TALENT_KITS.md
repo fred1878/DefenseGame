@@ -192,7 +192,7 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
 
 ### Where the behaviours live
 
-- **The coin:** `talentCombat` keeps one window — which side is up and when it
+- **The coin:** `talentCoin` keeps one window — which side is up and when it
   ends. A crit flips it after the crit's own damage is read, and the side that
   lands replaces the other: a heads roll during tails turns the window to
   heads, a tails roll during heads turns it to tails. The window can only be
@@ -223,11 +223,11 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   a normal crit, both hits add `doubleCrit.bonusPct` of the crit's damage.
 - **Sharp Edge:** `DamageSystem` adds the flat weapon damage (from the player's
   active crit chance) to melee and ranged hits before the crit multiplier.
-- **The Twenty-First:** the count of rolled crits lives in `talentCombat`;
+- **The Twenty-First:** the count of rolled crits lives in `talentCombatCrit`;
   the hit whose turn it is gets +100% crit chance from
   `critChanceBonusPct`, so it goes through the same crit roll and crit-damage
   path as everything else.
-- **Lucky 7:** the crit counter in `talentCombat` pays the node's per-rank bonus
+- **Lucky 7:** the crit counter in `talentCombatCrit` pays the node's per-rank bonus
   on the seventh crit through `critDamageBonusPct`.
 - **Enemy crits:** every damage kit in `enemies.json` carries its own required
   `critChancePct` / `critDamagePct`: grunt melee 10/50, bruiser melee 20/50,
