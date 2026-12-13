@@ -397,8 +397,12 @@ export function createCard(
       // The right edge is card-local like TEXT_X: >0 card x offset otherwise
       // puts it left of the line's start, and a second-column card lost every
       // stat it had.
+      const statParts = (v.statParts ?? [{ text: v.stat }]).map((part) => ({
+        ...part,
+        color: part.color ? skinInk(skin, part.color) : part.color,
+      }));
       stats.layout(
-        v.statParts ?? [{ text: v.stat }],
+        statParts,
         x + TEXT_X,
         y + (tall ? STAT_TALL_Y : STAT_Y),
         x + TEXT_R,

@@ -308,7 +308,8 @@ export function shopSkin(id: string): ShopSkin {
 const OAK_RARITY_JEWEL: ReadonlyMap<string, string> = new Map([
   ["#93c5fd", "#3b82f6"],
   ["#c084fc", "#6b21a8"],
-  ["#fb923c", "#9a3412"],
+  ["#facc15", "#8a6412"],
+  ["#fb923c", "#a0491b"],
 ]);
 
 type InkRole =

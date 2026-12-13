@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
-import { SHOP_SKINS } from "../theme/shopTheme";
+import { SHOP_SKINS, type ShopSkin } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
 import { FLAG_H } from "./cardGeometry";
 import { CARD_H, createCard } from "./gearPanelChrome";
@@ -28,7 +28,7 @@ function registerWideFont(scene: ReturnType<typeof fakeScene>) {
 function makeCard(
   opts: {
     wideFont?: boolean;
-    skin?: typeof SKIN;
+    skin?: ShopSkin;
     x?: number;
     /** Build an item sheet first, so the card has one to stay under. */
     sheet?: boolean;
@@ -115,6 +115,20 @@ const view = (patch: Partial<ShopCardView> = {}): ShopCardView => ({
 });
 
 describe("createCard", () => {
+  it("steps catalog rarity and roll colours down on the trader sheet", () => {
+    const { card, ink } = makeCard({ skin: SHOP_SKINS.trader });
+    card.show(
+      view({
+        tile: { icon: "sword", color: "#fb923c", badge: "10" },
+        metaRarity: "LEGENDARY",
+        metaSlot: "Sword",
+        statParts: [{ text: "+12 damage", color: "#FB923C" }],
+      }),
+    );
+    expect(ink("LEGENDARY")).toBe("#a0491b");
+    expect(ink("+12 damage")).toBe("#a0491b");
+  });
+
   it("builds no item label until a view fills the card", () => {
     const { texts } = makeCard();
     expect(texts()).toHaveLength(0);
