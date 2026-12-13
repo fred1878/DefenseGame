@@ -156,6 +156,7 @@ describe("talentAbilities", () => {
       slowStrength: null,
       lineStun: null,
       critReroll: null,
+      wildcard: null,
       coin: null,
       coinBiasPct: 0,
       coinDoubleMult: 1,

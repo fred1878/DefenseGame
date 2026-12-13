@@ -21,7 +21,7 @@ describe("normalizeStructures", () => {
   it("accepts the shipped file", () => {
     const cfg = normalizeStructures(raw);
     for (const id of STRUCTURE_TYPE_IDS) {
-      expect(cfg.types[id].levels).toHaveLength(3);
+      expect(cfg.types[id].levels.length).toBeGreaterThanOrEqual(2);
     }
     expect(cfg.types.palisade.solid).toBe(true);
     expect(cfg.types.spike_trap.solid).toBe(false);
@@ -44,10 +44,13 @@ describe("normalizeStructures", () => {
   it("level stats rise with tier for every type", () => {
     const cfg = normalizeStructures(raw);
     for (const id of STRUCTURE_TYPE_IDS) {
-      const [a, b, c] = cfg.types[id].levels;
-      expect(a!.hp).toBeLessThanOrEqual(b!.hp);
-      expect(b!.hp).toBeLessThanOrEqual(c!.hp);
-      expect((a!.damage ?? 0) <= (c!.damage ?? 0)).toBe(true);
+      const levels = cfg.types[id].levels;
+      for (let i = 1; i < levels.length; i++) {
+        expect(levels[i - 1]!.hp).toBeLessThanOrEqual(levels[i]!.hp);
+      }
+      expect((levels[0]!.damage ?? 0) <= (levels.at(-1)!.damage ?? 0)).toBe(
+        true,
+      );
     }
   });
 
@@ -60,7 +63,7 @@ describe("normalizeStructures", () => {
     type(b, "palisade").levels[0]!.hp = 0;
     expect(() => normalizeStructures(b)).toThrow(/palisade\.levels\[0\]\.hp/);
     const c = clone();
-    type(c, "palisade").levels.pop();
+    type(c, "palisade").levels = [type(c, "palisade").levels[0]!];
     expect(() => normalizeStructures(c)).toThrow(/levels/);
     const d = clone();
     delete d.types.ballista;

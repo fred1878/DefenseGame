@@ -542,7 +542,7 @@ describe("sell + rebuild is never a cheaper repair (review B1)", () => {
   it("holds for every type, level and condition", () => {
     const c = cfg();
     for (const [typeId, def] of Object.entries(c.types)) {
-      for (let level = 1; level <= 3; level++) {
+      for (let level = 1; level <= def.levels.length; level++) {
         const st = def.levels[level - 1]!;
         for (const frac of [0, 0.01, 0.25, 0.5, 0.9, 1]) {
           const s: PlacedStructure = {
