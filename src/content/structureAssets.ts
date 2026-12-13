@@ -67,17 +67,25 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 72,
     frameHeight: 72,
   },
-  // The catapult attack sheet: six frames per facing row, cocked to arm
-  // forward, so a facing row's frames are `row * 6 .. row * 6 + 5`.
+  // The heavier ballista: the same engine in side elevation, still.
   {
     key: "structure_ballista_l2",
     file: "ballista_l2.png",
+    frameWidth: 72,
+    frameHeight: 72,
+  },
+  // The catapult attack sheet: six frames per facing row, cocked to arm
+  // forward, so a facing row's frames are `row * 6 .. row * 6 + 5`.
+  // The trebuchet sheet is the same idea, five frames per facing row.
+  {
+    key: "structure_catapult",
+    file: "catapult.png",
     frameWidth: 80,
     frameHeight: 80,
   },
   {
-    key: "structure_ballista_l3",
-    file: "ballista_l3.png",
+    key: "structure_catapult_l2",
+    file: "catapult_l2.png",
     frameWidth: 64,
     frameHeight: 64,
   },
@@ -124,11 +132,17 @@ export function turretFacingRow(angleRad: number): number {
 }
 
 /**
- * Frames in each facing row of a body sheet (1 for a still piece). Only the
- * ballista L2 carries a swing: its rows hold six frames of the catapult shot.
+ * Frames in each facing row of a body sheet (1 for a still piece). Only the two
+ * siege engines carry a swing: the catapult (six frames, cocked to arm forward)
+ * and the trebuchet (five frames, loaded arm to arm forward).
  */
+const ATTACK_SWING_FRAMES: Record<string, number> = {
+  structure_catapult: 6,
+  structure_catapult_l2: 5,
+};
+
 export function structureRowFrames(textureKey: string): number {
-  return textureKey === "structure_ballista_l2" ? 6 : 1;
+  return ATTACK_SWING_FRAMES[textureKey] ?? 1;
 }
 
 /**
