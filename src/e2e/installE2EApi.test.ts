@@ -431,6 +431,40 @@ describe("buildApi", () => {
     expect(game.scene.start).toHaveBeenCalledWith("Defense");
   });
 
+  it("forwards projectiles, enemies and offsets, or reports empty fallbacks", () => {
+    // No active Defense scene: each getter falls back to its empty value.
+    const idle = buildApi(makeGame({ defenseActive: false }) as never);
+    expect(idle.getPlayerSpellProjectiles()).toEqual([]);
+    expect(idle.getLivingEnemies()).toEqual([]);
+    expect(idle.offsetEnemyById("grunt", 4, -2)).toBe(false);
+
+    // With Defense running, the same calls pass through to its E2E host.
+    const game = makeGame({ defenseActive: true });
+    const projectiles = [
+      {
+        spellId: "firebolt",
+        trackEnemyId: null,
+        x: 1,
+        y: 2,
+        vx: 3,
+        vy: 4,
+      },
+    ];
+    const enemies = [{ id: "grunt", x: 5, y: 6 }];
+    game.defenseMethods.playerSpellProjectiles.mockReturnValue(projectiles);
+    game.defenseMethods.livingEnemies.mockReturnValue(enemies);
+    game.defenseMethods.offsetEnemyById.mockReturnValue(true);
+    const api = buildApi(game as never);
+    expect(api.getPlayerSpellProjectiles()).toEqual(projectiles);
+    expect(api.getLivingEnemies()).toEqual(enemies);
+    expect(api.offsetEnemyById("grunt", 4, -2)).toBe(true);
+    expect(game.defenseMethods.offsetEnemyById).toHaveBeenCalledWith(
+      "grunt",
+      4,
+      -2,
+    );
+  });
+
   it("starts the night from an active Town scene", () => {
     const game = makeGame({ townActive: true });
     const api = buildApi(game as never);
