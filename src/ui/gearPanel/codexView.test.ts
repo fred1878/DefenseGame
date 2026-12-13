@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
 import { gearFixture } from "../../test/gearFixture";
+import { panelCatalog } from "../../test/gearPanelFixture";
+import { UNIQUE_SETS } from "../../gear/uniqueSets";
 import { codexBadge, codexPageView, codexPagerText } from "./codexView";
 
 const catalog = gearFixture();
@@ -51,6 +53,31 @@ describe("codexPageView", () => {
     expect(found.meta).toContain("·");
     expect(found.tile.color).toBe(catalog.rarities.magic.color);
     expect(found.info?.title).toContain("Spark Band");
+  });
+
+  it("shows a found card's set progress, and the paid note", () => {
+    const embers = UNIQUE_SETS.find((set) => set.id === "embers")!;
+    // The panel fixture ships Emberbrand, one of Emberwake's five members.
+    const found = codexPageView(
+      panelCatalog,
+      { ...createNewSave(), discoveredUniques: { emberbrand: 2 } },
+      0,
+    );
+    expect(found.cards[0]?.sets).toContain("Emberwake 1/5");
+    const all = {
+      ...createNewSave(),
+      discoveredUniques: Object.fromEntries(
+        embers.members.map((id) => [id, 1]),
+      ),
+      claimedUniqueSets: ["embers"],
+    };
+    const paid = codexPageView(panelCatalog, all, 0);
+    expect(paid.cards[0]?.sets).toContain("Emberwake 5/5 · paid");
+    // A locked card names no set.
+    const locked = codexPageView(catalog, saveWith({}), 0).cards.find(
+      (card) => !card.found,
+    )!;
+    expect(locked.sets).toEqual([]);
   });
 
   it("clamps a page past the end", () => {

@@ -93,6 +93,16 @@ its own count, so a player can see which tier is short and jump straight to what
 is left. A locked row keeps its rarity, slot and item-level gate: it says where
 the unique starts to roll, but never its name.
 
+**Sets pay once per run.** A codex set is a list of unique ids, and one unique
+can sit in more than one set: Emberwake and Primal Reactions share two members.
+A found card carries a line per set it belongs to (`Emberwake 3/5`), and the
+line turns gold with `· paid` once that set's gold has been claimed. The reward
+is paid at the acquire point that completes the set (a drop or a purchase), and
+`save.claimedUniqueSets` keeps the ids that have paid, so a set pays once in a
+run and the next run can pay it again. A save that finished a set before this
+rule shipped is paid on its next unique find. The set lists live in
+`src/gear/uniqueSets.ts`; they grant no stats and are never stored on an item.
+
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
 stats and procs are unchanged, so they are still magic-sized stat lines and

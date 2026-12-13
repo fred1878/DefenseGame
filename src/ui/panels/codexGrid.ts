@@ -45,6 +45,7 @@ type Slot = {
   meta: CardLabel;
   night: CardLabel;
   line: CardLabel;
+  sets: CardLabel;
   tap: Tap;
   /** What the tap was last armed for, so a repaint does not re-arm it. */
   tapOn: boolean;
@@ -153,6 +154,11 @@ export class CodexGrid {
         size: 10,
         color: DG_THEME.textSecondary,
       });
+      // The sets this unique belongs to, under the mechanic.
+      const sets = kit.label(x + 9, y + 110, "", {
+        size: 9,
+        color: DG_THEME.textMuted,
+      });
       const slot: Slot = {
         card: null,
         box,
@@ -161,6 +167,7 @@ export class CodexGrid {
         meta,
         night,
         line,
+        sets,
         tap: kit.tap(x, y, CARD_W, CARD_H, () => {
           if (slot.card?.info) handlers.info(slot.card.info);
         }),
@@ -213,7 +220,8 @@ export class CodexGrid {
       .join(",");
     const cards = page.cards
       .map(
-        (card) => `${card.id}:${card.found ? 1 : 0}:${card.night}:${card.line}`,
+        (card) =>
+          `${card.id}:${card.found ? 1 : 0}:${card.night}:${card.line}:${card.sets.join("+")}`,
       )
       .join(",");
     return `${page.page}/${page.pages}/${page.found}/${page.total}|${chips}|${cards}`;
@@ -253,6 +261,7 @@ export class CodexGrid {
     slot.meta.obj.setVisible(on);
     slot.night.obj.setVisible(on);
     slot.line.obj.setVisible(on);
+    slot.sets.obj.setVisible(on);
     const tapOn = on && !!card?.info;
     if (slot.tapOn !== tapOn) {
       slot.tapOn = tapOn;
@@ -275,6 +284,13 @@ export class CodexGrid {
     slot.line
       .setColor(card.found ? DG_THEME.textSecondary : DG_THEME.textMuted)
       .wrap(card.line, TEXT_W, LINE_LINES);
+    slot.sets
+      .setColor(
+        card.sets.some((line) => line.endsWith("paid"))
+          ? DG_THEME.accentGoldBright
+          : DG_THEME.textMuted,
+      )
+      .wrap(card.sets.join(" · "), TEXT_W, 2);
   }
 
   /** The codex pager's taps (both disabled when the codex has one page). */

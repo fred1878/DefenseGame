@@ -126,6 +126,8 @@ describe("InventoryPanel", () => {
     expect(text).toContain("Emberbrand");
     expect(text).toContain("Night 2");
     expect(text).toContain("1/1");
+    // Its set row counts the other Emberwake members still missing.
+    expect(text).toContain("Emberwake 1/5");
     expect(h.ids()).toContain("inv-codex-0");
     h.tap("inv-codex-0");
     // The info card's identity fields prove the overlay opened.

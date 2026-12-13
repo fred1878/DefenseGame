@@ -9,8 +9,10 @@ import {
   codexGroupEntries,
   uniqueCodexEntries,
   uniqueCodexProgress,
+  uniqueSetProgress,
   type CodexGroup,
   type UniqueCodexEntry,
+  type UniqueSetProgress,
 } from "../../gear/uniqueCodex";
 import { iconForItemType } from "../icons/uiIcons";
 import { CODEX_CARDS_PER_PAGE, pageCount, visibleRows } from "./gearPanelLogic";
@@ -29,6 +31,8 @@ export type CodexCardView = {
   night: string;
   /** The mechanic in card wording, or the locked-row note. */
   line: string;
+  /** One line per set the unique belongs to ("Emberwake 3/5 · paid"). */
+  sets: string[];
   /** Full info card; null for a unique the player has not found. */
   info: ItemInfoView | null;
 };
@@ -93,10 +97,29 @@ function rarityCounts(
   return `${rows.filter((entry) => entry.found).length}/${rows.length}`;
 }
 
+/** Set lines keyed by unique id, so a card reads its own rows in O(1). */
+function setLinesByUnique(
+  progress: readonly UniqueSetProgress[],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const set of progress) {
+    const line = `${set.name} ${set.found}/${set.total}${
+      set.claimed ? " · paid" : ""
+    }`;
+    for (const id of set.memberIds) {
+      const rows = out.get(id) ?? [];
+      rows.push(line);
+      out.set(id, rows);
+    }
+  }
+  return out;
+}
+
 function cardView(
   catalog: GearCatalog,
   entry: UniqueCodexEntry,
   sellBackPct: number | undefined,
+  sets: string[] = [],
 ): CodexCardView {
   const unique = catalog.uniques[entry.id]!;
   const base = catalog.bases[unique.baseId];
@@ -119,6 +142,8 @@ function cardView(
       // The gate is public: a locked row names where it starts to roll.
       night: `Rolls at ilvl ${entry.itemLevel}+`,
       line: "Not yet found.",
+      // A locked row names no set: the list would hint at what it belongs to.
+      sets: [],
       info: null,
     };
   }
@@ -137,6 +162,7 @@ function cardView(
     meta,
     night: entry.firstNight !== null ? `Night ${entry.firstNight}` : "Found",
     line,
+    sets,
     info: resolved
       ? itemInfoView(catalog, resolved, {
           ...(sellBackPct === undefined ? {} : { sellBackPct }),
@@ -161,9 +187,10 @@ export function codexPageView(
   const rows = codexGroupEntries(entries, group);
   const pages = pageCount(rows.length, CODEX_CARDS_PER_PAGE);
   const at = Math.min(Math.max(0, page), pages - 1);
+  const setLines = setLinesByUnique(uniqueSetProgress(save));
   return {
     cards: visibleRows(rows, at, CODEX_CARDS_PER_PAGE).map((entry) =>
-      cardView(catalog, entry, sellBackPct),
+      cardView(catalog, entry, sellBackPct, setLines.get(entry.id) ?? []),
     ),
     page: at,
     pages,
