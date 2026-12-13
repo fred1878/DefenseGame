@@ -19,6 +19,7 @@ import { isWholeBandParam } from "../../src/gear/gearTypes";
 
 type Issue = { file: string; path: string; message: string };
 type Validator = {
+  validate: (file: string, doc: unknown, ctx?: object) => Issue[];
   validateAll: (docs: Record<string, unknown>, ctx?: object) => Issue[];
   isWholeBandParam: (key: string) => boolean;
 };
@@ -813,5 +814,100 @@ describe("Config Studio loot table validation", () => {
 
     expect(issues[0]?.path).toBe("tables.nightWon.firstRollRarityMul.mythic");
     expect(issues[0]?.message).toMatch(/unknown rarity/);
+  });
+});
+
+describe("Config Studio enemy onHitPlayer validation", () => {
+  const enemyIssues = (onHitPlayer: unknown) =>
+    validator
+      .validate(
+        "enemies.json",
+        {
+          bruiser: {
+            hp: 100,
+            speedWu: 2,
+            damage: 10,
+            bodyRadiusWu: 1,
+            weight: 1,
+            challengeRating: 1,
+            behavior: "bruiser",
+            textureKey: "bruiser",
+            damageType: "physical",
+            combat: { melee: { onHitPlayer } },
+          },
+        },
+        {},
+      )
+      .filter((issue) => issue.path.includes("onHitPlayer"));
+
+  it("accepts the debuff shapes boot parses", () => {
+    expect(
+      enemyIssues([
+        { kind: "grievous", ms: 1000, healReceivedPct: 40 },
+        { kind: "chilled", ms: 800, slowPct: 25 },
+        { kind: "silence", ms: 500 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects an unknown debuff kind", () => {
+    const issues = enemyIssues([{ kind: "poison", ms: 500 }]);
+    expect(issues[0]?.path).toBe("bruiser.combat.melee.onHitPlayer[0].kind");
+    expect(issues[0]?.message).toMatch(/must be one of/);
+  });
+
+  it("rejects grievous without healReceivedPct", () => {
+    const issues = enemyIssues([{ kind: "grievous", ms: 1000 }]);
+    expect(issues[0]?.path).toBe(
+      "bruiser.combat.melee.onHitPlayer[0].healReceivedPct",
+    );
+    expect(issues[0]?.message).toMatch(/required/);
+  });
+
+  it("finds nothing wrong in shipped onHitPlayer rows", () => {
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/enemies.json"),
+        "utf8",
+      ),
+    );
+    const issues = validator
+      .validate("enemies.json", shipped, {})
+      .filter((issue) => issue.path.includes("onHitPlayer"));
+    expect(issues).toEqual([]);
+  });
+});
+
+describe("Config Studio shops trader spread validation", () => {
+  const shopIssues = (trader: Record<string, unknown>) =>
+    validator.validate("shops.json", { trader }, {});
+
+  it("accepts a full typeWeights object", () => {
+    expect(
+      shopIssues({
+        typeWeights: { weapons: 25, armour: 60, jewellery: 15 },
+      }),
+    ).toEqual([]);
+  });
+
+  it("rejects typeWeights that omit a category", () => {
+    const issues = shopIssues({
+      typeWeights: { weapons: 25, armour: 60 },
+    });
+    expect(issues[0]?.path).toBe("trader.typeWeights.jewellery");
+    expect(issues[0]?.message).toMatch(/required/);
+  });
+
+  it("finds nothing in the shipped shops.json trader spread", () => {
+    const shipped = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "public/data/shops.json"),
+        "utf8",
+      ),
+    );
+    const issues = validator.validate("shops.json", shipped, {});
+    expect(issues.filter((issue) => issue.path.startsWith("trader."))).toEqual(
+      [],
+    );
   });
 });
