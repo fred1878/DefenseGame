@@ -61,7 +61,10 @@ export type UniqueCodexCount = {
   total: number;
 };
 
-/** The codex's group chips: every row, one rarity, or the rows still missing. */
+/**
+ * The codex's group chips: every row, one rarity, the rows still missing, or
+ * the set view (which draws set rows instead of cards).
+ */
 export const CODEX_GROUPS = [
   "all",
   "magic",
@@ -69,6 +72,7 @@ export const CODEX_GROUPS = [
   "epic",
   "legendary",
   "missing",
+  "sets",
 ] as const;
 
 export type CodexGroup = (typeof CODEX_GROUPS)[number];
@@ -128,7 +132,8 @@ export function uniqueCodexEntries(
 
 /**
  * The rows one group shows: every row, one rarity's rows, or the unfound ones.
- * Found-first order is kept, so a group still reads as the codex does.
+ * Found-first order is kept, so a group still reads as the codex does. The set
+ * view has no card rows: it draws one row per set from `uniqueSetProgress`.
  */
 export function codexGroupEntries(
   entries: readonly UniqueCodexEntry[],
@@ -136,6 +141,7 @@ export function codexGroupEntries(
 ): UniqueCodexEntry[] {
   if (group === "all") return [...entries];
   if (group === "missing") return entries.filter((entry) => !entry.found);
+  if (group === "sets") return [];
   return entries.filter((entry) => entry.rarity === group);
 }
 
