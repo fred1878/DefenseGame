@@ -327,8 +327,6 @@ export class InventoryPanel {
     this.tabs.set(tab, [v.gearCount, v.consumableCount, v.codexBadge]);
     if (v.codex) this.ensureCodex().show(v.codex);
     else this.codex?.hide();
-    // The bag controls sit under the codex grid: they must not take its taps.
-    this.sortTap.setEnabled(this.state.view !== "uniques");
     v.slots.forEach((s, i) => {
       const cell = this.slots[i]!;
       cell.infoView = s.info;
@@ -357,13 +355,10 @@ export class InventoryPanel {
       cell.key = t.key;
       cell.infoView = t.info;
       cell.tile.show(t.tile, { selected: t.selected, info: !!t.info });
-      // The bag sits under the codex grid: its cells keep their looks but
-      // must take no taps through the gaps of the codex's last page.
-      if (v.codex) {
-        cell.tile.tap?.setEnabled(false);
-        cell.tile.infoTap?.setEnabled(false);
-      }
     });
+    // Slots, bag, sort and the bag pager sit under the codex grid: a tap that
+    // lands in a gap between its cards must not reach them.
+    this.setUnderlayInput(v.codex === null);
     this.detail.show(
       v.detail,
       this.state.view === "gear"
@@ -372,6 +367,22 @@ export class InventoryPanel {
     );
     this.actionBar.show(v.actions);
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
+  }
+
+  /**
+   * Arm or hold the controls under the codex. A hold also drops the `i`
+   * badges; the next `show()` arms them again.
+   */
+  private setUnderlayInput(on: boolean): void {
+    for (const cell of [...this.slots, ...this.tiles]) {
+      cell.tile.tap?.setEnabled(on);
+      if (!on) cell.tile.infoTap?.setEnabled(false);
+    }
+    this.sortTap.setEnabled(on);
+    if (!on) {
+      this.pager.prev.setEnabled(false);
+      this.pager.next.setEnabled(false);
+    }
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */

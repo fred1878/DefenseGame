@@ -101,6 +101,22 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("holds the bag and slots under the codex, then gives them back", () => {
+    const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    expect(h.ids()).toEqual(
+      expect.arrayContaining(["inv-bag-0", "inv-slot-helm"]),
+    );
+    h.tap("inv-tab-uniques");
+    const under = h.ids();
+    expect(under).not.toContain("inv-bag-0");
+    expect(under).not.toContain("inv-slot-helm");
+    expect(under).not.toContain("inv-sort");
+    h.tap("inv-tab-gear");
+    h.tap("inv-bag-0");
+    expect(h.ids()).toContain("inv-equip");
+    h.panel.destroy();
+  });
+
   it("shows a found unique with its night and opens its info card", () => {
     const s = panelSave(4, 0);
     s.discoveredUniques = { emberbrand: 2 };

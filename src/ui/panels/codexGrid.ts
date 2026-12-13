@@ -40,6 +40,7 @@ export type CodexGridHandlers = {
 };
 
 export class CodexGrid {
+  /** The backdrop, heading and pager; the cards paint themselves in `show`. */
   private readonly shown: { setVisible(on: boolean): unknown }[] = [];
   private readonly slots: Slot[] = [];
   private readonly head: ReturnType<DgKit["section"]>;
@@ -48,12 +49,8 @@ export class CodexGrid {
   private readonly pageLabel: CardLabel;
 
   constructor(kit: DgKit, handlers: CodexGridHandlers) {
-    const keep = <T extends { setVisible(on: boolean): unknown }>(p: T): T => {
-      this.shown.push(p);
-      return p;
-    };
     // The backing panel hides the gear card and the bag underneath.
-    keep(
+    this.shown.push(
       kit.box(16, 160, 508, 948, {
         fill: DG_THEME.bgPanel,
         stroke: DG_THEME.borderIron,
@@ -68,9 +65,13 @@ export class CodexGrid {
       originX: 0.5,
       originY: 0.5,
     });
-    this.shown.push(this.head.left.obj, this.head.right.obj);
-    this.shown.push(this.pageLabel.obj);
-    this.shown.push(this.pager.prev.zone, this.pager.next.zone);
+    this.shown.push(
+      this.head.left.obj,
+      this.head.right.obj,
+      this.pageLabel.obj,
+      this.pager.prev.zone,
+      this.pager.next.zone,
+    );
     for (let i = 0; i < COLS_X.length * 6; i++) {
       const x = COLS_X[i % COLS_X.length]!;
       const y = GRID_TOP + Math.floor(i / COLS_X.length) * ROW_PITCH;
@@ -111,15 +112,6 @@ export class CodexGrid {
         }),
       };
       this.slots.push(slot);
-      this.shown.push(
-        box.g,
-        tile,
-        name.obj,
-        meta.obj,
-        night.obj,
-        line,
-        slot.tap.zone,
-      );
     }
   }
 
@@ -138,7 +130,7 @@ export class CodexGrid {
   /** Leave the tab: hide the grid without destroying it. */
   hide(): void {
     for (const part of this.shown) part.setVisible(false);
-    for (const slot of this.slots) slot.tap.setEnabled(false);
+    for (const slot of this.slots) this.paint(slot, null);
     // `pager.set` owns the arrow boxes and glyphs, so hiding the grid must
     // park it on one page: the arrows would otherwise stay over the gear card.
     this.pager.set(0, 1);
