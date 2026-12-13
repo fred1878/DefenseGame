@@ -72,9 +72,19 @@ const rallyRing: UniqueDef = {
 };
 
 const fixture = gearFixture();
+const twinName: UniqueDef = {
+  ...rallyRing,
+  id: "rally_ring_b",
+  name: rallyRing.name,
+};
+
 const catalog = {
   ...fixture,
-  uniques: { ...fixture.uniques, [rallyRing.id]: rallyRing },
+  uniques: {
+    ...fixture.uniques,
+    [rallyRing.id]: rallyRing,
+    [twinName.id]: twinName,
+  },
 };
 
 function saveWith(
@@ -99,10 +109,12 @@ describe("uniqueCodexEntries", () => {
       "flamebrand",
       "prism_cap",
       "rally_ring",
+      "rally_ring_b",
     ]);
     expect(entries.map((entry) => entry.found)).toEqual([
       true,
       true,
+      false,
       false,
       false,
       false,
@@ -136,6 +148,15 @@ describe("uniqueCodexEntries", () => {
     expect(entries).toHaveLength(Object.keys(catalog.uniques).length);
     expect(entries.some((entry) => entry.found)).toBe(false);
   });
+
+  it("breaks identical names by id when rarity and found match", () => {
+    const entries = uniqueCodexEntries(catalog, saveWith({}));
+    const twins = entries.filter((entry) => entry.name === rallyRing.name);
+    expect(twins.map((entry) => entry.id)).toEqual([
+      "rally_ring",
+      "rally_ring_b",
+    ]);
+  });
 });
 
 describe("uniqueCodexSummary", () => {
@@ -145,10 +166,10 @@ describe("uniqueCodexSummary", () => {
       saveWith({ warden_idol: 3 }, ["spark_band"]),
     );
     expect(summary.found).toBe(2);
-    expect(summary.total).toBe(5);
+    expect(summary.total).toBe(6);
     expect(summary.byRarity.magic).toEqual({ found: 1, total: 1 });
     expect(summary.byRarity.rare).toEqual({ found: 1, total: 1 });
-    expect(summary.byRarity.epic).toEqual({ found: 0, total: 2 });
+    expect(summary.byRarity.epic).toEqual({ found: 0, total: 3 });
     expect(summary.byRarity.legendary).toEqual({ found: 0, total: 1 });
     expect(summary.byRarity.common).toEqual({ found: 0, total: 0 });
     expect(summary.nextUnfound?.id).toBe("flamebrand");
@@ -163,10 +184,11 @@ describe("uniqueCodexSummary", () => {
         prism_cap: 3,
         flamebrand: 4,
         rally_ring: 5,
+        rally_ring_b: 6,
       }),
     );
-    expect(summary.found).toBe(5);
-    expect(summary.total).toBe(5);
+    expect(summary.found).toBe(6);
+    expect(summary.total).toBe(6);
     expect(summary.nextUnfound).toBeNull();
   });
 });
