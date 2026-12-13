@@ -126,6 +126,22 @@ describe("salvage", () => {
     expect(salvageTrait(catalog, save, 1)).toBeNull();
     expect(salvageTrait(catalog, panelSave(1, 100, [item(2)]), 2)).toBeNull();
   });
+
+  it("never salvages a locked piece, but still imprints one", () => {
+    const save = panelSave(1, 999, [item(1, { traits: ["keen"] })]);
+    const locked = { ...save, gear: { ...save.gear, lockedUids: [1] } };
+    expect(salvageTrait(catalog, locked, 1)).toBeNull();
+    // Imprinting keeps the item, so the lock does not block it.
+    const imprinted = imprintTrait(
+      catalog,
+      { ...locked, learnedTraits: ["nimble"] },
+      1,
+      "nimble",
+    );
+    expect(
+      itemTraits(catalog, imprinted!.gear.items[0]!).map((t) => t.id),
+    ).toEqual(["keen", "nimble"]);
+  });
 });
 
 describe("imprint", () => {
