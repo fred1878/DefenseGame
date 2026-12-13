@@ -90,6 +90,23 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       tileY: 12,
       level: 1,
     });
+    // The hero's clearing refuses an armed turret, and the tap adds nothing.
+    await tapGameButton(page, "palette:arrow_turret");
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyHoverTile(4, 10),
+    );
+    expect((await fortify())?.ghost).toMatchObject({
+      problem: "heroClearing",
+      label: "Keep the hero's spot clear",
+    });
+    const beforeClearingTap = placements.length;
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(4, 10),
+    );
+    expect((await fortify())?.structures.length).toBe(beforeClearingTap);
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyArm(null),
+    );
     const placed = placements.length;
     writeProofArtifact(
       "fortify-screen.png",
@@ -149,5 +166,53 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       "fortify-night.png",
       await page.screenshot({ type: "png" }),
     );
+  });
+
+  test("Yard 1: one palisade lands and its tier 2 stays locked", async ({
+    page,
+  }) => {
+    await gotoE2E(page, { mapId: "night-field" });
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.setSave({
+        night: 3,
+        gold: 300,
+        buildings: { yard: 1 },
+      }),
+    );
+    await tapGameButton(page, YARD);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.yardLevel,
+          ),
+        { timeout: 20_000 },
+      )
+      .toBe(1);
+
+    const structures = () =>
+      page.evaluate(
+        () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.structures ?? [],
+      );
+    await tapGameButton(page, "palette:palisade");
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(3, 6),
+    );
+    // A refused tap here must fail, not leave the Yard 1 base empty.
+    expect(await structures()).toMatchObject([
+      { typeId: "palisade", tileX: 3, tileY: 6, level: 1 },
+    ]);
+
+    // Select it: the upgrade card shows, but Yard 1 caps the tier at 1.
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(3, 6),
+    );
+    await tapGameButton(page, "upgrade");
+    const upgraded = await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api
+        ?.fortifyState()
+        ?.structures.find((s) => s.tileX === 3 && s.tileY === 6),
+    );
+    expect(upgraded?.level).toBe(1);
   });
 });
