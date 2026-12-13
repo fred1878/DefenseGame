@@ -744,6 +744,22 @@ describe("layoutNightLootSummary", () => {
     expect(linked.button.y).toBeGreaterThan(plain.button.y);
     expect(linked.cardTop + linked.cardH).toBeLessThanOrEqual(1200);
   });
+
+  it("keeps Repair all clear of Back to Town", () => {
+    const plain = layoutNightLootSummary(summaryWon(), { rows: 2 });
+    const L = layoutNightLootSummary(summaryWon(), {
+      rows: 2,
+      report: true,
+      repair: true,
+    });
+    const repair = L.repair;
+    if (!repair) throw new Error("missing repair slot");
+    // `button.y` is the button's top edge: keep real air under the plate.
+    expect(L.button.y).toBeGreaterThanOrEqual(repair.y + repair.h + 8);
+    // The taller footer grows the card instead of pushing a button off it.
+    expect(L.cardH).toBeGreaterThan(plain.cardH);
+    expect(L.hintY).toBeGreaterThan(L.button.y + L.button.h);
+  });
 });
 
 describe("NightLootSummaryPanel quirk branches", () => {

@@ -276,7 +276,7 @@ export function paintReturnButton(
   const returnBtn = createTouchButton(
     scene,
     L.centerX,
-    L.button.y,
+    L.button.y + L.button.h / 2,
     "Back to Town",
     onReturn,
     {

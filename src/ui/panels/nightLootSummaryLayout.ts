@@ -35,6 +35,7 @@ export type NightSummaryLayout = {
   reportRow: { y: number; h: number } | null;
   /** "Repair all" offer above Back to Town; null when there is nothing to repair. */
   repair: { y: number; w: number; h: number } | null;
+  /** Back to Town. `y` is its top edge, like every other block here. */
   button: { y: number; w: number; h: number };
   hintY: number;
 };
@@ -100,9 +101,9 @@ export function layoutNightLootSummary(
   if (counts.repair) {
     y += 8;
     repair = { y, w: innerW, h: 52 };
-    y += 52;
+    y += 52 + 16; // Clear air, so Back to Town cannot touch the plate.
   }
-  const button = { y: y + (repair ? 18 : 30), w: innerW, h: 60 };
+  const button = { y, w: innerW, h: 60 };
   y += 60 + 10;
   const hintY = y;
   y += 30;
