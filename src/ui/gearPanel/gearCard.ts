@@ -4,6 +4,7 @@
  */
 import type Phaser from "phaser";
 import { DG_THEME } from "../theme/dgTheme";
+import { createCardSelRim } from "./cardSelectionRim";
 import { type ShopSkin, skinInk } from "../theme/shopTheme";
 import { type CardLabel, createCardLabel } from "./cardLabelAtlas";
 import {
@@ -83,9 +84,7 @@ export function createCard(
     stroke: skin.cardEdge,
     strokeWidth: 2,
     radius: 0,
-    // The chosen slip swaps its inner rim for the material's selection gold.
-    rim: selected ? skin.sel : skin.cardRim,
-    rimInset: selected ? 3 : 2,
+    ...(!selected ? { rim: skin.cardRim, rimInset: 2 } : {}),
   });
   const box = kit.box(x, y, CARD_W, CARD_H, paintFrame(false, false));
   // The mockup's pixel pass squares every tile: a flat plate with a 2px rim,
@@ -116,6 +115,14 @@ export function createCard(
   let bandVs: CardLabel | null = null;
   let bandLead: CardLabel | null = null;
   let bandChanges: CardLabel[] = [];
+  const selRim = createCardSelRim(kit, skin, x, y, anchor, () => ({
+    bandBox,
+    bandVs,
+    bandLead,
+    bandChanges,
+    tagBoxes,
+    tagLabels,
+  }));
 
   /** Price ink by what the price is saying (payable, short, unavailable). */
   const priceInk = (color: string): string => {
@@ -375,6 +382,7 @@ export function createCard(
       const on = v !== null;
       card.key = v?.key ?? null;
       box.g.setVisible(on);
+      selRim.paint(!!v?.selected, on);
       tile.setVisible(on);
       card.tap?.setEnabled(on && !v?.locked);
       stats.hide();
@@ -416,6 +424,7 @@ export function createCard(
       );
       paintTags(v);
       paintBand(v);
+      selRim.paint(v.selected, true);
     },
   };
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));

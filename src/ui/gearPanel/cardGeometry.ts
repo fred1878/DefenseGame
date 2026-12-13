@@ -35,8 +35,15 @@ export const FLAG_TALL_Y = 82;
  */
 export const NAME_PX = 14;
 export const NAME_TALL_PX = 12;
-export const BAND_Y = 104;
+/** Compare band height and its foot row inside the slip. */
 export const BAND_H = 24;
+/**
+ * Leave a strip of `cardFace` above the band and inside the inner rim — the
+ * same inset the selection gold uses — so the darker row never meets the border.
+ */
+export const BAND_RIM_INSET = 3;
+export const BAND_FACE_GAP = 2;
+export const BAND_Y = CARD_H - BAND_RIM_INSET - BAND_FACE_GAP - BAND_H;
 /** Middle of the compare band: its lead and its changes share this line. */
 export const BAND_MID = BAND_Y + BAND_H / 2;
 /** Gap between two changes in the band. */
