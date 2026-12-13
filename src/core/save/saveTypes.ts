@@ -9,8 +9,14 @@ import type {
 } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 
-/** v2: gear (items + equipped slots) added; `player.weaponId` removed. */
-export const SAVE_VERSION = 3;
+/**
+ * v2: gear (items + equipped slots) added; `player.weaponId` removed.
+ * v3: item traits and the learned-trait list added.
+ * v4: the siege engine split; an old ballista above L1 becomes a catapult.
+ * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
+ * change that cannot be read as-is.
+ */
+export const SAVE_VERSION = 4;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */

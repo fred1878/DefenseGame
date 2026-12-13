@@ -23,20 +23,6 @@ function wholeInt(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) ? v : null;
 }
 
-/**
- * Old saves had one ballista ladder, its L2 the catapult and its L3 the
- * trebuchet. The two engines are separate types now, so a saved ballista above
- * L1 becomes the catapult of the tier below it.
- */
-function migrateType(
-  typeId: LayoutStructure["typeId"],
-  level: number,
-): { typeId: LayoutStructure["typeId"]; level: number } {
-  return typeId === "ballista" && level > 1
-    ? { typeId: "catapult", level: level - 1 }
-    : { typeId, level };
-}
-
 function normalizeLayoutStructure(
   raw: unknown,
   cfg: StructuresConfig,
@@ -45,9 +31,13 @@ function normalizeLayoutStructure(
   const tileX = wholeInt(raw.tileX);
   const tileY = wholeInt(raw.tileY);
   if (tileX === null || tileY === null) return null;
-  const moved = migrateType(raw.typeId, Math.max(1, wholeInt(raw.level) ?? 1));
-  const level = Math.min(cfg.types[moved.typeId].levels.length, moved.level);
-  return { typeId: moved.typeId, tileX, tileY, level };
+  // The ballista split is a save migration (v3 → v4), not a read-time fix-up:
+  // from v4 a ballista L2 is its own tier, not an old catapult.
+  const level = Math.min(
+    cfg.types[raw.typeId].levels.length,
+    Math.max(1, wholeInt(raw.level) ?? 1),
+  );
+  return { typeId: raw.typeId, tileX, tileY, level };
 }
 
 /** Drop footprints outside the field / overlapping an earlier entry. */
@@ -145,9 +135,9 @@ function normalizeLayout(
 /**
  * Tolerant read of `SaveGame.defense`: saves without the field, bad entries
  * and unknown types normalise to something safe (dropped, clamped or empty)
- * instead of failing the load. The one migration is the ballista split (see
- * `migrateType`); everything else is re-validated against today's
- * `structures.json` (boot loads it first).
+ * instead of failing the load, and each entry is re-validated against today's
+ * `structures.json` (boot loads it first). Type renames belong in
+ * `SAVE_MIGRATIONS`, not here: a read-time fix-up would run on every load.
  */
 export function normalizeSaveDefense(raw: unknown): SaveDefense {
   if (!isRecord(raw)) return createEmptySaveDefense();

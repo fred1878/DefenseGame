@@ -68,6 +68,23 @@ Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the sha
 
 Local inner loop: `npm run verify` (`typecheck` + `lint` + `check:arch` + `check:complexity` + `check:data` + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
 
+## Debug menu checklist (cheat rows)
+
+Use this when adding or reordering **CHEATS** rows, or before merging a debug-menu PR.
+
+| Step | Command / action |
+|------|------------------|
+| Layout still fits 540×1200 | `npm test -- src/debug/debugMenuLayout.test.ts` (uses `debugMenuItems()`; footer stays on screen) |
+| Town debug sheet controls | `npm test -- src/scenes/SetupAndDebugScenes.scene.test.ts` (toggle/segment/info sweep; must not tap **Close** early) |
+| Sandbox preset wiring | `npm test -- src/debug/debugPresets.test.ts` |
+| Ignore-aggro AI contract | `npm test -- src/ai/brainShared.test.ts` (`ignorePlayerAggro` describe) |
+| Combat cheat flags | `npm test -- src/debug/debugCombat.test.ts` |
+| Save round-trip | `npm test -- src/debug/saveDebugSettings.test.ts` |
+| Branch current with `main` | `git fetch origin main:refs/remotes/origin/main` and merge or rebase before merge (ruleset requires up-to-date + green **verify** and **e2e**) |
+| Optional smoke | Town → Debug → **Sandbox night** → start a night: gold free, spells spammable, enemies ignore you, wall bar stable; structures still take damage |
+
+Automated coverage beats manual tap-through when the scene test is green; run the optional smoke only when cheat **behavior** changed, not for copy-only edits.
+
 ## E2E gate
 
 Hooks activate when **either**:

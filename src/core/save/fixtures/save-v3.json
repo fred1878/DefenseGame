@@ -1,0 +1,68 @@
+{
+  "version": 3,
+  "savedAt": 1764100000000,
+  "save": {
+    "night": 7,
+    "gold": 340,
+    "buildings": { "wall": 2 },
+    "townWallHp": 180,
+    "townWallHpMax": 200,
+    "player": { "hp": 95, "hpMax": 100 },
+    "gear": { "items": [], "equipped": {}, "nextUid": 1 },
+    "consumables": { "healing_potion": 2 },
+    "shops": { "trader": null, "blacksmith": null, "requests": null },
+    "talents": { "ranks": {}, "earned": 6 },
+    "spellBar": {
+      "slots": [
+        "fire_bolt",
+        "ice_bolt",
+        "lightning_bolt",
+        "fire_nova",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "autoCastSpellIds": []
+    },
+    "flags": [],
+    "learnedTraits": [],
+    "defense": {
+      "structures": [
+        {
+          "uid": "b1",
+          "typeId": "ballista",
+          "tileX": 1,
+          "tileY": 5,
+          "level": 1,
+          "hp": 10
+        },
+        {
+          "uid": "b2",
+          "typeId": "ballista",
+          "tileX": 3,
+          "tileY": 5,
+          "level": 2,
+          "hp": 10
+        },
+        {
+          "uid": "b3",
+          "typeId": "ballista",
+          "tileX": 5,
+          "tileY": 5,
+          "level": 3,
+          "hp": 10
+        }
+      ],
+      "layouts": [
+        {
+          "id": "l1",
+          "name": "Old ballista wall",
+          "structures": [
+            { "typeId": "ballista", "tileX": 1, "tileY": 6, "level": 3 }
+          ]
+        }
+      ]
+    }
+  }
+}
