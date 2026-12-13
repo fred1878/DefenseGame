@@ -1,8 +1,8 @@
 /**
  * The Sets view of the Uniques tab: one wide row per unique set, with its
- * progress, its reward and its pieces. It shares the codex heading, chips and
- * pager (drawn by `CodexGrid`) and takes the card grid's place, so a set reads
- * without paging through six pages of cards.
+ * progress, its reward and its pieces. It shares the codex chips (drawn by
+ * `CodexGrid`) and takes the card grid's place, so a set reads without paging
+ * through six pages of cards.
  *
  * A piece stays "???" until it is found, like a locked codex card: a set names
  * a missing piece's rarity and slot, never its name.
@@ -14,7 +14,7 @@ import { DG_THEME } from "../theme/dgTheme";
 
 const X = 16;
 const W = 508;
-const TOP = 214;
+const TOP = 200;
 /** The last row stops clear of the panel's bottom edge (which ends at 1108). */
 const BOTTOM = 1088;
 const PAD = 16;

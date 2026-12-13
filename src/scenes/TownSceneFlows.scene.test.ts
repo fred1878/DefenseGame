@@ -295,8 +295,8 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(2);
     tapTown(h(), town, "inv-tab-uniques");
     h().step(2);
-    // The codex heads the page and reads 1/6 over the authored uniques.
-    expect(findText(town, "UNIQUE CODEX")).not.toBeNull();
+    // The chip row heads the page; the pager reads 1/6 over the uniques.
+    expect(town.e2eGetUiTapTargets()["inv-codex-group-all"]).toBeDefined();
     expect(findText(town, "1/6")).not.toBeNull();
     // Page 1 has no page back; the forward arrow turns the page.
     expect(town.e2eGetUiTapTargets()["inv-codex-prev"]).toBeUndefined();
