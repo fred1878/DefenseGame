@@ -26,10 +26,6 @@
       "count": 1,
       "max": 20
     },
-    "src/combat/fx/EnemyIceStunFx.ts": {
-      "count": 1,
-      "max": 24
-    },
     "src/combat/rules/SpellCastController.ts": {
       "count": 1,
       "max": 21
@@ -53,10 +49,6 @@
     "src/gear/itemStats.ts": {
       "count": 1,
       "max": 21
-    },
-    "src/gear/saveGear.ts": {
-      "count": 1,
-      "max": 22
     },
     "src/scenes/defense/DefenseBreachKinds.scene.test.ts": {
       "count": 1,
@@ -93,10 +85,6 @@
     "src/ui/hud/plateBitmapFont.ts": {
       "count": 1,
       "max": 20
-    },
-    "src/ui/panels/NightLootSummaryPanel.ts": {
-      "count": 1,
-      "max": 21
     },
     "src/ui/talentPanel/attunementBox.ts": {
       "count": 1,

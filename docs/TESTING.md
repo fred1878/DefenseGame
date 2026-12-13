@@ -163,7 +163,18 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 
 **Graphics method patching.** `DgKit.box` in `src/ui/gearPanel/dgPanelKit.ts` is today the only production code that replaces `setVisible`, `setAlpha`, or `destroy` on a `Graphics` object so a paired nine-slice stays in sync. `fakeGameObject` normally implements those methods on the proxy; when the **target** has its own property (the panel's replacement), the proxy must call that function instead — see `src/test/fakeScene.ts` and `src/test/fakeScene.test.ts` ("method replacement"). `src/ui/gearPanel/dgPanelKit.test.ts` exercises the DgKit path; if you add another frame-sync wrapper, extend the fake the same way or add a focused test.
 
-`src/test/bootPublicConfig.ts` resets tuning, gear runtime, and related globals before **each test file**, but it does **not** clear UI preferences like gear tab memory — those stay opt-in per suite.
+`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, and it calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent.
+
+**Other module-level state (audit).** Besides `gearPanelState.remembered`, few production modules keep cross-test globals:
+
+| Location | What persists | Typical risk |
+|----------|----------------|--------------|
+| `src/ui/gearPanel/gearPanelState.ts` | Tab filter/sort per inventory / shop tab | Shared-worker flakes (reset above) |
+| `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
+| `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
+| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes, catalogs, `forgetTabChoices` | Cleared each test **file** |
+
+When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or document + reset in the suites that touch it.
 
 ## Vitest suites (representative)
 
