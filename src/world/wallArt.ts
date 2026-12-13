@@ -1,10 +1,11 @@
 import type Phaser from "phaser";
 import {
-  palisadeConnectTexture,
   structureBodyTexture,
+  wallConnectTexture,
 } from "../content/structureAssets";
 import type { StructureTypeId } from "../structures/structureTypes";
 import {
+  isWallTileType,
   type WallCore,
   type WallVariantPass,
   WALL_LINK,
@@ -16,9 +17,9 @@ import {
 /**
  * Connected palisade art, baked at runtime from the tier's own sprite.
  *
- * The base sprites (`palisade_l2` stone fence, `palisade_l3` castle wall) are
- * one horizontal segment per tile with a margin of transparent ground at both
- * ends, so two of them side by side do not touch. A linked tile is composited
+ * The base sprites (`palisade_l2` castle wall, `wall_low` stone fence) are one
+ * horizontal segment per tile with a margin of transparent ground at both ends,
+ * so two of them side by side do not touch. A linked tile is composited
  * from up to two orientations of that same sprite (see
  * `src/structures/wallConnections.ts` for the masks and the passes):
  *
@@ -363,23 +364,23 @@ function bake(
 }
 
 /**
- * Make sure the connected variant of a palisade exists in the scene and return
- * its texture key, or null when there is none (level 1, no neighbours, a type
- * that is not a palisade, or a scene that cannot bake a canvas — the caller
+ * Make sure the connected variant of a wall tile exists in the scene and return
+ * its texture key, or null when there is none (the palisade L1, no neighbours, a
+ * type that is not a wall, or a scene that cannot bake a canvas — the caller
  * then draws the plain sprite).
  */
-export function ensurePalisadeWallTexture(
+export function ensureWallTexture(
   scene: Phaser.Scene,
   typeId: StructureTypeId,
   level: number,
   mask: number,
 ): string | null {
-  if (typeId !== "palisade") return null;
-  const key = palisadeConnectTexture(level, mask);
+  if (!isWallTileType(typeId)) return null;
+  const key = wallConnectTexture(typeId, level, mask);
   if (!key) return null;
   if (scene.textures.exists(key)) return key;
-  // The tier's plain segment: the connected variants are baked from its art.
-  const base = structureBodyTexture("palisade", level);
+  // The type's plain segment: the connected variants are baked from its art.
+  const base = structureBodyTexture(typeId, level);
   if (!scene.textures.exists(base)) return null;
   const image = scene.textures.get(base).getSourceImage() as unknown as
     | (CanvasImageSource & { width?: number; height?: number })

@@ -11,7 +11,7 @@
   },
   {
     "id": "palisade_l2",
-    "pixor": "fence-stone",
+    "pixor": "castle-wall",
     "cell": 64,
     "frames": 1,
     "rows": 1,
@@ -20,14 +20,14 @@
     "file": "palisade_l2.png"
   },
   {
-    "id": "palisade_l3",
-    "pixor": "castle-wall",
+    "id": "wall_low",
+    "pixor": "fence-stone",
     "cell": 64,
     "frames": 1,
     "rows": 1,
     "mode": "material",
     "over": {},
-    "file": "palisade_l3.png"
+    "file": "wall_low.png"
   },
   {
     "id": "wall_damaged",
