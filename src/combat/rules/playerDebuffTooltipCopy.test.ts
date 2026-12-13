@@ -6,6 +6,12 @@ import {
   playerDebuffTooltipDetail,
 } from "./playerDebuffTooltipCopy";
 
+function statusWith(debuffs: Parameters<PlayerStatusMap["applyDebuffs"]>[0]) {
+  const status = new PlayerStatusMap();
+  status.applyDebuffs(debuffs);
+  return status;
+}
+
 describe("playerDebuffTooltipDetail", () => {
   it("marks live potency segments for highlight ink", () => {
     const status = new PlayerStatusMap();
@@ -33,14 +39,25 @@ describe("playerDebuffTooltipDetail", () => {
   });
 
   it("formats chilled and dazed slow with one decimal when needed", () => {
-    const status = new PlayerStatusMap();
-    status.applyDebuffs([
+    const status = statusWith([
       { kind: "chilled", ms: 4000, slowPct: 28.75 },
       { kind: "dazed", ms: 3000, slowPct: 19.25 },
     ]);
-    const chilled = playerDebuffTooltipDetail("chilled", status);
-    expect(chilled.segments.find((s) => s.value)?.text).toBe("28.8%");
-    const dazed = playerDebuffTooltipDetail("dazed", status);
-    expect(dazed.segments.find((s) => s.value)?.text).toBe("19.3%");
+    expect(
+      playerDebuffTooltipDetail("chilled", status).segments.find((s) => s.value)
+        ?.text,
+    ).toBe("28.8%");
+    expect(
+      playerDebuffTooltipDetail("dazed", status).segments.find((s) => s.value)
+        ?.text,
+    ).toBe("19.3%");
+  });
+
+  it("joins segment text for plain detail", () => {
+    const line = playerDebuffTooltipDetail(
+      "grievous",
+      statusWith([{ kind: "grievous", ms: 1000, healReceivedPct: 10 }]),
+    );
+    expect(debuffTooltipDetailPlain(line)).toBe(line.segments.map((s) => s.text).join(""));
   });
 });
