@@ -4,6 +4,7 @@ import { createNewSave } from "../core/save/GameState";
 import { SPELL_BAR } from "../config";
 import { applyPlayerTuning } from "../config/player";
 import { spellIconTextureKey } from "../content/assets";
+import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { getE2EState, publishE2E } from "./e2eGlobal";
 import { buildApi } from "./installE2EApi";
 
@@ -252,6 +253,9 @@ function makeGame(opts: {
       get: (key: string) => registry.get(key),
       set: (key: string, value: unknown) => {
         registry.set(key, value);
+      },
+      remove: (key: string) => {
+        registry.delete(key);
       },
     },
   };
@@ -987,6 +991,20 @@ describe("buildApi remaining scene hooks", () => {
     await expect(api.setStick(1, 0)).rejects.toThrow(
       /DefenseScene E2E host not registered/,
     );
+  });
+
+  it("seeds and clears the flame-ring stretch override", () => {
+    const game = makeGame({ defenseActive: true });
+    const api = buildApi(game as never);
+    api.setFlameRingVerticalStretch(2.5);
+    expect(game.registryMap.get(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(2.5);
+    api.setFlameRingVerticalStretch(null);
+    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(false);
+
+    // No Defense scene: the hook is a no-op.
+    const idle = buildApi(makeGame({ defenseActive: false }) as never);
+    idle.setFlameRingVerticalStretch(3);
+    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(false);
   });
 
   it("clears the player melee FX flag", () => {
