@@ -999,12 +999,16 @@ describe("buildApi remaining scene hooks", () => {
     api.setFlameRingVerticalStretch(2.5);
     expect(game.registryMap.get(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(2.5);
     api.setFlameRingVerticalStretch(null);
-    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(false);
+    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(
+      false,
+    );
 
     // No Defense scene: the hook is a no-op.
     const idle = buildApi(makeGame({ defenseActive: false }) as never);
     idle.setFlameRingVerticalStretch(3);
-    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(false);
+    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(
+      false,
+    );
   });
 
   it("clears the player melee FX flag", () => {

@@ -107,7 +107,9 @@ function harness(width = 900) {
       },
     },
   } as unknown as Phaser.Scene;
-  const registry = { get: () => undefined } as unknown as Phaser.Data.DataManager;
+  const registry = {
+    get: () => undefined,
+  } as unknown as Phaser.Data.DataManager;
   const ctx: DebugMenuRowCtx = {
     scene,
     registry,

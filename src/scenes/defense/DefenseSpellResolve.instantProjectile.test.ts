@@ -71,9 +71,10 @@ function lanceHost(targets: SpellEnemyTarget[]): DefenseSpellDirectorHost {
   } as unknown as DefenseSpellDirectorHost;
 }
 
-function boltVelocity(
-  host: DefenseSpellDirectorHost,
-): { x: number; y: number } {
+function boltVelocity(host: DefenseSpellDirectorHost): {
+  x: number;
+  y: number;
+} {
   const sprite = host.projectiles[0]!.sprite;
   return (sprite.body as unknown as { velocity: { x: number; y: number } })
     .velocity;
