@@ -5,7 +5,11 @@ import type { Damageable } from "../../combat/rules/DamageSystem";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { buildNavGrid } from "../../pathfinding/grid";
 import { testChargerCombat } from "../../test/fixtures/inlineCombat";
+import { setDebugInfiniteWallHp } from "../../debug/debugCombat";
+import { useDefenseMap } from "../../test/defenseMapFixture";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
+
+useDefenseMap();
 
 const testNavGrid = buildNavGrid(
   [],
@@ -142,6 +146,38 @@ describe("tickDefenseEnemies damage paths", () => {
       11,
       expect.objectContaining({ type: "fire" }),
     );
+  });
+
+  it("does not subtract wall HP when infinite-wall cheat is on", () => {
+    const store: Record<string, unknown> = {};
+    const reg = {
+      get: (k: string) => store[k],
+      set: (k: string, v: unknown) => {
+        store[k] = v;
+      },
+    } as Phaser.Data.DataManager;
+    setDebugInfiniteWallHp(reg, true);
+    const enemy = mockEnemyInstance({
+      behavior: "meleeChaser",
+      defId: "grunt",
+      sprite: spriteStub(0, 280),
+    });
+    enemy.combat.phase = "active";
+    enemy.combat.phaseMs = 5;
+    enemy.combat.hitThisSwing = false;
+    enemy.combat.facing = Math.PI / 2;
+
+    const host = minimalTickHost([enemy]);
+    host.registry = reg;
+    host.scene = { registry: reg } as never;
+    host.playerHurtbox.x = 400;
+    host.playerHurtbox.y = 400;
+    const onWallDamaged = vi.fn();
+    host.onWallDamaged = onWallDamaged;
+
+    const { wallHp } = tickDefenseEnemies({ ...host, wallHp: 42 }, 16);
+    expect(wallHp).toBe(42);
+    expect(onWallDamaged).not.toHaveBeenCalled();
   });
 
   it("applies chargeDamage when charger touches player during dash", () => {
