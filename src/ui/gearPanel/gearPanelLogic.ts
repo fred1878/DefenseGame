@@ -44,6 +44,7 @@ import {
   type ShopId,
 } from "../../gear/shops";
 import { upgradeShop } from "../../systems/townBuildingMenu";
+import { uniqueCodexEntries } from "../../gear/uniqueCodex";
 
 /**
  * Shop card grid: 2 columns × 4 rows of the taller comparison slips. Locked
@@ -54,6 +55,8 @@ export const SHOP_CARDS_PER_PAGE = 8;
 export const SHOP_CARDS_PER_PAGE_WITH_LOCKED = 8;
 /** Inventory bag grid: 7 × 3 tiles per page. */
 export const BAG_TILES_PER_PAGE = 21;
+/** Uniques tab: 3 × 6 codex cards per page. */
+export const CODEX_CARDS_PER_PAGE = 18;
 
 /**
  * `shop` = Buy tab, `bag` = Sell tab (shops) / the bag grid (inventory),
@@ -61,7 +64,7 @@ export const BAG_TILES_PER_PAGE = 21;
  */
 export type GearPanelTab = "bag" | "shop" | "requests";
 /** Inventory tabs. */
-export type GearPanelView = "gear" | "consumables";
+export type GearPanelView = "gear" | "consumables" | "uniques";
 
 export const GEAR_FILTERS = [
   "all",
@@ -321,6 +324,8 @@ export function listEntries(
   if (!ctx.shop && state.view === "consumables") {
     return carriedConsumables(ctx, save);
   }
+  // The Uniques tab draws the codex, not the bag.
+  if (!ctx.shop && state.view === "uniques") return [];
   // Buy requests are listed by requestPanelLogic, not as cards.
   if (state.tab === "requests") return [];
   const all =
@@ -397,7 +402,11 @@ export function clampPage(
   state: GearPanelState,
   perPage = pageSize(ctx, false),
 ): GearPanelState {
-  const pages = pageCount(listEntries(ctx, save, state).length, perPage);
+  const uniques = state.view === "uniques";
+  const rows = uniques
+    ? uniqueCodexEntries(ctx.catalog, save).length
+    : listEntries(ctx, save, state).length;
+  const pages = pageCount(rows, uniques ? CODEX_CARDS_PER_PAGE : perPage);
   return { ...state, page: Math.min(Math.max(0, state.page), pages - 1) };
 }
 

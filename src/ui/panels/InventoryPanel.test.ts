@@ -87,6 +87,36 @@ describe("InventoryPanel", () => {
     expect(h.ids()).toEqual([]);
   });
 
+  it("lists the unique codex and hides the names not found yet", () => {
+    const h = open(panelSave(3, 0));
+    expect(h.texts().join("\n")).toContain("0/1");
+    h.tap("inv-tab-uniques");
+    const text = h.texts().join("\n");
+    expect(text).toContain("???");
+    expect(text).toContain("LEGENDARY · Melee");
+    expect(text).toContain("Not yet found");
+    expect(h.ids()).not.toContain("inv-codex-0");
+    h.tap("inv-tab-gear");
+    expect(h.ids()).toContain("inv-slot-helm");
+    h.panel.destroy();
+  });
+
+  it("shows a found unique with its night and opens its info card", () => {
+    const s = panelSave(4, 0);
+    s.discoveredUniques = { emberbrand: 2 };
+    const h = open(s);
+    h.tap("inv-tab-uniques");
+    const text = h.texts().join("\n");
+    expect(text).toContain("Emberbrand");
+    expect(text).toContain("Night 2");
+    expect(text).toContain("1/1");
+    expect(h.ids()).toContain("inv-codex-0");
+    h.tap("inv-codex-0");
+    // The info card's identity fields prove the overlay opened.
+    expect(h.texts().join("\n")).toContain("uid");
+    h.panel.destroy();
+  });
+
   it("pages a full bag and lists consumables, without icon textures", () => {
     const items = Array.from({ length: 25 }, (_, i) =>
       owned(i + 1, "leather_cap"),
