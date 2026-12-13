@@ -16,14 +16,9 @@ import { configureSceneInput } from "../input/inputTuning";
 import { FortifyController } from "../structures/fortifyController";
 import {
   applySandboxEdit,
-  clearAllLayouts,
   createLayout,
-  deleteLayout,
-  duplicateLayout,
   findLayout,
   layoutFromBase,
-  type LayoutResult,
-  renameLayout,
   SANDBOX_POLICY,
   SANDBOX_RULES,
   sandboxEditSave,
@@ -45,9 +40,20 @@ import {
   clampFortifyCenterY,
   worldToFieldTile,
 } from "./fortify/fortifyGeometry";
-import { FortifyLayoutsPanel } from "./fortify/FortifyLayoutsPanel";
+import {
+  anchorUnder,
+  dropAllowed,
+  onField,
+  pastDragThreshold,
+  structureGrab,
+  type StructureGrab,
+} from "./fortify/fortifyGrabDrag";
+import {
+  FortifyLayoutsManager,
+  type FortifyLayoutsHost,
+  type GuardLayer,
+} from "./fortify/FortifyLayoutsManager";
 import type { OverlayTile } from "./fortify/fortifyOverlay";
-import { FortifyRenamePanel } from "./fortify/FortifyRenamePanel";
 import { fortifyUiView } from "./fortify/fortifySceneView";
 import { syncStructureArt } from "./fortify/fortifyStructureArt";
 import {
@@ -69,23 +75,6 @@ import {
 /** Which UI owns input: the Fortify screen, the layouts manager, or the rename box on top of it. */
 type InputLayer = "main" | "layouts" | "rename";
 
-/** A press that picked up a structure: a drag past the threshold moves it. */
-type StructureGrab = {
-  uid: string;
-  /** Tile the press landed on (a tap there selects the structure). */
-  tileX: number;
-  tileY: number;
-  /** Pressed tile minus the structure's anchor tile, so a drop lands under the body. */
-  offX: number;
-  offY: number;
-  /** Screen point the press started at (for the drag threshold). */
-  x: number;
-  y: number;
-};
-
-/** Pointer travel (screen px) that turns a press into a camera drag instead of a tap. */
-const DRAG_THRESHOLD_PX = 10;
-
 /**
  * Fortify: the daytime build screen. A scrollable view of the real night
  * field on its 64 px tile grid where the player places, moves and sells
@@ -97,18 +86,18 @@ export class FortifyScene extends Phaser.Scene {
   /** The real save (the sandbox edits a virtual copy and only folds layouts back). */
   private realSave!: SaveGame;
   private sandboxId: string | null = null;
-  private layoutsPanel: FortifyLayoutsPanel | null = null;
-  private renamePanel: FortifyRenamePanel | null = null;
+  private layouts: FortifyLayoutsManager | null = null;
   /** Input layer that was on top when the current press began. */
   private downLayer: InputLayer = "main";
-  private panelSelected: string | null = null;
-  private panelConfirmDelete = false;
-  private panelMessage = "";
   private ui: FortifyUi | null = null;
   private worldCam!: Phaser.Cameras.Scene2D.Camera;
   private worldLayer!: Phaser.GameObjects.Layer;
   private overlay!: Phaser.GameObjects.Graphics;
   private readonly art = new Map<string, StructureArt>();
+  /** Panel controls of the layouts manager act only while its layer is on top. */
+  private readonly guardLayouts: GuardLayer = <A extends unknown[]>(
+    fn: (...a: A) => void,
+  ) => this.guard("layouts", fn);
   private hint = "";
   private zoom = 1;
   private previewTile: { tileX: number; tileY: number } | null = null;
@@ -137,8 +126,7 @@ export class FortifyScene extends Phaser.Scene {
     this.dragging = false;
     this.hint = "";
     this.downLayer = "main";
-    this.layoutsPanel = null;
-    this.renamePanel = null;
+    this.layouts = null;
   }
 
   create(): void {
@@ -172,7 +160,7 @@ export class FortifyScene extends Phaser.Scene {
     const cfg = getStructuresConfig();
     this.realSave = this.launch.getSave();
     this.sandboxId = null;
-    this.layoutsPanel = null;
+    this.layouts = null;
     this.ctl = this.makeController();
     const layout = fortifyLayout();
     const world = buildFortifyWorld(this, layout, this.realSave);
@@ -181,6 +169,21 @@ export class FortifyScene extends Phaser.Scene {
     this.overlay = world.overlay;
     this.ghostLabel = world.ghostLabel;
     this.zoom = world.zoom;
+    this.layouts = new FortifyLayoutsManager(
+      this,
+      {
+        save: () => this.realSave,
+        commit: (save) => this.commitReal(save),
+        activeId: () => this.sandboxId,
+        setActiveId: (id) => {
+          this.sandboxId = id;
+        },
+        openInEditor: (id) => this.openLayoutInEditor(id),
+        resetEditor: () => this.resetEditor(),
+      } satisfies FortifyLayoutsHost,
+      (go) => this.hideFromWorld(go),
+      this.guardLayouts,
+    );
 
     // Runs after the pressed objects' own pointerdown, before any release.
     this.input.on("pointerdown", () => {
@@ -234,7 +237,7 @@ export class FortifyScene extends Phaser.Scene {
     );
     this.centerCameraY(focus.y);
     this.events.once("shutdown", () => {
-      this.closeRename();
+      this.layouts?.closeRename();
       this.ui?.destroy();
       this.ui = null;
     });
@@ -288,7 +291,7 @@ export class FortifyScene extends Phaser.Scene {
   private toggleMode(): void {
     if (this.sandboxId !== null) {
       this.sandboxId = null;
-      this.closeLayouts();
+      this.layouts?.close();
       this.resetEditor();
       return;
     }
@@ -354,40 +357,21 @@ export class FortifyScene extends Phaser.Scene {
   // ---- saved-layouts manager ----
 
   private openLayouts(): void {
-    if (this.layoutsPanel || this.sandboxId === null) return;
-    this.panelSelected = this.sandboxId;
-    this.panelConfirmDelete = false;
-    this.panelMessage = "";
-    this.layoutsPanel = new FortifyLayoutsPanel(
-      this,
-      {
-        onSelect: this.guard("layouts", (id: string) => {
-          this.panelSelected = id;
-          this.panelConfirmDelete = false;
-          this.refreshLayouts();
-        }),
-        onEdit: this.guard("layouts", () => this.layoutsEdit()),
-        onNew: this.guard("layouts", () => this.layoutsNew()),
-        onRename: this.guard("layouts", () => this.layoutsRename()),
-        onDuplicate: this.guard("layouts", () => this.layoutsDuplicate()),
-        onDelete: this.guard("layouts", () => this.layoutsDelete()),
-        onClearAll: this.guard("layouts", () => this.layoutsClearAll()),
-        onClose: this.guard("layouts", () => this.closeLayouts()),
-      },
-      (go) => this.hideFromWorld(go),
-    );
-    this.refreshLayouts();
+    this.layouts?.open();
   }
 
-  private closeLayouts(): void {
-    this.closeRename();
-    this.layoutsPanel?.destroy();
-    this.layoutsPanel = null;
+  /** Show a saved layout in the sandbox editor and redraw from scratch. */
+  private openLayoutInEditor(id: string): void {
+    this.sandboxId = id;
+    // The debug run uses whatever the sandbox edits (same as the manager's Edit).
+    setLayoutPick(this.registry, { kind: "saved", id });
+    this.layouts?.close();
+    this.resetEditor();
   }
 
   private activeLayer(): InputLayer {
-    if (this.renamePanel) return "rename";
-    return this.layoutsPanel ? "layouts" : "main";
+    if (this.layouts?.isRenaming()) return "rename";
+    return this.layouts?.isOpen() ? "layouts" : "main";
   }
 
   /**
@@ -403,136 +387,6 @@ export class FortifyScene extends Phaser.Scene {
     return (...a) => {
       if (this.downLayer === layer && this.activeLayer() === layer) fn(...a);
     };
-  }
-
-  private refreshLayouts(): void {
-    const cfg = getStructuresConfig();
-    this.layoutsPanel?.update({
-      rows: this.realSave.defense.layouts.map((l) => ({
-        id: l.id,
-        name: l.name,
-        count: l.structures.length,
-        dots: l.structures.map((st) => ({
-          tileX: st.tileX,
-          tileY: st.tileY,
-          w: cfg.types[st.typeId].w,
-          h: cfg.types[st.typeId].h,
-        })),
-      })),
-      max: cfg.maxSavedLayouts,
-      activeId: this.sandboxId,
-      selectedId: this.panelSelected,
-      confirmDelete: this.panelConfirmDelete,
-      message: this.panelMessage,
-    });
-  }
-
-  /** Apply a layout-rules result: new save, message, optional new selection. */
-  private applyLayoutResult(r: LayoutResult, select?: boolean): void {
-    this.panelMessage = r.message;
-    this.panelConfirmDelete = false;
-    if (r.ok) {
-      this.commitReal(r.save);
-      if (select) this.panelSelected = r.id;
-    }
-    this.refreshLayouts();
-  }
-
-  private layoutsEdit(): void {
-    const id = this.panelSelected;
-    if (id === null || !findLayout(this.realSave, id)) return;
-    this.sandboxId = id;
-    setLayoutPick(this.registry, { kind: "saved", id });
-    this.closeLayouts();
-    this.resetEditor();
-  }
-
-  private layoutsNew(): void {
-    const made = createLayout(
-      getStructuresConfig(),
-      this.realSave,
-      `Layout ${this.realSave.defense.layouts.length + 1}`,
-    );
-    this.applyLayoutResult(made, true);
-  }
-
-  private layoutsRename(): void {
-    const id = this.panelSelected;
-    const layout = id === null ? undefined : findLayout(this.realSave, id);
-    if (!id || !layout) return;
-    if (this.renamePanel) return;
-    const cfg = getStructuresConfig();
-    this.renamePanel = new FortifyRenamePanel(
-      this,
-      layout.name,
-      cfg.layoutNameMaxLen,
-      {
-        onSubmit: (name) => {
-          this.closeRename();
-          this.applyLayoutResult(renameLayout(cfg, this.realSave, id, name));
-        },
-        onCancel: () => this.closeRename(),
-      },
-      (go) => this.hideFromWorld(go),
-    );
-  }
-
-  private closeRename(): void {
-    this.renamePanel?.destroy();
-    this.renamePanel = null;
-  }
-
-  private layoutsDuplicate(): void {
-    const id = this.panelSelected;
-    if (id === null) return;
-    this.applyLayoutResult(
-      duplicateLayout(getStructuresConfig(), this.realSave, id),
-      true,
-    );
-  }
-
-  private layoutsDelete(): void {
-    const id = this.panelSelected;
-    if (id === null) return;
-    if (!this.panelConfirmDelete) {
-      this.panelConfirmDelete = true;
-      this.panelMessage = "Press Delete again to confirm";
-      this.refreshLayouts();
-      return;
-    }
-    const r = deleteLayout(this.realSave, id);
-    this.applyLayoutResult(r);
-    if (!r.ok) return;
-    this.panelSelected = this.realSave.defense.layouts[0]?.id ?? null;
-    if (id === this.sandboxId) this.afterActiveLayoutRemoved();
-    this.refreshLayouts();
-  }
-
-  private layoutsClearAll(): void {
-    if (!this.panelConfirmDelete) {
-      this.panelConfirmDelete = true;
-      this.panelMessage = "Press Clear all again to delete every layout";
-      this.refreshLayouts();
-      return;
-    }
-    this.commitReal(clearAllLayouts(this.realSave));
-    this.panelSelected = null;
-    this.panelConfirmDelete = false;
-    this.panelMessage = "All layouts deleted";
-    this.afterActiveLayoutRemoved();
-    this.refreshLayouts();
-  }
-
-  /** The layout open in the editor is gone: open another, or fall back to the base. */
-  private afterActiveLayoutRemoved(): void {
-    const next = this.realSave.defense.layouts[0]?.id ?? null;
-    if (next === null) {
-      this.sandboxId = null;
-      this.closeLayouts();
-    } else if (!findLayout(this.realSave, this.sandboxId ?? "")) {
-      this.sandboxId = next;
-    }
-    this.resetEditor();
   }
 
   /** UI objects (containers included) are drawn by the UI camera only. */
@@ -569,18 +423,8 @@ export class FortifyScene extends Phaser.Scene {
   /** The structure a press picks up for a drag (null: there is none to move). */
   private grabStructure(p: Phaser.Input.Pointer): StructureGrab | null {
     if (this.ctl.armedType) return null;
-    const { tileX, tileY } = this.tileAt(p);
-    const hit = this.ctl.structureAt(tileX, tileY);
-    if (!hit || hit.ruined === true) return null;
-    return {
-      uid: hit.uid,
-      tileX,
-      tileY,
-      offX: tileX - hit.tileX,
-      offY: tileY - hit.tileY,
-      x: p.x,
-      y: p.y,
-    };
+    const tile = this.tileAt(p);
+    return structureGrab(this.ctl.structureAt(tile.tileX, tile.tileY), tile, p);
   }
 
   private onMove(p: Phaser.Input.Pointer): void {
@@ -595,19 +439,9 @@ export class FortifyScene extends Phaser.Scene {
     const from = this.dragFrom;
     if (!from || !p.isDown) return;
     const dy = p.y - from.y;
-    if (!this.dragging && Math.hypot(p.x - from.x, dy) < DRAG_THRESHOLD_PX)
-      return;
+    if (!this.dragging && !pastDragThreshold(from, p)) return;
     this.dragging = true;
     this.centerCameraY(from.scrollY - dy / this.zoom);
-  }
-
-  /** Where a grabbed structure's anchor tile sits under the pointer now. */
-  private anchorUnder(
-    grab: StructureGrab,
-    p: Phaser.Input.Pointer,
-  ): { tileX: number; tileY: number } {
-    const { tileX, tileY } = this.tileAt(p);
-    return { tileX: tileX - grab.offX, tileY: tileY - grab.offY };
   }
 
   /**
@@ -619,12 +453,12 @@ export class FortifyScene extends Phaser.Scene {
   private dragStructure(p: Phaser.Input.Pointer): void {
     const grab = this.structureDrag;
     if (!grab) return;
-    if (Math.hypot(p.x - grab.x, p.y - grab.y) < DRAG_THRESHOLD_PX) return;
+    if (!pastDragThreshold(grab, p)) return;
     if (this.ctl.movingUid === null && !this.ctl.beginDragMove(grab.uid)) {
       this.structureDrag = null;
       return;
     }
-    this.hoverTile(this.anchorUnder(grab, p));
+    this.hoverTile(anchorUnder(grab, this.tileAt(p)));
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
@@ -655,21 +489,11 @@ export class FortifyScene extends Phaser.Scene {
 
   /** Drop the dragged structure: a tile that refuses it leaves it where it was. */
   private dropStructure(grab: StructureGrab, p: Phaser.Input.Pointer): void {
-    const anchor = this.anchorUnder(grab, p);
+    const anchor = anchorUnder(grab, this.tileAt(p));
     const dragged = this.ctl.save.defense.structures.find(
       (s) => s.uid === this.ctl.movingUid,
     );
-    const { cols, rows } = defenseFieldTiles();
-    const sameTile =
-      dragged !== undefined &&
-      dragged.tileX === anchor.tileX &&
-      dragged.tileY === anchor.tileY;
-    const inside =
-      anchor.tileX >= 0 &&
-      anchor.tileY >= 0 &&
-      anchor.tileX < cols &&
-      anchor.tileY < rows;
-    if (!inside || sameTile) {
+    if (!dropAllowed(anchor, dragged, defenseFieldTiles())) {
       this.cancelStructureDrag();
       return;
     }
@@ -689,9 +513,7 @@ export class FortifyScene extends Phaser.Scene {
 
   /** A tap on a field tile (pointer or e2e). */
   private tapTile(tileX: number, tileY: number): void {
-    const cols = defenseFieldTiles().cols;
-    const rows = defenseFieldTiles().rows;
-    if (tileX < 0 || tileY < 0 || tileX >= cols || tileY >= rows) return;
+    if (!onField({ tileX, tileY }, defenseFieldTiles())) return;
     this.previewTile = { tileX, tileY };
     const out = this.ctl.tap(tileX, tileY);
     // A refused placement keeps a red ghost and its reason on the tile.
@@ -923,8 +745,8 @@ export class FortifyScene extends Phaser.Scene {
 
   e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
     // A modal overlay swallows taps, so only its own controls are reachable.
-    if (this.renamePanel) return this.renamePanel.tapTargets();
-    if (this.layoutsPanel) return this.layoutsPanel.tapTargets();
+    const panelTargets = this.layouts?.tapTargets();
+    if (panelTargets) return panelTargets;
     return this.ui?.tapTargets() ?? {};
   }
 
@@ -941,7 +763,7 @@ export class FortifyScene extends Phaser.Scene {
       layoutId: this.sandboxId,
       layouts: this.realSave.defense.layouts,
       baseStructures: this.realSave.defense.structures,
-      panelOpen: this.layoutsPanel !== null,
+      panelOpen: this.layouts?.isOpen() ?? false,
     };
   }
 

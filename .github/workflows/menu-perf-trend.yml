@@ -77,12 +77,18 @@ jobs:
             cat "$RESULTS/menu-audit.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # The trend reads `menu-audit.json` (about 230 KB) and the markdown. The
+      # 22 `.cpuprofile` files this audit writes are 2.9 MB of the folder and
+      # are already summarised as top self-time functions in both files, so the
+      # daily artifact carries only those two.
       - name: Upload trend results
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: menu-performance-trend
-          path: ${{ env.RESULTS }}/
+          path: |
+            ${{ env.RESULTS }}/menu-audit.json
+            ${{ env.RESULTS }}/menu-audit.md
           if-no-files-found: ignore
           # One artifact a day: a week is plenty of trend history.
           retention-days: 7

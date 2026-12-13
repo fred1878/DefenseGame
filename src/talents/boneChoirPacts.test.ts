@@ -5,7 +5,7 @@ import {
   emptyAbilities,
   talentAbilities,
   type TalentAbilities,
-} from "./talentLogic";
+} from "./talentAbilities";
 import type { TalentCatalog, TalentPactDef } from "./talentTypes";
 
 // The pact ranks this file reads, written here rather than taken from the

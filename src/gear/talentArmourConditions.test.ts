@@ -5,7 +5,10 @@ import {
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { normalizeItems } from "../core/data/normalizeItems";
-import { emptyAbilities, type TalentAbilities } from "../talents/talentLogic";
+import {
+  emptyAbilities,
+  type TalentAbilities,
+} from "../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,

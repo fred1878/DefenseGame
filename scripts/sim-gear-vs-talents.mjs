@@ -25,7 +25,7 @@ const modules = {
   simData: "src/sim/economy/simData.ts",
   power: "src/sim/economy/power.ts",
   fights: "src/sim/economy/fights.ts",
-  talentLogic: "src/talents/talentLogic.ts",
+  talentAbilities: "src/talents/talentAbilities.ts",
   talentEffects: "src/talents/talentEffects.ts",
   talentRanks: "src/talents/talentRanks.ts",
 };
@@ -48,7 +48,7 @@ const {
   simData,
   power,
   fights,
-  talentLogic,
+  talentAbilities,
   talentEffects,
   talentRanks,
 } = lib;
@@ -85,7 +85,7 @@ function variant(save, kind) {
 /** Power and night pressure for one variant, with the save's own bar. */
 function rate(save) {
   const bonus = talentEffects.talentBonus(data.talents, save.talents);
-  const abilities = talentLogic.talentAbilities(data.talents, save.talents);
+  const abilities = talentAbilities.talentAbilities(data.talents, save.talents);
   const p = power.playerPower(
     data.catalog,
     save.gear,

@@ -84,7 +84,7 @@ import {
   ITEMS_MECHANIC_DOC_KEYS,
   ITEMS_UNIQUE_SOURCE_DOC_KEYS,
   ITEMS_WEAPON_EXTRA_KEYS,
-} from "./normalizeItems";
+} from "./itemsConfigKeys";
 import { PLAYER_BOOT_KEYS } from "./normalizePlayer";
 import {
   TALENTS_ABILITY_BOOT_KEYS,

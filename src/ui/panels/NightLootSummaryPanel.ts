@@ -7,39 +7,37 @@ import {
 } from "../../gear/nightReportView";
 import type { GearCatalog } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { uiPartKey } from "../../content/uiParts";
 import { playUiSfx } from "../../audio/uiSfx";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
-import {
-  createTouchButton,
-  type TouchButtonHandle,
-} from "../touch/touchButton";
-import { frameTouchButton, hasUiPart } from "../layout/uiFrame";
-import {
-  DgKit,
-  fitText,
-  setTextGlow,
-  statLine,
-  type Tap,
-  type TapEvent,
-} from "../gearPanel/dgPanelKit";
-import type { CardLabel } from "../gearPanel/cardLabelAtlas";
+import type { TouchButtonHandle } from "../touch/touchButton";
+import { DgKit, type Tap } from "../gearPanel/dgPanelKit";
 import {
   nightDropCompare,
   nightDropRows,
-  VERDICT_LABEL,
-  VERDICT_PART,
   type NightDropRow,
   type NightTip,
 } from "../gearPanel/nightDropView";
-import { DG_THEME, hexToInt } from "../theme/dgTheme";
+import { DG_THEME } from "../theme/dgTheme";
 import {
-  ROW_GAP,
-  ROW_TEXT_RIGHT,
-  TIP_H,
   layoutNightLootSummary,
   type NightSummaryLayout,
 } from "./nightLootSummaryLayout";
+import {
+  noteAfterRepair,
+  paintCardHead,
+  paintEmptySpoils,
+  paintItemRows,
+  paintRepairButton,
+  paintReportLink,
+  paintReturnButton,
+  paintSoldNote,
+  paintSpoilsHeader,
+  paintStatPlates,
+  paintStructureLine,
+  paintTips,
+} from "./nightLootSummaryCard";
+import { type DropRowHooks, paintDropRowView } from "./nightLootSummaryRows";
+import { paintCompareTip } from "./nightLootSummaryTip";
 import { NightReportPanel, type ReportTab } from "./NightReportPanel";
 import {
   addButtonTapTarget,
@@ -47,18 +45,9 @@ import {
   type E2eTapTargets,
 } from "./panelE2E";
 import {
-  VERDICT_COLOR,
-  VERDICT_LINE,
   bindReturnKeys,
-  coinValue,
-  drawDivider,
-  drawMedallion,
-  paintDropRow,
-  sectionLabel,
-  statPlate,
-  tipRow,
-  wallValue,
   type DropRowView,
+  paintDropRow,
 } from "./nightLootSummaryDraw";
 export {
   layoutNightLootSummary,
@@ -223,7 +212,7 @@ export class NightLootSummaryPanel {
     const paid = this.repair.run();
     this.repairDone = true;
     this.setRepairVisible(false);
-    this.repairNote?.setText(this.noteAfterRepair(paid));
+    this.repairNote?.setText(noteAfterRepair(this.summary, paid));
     if (paid > 0) {
       this.goldTotal -= paid;
       this.goldText?.setText(`${this.goldTotal}`);
@@ -237,15 +226,6 @@ export class NightLootSummaryPanel {
     btn.container.setVisible(visible);
     if (visible) btn.container.setInteractive();
     else btn.container.disableInteractive();
-  }
-
-  /** The structure note after a tap: the losses stay, the bill becomes an outcome. */
-  private noteAfterRepair(paid: number): string {
-    const parts = (this.summary.structureNote ?? "")
-      .split(" · ")
-      .filter((p) => p.length > 0 && !p.startsWith("repair "));
-    parts.push(paid > 0 ? `repaired for ${paid}g` : "not enough gold");
-    return parts.join(" · ");
   }
 
   destroy(): void {
@@ -314,117 +294,40 @@ export class NightLootSummaryPanel {
       radius: 10,
       frame: "ornate",
     });
-    drawMedallion(
-      kit,
-      L.centerX,
-      L.cardTop + 2,
-      summary.won ? "shield" : "flame",
-      summary.won,
-    );
-
-    const title = kit
-      .text(L.centerX, L.titleY, summary.headline, {
-        size: 28,
-        title: true,
-        color: summary.won ? DG_THEME.accentGoldBright : "#FCA5A5",
-        originX: 0.5,
-      })
-      .setStroke("#000000", 4);
-    kit.whenTitleFontReady(() => fitText(title, summary.headline, L.innerW));
-    kit
-      .text(L.centerX, L.flavorY, summary.flavor, {
-        size: 13,
-        color: DG_THEME.textSecondary,
-        originX: 0.5,
-        wrap: L.innerW,
-      })
-      .setAlign("center");
-    drawDivider(kit, L.centerX, L.dividerY, L.innerW);
+    paintCardHead(kit, L, summary);
 
     // Gold earned / total gold / wall plates.
-    const sx = (i: number) => L.innerL + i * (L.stats.w + L.stats.gap);
-    statPlate(
-      kit,
-      sx(0),
-      L.stats,
-      summary.won ? "GOLD EARNED" : "GOLD SALVAGED",
-    );
-    coinValue(
-      kit,
-      sx(0),
-      L.stats,
-      `+${summary.goldEarned}`,
-      DG_THEME.statePositive,
-    );
-    statPlate(kit, sx(1), L.stats, "TOTAL GOLD");
     this.goldTotal = summary.goldTotal;
-    this.goldText = coinValue(
-      kit,
-      sx(1),
-      L.stats,
-      `${summary.goldTotal}`,
-      DG_THEME.accentGoldBright,
-    );
-    statPlate(kit, sx(2), L.stats, "WALL");
-    wallValue(kit, sx(2), L.stats, summary);
+    this.goldText = paintStatPlates(kit, L, summary);
 
-    sectionLabel(kit, L.innerL, L.spoilsY, "SPOILS OF THE NIGHT");
-    kit.label(
-      L.innerL + L.innerW,
-      L.spoilsY + 6,
-      dropRows ? "tap i to compare" : "",
-      { size: 11, color: DG_THEME.textMuted, originX: 1, originY: 0.5 },
-    );
-
+    paintSpoilsHeader(kit, L, dropRows !== null);
     this.spoils(kit, L, summary, dropRows, fallbackRows);
 
-    if (L.soldY !== null && summary.soldNote) {
-      kit.icon(L.innerL + 10, L.soldY + 10, "coins", 16, DG_THEME.accentGold);
-      kit.text(L.innerL + 24, L.soldY + 10, summary.soldNote, {
-        size: 12,
-        color: "#FCD34D",
-        originY: 0.5,
-        wrap: L.innerW - 24,
-      });
-    }
-
+    paintSoldNote(kit, L, summary);
     if (summary.structureNote) {
-      this.repairNote = this.structureLine(kit, L, summary.structureNote);
+      this.repairNote = paintStructureLine(kit, L, summary.structureNote);
     }
+    paintTips(kit, L, tips);
 
-    if (L.tips) {
-      sectionLabel(kit, L.innerL, L.tips.headerY, "TIPS");
-      tips.forEach((tip, i) => {
-        const y = (L.tips?.y ?? 0) + i * (TIP_H + ROW_GAP);
-        tipRow(kit, L.innerL, y, L.innerW, tip);
-      });
+    if (L.reportRow) {
+      this.reportTap = paintReportLink(
+        scene,
+        kit,
+        L,
+        L.reportRow.y,
+        L.reportRow.h,
+        () => this.openReport(),
+      );
     }
-
-    if (L.reportRow) this.reportLink(kit, L, L.reportRow.y, L.reportRow.h);
 
     const repairBtn =
       L.repair && this.repair
-        ? this.repairOffer(L.repair, this.repair.cost)
+        ? paintRepairButton(scene, L.repair, this.repair.cost, () =>
+            this.repairAll(),
+          )
         : null;
 
-    const returnBtn = createTouchButton(
-      scene,
-      L.centerX,
-      L.button.y,
-      "Back to Town",
-      () => this.returnToTown(),
-      {
-        width: L.button.w,
-        height: L.button.h,
-        depth: 410,
-        fontSize: "22px",
-        fillColor: hexToInt(DG_THEME.buttonNeutral),
-        strokeColor: hexToInt(DG_THEME.accentGold),
-        tapPadding: 4,
-      },
-    );
-    frameTouchButton(scene, returnBtn.container, "btn", L.button.w, L.button.h);
-    returnBtn.container.setData("testid", "defense-return-to-town");
+    const returnBtn = paintReturnButton(scene, L, () => this.returnToTown());
     kit.label(L.centerX, L.hintY, "Enter or Space", {
       size: 11,
       color: DG_THEME.textMuted,
@@ -442,130 +345,45 @@ export class NightLootSummaryPanel {
     fallbackRows: NightLootSummary["items"],
   ): void {
     if (L.emptyY !== null) {
-      kit.box(L.innerL, L.emptyY, L.innerW, 56, {
-        fill: DG_THEME.bgSlot,
-        stroke: DG_THEME.borderIron,
-        radius: 8,
-        frame: "dark",
-      });
-      kit.icon(L.innerL + 34, L.emptyY + 28, "lock", 24, DG_THEME.textMuted);
-      kit.label(
-        L.innerL + 62,
-        L.emptyY + 28,
-        summary.emptyLootText ?? "No loot this night.",
-        { size: 14, color: DG_THEME.textSecondary, originY: 0.5 },
-      );
+      paintEmptySpoils(kit, L, summary);
       return;
     }
     if (dropRows) {
       dropRows.forEach((row, i) => {
         const y = L.rows.y + i * (L.rows.h + L.rows.gap);
-        this.rows.push(this.dropRow(kit, L, y, row));
+        this.rows.push(
+          paintDropRowView(this.scene, kit, {
+            x: L.innerL,
+            y,
+            w: L.innerW,
+            h: L.rows.h,
+            row,
+            hooks: this.rowHooks,
+          }),
+        );
       });
       return;
     }
-    fallbackRows.forEach((item, i) => {
-      const y = L.rows.y + i * (L.rows.h + L.rows.gap);
-      kit.box(L.innerL, y, L.innerW, L.rows.h, {
-        fill: DG_THEME.bgSlot,
-        radius: 8,
-        frame: "dark",
-      });
-      kit.label(L.innerL + 16, y + L.rows.h / 2, `• ${item.name}`, {
-        size: 16,
-        color: item.color,
-        originY: 0.5,
-      });
-    });
+    paintItemRows(kit, L, fallbackRows);
   }
 
-  /** The structure line under the spoils: losses and the repair bill. */
-  private structureLine(
-    kit: DgKit,
-    L: NightSummaryLayout,
-    note: string,
-  ): Phaser.GameObjects.Text | null {
-    if (L.structuresY === null) return null;
-    kit.icon(
-      L.innerL + 10,
-      L.structuresY + 10,
-      "shield",
-      16,
-      DG_THEME.accentGold,
-    );
-    return kit.text(L.innerL + 24, L.structuresY + 10, note, {
-      size: 12,
-      color: "#FCD34D",
-      originY: 0.5,
-      wrap: L.innerW - 24,
-    });
-  }
-
-  /** The card's "Repair all" button: pays the bill and rewrites the note. */
-  private repairOffer(
-    slot: { y: number; w: number; h: number },
-    cost: number,
-  ): TouchButtonHandle {
-    const btn = createTouchButton(
-      this.scene,
-      GAME.width / 2,
-      slot.y + slot.h / 2,
-      `Repair all · ${cost}g`,
-      () => this.repairAll(),
-      {
-        width: slot.w,
-        height: slot.h,
-        depth: 410,
-        fontSize: "20px",
-        fillColor: hexToInt(DG_THEME.statePositive),
-        strokeColor: hexToInt(DG_THEME.accentGold),
-        tapPadding: 4,
-      },
-    );
-    frameTouchButton(this.scene, btn.container, "btnGreen", slot.w, slot.h);
-    btn.container.setData("testid", "defense-repair-all");
-    return btn;
-  }
-
-  /** The card's "Night report" row: the report screen's own link inside the card. */
-  private reportLink(
-    kit: DgKit,
-    L: NightSummaryLayout,
-    y: number,
-    h: number,
-  ): void {
-    kit.box(L.innerL, y, L.innerW, h, {
-      fill: DG_THEME.bgSlot,
-      radius: 6,
-      frame: "dark",
-    });
-    // A two-page book, the report's mark: no icon-strip glyph for it in-game.
-    const gold = hexToInt(DG_THEME.accentGold);
-    const g = this.scene.add.graphics();
-    const gx = L.innerL + 14;
-    const gy = y + h / 2 - 5;
-    g.fillStyle(gold, 1);
-    g.fillRect(gx, gy, 5, 10);
-    g.fillRect(gx + 6, gy, 5, 10);
-    g.fillStyle(0x000000, 1).fillRect(gx + 5, gy, 1, 10);
-    kit.root.add(g);
-    kit.label(L.innerL + 28, y + h / 2, "NIGHT REPORT", {
-      size: 10,
-      bold: true,
-      letterSpacing: 1.2,
-      color: DG_THEME.accentGold,
-      originY: 0.5,
-    });
-    kit.label(L.innerL + L.innerW - 14, y + h / 2, "›", {
-      size: 16,
-      color: DG_THEME.accentGold,
-      originX: 1,
-      originY: 0.5,
-    });
-    const tap = kit.tap(L.innerL, y, L.innerW, h, () => this.openReport());
-    tap.zone.setData("testid", "defense-night-report-link");
-    this.reportTap = tap;
-  }
+  /** What a row's zones report back: hover, the "i" pin, and Equip. */
+  private readonly rowHooks: DropRowHooks = {
+    onInfoTap: (uid: number): void => {
+      playUiSfx(this.scene, "click");
+      if (this.tip?.uid === uid && this.tip.pinned) this.hideTip();
+      else this.showTip(uid, true);
+    },
+    onInfoOver: (uid: number): void => {
+      if (!this.tip) this.showTip(uid, false);
+    },
+    onInfoOut: (uid: number): void => {
+      if (this.tip && !this.tip.pinned && this.tip.uid === uid) this.hideTip();
+    },
+    onEquip: (uid: number): void => {
+      this.equip(uid);
+    },
+  };
 
   /**
    * Swap the card for the report screen; the report's Back returns here. The
@@ -598,126 +416,6 @@ export class NightLootSummaryPanel {
     this.root.setVisible(true);
     this.returnBtn.container.setVisible(true).setInteractive();
     this.setRepairVisible(true);
-  }
-
-  private dropRow(
-    kit: DgKit,
-    L: NightSummaryLayout,
-    y: number,
-    row: NightDropRow,
-  ): DropRowView {
-    const x = L.innerL;
-    const h = L.rows.h;
-    const box = kit.box(x, y, L.innerW, h, {
-      fill: DG_THEME.bgSlot,
-      radius: 8,
-      frame: "dark",
-    });
-    kit.box(x + 8, y + 8, 48, 48, {
-      fill: DG_THEME.bgSlot,
-      stroke: row.color,
-      strokeWidth: 2,
-      radius: 6,
-      frame: "slot",
-    });
-    if (row.glow) {
-      const halo = this.scene.add.graphics();
-      kit.root.add(halo);
-      const glow = hexToInt(row.color);
-      halo.lineStyle(4, glow, 0.16).strokeRoundedRect(x + 4, y + 4, 56, 56, 8);
-      halo.lineStyle(2, glow, 0.45).strokeRoundedRect(x + 7, y + 7, 50, 50, 7);
-    }
-    kit.icon(x + 32, y + 32, row.tile.icon, 28);
-    // A glowing name needs the canvas pixel halo, which only a Text can draw.
-    const name = kit.text(x + 66, y + 9, "", {
-      size: 15,
-      title: true,
-      color: row.color,
-    });
-    const sub: CardLabel = kit.label(x + 66, y + 29, "", {
-      size: 11,
-      color: DG_THEME.textMuted,
-    });
-    // Stat line: runs grow to fit the item, so a long unique never loses a
-    // stat to a fixed pool; what does not fit keeps its readable head and the
-    // line ends in "…".
-    const stats = statLine(kit, 12, sub.obj);
-    const vx = x + 296;
-    const verdict = hasUiPart(this.scene, VERDICT_PART.better)
-      ? this.scene.add.image(vx, y + 26, uiPartKey(VERDICT_PART.better))
-      : null;
-    if (verdict) kit.root.add(verdict);
-    const verdictLabel: CardLabel = kit.label(vx, y + 53, "", {
-      size: 10,
-      bold: true,
-      originX: 0.5,
-      originY: 0.5,
-      letterSpacing: 1,
-    });
-    // "i" compare button: dark disc, gold ring, pixel "i".
-    const ix = x + 344;
-    const ring = this.scene.add.graphics();
-    ring.fillStyle(0x1a1613, 1).fillCircle(ix, y + 32, 17);
-    ring
-      .lineStyle(2, hexToInt(DG_THEME.accentGold), 1)
-      .strokeCircle(ix, y + 32, 17);
-    kit.root.add(ring);
-    if (hasUiPart(this.scene, "dg-info-i")) {
-      kit.root.add(
-        this.scene.add
-          .image(ix, y + 32, uiPartKey("dg-info-i"))
-          .setDisplaySize(10, 24),
-      );
-    } else {
-      kit.label(ix, y + 32, "i", {
-        size: 18,
-        title: true,
-        color: DG_THEME.accentGold,
-        originX: 0.5,
-        originY: 0.5,
-      });
-    }
-    const uid = row.uid;
-    const info = kit.tap(ix - 22, y + 4, 44, h - 8, () => {
-      playUiSfx(this.scene, "click");
-      if (this.tip?.uid === uid && this.tip.pinned) this.hideTip();
-      else this.showTip(uid, true);
-    });
-    info.zone.on("pointerover", () => {
-      if (!this.tip) this.showTip(uid, false);
-    });
-    info.zone.on("pointerout", () => {
-      if (this.tip && !this.tip.pinned && this.tip.uid === uid) this.hideTip();
-    });
-    const equip = kit.button(
-      x + 368,
-      y + 12,
-      90,
-      40,
-      "Equip",
-      "equip",
-      null,
-      () => this.equip(uid),
-      { size: 15 },
-    );
-    const view: DropRowView = {
-      uid,
-      box,
-      name,
-      sub,
-      stat: {
-        line: stats,
-        x: x + 66,
-        y: y + 44,
-        right: x + ROW_TEXT_RIGHT,
-      },
-      verdict,
-      verdictLabel,
-      info,
-      equip,
-    };
-    paintDropRow(view, row);
-    return view;
   }
 
   private equip(uid: number): void {
@@ -762,178 +460,18 @@ export class NightLootSummaryPanel {
     const scene = this.scene;
     const layer = scene.add.container(0, 0);
     this.root.add(layer);
-    const buttons: { id: string; tap: Tap }[] = [];
-    this.tip = { layer, uid, pinned, buttons };
     // Hide the card's buttons (they sit above it) while the tooltip is up.
     this.returnBtn.container.setVisible(false).disableInteractive();
     this.setRepairVisible(false);
     const kit = new DgKit(scene, layer);
-    // The game runs with `topOnly` off, so every zone at the pointer gets the
-    // event unless one stops it. The tooltip's own zones take the tap first:
-    // otherwise a tap meant to close/read the tooltip also reaches the row's
-    // "i" or Equip button underneath it.
-    if (pinned) {
-      kit.tap(0, 0, GAME.width, GAME.height, (event?: TapEvent) => {
-        event?.stopPropagation?.();
-        this.hideTip();
-      });
-    }
-    const shown = cmp.rows.slice(0, 10);
-    const w = 508;
-    const x = 16;
-    const h = 150 + Math.max(1, shown.length) * 24 + (pinned ? 70 : 0);
-    const below = view.box.y + view.box.h + 8;
-    const top =
-      below + h <= GAME.height - 8 ? below : Math.max(8, view.box.y - 8 - h);
-    kit.box(x, top, w, h, {
-      fill: DG_THEME.bgPanel,
-      stroke: DG_THEME.accentGold,
-      strokeWidth: 2,
-      radius: 10,
-      frame: "ornate",
-    });
-    // Swallow taps on the card body (and keep them off the row buttons under
-    // it) so only outside taps close it.
-    if (pinned) {
-      kit.tap(x, top, w, h, (event?: TapEvent) => {
-        event?.stopPropagation?.();
-      });
-    }
-    const lx = x + 120;
-    const rx = x + w - 120;
-    kit.label(lx, top + 22, cmp.title.toUpperCase(), {
-      size: 10,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originX: 0.5,
-      letterSpacing: 1,
-    });
-    kit.label(rx, top + 22, row.equipped ? "WORN NOW" : "NEW DROP", {
-      size: 10,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originX: 0.5,
-      letterSpacing: 1,
-    });
-    const against = kit.label(lx, top + 42, cmp.against, {
-      size: 14,
-      title: true,
-      color: cmp.againstColor,
-      originX: 0.5,
-    });
-    against.fit(cmp.against, 200);
-    const mine = kit.text(rx, top + 42, row.name, {
-      size: 14,
-      title: true,
-      color: row.color,
-      originX: 0.5,
-    });
-    setTextGlow(mine, row.color, row.glow);
-    fitText(mine, row.name, 200);
-    kit.label(x + w / 2, top + 44, "vs", {
-      size: 12,
-      color: DG_THEME.textMuted,
-      originX: 0.5,
-    });
-    let y = top + 76;
-    const col = {
-      label: x + 24,
-      now: x + 300,
-      next: x + 380,
-      change: x + w - 24,
-    };
-    for (const [text, cx, ox] of [
-      ["STAT", col.label, 0],
-      ["NOW", col.now, 1],
-      ["NEW", col.next, 1],
-      ["CHANGE", col.change, 1],
-    ] as const) {
-      kit.label(cx, y, text, {
-        size: 10,
-        bold: true,
-        color: DG_THEME.accentGold,
-        originX: ox,
-      });
-    }
-    y += 22;
-    if (shown.length === 0) {
-      kit.label(col.label, y, "No stat changes.", {
-        size: 13,
-        color: DG_THEME.textSecondary,
-      });
-      y += 24;
-    }
-    for (const r of shown) {
-      const c = r.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
-      kit.label(col.label, y, r.label, {
-        size: 13,
-        color: DG_THEME.textPrimary,
-      });
-      kit.label(col.now, y, r.from, {
-        size: 13,
-        color: DG_THEME.textSecondary,
-        originX: 1,
-      });
-      kit.label(col.next, y, r.to, { size: 13, color: c, originX: 1 });
-      kit.label(col.change, y, r.delta, { size: 13, color: c, originX: 1 });
-      y += 24;
-    }
-    y += 8;
-    const verdict = row.equipped ? null : row.verdict;
-    kit.text(
-      col.label,
-      y,
-      verdict
-        ? `${VERDICT_LABEL[verdict]}. ${VERDICT_LINE[verdict]}`
-        : "Worn now. Equipping another drop swaps it back to the bag.",
+    const buttons = paintCompareTip(
+      kit,
+      { view, row, cmp, pinned },
       {
-        size: 13,
-        color: verdict ? VERDICT_COLOR[verdict] : DG_THEME.textSecondary,
-        wrap: w - 48,
+        onClose: () => this.hideTip(),
+        onEquip: () => this.equip(uid),
       },
     );
-    if (pinned) {
-      const by = top + h - 62;
-      const bw = (w - 48 - 12) / 2;
-      if (row.equipped) {
-        const close = kit.button(
-          x + 24,
-          by,
-          w - 48,
-          44,
-          "Close",
-          "neutral",
-          null,
-          () => this.hideTip(),
-          { size: 16 },
-        );
-        buttons.push({ id: "defense-drop-tip-dismiss", tap: close.tap });
-      } else {
-        const keep = kit.button(
-          x + 24,
-          by,
-          bw,
-          44,
-          "Keep current",
-          "neutral",
-          null,
-          () => this.hideTip(),
-          { size: 16 },
-        );
-        buttons.push({ id: "defense-drop-tip-dismiss", tap: keep.tap });
-        const equip = kit.button(
-          x + 36 + bw,
-          by,
-          bw,
-          44,
-          "Equip",
-          "equip",
-          null,
-          () => this.equip(uid),
-          { size: 16 },
-        );
-        buttons.push({ id: "defense-drop-tip-equip", tap: equip.tap });
-      }
-    }
+    this.tip = { layer, uid, pinned, buttons };
   }
 }

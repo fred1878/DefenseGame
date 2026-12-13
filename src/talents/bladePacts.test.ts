@@ -17,7 +17,7 @@ import {
   talentMeleeElementalRiderPct,
   talentWeaponDamageMult,
 } from "../combat/rules/talentHooks";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   meleeHastePct,
   noteMeleeHit,

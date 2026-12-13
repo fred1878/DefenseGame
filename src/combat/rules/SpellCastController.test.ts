@@ -398,4 +398,20 @@ describe("SpellCastController leftover complete paths", () => {
     // flash_heal.channelMs is 0, so armChannelStartCooldown is a no-op
     expect(c.getCooldownRemaining("flash_heal")).toBe(0);
   });
+
+  it("skips cooldown when the zero-cooldown debug cheat is on", () => {
+    const c = new SpellCastController({ zeroSpellCooldown: () => true });
+    const def = spellById("fire_bolt");
+    expect(def).toBeTruthy();
+    expect(c.tryBeginCast("fire_bolt")).toBe("windup");
+    expect(c.getCooldownRemaining("fire_bolt")).toBe(0);
+    const done = c.updateChannel(spellCastMs(def!), 0, 0);
+    expect(done.type).toBe("completed");
+    expect(c.getCooldownRemaining("fire_bolt")).toBe(0);
+    expect(c.tryBeginCast("fire_bolt")).toBe("windup");
+
+    const channel = new SpellCastController({ zeroSpellCooldown: () => true });
+    expect(channel.tryBeginCast("heal")).toBe("channel");
+    expect(channel.getCooldownRemaining("heal")).toBe(0);
+  });
 });

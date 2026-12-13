@@ -15,7 +15,7 @@ import {
   emptyAbilities,
   talentAbilities,
   type TalentAbilities,
-} from "./talentLogic";
+} from "./talentAbilities";
 import {
   critMoveSpeedPct,
   noteTalentMovement,

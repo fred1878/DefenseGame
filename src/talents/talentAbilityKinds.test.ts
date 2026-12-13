@@ -5,7 +5,7 @@ import {
   emptyAbilities,
   type TalentAbilities,
   talentAbilities,
-} from "./talentLogic";
+} from "./talentAbilities";
 import { abilityLine, formatModifierValue, modifierLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
 
@@ -122,6 +122,7 @@ const SAMPLES: TalentAbility[] = [
   { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
   { kind: "lineStun", chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
   { kind: "critReroll", chancePct: 25 },
+  { kind: "wildcard", chancePct: 15 },
   {
     kind: "coinFlip",
     winChancePct: 50,
@@ -396,6 +397,10 @@ describe("abilityAtRank", () => {
       kind: "critReroll",
       chancePct: 50,
     });
+    expect(abilityAtRank(byKind("wildcard"), 2)).toEqual({
+      kind: "wildcard",
+      chancePct: 30,
+    });
     expect(abilityAtRank(byKind("coinBias"), 2)).toEqual({
       kind: "coinBias",
       chancePct: 30,
@@ -556,6 +561,7 @@ describe("talentAbilities (every kind)", () => {
       slowStrength: { pct: 5, aoeRadiusPct: 10 },
       lineStun: { chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
       critReroll: { chancePct: 25 },
+      wildcard: { chancePct: 15 },
       coin: {
         winChancePct: 50,
         payoutMs: 2500,
@@ -833,6 +839,7 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
     lineStun: { chancePct: 30, stunMs: 1200, widthWu: 40, lengthWu: 160 },
   },
   critReroll: { critReroll: { chancePct: 75 } },
+  wildcard: { wildcard: { chancePct: 45 } },
   coinFlip: { coin: { winChancePct: 100, payoutMs: 5000, penaltyMs: 2000 } },
   coinBias: { coinBiasPct: 45 },
   coinDouble: { coinDoubleMult: 8 },

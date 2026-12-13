@@ -1,6 +1,6 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { talentBonus } from "../../talents/talentEffects";
-import { talentAbilities } from "../../talents/talentLogic";
+import { talentAbilities } from "../../talents/talentAbilities";
 import {
   consumableBoost,
   DEFAULT_POWER_MODEL,
@@ -845,7 +845,7 @@ export function modelLogLoss(
 
 export type NumericKnob = Exclude<
   keyof PowerModel,
-  "offenceWeight" | "defenceWeight" | "wallWeight"
+  "offenceWeight" | "defenceWeight" | "wallWeight" | "zeroSpellCooldown"
 >;
 
 /**
@@ -1220,13 +1220,15 @@ export function fitDeltaMarkdown(
   const edge = new Set(atBound);
   const num = (v: number) =>
     Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4)));
-  const keys = (Object.keys(start) as Array<keyof PowerModel>).sort();
+  const keys = (Object.keys(start) as Array<keyof PowerModel>)
+    .filter((key) => typeof start[key] === "number")
+    .sort();
   return [
     "| Knob | Start | Fitted | Change | At edge |",
     "|---|---|---|---|---|",
     ...keys.map((key) => {
-      const from = start[key];
-      const to = fitted[key];
+      const from = start[key] as number;
+      const to = fitted[key] as number;
       const delta = to - from;
       return `| ${key} | ${num(from)} | ${num(to)} | ${delta >= 0 ? "+" : ""}${num(delta)} | ${edge.has(`${key}=${to}`) ? "yes" : ""} |`;
     }),

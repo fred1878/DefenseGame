@@ -30,7 +30,7 @@ import { SPELL_ECHO_CHANCE_CAP } from "../../gear/gearMechanics";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import {
   COIN_REFRESH_MS,
   coinHeadsPct,
@@ -157,6 +157,11 @@ export type PowerModel = {
    * (Stubborn turns a crit back into that plain hit).
    */
   enemyCritDamageShare: number;
+  /**
+   * Debug / what-if: player spells ignore cooldown in cast-rate math (separate
+   * spell cadence from gearing and talents when sweeping balance).
+   */
+  zeroSpellCooldown: boolean;
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
@@ -219,6 +224,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   outOfCombatShare: 0.3,
   holdLineUptime: 0.5,
   enemyCritDamageShare: 0.1,
+  zeroSpellCooldown: false,
 };
 
 /** One damaging spell on the bar, as the game's auto-cast rotation uses it. */
@@ -609,10 +615,11 @@ export function autoCastRates(
   moving: boolean,
   /** Stutter: every `resetMs` every cooldown clears (0 = no reset). */
   resetMs = 0,
+  zeroSpellCooldown = false,
 ): Map<SpellId, number> {
   // Memoised: the sim asks for the same bar every night (the spell
   // catalog's def objects are part of the key, so swapping it recomputes).
-  const key = `${slots.join(",")}|${cooldownPct}|${moving}|${resetMs}`;
+  const key = `${slots.join(",")}|${cooldownPct}|${moving}|${resetMs}|${zeroSpellCooldown}`;
   const defs = slots.map((id) => spellById(id));
   const hit = rateCache.get(key);
   if (hit?.defs.every((d, i) => d === defs[i])) return hit.rates;
@@ -638,7 +645,10 @@ export function autoCastRates(
     }
     const def = spellById(pick.spellId)!;
     casts.set(pick.spellId, (casts.get(pick.spellId) ?? 0) + 1);
-    ready.set(pick.spellId, t + def.cooldownMs * (1 - cooldownPct / 100));
+    const cdMs = zeroSpellCooldown
+      ? 0
+      : def.cooldownMs * (1 - cooldownPct / 100);
+    ready.set(pick.spellId, t + cdMs);
     t += Math.max(CAST_GAP_MS, spellCastMs(def) + def.channelMs);
   }
   const rates = new Map<SpellId, number>();
@@ -659,6 +669,7 @@ function spellCycleRates(
   cooldownPct: number,
   moving: boolean,
   resetMs: number,
+  zeroSpellCooldown: boolean,
 ): Map<SpellId, number> {
   const cut = 1 - Math.min(100, Math.max(0, cooldownPct)) / 100;
   const rates = new Map<SpellId, number>();
@@ -666,7 +677,7 @@ function spellCycleRates(
     const def = spellById(id);
     if (!def) continue;
     const castMs = spellCastMs(def) + def.channelMs;
-    const cooldownMs = def.cooldownMs * cut;
+    const cooldownMs = zeroSpellCooldown ? 0 : def.cooldownMs * cut;
     const freeMs = resetMs > 0 ? Math.min(cooldownMs, resetMs) : cooldownMs;
     const cycleMs = Math.max(castMs, freeMs, 50);
     if (moving && spellRequiresStationary(def)) continue;
@@ -1094,8 +1105,9 @@ export function playerPower(
   // pulse. Only the spell part changes this model's DPS; the bar replay lets
   // the pulse free the long cooldowns instead of waiting them out.
   const resetMs = abilities.cooldownReset?.cooldownMs ?? 0;
-  const still = spellCycleRates(bar, cdPct, false, resetMs);
-  const move = spellCycleRates(bar, cdPct, true, resetMs);
+  const zeroCd = model.zeroSpellCooldown;
+  const still = spellCycleRates(bar, cdPct, false, resetMs, zeroCd);
+  const move = spellCycleRates(bar, cdPct, true, resetMs, zeroCd);
   // The bar casts in the time its own rotation takes: four bolts at 0.4 s a
   // cast keep the player busy nearly every second. The fitted shares stay as
   // a floor, since they also carry the moving the fight forces on the player.
@@ -1114,8 +1126,8 @@ export function playerPower(
   const movingShare = castShare(move, model.castMovingShare);
   // Spell-borne control counts too: a frost bar's slows, roots and stuns are
   // a slow/stun source for Winds of Change and Time Well.
-  const controlStill = autoCastRates(bar, cdPct, false, resetMs);
-  const controlMove = autoCastRates(bar, cdPct, true, resetMs);
+  const controlStill = autoCastRates(bar, cdPct, false, resetMs, zeroCd);
+  const controlMove = autoCastRates(bar, cdPct, true, resetMs, zeroCd);
   const controlRadiusMult = abilities.slowStrength
     ? 1 + abilities.slowStrength.aoeRadiusPct / 100
     : 1;
@@ -1365,9 +1377,16 @@ function coinMult(power: PlayerPower): number {
   if (!coin) return 1;
   const headsShare =
     Math.min(100, coin.winChancePct + power.abilities.coinBiasPct) / 100;
+  const critRate = Math.min(1, Math.max(0, power.critChancePct / 100));
+  const wildcardRate = Math.min(
+    1,
+    Math.max(0, (power.abilities.wildcard?.chancePct ?? 0) / 100),
+  );
+  // Crits flip the coin; Wildcard flips on a failed crit at its own chance.
+  const flipChancePerEvent = critRate + (1 - critRate) * wildcardRate;
   const flipsPerSec = Math.min(
     COIN_FLIPS_PER_SEC,
-    power.critEventsPerSec * (power.critChancePct / 100),
+    power.critEventsPerSec * flipChancePerEvent,
   );
   if (flipsPerSec <= 0) return 1;
   const windowSec =

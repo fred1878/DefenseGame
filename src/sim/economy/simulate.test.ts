@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { talentBonus } from "../../talents/talentEffects";
 import { canLearn } from "../../talents/talentLearning";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import { pactRank } from "../../talents/talentRanks";
 import { createEmptyGear } from "../../gear/saveGear";
 import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";

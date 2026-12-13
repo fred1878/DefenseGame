@@ -14,7 +14,7 @@ import {
 import { startNightFromTown } from "../../test/scene/sceneFlow";
 import { playerTuning } from "../../config/player";
 import { worldUnit } from "../../config/worldScale";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import { setTalentAbilities } from "../../talents/talentCombat";
 import { WRAITH_LEASH_WU, ZOMBIE_LEASH_WU } from "./DefenseAllies";
 

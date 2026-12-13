@@ -18,7 +18,7 @@ import {
   talentCombatAbilities,
 } from "../talents/talentCombat";
 import { learnTalent } from "../talents/talentLearning";
-import { emptyAbilities } from "../talents/talentLogic";
+import { emptyAbilities } from "../talents/talentAbilities";
 import { pactRank } from "../talents/talentRanks";
 import type { SaveTalents } from "../talents/talentTypes";
 import {

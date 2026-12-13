@@ -119,11 +119,16 @@ jobs:
           fi
           exit $code
 
+      # Two small files: every row of the A/B with its timings and build counters,
+      # and the markdown the job summary prints. A `.cpuprofile` per open is ~200
+      # KB and already reduced to its top self-time functions inside the JSON.
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: menu-performance
-          path: ${{ env.RESULTS }}/
+          path: |
+            ${{ env.RESULTS }}/menu-audit.json
+            ${{ env.RESULTS }}/menu-audit.md
           if-no-files-found: ignore
           retention-days: 7

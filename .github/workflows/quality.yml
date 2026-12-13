@@ -28,12 +28,15 @@ jobs:
       - run: npm ci --include=dev
       - name: E2E adapter coverage (floors in scripts/data/e2e-adapter-coverage.json)
         run: npm run check:adapters
+      # The gate reads `coverage/adapters/coverage-summary.json` (three files,
+      # four metrics each); the HTML beside it is ~4 MiB and nobody opens it
+      # from an artifact. Reproduce it with `npm run check:adapters`.
       - name: Upload the adapter coverage report
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: e2e-adapter-coverage
-          path: coverage/adapters/
+          path: coverage/adapters/coverage-summary.json
           if-no-files-found: ignore
           # Weekly, so a week of history is the whole of it.
           retention-days: 7
@@ -52,6 +55,8 @@ jobs:
         # The floors live in scripts/mutation-test.mjs, at the measured level.
         # Raise one when its module's tests get stronger; never lower it.
         run: npm run test:mutation
+      # Already one JSON file, about 100 KB: every mutant, its line and whether
+      # a test killed it. No folder to narrow.
       - name: Upload the mutation report
         if: always()
         uses: actions/upload-artifact@v6

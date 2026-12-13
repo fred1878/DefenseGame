@@ -23,7 +23,7 @@ import {
   reviveCharge,
   spendReviveCharge,
 } from "../../talents/talentBoneChoir";
-import type { TalentAbilities } from "../../talents/talentLogic";
+import type { TalentAbilities } from "../../talents/talentAbilities";
 import type { EnemyInstance } from "../../entities/Enemy";
 import {
   enemyCollisionBodyRadius,

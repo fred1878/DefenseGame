@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { NavGrid } from "../../pathfinding/grid";
-import type { TalentAbilities } from "../../talents/talentLogic";
-import { emptyAbilities } from "../../talents/talentLogic";
+import type { TalentAbilities } from "../../talents/talentAbilities";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,

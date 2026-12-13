@@ -24,7 +24,10 @@ import {
   noteTalentHitIgnored,
   noteTalentWeaponHitTalent,
 } from "../combat/rules/talentHooks";
-import { emptyAbilities, type TalentAbilities } from "../talents/talentLogic";
+import {
+  emptyAbilities,
+  type TalentAbilities,
+} from "../talents/talentAbilities";
 import { setTalentAbilities } from "../talents/talentCombat";
 import {
   bootToTown,

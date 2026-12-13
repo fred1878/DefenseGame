@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTalents } from "../core/data/normalizeTalents";
 import { learnTalent } from "./talentLearning";
-import { talentAbilities } from "./talentLogic";
+import { talentAbilities } from "./talentAbilities";
 import type { SaveTalents, TalentAbility } from "./talentTypes";
 
 function rawCatalog(nodes: unknown[]): Record<string, unknown> {
@@ -156,6 +156,7 @@ describe("talentAbilities", () => {
       slowStrength: null,
       lineStun: null,
       critReroll: null,
+      wildcard: null,
       coin: null,
       coinBiasPct: 0,
       coinDoubleMult: 1,

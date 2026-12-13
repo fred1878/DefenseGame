@@ -24,7 +24,7 @@ import {
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   drainTalentHudEvents,
   noteTalentMovement,
@@ -201,12 +201,20 @@ describe("deathless shadowform", () => {
   });
 });
 
+const NON_CRIT_HIT = {
+  amount: 10,
+  type: "impact" as const,
+  cause: "weapon" as const,
+  delivery: "melee" as const,
+  origin: "player" as const,
+};
+
 describe("combustion and crit hooks", () => {
   it("builds crit chance and damage on non-crits and resets on a crit", () => {
     install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
-    noteTalentNonCrit();
-    noteTalentNonCrit();
-    noteTalentNonCrit();
+    noteTalentNonCrit("e1", NON_CRIT_HIT);
+    noteTalentNonCrit("e1", NON_CRIT_HIT);
+    noteTalentNonCrit("e1", NON_CRIT_HIT);
     expect(talentCritChanceBonusPct("e1")).toBe(6);
     expect(talentCritDamageBonusPct()).toBe(15);
     noteTalentCrit("e1", "weapon");
@@ -215,7 +223,7 @@ describe("combustion and crit hooks", () => {
   });
 
   it("has no crit bonus without the talents", () => {
-    noteTalentNonCrit();
+    noteTalentNonCrit("e1", NON_CRIT_HIT);
     expect(talentCritChanceBonusPct("e1")).toBe(0);
     expect(talentCritDamageBonusPct()).toBe(0);
   });
