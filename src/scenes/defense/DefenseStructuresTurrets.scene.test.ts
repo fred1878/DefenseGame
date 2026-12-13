@@ -36,8 +36,8 @@ function turretSave(base: SaveGame): SaveGame {
       structures: [
         mk("arrow", "arrow_turret", 1, 14),
         mk("ballista", "ballista", 6, 14),
-        // The catapult and trebuchet have attack sheets: six and five frames,
-        // all on one drawing, so the sprite turns to the shot.
+        // The catapult and trebuchet have attack sheets: four drawings (south,
+        // east, north, west), six and five frames each, so they swap rows.
         mk("catapult", "catapult", 2, 14),
         mk("catapult2", "catapult", 4, 14, 2),
       ],
@@ -189,15 +189,15 @@ describe("turrets in a night (real Phaser)", () => {
       uid: "catapult",
       key: "structure_catapult",
       level: 1,
-      rest: "0",
-      forward: "5",
+      rest: "6",
+      forward: "11",
     },
     {
       uid: "catapult2",
       key: "structure_catapult_l2",
       level: 2,
-      rest: "0",
-      forward: "4",
+      rest: "5",
+      forward: "9",
     },
   ])("$key swings so its bolt leaves on the arm-forward frame", (tier) => {
     const art = findArt(defense, tier.key);
@@ -215,9 +215,11 @@ describe("turrets in a night (real Phaser)", () => {
     // A real swing that passes through the rest pose and more than one step.
     expect(seen.has(tier.rest)).toBe(true);
     expect(seen.size).toBeGreaterThan(2);
-    // The sheet holds one drawing drawn throwing west, so the sprite mirrored
-    // to fire east (a turn would put its wheels on their side).
-    expect(art!.flipX).toBe(true);
+    // The target sits east, so the engine shows its east drawing: row 1 of the
+    // four-drawing sheet, not a mirrored or turned sprite.
+    expect(art!.flipX).toBe(false);
+    const rowFrames = tier.key === "structure_catapult" ? 6 : 5;
+    expect(Math.floor(Number(art!.frame.name) / rowFrames)).toBe(1);
     // It ends back at rest rather than stuck forward.
     boot.h.step(40);
     expect(String(art!.frame.name)).toBe(tier.rest);

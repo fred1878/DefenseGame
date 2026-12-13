@@ -76,20 +76,22 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 72,
     frameHeight: 72,
   },
-  // The catapult attack sheet: six frames per facing row, cocked to arm
-  // forward, so a facing row's frames are `row * 6 .. row * 6 + 5`.
-  // The trebuchet sheet is the same idea, five frames per facing row.
+  // The catapult attack sheet: four drawings (south, east, north, west), six
+  // frames each, cocked to arm forward, so a facing row's frames are
+  // `row * 6 .. row * 6 + 5`. The trebuchet sheet is the same idea with five
+  // frames per row. Both cells are taller than the Pixor cells they are cut
+  // from, because the front and back drawings put the arm over the engine.
   {
     key: "structure_catapult",
     file: "catapult.png",
-    frameWidth: 80,
-    frameHeight: 80,
+    frameWidth: 96,
+    frameHeight: 96,
   },
   {
     key: "structure_catapult_l2",
     file: "catapult_l2.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 72,
+    frameHeight: 72,
   },
   {
     key: "structure_fx_explosion",
@@ -126,42 +128,19 @@ export const STRUCTURE_FX = {
 } as const;
 
 /**
- * On-screen scale of a body sheet. Most sheets draw the engine at the same
- * pixel scale inside their frame, so stretching them to the footprint keeps
- * them the same size. The trebuchet (the catapult's tier 2) is cut at 64 px
- * against the catapult's 80, so it needs that ratio back to read as the same
- * size engine on the field.
+ * On-screen scale of a body sheet. A sheet is stretched to the structure's
+ * footprint, so a taller cell draws its art smaller: these put the siege
+ * engines back at the pixel scale they had in an 80 px cell. The trebuchet is
+ * also cut at 64 px against the catapult's 80, so it carries that ratio too.
  */
 const BODY_ART_SCALE: Record<string, number> = {
-  structure_catapult_l2: 80 / 64,
+  structure_catapult: 96 / 80,
+  structure_catapult_l2: (80 / 64) * (72 / 64),
 };
 
 /** Scale a body sheet is drawn at (`structureArtScale`). */
 export function structureArtScale(textureKey: string): number {
   return BODY_ART_SCALE[textureKey] ?? 1;
-}
-
-/**
- * Types whose sheet holds one drawing (the Pixor side elevation) instead of a
- * drawing per facing: the catapult and its trebuchet tier. Their sprite mirrors
- * to the shot; the ballista swaps rows because it has real art for all four.
- */
-export function structureTurnsToFire(typeId: StructureTypeId): boolean {
-  return typeId === "catapult";
-}
-
-/**
- * Whether a drawn-west siege engine must be mirrored to face the shot. Pixor
- * draws its catapult and trebuchet throwing west, so a shot with an eastward
- * component shows the sheet mirrored and a westward one shows it as drawn.
- * The sheet holds no drawing for the other two directions, and rotating the
- * side elevation puts the wheels on their side, so the engine mirrors and
- * stays upright instead of turning.
- */
-export function structureMirrorToFire(angleRad: number): boolean {
-  if (!Number.isFinite(angleRad)) return false;
-  // A straight north or south shot is not eastward: cos(+/-pi/2) is ~6e-17.
-  return Math.cos(angleRad) > 1e-9;
 }
 
 /** Sheet row (0 S, 1 E, 2 N, 3 W) of the facing closest to `angleRad` (0 = east, +y = south). */
