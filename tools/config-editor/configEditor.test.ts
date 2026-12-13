@@ -228,6 +228,32 @@ describe("Config Studio write path", () => {
     expect(dirtyPages()).toEqual(["enemies"]);
   });
 
+  it("adds and removes onHitPlayer debuff rows", () => {
+    selectEnemy("bruiser");
+    const arrayPath = "bruiser.combat.melee.onHitPlayer";
+    const before = (
+      at(readDoc() as Record<string, unknown>, "bruiser.combat.melee") as {
+        onHitPlayer?: unknown[];
+      }
+    ).onHitPlayer?.length;
+    if (before === undefined) throw new Error("expected bruiser melee onHitPlayer in snapshot");
+
+    q(`button[data-act='debuff-add'][data-debuff-array-path="${arrayPath}"]`).click();
+    const docAfterAdd = readDoc() as {
+      bruiser: { combat: { melee: { onHitPlayer: unknown[] } } };
+    };
+    expect(docAfterAdd.bruiser.combat.melee.onHitPlayer).toHaveLength(before + 1);
+
+    q(
+      `button[data-act='debuff-del'][data-debuff-array-path="${arrayPath}"][data-debuff-index="${before}"]`,
+    ).click();
+    const docAfterDel = readDoc() as {
+      bruiser: { combat: { melee: { onHitPlayer?: unknown[] } } };
+    };
+    expect(docAfterDel.bruiser.combat.melee.onHitPlayer?.length ?? 0).toBe(before);
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
   it("reshapes an onHitPlayer row when debuff kind changes", () => {
     selectEnemy("bruiser");
     const select = q<HTMLSelectElement>(

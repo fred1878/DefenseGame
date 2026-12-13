@@ -449,7 +449,7 @@ window.CONFIG_VALIDATE = (() => {
     "triggerWu",
   ];
 
-  /** Mirrors `normalizeStructures`: at least 2 tiers per type, one cap/tier row per Yard level. */
+  /** Mirrors `normalizeStructures`: at least 1 level per type, three or more Yard cap/tier rows. */
   function validateStructures(doc, _ctx, out) {
     for (const key of STRUCTURES_ROOT) {
       if (!(key in doc)) out.push({ path: key, message: "is required by boot" });
@@ -1349,6 +1349,10 @@ window.CONFIG_VALIDATE = (() => {
     ENEMY_COMBAT_ON_HIT_KITS,
     ENEMY_ATTACK_MOVEMENT_KEYS,
     ON_HIT_PLAYER_DEBUFF_KINDS,
+    STRUCTURES_ROOT,
+    STRUCTURES_BREACH_BOOT_KEYS: BREACH_KEYS,
+    STRUCTURES_LEVEL_OPTIONAL_KEYS: LEVEL_OPTIONAL,
+    STRUCTURES_TYPE_BOOT_KEYS: ["label", "w", "h", "solid", "yardLevel", "maxPerLayout", "levels"],
     GEAR_SHOP_CATEGORIES,
     ABILITY_SPECS,
     TALENT_STATS,
