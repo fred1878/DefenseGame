@@ -8,6 +8,7 @@ import {
   structureRowFrames,
   turretFacingRow,
 } from "./structureAssets";
+import { getStructuresConfig } from "../structures/structuresConfig";
 
 describe("turretFacingRow", () => {
   it("maps the four compass facings to sheet rows S/E/N/W", () => {
@@ -33,11 +34,23 @@ describe("facingFrame", () => {
     }
   });
 
-  it("walks the frames of the ballista L2 attack row", () => {
-    expect(structureRowFrames("structure_ballista_l2")).toBe(6);
-    expect(facingFrame("structure_ballista_l2", 0, 0)).toBe(0);
-    expect(facingFrame("structure_ballista_l2", 2, 5)).toBe(17);
-    expect(facingFrame("structure_ballista_l2", 3, 3)).toBe(21);
+  it("walks the frames of the catapult attack row", () => {
+    expect(structureRowFrames("structure_catapult")).toBe(6);
+    expect(facingFrame("structure_catapult", 0, 0)).toBe(0);
+    expect(facingFrame("structure_catapult", 2, 5)).toBe(17);
+    expect(facingFrame("structure_catapult", 3, 3)).toBe(21);
+  });
+
+  it("walks the frames of the trebuchet attack row", () => {
+    expect(structureRowFrames("structure_catapult_l2")).toBe(5);
+    expect(facingFrame("structure_catapult_l2", 0, 0)).toBe(0);
+    expect(facingFrame("structure_catapult_l2", 2, 4)).toBe(14);
+    expect(facingFrame("structure_catapult_l2", 3, 2)).toBe(17);
+  });
+
+  it("keeps the heavier ballista still", () => {
+    expect(structureRowFrames("structure_ballista_l2")).toBe(1);
+    expect(facingFrame("structure_ballista_l2", 2, 0)).toBe(2);
   });
 });
 
@@ -49,6 +62,7 @@ describe("structureBodyTexture", () => {
     "powder_keg",
     "arrow_turret",
     "ballista",
+    "catapult",
   ] as const;
   const loaded = new Set<string>([
     ...STRUCTURE_IMAGE_ASSETS.map((a) => a.key),
@@ -56,9 +70,13 @@ describe("structureBodyTexture", () => {
   ]);
 
   it("names a loaded sprite for every type and tier", () => {
+    const cfg = getStructuresConfig();
     for (const t of types) {
-      const keys = [1, 2, 3].map((level) => structureBodyTexture(t, level));
-      expect(new Set(keys).size).toBe(3);
+      const tiers = cfg.types[t].levels.length;
+      const keys = Array.from({ length: tiers }, (_, i) =>
+        structureBodyTexture(t, i + 1),
+      );
+      expect(new Set(keys).size).toBe(tiers);
       for (const key of keys) expect(loaded.has(key)).toBe(true);
     }
   });

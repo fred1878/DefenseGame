@@ -13,7 +13,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 | Work | Notes |
 |------|--------|
-| **Wall defenses (Milestone J)** | Gravewright's Yard + Fortify (daytime build screen), six structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista; 3 tiers; Yard levels 1-3), per-enemy breach AI (`breachDetourCells` in `enemies.json`), persistent layout with wear and repair, Endless / Wave Planner layouts through an everything-unlocked Sandbox, Pixor CC0 art, `fortifier` sim strategy and `npm run sim:structures` ([docs/STRUCTURES.md](./docs/STRUCTURES.md)) |
+| **Wall defenses (Milestone J)** | Gravewright's Yard + Fortify (daytime build screen), seven structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista, catapult; 2-3 tiers; Yard levels 1-3), per-enemy breach AI (`breachDetourCells` in `enemies.json`), persistent layout with wear and repair, Endless / Wave Planner layouts through an everything-unlocked Sandbox, Pixor CC0 art, `fortifier` sim strategy and `npm run sim:structures` ([docs/STRUCTURES.md](./docs/STRUCTURES.md)) |
 | Crowd-aware sim win model + real-fight harness | `npm run sim:fights` replays sim saves in headless Chromium and fits the model (auto-cast rotation, weapon uptime, crowd, exposure); nights 13–20 retuned and checked in real fights ([ECONOMY_SIM.md](docs/ECONOMY_SIM.md)) |
 | **Phaser 4.2.1** | Custom trimmed vendor chunk; Vite 8 / Vitest 5 |
 | **Strict TypeScript** | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `allowImportingTsExtensions` |
