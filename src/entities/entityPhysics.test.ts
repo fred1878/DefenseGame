@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EnemyKnockbackCarrier } from "../combat/rules/enemyKnockback";
 import {
-  clampPlayerSouthOfWall,
+  clampPlayerOffWall,
   clampToDefensePlayBounds,
   defensePlayBoundsInset,
   enemyCollisionBodyRadius,
@@ -10,14 +10,17 @@ import {
   heroWallStopY,
   isMeleeBodyCollisionBehavior,
   maxNavObstacleClearancePx,
-  northWallBodyMinY,
   playerBodyRadiusPx,
   playerPathClearancePx,
   tuneArcadeDynamicBody,
+  wallBodyLimitY,
 } from "./entityPhysics";
 import {
+  applyDefenseMapLayout,
+  defenseFieldTiles,
   defenseHalfHeight,
   defenseHalfWidth,
+  defenseObstaclePlacements,
   northWallAttackY,
 } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
@@ -106,7 +109,7 @@ describe("entityPhysics", () => {
       }),
     } as unknown as Phaser.Physics.Arcade.Sprite;
 
-    clampPlayerSouthOfWall(sprite, registry);
+    clampPlayerOffWall(sprite, registry);
     // The hero stops in front of the band's foot, not inside the masonry.
     expect(sprite.y).toBe(heroWallStopY(registry));
     expect(sprite.y).toBeGreaterThan(
@@ -132,7 +135,7 @@ describe("entityPhysics", () => {
       setY: vi.fn(),
     } as unknown as Phaser.Physics.Arcade.Sprite;
 
-    clampPlayerSouthOfWall(sprite, endless);
+    clampPlayerOffWall(sprite, endless);
     expect(sprite.setY).not.toHaveBeenCalled();
     expect(body.setVelocityY).not.toHaveBeenCalled();
   });
@@ -142,7 +145,7 @@ describe("entityPhysics", () => {
       get: (key: string) => (key === "defenseWallFace" ? false : undefined),
     } as never;
     const r = enemyCollisionBodyRadius("grunt");
-    const y = northWallBodyMinY(r, endless) - 10;
+    const y = wallBodyLimitY(r, endless) - 10;
     const sprite = {
       x: 0,
       y,
@@ -251,5 +254,69 @@ describe("entityPhysics leftover branches", () => {
     tuneArcadeDynamicBody(sprite, 14);
     expect(body.pushable).toBe(true);
     expect(sprite.setCollideWorldBounds).not.toHaveBeenCalled();
+  });
+});
+
+describe("entityPhysics on a south wall", () => {
+  const originalField = { ...defenseFieldTiles() };
+  const originalObstacles = defenseObstaclePlacements().map((p) => ({
+    ...p,
+  }));
+
+  afterEach(() => {
+    applyDefenseMapLayout(originalField, originalObstacles);
+  });
+
+  it("holds an enemy on the field side of the face", () => {
+    applyDefenseMapLayout({ cols: 13, rows: 26 }, [], undefined, {
+      wallSide: "south",
+    });
+    const registry = { get: () => undefined } as never;
+    const face = northWallAttackY(registry);
+    const radius = enemyCollisionBodyRadius("grunt");
+    const sprite = {
+      x: 0,
+      y: face + 40,
+      scene: { registry },
+      setPosition: vi.fn(function (
+        this: { x: number; y: number },
+        nx: number,
+        ny: number,
+      ) {
+        this.x = nx;
+        this.y = ny;
+      }),
+      setVelocity: vi.fn(),
+    };
+    const enemy = {
+      sprite,
+      knockbackVx: 0,
+      knockbackVy: 0,
+      weight: 100,
+    } as unknown as EnemyKnockbackCarrier;
+
+    expect(enforceEnemyDefenseBounds(enemy, radius)).toBe(true);
+    expect(sprite.y).toBeCloseTo(wallBodyLimitY(radius, registry));
+    expect(sprite.y).toBeLessThan(face);
+  });
+
+  it("holds the hero north of the foot", () => {
+    applyDefenseMapLayout({ cols: 13, rows: 26 }, [], undefined, {
+      wallSide: "south",
+    });
+    const registry = { get: () => undefined } as never;
+    const body = { velocity: { x: 0, y: 200 }, setVelocityY: vi.fn() };
+    const sprite = {
+      x: 0,
+      y: heroWallStopY(registry) + 60,
+      body,
+      setY: vi.fn(function (this: { y: number }, y: number) {
+        this.y = y;
+      }),
+    } as unknown as Phaser.Physics.Arcade.Sprite;
+
+    clampPlayerOffWall(sprite, registry);
+    expect(sprite.y).toBe(heroWallStopY(registry));
+    expect(body.setVelocityY).toHaveBeenCalledWith(0);
   });
 });
