@@ -484,7 +484,63 @@ The split is the point: the per-frame cost here is text re-rasterisation, not tr
 | Damage numbers, gate off (`?dmgNum=0`) | ~0 ms | 0.010 ms |
 | Debug overlays, every flag off | 0.0003 ms | 0.025 ms |
 
-The churning-nameplate row reads 0.209 ms here and 3.2 ms in the 2026-11-28 table above, because plate labels are `BitmapText` now (`ensurePlateFont`) and a HP change no longer re-rasterises a canvas texture. That table stays as history: the two are not a before/after of one change. The worst frame of a re-texting AoE frame is 22.7 ms — a single frame over the 16.67 ms budget — while posing the same maxActive floaters is 0.008 ms; text re-rasterisation is the whole cost, and the max is where a player sees it.
+The churning-nameplate row reads 0.209 ms here and 3.2 ms in the 2026-11-28 table above, because plate labels are `BitmapText` now (`ensurePlateFont`) and a HP change no longer re-rasterises a canvas texture. That table stays as history: the two are not a before/after of one change. The worst frame of a re-texting AoE frame was 22.7 ms in that run — a single frame over the 16.67 ms budget — while posing the same maxActive floaters is 0.008 ms; text re-rasterisation is the whole cost, and the max is where a player sees it. The cut below removes half of that work.
+
+**Cut again 2026-12-13: the duplicate re-raster.** `DamageNumberFx.syncText` re-texted each floater with `text.setText(...)` and then always called `text.setStyle(...)`. A canvas `Text` re-draws and re-uploads its own texture on every `setStyle` call, even when the style object is identical, so a busy AoE frame rasterised every number twice. The pooled text now remembers the style key and the label it already shows: it restyles only when the kind, the crit/incoming flag, the font size or the fill changes, and it re-texts only when the string changes. `applyPose` also takes the entry it already has instead of scanning the active list again for every floater.
+
+Three runs per tree on the same box, alternating with `git stash`; the numbers are the median of the three medians and of the three worst frames:
+
+| Row | Before (median / worst) | After (median / worst) |
+|---|---:|---:|
+| 20 floaters re-texting every frame | 2.52 / 9.82 ms | 1.15 / 6.05 ms |
+| 20 floaters, pose only | 0.006 / 0.33 ms | 0.004 / 0.06 ms |
+
+The worst frame moves a lot between runs (8.4–12.5 ms before, 4.3–9.1 ms after), so read the worst column as a range, not a fixed cost. The median is the stable part: 2.52 ms to 1.15 ms. `npm run perf` is green on the new tree (7 of 7). The other rows did not move.
+
+A fixed canvas width was measured and dropped: `fixedWidth: 120` on every floater gave 1.05 ms, inside the run-to-run noise, and it would clip a longer label. The remaining ~1.1 ms is one canvas rasterisation per changed label (~0.05 ms each); canvas `Text` pays that on every new string. The cut below removes it.
+
+**Glyph atlas 2026-12-13: what is left of the re-text row.** `src/scenes/defense/damageNumberFont.ts` bakes one small atlas per label variant at the render resolution, through the same `ensurePlateFont` the enemy nameplates use, and `DamageNumberFx` now draws its labels as `BitmapText`. A new number only rebuilds glyph quads; no canvas is touched. Fill and stroke are baked into the atlas (a BitmapText can only tint, which would recolour the stroke too), so the key carries kind, crit, incoming and resolution. The charset is the 19 glyphs a label can show: digits, `+`, `-` and `BLOCKED`. Canvas `Text` stays as the fallback when the build has no BitmapText, and as the `{ labels: "canvas" }` switch the perf row uses.
+
+Three runs on the same box, both backends timed in one run so they share the machine:
+
+| Row | canvas `Text` (median / worst) | glyph atlas (median / worst) |
+|---|---:|---:|
+| 20 floaters re-texting every frame | 1.09 / 3.98 ms | 0.18 / 1.95 ms |
+| 20 floaters, pose only (atlas) | — | 0.004 / 0.06 ms |
+
+That is 2.52 ms → 0.18 ms for the row against the 2026-11-28 table, and the worst frame drops from 9.82 ms to 1.95 ms. The canvas column timed in the same run is 1.09 ms, so the atlas removes about 83% of that row.
+
+**The bake, and why it now happens at setup.** A variant used to bake its atlas on its first hit, mid-fight. The perf row warms up, so it never measured that. A dedicated row now times each variant cold (`DamageNumberFx` with `{ prebake: false }` keeps them cold, and `damageNumberFont` is called directly): one atlas costs **0.37 ms median, 2.8–10.4 ms worst** at resolution 1, and **0.54 ms median, 3.1–3.7 ms worst** at resolution 3 (three runs). A 3 ms frame is a fifth of the 16.67 ms budget, so it can drop one.
+
+`DamageNumberFx` now calls `prebakeDamageNumberFonts` when the scene is built: all 27 variants (9 kinds × hit, crit and incoming) in **14–19 ms** measured at resolution 2, once per night, while no frame is due. The gate-off path (`?dmgNum=0`) and the canvas backend bake nothing.
+
+**Glyph spacing, checked before keeping it.** `scripts/perf/damage-number-glyphs.mjs` renders both backends with the shipped fonts in a real browser, prints the width table below and writes a screenshot. To re-measure:
+
+```
+npm ci                             # full install: Playwright, left out of the lean one
+npx playwright install chromium
+node scripts/perf/damage-number-glyphs.mjs        # --zoom 2, --port 47315, --out <png>
+```
+
+Without Playwright the script stops and says so; it does not start a server first.
+
+It starts its own Vite dev server and loads `scripts/perf/damage-number-glyphs.html`, which imports the real `damageNumberFont`, so the page cannot drift from the game. The atlas bakes at the page's device pixel ratio, so the widths can move by a pixel on another machine.
+
+A canvas `Text` box is the glyph run plus one full stroke width of overhang (half on each side), so add the stroke back before comparing:
+
+| Label | canvas `Text` (with stroke) | glyph atlas run + stroke | Δ |
+|---|---:|---:|---:|
+| `18` | 32.0 px | 31.5 px | −0.5 |
+| `347` | 52.0 px | 51.0 px | −1.0 |
+| `1234` | 62.0 px | 61.5 px | −0.5 |
+| crit `18` | 44.0 px | 43.0 px | −1.0 |
+| `-25` | 46.0 px | 45.0 px | −1.0 |
+| `+40` | 52.0 px | 51.0 px | −1.0 |
+| `BLOCKED` | 99.0 px | 100.5 px | +1.5 |
+
+The runs match within a pixel: the atlas keeps the digit advances of "DG Digits" and **no kerning**, so `BLOCKED` is 1.5 px wider over seven letters and the other labels are up to 1 px narrower. Both objects keep their 0.5 origin, so the label stays centred over the target. The look in `docs/perf-results/2026-12-13-damage-number-glyphs/` (`1x-full.png`, `2x-labels.png`, `2x-blocked.png`) is the same glyphs and stroke; only `BLOCKED` spacing is visible at 2×. Kept on that evidence. The script writes the same view as `perf-results/damage-number-glyphs.png`, so the pictures can be taken again.
+
+The cost moves to the renderer: each glyph is its own quad from one shared texture, where 20 canvas labels were 20 textures. `docs/PERF_AUDIT.md` #8 measured no frame-time gain for the nameplate atlas on SwiftShader, but the nameplates were already cheap per frame; here the win is the CPU rasterisation a new number used to pay on every hit.
 
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
