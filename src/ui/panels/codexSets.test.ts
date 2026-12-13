@@ -189,8 +189,8 @@ describe("CodexSets", () => {
     const { scene, kit } = makeKit();
     new CodexSets(kit).show([row("a", 0, 4)]);
     const fillBars = scene.made("graphics").filter((g) => {
-      const args = g.last("fillRoundedRect") as number[] | undefined;
-      return args && args[2] > 0 && args[2] < 100;
+      const w = (g.last("fillRoundedRect") as number[] | undefined)?.[2];
+      return w !== undefined && w > 0 && w < 100;
     });
     expect(fillBars.every((g) => g.visible === false)).toBe(true);
     expect(shownTexts(scene).some((t) => t.text === "0/4")).toBe(true);
