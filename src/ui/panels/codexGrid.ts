@@ -165,6 +165,11 @@ export class CodexGrid {
       .setColor(card.found ? DG_THEME.textSecondary : DG_THEME.textMuted);
   }
 
+  /** The codex pager's taps (both disabled when the codex has one page). */
+  pagerTaps(): { prev: Tap; next: Tap } {
+    return { prev: this.pager.prev, next: this.pager.next };
+  }
+
   /** The found cards on the page, with the slot index each answers to. */
   taps(): Array<{ index: number; tap: Tap }> {
     return this.slots.flatMap((slot, index) =>

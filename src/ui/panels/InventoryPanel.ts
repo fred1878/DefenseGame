@@ -440,6 +440,9 @@ export class InventoryPanel {
     add("inv-tab-uniques", this.tabs.taps[2]!);
     for (const card of this.codex?.taps() ?? [])
       add(`inv-codex-${card.index}`, card.tap);
+    const codexPager = this.codex?.pagerTaps();
+    add("inv-codex-prev", codexPager?.prev ?? null);
+    add("inv-codex-next", codexPager?.next ?? null);
     add("inv-sort", this.sortTap);
     add("inv-prev", this.pager.prev);
     add("inv-next", this.pager.next);
