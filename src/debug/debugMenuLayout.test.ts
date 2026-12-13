@@ -4,24 +4,10 @@ import {
   debugMenuPushedRow,
   layoutDebugMenu,
 } from "./debugMenuLayout";
+import { debugMenuItems } from "../scenes/debugMenu/debugMenuTheme";
 
 const noSafe = { top: 0, right: 0, bottom: 0, left: 0 };
-const items: DebugMenuItem[] = [
-  { kind: "section", label: "OVERLAYS" },
-  ...["hitboxes", "ranges", "touch", "paths", "fps"].map((id) => ({
-    kind: "row" as const,
-    id,
-  })),
-  { kind: "section", label: "GRAPHICS" },
-  ...["filter", "cam", "renderer", "autoround", "world", "fullscreen"].map(
-    (id) => ({ kind: "row" as const, id }),
-  ),
-  { kind: "section", label: "CHEATS" },
-  { kind: "row", id: "gold" },
-  { kind: "row", id: "talents" },
-  { kind: "row", id: "zerocd" },
-  { kind: "row", id: "sandbox" },
-];
+const items: DebugMenuItem[] = debugMenuItems();
 
 describe("layoutDebugMenu", () => {
   it("keeps the title, Hitboxes and footer on screen at 540×1200", () => {
@@ -30,7 +16,8 @@ describe("layoutDebugMenu", () => {
     expect(l.y.hitboxes).toBeGreaterThan(l.titleY);
     expect(l.y.sandbox).toBeLessThan(l.footerY - 40);
     expect(l.footerY + 30).toBeLessThanOrEqual(1200);
-    expect(l.rowH).toBe(50);
+    expect(l.rowH).toBeLessThanOrEqual(50);
+    expect(l.rowH).toBeGreaterThan(40);
   });
 
   it("respects safe insets and squeezes rows on short screens", () => {

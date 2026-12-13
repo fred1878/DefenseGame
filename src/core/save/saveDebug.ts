@@ -15,6 +15,7 @@ export function createDefaultSaveDebug(): SaveDebug {
     infiniteGold: false,
     infiniteTalentPoints: false,
     zeroSpellCooldown: false,
+    disablePlayerAggro: false,
     infiniteWallHp: false,
   };
 }
@@ -56,6 +57,10 @@ export function normalizeSaveDebug(raw: unknown): SaveDebug {
       base.infiniteTalentPoints,
     ),
     zeroSpellCooldown: readBool(src.zeroSpellCooldown, base.zeroSpellCooldown),
+    disablePlayerAggro: readBool(
+      src.disablePlayerAggro,
+      base.disablePlayerAggro,
+    ),
     infiniteWallHp: readBool(src.infiniteWallHp, base.infiniteWallHp),
   };
 }
@@ -71,5 +76,6 @@ export function assignSaveDebug(target: SaveDebug, source: SaveDebug): void {
   target.infiniteGold = source.infiniteGold;
   target.infiniteTalentPoints = source.infiniteTalentPoints;
   target.zeroSpellCooldown = source.zeroSpellCooldown;
+  target.disablePlayerAggro = source.disablePlayerAggro;
   target.infiniteWallHp = source.infiniteWallHp;
 }
