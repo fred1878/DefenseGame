@@ -120,9 +120,7 @@ export function consumableLines(
 }
 
 export function consumableSubline(def: ConsumableDef): string {
-  return def.kind === "heal"
-    ? "Potion · drink in combat (Q)"
-    : "Bomb · throw in combat (E)";
+  return def.kind === "heal" ? "Potion" : "Bomb";
 }
 
 /** Tile look for an item: icon, rarity border colour, item-level badge. */

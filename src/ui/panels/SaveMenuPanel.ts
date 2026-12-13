@@ -75,7 +75,6 @@ export class SaveMenuPanel {
   private readonly slotsLabel: ReturnType<DgKit["section"]>;
   private readonly rows: SlotRow[] = [];
   private readonly promptText: CardLabel;
-  private readonly hintText: CardLabel;
   private readonly saveBtn: Button;
   private readonly loadBtn: Button;
   private readonly deleteBtn: Button;
@@ -215,21 +214,6 @@ export class SaveMenuPanel {
       originX: 0.5,
       originY: 0.5,
     });
-    this.hintText = kit.label(
-      GAME.width / 2,
-      l.hintY,
-      "Save copies this run to another slot. Load replaces it.",
-      {
-        size: l.hintFontPx,
-        color: DG_THEME.textMuted,
-        originX: 0.5,
-        originY: 0.5,
-      },
-    );
-    this.hintText.fit(
-      "Save copies this run to another slot. Load replaces it.",
-      l.promptWrapW,
-    );
 
     const onTap: Record<SaveMenuButtonId, () => void> = {
       save: () => this.dispatch({ type: "requestSave" }),
@@ -311,10 +295,7 @@ export class SaveMenuPanel {
     }
     const used = this.state.slots.filter((s) => !s.empty).length;
     this.slotsLabel.right.setText(`${used} / ${this.state.slots.length} used`);
-    this.subtitle.fit(
-      "Your run autosaves into the slot you start or load.",
-      404,
-    );
+    this.subtitle.fit("", 404);
     this.refreshActions();
   }
 

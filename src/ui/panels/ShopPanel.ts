@@ -57,8 +57,8 @@ import { ShopFilterChips } from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
-const DETAIL_BOTTOM = 1086;
-const ACTION_Y = 1100;
+const DETAIL_BOTTOM = 1130;
+const ACTION_Y = 1142;
 
 /**
  * Tabs and section headings: larger than the shared DG panels' 9 px macrotabs,
@@ -186,7 +186,7 @@ export class ShopPanel {
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.label(270, 1172, "", {
+    this.footnote = kit.label(270, 1190, "", {
       size: 13,
       color: skin.inkSoft,
       originX: 0.5,

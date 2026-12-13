@@ -272,8 +272,8 @@ describe("gearPanelView", () => {
     const boom = consumables.boom!;
     expect(consumableTypeLabel(pot)).toBe("Potion");
     expect(consumableTypeLabel(boom)).toBe("Bomb");
-    expect(consumableSubline(pot)).toMatch(/Q/);
-    expect(consumableSubline(boom)).toMatch(/E/);
+    expect(consumableSubline(pot)).toBe("Potion");
+    expect(consumableSubline(boom)).toBe("Bomb");
     expect(consumableLines(s, pot).map((l) => l.text)).toEqual([
       "Heals 40 HP",
       "Carrying 2/5",
