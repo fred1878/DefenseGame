@@ -64,6 +64,7 @@ describe("spriteFootY", () => {
   it("puts the foot at the bottom of centred art", () => {
     expect(spriteFootY({ y: 100, displayHeight: 40 })).toBe(120);
     expect(spriteFootY({ y: 50, height: 20 })).toBe(60); // a plain shape
+    expect(spriteFootY({ displayHeight: 20 })).toBe(10); // no y: world origin
   });
 
   it("follows the origin, and reads a stub with no size as its anchor", () => {
