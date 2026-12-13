@@ -412,7 +412,7 @@ The floors are the measured level (11 Dec 2026), rounded down; raise them with `
 | Check | Command | Notes |
 |---|---|---|
 | Golden behaviour snapshot | part of `npm run test` (`src/scenes/defense/defenseGolden.test.ts`) | Digests of positions, HP, combat phase, wall/player HP and projectile count after 10×600, 30×300 and 60×120 frames. Keyed by a hash of the shipped `public/data` tuning files: after a balance edit the comparison is **skipped** until refreshed with `UPDATE_GOLDEN=1 npx vitest run defenseGolden`. A refactor that changes a digest while the data hash is unchanged is a behaviour change. |
-| Enemy-loop perf | `npm run perf` | Opt-in (PERF=1). Prints median ms per frame for 20 / 60 / 120 enemies. Compare on the same machine only. |
+| Enemy-loop perf | `npm run perf` | Opt-in (PERF=1). Prints the median frame and the worst frame (ms) for 20 / 60 / 120 enemies, the blocker / zombie-wall / breach crowds, the free-spot search and a palisade fall. Compare on the same machine only. |
 
 Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frames):
 
@@ -427,6 +427,24 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 Same machine, 2026-12-08, with the change stashed: 0.18 / 1.84 / 2.62 ms. Two runs after the change gave 2.19 and 2.79 ms at 120 enemies, so the settlement passes and zombie path peers stay inside the machine's run-to-run noise. `npm run perf` also prints two crowd rows: 120 enemies beside a 13-zombie wall (2.11 / 2.23 ms plain vs walled in the same run) and the free-spot ring search for 120 bodies clamped into a zombie wall at the field edge (about 0.45 ms/frame). The wall row does little push-out work: an enemy holds melee range from the zombie it targets and the closest body stayed about 10 px clear.
 
 **The plain rows have no rocks.** A shipped map stands 17 solid blockers (8 rocks, 9 palisades) and the settle tests every enemy against each one twice a pass, so `npm run perf` gained a row with those 17 rects: on 2026-12-09, 120 enemies went from **2.26 ms plain to 4.14 ms blocked**. The settle is about half the enemy tick on a real map, still inside the 16.67 ms frame. Re-run this row after changing `obstacleBlockers`, the settle passes or the body radius. The same run reported 0.72 / 1.81 / 2.20 ms for the plain rows (the 20-enemy figure is noise on this box).
+
+**Obstacle broad phase, wall crowd scan, pooled peer rows (2026-12-13).** Three fixes landed together: a grid index over the solid rects so `pushBodyOutOfRects` stops testing every enemy against every blocker, one sorted spot-crowd scan per tick instead of an O(N²) rescan inside each wall seek, and pooled wall-scan rows and indexed peer-row writes. The rows now time **every** frame, so they print the median frame and the worst frame; a median alone hides the hitch a map-shape change causes. Three runs of the stashed tree and three of the new tree, alternating:
+
+| Workload | Median before | Median after | Worst before | Worst after |
+|---|---:|---:|---:|---:|
+| 20 enemies | 0.22 ms | 0.22 ms | 3.45 ms | 3.06 ms |
+| 60 enemies | 0.70 ms | 0.72 ms | 15.15 ms | 13.56 ms |
+| 120 enemies | 1.69 ms | 1.54 ms | 11.49 ms | 11.05 ms |
+| 120 enemies, 17 blockers | 2.55 ms | 2.32 ms | 17.45 ms | 18.01 ms |
+| 120 enemies, 13-zombie wall | 1.87 ms | 1.52 ms | 6.89 ms | 6.38 ms |
+| Breach, 113 enemies, 20 structures sealed | 2.17 ms | 1.91 ms | 15.89 ms | 16.42 ms |
+| Free-spot search, 120 bodies | 0.374 ms | 0.366 ms | 1.27 ms | 0.42 ms |
+
+Each cell is the median of the three runs' own figure (for the worst columns, the median of the three worst frames). The medians are per-frame medians, so they sit a little below the older rows above, which averaged each 120-frame block first; compare them within this table only. The worst frame is a GC or JIT pause as much as a slow frame: at 120 enemies the three runs spanned 11.1–20.4 ms with the change stashed and 11.0–12.9 ms with it in, and at 60 enemies one run hit 15.4 ms on either tree. **On this box a single frame passes the 16.67 ms budget at 60 enemies and above, before and after the change.**
+
+**Palisades falling (120 enemies, 17 structures, 9 fall).** Nine structure cells open on one frame, so every enemy detouring around them may replan through the new hole. Median frame before the fall 1.61 → 1.44 ms, the fall frame itself 1.59 → 1.42 ms, and the 60 frames after 1.65 → 1.46 ms (before tree → new tree). The worst frame in that window was 10.03 ms before and 11.94 ms after (median of the three runs), with one new-tree run at 29.2 ms: the fall frame is cheap, and the worst frame is the same GC spike the rows above show. Three runs per side cannot separate the two maxima, so read the medians as the result and the maxima as a warning that one frame in a busy night can overrun the budget.
+
+The broad phase was also timed on its own: 120 bodies against 17 rects with the index rebuilt per frame went 0.031 → 0.013 ms per frame (−58%, about 0.02 ms of the rows above). `DefenseUiFrame.perf.scene.test.ts` runs again once its fixture was fixed, and `npm run perf` is green (7 of 7); its rows are in [Defense UI frame](#defense-ui-frame).
 
 At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
 
@@ -453,6 +471,20 @@ Same opt-in `npm run perf`, real Phaser scene graph under the headless renderer,
 | Debug overlays, every flag off (shipping default) | ~0.0004 ms |
 
 The split is the point: the per-frame cost here is text re-rasterisation, not transforms. Nameplate sync with static HP is 0.02 ms because the ratio guard skips `hpText.setText` and the Graphics rebuild; on a frame where every enemy's HP moves it is 3.2 ms — what the night paid every frame before the guard. Damage numbers behave the same way: `update()` re-poses live floaters for ~0.007 ms, while re-texting 20 of them costs ~2.5 ms. These run HEADLESS, so the render pass (GPU upload, batching) is not in the numbers.
+
+**Re-measured 2026-12-13, median and worst frame.** The `benchEnemy` fixture now builds its bodies with `mockEnemyInstance`, so they carry the shipped `combatTuning`; the old literal had none, and the facing pass threw on `combatTuning.melee` before a single row was timed. `npm run perf` is green again (7 of 7). Every row now prints the worst frame as well as the median:
+
+| Path | Median | Worst |
+|---|---:|---:|
+| Nameplate sync, 120 enemies, HP unchanged | 0.057 ms | 0.80 ms |
+| Nameplate sync, 120 enemies, HP changing every frame | 0.209 ms | 4.05 ms |
+| Damage numbers, 20 live floaters, pose only | 0.005 ms | 2.54 ms |
+| Damage numbers, 20 floaters re-texting every frame | 2.75 ms | 22.7 ms |
+| Damage numbers, maxActive floaters, pose only | 0.008 ms | 0.10 ms |
+| Damage numbers, gate off (`?dmgNum=0`) | ~0 ms | 0.010 ms |
+| Debug overlays, every flag off | 0.0003 ms | 0.025 ms |
+
+The churning-nameplate row reads 0.209 ms here and 3.2 ms in the 2026-11-28 table above, because plate labels are `BitmapText` now (`ensurePlateFont`) and a HP change no longer re-rasterises a canvas texture. That table stays as history: the two are not a before/after of one change. The worst frame of a re-texting AoE frame is 22.7 ms — a single frame over the 16.67 ms budget — while posing the same maxActive floaters is 0.008 ms; text re-rasterisation is the whole cost, and the max is where a player sees it.
 
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
