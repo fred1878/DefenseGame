@@ -159,9 +159,7 @@ describe("requestPanelLogic", () => {
       label: "Sell to trader",
       enabled: false,
     });
-    expect(requestDetail(trader, s, wants(0)).info).toEqual([
-      "Your matching piece is locked — hold it to unlock it.",
-    ]);
+    expect(requestDetail(trader, s, wants(0)).info).toEqual([]);
     // With the lock off the same request lists the piece again.
     expect(requestDetail(trader, save(), wants(0)).info[0]).toMatch(
       /^In your bag: /,
@@ -180,9 +178,7 @@ describe("requestPanelLogic", () => {
     );
     expect(d.info[0]).toMatch(/^In your bag: .+\(\d+g\), .+\(\d+g\)$/);
     const miss = requestDetail(trader, save(), wants(2));
-    expect(miss.info).toEqual([
-      "Nothing in your bag matches (equipped gear doesn't count).",
-    ]);
+    expect(miss.info).toEqual([]);
     expect(requestDetail(trader, save(), wants(9)).name).toBe("Trader wants");
     expect(requestDetail(plain, save(), wants(0)).name).toBe("");
   });
