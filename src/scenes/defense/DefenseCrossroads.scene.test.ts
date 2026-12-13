@@ -21,6 +21,7 @@ import {
   northWallAttackY,
 } from "../../config/defense";
 import { worldUnit } from "../../config/worldScale";
+import { DEFENSE_RENDER_DEPTH } from "../../config/renderDepth";
 import { wallBandPieces } from "../../test/scene/wallBandPieces";
 
 /**
@@ -70,13 +71,17 @@ describe("night crossroads gameplay (real Phaser)", () => {
     expect(wallFoot - p.y).toBeLessThan(worldUnit(60, defense.registry));
   });
 
-  it("draws the south wall in front of the bodies", () => {
+  it("draws the south wall in front of the bodies and the hero FX", () => {
     const pieces = wallBandPieces(defense);
     expect(pieces.length).toBeGreaterThan(0);
     // The wall stands between the camera and the field, so a hero at its foot
     // goes behind the masonry instead of standing on its top face.
     const heroDepth = defense.run.player.sprite.depth;
-    for (const piece of pieces) expect(piece.depth).toBeGreaterThan(heroDepth);
+    for (const piece of pieces) {
+      expect(piece.depth).toBeGreaterThan(heroDepth);
+      // His slashes and cones are drawn at the player FX layer: behind the wall too.
+      expect(piece.depth).toBeGreaterThan(DEFENSE_RENDER_DEPTH.playerCombatFx);
+    }
   });
 
   it("walks road waves in from outside the field", () => {

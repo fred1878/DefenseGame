@@ -275,10 +275,10 @@ describe("createWallBand", () => {
       width: 600,
       tileSize: 60,
       gate: { setKey: "wall_gate_night", tilesWide: 4 },
-      depth: 9,
+      depth: 13,
     });
     expect(front.made.length).toBeGreaterThan(0);
-    for (const piece of front.made) expect(piece.depth).toBe(9);
+    for (const piece of front.made) expect(piece.depth).toBe(13);
 
     // No depth: the band stays on the default layer, under the bodies.
     const plain = fakeScene();
