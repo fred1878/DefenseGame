@@ -7,7 +7,10 @@ import { buildNavGrid } from "../../pathfinding/grid";
 import { testChargerCombat } from "../../test/fixtures/inlineCombat";
 import { setDebugInfiniteWallHp } from "../../debug/debugCombat";
 import { useDefenseMap } from "../../test/defenseMapFixture";
-import { tickDefenseEnemies } from "./DefenseEnemyTick";
+import {
+  tickDefenseEnemies,
+  type DefenseEnemyTickHost,
+} from "./DefenseEnemyTick";
 
 useDefenseMap();
 
@@ -167,15 +170,18 @@ describe("tickDefenseEnemies damage paths", () => {
     enemy.combat.hitThisSwing = false;
     enemy.combat.facing = Math.PI / 2;
 
-    const host = minimalTickHost([enemy]);
-    host.registry = reg;
-    host.scene = { registry: reg } as never;
+    const onWallDamaged = vi.fn();
+    const host = {
+      ...minimalTickHost([enemy]),
+      registry: reg,
+      scene: { registry: reg } as Phaser.Scene,
+      wallHp: 42,
+      onWallDamaged,
+    } as DefenseEnemyTickHost;
     host.playerHurtbox.x = 400;
     host.playerHurtbox.y = 400;
-    const onWallDamaged = vi.fn();
-    host.onWallDamaged = onWallDamaged;
 
-    const { wallHp } = tickDefenseEnemies({ ...host, wallHp: 42 }, 16);
+    const { wallHp } = tickDefenseEnemies(host, 16);
     expect(wallHp).toBe(42);
     expect(onWallDamaged).not.toHaveBeenCalled();
   });

@@ -53,7 +53,8 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
   infwall: {
     intro:
       "Enemy hits still play wall impact effects, but the night's wall HP bar does not drop.",
-    footnote: "Defense only. Saved with this run. Fortified structures can still be damaged.",
+    footnote:
+      "Defense only. Saved with this run. Fortified structures can still be damaged.",
   },
   sandbox: {
     intro:
