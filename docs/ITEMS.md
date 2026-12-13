@@ -544,6 +544,16 @@ save (`save.shops.requests`). In the shop panel they are on the trader's **Wants
 is enabled when a bag item matches (best payout first). In the sim, a median
 balanced run fills about 2 requests for about 500g over the campaign.
 
+### Locks
+
+A bag item can be **locked** (hold its tile on the Inventory screen, or its slip
+on a shop's Sell tab; hold again to unlock). A locked item stays in the bag and
+in every list, but it never sells: Sell greys out for it, and it is left out of
+Sell all and of the trader's requests (so a request matches the next best piece
+instead). Locks live in `save.gear.lockedUids` and are dropped with the item.
+The Sell tab's **Sell all** takes two presses: the first marks every piece it
+would sell and shows the gold, the second sells them.
+
 ## 9. Gear mechanics and active abilities
 
 Uniques can carry `mechanics` rows next to their stats and procs, and a

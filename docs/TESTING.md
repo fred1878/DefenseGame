@@ -162,7 +162,7 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `town-touch.spec.ts` | Start night, Haunted Well / endless, drag-off (building debug overlay is `@manual`) |
 | `save-menu.spec.ts` | Daylit Market Stall opens the save menu; the run's slot is filled, a blank slot offers Start New Save, close and reopen |
 | `gear.spec.ts` | Inventory screen (town Gear): equip, sell, consumables tab; loot drops |
-| `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, upgrade + reroll |
+| `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, the two-press Sell all, upgrade + reroll, Wants requests |
 | `town-spell-panel-tap-toggle.spec.ts` | Town spell pool tap add/remove |
 | `town-spell-panel-load-time.spec.ts` | Daylit Beacon opens the spell sheet from a building tap; tap→sheet-up is timed cold and warm and must stay under 6 s |
 | `defense-hud-layout.spec.ts` | Core HUD chrome + combat anchor layout (minimap / play-band projection probes are `@manual`) |
