@@ -4,6 +4,7 @@
  */
 import type Phaser from "phaser";
 import { DG_THEME } from "../theme/dgTheme";
+import { paintBoxRim } from "./dgKit/boxPaint";
 import { type ShopSkin, skinInk } from "../theme/shopTheme";
 import { type CardLabel, createCardLabel } from "./cardLabelAtlas";
 import {
@@ -81,11 +82,15 @@ export function createCard(
     stroke: skin.cardEdge,
     strokeWidth: 2,
     radius: 0,
-    // The chosen slip swaps its inner rim for the material's selection gold.
-    rim: selected ? skin.sel : skin.cardRim,
-    rimInset: selected ? 3 : 2,
+    // Selection gold is painted on `selRim` above the compare band (see below).
+    rim: selected ? undefined : skin.cardRim,
+    rimInset: 2,
   });
   const box = kit.box(x, y, CARD_W, CARD_H, paintFrame(false, false));
+  /** Selection ring drawn above the band so it rings the whole slip. */
+  const selRim = kit.scene.add.graphics({ x: 0, y: 0 });
+  kit.root.add(selRim);
+  selRim.setVisible(false);
   // The mockup's pixel pass squares every tile: a flat plate with a 2px rim,
   // the mark in the rarity ink and the level in a bordered corner tag.
   const tileSkin: TileSkin = {
@@ -114,6 +119,36 @@ export function createCard(
   let bandVs: CardLabel | null = null;
   let bandLead: CardLabel | null = null;
   let bandChanges: CardLabel[] = [];
+
+  /** Raise the selection rim above the band (and tags) but inside this card's run. */
+  const placeSelRim = (): void => {
+    let idx = kit.root.getIndex(anchor);
+    const bump = (
+      obj: Phaser.GameObjects.GameObject | null | undefined,
+    ): void => {
+      if (!obj?.visible) return;
+      const at = kit.root.getIndex(obj);
+      if (at >= 0) idx = Math.max(idx, at);
+    };
+    bump(bandBox?.g);
+    bump(bandVs?.obj);
+    bump(bandLead?.obj);
+    for (const t of bandChanges) bump(t.obj);
+    for (const b of tagBoxes) bump(b.g);
+    for (const t of tagLabels) bump(t.obj);
+    kit.root.moveTo(selRim, idx + 1);
+  };
+
+  const paintSelRim = (selected: boolean): void => {
+    selRim.clear();
+    if (!selected) {
+      selRim.setVisible(false);
+      return;
+    }
+    selRim.setVisible(true);
+    paintBoxRim(selRim, { x, y, w: CARD_W, h: CARD_H }, skin.sel, 3);
+    placeSelRim();
+  };
 
   /** Price ink by what the price is saying (payable, short, unavailable). */
   const priceInk = (color: string): string => {
@@ -363,6 +398,7 @@ export function createCard(
       const on = v !== null;
       card.key = v?.key ?? null;
       box.g.setVisible(on);
+      selRim.setVisible(on && !!v?.selected);
       tile.setVisible(on);
       card.tap?.setEnabled(on && !v?.locked);
       stats.hide();
@@ -401,6 +437,7 @@ export function createCard(
       );
       paintTags(v);
       paintBand(v);
+      paintSelRim(v.selected);
     },
   };
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
