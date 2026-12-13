@@ -1,3 +1,20 @@
+/**
+ * Shadow bolt homing E2E. These tests use the browser's real-time loop and
+ * `await api.castSpell()` inside `page.evaluate`, not `startDefense`'s fixed-step
+ * harness.
+ *
+ * Fixed-step (`DefenseSceneE2eHost.step` / `e2eApi.step` per frame) makes
+ * wind-up and cast timing deterministic for combat specs, but homing needs the
+ * bolt to steer across many frames while the target moves. Under fixed-step,
+ * `defenseSceneE2eCastSpellSlot` cannot wait for the full channel without
+ * blowing Playwright's timeout, and polling `getPlayerSpellProjectiles()` on
+ * frame 0 often runs before the projectile exists.
+ *
+ * The moving-target test jogs the grunt with `offsetEnemyById` before and during
+ * the poll loop, pre-offsetting so the bolt has a long chase window. Homing is
+ * asserted from position deltas (`stepY * toFoeY > 0`), not raw `vy`, because
+ * steering rotates the velocity vector each frame.
+ */
 import { test, expect } from "@playwright/test";
 import { e2eApi, gotoE2E, startDefense } from "./helpers/game";
 
