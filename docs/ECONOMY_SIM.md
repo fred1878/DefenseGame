@@ -806,8 +806,9 @@ c = (m − 1) × budget ÷ ((scale − 1) × count × CR)
 
 ### Per-enemy telemetry
 
-Every replayed fight records, per enemy id, the bodies spawned, the hits that
-landed on the player, player and wall damage, and seconds alive. `report`
+Every replayed fight records, per enemy id, the wave bodies spawned (a
+splitter's child is not one), the hits that landed on the player, player and
+wall damage, and seconds alive. `report`
 prints them per body and per alive second. This is the direct read: `hp × dps`
 is a mechanical price, but reach, auras, dash and body-blocking show up here as
 damage and time. Runs recorded before the tally is written have no `enemies`

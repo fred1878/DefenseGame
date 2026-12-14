@@ -8,8 +8,9 @@ export type { EnemyTally, EnemyTallyRow } from "../sim/economy/fights";
  * challenge price (`hp × dps`, docs/ENEMY_CHALLENGE.md) can be compared with
  * what the fights show.
  *
- * `spawned` counts bodies as they enter play, `aliveSec` is summed from the
- * enemy tick's game-time delta (so it stays right in fixed-step runs), the
+ * `spawned` counts wave bodies as they enter play (a split child is not one),
+ * `aliveSec` is summed from the enemy tick's game-time delta (so it stays right
+ * in fixed-step runs), the
  * player channels are attributed from the saved instance id, and the wall
  * channel from the body that swung at it. A blocked (aegis) hit deals no HP
  * and is not counted, the same rule `castTally.taken` uses.
@@ -37,9 +38,21 @@ export function resetEnemyTally(): void {
   owners = new Map();
 }
 
-/** A body entered play. `instanceId` is its per-spawn id (`e12`). */
+/** A wave body entered play. `instanceId` is its per-spawn id (`e12`). */
 export function recordEnemySpawned(defId: string, instanceId: string): void {
   rowFor(defId).spawned += 1;
+  owners.set(instanceId, defId);
+}
+
+/**
+ * A splitter's child entered play. It fights under its parent's id, so its
+ * hits still land on that row, but it is not a body the wave paid for, and the
+ * per-body columns stay the wave's own count.
+ */
+export function recordEnemyChildSpawned(
+  defId: string,
+  instanceId: string,
+): void {
   owners.set(instanceId, defId);
 }
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   enemyTally,
   recordEnemyAlive,
+  recordEnemyChildSpawned,
   recordEnemyPlayerHit,
   recordEnemySpawned,
   recordEnemyWallHit,
@@ -48,6 +49,19 @@ describe("enemyTally", () => {
       spawned: 2,
       hits: 1,
       playerDamage: 5,
+      wallDamage: 0,
+      aliveSec: 0,
+    });
+  });
+
+  it("attributes a split child's hits without counting it as a body", () => {
+    recordEnemySpawned("splitter_t2", "e1");
+    recordEnemyChildSpawned("splitter_t2", "e2");
+    recordEnemyPlayerHit("e2", 4);
+    expect(enemyTally().splitter_t2).toEqual({
+      spawned: 1,
+      hits: 1,
+      playerDamage: 4,
       wallDamage: 0,
       aliveSec: 0,
     });

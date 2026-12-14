@@ -128,9 +128,14 @@ async function bootCampaignNight(
     // The Defense scene appears a frame or two after startNight: the fight
     // loop below steps into it and counts frames from the fight's first
     // frame, so the wait for the scene cannot shift where a replay starts.
+    // Reset before the night starts: its first wave spawns on the first
+    // Defense frame, and a reset after the scene appears dropped that body
+    // from the per-enemy tally.
     await page.evaluate(
       ({ stepMs, seed, renderEvery }) => {
         const api = window.__DEFENSEGAME_E2E__?.api;
+        api?.resetCombatTally();
+        api?.resetEnemyTally();
         api?.startFixedStep(stepMs, seed, renderEvery);
         api?.startNight();
       },
@@ -138,7 +143,12 @@ async function bootCampaignNight(
     );
     return;
   }
-  await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.startNight());
+  await page.evaluate(() => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    api?.resetCombatTally();
+    api?.resetEnemyTally();
+    api?.startNight();
+  });
   await expect
     .poll(
       () =>
@@ -150,10 +160,6 @@ async function bootCampaignNight(
       { timeout: 30_000 },
     )
     .toBe(true);
-  await page.evaluate(() => {
-    window.__DEFENSEGAME_E2E__?.api?.resetCombatTally();
-    window.__DEFENSEGAME_E2E__?.api?.resetEnemyTally();
-  });
 }
 
 /**
@@ -355,8 +361,8 @@ async function runFixedStepNight(page: Page): Promise<NightOutcome> {
       // Fight frames from the first Defense frame: bot and trace on the
       // fight's own schedule (same night/tier/repeat gives the same frames).
       const fight = async () => {
-        api.resetCombatTally();
-        api.resetEnemyTally();
+        // The tallies are reset before the night starts (bootCampaignNight):
+        // its first body spawns on the first Defense frame.
         sample();
         while (scene() === "Defense") {
           if (steps * stepMs > maxGameMs) {
