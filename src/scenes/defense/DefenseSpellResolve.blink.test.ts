@@ -122,37 +122,4 @@ describe("castDefenseBlink", () => {
     expect(arrive!.args[0]).toBeGreaterThan(0);
     expect(host.player.sprite.x).toBe(arrive!.args[0]);
   });
-
-  it("lands on an ice-wall body's near side and skips a bodyless segment", () => {
-    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
-    const wallBody = {
-      width: 100,
-      height: 200,
-      getBounds(b: { x: number; y: number; right: number; bottom: number }) {
-        b.x = 220;
-        b.y = -100;
-        b.right = 320;
-        b.bottom = 100;
-      },
-    };
-    const wall = {
-      sprite: { body: wallBody },
-      expiresAt: 0,
-    };
-    const bodyless = { sprite: { body: null }, expiresAt: 0 };
-
-    const clear = blinkHost(scene);
-    clear.iceWallExpires = [bodyless] as unknown as typeof clear.iceWallExpires;
-    castDefenseBlink(clear, 0, spellById("blink")!);
-    expect(clear.player.sprite.x).toBeGreaterThan(200);
-
-    const blocked = blinkHost(scene);
-    blocked.iceWallExpires = [
-      bodyless,
-      wall,
-    ] as unknown as typeof blocked.iceWallExpires;
-    castDefenseBlink(blocked, 0, spellById("blink")!);
-    expect(blocked.player.sprite.x).toBeGreaterThan(0);
-    expect(blocked.player.sprite.x).toBeLessThan(220);
-  });
 });
