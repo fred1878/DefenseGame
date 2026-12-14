@@ -391,19 +391,23 @@ A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swa
 | Target | Why | Floor |
 |--------|-----|------:|
 | `src/core/save/migrations.ts` | a wrong migration loses a save | 100% |
-| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 90% |
-| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 80% |
-| `src/core/economyPolicy.ts` | gold and talent spending | 30% |
-| `src/systems/nightEndRules.ts` | win/loss and carried HP | 90% |
+| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 100% |
+| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 90% |
+| `src/core/economyPolicy.ts` | gold and talent spending | 65% |
+| `src/systems/nightEndRules.ts` | win/loss and carried HP | 100% |
 | `src/combat/rules/DamageSystem.ts` | every hit and kill | 85% |
-| `src/gear/loot.ts` | every drop and its rarity band | 90% |
+| `src/gear/loot.ts` | every drop and its rarity band | 100% |
 | `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
 
-The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. The three `src/core/save/**` and `src/gear/loot.ts` entries were recorded on 14 Dec 2026.
+The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. On 14 Dec 2026 five floors moved up to sit at or just below their measured scores: `autoSave` 90% → 100%, `saveSlots` 80% → 90%, `nightEndRules` 90% → 100%, `loot` 90% → 100% and `economyPolicy` 30% → 65%, just below its 66.7% ceiling. A 100% floor is only used where the sample is the whole file (`autoSave` has 4 points, `loot` 8) or where every point in the file is killed (`nightEndRules`, 13 of 13), so a later sample cannot read below it on unchanged code.
+
+`saveSlots` reads 90%, which is its ceiling in this sample. Its one survivor is the `&&` → `||` swap in `isNewerVersionSlot`: the slot union only gives a `newerVersion` key to the newer-version view, where it is `true`, so both operators answer the same for every slot the type allows. The sample's key for that line is stable, so the mutant stays in the run.
+
+`economyPolicy` reads 66.7% against its 65% floor (14 Dec 2026). Its sample is the whole file, 6 points. One survivor was a real gap: `hasEnoughGold`'s `>=` became `>` and no test spent exactly the balance, so a test now asks for exactly the gold held. The other two are equivalent mutants: when `cost` is 0, `hasEnoughGold`'s `<=` → `<` still ends at `gold >= 0`, and `spendGold`'s `<=` → `<` returns `balance - 0`, the same balance. Every spend path checks `hasEnoughGold` before it subtracts, so a balance is never negative and neither swap can change a result. 4 of 6 killed (66.7%) is the ceiling, so the floor is 65%.
 
 **`DamageSystem.ts` has 153 mutation points, the most of any target, so it samples 40** (a target sets `maxMutants` for this; the others use 10). Its 40 mutants read 87.5% on 14 Dec 2026, and 87.5% is the ceiling: five of them are equivalent mutants that no test can kill. The enemy-crit team test (`rollEnemyCrit`'s result is only read for the player), the zero-chance crit guard (a 0% roll always misses), the `scaled < 1` floor (both sides return 1 at exactly 1), the rider's zero-share guard and the zero-width conversion slice (both produce a 0-damage hit that `applyDamage` drops) cannot change a result. The floor is 85%, one real regression below the ceiling.
 
-**`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed. The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
+**`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed and the target reads 100% (14 Dec 2026). The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
 
 The run is twice a day (04:00 and 16:00 UTC) and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--plan`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
 
