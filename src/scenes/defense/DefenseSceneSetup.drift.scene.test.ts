@@ -48,11 +48,11 @@ describe("DefenseSceneSetup drift (real Phaser)", { timeout: 60_000 }, () => {
 
   it("turns the player-enemy collider off once Drift is learned", () => {
     const player = defense.run.player.sprite;
-    const colliders = defense.physics.world.colliders.getActive();
-    const touching = colliders.filter((c) => {
-      const pair = c as unknown as { object1: unknown; object2: unknown };
-      return pair.object1 === player || pair.object2 === player;
-    });
+    type Collider = { active: boolean; object1: unknown; object2: unknown };
+    const colliders = defense.physics.world.colliders.getActive() as Collider[];
+    const touching = colliders.filter(
+      (c) => c.object1 === player || c.object2 === player,
+    );
     expect(touching.length).toBeGreaterThan(0);
     expect(touching.some((c) => c.active === false)).toBe(true);
   });
