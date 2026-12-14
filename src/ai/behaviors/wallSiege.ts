@@ -64,7 +64,8 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
     isFastSapperDefId(enemy.defId) &&
     sapperTurrets &&
     sapperTurrets.length > 0 &&
-    (!holdAtWall && (nav.replanMs <= 0 || nav.path.length === 0));
+    !holdAtWall &&
+    (nav.replanMs <= 0 || nav.path.length === 0);
 
   if (shouldPickSapperGoal) {
     sapperTurretPick = sapperTurretGoalIfShorterPath(

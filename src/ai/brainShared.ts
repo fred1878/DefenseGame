@@ -703,16 +703,7 @@ export function sapperTurretGoalIfShorterPath(
   for (const t of turrets) {
     const near = nearestPointOnRect(t.rect, ex, ey);
     const cost = pathFindCost(
-      enemyGoalPathFind(
-        nav,
-        grid,
-        enemy,
-        ex,
-        ey,
-        near.x,
-        near.y,
-        peerAgents,
-      ),
+      enemyGoalPathFind(nav, grid, enemy, ex, ey, near.x, near.y, peerAgents),
     );
     if (cost >= bestCost) continue;
     pick = { ...t, goalX: near.x, goalY: near.y };

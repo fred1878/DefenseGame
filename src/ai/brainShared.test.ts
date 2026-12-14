@@ -34,10 +34,7 @@ import {
   wallTargetPoint,
 } from "./brainShared";
 import { useDefenseMap } from "../test/defenseMapFixture";
-import {
-  createNavBreach,
-  resolveEnemyBreachInfo,
-} from "../structures/breach";
+import { createNavBreach, resolveEnemyBreachInfo } from "../structures/breach";
 import type { BreachConfig } from "../structures/structureTypes";
 import { mockEnemyInstance } from "../test/testEnemyInstance";
 
@@ -677,16 +674,9 @@ describe("sapperTurretGoalIfShorterPath", () => {
     enemy.sprite.x = 0;
     enemy.sprite.y = 0;
     expect(
-      sapperTurretGoalIfShorterPath(
-        nav,
-        grid,
-        enemy,
-        0,
-        0,
-        0,
-        -160,
-        [{ uid: "t", breakId: 1, rect: turretRect }],
-      ),
+      sapperTurretGoalIfShorterPath(nav, grid, enemy, 0, 0, 0, -160, [
+        { uid: "t", breakId: 1, rect: turretRect },
+      ]),
     ).toBeNull();
   });
 
