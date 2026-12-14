@@ -139,11 +139,16 @@ jobs:
       # The parity PNGs are 2.15 MB of a 2.4 MB results folder and nobody opens
       # a green pair: the pixel count and tolerance are in the log. Upload them
       # only when the parity check failed, where they are the evidence.
+      #
+      # The name differs from the results artifact on purpose: an artifact name
+      # is unique in a run (`upload-artifact@v4` and later refuse a second
+      # upload with 409 Conflict), so reusing `perf-boot-ab` here uploaded
+      # nothing. They are the only evidence of a parity failure.
       - name: Upload parity images on a parity failure
         if: failure() && steps.parity.outcome == 'failure'
         uses: actions/upload-artifact@v6
         with:
-          name: perf-boot-ab
+          name: perf-boot-ab-parity
           path: docs/perf-results/*-boot-ab/parity/
           if-no-files-found: ignore
           retention-days: 7
