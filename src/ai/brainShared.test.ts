@@ -27,6 +27,7 @@ import {
   replanEnemyPath,
   resolveEnemyTarget,
   sapperTurretGoalIfShorterPath,
+  sapperTurretPathBeatsBest,
   wallCombatPoint,
   wallPathingPlayerClearancePx,
   wallSpotSpacingPx,
@@ -47,6 +48,7 @@ const SAPPER_BREACH_CFG: BreachConfig = {
   maxDetourCells: 200,
   structureDmgMul: 3,
   stallBreachMs: 1500,
+  sapperTurretPathMarginCells: 4,
 };
 
 const sapperBreachInfo = () =>
@@ -715,5 +717,11 @@ describe("sapperTurretGoalIfShorterPath", () => {
       [{ uid: "t", breakId: 1, rect: turretRect }],
     );
     expect(pick?.uid).toBe("t");
+  });
+
+  it("sapperTurretPathBeatsBest applies the path margin", () => {
+    expect(sapperTurretPathBeatsBest(95, 100, 10)).toBe(false);
+    expect(sapperTurretPathBeatsBest(89, 100, 10)).toBe(true);
+    expect(sapperTurretPathBeatsBest(100, 106, 0)).toBe(true);
   });
 });

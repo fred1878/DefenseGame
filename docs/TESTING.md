@@ -650,7 +650,9 @@ Commands that do not fit the sections above. `docScripts.test.ts` fails when a
 | `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
 | `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
 | `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
+| `npm run perf:sapper-path` | Opt-in (`PERF=1`): A* evaluations per fast-sapper turret-vs-wall pick; see `docs/ENEMY_AI_PATH_DISTANCE.md`. |
 | `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: game CPU and WebGL draws, plus the idle frame sample that stops it in a throttled window (needs `npm run build:e2e` and Playwright). |
 | `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
 | `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
 | `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |
+| `npm run build:ui-atlas` | Pack the 41 UI parts into one sheet and rewrite their rects (needs `python3`; see [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md)). |
