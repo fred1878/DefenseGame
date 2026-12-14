@@ -890,7 +890,10 @@ async function writeCold(server, browser) {
     summary,
     runs: rows,
   };
-  const file = path.join(OUT, `cold-${PROFILE}-cpu${CPU}.json`);
+  const file = path.join(
+    OUT,
+    `cold-${REMOTE_ORIGIN ? "origin" : PROFILE}-cpu${CPU}.json`,
+  );
   fs.writeFileSync(file, JSON.stringify(out, null, 2));
   process.stdout.write(
     `\nsummary: ${JSON.stringify(summary, null, 2)}\n-> ${file}\n`,

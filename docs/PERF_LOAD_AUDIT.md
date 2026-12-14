@@ -409,13 +409,40 @@ the two handoff numbers above and in the tables are not comparable: 126 requests
 here count the page's own entries (`start <= handoff`), the 5 Dec waterfall
 counted the server's log on an older build.
 
-Caveat: the harness needs Playwright's Chromium, which the agent container does
-not have. These numbers were read from the same Resource Timing fields
-`--origin` reads, in a Chrome 158 tab on the live site, not by running the
-script itself. To run the script, dispatch **Perf live origin**
-(`.github/workflows/perf-live-origin.yml`) on a runner: it takes the origin URL,
-the run count and the CPU throttle (1 keeps the network alone), needs no build,
-and prints the same `requestOverhead` block into the job log.
+Those numbers were read from the same Resource Timing fields `--origin` reads,
+in a Chrome 158 tab on the live site. The harness itself needs Playwright's
+Chromium, which the agent container does not have, so the script runs on a
+runner: dispatch **Perf live origin**
+(`.github/workflows/perf-live-origin.yml`), which takes the origin URL, the run
+count and the CPU throttle (1 keeps the network alone), needs no build, and
+prints the copy below into the job summary.
+
+### The same waits from the script on a runner
+
+Run `49374576828` (same build `622a0913`, headless Chromium on an Azure runner,
+CPU 1×), three cold runs, each followed by one warm repeat visit:
+
+| | run 1 (cold connection) | runs 2–3 (reused connection) | Read by hand |
+|---|---:|---:|---:|
+| first byte, median | 74.6 ms | 13.2 / 15.6 ms | 65 ms / 13–16 ms |
+| first byte, p90 | 172.8 ms | 23.4 / 33.0 ms | 137 ms / 27–32 ms |
+| TCP connect (once) | 37.9 ms | 15.9 / 19.8 ms | 16 ms |
+| TLS (once) | 29.1 ms | 9.2 / 9.6 ms | 6 ms |
+| requests before Town | 148 | 126 | 126 |
+| transfer before Town | 2,151 KB | 1,939 KB | 1,938 KB |
+| Town handoff | 3,694 ms | 1,171 / 1,420 ms | 726–874 ms |
+| warm repeat visit | 1,142 ms | 1,147 / 1,261 ms | 1,467 ms |
+
+The script reaches the live site, reads the same 126 requests and
+1.9 MB to Town, and reports the same waits — **13–16 ms per request on a reused
+HTTP/2 connection, 65–75 ms when the connection and the edge cache are cold**,
+with 9–29 ms of TLS paid once. Run 1 is the slow case and, as expected, the one
+with a new connection and 22 more requests.
+
+The Town handoff is longer on the runner than in the hand run (1.2–1.4 s against
+0.73–0.87 s) for the same build and the same payload: headless Chromium draws
+with software WebGL, and that cost is on the main thread. The link is not the
+difference — the per-request waits above are within a few ms of each other.
 
 ## Reproduce
 

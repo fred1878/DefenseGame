@@ -9,8 +9,8 @@ name: Perf live origin
 # local server, so the numbers are the live link's own.
 #
 # Hand-dispatched for measurements. The pull_request trigger is narrow on
-# purpose: it fires only when this file changes, so a change to the workflow (or
-# the first landing of it) is proven on a runner.
+# purpose: it fires only when this file or the audit script changes, so the
+# remote path is proven on a runner instead of never running at all.
 on:
   workflow_dispatch:
     inputs:
@@ -34,6 +34,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/perf-live-origin.yml"
+      # The only place the remote path of the script is exercised.
+      - "scripts/perf/load-audit.mjs"
 
 permissions:
   contents: read
