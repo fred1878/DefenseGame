@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { UI_FRAMES, uiPartKey } from "../../content/uiParts";
 import { createNewSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { DEBUG_INFINITE_TALENT_POINTS_KEY } from "../../debug/debugEconomy";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
@@ -33,7 +36,12 @@ function liveTexts(layer: FakeGameObject): string[] {
 
 function openPanel(
   init: Partial<SaveGame> = {},
-  opts: { textures?: string[]; fonts?: unknown; catalog?: TalentCatalog } = {},
+  opts: {
+    textures?: string[];
+    fonts?: unknown;
+    catalog?: TalentCatalog;
+    registry?: Record<string, unknown>;
+  } = {},
 ) {
   let save: SaveGame = {
     ...createNewSave(),
@@ -42,6 +50,8 @@ function openPanel(
     ...init,
   };
   const scene = fakeScene({ textures: opts.textures ?? [] });
+  for (const [key, value] of Object.entries(opts.registry ?? {}))
+    scene.registry.set(key, value);
   const listeners = new Map<string, (key?: string) => void>();
   const added: string[] = [];
   Object.assign(scene.textures, {
@@ -82,8 +92,8 @@ function openPanel(
 }
 
 describe("TalentPanel", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  afterEach(async () => {
+    await restoreFontLoading();
   });
 
   it("previews a node's requirement line on hover", () => {
@@ -339,17 +349,185 @@ describe("TalentPanel", () => {
   });
 
   it("ignores a font load that finishes after close or fails", async () => {
-    let resolve!: () => void;
-    const p = openPanel(
-      {},
-      { fonts: { load: () => new Promise<void>((r) => (resolve = r)) } },
-    );
+    const fonts = stubFontLoading();
+    const p = openPanel();
     p.panel.destroy();
-    resolve();
-    await Promise.resolve();
+    // Settle every face the build asked for, not only the last one: the atlas
+    // keeps a face marked loading until its own promise settles.
+    expect(await fonts.settle()).toBeGreaterThan(0);
     const q = openPanel({}, { fonts: { load: async () => Promise.reject(1) } });
     await Promise.resolve();
     expect(q.onDismiss).not.toHaveBeenCalled();
     openPanel({}, { fonts: {} });
+  });
+});
+
+describe("TalentPanel edges", () => {
+  it("repaints for a loaded UI part and a new icon strip, queueing one paint", () => {
+    const p = openPanel({}, { textures: [] });
+    // A UI part is panel art but not the icon sheet.
+    p.listeners.get("addtexture")?.("uipart_da-btn");
+    expect(p.scene.time.delayedCall).toHaveBeenCalledTimes(1);
+    // A second key that lands before the queued paint joins the same one.
+    p.listeners.get("addtexture")?.("talent_icons_extra");
+    expect(p.scene.time.delayedCall).toHaveBeenCalledTimes(1);
+    // While the panel is up, the queued paint runs.
+    const queued = p.scene.delayed.at(-1)!;
+    queued.fn(...queued.args);
+    expect(p.panel.isOpen).toBe(true);
+  });
+
+  it("skips a queued repaint and a late refresh after teardown", () => {
+    const refresh = vi.spyOn(
+      TalentPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+    const p = openPanel();
+    p.listeners.get("addtexture")?.(TALENT_ICON_SHEET.key);
+    const atQueue = refresh.mock.calls.length;
+    p.panel.destroy();
+    const queued = p.scene.delayed.at(-1)!;
+    queued.fn(...queued.args);
+    expect(refresh.mock.calls.length).toBe(atQueue);
+    // A font hook that fires after the teardown draws nothing either.
+    const texts = p.scene.made("text").length;
+    (p.panel as unknown as { refresh(): void }).refresh();
+    expect(p.scene.made("text")).toHaveLength(texts);
+  });
+
+  it("opens on the remembered tree and skips one with nothing to read", () => {
+    const remembered = openPanel({}, { registry: { talentTreeId: "a" } });
+    expect(remembered.panel.selectedTree()).toBe("a");
+
+    const catalog = structuredClone(getTalentCatalog());
+    catalog.trees.find((t) => t.id === "defender")!.nodes = [];
+    const empty = openPanel(
+      {},
+      { catalog, registry: { talentTreeId: "defender" } },
+    );
+    // An empty tree cannot be opened on, so the first filled tree wins.
+    expect(empty.panel.selectedTree()).toBe(
+      catalog.trees.filter((t) => t.nodes.length > 0)[0]!.id,
+    );
+  });
+
+  it("falls back to the first tree when none has a node", () => {
+    const catalog = structuredClone(getTalentCatalog());
+    for (const tree of catalog.trees) tree.nodes = [];
+    const p = openPanel({}, { catalog });
+    expect(p.panel.selectedTree()).toBe(catalog.trees[0]!.id);
+    expect(p.panel.selectedTalentId()).toBe("");
+  });
+
+  it("treats a save with no talents as an empty tree", () => {
+    const p = openPanel({});
+    expect(p.panel.e2eTapTargets()["talents-node-a1"]).toBeTruthy();
+  });
+
+  it("paints with no pacts and a tree the catalog no longer holds", () => {
+    const catalog = structuredClone(getTalentCatalog());
+    catalog.pacts = [];
+    const p = openPanel({}, { catalog });
+    p.ui.toggleView();
+    expect(p.panel.viewName()).toBe("pacts");
+    const internals = p.panel as unknown as {
+      selectedTreeId: string;
+      refresh(): void;
+    };
+    internals.selectedTreeId = "gone";
+    internals.refresh();
+    expect(p.panel.selectedTree()).toBe("gone");
+  });
+
+  it("previews nothing for a node the catalog no longer holds", () => {
+    const p = openPanel();
+    const internals = p.panel as unknown as {
+      showHoverPreview(id: string): void;
+      hoverNodeId: string | null;
+    };
+    internals.showHoverPreview("gone");
+    // The id is remembered, but no plate is drawn for it.
+    expect(internals.hoverNodeId).toBe("gone");
+  });
+
+  it("drops the hover plate below a node that sits near the header", () => {
+    const catalog = structuredClone(talentFixture());
+    const a1 = catalog.trees
+      .find((t) => t.id === "a")!
+      .nodes.find((n) => n.id === "a1")!;
+    // Gating a station-I node is unusual but valid, and its plate has no room
+    // under the header.
+    a1.requires = [{ node: "b1", minRank: 1 }];
+    const p = openPanel({}, { catalog });
+    const node = p.panel.e2eTapTargets()["talents-node-a1"]!;
+    p.scene.input.emit("pointermove", fakePointer(node.x, node.y));
+    const plate = p.scene.made("graphics").at(-1)!;
+    const rect = plate.last("fillRoundedRect")!;
+    expect(Number(rect[1])).toBeGreaterThan(node.y);
+  });
+
+  it("ignores a ring tree the catalog no longer holds", () => {
+    const p = openPanel();
+    const internals = p.panel as unknown as {
+      openTree(id: string): void;
+      selectTree(id: string): void;
+    };
+    internals.openTree("gone");
+    expect(p.panel.selectedTree()).toBe("a");
+    // A chip id the catalog dropped clears the node selection instead.
+    internals.selectTree("gone");
+    expect(p.panel.selectedTalentId()).toBe("");
+  });
+
+  it("opens a tree from the pact ring", () => {
+    const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 4 } });
+    p.ui.toggleView();
+    const dot = p.panel.e2eTapTargets()["talents-dot-b"]!;
+    p.scene.input.emit("pointerdown", fakePointer(dot.x, dot.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(dot.x, dot.y, 1));
+    expect(p.panel.viewName()).toBe("tree");
+    expect(p.panel.selectedTree()).toBe("b");
+  });
+
+  it("selects an empty tree and clears the node selection", () => {
+    const catalog = structuredClone(getTalentCatalog());
+    catalog.trees.find((t) => t.id === "defender")!.nodes = [];
+    const p = openPanel({}, { catalog });
+    const chip = p.panel.e2eTapTargets()["talents-tree-defender"]!;
+    p.scene.input.emit("pointerdown", fakePointer(chip.x, chip.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(chip.x, chip.y, 1));
+    expect(p.panel.selectedTree()).toBe("defender");
+    expect(p.panel.selectedTalentId()).toBe("");
+  });
+
+  it("draws the nine-slice frames once their parts have loaded", () => {
+    const parts = [
+      ...new Set(Object.values(UI_FRAMES).map((f) => uiPartKey(f.part))),
+    ];
+    const p = openPanel({}, { textures: parts });
+    expect(p.scene.made("nineslice").length).toBeGreaterThan(0);
+  });
+
+  it("shows an endless vigil count when the debug cheat is on", () => {
+    const p = openPanel(
+      {},
+      { registry: { [DEBUG_INFINITE_TALENT_POINTS_KEY]: true } },
+    );
+    expect(p.scene.made("text").map(textOf)).toContain("∞ AVAILABLE");
+  });
+});
+
+describe("TalentPanel lifecycle", () => {
+  it("closes once, reopens while closed, and destroys once", () => {
+    const p = openPanel();
+    // Already open: a reopen changes nothing.
+    p.panel.reopen();
+    p.panel.close();
+    p.panel.close();
+    expect(p.panel.e2eTapTargets()).toEqual({});
+    p.panel.reopen();
+    expect(Object.keys(p.panel.e2eTapTargets()).length).toBeGreaterThan(0);
+    p.panel.destroy();
+    p.panel.destroy();
   });
 });

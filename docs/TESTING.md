@@ -6,7 +6,7 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 ## Layers
 
-**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `check:artifacts`, `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
@@ -18,8 +18,9 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **90%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
-| `npm run test:mutation` | Focused mutation run on five high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Weekly and by hand in `.github/workflows/quality.yml`, never a PR gate |
-| `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Weekly and by hand in the same workflow |
+| `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
+| `npm run test:mutation` | Focused mutation run on eight high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Twice a day and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -35,7 +36,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Always: `check:artifacts`, `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -351,18 +352,18 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 <!-- coverage-floors:start -->
 | Scope | Lines | Statements | Functions | Branches |
 |:--|---:|---:|---:|---:|
-| all `src/**` | 98% | 97% | 97.5% | 92% |
+| all `src/**` | 98% | 97% | 97.5% | 94% |
 | `src/combat/rules/**` | 97.5% | 97% | 96.5% | 95% |
 | `src/core/data/DataStore.ts` | 96% | 94% | 88% | 85% |
-| `src/core/economyPolicy.ts` | 99% | 85% | 99% | 85% |
+| `src/core/economyPolicy.ts` | 99% | 85% | 99% | 95% |
 | `src/core/save/**` | 99% | 98% | 98% | 93% |
-| `src/gear/**` | 97% | 96% | 97% | 92% |
-| `src/scenes/defense/**` | - | - | - | 86.5% |
+| `src/gear/**` | 97% | 96% | 97% | 93.5% |
+| `src/scenes/defense/**` | - | - | - | 93% |
 | `src/talents/**` | 99.5% | 99.5% | 99.5% | 98% |
-| `src/ui/**` | - | - | - | 90.5% |
+| `src/ui/**` | - | - | - | 93.5% |
 <!-- coverage-floors:end -->
 
-The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors sit under the global four, where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, sit below the global branch average, so they hold their own branch floor instead of hiding in it.
+The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors sit under the global four, where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, held their own branch floor while they sat below the global branch average; both were lifted above it on 14 Dec 2026 and keep the floor.
 
 **Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), test scaffolding (`src/test/**`), and the E2E-only defense adapters (`DefenseSceneE2ECombat.ts`, `DefenseSceneE2EHud.ts`, `DefenseSceneE2EObstacles.ts`), which have their own coverage job (see below). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 
@@ -382,17 +383,28 @@ Local and CI agree on the rule but not always on the numbers (a lean tree skips 
 
 ### Mutation tests (`npm run test:mutation`)
 
-Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in five modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
+Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in eight modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
 
-| Target | Why | Floor (11 Dec 2026) |
-|--------|-----|--------------------:|
-| `src/core/save/migrations.ts` | a wrong migration loses a save | 85% |
+A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swapping it changes no behaviour, so no test could ever kill it. The runner skips those positions, which is why the scores below are higher than the same run before 14 Dec 2026.
+
+| Target | Why | Floor |
+|--------|-----|------:|
+| `src/core/save/migrations.ts` | a wrong migration loses a save | 100% |
+| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 90% |
+| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 80% |
 | `src/core/economyPolicy.ts` | gold and talent spending | 30% |
-| `src/systems/nightEndRules.ts` | win/loss and carried HP | 65% |
-| `src/combat/rules/DamageSystem.ts` | every hit and kill | 55% |
+| `src/systems/nightEndRules.ts` | win/loss and carried HP | 90% |
+| `src/combat/rules/DamageSystem.ts` | every hit and kill | 85% |
+| `src/gear/loot.ts` | every drop and its rarity band | 90% |
 | `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
 
-The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. `gearRuntime` reached 100% on the 10 sampled mutants after the boundary and rider tests landed, so its floor is 90%. The run is weekly and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
+The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. The three `src/core/save/**` and `src/gear/loot.ts` entries were recorded on 14 Dec 2026.
+
+**`DamageSystem.ts` has 153 mutation points, the most of any target, so it samples 40** (a target sets `maxMutants` for this; the others use 10). Its 40 mutants read 87.5% on 14 Dec 2026, and 87.5% is the ceiling: five of them are equivalent mutants that no test can kill. The enemy-crit team test (`rollEnemyCrit`'s result is only read for the player), the zero-chance crit guard (a 0% roll always misses), the `scaled < 1` floor (both sides return 1 at exactly 1), the rider's zero-share guard and the zero-width conversion slice (both produce a 0-damage hit that `applyDamage` drops) cannot change a result. The floor is 85%, one real regression below the ceiling.
+
+**`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed. The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
+
+The run is twice a day (04:00 and 16:00 UTC) and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--plan`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
 
 ### E2E adapter coverage (`npm run check:adapters`)
 
@@ -404,7 +416,7 @@ The three files that implement the DefenseScene E2E hooks behind `window.__DEFEN
 | `DefenseSceneE2EHud.ts` | 96% | 96% | 99% | 56% |
 | `DefenseSceneE2EObstacles.ts` | 99% | 97% | 99% | 93% |
 
-The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs weekly in `.github/workflows/quality.yml`, never as a pull-request gate.
+The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs twice a day in `.github/workflows/quality.yml`, never as a pull-request gate.
 
 ## Defense enemy-loop safety net
 
@@ -545,18 +557,22 @@ The cost moves to the renderer: each glyph is its own quad from one shared textu
 
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
-**Busy night in the real game, numbers on and off (2026-12-13).** Every row above is headless: it times the game's own update, not the renderer. `scripts/perf/damage-numbers-on-off.mjs` drives a real night instead, from the E2E build in Chromium: 60 enemies in a ring, god mode, auto attack on, a spell and a ranged tap every 250 ms, and 8 s recorded per run, twice on `?dmgNum=1` and twice on `?dmgNum=0`. It reads frame time from the rAF delta, game CPU from prestep to postrender, and draws from the WebGL calls counted by `renderProbe.js`.
+**Busy night in the real game, numbers on and off.** Every row above is headless: it times the game's own update, not the renderer. `scripts/perf/damage-numbers-on-off.mjs` drives a real night instead, from the E2E build in Chromium: 60 enemies in a ring, god mode, auto attack on, a spell and a ranged tap every 250 ms, and 8 s recorded per run, twice on `?dmgNum=1` and twice on `?dmgNum=0` at canvas ratio 1.28 (2026-12-13). It reads frame time from the rAF delta, game CPU from prestep to postrender, and draws from the WebGL calls counted by `renderProbe.js`. A second session replayed the same scenario by hand at ratio 2 (2026-12-14), because the lean install has no Playwright and the script could not run there. Machine both times: Apple M4 Pro, ANGLE Metal WebGL, canvas 690×1536.
 
-| Setting | Run | Frame p50 / p90 / max | CPU p50 | Draws p50 / p90 / max |
+| Canvas | Setting | Run | CPU p50 | Draws p50 / p90 / max |
 |---|---|---:|---:|---:|
-| numbers on | 1 | 102.9 / 115.5 / 132.3 ms | 10.0 ms | 20 / 24 / 26 |
-| numbers on | 2 | 108.8 / 123.6 / 147.9 ms | 11.6 ms | 19 / 22 / 24 |
-| numbers off | 1 | 108.9 / 125.1 / 145.4 ms | 9.5 ms | 19 / 21 / 24 |
-| numbers off | 2 | 106.1 / 119.3 / 150.4 ms | 10.0 ms | 18 / 21 / 22 |
+| ratio 1.28 | numbers on | 1 | 10.0 ms | 20 / 24 / 26 |
+| ratio 1.28 | numbers on | 2 | 11.6 ms | 19 / 22 / 24 |
+| ratio 1.28 | numbers off | 1 | 9.5 ms | 19 / 21 / 24 |
+| ratio 1.28 | numbers off | 2 | 10.0 ms | 18 / 21 / 22 |
+| ratio 2 | numbers on | 1 | 9.9 ms | 18 / 21 / 24 |
+| ratio 2 | numbers on | 2 | 9.9 ms | 18 / 20 / 23 |
+| ratio 2 | numbers off | 1 | 10.5 ms | 16 / 19 / 22 |
+| ratio 2 | numbers off | 2 | 9.6 ms | 16 / 21 / 25 |
 
-Draws go up by one at the median (20 vs 19, 19 vs 18), by one to three at p90 and by two at the worst frame (26 vs 24, 24 vs 22): the extra draws are the extra glyph quads. Game CPU reads 10.0–11.6 ms with the numbers on and 9.5–10.0 ms with them off, over two runs each; two runs per side cannot separate a real difference from the spread here.
+The draw count is the finding: the numbers add one draw at the median at ratio 1.28 (20 and 19 against 19 and 18) and two at ratio 2 (18 against 16), and two at the worst frame in the first session (26 and 24 against 24 and 22). Those extra draws are the extra glyph quads. Game CPU reads 9.5–11.6 ms in all eight runs, on both settings, so it cannot separate them from the spread. Compare draws within one canvas ratio only: the driver opens 540×1200 at ratio 1 by default, so another resolution gives other counts. One wave size and one machine, so a phone may cost more per draw than this.
 
-**The frame column here cannot separate the two settings, and this run does not show a frame-time win or loss.** The tab ran off-screen in a cloud browser, so the browser throttled it to about 9.5 fps and the frame rows read 103–109 ms at the median for **both** settings; that is the throttled timer, not the game. A visible tab at 60 fps, or more labels on screen at once, is the next measurement to make before reading anything into frame time. Machine: Apple M4 Pro, ANGLE Metal WebGL, canvas 690×1536 at device pixel ratio 1.28. The driver opens 540×1200 at ratio 1 by default, so draw counts from another resolution are not comparable with this table. One wave size and one machine, so a phone may cost more per draw than this.
+Frame time is not tabulated because every frame figure was a window's own floor, not the game's cost: the tab behind the 2026-12-13 rows was first called throttled at 9.5 fps, but a visible window reached the same figure, rendered an idle Town screen at 33.3 ms per frame and an empty night at 50 ms, so the limit is how the window presents a busy night, not a hidden-tab timer.
 
 To repeat it:
 
@@ -567,7 +583,7 @@ npm run build:e2e
 node scripts/perf/damage-numbers-on-off.mjs     # --seconds 8, --repeat 2, --dpr 1.28, --port 47317
 ```
 
-Without Playwright the script stops and says so. It serves `dist/` with `vite preview` (or `--dist <dir>`), records each run itself, and writes `perf-results/damage-numbers-on-off-<stamp>.json`. It alternates the settings run by run (on, off, on, off) so a drift in machine load spreads over both, and it reads the live gate in each run: a run whose numbers are not in the state its URL asked for fails instead of printing a zero delta. Each run line carries the canvas size, the device pixel ratio, the live label count at the end and the label backend. The script prints the fps column first on purpose: when fps is well under 60, read the CPU and draw columns and not the frame time.
+Without Playwright the script stops and says so. It serves `dist/` with `vite preview` (or `--dist <dir>`), records each run itself, and writes `perf-results/damage-numbers-on-off-<stamp>.json`. It alternates the settings run by run (on, off, on, off) so a drift in machine load spreads over both, and it reads the live gate in each run: a run whose numbers are not in the state its URL asked for fails instead of printing a zero delta. Each run line carries the canvas size, the device pixel ratio, the live label count at the end and the label backend. The script prints the fps column first on purpose: when fps is well under 60, read the CPU and draw columns and not the frame time. Before each run it samples the idle Town screen for 60 frames and stops if the median frame is over 50 ms (under 20 fps): a hidden, minimised or background window renders at about 1 fps, so its frame numbers would measure the browser timer and not the game.
 
 ### Foot-y depth sort
 
@@ -629,7 +645,7 @@ Commands that do not fit the sections above. `docScripts.test.ts` fails when a
 | `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
 | `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
 | `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
-| `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: frame time, game CPU and WebGL draws (needs `npm run build:e2e` and Playwright). |
+| `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: game CPU and WebGL draws, plus the idle frame sample that stops it in a throttled window (needs `npm run build:e2e` and Playwright). |
 | `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
 | `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
 | `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |

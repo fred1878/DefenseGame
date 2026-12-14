@@ -42,6 +42,23 @@ const hollowTrait = {
   },
 };
 
+const wardedTrait = {
+  id: "warded",
+  label: "Warded",
+  weight: 5,
+  minRarity: "magic" as const,
+  stackable: true,
+  learnable: false,
+  pricePoints: 0,
+  effects: {
+    modifiers: [
+      { stat: "critDamagePct" as const, value: 10 },
+      { stat: "moveSpeedPct" as const, value: 5 },
+    ],
+    banStats: ["moveSpeedPct" as const],
+  },
+};
+
 const catalog: GearCatalog = {
   ...panelCatalog,
   traits: { keen: keenTrait, hollow: hollowTrait },
@@ -134,6 +151,20 @@ describe("the implicit reads the same in every panel", () => {
       expect.objectContaining({ text: "+4% Crit chance" }),
     ]);
     expect(lines.some((l) => l.text.startsWith("Trait:"))).toBe(false);
+  });
+
+  it("keeps a trait's kept rows under its own name after a ban", () => {
+    const warded: GearCatalog = {
+      ...catalog,
+      traits: { ...catalog.traits, warded: wardedTrait },
+    };
+    const rolled = resolveItem(warded, withImplicit({ traits: ["warded"] }))!;
+    const lines = itemDetailLines(warded, rolled);
+    const rows = lines.filter((l) => l.tag === "Warded");
+    // The banned move-speed row is gone; the crit row still reads as Warded.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.text).toContain("10");
+    expect(lines.some((l) => l.text.includes("Move speed"))).toBe(false);
   });
 
   it("words a trait's effects once, for both the detail line and the card", () => {

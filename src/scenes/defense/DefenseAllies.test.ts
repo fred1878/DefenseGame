@@ -569,6 +569,17 @@ describe("wraith behaviour", () => {
     expect(wraiths.map((w) => w.holdId)).toEqual(["e1", "e2"]);
   });
 
+  it("sends nothing when no wraith is alive to hold the enemy", () => {
+    install({ wraiths: 1 });
+    const { allies } = setUp();
+
+    allies.notePlayerDamaged("e1");
+
+    expect(
+      allies.livingAllies().filter((a) => a.kind === "wraith"),
+    ).toHaveLength(0);
+  });
+
   it("adds no second wraith when the player hits an enemy one already holds", () => {
     install({ wraiths: 2 });
     const { allies } = setUp();

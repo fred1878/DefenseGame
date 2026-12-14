@@ -122,7 +122,7 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
 
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
-  return r.baseModifierCount - r.traitModifierCount;
+  return r.baseModifierCount - r.traitModifierSources.length;
 }
 
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
@@ -362,15 +362,16 @@ export function itemDetailLines(
  */
 export function traitDetailLines(r: ResolvedItem): DetailLine[] {
   const lines: DetailLine[] = [];
+  // `next` walks the base block, `at` walks the trait sources, so a base row
+  // in front of the trait rows (an implicit) never shifts the first label.
   let next = traitModifierStart(r);
+  let at = 0;
   for (const trait of r.traits) {
-    const count = trait.effects.modifiers?.length ?? 0;
-    if (count === 0) {
-      lines.push(traitEffectLine(trait));
-      continue;
-    }
-    for (let i = 0; i < count; i++) {
-      const m = r.modifiers[next++];
+    // Read the rows this trait kept, in order: a banned row leaves no gap for
+    // the next trait's label to slide into.
+    let rows = 0;
+    while (r.traitModifierSources[at] === trait.id) {
+      const m = r.modifiers[next];
       if (m) {
         lines.push({
           ...modifierLine(m, trait.label),
@@ -378,7 +379,11 @@ export function traitDetailLines(r: ResolvedItem): DetailLine[] {
           tagColor: DG_THEME.accentGold,
         });
       }
+      next += 1;
+      at += 1;
+      rows += 1;
     }
+    if (rows === 0) lines.push(traitEffectLine(trait));
   }
   return lines;
 }

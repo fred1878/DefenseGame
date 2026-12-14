@@ -13,7 +13,18 @@ name: Cleanup artifacts
 # longer retention is left to expire on its own, so a declared 7 or 90 days
 # means 7 or 90. The `fight-model-*` corpus is kept 90 days on purpose (its
 # rebuild is a 100-minute run) and a shipped file such as the APK is never
-# deleted here.
+# deleted here. The `github-pages` payload is not on the list either: it is
+# kept 1 day by the Pages action and `pages.yml` deletes it after the deploy.
+#
+# The newest copy of each name for the head commit of an open pull request is
+# kept even past the cutoff: a PR that stays open for a week should still have
+# the red run's evidence. One artifact per name and head survives; everything
+# older in that group is pruned as usual, including the runs of older heads.
+#
+# Every run also writes the stored total and the largest names to its job
+# summary, and warns past `warn_gib`. The 90 % incident was found on the billing
+# page because nothing in CI said what was stored; the table names the culprit
+# (30 copies of one name showed up this way on 14 Dec 2026).
 #
 # Run it by hand with `dry_run` first: Actions -> Cleanup artifacts -> Run
 # workflow.
@@ -31,11 +42,17 @@ on:
         description: Only list what would be deleted, delete nothing
         type: boolean
         default: false
+      warn_gib:
+        description: Warn in the summary when the stored artifacts pass this many GiB
+        default: "2"
+        required: false
 
 permissions:
   contents: read
   # Deleting an artifact is an `actions` write.
   actions: write
+  # Reading the open pull requests, whose newest artifact is kept.
+  pull-requests: read
 
 concurrency:
   group: cleanup-artifacts
@@ -50,41 +67,91 @@ jobs:
       REPO: ${{ github.repository }}
       DAYS: ${{ inputs.older_than_days || '3' }}
       DRY_RUN: ${{ inputs.dry_run }}
+      WARN_GIB: ${{ inputs.warn_gib || '2' }}
     steps:
       - name: Delete ephemeral artifacts older than ${{ inputs.older_than_days || '3' }} days
         run: |
           set -euo pipefail
-          # Only the names that declare a 3-day retention (Pages sets its own,
-          # shorter). Each is rebuilt by the next run of the workflow that made
-          # it, so deleting it early loses nothing. The weekly and on-demand
-          # results (`economy-sim`, `e2e-adapter-coverage`, `mutation-report`,
-          # `menu-performance*`, `perf-boot-ab`) declare 7 days and hold one
-          # small JSON or markdown file: pruning them at 3 days deleted the
-          # week-over-week history their own retention was set to keep.
-          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+|github-pages)$'
+          # Only the names that declare a 3-day retention. Each is rebuilt by
+          # the next run of the workflow that made it, so deleting it early
+          # loses nothing. The scheduled and on-demand results (`economy-sim`,
+          # `e2e-adapter-coverage`, `mutation-report`, `menu-performance*`,
+          # `perf-boot-ab*`) declare 7 days and hold one small JSON or markdown
+          # file: pruning them at 3 days deleted the run history
+          # their own retention was set to keep.
+          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+)$'
           cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
           echo "Deleting artifacts created before $cutoff (older than ${DAYS} days)."
 
           work=$(mktemp -d)
           artifacts="$work/artifacts.tsv"
           prune="$work/prune.tsv"
+          open_prs="$work/open-prs.txt"
+          keep_ids="$work/keep-ids.tsv"
 
+          # The list endpoint leaves out expired artifacts (since 24 Sep 2026),
+          # so every row here is a byte that is stored right now.
+          # The last field is the head SHA: it identifies one commit of one pull
+          # request, where a branch name would also match a fork's `main`.
           gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | [.id, .size_in_bytes, .created_at, .name] | @tsv' \
+            --jq '.artifacts[] | [.id, .size_in_bytes, .created_at, .name, (.workflow_run.head_sha // "")] | @tsv' \
             > "$artifacts"
+
+          total_count=$(wc -l < "$artifacts" | tr -d ' ')
+          total_bytes=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$artifacts")
+          total_mb=$((total_bytes / 1024 / 1024))
+
+          # The largest names, so a leak has a name on the run page.
+          top_table=$(awk -F'\t' '
+            { bytes[$4] += $2; copies[$4]++ }
+            END {
+              for (name in bytes) printf "%s\t%d\t%.1f\n", name, copies[name], bytes[name] / 1048576
+            }' "$artifacts" \
+            | sort -t$'\t' -k3,3nr \
+            | awk -F'\t' 'NR <= 8 { printf "| `%s` | %d | %.1f |\n", $1, $2, $3 }')
+
+          # One artifact per name stays while its pull request is open: the
+          # newest for that name on that head commit. No open pull requests is
+          # normal and keeps nothing. A failed listing stops the run instead:
+          # pruning on a guess would delete the evidence this rule preserves.
+          gh pr list --state open --limit 500 --json headRefOid \
+            --jq '.[].headRefOid' > "$open_prs"
+          : > "$keep_ids"
+          if [ -s "$open_prs" ]; then
+            awk -F'\t' '
+              NR == FNR { open[$0] = 1; next }
+              $5 != "" && ($5 in open) {
+                key = $4 "\t" $5
+                if (!(key in newest) || $3 > newest[key]) { newest[key] = $3; id[key] = $1 }
+              }
+              END { for (key in id) print id[key] }' \
+              "$open_prs" "$artifacts" | sort -u > "$keep_ids"
+          fi
 
           : > "$prune"
           kept=0
           kept_bytes=0
-          while IFS=$'\t' read -r id size created name; do
+          kept_pr=0
+          while IFS=$'\t' read -r id size created name _sha; do
             [ -n "$id" ] || continue
             if [[ ! "$name" =~ $PRUNE ]]; then
               kept=$((kept + 1))
               kept_bytes=$((kept_bytes + size))
               continue
             fi
+            # `grep -qxF`: the id must match a whole line, and the file is small.
+            if [[ "$created" < "$cutoff" ]] && grep -qxF "$id" "$keep_ids"; then
+              echo "  keeping $name for an open pull request (past the cutoff)"
+              kept_pr=$((kept_pr + 1))
+              kept=$((kept + 1))
+              kept_bytes=$((kept_bytes + size))
+              continue
+            fi
             if [[ "$created" < "$cutoff" ]]; then
               printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> "$prune"
+            else
+              kept=$((kept + 1))
+              kept_bytes=$((kept_bytes + size))
             fi
           done < "$artifacts"
 
@@ -104,11 +171,25 @@ jobs:
               echo "| | |"
               echo "|---|---|"
               echo "| Cutoff | \`$cutoff\` (older than ${DAYS} days) |"
+              echo "| Stored now | $total_count artifact(s), $total_mb MiB |"
               echo "| Matched | $count artifact(s), $mb MiB |"
+              echo "| Kept past the cutoff for an open pull request | $kept_pr |"
               echo "| Deleted | $1 |"
               echo "| Kept (not on the prune list or still inside retention) | $kept artifact(s), $((kept_bytes / 1024 / 1024)) MiB |"
+              echo ""
+              echo "Largest names now:"
+              echo ""
+              echo "| Name | Copies | MiB |"
+              echo "|---|---:|---:|"
+              echo "$top_table"
             } >> "$GITHUB_STEP_SUMMARY"
           }
+
+          warn_bytes=$(awk -v g="${WARN_GIB:-2}" \
+            'BEGIN { printf "%d", (g ~ /^[0-9]+$/) ? g * 1073741824 : 2 * 1073741824 }')
+          if [ "$total_bytes" -gt "$warn_bytes" ]; then
+            echo "::warning::Stored artifacts are $total_mb MiB, past the ${WARN_GIB} GiB warning line. The summary lists the largest names."
+          fi
 
           if [ "${DRY_RUN:-false}" = "true" ]; then
             echo "Dry run: nothing deleted."
@@ -129,7 +210,7 @@ jobs:
             gh api -X DELETE "repos/$REPO/actions/artifacts/{}" > /dev/null || failed=1
           if [ "$failed" -ne 0 ]; then
             echo "::error::Some deletes failed; see the step log."
-            summary "$((count - 1)) or fewer (some deletes failed)"
+            summary "$count or fewer (some deletes failed)"
             exit 1
           fi
           echo "Deleted $count artifact(s), $mb MiB."
