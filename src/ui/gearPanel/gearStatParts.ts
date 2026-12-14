@@ -144,7 +144,7 @@ export function itemKeyStatParts(
   for (const p of r.unique?.procs ?? []) {
     entries.push(procRun(p, undefined));
   }
-  for (const rolled of r.item.affixes) {
+  for (const rolled of r.affixes) {
     entries.push(...rolledAffixEntries(catalog, r, rolled));
   }
   if (entries.length === 0) return [{ text: "No bonuses" }];

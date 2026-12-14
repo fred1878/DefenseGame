@@ -325,6 +325,19 @@ describe("TalentPanel", () => {
     expect(p.listeners.has("addtexture")).toBe(false);
   });
 
+  it("reopens a closed panel, and refuses to reopen after destroy", () => {
+    const p = openPanel();
+    p.panel.close();
+    expect(p.panel.isOpen).toBe(false);
+    p.panel.reopen();
+    expect(p.panel.isOpen).toBe(true);
+    // Already open: nothing to restore.
+    p.panel.reopen();
+    expect(p.panel.isOpen).toBe(true);
+    p.panel.destroy();
+    expect(() => p.panel.reopen()).toThrow("TalentPanel.reopen after destroy");
+  });
+
   it("ignores a font load that finishes after close or fails", async () => {
     let resolve!: () => void;
     const p = openPanel(

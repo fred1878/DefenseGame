@@ -40,7 +40,8 @@ import { isWholeBandParam, withDotSource } from "./gearTypes";
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
-import { affixDisplayName, affixTierFor } from "./itemGen";
+import { affixDisplayName, affixTierFor, rerollBannedAffixes } from "./itemGen";
+import { traitGenerationEffects } from "./traits";
 
 export type ResolvedItem = {
   item: ItemInstance;
@@ -51,6 +52,12 @@ export type ResolvedItem = {
   rarity: RarityDef;
   name: string;
   modifiers: StatModifier[];
+  /**
+   * The rolled affixes as they read now: a roll of a banned stat is replaced
+   * by a legal reroll of the same position (see `rerollBannedAffixes`), so the
+   * panels show what the item gives, not the saved roll it no longer does.
+   */
+  affixes: RolledAffix[];
   /** Leading `modifiers` from the base (implicit, base, unique, traits); the rest are rolled. */
   baseModifierCount: number;
   /**
@@ -170,10 +177,14 @@ export function affixValueColor(
 }
 
 /** Rolled affixes of `item` in the perfect top 5% (the glow). */
-function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
+function perfectAffixCount(
+  catalog: GearCatalog,
+  itemLevel: number,
+  affixes: readonly RolledAffix[],
+): number {
   let count = 0;
-  for (const rolled of item.affixes) {
-    const range = affixRollRange(catalog, item.itemLevel, rolled);
+  for (const rolled of affixes) {
+    const range = affixRollRange(catalog, itemLevel, rolled);
     if (range && isPerfectAffixRoll(drawnValue(rolled), range.min, range.max)) {
       count += 1;
     }
@@ -462,14 +473,31 @@ function resolveItemUncached(
   // A unique's authored rarity wins, so old saves follow the data.
   const rarity = catalog.rarities[unique?.rarity ?? item.rarity];
   if (!rarity) return null;
-  const implicit = implicitModifier(catalog, base, item);
   const trait = traitRows(catalog, item);
+  // A trait's `banStats` strips the item's own base rows, so a Hollow piece
+  // gives no armour at all, not just no armour affixes.
+  const traitEffects = traitGenerationEffects(trait.defs);
+  const banned = traitEffects.banStats;
+  // A saved roll of a banned stat is not dropped: it is rerolled to a legal
+  // affix of the same position, so the item keeps its rarity's affix count.
+  const affixes = rerollBannedAffixes(
+    catalog,
+    item,
+    base,
+    rarity.id,
+    banned,
+    traitEffects.affixValueMul,
+  );
+  const implicitRoll = implicitModifier(catalog, base, item);
+  const implicit =
+    implicitRoll && banned.has(implicitRoll.stat) ? undefined : implicitRoll;
+  const traitModifiers = trait.modifiers.filter((m) => !banned.has(m.stat));
   const baseModifiers = [
     ...(implicit ? [implicit] : []),
     ...base.modifiers,
     ...(unique?.modifiers ?? []),
-    ...trait.modifiers,
-  ];
+    ...traitModifiers,
+  ].filter((m) => !banned.has(m.stat));
   const modifiers = [...baseModifiers];
   const procs = (unique?.procs ?? []).map((p, i) =>
     withDotSource(p, `unique:${item.uid}:${i}`),
@@ -480,7 +508,8 @@ function resolveItemUncached(
   const ramps: AffixRampState[] = [];
   const { prefix, suffix } = applyAffixes(
     catalog,
-    item,
+    affixes,
+    item.uid,
     modifiers,
     procs,
     mechanics,
@@ -491,7 +520,7 @@ function resolveItemUncached(
   const name =
     unique?.name ??
     [prefix, base.name, suffix].filter((s) => s !== undefined).join(" ");
-  const perfectAffixRolls = perfectAffixCount(catalog, item);
+  const perfectAffixRolls = perfectAffixCount(catalog, item.itemLevel, affixes);
   return {
     item,
     base,
@@ -502,8 +531,9 @@ function resolveItemUncached(
     rarity,
     name,
     modifiers,
+    affixes,
     baseModifierCount: baseModifiers.length,
-    traitModifierCount: trait.modifiers.length,
+    traitModifierCount: traitModifiers.length,
     traits: trait.defs,
     ...(implicit ? { implicit } : {}),
     procs,
@@ -520,7 +550,8 @@ function resolveItemUncached(
 /** Fold a rolled affix into the item, returning its prefix / suffix labels. */
 function applyAffixes(
   catalog: GearCatalog,
-  item: ItemInstance,
+  affixes: readonly RolledAffix[],
+  uid: number,
   modifiers: StatModifier[],
   procs: OnHitProc[],
   mechanics: GearMechanic[],
@@ -530,10 +561,10 @@ function applyAffixes(
 ): { prefix: string | undefined; suffix: string | undefined } {
   let prefix: string | undefined;
   let suffix: string | undefined;
-  for (const rolled of item.affixes) {
+  for (const rolled of affixes) {
     const def = catalog.affixes[rolled.id];
     if (!def) continue;
-    const c = affixContribution(def, rolled, `${item.uid}:${rolled.id}`);
+    const c = affixContribution(def, rolled, `${uid}:${rolled.id}`);
     if (c.modifier) modifiers.push(c.modifier);
     if (c.proc) procs.push(c.proc);
     if (c.mechanic) mechanics.push(c.mechanic);
