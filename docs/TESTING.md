@@ -358,6 +358,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 | `src/core/save/**` | 99% | 98% | 98% | 93% |
 | `src/gear/**` | 97% | 96% | 97% | 92% |
 | `src/scenes/defense/**` | - | - | - | 86.5% |
+| `src/talents/**` | 99.5% | 99.5% | 99.5% | 98% |
 | `src/ui/**` | - | - | - | 90.5% |
 <!-- coverage-floors:end -->
 
