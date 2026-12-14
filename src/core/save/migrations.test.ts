@@ -143,7 +143,9 @@ describe("save migrations", () => {
     expect(migrateRawSave(SAVE_VERSION + 1, {})).toMatchObject({
       reason: "newerVersion",
     });
-    expect(migrateRawSave(1, {}, {}, 3)).toMatchObject({
+    // A hole in the chain is a refusal, never a success with a reason attached.
+    expect(migrateRawSave(1, {}, {}, 3)).toEqual({
+      ok: false,
       reason: "noMigration",
     });
   });

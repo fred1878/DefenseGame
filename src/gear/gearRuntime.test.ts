@@ -322,6 +322,107 @@ describe("gearRuntime", () => {
     expect(damageEnemy).not.toHaveBeenCalled();
   });
 
+  it("drops a splash when the scene host has no player position", () => {
+    const raw = gearFixtureRaw();
+    (raw.affixes as Record<string, unknown>).ember_splash = {
+      label: "Ember Splash",
+      position: "suffix",
+      types: ["meleeWeapon"],
+      weight: 5,
+      effect: {
+        split: "gain",
+        from: "physical",
+        to: "fire",
+        scope: "weapon",
+        splashPct: 50,
+        radiusWu: 150,
+      },
+      tiers: [{ minItemLevel: 1, min: 20, max: 20 }],
+    };
+    const splitCatalog = normalizeItems(raw);
+    applyGearLoadout(
+      gearOf(
+        [
+          {
+            baseId: "blade",
+            rarity: "magic",
+            itemLevel: 1,
+            affixes: [{ id: "ember_splash", value: 20 }],
+          },
+        ],
+        ["meleeWeapon"],
+      ),
+      splitCatalog,
+    );
+    const enemiesNear = vi.fn(() => ["e2"]);
+    const damageEnemy = vi.fn();
+    setGearEffectHost({
+      playerPosition: () => null,
+      enemiesNear,
+      damageEnemy,
+      isChilled: () => false,
+      isBurning: () => false,
+      applyStun: () => {},
+      showArc: () => {},
+      showAuraPulse: () => {},
+      showDetonation: () => {},
+    });
+    const enemy = enemyTarget(1000);
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.99); // no crit
+    try {
+      // No origin means no centre for the splash: drop the copy, keep the hit.
+      expect(() =>
+        applyDamage(enemy, playerWeaponHit(100, "slashing", "melee")),
+      ).not.toThrow();
+    } finally {
+      rnd.mockRestore();
+    }
+    // The physical hit and its 20% fire gain still land; only the splash drops.
+    expect(enemy.hp).toBe(880);
+    expect(enemiesNear).not.toHaveBeenCalled();
+    expect(damageEnemy).not.toHaveBeenCalled();
+  });
+
+  it("draws no detonation for a blast that would deal no damage", () => {
+    const zeroCatalog: GearCatalog = {
+      ...REACTION_CATALOG,
+      uniques: {
+        ...REACTION_CATALOG.uniques,
+        storm_pyre: {
+          ...REACTION_CATALOG.uniques.storm_pyre!,
+          mechanics: [
+            {
+              kind: "soulflare",
+              damagePctMaxHp: 0,
+              radiusWu: 100,
+              damageType: "fire",
+              cooldownMs: 1000,
+            },
+          ],
+        },
+      },
+    };
+    const showDetonation = vi.fn();
+    const damageEnemy = vi.fn();
+    applyGearLoadout(REACTION_GEAR, zeroCatalog);
+    setGearEffectHost({
+      playerPosition: () => ({ x: 0, y: 0 }),
+      enemiesNear: () => ["e1"],
+      damageEnemy,
+      isChilled: () => false,
+      isBurning: () => false,
+      applyStun: () => {},
+      showArc: () => {},
+      showAuraPulse: () => {},
+      showDetonation,
+    });
+    gearNoteEnemyKilled(200, { id: "e9", x: 50, y: 60, maxHp: 80 });
+    gearFlushDeferredHits();
+    // A 0% blast deals 0: no ring is drawn and nothing is hit.
+    expect(showDetonation).not.toHaveBeenCalled();
+    expect(damageEnemy).not.toHaveBeenCalled();
+  });
+
   it("adds the element and class bonus into one, applied once per hit", () => {
     applyGearLoadout(createEmptyGear(), catalog, {
       modifiers: [
@@ -509,6 +610,59 @@ describe("gearRuntime", () => {
     applyGearLoadout(createEmptyGear(), catalog);
     expect(gearWeaponDamageType("melee")).toBe("impact");
     expect(gearWeaponDamageType("ranged")).toBe("impact");
+  });
+
+  it("adds only the live ramp rows for the stat it reads", () => {
+    applyGearLoadout(createEmptyGear(), catalog);
+    configureRamps([
+      {
+        key: "1:ramp_swing",
+        source: "hitTaken",
+        perStack: 10,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "attackSpeedPct", value: 10 },
+      },
+      {
+        key: "2:ramp_damage",
+        source: "hitTaken",
+        perStack: 25,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "damagePct", value: 25 },
+      },
+    ]);
+    try {
+      const swing = playerTuning().meleeWindupMs;
+      // A hit taken stacks both rows, then re-applies the player's timing.
+      applyDamage(damageable(50), enemyHit(1, "impact", "weapon", "melee"));
+      // Only the attack-speed row shortens the wind-up: 10%, not 25%.
+      expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.1, 5);
+    } finally {
+      configureRamps([]);
+    }
+  });
+
+  it("queues no blast for a kill with no victim", () => {
+    const showDetonation = vi.fn();
+    const damageEnemy = vi.fn();
+    applyGearLoadout(REACTION_GEAR, REACTION_CATALOG);
+    setGearEffectHost({
+      playerPosition: () => ({ x: 0, y: 0 }),
+      enemiesNear: () => ["e1"],
+      damageEnemy,
+      isChilled: () => false,
+      isBurning: () => false,
+      applyStun: () => {},
+      showArc: () => {},
+      showAuraPulse: () => {},
+      showDetonation,
+    });
+    // A kill with no reported position has no centre for a blast.
+    gearNoteEnemyKilled(200);
+    gearFlushDeferredHits();
+    expect(showDetonation).not.toHaveBeenCalled();
+    expect(damageEnemy).not.toHaveBeenCalled();
   });
 
   it("adds live ramps to the physical damage bonus it lends", () => {

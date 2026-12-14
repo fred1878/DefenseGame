@@ -5,14 +5,19 @@ import {
   applyDamage,
   enemyHit,
   playerProcHit,
+  playerSpellHit,
   playerThornsHit,
   playerWeaponHit,
+  setDamageDealtModifier,
+  setDamageSplitResolver,
   setPlayerHitGuardSink,
   setPlayerHitResolver,
   structureHit,
   worldHit,
   type Damageable,
+  type DamageHit,
 } from "./DamageSystem";
+import { setPlayerDamagedEnemySink } from "./allyAggro";
 import { clearLifeStealSink, setLifeStealSink } from "./lifeSteal";
 import { clearSpellVampSink, setSpellVampSink } from "./spellVamp";
 import { setTalentHooks } from "./talentHooks";
@@ -88,6 +93,21 @@ describe("crit reroll", () => {
       expect.objectContaining({ type: "impact", cause: "weapon" }),
       true,
     );
+  });
+
+  it("reports no double crit when a rerolled crit lands", () => {
+    setCrit(50);
+    setTalentHooks({ critRerollPct: () => 100, doubleCritBonusPct: () => 30 });
+    // Oddsmaker's two rolls both miss, then Loaded Dice takes a third roll.
+    vi.spyOn(Math, "random")
+      .mockReturnValueOnce(0.9)
+      .mockReturnValueOnce(0.9)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.2);
+    const target = makeTarget(100);
+    applyDamage(target, playerWeaponHit(10, "impact", "melee"));
+    // ×1.5 for the crit, with no Oddsmaker double-crit share.
+    expect(target.hp).toBe(85);
   });
 });
 
@@ -227,6 +247,32 @@ describe("applyDamage crits", () => {
   });
 });
 
+describe("target mitigation", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("leaves a hit on the player to the player's own resolver", () => {
+    // The target-side armour pass skips the player: its own resolver owns it.
+    const player: Damageable = {
+      ...makeTarget(50),
+      team: "player",
+      flatDamageTaken: 5,
+    };
+    applyDamage(player, enemyHit(10, "impact", "weapon", "melee"));
+    expect(player.hp).toBe(40);
+  });
+
+  it("applies a flat reduction when the target has no damage-taken multiplier", () => {
+    rollOf(0.99); // no crit
+    const target: Damageable = { ...makeTarget(30), flatDamageTaken: 4 };
+    applyDamage(target, playerWeaponHit(10, "impact", "melee"));
+    expect(target.hp).toBe(24); // 10 − 4
+  });
+});
+
 describe("applyDamage ally crits", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -288,6 +334,19 @@ describe("applyDamage enemy crits", () => {
       }),
     );
     expect(player.hp).toBe(85); // 10 × 1.5
+  });
+
+  it("treats a roll exactly at the kit's crit chance as a miss", () => {
+    const player = playerTarget();
+    rollOf(0.5); // 50 >= 50: the boundary is a miss
+    applyDamage(
+      player,
+      enemyHit(10, "impact", "weapon", "melee", {
+        attackerId: "e1",
+        attackerCrit: { critChancePct: 50, critDamagePct: 50 },
+      }),
+    );
+    expect(player.hp).toBe(90);
   });
 
   it("stays a plain hit when the roll misses or the kit cannot crit", () => {
@@ -446,5 +505,201 @@ describe("player hit guard sink", () => {
     expect(dodged).toHaveBeenCalledOnce();
     expect(mitigated).not.toHaveBeenCalled();
     expect(t.hp).toBe(30);
+  });
+});
+
+describe("hits on the player that talents stop", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  function player(hp = 100): Damageable {
+    return { ...makeTarget(hp), team: "player" };
+  }
+
+  it("ignores the hit Nine Lives absorbs", () => {
+    setTalentHooks({ nineLivesAbsorb: () => true });
+    const t = player();
+    applyDamage(t, enemyHit(10, "impact", "weapon", "melee"));
+    expect(t.hp).toBe(100);
+  });
+
+  it("ignores the hit Snake Eyes negates", () => {
+    setTalentHooks({ negatePlayerHit: () => true });
+    const t = player();
+    applyDamage(t, enemyHit(10, "impact", "weapon", "melee"));
+    expect(t.hp).toBe(100);
+  });
+
+  it("saves a hit that is exactly lethal when Nine Lives is armed", () => {
+    setTalentHooks({ nineLivesSave: () => true });
+    const t = player(10);
+    applyDamage(t, enemyHit(10, "impact", "weapon", "melee"));
+    expect(t.hp).toBe(1);
+    expect(t.alive).toBe(true);
+  });
+});
+
+describe("melee damage bonus", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("scales a player melee swing, never a hit taken or an ally's swing", () => {
+    setTalentHooks({ meleeDamageMult: () => 2 });
+    rollOf(0.99); // no crit, so the bonus is the only multiplier
+    const swing = makeTarget(100);
+    applyDamage(swing, playerWeaponHit(10, "impact", "melee"));
+    expect(swing.hp).toBe(80);
+    // The bonus is the player's: an ally's finished swing keeps its number.
+    const ally = makeTarget(100);
+    applyDamage(ally, allyWeaponHit(10, "impact", "melee"));
+    expect(ally.hp).toBe(90);
+    const taken: Damageable = { ...makeTarget(100), team: "player" };
+    applyDamage(taken, enemyHit(10, "impact", "weapon", "melee"));
+    expect(taken.hp).toBe(90);
+  });
+});
+
+describe("periodic deliveries and the wraith", () => {
+  afterEach(() => {
+    setPlayerDamagedEnemySink(null);
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("retargets the wraith on a direct hit, not on a tick", () => {
+    const retarget = vi.fn();
+    setPlayerDamagedEnemySink(retarget);
+    applyDamage(makeTarget(100), playerProcHit(10, "fire", "dot"));
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "channelAoeTick"));
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "lingerTick"));
+    expect(retarget).not.toHaveBeenCalled();
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "instant"));
+    expect(retarget).toHaveBeenCalledWith("t");
+  });
+});
+
+describe("split hits", () => {
+  afterEach(() => {
+    setDamageSplitResolver(null);
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("keeps a gain one step deep, with no rider or spell report", () => {
+    const onSpellHit = vi.fn();
+    setTalentHooks({ frostShadowRiderPct: () => 50, onSpellHit });
+    const gain: DamageHit = {
+      amount: 10,
+      type: "frost",
+      cause: "spell",
+      delivery: "instant",
+      origin: "player",
+      gain: true,
+    };
+    const target = makeTarget(100);
+    applyDamage(target, gain);
+    expect(target.hp).toBe(90);
+    expect(onSpellHit).not.toHaveBeenCalled();
+  });
+
+  it("does not split a hit that is itself a gain", () => {
+    const resolver = vi.fn(() => ({ converts: [], gains: [] }));
+    setDamageSplitResolver(resolver);
+    const gain: DamageHit = {
+      amount: 10,
+      type: "impact",
+      cause: "weapon",
+      delivery: "melee",
+      origin: "player",
+      gain: true,
+    };
+    applyDamage(makeTarget(100), gain);
+    expect(resolver).not.toHaveBeenCalled();
+  });
+
+  it("keeps a split's extra hit one step deep", () => {
+    const onSpellHit = vi.fn();
+    setTalentHooks({ onSpellHit });
+    setDamageSplitResolver(() => ({
+      converts: [{ type: "frost", pct: 50 }],
+      gains: [],
+    }));
+    applyDamage(makeTarget(100), playerSpellHit(10, "impact", "instant"));
+    // The physical spell reports once; its frost copy must not report again.
+    expect(onSpellHit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("spell hit report", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("reports a direct player spell, and nothing else", () => {
+    const onSpellHit = vi.fn();
+    setTalentHooks({ onSpellHit });
+    rollOf(0.99);
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "instant"));
+    expect(onSpellHit).toHaveBeenCalledTimes(1);
+    onSpellHit.mockClear();
+    // A killing blow, a tick, a linger tick and an enemy's spell light no burn.
+    applyDamage(makeTarget(10), playerSpellHit(10, "fire", "instant"));
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "dot"));
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "lingerTick"));
+    applyDamage(makeTarget(100), enemyHit(10, "fire", "spell", "instant"));
+    expect(onSpellHit).not.toHaveBeenCalled();
+  });
+});
+
+describe("gear and talent rows on the hit path", () => {
+  afterEach(() => {
+    setDamageDealtModifier(null);
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("does not send an ally's finished hit through the gear modifier", () => {
+    const modifier = vi.fn(() => 0);
+    setDamageDealtModifier(modifier);
+    const target = makeTarget(100);
+    applyDamage(target, allyWeaponHit(10, "impact", "melee"));
+    expect(modifier).not.toHaveBeenCalled();
+    expect(target.hp).toBe(90);
+  });
+
+  it("gives the Sharp Edge bonus only to a player weapon hit", () => {
+    setTalentHooks({ weaponFlatDamage: () => 5 });
+    const spell = makeTarget(100);
+    applyDamage(spell, playerSpellHit(10, "impact", "instant"));
+    expect(spell.hp).toBe(90);
+    const taken: Damageable = { ...makeTarget(100), team: "player" };
+    applyDamage(taken, enemyHit(10, "impact", "weapon", "melee"));
+    expect(taken.hp).toBe(90);
+    const swing = makeTarget(100);
+    applyDamage(swing, playerWeaponHit(10, "impact", "melee"));
+    expect(swing.hp).toBe(85);
+  });
+
+  it("reports a non-crit for a normal hit that could have crit", () => {
+    const onPlayerNonCrit = vi.fn();
+    setTalentHooks({ onPlayerNonCrit });
+    setCrit(50);
+    rollOf(0.9);
+    applyDamage(makeTarget(100), playerWeaponHit(10, "impact", "melee"));
+    expect(onPlayerNonCrit).toHaveBeenCalledWith(
+      "t",
+      expect.objectContaining({ cause: "weapon" }),
+    );
   });
 });
