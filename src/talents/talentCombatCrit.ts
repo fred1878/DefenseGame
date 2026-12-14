@@ -30,19 +30,17 @@ import { combatAbilities } from "./talentCombatState";
  * - `talentCombatCritClock` — Fate's Clock's two move-speed windows.
  * - `talentCombatCritCoin` — the wager coin's live pricing and its flips.
  *
- * This file stays the path every caller imports: it re-exports every module
- * and owns the two scene hooks that fan a landed hit out to them.
+ * This file stays the path every caller imports: it re-exports the crit rows a
+ * caller reads and owns the two scene hooks that fan a landed hit out to them.
  */
 
 export { critChanceBonus } from "./talentCombatCritChance";
 export { critMoveSpeedPct } from "./talentCombatCritClock";
-export { coinBasis, wagerCoinPct } from "./talentCombatCritCoin";
+export { wagerCoinPct } from "./talentCombatCritCoin";
 export {
   critDamageBonus,
   meleeKillStacks,
   newestMeleeKillAt,
-  noteMeleeCritKill,
-  noteSpellCritKill,
 } from "./talentCombatCritDamage";
 export {
   controlCritMult,

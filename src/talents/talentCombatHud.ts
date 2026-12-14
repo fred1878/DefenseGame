@@ -15,22 +15,17 @@ import { windowBuffViews } from "./talentCombatHudWindows";
  * - `talentCombatHudWindows` — the tiles that report a countdown.
  * - `talentCombatHudRamps` — the gear ramp rows.
  *
- * This file stays the path every caller imports: it re-exports every module
- * and owns the strip's stable tile order. Nothing here writes combat state —
- * the runtime hands over one `TalentBuffSnapshot` per frame — so the
- * presentation can be read (and tested) without the state machine behind it.
+ * This file stays the path every caller imports: it re-exports the modules a
+ * caller needs and owns the strip's stable tile order. Nothing here writes
+ * combat state — the runtime hands over one `TalentBuffSnapshot` per frame — so
+ * the presentation can be read (and tested) without the state machine behind
+ * it.
  */
 
-export type {
-  TalentBuffIcon,
-  TalentBuffSnapshot,
-  TalentBuffView,
-} from "./talentCombatHudTypes";
-export type { TalentHudEvent } from "./talentCombatHudEvents";
+export type { TalentBuffIcon, TalentBuffView } from "./talentCombatHudTypes";
 export {
   clearTalentHudEvents,
   drainTalentHudEvents,
-  queueTalentHudEvent,
 } from "./talentCombatHudEvents";
 export { warmIconsFor } from "./talentCombatHudIcons";
 export { gearRampBuffViews } from "./talentCombatHudRamps";
