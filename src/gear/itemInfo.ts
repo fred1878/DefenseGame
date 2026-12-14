@@ -197,15 +197,9 @@ function tagList(catalog: GearCatalog, r: ResolvedItem): string[] {
 function modifierSource(r: ResolvedItem, index: number): string {
   if (index >= r.baseModifierCount) return "rolled";
   if (index === 0 && r.implicit) return "implicit";
-  const traitStart = r.baseModifierCount - r.traitModifierCount;
+  const traitStart = r.baseModifierCount - r.traitModifierSources.length;
   if (index < traitStart) return r.unique ? "base+unique" : "base";
-  let offset = index - traitStart;
-  for (const trait of r.traits) {
-    const count = trait.effects.modifiers?.length ?? 0;
-    if (offset < count) return `trait:${trait.id}`;
-    offset -= count;
-  }
-  return "trait";
+  return `trait:${r.traitModifierSources[index - traitStart]!}`;
 }
 
 /** One section per trait: why it rolled, what it does, and whether it is imprintable. */

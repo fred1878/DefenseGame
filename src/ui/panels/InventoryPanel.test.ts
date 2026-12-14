@@ -27,6 +27,22 @@ function itemCard(h: ReturnType<typeof open>) {
     .filter((c) => c.last("setDepth")?.[0] === 560);
 }
 
+/** The gear card: the graphics painted at its rect. */
+function gearCardBox(h: ReturnType<typeof open>) {
+  const found = h.scene
+    .made("graphics")
+    .find((g) =>
+      g
+        .callsTo("fillRoundedRect")
+        .some(
+          ([x, y, w, height]) =>
+            x === 16 && y === 176 && w === 508 && height === 384,
+        ),
+    );
+  if (!found) throw new Error("no graphics painted at the gear card rect");
+  return found;
+}
+
 describe("InventoryPanel", () => {
   // Same-file sort/filter tests; bootPublicConfig also forgets tab memory each file.
   beforeEach(resetGearPanelMemory);
@@ -154,6 +170,17 @@ describe("InventoryPanel", () => {
     h.tap("inv-tab-gear");
     h.tap("inv-bag-0");
     expect(h.ids()).toContain("inv-equip");
+    h.panel.destroy();
+  });
+
+  it("hides the gear card under the codex and shows it on the Gear tab", () => {
+    const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    const card = gearCardBox(h);
+    expect(card.visible).toBe(true);
+    h.tap("inv-tab-uniques");
+    expect(card.visible).toBe(false);
+    h.tap("inv-tab-gear");
+    expect(card.visible).toBe(true);
     h.panel.destroy();
   });
 
