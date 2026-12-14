@@ -232,6 +232,42 @@ describe("talentBuffBar", () => {
     expect(shownText(scene, "Buff 7 · Buff 8")).toHaveLength(1);
   });
 
+  it("colours segmented detail numbers, or leaves them in the status gold", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    const segments = (text: string) => [
+      { text: "Takes " },
+      { text, value: true },
+      { text: " more damage." },
+    ];
+    bar.update([
+      entry("cursed", {
+        label: "Cursed",
+        detailSegments: segments("30%"),
+        detailValueColor: "#ff4d4d",
+      }),
+      // A debuff with segments but no colour of its own falls back to gold.
+      entry("grievous", { label: "Grievous", detailSegments: segments("50%") }),
+    ]);
+    const zones = scene.made("zone") as FakeGameObject[];
+    const valueColour = (value: string) =>
+      (scene.made("text") as FakeGameObject[])
+        .filter((t) => t.visible && t.last("setText")?.[0] === value)
+        .map((t) => t.last("setColor")?.[0]);
+
+    zones[0]!.emit("pointerdown");
+    // The plate's own zone is the one made after the strip's eight tiles.
+    zones[8]!.emit("pointerdown");
+    expect(valueColour("30%")).toEqual(["#ff4d4d"]);
+
+    zones[1]!.emit("pointerdown");
+    zones[8]!.emit("pointerdown");
+    expect(valueColour("50%")).toEqual(["#f2c96b"]);
+  });
+
   it("opens a buff's tooltip on its tile and dismisses it on a tap elsewhere", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const bar = createTalentBuffBar(asScene(scene), () => ({
