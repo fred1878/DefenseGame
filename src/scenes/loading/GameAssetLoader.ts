@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
-import { UI_PART_ASSETS, UI_PART_ROOT } from "../../content/uiParts";
+import { UI_PART_ATLAS_KEY, UI_PART_ROOT } from "../../content/uiParts";
+import { UI_PART_ATLAS_IMAGE } from "../../content/uiPartsAtlas";
 import {
   PARCHMENT_ASSETS,
   PARCHMENT_ASSET_ROOT,
@@ -134,9 +135,10 @@ export function queueMinimalTownBootAssets(
   for (const { key, path } of TOWN_ISO_IMAGE_ASSETS) {
     loader.image(key, path);
   }
-  for (const { key, file } of UI_PART_ASSETS) {
-    loader.image(key, `${UI_PART_ROOT}/${file}`);
-  }
+  // One sheet for all 41 UI parts: `sliceUiPartAtlas` cuts them back out at
+  // boot, so 40 of the requests before Town are gone (see
+  // scripts/build/pack-ui-parts.py).
+  loader.image(UI_PART_ATLAS_KEY, `${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`);
   // Parchment sheets for the town spell bar: the overlay can open on the first
   // frame, so its art cannot wait for the post-boot icon batch.
   for (const { key, file } of PARCHMENT_ASSETS) {

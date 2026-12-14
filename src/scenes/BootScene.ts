@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { markBoot, measureBoot } from "../core/bootPerf";
+import { sliceUiPartAtlas } from "../core/render/uiPartAtlas";
 import {
   queueMinimalTownBootAssets,
   runQueuedLoader,
@@ -34,6 +35,8 @@ export class BootScene extends Phaser.Scene {
       const assetsPromise = runQueuedLoader(this, (loader) =>
         queueMinimalTownBootAssets(loader, baseUrl),
       ).then(() => {
+        // Cut the UI parts out of their one sheet before Town builds its HUD.
+        sliceUiPartAtlas(this);
         markBoot("defensegame:boot-assets-end");
       });
       markBoot("defensegame:boot-data-start");
