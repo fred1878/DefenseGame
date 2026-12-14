@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerTuning } from "../config/player";
 import { gearFixture } from "../test/gearFixture";
+import { itemStatText } from "../ui/gearPanel/gearStatParts";
+import { itemInfoView } from "./itemInfo";
+import { setTotals } from "./setBonuses";
 import { AFFIX_ROLL_COLORS } from "./affixQuality";
 import type {
   AffixDef,
@@ -442,6 +445,101 @@ describe("mechanic affixes", () => {
       }),
     )!;
     expect(r.mechanics).toEqual([{ kind: "killHeal", healPct: 4 }]);
+  });
+
+  it("rerolls a saved affix of a stat its traits ban", () => {
+    // Hollow bans armour. A roll from before the ban (an old +Armour affix) is
+    // replaced by a legal affix, so the item keeps its affix count and the card
+    // never shows a stat the trait says it does not have.
+    const withHollow: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        plated: {
+          ...catalog.affixes.tough!,
+          label: "Plated",
+          position: "suffix",
+          family: "frost",
+          effect: { stat: "armourPct" },
+          tiers: [{ minItemLevel: 1, min: 10, max: 10 }],
+        },
+      },
+      families: {
+        frost: { id: "frost", label: "Frost", bonuses: [] },
+      },
+      traits: {
+        hollow: {
+          id: "hollow",
+          label: "Hollow",
+          weight: 10,
+          minRarity: "magic",
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { banStats: ["armour", "armourPct"] },
+        },
+      },
+    };
+    const rolls = [
+      { id: "tough", value: 2 },
+      { id: "plated", value: 13.13 },
+    ];
+    const hollow = resolveItem(
+      withHollow,
+      item({
+        uid: 41,
+        baseId: "cap",
+        rarity: "rare",
+        traits: ["hollow"],
+        affixes: rolls,
+      }),
+    )!;
+    // Both old rolls are replaced, each by an affix of its own position.
+    expect(hollow.affixes).toHaveLength(2);
+    expect(hollow.affixes.map((a) => a.id)).not.toContain("tough");
+    expect(hollow.affixes.map((a) => a.id)).not.toContain("plated");
+    // The cap's own max HP stays; no armour row resolves or shows.
+    expect(hollow.modifiers[0]).toEqual({ stat: "maxHp", value: 5 });
+    expect(
+      hollow.modifiers.some(
+        (m) => m.stat === "armour" || m.stat === "armourPct",
+      ),
+    ).toBe(false);
+    expect(itemStatText(withHollow, hollow)).not.toContain("Armour");
+    // The reroll is seeded from the item uid and the affix index, so a reloaded
+    // save (the same rolls as plain JSON) draws the same replacement.
+    const again = resolveItem(
+      withHollow,
+      item({
+        uid: 41,
+        baseId: "cap",
+        rarity: "rare",
+        traits: ["hollow"],
+        affixes: JSON.parse(JSON.stringify(rolls)),
+      }),
+    )!;
+    expect(again.affixes).toEqual(hollow.affixes);
+    // Without the trait the same rolls stay exactly as they were.
+    const plain = resolveItem(
+      withHollow,
+      item({ uid: 42, baseId: "cap", rarity: "rare", affixes: rolls }),
+    )!;
+    expect(plain.affixes.map((a) => a.id)).toEqual(["tough", "plated"]);
+    // The info card's Base data and the set-family count read the same list.
+    const baseData = itemInfoView(withHollow, hollow).sections.find(
+      (s) => s.title === "Base data",
+    )!;
+    expect(baseData.fields.some((f) => f.value.includes("armour"))).toBe(false);
+    const families = (r: typeof hollow) =>
+      setTotals(withHollow, [r]).progress.map((p) => p.id);
+    expect(families(plain)).toContain("frost");
+    expect(families(hollow)).not.toContain("frost");
+    expect(plain.modifiers.map((m) => m.stat)).toEqual([
+      "armour",
+      "maxHp",
+      "armour",
+      "armourPct",
+    ]);
   });
 });
 

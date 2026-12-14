@@ -14,6 +14,7 @@ import type {
   GearCatalog,
   GearMechanic,
   ItemInstance,
+  RolledAffix,
   SetBonus,
   SetDef,
   StatModifier,
@@ -27,6 +28,11 @@ import type {
 export type SetPiece = {
   item: ItemInstance;
   unique?: UniqueDef | undefined;
+  /**
+   * The rolls as they read now: a banned stat rerolled by a trait changes its
+   * family, so the count follows the resolved list, never the save's own rolls.
+   */
+  affixes: readonly RolledAffix[];
 };
 
 export type SetProgress = {
@@ -74,7 +80,7 @@ function countPieces(
   const sets = new Map<string, number>();
   const subtypes = new Map<string, number>();
   for (const r of items) {
-    for (const rolled of r.item.affixes) {
+    for (const rolled of r.affixes) {
       const family = catalog.affixes[rolled.id]?.family;
       if (family) families.set(family, (families.get(family) ?? 0) + 1);
     }
@@ -105,7 +111,7 @@ function setKey(progress: SetProgress): string {
 /** The family / authored set / subtype sets the item itself belongs to. */
 function ownSetKeys(catalog: GearCatalog, focus: SetPiece): Set<string> {
   const own = new Set<string>();
-  for (const rolled of focus.item.affixes) {
+  for (const rolled of focus.affixes) {
     const family = catalog.affixes[rolled.id]?.family;
     if (family) own.add(`family:${family}`);
   }
