@@ -153,11 +153,11 @@ describe("DefenseStructures private guards (real Phaser)", {
     const levels = cfg().types.arrow_turret.levels[0]!;
     const saved = levels.rangeWu;
     expect(typeof saved).toBe("number");
-    (levels as { rangeWu?: number }).rangeWu = undefined;
+    delete (levels as { rangeWu?: number }).rangeWu;
     try {
       internals.tickShooter(entry("arrow"), levels, [], 16, combatHost());
     } finally {
-      (levels as { rangeWu?: number }).rangeWu = saved;
+      if (saved !== undefined) (levels as { rangeWu?: number }).rangeWu = saved;
     }
     expect(turret.alive).toBe(true);
   });
@@ -174,8 +174,8 @@ describe("DefenseStructures private guards (real Phaser)", {
       heroDetonateMul?: number;
     };
     const savedMul = type.heroDetonateMul;
-    (levels as { triggerWu?: number }).triggerWu = undefined;
-    (levels as { radiusWu?: number }).radiusWu = undefined;
+    delete (levels as { triggerWu?: number }).triggerWu;
+    delete (levels as { radiusWu?: number }).radiusWu;
     delete type.heroDetonateMul;
     const kegRect = entry("keg").runtime.rect;
     const stander = {
@@ -189,9 +189,11 @@ describe("DefenseStructures private guards (real Phaser)", {
       // No hero swing: the walk-by trigger uses its default 40 wu.
       internals.tickKeg(entry("keg"), levels, [stander], combatHost());
     } finally {
-      (levels as { triggerWu?: number }).triggerWu = saved.triggerWu;
-      (levels as { radiusWu?: number }).radiusWu = saved.radiusWu;
-      type.heroDetonateMul = savedMul;
+      if (saved.triggerWu !== undefined)
+        (levels as { triggerWu?: number }).triggerWu = saved.triggerWu;
+      if (saved.radiusWu !== undefined)
+        (levels as { radiusWu?: number }).radiusWu = saved.radiusWu;
+      if (savedMul !== undefined) type.heroDetonateMul = savedMul;
     }
     expect(keg.alive).toBe(false);
   });

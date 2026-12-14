@@ -23,7 +23,7 @@ function host(
 ): DefenseTargetingHost {
   const scale = { width: 540, height: 1200 };
   return {
-    scene: { scale } as Phaser.Scene,
+    scene: { scale } as unknown as Phaser.Scene,
     registry: {} as Phaser.Data.DataManager,
     scale,
     input: {

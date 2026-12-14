@@ -168,7 +168,7 @@ describe("frozen enemy shots", () => {
       enemyProjectiles: [
         {
           id: "ep",
-          sprite: sprite as unknown as Phaser.GameObjects.Sprite,
+          sprite: sprite as never,
           damage: 10,
           damageType: "fire",
           maxTravel: 1000,

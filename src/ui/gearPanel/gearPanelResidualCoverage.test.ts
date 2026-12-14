@@ -37,8 +37,7 @@ import { createHeader } from "./dgKit/header";
 import { statLine } from "./dgKit/statLine";
 import { createTabs } from "./dgKit/tabs";
 import { DgKit } from "./dgPanelKit";
-import { ensurePairs } from "./labelAtlas/cardFontAtlas";
-import type { CardFontMetrics } from "./cardLabelAtlas";
+import { type CardFontMetrics, ensurePairs } from "./labelAtlas/cardFontAtlas";
 
 const SKIN = SHOP_SKINS.blacksmith;
 
