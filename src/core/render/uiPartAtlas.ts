@@ -30,7 +30,11 @@ export function sliceUiPartAtlas(
 ): void {
   const textures = scene.textures;
   if (!textures?.exists?.(UI_PART_ATLAS_KEY)) return;
-  const atlas = textures.get(UI_PART_ATLAS_KEY).getSourceImage();
+  // `loader.image` loads an HTMLImageElement; the cast keeps the other
+  // source kinds Phaser allows out of the drawImage call.
+  const atlas = textures
+    .get(UI_PART_ATLAS_KEY)
+    .getSourceImage() as unknown as CanvasImageSource;
   for (const [name, x, y, w, h] of UI_PART_FRAME_LIST) {
     const key = uiPartKey(name);
     if (textures.exists(key)) continue;
