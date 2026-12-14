@@ -119,6 +119,10 @@ export function imprintRefusalText(
       return "No free trait slot on this item.";
     case "rarity":
       return `${label} needs a ${catalog.rarities[trait?.minRarity ?? "magic"].label} item.`;
+    case "subtype":
+      return `${label} does not roll on this base.`;
+    case "incompatible":
+      return `${label} would strip a stat this unique is built on.`;
     case "carried":
       return `This item already carries ${label}.`;
     case "conflict":

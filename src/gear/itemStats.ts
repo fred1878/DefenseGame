@@ -61,11 +61,11 @@ export type ResolvedItem = {
   /** Leading `modifiers` from the base (implicit, base, unique, traits); the rest are rolled. */
   baseModifierCount: number;
   /**
-   * How many of `baseModifierCount` come from trait effects. Trait modifiers
-   * are the last rows of the base block, so `baseModifierCount -
-   * traitModifierCount` is where they start.
+   * One entry per trait modifier row at the end of the base block: the id of
+   * the trait it came from. A banned row is left out, so one trait's rows can
+   * never shift another trait's label; its length is the trait row count.
    */
-  traitModifierCount: number;
+  traitModifierSources: string[];
   /** The rolled base implicit, when the base's subtype has one. */
   implicit?: StatModifier;
   /** Trait definitions on this item, in save order. */
@@ -491,12 +491,12 @@ function resolveItemUncached(
   const implicitRoll = implicitModifier(catalog, base, item);
   const implicit =
     implicitRoll && banned.has(implicitRoll.stat) ? undefined : implicitRoll;
-  const traitModifiers = trait.modifiers.filter((m) => !banned.has(m.stat));
+  const traitModifierRows = traitRowsFor(trait.defs, banned);
   const baseModifiers = [
     ...(implicit ? [implicit] : []),
     ...base.modifiers,
     ...(unique?.modifiers ?? []),
-    ...traitModifiers,
+    ...traitModifierRows.modifiers,
   ].filter((m) => !banned.has(m.stat));
   const modifiers = [...baseModifiers];
   const procs = (unique?.procs ?? []).map((p, i) =>
@@ -533,7 +533,7 @@ function resolveItemUncached(
     modifiers,
     affixes,
     baseModifierCount: baseModifiers.length,
-    traitModifierCount: traitModifiers.length,
+    traitModifierSources: traitModifierRows.sources,
     traits: trait.defs,
     ...(implicit ? { implicit } : {}),
     procs,
@@ -589,13 +589,32 @@ function implicitModifier(
   return def ? { stat: def.stat, value: item.implicit } : undefined;
 }
 
-/** Resolved traits plus the modifiers and mechanics they contribute. */
+/**
+ * Trait modifier rows for the base block, plus the trait that owns each one.
+ * A banned row is left out, so one trait's rows never shift another's label.
+ */
+function traitRowsFor(
+  defs: readonly ItemTraitDef[],
+  banned: ReadonlySet<string>,
+): { modifiers: StatModifier[]; sources: string[] } {
+  const modifiers: StatModifier[] = [];
+  const sources: string[] = [];
+  for (const def of defs) {
+    for (const m of def.effects.modifiers ?? []) {
+      if (banned.has(m.stat)) continue;
+      modifiers.push(m);
+      sources.push(def.id);
+    }
+  }
+  return { modifiers, sources };
+}
+
+/** Resolved traits plus the mechanics they contribute. */
 function traitRows(
   catalog: GearCatalog,
   item: ItemInstance,
 ): {
   defs: ItemTraitDef[];
-  modifiers: StatModifier[];
   mechanics: GearMechanic[];
 } {
   const defs = (item.traits ?? [])
@@ -603,7 +622,6 @@ function traitRows(
     .filter((t): t is ItemTraitDef => !!t);
   return {
     defs,
-    modifiers: defs.flatMap((t) => t.effects.modifiers ?? []),
     mechanics: defs.flatMap((t) =>
       (t.effects.mechanics ?? []).map((m) =>
         withMechanicSource(m, `trait:${t.id}`),

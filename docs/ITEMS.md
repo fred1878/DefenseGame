@@ -347,8 +347,11 @@ at resolve time from the item's own base rows, so a Hollow piece gives no
 armour at all. A roll of a banned stat saved before the ban (or before a
 Traitwright imprint) is rerolled to a legal affix of the same position instead;
 with no legal affix left, the roll is lost. The reroll is seeded from the item,
-so it never changes. The rest (`modifiers`, `mechanics`) apply while equipped, sourced
-`trait:<id>`. Shipped: Ancient, Bound,
+so it never changes. The ban also reaches the item's own set: a family, authored
+set or subtype set never gives back a stat a piece's trait bans, and the set row
+it would have earned is not shown. A unique never takes a trait that bans one of
+its own rows, so an authored effect is never stripped. The rest (`modifiers`,
+`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
 Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
 and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
 only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,

@@ -17,7 +17,12 @@ import type {
   RarityId,
 } from "./gearTypes";
 import { isItemLocked } from "./inventory";
-import { canAddTrait, rarityRank } from "./traits";
+import {
+  baseAllowsTrait,
+  canAddTrait,
+  rarityRank,
+  traitFitsUnique,
+} from "./traits";
 
 /**
  * Traits an item of each rarity can hold. Common gear has no room, so the
@@ -81,6 +86,8 @@ export type ImprintRefusal =
   | "roll-time"
   | "no-slots"
   | "rarity"
+  | "subtype"
+  | "incompatible"
   | "carried"
   | "conflict"
   | "gold"
@@ -117,6 +124,16 @@ export function checkImprint(
   }
   if (rarityRank(item.rarity) < rarityRank(trait.minRarity)) {
     return { ok: false, reason: "rarity" };
+  }
+  const base = catalog.bases[item.baseId];
+  if (!base || !baseAllowsTrait(catalog, trait, base)) {
+    return { ok: false, reason: "subtype" };
+  }
+  // A unique is its authored rows: a trait that bans one would strip the item
+  // it was built as, so the imprint is refused instead.
+  const unique = item.uniqueId ? catalog.uniques[item.uniqueId] : undefined;
+  if (unique && !traitFitsUnique(catalog, trait, unique)) {
+    return { ok: false, reason: "incompatible" };
   }
   if (!canAddTrait(trait, existing)) {
     return { ok: false, reason: "conflict" };

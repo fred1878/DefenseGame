@@ -543,6 +543,48 @@ describe("mechanic affixes", () => {
   });
 });
 
+describe("trait rows", () => {
+  it("names the trait that owns each row after a ban drops one", () => {
+    const withWarded: GearCatalog = {
+      ...catalog,
+      traits: {
+        warded: {
+          id: "warded",
+          label: "Warded",
+          weight: 10,
+          minRarity: "magic",
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: {
+            modifiers: [
+              { stat: "critChancePct", value: 4 },
+              { stat: "armour", value: 2 },
+            ],
+            banStats: ["armour"],
+          },
+        },
+      },
+    };
+    const r = resolveItem(
+      withWarded,
+      item({ uid: 44, baseId: "cap", rarity: "magic", traits: ["warded"] }),
+    )!;
+    // Only the row the trait keeps is listed, and it still names its trait.
+    expect(r.traitModifierSources).toEqual(["warded"]);
+    expect(r.modifiers.slice(-1)).toEqual([
+      { stat: "critChancePct", value: 4 },
+    ]);
+    const gameplay = itemInfoView(withWarded, r).sections.find(
+      (s) => s.title === "Gameplay numbers",
+    )!;
+    expect(
+      gameplay.fields.some((f) => f.value.includes("(trait:warded)")),
+    ).toBe(true);
+    expect(gameplay.fields.some((f) => f.label === "armour")).toBe(false);
+  });
+});
+
 describe("sumItemStats", () => {
   it("scales the summed armour by armourPct", () => {
     const stats = sumItemStats(
