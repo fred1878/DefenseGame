@@ -3,6 +3,7 @@ import type { Player } from "../../entities/Player";
 import { fakeGameObject } from "../../test/fakeScene";
 import {
   destroyDefenseSceneObjects,
+  syncDefenseBaseInput,
   syncShadowformPlayerFx,
 } from "./DefenseSceneLifecycle";
 
@@ -37,6 +38,30 @@ describe("destroyDefenseSceneObjects", () => {
     );
     const sprite = projectiles[0]?.sprite as unknown as { destroyed: boolean };
     expect(sprite?.destroyed).toBe(true);
+  });
+});
+
+describe("syncDefenseBaseInput", () => {
+  it("re-enables the fixed chrome when the optional buttons are absent", () => {
+    const scene = {
+      scene: { key: "Defense" },
+      registry: { get: () => undefined, set: () => undefined },
+      events: {
+        emit: () => undefined,
+        on: () => undefined,
+        off: () => undefined,
+      },
+    };
+    const attack = fakeGameObject("container");
+    syncDefenseBaseInput(scene as never, {
+      attackButton: attack as never,
+      modeToggle: { container: fakeGameObject("container") } as never,
+      autoToggle: { container: fakeGameObject("container") } as never,
+      leaveEndlessBtn: null,
+      returnToTownBtn: null,
+      debugBtn: undefined,
+    });
+    expect(attack.callsTo("setInteractive").length).toBeGreaterThan(0);
   });
 });
 

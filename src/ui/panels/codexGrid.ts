@@ -66,8 +66,15 @@ const CHIP_PAD = 8;
 /**
  * Room for the last glyph's ink, which spills past its advance. Measured
  * advances size the box; without this the final character sits on the border.
+ * The reserve is split across both sides, so the ink is centred too.
  */
-const CHIP_INK = 3;
+export const CHIP_INK = 3;
+/**
+ * The chip touch band: just under the tabs' foot (146), down to the plate's top
+ * (190). A chip is then a 42 px high target, taller than the 36 px pager.
+ */
+const CHIP_TAP_TOP = 148;
+const CHIP_TAP_H = 42;
 /** The pager's own strip under the last card row, centred on the panel. */
 const PAGER_Y = 1090;
 const PAGER_PREV_X = 236;
@@ -152,7 +159,7 @@ export class CodexGrid {
         id: null,
         box,
         label,
-        tap: kit.tap(COLS_X[0], CHIP_Y - 4, 0, CHIP_H + 8, () => {
+        tap: kit.tap(COLS_X[0], CHIP_TAP_TOP, 0, CHIP_TAP_H, () => {
           if (chip.id) handlers.group(chip.id);
         }),
       };
@@ -229,6 +236,14 @@ export class CodexGrid {
     this.slots.forEach((slot, i) => {
       this.paint(slot, setsView ? null : (page.cards[i] ?? null));
     });
+  }
+
+  /**
+   * Paint the next `show()` even if the page matches. The chips are sized from
+   * their labels, so a face that arrived after the first measure needs one.
+   */
+  relayout(): void {
+    this.paintKey = "";
   }
 
   /** Leave the tab: hide the grid without destroying it. */
@@ -311,9 +326,10 @@ export class CodexGrid {
           view.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
         )
         // Centred by a whole-pixel offset, not an origin: a half-pixel start
-        // blurs the atlas glyphs.
+        // blurs the atlas glyphs. The ink reserve is split between the two
+        // sides, so the last glyph has the same room as the first.
         .setPosition(
-          cx + Math.round((w - widths[i]!) / 2),
+          cx + Math.round((w - widths[i]!) / 2) - Math.round(CHIP_INK / 2),
           CHIP_Y + CHIP_H / 2,
         );
       chip.box.move(cx, CHIP_Y, w, CHIP_H);
@@ -322,7 +338,7 @@ export class CodexGrid {
         stroke: view.active ? DG_THEME.accentGold : DG_THEME.borderIron,
         radius: 6,
       });
-      chip.tap.move(cx, CHIP_Y - 4, w, CHIP_H + 8);
+      chip.tap.move(cx, CHIP_TAP_TOP, w, CHIP_TAP_H);
       cx += w + gap;
     }
   }

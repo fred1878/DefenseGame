@@ -6,6 +6,7 @@ import { deleteSaveSlot, writeSaveSlot } from "../../core/save/saveSlots";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import type { Box, Button, Tap } from "../gearPanel/dgPanelKit";
 import { SaveMenuPanel } from "./SaveMenuPanel";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 
 type Internals = {
   state: { selected: number; confirm: string | null; status: string };
@@ -53,14 +54,23 @@ function openPanel(save = createNewSave()) {
   // dg tap zones fire their action on pointerup while input stays enabled.
   const tapZone = (tap: Tap) => tap.zone.emit("pointerup");
   const tapButton = (btn: Button) => tapZone(btn.tap);
-  return { panel, ui, onLoad, onStartNew, onDismiss, tapZone, tapButton };
+  return {
+    scene,
+    panel,
+    ui,
+    onLoad,
+    onStartNew,
+    onDismiss,
+    tapZone,
+    tapButton,
+  };
 }
 
 describe("SaveMenuPanel", () => {
-  afterEach(() => {
+  afterEach(async () => {
     failWrites = false;
     clearSaveFailure();
-    vi.unstubAllGlobals();
+    await restoreFontLoading();
   });
 
   it("close and reopen refresh without rebuilding rows", () => {
@@ -193,6 +203,12 @@ describe("SaveMenuPanel", () => {
 });
 
 describe("SaveMenuPanel leftover branches", () => {
+  afterEach(async () => {
+    failWrites = false;
+    clearSaveFailure();
+    await restoreFontLoading();
+  });
+
   it("reports an empty meta line for a missing slot index", () => {
     stubStorage();
     const { panel } = openPanel();
@@ -210,6 +226,35 @@ describe("SaveMenuPanel leftover branches", () => {
     expect(onLoad).not.toHaveBeenCalled();
     expect(ui.state.status).toBe("That save is no longer available.");
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
+  });
+
+  it("re-fits once the title font loads, and not after a teardown", async () => {
+    stubStorage();
+    // The panel re-fits its labels when the web font arrives on a cold cache.
+    const { settle } = stubFontLoading({ canvas: true });
+    const refresh = vi.spyOn(
+      SaveMenuPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+
+    const live = openPanel();
+    // The hook re-rasterises each live Text through `style.update` first.
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
+    expect(await settle()).toBeGreaterThan(1);
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+
+    // A panel gone before the font lands must not refresh itself again.
+    const late = openPanel();
+    for (const t of late.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    late.panel.destroy();
+    const beforeLate = refresh.mock.calls.length;
+    await settle();
+    expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
   it("destroy dismisses once when open and is a no-op the second time", () => {

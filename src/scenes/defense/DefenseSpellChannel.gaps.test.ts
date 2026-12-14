@@ -8,6 +8,7 @@ import {
   DefenseSpellChannelTicks,
   resumeDefenseMovementFromStick,
   startDefenseChanneledGroundZone,
+  updateDefenseSpellChanneling,
 } from "./DefenseSpellChannel";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 
@@ -132,6 +133,36 @@ describe("resumeDefenseMovementFromStick", () => {
       { lockMeleeAim: true },
     );
     expect(host.player.faceToward).toHaveBeenCalledWith(40, 50);
+  });
+});
+
+describe("updateDefenseSpellChanneling guards", () => {
+  it("stops when the channel names a spell the catalog lost", () => {
+    const host = channelHost();
+    const updateChannel = vi.fn(() => ({
+      type: "windup",
+      spellId: "gone_spell",
+      progress: 0.5,
+    }));
+    host.spellCaster = {
+      isChanneling: () => true,
+      getActiveSpellId: () => null,
+      getCastPhase: () => "windup",
+      updateChannel,
+    } as never;
+    const director = {
+      syncGroundCastTelegraphs: vi.fn(),
+    } as never;
+
+    updateDefenseSpellChanneling(
+      host,
+      director,
+      16,
+      { x: 0, y: 0 },
+      () => false,
+    );
+
+    expect(updateChannel).toHaveBeenCalledWith(16, 0, 0);
   });
 });
 

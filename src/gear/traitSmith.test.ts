@@ -208,6 +208,74 @@ describe("imprint", () => {
     ).toBe("conflict");
   });
 
+  it("refuses a trait its base's subtype tags do not allow", () => {
+    const tagged: GearCatalog = {
+      ...catalog,
+      subtypes: {
+        ...catalog.subtypes,
+        sword: { ...catalog.subtypes.sword!, tags: ["blade"] },
+      },
+      traits: {
+        ...catalog.traits,
+        bladed: trait("bladed", {
+          effects: {
+            requiresSubtypeTags: ["blade"],
+            modifiers: [{ stat: "attackSpeedPct", value: 5 }],
+          },
+        }),
+      },
+    };
+    const save = learned(999, "bladed");
+    // The same gate the roll uses: a sword base carries the tag, a cap does not.
+    expect(checkImprint(tagged, save, item(1), "bladed").ok).toBe(true);
+    expect(
+      checkImprint(tagged, save, item(2, { baseId: "leather_cap" }), "bladed"),
+    ).toEqual({ ok: false, reason: "subtype" });
+  });
+
+  it("refuses a trait that would strip a unique's own rows", () => {
+    const sapping = trait("sapping", {
+      effects: {
+        modifiers: [{ stat: "maxHp", value: 2 }],
+        banStats: ["armour"],
+      },
+    });
+    const armored: GearCatalog = {
+      ...catalog,
+      traits: { ...catalog.traits, sapping },
+      uniques: {
+        ...catalog.uniques,
+        sapping_cap: {
+          id: "sapping_cap",
+          name: "Sapping Cap",
+          rarity: "magic",
+          baseId: "leather_cap",
+          itemLevel: 1,
+          maxItemLevel: 9,
+          price: 50,
+          modifiers: [{ stat: "armour", value: 3 }],
+          procs: [],
+          mechanics: [],
+          active: null,
+          note: "",
+        },
+      },
+    };
+    const save = learned(999, "sapping");
+    const unique = item(1, {
+      baseId: "leather_cap",
+      rarity: "magic",
+      uniqueId: "sapping_cap",
+    });
+    expect(checkImprint(armored, save, unique, "sapping")).toEqual({
+      ok: false,
+      reason: "incompatible",
+    });
+    // A plain base keeps the trade: the banned armour is the trait's price.
+    const plain = item(2, { baseId: "leather_cap", rarity: "magic" });
+    expect(checkImprint(armored, save, plain, "sapping").ok).toBe(true);
+  });
+
   it("takes the gold, stores the trait and resolves its bonus", () => {
     const save = learned(999, "keen");
     const withItem = { ...save, gear: { ...save.gear, items: [item(1)] } };
@@ -223,7 +291,7 @@ describe("imprint", () => {
         (m) => m.stat === "critChancePct" && m.value === 4,
       ),
     ).toBe(true);
-    expect(resolved.traitModifierCount).toBe(1);
+    expect(resolved.traitModifierSources).toEqual(["keen"]);
   });
 
   it("does nothing when the check refuses or the item is equipped", () => {
