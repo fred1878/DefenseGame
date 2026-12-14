@@ -9,6 +9,7 @@ import {
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import { recordPlayerHealed, recordPlayerHit } from "../../e2e/combatTally";
+import { recordEnemyPlayerHit } from "../../e2e/enemyTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -120,7 +121,10 @@ export function bootstrapDefenseWorld(
   const damageNumbers = new DamageNumberFx(scene);
   player.damageable.onDamaged = (amount, hit) => {
     input.onPlayerHit?.(amount, hit);
-    if (isE2EEnabled()) recordPlayerHit(amount);
+    if (isE2EEnabled()) {
+      recordPlayerHit(amount);
+      if (hit.sourceEnemyId) recordEnemyPlayerHit(hit.sourceEnemyId, amount);
+    }
     flashSpriteTint(scene, player.sprite, hit.type);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
       damageType: hit.type,

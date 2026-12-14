@@ -71,6 +71,23 @@ export function saveBarPower(
   );
 }
 
+/**
+ * One enemy id's real-fight telemetry (`npm run sim:fights`): bodies that
+ * appeared, attacks that removed player HP, HP removed from the night wall and
+ * the summed game seconds those bodies were on the map. A blocked (aegis) hit
+ * removes no HP and is not counted, the same rule `castTally.taken` uses.
+ */
+export type EnemyTallyRow = {
+  spawned: number;
+  hits: number;
+  playerDamage: number;
+  wallDamage: number;
+  aliveSec: number;
+};
+
+/** Per-enemy telemetry of one replayed fight, keyed by enemy id. */
+export type EnemyTally = Record<string, EnemyTallyRow>;
+
 /** One replayed fight: what the model said and what happened. */
 export type FightOutcome = {
   night: number;
@@ -97,6 +114,8 @@ export type FightOutcome = {
   damage?: number;
   /** The fixed-step fight hit its time cap and was recorded as a loss. */
   timedOut?: boolean;
+  /** Per-enemy telemetry; absent on runs recorded before it existed. */
+  enemies?: EnemyTally;
 };
 
 /** How many fights were read, and why the others were dropped. */
@@ -629,6 +648,55 @@ function leastSquares(points: readonly { x: number; y: number }[]): {
     sse += (p.y - fit) ** 2;
   }
   return { slope, se: Math.sqrt(sse / (n - 2) / sxx) };
+}
+
+/**
+ * Per-enemy real-fight table: what each body did over the fights it appeared
+ * in, next to its authored challenge price. `Damage per alive s` is the player
+ * and wall damage it dealt over the game seconds it stood, so a body that is
+ * cheap to answer but shoots over the wall reads differently from one that
+ * only walks into melee. Empty when no row carries the tally.
+ */
+export function enemyPowerMarkdown(rows: readonly FightOutcome[]): string {
+  type Acc = { fights: number } & EnemyTallyRow;
+  const acc = new Map<string, Acc>();
+  for (const row of rows) {
+    if (!row.enemies) continue;
+    for (const [defId, tally] of Object.entries(row.enemies)) {
+      const a = acc.get(defId) ?? {
+        fights: 0,
+        spawned: 0,
+        hits: 0,
+        playerDamage: 0,
+        wallDamage: 0,
+        aliveSec: 0,
+      };
+      a.fights += 1;
+      a.spawned += tally.spawned;
+      a.hits += tally.hits;
+      a.playerDamage += tally.playerDamage;
+      a.wallDamage += tally.wallDamage;
+      a.aliveSec += tally.aliveSec;
+      acc.set(defId, a);
+    }
+  }
+  if (!acc.size) return "";
+  const per = (value: number, by: number) => (by > 0 ? value / by : 0);
+  const one = (value: number) => value.toFixed(1);
+  const sorted = [...acc.entries()].sort(
+    (a, b) =>
+      b[1].playerDamage +
+      b[1].wallDamage -
+      (a[1].playerDamage + a[1].wallDamage),
+  );
+  return [
+    "| Enemy | Fights | Bodies | Player hits/body | Player dmg/body | Wall dmg/body | Mean alive s | Damage per alive s |",
+    "|---|---|---|---|---|---|---|---|",
+    ...sorted.map(([defId, a]) => {
+      const dmgPerSec = per(a.playerDamage + a.wallDamage, a.aliveSec);
+      return `| ${defId} | ${a.fights} | ${a.spawned} | ${one(per(a.hits, a.spawned))} | ${one(per(a.playerDamage, a.spawned))} | ${one(per(a.wallDamage, a.spawned))} | ${one(per(a.aliveSec, a.spawned))} | ${one(dmgPerSec)} |`;
+    }),
+  ].join("\n");
 }
 
 /**

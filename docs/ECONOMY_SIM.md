@@ -766,7 +766,59 @@ npm run sim:fights -- fit sim-output/fights/* --fix steepness=2 --out fitted.jso
 npm run sim:fights -- sweep sim-output/fights/* --knob crowdControl --values 0,0.1,0.3,1
 # one input at a time: the same saves with wall HP / armour scaled, or control swapped
 npm run sim:fights -- perturb sim-output/fights/2026-12-05T12-00-00 --wall 1.25,0.8 --armour 1.25,0.8
+npm run sim:fights -- perturb sim-output/fights/2026-12-05T12-00-00 --wall 1 --armour 1 --no-control --enemy grunt@10=0.5,grunt@10=2
+npm run sim:fights -- nights sim-output/fights/2026-12-05T12-00-00   # measured night + per-base power
 ```
+
+### Enemy power from fights
+
+`npm run sim:fights -- nights DIR` reads a run's fights and measures what each
+night is worth. It fits one free log-odds shift per night on top of the win
+model's own chance. The baseline sample gives a night about 40 fights (eight
+builds, five tiers), so the shift is well determined. The interval treats those fights as independent;
+strategies on one night share the wave, so read it as a lower bound. The report prints the night's factor (measured
+difficulty ÷ the model's, with a 95% interval), the authored CR budget, and
+that budget scaled by the factor. A night that won or lost every fight stays
+in the table with its authored budget and no factor; the base fit leaves it
+out, because there is no shift to read. It also prints a per-base correction: a
+weighted ridge of each night's counts on the authored `challengeRating`,
+shrunk to the authored values, with λ chosen by leave-one-night-out.
+
+The fit needs at least as many readable nights as bases; below that it prints
+no correction, because the ridge is underdetermined and a small
+leave-one-night-out error can then beat the prior by chance. Read the base
+table only when its leave-one-night-out error is below the authored-rating
+baseline. It usually is not: the waves move every class
+together, so the counts do not separate one body from another. On the shipped
+`waves.json`, 25 nights carry 84 enemy ids in 18 bases, and each base's count
+is 99.9–100% predicted by the other bases. The night table is still
+measurable; the per-body split is not, unless the sample has variation.
+
+`--enemy id@night=scale` adds that variation. It replays the run's saves with
+one body's count on one night scaled, and the report gives the implied
+correction `c` from the paired change in win log-odds:
+
+```
+m = exp(−Δ / coupling)
+c = (m − 1) × budget ÷ ((scale − 1) × count × CR)
+```
+
+`coupling` is `steepness × (offenceWeight + defenceWeight + wallWeight)`, and
+`budget` is the night's authored CR. The estimate is local to the night; use
+`--repeats` for a usable interval. A variant that changes no pair prints no
+correction: the bootstrap's interval would be zero-width at 0, which would
+read as "this body is worth nothing" instead of "this sample did not price
+it".
+
+### Per-enemy telemetry
+
+Every replayed fight records, per enemy id, the wave bodies spawned (a
+splitter's child is not one), the hits that landed on the player, player and
+wall damage, and seconds alive. `report`
+prints them per body and per alive second. This is the direct read: `hp × dps`
+is a mechanical price, but reach, auras, dash and body-blocking show up here as
+damage and time. Runs recorded before the tally is written have no `enemies`
+field and print no table.
 
 Two replay options change the bot, not the game: `--full-cast` makes it
 finish every cast (it holds still through windups and channels, and stops
