@@ -22,8 +22,8 @@ shipped.
 
 ## Where the combat rules live
 
-The runtime is one face plus thirteen rule-family modules, all in
-`src/talents/`. Callers still import `talentCombat.ts`: it re-exports every
+The runtime is one face, thirteen rule-family modules and six HUD modules, all
+in `src/talents/`. Callers still import `talentCombat.ts`: it re-exports every
 family, so the old path keeps working.
 
 | Module | Owns |
@@ -42,7 +42,13 @@ family, so the old path keeps working.
 | `talentCombatStrike.ts` | Weapon hits, riposte, Second Cut, kill payouts |
 | `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
 | `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
-| `talentCombatNight.ts` | Night upkeep: Nine Lives, the winds, regeneration, the low-health casts |
+| `talentCombatHud.ts` | The HUD face: the strip's stable tile order, the HUD modules re-exported |
+| `talentCombatHudTypes.ts` | The tile, icon and per-frame snapshot shapes |
+| `talentCombatHudEvents.ts` | The callout queue: the HUD layer's only state |
+| `talentCombatHudIcons.ts` | The strip's icon art, and the icons it bakes at load |
+| `talentCombatHudStacks.ts` | The tiles that report a climbing count (armour, Grit, the line, Static Charge, Rebuke) |
+| `talentCombatHudWindows.ts` | The tiles that report a countdown (ward, Second Cut, Gambler's Edge, the coin) |
+| `talentCombatHudRamps.ts` | The gear ramp rows |
 
 Each module owns its own state and clears it in a `reset*` function, and
 `resetTalentCombat()` calls them all.
