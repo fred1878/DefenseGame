@@ -22,13 +22,15 @@ shipped.
 
 ## Where the combat rules live
 
-The runtime is one face, thirteen rule-family modules and six HUD modules, all
+The runtime is one face, fifteen rule-family modules and six HUD modules, all
 in `src/talents/`. Callers still import `talentCombat.ts`: it re-exports every
 family, so the old path keeps working.
 
 | Module | Owns |
 |--------|------|
-| `talentCombat.ts` | The face: hook wiring, the lifesteal and sweeping rows, stack buff defs, the live-state reset, the HUD snapshot |
+| `talentCombat.ts` | The face: the learned abilities for a caller, the sweeping row, and every family re-exported |
+| `talentCombatInstall.ts` | The shared hook table, the lifesteal rows, and the reset of every family |
+| `talentCombatBuffRows.ts` | The live rows the HUD strip and the gear stack buffs read |
 | `talentCombatScene.ts` | The player body, the night's hooks, control queries, live armour |
 | `talentCombatMovement.ts` | Stillness and movement ramps, Hold the Line's steps |
 | `talentCombatDefence.ts` | Hit stacks (Grit, Rebuke), mitigation, cast guards |
