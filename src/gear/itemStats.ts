@@ -491,20 +491,12 @@ function resolveItemUncached(
   const implicitRoll = implicitModifier(catalog, base, item);
   const implicit =
     implicitRoll && banned.has(implicitRoll.stat) ? undefined : implicitRoll;
-  const traitModifiers: StatModifier[] = [];
-  const traitModifierSources: string[] = [];
-  for (const t of trait.defs) {
-    for (const m of t.effects.modifiers ?? []) {
-      if (banned.has(m.stat)) continue;
-      traitModifiers.push(m);
-      traitModifierSources.push(t.id);
-    }
-  }
+  const traitModifierRows = traitRowsFor(trait.defs, banned);
   const baseModifiers = [
     ...(implicit ? [implicit] : []),
     ...base.modifiers,
     ...(unique?.modifiers ?? []),
-    ...traitModifiers,
+    ...traitModifierRows.modifiers,
   ].filter((m) => !banned.has(m.stat));
   const modifiers = [...baseModifiers];
   const procs = (unique?.procs ?? []).map((p, i) =>
@@ -541,7 +533,7 @@ function resolveItemUncached(
     modifiers,
     affixes,
     baseModifierCount: baseModifiers.length,
-    traitModifierSources,
+    traitModifierSources: traitModifierRows.sources,
     traits: trait.defs,
     ...(implicit ? { implicit } : {}),
     procs,
@@ -595,6 +587,26 @@ function implicitModifier(
   if (!base.subtype || item.implicit === undefined) return undefined;
   const def = catalog.subtypes[base.subtype]?.implicit;
   return def ? { stat: def.stat, value: item.implicit } : undefined;
+}
+
+/**
+ * Trait modifier rows for the base block, plus the trait that owns each one.
+ * A banned row is left out, so one trait's rows never shift another's label.
+ */
+function traitRowsFor(
+  defs: readonly ItemTraitDef[],
+  banned: ReadonlySet<string>,
+): { modifiers: StatModifier[]; sources: string[] } {
+  const modifiers: StatModifier[] = [];
+  const sources: string[] = [];
+  for (const def of defs) {
+    for (const m of def.effects.modifiers ?? []) {
+      if (banned.has(m.stat)) continue;
+      modifiers.push(m);
+      sources.push(def.id);
+    }
+  }
+  return { modifiers, sources };
 }
 
 /** Resolved traits plus the mechanics they contribute. */
