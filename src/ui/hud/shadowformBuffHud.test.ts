@@ -7,6 +7,24 @@ describe("shadowformBuffEntry", () => {
     expect(shadowformBuffEntry(5000, 1000, 5000)).toBeNull();
   });
 
+  it("writes a fractional multiplier and falls back without a start stamp", () => {
+    setTuning("shadowform", {
+      moveSpeedMult: 1.2345,
+      damageTakenMult: 0.6,
+      aggroRadiusMult: 0.5,
+    });
+    const entry = shadowformBuffEntry(10_000, 0, 4200);
+    expect(entry?.detail).toContain("Speed ×1.23");
+    expect(entry?.durationMs).toBe(5800);
+    // A whole multiplier prints without decimals.
+    setTuning("shadowform", {
+      moveSpeedMult: 2,
+      damageTakenMult: 0.6,
+      aggroRadiusMult: 0.5,
+    });
+    expect(shadowformBuffEntry(10_000, 0, 4200)?.detail).toContain("Speed ×2,");
+  });
+
   it("reports remaining time and the spell icon while active", () => {
     setTuning("shadowform", {
       moveSpeedMult: 1.7,

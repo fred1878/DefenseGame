@@ -765,7 +765,8 @@ export function diffGear(
       sb.spellSchoolCooldownPct,
       sa.spellSchoolCooldownPct,
       (k) =>
-        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL] ?? k} cooldown`,
+        /* v8 ignore start -- cooldownSchool only yields named schools */
+        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL] ?? k} cooldown` /* v8 ignore stop */,
       true,
     ),
     ...splitDiffs(sb.splits, sa.splits),

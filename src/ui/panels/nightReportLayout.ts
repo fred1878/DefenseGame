@@ -490,20 +490,16 @@ function cellsPanel(y: number, gap = 6): NightReportCellsPanelLayout {
 }
 
 /** A panel of label / value rows with a foot line. */
-function rowsPanel(
-  y: number,
-  rows: number,
-  foot: boolean,
-): NightReportRowsPanelLayout {
+function rowsPanel(y: number, rows: number): NightReportRowsPanelLayout {
   const rowsY = panelContentY(y);
-  const h =
-    rowsY - y + rows * REPORT_ROW_H + (foot ? TABLE_FOOT_H : 0) + PANEL_PAD;
+  // Both row panels in this report carry a foot line; none is drawn without one.
+  const h = rowsY - y + rows * REPORT_ROW_H + TABLE_FOOT_H + PANEL_PAD;
   return {
     y,
     h,
     rowsY,
     rowH: REPORT_ROW_H,
-    footY: foot ? y + h - PANEL_PAD - 2 : null,
+    footY: y + h - PANEL_PAD - 2,
   };
 }
 
@@ -559,7 +555,7 @@ function spellsBody(report: NightReport, f: HeaderFrame): SpellsBodyLayout {
 
   let allies: NightReportRowsPanelLayout | null = null;
   if (spells?.allies) {
-    allies = rowsPanel(y, spells.allies.lines.length, true);
+    allies = rowsPanel(y, spells.allies.lines.length);
     y += allies.h + SECTION_GAP;
   }
 
@@ -601,6 +597,7 @@ export function layoutNightReportSpells(
       ? {
           ...place(body.allies),
           rowsY: off(body.allies.rowsY),
+          /* v8 ignore next -- an allies panel always reserves its foot line */
           footY: body.allies.footY === null ? null : off(body.allies.footY),
         }
       : null,

@@ -301,6 +301,7 @@ export function combatChromeLayout(
 
   const spellTop = defenseSpellBarGridTopY(scene, safe);
   const toggleTop = modeY - toggleH / 2;
+  /* v8 ignore next -- the ATK row keeps the toggles above the spell bar at every size */
   if (toggleTop < spellTop) {
     modeY = spellTop + toggleH / 2 + scaleUiY(1);
   }

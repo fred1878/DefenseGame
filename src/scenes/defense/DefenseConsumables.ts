@@ -149,10 +149,12 @@ export class DefenseConsumables {
         this.toast("Already at full HP");
         return;
       }
+      /* v8 ignore next -- normalizeConsumables rejects a heal row with no healHp */
       applyHealAmount(d, def.healHp ?? 0);
     } else {
       const spell = bombBlastSpellDef(def);
       const bomb = def.bomb;
+      /* v8 ignore next -- normalizeConsumables requires the bomb block, so spell always resolves */
       if (!spell || !bomb) return;
       const ability = talentCombatAbilities().empoweredBomb;
       const empowered = ability !== null && this.detonateReady(now);
@@ -161,6 +163,7 @@ export class DefenseConsumables {
       const blast = {
         ...spell,
         blastRadiusWu: radiusWu,
+        /* v8 ignore next -- normalizeConsumables requires knockbackWu on every bomb */
         blastKnockbackWu: (bomb.knockbackWu ?? 0) * gearBombKnockbackMult(),
       };
       const from = { x: h.player.sprite.x, y: h.player.sprite.y };

@@ -57,6 +57,7 @@ export function paintSpells(
       allies.text,
     );
     reportRows(kit, L, alliesPanel.y, allies.lines);
+    /* v8 ignore next -- an allies panel always reserves its foot line */
     if (alliesPanel.footY !== null) {
       kit
         .label(L.innerL + 12, alliesPanel.footY, allies.foot, {

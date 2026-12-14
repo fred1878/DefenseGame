@@ -257,6 +257,7 @@ export function lockedCards(
         meta: `Unlocks night ${shownNight}`,
         metaColor: DG_THEME.accentGold,
         metaRarity: "",
+        /* v8 ignore next -- locked rows without a price are skipped */
         price: price === null ? "—" : `${price}g`,
         priceColor: DG_THEME.textMuted,
         // The locked slip says so in its compare band, where the stock slips

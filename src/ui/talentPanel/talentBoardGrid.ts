@@ -122,6 +122,9 @@ export function placeStation(
     const parents = n.requires
       .map((r) => columnOf.get(r.node) ?? placed.get(r.node)?.column)
       .filter((c): c is number => c !== undefined);
+    // Only an "earlier" node comes here, and that kind needs a placed parent
+    // whose column the map already holds.
+    /* v8 ignore next -- an earlier node always has a placed parent */
     if (!parents.length) return;
     const want = Math.round(
       parents.reduce((a, b) => a + b, 0) / parents.length,

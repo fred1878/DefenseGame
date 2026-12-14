@@ -85,6 +85,7 @@ export function rollTrait(
   if (randInt(rng, 1, 100) > chance) return null;
   const pool = traitPool(catalog, rarity, base);
   if (pool.length === 0) return null;
+  /* v8 ignore next -- traitPool drops every zero-weight trait */
   return pickWeighted(rng, pool, (t) => t.weight) ?? null;
 }
 

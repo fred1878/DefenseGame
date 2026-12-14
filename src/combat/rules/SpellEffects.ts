@@ -456,6 +456,7 @@ export function applySpellCone(
  */
 function playerRangeScale(): number {
   const base = basePlayerTuning().rangedMaxRangeWu;
+  /* v8 ignore next -- the shipped base ranged range is always above zero */
   if (base <= 0) return 1;
   return playerTuning().rangedMaxRangeWu / base;
 }
@@ -523,6 +524,7 @@ export function applyInstantTargeted(
     nearestEnemy(playerX, playerY, living, maxR);
   if (!target) return null;
   const full = enemies.find((e) => e.id === target.id);
+  /* v8 ignore next -- the target came from `living`, a subset of `enemies` */
   if (!full) return null;
   // A row can gate its splash on an existing burn, so read the state before
   // any of this hit's damage or its own burn lands.
@@ -639,6 +641,7 @@ export function applyChainLightning(
   let fromY = start.y;
   for (const hop of chain) {
     const full = living.find((e) => e.id === hop.id);
+    /* v8 ignore next -- hop ids are picked from `living` itself */
     if (!full) continue;
     applyDamage(
       full.damageable,

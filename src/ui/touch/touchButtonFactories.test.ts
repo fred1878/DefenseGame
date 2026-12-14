@@ -208,6 +208,29 @@ describe("createTouchToggleButton", () => {
     expect(text!.last("setColor")).toEqual(["#e4e4e7"]);
   });
 
+  it("leaves a background it cannot repaint alone", () => {
+    const scene = fakeScene();
+    const t = createTouchToggleButton(
+      asScene(scene),
+      0,
+      0,
+      "A",
+      60,
+      30,
+      () => {},
+    );
+    const [bg, text] = asGo(t.container).list as FakeGameObject[];
+    // A caller can hand the toggle any object as its background: one that is
+    // neither a rounded graphic, an image nor a rectangle keeps its own paint.
+    Object.setPrototypeOf(bg, Phaser.GameObjects.Container.prototype);
+
+    t.setOn(true);
+
+    expect(bg!.last("setFillStyle")).toBeUndefined();
+    expect(bg!.last("setTint")).toBeUndefined();
+    expect(text!.last("setColor")).toEqual(["#bbf7d0"]);
+  });
+
   it("shrinks the font for two-line labels", () => {
     const scene = fakeScene();
     const t = createTouchToggleButton(

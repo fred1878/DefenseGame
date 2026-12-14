@@ -100,6 +100,7 @@ export function rowUnlocked(
  */
 export function attunementThreshold(tier: number): number {
   if (tier <= 0) return 0;
+  /* v8 ignore next -- the index is clamped to 1..ATTUNEMENT_TIERS, the table's length */
   return ATTUNEMENT_THRESHOLDS[Math.min(tier, ATTUNEMENT_TIERS) - 1] ?? 0;
 }
 

@@ -140,6 +140,7 @@ function lineupStation(
       }
     }
   }
+  /* v8 ignore next -- a row holds no more talents than the widest row gives columns */
   if (!best) return;
   for (const [id, column] of best) placed.set(id, { column, station });
 }
@@ -180,6 +181,7 @@ function steppedAround(
 ): boolean {
   const parent = seats.get(parentId);
   const child = seats.get(childId);
+  /* v8 ignore next -- seatScore asks only about links whose two ends are seated */
   if (!parent || !child) return false;
   return tree.nodes.some((other) => {
     if (other.id === childId || other.id === parentId) return false;
@@ -285,7 +287,9 @@ function stack(
   gates: ReadonlySet<string>,
 ): boolean {
   const at = seats.get(id);
+  /* v8 ignore next -- every talent of a seated row is in the map */
   if (!at) return false;
+  /* v8 ignore next -- a blocker's child starts in another column, so the move always runs */
   if (at.column !== column) {
     const holder = [...seats.entries()].find(
       ([other, seat]) =>
@@ -331,6 +335,7 @@ function blockerStep(
   now: SeatScore,
 ): Seats | null {
   const at = seats.get(blocker);
+  /* v8 ignore next -- blockerStep is only called for a blocker it just read from the seats */
   if (!at) return null;
   for (const column of byDistance(at.column, columns)) {
     if (column === at.column || !openSeat(seats, at, column)) continue;

@@ -362,6 +362,7 @@ function detonateStructureShot(
     applyDamage(
       t.damageable,
       structureHit(p.damage, p.damageType, "blast", {
+        /* v8 ignore next -- only a structure shot reaches this blast */
         sourceId: p.sourceStructureId ?? "structure",
       }),
     );

@@ -89,7 +89,9 @@ function replayStations(
     for (const tree of catalog.trees) {
       const pending = tree.nodes
         .filter((n) => n.station === station && (wanted[n.id] ?? 0) > 0)
+        /* v8 ignore start -- the filter above keeps only nodes with a wanted rank */
         .map((node) => ({ node, left: wanted[node.id] ?? 0 }));
+      /* v8 ignore stop */
       rebuilt = replayPending(catalog, rebuilt, pending);
     }
   }

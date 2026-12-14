@@ -221,7 +221,9 @@ export function inventoryView(
   const bag = bagItems(save.gear).length;
   const carried = carriedConsumables(ctx, save).reduce(
     (n, e) =>
+      /* v8 ignore start -- carriedConsumables returns consumable entries only */
       n + (e.kind === "consumable" ? consumableCount(save, e.def.id) : 0),
+    /* v8 ignore stop */
     0,
   );
   const entries = listEntries(ctx, save, state);

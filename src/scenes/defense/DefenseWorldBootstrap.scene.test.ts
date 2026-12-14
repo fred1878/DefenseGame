@@ -53,6 +53,14 @@ describe("DefenseWorldBootstrap blocked hits (real Phaser)", () => {
     expect(castTally().taken).toEqual({ damage: 0, hits: 0, blocked: 1 });
   });
 
+  it("records a heal in the e2e tally", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    const player = defense.run.player.damageable;
+    resetCombatTally();
+    player.onHealed?.(7);
+    expect(castTally().healed).toBe(7);
+  });
+
   it("leaves the tally alone outside e2e", () => {
     const player = defense.run.player.damageable;
     resetCombatTally();

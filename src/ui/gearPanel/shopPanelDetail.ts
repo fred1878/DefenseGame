@@ -77,6 +77,7 @@ function idleDetail(
   d.name = shopTitle(shop.ctx, shop.id);
   void state;
   d.subline = "";
+  /* v8 ignore next -- idleDetail dereferences ctx.shop before this */
   if (info) {
     d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
   }

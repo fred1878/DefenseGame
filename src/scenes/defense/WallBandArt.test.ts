@@ -383,6 +383,20 @@ describe("wall band gate", () => {
     }
   });
 
+  it("draws four gate tiles when the caller gives no width", () => {
+    const { made, scene } = fakeScene();
+    const band = createWallBand({
+      scene: scene as never,
+      leftX: -300,
+      topY: 0,
+      width: 600,
+      tileSize: 60,
+      gate: { setKey: "wall_gate_night" },
+    });
+    expect(band.gate?.sections).toHaveLength(4);
+    expect(made.length).toBeGreaterThan(10 * 4);
+  });
+
   it("gives each gate tile a ragged, not level, break", () => {
     for (const index of [0, 1, 2, 3]) {
       const depths = wallGateCutColumns("critical", index);
@@ -392,6 +406,7 @@ describe("wall band gate", () => {
 
   it("reads the same damage thresholds as the wall", () => {
     expect(wallGateCutPx("solid", 0)).toBe(0);
+    expect(wallGateCutColumns("solid", 3)).toEqual([0, 0, 0]);
     expect(wallGateCutPx("cracked", 0)).toBeGreaterThan(0);
     expect(wallGateCutPx("cracked", 0)).toBeLessThanOrEqual(
       WALL_GATE_CRACKED_CUT_PX + 2,

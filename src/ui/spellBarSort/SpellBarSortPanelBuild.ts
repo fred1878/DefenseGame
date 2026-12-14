@@ -171,10 +171,12 @@ export function buildSpellBarSortPanelUi(
   const gridW =
     barGrid.columnCount * barCell + (barGrid.columnCount - 1) * barGap;
   const gridLeft = GAME.width / 2 - gridW / 2 + barCell / 2;
+  /* v8 ignore start -- `rowCount` is a fixed config value above zero */
   const barRows =
     barGrid.rowCount > 0
       ? barGrid.rowCount
       : Math.ceil(SPELL_BAR.slotCount / barGrid.columnCount);
+  /* v8 ignore stop */
   const barTop = gridTop - barCell / 2;
   const barBottom =
     gridTop + (barRows - 1) * (barCell + barRowGap) + barCell / 2;

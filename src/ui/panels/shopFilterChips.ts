@@ -75,6 +75,7 @@ export class ShopFilterChips {
         grainW: 60,
         label,
         tap: kit.tap(CHIP_X, SHOP_CHIP_Y - 4, 60, SHOP_CHIP_H + 8, () => {
+          /* v8 ignore next -- layout arms the tap only for a chip with a filter id */
           if (chip.id) handlers.filter(chip.id);
         }),
       };

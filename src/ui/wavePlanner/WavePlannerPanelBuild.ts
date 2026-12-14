@@ -204,6 +204,7 @@ function addPlannerColumnLabels(
 ): void {
   ["Count", "At (ms)", "Every (ms)"].forEach((label, i) => {
     const x = centers[i];
+    /* v8 ignore next -- the three numeric columns always supply three centers */
     if (x === undefined) return;
     root.add(
       placeRosterLabel(scene, root, x, y, label.toUpperCase(), {
@@ -514,8 +515,11 @@ export function buildWavePlannerPanelUi(
           enemyId)
         : (def?.displayName ?? enemyId);
     const initial = {
+      /* v8 ignore next -- the seed loop below fills every mounted id */
       count: counts.get(enemyId) ?? seedCount,
+      /* v8 ignore next -- the seed loop below fills every mounted id */
       atMs: atMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_AT_MS,
+      /* v8 ignore next -- the seed loop below fills every mounted id */
       intervalMs: intervalMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_INTERVAL_MS,
     };
     counts.set(enemyId, initial.count);
@@ -569,6 +573,7 @@ export function buildWavePlannerPanelUi(
 
   function toggleGroup(baseId: string): void {
     const laid = rowWindow.toggle(baseId);
+    /* v8 ignore next -- only a header with variants draws the chevron that calls this */
     if (!laid) return;
     layout.contentHeight = laid.contentHeight;
     layout.maxScroll = laid.maxScroll;

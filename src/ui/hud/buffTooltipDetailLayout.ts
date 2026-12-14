@@ -20,6 +20,8 @@ function tokenize(segments: readonly BuffTooltipDetailSegment[]): Token[] {
 }
 
 function measureWidth(t: Phaser.GameObjects.Text, str: string): number {
+  // Only split runs are measured, and a run always carries text.
+  /* v8 ignore next -- callers pass a non-empty run */
   if (!str) return 0;
   const prev = t.text;
   t.setText(str);

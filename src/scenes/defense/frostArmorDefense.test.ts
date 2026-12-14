@@ -41,6 +41,32 @@ describe("frostArmorDefense", () => {
     expect(run.frostArmorChargesLeft).toBe(0);
   });
 
+  it("moves the shell art with the player while it holds", () => {
+    const run = runFixture();
+    const follow = vi.fn();
+    run.frostArmorShellFx = { follow, stop: vi.fn() } as never;
+    // Seed the shared runtime with the shell the run carries.
+    syncFrostArmorFromRun({
+      endsAt: 20_000,
+      chargesLeft: 2,
+      absorbPerCharge: 10,
+    });
+    syncFrostArmorDefenseClock(run, 6000);
+    expect(follow).toHaveBeenCalledWith(1, 2);
+  });
+
+  it("holds the shell clock with no shell art to move", () => {
+    const run = runFixture();
+    syncFrostArmorFromRun({
+      endsAt: 20_000,
+      chargesLeft: 2,
+      absorbPerCharge: 10,
+    });
+    syncFrostArmorDefenseClock(run, 6000);
+    expect(run.frostArmorShellFx).toBeNull();
+    expect(run.frostArmorChargesLeft).toBe(2);
+  });
+
   it("wires shatter to blast resolution", () => {
     const run = runFixture();
     const host = {

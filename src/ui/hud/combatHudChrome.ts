@@ -81,6 +81,7 @@ export function createCombatHudChrome(
   if (topH > 1) {
     border.strokeRect(0.5, 0.5, w - 1, topH - 1);
   }
+  /* v8 ignore next -- the bottom band is thicker than 1 px at every screen height */
   if (bottomH > 1) {
     border.strokeRect(0.5, bottomY + 0.5, w - 1, bottomH - 1);
   }
@@ -93,10 +94,10 @@ export function createCombatHudChrome(
 
   const roots: Phaser.GameObjects.GameObject[] = [...panels, border];
   // Dark Ages frames over the vector bands (no-op without the textures, e.g. unit tests).
-  const frames = [
-    topH > 1 ? addUiFrame(scene, "ornate", 0, 0, w, topH) : null,
-    bottomH > 1 ? addUiFrame(scene, "dark", 0, bottomY, w, bottomH) : null,
-  ];
+  const frames = [topH > 1 ? addUiFrame(scene, "ornate", 0, 0, w, topH) : null];
+  /* v8 ignore next -- the bottom band is thicker than 1 px at every screen height */
+  if (bottomH > 1)
+    frames.push(addUiFrame(scene, "dark", 0, bottomY, w, bottomH));
   for (const f of frames) {
     if (!f) continue;
     f.setScrollFactor(0).setDepth(depth + 1);

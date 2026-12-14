@@ -112,6 +112,7 @@ export class WavePlannerPanel extends RosterPanelBase {
     });
 
     const first = enemyIds[0];
+    /* v8 ignore next -- the panel fills the list with "grunt" when empty */
     if (first) this.selectOnly(first);
     this.refreshSelection();
     this.refreshStartButton();

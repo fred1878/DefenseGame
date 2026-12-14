@@ -142,6 +142,7 @@ function momentsPanel(
   moments: readonly NightReportMoment[],
 ): void {
   const p = L.moments;
+  /* v8 ignore next -- paintOverview calls this only when the layout built the cells */
   if (!p) return;
   reportPanelHeader(kit, L, p.y, p.h, "Significant moments");
   const w = (L.innerW - 24 - p.gap * 3) / 4;

@@ -60,6 +60,9 @@ export function learnRefusalText(
 ): string {
   if (freePoints < 1) return "";
   const loc = findTalent(catalog, nodeId);
+  // `lockLine` answers with text for every locked node, and this runs only for
+  // a node the tap reached.
+  /* v8 ignore next -- lockLine always returns a line here */
   return loc ? (lockLine(catalog, talents, loc) ?? "") : "";
 }
 

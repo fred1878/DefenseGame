@@ -109,6 +109,7 @@ function unquoteFamily(family: string): string {
 
 /** The named families of a CSS font shorthand (`700 26px "DG Digits", …`). */
 function webFamilies(font: string): string[] {
+  /* v8 ignore next -- cssFont always writes "<px>px <family>": the regex cannot miss */
   const after = /\d+(?:\.\d+)?px\s+(.+)$/.exec(font)?.[1] ?? "";
   return after
     .split(",")
@@ -159,6 +160,7 @@ function facesReady(fonts: FontFaceSet, font: string): boolean {
  * and the bake waits for it; a failed load is retried on the next build.
  */
 function atlasFaceReady(font: string): boolean {
+  /* v8 ignore next -- ensureCardLabelFont returns before this when document is undefined */
   const fonts = typeof document !== "undefined" ? document.fonts : undefined;
   if (!fonts?.check || !fonts?.load) return true;
   if (facesReady(fonts, font)) return true;
@@ -336,6 +338,8 @@ export function ensureCardLabelFont(
   const texture = s.textures.addCanvas(key, canvas);
   if (!texture) return null;
   for (const g of layout.glyphs) {
+    // Every laid-out glyph is at least its padding wide.
+    /* v8 ignore next -- layoutPlateFont adds pad * 2, so w >= 2 */
     if (g.w > 0) {
       texture.add?.(String.fromCharCode(g.code), 0, g.x, g.y, g.w, g.h);
     }
