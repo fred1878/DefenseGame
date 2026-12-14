@@ -8,7 +8,7 @@ import { combatAbilities } from "./talentCombatState";
  * and Gambler's Edge's melee row — and The Twenty-First's sure-crit counter.
  */
 
-/** Combustion stacks: hits that could crit and did not, since the last crit. */
+/** Combustion stacks: spell hits that could crit and did not, since the last spell crit. */
 let nonCritStacks = 0;
 /** Player hits whose crit was rolled (The Twenty-First counts them). */
 let critHits = 0;
@@ -30,7 +30,7 @@ export function stackedCritChancePct(): number {
  */
 export function talentCritChance(targetId: string, spell: boolean): number {
   const abilities = combatAbilities();
-  let bonus = stackedCritChancePct();
+  let bonus = spell ? stackedCritChancePct() : 0;
   if (abilities.critVsControlPct > 0 && isHardControlled(targetId)) {
     bonus += abilities.critVsControlPct;
   }

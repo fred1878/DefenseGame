@@ -62,8 +62,10 @@ export function noteCrit(
 ): void {
   const abilities = combatAbilities();
   const hooks = talentSceneHooks();
-  noteCombustionCrit();
-  if (abilities.powderKeg) hooks?.spawnKeg(targetId);
+  if (cause === "spell") {
+    noteCombustionCrit();
+    if (abilities.powderKeg) hooks?.spawnKeg(targetId);
+  }
   const burn = abilities.spellCritBurn;
   // Ignite rides spell crits only, never weapon, proc, talent or reflect crits.
   if (burn && cause === "spell") hooks?.applyBurn(targetId, burn.dps);
@@ -81,7 +83,7 @@ export function noteCrit(
 
 /** Scene hook: a player-dealt hit that could crit and did not. */
 export function noteNonCrit(targetId: string, hit: DamageHit): void {
-  noteCombustionNonCrit();
+  if (hit.cause === "spell") noteCombustionNonCrit();
   noteWildcard(targetId, hit);
 }
 

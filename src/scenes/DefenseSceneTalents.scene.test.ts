@@ -99,15 +99,18 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
-  it("a crit drops a powder keg that blows after its fuse", () => {
+  it("a spell crit drops a powder keg that blows after its fuse", () => {
     quietField();
     install({ powderKeg: { damage: 500, fuseMs: 150, radiusWu: 80 } });
     const enemy = spawnTank(60, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
     noteTalentCrit(enemy.id, "weapon");
+    h().step(2);
+    expect(enemy.damageable.hp).toBe(hp0);
+    noteTalentCrit(enemy.id, "spell");
     // An id that isn't on the field leaves no keg.
-    noteTalentCrit("nobody", "weapon");
+    noteTalentCrit("nobody", "spell");
     h().step(2);
     expect(enemy.damageable.hp).toBe(hp0);
     h().step(30);

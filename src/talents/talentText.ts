@@ -7,6 +7,7 @@ import {
   pactRank,
   pointsSpent,
   romanNumeral,
+  requirementRankFraction,
   rowGate,
   talentRank,
   treePointsSpent,
@@ -106,11 +107,11 @@ export function abilityLine(ability: TalentAbility): string {
     case "stillness":
       return `Standing still builds up to +${round1(ability.maxSpellDamagePct)}% spell damage over ${seconds(ability.rampMs)} and up to +${round1(ability.lightningKnockbackPct)}% lightning knockback`;
     case "combustion":
-      return `Each hit that fails to crit adds +${round1(ability.critChancePct)}% crit chance and +${round1(ability.critDamagePct)}% crit damage · resets on a crit`;
+      return `Each spell hit that fails to crit adds +${round1(ability.critChancePct)}% spell crit chance and +${round1(ability.critDamagePct)}% spell crit damage · resets on a spell crit`;
     case "spellCritBurn":
       return `Spell crits burn for ${round1(ability.dps)} damage a second until the target dies`;
     case "powderKeg":
-      return `A crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
+      return `A spell crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
     case "damageVsControlPct":
       return `+${round1(ability.pct)}% damage to rooted, stunned or slowed enemies`;
     case "critVsControlPct":
@@ -381,8 +382,16 @@ export function requirementLine(
   const nodes = catalog.trees.flatMap((tree) => tree.nodes);
   const parts = reqs.map((req) => {
     const node = nodes.find((n) => n.id === req.node);
-    const rank = Math.min(talentRank(talents, req.node), req.minRank);
-    return `${node?.name ?? req.node} ${rank}/${req.minRank}`;
+    const name = node?.name ?? req.node;
+    const fraction =
+      node === undefined
+        ? `${Math.min(talentRank(talents, req.node), req.minRank)}/${req.minRank}`
+        : requirementRankFraction(
+            node,
+            req.minRank,
+            talentRank(talents, req.node),
+          );
+    return `${name} ${fraction}`;
   });
   const unmet = reqs.some((req) => talentRank(talents, req.node) < req.minRank);
   return unmet ? `Needs ${parts.join(" · ")}` : "";
