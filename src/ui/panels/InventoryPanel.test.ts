@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GAME } from "../../config";
 import {
   inventoryPanelCtx,
   owned,
@@ -45,6 +46,16 @@ describe("InventoryPanel", () => {
     expect(h.texts().join("\n")).toContain(
       `Night 1 · 0/${panelLoot.inventoryCapacity} items in bag`,
     );
+  });
+
+  it("keeps the Equip and Sell buttons inside the canvas", () => {
+    const h = open(panelSave(1, 0, [owned(1, "leather_cap")]));
+    h.tap("inv-bag-0");
+    for (const id of ["inv-equip", "inv-sell"]) {
+      const z = h.zone(id);
+      expect(z.y + Number(z.height) / 2).toBeLessThanOrEqual(GAME.height - 8);
+    }
+    h.panel.destroy();
   });
 
   it("locks a held bag item and greys its Sell", () => {
