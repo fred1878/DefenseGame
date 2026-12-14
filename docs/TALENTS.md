@@ -290,7 +290,7 @@ twice and pays a bonus when both land.
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
 
-The coin is state in `talentCoin`, which `talentCombatCrit` prices and
+The coin is state in `talentCoin`, which `talentCombatCritCoin` prices and
 `talentCombat` re-exports: one window, which side is up and when it ends. The
 side that lands replaces the other rather than stacking with it, and the payout
 is read from the player's current crit chance and crit damage (the

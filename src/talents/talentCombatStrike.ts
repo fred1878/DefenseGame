@@ -1,7 +1,7 @@
 import type { DamageHit } from "../combat/rules/DamageSystem";
 import { gameplayRandom } from "../core/rng";
 import { bankReviveKill } from "./talentBoneChoir";
-import { noteMeleeCritKill, noteSpellCritKill } from "./talentCombatCrit";
+import { noteMeleeCritKill, noteSpellCritKill } from "./talentCombatCritDamage";
 import {
   isMeleeWeaponHit,
   talentPlayer,
