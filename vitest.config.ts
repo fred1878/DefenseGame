@@ -161,6 +161,17 @@ export default defineConfig({
           branches: 92,
           statements: 96,
         },
+        // The talent runtime is the one area that already slipped once (the
+        // Nov 2026 talent rework), and a wrong branch here silently changes
+        // what a node does. Measured 14 Dec 2026 at 100 / 100 / 98.5 / 99.9;
+        // the floors sit half a point below, so run-to-run movement in a
+        // shared worker cannot turn CI red.
+        "src/talents/**": {
+          lines: 99.5,
+          functions: 99.5,
+          branches: 98,
+          statements: 99.5,
+        },
         "src/core/data/DataStore.ts": {
           lines: 96,
           functions: 88,
