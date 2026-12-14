@@ -6,6 +6,7 @@ import {
   DEFENSE_FX_READY_KEY,
   TOWN_FLUFF_READY_KEY,
   TOWN_SFX_READY_KEY,
+  WAKE_STALL_GRACE_MS,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
   ensureNightExtras,
@@ -472,6 +473,44 @@ describe("ensure asset loaders", () => {
       await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
       await rejection;
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails a batch that stopped landing files while the page slept", async () => {
+    vi.useFakeTimers();
+    // A page whose visibility can be toggled (this file runs in node).
+    const visibilityListeners = new Set<() => void>();
+    vi.stubGlobal("document", {
+      hidden: false,
+      addEventListener: (_event: string, fn: () => void) =>
+        visibilityListeners.add(fn),
+      removeEventListener: (_event: string, fn: () => void) =>
+        visibilityListeners.delete(fn),
+    });
+    const wake = (): void => {
+      for (const fn of [...visibilityListeners]) fn();
+    };
+    try {
+      const loader = fakeLoader(2);
+      const pending = runQueuedLoader(fakeScene(loader), () => undefined);
+      let outcome: "pending" | "rejected" = "pending";
+      pending.catch(() => {
+        outcome = "rejected";
+      });
+      loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "a", "image");
+      // A quick tab switch with progress behind it is not a stall.
+      wake();
+      await Promise.resolve();
+      expect(outcome).toBe("pending");
+      // The tab slept: no file lands, and the player comes back to it.
+      await vi.advanceTimersByTimeAsync(WAKE_STALL_GRACE_MS);
+      wake();
+      await expect(pending).rejects.toThrow("Timed out");
+      // The batch dropped its listener with the promise it settled.
+      expect(visibilityListeners.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
       vi.useRealTimers();
     }
   });
