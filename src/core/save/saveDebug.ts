@@ -17,6 +17,7 @@ export function createDefaultSaveDebug(): SaveDebug {
     zeroSpellCooldown: false,
     disablePlayerAggro: false,
     infiniteWallHp: false,
+    infiniteStructureHp: false,
   };
 }
 
@@ -62,6 +63,10 @@ export function normalizeSaveDebug(raw: unknown): SaveDebug {
       base.disablePlayerAggro,
     ),
     infiniteWallHp: readBool(src.infiniteWallHp, base.infiniteWallHp),
+    infiniteStructureHp: readBool(
+      src.infiniteStructureHp,
+      base.infiniteStructureHp,
+    ),
   };
 }
 
@@ -78,4 +83,5 @@ export function assignSaveDebug(target: SaveDebug, source: SaveDebug): void {
   target.zeroSpellCooldown = source.zeroSpellCooldown;
   target.disablePlayerAggro = source.disablePlayerAggro;
   target.infiniteWallHp = source.infiniteWallHp;
+  target.infiniteStructureHp = source.infiniteStructureHp;
 }

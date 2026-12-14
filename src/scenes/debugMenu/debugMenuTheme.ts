@@ -44,6 +44,7 @@ export function debugMenuItems(): DebugMenuItem[] {
     { kind: "row", id: "zerocd" },
     { kind: "row", id: "noaggro" },
     { kind: "row", id: "infwall" },
+    { kind: "row", id: "infstruct" },
     { kind: "row", id: "sandbox" },
   ];
 }

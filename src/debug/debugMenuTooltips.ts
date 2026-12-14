@@ -59,11 +59,17 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
     intro:
       "Enemy hits still play wall impact effects, but the night's wall HP bar does not drop.",
     footnote:
-      "Defense only. Saved with this run. Fortified structures can still be damaged.",
+      "Defense only. Saved with this run. The buildings you place are a separate switch.",
+  },
+  infstruct: {
+    intro:
+      "Anything you place on the field keeps its HP: palisades, turrets, kegs and the rest. Enemy swings and blasts cannot break them.",
+    footnote:
+      "Defense only. Saved with this run. The night's wall is a separate switch.",
   },
   sandbox: {
     intro:
-      "Turns on infinite gold, zero spell cooldown, ignore player aggro, infinite wall HP, and 100% SFX for stream or repro nights.",
+      "Turns on infinite gold, zero spell cooldown, ignore player aggro, infinite wall and building HP, and 100% SFX for stream or repro nights.",
     footnote: "Saved with this run. Does not change overlays or graphics.",
   },
 };

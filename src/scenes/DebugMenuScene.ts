@@ -39,9 +39,11 @@ import {
 } from "../core/render/pixelRenderDebug";
 import {
   debugDisablePlayerAggro,
+  debugInfiniteStructureHp,
   debugInfiniteWallHp,
   debugZeroSpellCooldown,
   setDebugDisablePlayerAggro,
+  setDebugInfiniteStructureHp,
   setDebugInfiniteWallHp,
   setDebugZeroSpellCooldown,
 } from "../debug/debugCombat";
@@ -324,6 +326,14 @@ export class DebugMenuScene extends Phaser.Scene {
       "Infinite wall HP",
       () => debugInfiniteWallHp(reg),
       (on) => setDebugInfiniteWallHp(reg, on),
+    );
+    toggleRow(
+      ctx,
+      "infstruct",
+      rowY("infstruct"),
+      "Infinite building HP",
+      () => debugInfiniteStructureHp(reg),
+      (on) => setDebugInfiniteStructureHp(reg, on),
     );
     actionButtonRow(
       ctx,

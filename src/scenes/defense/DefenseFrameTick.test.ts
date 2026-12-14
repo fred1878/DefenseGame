@@ -123,6 +123,7 @@ function makeRun(over: Run = {}): Run {
         setTint: vi.fn(),
         clearTint: vi.fn(),
         setAlpha: vi.fn(),
+        setDepth: vi.fn(),
       },
       showSpellCast: vi.fn(),
       syncAnimation: vi.fn(),
@@ -344,7 +345,7 @@ describe("tickDefenseWorld", () => {
         alive: true,
         team: "enemy",
       },
-      sprite: { x: 3, y: 4 },
+      sprite: { x: 3, y: 4, setDepth: vi.fn() },
     };
     const run = makeRun({
       lightningShieldEndsAt: 0,
@@ -387,7 +388,7 @@ describe("tickDefenseWorld", () => {
   it("steps projectiles, spell zones and allies, then applies the wall pin", () => {
     const ally = {
       id: "a1",
-      sprite: { x: 5, y: 6 },
+      sprite: { x: 5, y: 6, setDepth: vi.fn() },
       damageable: { id: "a1", hp: 20, maxHp: 20, alive: true, team: "ally" },
     };
     const allies = {
@@ -405,7 +406,7 @@ describe("tickDefenseWorld", () => {
         alive: true,
         team: "enemy",
       },
-      sprite: { x: 3, y: 4 },
+      sprite: { x: 3, y: 4, setDepth: vi.fn() },
     };
     const run = makeRun({
       allies,
