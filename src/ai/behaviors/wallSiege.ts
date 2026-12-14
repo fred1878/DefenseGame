@@ -8,10 +8,7 @@ import { DEFENSE_MAP } from "../../config";
 import { playerAggroRadiusWu } from "../../combat/rules/shadowformRuntime";
 import { worldUnit } from "../../config/worldScale";
 import { resolveEnemyTarget } from "../brainShared";
-import {
-  isFastSapperDefId,
-  sapperTurretGoalIfCloser,
-} from "../../structures/breach";
+import { applySapperWallSiegeGoal } from "../../structures/breach";
 import type { EnemyBehavior } from "./types";
 import { applyWallMeleeHold, shouldHoldAtWallMelee } from "./movement";
 
@@ -44,34 +41,23 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
 
-  let goalX = resolved.goalX;
-  let goalY = resolved.goalY;
-  let sapperTurretPick: ReturnType<typeof sapperTurretGoalIfCloser> = null;
-  if (
-    resolved.targetKind === "wall" &&
-    isFastSapperDefId(enemy.defId) &&
-    ctx.sapperTurrets &&
-    ctx.sapperTurrets.length > 0
-  ) {
-    const turret = sapperTurretGoalIfCloser(
-      ex,
-      ey,
-      goalX,
-      goalY,
-      ctx.sapperTurrets,
-    );
-    if (turret) {
-      goalX = turret.goalX;
-      goalY = turret.goalY;
-      sapperTurretPick = turret;
-    } else if (nav.breach && !nav.breach.stall) {
-      const sapperChoseTurret = ctx.sapperTurrets.some(
-        (t) => t.uid === nav.breach!.uid,
-      );
-      if (sapperChoseTurret) nav.breach = null;
-    }
-  }
-  const goal = { x: goalX, y: goalY };
+  const sapperGoal =
+    resolved.targetKind === "wall"
+      ? applySapperWallSiegeGoal(
+          nav,
+          ex,
+          ey,
+          resolved.goalX,
+          resolved.goalY,
+          ctx.sapperTurrets,
+          enemy.defId,
+        )
+      : {
+          goalX: resolved.goalX,
+          goalY: resolved.goalY,
+          sapperTurretPick: null,
+        };
+  const goal = { x: sapperGoal.goalX, y: sapperGoal.goalY };
   const holdAtWall = shouldHoldAtWallMelee(enemy, resolved.targetKind);
 
   if (!holdAtWall) {
@@ -85,10 +71,10 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
       waypointRadius,
     );
   }
-  if (sapperTurretPick) {
+  if (sapperGoal.sapperTurretPick) {
     nav.breach = {
-      uid: sapperTurretPick.uid,
-      breakId: sapperTurretPick.breakId,
+      uid: sapperGoal.sapperTurretPick.uid,
+      breakId: sapperGoal.sapperTurretPick.breakId,
     };
   }
 

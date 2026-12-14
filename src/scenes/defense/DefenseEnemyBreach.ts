@@ -7,6 +7,7 @@ import {
   enemyWallCycleMs,
   resolveEnemyBreachInfo,
   type EnemyBreachInfo,
+  type SapperTurretTarget,
 } from "../../structures/breach";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import type { StructureRuntime } from "../../structures/structureRuntime";
@@ -23,6 +24,8 @@ export type BreachStructuresView = {
   noteAttacker(uid: string, dps: number): void;
   endTick(): void;
   damage(uid: string, amount: number): boolean;
+  /** Living turrets in nav order (sapper movement goals). */
+  sapperTurretTargets(): readonly SapperTurretTarget[];
 };
 
 /** Where and how hard an enemy hits the structure it is bashing this tick. */
