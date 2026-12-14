@@ -164,6 +164,14 @@ export function createCard(
       size: 11,
       color: skin.inkSoft,
     });
+    // These are built on the first view, after the sheet the grid sits under:
+    // move them back behind the frame, so the sheet covers the slip's ink too.
+    const at = kit.root.getIndex(anchor) + 1;
+    [name.obj, price.obj, coin, rarity.obj, slot.obj]
+      .filter((o): o is Phaser.GameObjects.GameObject => o !== null)
+      .forEach((obj, i) => {
+        kit.root.moveTo(obj, at + i);
+      });
   };
 
   /** The tag row, built the first time a card carries tags. */

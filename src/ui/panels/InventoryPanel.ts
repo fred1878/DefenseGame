@@ -61,7 +61,10 @@ const BAG_BOTTOM =
   BAG_TILE;
 /** Detail card: 16 px under the bag grid, down to the action bar. */
 const DETAIL_TOP = BAG_BOTTOM + 16;
-const DETAIL_BOTTOM = 1156;
+// The card, the Equip / Sell bar and the footnote stack inside the 1200 px
+// canvas; the bar used to run past its edge, so the buttons were cut off.
+const DETAIL_BOTTOM = 1124;
+const ACTION_Y = 1136;
 const STAT_ROWS = 8;
 /** Gear / Consumables tabs: match the shop panel macrotab size. */
 const MACRO_TAB_FACE = 14;
@@ -268,7 +271,9 @@ export class InventoryPanel {
     this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
       this.itemInfo.open(view),
     );
-    this.actionBar = createActionBar(kit, 1168, 48, (id) => this.onAction(id));
+    this.actionBar = createActionBar(kit, ACTION_Y, 48, (id) =>
+      this.onAction(id),
+    );
     this.footnote = kit.label(270, 1192, "", {
       size: 12,
       color: DG_THEME.textSecondary,
