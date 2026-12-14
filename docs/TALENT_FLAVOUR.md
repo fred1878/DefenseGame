@@ -121,7 +121,7 @@ Each entry reads: what it owns, what it carries, and where the rest goes.
 - **Owns:** armour that arrives when you are hit, flat reduction, max HP,
   healing received, threshold heals, out-of-combat regen, ignoring an enemy
   crit, and the low-HP state itself.
-- **Secondary:** move speed (Steady, Survivor's Instinct) for positioning,
+- **Secondary:** move speed (Steady) for positioning,
   lifesteal (Iron Grit), and damage at low HP (Last Stand, Undying Will,
   Thunderous Rebuke) as the wage paid for taking hits.
 - **Not here:** crit rolls, spell power, allies, control.
@@ -157,7 +157,7 @@ are left out: a pact is supposed to mix two trees.
 | Refused death | Kairos (Second Chance, Rewind), Wager (Fate's Favour), Survivor (Nine Lives) | Kairos owns the charge. Wager spends the same charge. Nine Lives is a separate buffer with no charge, by design — keep that difference visible in the text. |
 | Flat armour | Blade (Thick Skin, Iron Hide, Undying) and Survivor (most of the tree) | Blade's armour is static and buys reach; Survivor's arrives from being hit. A new *reactive* armour node goes to Survivor; a new *static* one may sit in Blade only if the node is about the swing. |
 | Lifesteal | Blade (Bloodletting, Undying), Survivor (Iron Grit), Bone Choir allies (Grave Touch) | Blade owns it. Survivor's single point and Bone Choir's ally line are the whole allowance; neither tree grows another. |
-| Move speed | Kairos (Sands of Time, Drift, Echo Step), Survivor (Steady, Survivor's Instinct), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
+| Move speed | Kairos (Sands of Time, Drift, Echo Step), Survivor (Steady), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
 | Crit stats | Wager (most nodes), Destruction (Sure Grip, Hair Trigger, Master Artificer), Blade (Gambler's Edge pact) | Wager owns the roll and the payout. Flat crit elsewhere is fine and should stay under about a fifth of that tree. |
 | Low HP as a state | Survivor (winds, Unbowed, Nine Lives), Wager (All In), Blade (Undying), Bone Choir (Undying pact) | Survivor owns it. Others may reference it once, as a payoff, never as a plan. |
 | Damage vs controlled | Destruction (Shatterpoint, Deep Shatter), Kairos (Kairos' Due) | Kairos owns control; Destruction owns the payoff for it. A node that adds control goes to Kairos; a node that only pays for it may go to Destruction. |

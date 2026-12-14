@@ -159,8 +159,8 @@ lift only the flasks.
 |---------|-------|
 | I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +10% bomb radius · **Volatile Mix** 2: +10% blast damage |
 | II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
-| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each hit that fails to crit adds +5% crit chance and +10% crit damage, resetting on a crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
-| IV | **Powder Keg** 1: crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
+| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
+| IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
 | V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +3% crit chance, +5% crit damage, +10% bomb damage |
 
 Attunement: I +5% spell power · II +8% bomb damage · III +10% blast damage.
@@ -170,9 +170,10 @@ moved to Defender, below. Spell power and element damage apply to every spell
 on the bar, and bombs take `gearSpellDamageMult` at the blast so a flask scales
 with spell power and blast damage, then again with the bomb stats. Crit rolls
 catch spells and blasts because every hit that names a source can crit, and
-`DamageSystem` asks the talent runtime for extra chance (Combustion stacks,
-Deep Shatter) and extra damage (Shatterpoint) before it lands. Ignite uses the
-same crit signal to apply a permanent burn; Powder Keg uses it to leave a keg;
+`DamageSystem` asks the talent runtime for extra chance (Combustion stacks on
+spell hits, Deep Shatter) and extra damage (Shatterpoint) before it lands.
+Ignite uses the spell-crit signal to apply a permanent burn; Powder Keg uses
+it to leave a keg on a spell crit;
 Detonate charges a bomb in `DefenseConsumables` and shows a red aura on the
 player while the next flask is empowered. Static Charge ramps while the stick
 is still, and its lightning knockback multiplies the spell knockback helpers.
@@ -332,7 +333,7 @@ is the busiest tree in the game and the one that most needs a feel pass.
 | I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
 | III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
-| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
 The five winds are one chain and stack: each fires once a night when its own

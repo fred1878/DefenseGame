@@ -590,7 +590,6 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
-| IV | **Survivor's Instinct** | 2 | +4% move speed |
 | IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |

@@ -764,7 +764,7 @@ function spellBarPower(
 
 /**
  * Expected crit chance and crit damage for a build, plus Sharp Edge's flat
- * weapon DPS. Combustion banks one stack per hit that did not crit (expected
+ * weapon DPS. Combustion banks one stack per spell hit that did not crit (expected
  * (1 − c) / c); Oddsmaker rolls twice, so chance becomes 1 − (1 − c)² and its
  * double-crit bonus is priced as extra crit damage. All In's ramp is priced at
  * a quarter of its cap: half the fight below 50% HP, times the half of the cap
