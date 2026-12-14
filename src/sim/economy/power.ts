@@ -165,19 +165,17 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 11 Dec 2026 on the 980-fight sweep on the current waves (10 diverse
-  // builds, nights 6–25, 7 power tiers = 980 fights; train nights >= 13, held
-  // out 6–12): train log loss 0.321 → 0.240, held out 0.436 → 0.402. The full
-  // result is in docs/sim-baselines/power-model-refit-2026-12-11-spell.json.
-  // This constant is the shipped model; there is no file mirror.
-  // Six knobs landed on a grid edge, so read them as bounds, not
-  // measurements: `crowdAreaWu2` 640000, `meleeUptime` 1, `weaponCrowd` 1,
-  // `lifestealUptime` 1, `rangedThreat` −1 and `defenceWeight` 0.
-  // `rangedThreat` −1 also flipped sign: the fit now prices a night with more
-  // ranged damage as easier, so this sample does not identify the knob either
-  // way. `crowdControl` stays at 0.3: the run pinned it at 0
-  // (`--fix crowdControl=0`) because the sweep is a tie across 0–0.3, so its 0
-  // in the record is the harness's choice, not a fit result.
+  // Refit 14 Dec 2026 on a 273-fight replay corpus (5 focus builds + `diverse`,
+  // nights 7–20, p10/p50/p90; train nights >= 13 = 156 fights, held out 7–12 =
+  // 117): train log loss 0.275 → 0.227, held out 0.626 → 0.581. Full result in
+  // docs/sim-baselines/power-model-refit-2026-12-14.json. On the same 273
+  // fights, pooled log loss vs real wins 0.425 → 0.379 (shipped vs this
+  // model). Weights now price defence and wall HP (the prior fit held
+  // `defenceWeight` at 0, which underrated survivor and overrated no-spend).
+  // `crowdControl` stays at 0.3; harness refits pin it at 0
+  // (`--fix crowdControl=0`). Knobs on the grid edge read as bounds:
+  // `crowdAreaWu2` 640000, `weaponCrowd` 1, `lifestealUptime` 1, `graceSec` 0,
+  // `threatScale` 1.
   castStillShare: 0.1,
   castMovingShare: 0.25,
   /**
@@ -188,7 +186,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    * of pricing the damage the fights show.
    */
   spellUptime: 0.028,
-  meleeUptime: 1,
+  meleeUptime: 0.8,
   /**
    * Measured, not fitted: the ranged saves in the 980-fight sweep dealt 0.88
    * of the model's single-target weapon DPS over the fight (median of the
@@ -198,12 +196,12 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    */
   rangedUptime: 0.88,
   weaponCrowd: 1,
-  graceSec: 5,
-  threatScale: 0.75,
+  graceSec: 0,
+  threatScale: 1,
   steepness: 1,
-  offenceWeight: 1,
-  defenceWeight: 0,
-  wallWeight: 0.2,
+  offenceWeight: 0.9,
+  defenceWeight: 1.5,
+  wallWeight: 0.6,
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0.5,
@@ -216,7 +214,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // siege shares). The 11 Dec 2026 refit on the current waves put −1 on it, the
   // bottom of its signed grid and the opposite sign to the earlier fit: on
   // these fights a night with more ranged bodies reads as easier. Unidentified.
-  rangedThreat: -1,
+  rangedThreat: 0.75,
   // Survivor pricing. These are read-model assumptions, not measurements:
   // they should be fitted once a tank profile is in the sim's strategies.
   talentStackShare: 0.5,
