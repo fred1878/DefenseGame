@@ -203,6 +203,10 @@ describe("NightReportPanel", () => {
     expect(labels).toContain("UTILITY & UPKEEP");
     expect(labels).not.toContain("No casts this night.");
 
+    const spellTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(spellTargets);
+    expect(Object.keys(spellTargets)).toContain("defense-report-tab-spells");
+
     tap(scene, "defense-report-tab-field");
     expect(panel.board()).toBe("field");
     const fieldLabels = textsOf(scene);
@@ -210,6 +214,10 @@ describe("NightReportPanel", () => {
     expect(fieldLabels).toContain("Arrow turret");
     expect(fieldLabels).toContain("BREACH LOG");
     expect(fieldLabels).toContain("Wall bottomed at 61 HP");
+
+    const fieldTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(fieldTargets);
+    expect(Object.keys(fieldTargets)).toContain("defense-report-tab-field");
 
     tap(scene, "defense-report-tab-overview");
     expect(panel.board()).toBe("overview");
