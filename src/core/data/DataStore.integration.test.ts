@@ -6,7 +6,7 @@ import { SPELL_ICON_ASSETS, spellIconTextureKey } from "../../content/assets";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
 import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
 import { PRESENTATION_FAMILIES } from "../../combat/rules/damageTypes";
-import { DataStore } from "./DataStore";
+import { DataStore, JSON_FETCH_STALL_MS } from "./DataStore";
 
 const dataDir = path.join(process.cwd(), "public/data");
 
@@ -495,6 +495,37 @@ describe("DataStore wave lookup and prefetch", () => {
     expect(err).toBeInstanceOf(Error);
     expect(String(err)).toMatch(/network down|Failed to load/);
     expect(attempts).toBeGreaterThanOrEqual(3);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("aborts a request that never answers and retries it", async () => {
+    vi.useFakeTimers();
+    const store = new DataStore();
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: { signal?: AbortSignal }) => {
+        const signal = init?.signal;
+        if (signal) signals.push(signal);
+        return new Promise<Response>((_resolve, reject) => {
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      }),
+    );
+    const loaded = store.ensureDefenseDataLoaded("/data/");
+    const settled = loaded.then(
+      () => "ok" as const,
+      (err: unknown) => err,
+    );
+    // A tab that slept keeps the request pending: no error, no body.
+    await vi.advanceTimersByTimeAsync(JSON_FETCH_STALL_MS * 3 + 2_000);
+    const err = await settled;
+    expect(err).toBeInstanceOf(Error);
+    expect(String(err)).toMatch(/Timed out loading/);
+    expect(signals.length).toBeGreaterThanOrEqual(3);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
