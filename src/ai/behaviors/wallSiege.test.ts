@@ -89,11 +89,13 @@ describe("wallSiegeBehavior", () => {
     enemy.nav = { ...createEnemyNav(), targetKind: "wall", replanMs: 0 };
     const turretY = wallY + 200;
     expect(isFastSapperDefId(enemy.defId)).toBe(true);
-    const targetSpy = vi.spyOn(BrainShared, "resolveEnemyTarget").mockReturnValue({
-      targetKind: "wall",
-      goalX: 0,
-      goalY: wallY,
-    });
+    const targetSpy = vi
+      .spyOn(BrainShared, "resolveEnemyTarget")
+      .mockReturnValue({
+        targetKind: "wall",
+        goalX: 0,
+        goalY: wallY,
+      });
     const approachSpy = vi.spyOn(PathApproach, "replanApproachPathIfDue");
     wallSiegeBehavior({
       enemy,
