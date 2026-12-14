@@ -363,6 +363,60 @@ which is why the handoff is cheap.
 * Repeat visits: the HTTP cache already covers everything the SW does (1.25–1.28 s
   either way).
 
+## The live Pages link (14 Dec 2026)
+
+The harness can now measure a deployed build instead of `dist/`:
+
+```bash
+node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame/
+```
+
+`--origin <url>` starts no static server and applies no link shaping (shaping
+lives in the server, so a remote origin is measured on its real network). The
+byte and request tables come from the page's Resource Timing instead of the
+server's log, and every result gains a `requestOverhead` block: the wait before
+the first byte, the total request time, and the one-time connect + TLS cost.
+`night` still needs an E2E build and stays local.
+
+**What one request costs on the live link.** Live build `622a0913` (14 Dec 2026,
+18:18 UTC), 540×1200, HTTP cache disabled, no CPU throttle, Chrome 158 on
+macOS. 126 requests and 1,938 KB before the Town handoff:
+
+| | First load (new connection) | Later runs (warm connection) |
+|---|---:|---:|
+| requests before Town | 126 | 126 |
+| transfer before Town | 1,938 KB | 1,938 KB |
+| first byte, median | **65 ms** | **13–16 ms** |
+| first byte, p90 | 137 ms | 27–32 ms |
+| request total, median | 72 ms | 29 ms |
+| Town handoff (page time) | 874 ms | 726–771 ms |
+
+The one-time setup is small: DNS was already cached, TCP took 16 ms and TLS
+6 ms for the document. `curl` from the pod over a fresh connection agrees:
+TCP 8–10 ms, TLS 22 ms, first byte 32–36 ms. The wait is the origin (Pages CDN)
+answering, not this client's network.
+
+The waits overlap. Summed they are 1.9–2.0 s over 126 requests on a warm
+connection (9.7 s on the first load), but HTTP/2 carries them at once, so the
+boot pays roughly one wait per wave, not the sum.
+
+**How this compares with the shaper.** The Fast 3G profile charges 150 ms of RTT
+per request (`rttMs`) plus `bytes / 200,000` — that is 2–10× the 13–65 ms the
+live link actually costs per request. So the simulated figures in this report
+are the pessimistic case for a slow phone, not a prediction of the live link;
+do not add them together. Different build, CPU throttle and bandwidth also mean
+the two handoff numbers above and in the tables are not comparable: 126 requests
+here count the page's own entries (`start <= handoff`), the 5 Dec waterfall
+counted the server's log on an older build.
+
+Caveat: the harness needs Playwright's Chromium, which the agent container does
+not have. These numbers were read from the same Resource Timing fields
+`--origin` reads, in a Chrome 158 tab on the live site, not by running the
+script itself. To run the script, dispatch **Perf live origin**
+(`.github/workflows/perf-live-origin.yml`) on a runner: it takes the origin URL,
+the run count and the CPU throttle (1 keeps the network alone), needs no build,
+and prints the same `requestOverhead` block into the job log.
+
 ## Reproduce
 
 ```bash
@@ -371,6 +425,7 @@ VITE_BASE=/ npm run build:app                      # production dist (SW + gzip-
 node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw both
 node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
 node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
+node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame/ --runs 3
 
 # repack + encode the town atlases (needs no art packs)
 npm run build:atlas-pack
