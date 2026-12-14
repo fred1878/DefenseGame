@@ -650,3 +650,4 @@ Commands that do not fit the sections above. `docScripts.test.ts` fails when a
 | `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
 | `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
 | `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |
+| `npm run build:ui-atlas` | Pack the 41 UI parts into one sheet and rewrite their rects (needs `python3`; see [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md)). |
