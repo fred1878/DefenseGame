@@ -268,6 +268,61 @@ export class EnemySpellStatusMap {
     return Math.max(0, this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0);
   }
 
+  /** Root time left for an enemy, in ms (0 when it is not rooted). */
+  rootRemainingMs(enemyId: string): number {
+    return Math.max(0, this.byEnemyId.get(enemyId)?.rootRemainingMs ?? 0);
+  }
+
+  /** Slow time left for an enemy, in ms (0 when it is not slowed). */
+  slowRemainingMs(enemyId: string): number {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.slowRemainingMs <= 0 || s.slowPct <= 0) return 0;
+    return s.slowRemainingMs;
+  }
+
+  /** Movement removed as a fraction (0.2 = 20% slower), while slowed. */
+  slowFraction(enemyId: string): number {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.slowRemainingMs <= 0) return 0;
+    return s.slowPct;
+  }
+
+  curseRemainingMs(enemyId: string): number {
+    return Math.max(0, this.byEnemyId.get(enemyId)?.curseRemainingMs ?? 0);
+  }
+
+  cursePct(enemyId: string): number {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.curseRemainingMs <= 0) return 0;
+    return s.cursePct;
+  }
+
+  bleedRemainingMs(enemyId: string): number {
+    return Math.max(0, this.byEnemyId.get(enemyId)?.bleedRemainingMs ?? 0);
+  }
+
+  bleedDps(enemyId: string): number {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.bleedRemainingMs <= 0) return 0;
+    return s.bleedDps;
+  }
+
+  /** Strongest live fire DoT on the enemy (for HUD burn icon copy). */
+  fireDotHud(enemyId: string): { dps: number; remainingMs: number } | null {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s) return null;
+    let dps = 0;
+    let remainingMs = 0;
+    for (const dot of s.dots.values()) {
+      if (dot.damageType !== "fire" || dot.remainingMs <= 0 || dot.dps <= 0) {
+        continue;
+      }
+      if (dot.dps >= dps) dps = dot.dps;
+      remainingMs = Math.max(remainingMs, dot.remainingMs);
+    }
+    return dps > 0 && remainingMs > 0 ? { dps, remainingMs } : null;
+  }
+
   /** Drop every status for an enemy that left play (pooled or dead). */
   clear(enemyId: string): void {
     this.byEnemyId.delete(enemyId);
