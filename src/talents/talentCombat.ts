@@ -1,7 +1,6 @@
 import type { TalentAbilities } from "./talentAbilities";
 import { combatAbilities } from "./talentCombatState";
 
-export type { TalentBuffIcon, TalentBuffView } from "./talentCombatHud";
 export { drainTalentHudEvents, gearRampBuffViews } from "./talentCombatHud";
 export type {
   TalentControlStatus,

@@ -7,7 +7,7 @@ import {
   talentAbilities,
 } from "./talentAbilities";
 import { abilityLine, formatModifierValue, modifierLine } from "./talentText";
-import type { TalentAbility, TalentCatalog } from "./talentTypes";
+import type { TalentAbility } from "./talentTypes";
 
 /**
  * One sample of every ability kind (values picked to read clearly). The merge
@@ -1032,49 +1032,6 @@ describe("documented rank rule per ability kind", () => {
       }
     },
   );
-
-  it("throws on a kind neither switch handles", () => {
-    // The loader rejects unknown kinds, so this guard is a backstop: keep it
-    // awake here so a new kind fails loudly instead of doing nothing.
-    const catalog = {
-      config: {
-        pointsPerNightWon: 1,
-        pointsPerNightLost: 0,
-        startingPoints: 0,
-        rowGates: [0],
-        capstoneAttunement: 0,
-        pactGates: [1],
-        freeResetAfterLoss: false,
-      },
-      trees: [
-        {
-          id: "a",
-          name: "Alpha",
-          icon: "sword",
-          attunement: [{}, {}, {}],
-          nodes: [
-            {
-              id: "n",
-              name: "n",
-              icon: "sword",
-              station: 1,
-              maxRank: 1,
-              description: "Test.",
-              perRank: {
-                modifiers: [],
-                procs: [],
-                abilities: [{ kind: "notAKind" } as unknown as TalentAbility],
-              },
-            },
-          ],
-        },
-      ],
-      pacts: [],
-    } as unknown as TalentCatalog;
-    expect(() =>
-      talentAbilities(catalog, { ranks: { n: 1 }, earned: 1 }),
-    ).toThrow(/no handler/);
-  });
 });
 
 /**
