@@ -66,6 +66,7 @@ import {
   defenseObstacleBlockerAabb,
   readArcadeStaticBodyWorldAabb,
 } from "../../world/defenseObstacleBlocker";
+import { propDepth } from "../../world/worldDepth";
 import {
   clampYOffWall,
   heroWallStopY,
@@ -687,9 +688,9 @@ export function spawnDefenseTotem(
     spellTotemTextureKey(def.id),
   );
   sprite.setDisplaySize(size, size);
-  // Placed structure: above the player and enemies so the fire pulse reads,
-  // still under projectiles and nameplates.
-  sprite.setDepth(DEFENSE_RENDER_DEPTH.structure);
+  // A standing prop: it sorts by its own foot like the structures do, so a body
+  // in front of the totem draws over it and a body behind it stays behind.
+  sprite.setDepth(propDepth(sprite, defenseHalfHeight(host.scene.registry)));
   host.maskWorldObject?.(sprite);
   const now = host.timeNow();
   host.totems.push({

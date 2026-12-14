@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   debugDisablePlayerAggro,
+  debugInfiniteStructureHp,
   debugInfiniteWallHp,
   debugZeroSpellCooldown,
   setDebugDisablePlayerAggro,
+  setDebugInfiniteStructureHp,
   setDebugInfiniteWallHp,
   setDebugZeroSpellCooldown,
 } from "./debugCombat";
@@ -49,5 +51,18 @@ describe("debugInfiniteWallHp", () => {
 
   it("is false when the registry is missing", () => {
     expect(debugInfiniteWallHp(undefined)).toBe(false);
+  });
+});
+
+describe("debugInfiniteStructureHp", () => {
+  it("defaults off and toggles through the registry", () => {
+    const reg = fakeRegistry();
+    expect(debugInfiniteStructureHp(reg)).toBe(false);
+    setDebugInfiniteStructureHp(reg, true);
+    expect(debugInfiniteStructureHp(reg)).toBe(true);
+  });
+
+  it("is false when the registry is missing", () => {
+    expect(debugInfiniteStructureHp(undefined)).toBe(false);
   });
 });

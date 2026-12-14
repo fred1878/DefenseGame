@@ -31,7 +31,7 @@
     "test": "vitest run",
     "test:sim": "vitest run --config vitest.sim.config.ts",
     "test:mutation": "node scripts/mutation-test.mjs",
-    "perf": "PERF=1 vitest run src/scenes/defense/DefenseEnemyTick.perf.test.ts src/scenes/defense/DefenseUiFrame.perf.scene.test.ts",
+    "perf": "PERF=1 vitest run src/scenes/defense/DefenseEnemyTick.perf.test.ts src/scenes/defense/DefenseUiFrame.perf.scene.test.ts src/world/worldDepth.perf.test.ts",
     "perf:menus": "node scripts/perf/menu-audit.mjs",
     "perf:menus:headless": "PERF=1 vitest run src/ui/panels/menuBuild.perf.test.ts",
     "coverage:gaps": "node scripts/coverage-gaps.mjs",
