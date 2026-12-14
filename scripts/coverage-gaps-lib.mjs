@@ -84,6 +84,16 @@ function isQuote(ch) {
   return ch === '"' || ch === "'" || ch.charCodeAt(0) === 96;
 }
 
+/** The last index of a line or block comment that starts at `at`. */
+function commentEnd(text, at) {
+  if (text[at + 1] === "/") {
+    const newline = text.indexOf("\n", at);
+    return newline === -1 ? text.length - 1 : newline;
+  }
+  const close = text.indexOf("*/", at + 2);
+  return close === -1 ? text.length - 1 : close + 1;
+}
+
 /** Remove comments so a comma in prose cannot split a key. */
 function stripComments(text) {
   let out = "";
@@ -100,15 +110,9 @@ function stripComments(text) {
       out += ch;
       continue;
     }
-    if (ch === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
+    if (ch === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      i = commentEnd(text, i);
       out += "\n";
-      continue;
-    }
-    if (ch === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i++;
       continue;
     }
     out += ch;
