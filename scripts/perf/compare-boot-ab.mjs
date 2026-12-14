@@ -72,11 +72,20 @@ const signTest = (pos, neg) => {
 const round = (n, digits = 0) =>
   Number.isFinite(n) ? Number(n.toFixed(digits)) : n;
 
+const kb = (bytes) => (Number.isFinite(bytes) ? bytes / 1024 : undefined);
+
+// Bytes and requests come from the run's own `served` totals (the origin log),
+// so they are exact per run: a variant that asks for 40 fewer files shows -40
+// every time, whatever the runner's mood.
 const METRICS = [
   ["_processTexture ms", (r) => r.textureMs],
   ["handoff ms", (r) => r.navigationToHandoffMs],
   ["long tasks ms", (r) => r.longTaskTotalMs],
   ["boot-assets ms", (r) => r.boot?.["defensegame:boot-assets"]],
+  ["requests", (r) => r.served?.requests],
+  ["image requests", (r) => r.served?.byKind?.image?.requests],
+  ["served KB", (r) => kb(r.served?.bytes)],
+  ["image KB", (r) => kb(r.served?.byKind?.image?.bytes)],
 ];
 
 const loaded = Object.fromEntries(variants.map((v) => [v, load(v)]));
