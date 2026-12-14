@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
+import { getTalentCatalog } from "./talentCatalog";
 import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
 import {
   awardNightTalentPoints,
@@ -159,6 +160,17 @@ describe("talents", () => {
     expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!, 3)).toBe(
       "Needs A One 1/1",
     );
+  });
+
+  it("reads a full-parent gate as 2/2, not progress 1/2", () => {
+    const shipped = getTalentCatalog();
+    const thirsty = findTalent(shipped, "bloodthirsty")!;
+    const bleedParent = talentParents(shipped, thirsty.node)[0]!;
+    expect(requirementLabel(bleedParent, 0)).toBe("Needs Bloodletting 2/2");
+    expect(requirementLabel(bleedParent, 1)).toBe("Needs Bloodletting 2/2");
+    const bloodFury = findTalent(shipped, "blood_fury")!;
+    const furyParent = talentParents(shipped, bloodFury.node)[0]!;
+    expect(requirementLabel(furyParent, 1)).toBe("Needs Bloodletting 1/1");
   });
 
   it("locks the other side of a pick-one group", () => {

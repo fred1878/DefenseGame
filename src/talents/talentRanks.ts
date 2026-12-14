@@ -177,11 +177,26 @@ export function talentParents(
 }
 
 /**
+ * Rank fraction for one prerequisite: progress (`1/2`) when only part of the
+ * parent is needed, or the full gate (`2/2`) when every rank is required.
+ */
+export function requirementRankFraction(
+  parent: TalentNodeDef,
+  minRank: number,
+  currentRank: number,
+): string {
+  if (minRank >= parent.maxRank) {
+    return `${minRank}/${minRank}`;
+  }
+  return `${Math.min(currentRank, minRank)}/${minRank}`;
+}
+
+/**
  * One parent line for a locked node: "Needs Cleave 1/2" — the ranks held
  * against the ranks needed, the same figure the orb badge shows.
  */
 export function requirementLabel(parent: TalentParent, rank: number): string {
-  return `Needs ${parent.node.name} ${Math.min(rank, parent.minRank)}/${parent.minRank}`;
+  return `Needs ${parent.node.name} ${requirementRankFraction(parent.node, parent.minRank, rank)}`;
 }
 
 /**

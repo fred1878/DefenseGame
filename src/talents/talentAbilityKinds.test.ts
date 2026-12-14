@@ -1110,7 +1110,7 @@ describe("abilityLine (every kind)", () => {
       "10% chance a spell repeats at 50% power · echoes can echo",
     );
     expect(abilityLine(byKind("powderKeg"))).toBe(
-      "A crit leaves a keg that detonates after 1.5 s for 30 damage",
+      "A spell crit leaves a keg that detonates after 1.5 s for 30 damage",
     );
     expect(abilityLine(byKind("movingSpeed"))).toBe(
       "+4–12% move speed while moving · max after 2 s",

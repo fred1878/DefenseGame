@@ -1034,7 +1034,7 @@ Each ability entry (`abilities[]`):
 | `rampMs` | `stillness`: how long the caster must stand still to reach the full spell-damage bonus. |
 | `maxSpellDamagePct` | `stillness`: spell damage at the end of the ramp. |
 | `lightningKnockbackPct` | `stillness`: extra lightning knockback at the end of the ramp. |
-| `critDamagePct` | `combustion`: crit damage each hit that fails to crit adds; `critChancePct` is the chance it adds. Both reset on a crit. |
+| `critDamagePct` | `combustion`: spell crit damage each spell hit that fails to crit adds; `critChancePct` is the spell crit chance it adds. Both reset on a spell crit. |
 | `dps` | `spellCritBurn`: burn damage a second, applied on a spell crit and lasting until the target dies. |
 | `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
 | `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |

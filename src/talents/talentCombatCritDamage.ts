@@ -45,11 +45,10 @@ export function newestMeleeKillAt(): number | undefined {
   return meleeKillAt[meleeKillAt.length - 1];
 }
 
-/** Combat crit damage from talent state alone (Combustion, All In, kills). */
+/** Combat crit damage from talent state alone (All In, melee-kill stacks). */
 export function stackedCritDamagePct(): number {
   const abilities = combatAbilities();
-  const comb = abilities.combustion;
-  let bonus = comb ? combustionStacks() * comb.critDamagePct : 0;
+  let bonus = 0;
   const killStack = abilities.critDamageOnMeleeKill;
   if (killStack) bonus += meleeKillStacks() * killStack.pctPerStack;
   // All In: nothing at half health, the full cap on the last hit point.
@@ -68,8 +67,10 @@ export function critDamageBonus(cause?: DamageCause): number {
   let bonus = stackedCritDamagePct();
   // Fate's Clock rank 2: a share of the frost damage bonus is crit damage.
   bonus += frostCritDamageBonus();
-  // Reckless Spellweaving: spell crits pay its flat row plus one per kill.
+  // Reckless Spellweaving and Combustion stacks apply to spell crits only.
   if (cause === "spell") {
+    const comb = abilities.combustion;
+    if (comb) bonus += combustionStacks() * comb.critDamagePct;
     bonus +=
       abilities.spellCritDamagePct +
       nightKills * abilities.spellCritDamagePerKillPct;
