@@ -162,6 +162,28 @@ describe("measureEnemyPower", () => {
     expect(nightPowerMarkdown(power)).toContain("won or lost every fight");
   });
 
+  it("withholds the base fit when the nights cannot separate the bases", () => {
+    const four = { a: 10, b: 10, c: 10, d: 10 };
+    const rows: NightFight[] = [];
+    const counts: EnemyCount[] = [];
+    for (let night = 1; night <= 3; night++) {
+      counts.push(
+        { night, enemyId: "a", count: 4 },
+        { night, enemyId: "b", count: 3 },
+        { night, enemyId: "c", count: 2 },
+        { night, enemyId: "d", count: 1 },
+      );
+      rows.push(...fightsFor(1, night));
+    }
+    const power = measureEnemyPower(rows, counts, four, DEFAULT_POWER_MODEL, {
+      lambdas: [0.003],
+    });
+    expect(power.counted).toBe(3);
+    expect(power.identified).toBe(false);
+    expect(power.bases.every((b) => b.correction === 1)).toBe(true);
+    expect(basePowerMarkdown(power)).toContain("not identified");
+  });
+
   it("prints both tables and names a prior-only result", () => {
     const power = measureEnemyPower(
       fights,

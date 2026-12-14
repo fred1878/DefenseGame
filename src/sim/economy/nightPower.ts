@@ -100,6 +100,11 @@ export type EnemyPower = {
   bases: BasePower[];
   /** Log-odds per unit of ln difficulty: `steepness × (o + d + w)`. */
   coupling: number;
+  /**
+   * Whether the ridge could be identified: at least as many readable nights
+   * as bases. Below that the fit is underdetermined and stays at the ratings.
+   */
+  identified: boolean;
   /** Ridge strength chosen by leave-one-night-out. */
   lambda: number;
   /** LOO error in log space: this fit, and the authored ratings alone. */
@@ -430,6 +435,7 @@ export function measureEnemyPower(
       nights,
       bases: [],
       coupling,
+      identified: false,
       lambda: 0,
       loo: Infinity,
       priorLoo: Infinity,
@@ -452,12 +458,15 @@ export function measureEnemyPower(
     meanWeight > 0 ? w / meanWeight : w,
   );
   const dims = bases.length;
+  // One equation a night: with fewer nights than bases the correction is not
+  // identified, and a small LOO can still look better than the prior by chance.
+  const identified = used.length >= dims;
   const lambdas = opts.lambdas ?? [
     0, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100,
   ];
   let bestLambda = 1;
   let bestLoo = Infinity;
-  for (const lambda of lambdas) {
+  for (const lambda of identified ? lambdas : []) {
     const error = looError(shares, ys, scaledWeights, lambda, dims);
     if (error < bestLoo) {
       bestLoo = error;
@@ -467,16 +476,13 @@ export function measureEnemyPower(
   const priorLoo = ys.length
     ? ys.reduce((a, y) => a + Math.log(Math.max(EPS, y)) ** 2, 0) / ys.length
     : Infinity;
-  const corrections = fitCorrections(
-    shares,
-    ys,
-    scaledWeights,
-    bestLambda,
-    dims,
-  );
+  const corrections = identified
+    ? fitCorrections(shares, ys, scaledWeights, bestLambda, dims)
+    : new Array<number>(dims).fill(1);
   // Ridge covariance: σ² (A + λI)⁻¹, with σ² from the weighted residuals.
-  const { A } = normalEquations(shares, ys, scaledWeights, bestLambda, dims);
-  const inverse = dims ? invert(A) : null;
+  const inverse = identified
+    ? invert(normalEquations(shares, ys, scaledWeights, bestLambda, dims).A)
+    : null;
   let sse = 0;
   for (let n = 0; n < shares.length; n++) {
     const predicted = shares[n]!.reduce(
@@ -510,6 +516,7 @@ export function measureEnemyPower(
     nights,
     bases: rowsOut,
     coupling,
+    identified,
     lambda: bestLambda,
     loo: bestLoo,
     priorLoo,
@@ -554,6 +561,8 @@ export function basePowerMarkdown(power: EnemyPower): string {
     return "No night could be read (every night won or lost every fight, or had no priced budget), so every correction stays at the authored `challengeRating`.\n";
   if (power.counted < 3)
     return `Only ${power.counted} night${power.counted === 1 ? "" : "s"} could be read; a leave-one-night-out check needs 3, so no per-base correction is printed.\n`;
+  if (!power.identified)
+    return `Only ${power.counted} nights could be read against ${power.bases.length} bases: fewer nights than bases, so the per-base fit is not identified and no correction is printed. Read the night table only.\n`;
   const beatsPrior = power.loo < power.priorLoo;
   return [
     beatsPrior

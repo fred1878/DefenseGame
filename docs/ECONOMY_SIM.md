@@ -784,8 +784,11 @@ out, because there is no shift to read. It also prints a per-base correction: a
 weighted ridge of each night's counts on the authored `challengeRating`,
 shrunk to the authored values, with λ chosen by leave-one-night-out.
 
-Read the base table only when its leave-one-night-out error is below the
-authored-rating baseline. It usually is not: the waves move every class
+The fit needs at least as many readable nights as bases; below that it prints
+no correction, because the ridge is underdetermined and a small
+leave-one-night-out error can then beat the prior by chance. Read the base
+table only when its leave-one-night-out error is below the authored-rating
+baseline. It usually is not: the waves move every class
 together, so the counts do not separate one body from another. On the shipped
 `waves.json`, 25 nights carry 84 enemy ids in 18 bases, and each base's count
 is 99.9–100% predicted by the other bases. The night table is still
