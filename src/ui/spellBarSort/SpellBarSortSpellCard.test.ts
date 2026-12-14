@@ -307,6 +307,41 @@ describe("spellCardModel", () => {
     expect(model.gear.totals).toBe("Physical damage +20%");
   });
 
+  it("counts the general physical bonus for a physical spell", () => {
+    const damageCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        band: {
+          ...catalog.bases.band!,
+          modifiers: [{ stat: "damagePct", value: 10 }],
+        },
+      },
+    };
+    const spell = synthetic({ baseDamage: 10, damageType: "impact" });
+    const model = spellCardModel(spell, {
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "band",
+            rarity: "common" as const,
+            itemLevel: 1,
+            affixes: [],
+          },
+        ],
+        equipped: { ring1: 1 },
+        nextUid: 2,
+      },
+      talents: noTalents,
+      gearCatalog: damageCatalog,
+    });
+    const damage = rowOf(model.rows, "Damage per hit");
+    expect(numeric(damage.total)).toBeCloseTo(11, 5);
+    expect(model.gear.totals).toBe("Damage +10%");
+    expect(model.gear.rows[0]?.text).toContain("Physical damage bonus");
+  });
+
   it("caps the cooldown at the item cap the runtime uses", () => {
     const overCap = {
       config: {},
@@ -490,6 +525,15 @@ describe("spellCardModel extras", () => {
     });
     const coneText = spellCardModel(cone, ctx).description;
     expect(coneText).toContain("45° cone, each tick");
+    // A plain cone is one cast, not a channel: no "each tick" behind it.
+    const flatCone = synthetic({
+      baseDamage: 5,
+      mechanicType: "cone",
+      coneArcDeg: 60,
+    });
+    const flatText = spellCardModel(flatCone, ctx).description;
+    expect(flatText).toContain("in a 60° cone");
+    expect(flatText).not.toContain("each tick");
   });
 
   it("mentions slows, roots, stuns, chains and blinks", () => {
