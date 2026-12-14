@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpellDefinition } from "../../content/spells";
 import {
   PVFX_ANIM,
@@ -7,10 +7,12 @@ import {
 } from "../../content/combatPvfxAssets";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
+  E2E_FLAME_RING_VERTICAL_STRETCH_KEY,
   fireNovaRingDurationMs,
   FLAME_RING_PEAK_OUTER_RADIUS_PX,
   FLAME_RING_VERTICAL_DISPLAY_STRETCH,
   flameRingDisplaySize,
+  flameRingVerticalStretch,
   showFireNovaRingFx,
 } from "./FireNovaRingFx";
 
@@ -45,6 +47,36 @@ describe("fireNovaRingDurationMs", () => {
     const d = fireNovaRingDurationMs(instantNova(), 120);
     expect(d).toBeGreaterThanOrEqual(360);
     expect(d).toBeLessThanOrEqual(520);
+  });
+});
+
+describe("flameRingVerticalStretch", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("takes a positive number from the registry in an e2e build", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    const scene = fakeScene();
+    scene.registry.set(E2E_FLAME_RING_VERTICAL_STRETCH_KEY, 2.5);
+    expect(flameRingVerticalStretch(asScene(scene))).toBe(2.5);
+
+    // Zero, a string and NaN are all values the guard turns down.
+    for (const bad of [0, "2", Number.NaN]) {
+      scene.registry.set(E2E_FLAME_RING_VERTICAL_STRETCH_KEY, bad);
+      expect(flameRingVerticalStretch(asScene(scene))).toBe(
+        FLAME_RING_VERTICAL_DISPLAY_STRETCH,
+      );
+    }
+  });
+
+  it("keeps the display stretch outside an e2e build", () => {
+    vi.stubEnv("VITE_E2E", "false");
+    const scene = fakeScene();
+    scene.registry.set(E2E_FLAME_RING_VERTICAL_STRETCH_KEY, 2.5);
+    expect(flameRingVerticalStretch(asScene(scene))).toBe(
+      FLAME_RING_VERTICAL_DISPLAY_STRETCH,
+    );
   });
 });
 

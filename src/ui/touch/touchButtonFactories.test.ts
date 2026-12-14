@@ -1,3 +1,4 @@
+import Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import {
@@ -12,7 +13,11 @@ import {
   createTouchToggleButton,
 } from "./touchButtonFactories";
 import { MEDIEVAL_LABEL } from "./touchButtonPress";
-import { isUiRoundedRect, type UiRoundedRect } from "../layout/uiRoundedRect";
+import {
+  isUiRoundedRect,
+  STROKE_PX,
+  type UiRoundedRect,
+} from "../layout/uiRoundedRect";
 
 const asGo = (c: unknown) => c as unknown as FakeGameObject;
 
@@ -174,6 +179,33 @@ describe("createTouchToggleButton", () => {
     expect(text!.last("setColor")).toEqual([MEDIEVAL_LABEL.color]);
     tap(scene, asGo(t.container));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("repaints a plain rectangle background for the on and off states", () => {
+    const scene = fakeScene();
+    const t = createTouchToggleButton(
+      asScene(scene),
+      0,
+      0,
+      "A",
+      60,
+      30,
+      () => {},
+    );
+    const [bg, text] = asGo(t.container).list as FakeGameObject[];
+    // Some callers hand the toggle a plain rectangle instead of the rounded
+    // graphic the factory builds: its fill and stroke are repainted in place.
+    Object.setPrototypeOf(bg, Phaser.GameObjects.Rectangle.prototype);
+
+    t.setOn(true);
+    expect(bg!.last("setFillStyle")).toEqual([0x15803d, 1]);
+    expect(bg!.last("setStrokeStyle")).toEqual([STROKE_PX, 0x4ade80]);
+    expect(text!.last("setColor")).toEqual(["#bbf7d0"]);
+
+    t.setOn(false);
+    expect(bg!.last("setFillStyle")).toEqual([0x3f3f46, 1]);
+    expect(bg!.last("setStrokeStyle")).toEqual([STROKE_PX, 0x71717a]);
+    expect(text!.last("setColor")).toEqual(["#e4e4e7"]);
   });
 
   it("shrinks the font for two-line labels", () => {

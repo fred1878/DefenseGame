@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  bodyIsFree,
+  createSolidRectIndex,
   pushBodyOutOfAnchors,
   separateSolidBodies,
   settleSolidBody,
@@ -89,6 +91,41 @@ describe("pushBodyOutOfAnchors", () => {
     for (const anchor of anchors) {
       expect(gap(body, anchor)).toBeGreaterThanOrEqual(29.99);
     }
+  });
+});
+
+describe("bodyIsFree", () => {
+  const bounds = { minX: 0, maxX: 1000, minY: 0, maxY: 1000 };
+
+  it("rejects a body outside the field and passes one inside it", () => {
+    expect(bodyIsFree({ x: -1, y: 500, radius: 5 }, { bounds })).toBe(false);
+    expect(bodyIsFree({ x: 500, y: 1001, radius: 5 }, { bounds })).toBe(false);
+    expect(bodyIsFree({ x: 500, y: 500, radius: 5 }, { bounds })).toBe(true);
+  });
+
+  it("scans the rect list when the space has no broad phase", () => {
+    const space = { obstacles: [{ x: 500, y: 500, w: 40, h: 40 }] };
+    expect(bodyIsFree({ x: 505, y: 505, radius: 10 }, space)).toBe(false);
+    expect(bodyIsFree({ x: 600, y: 500, radius: 10 }, space)).toBe(true);
+  });
+
+  it("reads only the cells the broad phase puts the body in", () => {
+    const rects = [
+      { x: 300, y: 300, w: 40, h: 40 },
+      { x: 700, y: 700, w: 10, h: 10 },
+    ];
+    const space = { obstacles: rects, rectIndex: createSolidRectIndex(rects)! };
+    expect(bodyIsFree({ x: 305, y: 305, radius: 10 }, space)).toBe(false);
+    // A wide body reads cells of the grid that hold no rect at all.
+    expect(bodyIsFree({ x: 380, y: 300, radius: 40 }, space)).toBe(true);
+  });
+
+  it("rejects a body that overlaps a blocker, and passes one clear of it", () => {
+    const blockers = [{ x: 200, y: 200, radius: 20 }];
+    expect(bodyIsFree({ x: 205, y: 200, radius: 10 }, { blockers })).toBe(
+      false,
+    );
+    expect(bodyIsFree({ x: 300, y: 200, radius: 10 }, { blockers })).toBe(true);
   });
 });
 
