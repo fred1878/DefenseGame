@@ -1,6 +1,88 @@
-import type { BreachProfile, NavBreach } from "../pathfinding/grid";
+import {
+  nearestPointOnRect,
+  pointRectDistance,
+  type BreachProfile,
+  type NavBreach,
+  type NavStructureRect,
+} from "../pathfinding/grid";
 import type { ResolvedEnemyCombat } from "../core/enemyTuning";
-import type { BreachConfig } from "./structureTypes";
+import {
+  isTurretType,
+  type BreachConfig,
+  type StructureTypeId,
+} from "./structureTypes";
+
+/** Every shipped sapper tier (`fast_sapper`, `fast_sapper_t2`, …). */
+export function isFastSapperDefId(defId: string): boolean {
+  return defId === "fast_sapper" || defId.startsWith("fast_sapper_");
+}
+
+/** One living turret a sapper may path to (`breakId` is 1-based nav order). */
+export type SapperTurretTarget = {
+  uid: string;
+  breakId: number;
+  rect: NavStructureRect;
+};
+
+/**
+ * When a turret's footprint is closer than the wall standing goal, sappers path
+ * to its nearest point the same way they path to the settlement wall.
+ */
+export type SapperTurretPick = SapperTurretTarget & {
+  goalX: number;
+  goalY: number;
+};
+
+/**
+ * Wall-siege step for fast sappers: closer turret becomes the movement goal and
+ * breach target (assigned after replan so pathing does not clear it).
+ */
+export function applySapperWallSiegeGoal(
+  nav: { breach: { uid: string; breakId: number; stall?: true } | null },
+  ex: number,
+  ey: number,
+  wallGoalX: number,
+  wallGoalY: number,
+  turrets: readonly SapperTurretTarget[] | undefined,
+  defId: string,
+): { goalX: number; goalY: number; sapperTurretPick: SapperTurretPick | null } {
+  let goalX = wallGoalX;
+  let goalY = wallGoalY;
+  if (!isFastSapperDefId(defId) || !turrets?.length) {
+    return { goalX, goalY, sapperTurretPick: null };
+  }
+  const turret = sapperTurretGoalIfCloser(ex, ey, goalX, goalY, turrets);
+  if (turret) {
+    goalX = turret.goalX;
+    goalY = turret.goalY;
+    return { goalX, goalY, sapperTurretPick: turret };
+  }
+  if (nav.breach && !nav.breach.stall) {
+    const sapperChoseTurret = turrets.some((t) => t.uid === nav.breach!.uid);
+    if (sapperChoseTurret) nav.breach = null;
+  }
+  return { goalX, goalY, sapperTurretPick: null };
+}
+
+export function sapperTurretGoalIfCloser(
+  ex: number,
+  ey: number,
+  wallGoalX: number,
+  wallGoalY: number,
+  turrets: readonly SapperTurretTarget[],
+): SapperTurretPick | null {
+  const wallDist = Math.hypot(wallGoalX - ex, wallGoalY - ey);
+  let pick: SapperTurretPick | null = null;
+  let bestDist = wallDist;
+  for (const t of turrets) {
+    const d = pointRectDistance(ex, ey, t.rect);
+    if (d >= bestDist) continue;
+    const near = nearestPointOnRect(t.rect, ex, ey);
+    pick = { ...t, goalX: near.x, goalY: near.y };
+    bestDist = d;
+  }
+  return pick;
+}
 
 /**
  * Breach AI cost model (pure). An enemy compares walking around a solid
@@ -81,11 +163,38 @@ export function structureBreachCells(
   return info.threshold * (Math.max(0, hpRemaining) / cfg.referenceHp) * share;
 }
 
+/**
+ * HP for the bash-vs-detour cost model. Sappers weight full-health turrets like
+ * a full L1 palisade (`referenceHp`), not their lower sheet HP.
+ */
+export function breachCostHp(
+  hp: number,
+  hpMax: number,
+  typeId: StructureTypeId | undefined,
+  defId: string | undefined,
+  cfg: BreachConfig,
+): number {
+  if (hp <= 0) return 0;
+  if (
+    defId &&
+    isFastSapperDefId(defId) &&
+    typeId &&
+    isTurretType(typeId) &&
+    hpMax > 0 &&
+    hp >= hpMax * 0.99
+  ) {
+    return cfg.referenceHp;
+  }
+  return hp;
+}
+
 /** One solid structure as the cost model sees it. */
 export type BreachStructureState = {
   /** False once destroyed: no cost entry is used for it. */
   alive: boolean;
   hp: number;
+  hpMax?: number | undefined;
+  typeId?: StructureTypeId | undefined;
 };
 
 /**
@@ -99,6 +208,7 @@ export function buildBreachExtraCost(
   attackersDps: readonly number[],
   cfg: BreachConfig,
   out?: Float32Array,
+  defId?: string | undefined,
 ): Float32Array {
   const extra =
     out && out.length === structures.length + 1
@@ -107,9 +217,12 @@ export function buildBreachExtraCost(
   extra[0] = 0;
   for (let i = 0; i < structures.length; i++) {
     const s = structures[i]!;
-    extra[i + 1] = s.alive
-      ? structureBreachCells(info, s.hp, attackersDps[i] ?? 0, cfg)
-      : 0;
+    if (!s.alive) {
+      extra[i + 1] = 0;
+      continue;
+    }
+    const hp = breachCostHp(s.hp, s.hpMax ?? s.hp, s.typeId, defId, cfg);
+    extra[i + 1] = structureBreachCells(info, hp, attackersDps[i] ?? 0, cfg);
   }
   return extra;
 }
@@ -161,6 +274,7 @@ export function createNavBreach(host: BreachFieldHost): NavBreachField {
         host.attackersDps(),
         host.cfg,
         hit?.profile.extraCost,
+        defId,
       );
       const profile = hit?.profile ?? { extraCost };
       profile.extraCost = extraCost;

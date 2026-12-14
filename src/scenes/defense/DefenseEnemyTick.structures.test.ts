@@ -60,6 +60,7 @@ function structuresView() {
       noteAttacker: () => {},
       endTick: () => {},
       damage,
+      sapperTurretTargets: () => [],
     },
   };
 }

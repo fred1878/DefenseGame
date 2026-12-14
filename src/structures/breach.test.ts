@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  breachCostHp,
   buildBreachExtraCost,
   createNavBreach,
   enemyWallCycleMs,
   hpBucket,
   resolveEnemyBreachInfo,
+  sapperTurretGoalIfCloser,
   structureBreachCells,
 } from "./breach";
 import { findPath } from "../pathfinding/astar";
@@ -50,6 +52,63 @@ describe("resolveEnemyBreachInfo", () => {
     expect(info(10).hitDamage).toBe(30);
     expect(info(10, { damageMul: 6 }).hitDamage).toBe(60);
     expect(info(10, { damageMul: 6, cycleMs: 500 }).dps).toBe(120);
+  });
+});
+
+describe("sapperTurretGoalIfCloser", () => {
+  const turret = {
+    uid: "t1",
+    breakId: 1,
+    rect: { x: 100, y: 100, w: 32, h: 32 },
+  };
+
+  it("returns the nearest turret when it beats the wall goal distance", () => {
+    const pick = sapperTurretGoalIfCloser(0, 100, 0, -500, [turret]);
+    expect(pick?.uid).toBe("t1");
+    expect(pick?.goalX).toBeGreaterThan(80);
+    expect(pick?.goalX).toBeLessThan(120);
+  });
+
+  it("returns null when every turret is farther than the wall goal", () => {
+    expect(sapperTurretGoalIfCloser(0, -400, 0, -500, [turret])).toBeNull();
+  });
+});
+
+describe("breachCostHp (sappers vs turrets)", () => {
+  it("counts a full-health turret like a full reference palisade", () => {
+    expect(breachCostHp(90, 90, "arrow_turret", "fast_sapper", CFG)).toBe(120);
+    expect(breachCostHp(90, 90, "arrow_turret", "grunt", CFG)).toBe(90);
+    expect(breachCostHp(45, 90, "arrow_turret", "fast_sapper", CFG)).toBe(45);
+  });
+
+  it("raises the path bash cost of a fresh turret for sappers only", () => {
+    const turret = [
+      {
+        uid: "t",
+        alive: true,
+        hp: 90,
+        hpMax: 90,
+        typeId: "arrow_turret" as const,
+      },
+    ];
+    const sapperExtra = buildBreachExtraCost(
+      info(4),
+      turret,
+      [0],
+      CFG,
+      undefined,
+      "fast_sapper",
+    );
+    const gruntExtra = buildBreachExtraCost(
+      info(4),
+      turret,
+      [0],
+      CFG,
+      undefined,
+      "grunt",
+    );
+    expect(sapperExtra[1]).toBeCloseTo(4);
+    expect(gruntExtra[1]).toBeCloseTo(3);
   });
 });
 

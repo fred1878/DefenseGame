@@ -609,6 +609,7 @@ export function tickDefenseEnemies(
   // wall bodies: both replace a per-enemy pass over the same geometry.
   const obstacleIndex = createSolidRectIndex(host.obstacleBlockers);
   refreshWallScan(liveEnemies);
+  const sapperTurrets = host.structures?.sapperTurretTargets();
   for (let enemyIndex = 0; enemyIndex < liveEnemies.length; enemyIndex++) {
     const e = liveEnemies[enemyIndex]!;
     const bodyRadiusPx = worldUnit(
@@ -665,6 +666,7 @@ export function tickDefenseEnemies(
         wallCrowd,
         playerAggroProbe,
         ignorePlayerAggro,
+        sapperTurrets,
       },
     );
     host.enemyPathGoals.set(e.id, {
