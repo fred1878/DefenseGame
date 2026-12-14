@@ -55,7 +55,7 @@ describe("itemBand", () => {
         ...panelCatalog.uniques,
         emberbrand: {
           ...panelCatalog.uniques.emberbrand!,
-          mechanics: [{ kind: "thorns" }],
+          mechanics: [{ kind: "thorns", flat: 4 }],
         },
       },
     };

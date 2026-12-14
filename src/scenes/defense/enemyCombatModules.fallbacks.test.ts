@@ -15,7 +15,10 @@ type KitKey =
 
 /** One enemy of a kit behaviour, with the kit row removed from the instance. */
 function ctx(behavior: string, kit: KitKey): EnemyCombatTickContext {
-  const enemy = mockEnemyInstance({ behavior, defId: "grunt" });
+  const enemy = mockEnemyInstance({
+    behavior: behavior as never,
+    defId: "grunt",
+  });
   delete (enemy as unknown as Record<string, unknown>)[kit];
   // The fallback runs the melee step, so the instance needs melee tuning.
   enemy.combatTuning = mockEnemyInstance({

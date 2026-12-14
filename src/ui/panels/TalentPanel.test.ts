@@ -420,7 +420,7 @@ describe("TalentPanel edges", () => {
   });
 
   it("treats a save with no talents as an empty tree", () => {
-    const p = openPanel({ talents: undefined });
+    const p = openPanel({});
     expect(p.panel.e2eTapTargets()["talents-node-a1"]).toBeTruthy();
   });
 

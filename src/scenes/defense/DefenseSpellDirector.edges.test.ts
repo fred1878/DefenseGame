@@ -220,7 +220,7 @@ describe("DefenseSpellDirector queued input", () => {
         facingTarget,
       } as unknown as DefenseSpellDirectorHost["targeting"],
     });
-    h.player.mode = "ranged";
+    (h.player as { mode: string }).mode = "ranged";
     h.spellInputQueue.enqueueManualAttack();
     const director = new DefenseSpellDirector(h);
 

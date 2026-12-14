@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AffixDef,
-  GearCatalog,
-  ResolvedItem,
-  RolledAffix,
-} from "../../gear/gearTypes";
+import type { AffixDef, GearCatalog, RolledAffix } from "../../gear/gearTypes";
+import type { ResolvedItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
 import { DG_THEME } from "../theme/dgTheme";
 import { itemRolledLines, traitDetailLines } from "./gearDetailLines";
@@ -21,7 +17,7 @@ function def(
     id,
     label: id,
     position: "prefix",
-    types: ["weapon"],
+    types: ["meleeWeapon"],
     weight: 1,
     pool: "stat",
     trigger: "hit",

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { SpellDefinition } from "../../content/spells";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
+import type { SaveGame } from "../../core/save/saveTypes";
 import { renderSpellCard, spellCardModel } from "./SpellBarSortSpellCard";
 import { mechanicLabel, paperButton } from "./spellCardDraw";
 
@@ -120,7 +121,7 @@ const taggedSpell = {
 const modelOf = (
   definition: SpellDefinition,
   over: {
-    gear?: typeof emptyGear;
+    gear?: SaveGame["gear"];
     talents?: { ranks: Record<string, number>; earned: number };
   } = {},
 ) =>
@@ -273,7 +274,9 @@ describe("spellCardDraw labels and buttons", () => {
       { x: 0, y: 0, w: 20, h: 10 },
       { label: "Ok", fontSize: 6, onPress: vi.fn() },
     );
-    expect(plain.last("setName")).toBeUndefined();
+    expect(
+      (plain as unknown as FakeGameObject).last("setName"),
+    ).toBeUndefined();
     const press = vi.fn();
     const named = paperButton(
       asScene(scene),
@@ -281,7 +284,9 @@ describe("spellCardDraw labels and buttons", () => {
       { x: 0, y: 20, w: 20, h: 10 },
       { label: "Go", fontSize: 6, name: "go-button", onPress: press },
     );
-    expect(named.last("setName")).toEqual(["go-button"]);
+    expect((named as unknown as FakeGameObject).last("setName")).toEqual([
+      "go-button",
+    ]);
     named.emit("pointerdown");
     expect(press).toHaveBeenCalledTimes(1);
   });
