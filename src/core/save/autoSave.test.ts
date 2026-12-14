@@ -5,7 +5,11 @@ import { createNewSave } from "./GameState";
 import { loadSave } from "./saveRepository";
 import { listSaveSlots, loadSaveSlot, writeSaveSlot } from "./saveSlots";
 import { SAVE_VERSION } from "./saveTypes";
-import { activeSaveSlotStorageKey, saveSlotStorageKey } from "./storageKeys";
+import {
+  activeSaveSlotStorageKey,
+  saveSlotStorageKey,
+  saveStorageKey,
+} from "./storageKeys";
 
 function stubStorage(): Map<string, string> {
   const items = new Map<string, string>();
@@ -19,6 +23,20 @@ function stubStorage(): Map<string, string> {
     },
   });
   return items;
+}
+
+function stubStorageFailing(fail: (key: string) => boolean): void {
+  const items = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (fail(k)) throw new Error("quota exceeded");
+      items.set(k, v);
+    },
+    removeItem: (k: string) => {
+      items.delete(k);
+    },
+  });
 }
 
 function saveWith(patch: Partial<ReturnType<typeof createNewSave>>) {
@@ -75,6 +93,20 @@ describe("saveProgress", () => {
 
     expect(readActiveSaveSlot()).toBeNull();
     expect(loadSave()?.night).toBe(7);
+  });
+
+  it("reports a failed autosave even when the slot write landed", () => {
+    // The HUD must not say "saved" when the autosave the next boot reads is gone.
+    stubStorageFailing((key) => key === saveStorageKey());
+    expect(saveProgress(saveWith({ night: 3 }))).toBe(false);
+    expect(loadSaveSlot(0)?.night).toBe(3);
+  });
+
+  it("reports a failed slot write even when the autosave landed", () => {
+    stubStorageFailing((key) => key === saveSlotStorageKey(0));
+    setActiveSaveSlot(0);
+    expect(saveProgress(saveWith({ night: 3 }))).toBe(false);
+    expect(loadSave()?.night).toBe(3);
   });
 
   it("ignores a malformed or out-of-range active slot", () => {

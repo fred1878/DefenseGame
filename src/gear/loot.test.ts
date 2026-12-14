@@ -157,6 +157,12 @@ describe("loot rolls", () => {
     expect(rarityWeightsAt(table, 7)).toMatchObject({ rare: 1, common: 0 });
   });
 
+  it("starts a rarity band at its own level", () => {
+    // The level-5 band applies at 5; level 4 still reads the level-1 band.
+    expect(rarityWeightsAt(table, 5)).toMatchObject({ rare: 1, common: 0 });
+    expect(rarityWeightsAt(table, 4)).toMatchObject({ common: 1, rare: 0 });
+  });
+
   it("rolls the table count at level + offset", () => {
     const drops = rollLoot(catalog, table, 1, createRng(3));
     expect(drops).toHaveLength(2);
@@ -352,6 +358,17 @@ describe("loot rolls", () => {
     expect(drops).toHaveLength(1);
     expect(drops[0]!.uniqueId).toBeUndefined();
     expect(drops[0]!.rarity).toBe("legendary");
+  });
+
+  it("ignores a unique id the catalog does not know", () => {
+    // A save from a newer build can name a unique this build no longer has.
+    const r = addLootToSave(
+      createNewSave(),
+      [{ ...draft("cap"), uniqueId: "ghostbrand" }],
+      catalog,
+      loot,
+    );
+    expect(r.save.discoveredUniques).not.toHaveProperty("ghostbrand");
   });
 
   it("uses the active config, falling back to the bundled file", () => {

@@ -19,7 +19,7 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **90%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
-| `npm run test:mutation` | Focused mutation run on five high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Weekly and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run test:mutation` | Focused mutation run on eight high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Weekly and by hand in `.github/workflows/quality.yml`, never a PR gate |
 | `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Weekly and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
@@ -383,17 +383,26 @@ Local and CI agree on the rule but not always on the numbers (a lean tree skips 
 
 ### Mutation tests (`npm run test:mutation`)
 
-Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in five modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
+Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in eight modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
 
-| Target | Why | Floor (11 Dec 2026) |
-|--------|-----|--------------------:|
+A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swapping it changes no behaviour, so no test could ever kill it. The runner skips those positions, which is why the scores below are higher than the same run before 14 Dec 2026.
+
+| Target | Why | Floor |
+|--------|-----|------:|
 | `src/core/save/migrations.ts` | a wrong migration loses a save | 85% |
+| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 90% |
+| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 80% |
 | `src/core/economyPolicy.ts` | gold and talent spending | 30% |
 | `src/systems/nightEndRules.ts` | win/loss and carried HP | 65% |
 | `src/combat/rules/DamageSystem.ts` | every hit and kill | 55% |
+| `src/gear/loot.ts` | every drop and its rarity band | 90% |
 | `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
 
-The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. `gearRuntime` reached 100% on the 10 sampled mutants after the boundary and rider tests landed, so its floor is 90%. The run is weekly and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
+The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. The three `src/core/save/**` and `src/gear/loot.ts` entries were recorded on 14 Dec 2026.
+
+**`gearRuntime` reads 60% against its 90% floor (14 Dec 2026), so the weekly job is red.** Four of its ten sampled mutants survive: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check (an equivalent mutant: a chance of 0 exits either way). The floor stays where it is — the fix is tests for the first three boundaries, not a lower number.
+
+The run is weekly and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
 
 ### E2E adapter coverage (`npm run check:adapters`)
 
