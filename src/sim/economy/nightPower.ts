@@ -129,6 +129,55 @@ export function difficultyCoupling(model: PowerModel): number {
   );
 }
 
+/** The score Σ(y − p) at one offset; it falls strictly with the offset. */
+function offsetScore(
+  list: readonly NightFight[],
+  eta: readonly number[],
+  offset: number,
+): number {
+  let score = 0;
+  for (let j = 0; j < list.length; j++) {
+    score += (list[j]!.won ? 1 : 0) - sigmoid(eta[j]! + offset);
+  }
+  return score;
+}
+
+/**
+ * The offset that makes the night's fights match the model, by bisection.
+ * Newton diverges here: a night the model called near-certain but split its
+ * fights takes a first step of tens of log-odds and oscillates.
+ */
+function fitOffset(
+  list: readonly NightFight[],
+  eta: readonly number[],
+): number {
+  const scoreAt = (offset: number) => offsetScore(list, eta, offset);
+  if (scoreAt(-MAX_OFFSET) <= 0) return -MAX_OFFSET;
+  if (scoreAt(MAX_OFFSET) >= 0) return MAX_OFFSET;
+  let lo = -MAX_OFFSET;
+  let hi = MAX_OFFSET;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (scoreAt(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Fisher information of the night's offset: Σ p (1 − p). */
+function offsetInformation(
+  list: readonly NightFight[],
+  eta: readonly number[],
+  offset: number,
+): number {
+  let information = 0;
+  for (let j = 0; j < list.length; j++) {
+    const p = sigmoid(eta[j]! + offset);
+    information += p * (1 - p);
+  }
+  return information;
+}
+
 /**
  * Fit one log-odds shift per night, with the model's own win chance fixed.
  * This is the same maximisation the model's fit does, with the night as the
@@ -154,34 +203,8 @@ export function fitNightPower(
     (a, b) => a[0] - b[0],
   )) {
     const eta = list.map((r) => logit(r.predicted));
-    // The score Σ(y − p) falls strictly with the offset, so bracket it and
-    // bisect. Newton diverges here: a night the model called near-certain but
-    // split its fights takes a first step of tens of log-odds and oscillates.
-    const scoreAt = (offset: number) => {
-      let score = 0;
-      for (let j = 0; j < list.length; j++) {
-        score += (list[j]!.won ? 1 : 0) - sigmoid(eta[j]! + offset);
-      }
-      return score;
-    };
-    let offset: number;
-    if (scoreAt(-MAX_OFFSET) <= 0) offset = -MAX_OFFSET;
-    else if (scoreAt(MAX_OFFSET) >= 0) offset = MAX_OFFSET;
-    else {
-      let lo = -MAX_OFFSET;
-      let hi = MAX_OFFSET;
-      for (let i = 0; i < 100; i++) {
-        const mid = (lo + hi) / 2;
-        if (scoreAt(mid) > 0) lo = mid;
-        else hi = mid;
-      }
-      offset = (lo + hi) / 2;
-    }
-    let information = 0;
-    for (let j = 0; j < list.length; j++) {
-      const p = sigmoid(eta[j]! + offset);
-      information += p * (1 - p);
-    }
+    const offset = fitOffset(list, eta);
+    const information = offsetInformation(list, eta, offset);
     const se = information > EPS ? 1 / Math.sqrt(information) : Infinity;
     const factor = Math.exp(-offset / coupling);
     out.push({
@@ -214,54 +237,67 @@ function basePrior(base: string, prior: EnemyPrior): number {
   return ids.length ? (prior[ids[0]!] ?? 0) : 0;
 }
 
-/** Solve `A x = b` by Gauss-Jordan with partial pivoting; null if singular. */
-function solve(A: number[][], b: number[]): number[] | null {
-  const n = b.length;
-  const m = A.map((row, i) => [...row, b[i]!]);
+/** Index of the row with the largest |value| in `col`; −1 when it is zero. */
+function pivotRow(m: number[][], col: number): number {
+  let pivot = col;
+  for (let row = col + 1; row < m.length; row++) {
+    if (Math.abs(m[row]![col]!) > Math.abs(m[pivot]![col]!)) pivot = row;
+  }
+  return Math.abs(m[pivot]![col]!) < 1e-12 ? -1 : pivot;
+}
+
+/** Subtract `factor` × `pivotRow` from `row`, from column `col` on. */
+function subtractRow(
+  row: number[],
+  pivotRowValues: number[],
+  factor: number,
+  col: number,
+): void {
+  for (let j = col; j < row.length; j++) {
+    row[j] = row[j]! - factor * pivotRowValues[j]!;
+  }
+}
+
+/**
+ * Gauss-Jordan elimination with partial pivoting on an augmented matrix.
+ * Returns the reduced rows, or null when a pivot is (near) zero.
+ */
+function reduceRows(m: number[][]): number[][] | null {
+  const n = m.length;
+  const width = m[0]?.length ?? 0;
   for (let col = 0; col < n; col++) {
-    let pivot = col;
-    for (let row = col + 1; row < n; row++) {
-      if (Math.abs(m[row]![col]!) > Math.abs(m[pivot]![col]!)) pivot = row;
-    }
-    if (Math.abs(m[pivot]![col]!) < 1e-12) return null;
+    const pivot = pivotRow(m, col);
+    if (pivot < 0) return null;
     [m[col], m[pivot]] = [m[pivot]!, m[col]!];
     const lead = m[col]![col]!;
-    for (let j = col; j <= n; j++) m[col]![j] = m[col]![j]! / lead;
+    for (let j = col; j < width; j++) m[col]![j] = m[col]![j]! / lead;
     for (let row = 0; row < n; row++) {
       if (row === col) continue;
       const f = m[row]![col]!;
       if (Math.abs(f) < 1e-15) continue;
-      for (let j = col; j <= n; j++) m[row]![j] = m[row]![j]! - f * m[col]![j]!;
+      subtractRow(m[row]!, m[col]!, f, col);
     }
   }
-  return m.map((row) => row[n]!);
+  return m;
+}
+
+/** Solve `A x = b` by Gauss-Jordan with partial pivoting; null if singular. */
+function solve(A: number[][], b: number[]): number[] | null {
+  const n = b.length;
+  const reduced = reduceRows(A.map((row, i) => [...row, b[i]!]));
+  return reduced ? reduced.map((row) => row[n]!) : null;
 }
 
 /** Inverse of a square matrix (Gauss-Jordan); null if singular. */
 function invert(A: number[][]): number[][] | null {
   const n = A.length;
-  const m = A.map((row, i) => [
-    ...row,
-    ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
-  ]);
-  for (let col = 0; col < n; col++) {
-    let pivot = col;
-    for (let row = col + 1; row < n; row++) {
-      if (Math.abs(m[row]![col]!) > Math.abs(m[pivot]![col]!)) pivot = row;
-    }
-    if (Math.abs(m[pivot]![col]!) < 1e-12) return null;
-    [m[col], m[pivot]] = [m[pivot]!, m[col]!];
-    const lead = m[col]![col]!;
-    for (let j = 0; j < 2 * n; j++) m[col]![j] = m[col]![j]! / lead;
-    for (let row = 0; row < n; row++) {
-      if (row === col) continue;
-      const f = m[row]![col]!;
-      if (Math.abs(f) < 1e-15) continue;
-      for (let j = 0; j < 2 * n; j++)
-        m[row]![j] = m[row]![j]! - f * m[col]![j]!;
-    }
-  }
-  return m.map((row) => row.slice(n));
+  const reduced = reduceRows(
+    A.map((row, i) => [
+      ...row,
+      ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+    ]),
+  );
+  return reduced ? reduced.map((row) => row.slice(n)) : null;
 }
 
 /** Normal equations of the standardised night system, at one ridge value. */

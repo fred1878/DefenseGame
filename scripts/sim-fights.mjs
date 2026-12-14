@@ -1373,6 +1373,81 @@ function runPerturb(dirs) {
   perturbReport([out], dir);
 }
 
+/** Wins on each side of a paired replay. */
+function pairWins(pairs) {
+  return {
+    total: pairs.length,
+    base: pairs.filter((p) => p.base).length,
+    variant: pairs.filter((p) => p.variant).length,
+  };
+}
+
+/** Change in win log-odds between the two sides of a paired replay. */
+function pairedDelta(baseWins, variantWins, total) {
+  const clampP = (p) => Math.min(1 - 1e-6, Math.max(1e-6, p));
+  const logOdds = (p) => Math.log(clampP(p) / (1 - clampP(p)));
+  return (
+    logOdds((variantWins + 0.5) / (total + 1)) -
+    logOdds((baseWins + 0.5) / (total + 1))
+  );
+}
+
+/** The fights' reading of one body's power ÷ its authored challengeRating. */
+function enemyCorrection(e, pairs, coupling) {
+  const { total, base, variant } = pairWins(pairs);
+  const factor = Math.exp(-pairedDelta(base, variant, total) / coupling);
+  const c = ((factor - 1) * e.budget) / ((e.scale - 1) * e.count * e.cr);
+  return Number.isFinite(c) ? c : 0;
+}
+
+/** Baseline win per source save, for the paired read. */
+function baselineWins(rows) {
+  const wins = new Map();
+  for (const r of rows) {
+    if ((r.variant ?? "baseline") === "baseline" && r.source)
+      wins.set(r.source, r.won);
+  }
+  return wins;
+}
+
+/** The paired replays of one variant: its save's baseline result and its own. */
+function variantPairs(rows, name, baseline) {
+  const pairs = [];
+  for (const r of rows) {
+    if (r.variant !== name || !r.source) continue;
+    const base = baseline.get(r.source);
+    if (base === undefined) continue;
+    pairs.push({ base, variant: r.won });
+  }
+  return pairs;
+}
+
+/** One variant's row, and whether the sample could price it. */
+function enemyVariantRow(name, e, pairs, coupling) {
+  const { total, base: baseWins, variant: variantWins } = pairWins(pairs);
+  if (!total || !(e.count > 0) || !(e.cr > 0) || Math.abs(e.scale - 1) < 1e-9)
+    return {
+      line: `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | – | – | – | – | – |`,
+    };
+  const delta = pairedDelta(baseWins, variantWins, total);
+  const head = `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | ${baseWins} | ${variantWins} | ${delta >= 0 ? "+" : ""}${delta.toFixed(2)}`;
+  // No pair changed: every save won or lost the same way under the scaled
+  // count. The bootstrap then reports a zero-width interval at 0, which reads
+  // as "this body is worth nothing" instead of "the sample did not price it".
+  if (!pairs.some((p) => p.base !== p.variant))
+    return { line: `${head} | – | – |`, unpriced: true };
+  const point = enemyCorrection(e, pairs, coupling);
+  const interval = fights.bootstrapInterval(
+    pairs,
+    (sample) => enemyCorrection(e, sample, coupling),
+    { resamples: BOOTSTRAP() },
+  );
+  const ci = interval
+    ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}`
+    : "–";
+  return { line: `${head} | ${point.toFixed(2)} | ${ci} |` };
+}
+
 /**
  * The per-body correction read from `--enemy` variants. Scaling a body's
  * count by `s` changes the night's true budget by `(s − 1) × count × CR × c`,
@@ -1405,62 +1480,10 @@ function enemyVariantMarkdown(out, model) {
     ];
   const rows = outcomes([out], model);
   const unpriced = [];
-  const baseline = new Map();
-  for (const r of rows) {
-    if ((r.variant ?? "baseline") === "baseline" && r.source)
-      baseline.set(r.source, r.won);
-  }
-  const clampP = (p) => Math.min(1 - 1e-6, Math.max(1e-6, p));
-  const logOdds = (p) => Math.log(clampP(p) / (1 - clampP(p)));
-  const correction = (e, pairs) => {
-    const n = pairs.length;
-    const baseWins = pairs.filter((p) => p.base).length;
-    const variantWins = pairs.filter((p) => p.variant).length;
-    const delta =
-      logOdds((variantWins + 0.5) / (n + 1)) -
-      logOdds((baseWins + 0.5) / (n + 1));
-    const factor = Math.exp(-delta / coupling);
-    const c = ((factor - 1) * e.budget) / ((e.scale - 1) * e.count * e.cr);
-    return Number.isFinite(c) ? c : 0;
-  };
-  /** One variant's row, and whether the sample could price it. */
-  const rowFor = (name, e, pairs) => {
-    const total = pairs.length;
-    const baseWins = pairs.filter((p) => p.base).length;
-    const variantWins = pairs.filter((p) => p.variant).length;
-    if (!total || !(e.count > 0) || !(e.cr > 0) || Math.abs(e.scale - 1) < 1e-9)
-      return {
-        line: `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | – | – | – | – | – |`,
-      };
-    const delta =
-      logOdds((variantWins + 0.5) / (total + 1)) -
-      logOdds((baseWins + 0.5) / (total + 1));
-    const head = `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | ${baseWins} | ${variantWins} | ${delta >= 0 ? "+" : ""}${delta.toFixed(2)}`;
-    // No pair changed: every save won or lost the same way under the scaled
-    // count. The bootstrap then reports a zero-width interval at 0, which reads
-    // as "this body is worth nothing" instead of "the sample did not price it".
-    if (!pairs.some((p) => p.base !== p.variant))
-      return { line: `${head} | – | – |`, unpriced: true };
-    const point = correction(e, pairs);
-    const interval = fights.bootstrapInterval(
-      pairs,
-      (sample) => correction(e, sample),
-      { resamples: BOOTSTRAP() },
-    );
-    const ci = interval
-      ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}`
-      : "–";
-    return { line: `${head} | ${point.toFixed(2)} | ${ci} |` };
-  };
+  const baseline = baselineWins(rows);
   for (const [name, e] of meta) {
-    const pairs = [];
-    for (const r of rows) {
-      if (r.variant !== name || !r.source) continue;
-      const base = baseline.get(r.source);
-      if (base === undefined) continue;
-      pairs.push({ base, variant: r.won });
-    }
-    const row = rowFor(name, e, pairs);
+    const pairs = variantPairs(rows, name, baseline);
+    const row = enemyVariantRow(name, e, pairs, coupling);
     if (row.unpriced) unpriced.push(name);
     lines.push(row.line);
   }
