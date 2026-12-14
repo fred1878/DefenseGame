@@ -149,23 +149,29 @@ export function fitNightPower(
     (a, b) => a[0] - b[0],
   )) {
     const eta = list.map((r) => logit(r.predicted));
-    let offset = 0;
-    // Newton on the one parameter: the score is Σ(y − p), the information
-    // Σp(1 − p), so the step is their ratio while both are well behaved.
-    for (let i = 0; i < 60; i++) {
+    // The score Σ(y − p) falls strictly with the offset, so bracket it and
+    // bisect. Newton diverges here: a night the model called near-certain but
+    // split its fights takes a first step of tens of log-odds and oscillates.
+    const scoreAt = (offset: number) => {
       let score = 0;
-      let information = 0;
       for (let j = 0; j < list.length; j++) {
-        const p = sigmoid(eta[j]! + offset);
-        score += (list[j]!.won ? 1 : 0) - p;
-        information += p * (1 - p);
+        score += (list[j]!.won ? 1 : 0) - sigmoid(eta[j]! + offset);
       }
-      if (information < EPS) break;
-      const step = score / information;
-      offset += step;
-      if (Math.abs(step) < 1e-10) break;
+      return score;
+    };
+    let offset: number;
+    if (scoreAt(-MAX_OFFSET) <= 0) offset = -MAX_OFFSET;
+    else if (scoreAt(MAX_OFFSET) >= 0) offset = MAX_OFFSET;
+    else {
+      let lo = -MAX_OFFSET;
+      let hi = MAX_OFFSET;
+      for (let i = 0; i < 100; i++) {
+        const mid = (lo + hi) / 2;
+        if (scoreAt(mid) > 0) lo = mid;
+        else hi = mid;
+      }
+      offset = (lo + hi) / 2;
     }
-    offset = Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, offset));
     let information = 0;
     for (let j = 0; j < list.length; j++) {
       const p = sigmoid(eta[j]! + offset);
@@ -453,7 +459,7 @@ export function measureEnemyPower(
   let bestLoo = Infinity;
   for (const lambda of lambdas) {
     const error = looError(shares, ys, scaledWeights, lambda, dims);
-    if (error <= bestLoo) {
+    if (error < bestLoo) {
       bestLoo = error;
       bestLambda = lambda;
     }
@@ -544,6 +550,10 @@ export function nightPowerMarkdown(power: EnemyPower): string {
 /** The per-base table: the measured correction to the authored ratings. */
 export function basePowerMarkdown(power: EnemyPower): string {
   if (!power.bases.length) return "No enemy counts to fit.\n";
+  if (power.counted === 0)
+    return "No night could be read (every night won or lost every fight, or had no priced budget), so every correction stays at the authored `challengeRating`.\n";
+  if (power.counted < 3)
+    return `Only ${power.counted} night${power.counted === 1 ? "" : "s"} could be read; a leave-one-night-out check needs 3, so no per-base correction is printed.\n`;
   const beatsPrior = power.loo < power.priorLoo;
   return [
     beatsPrior

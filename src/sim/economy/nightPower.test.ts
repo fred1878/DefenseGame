@@ -39,6 +39,19 @@ describe("fitNightPower", () => {
     expect(night!.factorLo).toBeLessThan(night!.factorHi);
   });
 
+  it("fits a mixed night the model called near-certain", () => {
+    const rows: NightFight[] = Array.from({ length: 4 }, (_, i) => ({
+      night: 1,
+      predicted: 0.99,
+      won: i < 2,
+    }));
+    const [night] = fitNightPower(rows);
+    expect(Number.isFinite(night!.offset)).toBe(true);
+    expect(night!.offset).toBeLessThan(0);
+    expect(night!.se).toBeLessThan(10);
+    expect(night!.factor).toBeGreaterThan(1);
+  });
+
   it("splits rows by night and counts each one", () => {
     const rows: NightFight[] = [
       { night: 2, predicted: 0.5, won: true },
