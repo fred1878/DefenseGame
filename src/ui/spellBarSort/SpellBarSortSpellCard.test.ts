@@ -979,3 +979,221 @@ describe("spellCardModel burn cross-check", () => {
     expect(runtimeTotal).toBeCloseTo(cardBurnTotal(STRIKE), 1);
   });
 });
+
+describe("spellCardModel edge paths", () => {
+  const ctx = { gear: emptyGear, talents: noTalents, gearCatalog: catalog };
+
+  it("says 'each tick' for a channeled spell that is not a cone", () => {
+    const spell = synthetic({
+      baseDamage: 10,
+      damageType: "fire",
+      mechanicType: "channeled",
+      channelMs: 800,
+      channelTickMs: 400,
+    });
+    const model = spellCardModel(spell, ctx);
+    expect(model.description).toContain("each tick");
+    expect(model.description).not.toContain("cone");
+  });
+
+  it("describes a plain projectile with no shape text", () => {
+    const spell = synthetic({ baseDamage: 10, mechanicType: "projectile" });
+    const model = spellCardModel(spell, ctx);
+    expect(model.description).toContain("Deals");
+    expect(model.description).not.toContain("cone");
+    expect(model.description).not.toContain("radius");
+  });
+
+  it("blinks zero paces when the spell carries no distance", () => {
+    const spell = synthetic({ mechanicType: "blink" });
+    expect(spellCardModel(spell, ctx).description).toContain("Blinks 0 paces");
+  });
+
+  it("adds no splash row when a burst scale has no burst to scale", () => {
+    const spell = synthetic({ baseDamage: 5, burstBlastDamageScale: 0.5 });
+    const labels = spellCardModel(spell, ctx).rows.map((r) => r.label);
+    expect(labels.some((l) => l.startsWith("Splash burst"))).toBe(false);
+  });
+
+  it("falls back to 99% when the catalog sets no cooldown cap", () => {
+    const bare = { ...catalog, statCaps: {} } as unknown as GearCatalog;
+    const spell = synthetic({
+      id: "cap_fixture",
+      baseDamage: 10,
+      cooldownMs: 4000,
+    });
+    const model = spellCardModel(spell, { ...ctx, gearCatalog: bare });
+    expect(model.rows.some((r) => r.label === "Cooldown")).toBe(true);
+  });
+
+  it("ignores an equipped slot with no uid and a uid with no item", () => {
+    const emptySlot = {
+      items: [],
+      equipped: { weapon: undefined },
+      nextUid: 1,
+    } as unknown as typeof emptyGear;
+    const missing = {
+      items: [],
+      equipped: { weapon: 7 },
+      nextUid: 1,
+    } as unknown as typeof emptyGear;
+    const spell = synthetic({ baseDamage: 10 });
+    expect(
+      spellCardModel(spell, { ...ctx, gear: emptySlot }).gear.rows,
+    ).toEqual([]);
+    expect(spellCardModel(spell, { ...ctx, gear: missing }).gear.rows).toEqual(
+      [],
+    );
+  });
+
+  it("notes Deathless when the talent grants the Shadowform bonus", () => {
+    const deathless = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "grave",
+          name: "Grave",
+          icon: "skull",
+          attunement: [],
+          nodes: [
+            {
+              id: "deathless",
+              name: "Deathless",
+              icon: "skull",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [],
+                procs: [],
+                abilities: [
+                  {
+                    kind: "deathlessShadowform",
+                    durationMs: 5000,
+                    spellDamagePct: 25,
+                    shadowDamagePct: 25,
+                    boltPowerPct: 50,
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const talents = {
+      ranks: { deathless: 1 },
+      earned: 1,
+    } as unknown as typeof noTalents;
+    const model = spellCardModel(synthetic({ baseDamage: 10 }), {
+      gear: emptyGear,
+      talents,
+      gearCatalog: catalog,
+      talentCatalog: deathless,
+    });
+    expect(model.liveBonuses.join(" ")).toContain("Deathless");
+  });
+
+  it("reads a cooldown modifier that names the spell, not a school", () => {
+    const quickCast = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "haste",
+          name: "Haste",
+          icon: "haste",
+          attunement: [],
+          nodes: [
+            {
+              id: "quick",
+              name: "Quick",
+              icon: "haste",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [
+                  {
+                    stat: "spellCooldownPct",
+                    spell: "quick_fixture",
+                    value: 25,
+                  },
+                ],
+                procs: [],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const talents = {
+      ranks: { quick: 1 },
+      earned: 1,
+    } as unknown as typeof noTalents;
+    const model = spellCardModel(
+      synthetic({ id: "quick_fixture", baseDamage: 10, cooldownMs: 4000 }),
+      {
+        gear: emptyGear,
+        talents,
+        gearCatalog: catalog,
+        talentCatalog: quickCast,
+      },
+    );
+    expect(model.talents.rows[0]?.name).toBe("Quick");
+    expect(model.talents.totals).toContain("Cooldown");
+  });
+
+  it("writes a dash for a zero step and a minus for a negative one", () => {
+    const plain = spellCardModel(synthetic({ baseDamage: 10 }), ctx);
+    expect(plain.rows[0]?.gear).toBe("—");
+    expect(plain.rows[0]?.talents).toBe("—");
+
+    const weaken = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "ruin",
+          name: "Ruin",
+          icon: "skull",
+          attunement: [],
+          nodes: [
+            {
+              id: "weaken",
+              name: "Weaken",
+              icon: "skull",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [{ stat: "spellPowerPct", value: -25 }],
+                procs: [],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const talents = {
+      ranks: { weaken: 1 },
+      earned: 1,
+    } as unknown as typeof noTalents;
+    const weaker = spellCardModel(synthetic({ baseDamage: 40 }), {
+      gear: emptyGear,
+      talents,
+      gearCatalog: catalog,
+      talentCatalog: weaken,
+    });
+    expect(weaker.rows[0]?.talents).toContain("−");
+  });
+
+  it("tags a spell that is centred on the caster", () => {
+    const spell = synthetic({ mechanicType: "nova", centerOnCaster: true });
+    expect(spellCardModel(spell, ctx).tags).toContain("on the caster");
+  });
+});

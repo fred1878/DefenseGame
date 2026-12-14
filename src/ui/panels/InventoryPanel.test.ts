@@ -313,3 +313,27 @@ describe("InventoryPanel", () => {
     expect(h.ids().filter((i) => /^inv-bag-\d+$/.test(i))).toHaveLength(21);
   });
 });
+
+describe("InventoryPanel lifecycle", () => {
+  afterEach(async () => {
+    resetGearPanelMemory();
+    await restoreFontLoading();
+  });
+
+  it("ignores a reopen while open and a second close or destroy", () => {
+    const h = open(panelSave(1, 100, [owned(1, "leather_cap")]));
+    // Already open: a reopen changes nothing.
+    h.panel.reopen();
+    expect(h.ids().length).toBeGreaterThan(0);
+    h.panel.close();
+    h.panel.close();
+    h.panel.destroy();
+    h.panel.destroy();
+  });
+
+  it("refuses a reopen after destroy", () => {
+    const h = open();
+    h.panel.destroy();
+    expect(() => h.panel.reopen()).toThrow(/after destroy/);
+  });
+});

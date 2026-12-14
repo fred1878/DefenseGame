@@ -131,7 +131,7 @@ export default defineConfig({
       thresholds: {
         lines: 98,
         functions: 97.5,
-        branches: 92,
+        branches: 94,
         statements: 97,
         // The global number is an average: a save or economy module can be far
         // weaker than it and still leave the total above the floor. These hold
@@ -146,7 +146,7 @@ export default defineConfig({
         "src/core/economyPolicy.ts": {
           lines: 99,
           functions: 99,
-          branches: 85,
+          branches: 95,
           statements: 85,
         },
         "src/combat/rules/**": {
@@ -158,7 +158,7 @@ export default defineConfig({
         "src/gear/**": {
           lines: 97,
           functions: 97,
-          branches: 92,
+          branches: 93.5,
           statements: 96,
         },
         // The talent runtime is the one area that already slipped once (the
@@ -178,15 +178,16 @@ export default defineConfig({
           branches: 85,
           statements: 94,
         },
-        // The two largest areas sit below the global branch average, so the
-        // average hides them: defense scenes were 87.3% and UI 91.4% on
-        // 11 Dec 2026. The floors leave half a point below the measured
-        // level, so normal run-to-run movement cannot turn CI red.
+        // The two largest areas used to sit below the global branch average,
+        // and the average hid them: defense scenes were 87.3% and UI 91.4% on
+        // 11 Dec 2026. Both were lifted above it on 14 Dec 2026 (93.95% and
+        // 94.34%). The floors leave about a point below the measured level, so
+        // normal run-to-run movement cannot turn CI red.
         "src/scenes/defense/**": {
-          branches: 86.5,
+          branches: 93,
         },
         "src/ui/**": {
-          branches: 90.5,
+          branches: 93.5,
         },
       },
     },

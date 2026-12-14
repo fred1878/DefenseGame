@@ -3,6 +3,7 @@ import { readActiveSaveSlot, setActiveSaveSlot } from "./activeSlot";
 import { saveProgress } from "./autoSave";
 import { createNewSave } from "./GameState";
 import { loadSave } from "./saveRepository";
+import { clearSaveFailure } from "./saveHealth";
 import { listSaveSlots, loadSaveSlot, writeSaveSlot } from "./saveSlots";
 import { SAVE_VERSION } from "./saveTypes";
 import {
@@ -46,6 +47,9 @@ function saveWith(patch: Partial<ReturnType<typeof createNewSave>>) {
 describe("saveProgress", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    // A failing write records a save failure in module state; the shared
+    // worker would carry it into the next file (saveHealth.test.ts).
+    clearSaveFailure();
   });
 
   it("claims the first slot for a run that has none", () => {

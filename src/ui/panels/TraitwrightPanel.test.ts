@@ -189,4 +189,76 @@ describe("TraitwrightPanel", () => {
     h.panel.destroy();
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("toggles the bag order back to slot order", () => {
+    const h = open();
+    h.tap("tw-sort");
+    expect(h.texts().join("\n")).toMatch(/Bag order/);
+    // A second tap returns to the default order.
+    h.tap("tw-sort");
+    expect(h.texts().join("\n")).toMatch(/Level/);
+  });
+
+  it("clears a chosen trait when its chip is tapped again", () => {
+    const save = {
+      ...panelSave(1, 5000, [withTrait(1), plain(2)]),
+      learnedTraits: ["keen"],
+    };
+    const h = open(save);
+    h.tap("tw-item-1");
+    h.tap("tw-trait-keen");
+    expect(h.ids()).toContain("tw-imprint");
+    h.tap("tw-trait-keen");
+    // Nothing chosen: the imprint is no longer on offer.
+    expect(h.ids()).not.toContain("tw-imprint");
+  });
+
+  it("ignores both actions when nothing is selected", () => {
+    const h = open();
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.selectItem(null);
+    ui.onSalvage();
+    ui.onImprint();
+    expect(h.onChange).not.toHaveBeenCalled();
+    expect(h.ids()).toContain("tw-close");
+  });
+
+  it("reports a refused salvage and leaves the save alone", () => {
+    // A piece with no learnable trait: salvageTrait refuses it.
+    const h = open(panelSave(1, 5000, [plain(1)]));
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.selectItem(1);
+    ui.onSalvage();
+    expect(h.onChange).not.toHaveBeenCalled();
+    expect(h.save().gear.items).toHaveLength(1);
+  });
+
+  it("reports a refused imprint when the gold is short", () => {
+    const save = {
+      ...panelSave(1, 1, [withTrait(1), plain(2)]),
+      learnedTraits: ["keen"],
+    };
+    const h = open(save);
+    h.tap("tw-item-1");
+    h.tap("tw-trait-keen");
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.onImprint();
+    expect(h.onChange).not.toHaveBeenCalled();
+    expect(h.texts().join("\n")).toMatch(/Not enough gold/);
+  });
+
+  it("does not hide an overlay the scene already removed", () => {
+    const h = open();
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.root.setActive(false);
+    h.panel.destroy();
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+  });
 });
+
+type TraitwrightInternals = {
+  root: { setActive(value: boolean): void };
+  selectItem(uid: number | null): void;
+  onSalvage(): void;
+  onImprint(): void;
+};

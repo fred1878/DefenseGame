@@ -289,4 +289,48 @@ describe("DefenseConsumables HUD", () => {
     expect(aura!.destroyed).toBe(true);
     hud.destroy();
   });
+
+  it("reuses the charged aura on later ready frames", () => {
+    setTalentAbilities({
+      ...emptyAbilities(),
+      empoweredBomb: { cooldownMs: 1000, multiplier: 3 },
+    });
+    const h = makeHarness();
+    const hud = new DefenseConsumables(h.host);
+
+    hud.update(0);
+    hud.update(1000);
+    hud.update(1000);
+
+    expect(h.scene.created.filter((go) => go.kind === "ellipse")).toHaveLength(
+      1,
+    );
+    hud.destroy();
+  });
+
+  it("ignores a kind with no owned charge", () => {
+    const h = makeHarness({ minor_healing_potion: 1 });
+    const hud = new DefenseConsumables(h.host);
+
+    hud.use("bomb");
+
+    expect(h.save.consumables.minor_healing_potion).toBe(1);
+    expect(h.texts()).toHaveLength(0);
+    hud.destroy();
+  });
+});
+
+describe("DefenseConsumables with no window", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setTalentAbilities(emptyAbilities());
+    setConsumablesConfig(consumablesFixture());
+  });
+
+  it("builds and tears down without a key listener", () => {
+    const h = makeHarness();
+    const hud = new DefenseConsumables(h.host);
+
+    expect(() => hud.destroy()).not.toThrow();
+  });
 });
