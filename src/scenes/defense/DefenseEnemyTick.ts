@@ -66,6 +66,8 @@ import {
   type SolidRectIndex,
 } from "../../entities/allyBodySeparation";
 import { applyEnemySupport } from "./enemySupportTick";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import { recordEnemyAlive, recordEnemyWallHit } from "../../e2e/enemyTally";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -388,6 +390,7 @@ function wallHitHandler(
     }
     if (!debugInfiniteWallHp(host.registry)) {
       subtractWallHp(wallDamage);
+      if (isE2EEnabled()) recordEnemyWallHit(e.defId, wallDamage);
     }
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
   };
@@ -427,7 +430,7 @@ function landSwingOn(
       enemy.damageType,
       "weapon",
       "melee",
-      { attackerId: enemy.id, attackerCrit: hit },
+      { attackerId: enemy.id, attackerCrit: hit, sourceEnemyId: enemy.id },
     ),
   );
   if (!player) return playerInvulnMs;
@@ -530,6 +533,29 @@ function collectStructureTargets(
     }));
 }
 
+/** Path peers for the zombies standing this tick, with their clearance. */
+function collectZombiePathPeers(
+  host: DefenseEnemyTickHost,
+  marginPx: number,
+): ZombiePathPeer[] {
+  const peers: ZombiePathPeer[] = [];
+  for (const ally of host.allies ?? []) {
+    if (!ally.damageable.alive) continue;
+    peers.push({
+      id: ally.id,
+      x: ally.x,
+      y: ally.y,
+      clearancePx: ally.radius + marginPx,
+    });
+  }
+  return peers;
+}
+
+/** E2E telemetry only: the tally is off outside a test page. */
+function recordAliveIfEnabled(e: EnemyInstance, delta: number): void {
+  if (isE2EEnabled()) recordEnemyAlive(e.defId, delta);
+}
+
 /** Per-enemy brain, behavior combat, wall damage, player hits. */
 export function tickDefenseEnemies(
   host: DefenseEnemyTickHost,
@@ -587,16 +613,7 @@ export function tickDefenseEnemies(
     tuning("entityPhysics").enemyPathClearanceMarginWu,
     host.registry,
   );
-  const zombiePathPeers: ZombiePathPeer[] = [];
-  for (const ally of host.allies ?? []) {
-    if (!ally.damageable.alive) continue;
-    zombiePathPeers.push({
-      id: ally.id,
-      x: ally.x,
-      y: ally.y,
-      clearancePx: ally.radius + zombieMarginPx,
-    });
-  }
+  const zombiePathPeers = collectZombiePathPeers(host, zombieMarginPx);
   // Bodies no enemy may overlap: every standing zombie and the hero.
   const settleBlockers: CircleBody[] = [
     ...(host.allies ?? []),
@@ -612,6 +629,7 @@ export function tickDefenseEnemies(
   const sapperTurrets = host.structures?.sapperTurretTargets();
   for (let enemyIndex = 0; enemyIndex < liveEnemies.length; enemyIndex++) {
     const e = liveEnemies[enemyIndex]!;
+    recordAliveIfEnabled(e, delta);
     const bodyRadiusPx = worldUnit(
       enemyCollisionBodyRadius(e.defId),
       host.registry,
