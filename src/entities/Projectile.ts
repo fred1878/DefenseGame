@@ -619,7 +619,12 @@ export function updateEnemyProjectile(
           projectile.damageType,
           "weapon",
           "projectile",
-          { attackerCrit: projectile.attackerCrit },
+          {
+            attackerCrit: projectile.attackerCrit,
+            ...(projectile.sourceEnemyId !== undefined
+              ? { sourceEnemyId: projectile.sourceEnemyId }
+              : {}),
+          },
         ),
       );
       // Push away from the impact point on this step's path (see enemy hits).

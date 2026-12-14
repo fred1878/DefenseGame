@@ -148,9 +148,10 @@ async function bootCampaignNight(
       { timeout: 30_000 },
     )
     .toBe(true);
-  await page.evaluate(() =>
-    window.__DEFENSEGAME_E2E__?.api?.resetCombatTally(),
-  );
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.resetCombatTally();
+    window.__DEFENSEGAME_E2E__?.api?.resetEnemyTally();
+  });
 }
 
 /**
@@ -353,6 +354,7 @@ async function runFixedStepNight(page: Page): Promise<NightOutcome> {
       // fight's own schedule (same night/tier/repeat gives the same frames).
       const fight = async () => {
         api.resetCombatTally();
+        api.resetEnemyTally();
         sample();
         while (scene() === "Defense") {
           if (steps * stepMs > maxGameMs) {
@@ -451,12 +453,15 @@ async function readFightTallies(page: Page) {
         taken: { damage: 0, hits: 0, blocked: 0 },
       },
   );
+  const enemies = await page.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.api?.getEnemyTally() ?? {},
+  );
   const frames = await page.evaluate(
     () =>
       (window as unknown as { __winModelFrames?: number }).__winModelFrames ??
       0,
   );
-  return { after, tally, cast, frames };
+  return { after, tally, cast, enemies, frames };
 }
 
 /** One fight: boot, run the night, read the tallies, build the result row. */
@@ -468,7 +473,7 @@ async function runFight(page: Page, snap: Snapshot, rep: number) {
   const outcome = fixedStep
     ? await runFixedStepNight(page)
     : await runRealtimeNight(page);
-  const { after, tally, cast, frames } = await readFightTallies(page);
+  const { after, tally, cast, enemies, frames } = await readFightTallies(page);
   const seconds = (Date.now() - start) / 1000;
   const won = (after?.night ?? 0) > snap.night;
   return {
@@ -492,6 +497,7 @@ async function runFight(page: Page, snap: Snapshot, rep: number) {
     healed: Math.round(cast.healed),
     bySource: cast.bySource,
     taken: cast.taken,
+    enemies,
     bar: snap.save.spellBar.slots.filter(Boolean),
     strategy: snap.strategy ?? "balanced",
     bot: fullCast ? "full-cast" : "default",

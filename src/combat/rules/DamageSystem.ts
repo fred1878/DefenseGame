@@ -57,6 +57,12 @@ export type DamageHit = {
   sourceId?: string;
   /** Enemy to retaliate against (melee swings only). */
   attackerId?: string;
+  /**
+   * Spawning enemy instance, for the real-fight harness's per-enemy tally.
+   * Telemetry only: no rule reads it, and it is set on ranged hits too, which
+   * `attackerId` deliberately is not (that one licenses thorns retaliation).
+   */
+  sourceEnemyId?: string;
   /** The attacking kit's crit stats; player-dealt hits never crit here. */
   attackerCrit?: EnemyCritStats;
   /** The hit already rolled its crit (allies roll their own swing crit). */
@@ -74,6 +80,7 @@ type AllyHitOptions = HitOptions & { crit?: boolean | undefined };
 type EnemyHitOptions = HitOptions & {
   attackerId?: string | undefined;
   attackerCrit?: EnemyCritStats | undefined;
+  sourceEnemyId?: string | undefined;
 };
 
 function makeHit(
@@ -88,6 +95,7 @@ function makeHit(
   if (opts.sourceId !== undefined) hit.sourceId = opts.sourceId;
   if (opts.attackerId !== undefined) hit.attackerId = opts.attackerId;
   if (opts.attackerCrit !== undefined) hit.attackerCrit = opts.attackerCrit;
+  if (opts.sourceEnemyId !== undefined) hit.sourceEnemyId = opts.sourceEnemyId;
   return hit;
 }
 
@@ -604,11 +612,14 @@ export function applyKitDamage(
   amount: number,
   type: DamageType,
   crit: EnemyCritStats | undefined,
+  /** Firing enemy instance, for the harness's per-enemy tally. */
+  sourceEnemyId?: string,
 ): void {
   applyDamage(
     target,
     enemyHit(amount, type, "weapon", "projectile", {
       ...(crit ? { attackerCrit: crit } : {}),
+      ...(sourceEnemyId !== undefined ? { sourceEnemyId } : {}),
     }),
   );
 }

@@ -66,6 +66,8 @@ import {
   type SolidRectIndex,
 } from "../../entities/allyBodySeparation";
 import { applyEnemySupport } from "./enemySupportTick";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import { recordEnemyAlive, recordEnemyWallHit } from "../../e2e/enemyTally";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -388,6 +390,7 @@ function wallHitHandler(
     }
     if (!debugInfiniteWallHp(host.registry)) {
       subtractWallHp(wallDamage);
+      if (isE2EEnabled()) recordEnemyWallHit(e.defId, wallDamage);
     }
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
   };
@@ -427,7 +430,7 @@ function landSwingOn(
       enemy.damageType,
       "weapon",
       "melee",
-      { attackerId: enemy.id, attackerCrit: hit },
+      { attackerId: enemy.id, attackerCrit: hit, sourceEnemyId: enemy.id },
     ),
   );
   if (!player) return playerInvulnMs;
@@ -612,6 +615,7 @@ export function tickDefenseEnemies(
   const sapperTurrets = host.structures?.sapperTurretTargets();
   for (let enemyIndex = 0; enemyIndex < liveEnemies.length; enemyIndex++) {
     const e = liveEnemies[enemyIndex]!;
+    if (isE2EEnabled()) recordEnemyAlive(e.defId, delta);
     const bodyRadiusPx = worldUnit(
       enemyCollisionBodyRadius(e.defId),
       host.registry,

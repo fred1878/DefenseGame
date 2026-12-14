@@ -19,6 +19,8 @@ import {
   stashEnemyNameplateForPool,
 } from "../../ui/hud/enemyNameplate";
 import { splitChildren } from "./enemySplit";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import { recordEnemySpawned } from "../../e2e/enemyTally";
 
 export type DefenseEnemySpawnerHooks = {
   onRemovedFromPlay: () => void;
@@ -238,6 +240,7 @@ export function spawnDefenseEnemyAt(
     ),
     host.maskWorldObject,
   );
+  if (isE2EEnabled()) recordEnemySpawned(defId, id);
   host.notifySpawned?.(defId, base.displayName, wave);
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);

@@ -5,6 +5,7 @@ import {
   brierInterval,
   brierScore,
   carriedBoost,
+  enemyPowerMarkdown,
   type FightOutcome,
   FIT_GRID,
   fightQuality,
@@ -679,5 +680,56 @@ describe("fights", () => {
       gear: { items: [{ itemLevel: 3 }, { itemLevel: 4 }] },
     } as unknown as Parameters<typeof saveInvestment>[0];
     expect(saveInvestment(carried)).toBe(7);
+  });
+});
+
+describe("enemyPowerMarkdown", () => {
+  const fight = (enemies?: FightOutcome["enemies"]): FightOutcome => ({
+    night: 10,
+    strategy: "balanced",
+    tier: "p50",
+    predicted: 0.8,
+    won: true,
+    ...(enemies ? { enemies } : {}),
+  });
+
+  it("sums each enemy's bodies, damage and time on the map", () => {
+    const md = enemyPowerMarkdown([
+      fight({
+        grunt: {
+          spawned: 2,
+          hits: 3,
+          playerDamage: 30,
+          wallDamage: 10,
+          aliveSec: 8,
+        },
+      }),
+      fight({
+        grunt: {
+          spawned: 1,
+          hits: 1,
+          playerDamage: 12,
+          wallDamage: 4,
+          aliveSec: 4,
+        },
+        reaver: {
+          spawned: 1,
+          hits: 1,
+          playerDamage: 20,
+          wallDamage: 0,
+          aliveSec: 2,
+        },
+      }),
+    ]);
+    const lines = md.split("\n");
+    expect(lines[0]).toContain("Player dmg/body");
+    // 42 player / 14 wall over 3 bodies, 12 s alive. Sorted by damage dealt.
+    expect(lines[2]).toBe("| grunt | 2 | 3 | 14.0 | 4.7 | 4.0 | 4.7 |");
+    expect(lines[3]).toBe("| reaver | 1 | 1 | 20.0 | 0.0 | 2.0 | 10.0 |");
+  });
+
+  it("is empty when no row carries the tally", () => {
+    expect(enemyPowerMarkdown([])).toBe("");
+    expect(enemyPowerMarkdown([fight()])).toBe("");
   });
 });
