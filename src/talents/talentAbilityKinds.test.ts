@@ -7,7 +7,7 @@ import {
   talentAbilities,
 } from "./talentAbilities";
 import { abilityLine, formatModifierValue, modifierLine } from "./talentText";
-import type { TalentAbility } from "./talentTypes";
+import type { TalentAbility, TalentCatalog } from "./talentTypes";
 
 /**
  * One sample of every ability kind (values picked to read clearly). The merge
@@ -899,6 +899,243 @@ describe("documented merge rule per ability kind", () => {
       });
     },
   );
+});
+
+/**
+ * The rank rule per ability kind (`docs/TALENTS.md`, "Rank scales what a rank
+ * can multiply"): "scales" when a rank multiplies a number the kind owns,
+ * "fixed" when the node's own value stands, "table" for Lucky 7, which carries
+ * one value per rank. Keyed by kind, so a new kind fails to compile until its
+ * rule is stated — the same way `MERGE_RULES` states its combine rule.
+ */
+const RANK_RULES: Record<TalentAbility["kind"], "scales" | "fixed" | "table"> =
+  {
+    allyCrit: "fixed",
+    allyDamageHeal: "fixed",
+    allyKillWeaponDamage: "fixed",
+    allyOnHitSlow: "fixed",
+    allySlowAura: "fixed",
+    armourFromMaxHp: "fixed",
+    armourPerEnemyInRange: "fixed",
+    armourStacks: "scales",
+    bloodthirst: "fixed",
+    castGuard: "scales",
+    channelGuard: "fixed",
+    chorusSpeed: "scales",
+    coinBias: "scales",
+    coinDouble: "scales",
+    coinFlip: "fixed",
+    coinGold: "scales",
+    coinHeadsFreeSpell: "fixed",
+    coinHeadsHaste: "scales",
+    coinHeadsSpellVamp: "fixed",
+    combustion: "fixed",
+    controlCrit: "fixed",
+    controlDuration: "fixed",
+    cooldownReset: "fixed",
+    cornered: "fixed",
+    critDamageAtLowHp: "fixed",
+    critDamageOnMeleeKill: "fixed",
+    critIgnore: "fixed",
+    critMoveSpeed: "fixed",
+    critReroll: "scales",
+    critVsControlPct: "scales",
+    critWeaponDamage: "scales",
+    crushingBlow: "fixed",
+    damageVsControlPct: "scales",
+    deathlessShadowform: "fixed",
+    dodgeHit: "scales",
+    doubleCrit: "scales",
+    elementSpellBurn: "fixed",
+    empoweredBomb: "fixed",
+    enemyPhase: "fixed",
+    fateRoll: "fixed",
+    flurryStacks: "scales",
+    frostCritDamage: "fixed",
+    frostShadowRider: "scales",
+    gravePact: "fixed",
+    gritStacks: "scales",
+    hangOn: "fixed",
+    healingReceived: "scales",
+    heavyBlow: "scales",
+    holdTheLine: "scales",
+    lifestealFromMaxHp: "fixed",
+    lineStun: "scales",
+    lowHpFreeCasts: "fixed",
+    lowHpMeleeDamage: "fixed",
+    lowHpNova: "fixed",
+    lowHpReduction: "fixed",
+    lowHpSpellVamp: "fixed",
+    luckySeven: "table",
+    mailRangedGuard: "fixed",
+    meleeCooldownRefund: "fixed",
+    meleeCritBleed: "fixed",
+    meleeCritChance: "fixed",
+    meleeDamageVsBurning: "fixed",
+    meleeDamageVsControl: "fixed",
+    meleeElementalRider: "fixed",
+    meleeHasteOnHit: "fixed",
+    meleeKillHealAllies: "fixed",
+    momentumStacks: "scales",
+    movingSpeed: "scales",
+    nineLives: "fixed",
+    outOfCombatRegen: "scales",
+    powderKeg: "fixed",
+    reflectIgnoredHit: "fixed",
+    refuseDeath: "fixed",
+    rewind: "fixed",
+    riposte: "fixed",
+    riposteWard: "fixed",
+    risenWraith: "fixed",
+    risenZombie: "fixed",
+    slashingArmour: "scales",
+    slowStrength: "scales",
+    slowTrail: "scales",
+    snakeEyes: "fixed",
+    spellCritBurn: "fixed",
+    spellCritChance: "fixed",
+    spellCritDamage: "fixed",
+    spellDamageInMeleeRange: "fixed",
+    spellEcho: "scales",
+    spellPhysicalRider: "fixed",
+    spellVampOnAllyHit: "fixed",
+    stillField: "fixed",
+    stillness: "fixed",
+    stunDurationDouble: "scales",
+    summonMaxHp: "fixed",
+    summonedMaxHp: "fixed",
+    sureCrit: "scales",
+    sweepingStrikes: "scales",
+    thunderousRebuke: "fixed",
+    timeStop: "fixed",
+    wideArcStacks: "fixed",
+    wildcard: "scales",
+    windHeal: "fixed",
+    zombieRevive: "scales",
+  };
+
+describe("documented rank rule per ability kind", () => {
+  it.each(Object.entries(RANK_RULES))(
+    "ranks %s by its documented rule",
+    (kind, rule) => {
+      const learned = byKind(kind as TalentAbility["kind"]);
+      const ranked = abilityAtRank(learned, 2);
+      if (rule === "fixed") {
+        // Same object: the switch has no case, so the node's value stands.
+        expect(ranked).toBe(learned);
+        return;
+      }
+      expect(ranked).not.toEqual(learned);
+      if (rule === "table") {
+        const table = learned as Extract<TalentAbility, { kind: "luckySeven" }>;
+        expect(ranked).toMatchObject({ pctByRank: [table.pctByRank[1]] });
+      }
+    },
+  );
+
+  it("throws on a kind neither switch handles", () => {
+    // The loader rejects unknown kinds, so this guard is a backstop: keep it
+    // awake here so a new kind fails loudly instead of doing nothing.
+    const catalog = {
+      config: {
+        pointsPerNightWon: 1,
+        pointsPerNightLost: 0,
+        startingPoints: 0,
+        rowGates: [0],
+        capstoneAttunement: 0,
+        pactGates: [1],
+        freeResetAfterLoss: false,
+      },
+      trees: [
+        {
+          id: "a",
+          name: "Alpha",
+          icon: "sword",
+          attunement: [{}, {}, {}],
+          nodes: [
+            {
+              id: "n",
+              name: "n",
+              icon: "sword",
+              station: 1,
+              maxRank: 1,
+              description: "Test.",
+              perRank: {
+                modifiers: [],
+                procs: [],
+                abilities: [{ kind: "notAKind" } as unknown as TalentAbility],
+              },
+            },
+          ],
+        },
+      ],
+      pacts: [],
+    } as unknown as TalentCatalog;
+    expect(() =>
+      talentAbilities(catalog, { ranks: { n: 1 }, earned: 1 }),
+    ).toThrow(/no handler/);
+  });
+});
+
+/**
+ * One tree that reaches attunement I off a single learned node, so a tier's
+ * abilities land on their own. The filler node grants a modifier, not an
+ * ability: the only ability in the reading comes from the tier.
+ */
+function tierCatalog(tier: TalentAbility | null) {
+  return normalizeTalents({
+    config: {
+      pointsPerNightWon: 1,
+      pointsPerNightLost: 0,
+      startingPoints: 0,
+      rowGates: [0],
+      capstoneAttunement: 0,
+      pactGates: [1],
+      freeResetAfterLoss: false,
+    },
+    trees: [
+      {
+        id: "a",
+        name: "Alpha",
+        icon: "sword",
+        attunement: [{ abilities: tier ? [tier] : [] }, {}, {}],
+        nodes: [
+          {
+            id: "filler",
+            name: "filler",
+            icon: "sword",
+            station: 1,
+            // Six vigils in one tree is attunement I (`ATTUNEMENT_THRESHOLDS`).
+            maxRank: 6,
+            description: "Test.",
+            perRank: { modifiers: [{ stat: "rangedDamage", value: 1 }] },
+          },
+        ],
+      },
+    ],
+    pacts: [],
+  });
+}
+
+describe("attunement (every kind): a tier grants it on its own", () => {
+  it("turns every kind into its runtime shape from one tier", () => {
+    const ranks = { filler: 6 };
+    // The tier is the only source, so an empty tier must read as nothing.
+    expect(talentAbilities(tierCatalog(null), { ranks, earned: 6 })).toEqual(
+      emptyAbilities(),
+    );
+    const broken: TalentAbility["kind"][] = [];
+    for (const learned of SAMPLES) {
+      const readings = talentAbilities(tierCatalog(learned), {
+        ranks,
+        earned: 6,
+      });
+      if (JSON.stringify(readings) === JSON.stringify(emptyAbilities())) {
+        broken.push(learned.kind);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
 });
 
 describe("abilityLine (every kind)", () => {

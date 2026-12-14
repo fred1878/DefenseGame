@@ -41,6 +41,15 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   entry — so a new rank repeats the bonuses of the ranks below it, and the
   loader rejects a rank that drops one, so `check:data` catches it instead of
   a player silently losing a bonus at the next gate.
+- **Rank scales what a rank can multiply.** `abilityAtRank` scales a kind only
+  when a rank can multiply a number the kind owns: a chance, a percent, a
+  per-stack value, a multiplier, a count or a radius. A duration, a cooldown, a
+  threshold or a flag stays as the node wrote it. So a kind that does not scale
+  on a node with more than one rank pays for the extra rank through the node's
+  `modifiers` instead — Cold Hands buys frost damage, Still Field buys flat
+  reduction. Lucky 7 is the one kind that carries its own value per rank. The
+  table test records one decision per kind (`RANK_RULES`), so a new kind must
+  say which of the three it is.
 - **Two sources add.** When a node, an attunement tier and a pact grant the
   same ability, their values combine: damage, chances, stacks and charges add;
   windows, ranges, caps, durations and thresholds take the larger one;
