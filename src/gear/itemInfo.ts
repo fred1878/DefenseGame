@@ -37,6 +37,7 @@ import type {
   RolledAffix,
   StatModifier,
 } from "./gearTypes";
+import { traitGenerationEffects } from "./traits";
 import { traitHasRuntimeEffect } from "./traitSmith";
 
 export type ItemInfoField = { label: string; value: string };
@@ -182,7 +183,7 @@ function tagList(catalog: GearCatalog, r: ResolvedItem): string[] {
   for (const m of r.mechanics) tags.add(`mechanic:${m.kind}`);
   if (r.active) tags.add(`active:${r.active.id}`);
   for (const p of r.procs) tags.add(`proc:${p.kind}`);
-  for (const a of r.item.affixes) {
+  for (const a of r.affixes) {
     const def = catalog.affixes[a.id];
     if (def) tags.add(def.position);
     if (!a.roll) tags.add("legacy-roll");
@@ -352,7 +353,7 @@ function affixSections(
   catalog: GearCatalog,
   r: ResolvedItem,
 ): ItemInfoSection[] {
-  return r.item.affixes.map((rolled, i) => {
+  return r.affixes.map((rolled, i) => {
     const def: AffixDef | undefined = catalog.affixes[rolled.id];
     const range = affixRollRange(catalog, r.item.itemLevel, rolled);
     const fields: ItemInfoField[] = [
@@ -423,7 +424,7 @@ export function itemInfoView(
       : Math.max(0, Math.floor((r.price * opts.sellBackPct) / 100));
 
   const affixCount = (position: "prefix" | "suffix") =>
-    r.item.affixes.filter((a) => catalog.affixes[a.id]?.position === position)
+    r.affixes.filter((a) => catalog.affixes[a.id]?.position === position)
       .length;
 
   const identity: ItemInfoSection = {
@@ -451,7 +452,7 @@ export function itemInfoView(
       },
       {
         label: "affixes",
-        value: `${r.item.affixes.length} rolled · ${affixCount("prefix")} prefix / ${affixCount("suffix")} suffix`,
+        value: `${r.affixes.length} rolled · ${affixCount("prefix")} prefix / ${affixCount("suffix")} suffix`,
       },
       {
         label: "unique",
@@ -504,16 +505,21 @@ export function itemInfoView(
     ],
   };
 
+  const banned = traitGenerationEffects(r.traits).banStats;
   const baseData: ItemInfoSection = {
     title: "Base data",
     fields: [
       { label: "base.id", value: r.base.id },
       { label: "base.minItemLevel", value: String(r.base.minItemLevel) },
       { label: "base.price", value: `${num(r.base.price)}g` },
-      ...r.base.modifiers.map((m, i) => ({
-        label: `base.modifiers[${i}]`,
-        value: `${statKey(m)} = ${num(m.value)}${statUnit(m)}`,
-      })),
+      // The base rows as they resolve: a trait's banned stats are dropped, so
+      // this card never lists an armour row the item does not have.
+      ...r.base.modifiers
+        .filter((m) => !banned.has(m.stat))
+        .map((m, i) => ({
+          label: `base.modifiers[${i}]`,
+          value: `${statKey(m)} = ${num(m.value)}${statUnit(m)}`,
+        })),
       ...weaponFields(r),
     ],
   };

@@ -342,8 +342,13 @@ item at `generation.traitChanceByRarity`). Traits stack unless they name an
 `exclusiveGroup`; `stackable` says whether a second copy may be added. Some
 effects only matter at generation — `affixCountBonus` asks for more affixes
 (still capped per position), `banStats` removes those affix rows from the pool,
-`affixValueMulPct` scales every rolled value — and the rest (`modifiers`,
-`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
+`affixValueMulPct` scales every rolled value. A banned stat is also dropped
+at resolve time from the item's own base rows, so a Hollow piece gives no
+armour at all. A roll of a banned stat saved before the ban (or before a
+Traitwright imprint) is rerolled to a legal affix of the same position instead;
+with no legal affix left, the roll is lost. The reroll is seeded from the item,
+so it never changes. The rest (`modifiers`, `mechanics`) apply while equipped, sourced
+`trait:<id>`. Shipped: Ancient, Bound,
 Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
 and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
 only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,

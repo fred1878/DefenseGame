@@ -661,7 +661,7 @@ Trait rows (`traits.<id>`):
 | `effects` | Object of the effects below. |
 | `affixCountBonus` | (Inside `effects`.) Extra affixes this trait asks for; the per-position cap still applies. |
 | `affixValueMulPct` | (Inside `effects`.) Percent multiplier on every affix value rolled with this trait (25 = +25%). |
-| `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool. |
+| `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool, and any row of those stats in the item's base block (base, implicit, unique, trait) is dropped at resolve time. A saved roll of one is rerolled to a legal affix of the same position at resolve time, seeded from the item uid so it stays stable. |
 | `requiresSubtypeTags` | (Inside `effects`.) Only rolls on bases whose subtype carries one of these tags. |
 | `onDeath` | (Inside `effects`.) `destroy` or `explode`: what the item does when the player dies. |
 | `modifiers` / `mechanics` | (Inside `effects`.) Stats and mechanics applied while the item is equipped. |

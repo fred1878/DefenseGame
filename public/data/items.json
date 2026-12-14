@@ -109,6 +109,7 @@
         "affixCountBonus": 2,
         "banStats": [
           "armour",
+          "armourPct",
           "flatDamageReduction"
         ]
       }
