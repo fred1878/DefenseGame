@@ -2,7 +2,7 @@ import { gameplayRandom } from "../core/rng";
 import { gearArmourIsAllMail } from "../gear/gearRuntime";
 import { noteArmourStack } from "./talentArmour";
 import { gravePactDamageTakenMult } from "./talentBoneChoir";
-import { queueTalentHudEvent } from "./talentCombatHud";
+import { queueTalentHudEvent } from "./talentCombatHudEvents";
 import { holdStepsNow } from "./talentCombatMovement";
 import { playerHpPct, talentSceneHooks } from "./talentCombatScene";
 import { combatAbilities, combatClockMs } from "./talentCombatState";

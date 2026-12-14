@@ -1,5 +1,5 @@
 import { gameplayRandom } from "../core/rng";
-import { queueTalentHudEvent } from "./talentCombatHud";
+import { queueTalentHudEvent } from "./talentCombatHudEvents";
 import { combatAbilities, combatClockMs } from "./talentCombatState";
 import { talentPlayer } from "./talentCombatScene";
 import type { TalentAbility } from "./talentTypes";

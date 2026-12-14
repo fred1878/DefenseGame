@@ -1,5 +1,5 @@
 import { lastHitAtNow } from "./talentCombatDefence";
-import { queueTalentHudEvent } from "./talentCombatHud";
+import { queueTalentHudEvent } from "./talentCombatHudEvents";
 import { armNineLives } from "./talentCombatRefusal";
 import {
   playerHpPct,
