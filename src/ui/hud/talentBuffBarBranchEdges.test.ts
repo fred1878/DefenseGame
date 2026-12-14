@@ -135,7 +135,7 @@ describe("createTalentBuffBar cells", () => {
       left: 0,
       top: 0,
     }));
-    bar.update([entry("grit", { detail: undefined })]);
+    bar.update([entry("grit", { detail: undefined } as never)]);
     // The tooltip reads the entry when its tile is tapped.
     scene.made("zone")[0]!.emit("pointerdown");
     expect(bar).toBeTruthy();
@@ -161,7 +161,7 @@ describe("createTalentBuffBar cells", () => {
     }));
     bar.update([entry("grit")]);
     const image = scene.made("image")[0]!;
-    bar.update([entry("grit", { icon: undefined })]);
+    bar.update([entry("grit", { icon: undefined } as never)]);
     expect(image.last("setVisible")).toEqual([false]);
   });
 });

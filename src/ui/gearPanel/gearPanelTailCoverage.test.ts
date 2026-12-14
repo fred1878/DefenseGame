@@ -167,7 +167,7 @@ describe("card label guards", () => {
       const { scene } = makeKit(true);
       const metrics = ensureCardLabelFont(asScene(scene), NAME);
       expect(metrics).not.toBeNull();
-      expect(metrics!.measurePair(0xffff, 0xfffe)).toBe(0);
+      expect(metrics!.measurePair!(0xffff, 0xfffe)).toBe(0);
     } finally {
       doc.restore();
     }
@@ -291,7 +291,7 @@ describe("card label guards", () => {
 
   it("leaves text with no font family alone", () => {
     const { scene } = makeKit();
-    const t = scene.add.text(0, 0, "", {});
+    const t = scene.add.text!(0, 0, "", {});
     const live = t as unknown as {
       style: { fontSize: number; fontFamily?: string };
       context: { measureText: () => { width: number } };
@@ -302,7 +302,7 @@ describe("card label guards", () => {
     // The first call records the fit; the second compares its font, which the
     // style may have lost in between (a rebuilt Text, a cleared face).
     fitText(t as unknown as Phaser.GameObjects.Text, "abc", 100);
-    live.style.fontFamily = undefined;
+    delete live.style.fontFamily;
     expect(fitText(t as unknown as Phaser.GameObjects.Text, "abc", 100)).toBe(
       "abc",
     );
@@ -333,7 +333,7 @@ describe("card and detail guards", () => {
             },
           },
           tiers: [{ minItemLevel: 1, min: 1, max: 1 }],
-        },
+        } as never,
       },
     };
     const item: ItemInstance = owned(1, "iron_helm", {
@@ -388,14 +388,14 @@ describe("card and detail guards", () => {
       { text: "the next run cannot fit" },
       { text: "and neither can this one" },
     ];
-    cut.lines = [{ text: "segments", tag: "", segments }];
+    cut.lines = [{ text: "segments", tag: "", iconColor: "", segments }];
     detail.show(cut, "");
     const shown = scene
       .made("text")
       .map(
         (t) =>
           (t.last("setText")?.[0] as string | undefined) ??
-          String(t.args[2] ?? ""),
+          String((t as unknown as { args: unknown[] }).args[2] ?? ""),
       );
     expect(shown).not.toContain("the next run cannot fit");
   });
@@ -445,7 +445,7 @@ describe("shop view guards", () => {
           weight: 1,
           effect: { stat: "maxHp" },
           tiers: [{ minItemLevel: 1, min: 4, max: 4 }],
-        },
+        } as never,
       },
     };
     const save = panelSave();
@@ -500,7 +500,7 @@ describe("shop view guards", () => {
 
   it("lists a level that changes nothing and a missing price", () => {
     const scene = fakeScene();
-    const root = scene.add.container(0, 0) as unknown as {
+    const root = scene.add.container!(0, 0) as unknown as {
       list: unknown[];
       input: unknown;
     };
@@ -527,7 +527,7 @@ describe("shop view guards", () => {
         .map(
           (t) =>
             (t.last("setText")?.[0] as string | undefined) ??
-            String(t.args[2] ?? ""),
+            String((t as unknown as { args: unknown[] }).args[2] ?? ""),
         );
     expect(texts()).toContain("This level changes nothing");
     sheet.open({ ...view, cost: undefined as unknown as number });

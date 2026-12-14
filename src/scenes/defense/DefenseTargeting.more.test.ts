@@ -25,7 +25,7 @@ function host(
   return {
     scene: { scale } as unknown as Phaser.Scene,
     registry: {} as Phaser.Data.DataManager,
-    scale,
+    scale: scale as unknown as Phaser.Scale.ScaleManager,
     input: {
       hitTestPointer: () => hits,
     } as unknown as Phaser.Input.InputPlugin,

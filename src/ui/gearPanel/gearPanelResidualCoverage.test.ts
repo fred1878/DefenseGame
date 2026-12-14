@@ -170,7 +170,7 @@ describe("detail plan", () => {
 describe("kit parts a scene cannot draw", () => {
   it("leaves an icon image alone when its strip is missing", () => {
     const { kit, scene } = makeKit([]);
-    const img = scene.add.image(0, 0, "blank") as unknown as {
+    const img = scene.add.image!(0, 0, "blank") as unknown as {
       callsTo: (m: string) => unknown[][];
     };
     kit.setIcon(img as unknown as Phaser.GameObjects.Image, "coins", 13);
@@ -205,7 +205,11 @@ describe("kit parts a scene cannot draw", () => {
       const img = kit.grain(0, 0, 300, 10);
       expect(img).not.toBeNull();
       expect(scene.textureBakes).toEqual(["dg-grain-300x10"]);
-      expect(img!.callsTo("setCrop")).toHaveLength(0);
+      expect(
+        (img as unknown as { callsTo: (m: string) => unknown[] }).callsTo(
+          "setCrop",
+        ),
+      ).toHaveLength(0);
     } finally {
       if (before === undefined) delete g.document;
       else g.document = before;
@@ -228,7 +232,9 @@ describe("kit parts a scene cannot draw", () => {
     const header = createHeader(kit, "Shop", () => undefined, "coins", {
       belt: true,
     });
-    expect(header.title.obj.args[2]).toBe("Shop");
+    expect((header.title.obj as unknown as { args: unknown[] }).args[2]).toBe(
+      "Shop",
+    );
   });
 
   it("leaves the count blank for a tab with no count", () => {
@@ -310,7 +316,7 @@ describe("codex set piece with no rarity", () => {
       ...panelCatalog,
       uniques: {
         ...panelCatalog.uniques,
-        emberbrand: { ...unique, rarity: "ghost_rarity" },
+        emberbrand: { ...unique, rarity: "ghost_rarity" as never },
       },
     };
     const page = codexPageView(catalog, createNewSave(), 0, "sets");
@@ -341,7 +347,7 @@ describe("hold binding", () => {
     scene.time = {};
     const release = bindHold(
       asScene(scene as never),
-      zone as unknown as Phaser.GameObjects.GameObject,
+      zone as unknown as Phaser.GameObjects.Rectangle,
       () => undefined,
     );
     zone.emit("pointerdown");
@@ -352,7 +358,11 @@ describe("hold binding", () => {
 describe("panel commands without a debug policy", () => {
   const save = (): SaveGame => {
     const s = createNewSave();
-    return { ...s, gold: 4000, shops: { ...s.shops, blacksmith: [0] } };
+    return {
+      ...s,
+      gold: 4000,
+      shops: { ...s.shops, blacksmith: [0] as never },
+    };
   };
   const bare = (id: "blacksmith" | "trader") => {
     const ctx = shopPanelCtx(id, true);
@@ -394,7 +404,11 @@ describe("panel commands without a debug policy", () => {
 describe("panel commands with a debug registry", () => {
   const save = (): SaveGame => {
     const s = createNewSave();
-    return { ...s, gold: 4000, shops: { ...s.shops, blacksmith: [0] } };
+    return {
+      ...s,
+      gold: 4000,
+      shops: { ...s.shops, blacksmith: [0] as never },
+    };
   };
   const debug = (id: "blacksmith" | "trader") => ({
     ...shopPanelCtx(id, true),
@@ -443,7 +457,7 @@ describe("selection rim", () => {
       SKIN,
       0,
       0,
-      root.list[0] as never,
+      (root as { list: unknown[] }).list[0] as never,
       () =>
         ({
           bandBox: { g: outside },

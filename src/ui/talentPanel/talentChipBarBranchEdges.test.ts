@@ -10,7 +10,7 @@ function paintCtx(scene: ReturnType<typeof fakeScene>): TalentPanelPaintCtx {
   return {
     scene: asScene(scene),
     text: (_layer, x, y, value) =>
-      scene.add.text(x, y, value) as unknown as Phaser.GameObjects.Text,
+      scene.add.text!(x, y, value) as unknown as Phaser.GameObjects.Text,
     add: (layer, obj) => {
       layer.add(obj);
     },
@@ -30,7 +30,7 @@ describe("paintChipBar on a tree with no nodes", () => {
     const catalog = talentFixture();
     // A tree whose nodes have not shipped yet.
     catalog.trees[0]!.nodes.length = 0;
-    const layer = scene.add.container(0, 0);
+    const layer = scene.add.container!(0, 0);
     paintChipBar(paintCtx(scene), {
       catalog,
       talents: { ranks: {}, earned: 0 },

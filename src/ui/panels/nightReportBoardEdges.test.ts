@@ -150,7 +150,7 @@ describe("night report boards", () => {
     const plain = {
       ...buildNightReport(summary(), counters),
       damage: undefined,
-    } as NightReport;
+    } as unknown as NightReport;
     expect(plain.damage).toBeUndefined();
     const L = layoutNightReportDamage(plain);
     expect(L.dealt.rowsY).toBeGreaterThan(L.dealt.barY);
@@ -167,8 +167,8 @@ describe("night report boards", () => {
       kpis: [],
       rows: [{ ...first, family: undefined }],
     };
-    const patched = { ...report, spells } as NightReport;
-    paintSpells(asScene(scene), patched, spells, ctx());
+    const patched = { ...report, spells } as unknown as NightReport;
+    paintSpells(asScene(scene), patched, spells as never, ctx());
     expect(textsOf(scene)).toContain(first.name);
     // The empty strip draws no cells: the board still lays out below it.
     expect(textsOf(scene)).toContain("CAST DISCIPLINE");

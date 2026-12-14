@@ -171,7 +171,7 @@ describe("codexPageView missing catalog entries", () => {
 
   it("dates a found row with no record as plain Found", () => {
     const save = saveWith();
-    save.gear.items.push(createUniqueItem(catalog, "spark_band"));
+    save.gear.items.push(createUniqueItem(catalog, "spark_band") as never);
     const card = codexPageView(catalog, save, 0).cards.find(
       (row) => row.id === "spark_band",
     )!;

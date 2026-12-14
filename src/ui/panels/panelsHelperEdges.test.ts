@@ -49,7 +49,7 @@ describe("roster labels without colour, origins or a minimum size", () => {
     const scene = fakeScene();
     const label = rosterLabel(asScene(scene), container(), 0, 0, "Grunt", {
       size: 12,
-    });
+    } as never);
     const text = fake(label.obj);
     expect(text.args[2]).toBe("Grunt");
     // The default origin, and no colour key at all.
