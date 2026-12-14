@@ -201,31 +201,40 @@ describe("deathless shadowform", () => {
   });
 });
 
-const NON_CRIT_HIT = {
+const NON_CRIT_WEAPON = {
   amount: 10,
   type: "impact" as const,
   cause: "weapon" as const,
   delivery: "melee" as const,
   origin: "player" as const,
 };
+const NON_CRIT_SPELL = playerSpellHit(10, "fire", "blast");
 
 describe("combustion and crit hooks", () => {
-  it("builds crit chance and damage on non-crits and resets on a crit", () => {
+  it("builds spell crit chance and damage on spell non-crits and resets on a spell crit", () => {
     install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
-    noteTalentNonCrit("e1", NON_CRIT_HIT);
-    noteTalentNonCrit("e1", NON_CRIT_HIT);
-    noteTalentNonCrit("e1", NON_CRIT_HIT);
-    expect(talentCritChanceBonusPct("e1")).toBe(6);
-    expect(talentCritDamageBonusPct()).toBe(15);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(6);
+    expect(talentCritDamageBonusPct("spell")).toBe(15);
     noteTalentCrit("e1", "weapon");
-    expect(talentCritChanceBonusPct("e1")).toBe(0);
-    expect(talentCritDamageBonusPct()).toBe(0);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(6);
+    noteTalentCrit("e1", "spell");
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
+    expect(talentCritDamageBonusPct("spell")).toBe(0);
+  });
+
+  it("ignores weapon non-crits", () => {
+    install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
+    noteTalentNonCrit("e1", NON_CRIT_WEAPON);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
   });
 
   it("has no crit bonus without the talents", () => {
-    noteTalentNonCrit("e1", NON_CRIT_HIT);
-    expect(talentCritChanceBonusPct("e1")).toBe(0);
-    expect(talentCritDamageBonusPct()).toBe(0);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
+    expect(talentCritDamageBonusPct("spell")).toBe(0);
   });
 
   it("adds crit chance only against rooted or stunned enemies", () => {
@@ -243,12 +252,14 @@ describe("combustion and crit hooks", () => {
     expect(talentCritChanceBonusPct("free")).toBe(0);
   });
 
-  it("drops a powder keg on any crit", () => {
+  it("drops a powder keg on a spell crit only", () => {
     install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
-    expect(calls.keg).toEqual(["e1", "e2"]);
+    expect(calls.keg).toEqual([]);
+    noteTalentCrit("e3", "spell");
+    expect(calls.keg).toEqual(["e3"]);
     expect(calls.burn).toEqual([]);
   });
 

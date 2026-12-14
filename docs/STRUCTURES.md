@@ -100,14 +100,14 @@ All build, upgrade and repair prices were halved after the PR #405 review; halve
 
 | Structure | L1 build | L2 upgrade | L3 upgrade | Total |
 |---|---|---|---|---|
-| Palisade | 8 | 33 | — | 41 |
-| Wall | 13 | — | — | 13 |
+| Palisade | 8 | 33 | 0 | 41 |
+| Wall | 13 | 0 | 0 | 13 |
 | Spike trap | 10 | 15 | 23 | 48 |
 | Tar pit | 39 | 54 | 75 | 168 |
 | Powder keg | 18 | 23 | 33 | 74 |
 | Arrow turret | 35 | 45 | 68 | 148 |
-| Ballista | 83 | 90 | — | 173 |
-| Catapult | 90 | 120 | — | 210 |
+| Ballista | 83 | 90 | 0 | 173 |
+| Catapult | 90 | 120 | 0 | 210 |
 | Gravewright's Yard (L1 / L2 / L3) | 15 | 45 | 90 | 150 |
 
 The ballista and the catapult have two tiers each, so their L3 column is empty and Total is the price of both tiers. Before the PR #405 halving the same totals were 80 / 95 / 110 / 145 / 195 / 390 / 300 (the ballista and catapult were one three-tier ladder then). `ruinRebuildPct`, `repairChargePct`, `rebuyPct` and `refundPct` are percents of the gold invested, so a price rise raises that type's upkeep and rebuild with it.
