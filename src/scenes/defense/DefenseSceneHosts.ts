@@ -119,6 +119,7 @@ export function defenseEnemySpawnerHost(
           blast.damage,
           enemy.damageType,
           undefined,
+          enemy.id,
         );
       }
       showArcBombDetonationFx(

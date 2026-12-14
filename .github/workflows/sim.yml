@@ -10,7 +10,10 @@ name: Simulation sweeps
 # unless `model` names another), predicted vs real with residuals
 # (`task: report`), replays a small sample with one input changed at a time
 # (`task: perturb`) or replays every save as gear only / talents only / both
-# (`task: arms`). See docs/ECONOMY_SIM.md, "The crowdControl 0".
+# (`task: arms`). `task: enemy-power` plays a small sample and then checks the
+# two readings the fights add: the per-enemy tally and the measured night
+# difficulty, plus a count-scaling replay of one body. See
+# docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
   workflow_dispatch:
     inputs:
@@ -56,6 +59,7 @@ on:
           - report
           - perturb
           - arms
+          - enemy-power
         default: sweep
       knob:
         description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
@@ -528,6 +532,51 @@ jobs:
           bash scripts/land-sim-result.sh \
             "Record ${KNOB} isolation sweep (nights ${NIGHTS})" \
             "$out" "${out%.json}.md"
+
+      # The two readings this run adds: what each body did (the per-enemy
+      # tally) and what each night was worth (the night fit), then the same
+      # saves replayed with one body's count scaled on one night, so the
+      # per-body correction is read from a paired change instead of a wave.
+      - name: Measure night difficulty and per-enemy power
+        if: inputs.task == 'enemy-power'
+        env:
+          NIGHTS: ${{ inputs.nights }}
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          TIERS: ${{ inputs.fight_tiers }}
+        run: |
+          set -euo pipefail
+          out=sim-output/fights/sweep
+          npm run sim:fights -- nights "$out" | tee "$out/nights.log"
+
+          # Scale the body with the largest priced count on the sampled nights,
+          # so the perturb replay changes the budget by a readable amount and
+          # needs no extra dispatch input to name it.
+          read -r body night < <(NIGHTS="$NIGHTS" node -e '
+            const fs = require("node:fs");
+            const waves = JSON.parse(fs.readFileSync("public/data/waves.json", "utf8"));
+            const enemies = JSON.parse(fs.readFileSync("public/data/enemies.json", "utf8"));
+            let best = null;
+            for (const n of String(process.env.NIGHTS).split(",").map(Number)) {
+              for (const g of waves[String(n)]?.groups ?? []) {
+                if ((g.count ?? 0) < 4) continue;
+                const score = (enemies[g.enemyId]?.challengeRating ?? 0) * g.count;
+                if (!best || score > best.score) best = { n, enemyId: g.enemyId, score };
+              }
+            }
+            if (!best) { console.error("no group with a count of 4 or more"); process.exit(1); }
+            console.log(best.enemyId, best.n);
+          ')
+          echo "scaling ${body} on night ${night}"
+          mkdir -p sim-output/perturb
+          node scripts/sim-fights.mjs perturb "$out" \
+            --wall 1 --armour 1 --no-control \
+            --strategies "$STRATEGIES" \
+            --tiers "$TIERS" \
+            --nights "$NIGHTS" \
+            --enemy "${body}@${night}=0.5,${body}@${night}=2" \
+            --out sim-output/perturb/enemy | tee sim-output/perturb/enemy.log
+
+          { cat "$out/enemy-power.md"; echo; cat "$out/summary.md"; echo; cat sim-output/perturb/enemy/summary.md; } >> "$GITHUB_STEP_SUMMARY"
 
       # Report only: the shipped model on these nights, no new fit. The summary
       # carries predicted / real / residual per night, strategy and cell.

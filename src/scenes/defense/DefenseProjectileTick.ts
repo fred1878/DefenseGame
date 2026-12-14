@@ -508,6 +508,7 @@ function resolveEnemyDetonation(
       det.damage * scale * playerIncomingDamageMult(),
       det.damageType,
       det.attackerCrit,
+      p.sourceEnemyId,
     );
     host.onPlayerHit?.();
     playerInvulnMs = playerTuning().playerHitInvulnMs;

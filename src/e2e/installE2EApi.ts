@@ -32,6 +32,7 @@ import { activeTownUiHost, activeEndlessSetupScene } from "./townUiHost";
 import { getE2EState, publishE2E, type DefenseGameE2EApi } from "./e2eGlobal";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "./wallHpOverride";
 import { castTally, combatTally, resetCombatTally } from "./combatTally";
+import { enemyTally, resetEnemyTally } from "./enemyTally";
 import { startFixedStep, stepGame, stopFixedStep } from "./fixedStep";
 import { peekDataStore, peekSave, setSave } from "../core/registryKeys";
 
@@ -235,6 +236,12 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getCastTally() {
       return castTally();
+    },
+    getEnemyTally() {
+      return enemyTally();
+    },
+    resetEnemyTally() {
+      resetEnemyTally();
     },
     getSpellCastState() {
       return (
