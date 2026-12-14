@@ -22,9 +22,9 @@ shipped.
 
 ## Where the combat rules live
 
-The runtime is one face plus nine rule-family modules, all in `src/talents/`.
-Callers still import `talentCombat.ts`: it re-exports every family, so the old
-path keeps working.
+The runtime is one face, thirteen rule-family modules and six HUD modules, all
+in `src/talents/`. Callers still import `talentCombat.ts`: it re-exports every
+family, so the old path keeps working.
 
 | Module | Owns |
 |--------|------|
@@ -33,11 +33,22 @@ path keeps working.
 | `talentCombatMovement.ts` | Stillness and movement ramps, Hold the Line's steps |
 | `talentCombatDefence.ts` | Hit stacks (Grit, Rebuke), mitigation, cast guards |
 | `talentCombatRefusal.ts` | The refused death, its ward, Rewind's HP history, Nine Lives |
-| `talentCombatCrit.ts` | Crit chance and damage, Fate's Clock, the wager coin |
+| `talentCombatCrit.ts` | The crit face: the two hit hooks, the crit reset, and the crit modules re-exported |
+| `talentCombatCritChance.ts` | Crit chance rows, Combustion stacks, The Twenty-First's counter |
+| `talentCombatCritDamage.ts` | Crit damage rows, Gambler's Edge and Reckless Spellweaving kills, Lucky 7 |
+| `talentCombatCritRolls.ts` | The crit rolls and riders: reroll, double crit, Sharp Edge, Fate's Favour, Snake Eyes, a control |
+| `talentCombatCritClock.ts` | Fate's Clock's melee-crit and spell-crit move-speed windows |
+| `talentCombatCritCoin.ts` | The wager coin's live pricing, the crit flip, Wildcard's flip |
 | `talentCombatStrike.ts` | Weapon hits, riposte, Second Cut, kill payouts |
 | `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
 | `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
-| `talentCombatNight.ts` | Night upkeep: Nine Lives, the winds, regeneration, the low-health casts |
+| `talentCombatHud.ts` | The HUD face: the strip's stable tile order, the HUD modules re-exported |
+| `talentCombatHudTypes.ts` | The tile, icon and per-frame snapshot shapes |
+| `talentCombatHudEvents.ts` | The callout queue: the HUD layer's only state |
+| `talentCombatHudIcons.ts` | The strip's icon art, and the icons it bakes at load |
+| `talentCombatHudStacks.ts` | The tiles that report a climbing count (armour, Grit, the line, Static Charge, Rebuke) |
+| `talentCombatHudWindows.ts` | The tiles that report a countdown (ward, Second Cut, Gambler's Edge, the coin) |
+| `talentCombatHudRamps.ts` | The gear ramp rows |
 
 Each module owns its own state and clears it in a `reset*` function, and
 `resetTalentCombat()` calls them all.
@@ -223,12 +234,12 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   a normal crit, both hits add `doubleCrit.bonusPct` of the crit's damage.
 - **Sharp Edge:** `DamageSystem` adds the flat weapon damage (from the player's
   active crit chance) to melee and ranged hits before the crit multiplier.
-- **The Twenty-First:** the count of rolled crits lives in `talentCombatCrit`;
-  the hit whose turn it is gets +100% crit chance from
-  `critChanceBonusPct`, so it goes through the same crit roll and crit-damage
-  path as everything else.
-- **Lucky 7:** the crit counter in `talentCombatCrit` pays the node's per-rank bonus
-  on the seventh crit through `critDamageBonusPct`.
+- **The Twenty-First:** the count of rolled crits lives in
+  `talentCombatCritChance`; the hit whose turn it is gets +100% crit chance
+  from `critChanceBonusPct`, so it goes through the same crit roll and
+  crit-damage path as everything else.
+- **Lucky 7:** the crit counter in `talentCombatCritDamage` pays the node's
+  per-rank bonus on the seventh crit through `critDamageBonusPct`.
 - **Enemy crits:** every damage kit in `enemies.json` carries its own required
   `critChancePct` / `critDamagePct`: grunt melee 10/50, bruiser melee 20/50,
   reaver melee and bolt 25/50, lobber blast 40/50, and 0/0 on every other kit
