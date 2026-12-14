@@ -136,6 +136,25 @@ describe("talentBuffTooltip", () => {
     ]);
   });
 
+  it("reads uncolloured segments as the same detail twice", () => {
+    const { tooltip, plate } = make();
+    const debuff: BuffTooltipInfo = {
+      name: "Cursed",
+      status: "5s",
+      detail: "Takes 30% more damage.",
+      detailSegments: [
+        { text: "Takes " },
+        { text: "30%", value: true },
+        { text: " more damage." },
+      ],
+    };
+    tooltip.open("debuff_cursed", debuff, { left: 12, top: 171, height: 53 });
+    const painted = plate().callsTo("fillRoundedRect").length;
+    // Same name, numbers and segments with no colour of their own: no repaint.
+    tooltip.sync(debuff, { left: 12, top: 171, height: 53 });
+    expect(plate().callsTo("fillRoundedRect")).toHaveLength(painted);
+  });
+
   it("closes back to nothing", () => {
     const { tooltip, written, plate } = make();
     tooltip.open("grit", info, { left: 12, top: 171, height: 53 });
