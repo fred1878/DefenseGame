@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
 import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { openPanel } from "../../test/panelHarness";
 import { TRAITWRIGHT_TILES } from "../gearPanel/traitwrightPanelView";
 import { TraitwrightPanel } from "./TraitwrightPanel";
@@ -55,8 +56,8 @@ function open(save = panelSave(1, 5000, [withTrait(1)])) {
 }
 
 describe("TraitwrightPanel", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  afterEach(async () => {
+    await restoreFontLoading();
     vi.restoreAllMocks();
   });
 
@@ -154,28 +155,11 @@ describe("TraitwrightPanel", () => {
 
   it("re-fits once the title font loads, and not after a teardown", async () => {
     // The panel re-fits its labels when the web font arrives on a cold cache.
-    const pending: Array<() => void> = [];
-    vi.stubGlobal("document", {
-      fonts: {
-        check: () => false,
-        load: () =>
-          new Promise<unknown[]>((resolve) => {
-            pending.push(() => resolve([]));
-          }),
-      },
-    });
+    const { settle } = stubFontLoading();
     const refresh = vi.spyOn(
       TraitwrightPanel.prototype as unknown as { refresh: () => void },
       "refresh",
     );
-    /** Load the face for every hook this build registered, then settle. */
-    const fontArrives = async () => {
-      const waiting = pending.splice(0);
-      for (const resolve of waiting) resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      return waiting.length;
-    };
 
     const live = open();
     // The hook re-rasterises each live Text through `style.update` first.
@@ -183,7 +167,7 @@ describe("TraitwrightPanel", () => {
       t.style = { update: () => undefined };
     }
     const atOpen = refresh.mock.calls.length;
-    expect(await fontArrives()).toBeGreaterThan(1);
+    expect(await settle()).toBeGreaterThan(1);
     expect(refresh.mock.calls.length).toBe(atOpen + 1);
     expect(live.ids()).toContain("tw-close");
 
@@ -194,7 +178,7 @@ describe("TraitwrightPanel", () => {
     }
     late.panel.destroy();
     const beforeLate = refresh.mock.calls.length;
-    await fontArrives();
+    await settle();
     expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 

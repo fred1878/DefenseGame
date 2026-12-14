@@ -3,6 +3,7 @@ import { createNewSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
@@ -82,8 +83,8 @@ function openPanel(
 }
 
 describe("TalentPanel", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  afterEach(async () => {
+    await restoreFontLoading();
   });
 
   it("previews a node's requirement line on hover", () => {
@@ -339,14 +340,12 @@ describe("TalentPanel", () => {
   });
 
   it("ignores a font load that finishes after close or fails", async () => {
-    let resolve!: () => void;
-    const p = openPanel(
-      {},
-      { fonts: { load: () => new Promise<void>((r) => (resolve = r)) } },
-    );
+    const fonts = stubFontLoading();
+    const p = openPanel();
     p.panel.destroy();
-    resolve();
-    await Promise.resolve();
+    // Settle every face the build asked for, not only the last one: the atlas
+    // keeps a face marked loading until its own promise settles.
+    expect(await fonts.settle()).toBeGreaterThan(0);
     const q = openPanel({}, { fonts: { load: async () => Promise.reject(1) } });
     await Promise.resolve();
     expect(q.onDismiss).not.toHaveBeenCalled();

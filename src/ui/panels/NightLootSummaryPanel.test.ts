@@ -3,6 +3,7 @@ import { assembleNightLootSummary } from "../../gear/nightLootSummary";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelSave } from "../../test/gearPanelFixture";
 import { equipNightDrop } from "../gearPanel/nightDropView";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
   layoutNightLootSummary,
@@ -61,8 +62,8 @@ function textsOf(scene: ReturnType<typeof fakeScene>): string[] {
 }
 
 describe("NightLootSummaryPanel", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  afterEach(async () => {
+    await restoreFontLoading();
   });
 
   it("e2eHideForCapture hides loot chrome for defense-world screenshots", () => {
@@ -1062,12 +1063,7 @@ describe("NightLootSummaryPanel quirk branches", () => {
   });
 
   it("re-fits the headline once the title font arrives", async () => {
-    vi.stubGlobal("document", {
-      fonts: {
-        check: () => false,
-        load: () => Promise.resolve(),
-      },
-    });
+    const fonts = stubFontLoading();
     const scene = fakeScene();
     new NightLootSummaryPanel(asScene(scene), summaryWon(), vi.fn());
     const title = scene.made("text")[0] as unknown as FakeGameObject;
@@ -1076,6 +1072,7 @@ describe("NightLootSummaryPanel quirk branches", () => {
         update: () => undefined,
       };
     }
+    expect(await fonts.settle()).toBeGreaterThan(0);
     await vi.waitFor(() =>
       expect(title.callsTo("setText").length).toBeGreaterThan(0),
     );

@@ -4,6 +4,7 @@ import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   createTraitwrightState,
+  imprintRefusalText,
   TRAITWRIGHT_CHIPS,
   TRAITWRIGHT_TILES,
   traitwrightView,
@@ -181,6 +182,13 @@ describe("Traitwright view", () => {
     expect(v.traitPage).toBe(1);
     expect(v.chips).toHaveLength(12 - TRAITWRIGHT_CHIPS);
     expect(v.tiles).toHaveLength(3);
+  });
+
+  it("names the magic rarity when the refused trait is unknown", () => {
+    // A save can name a trait the catalog no longer carries.
+    expect(imprintRefusalText(catalog, "rarity")).toBe(
+      "That trait needs a Magic item.",
+    );
   });
 
   it("sorts the bag by level or by bag order", () => {
