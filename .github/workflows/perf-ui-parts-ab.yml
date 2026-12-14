@@ -138,3 +138,19 @@ jobs:
             docs/perf-results/*-ui-parts-ab/*.md
           if-no-files-found: ignore
           retention-days: 7
+
+  # A second job so the numbers are readable: the measurement job's log is
+  # ~150 KB of npm, Playwright and twenty profiles, and a reader that shows only
+  # the head of a job never reaches the table. This job does nothing but fetch
+  # the artifact and print it, so the table is almost the whole log.
+  report:
+    needs: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: perf-ui-parts-ab
+          path: results
+      - name: Paired table
+        run: cat results/*/boot-ab.md
