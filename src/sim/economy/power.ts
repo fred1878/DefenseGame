@@ -174,8 +174,9 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // `defenceWeight` at 0, which underrated survivor and overrated no-spend).
   // `crowdControl` stays at 0.3; harness refits pin it at 0
   // (`--fix crowdControl=0`). Knobs on the grid edge read as bounds:
-  // `crowdAreaWu2` 640000, `weaponCrowd` 1, `lifestealUptime` 1, `graceSec` 0,
-  // `threatScale` 1.
+  // `crowdAreaWu2` 640000, `weaponCrowd` 1, `lifestealUptime` 1, `threatScale` 1.
+  // `graceSec` stays 5: the 273-fight refit pinned 0 (grid edge); at 0 the economy
+  // sim cannot clear the campaign (every strategy exhausts maxAttempts).
   castStillShare: 0.1,
   castMovingShare: 0.25,
   /**
@@ -196,7 +197,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    */
   rangedUptime: 0.88,
   weaponCrowd: 1,
-  graceSec: 0,
+  graceSec: 5,
   threatScale: 1,
   steepness: 1,
   offenceWeight: 0.9,
