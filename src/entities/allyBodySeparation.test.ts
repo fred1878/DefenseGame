@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  createSolidRectIndex,
   pushBodyOutOfAnchors,
   separateSolidBodies,
   settleSolidBody,
   type CircleBody,
+  type SolidRect,
 } from "./allyBodySeparation";
 
 const gap = (a: CircleBody, b: CircleBody): number =>
@@ -160,6 +162,57 @@ describe("settleSolidBody", () => {
     );
 
     expect(safe).toEqual({ x: 300, y: 300 });
+  });
+
+  // The free check only runs once the field edge has moved the body, so these
+  // cases pair a clamp with a rect: the edges push the body, then the rects
+  // decide whether it is really clear.
+  it("finds a free spot when the edge shoves a body into a rock", () => {
+    const rock: SolidRect = { x: 20, y: 500, w: 40, h: 40 };
+    const body = { x: 4, y: 500, radius: 16 };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      obstacles: [rock],
+    });
+
+    expect(body.x).toBeGreaterThanOrEqual(16);
+    // Clear of the rock's footprint, not merely shifted a pixel or two.
+    expect(body.x >= 56 || body.y <= 464 || body.y >= 536).toBe(true);
+  });
+
+  it("does the same through the rect broad phase", () => {
+    const rock: SolidRect = { x: 20, y: 500, w: 40, h: 40 };
+    const rocks = [rock];
+    const body = { x: 4, y: 500, radius: 16 };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      obstacles: rocks,
+      rectIndex: createSolidRectIndex(rocks),
+    });
+
+    expect(body.x).toBeGreaterThanOrEqual(16);
+    expect(body.x >= 56 || body.y <= 464 || body.y >= 536).toBe(true);
+  });
+
+  it("leaves a clamped body where it stands when no rect is near", () => {
+    const rocks: SolidRect[] = [
+      { x: 0, y: 0, w: 40, h: 40 },
+      { x: 0, y: 900, w: 40, h: 40 },
+    ];
+    // Outside the field, so the clamp moves it and the free check runs.
+    const body = { x: -5, y: 450, radius: 16 };
+
+    settleSolidBody(body, {
+      bounds: { minX: 0, maxX: 1000, minY: 0, maxY: 1000 },
+      obstacles: rocks,
+      // Cells between the two rocks hold no geometry, so the lookup skips them.
+      rectIndex: createSolidRectIndex(rocks),
+    });
+
+    expect(body.x).toBeCloseTo(0);
+    expect(body.y).toBeCloseTo(450);
   });
 
   it("keeps a body that already stands clear exactly where it is", () => {
