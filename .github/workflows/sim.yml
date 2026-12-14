@@ -546,7 +546,6 @@ jobs:
         run: |
           set -euo pipefail
           out=sim-output/fights/sweep
-          npm run sim:fights -- tally "$out" --out "$out/tally.json" | tee "$out/tally.md"
           npm run sim:fights -- nights "$out" | tee "$out/nights.log"
 
           # Scale the body with the largest priced count on the sampled nights,
@@ -577,7 +576,7 @@ jobs:
             --enemy "${body}@${night}=0.5,${body}@${night}=2" \
             --out sim-output/perturb/enemy | tee sim-output/perturb/enemy.log
 
-          { cat "$out/enemy-power.md"; echo; cat "$out/tally.md"; echo; cat "$out/summary.md"; echo; cat sim-output/perturb/enemy/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          { cat "$out/enemy-power.md"; echo; cat "$out/summary.md"; echo; cat sim-output/perturb/enemy/summary.md; } >> "$GITHUB_STEP_SUMMARY"
 
       # Report only: the shipped model on these nights, no new fit. The summary
       # carries predicted / real / residual per night, strategy and cell.

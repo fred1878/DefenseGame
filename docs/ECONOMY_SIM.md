@@ -802,7 +802,10 @@ c = (m − 1) × budget ÷ ((scale − 1) × count × CR)
 
 `coupling` is `steepness × (offenceWeight + defenceWeight + wallWeight)`, and
 `budget` is the night's authored CR. The estimate is local to the night; use
-`--repeats` for a usable interval.
+`--repeats` for a usable interval. A variant that changes no pair prints no
+correction: the bootstrap's interval would be zero-width at 0, which would
+read as "this body is worth nothing" instead of "this sample did not price
+it".
 
 ### Per-enemy telemetry
 

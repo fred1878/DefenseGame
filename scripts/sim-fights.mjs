@@ -1404,6 +1404,7 @@ function enemyVariantMarkdown(out, model) {
       "The model prices no difficulty, so an enemy perturbation cannot be read.",
     ];
   const rows = outcomes([out], model);
+  const unpriced = [];
   const baseline = new Map();
   for (const r of rows) {
     if ((r.variant ?? "baseline") === "baseline" && r.source)
@@ -1422,30 +1423,24 @@ function enemyVariantMarkdown(out, model) {
     const c = ((factor - 1) * e.budget) / ((e.scale - 1) * e.count * e.cr);
     return Number.isFinite(c) ? c : 0;
   };
-  for (const [name, e] of meta) {
-    const pairs = [];
-    for (const r of rows) {
-      if (r.variant !== name || !r.source) continue;
-      const base = baseline.get(r.source);
-      if (base === undefined) continue;
-      pairs.push({ base, variant: r.won });
-    }
-    if (
-      !pairs.length ||
-      !(e.count > 0) ||
-      !(e.cr > 0) ||
-      Math.abs(e.scale - 1) < 1e-9
-    ) {
-      lines.push(
-        `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${pairs.length} | – | – | – | – | – |`,
-      );
-      continue;
-    }
+  /** One variant's row, and whether the sample could price it. */
+  const rowFor = (name, e, pairs) => {
+    const total = pairs.length;
     const baseWins = pairs.filter((p) => p.base).length;
     const variantWins = pairs.filter((p) => p.variant).length;
+    if (!total || !(e.count > 0) || !(e.cr > 0) || Math.abs(e.scale - 1) < 1e-9)
+      return {
+        line: `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | – | – | – | – | – |`,
+      };
     const delta =
-      logOdds((variantWins + 0.5) / (pairs.length + 1)) -
-      logOdds((baseWins + 0.5) / (pairs.length + 1));
+      logOdds((variantWins + 0.5) / (total + 1)) -
+      logOdds((baseWins + 0.5) / (total + 1));
+    const head = `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | ${baseWins} | ${variantWins} | ${delta >= 0 ? "+" : ""}${delta.toFixed(2)}`;
+    // No pair changed: every save won or lost the same way under the scaled
+    // count. The bootstrap then reports a zero-width interval at 0, which reads
+    // as "this body is worth nothing" instead of "the sample did not price it".
+    if (!pairs.some((p) => p.base !== p.variant))
+      return { line: `${head} | – | – |`, unpriced: true };
     const point = correction(e, pairs);
     const interval = fights.bootstrapInterval(
       pairs,
@@ -1455,10 +1450,25 @@ function enemyVariantMarkdown(out, model) {
     const ci = interval
       ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}`
       : "–";
-    lines.push(
-      `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${pairs.length} | ${baseWins} | ${variantWins} | ${delta >= 0 ? "+" : ""}${delta.toFixed(2)} | ${point.toFixed(2)} | ${ci} |`,
-    );
+    return { line: `${head} | ${point.toFixed(2)} | ${ci} |` };
+  };
+  for (const [name, e] of meta) {
+    const pairs = [];
+    for (const r of rows) {
+      if (r.variant !== name || !r.source) continue;
+      const base = baseline.get(r.source);
+      if (base === undefined) continue;
+      pairs.push({ base, variant: r.won });
+    }
+    const row = rowFor(name, e, pairs);
+    if (row.unpriced) unpriced.push(name);
+    lines.push(row.line);
   }
+  if (unpriced.length)
+    lines.push(
+      "",
+      `A row with \`–\` for its correction (${unpriced.join(", ")}) changed no pair: every save won or lost the same way under the scaled count, so this sample cannot price that body. A larger sample, or a night where the body decides fights, is needed.`,
+    );
   return lines;
 }
 
