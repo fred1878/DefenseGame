@@ -23,6 +23,7 @@ const CFG: BreachConfig = {
   maxDetourCells: 200,
   structureDmgMul: 3,
   stallBreachMs: 1500,
+  sapperTurretPathMarginCells: 4,
 };
 
 const info = (detourCells?: number, extra = {}) =>

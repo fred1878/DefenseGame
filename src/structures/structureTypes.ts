@@ -97,6 +97,12 @@ export type BreachConfig = {
   structureDmgMul: number;
   /** Enemy hardly moving for this long next to a structure bashes it anyway (physics-stuck fallback). */
   stallBreachMs: number;
+  /**
+   * Fast-sapper turret vs wall goal: path-cost slack in nav cells. A turret must
+   * beat the wall by this much to steal the goal; a committed turret keeps the
+   * goal unless the wall path is better by this much.
+   */
+  sapperTurretPathMarginCells: number;
 };
 
 export type StructuresConfig = {
