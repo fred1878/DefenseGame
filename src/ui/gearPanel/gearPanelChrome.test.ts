@@ -275,6 +275,18 @@ describe("createCard", () => {
     }
   });
 
+  it("keeps a lazily built slip's ink under the item sheet", () => {
+    // The name, price and meta labels are built on the first view, long after
+    // the item sheet: a sheet that grows up over the grid must cover them too.
+    const { card, label, root, sheet } = makeCard({ sheet: true });
+    card.show(view({ metaRarity: "RARE", metaSlot: "Helm" }));
+    const sheetAt = root.getIndex(sheet!.g);
+    for (const text of ["Sword", "10", "RARE"]) {
+      const obj = label(text)! as unknown as Phaser.GameObjects.GameObject;
+      expect(root.getIndex(obj)).toBeLessThan(sheetAt);
+    }
+  });
+
   it("starts stat rows higher when the title stays on one line", () => {
     const { card, label } = makeCard();
     card.show(view({ name: "Sword", stat: "12 damage" }));

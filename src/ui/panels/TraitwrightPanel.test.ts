@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
 import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
@@ -55,6 +55,11 @@ function open(save = panelSave(1, 5000, [withTrait(1)])) {
 }
 
 describe("TraitwrightPanel", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it("opens on the bag and shows the selected item's detail", () => {
     const h = open();
     expect(h.ids()).toEqual(expect.arrayContaining(["tw-close", "tw-item-0"]));
@@ -132,6 +137,65 @@ describe("TraitwrightPanel", () => {
     expect(h.ids()).toEqual(
       expect.arrayContaining(["tw-trait-t10", "tw-trait-t11"]),
     );
+  });
+
+  it("opens an item's card from its info badge", () => {
+    const h = open();
+    // The card is the overlay container the panel builds at its own depth.
+    const cards = () =>
+      h.scene
+        .made("container")
+        .filter((c) => Number(c.last("setDepth")?.[0]) === 560);
+    expect(cards()).toHaveLength(0);
+    h.tap("tw-item-info-0");
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]!.last("setVisible")).toEqual([true]);
+  });
+
+  it("re-fits once the title font loads, and not after a teardown", async () => {
+    // The panel re-fits its labels when the web font arrives on a cold cache.
+    const pending: Array<() => void> = [];
+    vi.stubGlobal("document", {
+      fonts: {
+        check: () => false,
+        load: () =>
+          new Promise<unknown[]>((resolve) => {
+            pending.push(() => resolve([]));
+          }),
+      },
+    });
+    const refresh = vi.spyOn(
+      TraitwrightPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+    /** Load the face for every hook this build registered, then settle. */
+    const fontArrives = async () => {
+      const waiting = pending.splice(0);
+      for (const resolve of waiting) resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      return waiting.length;
+    };
+
+    const live = open();
+    // The hook re-rasterises each live Text through `style.update` first.
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
+    expect(await fontArrives()).toBeGreaterThan(1);
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+    expect(live.ids()).toContain("tw-close");
+
+    // A panel gone before the font lands must not refresh itself again.
+    const late = open();
+    for (const t of late.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    late.panel.destroy();
+    const beforeLate = refresh.mock.calls.length;
+    await fontArrives();
+    expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
   it("closes once and dismisses", () => {
