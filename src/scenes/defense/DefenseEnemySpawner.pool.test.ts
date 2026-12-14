@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { playerWeaponHit } from "../../combat/rules/DamageSystem";
 import type { DataStore, EnemyDef } from "../../core/data/DataStore";
 import { fakeGameObject } from "../../test/fakeScene";
+import { enemyTally, resetEnemyTally } from "../../e2e/enemyTally";
 import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
 import {
   poolDefenseEnemy,
@@ -122,6 +123,30 @@ describe("spawnDefenseEnemyAt pool", () => {
     expect(host.enemies).toHaveLength(1);
     expect(host.enemies[0]!.sprite).toBe(firstSprite);
     expect(host.enemies[0]!.damageable.alive).toBe(true);
+  });
+
+  it("counts a wave body in the e2e tally when e2e is on", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    try {
+      const host = mockHost();
+      resetEnemyTally();
+      spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+      expect(enemyTally().grunt?.spawned).toBe(1);
+      // A splitter's child is not a body the wave paid for.
+      spawnDefenseEnemyAt(
+        host,
+        10,
+        10,
+        gruntDef,
+        "grunt",
+        undefined,
+        null,
+        false,
+      );
+      expect(enemyTally().grunt?.spawned).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("pools a dead shell only after it leaves the live list", () => {
