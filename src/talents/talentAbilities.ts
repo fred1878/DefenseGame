@@ -375,7 +375,18 @@ export function emptyAbilities(): TalentAbilities {
   };
 }
 
-/** One node ability at `rank` ranks: chances scale, durations and caps do not. */
+/**
+ * One node ability at `rank` ranks.
+ *
+ * The rule: a kind scales only when a rank can multiply a number the kind owns
+ * — a chance, a percent, a per-stack value, a multiplier, a count or a radius.
+ * A duration, a cooldown, a threshold or a flag stays as the node wrote it. So
+ * a kind that does not scale on a node with more than one rank pays for the
+ * extra rank through the node's `modifiers` instead (Cold Hands buys frost
+ * damage, Still Field buys flat reduction). `RANK_RULES` in
+ * `talentAbilityKinds.test.ts` records one decision per kind, so a new kind
+ * cannot fall through this switch without anyone noticing.
+ */
 export function abilityAtRank(
   ability: TalentAbility,
   rank: number,
@@ -493,7 +504,11 @@ function stackLowHpReduction(
   };
 }
 
-/** Tree behaviours with combat state; true when `a` was one of them. */
+/**
+ * Tree behaviours with combat state; true when `a` was one of them. This switch
+ * and the one in `addAbility` must cover every kind between them: `addAbility`
+ * throws on a kind neither of them handles.
+ */
 function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
   switch (a.kind) {
     case "risenZombie":
@@ -1109,6 +1124,10 @@ function addAbility(out: TalentAbilities, a: TalentAbility): void {
         chain: (out.spellEcho?.chain ?? false) || a.chain === true,
       };
       return;
+    default:
+      // Every kind belongs to one of the two switches. Without this, a new kind
+      // would be dropped without a word and the player would learn nothing.
+      throw new Error(`Ability kind "${a.kind}" has no handler.`);
   }
 }
 
