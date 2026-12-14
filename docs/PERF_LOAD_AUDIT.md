@@ -439,6 +439,11 @@ HTTP/2 connection, 65–75 ms when the connection and the edge cache are cold**,
 with 9–29 ms of TLS paid once. Run 1 is the slow case and, as expected, the one
 with a new connection and 22 more requests.
 
+The spread is real, so read a range: a second run of the same job
+(`49375204253`) measured 6.1 and 6.7 ms warm and 64.1 ms cold. Across both runs
+and the hand measurement, the per-request wait is **6–16 ms warm and 64–75 ms
+cold**, and the one-time setup is 8–38 ms of TCP plus 6–29 ms of TLS.
+
 The Town handoff is longer on the runner than in the hand run (1.2–1.4 s against
 0.73–0.87 s) for the same build and the same payload: headless Chromium draws
 with software WebGL, and that cost is on the main thread. The link is not the
