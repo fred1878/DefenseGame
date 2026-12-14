@@ -7,6 +7,7 @@ import {
   pactRank,
   pointsSpent,
   romanNumeral,
+  requirementRankFraction,
   rowGate,
   talentRank,
   treePointsSpent,
@@ -381,8 +382,16 @@ export function requirementLine(
   const nodes = catalog.trees.flatMap((tree) => tree.nodes);
   const parts = reqs.map((req) => {
     const node = nodes.find((n) => n.id === req.node);
-    const rank = Math.min(talentRank(talents, req.node), req.minRank);
-    return `${node?.name ?? req.node} ${rank}/${req.minRank}`;
+    const name = node?.name ?? req.node;
+    const fraction =
+      node === undefined
+        ? `${Math.min(talentRank(talents, req.node), req.minRank)}/${req.minRank}`
+        : requirementRankFraction(
+            node,
+            req.minRank,
+            talentRank(talents, req.node),
+          );
+    return `${name} ${fraction}`;
   });
   const unmet = reqs.some((req) => talentRank(talents, req.node) < req.minRank);
   return unmet ? `Needs ${parts.join(" · ")}` : "";
