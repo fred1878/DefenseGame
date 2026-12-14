@@ -698,9 +698,7 @@ export function sapperTurretGoalIfShorterPath(
   turrets: readonly SapperTurretTarget[],
   peerAgents?: readonly NavPeerAgent[],
 ): SapperTurretPick | null {
-  const margin =
-    grid.breach?.cfg?.sapperTurretPathMarginCells ??
-    getStructuresConfig().breach.sapperTurretPathMarginCells;
+  const margin = getStructuresConfig().breach.sapperTurretPathMarginCells;
   const committedUid = nav.breach?.uid;
   const committedTurret = committedUid
     ? turrets.some((t) => t.uid === committedUid)
