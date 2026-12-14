@@ -613,6 +613,9 @@ function playFights({
       "--project=chromium",
       "--reporter=dot",
       `--timeout=${fightTimeout}`,
+      // A fight that never reaches the fight (a cold tab's boot timeout)
+      // leaves no result row, so one retry is cheap and keeps it in the sample.
+      "--retries=1",
     ],
     {
       cwd: root,

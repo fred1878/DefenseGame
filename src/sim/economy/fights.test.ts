@@ -723,9 +723,9 @@ describe("enemyPowerMarkdown", () => {
     ]);
     const lines = md.split("\n");
     expect(lines[0]).toContain("Player dmg/body");
-    // 42 player / 14 wall over 3 bodies, 12 s alive. Sorted by damage dealt.
-    expect(lines[2]).toBe("| grunt | 2 | 3 | 14.0 | 4.7 | 4.0 | 4.7 |");
-    expect(lines[3]).toBe("| reaver | 1 | 1 | 20.0 | 0.0 | 2.0 | 10.0 |");
+    // 4 hits / 42 player / 14 wall over 3 bodies, 12 s alive. Sorted by damage dealt.
+    expect(lines[2]).toBe("| grunt | 2 | 3 | 1.3 | 14.0 | 4.7 | 4.0 | 4.7 |");
+    expect(lines[3]).toBe("| reaver | 1 | 1 | 1.0 | 20.0 | 0.0 | 2.0 | 10.0 |");
   });
 
   it("is empty when no row carries the tally", () => {

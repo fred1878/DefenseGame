@@ -118,6 +118,37 @@ describe("measureEnemyPower", () => {
     }
   });
 
+  it("keeps an all-win night in the table but out of the base fit", () => {
+    const rows: NightFight[] = [];
+    const counts: EnemyCount[] = [];
+    for (let night = 1; night <= 5; night++) {
+      counts.push(
+        { night, enemyId: "a", count: 4 },
+        { night, enemyId: "b", count: 3 },
+        { night, enemyId: "c", count: 2 },
+      );
+      rows.push(
+        ...(night === 5
+          ? Array.from({ length: 100 }, () => ({
+              night,
+              predicted: 0.5,
+              won: true,
+            }))
+          : fightsFor(1, night)),
+      );
+    }
+    const power = measureEnemyPower(rows, counts, prior, DEFAULT_POWER_MODEL, {
+      lambdas: [0.003],
+    });
+    const last = power.nights.find((n) => n.night === 5)!;
+    expect(power.nights).toHaveLength(5);
+    expect(power.counted).toBe(4);
+    expect(last.inFit).toBe(false);
+    expect(last.authored).toBe(90);
+    expect(last.measured).toBe(0);
+    expect(nightPowerMarkdown(power)).toContain("won or lost every fight");
+  });
+
   it("prints both tables and names a prior-only result", () => {
     const power = measureEnemyPower(
       fights,
@@ -128,7 +159,7 @@ describe("measureEnemyPower", () => {
         lambdas: [0.003],
       },
     );
-    expect(nightPowerMarkdown(power)).toContain("Authored CR");
+    expect(nightPowerMarkdown(power)).toContain("Authored budget");
     expect(basePowerMarkdown(power)).toContain("| a |");
     const flat = measureEnemyPower([], [], prior);
     expect(basePowerMarkdown(flat)).toContain("No enemy counts");

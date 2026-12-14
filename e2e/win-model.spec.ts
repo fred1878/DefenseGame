@@ -104,7 +104,9 @@ async function waitForTown(page: Page): Promise<void> {
             window.__DEFENSEGAME_E2E__?.scene === "Town" &&
             window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
         ),
-      { timeout: 60_000 },
+      // A cold 4-vCPU runner boots eight headless tabs for the first fights;
+      // 60 s timed out there and dropped rows from the sample.
+      { timeout: 120_000 },
     )
     .toBe(true);
 }

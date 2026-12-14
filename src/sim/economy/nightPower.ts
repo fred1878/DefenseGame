@@ -57,8 +57,14 @@ export type NightPower = {
   factorHi: number;
   /** Sum of `count × challengeRating` on the night (the authored budget). */
   authored: number;
-  /** The authored budget scaled by the measured factor. */
+  /** The authored budget scaled by the measured factor (0 when not in the fit). */
   measured: number;
+  /**
+   * Whether the base fit could use the night. An all-win or all-loss night has
+   * no log-odds shift it can read, so it keeps its authored budget in the
+   * table and is left out of the ridge.
+   */
+  inFit: boolean;
 };
 
 /** One enemy body's count on one night. */
@@ -89,6 +95,7 @@ export type BasePower = {
 
 /** The night and base readings together, with the fit's own check. */
 export type EnemyPower = {
+  /** Every measured night; an all-win night keeps its budget but no factor. */
   nights: NightPower[];
   bases: BasePower[];
   /** Log-odds per unit of ln difficulty: `steepness × (o + d + w)`. */
@@ -175,10 +182,11 @@ export function fitNightPower(
       offset,
       se,
       factor,
-      factorLo: Math.exp(-(offset + Z95 * se) / coupling),
+      factorLo: Math.exp(-Math.min(MAX_OFFSET, offset + Z95 * se) / coupling),
       factorHi: Math.exp(-Math.max(-MAX_OFFSET, offset - Z95 * se) / coupling),
       authored: 0,
       measured: 0,
+      inFit: false,
     });
   }
   return out;
@@ -366,11 +374,14 @@ function nightSystem(
   const weights: number[] = [];
   const used: NightPower[] = [];
   for (const night of nights) {
-    if (!Number.isFinite(night.factor) || !(night.se < MAX_OFFSET)) continue;
     const list = byNight.get(night.night) ?? [];
     let budget = 0;
     for (const c of list)
       budget += Math.max(0, c.count) * (prior[c.enemyId] ?? 0);
+    // The table keeps every measured night's budget, even when the fit cannot
+    // use the night (an all-win night has no shift to read).
+    night.authored = budget;
+    if (!Number.isFinite(night.factor) || !(night.se < MAX_OFFSET)) continue;
     if (!(budget > 0)) continue;
     const row = new Array<number>(bases.length).fill(0);
     for (const c of list) {
@@ -385,8 +396,8 @@ function nightSystem(
     shares.push(row);
     targets.push(night.factor);
     weights.push(1 / Math.max(variance, EPS));
-    night.authored = budget;
     night.measured = budget * night.factor;
+    night.inFit = true;
     used.push(night);
   }
   return { bases, shares, targets, weights, used };
@@ -490,7 +501,7 @@ export function measureEnemyPower(
     };
   });
   return {
-    nights: used,
+    nights,
     bases: rowsOut,
     coupling,
     lambda: bestLambda,
@@ -511,15 +522,22 @@ const ci = (lo: number, hi: number) =>
 /** The per-night table: what the fights say each night is worth. */
 export function nightPowerMarkdown(power: EnemyPower): string {
   if (!power.nights.length) return "No nights to measure.\n";
+  const skipped = power.nights.filter((n) => !n.inFit).length;
   return [
-    "| Night | Fights | Predicted | Real | Offset | Factor | 95% CI | Authored CR | Measured CR |",
+    "| Night | Fights | Predicted | Real | Offset | Factor | 95% CI | Authored budget | Measured budget |",
     "|---|---|---|---|---|---|---|---|---|",
-    ...power.nights.map(
-      (n) =>
-        `| ${n.night} | ${n.fights} | ${pct(n.predicted)} | ${pct(n.real)} | ${n.offset >= 0 ? "+" : ""}${num(n.offset, 2)} | ${num(n.factor, 2)} | ${ci(n.factorLo, n.factorHi)} | ${num(n.authored)} | ${num(n.measured)} |`,
+    ...power.nights.map((n) =>
+      n.inFit
+        ? `| ${n.night} | ${n.fights} | ${pct(n.predicted)} | ${pct(n.real)} | ${n.offset >= 0 ? "+" : ""}${num(n.offset, 2)} | ${num(n.factor, 2)} | ${ci(n.factorLo, n.factorHi)} | ${num(n.authored)} | ${num(n.measured)} |`
+        : `| ${n.night} | ${n.fights} | ${pct(n.predicted)} | ${pct(n.real)} | – | – | – | ${num(n.authored)} | – |`,
     ),
     "",
-    "Factor is measured difficulty ÷ the model's (above 1 = harder than the model says); the CR columns are the night's authored budget scaled by it. The offset is the log-odds shift that matches the night's win rate.",
+    "Factor is measured difficulty ÷ the model's (above 1 = harder than the model says); the budget columns are the night's `count × challengeRating` sum scaled by it. The offset is the log-odds shift that matches the night's win rate.",
+    ...(skipped
+      ? [
+          `${skipped} of ${power.nights.length} nights won or lost every fight, so the base fit left them out; their authored budget is shown and no factor is read.`,
+        ]
+      : []),
   ].join("\n");
 }
 

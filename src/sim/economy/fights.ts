@@ -690,11 +690,11 @@ export function enemyPowerMarkdown(rows: readonly FightOutcome[]): string {
       (a[1].playerDamage + a[1].wallDamage),
   );
   return [
-    "| Enemy | Fights | Bodies | Player dmg/body | Wall dmg/body | Mean alive s | Damage per alive s |",
-    "|---|---|---|---|---|---|---|",
+    "| Enemy | Fights | Bodies | Player hits/body | Player dmg/body | Wall dmg/body | Mean alive s | Damage per alive s |",
+    "|---|---|---|---|---|---|---|---|",
     ...sorted.map(([defId, a]) => {
       const dmgPerSec = per(a.playerDamage + a.wallDamage, a.aliveSec);
-      return `| ${defId} | ${a.fights} | ${a.spawned} | ${one(per(a.playerDamage, a.spawned))} | ${one(per(a.wallDamage, a.spawned))} | ${one(per(a.aliveSec, a.spawned))} | ${one(dmgPerSec)} |`;
+      return `| ${defId} | ${a.fights} | ${a.spawned} | ${one(per(a.hits, a.spawned))} | ${one(per(a.playerDamage, a.spawned))} | ${one(per(a.wallDamage, a.spawned))} | ${one(per(a.aliveSec, a.spawned))} | ${one(dmgPerSec)} |`;
     }),
   ].join("\n");
 }

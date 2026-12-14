@@ -774,11 +774,13 @@ npm run sim:fights -- nights sim-output/fights/2026-12-05T12-00-00   # measured 
 
 `npm run sim:fights -- nights DIR` reads a run's fights and measures what each
 night is worth. It fits one free log-odds shift per night on top of the win
-model's own chance. The baseline sample gives a night about 70 fights, so the
-shift is well determined. The interval treats those fights as independent;
+model's own chance. The baseline sample gives a night about 40 fights (eight
+builds, five tiers), so the shift is well determined. The interval treats those fights as independent;
 strategies on one night share the wave, so read it as a lower bound. The report prints the night's factor (measured
 difficulty ÷ the model's, with a 95% interval), the authored CR budget, and
-that budget scaled by the factor. It also prints a per-base correction: a
+that budget scaled by the factor. A night that won or lost every fight stays
+in the table with its authored budget and no factor; the base fit leaves it
+out, because there is no shift to read. It also prints a per-base correction: a
 weighted ridge of each night's counts on the authored `challengeRating`,
 shrunk to the authored values, with λ chosen by leave-one-night-out.
 
