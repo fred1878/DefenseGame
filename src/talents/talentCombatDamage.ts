@@ -1,6 +1,6 @@
 import type { DamageHit } from "../combat/rules/DamageSystem";
 import { gameplayRandom } from "../core/rng";
-import { coinBasis } from "./talentCombatCrit";
+import { coinBasis } from "./talentCombatCritCoin";
 import {
   isControlled,
   isInMeleeRange,

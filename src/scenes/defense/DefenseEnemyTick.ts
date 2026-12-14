@@ -413,8 +413,11 @@ function landSwingOn(
     if (host.endlessInfiniteHp || host.registry.get("e2eGodMode")) {
       return playerInvulnMs;
     }
-  } else if (!body.damageable.alive) {
-    return playerInvulnMs;
+  } else {
+    /* v8 ignore start -- a dead ally is never a swing target: targetableAllies()
+       and pickAggroTarget() both drop dead bodies before one is picked. */
+    if (!body.damageable.alive) return playerInvulnMs;
+    /* v8 ignore stop */
   }
   // The trailing id marks a melee attacker, which is what thorns hits back.
   applyDamage(

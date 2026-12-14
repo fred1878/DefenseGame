@@ -544,6 +544,47 @@ The cost moves to the renderer: each glyph is its own quad from one shared textu
 
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
+**Busy night in the real game, numbers on and off (2026-12-13).** Every row above is headless: it times the game's own update, not the renderer. `scripts/perf/damage-numbers-on-off.mjs` drives a real night instead, from the E2E build in Chromium: 60 enemies in a ring, god mode, auto attack on, a spell and a ranged tap every 250 ms, and 8 s recorded per run, twice on `?dmgNum=1` and twice on `?dmgNum=0`. It reads frame time from the rAF delta, game CPU from prestep to postrender, and draws from the WebGL calls counted by `renderProbe.js`.
+
+| Setting | Run | Frame p50 / p90 / max | CPU p50 | Draws p50 / p90 / max |
+|---|---|---:|---:|---:|
+| numbers on | 1 | 102.9 / 115.5 / 132.3 ms | 10.0 ms | 20 / 24 / 26 |
+| numbers on | 2 | 108.8 / 123.6 / 147.9 ms | 11.6 ms | 19 / 22 / 24 |
+| numbers off | 1 | 108.9 / 125.1 / 145.4 ms | 9.5 ms | 19 / 21 / 24 |
+| numbers off | 2 | 106.1 / 119.3 / 150.4 ms | 10.0 ms | 18 / 21 / 22 |
+
+Draws go up by one at the median (20 vs 19, 19 vs 18), by one to three at p90 and by two at the worst frame (26 vs 24, 24 vs 22): the extra draws are the extra glyph quads. Game CPU reads 10.0–11.6 ms with the numbers on and 9.5–10.0 ms with them off, over two runs each; two runs per side cannot separate a real difference from the spread here.
+
+**The frame column here cannot separate the two settings, and this run does not show a frame-time win or loss.** The tab ran off-screen in a cloud browser, so the browser throttled it to about 9.5 fps and the frame rows read 103–109 ms at the median for **both** settings; that is the throttled timer, not the game. A visible tab at 60 fps, or more labels on screen at once, is the next measurement to make before reading anything into frame time. Machine: Apple M4 Pro, ANGLE Metal WebGL, canvas 690×1536 at device pixel ratio 1.28. The driver opens 540×1200 at ratio 1 by default, so draw counts from another resolution are not comparable with this table. One wave size and one machine, so a phone may cost more per draw than this.
+
+To repeat it:
+
+```
+npm ci                                # full install: Playwright, left out of the lean one
+npx playwright install chromium
+npm run build:e2e
+node scripts/perf/damage-numbers-on-off.mjs     # --seconds 8, --repeat 2, --dpr 1.28, --port 47317
+```
+
+Without Playwright the script stops and says so. It serves `dist/` with `vite preview` (or `--dist <dir>`), records each run itself, and writes `perf-results/damage-numbers-on-off-<stamp>.json`. It alternates the settings run by run (on, off, on, off) so a drift in machine load spreads over both, and it reads the live gate in each run: a run whose numbers are not in the state its URL asked for fails instead of printing a zero delta. Each run line carries the canvas size, the device pixel ratio, the live label count at the end and the label backend. The script prints the fps column first on purpose: when fps is well under 60, read the CPU and draw columns and not the frame time.
+
+### Foot-y depth sort
+
+Same opt-in `npm run perf` (`src/world/worldDepth.perf.test.ts`): the sync that gives the hero, the allies and the enemies the draw order of their foot, with a night's worst crowd (120 bodies walking at 100 px/s) and 20 standing props. Median of 5 × 200 frames on the agent box (2026-12-13, Node 24). `writes` counts `setDepth` calls the sync made; `ties` counts bodies whose depth equaled a prop's depth, which is the palisade case. Run by hand, one step at a time, by editing `FOOT_SORT_STEP` in `src/world/worldDepth.ts`:
+
+| Band step | ms/frame | writes/frame (of 120) | ties/frame |
+|---|---:|---:|---:|
+| 0.001 (shipped) | 0.008 ms | 118.7 | 0.79 |
+| 0.002 | 0.009 ms | 118.6 | 1.61 |
+| 0.005 | 0.009 ms | 80.8 | 3.60 |
+| 0.01 | 0.008 ms | 40.5 | 7.03 |
+| 0.02 | 0.006 ms | 20.3 | 13.97 |
+| 0.05 | 0.009 ms | 8.2 | 35.10 |
+
+The millisecond column does not move: the sync costs about **0.008 ms of a 16.67 ms frame** at every step (0.05%), and the spread across rows is the box's noise. A coarser step does cut the writes, but a write is nearly free here — `setDepth` in the project's Phaser build only stores the number, and the display list sorts once per frame whatever the count is. The ties are what the step buys back with: one step covers `step × 489` px of foot y (3.4 depth units over a 1664 px field), so a resting body ties a palisade only when its foot is that close to the prop's foot. The `night-plaza` readings found a body 2 px south of a palisade foot, so 0.001 (0.49 px) keeps that clear, 0.002 (0.98 px) still does, and 0.005 (2.44 px) would tie it again. That is why the step stays at 0.001: a coarser step saves no measured time.
+
+The bench runs in Node with a stub sprite: it times the sync loop, not the render pass or the display-list sort. Re-record the table after changing `footDepth`, `syncFootDepth`, the band in `DEFENSE_RENDER_DEPTH`, or the prop set a night stands.
+
 ## Complexity gate
 
 Biome's `noExcessiveCognitiveComplexity` runs as an error with a cap of
@@ -587,6 +628,7 @@ Commands that do not fit the sections above. `docScripts.test.ts` fails when a
 | `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
 | `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
 | `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
+| `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: frame time, game CPU and WebGL draws (needs `npm run build:e2e` and Playwright). |
 | `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
 | `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
 | `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |

@@ -554,6 +554,56 @@ describe("FortifyScene (real Phaser)", () => {
     Object.defineProperty(ptr, "isDown", { value: false, configurable: true });
   });
 
+  it("a release outside the field ends a structure drag where it is", () => {
+    type P = Phaser.Input.Pointer;
+    type Inner = {
+      ctl: { movingUid: string | null };
+      downLayer: string;
+      onDown(p: P): void;
+      onMove(p: P): void;
+    };
+    const inner = fortify as unknown as Inner;
+    inner.downLayer = "main";
+    // Build on row 5, which no other test uses, at the first free tile.
+    const before = fortify.e2eState().structures.length;
+    fortify.e2eArm("palisade");
+    for (let x = 0; x < defenseFieldTiles().cols; x++) {
+      fortify.e2eTapTile(x, 5);
+      if (fortify.e2eState().structures.length > before) break;
+    }
+    fortify.e2eArm(null);
+    const list = fortify.e2eState().structures;
+    expect(list).toHaveLength(before + 1);
+    const made = list[list.length - 1]!;
+    expect(made).toMatchObject({ tileX: made.tileX, tileY: 5 });
+
+    // Grab it and drag it to the next row: the structure joins the move.
+    fortify.e2eTapTile(made.tileX, 5);
+    const ptr = fortify.input.activePointer;
+    const a = fortify.e2eTileScreenPoint(made.tileX, 5);
+    ptr.x = a.x;
+    ptr.y = a.y;
+    Object.defineProperty(ptr, "isDown", { value: true, configurable: true });
+    inner.onDown(ptr);
+    const b = fortify.e2eTileScreenPoint(made.tileX, 6);
+    ptr.x = b.x;
+    ptr.y = b.y;
+    inner.onMove(ptr);
+    expect(inner.ctl.movingUid).toBe(made.uid);
+
+    // The window swallowed the release: pointerupoutside puts it back.
+    const zone = fortify.children.list.find((o) => o.type === "Zone")!;
+    zone.emit("pointerupoutside");
+    expect(inner.ctl.movingUid).toBeNull();
+    expect(
+      fortify.e2eState().structures.find((s) => s.uid === made.uid),
+    ).toMatchObject({ tileX: made.tileX, tileY: 5 });
+    Object.defineProperty(ptr, "isDown", {
+      value: false,
+      configurable: true,
+    });
+  });
+
   it("Close returns to an interactive Town", async () => {
     const close = fortify.e2eGetUiTapTargets().close!;
     h().tap(close.x, close.y);

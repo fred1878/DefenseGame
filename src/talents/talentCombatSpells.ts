@@ -1,6 +1,6 @@
 import type { DamageType } from "../combat/rules/DamageSystem";
 import { gearPhysicalDamagePct, gearSpellPowerPct } from "../gear/gearRuntime";
-import { queueTalentHudEvent } from "./talentCombatHud";
+import { queueTalentHudEvent } from "./talentCombatHudEvents";
 import { stillnessRamp } from "./talentCombatMovement";
 import { isInMeleeRange, talentSceneHooks } from "./talentCombatScene";
 import {

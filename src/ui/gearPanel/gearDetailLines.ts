@@ -226,7 +226,7 @@ export function itemRolledLines(
   r: ResolvedItem,
 ): DetailLine[] {
   const lines: DetailLine[] = [];
-  for (const rolled of r.item.affixes) {
+  for (const rolled of r.affixes) {
     const def = catalog.affixes[rolled.id];
     if (!def) continue;
     const c = affixContribution(def, rolled);

@@ -39,6 +39,7 @@ import {
   setDefenseWorldLayerTarget,
 } from "../../world/defenseWorldAddHook";
 import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
+import { propDepth } from "../../world/worldDepth";
 import { createWallBand, type WallBand } from "./WallBandArt";
 import {
   defensePlayerStart,
@@ -197,8 +198,10 @@ export function bootstrapDefenseWorld(
       displayPos.y,
       placement.textureKey,
     );
-    art.setDepth(DEFENSE_RENDER_DEPTH.obstacleRock);
     configureDefenseObstacleArt(art, placement.textureKey, reg);
+    // Foot-y draw order with the bodies (see `worldDepth`), so a body south of
+    // the rock covers it and a body north of it goes behind.
+    art.setDepth(propDepth(art, halfH));
     registerWorld(art);
 
     const collider = createDefenseObstacleCollider(

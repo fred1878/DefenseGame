@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GAME } from "../../config";
 import {
   inventoryPanelCtx,
   owned,
@@ -18,10 +19,21 @@ function open(save = panelSave(1, 100), textures?: string[]) {
   );
 }
 
+/** The expanded item card's root: the one container above the panel's depth. */
+function itemCard(h: ReturnType<typeof open>) {
+  return h.scene
+    .made("container")
+    .filter((c) => c.last("setDepth")?.[0] === 560);
+}
+
 describe("InventoryPanel", () => {
   // Same-file sort/filter tests; bootPublicConfig also forgets tab memory each file.
   beforeEach(resetGearPanelMemory);
-  afterEach(resetGearPanelMemory);
+  afterEach(() => {
+    resetGearPanelMemory();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it("shows 11 slots, an empty bag and disabled actions", () => {
     const h = open();
@@ -34,6 +46,16 @@ describe("InventoryPanel", () => {
     expect(h.texts().join("\n")).toContain(
       `Night 1 · 0/${panelLoot.inventoryCapacity} items in bag`,
     );
+  });
+
+  it("keeps the Equip and Sell buttons inside the canvas", () => {
+    const h = open(panelSave(1, 0, [owned(1, "leather_cap")]));
+    h.tap("inv-bag-0");
+    for (const id of ["inv-equip", "inv-sell"]) {
+      const z = h.zone(id);
+      expect(z.y + Number(z.height) / 2).toBeLessThanOrEqual(GAME.height - 8);
+    }
+    h.panel.destroy();
   });
 
   it("locks a held bag item and greys its Sell", () => {
@@ -190,6 +212,72 @@ describe("InventoryPanel", () => {
     h.tap("inv-codex-group-all");
     expect(h.ids()).toContain("inv-codex-0");
     h.panel.destroy();
+  });
+
+  it("opens a bag item's card from its info badge", () => {
+    const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    expect(itemCard(h)).toHaveLength(0);
+    h.tap("inv-bag-info-0");
+    expect(itemCard(h)).toHaveLength(1);
+    expect(itemCard(h)[0]!.last("setVisible")).toEqual([true]);
+    h.panel.destroy();
+  });
+
+  it("opens an equipped slot's card from its info badge", () => {
+    const h = open(
+      panelSave(2, 0, [owned(2, "iron_sword")], { meleeWeapon: 2 }),
+    );
+    expect(itemCard(h)).toHaveLength(0);
+    h.tap("inv-slot-info-meleeWeapon");
+    expect(itemCard(h)).toHaveLength(1);
+    expect(itemCard(h)[0]!.last("setVisible")).toEqual([true]);
+    h.panel.destroy();
+  });
+
+  it("re-fits once the title font loads, and not after a teardown", async () => {
+    // The panel re-fits its labels when the web font arrives on a cold cache.
+    const pending: Array<() => void> = [];
+    vi.stubGlobal("document", {
+      fonts: {
+        check: () => false,
+        load: () =>
+          new Promise<unknown[]>((resolve) => {
+            pending.push(() => resolve([]));
+          }),
+      },
+    });
+    const refresh = vi.spyOn(
+      InventoryPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+    /** Load the face for every hook this build registered, then settle. */
+    const fontArrives = async () => {
+      const waiting = pending.splice(0);
+      for (const resolve of waiting) resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      return waiting.length;
+    };
+
+    const live = open(panelSave(1, 0, [owned(1, "leather_cap")]));
+    // The hook re-rasterises each live Text through `style.update` first.
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
+    expect(await fontArrives()).toBeGreaterThan(1);
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+    expect(live.ids()).toContain("inv-close");
+
+    // A panel gone before the font lands must not refresh itself again.
+    const late = open(panelSave(2, 0));
+    for (const t of late.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    late.panel.destroy();
+    const beforeLate = refresh.mock.calls.length;
+    await fontArrives();
+    expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
   it("pages a full bag and lists consumables, without icon textures", () => {

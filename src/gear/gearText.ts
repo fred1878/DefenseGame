@@ -464,7 +464,13 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
     ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
     ...(e.banStats?.length
       ? [
-          `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
+          `no ${[
+            ...new Set(
+              e.banStats.map((stat) =>
+                FLAT_STAT_LABELS[stat].label.toLowerCase(),
+              ),
+            ),
+          ].join(" / ")}`,
         ]
       : []),
     ...(e.onDeath ? [e.onDeath] : []),

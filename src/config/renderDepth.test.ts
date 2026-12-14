@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { DEFENSE_RENDER_DEPTH } from "./renderDepth";
 
 describe("DEFENSE_RENDER_DEPTH", () => {
-  it("draws obstacle cosmetic art above player and enemy sprites", () => {
-    expect(DEFENSE_RENDER_DEPTH.obstacleRock).toBeGreaterThan(
-      DEFENSE_RENDER_DEPTH.enemy,
+  it("keeps the foot-y band over the floor and under the projectiles", () => {
+    expect(DEFENSE_RENDER_DEPTH.footSortFar).toBeGreaterThan(
+      DEFENSE_RENDER_DEPTH.structureFloor,
     );
-    expect(DEFENSE_RENDER_DEPTH.enemy).toBeGreaterThan(
-      DEFENSE_RENDER_DEPTH.player,
+    expect(DEFENSE_RENDER_DEPTH.footSortNear).toBeGreaterThan(
+      DEFENSE_RENDER_DEPTH.footSortFar,
     );
-    expect(DEFENSE_RENDER_DEPTH.obstacleRock).toBeLessThan(
+    expect(DEFENSE_RENDER_DEPTH.footSortNear).toBeLessThan(
       DEFENSE_RENDER_DEPTH.projectile,
     );
   });

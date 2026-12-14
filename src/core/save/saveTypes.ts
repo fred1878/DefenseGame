@@ -103,6 +103,8 @@ export type SaveDebug = {
   disablePlayerAggro: boolean;
   /** Debug cheat: the night wall does not lose HP from enemy hits. */
   infiniteWallHp: boolean;
+  /** Debug cheat: the player's palisades, turrets and kegs keep their HP. */
+  infiniteStructureHp: boolean;
 };
 
 export type NightResult = {
