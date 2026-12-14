@@ -16,11 +16,11 @@
  * (prestep -> postrender) and WebGL draws per frame, counted by
  * `scripts/perf/renderProbe.js`. A JSON copy lands in `perf-results/`.
  *
- * Read the fps column first. A tab that is off-screen, minimised or in a
- * background window renders far below 60 fps, and then frame time measures the
- * browser's timer, not the game: on that tab the frame columns cannot separate
- * the two settings. Use the CPU and draw columns, or run it again with the
- * browser window visible.
+ * A tab that is off-screen, minimised or in a background window renders far
+ * below 60 fps, and then frame time measures the browser's timer, not the game.
+ * The driver samples the idle Town screen before each run and stops if that
+ * sample is not at screen rate, so a throttled window cannot print frame
+ * numbers at all.
  *
  * `dist/` must come from `npm run build:e2e` (the `?e2e=1` API drives the
  * night). Nothing here ships.
@@ -107,6 +107,36 @@ function stats(frames, wallMs) {
 }
 
 /**
+ * A visible tab idles at the screen rate: 16.7 ms on a 60 Hz screen, 33.3 ms on
+ * a 30 Hz one. A hidden or background window renders at about 1 fps, so 50 ms
+ * (20 fps) passes every real screen and still stops a throttled window.
+ */
+const SLOW_IDLE_MS = 50;
+
+/**
+ * Median rAF delta over 60 frames, sampled in the page. Only an idle screen can
+ * separate "slow machine" from "throttled tab": the night itself is heavy by
+ * design, so its frame time proves nothing about the window.
+ */
+function idleFrameMs() {
+  return new Promise((resolve) => {
+    const ds = [];
+    let last = performance.now();
+    const tick = (t) => {
+      ds.push(t - last);
+      last = t;
+      if (ds.length < 60) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      ds.sort((a, b) => a - b);
+      resolve(ds[Math.floor(ds.length / 2)]);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/**
  * The live `DamageNumberFx` and its gate. The driver fails a run whose gate
  * does not match the URL flag: two runs that both had the numbers off would
  * otherwise print "delta 0" as if it were a measurement.
@@ -136,6 +166,18 @@ async function measure(browser, setting) {
     query: `&dmgNum=${setting === "on" ? 1 : 0}`,
     deviceScaleFactor: DPR,
   });
+  // Town is idle: the one place where a low frame rate means the window is
+  // throttled, not that the game is slow. Stop here rather than record numbers
+  // that measure the browser's timer.
+  const idleMs = await page.evaluate(idleFrameMs);
+  if (idleMs > SLOW_IDLE_MS) {
+    await ctx.close();
+    throw new Error(
+      `the tab idles at ${r1(1000 / idleMs)} fps on the Town screen (median rAF ${r1(idleMs)} ms, under 20 fps): ` +
+        "a hidden, minimised or background window is throttled, so frame time would measure " +
+        "the browser timer and not the game. Keep the browser window visible and on screen, then run again.",
+    );
+  }
   await page.evaluate(() => window.__DEFENSEGAME_E2E__.api.startNight());
   await waitFor(
     page,
@@ -214,6 +256,7 @@ async function measure(browser, setting) {
     setting,
     renderer,
     dpr: DPR,
+    idleMs: r1(idleMs),
     glyphAtlas: gate.glyphAtlas,
     labelsAtEnd,
     wallMs,
@@ -301,7 +344,7 @@ function printDetail(r) {
         ? ", glyph atlas"
         : ", canvas Text";
   console.log(
-    `     ${r.renderer.canvas} @${r.dpr}x ${r.renderer.type} ${gl} — ${r.frames} frames in ${Math.round(r.wallMs / 100) / 10} s, ${r.enemiesAtEnd ?? "?"} enemies, ${r.labelsAtEnd ?? "?"} live labels at end${backend}`,
+    `     ${r.renderer.canvas} @${r.dpr}x ${r.renderer.type} ${gl} — ${r.frames} frames in ${Math.round(r.wallMs / 100) / 10} s, idle ${r.idleMs} ms, ${r.enemiesAtEnd ?? "?"} enemies, ${r.labelsAtEnd ?? "?"} live labels at end${backend}`,
   );
 }
 

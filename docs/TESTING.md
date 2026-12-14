@@ -545,18 +545,22 @@ The cost moves to the renderer: each glyph is its own quad from one shared textu
 
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
-**Busy night in the real game, numbers on and off (2026-12-13).** Every row above is headless: it times the game's own update, not the renderer. `scripts/perf/damage-numbers-on-off.mjs` drives a real night instead, from the E2E build in Chromium: 60 enemies in a ring, god mode, auto attack on, a spell and a ranged tap every 250 ms, and 8 s recorded per run, twice on `?dmgNum=1` and twice on `?dmgNum=0`. It reads frame time from the rAF delta, game CPU from prestep to postrender, and draws from the WebGL calls counted by `renderProbe.js`.
+**Busy night in the real game, numbers on and off.** Every row above is headless: it times the game's own update, not the renderer. `scripts/perf/damage-numbers-on-off.mjs` drives a real night instead, from the E2E build in Chromium: 60 enemies in a ring, god mode, auto attack on, a spell and a ranged tap every 250 ms, and 8 s recorded per run, twice on `?dmgNum=1` and twice on `?dmgNum=0` at canvas ratio 1.28 (2026-12-13). It reads frame time from the rAF delta, game CPU from prestep to postrender, and draws from the WebGL calls counted by `renderProbe.js`. A second session replayed the same scenario by hand at ratio 2 (2026-12-14), because the lean install has no Playwright and the script could not run there. Machine both times: Apple M4 Pro, ANGLE Metal WebGL, canvas 690×1536.
 
-| Setting | Run | Frame p50 / p90 / max | CPU p50 | Draws p50 / p90 / max |
+| Canvas | Setting | Run | CPU p50 | Draws p50 / p90 / max |
 |---|---|---:|---:|---:|
-| numbers on | 1 | 102.9 / 115.5 / 132.3 ms | 10.0 ms | 20 / 24 / 26 |
-| numbers on | 2 | 108.8 / 123.6 / 147.9 ms | 11.6 ms | 19 / 22 / 24 |
-| numbers off | 1 | 108.9 / 125.1 / 145.4 ms | 9.5 ms | 19 / 21 / 24 |
-| numbers off | 2 | 106.1 / 119.3 / 150.4 ms | 10.0 ms | 18 / 21 / 22 |
+| ratio 1.28 | numbers on | 1 | 10.0 ms | 20 / 24 / 26 |
+| ratio 1.28 | numbers on | 2 | 11.6 ms | 19 / 22 / 24 |
+| ratio 1.28 | numbers off | 1 | 9.5 ms | 19 / 21 / 24 |
+| ratio 1.28 | numbers off | 2 | 10.0 ms | 18 / 21 / 22 |
+| ratio 2 | numbers on | 1 | 9.9 ms | 18 / 21 / 24 |
+| ratio 2 | numbers on | 2 | 9.9 ms | 18 / 20 / 23 |
+| ratio 2 | numbers off | 1 | 10.5 ms | 16 / 19 / 22 |
+| ratio 2 | numbers off | 2 | 9.6 ms | 16 / 21 / 25 |
 
-Draws go up by one at the median (20 vs 19, 19 vs 18), by one to three at p90 and by two at the worst frame (26 vs 24, 24 vs 22): the extra draws are the extra glyph quads. Game CPU reads 10.0–11.6 ms with the numbers on and 9.5–10.0 ms with them off, over two runs each; two runs per side cannot separate a real difference from the spread here.
+The draw count is the finding: the numbers add one draw at the median at ratio 1.28 (20 and 19 against 19 and 18) and two at ratio 2 (18 against 16), and two at the worst frame in the first session (26 and 24 against 24 and 22). Those extra draws are the extra glyph quads. Game CPU reads 9.5–11.6 ms in all eight runs, on both settings, so it cannot separate them from the spread. Compare draws within one canvas ratio only: the driver opens 540×1200 at ratio 1 by default, so another resolution gives other counts. One wave size and one machine, so a phone may cost more per draw than this.
 
-**The frame column here cannot separate the two settings, and this run does not show a frame-time win or loss.** The tab ran off-screen in a cloud browser, so the browser throttled it to about 9.5 fps and the frame rows read 103–109 ms at the median for **both** settings; that is the throttled timer, not the game. A visible tab at 60 fps, or more labels on screen at once, is the next measurement to make before reading anything into frame time. Machine: Apple M4 Pro, ANGLE Metal WebGL, canvas 690×1536 at device pixel ratio 1.28. The driver opens 540×1200 at ratio 1 by default, so draw counts from another resolution are not comparable with this table. One wave size and one machine, so a phone may cost more per draw than this.
+Frame time is not tabulated because every frame figure was a window's own floor, not the game's cost: the tab behind the 2026-12-13 rows was first called throttled at 9.5 fps, but a visible window reached the same figure, rendered an idle Town screen at 33.3 ms per frame and an empty night at 50 ms, so the limit is how the window presents a busy night, not a hidden-tab timer.
 
 To repeat it:
 
@@ -567,7 +571,7 @@ npm run build:e2e
 node scripts/perf/damage-numbers-on-off.mjs     # --seconds 8, --repeat 2, --dpr 1.28, --port 47317
 ```
 
-Without Playwright the script stops and says so. It serves `dist/` with `vite preview` (or `--dist <dir>`), records each run itself, and writes `perf-results/damage-numbers-on-off-<stamp>.json`. It alternates the settings run by run (on, off, on, off) so a drift in machine load spreads over both, and it reads the live gate in each run: a run whose numbers are not in the state its URL asked for fails instead of printing a zero delta. Each run line carries the canvas size, the device pixel ratio, the live label count at the end and the label backend. The script prints the fps column first on purpose: when fps is well under 60, read the CPU and draw columns and not the frame time.
+Without Playwright the script stops and says so. It serves `dist/` with `vite preview` (or `--dist <dir>`), records each run itself, and writes `perf-results/damage-numbers-on-off-<stamp>.json`. It alternates the settings run by run (on, off, on, off) so a drift in machine load spreads over both, and it reads the live gate in each run: a run whose numbers are not in the state its URL asked for fails instead of printing a zero delta. Each run line carries the canvas size, the device pixel ratio, the live label count at the end and the label backend. The script prints the fps column first on purpose: when fps is well under 60, read the CPU and draw columns and not the frame time. Before each run it samples the idle Town screen for 60 frames and stops if the median frame is over 50 ms (under 20 fps): a hidden, minimised or background window renders at about 1 fps, so its frame numbers would measure the browser timer and not the game.
 
 ### Foot-y depth sort
 
@@ -629,7 +633,7 @@ Commands that do not fit the sections above. `docScripts.test.ts` fails when a
 | `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
 | `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
 | `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
-| `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: frame time, game CPU and WebGL draws (needs `npm run build:e2e` and Playwright). |
+| `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: game CPU and WebGL draws, plus the idle frame sample that stops it in a throttled window (needs `npm run build:e2e` and Playwright). |
 | `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
 | `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
 | `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |
