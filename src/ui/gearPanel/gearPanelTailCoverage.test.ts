@@ -363,7 +363,7 @@ describe("card and detail guards", () => {
             const t = add.text!(...args) as {
               text: string;
               width: number;
-              last: (m: string) => unknown;
+              last: (m: string) => unknown[];
             };
             // The stand-in only records `setText`, so give it the text it was
             // last painted with and a width the paint reads back. The width is
