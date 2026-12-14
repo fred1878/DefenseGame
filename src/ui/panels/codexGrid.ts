@@ -5,7 +5,9 @@
  * row with its item-level gate, so a name is the reward.
  *
  * The chips own no plate: they spread across the panel's width with even gaps
- * and are centred, so the panel starts under them.
+ * and are centred, so the panel starts under them. Nothing shows behind them:
+ * the panel hides the gear card while the codex is open, and each label is
+ * centred in its own box so a long count keeps equal room on both sides.
  *
  * The chip row and the pager are shared with the Sets view (`CodexSets`), which
  * draws set rows in the cards' place: on that page the grid gives up its cards
@@ -141,8 +143,8 @@ export class CodexGrid {
         stroke: DG_THEME.borderIron,
         radius: 6,
       });
-      const label = kit.label(COLS_X[0] + CHIP_PAD, CHIP_Y + CHIP_H / 2, "", {
-        size: 9,
+      const label = kit.label(COLS_X[0], CHIP_Y + CHIP_H / 2, "", {
+        size: 10,
         color: DG_THEME.textSecondary,
         originY: 0.5,
       });
@@ -261,19 +263,21 @@ export class CodexGrid {
   }
 
   /**
-   * Lay the chips out as one centred row across the panel. Each chip is
-   * measured in bold (the widest weight it ever draws) and keeps that width,
-   * so a count like `98/98` is never trimmed; the spare room goes evenly into
-   * the gaps, and the row is centred whatever the counts leave. The page always
-   * carries one view per group, so a chip and its view share an index.
+   * Lay the chips out as one centred row across the panel. Each chip keeps
+   * the width its label measures, so a count like `98/98` is never trimmed;
+   * its label is centred in that width, so the ink has the same room on both
+   * sides. Labels stay normal weight: a 10 px bold chip is drawn from the
+   * 18 px bold atlas, scaled down, and looks thick and soft. The active chip
+   * is told apart by gold text and the selected fill. The spare room goes
+   * evenly into the gaps, and the row is centred whatever the counts leave. The
+   * page always carries one view per group, so a chip and its view share an
+   * index.
    */
   private paintChips(chips: readonly CodexGroupChip[]): void {
     const widths = this.chips.map((chip, i) => {
       const view = chips[i]!;
       chip.id = view.id;
-      chip.label
-        .setFontStyle("bold")
-        .setText(`${view.label.toUpperCase()} ${view.count}`);
+      chip.label.setText(`${view.label.toUpperCase()} ${view.count}`);
       return chip.label.width();
     });
     const gaps = this.chips.length - 1;
@@ -303,11 +307,15 @@ export class CodexGrid {
       const view = chips[i]!;
       const w = Math.round(widths[i]!) + pad * 2 + CHIP_INK;
       chip.label
-        .setFontStyle(view.active ? "bold" : "normal")
         .setColor(
           view.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
         )
-        .setPosition(cx + pad, CHIP_Y + CHIP_H / 2);
+        // Centred by a whole-pixel offset, not an origin: a half-pixel start
+        // blurs the atlas glyphs.
+        .setPosition(
+          cx + Math.round((w - widths[i]!) / 2),
+          CHIP_Y + CHIP_H / 2,
+        );
       chip.box.move(cx, CHIP_Y, w, CHIP_H);
       chip.box.paint({
         fill: view.active ? DG_THEME.bgSelected : DG_THEME.bgPanel,

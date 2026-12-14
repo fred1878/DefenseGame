@@ -92,6 +92,8 @@ type BagCell = {
 export class InventoryPanel {
   private readonly kit: DgKit;
   private readonly modal: ModalPanel;
+  /** The gear card: hidden while the codex covers the body. */
+  private readonly gearCard: ReturnType<DgKit["box"]>;
   private readonly subtitle: CardLabel;
   private readonly goldText: CardLabel;
   private readonly closeTap: Tap;
@@ -162,8 +164,9 @@ export class InventoryPanel {
       MACRO_TAB_FACE,
     );
 
-    // Equipment card.
-    kit.box(16, 176, 508, 384, {
+    // Equipment card. The codex hides it: its top edge would show behind the
+    // chips, which start above the codex plate.
+    this.gearCard = kit.box(16, 176, 508, 384, {
       fill: DG_THEME.bgPanel,
       stroke: DG_THEME.borderIron,
       radius: 14,
@@ -357,8 +360,9 @@ export class InventoryPanel {
           ? 1
           : 2;
     this.tabs.set(tab, [v.gearCount, v.consumableCount, v.codexBadge]);
+    this.gearCard.g.setVisible(v.codex === null);
     if (v.codex) {
-      // The grid owns the heading, the chips and the pager on both pages.
+      // The grid owns the chips and the pager on both pages.
       this.ensureCodex().show(v.codex);
       if (v.codex.sets) this.ensureCodexSets().show(v.codex.sets);
       else this.codexSets?.hide();
