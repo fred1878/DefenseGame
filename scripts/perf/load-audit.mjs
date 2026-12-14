@@ -351,6 +351,14 @@ async function collect(page) {
             ttfb: Number(nav.responseStart.toFixed(1)),
             dcl: Number(nav.domContentLoadedEventEnd.toFixed(1)),
             load: Number(nav.loadEventEnd.toFixed(1)),
+            // The document's own connection: subresources usually reuse it.
+            connectMs: Number((nav.connectEnd - nav.connectStart).toFixed(1)),
+            tlsMs:
+              nav.secureConnectionStart > 0
+                ? Number(
+                    (nav.connectEnd - nav.secureConnectionStart).toFixed(1),
+                  )
+                : null,
           }
         : null,
       resources,
@@ -390,6 +398,8 @@ function median(values) {
   return v[Math.floor(v.length / 2)];
 }
 
+const round1 = (n) => (n === null ? null : Number(n.toFixed(1)));
+
 function percentile(values, p) {
   const v = values.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
   if (v.length === 0) return null;
@@ -428,7 +438,7 @@ function pageTotals(resources) {
  * first byte, how long it took in total, and what the one-time connection
  * setup cost. This is the "per-request overhead" a remote link adds.
  */
-function summariseOverhead(resources) {
+function summariseOverhead(resources, nav) {
   const waits = resources
     .map((r) => r.responseStart - r.requestStart)
     .filter((n) => n > 0);
@@ -442,16 +452,18 @@ function summariseOverhead(resources) {
     requests: resources.length,
     protocol: resources.find((r) => r.protocol)?.protocol ?? null,
     connectionsOpened: setups.length,
+    // A page whose subresources all reuse the document's connection reports no
+    // setup on any of them; the navigation entry has it.
     connectMs: first
       ? Number((first.connectEnd - first.connectStart).toFixed(1))
-      : null,
+      : (nav?.connectMs ?? null),
     tlsMs:
       first && first.secure > 0
         ? Number((first.connectEnd - first.secure).toFixed(1))
-        : null,
-    waitMedianMs: median(waits),
-    waitP90Ms: percentile(waits, 0.9),
-    totalMedianMs: median(resources.map((r) => r.dur)),
+        : (nav?.tlsMs ?? null),
+    waitMedianMs: round1(median(waits)),
+    waitP90Ms: round1(percentile(waits, 0.9)),
+    totalMedianMs: round1(median(resources.map((r) => r.dur))),
   };
 }
 
@@ -526,7 +538,7 @@ async function coldRun(browser, server, { useSw, profile, label }) {
       atHandoff.longTasks.reduce((s, t) => s + t.dur, 0).toFixed(1),
     ),
     // Per request on this origin: queue wait, total, one-time connect + TLS.
-    requestOverhead: summariseOverhead(atHandoff.resources),
+    requestOverhead: summariseOverhead(atHandoff.resources, atHandoff.nav),
     served: { atHandoff: servedAtHandoff, atPrefetch: servedAtPrefetch },
     requestsAtHandoff: atHandoff.resources.length,
     backgroundRequests:
@@ -644,7 +656,7 @@ async function bootRun(browser, server, { label, doProfile, link }) {
         dur: r.dur,
       })),
     served: REMOTE_ORIGIN ? pageTotals(data.resources) : server.totals(label),
-    requestOverhead: summariseOverhead(data.resources),
+    requestOverhead: summariseOverhead(data.resources, data.nav),
     profile,
   };
 }

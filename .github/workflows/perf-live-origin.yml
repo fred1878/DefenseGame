@@ -84,6 +84,15 @@ jobs:
             --runs "$RUNS" --cpu "$CPU" --label live --out "$RESULTS" \
             | tee "$RESULTS/log.txt"
 
+      # Same text on the run page, so the numbers are readable without the
+      # 1.5 MB of npm and apt output above them in the job log.
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f "$RESULTS/log.txt" ]; then
+            { echo '## Live origin'; echo '```'; tail -60 "$RESULTS/log.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       # The summary the runner printed: the boot marks, the byte table and the
       # `requestOverhead` block. 1 JSON per run plus the log.
       - name: Upload results
