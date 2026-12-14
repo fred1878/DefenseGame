@@ -3,7 +3,11 @@ import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 import { spellById } from "../../content/spells";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
-import { castDefenseBlink } from "./DefenseSpellResolve";
+import {
+  blinkAimRad,
+  blinkObstacleAABBs,
+  castDefenseBlink,
+} from "./DefenseSpellResolve";
 
 const pvfxTextures = PVFX_FX_ASSETS.map((a) => a.key);
 const pvfxAnims = [
@@ -19,6 +23,7 @@ function blinkHost(
 ): DefenseSpellDirectorHost {
   const body = {
     center: { x, y },
+    velocity: { x: 0, y: 0 },
     halfWidth: 16,
     reset: vi.fn((nx: number, ny: number) => {
       body.center.x = nx;
@@ -39,7 +44,7 @@ function blinkHost(
   };
   return {
     scene: asScene(scene),
-    player: { sprite },
+    player: { sprite, getFacingAngle: () => 0.5 },
     wu: (n: number) => n,
     obstacleBlockers: [] as Phaser.GameObjects.GameObject[],
     iceWallExpires: [],
@@ -49,6 +54,59 @@ function blinkHost(
     flashNova: vi.fn(),
   } as unknown as DefenseSpellDirectorHost;
 }
+
+describe("blinkAimRad", () => {
+  it("follows the body velocity when moving, else the facing angle", () => {
+    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
+    const host = blinkHost(scene);
+    const def = spellById("blink")!;
+    const velocity = (
+      host.player.sprite.body as unknown as {
+        velocity: { x: number; y: number };
+      }
+    ).velocity;
+    velocity.x = 3;
+    velocity.y = 4;
+    expect(blinkAimRad(host, def)).toBeCloseTo(0.5);
+    velocity.x = 30;
+    velocity.y = 40;
+    expect(blinkAimRad(host, def)).toBeCloseTo(Math.atan2(40, 30));
+  });
+});
+
+describe("blinkObstacleAABBs", () => {
+  it("adds ice-wall block bodies and skips blocks without one", () => {
+    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
+    const host = blinkHost(scene);
+    const blockBody = {
+      width: 20,
+      height: 20,
+      getBounds(b: { x: number; y: number; right: number; bottom: number }) {
+        b.x = 40;
+        b.y = 60;
+        b.right = 60;
+        b.bottom = 80;
+      },
+    };
+    host.iceWallExpires.push({
+      sprite: { body: blockBody } as never,
+      expiresAt: 0,
+    });
+    host.iceWallExpires.push({ sprite: { body: null } as never, expiresAt: 0 });
+    expect(blinkObstacleAABBs(host)).toEqual([
+      {
+        left: 40,
+        top: 60,
+        right: 60,
+        bottom: 80,
+        w: 20,
+        h: 20,
+        cx: 50,
+        cy: 70,
+      },
+    ]);
+  });
+});
 
 describe("castDefenseBlink", () => {
   it("plays PVFX depart and arrive instead of MRPG shockwave novas", () => {
