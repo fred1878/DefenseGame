@@ -80,6 +80,13 @@ describe("evaluateEndlessEnd", () => {
     });
   });
 
+  it("ignores updates after the endless run already ended", () => {
+    expect(evaluateEndlessEnd({ ...base, nightEnded: true })).toBe(false);
+    expect(evaluateEndlessEnd({ ...base, nightEnded: true, playerHp: 0 })).toBe(
+      false,
+    );
+  });
+
   it("does not end on player death when infinite HP is enabled", () => {
     expect(evaluateEndlessEnd({ ...base, playerHp: 0, infiniteHp: true })).toBe(
       false,

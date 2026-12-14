@@ -53,6 +53,7 @@
     "test:e2e:ci": "CI=1 playwright test --project=chromium",
     "test:e2e:ui": "playwright test --ui",
     "build:atlas-pack": "python3 scripts/build/pack-town-atlas.py --write",
+    "build:ui-atlas": "python3 scripts/build/pack-ui-parts.py --write",
     "preinstall": "node scripts/preinstall-guard.mjs",
     "setup": "node scripts/install-lean.mjs",
     "setup:tsc-biome": "node scripts/install-lean.mjs --with-tsc-biome",
