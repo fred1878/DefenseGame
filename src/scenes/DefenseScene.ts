@@ -57,6 +57,7 @@ import { drainGravePactHeal } from "../talents/talentBoneChoir";
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
 import { shadowformBuffEntry } from "../ui/hud/shadowformBuffHud";
 import { frostArmorBuffEntry } from "../ui/hud/frostArmorBuffHud";
+import { enemySpellStatusBuffEntries } from "../ui/hud/enemySpellStatusHud";
 import { playerDebuffBuffEntries } from "../ui/hud/playerDebuffHud";
 import { clearFrostArmorDefense } from "./defense/frostArmorDefense";
 import type { TalentHudFx } from "./defense/TalentHudFx";
@@ -619,8 +620,14 @@ export class DefenseScene extends Phaser.Scene {
       this.run.frostArmorChargesLeft,
       now,
     );
+    const focusId = this.run.targeting.focusEnemyId;
+    const focusAfflictions =
+      focusId && this.run.targeting.getEnemyById(focusId)?.damageable.alive
+        ? enemySpellStatusBuffEntries(focusId, this.run.enemySpellStatus)
+        : [];
     this.talentBuffBar?.update([
       ...playerDebuffBuffEntries(this.run.playerStatus),
+      ...focusAfflictions,
       ...talentBuffViews(),
       ...(shadowformBuff ? [shadowformBuff] : []),
       ...(frostArmorBuff ? [frostArmorBuff] : []),
