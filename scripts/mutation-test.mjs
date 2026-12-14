@@ -36,6 +36,18 @@ const TARGETS = [
     floor: 85,
   },
   {
+    id: "save-autosave",
+    source: "src/core/save/autoSave.ts",
+    tests: ["src/core/save/autoSave.test.ts"],
+    floor: 90,
+  },
+  {
+    id: "save-slots",
+    source: "src/core/save/saveSlots.ts",
+    tests: ["src/core/save/saveSlots.test.ts"],
+    floor: 80,
+  },
+  {
     id: "economy-policy",
     source: "src/core/economyPolicy.ts",
     tests: ["src/core/economyPolicy.test.ts"],
@@ -56,6 +68,12 @@ const TARGETS = [
       "src/combat/rules/DamageSystem.structure.test.ts",
     ],
     floor: 55,
+  },
+  {
+    id: "loot-tables",
+    source: "src/gear/loot.ts",
+    tests: ["src/gear/loot.test.ts"],
+    floor: 90,
   },
   {
     id: "gear-runtime",
@@ -135,7 +153,11 @@ if (selected.length === 0) {
   process.exit(2);
 }
 
-/** One place in the source that can be replaced, with its line for the log. */
+/**
+ * One place in the source that can be replaced, with its line for the log.
+ * Operators and booleans only; a boolean inside a type is skipped because it
+ * cannot change behaviour.
+ */
 function mutationPoints(sourceFile) {
   const points = new Map();
   const add = (start, end, text, kind) => {
@@ -149,7 +171,7 @@ function mutationPoints(sourceFile) {
       line: sourceFile.getLineAndCharacterOfPosition(start).line + 1,
     });
   };
-  const visit = (node) => {
+  const visit = (node, inType) => {
     if (ts.isBinaryExpression(node)) {
       const swap = OPERATOR_SWAPS.get(node.operatorToken.kind);
       if (swap) {
@@ -161,14 +183,18 @@ function mutationPoints(sourceFile) {
         );
       }
     }
-    if (node.kind === ts.SyntaxKind.TrueKeyword) {
+    // A `true` in a type (`empty: false`) is not code: swapping it changes no
+    // behaviour, so no test could ever kill that mutant.
+    if (!inType && node.kind === ts.SyntaxKind.TrueKeyword) {
       add(node.getStart(sourceFile), node.getEnd(), "false", "boolean");
-    } else if (node.kind === ts.SyntaxKind.FalseKeyword) {
+    } else if (!inType && node.kind === ts.SyntaxKind.FalseKeyword) {
       add(node.getStart(sourceFile), node.getEnd(), "true", "boolean");
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) =>
+      visit(child, inType || ts.isTypeNode(child)),
+    );
   };
-  visit(sourceFile);
+  visit(sourceFile, false);
   return [...points.values()].sort((a, b) => a.start - b.start);
 }
 
