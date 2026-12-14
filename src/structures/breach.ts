@@ -1,4 +1,10 @@
-import type { BreachProfile, NavBreach } from "../pathfinding/grid";
+import {
+  nearestPointOnRect,
+  pointRectDistance,
+  type BreachProfile,
+  type NavBreach,
+  type NavStructureRect,
+} from "../pathfinding/grid";
 import type { ResolvedEnemyCombat } from "../core/enemyTuning";
 import {
   isTurretType,
@@ -9,6 +15,38 @@ import {
 /** Every shipped sapper tier (`fast_sapper`, `fast_sapper_t2`, …). */
 export function isFastSapperDefId(defId: string): boolean {
   return defId === "fast_sapper" || defId.startsWith("fast_sapper_");
+}
+
+/** One living turret a sapper may path to (`breakId` is 1-based nav order). */
+export type SapperTurretTarget = {
+  uid: string;
+  breakId: number;
+  rect: NavStructureRect;
+};
+
+/**
+ * When a turret's footprint is closer than the wall standing goal, sappers path
+ * to its nearest point the same way they path to the settlement wall.
+ */
+export function sapperTurretGoalIfCloser(
+  ex: number,
+  ey: number,
+  wallGoalX: number,
+  wallGoalY: number,
+  turrets: readonly SapperTurretTarget[],
+): (SapperTurretTarget & { goalX: number; goalY: number }) | null {
+  const wallDist = Math.hypot(wallGoalX - ex, wallGoalY - ey);
+  let pick: (SapperTurretTarget & { goalX: number; goalY: number }) | null =
+    null;
+  let bestDist = wallDist;
+  for (const t of turrets) {
+    const d = pointRectDistance(ex, ey, t.rect);
+    if (d >= bestDist) continue;
+    const near = nearestPointOnRect(t.rect, ex, ey);
+    pick = { ...t, goalX: near.x, goalY: near.y };
+    bestDist = d;
+  }
+  return pick;
 }
 
 /**

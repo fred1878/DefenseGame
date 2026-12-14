@@ -6,6 +6,7 @@ import {
   enemyWallCycleMs,
   hpBucket,
   resolveEnemyBreachInfo,
+  sapperTurretGoalIfCloser,
   structureBreachCells,
 } from "./breach";
 import { findPath } from "../pathfinding/astar";
@@ -51,6 +52,25 @@ describe("resolveEnemyBreachInfo", () => {
     expect(info(10).hitDamage).toBe(30);
     expect(info(10, { damageMul: 6 }).hitDamage).toBe(60);
     expect(info(10, { damageMul: 6, cycleMs: 500 }).dps).toBe(120);
+  });
+});
+
+describe("sapperTurretGoalIfCloser", () => {
+  const turret = {
+    uid: "t1",
+    breakId: 1,
+    rect: { x: 100, y: 100, w: 32, h: 32 },
+  };
+
+  it("returns the nearest turret when it beats the wall goal distance", () => {
+    const pick = sapperTurretGoalIfCloser(0, 100, 0, -500, [turret]);
+    expect(pick?.uid).toBe("t1");
+    expect(pick?.goalX).toBeGreaterThan(80);
+    expect(pick?.goalX).toBeLessThan(120);
+  });
+
+  it("returns null when every turret is farther than the wall goal", () => {
+    expect(sapperTurretGoalIfCloser(0, -400, 0, -500, [turret])).toBeNull();
   });
 });
 

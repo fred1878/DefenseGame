@@ -5,21 +5,16 @@ import type { DataStore } from "../../core/data/DataStore";
 import type { EnemyInstance } from "../../entities/Enemy";
 import {
   enemyWallCycleMs,
-  isFastSapperDefId,
   resolveEnemyBreachInfo,
   type EnemyBreachInfo,
 } from "../../structures/breach";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import type { StructureRuntime } from "../../structures/structureRuntime";
-import { isTurretType } from "../../structures/structureTypes";
 import { nearestPointOnRect, pointRectDistance } from "../../pathfinding/grid";
 
 /** What the enemy tick needs from the night's structures (`DefenseStructures` implements it). */
 export type BreachStructuresView = {
-  readonly solids: readonly Pick<
-    StructureRuntime,
-    "uid" | "rect" | "alive" | "typeId"
-  >[];
+  readonly solids: readonly Pick<StructureRuntime, "uid" | "rect" | "alive">[];
   get(
     uid: string,
   ): Pick<StructureRuntime, "uid" | "rect" | "alive"> | undefined;
@@ -102,25 +97,6 @@ export function resolveBreachAttack(
     deltaMs,
     heading && e.combat.phase === "idle",
   );
-  if (
-    !nav.breach &&
-    heading &&
-    isFastSapperDefId(e.defId) &&
-    structures.solids.length > 0
-  ) {
-    let turret: { uid: string; breakId: number; dist: number } | null = null;
-    structures.solids.forEach((s, i) => {
-      if (!s.alive || !isTurretType(s.typeId)) return;
-      const d = pointRectDistance(ex, ey, s.rect);
-      if (d <= reach && (!turret || d < turret.dist)) {
-        turret = { uid: s.uid, breakId: i + 1, dist: d };
-      }
-    });
-    if (turret) {
-      const pick: { uid: string; breakId: number } = turret;
-      nav.breach = { uid: pick.uid, breakId: pick.breakId };
-    }
-  }
   if (!nav.breach && stuckMs >= getStructuresConfig().breach.stallBreachMs) {
     let best: { uid: string; breakId: number; dist: number } | null = null;
     structures.solids.forEach((s, i) => {

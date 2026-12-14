@@ -5,6 +5,7 @@ import type { NavGrid, NavPeerAgent } from "../pathfinding/grid";
 import type { EnemyInstance } from "../entities/Enemy";
 import { getEnemyBehavior } from "./behaviors";
 import type { EnemyPeerAlly } from "./behaviors/types";
+import type { SapperTurretTarget } from "../structures/breach";
 import {
   type EnemyNavState,
   type EnemyObjectiveMode,
@@ -24,6 +25,7 @@ type EnemyBrainOptions = {
   /** Shared target-resolution cache; the tick reuses it for the combat target. */
   playerAggroProbe?: PlayerAggroProbe | undefined;
   ignorePlayerAggro?: boolean | undefined;
+  sapperTurrets?: readonly SapperTurretTarget[] | undefined;
 };
 
 /**
@@ -63,5 +65,6 @@ export function updateEnemyBrain(
     objective: options.objective ?? "defendWall",
     playerAggroProbe: options.playerAggroProbe,
     ignorePlayerAggro: options.ignorePlayerAggro,
+    sapperTurrets: options.sapperTurrets,
   });
 }

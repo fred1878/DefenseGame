@@ -55,6 +55,7 @@ import {
   hpBucket,
   type EnemyBreachInfo,
   type NavBreachField,
+  type SapperTurretTarget,
 } from "../../structures/breach";
 import { wallLinkMasks, wallTileKey } from "../../structures/wallConnections";
 
@@ -188,6 +189,17 @@ export class DefenseStructures {
   /** Footprints for the nav grid (`null` for fallen solids keeps `breakId` indices stable). */
   navRects(): (NavStructureRect | null)[] {
     return structureNavRects(this.solids);
+  }
+
+  /** Living arrow turrets, ballistas and catapults in nav order (for sapper goals). */
+  sapperTurretTargets(): readonly SapperTurretTarget[] {
+    const out: SapperTurretTarget[] = [];
+    this.solids.forEach((r, i) => {
+      if (r.alive && isTurretType(r.typeId)) {
+        out.push({ uid: r.uid, breakId: i + 1, rect: r.rect });
+      }
+    });
+    return out;
   }
 
   /**

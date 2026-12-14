@@ -1,5 +1,6 @@
 import type { EnemyBehaviorId } from "../../core/enemyBehaviorIds";
 import type { NavGrid, NavPeerAgent } from "../../pathfinding/grid";
+import type { SapperTurretTarget } from "../../structures/breach";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type {
   EnemyNavState,
@@ -38,6 +39,8 @@ export type EnemyBehaviorContext = {
   playerAggroProbe?: PlayerAggroProbe | undefined;
   /** Debug cheat: enemies ignore the player for aggro (injected by the enemy tick). */
   ignorePlayerAggro?: boolean | undefined;
+  /** Living turrets on the field (sappers path to the nearest one closer than the wall). */
+  sapperTurrets?: readonly SapperTurretTarget[] | undefined;
 };
 
 export type EnemyBehavior = (ctx: EnemyBehaviorContext) => BehaviorMoveResult;
