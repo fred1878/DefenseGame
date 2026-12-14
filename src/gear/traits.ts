@@ -14,6 +14,7 @@ import type {
   ItemTraitDef,
   RarityId,
   TraitEffects,
+  UniqueDef,
 } from "./gearTypes";
 import { RARITY_IDS } from "./gearTypes";
 
@@ -27,22 +28,49 @@ export function rarityRank(rarity: RarityId): number {
   return RARITY_IDS.indexOf(rarity);
 }
 
+/**
+ * True when `base` meets the trait's `requiresSubtypeTags`: a trait with no
+ * list fits every base. The roll and the imprint both read this one rule, so a
+ * trait can never be imported onto a base it would not have rolled on.
+ */
+export function baseAllowsTrait(
+  catalog: GearCatalog,
+  trait: ItemTraitDef,
+  base: ItemBase,
+): boolean {
+  const required = trait.effects.requiresSubtypeTags;
+  if (!required?.length) return true;
+  const tags = base.subtype ? (catalog.subtypes[base.subtype]?.tags ?? []) : [];
+  return required.some((tag) => tags.includes(tag));
+}
+
 /** Traits this base can roll at `rarity`, respecting the subtype tag gate. */
 export function traitPool(
   catalog: GearCatalog,
   rarity: RarityId,
   base: ItemBase,
 ): ItemTraitDef[] {
-  const tags = base.subtype ? (catalog.subtypes[base.subtype]?.tags ?? []) : [];
   return Object.values(catalog.traits).filter((trait) => {
     if (rarityRank(trait.minRarity) > rarityRank(rarity)) return false;
     if (trait.weight <= 0) return false;
-    const required = trait.effects.requiresSubtypeTags;
-    if (required?.length && !required.some((tag) => tags.includes(tag))) {
-      return false;
-    }
-    return true;
+    return baseAllowsTrait(catalog, trait, base);
   });
+}
+
+/**
+ * True when `trait` leaves a unique's own stat rows intact. A unique is built
+ * on its authored rows, so it never takes a trait whose `banStats` remove one.
+ * A plain base may: a Hollow plate is the trade that trait sells.
+ */
+export function traitFitsUnique(
+  catalog: GearCatalog,
+  trait: ItemTraitDef,
+  unique: UniqueDef,
+): boolean {
+  const banned = new Set<string>(trait.effects.banStats ?? []);
+  if (banned.size === 0) return true;
+  const baseRows = catalog.bases[unique.baseId]?.modifiers ?? [];
+  return ![...baseRows, ...unique.modifiers].some((m) => banned.has(m.stat));
 }
 
 /** One trait for a fresh roll, or null when the rarity has no trait chance. */
