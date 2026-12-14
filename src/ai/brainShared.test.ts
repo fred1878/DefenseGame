@@ -26,6 +26,7 @@ import {
   pickEnemyTarget,
   replanEnemyPath,
   resolveEnemyTarget,
+  sapperTurretGoalIfShorterPath,
   wallCombatPoint,
   wallPathingPlayerClearancePx,
   wallSpotSpacingPx,
@@ -33,6 +34,29 @@ import {
   wallTargetPoint,
 } from "./brainShared";
 import { useDefenseMap } from "../test/defenseMapFixture";
+import {
+  createNavBreach,
+  resolveEnemyBreachInfo,
+} from "../structures/breach";
+import type { BreachConfig } from "../structures/structureTypes";
+import { mockEnemyInstance } from "../test/testEnemyInstance";
+
+const SAPPER_BREACH_CFG: BreachConfig = {
+  defaultDetourCells: 30,
+  detourScale: 1,
+  referenceHp: 120,
+  hysteresis: 0.75,
+  committedDiscount: 0.5,
+  maxDetourCells: 200,
+  structureDmgMul: 3,
+  stallBreachMs: 1500,
+};
+
+const sapperBreachInfo = () =>
+  resolveEnemyBreachInfo(
+    { detourCells: 4, wallDamage: 10, cycleMs: 1000 },
+    SAPPER_BREACH_CFG,
+  );
 
 useDefenseMap();
 
@@ -623,5 +647,83 @@ describe("nextBreachTarget (B3)", () => {
     expect(
       nextBreachTarget({ uid: "a", breakId: 1 }, grid(["a"]), undefined),
     ).toBeNull();
+  });
+});
+
+describe("sapperTurretGoalIfShorterPath", () => {
+  it("keeps the wall goal when a rock makes the turret path longer", () => {
+    const rock = { x: 80, y: 0, w: 64, h: 160 };
+    const turretRect = { x: 200, y: 0, w: 32, h: 32 };
+    const grid = buildNavGrid([rock], 16, 18, undefined, [turretRect]);
+    grid.breach = createNavBreach({
+      cfg: SAPPER_BREACH_CFG,
+      structures: [
+        {
+          uid: "t",
+          alive: true,
+          hp: 90,
+          hpMax: 90,
+          typeId: "arrow_turret",
+        },
+      ],
+      attackersDps: () => [0],
+      infoFor: sapperBreachInfo,
+    });
+    const nav = createEnemyNav();
+    const enemy = mockEnemyInstance({
+      defId: "fast_sapper",
+      behavior: "wallSiege",
+    });
+    enemy.sprite.x = 0;
+    enemy.sprite.y = 0;
+    expect(
+      sapperTurretGoalIfShorterPath(
+        nav,
+        grid,
+        enemy,
+        0,
+        0,
+        0,
+        -160,
+        [{ uid: "t", breakId: 1, rect: turretRect }],
+      ),
+    ).toBeNull();
+  });
+
+  it("redirects to a turret when its path cost beats the wall on open ground", () => {
+    const turretRect = { x: 0, y: 50, w: 32, h: 32 };
+    const grid = buildNavGrid([], 16, 18, undefined, [turretRect]);
+    grid.breach = createNavBreach({
+      cfg: SAPPER_BREACH_CFG,
+      structures: [
+        {
+          uid: "t",
+          alive: true,
+          hp: 90,
+          hpMax: 90,
+          typeId: "arrow_turret",
+        },
+      ],
+      attackersDps: () => [0],
+      infoFor: sapperBreachInfo,
+    });
+    const nav = createEnemyNav();
+    const enemy = mockEnemyInstance({
+      defId: "fast_sapper",
+      behavior: "wallSiege",
+    });
+    enemy.sprite.x = 0;
+    enemy.sprite.y = 200;
+    const pick = sapperTurretGoalIfShorterPath(
+      nav,
+      grid,
+      enemy,
+      0,
+      200,
+      0,
+      -500,
+      [{ uid: "t", breakId: 1, rect: turretRect }],
+    );
+    expect(pick?.uid).toBe("t");
   });
 });

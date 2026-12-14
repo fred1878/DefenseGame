@@ -24,6 +24,11 @@ export type PathFindResult = {
   /** False when A* exhausts without reaching the goal cell (fallback points at nearest walkable to goal). */
   reachedGoal: boolean;
   /**
+   * A* `gScore` at the goal (step + breach costs). Only set when `reachedGoal`
+   * is true.
+   */
+  pathCost?: number;
+  /**
    * Breach-aware paths only: the structure (`breakId`, 1-based) the path
    * crosses first. Absent when the path crosses no structure.
    */
@@ -328,6 +333,7 @@ function searchTo(
       const result: PathFindResult = {
         path: buildPath(grid, s, current),
         reachedGoal: true,
+        pathCost: s.gScore[current]!,
       };
       if (markBreaks) markFirstBreak(grid, s, current, result);
       return result;

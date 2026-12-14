@@ -39,7 +39,7 @@ export type EnemyBehaviorContext = {
   playerAggroProbe?: PlayerAggroProbe | undefined;
   /** Debug cheat: enemies ignore the player for aggro (injected by the enemy tick). */
   ignorePlayerAggro?: boolean | undefined;
-  /** Living turrets on the field (sappers path to the nearest one closer than the wall). */
+  /** Living turrets on the field (sappers may redirect when path cost beats the wall). */
   sapperTurrets?: readonly SapperTurretTarget[] | undefined;
 };
 

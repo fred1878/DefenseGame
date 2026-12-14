@@ -12,13 +12,22 @@ import {
   defenseWallTargetsGate,
 } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
-import { findPath, type PathPoint } from "../pathfinding/astar";
+import {
+  findPath,
+  type PathFindResult,
+  type PathPoint,
+} from "../pathfinding/astar";
 import { hasLineOfSight } from "../pathfinding/los";
-import type {
-  BreachPathOptions,
-  NavGrid,
-  NavPeerAgent,
+import {
+  nearestPointOnRect,
+  type BreachPathOptions,
+  type NavGrid,
+  type NavPeerAgent,
 } from "../pathfinding/grid";
+import type {
+  SapperTurretPick,
+  SapperTurretTarget,
+} from "../structures/breach";
 import type { EnemyInstance } from "../entities/Enemy";
 import {
   enemyPathClearancePx,
@@ -625,6 +634,93 @@ export function nextBreachTarget(
   return null;
 }
 
+function pathFindCost(result: PathFindResult): number {
+  return result.reachedGoal && result.pathCost !== undefined
+    ? result.pathCost
+    : Number.POSITIVE_INFINITY;
+}
+
+/** Clamped start + breach-aware A* to a world goal (same rules as `replanEnemyPath`). */
+export function enemyGoalPathFind(
+  nav: EnemyNavState,
+  grid: NavGrid,
+  enemy: Pick<EnemyInstance, "defId" | "behavior" | "sprite"> &
+    Partial<Pick<EnemyInstance, "combat">>,
+  ex: number,
+  ey: number,
+  goalX: number,
+  goalY: number,
+  peerAgents?: readonly NavPeerAgent[],
+): PathFindResult {
+  const reg = enemy.sprite.scene.registry;
+  const agentClearancePx = worldUnit(enemyPathClearancePx(enemy.defId), reg);
+  const breach = breachOptionsFor(nav, grid, enemy);
+  const halfW = defenseHalfWidth(reg);
+  const halfH = defenseHalfHeight(reg);
+  const fromX = Math.min(halfW - 1, Math.max(-halfW + 1, ex));
+  const fromY = Math.min(halfH - 1, Math.max(-halfH + 1, ey));
+  return findPath(
+    grid,
+    fromX,
+    fromY,
+    goalX,
+    goalY,
+    peerAgents,
+    agentClearancePx,
+    breach,
+  );
+}
+
+/**
+ * Fast sappers: pick a living turret only when breach-aware path cost to its
+ * approach point beats the path to the wall standing goal.
+ */
+export function sapperTurretGoalIfShorterPath(
+  nav: EnemyNavState,
+  grid: NavGrid,
+  enemy: Pick<EnemyInstance, "defId" | "behavior" | "sprite"> &
+    Partial<Pick<EnemyInstance, "combat">>,
+  ex: number,
+  ey: number,
+  wallGoalX: number,
+  wallGoalY: number,
+  turrets: readonly SapperTurretTarget[],
+  peerAgents?: readonly NavPeerAgent[],
+): SapperTurretPick | null {
+  let bestCost = pathFindCost(
+    enemyGoalPathFind(
+      nav,
+      grid,
+      enemy,
+      ex,
+      ey,
+      wallGoalX,
+      wallGoalY,
+      peerAgents,
+    ),
+  );
+  let pick: SapperTurretPick | null = null;
+  for (const t of turrets) {
+    const near = nearestPointOnRect(t.rect, ex, ey);
+    const cost = pathFindCost(
+      enemyGoalPathFind(
+        nav,
+        grid,
+        enemy,
+        ex,
+        ey,
+        near.x,
+        near.y,
+        peerAgents,
+      ),
+    );
+    if (cost >= bestCost) continue;
+    pick = { ...t, goalX: near.x, goalY: near.y };
+    bestCost = cost;
+  }
+  return pick;
+}
+
 export function replanEnemyPath(
   nav: EnemyNavState,
   grid: NavGrid,
@@ -644,23 +740,26 @@ export function replanEnemyPath(
       ? worldUnit(enemyPathClearancePx(enemy.defId), reg)
       : grid.clearancePx;
   const breach = allowBreach ? breachOptionsFor(nav, grid, enemy) : undefined;
-  // A side spawn stands outside the field, where the grid has no cell: plan
-  // from the nearest edge cell so the body walks in along the road instead of
-  // drifting on a straight line.
-  const halfW = defenseHalfWidth(reg);
-  const halfH = defenseHalfHeight(reg);
-  const fromX = Math.min(halfW - 1, Math.max(-halfW + 1, ex));
-  const fromY = Math.min(halfH - 1, Math.max(-halfH + 1, ey));
-  const { path, reachedGoal, firstBreakId } = findPath(
-    grid,
-    fromX,
-    fromY,
-    goalX,
-    goalY,
-    peerAgents,
-    agentClearancePx,
-    breach,
-  );
+  const found =
+    enemy && allowBreach
+      ? enemyGoalPathFind(nav, grid, enemy, ex, ey, goalX, goalY, peerAgents)
+      : (() => {
+          const halfW = defenseHalfWidth(reg);
+          const halfH = defenseHalfHeight(reg);
+          const fromX = Math.min(halfW - 1, Math.max(-halfW + 1, ex));
+          const fromY = Math.min(halfH - 1, Math.max(-halfH + 1, ey));
+          return findPath(
+            grid,
+            fromX,
+            fromY,
+            goalX,
+            goalY,
+            peerAgents,
+            agentClearancePx,
+            breach,
+          );
+        })();
+  const { path, reachedGoal, firstBreakId } = found;
   nav.breach = nextBreachTarget(nav.breach, grid, firstBreakId);
   nav.path = path;
   nav.pathGoalReached = reachedGoal;
