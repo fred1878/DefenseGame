@@ -371,7 +371,7 @@ describe("card and detail guards", () => {
             Object.defineProperty(t, "text", {
               get: () =>
                 (t.last("setText")?.[0] as string | undefined) ??
-                String(args[2] ?? ""),
+                String((args as unknown[])[2] ?? ""),
               configurable: true,
             });
             t.width = 472;

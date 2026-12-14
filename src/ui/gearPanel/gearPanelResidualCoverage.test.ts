@@ -457,7 +457,7 @@ describe("selection rim", () => {
       SKIN,
       0,
       0,
-      (root as { list: unknown[] }).list[0] as never,
+      (root as unknown as { list: unknown[] }).list[0] as never,
       () =>
         ({
           bandBox: { g: outside },

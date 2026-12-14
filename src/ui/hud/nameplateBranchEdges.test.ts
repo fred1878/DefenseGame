@@ -79,7 +79,13 @@ describe("nameplates without shadow offsets or icon art", () => {
         { id: "a", hp: 8, maxHp: 10, alive: true, team: "ally" },
         "attacking",
       );
-      expect(plate.nameText.last("setText")).toEqual(["Wraith II"]);
+      expect(
+        (
+          plate.nameText as unknown as {
+            last: (m: string) => unknown[];
+          }
+        ).last("setText"),
+      ).toEqual(["Wraith II"]);
     } finally {
       restore();
     }

@@ -64,7 +64,7 @@ describe("bindTapOrLongPress edges", () => {
       input: undefined,
     });
     const onLongPress = vi.fn();
-    bindTapOrLongPress(asScene(scene), obj, {
+    bindTapOrLongPress(asScene(scene), obj as never, {
       onTap: vi.fn(),
       onLongPress,
       longPressMs: 100,
@@ -86,7 +86,7 @@ describe("bindTapOrLongPress edges", () => {
     } as unknown as Phaser.Scene;
     const obj = fakeGameObject("container");
     expect(() =>
-      bindTapOrLongPress(scene, obj, {
+      bindTapOrLongPress(scene, obj as never, {
         onTap: vi.fn(),
         onLongPress: vi.fn(),
         longPressMs: 100,

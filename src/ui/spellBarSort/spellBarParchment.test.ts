@@ -398,7 +398,8 @@ describe("parchment edges that close up", () => {
     const art = addParchment(scene, PARCHMENT_TEXTURE.paper, 0, 0, 100, 50)!;
     const wash = ageSheetEdge(scene, art, 0, 0, 100, 50, 0);
     // edge 0: rim 0, band 0, so no strip is drawn at all.
-    expect(wash.callsTo("fillRect")).toHaveLength(0);
+    const gfx = wash as unknown as { callsTo: (m: string) => unknown[] };
+    expect(gfx.callsTo("fillRect")).toHaveLength(0);
   });
 
   it("draws only the top and bottom strips when the sides close up", () => {
@@ -407,7 +408,8 @@ describe("parchment edges that close up", () => {
     // edge 10 leaves a 5 px rim and band, and the inner height is just the two
     // bands: the side strips would have no height, so they are skipped.
     const wash = ageSheetEdge(scene, art, 0, 0, 100, 20, 10);
-    expect(wash.callsTo("fillRect")).toHaveLength(2);
+    const gfx = wash as unknown as { callsTo: (m: string) => unknown[] };
+    expect(gfx.callsTo("fillRect")).toHaveLength(2);
   });
 
   it("drops the tone fill when the box is narrower than its edge", () => {
