@@ -71,6 +71,7 @@ function baseRaw(): Record<string, unknown> {
       maxDetourCells: 200,
       structureDmgMul: 2,
       stallBreachMs: 1500,
+      sapperTurretPathMarginCells: 4,
     },
     types: {
       palisade: {
