@@ -1,6 +1,15 @@
 import type { BreachProfile, NavBreach } from "../pathfinding/grid";
 import type { ResolvedEnemyCombat } from "../core/enemyTuning";
-import type { BreachConfig } from "./structureTypes";
+import {
+  isTurretType,
+  type BreachConfig,
+  type StructureTypeId,
+} from "./structureTypes";
+
+/** Every shipped sapper tier (`fast_sapper`, `fast_sapper_t2`, …). */
+export function isFastSapperDefId(defId: string): boolean {
+  return defId === "fast_sapper" || defId.startsWith("fast_sapper_");
+}
 
 /**
  * Breach AI cost model (pure). An enemy compares walking around a solid
@@ -81,11 +90,38 @@ export function structureBreachCells(
   return info.threshold * (Math.max(0, hpRemaining) / cfg.referenceHp) * share;
 }
 
+/**
+ * HP for the bash-vs-detour cost model. Sappers weight full-health turrets like
+ * a full L1 palisade (`referenceHp`), not their lower sheet HP.
+ */
+export function breachCostHp(
+  hp: number,
+  hpMax: number,
+  typeId: StructureTypeId | undefined,
+  defId: string | undefined,
+  cfg: BreachConfig,
+): number {
+  if (hp <= 0) return 0;
+  if (
+    defId &&
+    isFastSapperDefId(defId) &&
+    typeId &&
+    isTurretType(typeId) &&
+    hpMax > 0 &&
+    hp >= hpMax * 0.99
+  ) {
+    return cfg.referenceHp;
+  }
+  return hp;
+}
+
 /** One solid structure as the cost model sees it. */
 export type BreachStructureState = {
   /** False once destroyed: no cost entry is used for it. */
   alive: boolean;
   hp: number;
+  hpMax?: number | undefined;
+  typeId?: StructureTypeId | undefined;
 };
 
 /**
@@ -99,6 +135,7 @@ export function buildBreachExtraCost(
   attackersDps: readonly number[],
   cfg: BreachConfig,
   out?: Float32Array,
+  defId?: string | undefined,
 ): Float32Array {
   const extra =
     out && out.length === structures.length + 1
@@ -107,9 +144,12 @@ export function buildBreachExtraCost(
   extra[0] = 0;
   for (let i = 0; i < structures.length; i++) {
     const s = structures[i]!;
-    extra[i + 1] = s.alive
-      ? structureBreachCells(info, s.hp, attackersDps[i] ?? 0, cfg)
-      : 0;
+    if (!s.alive) {
+      extra[i + 1] = 0;
+      continue;
+    }
+    const hp = breachCostHp(s.hp, s.hpMax ?? s.hp, s.typeId, defId, cfg);
+    extra[i + 1] = structureBreachCells(info, hp, attackersDps[i] ?? 0, cfg);
   }
   return extra;
 }
@@ -161,6 +201,7 @@ export function createNavBreach(host: BreachFieldHost): NavBreachField {
         host.attackersDps(),
         host.cfg,
         hit?.profile.extraCost,
+        defId,
       );
       const profile = hit?.profile ?? { extraCost };
       profile.extraCost = extraCost;
