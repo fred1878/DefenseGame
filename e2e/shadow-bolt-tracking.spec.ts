@@ -1,24 +1,25 @@
 /**
- * Shadow bolt homing E2E. These tests use the browser's real-time loop and
- * `await api.castSpell()` inside `page.evaluate`, not `startDefense`'s fixed-step
- * harness.
+ * Shadow bolt homing E2E. Both tests drive the game with the fixed-step harness
+ * (`startFixedStep` / `stepGame`): the animation-frame loop sleeps and the test
+ * advances the game one 1/60 s frame at a time, sampling the bolt after every
+ * frame. They used to poll with `setTimeout` against the wall clock, so a slow
+ * runner either skipped the frames in which the bolt visibly homed or let the
+ * 2.5 s deadline pass before the bolt existed. Stepping by hand makes the result
+ * the same on any machine.
  *
- * Fixed-step (`DefenseSceneE2eHost.step` / `e2eApi.step` per frame) makes
- * wind-up and cast timing deterministic for combat specs, but homing needs the
- * bolt to steer across many frames while the target moves. Under fixed-step,
- * `defenseSceneE2eCastSpellSlot` cannot wait for the full channel without
- * blowing Playwright's timeout, and polling `getPlayerSpellProjectiles()` on
- * frame 0 often runs before the projectile exists.
+ * `castSpell` resolves at once under fixed steps (nothing to wait out on a clock
+ * that does not advance), so the tests cast, then step through the wind-up and
+ * the flight themselves.
  *
  * The moving-target test jogs the grunt with `offsetEnemyById` before and during
- * the poll loop, pre-offsetting so the bolt has a long chase window. Homing is
- * asserted from position deltas (`stepY * toFoeY > 0`), not raw `vy`, because
+ * the sampling loop, pre-offsetting so the bolt has a long chase window. Homing
+ * is asserted from position deltas (`stepY * toFoeY > 0`), not raw `vy`, because
  * steering rotates the velocity vector each frame.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { e2eApi, gotoE2E, startDefense } from "./helpers/game";
 
-function armSpellBar(page: import("@playwright/test").Page, slot0: string) {
+function armSpellBar(page: Page, slot0: string) {
   return page.evaluate((spellId) => {
     const api = window.__DEFENSEGAME_E2E__?.api;
     const save = api?.getSave();
@@ -39,11 +40,23 @@ function armSpellBar(page: import("@playwright/test").Page, slot0: string) {
   }, slot0);
 }
 
+/** Put the game on fixed 1/60 s steps; the animation-frame loop sleeps. */
+function startFixedSteps(page: Page) {
+  return page.evaluate(() =>
+    window.__DEFENSEGAME_E2E__?.api?.startFixedStep(1000 / 60, 11),
+  );
+}
+
+function stopFixedSteps(page: Page) {
+  return page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.stopFixedStep());
+}
+
 test.describe("Shadow Bolt tracking", () => {
   test("homes on a target that moves during flight", async ({ page }) => {
     await gotoE2E(page);
     await armSpellBar(page, "shadow_bolt");
     await startDefense(page);
+    await startFixedSteps(page);
 
     const result = await e2eApi(page).eval<{
       targetId: string;
@@ -52,7 +65,7 @@ test.describe("Shadow Bolt tracking", () => {
       sawHomingOnMovingTarget: boolean;
       maxAbsFoeY: number;
       maxAbsBoltStepY: number;
-    }>(`(async () => {
+    }>(`(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
       api.setGodMode(true);
@@ -68,15 +81,15 @@ test.describe("Shadow Bolt tracking", () => {
         api.offsetEnemyById(target.id, 0, 3);
       }
 
-      await api.castSpell(0);
-      const deadline = performance.now() + 2500;
+      void api.castSpell(0);
       let tracksFocus = false;
       let sawHomingOnMovingTarget = false;
       let prevBolt = null;
       let maxAbsFoeY = 0;
       let maxAbsBoltStepY = 0;
-      while (performance.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 16));
+      // 150 frames is 2.5 s of game time.
+      for (let frame = 0; frame < 150; frame += 1) {
+        api.stepGame(1);
         api.offsetEnemyById(target.id, 0, 2.5);
         const foe = api.getLivingEnemies().find((e) => e.id === target.id);
         if (foe) maxAbsFoeY = Math.max(maxAbsFoeY, Math.abs(foe.y));
@@ -111,6 +124,7 @@ test.describe("Shadow Bolt tracking", () => {
         maxAbsBoltStepY,
       };
     })()`);
+    await stopFixedSteps(page);
 
     expect(result, JSON.stringify(result)).toMatchObject({
       tracksFocus: true,
@@ -124,12 +138,13 @@ test.describe("Shadow Bolt tracking", () => {
     await gotoE2E(page);
     await armSpellBar(page, "fire_bolt");
     await startDefense(page);
+    await startFixedSteps(page);
 
     const result = await e2eApi(page).eval<{
       shadowTrackId: string | null;
       secondId: string | null;
       deathless: boolean;
-    }>(`(async () => {
+    }>(`(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       if (!api) throw new Error("E2E api missing");
       api.setGodMode(true);
@@ -150,11 +165,10 @@ test.describe("Shadow Bolt tracking", () => {
       if (!nearest || !second) throw new Error("sorted enemies missing");
 
       void api.castSpell(0);
-      const deadline = performance.now() + 2500;
       let shadowTrackId = null;
       let deathless = false;
-      while (performance.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 40));
+      for (let frame = 0; frame < 150; frame += 1) {
+        api.stepGame(1);
         const shadow = api
           .getPlayerSpellProjectiles()
           .find((p) => p.spellId === "shadow_bolt");
@@ -170,6 +184,7 @@ test.describe("Shadow Bolt tracking", () => {
         deathless,
       };
     })()`);
+    await stopFixedSteps(page);
 
     expect(result.deathless).toBe(true);
     expect(result.shadowTrackId).toBe(result.secondId);
