@@ -1,9 +1,7 @@
-import {
-  nearestPointOnRect,
-  pointRectDistance,
-  type BreachProfile,
-  type NavBreach,
-  type NavStructureRect,
+import type {
+  BreachProfile,
+  NavBreach,
+  NavStructureRect,
 } from "../pathfinding/grid";
 import type { ResolvedEnemyCombat } from "../core/enemyTuning";
 import {
@@ -24,65 +22,11 @@ export type SapperTurretTarget = {
   rect: NavStructureRect;
 };
 
-/**
- * When a turret's footprint is closer than the wall standing goal, sappers path
- * to its nearest point the same way they path to the settlement wall.
- */
+/** Movement goal on a turret footprint (`sapperTurretGoalIfShorterPath` in brainShared). */
 export type SapperTurretPick = SapperTurretTarget & {
   goalX: number;
   goalY: number;
 };
-
-/**
- * Wall-siege step for fast sappers: closer turret becomes the movement goal and
- * breach target (assigned after replan so pathing does not clear it).
- */
-export function applySapperWallSiegeGoal(
-  nav: { breach: { uid: string; breakId: number; stall?: true } | null },
-  ex: number,
-  ey: number,
-  wallGoalX: number,
-  wallGoalY: number,
-  turrets: readonly SapperTurretTarget[] | undefined,
-  defId: string,
-): { goalX: number; goalY: number; sapperTurretPick: SapperTurretPick | null } {
-  let goalX = wallGoalX;
-  let goalY = wallGoalY;
-  if (!isFastSapperDefId(defId) || !turrets?.length) {
-    return { goalX, goalY, sapperTurretPick: null };
-  }
-  const turret = sapperTurretGoalIfCloser(ex, ey, goalX, goalY, turrets);
-  if (turret) {
-    goalX = turret.goalX;
-    goalY = turret.goalY;
-    return { goalX, goalY, sapperTurretPick: turret };
-  }
-  if (nav.breach && !nav.breach.stall) {
-    const sapperChoseTurret = turrets.some((t) => t.uid === nav.breach!.uid);
-    if (sapperChoseTurret) nav.breach = null;
-  }
-  return { goalX, goalY, sapperTurretPick: null };
-}
-
-export function sapperTurretGoalIfCloser(
-  ex: number,
-  ey: number,
-  wallGoalX: number,
-  wallGoalY: number,
-  turrets: readonly SapperTurretTarget[],
-): SapperTurretPick | null {
-  const wallDist = Math.hypot(wallGoalX - ex, wallGoalY - ey);
-  let pick: SapperTurretPick | null = null;
-  let bestDist = wallDist;
-  for (const t of turrets) {
-    const d = pointRectDistance(ex, ey, t.rect);
-    if (d >= bestDist) continue;
-    const near = nearestPointOnRect(t.rect, ex, ey);
-    pick = { ...t, goalX: near.x, goalY: near.y };
-    bestDist = d;
-  }
-  return pick;
-}
 
 /**
  * Breach AI cost model (pure). An enemy compares walking around a solid
