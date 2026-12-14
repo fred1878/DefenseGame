@@ -74,10 +74,10 @@ jobs:
           set -euo pipefail
           # Only the names that declare a 3-day retention. Each is rebuilt by
           # the next run of the workflow that made it, so deleting it early
-          # loses nothing. The weekly and on-demand results (`economy-sim`,
+          # loses nothing. The scheduled and on-demand results (`economy-sim`,
           # `e2e-adapter-coverage`, `mutation-report`, `menu-performance*`,
           # `perf-boot-ab*`) declare 7 days and hold one small JSON or markdown
-          # file: pruning them at 3 days deleted the week-over-week history
+          # file: pruning them at 3 days deleted the run history
           # their own retention was set to keep.
           PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+)$'
           cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
