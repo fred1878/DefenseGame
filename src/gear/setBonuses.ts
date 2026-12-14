@@ -223,6 +223,7 @@ export function setTotals(
   }
   for (const [id, pieces] of counts.subtypes) {
     const set = catalog.subtypeSets[id];
+    /* v8 ignore next -- the id comes from catalog.subtypeSets itself */
     if (set) add("subtype", id, set.label, set, pieces);
   }
   return out;

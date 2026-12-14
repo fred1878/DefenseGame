@@ -414,4 +414,19 @@ describe("pool pagination", () => {
       setSpellCatalog(previous);
     }
   });
+
+  it("numbers a fourth page past the roman numerals", () => {
+    // Three numerals ship; a save that grew a fourth page still needs a tab.
+    const page = {
+      slots: Array(8).fill(null),
+      autoCastSpellIds: [],
+    };
+    const { scene } = build(getSpellCatalog(), {
+      pages: [page, page, page, page],
+      activePage: 0,
+    } as unknown as SpellBarPages);
+    expect(
+      scene.created.some((o) => o.kind === "text" && o.args[2] === "Page 4"),
+    ).toBe(true);
+  });
 });

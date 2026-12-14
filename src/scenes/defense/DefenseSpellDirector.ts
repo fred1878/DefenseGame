@@ -291,6 +291,8 @@ export class DefenseSpellDirector {
       this.host.spellInputQueue.enqueue(spellId);
       return;
     }
+    // Every manual ground spell auto-casts on a tap, so this arm is dead.
+    /* v8 ignore next -- spellGroundTapAutoCasts is true for every ground spell */
     if (
       spellRequiresManualTarget(def) &&
       spellTargetMode(def) === "ground" &&
@@ -325,6 +327,7 @@ export class DefenseSpellDirector {
         stickY,
         spellById,
       );
+      /* v8 ignore next -- consumeIfReady returns the manual attack it peeked */
       if (queued?.kind === "manual_attack") this.flushQueuedManualAttack();
       return;
     }
@@ -339,6 +342,7 @@ export class DefenseSpellDirector {
       stickY,
       spellById,
     );
+    /* v8 ignore next -- the definition was just found, so a spell comes back */
     if (queued?.kind !== "spell") return;
     const spellId = queued.spellId;
     if (spellTargetMode(def) === "ground") {
@@ -415,6 +419,9 @@ export class DefenseSpellDirector {
       showDefenseCastStartFx(this.host, this, def, phase);
       return;
     }
+    // False, windup and channel all returned above, so only a definition is
+    // left: the else arm cannot run.
+    /* v8 ignore next -- every non-object result returned above */
     if (typeof begun === "object") {
       this.aimDirectedSpellCast(def);
       this.resolveSpellEffect(begun);

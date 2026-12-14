@@ -140,6 +140,7 @@ export function isInMeleeRange(targetId: string, extraWu: number): boolean {
 export function talentLiveArmour(): number {
   return liveArmour({
     maxHp: playerRef?.maxHp ?? 0,
+    /* v8 ignore next -- talentLiveArmour returns 0 before this without a player */
     enemiesInRange: (rangeWu) => hooks?.enemiesInRange?.(rangeWu) ?? 0,
   });
 }

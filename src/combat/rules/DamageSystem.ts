@@ -298,6 +298,7 @@ function enemyCritDamage(
   dealt: number,
   crit: EnemyCritStats | undefined,
 ): number {
+  /* v8 ignore next -- only reached with a kit crit row (enemyCrit needs one) */
   return crit ? dealt * (1 + crit.critDamagePct / 100) : dealt;
 }
 
@@ -772,6 +773,7 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   // Conversion moves a slice out of the physical hit before HP is lost, so the
   // total a conversion deals is unchanged. Gains are copies: they land on top,
   // scaled by the parent's crit but not by the physical hit's own bonuses.
+  /* v8 ignore next -- dealt > 0 was already checked above, so beforeCrit > 0 */
   const critMult = beforeCrit > 0 ? dealt / beforeCrit : 1;
   const split = resolveSplitHits(target, hit, dealt, critMult);
   if (split) dealt = split.dealt;

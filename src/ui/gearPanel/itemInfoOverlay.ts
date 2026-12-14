@@ -232,10 +232,12 @@ function buildItemInfoOverlay(
   };
 
   const render = () => {
+    /* v8 ignore next -- render only runs from open() and an armed pager */
     if (!view) return;
     clearBody();
     const total = pagesCache.length;
     page = Math.max(0, Math.min(page, total - 1));
+    /* v8 ignore next -- open() always caches at least one page */
     const slice = pagesCache[page] ?? [];
     let y = BODY_TOP;
     for (const line of slice) {

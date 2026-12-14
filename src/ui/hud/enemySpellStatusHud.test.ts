@@ -27,4 +27,15 @@ describe("enemySpellStatusBuffEntries", () => {
     expect(cursed.detailValueColor).toBe(PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR);
     expect(cursed.remainingMs).toBe(4000);
   });
+
+  it("lists a bleed on its own channel", () => {
+    // A bleed ticks apart from the elemental DoT, so the strip needs its own
+    // row with the whole seconds the other afflictions use.
+    const status = new EnemySpellStatusMap();
+    status.applyBleed("e1", 6, 2500, "deep_wounds");
+    const entries = enemySpellStatusBuffEntries("e1", status);
+    const bleeding = entries.find((e) => e.id === "enemy_afflict_bleeding")!;
+    expect(bleeding.remainingMs).toBe(3000);
+    expect(bleeding.detail).toContain("Bleeding");
+  });
 });

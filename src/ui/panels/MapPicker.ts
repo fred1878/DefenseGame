@@ -106,6 +106,7 @@ export class MapPicker {
   private cycle(): void {
     if (!this.button) return;
     const next = nextMapPick(this.mapIds, this.currentId());
+    /* v8 ignore next -- a button exists only with two or more maps, so a pick always exists */
     if (!next) return;
     setMapPick(this.scene.registry, next);
     this.button.setLabel(mapPickLabel(next));

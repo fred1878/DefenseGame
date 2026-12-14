@@ -171,6 +171,7 @@ function groundZoneTickDamage(z: SpellGroundZone): number {
     z.channelMaxTicks !== undefined &&
     z.channelDamageRemainder !== undefined &&
     z.channelDamageRemainder > 0 &&
+    /* v8 ignore next -- spawnGroundZone sets channelTicksDone: 0 on every non-linger zone */
     (z.channelTicksDone ?? 0) + 1 >= z.channelMaxTicks
   ) {
     tickDmg += z.channelDamageRemainder;

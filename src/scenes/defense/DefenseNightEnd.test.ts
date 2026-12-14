@@ -32,6 +32,11 @@ const mocks = vi.hoisted(() => ({
   kept: vi.fn(() => [] as number[]),
   tips: vi.fn(() => []),
   panels: [] as PanelStub[],
+  coinSfx: vi.fn(),
+}));
+
+vi.mock("../../audio/coinEconomySfx", () => ({
+  playCoinDeltaSfx: mocks.coinSfx,
 }));
 
 type PanelOptions = {
@@ -296,6 +301,7 @@ function nightRun(save = createNewSave()) {
 describe("run exit night ends", () => {
   beforeEach(() => {
     mocks.panels.length = 0;
+    mocks.coinSfx.mockClear();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -347,6 +353,7 @@ describe("run exit night ends", () => {
 describe("runDefenseCampaignNightEnd", () => {
   beforeEach(() => {
     mocks.panels.length = 0;
+    mocks.coinSfx.mockClear();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -402,6 +409,32 @@ describe("runDefenseCampaignNightEnd", () => {
     runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
     expect(mocks.tips).not.toHaveBeenCalled();
     expect(mocks.panels.at(-1)!.options.tips).toEqual([]);
+  });
+
+  it("falls back to plain town names when the store lists no buildings", () => {
+    const t = nightRun();
+    t.ctx.registry.set(REGISTRY_DATA_STORE_KEY, {
+      townBuildings: {},
+      buildings: {},
+    });
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
+    expect(mocks.tips).toHaveBeenCalledWith(
+      expect.objectContaining({
+        wallBuildingName: "Wall",
+        blacksmithName: "Blacksmith",
+        traderName: "Trader",
+      }),
+    );
+  });
+
+  it("stays quiet when the night paid no gold at all", () => {
+    const t = nightRun();
+    runDefenseCampaignNightEnd(t.ctx, {
+      ...campaign(t.save, true),
+      rewardGold: 0,
+      jackpotGold: 0,
+    });
+    expect(mocks.coinSfx).not.toHaveBeenCalled();
   });
 
   it("pays the repair bill once and keeps the live save current", () => {

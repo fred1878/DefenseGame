@@ -159,9 +159,11 @@ export class DamageNumberFx {
     this.state = result.state;
     for (const evicted of result.evictedIds) this.release(evicted);
     const entry = this.state.active.find((e) => e.id === result.id);
+    /* v8 ignore next -- the cap evicts oldest first, so a new id always survives */
     if (!entry) return;
     const text =
       result.action === "aggregate" ? this.texts.get(entry.id) : this.acquire();
+    /* v8 ignore next -- an aggregated id was given a label when it spawned */
     if (!text) return;
     this.texts.set(entry.id, text);
     this.syncText(
@@ -231,6 +233,7 @@ export class DamageNumberFx {
 
   private release(id: number): void {
     const text = this.texts.get(id);
+    /* v8 ignore next -- every evicted or expired id still owns its pooled label */
     if (!text) return;
     this.texts.delete(id);
     text.setActive(false).setVisible(false);
@@ -288,6 +291,7 @@ export class DamageNumberFx {
 
   private applyPose(entry: ActiveDamageNumber): void {
     const text = this.texts.get(entry.id);
+    /* v8 ignore next -- a pose is only applied to an entry that has its label */
     if (!text) return;
     const pose = damageNumberPose(entry, this.now());
     text.setPosition(pose.x, pose.y);

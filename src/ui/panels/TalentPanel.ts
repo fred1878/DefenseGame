@@ -669,6 +669,7 @@ export class TalentPanel {
     }
     const next = resetTalents(save.talents);
     this.resetArmed = false;
+    /* v8 ignore next -- the same save just passed canResetTalents, so resetTalents returns a save */
     if (next) this.onSaveChange({ ...save, talents: next });
     this.statusText.setText("");
     this.refresh();

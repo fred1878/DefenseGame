@@ -147,6 +147,7 @@ export class EndlessModePanel extends RosterPanelBase {
     });
 
     const first = enemyIds[0];
+    /* v8 ignore next -- the constructor fills the list with "grunt" when empty */
     if (first) this.selectOnly(first);
     this.refreshSelection();
     this.refreshStartButton();

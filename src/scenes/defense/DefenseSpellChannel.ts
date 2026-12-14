@@ -72,6 +72,7 @@ export class DefenseSpellChannelTicks {
         def,
         spellChannelTickMs(def),
       );
+      /* v8 ignore next -- delta is one tick interval, so advance always fires */
       if (ticksFired <= 0) break;
       this.fireCone(def, ticksFired);
       fired += ticksFired;
@@ -94,6 +95,7 @@ export class DefenseSpellChannelTicks {
         def,
         spellChannelTickMs(def),
       );
+      /* v8 ignore next -- delta is one tick interval, so advance always fires */
       if (fired <= 0) break;
       this.fireHeal(def, fired);
     }

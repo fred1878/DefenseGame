@@ -63,6 +63,30 @@ describe("syncDefenseBaseInput", () => {
     });
     expect(attack.callsTo("setInteractive").length).toBeGreaterThan(0);
   });
+
+  it("re-enables the endless leave button and the town return button", () => {
+    const scene = {
+      scene: { key: "Defense" },
+      registry: { get: () => undefined, set: () => undefined },
+      events: {
+        emit: () => undefined,
+        on: () => undefined,
+        off: () => undefined,
+      },
+    };
+    const leave = fakeGameObject("container");
+    const town = fakeGameObject("container");
+    syncDefenseBaseInput(scene as never, {
+      attackButton: fakeGameObject("container") as never,
+      modeToggle: { container: fakeGameObject("container") } as never,
+      autoToggle: { container: fakeGameObject("container") } as never,
+      leaveEndlessBtn: { container: leave } as never,
+      returnToTownBtn: { container: town } as never,
+      debugBtn: undefined,
+    });
+    expect(leave.callsTo("setInteractive").length).toBeGreaterThan(0);
+    expect(town.callsTo("setInteractive").length).toBeGreaterThan(0);
+  });
 });
 
 describe("syncShadowformPlayerFx", () => {

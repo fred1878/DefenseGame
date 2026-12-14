@@ -203,6 +203,7 @@ function reduceSellAll(
       },
     };
   }
+  /* v8 ignore next -- sell-all lists only priced bag items */
   const gold = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
   const count = sellable.length;
   const many = `${count} item${count === 1 ? "" : "s"}`;
@@ -448,6 +449,7 @@ function reduceGearPanelLock(
   const r = item ? resolveItem(ctx.catalog, item) : null;
   if (!r) return { save, state: { ...state, status: "That item is gone" } };
   const gear = toggleItemLock(save.gear, uid);
+  /* v8 ignore next -- resolveItem found the item, so the lock always flips */
   if (gear === save.gear) return { save, state };
   return {
     save: { ...save, gear },

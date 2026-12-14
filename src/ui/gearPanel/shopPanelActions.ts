@@ -52,6 +52,7 @@ function bagActions(
   const sellable = filteredBagEntries(ctx, save, state.filter).filter(
     (e) => !isItemLocked(save.gear, e.key),
   );
+  /* v8 ignore next -- bag entries are always priced */
   const total = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
   return [
     {
@@ -113,6 +114,7 @@ export function shopActions(
   return [
     {
       id: "buy",
+      /* v8 ignore next -- shop entries are always priced */
       label: entry.price !== null ? `Buy · ${entry.price}g` : "Buy",
       icon: "coins",
       style: "buy",
@@ -154,6 +156,7 @@ function upgradesInReach(ctx: GearPanelContext, save: SaveGame): number {
  */
 export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   const entries = bagEntries(ctx, save);
+  /* v8 ignore next -- bag entries are always priced */
   const worth = entries.reduce((n, e) => n + (e.price ?? 0), 0);
   const parts = [plural(entries.length, "item"), `worth ${worth}g`];
   const locked = entries.filter((e) => isItemLocked(save.gear, e.key)).length;

@@ -93,6 +93,7 @@ export type WallBandLook = "solid" | "cracked" | "critical";
 
 /** Which segment art a band tile of `index` is drawn with. */
 export function wallBandTileTexture(index: number): string {
+  /* v8 ignore next -- a non-negative index always lands inside the cycle */
   return SEGMENT_CYCLE[index % SEGMENT_CYCLE.length] ?? WALL_BAND_TEXTURE.stone;
 }
 
@@ -215,6 +216,7 @@ function laySection(
   section.whole.setVisible(intact);
   section.columns.forEach((column, slot) => {
     const strip = CUT_STRIPS[slot]!;
+    /* v8 ignore next -- every strip slot has a depth from wallBandTileCutColumns */
     const depth = depths[slot] ?? 0;
     column.setVisible(!intact);
     if (intact) return;
@@ -264,6 +266,7 @@ export function wallGateCutColumns(
 }
 
 function layGate(gate: WallGate, look: WallBandLook): void {
+  /* v8 ignore next -- called only when the band moved off the look the gate holds */
   if (gate.look === look) return;
   gate.look = look;
   const intact = look === "solid";
@@ -272,8 +275,10 @@ function layGate(gate: WallGate, look: WallBandLook): void {
     const depths = wallGateCutColumns(look, index);
     section.columns.forEach((column, slot) => {
       column.setVisible(!intact);
+      /* v8 ignore next -- layGate only runs for a broken look, never for solid */
       if (intact) return;
       const strip = CUT_STRIPS[slot]!;
+      /* v8 ignore next -- every strip slot has a depth from wallGateCutColumns */
       const depth = depths[slot] ?? 0;
       column.setCrop(
         strip.x,

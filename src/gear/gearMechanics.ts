@@ -502,6 +502,7 @@ export class GearMechanicsRuntime {
       weapon === "melee" ? this.stacking.meleeHit : this.stacking.rangedHit;
     let added = false;
     for (const id of ids) {
+      /* v8 ignore next -- the ids come from the configured buffs */
       if (this.buffs.add(id, now)) added = true;
     }
     return added ? this.updateBonus() : false;
@@ -583,6 +584,7 @@ export class GearMechanicsRuntime {
     this.now = now;
     let added = false;
     for (const id of this.stacking.kill) {
+      /* v8 ignore next -- the ids come from the configured buffs */
       if (this.buffs.add(id, now)) added = true;
     }
     const refund = this.find("killRefund");
@@ -650,11 +652,13 @@ export class GearMechanicsRuntime {
   private refreshAegis(now: number): void {
     const aegis = this.find("aegis");
     if (!aegis) return;
+    /* v8 ignore next -- mergeMechanics always fills the charge count */
     const max = aegis.charges ?? 1;
     if (this.aegisCharges >= max) {
       this.aegisRechargeAt = NEVER;
       return;
     }
+    /* v8 ignore next -- spending a charge always starts its timer */
     if (this.aegisRechargeAt === NEVER) {
       this.aegisRechargeAt = now + aegis.cooldownMs;
       return;

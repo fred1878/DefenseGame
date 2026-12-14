@@ -192,6 +192,7 @@ export class SpellCastController {
       }
     }
 
+    /* v8 ignore next -- inChannel is set only with channelDurationMs > 0 */
     if (this.inChannel && this.channelDurationMs > 0) {
       this.channelElapsedMs += deltaMs;
       if (this.channelElapsedMs < this.channelDurationMs) {

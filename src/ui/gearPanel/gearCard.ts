@@ -272,6 +272,7 @@ export function createCard(
 
   /** `RARE · Helm`: the rarity in capitals, then the slot, on one line. */
   const paintMeta = (v: ShopCardView): void => {
+    /* v8 ignore next -- ensureLabels always builds the rarity and slot labels */
     if (!rarity || !slot) return;
     const word = v.metaRarity ?? "";
     const top = y + (tall ? META_TALL_Y : META_Y);
@@ -335,6 +336,7 @@ export function createCard(
     // A bag slip answers its own question in the band: keep the piece or let
     // it go, and why — a sale is decided here, not on a compare row.
     if (band.verdict) {
+      /* v8 ignore next -- ensureBand builds the vs and lead labels together */
       if (bandVs && bandLead) {
         paintVerdict(
           skin,
@@ -349,6 +351,7 @@ export function createCard(
       for (const t of bandChanges) t.setVisible(false);
       return;
     }
+    /* v8 ignore next -- ensureBand builds the vs and lead labels together */
     if (bandVs && bandLead) {
       // The lead names what the slip is measured against, so it is set and
       // measured first and keeps its room; the facts fill what is left.
