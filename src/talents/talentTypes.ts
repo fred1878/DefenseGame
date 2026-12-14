@@ -89,11 +89,11 @@ export type TalentAbility =
       maxSpellDamagePct: number;
       lightningKnockbackPct: number;
     }
-  /** Each hit that fails to crit banks crit chance and crit damage. */
+  /** Each spell hit that fails to crit banks spell crit chance and damage. */
   | { kind: "combustion"; critChancePct: number; critDamagePct: number }
   /** Spell crits apply a burn that lasts until the target dies. */
   | { kind: "spellCritBurn"; dps: number }
-  /** A crit leaves a keg that detonates after `fuseMs`. */
+  /** A spell crit leaves a keg that detonates after `fuseMs`. */
   | { kind: "powderKeg"; damage: number; fuseMs: number; radiusWu: number }
   /** Extra damage against rooted, stunned or slowed enemies. */
   | { kind: "damageVsControlPct"; pct: number }
