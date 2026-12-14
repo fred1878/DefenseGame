@@ -41,6 +41,10 @@ Strategy residuals (predicted minus real win %), same 273 fights:
 
 JSON: [power-model-refit-2026-12-14.json](./power-model-refit-2026-12-14.json).
 
-**Note:** This corpus is much smaller than the Dec 11 sweep; treat edge knobs
-(`graceSec` 0, `crowdAreaWu2` 640000, `threatScale` 1) as bounds. A full
-`sim.yml` replay + refit on GitHub runners should supersede this when merged.
+**Shipped tweak:** the grid fit pinned `graceSec` at 0; that made the economy sim
+stall (no campaign finish). `DEFAULT_POWER_MODEL` keeps **`graceSec: 5`** with the
+fitted weights.
+
+**Note:** This corpus is much smaller than the Dec 11 sweep; treat remaining edge
+knobs (`crowdAreaWu2` 640000, `threatScale` 1) as bounds. A full `sim.yml` replay
++ refit on GitHub runners should supersede this when merged.
