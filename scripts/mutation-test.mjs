@@ -40,25 +40,30 @@ const TARGETS = [
     id: "save-autosave",
     source: "src/core/save/autoSave.ts",
     tests: ["src/core/save/autoSave.test.ts"],
-    floor: 90,
+    // 4 points: the sample covers the whole file, so it can hold 100%.
+    floor: 100,
   },
   {
     id: "save-slots",
     source: "src/core/save/saveSlots.ts",
     tests: ["src/core/save/saveSlots.test.ts"],
-    floor: 80,
+    floor: 90,
   },
   {
     id: "economy-policy",
     source: "src/core/economyPolicy.ts",
     tests: ["src/core/economyPolicy.test.ts"],
-    floor: 30,
+    // 6 points: the sample covers the whole file. Two survivors are equivalent
+    // (a zero cost short-circuits, a zero subtraction returns the balance), so
+    // 66.7% is its ceiling.
+    floor: 65,
   },
   {
     id: "night-end-rules",
     source: "src/systems/nightEndRules.ts",
     tests: ["src/systems/nightEndRules.test.ts"],
-    floor: 90,
+    // All 13 points are killed, so any sample reads 100%.
+    floor: 100,
   },
   {
     id: "damage-system",
@@ -76,7 +81,8 @@ const TARGETS = [
     id: "loot-tables",
     source: "src/gear/loot.ts",
     tests: ["src/gear/loot.test.ts"],
-    floor: 90,
+    // 8 points: the sample covers the whole file, so it can hold 100%.
+    floor: 100,
   },
   {
     id: "gear-runtime",

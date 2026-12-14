@@ -13,6 +13,13 @@ describe("economyPolicy", () => {
     expect(hasEnoughGold(createNewSave(), 0)).toBe(true);
   });
 
+  it("counts a balance that meets the cost exactly as enough", () => {
+    const save = createNewSave();
+    save.gold = 50;
+    expect(hasEnoughGold(save, 50)).toBe(true);
+    expect(hasEnoughGold(save, 51)).toBe(false);
+  });
+
   it("spendGold deducts when infinite gold is off", () => {
     const save = createNewSave();
     save.gold = 50;
