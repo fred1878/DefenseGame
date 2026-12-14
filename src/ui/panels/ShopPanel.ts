@@ -57,8 +57,10 @@ import { ShopFilterChips } from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
-const DETAIL_BOTTOM = 1130;
-const ACTION_Y = 1142;
+// The card, the action bar and the footnote stack inside the 1200 px canvas,
+// like the inventory's: the footnote used to sit on the bar's bottom edge.
+const DETAIL_BOTTOM = 1124;
+const ACTION_Y = 1136;
 
 /**
  * Tabs and section headings: larger than the shared DG panels' 9 px macrotabs,
@@ -182,11 +184,11 @@ export class ShopPanel {
     this.actionBar = createActionBar(
       kit,
       ACTION_Y,
-      50,
+      48,
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.label(270, 1190, "", {
+    this.footnote = kit.label(270, 1192, "", {
       size: 13,
       color: skin.inkSoft,
       originX: 0.5,
