@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import { DG_THEME } from "../theme/dgTheme";
 import { SHOP_SKINS } from "../theme/shopTheme";
@@ -302,5 +302,58 @@ describe("createDetailBox corner buttons", () => {
     expect(shrink!.last("setText")).toEqual(["+"]);
     expect(shrink!.y).toBe(525);
     expect(infoGlyph!.y).toBe(525);
+  });
+});
+
+describe("createDetailBox info tap", () => {
+  it("hands the shown item's info view to the tap handler", () => {
+    const scene = fakeScene();
+    const root = (
+      scene.add as unknown as {
+        container: (...args: unknown[]) => unknown;
+      }
+    ).container(0, 0);
+    const kit = new DgKit(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+    );
+    const onInfo = vi.fn();
+    const detail = createDetailBox(kit, 500, 700, onInfo);
+    /** The two 26 px corner zones, left (minimise) first. */
+    const cornerZones = () =>
+      scene
+        .made("rectangle")
+        .filter((r) => r.args[2] === 26 && r.args[3] === 26)
+        .sort((a, b) => (a.args[0] as number) - (b.args[0] as number));
+
+    // An idle card disables the button, so a tap hands nothing over.
+    detail.show(emptyDetail(), "");
+    cornerZones()[1]!.emit("pointerup");
+    expect(onInfo).not.toHaveBeenCalled();
+
+    const d = longView();
+    detail.show(d, "");
+    cornerZones()[1]!.emit("pointerup");
+    expect(onInfo).toHaveBeenCalledWith(d.infoView);
+  });
+});
+
+describe("createDetailBox value runs", () => {
+  it("paints a value run in the body ink when the line has no roll colour", () => {
+    const { scene, detail } = makeDetail();
+    const d = emptyDetail();
+    d.name = "Torch";
+    d.lines = [
+      {
+        text: "+4 Fire damage",
+        iconColor: "#ffffff",
+        tag: "",
+        segments: [{ text: "+4", value: true }, { text: " Fire damage" }],
+      },
+    ];
+    detail.show(d, "");
+    const run = scene.made("text").find((t) => t.last("setText")?.[0] === "+4");
+    expect(run).toBeDefined();
+    expect(run!.last("setColor")).toEqual([DG_THEME.textPrimary]);
   });
 });

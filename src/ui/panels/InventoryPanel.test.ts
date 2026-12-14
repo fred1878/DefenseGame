@@ -7,6 +7,7 @@ import {
   panelSave,
   resetGearPanelMemory,
 } from "../../test/gearPanelFixture";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { openPanel } from "../../test/panelHarness";
 import { InventoryPanel } from "./InventoryPanel";
 
@@ -26,12 +27,28 @@ function itemCard(h: ReturnType<typeof open>) {
     .filter((c) => c.last("setDepth")?.[0] === 560);
 }
 
+/** The gear card: the graphics painted at its rect. */
+function gearCardBox(h: ReturnType<typeof open>) {
+  const found = h.scene
+    .made("graphics")
+    .find((g) =>
+      g
+        .callsTo("fillRoundedRect")
+        .some(
+          ([x, y, w, height]) =>
+            x === 16 && y === 176 && w === 508 && height === 384,
+        ),
+    );
+  if (!found) throw new Error("no graphics painted at the gear card rect");
+  return found;
+}
+
 describe("InventoryPanel", () => {
   // Same-file sort/filter tests; bootPublicConfig also forgets tab memory each file.
   beforeEach(resetGearPanelMemory);
-  afterEach(() => {
+  afterEach(async () => {
     resetGearPanelMemory();
-    vi.unstubAllGlobals();
+    await restoreFontLoading();
     vi.restoreAllMocks();
   });
 
@@ -156,6 +173,17 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("hides the gear card under the codex and shows it on the Gear tab", () => {
+    const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    const card = gearCardBox(h);
+    expect(card.visible).toBe(true);
+    h.tap("inv-tab-uniques");
+    expect(card.visible).toBe(false);
+    h.tap("inv-tab-gear");
+    expect(card.visible).toBe(true);
+    h.panel.destroy();
+  });
+
   it("shows a found unique with its night and opens its info card", () => {
     const s = panelSave(4, 0);
     s.discoveredUniques = { emberbrand: 2 };
@@ -236,36 +264,18 @@ describe("InventoryPanel", () => {
 
   it("re-fits once the title font loads, and not after a teardown", async () => {
     // The panel re-fits its labels when the web font arrives on a cold cache.
-    const pending: Array<() => void> = [];
-    vi.stubGlobal("document", {
-      fonts: {
-        check: () => false,
-        load: () =>
-          new Promise<unknown[]>((resolve) => {
-            pending.push(() => resolve([]));
-          }),
-      },
-    });
+    const { settle } = stubFontLoading();
     const refresh = vi.spyOn(
       InventoryPanel.prototype as unknown as { refresh: () => void },
       "refresh",
     );
-    /** Load the face for every hook this build registered, then settle. */
-    const fontArrives = async () => {
-      const waiting = pending.splice(0);
-      for (const resolve of waiting) resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      return waiting.length;
-    };
-
     const live = open(panelSave(1, 0, [owned(1, "leather_cap")]));
     // The hook re-rasterises each live Text through `style.update` first.
     for (const t of live.scene.made("text")) {
       t.style = { update: () => undefined };
     }
     const atOpen = refresh.mock.calls.length;
-    expect(await fontArrives()).toBeGreaterThan(1);
+    expect(await settle()).toBeGreaterThan(1);
     expect(refresh.mock.calls.length).toBe(atOpen + 1);
     expect(live.ids()).toContain("inv-close");
 
@@ -276,7 +286,7 @@ describe("InventoryPanel", () => {
     }
     late.panel.destroy();
     const beforeLate = refresh.mock.calls.length;
-    await fontArrives();
+    await settle();
     expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
