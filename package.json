@@ -38,7 +38,7 @@
     "coverage:gaps": "node scripts/coverage-gaps.mjs",
     "coverage:gaps:extra": "node scripts/coverage-gaps-extra.mjs",
     "perf:menus:check": "MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_GATE=1 PERF=1 vitest run src/ui/panels/menuBuild.perf.test.ts",
-    "verify": "npm run typecheck && npm run lint && npm run check:arch && npm run check:complexity && npm run check:data && npm run test",
+    "verify": "npm run typecheck && npm run lint && npm run check:arch && npm run check:complexity && npm run check:data && npm run check:artifacts && npm run test",
     "test:coverage": "vitest run --coverage",
     "sim:economy": "node scripts/econ-sim.mjs",
     "sim:bands": "node scripts/econ-sim.mjs --runs 60 --seed 1 --quiet --out sim-output/bands --bands docs/sim-baselines/economy.json",
