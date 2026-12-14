@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
@@ -9,6 +9,7 @@ import {
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
 import { ShopPanel } from "./ShopPanel";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 
 function open(
   id: "blacksmith" | "trader",
@@ -27,7 +28,10 @@ describe("ShopPanel", () => {
   // A reopened panel keeps the tab's chip and order, so each case starts on
   // the defaults rather than on the last case's chip.
   beforeEach(resetGearPanelMemory);
-  afterEach(resetGearPanelMemory);
+  afterEach(async () => {
+    resetGearPanelMemory();
+    await restoreFontLoading();
+  });
 
   it("needs a shop context", () => {
     expect(() =>
@@ -611,6 +615,35 @@ describe("ShopPanel", () => {
     expect(h.ids()).toContain("shop-chip-all");
     // A reopened panel starts with the sheet shut.
     expect(h.ids()).not.toContain("shop-upgrade-confirm");
+  });
+
+  it("re-fits once the title font loads, and not after a teardown", async () => {
+    // The shop re-measures its titles when the web font arrives on a cold cache.
+    const { settle } = stubFontLoading({ canvas: true });
+    const refresh = vi.spyOn(
+      ShopPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+
+    const live = open("blacksmith");
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
+    expect(await settle()).toBeGreaterThan(1);
+    // The face arrived: the titles are measured again, not skipped by the key.
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+    live.panel.destroy();
+
+    // A panel gone before the font lands must not refresh itself again.
+    const late = open("blacksmith");
+    for (const t of late.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    late.panel.destroy();
+    const beforeLate = refresh.mock.calls.length;
+    await settle();
+    expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
   it("refuses to reopen after destroy", () => {
