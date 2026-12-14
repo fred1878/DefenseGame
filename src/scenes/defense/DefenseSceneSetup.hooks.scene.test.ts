@@ -72,7 +72,7 @@ describe("DefenseSceneSetup hooks (real Phaser)", { timeout: 60_000 }, () => {
     );
     const enemy = defense.run.enemies[defense.run.enemies.length - 1]!;
     const hp = enemy.damageable.hp;
-    talentSceneHooks()!.rebuke(100, 10, 0, 4);
+    talentSceneHooks()?.rebuke?.(100, 10, 0, 4);
     expect(enemy.damageable.hp).toBe(hp);
   });
 

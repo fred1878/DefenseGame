@@ -173,7 +173,7 @@ describe("blink on a field with no wall face", () => {
     scene.registry.set(REGISTRY_WALL_FACE_KEY, false);
     const host = blinkHost(scene);
     castDefenseBlink(host, 0, spellById("blink")!);
-    const halfH = defenseHalfHeight(scene.registry);
+    const halfH = defenseHalfHeight(scene.registry as never);
     expect(host.player.sprite.x).toBeGreaterThan(0);
     expect(Math.abs(host.player.sprite.y)).toBeLessThanOrEqual(halfH);
   });
@@ -182,7 +182,7 @@ describe("blink on a field with no wall face", () => {
 describe("totem beside a caster at the field edge", () => {
   it("puts the totem on the right when the left spot is clamped onto the caster", () => {
     const scene = fakeScene();
-    const halfH = defenseHalfHeight(scene.registry);
+    const halfH = defenseHalfHeight(scene.registry as never);
     const host = blinkHost(scene, 0, -halfH);
     spawnDefenseTotem(
       host,
@@ -202,7 +202,7 @@ describe("totem beside a caster at the field edge", () => {
 
   it("keeps the left spot when both sides clamp to the same distance", () => {
     const scene = fakeScene();
-    const halfH = defenseHalfHeight(scene.registry);
+    const halfH = defenseHalfHeight(scene.registry as never);
     const host = blinkHost(scene, 0, 0);
     // A sprite wider than the field: both side spots clamp to the same distance.
     (host.player.sprite as { displayWidth?: number }).displayWidth = halfH * 4;

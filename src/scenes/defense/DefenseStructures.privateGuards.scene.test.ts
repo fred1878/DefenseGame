@@ -4,7 +4,10 @@ import type { DefenseScene } from "../DefenseScene";
 import { createDefenseSceneE2eHost } from "./DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defenseSceneE2eHook";
 import { DefenseStructures } from "./DefenseStructures";
-import type { StructureLevelStats } from "../../structures/structureTypes";
+import type {
+  PlacedStructure,
+  StructureLevelStats,
+} from "../../structures/structureTypes";
 import {
   createStructureRuntimes,
   type StructureRuntime,
@@ -91,6 +94,7 @@ describe("DefenseStructures private guards (real Phaser)", {
   ) => {
     const type = cfg().types[typeId as keyof ReturnType<typeof cfg>["types"]];
     return {
+      // The caller spells the id; the catalogue lookup above proves it is one.
       uid,
       typeId,
       tileX,
@@ -98,7 +102,7 @@ describe("DefenseStructures private guards (real Phaser)", {
       level: 1,
       hp: type.levels[0]!.hp,
       ...(typeId === "powder_keg" ? { charges: 1 } : {}),
-    };
+    } as PlacedStructure;
   };
 
   beforeAll(async () => {
