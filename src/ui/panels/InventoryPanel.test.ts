@@ -9,7 +9,8 @@ import {
 } from "../../test/gearPanelFixture";
 import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { openPanel } from "../../test/panelHarness";
-import { InventoryPanel } from "./InventoryPanel";
+import { CodexGrid } from "./codexGrid";
+import { GEAR_CARD, InventoryPanel } from "./InventoryPanel";
 
 function open(save = panelSave(1, 100), textures?: string[]) {
   return openPanel(
@@ -36,7 +37,10 @@ function gearCardBox(h: ReturnType<typeof open>) {
         .callsTo("fillRoundedRect")
         .some(
           ([x, y, w, height]) =>
-            x === 16 && y === 176 && w === 508 && height === 384,
+            x === GEAR_CARD.x &&
+            y === GEAR_CARD.y &&
+            w === GEAR_CARD.w &&
+            height === GEAR_CARD.h,
         ),
     );
   if (!found) throw new Error("no graphics painted at the gear card rect");
@@ -288,6 +292,24 @@ describe("InventoryPanel", () => {
     const beforeLate = refresh.mock.calls.length;
     await settle();
     expect(refresh.mock.calls.length).toBe(beforeLate);
+  });
+
+  it("lays the codex chips out again when the title font arrives", async () => {
+    // A cold codex measured its chips in the fallback face; the face's arrival
+    // must re-measure the row, not only the labels.
+    const { settle } = stubFontLoading();
+    const relayout = vi.spyOn(CodexGrid.prototype, "relayout");
+    const live = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    live.tap("inv-tab-uniques");
+    // The hook re-renders every text it tracks, the codex cards included.
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const before = relayout.mock.calls.length;
+    await settle();
+    expect(relayout.mock.calls.length).toBe(before + 1);
+    expect(live.ids()).toContain("inv-codex-group-all");
+    live.panel.destroy();
   });
 
   it("pages a full bag and lists consumables, without icon textures", () => {
