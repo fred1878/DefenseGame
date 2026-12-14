@@ -90,6 +90,11 @@ jobs:
           mv dist dist-baseline
           git switch --detach "$VARIANT_REF"
           VITE_BASE=/ npm run build
+          # Back to the workflow's own commit before anything else runs: the
+          # compare script must be the one from this ref. The variant here is
+          # `040f3a1f` and predates the requests / KB rows, so leaving the
+          # checkout there silently prints the old four-row table.
+          git switch --detach "$GITHUB_SHA"
 
       - name: Boot A/B (interleaved pairs, every run profiled)
         run: |
@@ -147,10 +152,20 @@ jobs:
     needs: measure
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      PROFILE: ${{ inputs.profile || 'pages' }}
+      CPU: ${{ inputs.cpu || '1' }}
+      RUNS: ${{ inputs.runs || '10' }}
     steps:
       - uses: actions/download-artifact@v5
         with:
           name: perf-ui-parts-ab
           path: results
+      # Two dispatches run side by side (pages and 4g), so the log has to say
+      # which link shape its numbers came from.
+      - name: What was measured
+        run: |
+          echo "profile $PROFILE, cpu $CPU, $RUNS pairs"
+          echo "baseline 4a36bce9 (41 PNG parts)  variant 040f3a1f (one sheet)"
       - name: Paired table
         run: cat results/*/boot-ab.md

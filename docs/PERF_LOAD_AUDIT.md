@@ -490,6 +490,9 @@ anything 40 requests can buy. The per-request wait is unchanged. Boot assets, th
 step that now also cuts the 41 parts out, measured 398 ms before and 351 / 457 ms
 in the two after jobs — inside the same spread.
 
+The interleaved A/B below puts a number and a test on that: 40 fewer requests
+are worth tens of ms when a request costs 12 ms, not hundreds.
+
 Why the requests do not show up as time: HTTP/2 carried the 41 tiny images
 alongside the JS chunks and the town atlases, so the boot was never waiting on a
 wave of its own for them. The merge is worth keeping for the payload (22 KB and
@@ -501,6 +504,48 @@ frame still draws: Town with its plates, header bar and menu buttons,
 `docs/perf-results/2026-12-14-ui-parts-atlas/live-town.png`, Chrome 158 against
 build `040f3a1f`.
 
+### The interleaved A/B (14 Dec 2026)
+
+The two live jobs above cannot show a difference of 60 ms: one build differs
+from itself by more than that between jobs. So the same change ran again as a
+paired test. `Perf UI parts A/B`
+(`.github/workflows/perf-ui-parts-ab.yml`) builds the parent commit
+(`4a36bce9`, 41 PNG parts) and the sheet commit (`040f3a1f`) side by side, then
+runs them pair by pair and swaps the order inside each pair (A, B, then B, A), so
+drift hits both variants equally. `scripts/perf/compare-boot-ab.mjs` prints the
+median paired difference and an exact sign test: with 10 pairs, 10/0 is
+p = 0.002 and 7/3 is p = 0.34.
+
+Both dispatches used CPU 1× and 10 pairs. The link is shaped on the runner, not
+the live one, so the profile is the input that matters: `pages` charges the
+live link's measured 12 ms per request at 3.5 MB/s, `4g` charges 60 ms per
+request.
+
+| median | `pages` (live-like) | `4g` (slow phone) |
+|---|---:|---:|
+| handoff, 41 PNGs | 1,868 ms | 2,696 ms |
+| handoff, one sheet | 1,864 ms | 2,451 ms |
+| paired Δ (better / worse) | −58 ms (7/3, p 0.34) | −242 ms (10/0, p 0.002) |
+| boot-assets, PNGs → sheet | 587 → 504 ms (10/0) | 768 → 558 ms (10/0) |
+| requests | 187.5 → 146.5 (−40, 10/0) | 188 → 143 (−42, 10/0) |
+| image requests | 129 → 89 (−40, 10/0) | 131 → 85 (−40, 10/0) |
+| image KB | 1,415 → 1,393 (−21) | 1,489 → 1,313 (−22) |
+| `_processTexture` | 320 → 318 ms (6/4) | 311 → 317 ms (3/7) |
+
+**The request and byte cuts are exact; the clock depends on the link.** Every
+pair loses 40 image requests in both profiles, and the image bytes fall by the
+22 KB the sheet saves. `boot-assets`, the step that loads the parts, falls in
+every pair. The total handoff moves only when a request costs 60 ms: at the live
+link's 12 ms the paired difference is −58 ms with 7 of 10 pairs better, which is
+no effect. So the live jobs above and this paired test say the same thing: at
+6–16 ms per request, 40 fewer requests buy tens of ms, and the run-to-run spread
+is larger.
+
+`_processTexture` does not move because the build still uploads 41 textures: the
+sheet is cut back into 41 canvas textures at boot, so only the downloads merged.
+
+Runs: `49420858809` (`pages`), `49420858746` (`4g`), both 10 pairs.
+
 ## Reproduce
 
 ```bash
@@ -510,6 +555,9 @@ node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw 
 node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
 node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
 node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame/ --runs 3
+
+# paired A/B of the UI-part sheet: dispatch "Perf UI parts A/B" twice,
+# profile pages (the live link's shape) and profile 4g (the pessimistic bound)
 
 # repack the UI parts into one sheet (needs no art packs) and rewrite their rects
 npm run build:ui-atlas
