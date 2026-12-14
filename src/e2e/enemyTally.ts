@@ -1,6 +1,6 @@
 import type { EnemyTally, EnemyTallyRow } from "../sim/economy/fights";
 
-export type { EnemyTally, EnemyTallyRow } from "../sim/economy/fights";
+export type { EnemyTally } from "../sim/economy/fights";
 
 /**
  * E2E-only per-enemy telemetry for the real-fight harness
