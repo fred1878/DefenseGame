@@ -13,8 +13,6 @@ import {
  * DOM is created.
  */
 
-export { NETWORK_DEBUG_PARAM } from "./networkDebugFlag";
-
 export const NETWORK_DEBUG_OVERLAY_ID = "network-debug-overlay";
 
 const REFRESH_MS = 200;
