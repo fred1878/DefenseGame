@@ -28,6 +28,8 @@ import type {
   SapperTurretPick,
   SapperTurretTarget,
 } from "../structures/breach";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import { recordSapperPathPick } from "./sapperPathPickMetrics";
 import type { EnemyInstance } from "../entities/Enemy";
 import {
   enemyPathClearancePx,
@@ -640,6 +642,15 @@ function pathFindCost(result: PathFindResult): number {
     : Number.POSITIVE_INFINITY;
 }
 
+/** Whether a turret path cost displaces the current best (wall or rival turret). */
+export function sapperTurretPathBeatsBest(
+  turretPathCost: number,
+  bestCost: number,
+  marginCells: number,
+): boolean {
+  return turretPathCost + marginCells < bestCost;
+}
+
 /** Clamped start + breach-aware A* to a world goal (same rules as `replanEnemyPath`). */
 export function enemyGoalPathFind(
   nav: EnemyNavState,
@@ -687,7 +698,12 @@ export function sapperTurretGoalIfShorterPath(
   turrets: readonly SapperTurretTarget[],
   peerAgents?: readonly NavPeerAgent[],
 ): SapperTurretPick | null {
-  let bestCost = pathFindCost(
+  const margin = getStructuresConfig().breach.sapperTurretPathMarginCells;
+  const committedUid = nav.breach?.uid;
+  const committedTurret = committedUid
+    ? turrets.some((t) => t.uid === committedUid)
+    : false;
+  const wallCost = pathFindCost(
     enemyGoalPathFind(
       nav,
       grid,
@@ -699,16 +715,21 @@ export function sapperTurretGoalIfShorterPath(
       peerAgents,
     ),
   );
+  let bestCost = committedTurret ? wallCost + margin : wallCost;
   let pick: SapperTurretPick | null = null;
+  let considered = 0;
   for (const t of turrets) {
+    considered += 1;
     const near = nearestPointOnRect(t.rect, ex, ey);
     const cost = pathFindCost(
       enemyGoalPathFind(nav, grid, enemy, ex, ey, near.x, near.y, peerAgents),
     );
-    if (cost >= bestCost) continue;
+    const challengerMargin = t.uid === committedUid ? 0 : margin;
+    if (!sapperTurretPathBeatsBest(cost, bestCost, challengerMargin)) continue;
     pick = { ...t, goalX: near.x, goalY: near.y };
     bestCost = cost;
   }
+  recordSapperPathPick(considered, pick !== null);
   return pick;
 }
 

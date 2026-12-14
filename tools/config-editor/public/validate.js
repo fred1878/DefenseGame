@@ -435,6 +435,7 @@ window.CONFIG_VALIDATE = (() => {
     "maxDetourCells",
     "structureDmgMul",
     "stallBreachMs",
+    "sapperTurretPathMarginCells",
   ];
   const LEVEL_OPTIONAL = [
     "damage",
