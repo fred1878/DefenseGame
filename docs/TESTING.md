@@ -6,21 +6,22 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 ## Layers
 
-**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
-| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:data` → `check:complexity` → Vitest |
+| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → Vitest |
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
 | `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI; the PR job measures only the files it changed (`--changed=<base sha>`) |
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
+| `npm run check:artifacts` | Actions artifact policy on `.github/workflows/*`: every upload declares `retention-days`, no workflow repeats a name (a second upload fails with 409 Conflict), and every name kept 3 days is on `cleanup-artifacts.yml`'s PRUNE list. Static file read, no network. Part of `verify` and CI |
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **90%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
-| `npm run test:mutation` | Focused mutation run on eight high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Weekly and by hand in `.github/workflows/quality.yml`, never a PR gate |
-| `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Weekly and by hand in the same workflow |
+| `npm run test:mutation` | Focused mutation run on eight high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Twice a day and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -36,7 +37,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -67,7 +68,7 @@ Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the sha
 
 **Job failure:** a failure in `static` (`typecheck` / `lint`) skips the e2e shards; a failure in `verify`'s later steps no longer stops them, so a verify-red PR still runs the shards and reports red on both checks. A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
-Local inner loop: `npm run verify` (`typecheck` + `lint` + `check:arch` + `check:complexity` + `check:data` + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
+Local inner loop: `npm run verify` (`typecheck` + `lint` + `check:arch` + `check:complexity` + `check:data` + `check:artifacts` + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
 
 ## Debug menu checklist (cheat rows)
 
@@ -389,20 +390,26 @@ A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swa
 
 | Target | Why | Floor |
 |--------|-----|------:|
-| `src/core/save/migrations.ts` | a wrong migration loses a save | 85% |
-| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 90% |
-| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 80% |
-| `src/core/economyPolicy.ts` | gold and talent spending | 30% |
-| `src/systems/nightEndRules.ts` | win/loss and carried HP | 65% |
-| `src/combat/rules/DamageSystem.ts` | every hit and kill | 55% |
-| `src/gear/loot.ts` | every drop and its rarity band | 90% |
+| `src/core/save/migrations.ts` | a wrong migration loses a save | 100% |
+| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 100% |
+| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 90% |
+| `src/core/economyPolicy.ts` | gold and talent spending | 65% |
+| `src/systems/nightEndRules.ts` | win/loss and carried HP | 100% |
+| `src/combat/rules/DamageSystem.ts` | every hit and kill | 85% |
+| `src/gear/loot.ts` | every drop and its rarity band | 100% |
 | `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
 
-The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. The three `src/core/save/**` and `src/gear/loot.ts` entries were recorded on 14 Dec 2026.
+The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. On 14 Dec 2026 five floors moved up to sit at or just below their measured scores: `autoSave` 90% → 100%, `saveSlots` 80% → 90%, `nightEndRules` 90% → 100%, `loot` 90% → 100% and `economyPolicy` 30% → 65%, just below its 66.7% ceiling. A full 100% is only used where the sample is the whole file (`autoSave` has 4 points, `loot` 8) or where every point in the file is killed (`nightEndRules`, 13 of 13), so a later sample cannot read below it on unchanged code.
 
-**`gearRuntime` reads 60% against its 90% floor (14 Dec 2026), so the weekly job is red.** Four of its ten sampled mutants survive: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check (an equivalent mutant: a chance of 0 exits either way). The floor stays where it is — the fix is tests for the first three boundaries, not a lower number.
+`saveSlots` reads 90%, which is its ceiling in this sample. Its one survivor is the `&&` → `||` swap in `isNewerVersionSlot`: the slot union only gives a `newerVersion` key to the newer-version view, where it is `true`, so both operators answer the same for every slot the type allows. The sample's key for that line is stable, so the mutant stays in the run.
 
-The run is weekly and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
+`economyPolicy` reads 66.7% (14 Dec 2026), against a floor of 65%. Its sample is the whole file, 6 points. One survivor was a real gap: `hasEnoughGold`'s `>=` became `>` and no test spent exactly the balance, so a test now asks for exactly the gold held. The other two are equivalent mutants: when `cost` is 0, `hasEnoughGold`'s `<=` → `<` still ends at `gold >= 0`, and `spendGold`'s `<=` → `<` returns `balance - 0`, the same balance. Every spend path checks `hasEnoughGold` before it subtracts, so a balance is never negative and neither swap can change a result. 4 of 6 killed (66.7%) is the ceiling, so the floor is 65%.
+
+**`DamageSystem.ts` has 153 mutation points, the most of any target, so it samples 40** (a target sets `maxMutants` for this; the others use 10). Its 40 mutants read 87.5% on 14 Dec 2026, and 87.5% is the ceiling: five of them are equivalent mutants that no test can kill. The enemy-crit team test (`rollEnemyCrit`'s result is only read for the player), the zero-chance crit guard (a 0% roll always misses), the `scaled < 1` floor (both sides return 1 at exactly 1), the rider's zero-share guard and the zero-width conversion slice (both produce a 0-damage hit that `applyDamage` drops) cannot change a result. The floor is 85%, one real regression below the ceiling.
+
+**`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed and the target reads 100% (14 Dec 2026). The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
+
+The run is twice a day (04:00 and 16:00 UTC) and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--plan`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
 
 ### E2E adapter coverage (`npm run check:adapters`)
 
@@ -414,7 +421,7 @@ The three files that implement the DefenseScene E2E hooks behind `window.__DEFEN
 | `DefenseSceneE2EHud.ts` | 96% | 96% | 99% | 56% |
 | `DefenseSceneE2EObstacles.ts` | 99% | 97% | 99% | 93% |
 
-The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs weekly in `.github/workflows/quality.yml`, never as a pull-request gate.
+The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs twice a day in `.github/workflows/quality.yml`, never as a pull-request gate.
 
 ## Defense enemy-loop safety net
 
@@ -643,7 +650,9 @@ Commands that do not fit the sections above. `docScripts.test.ts` fails when a
 | `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
 | `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
 | `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
+| `npm run perf:sapper-path` | Opt-in (`PERF=1`): A* evaluations per fast-sapper turret-vs-wall pick; see `docs/ENEMY_AI_PATH_DISTANCE.md`. |
 | `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: game CPU and WebGL draws, plus the idle frame sample that stops it in a throttled window (needs `npm run build:e2e` and Playwright). |
 | `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
 | `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
 | `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |
+| `npm run build:ui-atlas` | Pack the 41 UI parts into one sheet and rewrite their rects (needs `python3`; see [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md)). |

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
-import { UI_PART_ASSETS, UI_PART_ROOT } from "../../content/uiParts";
+import { UI_PART_ATLAS_KEY, UI_PART_ROOT } from "../../content/uiParts";
+import { UI_PART_ATLAS_IMAGE } from "../../content/uiPartsAtlas";
 import {
   PARCHMENT_ASSETS,
   PARCHMENT_ASSET_ROOT,
@@ -120,6 +121,7 @@ let townReachablePromise: Promise<void> | null = null;
 let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
   null;
 let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
+let townPanelArtPromise: Promise<void> | null = null;
 
 /** First paint Town: isometric town atlases, its overlays, the UI parts its HUD uses and the UI fonts. */
 export function queueMinimalTownBootAssets(
@@ -133,12 +135,10 @@ export function queueMinimalTownBootAssets(
   for (const { key, path } of TOWN_ISO_IMAGE_ASSETS) {
     loader.image(key, path);
   }
-  for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
-    loader.image(key, path);
-  }
-  for (const { key, file } of UI_PART_ASSETS) {
-    loader.image(key, `${UI_PART_ROOT}/${file}`);
-  }
+  // One sheet for all 41 UI parts: `sliceUiPartAtlas` cuts them back out at
+  // boot, so 40 of the requests before Town are gone (see
+  // scripts/build/pack-ui-parts.py).
+  loader.image(UI_PART_ATLAS_KEY, `${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`);
   // Parchment sheets for the town spell bar: the overlay can open on the first
   // frame, so its art cannot wait for the post-boot icon batch.
   for (const { key, file } of PARCHMENT_ASSETS) {
@@ -348,6 +348,13 @@ const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
  */
 export const BATCH_TIMEOUT_MS = 45_000;
 const BATCH_TIMEOUT_MESSAGE = "Timed out loading assets";
+/**
+ * A sleeping tab can have its connections dropped: the batch stops landing
+ * files and nothing settles until the stall timer, which a frozen tab runs
+ * late. Once the page is visible again, a batch with no progress for this long
+ * is failed, so the gate shows its Retry panel instead of waiting.
+ */
+export const WAKE_STALL_GRACE_MS = 5_000;
 
 /** A batch lost the scene that queued it (a night start stops Town). */
 function isSceneStoppedError(err: unknown): boolean {
@@ -405,10 +412,18 @@ export function runQueuedLoader(
     const loader = scene.load;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
+    // The last file that landed; a tab that slept takes this clock with it.
+    let lastProgressAt = Date.now();
+    let onVisibility: (() => void) | null = null;
+    const watchVisibility =
+      typeof document !== "undefined" &&
+      typeof document.addEventListener === "function";
     const settle = (fn: () => void): void => {
       if (settled) return;
       settled = true;
       if (timer !== undefined) clearTimeout(timer);
+      if (onVisibility)
+        document.removeEventListener("visibilitychange", onVisibility);
       fn();
     };
     const complete = (): void =>
@@ -427,11 +442,29 @@ export function runQueuedLoader(
       );
     };
     armStallTimer();
+    // A tab that wakes with its connections gone never lands another file, and
+    // the 45 s timer only fires late (frozen tabs stop timers). Fail on wake, so
+    // the night gate reports it and its Retry button queues the files again.
+    if (watchVisibility) {
+      onVisibility = (): void => {
+        if (settled || document.hidden) return;
+        const idleFor = Date.now() - lastProgressAt;
+        if (idleFor >= WAKE_STALL_GRACE_MS) {
+          settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE)));
+          return;
+        }
+        armStallTimer();
+      };
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     // Filter each texture as its file lands: ~500 `setFilter` calls in one
     // block at the end of the field-art batch freeze the loop on a slow device.
     // Each landed file is also progress, so the stall clock starts over.
     loader.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
-      if (!settled) armStallTimer();
+      if (!settled) {
+        lastProgressAt = Date.now();
+        armStallTimer();
+      }
       configurePixelArtTexture(scene, key);
     });
     loader.once(Phaser.Loader.Events.COMPLETE, complete);
@@ -466,6 +499,33 @@ function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
       throw err;
     },
   );
+}
+
+/**
+ * Traitwright art, off the boot path: the workshop JPEG is 105 KB of the batch
+ * that Town's first frame waits for, and only this panel draws it (docs/MENU_PERF.md,
+ * "The atlases were the boot's tail"). Town warms it behind its own first
+ * frame; the panel asks again if a player opens it before that lands.
+ */
+export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
+  const missing = TOWN_PANEL_IMAGE_ASSETS.some(
+    ({ key }) => !scene.textures.exists(key),
+  );
+  if (!missing) return Promise.resolve();
+  if (townPanelArtPromise) return townPanelArtPromise;
+  const base = import.meta.env.BASE_URL;
+  townPanelArtPromise = runQueuedLoader(scene, (loader) => {
+    loader.setBaseURL(base);
+    for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
+      if (!scene.textures.exists(key)) loader.image(key, path);
+    }
+  })
+    .then(() => undefined)
+    .catch((err) => {
+      townPanelArtPromise = null;
+      throw err;
+    });
+  return townPanelArtPromise;
 }
 
 /** Town HUD icons — the night gate waits for these, not for the SFX decode. */
@@ -675,6 +735,7 @@ export function resetGameAssetLoaderForTests(): void {
   townReachablePromise = null;
   defenseFxLoad = null;
   townSfxLoad = null;
+  townPanelArtPromise = null;
 }
 
 /**

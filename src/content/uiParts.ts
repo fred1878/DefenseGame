@@ -54,6 +54,13 @@ export const UI_PART_FILES = [
 
 export type UiPartName = (typeof UI_PART_FILES)[number];
 
+/**
+ * Texture key of the one sheet every part is cut from (`uiPartsAtlas.ts`). The
+ * boot requests this single file instead of one per part, then
+ * `sliceUiPartAtlas` gives each part back its own texture key.
+ */
+export const UI_PART_ATLAS_KEY = "uipart-atlas";
+
 /** Texture key for a UI part. */
 export function uiPartKey(name: UiPartName): string {
   return `uipart_${name}`;

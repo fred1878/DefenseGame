@@ -148,7 +148,10 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
 structure images (0.29 Mpix, so it is per-texture overhead, not bytes). Cutting it
 further needs the art packs (the atlases' sources are not in the repo, so the
 sheets cannot be regenerated) or merging those 55 small textures into one sheet —
-which means aliasing Phaser texture keys, and is not worth doing blind.
+which means aliasing Phaser texture keys, and is not worth doing blind. The parts
+have since been merged as *downloads* only (41 files → one sheet) and measured on
+the live link: the requests and bytes fall, the time does not move. See
+[Merging the UI parts into one sheet](#merging-the-ui-parts-into-one-sheet-14-dec-2026).
 
 **What the fixes cost.** WebP decoding is not free: `_processTexture` rose from
 0.90 s to 1.65 s at 4× CPU (≈+0.19 s at 1×). A controlled check — the new dist
@@ -363,6 +366,141 @@ which is why the handoff is cheap.
 * Repeat visits: the HTTP cache already covers everything the SW does (1.25–1.28 s
   either way).
 
+## The live Pages link (14 Dec 2026)
+
+The harness can now measure a deployed build instead of `dist/`:
+
+```bash
+node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame/
+```
+
+`--origin <url>` starts no static server and applies no link shaping (shaping
+lives in the server, so a remote origin is measured on its real network). The
+byte and request tables come from the page's Resource Timing instead of the
+server's log, and every result gains a `requestOverhead` block: the wait before
+the first byte, the total request time, and the one-time connect + TLS cost.
+`night` still needs an E2E build and stays local.
+
+**What one request costs on the live link.** Live build `622a0913` (14 Dec 2026,
+18:18 UTC), 540×1200, HTTP cache disabled, no CPU throttle, Chrome 158 on
+macOS. 126 requests and 1,938 KB before the Town handoff:
+
+| | First load (new connection) | Later runs (warm connection) |
+|---|---:|---:|
+| requests before Town | 126 | 126 |
+| transfer before Town | 1,938 KB | 1,938 KB |
+| first byte, median | **65 ms** | **13–16 ms** |
+| first byte, p90 | 137 ms | 27–32 ms |
+| request total, median | 72 ms | 29 ms |
+| Town handoff (page time) | 874 ms | 726–771 ms |
+
+The one-time setup is small: DNS was already cached, TCP took 16 ms and TLS
+6 ms for the document. `curl` from the pod over a fresh connection agrees:
+TCP 8–10 ms, TLS 22 ms, first byte 32–36 ms. The wait is the origin (Pages CDN)
+answering, not this client's network.
+
+The waits overlap. Summed they are 1.9–2.0 s over 126 requests on a warm
+connection (9.7 s on the first load), but HTTP/2 carries them at once, so the
+boot pays roughly one wait per wave, not the sum.
+
+**How this compares with the shaper.** The Fast 3G profile charges 150 ms of RTT
+per request (`rttMs`) plus `bytes / 200,000` — that is 2–10× the 13–65 ms the
+live link actually costs per request. So the simulated figures in this report
+are the pessimistic case for a slow phone, not a prediction of the live link;
+do not add them together. Different build, CPU throttle and bandwidth also mean
+the two handoff numbers above and in the tables are not comparable: 126 requests
+here count the page's own entries (`start <= handoff`), the 5 Dec waterfall
+counted the server's log on an older build.
+
+Those numbers were read from the same Resource Timing fields `--origin` reads,
+in a Chrome 158 tab on the live site. The harness itself needs Playwright's
+Chromium, which the agent container does not have, so the script runs on a
+runner: dispatch **Perf live origin**
+(`.github/workflows/perf-live-origin.yml`), which takes the origin URL, the run
+count and the CPU throttle (1 keeps the network alone), needs no build, and
+prints the copy below into the job summary.
+
+### The same waits from the script on a runner
+
+Run `49374576828` (same build `622a0913`, headless Chromium on an Azure runner,
+CPU 1×), three cold runs, each followed by one warm repeat visit:
+
+| | run 1 (cold connection) | runs 2–3 (reused connection) | Read by hand |
+|---|---:|---:|---:|
+| first byte, median | 74.6 ms | 13.2 / 15.6 ms | 65 ms / 13–16 ms |
+| first byte, p90 | 172.8 ms | 23.4 / 33.0 ms | 137 ms / 27–32 ms |
+| TCP connect (once) | 37.9 ms | 15.9 / 19.8 ms | 16 ms |
+| TLS (once) | 29.1 ms | 9.2 / 9.6 ms | 6 ms |
+| requests before Town | 148 | 126 | 126 |
+| transfer before Town | 2,151 KB | 1,939 KB | 1,938 KB |
+| Town handoff | 3,694 ms | 1,171 / 1,420 ms | 726–874 ms |
+| warm repeat visit | 1,142 ms | 1,147 / 1,261 ms | 1,467 ms |
+
+The script reaches the live site, reads the same 126 requests and
+1.9 MB to Town, and reports the same waits — **13–16 ms per request on a reused
+HTTP/2 connection, 65–75 ms when the connection and the edge cache are cold**,
+with 9–29 ms of TLS paid once. Run 1 is the slow case and, as expected, the one
+with a new connection and 22 more requests.
+
+The spread is real, so read a range: a second run of the same job
+(`49375204253`) measured 6.1 and 6.7 ms warm and 64.1 ms cold. Across both runs
+and the hand measurement, the per-request wait is **6–16 ms warm and 64–75 ms
+cold**, and the one-time setup is 8–38 ms of TCP plus 6–29 ms of TLS.
+
+The Town handoff is longer on the runner than in the hand run (1.2–1.4 s against
+0.73–0.87 s) for the same build and the same payload: headless Chromium draws
+with software WebGL, and that cost is on the main thread. The link is not the
+difference — the per-request waits above are within a few ms of each other.
+
+### Merging the UI parts into one sheet (14 Dec 2026)
+
+The 41 small PNGs in `public/assets/ui/itch` were 33 % of the requests before
+Town on the live link. They are now one lossless WebP sheet: 41 files and
+27.1 KB become 1 file and 5.8 KB (`npm run build:ui-atlas`, the packer
+`scripts/build/pack-ui-parts.py`). `sliceUiPartAtlas` cuts the parts back out at
+boot, so every caller keeps its `uipart_<name>` texture key and no draw code
+changed. The packer compares each part with its PNG after encoding and fails if
+a visible pixel changed; the source PNGs stay in the tree as its input and are
+no longer requested.
+
+Same job (3 cold runs plus a warm repeat visit, `--origin`, CPU 1), run once on
+the build before the change and twice after it:
+
+| | 41 PNGs, build `622a0913` | one sheet, build `040f3a1f` |
+|---|---:|---:|
+| requests before Town | 147 / 148 / 148 | 107–108 (one run 86, cache) |
+| image requests | 97 | 56–57 |
+| transfer before Town | 2,201–2,202 KB | 2,179–2,181 KB |
+| image bytes | 1,350.5–1,351.8 KB | 1,327.8–1,329.2 KB |
+| first byte, median (warm / cold) | 12.9–13.4 ms / 109.1 ms | 7.0–11.9 ms / 76.7–83.0 ms |
+| Town handoff | 947.5 / 1,063.6 / 1,542.3 ms | 914.6–1,582.9 ms (median 1,038) |
+| warm repeat visit | 826 / 843 / 908 ms | 781–1,252 ms (median 993) |
+
+**What it saves is exact, and small.** Every run drops 40 image requests and
+~22 KB. Nothing else changes: JS, JSON and font requests are identical in both
+builds. Run `49401079579` also shows 86 requests and 1,964 KB on one run, because
+that run found the JS and fonts in the warm HTTP cache — the same spread the
+earlier runs above show, not a second cut.
+
+**The boot time does not move.** The handoff ranges overlap (948–1,542 ms before,
+915–1,583 ms after) and so do the medians. The warm repeat visit settles it: it
+makes no network request at all, yet it moved from 826–908 ms to 781–1,252 ms
+between the two jobs of the *same* build, so the job-to-job spread is larger than
+anything 40 requests can buy. The per-request wait is unchanged. Boot assets, the
+step that now also cuts the 41 parts out, measured 398 ms before and 351 / 457 ms
+in the two after jobs — inside the same spread.
+
+Why the requests do not show up as time: HTTP/2 carried the 41 tiny images
+alongside the JS chunks and the town atlases, so the boot was never waiting on a
+wave of its own for them. The merge is worth keeping for the payload (22 KB and
+40 requests, and 26 % of the image requests), not for the clock. Word the result
+that way: **the UI-part sheet shortens the request list, not the live boot.**
+
+On the live page one request for `ui-parts.webp` replaced 41 for parts, and every
+frame still draws: Town with its plates, header bar and menu buttons,
+`docs/perf-results/2026-12-14-ui-parts-atlas/live-town.png`, Chrome 158 against
+build `040f3a1f`.
+
 ## Reproduce
 
 ```bash
@@ -371,6 +509,10 @@ VITE_BASE=/ npm run build:app                      # production dist (SW + gzip-
 node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw both
 node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
 node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
+node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame/ --runs 3
+
+# repack the UI parts into one sheet (needs no art packs) and rewrite their rects
+npm run build:ui-atlas
 
 # repack + encode the town atlases (needs no art packs)
 npm run build:atlas-pack

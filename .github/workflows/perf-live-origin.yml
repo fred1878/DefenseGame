@@ -1,0 +1,107 @@
+name: Perf live origin
+
+# Runs `load-audit --origin` against a deployed build, on a runner that has
+# Playwright Chromium. The agent container has no Chromium, so this is the way
+# to prove the remote-origin path end to end and to read the real per-request
+# cost of the Pages link (wait to first byte, connect + TLS, boot to Town).
+#
+# No build and no dist: `--origin` reads the page's Resource Timing instead of a
+# local server, so the numbers are the live link's own.
+#
+# Hand-dispatched for measurements. The pull_request trigger is narrow on
+# purpose: it fires only when this file or the audit script changes, so the
+# remote path is proven on a runner instead of never running at all.
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Deployed build to measure (no trailing slash)
+        default: "https://fred1878.github.io/DefenseGame"
+        required: false
+      runs:
+        description: Cold runs (each also does one warm repeat visit)
+        default: "3"
+        required: false
+      scenario:
+        description: cold or boot
+        default: "cold"
+        required: false
+      cpu:
+        description: CPU throttling rate (1 = none, to read the network alone)
+        default: "1"
+        required: false
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/perf-live-origin.yml"
+      # The only place the remote path of the script is exercised.
+      - "scripts/perf/load-audit.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-live-origin-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Dispatch inputs may be blank; keep the defaults here too.
+      ORIGIN_URL: ${{ inputs.origin || 'https://fred1878.github.io/DefenseGame' }}
+      RUNS: ${{ inputs.runs || '3' }}
+      SCENARIO: ${{ inputs.scenario || 'cold' }}
+      CPU: ${{ inputs.cpu || '1' }}
+      RESULTS: docs/perf-results/${{ github.run_id }}-live-origin
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --include=dev
+
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Which build is being measured: a run is only comparable to another run
+      # of the same buildId.
+      - name: Deployed build
+        run: |
+          set -euo pipefail
+          echo "origin: $ORIGIN_URL"
+          curl -sS --max-time 30 -w '\nhttp %{http_code} ttfb %{time_starttransfer}s (%{http_version})\n' \
+            "$ORIGIN_URL/version.json" | tee "$RUNNER_TEMP/version.json"
+
+      - name: Measure the live origin
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESULTS"
+          node scripts/perf/load-audit.mjs --scenario "$SCENARIO" --origin "$ORIGIN_URL" \
+            --runs "$RUNS" --cpu "$CPU" --label live --out "$RESULTS" \
+            | tee "$RESULTS/log.txt"
+
+      # Same text on the run page, so the numbers are readable without the
+      # 1.5 MB of npm and apt output above them in the job log.
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f "$RESULTS/log.txt" ]; then
+            { echo '## Live origin'; echo '```'; tail -60 "$RESULTS/log.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The summary the runner printed: the boot marks, the byte table and the
+      # `requestOverhead` block. 1 JSON per run plus the log.
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: perf-live-origin
+          path: docs/perf-results/*-live-origin/*
+          if-no-files-found: ignore
+          retention-days: 7

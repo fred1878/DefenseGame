@@ -136,6 +136,11 @@ jobs:
       # PR should go red in seconds rather than after the install.
       - name: Config data (public/data references and level counts)
         run: npm run check:data
+      # A storage leak is a missing `retention-days`, a duplicate artifact name
+      # (v4+ refuses the second upload) or a 3-day name the cleanup workflow
+      # does not know. All three are config mistakes, so fail in a second.
+      - name: Artifact retention policy
+        run: npm run check:artifacts
       - run: npm ci --include=dev
       - name: Lean install lock in sync (package-lock.lean.json)
         run: node scripts/write-lean-lock.mjs --check

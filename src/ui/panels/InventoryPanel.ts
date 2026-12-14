@@ -35,6 +35,11 @@ import {
 } from "../gearPanel/itemInfoOverlay";
 import type { ActionView } from "../gearPanel/shopPanelView";
 
+/**
+ * The gear card's rect. The codex hides it while it covers the body, and the
+ * panel tests find it by this rect.
+ */
+export const GEAR_CARD = { x: 16, y: 176, w: 508, h: 384 } as const;
 const SLOT_TILE = 54;
 /** Slot tile top-left positions around the hero portrait (540×1200 canvas). */
 const SLOT_POS: Record<EquipSlot, { x: number; y: number }> = {
@@ -166,12 +171,18 @@ export class InventoryPanel {
 
     // Equipment card. The codex hides it: its top edge would show behind the
     // chips, which start above the codex plate.
-    this.gearCard = kit.box(16, 176, 508, 384, {
-      fill: DG_THEME.bgPanel,
-      stroke: DG_THEME.borderIron,
-      radius: 14,
-      frame: "dark",
-    });
+    this.gearCard = kit.box(
+      GEAR_CARD.x,
+      GEAR_CARD.y,
+      GEAR_CARD.w,
+      GEAR_CARD.h,
+      {
+        fill: DG_THEME.bgPanel,
+        stroke: DG_THEME.borderIron,
+        radius: 14,
+        frame: "dark",
+      },
+    );
     kit.box(98, 190, 344, 100, {
       fill: DG_THEME.bgSelected,
       stroke: DG_THEME.accentGold,
@@ -288,7 +299,10 @@ export class InventoryPanel {
     this.itemInfo = createItemInfoOverlay(scene, this.modal.root);
     this.refresh();
     kit.whenTitleFontReady(() => {
-      if (!this.tornDown) this.refresh();
+      if (this.tornDown) return;
+      // A cold codex sized its chips from the fallback face: lay them out again.
+      this.codex?.relayout();
+      this.refresh();
     });
   }
 

@@ -1,12 +1,12 @@
 name: Test quality
 
 # Slow checks that are useful to track but too expensive for every pull
-# request. Run by hand (Actions -> Test quality -> Run workflow) or weekly.
+# request. Run by hand (Actions -> Test quality -> Run workflow) or twice a day.
 on:
   workflow_dispatch:
   schedule:
-    # Mondays 04:00 UTC.
-    - cron: "0 4 * * 1"
+    # 04:00 and 16:00 UTC.
+    - cron: "0 4,16 * * *"
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
           name: e2e-adapter-coverage
           path: coverage/adapters/coverage-summary.json
           if-no-files-found: ignore
-          # Weekly, so a week of history is the whole of it.
+          # Twice a day, so seven days is fourteen runs of history.
           retention-days: 7
 
   mutation:

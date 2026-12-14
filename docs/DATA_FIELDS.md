@@ -927,6 +927,7 @@ Breach AI (`breach`): an enemy compares walking around against bashing through a
 | `maxDetourCells` | Upper bound on any enemy's detour threshold. |
 | `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
 | `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
+| `sapperTurretPathMarginCells` | Nav cells of breach-aware path-cost slack for fast sappers choosing turret vs wall goals; avoids flip-flopping when costs are nearly tied. |
 
 Structure type (`types.<id>`):
 

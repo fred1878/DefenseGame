@@ -52,6 +52,7 @@ export const STRUCTURES_BREACH_BOOT_KEYS = [
   "maxDetourCells",
   "structureDmgMul",
   "stallBreachMs",
+  "sapperTurretPathMarginCells",
 ] as const;
 
 export const STRUCTURES_TYPE_BOOT_KEYS = [
@@ -119,6 +120,7 @@ function normalizeBreach(
     maxDetourCells: pos("maxDetourCells"),
     structureDmgMul: pos("structureDmgMul"),
     stallBreachMs: nn("stallBreachMs"),
+    sapperTurretPathMarginCells: nn("sapperTurretPathMarginCells"),
   };
   if (!(out.hysteresis > 0 && out.hysteresis <= 1)) {
     throw new ConfigLoadError(
