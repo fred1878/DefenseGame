@@ -6,7 +6,7 @@
   "meleeUptime": 0.8,
   "rangedUptime": 0.88,
   "weaponCrowd": 1,
-  "graceSec": 0,
+  "graceSec": 5,
   "threatScale": 1,
   "steepness": 1,
   "offenceWeight": 0.9,

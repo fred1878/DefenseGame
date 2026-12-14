@@ -1730,8 +1730,9 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on **12 December 2026** on the post–ilvl **25** baseline (seed **1**,
-60 runs, 25 nights, 8 jobs): `docs/sim-baselines/economy.json` medians match the
+Last fitted on **14 December 2026** on the post–Dec-14 power model (seed **1**,
+60 runs, 25 nights, 8 jobs, reseeds 2–20): `docs/sim-baselines/economy.json`
+medians match the
 10 December stamp with trader **L4**, structure re-price, and talent-candidate
 fixes; tolerances were refit from reseeds **2–20** on the same command. Older
 paragraphs below describe the 9–10 December fits before this tolerance pass.
