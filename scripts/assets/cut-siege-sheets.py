@@ -13,6 +13,11 @@ come from: the side art is padded and every row is shifted so the wheels stand o
 one ground line (`ground`). `structureAssets.ts` stretches the taller frame to
 the footprint, and `structureArtScale` puts the engine back at the size it had.
 
+The back row carries the loaded bucket, which hangs below the wheels, so the
+lowest pixel of that row is the bucket and not the feet. Cutting the row to that
+pixel lifts the whole engine `hang` px off the ground line; `hang` puts the feet
+back on it and lets the bucket read as hanging.
+
   python3 scripts/assets/cut-siege-sheets.py ballista_l2 /path/to/ballista-selout-72.png
   python3 scripts/assets/cut-siege-sheets.py catapult /path/to/catapult-selout-80.png
   python3 scripts/assets/cut-siege-sheets.py catapult_l2 /path/to/trebuchet-selout-64.png
@@ -28,17 +33,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # columns cocked .. arm forward. rows: source row per game row (S, E, N, W).
 # reverse: rows that read those columns backwards - the back render shows the
 # arm swinging away from the camera, so its columns run the throw the other way.
+# hang: px that row's art reaches below its wheels (the loaded bucket of the back
+# row), so the row is shifted that much further to stand its wheels on `ground`.
 SHEETS = {
     "ballista_l2": dict(
         cell=72, out=72, ground=None, cols=[2], rows={0: 2, 1: 2, 2: 2, 3: 2}, reverse=set()
     ),
     "catapult": dict(
         cell=80, out=96, ground=74, cols=[5, 4, 3, 2, 1, 0],
-        rows={0: 0, 1: 2, 2: 4, 3: 2}, reverse={2},
+        rows={0: 0, 1: 2, 2: 4, 3: 2}, reverse={2}, hang={2: 4},
     ),
     "catapult_l2": dict(
         cell=64, out=72, ground=57, cols=[0, 1, 2, 3, 4],
-        rows={0: 0, 1: 2, 2: 4, 3: 2}, reverse={2},
+        rows={0: 0, 1: 2, 2: 4, 3: 2}, reverse={2}, hang={2: 4},
     ),
 }
 FACE_ROWS = 4  # S, E, N, W
@@ -64,10 +71,12 @@ def main():
         dy = 0
         if ground is not None:
             # The source rows are centred on their silhouette, so the wheels land
-            # on a different line in each one. Put them all on `ground`.
+            # on a different line in each one. Put them all on `ground`, then let
+            # art that hangs below its wheels (the back row's bucket) hang there.
             bottoms = [f.split()[3].getbbox()[3] for f in frames if f.split()[3].getbbox()]
-            dy = ground - max(bottoms)
-            if any(f.split()[3].getbbox()[1] + dy < 0 for f in frames):
+            dy = ground - max(bottoms) + spec.get("hang", {}).get(row, 0)
+            boxes = [f.split()[3].getbbox() for f in frames]
+            if any(b[1] + dy < 0 or b[3] + dy > out for b in boxes if b):
                 sys.exit(f"{sheet} row {row}: art does not fit a {out} px cell")
         for i, frame in enumerate(frames):
             if row in MIRROR_ROWS:
