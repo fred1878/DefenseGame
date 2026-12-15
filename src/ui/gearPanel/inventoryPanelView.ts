@@ -122,7 +122,12 @@ function itemDetail(
 ): DetailView | null {
   const r = selectedItem(ctx, save, state);
   if (!r) return null;
-  const cmp = ownedItemCompare(ctx.catalog, save.gear, r.item.uid);
+  const cmp = ownedItemCompare(
+    ctx.catalog,
+    save.gear,
+    r.item.uid,
+    state.compareSlot,
+  );
   const locked = isItemLocked(save.gear, r.item.uid);
   return {
     tile: itemTile(r, { locked }),
@@ -139,6 +144,7 @@ function itemDetail(
     against: cmp.against,
     againstColor: cmp.againstColor,
     rows: cmp.rows,
+    compareSlots: cmp.slots,
     info: [
       ...(r.unique?.note ? [`“${r.unique.note}”`] : []),
       ...(locked ? ["Locked — hold the item to unlock it"] : []),

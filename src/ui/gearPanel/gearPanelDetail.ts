@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { EquipSlot } from "../../gear/gearTypes";
 import { DG_THEME } from "../theme/dgTheme";
 import type { ShopSkin } from "../theme/shopTheme";
 import {
@@ -51,6 +52,7 @@ export function createDetailBox(
   bottom: number,
   onInfo: ((view: ItemInfoView) => void) | null = null,
   skin?: ShopSkin,
+  onCompareSlot: ((slot: EquipSlot) => void) | null = null,
 ): DetailBox {
   const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, detailPlate(skin));
   // The card may grow over the panel's grid, so its own area swallows taps: a
@@ -124,6 +126,9 @@ export function createDetailBox(
     shrinkGlyph: null,
     shrinkTap: null,
     content: null,
+    compareSlots: [],
+    compareSlotTargets: [],
+    onCompareSlot,
   };
   // Expanded-info and minimise buttons in the card's top-right corner. Their
   // frames and glyphs are built when an item first earns them: an idle card

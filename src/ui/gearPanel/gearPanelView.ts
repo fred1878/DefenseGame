@@ -30,6 +30,10 @@ export {
   itemTile,
   consumableTile,
 } from "./gearItemViews";
-export type { CompareView, TileView } from "./gearItemViews";
+export type {
+  CompareSlotOption,
+  CompareView,
+  TileView,
+} from "./gearItemViews";
 export { totalStatRows } from "./gearStatRows";
 export type { StatRow } from "./gearStatRows";

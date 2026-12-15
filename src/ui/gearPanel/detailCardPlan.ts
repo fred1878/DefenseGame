@@ -107,8 +107,14 @@ const CMP_DELTA_INSET = 68;
 
 const CMP_FROM_INSET = 136;
 /** Air between the compare title and the "against" name on its line. */
-
 export const CMP_TITLE_AIR = 8;
+
+/** Width and height of one ring / trinket compare-slot chip, in px. */
+export const CMP_SLOT_W = 68;
+export const CMP_SLOT_H = 20;
+/** Air between the compare title and the chips, and between the two chips. */
+export const CMP_SLOT_GAP = 10;
+export const CMP_SLOT_GAP_X = 4;
 
 export type DetailLineFit = {
   /** Vertical step between lines, in px. */
