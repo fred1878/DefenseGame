@@ -346,6 +346,28 @@ describe("compareGear", () => {
     });
   });
 
+  it("shows keyed class damage and spell cooldown rows", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        spark_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [
+            { stat: "classDamagePct", class: "magic", value: 10 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 12 },
+          ],
+        },
+      },
+    };
+    const band = item(1, "band", { rarity: "magic", uniqueId: "spark_band" });
+    const g = gear([band]);
+    const rows = compareGear(cat, g, equipItem(cat, g, 1));
+    const labels = rows.map((r) => r.label);
+    expect(labels).toContain("Magic damage");
+    expect(labels).toContain("Fire Bolt cooldown");
+  });
+
   it("builds gold-after rows", () => {
     expect(goldAfterRow("Gold after purchase", 105, -100)).toEqual({
       label: "Gold after purchase",

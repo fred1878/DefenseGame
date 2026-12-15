@@ -34,9 +34,10 @@ vi.mock("../../ui/layout/uiTextStyle", () => ({
   uiTextStyle: (_s: unknown, style: Record<string, unknown>) => style,
   rerenderTextsWhenFontReady: (
     _font: string,
-    _texts: () => readonly unknown[],
+    texts: () => readonly unknown[],
     onReady?: () => void,
   ) => {
+    texts();
     if (onReady) state.fontReady.push(onReady);
   },
 }));

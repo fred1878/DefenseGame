@@ -378,7 +378,6 @@ export class DefenseScene extends Phaser.Scene {
         playerRangePx: this.wu(playerTuning().meleeStrikeRangeWu),
         status: this.run.enemySpellStatus,
         nowMs: this.time.now,
-        wu: (atDefault2x) => this.wu(atDefault2x),
         grantInvuln: (ms) => {
           this.run.playerInvulnMs = Math.max(this.run.playerInvulnMs, ms);
         },

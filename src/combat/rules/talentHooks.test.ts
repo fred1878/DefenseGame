@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   noteTalentDeathRefused,
+  noteTalentEnemyDied,
   noteTalentEnemyKilled,
   noteTalentHitIgnored,
   noteTalentWeaponHitTalent,
@@ -39,6 +40,7 @@ describe("talentHooks defaults", () => {
     expect(() => {
       noteTalentDeathRefused();
       noteTalentEnemyKilled(0);
+      noteTalentEnemyDied(0, "enemy-1");
       noteTalentHitIgnored(4, "enemy-1");
       noteTalentHitIgnored(4);
       noteTalentWeaponHitTalent("enemy-1");

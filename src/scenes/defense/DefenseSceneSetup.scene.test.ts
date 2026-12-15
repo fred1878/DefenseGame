@@ -100,6 +100,24 @@ describe("DefenseSceneSetup guards (real Phaser)", { timeout: 60_000 }, () => {
     expect(fatal.calls[0]?.[1]).toMatchObject({
       title: "Could not load defense",
     });
+    const opts = fatal.calls[0]?.[1] as {
+      onRetry: () => void;
+      onClose: () => void;
+    };
+    const restartSpy = vi.spyOn(defense.scene, "restart") as unknown as {
+      mockImplementation: (fn: () => void) => unknown;
+    } & ReturnType<typeof vi.spyOn>;
+    const startSpy = vi.spyOn(defense.scene, "start") as unknown as {
+      mockImplementation: (fn: () => void) => unknown;
+    } & ReturnType<typeof vi.spyOn>;
+    restartSpy.mockImplementation(() => undefined);
+    startSpy.mockImplementation(() => undefined);
+    opts.onRetry();
+    opts.onClose();
+    expect(restartSpy).toHaveBeenCalledTimes(1);
+    expect(startSpy).toHaveBeenCalledWith("Town");
+    restartSpy.mockRestore();
+    startSpy.mockRestore();
 
     defense.scene.restart();
     boot.h.step(4);

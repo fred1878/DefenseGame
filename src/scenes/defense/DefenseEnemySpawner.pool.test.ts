@@ -27,6 +27,7 @@ const gruntDef: EnemyDef = {
 function mockHost() {
   const enemies: import("../../entities/Enemy").EnemyInstance[] = [];
   const enemyGroup = { add: vi.fn(), remove: vi.fn() };
+  const handlers = new Map<string, (...args: unknown[]) => void>();
   const scene = {
     registry: { get: () => undefined },
     tweens: {
@@ -49,8 +50,12 @@ function mockHost() {
             setCircle: vi.fn(),
             setDepth: vi.fn(),
             setInteractive: vi.fn(),
-            removeAllListeners: vi.fn(),
-            on: vi.fn(),
+            removeAllListeners: vi.fn((event: string) => {
+              handlers.delete(event);
+            }),
+            on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+              handlers.set(event, fn);
+            }),
             setTexture: vi.fn(),
             setPosition: vi.fn(),
             setVelocity: vi.fn(),
@@ -100,6 +105,7 @@ function mockHost() {
     enemies,
     enemyGroup: enemyGroup as unknown as Phaser.Physics.Arcade.Group,
     hooks: { onRemovedFromPlay: vi.fn(), onFocusEnemy: vi.fn() },
+    handlers,
   };
 }
 
@@ -190,6 +196,19 @@ describe("spawnDefenseEnemyAt pool", () => {
     expect(() => retireDefenseEnemy(host, enemy)).not.toThrow();
     expect(enemy.sprite.setActive).toHaveBeenCalledWith(false);
     expect(host.enemyGroup.remove).toHaveBeenCalledWith(enemy.sprite);
+  });
+
+  it("focuses the enemy when its sprite is tapped", () => {
+    const host = mockHost();
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    const enemy = host.enemies[0]!;
+    const onTap = host.handlers.get("pointerdown");
+    expect(onTap).toBeTypeOf("function");
+    const stopPropagation = vi.fn();
+    onTap!({}, 0, 0, { stopPropagation });
+
+    expect(host.hooks.onFocusEnemy).toHaveBeenCalledWith(enemy.id);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
   });
 
   it("recycles a playing swing when a reconfigured pooled enemy dies", () => {

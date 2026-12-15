@@ -196,6 +196,21 @@ describe("CodexSets", () => {
     expect(shownTexts(scene).some((t) => t.text === "0/4")).toBe(true);
   });
 
+  it("hides leftover piece labels when a set has fewer pieces", () => {
+    const { kit } = makeKit();
+    const sets = new CodexSets(kit);
+    sets.show([row("a", 2, 5)]);
+    sets.show([row("a", 2, 3)]);
+    const rows = (
+      sets as unknown as {
+        rows: Array<{ pieces: Array<{ obj: FakeGameObject }> }>;
+      }
+    ).rows;
+    expect(rows[0]!.pieces).toHaveLength(5);
+    expect(rows[0]!.pieces.slice(0, 3).every((p) => p.obj.visible)).toBe(true);
+    expect(rows[0]!.pieces.slice(3).every((p) => !p.obj.visible)).toBe(true);
+  });
+
   it("draws nothing when the same sets are shown again", () => {
     const { scene, kit } = makeKit();
     const sets = new CodexSets(kit);

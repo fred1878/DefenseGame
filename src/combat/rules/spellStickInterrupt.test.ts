@@ -17,4 +17,9 @@ describe("stickDeflectionInterruptsCast", () => {
   it("interrupts when bearing changes beyond threshold", () => {
     expect(stickDeflectionInterruptsCast(0, 0.6, 0.6, 0)).toBe(true);
   });
+
+  it("wraps bearing separation across the ±180 degree seam", () => {
+    expect(stickDeflectionInterruptsCast(-0.6, 0.2, -0.6, -0.2)).toBe(true);
+    expect(stickDeflectionInterruptsCast(-0.6, -0.2, -0.6, 0.2)).toBe(true);
+  });
 });
