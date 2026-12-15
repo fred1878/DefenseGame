@@ -40,7 +40,7 @@ const ARTIFACT_POLICY = [
   { name: "scene-snapshots", ceiling: 3 },
   { name: "vitest-coverage", ceiling: 3 },
   {
-    name: "${{ steps.report.outputs.name }}",
+    name: `\${{ steps.report.outputs.name }}`,
     pattern: /^playwright-report-shard-[0-9]+$/,
     ceiling: 3,
   },
@@ -56,17 +56,19 @@ const ARTIFACT_POLICY = [
   { name: "perf-live-origin", ceiling: 7 },
   { name: "mobilerpg-spell-pngs", ceiling: 7 },
   {
-    name: "fight-model-${{ inputs.task }}",
+    name: `fight-model-\${{ inputs.task }}`,
     pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})$`),
     ceiling: 90,
   },
   {
-    name: "fight-model-${{ inputs.task }}-results",
+    name: `fight-model-\${{ inputs.task }}-results`,
     pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})-results$`),
     ceiling: 7,
   },
 ];
-const POLICY_BY_NAME = new Map(ARTIFACT_POLICY.map((entry) => [entry.name, entry]));
+const POLICY_BY_NAME = new Map(
+  ARTIFACT_POLICY.map((entry) => [entry.name, entry]),
+);
 
 /** Split the top-level `|` branches of a PRUNE group body. */
 function splitAlternatives(body) {
@@ -115,7 +117,9 @@ if (!PRUNE_SOURCE) {
       new RegExp(PRUNE_SOURCE);
       pruneAlts = splitAlternatives(group[1]);
     } catch (error) {
-      errors.push(`${CLEANUP_FILE}: PRUNE is not a valid regular expression: ${error.message}`);
+      errors.push(
+        `${CLEANUP_FILE}: PRUNE is not a valid regular expression: ${error.message}`,
+      );
     }
   }
 }
@@ -178,7 +182,8 @@ for (const file of files) {
     }
     const { name: declared, retention } = readWith(lines, withIndex);
     // `upload-pages-artifact` owns its name: `deploy-pages` looks for it.
-    const name = declared ?? (/upload-pages-artifact@/.test(line) ? "github-pages" : null);
+    const name =
+      declared ?? (/upload-pages-artifact@/.test(line) ? "github-pages" : null);
 
     let days = null;
     if (!retention) {
