@@ -20893,28 +20893,6 @@ window.CONFIG_MOCK = {
             },
             {
               "station": 4,
-              "id": "survivors_instinct",
-              "name": "Survivor's Instinct",
-              "icon": "all-seeing-eye",
-              "maxRank": 2,
-              "description": "You see the blow before it lands.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 4
-                  }
-                ]
-              },
-              "requires": [
-                {
-                  "node": "steady",
-                  "minRank": 2
-                }
-              ]
-            },
-            {
-              "station": 4,
               "id": "iron_grit",
               "name": "Iron Grit",
               "icon": "mailed-fist",

@@ -21,6 +21,7 @@ import {
   spellLabel,
   splitCardParts,
   splitDetailLabel,
+  traitEffectSummary,
   weaponLine,
 } from "./gearText";
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
@@ -33,6 +34,7 @@ import type {
   GearCatalog,
   GearMechanic,
   ItemInstance,
+  ItemTraitDef,
   RiderCondition,
   SaveGear,
 } from "./gearTypes";
@@ -728,5 +730,36 @@ describe("conditionLabel", () => {
     );
     expect(conditionLabel({ kind: "nearWall" })).toBe("while near the wall");
     expect(conditionLabel({ kind: "awayFromWall" })).toBe("away from the wall");
+  });
+});
+
+describe("traitEffectSummary", () => {
+  const traitWith = (effects: ItemTraitDef["effects"]): ItemTraitDef => ({
+    id: "trait",
+    label: "Trait",
+    weight: 1,
+    minRarity: "magic",
+    stackable: true,
+    learnable: false,
+    pricePoints: 1,
+    effects,
+  });
+
+  it("counts a trait's extra affixes in the plural", () => {
+    expect(traitEffectSummary(traitWith({ affixCountBonus: 2 }))).toBe(
+      "+2 affixes",
+    );
+    expect(traitEffectSummary(traitWith({ affixCountBonus: 1 }))).toBe(
+      "+1 affix",
+    );
+  });
+
+  it("says what the item does on death", () => {
+    expect(traitEffectSummary(traitWith({ onDeath: "destroy" }))).toBe(
+      "shatters on death",
+    );
+    expect(traitEffectSummary(traitWith({ onDeath: "explode" }))).toBe(
+      "explodes on death",
+    );
   });
 });

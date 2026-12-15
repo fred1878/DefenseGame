@@ -770,11 +770,13 @@ describe("power", () => {
         undefined,
         abilities,
       );
-    // Combustion stacks between crits: more chance and more damage.
+    // Combustion stacks between spell crits only: weapon crit unchanged.
     const combustion = withAbilities({
       ...emptyAbilities(),
       combustion: { critChancePct: 5, critDamagePct: 10 },
     });
+    expect(combustion.weaponCritMult).toBeCloseTo(base.weaponCritMult);
+    expect(combustion.spellCritMult).toBeGreaterThan(base.spellCritMult);
     expect(combustion.critChancePct).toBeGreaterThan(base.critChancePct);
     expect(combustion.critDamagePct).toBeGreaterThan(base.critDamagePct);
     // Ignite and Powder Keg leave damage behind a crit.

@@ -460,7 +460,11 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
   return [
     ...(e.modifiers ?? []).map(modifierLabel),
     ...(e.mechanics ?? []).map(mechanicLabel),
-    ...(e.affixCountBonus ? [`+${e.affixCountBonus} affix`] : []),
+    ...(e.affixCountBonus
+      ? [
+          `+${e.affixCountBonus} ${e.affixCountBonus === 1 ? "affix" : "affixes"}`,
+        ]
+      : []),
     ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
     ...(e.banStats?.length
       ? [
@@ -473,7 +477,9 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
           ].join(" / ")}`,
         ]
       : []),
-    ...(e.onDeath ? [e.onDeath] : []),
+    ...(e.onDeath
+      ? [e.onDeath === "destroy" ? "shatters on death" : "explodes on death"]
+      : []),
   ].join(" · ");
 }
 

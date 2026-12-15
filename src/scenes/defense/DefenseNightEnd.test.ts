@@ -7,6 +7,7 @@ import {
   REGISTRY_DATA_STORE_KEY,
   REGISTRY_SAVE_KEY,
 } from "../../core/registryKeys";
+import type { ItemInstance } from "../../gear/gearTypes";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   type DefenseNightEndShared,
@@ -31,6 +32,15 @@ const mocks = vi.hoisted(() => ({
   equip: vi.fn(),
   kept: vi.fn(() => [] as number[]),
   tips: vi.fn(() => []),
+  destroyFragile: vi.fn(
+    (
+      _catalog: unknown,
+      save: SaveGame,
+    ): { save: SaveGame; destroyed: ItemInstance[] } => ({
+      save,
+      destroyed: [],
+    }),
+  ),
   panels: [] as PanelStub[],
   coinSfx: vi.fn(),
 }));
@@ -84,10 +94,16 @@ vi.mock("../../structures/structureEconomy", () => ({
   repairAllFullCost: mocks.repairAllFullCost,
   repairAllStructures: mocks.repairAllStructures,
 }));
-vi.mock("../../ui/gearPanel/nightDropView", () => ({
+vi.mock("../../ui/gearPanel/nightDropView", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../ui/gearPanel/nightDropView")
+  >()),
   equipNightDrop: mocks.equip,
   keptDropUids: mocks.kept,
   nightLossTips: mocks.tips,
+}));
+vi.mock("../../gear/deathEffects", () => ({
+  destroyFragileOnDeath: mocks.destroyFragile,
 }));
 vi.mock("../../ui/panels/NightLootSummaryPanel", () => ({
   NightLootSummaryPanel: class {
@@ -435,6 +451,59 @@ describe("runDefenseCampaignNightEnd", () => {
       jackpotGold: 0,
     });
     expect(mocks.coinSfx).not.toHaveBeenCalled();
+  });
+
+  it("destroys the Fragile piece the hero died in and names it in a tip", () => {
+    mocks.destroyFragile.mockClear();
+    const t = nightRun();
+    t.ctx.registry.set(REGISTRY_DATA_STORE_KEY, {
+      townBuildings: {
+        wall: { upgradeId: "wall", label: "Palisade (Night)" },
+        smith: { opensShop: "blacksmith", label: "Smithy (Daylit)" },
+        trader: { opensShop: "trader", label: "Caravan" },
+      },
+      buildings: { wall: 2 },
+    });
+    const item = {
+      uid: 1,
+      baseId: "cap",
+      rarity: "rare" as const,
+      itemLevel: 1,
+      affixes: [],
+    };
+    const gone = { ...t.save } as SaveGame;
+    mocks.destroyFragile.mockReturnValueOnce({ save: gone, destroyed: [item] });
+
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
+
+    expect(mocks.destroyFragile).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(mocks.saveProgress).toHaveBeenCalledWith(gone);
+    expect(t.ctx.registry.get(REGISTRY_SAVE_KEY)).toBe(gone);
+    expect(mocks.panels.at(-1)!.options.tips).toEqual([
+      ...mocks.tips.mock.results.at(-1)!.value,
+      {
+        icon: "hammer",
+        title: "Fragile",
+        body: expect.stringContaining("shattered when you fell."),
+      },
+    ]);
+  });
+
+  it("keeps Fragile gear when the wall falls or the night is won", () => {
+    mocks.destroyFragile.mockClear();
+    const lost = nightRun();
+    runDefenseCampaignNightEnd(lost.ctx, {
+      ...campaign(lost.save, false),
+      lossReason: "wall",
+    });
+    expect(mocks.destroyFragile).not.toHaveBeenCalled();
+
+    const won = nightRun();
+    runDefenseCampaignNightEnd(won.ctx, campaign(won.save, true));
+    expect(mocks.destroyFragile).not.toHaveBeenCalled();
   });
 
   it("pays the repair bill once and keeps the live save current", () => {

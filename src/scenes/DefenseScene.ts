@@ -682,7 +682,7 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   /** @internal Surface read by `DefenseSceneSetup`. */
-  /** Powder Keg: a crit leaves a keg that blows after its fuse. */
+  /** Powder Keg: a spell crit leaves a keg that blows after its fuse. */
   spawnPowderKeg(targetId: string): void {
     const keg = talentCombatAbilities().powderKeg;
     if (!keg) return;

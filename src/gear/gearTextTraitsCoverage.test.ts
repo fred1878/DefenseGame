@@ -94,7 +94,7 @@ describe("gear text edges", () => {
       traitEffectSummary(
         trait({ effects: { affixValueMulPct: 20, onDeath: "destroy" } }),
       ),
-    ).toBe("affix values +20% · destroy");
+    ).toBe("affix values +20% · shatters on death");
   });
 });
 
