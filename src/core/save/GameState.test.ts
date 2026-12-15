@@ -147,12 +147,12 @@ describe("GameState", () => {
     expect(next.player.hp).toBe(45);
   });
 
-  it("keeps partial wall hp when retrying after player death", () => {
+  it("restores full wall hp when starting the next defense night", () => {
     const save = createNewSave();
     save.townWallHp = 72;
     save.player.hp = 1;
     const ready = prepareDefenseNight(save);
-    expect(ready.townWallHp).toBe(72);
+    expect(ready.townWallHp).toBe(save.townWallHpMax);
     expect(ready.player.hp).toBe(1);
   });
 });
