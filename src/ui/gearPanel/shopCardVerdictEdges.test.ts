@@ -131,6 +131,20 @@ describe("sellVerdict, unique copies", () => {
   });
 });
 
+describe("sellVerdict, trader asks", () => {
+  it("sells a better piece when the trader asks for it", () => {
+    const save = panelSave(
+      2,
+      0,
+      [owned(1, "steel_sword"), owned(2, "rusty_sword")],
+      { meleeWeapon: 2 },
+    );
+    save.shops.requests = [{ kind: "base", baseId: "steel_sword" }];
+    const r = resolveItem(panelCatalog, save.gear.items[0]!)!;
+    expect(sellVerdict(trader, save, r, 1, noRows)).toEqual({ action: "sell" });
+  });
+});
+
 describe("sellVerdict, sets", () => {
   function family(bonuses: { pieces: number }[]): GearCatalog {
     return {
