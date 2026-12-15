@@ -698,8 +698,7 @@ export function resolveEnemyCombat(
     );
   }
   for (const section of behaviorCombatKitSections(behavior)) {
-    const read = KIT_RESOLVERS[section];
-    if (read) Object.assign(resolved, read(combat, root));
+    Object.assign(resolved, KIT_RESOLVERS[section]!(combat, root));
   }
   return resolved;
 }

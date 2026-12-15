@@ -115,11 +115,11 @@ export class NetworkRequestTracker {
         now - req.endedAt <= SETTLED_VISIBLE_MS
       ) {
         settled.push(req);
-      } else if (req.endedAt !== null) {
+      } else {
         this.requests.delete(req.id);
       }
     }
-    settled.sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+    settled.sort((a, b) => Number(b.endedAt) - Number(a.endedAt));
     return [...active, ...settled];
   }
 

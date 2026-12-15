@@ -421,7 +421,7 @@ export function runQueuedLoader(
     const settle = (fn: () => void): void => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
       if (onVisibility)
         document.removeEventListener("visibilitychange", onVisibility);
       fn();

@@ -90,7 +90,7 @@ export function stepGame(game: FixedStepGame, frames: number): number {
 /** Restore Math.random, the run seed and the animation-frame loop. */
 export function stopFixedStep(game: FixedStepGame): void {
   if (!state) return;
-  if (nativeRandom) Math.random = nativeRandom;
+  Math.random = nativeRandom!;
   nativeRandom = null;
   seedGameplay(null);
   state = null;

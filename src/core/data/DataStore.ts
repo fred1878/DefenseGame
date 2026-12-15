@@ -305,7 +305,7 @@ function wait(ms: number): Promise<void> {
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  let failure: Error | null = null;
+  let failure = new Error(`Failed to load ${url}`);
   for (let attempt = 1; attempt <= JSON_FETCH_ATTEMPTS; attempt += 1) {
     if (attempt > 1) await wait(JSON_FETCH_RETRY_MS * (attempt - 1));
     const controller = new AbortController();
@@ -327,5 +327,5 @@ async function fetchJson<T>(url: string): Promise<T> {
       clearTimeout(timer);
     }
   }
-  throw failure ?? new Error(`Failed to load ${url}`);
+  throw failure;
 }

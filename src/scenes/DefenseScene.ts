@@ -524,15 +524,11 @@ export class DefenseScene extends Phaser.Scene {
     gearFlushDeferredHits();
 
     syncDefenseEnemyNameplates(this.run.enemies, this.registry);
-    if (this.run.allies) {
-      this.allyNameplates.sync({
-        scene: this,
-        allies: this.run.allies,
-        maskWorldObject: (go) => this.registerWorldDraw(go),
-      });
-    } else {
-      this.allyNameplates.clear();
-    }
+    this.allyNameplates.sync({
+      scene: this,
+      allies: this.run.allies,
+      maskWorldObject: (go) => this.registerWorldDraw(go),
+    });
     this.damageNumbers.update();
     this.updateTalentFeedback();
 

@@ -19,11 +19,6 @@ function playIceWallSegmentSurfaceFx(
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
 ): void {
   assertIceCombatFxReady(scene, context);
-  if (!scene.anims.exists(ICE_FX_ANIM.wallEnding)) {
-    throw new Error(
-      `Ice wall segment FX (${context}): animation ${ICE_FX_ANIM.wallEnding} not registered`,
-    );
-  }
   spawnOneShotSpriteFx(
     scene,
     {

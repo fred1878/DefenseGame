@@ -333,7 +333,7 @@ export class FortifyController {
       );
       if (!r.ok) return { kind: "refused", message: r.message };
       this.commit(r.save);
-      return { kind: "placed", uid: r.uid ?? "", message: r.message };
+      return { kind: "placed", uid: r.uid, message: r.message };
     }
     if (this.selectedUid) {
       this.selectedUid = null;
