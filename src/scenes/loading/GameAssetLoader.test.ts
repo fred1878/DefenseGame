@@ -134,6 +134,19 @@ function shutdownHandlers(scene: Phaser.Scene): Array<() => void> {
     .map(([, handler]) => handler);
 }
 
+/** Set the build revision for one call, deleting it again when it was absent. */
+function withBuildId(value: string, run: () => void): void {
+  const env = import.meta.env as unknown as Record<string, unknown>;
+  const prev = env.VITE_BUILD_ID;
+  env.VITE_BUILD_ID = value;
+  try {
+    run();
+  } finally {
+    if (prev === undefined) delete env.VITE_BUILD_ID;
+    else env.VITE_BUILD_ID = prev;
+  }
+}
+
 describe("GameAssetLoader queues", () => {
   it("queues town boot, town fluff, and defense assets onto the loader", () => {
     const loader = fakeLoader();
@@ -154,17 +167,15 @@ describe("GameAssetLoader queues", () => {
     expect(fluff.image.mock.calls.length).toBeGreaterThan(0);
     expect(fluff.audio.mock.calls.length).toBeGreaterThan(0);
 
-    const env = import.meta.env as unknown as Record<string, unknown>;
-    const prev = env.VITE_BUILD_ID;
-    env.VITE_BUILD_ID = "rev123";
-    const fluffRev = fakeLoader();
-    queueTownIconAssets(fluffRev as never, "/");
-    expect(
-      fluffRev.image.mock.calls.some((call) =>
-        String(call[1]).includes("v=rev123"),
-      ),
-    ).toBe(true);
-    env.VITE_BUILD_ID = prev;
+    withBuildId("rev123", () => {
+      const fluffRev = fakeLoader();
+      queueTownIconAssets(fluffRev as never, "/");
+      expect(
+        fluffRev.image.mock.calls.some((call) =>
+          String(call[1]).includes("v=rev123"),
+        ),
+      ).toBe(true);
+    });
 
     const defense = fakeLoader();
     queueDefenseBootAssets(defense as never, "/");
@@ -178,6 +189,16 @@ describe("GameAssetLoader queues", () => {
       ...PLAYER_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
     ]);
+
+    withBuildId("rev456", () => {
+      const defenseRev = fakeLoader();
+      queueDefenseBootAssets(defenseRev as never, "/");
+      expect(
+        defenseRev.font.mock.calls.some((call) =>
+          String((call[0] as { url?: unknown }).url).includes("v=rev456"),
+        ),
+      ).toBe(true);
+    });
 
     const fx = fakeLoader();
     queueDefenseFxAssets(
