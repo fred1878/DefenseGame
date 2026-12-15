@@ -73,10 +73,12 @@ export function shopHeader(
   state: GearPanelState,
 ): ShopHeaderView {
   const shop = ctx.shop!;
-  const info = shopUpgradeInfo(ctx, save);
+  // A shop panel always has its shop, and `shopUpgradeInfo` only answers null
+  // without one.
+  const info = shopUpgradeInfo(ctx, save)!;
   // The belt replaces the old night/level line, so it is the one place that
   // says what the next level costs and whether the gold in hand reaches it.
-  const reroll = info?.rerollCost ?? 0;
+  const reroll = info.rerollCost;
   // A chip filters the tab it was tapped on, and each tab comes back with the
   // chip it was left on. So each badge counts its own tab's list: the live one
   // for the tab on screen, and the remembered filter for the other.
@@ -85,9 +87,9 @@ export function shopHeader(
   return {
     title: shopTitle(shop.ctx, shop.id),
     level: {
-      level: info?.level ?? 0,
-      maxLevel: info?.maxLevel ?? 0,
-      cost: info?.nextCost ?? null,
+      level: info.level,
+      maxLevel: info.maxLevel,
+      cost: info.nextCost,
       reroll,
       canReroll:
         reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx)),

@@ -18,8 +18,11 @@
 //   npm run sim:fights -- sweep DIR [DIR...]    one knob's log-loss curve, others pinned
 //       [--knob crowdControl] [--values 0,0.1,...] [--min-night 13] [--model x.json] [--out sweep.json]
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
+//   npm run sim:fights -- nights DIR [DIR...]  measured night difficulty and
+//       per-base power from the run's fights (needs saves + results)
 //   npm run sim:fights -- perturb DIR          replay DIR's saves with one input changed
 //       [--wall 1.25,0.8] [--armour 1.25,0.8] [--no-control]
+//       [--enemy grunt@10=0.5,grunt@10=2,...]  scale one body's count on one night
 //       [--strategies balanced] [--tiers p50] [--nights 7,10,12]
 //   (report, fit and tally also take --model fitted.json)
 // `perturb` is the one-covariate experiment: the same save is replayed
@@ -93,6 +96,7 @@ fs.writeFileSync(
     "schoolBuilds",
     "schoolTalentPresets",
     "perturb",
+    "nightPower",
   ]
     .map(
       (m) =>
@@ -114,12 +118,19 @@ const {
   schoolBuilds,
   schoolTalentPresets,
   perturb,
+  nightPower,
 } = lib;
 
 const argv = process.argv.slice(2);
-const command = ["run", "report", "fit", "sweep", "tally", "perturb"].includes(
-  argv[0],
-)
+const command = [
+  "run",
+  "report",
+  "fit",
+  "sweep",
+  "tally",
+  "perturb",
+  "nights",
+].includes(argv[0])
   ? argv.shift()
   : "run";
 const flags = new Map();
@@ -414,6 +425,7 @@ function outcomes(dirs, model) {
         predicted: fights.savePressure(data, snap.save, model).winChance,
         sample: fights.fightSample(data, snap.save),
         tally,
+        enemies: r.enemies,
         damage,
         // Mean enemies alive over the sampled seconds (rows are [alive, wall, hp]).
         alive: r.trace?.length
@@ -601,6 +613,9 @@ function playFights({
       "--project=chromium",
       "--reporter=dot",
       `--timeout=${fightTimeout}`,
+      // A fight that never reaches the fight (a cold tab's boot timeout)
+      // leaves no result row, so one retry is cheap and keeps it in the sample.
+      "--retries=1",
     ],
     {
       cwd: root,
@@ -726,6 +741,53 @@ function damagePerSecondMarkdown(rows) {
   ].join("\n");
 }
 
+/**
+ * Measured night difficulty and per-base power. The night fit is one free
+ * log-odds shift per night on top of the shipped (or `--model`) win model; the
+ * base fit is a ridge of the night's counts on the authored `challengeRating`.
+ * The base fit says when it cannot beat the authored ratings, because the
+ * waves move every class together.
+ */
+function runNights(dirs) {
+  const dir = dirs[0];
+  if (!dir) throw new Error("nights needs a run folder (saves + results)");
+  const model = modelFlag();
+  const rows = outcomes(dirs, model);
+  if (!rows.length) throw new Error(`no fights in ${dir}`);
+  const { raw } = loadData(readOverrides(dir));
+  const counts = [];
+  for (const [night, wave] of Object.entries(raw.waves)) {
+    for (const group of wave.groups ?? [])
+      counts.push({
+        night: Number(night),
+        enemyId: group.enemyId,
+        count: group.count ?? 0,
+      });
+  }
+  const prior = Object.fromEntries(
+    Object.entries(raw.enemies).map(([id, e]) => [id, e.challengeRating ?? 0]),
+  );
+  const power = nightPower.measureEnemyPower(rows, counts, prior, model);
+  const md = [
+    "# Enemy power from real fights",
+    "",
+    "The model prices each night from its wave data. The night table is the fights' second reading: the factor by which the night's totals would have to rise to match its win rate, and the authored CR budget scaled by it. The base table corrects each body's authored `challengeRating` from the counts; read it only when its leave-one-night-out error beats the authored ratings alone.",
+    "",
+    nightPower.nightPowerMarkdown(power),
+    "",
+    nightPower.basePowerMarkdown(power),
+    "",
+    contentStamp(root, modelFiles()[0] ?? "").text,
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, "enemy-power.md"), md);
+  fs.writeFileSync(
+    path.join(dir, "enemy-power.json"),
+    `${JSON.stringify(power, null, 1)}\n`,
+  );
+  console.log(md);
+}
+
 function report(dirs) {
   const files = modelFiles();
   const models = (files.length ? files : [null]).map((file) => ({
@@ -742,6 +804,8 @@ function report(dirs) {
     ...(scored.length > 1 ? ["", modelComparisonMarkdown(scored), ""] : []),
     "",
     damagePerSecondMarkdown(scored[0].rows),
+    "",
+    fights.enemyPowerMarkdown(scored[0].rows),
     "",
     contentStamp(root, scored[0].file ?? "").text,
     "",
@@ -1062,12 +1126,29 @@ function tally(dirs) {
  * One-covariate settings: the wall / armour factors (positive, not 1) and
  * whether the control swap is replayed, plus which saves to replay.
  */
+/** `--enemy id@night=scale,...`: scale one body's count on one night. */
+function enemySettings() {
+  const out = [];
+  for (const spec of list("--enemy", "")) {
+    const match = /^([^@]+)@(\d+)=(.+)$/.exec(spec);
+    if (!match) throw new Error(`--enemy needs id@night=scale, got "${spec}"`);
+    const scale = Number(match[3]);
+    if (!Number.isFinite(scale) || scale < 0 || scale === 1)
+      throw new Error(
+        `--enemy scale must be 0 or more and not 1, got "${spec}"`,
+      );
+    out.push({ enemyId: match[1], night: Number(match[2]), scale });
+  }
+  return out;
+}
+
 function perturbSettings() {
   const factor = (f) => Number.isFinite(f) && f > 0 && f !== 1;
   return {
     walls: list("--wall", "1.25,0.8").map(Number).filter(factor),
     armours: list("--armour", "1.25,0.8").map(Number).filter(factor),
     control: !flags.has("--no-control"),
+    enemies: enemySettings(),
     strategies: list("--strategies", "balanced"),
     tiers: list("--tiers", "p50"),
     nights: flags.has("--nights") ? list("--nights", "").map(Number) : null,
@@ -1083,13 +1164,40 @@ const safeName = (text) => text.replace(/[^\w.-]+/g, "_");
 const barPower = (data, save) => fights.saveBarPower(data, save);
 
 /** The variants a run is replayed as: the baseline and one input each. */
-function perturbVariants({ walls, armours, control }) {
+function perturbVariants({ walls, armours, control, enemies }) {
   return [
     { name: "baseline" },
     ...walls.map((f) => ({ name: `wall×${f}`, wall: f })),
     ...armours.map((f) => ({ name: `armour×${f}`, armour: f })),
     ...(control ? [{ name: "control-swap", control: true }] : []),
+    ...enemies.map((e) => ({
+      name: `enemy ${e.enemyId}@${e.night}×${e.scale}`,
+      enemy: e,
+    })),
   ];
+}
+
+/**
+ * The run's data with one body's count on one night scaled. The whole waves
+ * file is served to the game, so the night's group list is rebuilt; every
+ * other night and group is untouched.
+ */
+function withEnemyCount(sourceOverrides, { enemyId, night, scale }) {
+  const { raw } = loadData(sourceOverrides);
+  const waves = structuredClone(raw.waves);
+  const wave = waves[String(night)];
+  if (!wave?.groups?.length) throw new Error(`night ${night} has no groups`);
+  let found = false;
+  wave.groups = wave.groups.map((group) => {
+    if (group.enemyId !== enemyId) return group;
+    found = true;
+    return {
+      ...group,
+      count: Math.max(0, Math.round((group.count ?? 0) * scale)),
+    };
+  });
+  if (!found) throw new Error(`night ${night} has no ${enemyId} group`);
+  return { ...(sourceOverrides ?? {}), waves };
 }
 
 /** One variant's save: the one input it changes, and nothing else. */
@@ -1114,8 +1222,10 @@ function perturbSnapshots(base, variants, sourceOverrides, baseItems) {
           ...(sourceOverrides ?? {}),
           items: perturb.withScaledArmour(baseItems, v.armour),
         }
-      : sourceOverrides;
-    const key = v.armour ? v.name : "source";
+      : v.enemy
+        ? withEnemyCount(sourceOverrides, v.enemy)
+        : sourceOverrides;
+    const key = v.armour || v.enemy ? v.name : "source";
     const group = groups.get(key) ?? { overrides, snaps: [] };
     groups.set(key, group);
     const { data } = loadData(overrides);
@@ -1146,8 +1256,20 @@ function perturbSnapshots(base, variants, sourceOverrides, baseItems) {
 }
 
 /** The variants with the mean input each one was replayed with. */
-function perturbTable(variants, covariates) {
+function perturbTable(variants, covariates, sourceOverrides) {
   const mean = (l, k) => l.reduce((a, x) => a + x[k], 0) / l.length;
+  const { raw } = loadData(sourceOverrides);
+  const enemyMeta = (e) => {
+    const groups = raw.waves[String(e.night)]?.groups ?? [];
+    const count = groups
+      .filter((g) => g.enemyId === e.enemyId)
+      .reduce((a, g) => a + (g.count ?? 0), 0);
+    const cr = raw.enemies[e.enemyId]?.challengeRating ?? 0;
+    let budget = 0;
+    for (const g of groups)
+      budget += (g.count ?? 0) * (raw.enemies[g.enemyId]?.challengeRating ?? 0);
+    return { ...e, count, cr, budget };
+  };
   return variants.map((v) => {
     const l = covariates.get(v.name);
     return {
@@ -1155,6 +1277,7 @@ function perturbTable(variants, covariates) {
       wall: v.wall ?? null,
       armour: v.armour ?? null,
       control: Boolean(v.control),
+      enemy: v.enemy ? enemyMeta(v.enemy) : null,
       covariate: {
         wallHp: mean(l, "wallHp"),
         ehp: mean(l, "ehp"),
@@ -1221,7 +1344,7 @@ function runPerturb(dirs) {
   );
   fs.writeFileSync(
     path.join(out, "variants.json"),
-    `${JSON.stringify(perturbTable(variants, covariates), null, 1)}\n`,
+    `${JSON.stringify(perturbTable(variants, covariates, sourceOverrides), null, 1)}\n`,
   );
   writePerturbData(out, groups);
   fs.writeFileSync(
@@ -1248,6 +1371,128 @@ function runPerturb(dirs) {
     });
   }
   perturbReport([out], dir);
+}
+
+/** Wins on each side of a paired replay. */
+function pairWins(pairs) {
+  return {
+    total: pairs.length,
+    base: pairs.filter((p) => p.base).length,
+    variant: pairs.filter((p) => p.variant).length,
+  };
+}
+
+/** Change in win log-odds between the two sides of a paired replay. */
+function pairedDelta(baseWins, variantWins, total) {
+  const clampP = (p) => Math.min(1 - 1e-6, Math.max(1e-6, p));
+  const logOdds = (p) => Math.log(clampP(p) / (1 - clampP(p)));
+  return (
+    logOdds((variantWins + 0.5) / (total + 1)) -
+    logOdds((baseWins + 0.5) / (total + 1))
+  );
+}
+
+/** The fights' reading of one body's power ÷ its authored challengeRating. */
+function enemyCorrection(e, pairs, coupling) {
+  const { total, base, variant } = pairWins(pairs);
+  const factor = Math.exp(-pairedDelta(base, variant, total) / coupling);
+  const c = ((factor - 1) * e.budget) / ((e.scale - 1) * e.count * e.cr);
+  return Number.isFinite(c) ? c : 0;
+}
+
+/** Baseline win per source save, for the paired read. */
+function baselineWins(rows) {
+  const wins = new Map();
+  for (const r of rows) {
+    if ((r.variant ?? "baseline") === "baseline" && r.source)
+      wins.set(r.source, r.won);
+  }
+  return wins;
+}
+
+/** The paired replays of one variant: its save's baseline result and its own. */
+function variantPairs(rows, name, baseline) {
+  const pairs = [];
+  for (const r of rows) {
+    if (r.variant !== name || !r.source) continue;
+    const base = baseline.get(r.source);
+    if (base === undefined) continue;
+    pairs.push({ base, variant: r.won });
+  }
+  return pairs;
+}
+
+/** One variant's row, and whether the sample could price it. */
+function enemyVariantRow(name, e, pairs, coupling) {
+  const { total, base: baseWins, variant: variantWins } = pairWins(pairs);
+  if (!total || !(e.count > 0) || !(e.cr > 0) || Math.abs(e.scale - 1) < 1e-9)
+    return {
+      line: `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | – | – | – | – | – |`,
+    };
+  const delta = pairedDelta(baseWins, variantWins, total);
+  const head = `| ${name} | ${e.night} | ${e.enemyId} | ${e.scale} | ${total} | ${baseWins} | ${variantWins} | ${delta >= 0 ? "+" : ""}${delta.toFixed(2)}`;
+  // No pair changed: every save won or lost the same way under the scaled
+  // count. The bootstrap then reports a zero-width interval at 0, which reads
+  // as "this body is worth nothing" instead of "the sample did not price it".
+  if (!pairs.some((p) => p.base !== p.variant))
+    return { line: `${head} | – | – |`, unpriced: true };
+  const point = enemyCorrection(e, pairs, coupling);
+  const interval = fights.bootstrapInterval(
+    pairs,
+    (sample) => enemyCorrection(e, sample, coupling),
+    { resamples: BOOTSTRAP() },
+  );
+  const ci = interval
+    ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}`
+    : "–";
+  return { line: `${head} | ${point.toFixed(2)} | ${ci} |` };
+}
+
+/**
+ * The per-body correction read from `--enemy` variants. Scaling a body's
+ * count by `s` changes the night's true budget by `(s − 1) × count × CR × c`,
+ * so the measured change in win log-odds gives `c`: the fights' reading of
+ * the body's power ÷ its authored `challengeRating`. It is local to the night
+ * and needs repeats; a variant with no pairs prints no number.
+ */
+function enemyVariantMarkdown(out, model) {
+  const variants = JSON.parse(
+    fs.readFileSync(path.join(out, "variants.json"), "utf8"),
+  );
+  const meta = new Map(
+    variants.filter((v) => v.enemy).map((v) => [v.name, v.enemy]),
+  );
+  if (!meta.size) return [];
+  const coupling = nightPower.difficultyCoupling(model);
+  const lines = [
+    "",
+    "## Enemy count",
+    "",
+    "Each row scales one body's count on one night and replays the same saves. The correction is the fights' reading of that body's power ÷ its authored challengeRating (1 = agree); it is local to the night and noisy, so read the interval. Repeats widen the pair count.",
+    "",
+    "| Variant | Night | Body | Scale | Pairs | Baseline won | Variant won | Δ log-odds | Correction | 95% CI |",
+    "|---|---|---|---|---|---|---|---|---|---|",
+  ];
+  if (!(coupling > 0))
+    return [
+      ...lines,
+      "The model prices no difficulty, so an enemy perturbation cannot be read.",
+    ];
+  const rows = outcomes([out], model);
+  const unpriced = [];
+  const baseline = baselineWins(rows);
+  for (const [name, e] of meta) {
+    const pairs = variantPairs(rows, name, baseline);
+    const row = enemyVariantRow(name, e, pairs, coupling);
+    if (row.unpriced) unpriced.push(name);
+    lines.push(row.line);
+  }
+  if (unpriced.length)
+    lines.push(
+      "",
+      `A row with \`–\` for its correction (${unpriced.join(", ")}) changed no pair: every save won or lost the same way under the scaled count, so this sample cannot price that body. A larger sample, or a night where the body decides fights, is needed.`,
+    );
+  return lines;
 }
 
 /**
@@ -1315,6 +1560,7 @@ function perturbReport(dirs, sourceDir) {
       });
       return `| ${n.night} | ${cells.join(" | ")} |`;
     }),
+    ...enemyVariantMarkdown(out, modelFlag()),
     "",
     contentStamp(root, modelFiles()[0] ?? "").text,
     "",
@@ -1325,6 +1571,7 @@ function perturbReport(dirs, sourceDir) {
 }
 
 if (command === "run") runFights();
+else if (command === "nights") runNights(positional);
 else if (command === "tally") tally(positional);
 else if (command === "perturb") runPerturb(positional);
 else if (command === "report") report(positional);

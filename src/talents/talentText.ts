@@ -377,7 +377,7 @@ export function requirementLine(
   talents: SaveTalents,
   loc: TalentLocation,
 ): string {
-  const reqs = loc.node.requires ?? [];
+  const reqs = loc.node.requires;
   if (reqs.length === 0) return "";
   const nodes = catalog.trees.flatMap((tree) => tree.nodes);
   const parts = reqs.map((req) => {

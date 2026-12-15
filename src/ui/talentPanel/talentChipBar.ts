@@ -49,7 +49,8 @@ export function paintChipBar(
       ctx,
       view,
       tree,
-      attunement.get(tree.id)?.tier ?? 0,
+      // `attunementOf` maps the catalog's own trees, so every id is present.
+      attunement.get(tree.id)!.tier,
       L.pad + i * step,
       step - L.chipGap,
     );

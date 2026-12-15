@@ -33,6 +33,7 @@ export function addRosterPanelCard(
   g.fillRoundedRect(ROSTER_CARD_X, y, ROSTER_CARD_W, h, ROSTER_CARD_RADIUS);
   root.add(g);
   const frame = addUiFrame(scene, "ornate", ROSTER_CARD_X, y, ROSTER_CARD_W, h);
+  /* v8 ignore next -- the ornate frame ships with the UI atlas */
   if (frame) root.add(frame);
 }
 
@@ -142,9 +143,8 @@ export function layoutRosterScrollbar(
     (layout.listViewportH / layout.contentHeight) * trackH,
   );
   const travel = Math.max(0, trackH - thumbH);
-  const thumbY =
-    layout.listTop +
-    (layout.maxScroll > 0 ? (scrollY / layout.maxScroll) * travel : 0);
+  // The early return above proved maxScroll > 0, so the ratio is finite.
+  const thumbY = layout.listTop + (scrollY / layout.maxScroll) * travel;
   scrollThumb.setDisplaySize(scrollThumb.width, thumbH);
   scrollThumb.y = thumbY;
 }

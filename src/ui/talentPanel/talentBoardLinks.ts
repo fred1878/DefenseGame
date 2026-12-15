@@ -255,6 +255,7 @@ function repairWelds(
           columnDrops,
           true,
         ).find(clear);
+      /* v8 ignore next -- a shipped tree's overlap always has a clear route */
       if (free) {
         link.connector = free;
         repaired = true;

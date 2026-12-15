@@ -72,7 +72,6 @@ export class DefenseSpellChannelTicks {
         def,
         spellChannelTickMs(def),
       );
-      if (ticksFired <= 0) break;
       this.fireCone(def, ticksFired);
       fired += ticksFired;
     }
@@ -94,7 +93,6 @@ export class DefenseSpellChannelTicks {
         def,
         spellChannelTickMs(def),
       );
-      if (fired <= 0) break;
       this.fireHeal(def, fired);
     }
   }

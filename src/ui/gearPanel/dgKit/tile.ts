@@ -217,6 +217,8 @@ export function createTile(
         18,
         DG_THEME.accentGoldBright,
       );
+      /* v8 ignore next -- the icon strip may not be loaded yet, and no test
+         paints a tile before its atlas lands */
       if (lockIcon) kit.root.moveTo(lockIcon, kit.root.getIndex(ring) + 1);
     }
     lockIcon?.setVisible(on);

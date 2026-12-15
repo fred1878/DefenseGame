@@ -208,9 +208,10 @@ export class CodexGrid {
         night,
         line,
         sets,
-        tap: kit.tap(x, y, CARD_W, CARD_H, () => {
-          if (slot.card?.info) handlers.info(slot.card.info);
-        }),
+        // Armed only by a paint for a card that has an info card.
+        tap: kit.tap(x, y, CARD_W, CARD_H, () =>
+          handlers.info(slot.card!.info!),
+        ),
         tapOn: true,
       };
       this.slots.push(slot);
@@ -305,16 +306,11 @@ export class CodexGrid {
     // still reads as one row.
     let pad = CHIP_PAD;
     while (pad > 4 && rowWidth(pad) + CHIP_GAP_MIN * gaps > PANEL_W) pad -= 1;
-    const gap =
-      gaps === 0
-        ? 0
-        : Math.min(
-            CHIP_GAP_MAX,
-            Math.max(
-              CHIP_GAP_MIN,
-              Math.floor((PANEL_W - rowWidth(pad)) / gaps),
-            ),
-          );
+    // One chip per CODEX_GROUPS entry, so a row always has gaps between them.
+    const gap = Math.min(
+      CHIP_GAP_MAX,
+      Math.max(CHIP_GAP_MIN, Math.floor((PANEL_W - rowWidth(pad)) / gaps)),
+    );
     // Centred: the spare room is split between the gaps and the two ends.
     const used = rowWidth(pad) + gap * gaps;
     let cx = PANEL_X + Math.max(0, Math.round((PANEL_W - used) / 2));

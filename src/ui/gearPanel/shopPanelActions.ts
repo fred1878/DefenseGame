@@ -52,7 +52,8 @@ function bagActions(
   const sellable = filteredBagEntries(ctx, save, state.filter).filter(
     (e) => !isItemLocked(save.gear, e.key),
   );
-  const total = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
+  // Bag entries carry a sell value: `bagEntries` skips a row it cannot resolve.
+  const total = sellable.reduce((n, e) => n + e.price!, 0);
   return [
     {
       id: "sell",
@@ -113,7 +114,7 @@ export function shopActions(
   return [
     {
       id: "buy",
-      label: entry.price !== null ? `Buy · ${entry.price}g` : "Buy",
+      label: `Buy · ${entry.price}g`,
       icon: "coins",
       style: "buy",
       enabled: affordable && roomy,
@@ -154,7 +155,7 @@ function upgradesInReach(ctx: GearPanelContext, save: SaveGame): number {
  */
 export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   const entries = bagEntries(ctx, save);
-  const worth = entries.reduce((n, e) => n + (e.price ?? 0), 0);
+  const worth = entries.reduce((n, e) => n + e.price!, 0);
   const parts = [plural(entries.length, "item"), `worth ${worth}g`];
   const locked = entries.filter((e) => isItemLocked(save.gear, e.key)).length;
   if (locked > 0) parts.push(`${locked} locked`);

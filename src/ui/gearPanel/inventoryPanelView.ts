@@ -220,8 +220,7 @@ export function inventoryView(
 ): InventoryView {
   const bag = bagItems(save.gear).length;
   const carried = carriedConsumables(ctx, save).reduce(
-    (n, e) =>
-      n + (e.kind === "consumable" ? consumableCount(save, e.def.id) : 0),
+    (n, e) => n + consumableCount(save, e.def.id),
     0,
   );
   const entries = listEntries(ctx, save, state);

@@ -203,7 +203,7 @@ function reduceSellAll(
       },
     };
   }
-  const gold = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
+  const gold = sellable.reduce((n, e) => n + e.price!, 0);
   const count = sellable.length;
   const many = `${count} item${count === 1 ? "" : "s"}`;
   if (!state.sellAllArmed) {
@@ -448,7 +448,6 @@ function reduceGearPanelLock(
   const r = item ? resolveItem(ctx.catalog, item) : null;
   if (!r) return { save, state: { ...state, status: "That item is gone" } };
   const gear = toggleItemLock(save.gear, uid);
-  if (gear === save.gear) return { save, state };
   return {
     save: { ...save, gear },
     state: {

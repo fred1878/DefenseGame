@@ -362,7 +362,7 @@ function detonateStructureShot(
     applyDamage(
       t.damageable,
       structureHit(p.damage, p.damageType, "blast", {
-        sourceId: p.sourceStructureId ?? "structure",
+        sourceId: p.sourceStructureId!,
       }),
     );
   }
@@ -507,6 +507,7 @@ function resolveEnemyDetonation(
       det.damage * scale * playerIncomingDamageMult(),
       det.damageType,
       det.attackerCrit,
+      p.sourceEnemyId,
     );
     host.onPlayerHit?.();
     playerInvulnMs = playerTuning().playerHitInvulnMs;

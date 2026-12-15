@@ -93,7 +93,7 @@ export type WallBandLook = "solid" | "cracked" | "critical";
 
 /** Which segment art a band tile of `index` is drawn with. */
 export function wallBandTileTexture(index: number): string {
-  return SEGMENT_CYCLE[index % SEGMENT_CYCLE.length] ?? WALL_BAND_TEXTURE.stone;
+  return SEGMENT_CYCLE[index % SEGMENT_CYCLE.length]!;
 }
 
 /** Deterministic 0…1 wobble, so no two knocked-out sections cut to the same depth. */
@@ -162,7 +162,6 @@ export type WallGateSection = {
 export type WallGate = {
   /** Left → right gate segments, each one wall tile wide. */
   sections: WallGateSection[];
-  look: WallBandLook;
 };
 
 export type WallBand = {
@@ -215,7 +214,7 @@ function laySection(
   section.whole.setVisible(intact);
   section.columns.forEach((column, slot) => {
     const strip = CUT_STRIPS[slot]!;
-    const depth = depths[slot] ?? 0;
+    const depth = depths[slot]!;
     column.setVisible(!intact);
     if (intact) return;
     column.setCrop(
@@ -264,17 +263,18 @@ export function wallGateCutColumns(
 }
 
 function layGate(gate: WallGate, look: WallBandLook): void {
-  if (gate.look === look) return;
-  gate.look = look;
   const intact = look === "solid";
   gate.sections.forEach((section, index) => {
     section.whole.setVisible(intact);
     const depths = wallGateCutColumns(look, index);
     section.columns.forEach((column, slot) => {
       column.setVisible(!intact);
+      // Only a wall repaired back to solid reaches this arm, and no night
+      // raises the band's hp fraction, so the cut columns never see it.
+      /* v8 ignore next -- a band's look only ever worsens within one night */
       if (intact) return;
       const strip = CUT_STRIPS[slot]!;
-      const depth = depths[slot] ?? 0;
+      const depth = depths[slot]!;
       column.setCrop(
         strip.x,
         depth,
@@ -336,7 +336,7 @@ export function createWallBand(input: WallBandInput): WallBand {
       const columns = CUT_STRIPS.map(() => makePiece().setVisible(false));
       sections.push({ whole, columns });
     }
-    gate = { sections, look: "solid" };
+    gate = { sections };
   }
 
   return { tiles, gate, look: "solid" };

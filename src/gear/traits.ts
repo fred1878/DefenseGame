@@ -85,7 +85,8 @@ export function rollTrait(
   if (randInt(rng, 1, 100) > chance) return null;
   const pool = traitPool(catalog, rarity, base);
   if (pool.length === 0) return null;
-  return pickWeighted(rng, pool, (t) => t.weight) ?? null;
+  // `traitPool` drops every zero-weight trait, so a pick always lands.
+  return pickWeighted(rng, pool, (t) => t.weight)!;
 }
 
 /** True when `trait` may be added to an item already carrying `existing`. */

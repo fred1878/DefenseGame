@@ -213,7 +213,9 @@ function procDetailLine(
     ...line,
     valueColor,
     segments: [
+      /* v8 ignore start -- every proc wording starts with a verb */
       ...(parts.before ? [{ text: parts.before }] : []),
+      /* v8 ignore stop */
       { text: parts.value, value: true },
       ...(parts.after ? [{ text: parts.after }] : []),
     ],

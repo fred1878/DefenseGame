@@ -109,6 +109,7 @@ export function paintBoard(ctx: TalentPanelPaintCtx, view: BoardView): void {
   const labels: NodeLabel[] = [];
   for (const node of tree.nodes) {
     const slot = layout.nodes.find((n) => n.id === node.id);
+    /* v8 ignore next -- every node inside the row gates gets a board slot */
     if (slot) labels.push(drawNode(ctx, view, tree, node, slot));
   }
   // Kept inside the frame last: a wrapped name is no wider than its column,

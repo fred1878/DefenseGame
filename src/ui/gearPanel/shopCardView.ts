@@ -257,7 +257,8 @@ export function lockedCards(
         meta: `Unlocks night ${shownNight}`,
         metaColor: DG_THEME.accentGold,
         metaRarity: "",
-        price: price === null ? "—" : `${price}g`,
+        // A locked row's base or consumable exists in the data, so it prices.
+        price: `${price!}g`,
         priceColor: DG_THEME.textMuted,
         // The locked slip says so in its compare band, where the stock slips
         // carry their deltas: one anatomy for every state.

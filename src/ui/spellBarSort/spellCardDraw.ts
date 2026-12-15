@@ -678,7 +678,7 @@ function renderEmptyCard(
   const labelWidths = [0.24, 0.18, 0.27, 0.2];
   const cellH = textBarH(layout.cellFont);
   for (let row = 0; row < rows; row++) {
-    const labelShare = labelWidths[row % labelWidths.length] ?? 0.24;
+    const labelShare = labelWidths[row % labelWidths.length]!;
     bar(contentLeft, y, tableW * labelShare, cellH);
     for (const x of colX) bar(x - numW, y, numW, cellH);
     y += rowStep;

@@ -1416,7 +1416,7 @@ class Run {
     const cost = this.wallCost();
     if (cost === null || cost > this.save.gold) return false;
     const r = handleTownBuildingTap(this.store, this.save, WALL_BUILDING);
-    /* v8 ignore next -- wallCost already checked level, cost and gold */
+    // wallCost checked level, cost and gold; this keeps the buy loop finite.
     if (r.result.kind !== "upgraded") return false;
     this.save = r.save;
     this.spent.wall += cost;
@@ -1431,7 +1431,6 @@ class Run {
     const probe =
       cost > this.save.gold ? { ...this.save, gold: cost } : this.save;
     const r = handleTownBuildingTap(this.store, probe, WALL_BUILDING);
-    /* v8 ignore next -- wallCost already checked level and cost */
     if (r.result.kind !== "upgraded") return null;
     const gain =
       this.score(this.save.gear, r.save.townWallHpMax) -
@@ -1498,7 +1497,6 @@ class Run {
 
   buyGear(o: GearOffer): void {
     const r = buyOffer(this.save, this.shopCtx, o.shop, o.index);
-    /* v8 ignore next -- offers are pre-filtered by gold and bag space */
     if (!r.ok) return;
     const uid = r.save.gear.nextUid - 1;
     this.origin.set(uid, o.shop);
@@ -1571,7 +1569,6 @@ class Run {
       if (!pick) return;
       const p: { shop: ShopId; index: number; price: number } = pick;
       const r = buyOffer(this.save, this.shopCtx, p.shop, p.index);
-      /* v8 ignore next -- offers are pre-filtered by gold and stack */
       if (!r.ok) return;
       this.save = r.save;
       this.spent.consumables += p.price;
@@ -1599,7 +1596,7 @@ class Run {
     const next = this.nextShopUpgrade(only);
     if (!next) return false;
     const r = upgradeShop(this.data.buildings, this.save, next.shop);
-    /* v8 ignore next -- nextShopUpgrade already checked level, cost and gold */
+    // nextShopUpgrade checked level, cost and gold; this keeps the loop finite.
     if (r.result.kind !== "upgraded") return false;
     this.save = ensureShopStock(r.save, this.shopCtx, this.streams.shops);
     this.spent.shops += next.cost;
@@ -1618,7 +1615,6 @@ class Run {
       const cost = traderAt(this.shopCtx, this.level("trader")).rerollCost;
       if (cost <= 0 || this.save.gold < cost * 2) return;
       const r = rerollTrader(this.save, this.shopCtx, this.streams.rerolls);
-      /* v8 ignore next -- cost and gold checked above */
       if (!r.ok) return;
       this.save = r.save;
       this.spent.rerolls += cost;
@@ -1832,7 +1828,6 @@ function rarityOf(drafts: readonly { rarity: RarityId }[]): RarityCounts {
 }
 
 function wallLevel(save: SaveGame): number {
-  /* v8 ignore next -- createNewSave always sets buildings.wall */
   return save.buildings.wall ?? 0;
 }
 

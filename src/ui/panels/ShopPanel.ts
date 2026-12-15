@@ -347,9 +347,9 @@ export class ShopPanel {
     // screen pay for walking the equipped gear (or the bag, on a request).
     this.perPage = pageSize(ctx);
     const entries = wants ? null : listEntries(ctx, save, st);
-    const total = wants
-      ? traderRequests(ctx, save).length
-      : (entries?.length ?? 0);
+    // A wants page has no entry list; the length read below is the buy page's.
+    const entryCount = entries?.length ?? 0;
+    const total = wants ? traderRequests(ctx, save).length : entryCount;
     const pages = pageCount(total, this.perPage);
     const page = Math.min(st.page, pages - 1);
     // A request's row is its index: there is no entry list behind it, so the
@@ -496,7 +496,7 @@ export class ShopPanel {
       add(`shop-chip-${chip.id}`, chip.tap);
     for (const card of this.grid.taps())
       add(`shop-card-${card.index}`, card.tap);
-    if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
+    add("shop-item-info", this.detail.infoTap!);
     const sheet = this.upgradeSheet.taps();
     if (sheet) {
       add("shop-upgrade-close", sheet.close);

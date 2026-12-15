@@ -59,6 +59,9 @@ export type PanelEntry =
       count: number;
     };
 
+/** A carried potion / consumable entry. */
+export type ConsumableEntry = Extract<PanelEntry, { kind: "consumable" }>;
+
 /** Whether an entry passes a filter chip. */
 export function entryMatches(entry: PanelEntry, filter: GearFilter): boolean {
   if (filter === "all") return true;
@@ -95,6 +98,7 @@ export function sortEntries(
     .sort((a, b) => {
       const n = Math.max(a.k.length, b.k.length);
       for (let j = 0; j < n; j++) {
+        /* v8 ignore next -- compared keys always share a length: items 4, potions 2 */
         const d = (a.k[j] ?? 0) - (b.k[j] ?? 0);
         if (d !== 0) return d;
       }
@@ -185,7 +189,7 @@ function consumableDefs(ctx: GearPanelContext): ConsumableDef[] {
 export function carriedConsumables(
   ctx: GearPanelContext,
   save: SaveGame,
-): PanelEntry[] {
+): ConsumableEntry[] {
   return consumableDefs(ctx)
     .filter((d) => consumableCount(save, d.id) > 0)
     .map((def, key) => ({

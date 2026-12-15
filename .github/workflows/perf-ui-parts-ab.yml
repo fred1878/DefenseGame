@@ -1,0 +1,171 @@
+name: Perf UI parts A/B
+
+# Does the one-sheet UI atlas (PR #902) shorten the Town boot? The live runs
+# before and after the merge could not say: the job-to-job spread of the same
+# build was larger than anything 40 requests can buy. This workflow answers the
+# question with paired data instead of two medians.
+#
+# It builds the parent commit (41 PNG parts) and the sheet commit side by side,
+# then interleaves the runs pair by pair - and swaps the order inside each pair,
+# so a "the second run is warmer" bias cancels too. `compare-boot-ab.mjs` pairs
+# by repetition index and prints a median paired difference plus an exact sign
+# test. With 10 pairs, only 10/0 or 9/1 can reach p < 0.05.
+#
+# The link shape matters: the local server is HTTP/1.1 with 6 connections, so it
+# cannot reproduce the HTTP/2 multiplexing the live link used. The `pages`
+# profile is the live link's measured cost per request (6-16 ms warm), not a
+# prediction; `4g` charges 60 ms per request and is the pessimistic bound. Read
+# `pages` first and `4g` as "what a slow phone would gain at most".
+#
+# Hand-dispatched only: two production builds and 20 profiled boots, about
+# 15 minutes. Not a merge gate.
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: Commit with the 41 UI-part PNGs
+        # Parent of the squash merge `040f3a1f` ("request one sheet for the 41
+        # UI parts, not 41 files"), so the two builds differ by that change and
+        # nothing else.
+        default: "4a36bce9"
+        required: false
+      variant_ref:
+        description: Commit with the one-sheet UI atlas
+        default: "040f3a1f"
+        required: false
+      runs:
+        description: Paired repetitions
+        default: "10"
+        required: false
+      profile:
+        description: Link profile (pages / 4g / fast3g / slow3g)
+        default: "pages"
+        required: false
+      cpu:
+        description: CPU throttling rate (1 = none, to read the network alone)
+        default: "1"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Dispatch inputs may be blank; keep the defaults here too.
+      BASELINE_REF: ${{ inputs.baseline_ref || '4a36bce9' }}
+      VARIANT_REF: ${{ inputs.variant_ref || '040f3a1f' }}
+      RUNS: ${{ inputs.runs || '10' }}
+      PROFILE: ${{ inputs.profile || 'pages' }}
+      CPU: ${{ inputs.cpu || '1' }}
+      RESULTS: docs/perf-results/${{ github.run_id }}-ui-parts-ab
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --include=dev
+
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # One dependency install, two builds: `node_modules` is untracked, so
+      # switching the detached checkout between the two commits keeps it. Neither
+      # commit changes the lockfile, so the one install serves both builds.
+      - name: Build both variants
+        run: |
+          set -euo pipefail
+          echo "baseline $(git rev-parse "$BASELINE_REF")"
+          echo "variant  $(git rev-parse "$VARIANT_REF")"
+          git switch --detach "$BASELINE_REF"
+          VITE_BASE=/ npm run build
+          mv dist dist-baseline
+          git switch --detach "$VARIANT_REF"
+          VITE_BASE=/ npm run build
+          # Back to the workflow's own commit before anything else runs: the
+          # compare script must be the one from this ref. The variant here is
+          # `040f3a1f` and predates the requests / KB rows, so leaving the
+          # checkout there silently prints the old four-row table.
+          git switch --detach "$GITHUB_SHA"
+
+      - name: Boot A/B (interleaved pairs, every run profiled)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESULTS"
+          for i in $(seq 1 "$RUNS"); do
+            echo "=== pair $i/$RUNS ($PROFILE, cpu $CPU) ==="
+            # Swap the order every pair, so drift inside a pair cancels as well.
+            if [ $((i % 2)) -eq 1 ]; then
+              order="baseline variant"
+            else
+              order="variant baseline"
+            fi
+            for v in $order; do
+              case "$v" in
+                baseline) dir=dist-baseline ;;
+                variant) dir=dist ;;
+              esac
+              timeout 300 node scripts/perf/load-audit.mjs --scenario boot \
+                --profile "$PROFILE" --cpu "$CPU" --runs 1 --cpuprofile all \
+                --dist "$dir" --label "$v-$i" --out "$RESULTS"
+            done
+          done
+          node scripts/perf/compare-boot-ab.mjs "$RESULTS" baseline variant \
+            | tee "$RESULTS/boot-ab.md"
+
+      # The paired table on the run page, where it is readable without the
+      # 15 minutes of build and boot output above it.
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f "$RESULTS/boot-ab.md" ]; then
+            { echo '## UI parts A/B'; echo '```'; cat "$RESULTS/boot-ab.md"; echo '```'; } \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # One JSON per profiled run (its boot marks, served totals and top 25
+      # self-time functions) plus the paired summary and its JSON twin.
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: perf-ui-parts-ab
+          path: |
+            docs/perf-results/*-ui-parts-ab/*.json
+            docs/perf-results/*-ui-parts-ab/*.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # A second job so the numbers are readable: the measurement job's log is
+  # ~150 KB of npm, Playwright and twenty profiles, and a reader that shows only
+  # the head of a job never reaches the table. This job does nothing but fetch
+  # the artifact and print it, so the table is almost the whole log.
+  report:
+    needs: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PROFILE: ${{ inputs.profile || 'pages' }}
+      CPU: ${{ inputs.cpu || '1' }}
+      RUNS: ${{ inputs.runs || '10' }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: perf-ui-parts-ab
+          path: results
+      # Two dispatches run side by side (pages and 4g), so the log has to say
+      # which link shape its numbers came from.
+      - name: What was measured
+        run: |
+          echo "profile $PROFILE, cpu $CPU, $RUNS pairs"
+          echo "baseline 4a36bce9 (41 PNG parts)  variant 040f3a1f (one sheet)"
+      - name: Paired table
+        run: cat results/*/boot-ab.md
