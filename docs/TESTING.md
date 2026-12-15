@@ -410,6 +410,8 @@ The floors are a ratchet at or just below the measured scores, not targets: they
 
 **`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed and the target reads 100% (14 Dec 2026). The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
 
+**`gearMechanics` reads 90% against its 90% floor (15 Dec 2026).** Its ten-mutant sample has one survivor, the `nearWall = false` field initializer becoming `true`: `configure` resets every runtime field before any mechanic can read `nearWall`, and no accessor exposes it before `configure`, so the initializer cannot change a result. Every other sampled mutant is killed, so 90% is the ceiling for this sample and the floor sits on it.
+
 The run is twice a day (04:00 and 16:00 UTC) and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--plan`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
 
 ### E2E adapter coverage (`npm run check:adapters`)
