@@ -53,6 +53,7 @@ import { setSpellCatalog } from "../content/spells";
 import { normalizeSpellCatalog } from "../core/data/normalizeSpells";
 import { normalizeSpellInput } from "../core/data/normalizeSpellInput";
 import { normalizePlayerConfig } from "../core/data/normalizePlayer";
+import { assertNoSharedGlobals } from "./sharedStateGuard";
 const dataDir = path.join(process.cwd(), "public/data");
 
 function readPublicJson<T>(name: string): T {
@@ -130,9 +131,18 @@ function resetSharedModuleState(): void {
   noteCombatClock(0);
 }
 
+/** Drop timers, spies and stubs a previous file may have left behind. */
+function resetVitestState(): void {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+}
+
+resetVitestState();
+assertNoSharedGlobals();
 resetSharedModuleState();
 bootPublicConfigFixtures();
 afterAll(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
+  resetVitestState();
 });

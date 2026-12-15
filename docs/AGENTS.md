@@ -26,7 +26,7 @@ Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machine
 
 ```bash
 npm run dev              # Vite, http://127.0.0.1:5173
-npm run verify           # typecheck + lint + check:arch + check:complexity + check:data + check:artifacts + vitest (default agent check)
+npm run verify           # typecheck + lint + check:arch + check:complexity + check:data + check:artifacts + check:shared-state + vitest (default agent check)
 npm run typecheck        # tsc: src + configs (e2e too on a full install)
 npm run lint             # Biome check: lint + formatting; warnings fail too (CI gate)
 npm run knip             # unused files/exports/deps (CI only — never run this in an agent session)
@@ -34,13 +34,15 @@ npm run check:arch       # import cycles + layer rules vs scripts/data/architect
 npm run check:complexity # complexity ratchet: functions at/above 20 per file may not grow (CI gate; improvements reported; -- --changed limits to this branch)
 npm run check:data       # public/data refs + shop/building level drift, via config-editor validate.js (CI gate)
 npm run check:artifacts  # Actions uploads: allowlisted names, retention ceilings, unique names per workflow, 3-day names match PRUNE (CI gate)
+npm run check:shared-state # module-level state audit: reset in bootPublicConfig.ts or exempted with a reason in scripts/data/shared-state-allowlist.json (CI gate)
 npm run docs:sync        # rewrite the config-derived doc rows that docParity.test.ts checks
 npm run docs:check       # every doc test file: parity, links + heading anchors, DATA_FIELDS, coverage claims
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
 npm run test             # Vitest only (the economy-sim suite is NOT included)
 npm run test:sim         # economy-sim suite: opt-in only, never gates, sim.yml dispatch only
 npm run test:coverage    # Vitest + coverage thresholds
-npm run test:isolation   # shuffled shared suite in one worker across fixed seeds (quality.yml, never a PR gate)
+npm run test:isolation   # shuffled shared suite in one worker across fixed + rotating seeds (PR verify runs --seed 4242; quality.yml runs all)
+npm run test:isolation:repeat # stateful key files repeated in one worker (quality.yml)
 npm run build            # tsc -b + production bundle → dist/ (plain tsc, so full install; lean: build:app)
 npm run build:e2e        # production build with E2E hooks
 npm run test:e2e         # Playwright (run build:e2e first; not part of verify)
