@@ -54,6 +54,16 @@ function fakeLoader(listSize = 0) {
       list.push(fn);
       listeners.set(event, list);
     }),
+    off: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      const list = listeners.get(event);
+      if (!list) return;
+      listeners.set(
+        event,
+        list.filter((entry) => entry !== fn),
+      );
+    }),
+    reset: vi.fn(),
+    inflight: new Set<{ resetXHR: () => void }>(),
     list: { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
@@ -224,6 +234,76 @@ describe("GameAssetLoader queues", () => {
 });
 
 describe("runQueuedLoader", () => {
+  it("drops a stalled loader queue so a retry starts fresh", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader);
+      const stale = { resetXHR: vi.fn() };
+      loader.inflight.add(stale);
+      const pending = runQueuedLoader(scene, () => undefined);
+      const rejection = expect(pending).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await rejection;
+      // Phaser's loader would ignore every later start() while the dead
+      // request stayed in its inflight set.
+      expect(loader.reset).toHaveBeenCalledOnce();
+      // The dead request cannot report into the batch that follows.
+      expect(stale.resetXHR).toHaveBeenCalledOnce();
+      expect(loader.start).toHaveBeenCalledOnce();
+
+      const retry = runQueuedLoader(scene, () => undefined);
+      expect(loader.start).toHaveBeenCalledTimes(2);
+      loader.emit(Phaser.Loader.Events.COMPLETE);
+      await retry;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails every batch sharing the stalled loader once and drops their listeners", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader);
+      const first = runQueuedLoader(scene, () => undefined);
+      const second = runQueuedLoader(scene, () => undefined);
+      const firstReject = expect(first).rejects.toThrow("Timed out");
+      const secondReject = expect(second).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await Promise.all([firstReject, secondReject]);
+      expect(loader.reset).toHaveBeenCalledOnce();
+      // No old listener reacts to a later batch's events.
+      const retry = runQueuedLoader(scene, () => undefined);
+      loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "new" });
+      await expect(retry).rejects.toThrow("Failed to load asset: new");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the loader running after one file fails", async () => {
+    const loader = fakeLoader(1);
+    const scene = fakeScene(loader);
+    const stale = { resetXHR: vi.fn() };
+    loader.inflight.add(stale);
+    const pending = runQueuedLoader(scene, () => undefined);
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "player_s" });
+    await expect(pending).rejects.toThrow("Failed to load asset: player_s");
+    // The remaining files still land; a retry reuses what is already cached.
+    expect(loader.reset).not.toHaveBeenCalled();
+    expect(stale.resetXHR).not.toHaveBeenCalled();
+  });
+
+  it("leaves a stopped scene's loader alone", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const pending = runQueuedLoader(scene, () => undefined);
+    shutdownHandlers(scene).at(-1)?.();
+    await expect(pending).rejects.toThrow("Scene stopped");
+    expect(loader.reset).not.toHaveBeenCalled();
+  });
+
   it("resolves immediately when the queue is empty", async () => {
     const loader = fakeLoader(0);
     const scene = fakeScene(loader);
@@ -528,6 +608,8 @@ describe("ensure asset loaders", () => {
       await vi.advanceTimersByTimeAsync(WAKE_STALL_GRACE_MS);
       wake();
       await expect(pending).rejects.toThrow("Timed out");
+      // The stuck queue is dropped so Retry can start the files again.
+      expect(loader.reset).toHaveBeenCalledOnce();
       // The batch dropped its listener with the promise it settled.
       expect(visibilityListeners.size).toBe(0);
     } finally {
