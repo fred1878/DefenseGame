@@ -46,8 +46,8 @@ describe("aggregate", () => {
       hard: 0,
     });
     expect(none.nights.every((n) => n.flag === "")).toBe(true);
-    // 20 simulated runs take ~5s on CI under coverage instrumentation.
-  }, 20_000);
+    // 20 simulated runs can take ~30s on a slow container.
+  }, 90_000);
 
   it("handles an empty run list and unreached nights", () => {
     const s = aggregateRuns("no-spend", [], data);
