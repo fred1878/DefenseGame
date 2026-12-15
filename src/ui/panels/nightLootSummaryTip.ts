@@ -51,10 +51,17 @@ export function paintCompareTip(
   const shown = cmp.rows.slice(0, 10);
   const w = 508;
   const x = 16;
-  const h = 150 + Math.max(1, shown.length) * 24 + (pinned ? 70 : 0);
+  // Pinning adds the action buttons (70 px). Decide the side with that full
+  // height even for a hover preview: a preview that fits below must not flip
+  // above the row when the tap pins the taller panel.
+  const bodyH = 150 + Math.max(1, shown.length) * 24;
+  const pinnedH = bodyH + 70;
+  const h = pinned ? pinnedH : bodyH;
   const below = view.box.y + view.box.h + 8;
   const top =
-    below + h <= GAME.height - 8 ? below : Math.max(8, view.box.y - 8 - h);
+    below + pinnedH <= GAME.height - 8
+      ? below
+      : Math.max(8, view.box.y - 8 - h);
   kit.box(x, top, w, h, {
     fill: DG_THEME.bgPanel,
     stroke: DG_THEME.accentGold,
