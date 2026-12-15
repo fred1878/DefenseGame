@@ -214,7 +214,7 @@ describe("itemGen", () => {
   it("scales the unique chance by where the roll came from", () => {
     const c: GearCatalog = {
       ...catalog,
-      uniqueChanceByRarity: { magic: 20, rare: 30, epic: 45, legendary: 100 },
+      uniqueChanceByRarity: { magic: 20, rare: 25, epic: 35, legendary: 100 },
       uniqueChanceBySource: { trader: 30, blacksmith: -50 },
     };
     expect(uniqueChanceFor(c, "magic")).toBe(20);
@@ -222,8 +222,8 @@ describe("itemGen", () => {
     expect(uniqueChanceFor(c, "magic", "trader")).toBeCloseTo(26);
     expect(uniqueChanceFor(c, "magic", "blacksmith")).toBe(10);
     // Multiplicative, not percentage points: the blacksmith halves every tier.
-    expect(uniqueChanceFor(c, "rare", "blacksmith")).toBeCloseTo(15);
-    expect(uniqueChanceFor(c, "epic", "blacksmith")).toBeCloseTo(22.5);
+    expect(uniqueChanceFor(c, "rare", "blacksmith")).toBeCloseTo(12.5);
+    expect(uniqueChanceFor(c, "epic", "blacksmith")).toBeCloseTo(17.5);
     expect(uniqueChanceFor(c, "legendary", "blacksmith")).toBe(50);
     expect(uniqueChanceFor(c, "common", "trader")).toBe(0);
     // A boosted chance never passes 100%.
