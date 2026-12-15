@@ -281,6 +281,9 @@ function printClass(rows, klass) {
   );
 }
 
+const positiveMul = (mul) =>
+  typeof mul === "number" && Number.isFinite(mul) && mul > 0 ? mul : 1;
+
 function nightTable(rows, waves, eliteHpMul) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const lines = toMarkdown(
@@ -312,11 +315,12 @@ function nightTable(rows, waves, eliteHpMul) {
       if (!row)
         throw new Error(`waves.json names unknown enemy ${group.enemyId}`);
       const elite = group.elite === true ? eliteHpMul : 1;
+      // Same rule as the runtime: a missing, zero or negative multiplier is 1.
       // The same split as the body price: a multiplier on HP (or an elite's
       // HP-only bump) is a cost multiplier, a damage multiplier is pressure.
       const scale =
-        (group.hpMul ?? 1) ** COST_SHARE *
-        (group.damageMul ?? 1) ** PRESSURE_SHARE *
+        positiveMul(group.hpMul) ** COST_SHARE *
+        positiveMul(group.damageMul) ** PRESSURE_SHARE *
         elite ** COST_SHARE;
       const value = row.challenge * scale * group.count;
       bodies += group.count;
@@ -504,8 +508,9 @@ if (variantsAt !== -1) {
     "",
     "Total challenge of the authored wave beside the reward it pays. A group's price is scaled by",
     "its own optional `hpMul`/`damageMul`; no campaign night sets either (night 12's reaver group",
-    "carries a no-op ×1) — the ramp lives in the tier rows (`grunt_t2`, `grunt_t3`), so each",
-    "night's curve is the sum of the bodies it spawns.",
+    "carries 0 on both) — the ramp lives in the tier rows (`grunt_t2`–`grunt_t5`), and nights",
+    "13–25 field about 10% fewer bodies than their original line-up, so each night's curve is the",
+    "sum of the bodies it spawns.",
     "",
     "The sum is linear in the body count; measured difficulty is not. When nights 5–12 were",
     "re-authored onto tier-2 bodies at their old challenge with ~24% fewer bodies, the replay lost",

@@ -448,7 +448,7 @@ timings after attack speed, and `knockbackPct` / `projectileSpeedPct` scale
 those weapon numbers. Attack timings are divided
 by the raw attack-speed multiplier (`1 + attackSpeedPct/100`) and move speed is
 `moveSpeedWu × (1 + moveSpeedPct/100)`; neither is floored. Armour gives
-`armour / (armour + halfReductionAt(night))` damage reduction, capped at `maxReductionPct(night)`. Night 1 uses `halfReductionAt` 60 and cap 75%; each campaign night adds `siegeFatiguePerNight` (3) to the curve knee so the same armour stat yields a lower DR% unless the player stacks more armour. Town and combat UI show DR for the current save night; a defense pins that night at run start.
+`armour / (armour + halfReductionAt(night))` damage reduction, capped at `maxReductionPct(night)`. Night 1 uses `halfReductionAt` 80 and cap 65%; each campaign night adds `siegeFatiguePerNight` (3) to the curve knee so the same armour stat yields a lower DR% unless the player stacks more armour. Town and combat UI show DR for the current save night; a defense pins that night at run start.
 
 Crit chance and crit damage add to the player's authored base (`player.json`
 10% / +50% today). Everything the player deals to an enemy rolls, including

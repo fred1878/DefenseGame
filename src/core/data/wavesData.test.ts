@@ -59,14 +59,18 @@ const bodiesIn = (night: number): number =>
     0,
   );
 
+/** Positive finite group multiplier; missing, non-finite, zero or negative is 1. */
+const mulIn = (mul: number | undefined): number =>
+  typeof mul === "number" && Number.isFinite(mul) && mul > 0 ? mul : 1;
+
 /** The night's HP pool as `enemy-challenge.mjs` prices it: tier rows, with any
- * group `hpMul` folded in. Nights fielding a no-op `hpMul: 1` land unchanged. */
+ * positive group `hpMul` folded in. */
 const hpIn = (night: number): number =>
   Math.round(
     (waves[String(night)]?.groups ?? []).reduce(
       (total, group) =>
         total +
-        (enemies[group.enemyId]?.hp ?? 0) * group.count * (group.hpMul ?? 1),
+        (enemies[group.enemyId]?.hp ?? 0) * group.count * mulIn(group.hpMul),
       0,
     ),
   );
