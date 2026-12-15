@@ -14,8 +14,10 @@ import {
 } from "./nightDropView";
 
 const catalog = gearFixture();
-const tough = { affixes: [{ id: "tough", value: 5 }] };
+const tough = { affixes: [{ id: "tough", value: 65 }] };
+const toughSmall = { affixes: [{ id: "tough", value: 1 }] };
 const vital = { affixes: [{ id: "vital", value: 4 }] };
+const hot = { affixes: [{ id: "hot", value: 3 }] };
 
 function saveWith(
   worn: ReturnType<typeof owned>,
@@ -25,13 +27,13 @@ function saveWith(
 }
 
 describe("dropVerdict", () => {
-  it("is New when the target slot is empty", () => {
+  it("is Better when the target slot is empty", () => {
     const s = panelSave(1, 100, [owned(1, "cap")]);
-    expect(dropVerdict(catalog, s.gear, 1)).toBe("new");
+    expect(dropVerdict(catalog, s.gear, 1)).toBe("better");
   });
-  it("is Same when nothing changes", () => {
+  it("is Equal when nothing changes", () => {
     const s = saveWith(owned(1, "cap"), owned(2, "cap"));
-    expect(dropVerdict(catalog, s.gear, 2)).toBe("same");
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("equal");
   });
   it("is Better / Worse when every changed stat moves one way", () => {
     expect(
@@ -49,9 +51,25 @@ describe("dropVerdict", () => {
       ),
     ).toBe("worse");
   });
-  it("is Mixed when some stats rise and some fall", () => {
-    const s = saveWith(owned(1, "cap", tough), owned(2, "cap", vital));
-    expect(dropVerdict(catalog, s.gear, 2)).toBe("mixed");
+  it("is Better when the piece wins overall even though one stat falls", () => {
+    // Armour 75 / 5 max HP against armour 10 / 9 max HP: max HP drops, the
+    // effective-HP pair still gains far more.
+    const s = saveWith(owned(1, "cap", vital), owned(2, "cap", tough));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("better");
+  });
+  it("is Equal only when the two sides come out level", () => {
+    // One armour down for +3% fire damage: inside the band, and a real trade.
+    const s = saveWith(owned(1, "cap", toughSmall), owned(2, "cap", hot));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("equal");
+  });
+  it("is Better inside the band when no stat falls", () => {
+    // +1 armour is under the band, but nothing gives way, so it is a gain.
+    const s = saveWith(owned(1, "cap"), owned(2, "cap", toughSmall));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("better");
+  });
+  it("is Worse inside the band when no stat rises", () => {
+    const s = saveWith(owned(1, "cap", toughSmall), owned(2, "cap"));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("worse");
   });
 });
 
@@ -157,9 +175,9 @@ describe("shatteredGearTips", () => {
 });
 
 describe("night drop edge cases", () => {
-  it("treats a missing item as Same and skips unknown rows", () => {
+  it("treats a missing item as Equal and skips unknown rows", () => {
     const s = panelSave(1, 100, [owned(1, "cap")]);
-    expect(dropVerdict(catalog, s.gear, 99)).toBe("same");
+    expect(dropVerdict(catalog, s.gear, 99)).toBe("equal");
     expect(nightDropRows(catalog, s.gear, [99])).toEqual([]);
   });
 

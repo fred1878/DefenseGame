@@ -582,8 +582,8 @@ describe("gearRuntime", () => {
     expect(playerTuning().meleeDamage).toBe(20);
     expect(playerTuning().rangedMaxRangeWu).toBe(400);
     expect(playerTuning().maxHp).toBe(basePlayerTuning().maxHp + 5);
-    expect(gearDamageTakenMult()).toBeCloseTo(1 - 10 / 70);
-    expect(playerIncomingDamageMult()).toBeCloseTo(1 - 10 / 70);
+    expect(gearDamageTakenMult()).toBeCloseTo(1 - 10 / 90);
+    expect(playerIncomingDamageMult()).toBeCloseTo(1 - 10 / 90);
     expect(gearSpellDamageMult()).toBeCloseTo(1.1);
     expect(gearSpellDamageMult({ id: "fire_bolt" })).toBeCloseTo(1.1 * 1.15);
     expect(gearSpellDamageMult({ id: "x" })).toBeCloseTo(1.1);

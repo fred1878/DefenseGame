@@ -129,13 +129,13 @@ pick-one pair, and a row at IV that carries every choice into a follow-up.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Sharpened Edge** 3: +3 melee damage · **Footwork** 2: +4% move speed, +3% attack speed · **Thick Skin** 1: +4 armour |
-| II | **Heavy Swing** 2: 15% chance for a heavy blow at +70% · **Flurry** 2: +2% attack speed per melee hit, 5 stacks, 4 s *(needs Footwork 2/2)* · **Bloodletting** 2: +2% lifesteal · **Blood Fury** 3: momentum, +3 attack speed per kill, 5 stacks, 6 s *(needs Bloodletting 1/2)* |
-| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +8 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun · 2 s cooldown — those two are pick-one · **Weapon Mastery** 5: +2% melee range, no pick-one |
-| IV | **Iron Hide** 2: +6 armour, +8 max HP · **Crushing Blow** 1: a heavy blow pushes 100% further and deals its damage to the bodies it throws into *(needs Heavy Swing 2/2)* · **Sweeping Strikes** 3: 15% chance to also strike an enemy in reach *(needs Wide Arc)* · **Counterguard** 1: 0.5 s invulnerable when an answer lands *(needs Riposte)* · **Bloodthirsty** 1: a kill adds 3 current and max HP for that fight *(needs Bloodletting 2/2)* |
-| V | **Executioner** 1: +15% weapon damage, +15% damage to stunned or slowed enemies · **Undying** 1: +5% lifesteal rising to ×2 at low health, +10 armour — pick one · **Ironclad** 3: +3 armour per rank, no attunement gate (`attunement: 0`) *(needs Iron Hide 2/2)* |
+| I | **Sharpened Edge** 3: +3 melee damage · **Footwork** 2: +4% move speed, +3% attack speed · **Thick Skin** 1: +3 armour |
+| II | **Heavy Swing** 2: 15% chance for a heavy blow at +70% · **Flurry** 2: +2% attack speed per melee hit, 5 stacks, 4 s *(needs Footwork 2/2)* · **Bloodletting** 2: +1% lifesteal · **Blood Fury** 3: momentum, +3 attack speed per kill, 5 stacks, 6 s *(needs Bloodletting 1/2)* |
+| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +5 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun · 2 s cooldown — those two are pick-one · **Weapon Mastery** 5: +2% melee range, no pick-one |
+| IV | **Iron Hide** 2: +4 armour, +8 max HP · **Crushing Blow** 1: a heavy blow pushes 100% further and deals its damage to the bodies it throws into *(needs Heavy Swing 2/2)* · **Sweeping Strikes** 3: 15% chance to also strike an enemy in reach *(needs Wide Arc)* · **Counterguard** 1: 0.5 s invulnerable when an answer lands *(needs Riposte)* · **Bloodthirsty** 1: a kill adds 3 current and max HP for that fight *(needs Bloodletting 2/2)* |
+| V | **Executioner** 1: +15% weapon damage, +15% damage to stunned or slowed enemies · **Undying** 1: +3% lifesteal rising to ×2 at low health, +7 armour — pick one · **Ironclad** 3: +2 armour per rank, no attunement gate (`attunement: 0`) *(needs Iron Hide 2/2)* |
 
-Attunement: I +4 armour · II +6% attack speed · III +6% weapon damage.
+Attunement: I +3 armour · II +6% attack speed · III +6% weapon damage.
 
 Blade is the only tree with parry state: a hit you take arms Riposte, and your
 next melee hit inside 0.5 s stuns at 100% and (with Counterguard) makes you
@@ -157,13 +157,13 @@ lift only the flasks.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +10% bomb radius · **Volatile Mix** 2: +10% blast damage |
+| I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +6% bomb radius · **Volatile Mix** 2: +8% blast damage |
 | II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
 | III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
 | IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
 | V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +3% crit chance, +5% crit damage, +10% bomb damage |
 
-Attunement: I +5% spell power · II +8% bomb damage · III +10% blast damage.
+Attunement: I +5% spell power · II +8% bomb damage · III +8% blast damage.
 
 Destruction replaces Marksman on the bar and in six pacts; the ranged nodes
 moved to Defender, below. Spell power and element damage apply to every spell
@@ -194,11 +194,11 @@ and Blade keeps lifesteal.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Grave Touch** 2: +4% spell power, allies +5% lifesteal · **Ossuary** 2: +5 armour, allies +20% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: raises a zombie |
-| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +3% spell vamp · **Bone Armour** 2: +4 armour, allies +1 damage reduction · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: +6 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
-| III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +5% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned |
-| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: allies +5 armour, +5% max HP and +0.5 damage reduction · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
-| V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +20% spell damage and +100% shadow damage, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +2% spell vamp; each rank cuts the revive charge by 5 kills |
+| I | **Grave Touch** 2: +4% spell power, allies +3% lifesteal · **Ossuary** 2: +4 armour, allies +15% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: raises a zombie |
+| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +2% spell vamp · **Bone Armour** 2: +3 armour, allies +0.25 damage reduction per rank · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: +4 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
+| III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +3% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned |
+| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: allies +4 armour, +5% max HP and +0.25 damage reduction per rank · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
+| V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +20% spell damage and +100% shadow damage, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +1% spell vamp; each rank cuts the revive charge by 5 kills |
 
 Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
 
@@ -236,10 +236,10 @@ it.
 | Station | Nodes |
 |---------|-------|
 | I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Echo Step** 2: moving leaves a 26 WU trail that slows 30% for 1 s (60% for 2 s at 2/2) · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
-| II | **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* · **Winds of Change** 3: +3% slow strength and +30% radius on every area you cast — blasts, cones and the Echo Step trail |
+| II | **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* · **Winds of Change** 3: +2% slow strength and +15% radius on every area you cast — blasts, cones and the Echo Step trail |
 | III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Long Second** 2: 10% chance to stun 1.2 s *(gates Kairos' Due)* |
 | IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* · **Time Well** 3: 10% chance a stun lasts twice as long *(gates Still Field)* |
-| V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* |
+| V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup · **Still Field** 2: +0.5 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
@@ -330,10 +330,10 @@ is the busiest tree in the game and the one that most needs a feel pass.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
+| I | **Adaptive Armor** 3: a hit taken adds +2 armour per rank for 5 s, to 3 stacks (18 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
-| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Unbowed** 1: +1 damage reduction, rising to +3 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +1 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
 The five winds are one chain and stack: each fires once a night when its own
@@ -345,7 +345,7 @@ not a refusal — it does not spend the one charge Kairos' Second Chance and
 Rewind share, so a ward that saves the player leaves its eight hits untouched
 until the guard ends.
 
-Attunement: I +4 armour · II +10 max HP · III +1 damage reduction.
+Attunement: I +3 armour · II +10 max HP · III +1 damage reduction.
 
 ### Defender — the parked ranged nodes
 
@@ -366,24 +366,24 @@ columns.
 | Pact | Pair | R1 adds (4 each) | R2 adds (8 each) | R3 adds (12 each) |
 |------|------|------------------|------------------|-------------------|
 | **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +25% spell damage to enemies in melee reach | Melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 120 WU also deal slashing damage worth your physical damage bonus |
-| **Bone Guard** | Blade + Bone Choir | +5 armour for each enemy within 120 WU | +1% lifesteal, +1% spell vamp | Each ally kill adds +3% weapon damage for the rest of the fight (no stack limit), and your melee kills heal every ally for 20% of its max HP |
+| **Bone Guard** | Blade + Bone Choir | +3 armour for each enemy within 120 WU | +0.5% lifesteal, +0.5% spell vamp | Each ally kill adds +3% weapon damage for the rest of the fight (no stack limit), and your melee kills heal every ally for 20% of its max HP |
 | **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | +10% melee damage to rooted, stunned or slowed enemies | A landing melee swing takes 0.3 s off every cooldown that is running (never below zero), once per swing however many enemies it catches |
 | **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | A melee kill adds +15% crit damage for 6 s, to 2 stacks | A melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
-| **Sentinel** | Blade + Survivor | +10 max HP | Armour equal to 10% of max HP | Lifesteal equal to 1% of max HP |
+| **Sentinel** | Blade + Survivor | +10 max HP | Armour equal to 7% of max HP | Lifesteal equal to 0.5% of max HP |
 | **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
-| **Burning Effigy** | Destruction + Bone Choir | +12% fire and shadow damage | +2% spell vamp | Fire and shadow spells burn for another 20% of the hit over 3 s; a death inside that window explodes for 50% of the hit in 90 WU as shadow damage |
+| **Burning Effigy** | Destruction + Bone Choir | +12% fire and shadow damage | +1% spell vamp | Fire and shadow spells burn for another 20% of the hit over 3 s; a death inside that window explodes for 50% of the hit in 90 WU as shadow damage |
 | **Warlock** | Destruction + Kairos | +6% spell power | Damage over time and channeled ticking effects deal +20% more damage | Control effects last 20% longer, −8% spell cooldowns |
 | **Reckless Spellweaving** | Destruction + Wager | +4% spell crit chance, +10% spell crit damage | Flipping heads on the coin casts Fire Nova for free, without its cooldown | +1% spell crit damage for each kill this night |
 | **Last Ember** | Destruction + Survivor | +9 max HP, +25% bomb damage | +3 armour, +5% spell power; once a night below 25% HP, Chain Lightning casts 3 times, 0.2 s apart, for free | +10 max HP, +6% spell power |
 | **Wall Watch** | Destruction + Defender | +4 armour | +4% spell power, +3 armour | +5% spell power, +4 armour |
-| **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +3% spell vamp; allies slow enemies within 70 WU by 40% |
-| **Roll the Bones** | Bone Choir + Wager | +1% crit chance, +1% crit damage, +5% shadow damage | +4% spell vamp while the coin is heads | Allies gain +20% crit chance and +30% crit damage |
-| **Undying** | Bone Choir + Survivor | +10 max HP | Up to +4% spell vamp as health falls from 50% to 0 | +5% max HP for each ally currently summoned |
+| **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +2% spell vamp; allies slow enemies within 70 WU by 40% |
+| **Roll the Bones** | Bone Choir + Wager | +1% crit chance, +1% crit damage, +5% shadow damage | +2% spell vamp while the coin is heads | Allies gain +20% crit chance and +30% crit damage |
+| **Undying** | Bone Choir + Survivor | +10 max HP | Up to +3% spell vamp as health falls from 50% to 0 | +5% max HP for each ally currently summoned |
 | **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
 | **Fate's Clock** | Kairos + Wager | A melee crit grants 10% move speed for 4 s, and a direct hit spell crit grants 10% move speed for 4 s on its own window; the two stack | Crit damage equal to half your frost damage bonus | Every control effect rolls your spell crit chance on its own, talent crit bonuses included; a crit control lasts longer by your crit damage |
-| **Borrowed Time** | Kairos + Survivor | +10 max HP | Once a night when health reaches 40%: Frost Nova at double radius, for free and without its cooldown | +5 damage reduction |
+| **Borrowed Time** | Kairos + Survivor | +10 max HP | Once a night when health reaches 40%: Frost Nova at double radius, for free and without its cooldown | +2 damage reduction |
 | **Still Wall** | Kairos + Defender | +4 armour | 20% chance to slow 30% for 1.5 s | +6 armour, +1 damage reduction |
-| **All In** | Wager + Survivor | +4% crit chance | +10% crit damage, +8 max HP | +5% crit chance, +1 damage reduction; below 50% HP another +2 damage reduction and up to +15% crit damage |
+| **All In** | Wager + Survivor | +4% crit chance | +10% crit damage, +8 max HP | +5% crit chance, +1 damage reduction; below 50% HP another +1 damage reduction and up to +15% crit damage |
 | **House Edge** | Wager + Defender | +3% crit chance | +8% crit damage | +5% crit chance, +5 armour |
 | **Hold the Line** | Survivor + Defender | +4 armour | +10 max HP | +6 armour, +1 damage reduction |
 

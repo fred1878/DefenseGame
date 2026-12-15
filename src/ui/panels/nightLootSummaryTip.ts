@@ -10,11 +10,7 @@ import {
 } from "../gearPanel/dgPanelKit";
 import { type NightDropRow, VERDICT_LABEL } from "../gearPanel/nightDropView";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  type DropRowView,
-  VERDICT_COLOR,
-  VERDICT_LINE,
-} from "./nightLootSummaryDraw";
+import { type DropRowView, VERDICT_COLOR } from "./nightLootSummaryDraw";
 
 /** What the tooltip's own taps report back to the panel. */
 type CompareTipHooks = {
@@ -51,10 +47,17 @@ export function paintCompareTip(
   const shown = cmp.rows.slice(0, 10);
   const w = 508;
   const x = 16;
-  const h = 150 + Math.max(1, shown.length) * 24 + (pinned ? 70 : 0);
+  // Pinning adds the action buttons (70 px). Decide the side with that full
+  // height even for a hover preview: a preview that fits below must not flip
+  // above the row when the tap pins the taller panel.
+  const bodyH = 150 + Math.max(1, shown.length) * 24;
+  const pinnedH = bodyH + 70;
+  const h = pinned ? pinnedH : bodyH;
   const below = view.box.y + view.box.h + 8;
   const top =
-    below + h <= GAME.height - 8 ? below : Math.max(8, view.box.y - 8 - h);
+    below + pinnedH <= GAME.height - 8
+      ? below
+      : Math.max(8, view.box.y - 8 - h);
   kit.box(x, top, w, h, {
     fill: DG_THEME.bgPanel,
     stroke: DG_THEME.accentGold,
@@ -126,13 +129,7 @@ export function paintCompareTip(
     });
   }
   y += 22;
-  if (shown.length === 0) {
-    kit.label(col.label, y, "No stat changes.", {
-      size: 13,
-      color: DG_THEME.textSecondary,
-    });
-    y += 24;
-  }
+  if (shown.length === 0) y += 24;
   for (const r of shown) {
     const c = r.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
     kit.label(col.label, y, r.label, {
@@ -150,18 +147,12 @@ export function paintCompareTip(
   }
   y += 8;
   const verdict = row.equipped ? null : row.verdict;
-  kit.text(
-    col.label,
-    y,
-    verdict
-      ? `${VERDICT_LABEL[verdict]}. ${VERDICT_LINE[verdict]}`
-      : "Worn now. Equipping another drop swaps it back to the bag.",
-    {
+  if (verdict) {
+    kit.text(col.label, y, VERDICT_LABEL[verdict], {
       size: 13,
-      color: verdict ? VERDICT_COLOR[verdict] : DG_THEME.textSecondary,
-      wrap: w - 48,
-    },
-  );
+      color: VERDICT_COLOR[verdict],
+    });
+  }
   if (!pinned) return buttons;
   const by = top + h - 62;
   const bw = (w - 48 - 12) / 2;

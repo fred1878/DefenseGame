@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { GAME } from "../../config";
 import { assembleNightLootSummary } from "../../gear/nightLootSummary";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelSave } from "../../test/gearPanelFixture";
@@ -481,7 +482,8 @@ describe("NightLootSummaryPanel drops and tips", () => {
     const labels = textsOf(scene);
     expect(labels).toContain("NEW DROP");
     expect(labels).toContain("Keep current");
-    expect(labels.some((t) => t.startsWith("Better."))).toBe(true);
+    expect(labels).toContain("Better");
+    expect(labels).not.toContain("One lower stat does not sink it.");
   });
 
   it("skips the Tips chrome when no tips are passed", () => {
@@ -925,7 +927,41 @@ describe("NightLootSummaryPanel quirk branches", () => {
     expect(Number(box.args[1])).toBeLessThan(last.info.y);
   });
 
-  it("says so when a drop changes no stats", () => {
+  it("hovers a large compare tooltip on the side the pinned panel will take", () => {
+    const { scene, panel } = dropsScene(12);
+    const tipY = (): number => {
+      const label = scene
+        .made("text")
+        .filter((t) => t.args[2] === "NEW DROP")
+        .at(-1) as unknown as FakeGameObject;
+      expect(label).toBeDefined();
+      return Number(label.args[1]);
+    };
+    const rows = panel.dropTargets();
+    // With one compare row the hover preview is 174 px tall and the pinned
+    // panel 244 px. At least one row has room for the preview below but not
+    // for the pinned panel: its preview must still open above the row.
+    const risky = rows.filter((row) => {
+      const below = row.info.y + 32 + 8;
+      return below + 174 <= GAME.height - 8 && below + 244 > GAME.height - 8;
+    });
+    expect(risky.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      zoneAt(scene, row.info).emit("pointerover");
+      const hoverY = tipY();
+      zoneAt(scene, row.info).emit("pointerout");
+      panel.openCompare(row.uid);
+      const pinnedY = tipY();
+      expect(hoverY < row.info.y, "hover preview side").toBe(
+        pinnedY < row.info.y,
+      );
+      zoneAt(scene, tapTarget(panel, "defense-drop-tip-dismiss")).emit(
+        "pointerup",
+      );
+    }
+  });
+
+  it("marks a drop with no stat changes as Equal", () => {
     const wornItem = owned(1, "cap");
     const drop = owned(2, "cap");
     const save = panelSave(3, 90, [wornItem, drop], { helm: 1 });
@@ -939,7 +975,8 @@ describe("NightLootSummaryPanel quirk branches", () => {
       },
     );
     panel.openCompare(2);
-    expect(textsOf(scene)).toContain("No stat changes.");
+    expect(textsOf(scene)).not.toContain("No stat changes.");
+    expect(textsOf(scene)).toContain("Equal");
   });
 
   it("closes the pinned tooltip from its own Close and Keep current buttons", () => {

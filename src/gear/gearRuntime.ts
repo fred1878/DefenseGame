@@ -283,6 +283,7 @@ export function applyGearLoadout(
   gear: SaveGear,
   catalog: GearCatalog = getGearCatalog(),
   bonus?: StatBonus,
+  armourNight = 1,
 ): GearStats {
   const stats = gearStatsFor(catalog, gear, bonus);
   const effectHost = gearRuntime.mechanics.effectHost;
@@ -290,6 +291,7 @@ export function applyGearLoadout(
   replaceGearRuntime({
     ...emptyRuntime(),
     stats,
+    armourNight: Math.max(1, Math.floor(armourNight)),
     armourAllMail: armourAllMail(gear, catalog),
     cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 99,
     attackSpeedCapPct:

@@ -246,6 +246,29 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("compares and equips a ring into the other ring slot", () => {
+    const h = open(
+      panelSave(
+        2,
+        0,
+        [
+          owned(1, "copper_ring"),
+          owned(2, "copper_ring"),
+          owned(3, "copper_ring"),
+        ],
+        { ring1: 1, ring2: 2 },
+      ),
+    );
+    h.tap("inv-bag-0");
+    const chips = h.scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(chips).toHaveLength(2);
+    chips[1]!.emit("pointerup");
+    h.tap("inv-equip");
+    expect(h.save().gear.equipped).toEqual({ ring1: 1, ring2: 3 });
+  });
+
   it("opens a bag item's card from its info badge", () => {
     const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
     expect(itemCard(h)).toHaveLength(0);

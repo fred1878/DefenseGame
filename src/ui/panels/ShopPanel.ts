@@ -177,6 +177,7 @@ export class ShopPanel {
       ACTION_BAND.detailBottom,
       (view) => this.itemInfo.open(view),
       skin,
+      (slot) => this.dispatch({ type: "compareSlot", slot }),
     );
     this.actionBar = createActionBar(
       kit,
@@ -319,6 +320,7 @@ export class ShopPanel {
       page: st.page,
       offer: st.selectedOffer,
       uid: st.selectedUid,
+      compareSlot: st.compareSlot,
       consumable: st.selectedConsumable,
       status: st.status,
     });

@@ -653,21 +653,26 @@ export function emptyGearStats(): GearStats {
   };
 }
 
-function addModifier(stats: GearStats, m: StatModifier): void {
+/** Add `value` of one modifier to the stat bucket it names. */
+export function addStatModifier(
+  stats: GearStats,
+  m: StatModifier,
+  value: number,
+): void {
   if (m.stat === "elementDamagePct") {
     stats.elementDamagePct[m.element] =
-      (stats.elementDamagePct[m.element] ?? 0) + m.value;
+      (stats.elementDamagePct[m.element] ?? 0) + value;
   } else if (m.stat === "classDamagePct") {
     stats.classDamagePct[m.class] =
-      (stats.classDamagePct[m.class] ?? 0) + m.value;
+      (stats.classDamagePct[m.class] ?? 0) + value;
   } else if (m.stat === "spellCooldownPct" && "school" in m) {
     stats.spellSchoolCooldownPct[m.school] =
-      (stats.spellSchoolCooldownPct[m.school] ?? 0) + m.value;
+      (stats.spellSchoolCooldownPct[m.school] ?? 0) + value;
   } else if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     const bucket = stats[m.stat];
-    bucket[m.spell] = (bucket[m.spell] ?? 0) + m.value;
+    bucket[m.spell] = (bucket[m.spell] ?? 0) + value;
   } else {
-    stats.flat[m.stat] += m.value;
+    stats.flat[m.stat] += value;
   }
 }
 
@@ -683,7 +688,7 @@ export function sumItemStats(
   const stats = emptyGearStats();
   const rawMechanics: GearMechanic[] = [];
   for (const r of items) {
-    for (const m of r.modifiers) addModifier(stats, m);
+    for (const m of r.modifiers) addStatModifier(stats, m, m.value);
     stats.procs.push(...r.procs);
     // Tag each row with its item, so two items' flurry / momentum never pool.
     for (const m of r.mechanics) {
@@ -702,11 +707,11 @@ export function sumItemStats(
   // Families and authored sets read the equipped pieces, so their bonuses land
   // before the caps and their mechanics merge like an item's own.
   const setT = setTotals(catalog, items);
-  for (const m of setT.modifiers) addModifier(stats, m);
+  for (const m of setT.modifiers) addStatModifier(stats, m, m.value);
   for (const m of setT.mechanics) rawMechanics.push(m);
   stats.mechanics = mergeMechanics(rawMechanics);
   if (bonus) {
-    for (const m of bonus.modifiers) addModifier(stats, m);
+    for (const m of bonus.modifiers) addStatModifier(stats, m, m.value);
     stats.procs.push(...bonus.procs);
   }
   // Armour percent is a multiplier on the summed armour, so it lands before the
@@ -762,11 +767,51 @@ export function gearStatsFor(
   return sumItemStats(catalog, equippedItems(catalog, gear), bonus);
 }
 
-/** Damage reduction fraction (0..max) from armour: armour / (armour + halfReductionAt). */
-export function armourReduction(catalog: GearCatalog, armour: number): number {
+/** Campaign night index for armour DR (1 on endless / wave planner). */
+export function resolveArmourNight(
+  night: number,
+  mode?: { endless?: boolean; wavePlanner?: boolean },
+): number {
+  if (mode?.endless || mode?.wavePlanner) return 1;
+  return Math.max(1, Math.floor(night));
+}
+
+/** `halfReductionAt` after siege fatigue for this night. */
+export function armourHalfReductionAt(
+  catalog: GearCatalog,
+  night: number,
+): number {
+  const index = Math.max(1, Math.floor(night));
+  return (
+    catalog.armourHalfReductionAt +
+    catalog.armourSiegeFatiguePerNight * (index - 1)
+  );
+}
+
+/** Max armour DR percent after optional cap shrink. */
+export function armourMaxReductionPct(
+  catalog: GearCatalog,
+  night: number,
+): number {
+  const cap = catalog.armourMaxReductionPct;
+  const shrink = catalog.armourSiegeCapShrinkPerNight;
+  if (shrink <= 0) return cap;
+  const index = Math.max(1, Math.floor(night));
+  const floor =
+    catalog.armourSiegeCapFloorPct > 0 ? catalog.armourSiegeCapFloorPct : cap;
+  return Math.max(floor, cap - shrink * (index - 1));
+}
+
+/** Damage reduction fraction (0..max) from armour for one night. */
+export function armourReduction(
+  catalog: GearCatalog,
+  armour: number,
+  night = 1,
+): number {
   if (armour <= 0) return 0;
-  const raw = armour / (armour + catalog.armourHalfReductionAt);
-  return Math.min(catalog.armourMaxReductionPct / 100, raw);
+  const half = armourHalfReductionAt(catalog, night);
+  const raw = armour / (armour + half);
+  return Math.min(armourMaxReductionPct(catalog, night) / 100, raw);
 }
 
 /**

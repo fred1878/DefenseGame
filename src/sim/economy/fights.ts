@@ -42,6 +42,8 @@ export function savePressure(
     model,
     talentBonus(data.talents, save.talents),
     talentAbilities(data.talents, save.talents),
+    undefined,
+    save.night,
   );
   return nightPressure(
     power,
@@ -70,6 +72,7 @@ export function saveBarPower(
     talentBonus(data.talents, save.talents),
     talentAbilities(data.talents, save.talents),
     save.spellBar.slots,
+    save.night,
   );
 }
 
@@ -893,6 +896,8 @@ export function fightSample(
       DEFAULT_POWER_MODEL,
       talentBonus(data.talents, save.talents),
       talentAbilities(data.talents, save.talents),
+      undefined,
+      save.night,
     ),
     night: nightFor(data, save.night),
     wallHpMax: save.townWallHpMax,

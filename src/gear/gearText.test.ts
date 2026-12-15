@@ -260,7 +260,7 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−14.29% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−11.11% dmg)");
     expect(lines[2]).toBe(
       "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );
@@ -613,6 +613,47 @@ describe("gear diffs", () => {
       Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))
         .Knockback,
     ).toMatchObject({ text: "+10% Knockback", better: true });
+  });
+
+  it("lists class damage and named spell cooldown rows", () => {
+    const scoped: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        magic_band: {
+          ...catalog.uniques.spark_band!,
+          baseId: "band",
+          modifiers: [{ stat: "classDamagePct", class: "magic", value: 15 }],
+        },
+        quick_band: {
+          ...catalog.uniques.spark_band!,
+          baseId: "band",
+          modifiers: [{ stat: "spellCooldownPct", spell: "meteor", value: 20 }],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [
+        inst(1, "band", { rarity: "magic", uniqueId: "magic_band" }),
+        inst(2, "band", { rarity: "magic", uniqueId: "quick_band" }),
+      ],
+      equipped: {},
+      nextUid: 3,
+    };
+    expect(equipDiff(scoped, gear, 1)).toContainEqual(
+      expect.objectContaining({
+        label: "Magic damage",
+        text: "+15% Magic damage",
+        better: true,
+      }),
+    );
+    expect(equipDiff(scoped, gear, 2)).toContainEqual(
+      expect.objectContaining({
+        label: "Meteor cooldown",
+        text: "−20% Meteor cooldown",
+        better: true,
+      }),
+    );
   });
 
   it("formats ranged shot time in whole tenths", () => {

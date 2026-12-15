@@ -52,6 +52,8 @@ export type GearPanelState = {
   codexGroup: CodexGroup;
   /** Selected owned item (bag or equipped). */
   selectedUid: number | null;
+  /** Ring / trinket slot chosen in the compare card, or null for the default. */
+  compareSlot: EquipSlot | null;
   /** Selected consumable id (inventory Consumables tab). */
   selectedConsumable: string | null;
   /** True while "Sell all" shows what it would sell and waits for a confirm. */
@@ -62,6 +64,7 @@ export type GearPanelState = {
 export type GearPanelCommand =
   | { type: "select"; uid: number | null }
   | { type: "selectSlot"; slot: EquipSlot }
+  | { type: "compareSlot"; slot: EquipSlot }
   | { type: "selectConsumable"; id: string | null }
   | { type: "page"; delta: number }
   | { type: "sort" }
@@ -161,6 +164,7 @@ export function createGearPanelState(
     page: 0,
     codexGroup: "all",
     selectedUid: null,
+    compareSlot: null,
     selectedConsumable: null,
     sellAllArmed: false,
     status: "",

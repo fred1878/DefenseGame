@@ -6202,8 +6202,8 @@ window.CONFIG_MOCK = {
       },
       "uniqueChanceByRarity": {
         "magic": 20,
-        "rare": 30,
-        "epic": 45,
+        "rare": 25,
+        "epic": 35,
         "legendary": 100
       },
       "uniqueChanceBySource": {

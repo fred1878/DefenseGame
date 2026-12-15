@@ -77,6 +77,7 @@ describe("gear panel commands", () => {
     const nav: GearPanelCommand[] = [
       { type: "select", uid: 2 },
       { type: "selectSlot", slot: "helm" },
+      { type: "compareSlot", slot: "ring2" },
       { type: "selectConsumable", id: "minor_healing_potion" },
       { type: "page", delta: 1 },
       { type: "sort" },
@@ -89,6 +90,61 @@ describe("gear panel commands", () => {
     for (const cmd of nav) {
       expect(reduceGearPanel(bag, save, st(), cmd).save, cmd.type).toBe(save);
     }
+  });
+
+  it("remembers the compared ring slot and equips into it", () => {
+    const save = panelSave(
+      1,
+      0,
+      [owned(1, "band"), owned(2, "band"), owned(3, "band")],
+      { ring1: 1, ring2: 2 },
+    );
+    const picked = reduceGearPanel(bag, save, st({ selectedUid: 3 }), {
+      type: "compareSlot",
+      slot: "ring2",
+    });
+    expect(picked.save).toBe(save);
+    expect(picked.state.compareSlot).toBe("ring2");
+
+    const equipped = reduceGearPanel(bag, save, picked.state, {
+      type: "equip",
+    });
+    expect(equipped.save.gear.equipped).toEqual({ ring1: 1, ring2: 3 });
+
+    // Any other command clears the chosen slot.
+    const next = reduceGearPanel(bag, save, picked.state, {
+      type: "page",
+      delta: 0,
+    });
+    expect(next.state.compareSlot).toBeNull();
+  });
+
+  it("equips a bought ring into the compared slot", () => {
+    const save = panelSave(
+      1,
+      5000,
+      [owned(1, "copper_ring"), owned(2, "copper_ring")],
+      { ring1: 1, ring2: 2 },
+    );
+    save.shops.trader = [
+      {
+        kind: "item",
+        item: {
+          baseId: "copper_ring",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+        qty: null,
+      },
+    ];
+    const r = reduceGearPanel(
+      trader,
+      save,
+      shop({ selectedOffer: 0, compareSlot: "ring2" }),
+      { type: "buyEquip" },
+    );
+    expect(r.save.gear.equipped).toEqual({ ring1: 1, ring2: 500 });
   });
 
   it("refuses a command with nothing selected", () => {
@@ -173,6 +229,7 @@ describe("gear panel commands", () => {
     const covered = {
       select: 1,
       selectSlot: 1,
+      compareSlot: 1,
       selectConsumable: 1,
       page: 1,
       sort: 1,
@@ -192,6 +249,6 @@ describe("gear panel commands", () => {
       fillRequest: 1,
       lock: 1,
     } satisfies Record<GearPanelCommand["type"], number>;
-    expect(Object.keys(covered)).toHaveLength(20);
+    expect(Object.keys(covered)).toHaveLength(21);
   });
 });

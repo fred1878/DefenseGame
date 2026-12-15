@@ -541,8 +541,11 @@ Top level:
 | Field | Meaning |
 |-------|---------|
 | `armour` | Object with the armour damage-reduction curve (`halfReductionAt`, `maxReductionPct`). |
-| `halfReductionAt` | Armour value that gives 50% reduction; reduction = armour / (armour + halfReductionAt). |
-| `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100). |
+| `halfReductionAt` | Armour value that gives 50% reduction on night 1; reduction = armour / (armour + halfReductionAt(night)). |
+| `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100), before optional siege cap shrink. |
+| `siegeFatiguePerNight` | Optional. Added to `halfReductionAt` for each campaign night after the first (`halfReductionAt + siegeFatiguePerNight × (night − 1)`). Endless and wave-planner runs use night 1. |
+| `siegeCapShrinkPerNight` | Optional. Lowers `maxReductionPct` each night after the first (0 = cap fixed). |
+| `siegeCapFloorPct` | Optional. Lowest `maxReductionPct` allowed after siege shrink (defaults to `maxReductionPct` when shrink is 0). |
 | `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
 | `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99), `critChancePct` (100), `windupPct` (40) and `recoveryPct` (40). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
