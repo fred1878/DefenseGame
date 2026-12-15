@@ -271,13 +271,16 @@ export class NightLootSummaryPanel {
       ),
     );
     const kit = new DgKit(scene, root);
-    const dropRows = extras.drops
-      ? nightDropRows(
-          extras.drops.catalog,
-          extras.drops.getSave().gear,
-          extras.drops.uids,
-        )
-      : null;
+    const dropsSave = extras.drops?.getSave();
+    const dropRows =
+      extras.drops && dropsSave
+        ? nightDropRows(
+            extras.drops.catalog,
+            dropsSave.gear,
+            extras.drops.uids,
+            dropsSave.spellBar.slots,
+          )
+        : null;
     const fallbackRows = summary.items.filter((i) => !i.sold);
     const tips = summary.won ? [] : (extras.tips ?? []);
     const L = layoutNightLootSummary(summary, {
@@ -426,7 +429,12 @@ export class NightLootSummaryPanel {
   private refreshRows(): void {
     const ctx = this.drops;
     if (!ctx) return;
-    const rows = nightDropRows(ctx.catalog, ctx.getSave().gear, ctx.uids);
+    const rows = nightDropRows(
+      ctx.catalog,
+      ctx.getSave().gear,
+      ctx.uids,
+      ctx.getSave().spellBar.slots,
+    );
     for (const view of this.rows) {
       const row = rows.find((r) => r.uid === view.uid);
       if (row) paintDropRow(view, row);
@@ -449,7 +457,12 @@ export class NightLootSummaryPanel {
     const view = this.rows.find((r) => r.uid === uid);
     if (!view) return;
     const save = ctx.getSave();
-    const row = nightDropRows(ctx.catalog, save.gear, [uid])[0];
+    const row = nightDropRows(
+      ctx.catalog,
+      save.gear,
+      [uid],
+      save.spellBar.slots,
+    )[0];
     if (!row) return;
     const cmp = nightDropCompare(ctx.catalog, save.gear, uid);
     const scene = this.scene;

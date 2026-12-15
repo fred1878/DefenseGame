@@ -11,11 +11,14 @@ import {
   nightDropRows,
   nightLossTips,
   shatteredGearTips,
+  verdictSentence,
 } from "./nightDropView";
 
 const catalog = gearFixture();
-const tough = { affixes: [{ id: "tough", value: 5 }] };
+const tough = { affixes: [{ id: "tough", value: 65 }] };
+const toughSmall = { affixes: [{ id: "tough", value: 1 }] };
 const vital = { affixes: [{ id: "vital", value: 4 }] };
+const hot = { affixes: [{ id: "hot", value: 3 }] };
 
 function saveWith(
   worn: ReturnType<typeof owned>,
@@ -49,9 +52,25 @@ describe("dropVerdict", () => {
       ),
     ).toBe("worse");
   });
-  it("is Mixed when some stats rise and some fall", () => {
-    const s = saveWith(owned(1, "cap", tough), owned(2, "cap", vital));
+  it("is Better when the piece wins overall even though one stat falls", () => {
+    // Armour 75 / 5 max HP against armour 10 / 9 max HP: max HP drops, the
+    // effective-HP pair still gains far more.
+    const s = saveWith(owned(1, "cap", vital), owned(2, "cap", tough));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("better");
+  });
+  it("is Mixed only when the two sides come out level", () => {
+    // One armour down for +3% fire damage: inside the band, and a real trade.
+    const s = saveWith(owned(1, "cap", toughSmall), owned(2, "cap", hot));
     expect(dropVerdict(catalog, s.gear, 2)).toBe("mixed");
+  });
+  it("is Better inside the band when no stat falls", () => {
+    // +1 armour is under the band, but nothing gives way, so it is a gain.
+    const s = saveWith(owned(1, "cap"), owned(2, "cap", toughSmall));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("better");
+  });
+  it("is Worse inside the band when no stat rises", () => {
+    const s = saveWith(owned(1, "cap", toughSmall), owned(2, "cap"));
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("worse");
   });
 });
 
@@ -105,10 +124,36 @@ describe("night drop rows", () => {
     const s = saveWith(owned(1, "cap"), owned(2, "cap", vital));
     const [row] = nightDropRows(catalog, s.gear, [2]);
     expect(row).toMatchObject({ uid: 2, verdict: "better", equipped: false });
+    expect(row?.verdictPct).toBeGreaterThan(2);
     expect(row?.sub).toContain("ilvl 1");
     const cmp = nightDropCompare(catalog, s.gear, 2);
     expect(cmp.rows.length).toBeGreaterThan(0);
     expect(cmp.rows.every((r) => r.better)).toBe(true);
+  });
+});
+
+describe("verdictSentence", () => {
+  it("names the overall worth change and what it means", () => {
+    expect(verdictSentence("better", 12.4)).toBe(
+      "+12% overall. One lower stat does not sink it.",
+    );
+    expect(verdictSentence("better", 1.2, true)).toBe(
+      "+1.2% overall. Better on every stat.",
+    );
+    expect(verdictSentence("worse", -7.5)).toBe(
+      "−7.5% overall. The gains do not cover the losses.",
+    );
+    expect(verdictSentence("worse", -1.2, true)).toBe(
+      "−1.2% overall. Worse on every stat.",
+    );
+    expect(verdictSentence("mixed", 1.4)).toBe(
+      "+1.4% overall: a sidegrade, so keep the stats you use.",
+    );
+    expect(verdictSentence("mixed", -0.01)).toBe(
+      "0.0% overall: a sidegrade, so keep the stats you use.",
+    );
+    expect(verdictSentence("same", 0)).toBe("No stat changes.");
+    expect(verdictSentence("new", 0)).toBe("Fills an empty slot.");
   });
 });
 

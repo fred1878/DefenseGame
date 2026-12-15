@@ -400,34 +400,23 @@ describe("card and detail guards", () => {
     expect(shown).not.toContain("the next run cannot fit");
   });
 
-  it("reports a compare row with no number as no change", () => {
+  it("names the worn piece in a keep verdict", () => {
     const ctx = shopPanelCtx("trader");
-    const r = resolveItem(panelCatalog, owned(1, "iron_helm"))!;
-    const verdict = sellVerdict(ctx, panelSave(), r, 1, {
+    const save = panelSave(
+      1,
+      5000,
+      [owned(1, "iron_helm"), owned(2, "leather_cap")],
+      { helm: 2 },
+    );
+    const r = resolveItem(panelCatalog, save.gear.items[0]!)!;
+    const verdict = sellVerdict(ctx, save, r, 1, {
       title: "Iron Helm",
       against: "Leather Cap",
       againstColor: "#ffffff",
-      rows: [
-        {
-          label: "Armour",
-          from: "4",
-          to: "5",
-          delta: "GAINED",
-          better: true,
-          effect: false,
-        },
-        {
-          label: "Health",
-          from: "4",
-          to: "9",
-          delta: "▲5",
-          better: true,
-          effect: false,
-        },
-      ],
+      rows: [],
     });
     expect(verdict.action).toBe("keep");
-    expect(verdict.reason).toContain("over Leather Cap");
+    expect(verdict.reason).toMatch(/^\+[\d.]+% overall over Leather Cap$/);
   });
 });
 

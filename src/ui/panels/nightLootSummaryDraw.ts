@@ -31,14 +31,6 @@ export const VERDICT_COLOR: Record<DropVerdict, string> = {
   new: "#FDE68A",
 };
 
-export const VERDICT_LINE: Record<DropVerdict, string> = {
-  better: "Every stat that changes gets better.",
-  worse: "Every stat that changes gets worse.",
-  mixed: "Some stats go up, some go down.",
-  same: "No stat changes.",
-  new: "Fills an empty slot.",
-};
-
 export type DropRowView = {
   uid: number;
   box: ReturnType<DgKit["box"]>;

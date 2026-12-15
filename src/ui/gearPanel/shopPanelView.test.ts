@@ -493,7 +493,7 @@ describe("shopPanelView", () => {
     const cards = shopCards(smith, worn, sell({ selectedUid: 2 }), visible);
     const keep = cards[0]!.band!.verdict!;
     expect(keep.action).toBe("keep");
-    expect(keep.reason).toMatch(/^\+[\d.]+ Melee DPS over Rusty Sword$/);
+    expect(keep.reason).toMatch(/^\+[\d.]+% overall over Rusty Sword$/);
     // The stock cards keep their compare band: only a sale gets a verdict.
     const stock = shopCards(smith, worn, buy());
     const shown = shopCards(smith, worn, buy(), {
@@ -506,9 +506,11 @@ describe("shopPanelView", () => {
       meleeWeapon: 1,
     });
     worse.gear.items.unshift(owned(1, "steel_sword"));
-    expect(shopCards(smith, worse, sell(), visible)[0]!.band!.verdict).toEqual({
+    expect(
+      shopCards(smith, worse, sell(), visible)[0]!.band!.verdict,
+    ).toMatchObject({
       action: "sell",
-      reason: "beats nothing you wear",
+      reason: expect.stringMatching(/^−[\d.]+% overall against Steel Sword$/),
     });
 
     // An empty slot takes the piece, and the band says which slot it fills.

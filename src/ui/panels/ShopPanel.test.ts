@@ -412,7 +412,7 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).not.toContain("fills your empty helm");
   });
 
-  it("tells a slip to sell when nothing beats the worn piece", () => {
+  it("tells a slip to sell when the worn piece is worth more overall", () => {
     const h = open(
       "blacksmith",
       panelSave(1, 0, [owned(1, "steel_sword"), owned(2, "rusty_sword")], {
@@ -421,10 +421,10 @@ describe("ShopPanel", () => {
     );
     h.tap("shop-tab-sell");
     const t = h.texts().join("\n");
-    // The worn steel sword is better in every measure, so the band lets the
-    // rusty one go and says exactly that.
+    // The worn steel sword is worth more overall, so the band lets the rusty
+    // one go and says by how much.
     expect(t).toContain("SELL");
-    expect(t).toContain("beats nothing you wear");
+    expect(t).toMatch(/^.*−[\d.]+% overall against Steel Sword.*$/m);
   });
 
   it("opens without building the detail card's slots", () => {

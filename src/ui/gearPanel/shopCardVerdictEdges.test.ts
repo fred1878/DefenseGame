@@ -173,20 +173,33 @@ describe("sellVerdict, sets", () => {
       { helm: 1, chest: 2 },
     );
     const r = resolveItem(catalog, save.gear.items[2]!)!;
+    // Same roll as the worn cap: the two are level, so nothing beats it.
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 3, noRows),
-    ).toEqual({ action: "sell", reason: "beats nothing you wear" });
+    ).toEqual({
+      action: "sell",
+      reason: "no better overall than what you wear",
+    });
   });
 
   it("ignores a set with no bonuses", () => {
     const catalog = family([]);
-    const save = panelSave(1, 0, [
-      owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
-    ]);
-    const r = resolveItem(catalog, save.gear.items[0]!)!;
+    const save = panelSave(
+      1,
+      0,
+      [
+        owned(1, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+        owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+      ],
+      { helm: 1 },
+    );
+    const r = resolveItem(catalog, save.gear.items[1]!)!;
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 2, noRows),
-    ).toEqual({ action: "sell", reason: "beats nothing you wear" });
+    ).toEqual({
+      action: "sell",
+      reason: "no better overall than what you wear",
+    });
   });
 });
 

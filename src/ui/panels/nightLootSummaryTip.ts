@@ -8,13 +8,13 @@ import {
   type Tap,
   type TapEvent,
 } from "../gearPanel/dgPanelKit";
-import { type NightDropRow, VERDICT_LABEL } from "../gearPanel/nightDropView";
-import { DG_THEME } from "../theme/dgTheme";
 import {
-  type DropRowView,
-  VERDICT_COLOR,
-  VERDICT_LINE,
-} from "./nightLootSummaryDraw";
+  type NightDropRow,
+  VERDICT_LABEL,
+  verdictSentence,
+} from "../gearPanel/nightDropView";
+import { DG_THEME } from "../theme/dgTheme";
+import { type DropRowView, VERDICT_COLOR } from "./nightLootSummaryDraw";
 
 /** What the tooltip's own taps report back to the panel. */
 type CompareTipHooks = {
@@ -154,7 +154,7 @@ export function paintCompareTip(
     col.label,
     y,
     verdict
-      ? `${VERDICT_LABEL[verdict]}. ${VERDICT_LINE[verdict]}`
+      ? `${VERDICT_LABEL[verdict]}. ${verdictSentence(verdict, row.verdictPct, row.strict)}`
       : "Worn now. Equipping another drop swaps it back to the bag.",
     {
       size: 13,

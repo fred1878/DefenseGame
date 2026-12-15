@@ -2,14 +2,19 @@
  * Pure view model for the campaign night-end panel: one row per kept drop with a
  * Better / Worse / Same / Mixed / New verdict against what is worn, and the
  * loss-screen Tips built only from real save + data state.
+ *
+ * The verdict is the drop's worth against the worn piece (see `gearValue`), not
+ * a count of compare rows: a piece that wins overall reads Better even when one
+ * stat falls, and Mixed means the two sides came out level.
  */
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { compareGear } from "../../gear/gearCompare";
+import type { SpellId } from "../../content/spells";
+import { displayItemLevel, signedPercent } from "../../gear/gearText";
 import type { GearCatalog, ItemInstance, SaveGear } from "../../gear/gearTypes";
+import { swapValue } from "../../gear/gearValue";
 import { equipItem, equippedSlotOf, targetSlotFor } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
-import { displayItemLevel } from "../../gear/gearText";
 import type { UiIconName } from "../icons/uiIcons";
 import {
   itemKeyStatParts,
@@ -49,22 +54,78 @@ export function keptDropUids(before: SaveGear, after: SaveGear): number[] {
     .sort((a, b) => a - b);
 }
 
+type DropValue = { verdict: DropVerdict; changePct: number; strict: boolean };
+
+const SAME: DropValue = { verdict: "same", changePct: 0, strict: false };
+
+/**
+ * Verdict and overall worth change (%) for equipping bag item `uid` over what
+ * the target slot holds now. `spells` is the player's bar: it prices the spell
+ * and element stats against what the player casts.
+ */
+function dropValue(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  uid: number,
+  spells: readonly SpellId[] = [],
+): DropValue {
+  const item = gear.items.find((i) => i.uid === uid);
+  if (!item) return SAME;
+  const slot = targetSlotFor(catalog, gear, item);
+  if (slot && gear.equipped[slot] === undefined) {
+    return { verdict: "new", changePct: 0, strict: false };
+  }
+  const swap = swapValue(
+    catalog,
+    gear,
+    equipItem(catalog, gear, uid),
+    undefined,
+    spells,
+  );
+  return {
+    verdict: swap.verdict,
+    changePct: swap.changePct,
+    strict: swap.strict,
+  };
+}
+
 /** Verdict for equipping bag item `uid` over what the target slot holds now. */
 export function dropVerdict(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  spells: readonly SpellId[] = [],
 ): DropVerdict {
-  const item = gear.items.find((i) => i.uid === uid);
-  if (!item) return "same";
-  const slot = targetSlotFor(catalog, gear, item);
-  if (slot && gear.equipped[slot] === undefined) return "new";
-  const rows = compareGear(catalog, gear, equipItem(catalog, gear, uid));
-  if (rows.length === 0) return "same";
-  const better = rows.filter((r) => r.better).length;
-  if (better === rows.length) return "better";
-  if (better === 0) return "worse";
-  return "mixed";
+  return dropValue(catalog, gear, uid, spells).verdict;
+}
+
+/**
+ * The tooltip's verdict line: the verdict, the overall worth change and why it
+ * earns that word, so a falling stat on a Better piece reads as a trade and not
+ * as a contradiction.
+ */
+export function verdictSentence(
+  verdict: DropVerdict,
+  changePct: number,
+  strict = false,
+): string {
+  const pct = signedPercent(changePct);
+  switch (verdict) {
+    case "better":
+      return strict
+        ? `${pct} overall. Better on every stat.`
+        : `${pct} overall. One lower stat does not sink it.`;
+    case "worse":
+      return strict
+        ? `${pct} overall. Worse on every stat.`
+        : `${pct} overall. The gains do not cover the losses.`;
+    case "mixed":
+      return `${pct} overall: a sidegrade, so keep the stats you use.`;
+    case "same":
+      return "No stat changes.";
+    case "new":
+      return "Fills an empty slot.";
+  }
 }
 
 export type NightDropRow = {
@@ -79,6 +140,10 @@ export type NightDropRow = {
   /** Halo on the icon and name: two or more top-5% affixes. */
   glow: boolean;
   verdict: DropVerdict;
+  /** Overall worth change against the worn piece, % (0 for New and Same). */
+  verdictPct: number;
+  /** Every compare row moves the verdict's way: no stat trade-off. */
+  strict: boolean;
   equipped: boolean;
 };
 
@@ -86,11 +151,13 @@ export function nightDropRow(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  spells: readonly SpellId[] = [],
 ): NightDropRow | null {
   const item = gear.items.find((i) => i.uid === uid);
   const r = item ? resolveItem(catalog, item) : null;
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
+  const value = equipped ? SAME : dropValue(catalog, gear, uid, spells);
   return {
     uid,
     name: r.name,
@@ -101,7 +168,9 @@ export function nightDropRow(
     statParts: itemKeyStatParts(catalog, r),
     tile: itemTile(r),
     glow: perfectAffixGlow(r),
-    verdict: equipped ? "same" : dropVerdict(catalog, gear, uid),
+    verdict: value.verdict,
+    verdictPct: value.changePct,
+    strict: value.strict,
     equipped,
   };
 }
@@ -111,10 +180,11 @@ export function nightDropRows(
   catalog: GearCatalog,
   gear: SaveGear,
   uids: readonly number[],
+  spells: readonly SpellId[] = [],
 ): NightDropRow[] {
   const out: NightDropRow[] = [];
   for (const uid of uids) {
-    const row = nightDropRow(catalog, gear, uid);
+    const row = nightDropRow(catalog, gear, uid, spells);
     if (row) out.push(row);
   }
   return out;
