@@ -294,12 +294,8 @@ function rollEnemyCrit(
 }
 
 /** A landed enemy crit scales the hit by that kit's `critDamagePct`. */
-function enemyCritDamage(
-  dealt: number,
-  crit: EnemyCritStats | undefined,
-): number {
-  /* v8 ignore next -- only reached with a kit crit row (enemyCrit needs one) */
-  return crit ? dealt * (1 + crit.critDamagePct / 100) : dealt;
+function enemyCritDamage(dealt: number, crit: EnemyCritStats): number {
+  return dealt * (1 + crit.critDamagePct / 100);
 }
 
 /** One crit roll: whether it landed, whether both rolls landed, and the chance. */
@@ -466,7 +462,8 @@ function resolvePlayerHit(
   // Fate's Favour: a crit on the defence halves the hit taken.
   let dealt = talentIncomingHitDamage(amount, playerTuning().critChancePct);
   // An enemy crit hits harder by its kit's crit damage.
-  if (enemyCrit) dealt = enemyCritDamage(dealt, hit.attackerCrit);
+  // `enemyCrit` is rolled from the kit's crit row, so the row is here.
+  if (enemyCrit) dealt = enemyCritDamage(dealt, hit.attackerCrit!);
   // What reached the hero before the gear resolver's armour / flat cuts.
   const beforeMitigation = dealt;
   if (playerHitResolver) {
@@ -773,8 +770,7 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   // Conversion moves a slice out of the physical hit before HP is lost, so the
   // total a conversion deals is unchanged. Gains are copies: they land on top,
   // scaled by the parent's crit but not by the physical hit's own bonuses.
-  /* v8 ignore next -- dealt > 0 was already checked above, so beforeCrit > 0 */
-  const critMult = beforeCrit > 0 ? dealt / beforeCrit : 1;
+  const critMult = dealt / beforeCrit;
   const split = resolveSplitHits(target, hit, dealt, critMult);
   if (split) dealt = split.dealt;
   // A curse on an enemy raises what it takes from every source (see

@@ -496,8 +496,7 @@ export class ShopPanel {
       add(`shop-chip-${chip.id}`, chip.tap);
     for (const card of this.grid.taps())
       add(`shop-card-${card.index}`, card.tap);
-    /* v8 ignore next -- the detail card is built with an info handler, so its tap always exists */
-    if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
+    add("shop-item-info", this.detail.infoTap!);
     const sheet = this.upgradeSheet.taps();
     if (sheet) {
       add("shop-upgrade-close", sheet.close);

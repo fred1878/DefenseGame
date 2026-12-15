@@ -109,8 +109,8 @@ export class StackBuffs {
     this.expire(now);
     let total = 0;
     for (const [id, buff] of this.live) {
-      /* v8 ignore next -- configure clears the live stacks, so every id has a def */
-      total += buff.stacks * (this.defs.get(id)?.perStackPct ?? 0);
+      // configure clears the live stacks, so every live id has a def.
+      total += buff.stacks * this.defs.get(id)!.perStackPct;
     }
     return total;
   }

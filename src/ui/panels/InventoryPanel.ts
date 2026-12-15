@@ -224,10 +224,8 @@ export class InventoryPanel {
           SLOT_TILE,
           () => this.dispatch({ type: "selectSlot", slot }),
           {
-            onInfo: () => {
-              /* v8 ignore next -- the info badge is armed only when refresh gave this slot a view */
-              if (cell.infoView) this.itemInfo.open(cell.infoView);
-            },
+            // The badge's tap is enabled only by a refresh that set `infoView`.
+            onInfo: () => this.itemInfo.open(cell.infoView!),
           },
         ),
         infoView: null,
@@ -270,10 +268,8 @@ export class InventoryPanel {
       const cell: BagCell = {
         key: null,
         tile: kit.tile(x, y, BAG_TILE, () => this.onTile(cell.key), {
-          onInfo: () => {
-            /* v8 ignore next -- the info badge is armed only when refresh gave this tile a view */
-            if (cell.infoView) this.itemInfo.open(cell.infoView);
-          },
+          // The badge's tap is enabled only by a refresh that set `infoView`.
+          onInfo: () => this.itemInfo.open(cell.infoView!),
           // Held, a tile locks its item against selling (or unlocks it).
           onHold: () => this.onHold(cell.key),
         }),
@@ -508,8 +504,7 @@ export class InventoryPanel {
       add(`inv-slot-${s.slot}`, s.tile.tap);
       add(`inv-slot-info-${s.slot}`, s.tile.infoTap);
     }
-    /* v8 ignore next -- the detail card is built with an info handler, so its tap always exists */
-    if (this.detail.infoTap) add("inv-item-info", this.detail.infoTap);
+    add("inv-item-info", this.detail.infoTap!);
     this.tiles.forEach((cell, i) => {
       if (cell.key === null) return;
       add(`inv-bag-${i}`, cell.tile.tap);

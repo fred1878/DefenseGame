@@ -140,9 +140,9 @@ function lineupStation(
       }
     }
   }
-  /* v8 ignore next -- a row holds no more talents than the widest row gives columns */
-  if (!best) return;
-  for (const [id, column] of best) placed.set(id, { column, station });
+  // A row seats at most one talent per column, so `columnGroups` always offers
+  // one group and the first ordering sets `best`.
+  for (const [id, column] of best!) placed.set(id, { column, station });
 }
 
 /** A talent's seat: its station row and the column it stands in. */
@@ -179,10 +179,8 @@ function steppedAround(
   parentId: string,
   childId: string,
 ): boolean {
-  const parent = seats.get(parentId);
-  const child = seats.get(childId);
-  /* v8 ignore next -- seatScore asks only about links whose two ends are seated */
-  if (!parent || !child) return false;
+  const parent = seats.get(parentId)!;
+  const child = seats.get(childId)!;
   return tree.nodes.some((other) => {
     if (other.id === childId || other.id === parentId) return false;
     const at = seats.get(other.id);
@@ -286,21 +284,16 @@ function stack(
   column: number,
   gates: ReadonlySet<string>,
 ): boolean {
-  const at = seats.get(id);
-  /* v8 ignore next -- every talent of a seated row is in the map */
-  if (!at) return false;
-  /* v8 ignore next -- a blocker's child starts in another column, so the move always runs */
-  if (at.column !== column) {
-    const holder = [...seats.entries()].find(
-      ([other, seat]) =>
-        other !== id && seat.station === at.station && seat.column === column,
-    );
-    if (holder) {
-      if (gates.has(holder[0])) return false;
-      seats.set(holder[0], { column: at.column, station: at.station });
-    }
-    seats.set(id, { column, station: at.station });
+  const at = seats.get(id)!;
+  const holder = [...seats.entries()].find(
+    ([other, seat]) =>
+      other !== id && seat.station === at.station && seat.column === column,
+  );
+  if (holder) {
+    if (gates.has(holder[0])) return false;
+    seats.set(holder[0], { column: at.column, station: at.station });
   }
+  seats.set(id, { column, station: at.station });
   return tree.nodes
     .filter((n) => n.requires.some((r) => r.node === id))
     .every((child) => stack(tree, seats, child.id, column, gates));
@@ -334,9 +327,7 @@ function blockerStep(
   gates: ReadonlySet<string>,
   now: SeatScore,
 ): Seats | null {
-  const at = seats.get(blocker);
-  /* v8 ignore next -- blockerStep is only called for a blocker it just read from the seats */
-  if (!at) return null;
+  const at = seats.get(blocker)!;
   for (const column of byDistance(at.column, columns)) {
     if (column === at.column || !openSeat(seats, at, column)) continue;
     const candidate = new Map(seats);

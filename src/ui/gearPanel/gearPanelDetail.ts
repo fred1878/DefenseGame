@@ -86,9 +86,8 @@ export function createDetailBox(
   const infoTap = onInfo
     ? kit.tap(DETAIL_RIGHT - 36, top + 12, 26, 26, (event) => {
         event?.stopPropagation?.();
-        // The button is only armed once a view set `currentInfo`.
-        /* v8 ignore next -- infoTap stays disabled while currentInfo is null */
-        if (currentInfo) onInfo(currentInfo);
+        // Armed only while a view has set `currentInfo`.
+        onInfo(currentInfo!);
       })
     : null;
   infoTap?.setEnabled(false);

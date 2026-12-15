@@ -243,8 +243,6 @@ export function buildEndlessModePanelUi(
           def?.displayName ??
           enemyId)
         : (def?.displayName ?? enemyId);
-    /* v8 ignore next -- every id in `lines` is seeded below before any row mounts */
-    caps.set(enemyId, caps.get(enemyId) ?? capDefault);
     const tier = enemyTierBaseId(enemyId) !== undefined;
     const { row, objects } = buildEndlessRow(scene, listContent, geo, {
       enemyId,
@@ -254,8 +252,8 @@ export function buildEndlessModePanelUi(
       variantIds: line.ids.slice(1),
       tier,
       cy: 0,
-      /* v8 ignore next -- the seed loop above fills every mounted id */
-      capDefault: caps.get(enemyId) ?? capDefault,
+      // The loop below the builder seeds each id before any row mounts.
+      capDefault: caps.get(enemyId)!,
       onBumpCap: (delta) => h.onBumpCap(enemyId, delta),
       onToggleGroup: () => toggleGroup(line.baseId),
     });
@@ -295,9 +293,8 @@ export function buildEndlessModePanelUi(
   applyWindow(0);
 
   function toggleGroup(baseId: string): void {
-    const laid = rowWindow.toggle(baseId);
-    /* v8 ignore next -- only a header with variants draws the chevron that calls this */
-    if (!laid) return;
+    // Only a header with variants draws the chevron that calls this.
+    const laid = rowWindow.toggle(baseId)!;
     layout.contentHeight = laid.contentHeight;
     layout.maxScroll = laid.maxScroll;
     h.onGroupLayoutChanged();

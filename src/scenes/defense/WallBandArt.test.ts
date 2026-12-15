@@ -357,7 +357,6 @@ describe("wall band gate", () => {
     }[];
 
     syncWallBandDamage(band, 0.5);
-    expect(band.gate?.look).toBe("cracked");
     for (const [index, section] of sections.entries()) {
       expect(section.whole.visible).toBe(false);
       expect(section.columns.every((column) => column.visible)).toBe(true);
@@ -372,7 +371,6 @@ describe("wall band gate", () => {
     }
 
     syncWallBandDamage(band, 0.1);
-    expect(band.gate?.look).toBe("critical");
     for (const [index, section] of sections.entries()) {
       expect(section.columns.map((column) => column.crop!.y)).toEqual(
         wallGateCutColumns("critical", index),

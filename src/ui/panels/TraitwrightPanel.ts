@@ -141,10 +141,8 @@ export class TraitwrightPanel {
         uid: null,
         info: null,
         tile: kit.tile(x, y, TILE, () => this.selectItem(cell.uid), {
-          onInfo: () => {
-            /* v8 ignore next -- the info badge is armed only when refresh gave this tile a view */
-            if (cell.info) this.itemInfo.open(cell.info);
-          },
+          // The badge's tap is enabled only by a refresh that set `info`.
+          onInfo: () => this.itemInfo.open(cell.info!),
         }),
       };
       this.tiles.push(cell);
@@ -173,10 +171,8 @@ export class TraitwrightPanel {
           originX: 0.5,
           originY: 0.5,
         }),
-        tap: kit.tap(x, y, CHIP_W, CHIP_H, () => {
-          /* v8 ignore next -- refresh disables a chip cell that holds no trait */
-          if (chip.id) this.selectTrait(chip.id);
-        }),
+        // The tap is enabled only by a refresh that set `id`.
+        tap: kit.tap(x, y, CHIP_W, CHIP_H, () => this.selectTrait(chip.id!)),
       };
       this.chips.push(chip);
     }
@@ -274,12 +270,11 @@ export class TraitwrightPanel {
     const next = imprintTrait(this.catalog, this.getSave(), uid, traitId);
     playPanelSfx(this.kit.scene, next ? "coinSpend" : "error");
     if (!next) return;
-    const trait = this.catalog.traits[traitId];
+    const trait = this.catalog.traits[traitId]!;
     this.onSaveChange(next);
     this.state = {
       ...this.state,
-      /* v8 ignore next -- the imprint just resolved this trait id, so the row exists */
-      note: `Imprinted ${trait?.label ?? traitId} for ${before - next.gold}g.`,
+      note: `Imprinted ${trait.label} for ${before - next.gold}g.`,
     };
     this.refresh();
   }
@@ -344,12 +339,7 @@ export class TraitwrightPanel {
     v: TraitwrightView,
     id: "salvage" | "imprint",
   ): void {
-    const a = v.actions.find((x) => x.id === id);
-    /* v8 ignore next -- the view always lists both Salvage and Imprint */
-    if (!a) {
-      btn.set({ visible: false });
-      return;
-    }
+    const a = v.actions.find((x) => x.id === id)!;
     btn.set({
       visible: true,
       label: a.label,

@@ -272,21 +272,22 @@ export function createCard(
 
   /** `RARE · Helm`: the rarity in capitals, then the slot, on one line. */
   const paintMeta = (v: ShopCardView): void => {
-    /* v8 ignore next -- ensureLabels always builds the rarity and slot labels */
-    if (!rarity || !slot) return;
+    // `ensureLabels` built both labels before this ran.
+    const rarityLabel = rarity!;
+    const slotLabel = slot!;
     const word = v.metaRarity ?? "";
     const top = y + (tall ? META_TALL_Y : META_Y);
-    rarity
+    rarityLabel
       .setText(word)
       .setColor(v.locked ? skin.inkFaint : skinInk(skin, v.tile.color))
       .setVisible(!!word)
       .setPosition(x + TEXT_X, top);
     const tail = v.metaSlot ? `${word ? " · " : ""}${v.metaSlot}` : "";
-    slot.setText(tail).setVisible(!!tail);
-    const shift = word ? rarity.width() : 0;
-    slot.setPosition(x + TEXT_X + shift, top);
+    slotLabel.setText(tail).setVisible(!!tail);
+    const shift = word ? rarityLabel.width() : 0;
+    slotLabel.setPosition(x + TEXT_X + shift, top);
     // The width left between the rarity word and the card's right edge.
-    slot.fit(tail, TEXT_R - TEXT_X - shift);
+    slotLabel.fit(tail, TEXT_R - TEXT_X - shift);
   };
 
   const paintTags = (v: ShopCardView): void => {
@@ -335,52 +336,41 @@ export function createCard(
     const mid = y + BAND_MID;
     // A bag slip answers its own question in the band: keep the piece or let
     // it go, and why — a sale is decided here, not on a compare row.
+    // `ensureBand` built the "vs" and lead labels together.
+    const vs = bandVs!;
+    const leadLabel = bandLead!;
     if (band.verdict) {
-      /* v8 ignore next -- ensureBand builds the vs and lead labels together */
-      if (bandVs && bandLead) {
-        paintVerdict(
-          skin,
-          // The lead is the bold label, the quiet one the reason beside it.
-          { word: bandLead, why: bandVs },
-          band.verdict,
-          left,
-          right,
-          mid,
-        );
-      }
+      paintVerdict(
+        skin,
+        // The lead is the bold label, the quiet one the reason beside it.
+        { word: leadLabel, why: vs },
+        band.verdict,
+        left,
+        right,
+        mid,
+      );
       for (const t of bandChanges) t.setVisible(false);
       return;
     }
-    /* v8 ignore next -- ensureBand builds the vs and lead labels together */
-    if (bandVs && bandLead) {
-      // The lead names what the slip is measured against, so it is set and
-      // measured first and keeps its room; the facts fill what is left.
-      const lead = setBandLead({ vs: bandVs, lead: bandLead }, band.lead);
-      // The lead keeps its own run plus the gap that separates it from the
-      // facts, so a change cannot creep into its last pixels and trim it.
-      const reserve = Math.min(
-        lead.width + BAND_GAP,
-        Math.round((right - left) * 0.62),
-      );
-      const px = paintBandChanges(
-        skin,
-        bandChanges,
-        band.changes,
-        left + reserve,
-        right,
-        mid,
-        v.locked,
-      );
-      paintBandLead(
-        skin,
-        { vs: bandVs, lead: bandLead },
-        lead,
-        v.locked,
-        left,
-        px,
-        mid,
-      );
-    }
+    // The lead names what the slip is measured against, so it is set and
+    // measured first and keeps its room; the facts fill what is left.
+    const lead = setBandLead({ vs, lead: leadLabel }, band.lead);
+    // The lead keeps its own run plus the gap that separates it from the
+    // facts, so a change cannot creep into its last pixels and trim it.
+    const reserve = Math.min(
+      lead.width + BAND_GAP,
+      Math.round((right - left) * 0.62),
+    );
+    const px = paintBandChanges(
+      skin,
+      bandChanges,
+      band.changes,
+      left + reserve,
+      right,
+      mid,
+      v.locked,
+    );
+    paintBandLead(skin, { vs, lead: leadLabel }, lead, v.locked, left, px, mid);
   };
 
   let shownKey = "";

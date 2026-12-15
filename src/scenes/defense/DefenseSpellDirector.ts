@@ -8,7 +8,6 @@ import { recordSpellCast } from "../../e2e/combatTally";
 import { noteTalentSpellCast } from "../../talents/talentCombat";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import { toggleAutoCastSpellId } from "../../content/spellBarAutoCast";
-import { spellGroundTapAutoCasts } from "../../content/spellGroundTapCast";
 import {
   spellById,
   type SpellDefinition,
@@ -44,7 +43,6 @@ import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import {
   spellAutoCastRequiresCombatTarget,
   spellCastUsesEnemyAim,
-  spellRequiresManualTarget,
   spellTargetMode,
   spellUsesManualGroundAim,
 } from "../../content/spellTargeting";
@@ -291,28 +289,6 @@ export class DefenseSpellDirector {
       this.host.spellInputQueue.enqueue(spellId);
       return;
     }
-    // Every manual ground spell auto-casts on a tap, so this arm is dead.
-    /* v8 ignore next -- spellGroundTapAutoCasts is true for every ground spell */
-    if (
-      spellRequiresManualTarget(def) &&
-      spellTargetMode(def) === "ground" &&
-      !this.host.pendingGroundCast &&
-      !spellGroundTapAutoCasts(def.id)
-    ) {
-      this.host.pendingGroundCast = spellId;
-      const aim = defenseAutoCastGroundTarget(this.host, def);
-      this.host.groundAim = aim;
-      this.host.groundReticle.showAt(
-        aim.x,
-        aim.y,
-        GroundTargetReticle.radiusForSpell(
-          this.host.scene,
-          spellBlastRadiusWu(def),
-        ),
-        GroundTargetReticle.styleForSpellId(spellId),
-      );
-      return;
-    }
     this.beginSpellCast(spellId, "manual", stickX, stickY);
   }
 
@@ -322,13 +298,8 @@ export class DefenseSpellDirector {
     const peek = this.host.spellInputQueue.peek();
     if (!peek) return;
     if (peek.kind === "manual_attack") {
-      const queued = this.host.spellInputQueue.consumeIfReady(
-        stickX,
-        stickY,
-        spellById,
-      );
-      /* v8 ignore next -- consumeIfReady returns the manual attack it peeked */
-      if (queued?.kind === "manual_attack") this.flushQueuedManualAttack();
+      this.host.spellInputQueue.consumeIfReady(stickX, stickY, spellById);
+      this.flushQueuedManualAttack();
       return;
     }
     const def = spellById(peek.spellId);
@@ -337,14 +308,8 @@ export class DefenseSpellDirector {
       return;
     }
     if (!this.prepareManualCastTargeting(def)) return;
-    const queued = this.host.spellInputQueue.consumeIfReady(
-      stickX,
-      stickY,
-      spellById,
-    );
-    /* v8 ignore next -- the definition was just found, so a spell comes back */
-    if (queued?.kind !== "spell") return;
-    const spellId = queued.spellId;
+    this.host.spellInputQueue.consumeIfReady(stickX, stickY, spellById);
+    const spellId = peek.spellId;
     if (spellTargetMode(def) === "ground") {
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
     }
@@ -420,12 +385,9 @@ export class DefenseSpellDirector {
       return;
     }
     // False, windup and channel all returned above, so only a definition is
-    // left: the else arm cannot run.
-    /* v8 ignore next -- every non-object result returned above */
-    if (typeof begun === "object") {
-      this.aimDirectedSpellCast(def);
-      this.resolveSpellEffect(begun);
-    }
+    // left.
+    this.aimDirectedSpellCast(def);
+    this.resolveSpellEffect(begun);
     this.host.pendingGroundCast = null;
     if (!spellNeedsGroundAoeTelegraph(def)) {
       this.host.groundAim = null;

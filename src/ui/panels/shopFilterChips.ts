@@ -74,10 +74,10 @@ export class ShopFilterChips {
         grain,
         grainW: 60,
         label,
-        tap: kit.tap(CHIP_X, SHOP_CHIP_Y - 4, 60, SHOP_CHIP_H + 8, () => {
-          /* v8 ignore next -- layout arms the tap only for a chip with a filter id */
-          if (chip.id) handlers.filter(chip.id);
-        }),
+        // Armed only by a layout for a chip that has a view, and every view has an id.
+        tap: kit.tap(CHIP_X, SHOP_CHIP_Y - 4, 60, SHOP_CHIP_H + 8, () =>
+          handlers.filter(chip.id!),
+        ),
       };
       this.chips.push(chip);
     }

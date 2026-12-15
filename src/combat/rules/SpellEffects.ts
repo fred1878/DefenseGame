@@ -523,9 +523,8 @@ export function applyInstantTargeted(
     (targetId && living.find((e) => e.id === targetId)) ||
     nearestEnemy(playerX, playerY, living, maxR);
   if (!target) return null;
-  const full = enemies.find((e) => e.id === target.id);
-  /* v8 ignore next -- the target came from `living`, a subset of `enemies` */
-  if (!full) return null;
+  // The pick came from `living`, so it is always one of its rows.
+  const full = living.find((e) => e.id === target.id)!;
   // A row can gate its splash on an existing burn, so read the state before
   // any of this hit's damage or its own burn lands.
   const wasBurning = status?.isBurning(full.id) ?? false;
@@ -640,9 +639,8 @@ export function applyChainLightning(
   let fromX = start.x;
   let fromY = start.y;
   for (const hop of chain) {
-    const full = living.find((e) => e.id === hop.id);
-    /* v8 ignore next -- hop ids are picked from `living` itself */
-    if (!full) continue;
+    // Hop ids are picked from `living` itself.
+    const full = living.find((e) => e.id === hop.id)!;
     applyDamage(
       full.damageable,
       playerSpellHit(damage, damageType, "instant", { sourceId: def.id }),

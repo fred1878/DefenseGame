@@ -192,16 +192,16 @@ export class SpellCastController {
       }
     }
 
-    /* v8 ignore next -- inChannel is set only with channelDurationMs > 0 */
-    if (this.inChannel && this.channelDurationMs > 0) {
-      this.channelElapsedMs += deltaMs;
-      if (this.channelElapsedMs < this.channelDurationMs) {
-        return {
-          type: "channeling",
-          progress: this.getChannelProgress(),
-          spellId,
-        };
-      }
+    // A cast with a positive channel duration always arms `inChannel` above,
+    // so the channel clock runs on every frame that reaches here.
+    this.inChannel = true;
+    this.channelElapsedMs += deltaMs;
+    if (this.channelElapsedMs < this.channelDurationMs) {
+      return {
+        type: "channeling",
+        progress: this.getChannelProgress(),
+        spellId,
+      };
     }
 
     const def = spellById(spellId);
