@@ -393,12 +393,66 @@ function ensureOnScene(
   });
 }
 
+/** One loader batch's outcome. */
+type BatchOutcome =
+  | { ok: true }
+  | { ok: false; error: Error; abandonLoader: boolean };
+
+/** A batch still waiting on a scene loader. */
+type PendingBatch = {
+  /** Fail this batch because a sibling dropped the loader queue it shared. */
+  fail: (error: Error) => void;
+};
+
+/**
+ * Batches sharing one scene loader. A stalled request stays in Phaser's
+ * inflight set forever (its XHR timeout is off), so `start()` ignores every
+ * new batch and `COMPLETE` never fires again. Tracking the batches lets a
+ * failed one drop the stuck queue and fail its siblings together, so Retry
+ * starts from a clean loader instead of waiting out another timeout.
+ */
+const pendingBatchesByLoader = new WeakMap<object, Set<PendingBatch>>();
+
+function trackBatch(
+  loader: Phaser.Loader.LoaderPlugin,
+  batch: PendingBatch,
+): void {
+  let batches = pendingBatchesByLoader.get(loader);
+  if (!batches) {
+    batches = new Set();
+    pendingBatchesByLoader.set(loader, batches);
+  }
+  batches.add(batch);
+}
+
+/** Remove a settled batch from its loader and return its still-waiting siblings. */
+function dropBatch(
+  loader: Phaser.Loader.LoaderPlugin,
+  batch: PendingBatch,
+): PendingBatch[] {
+  const batches = pendingBatchesByLoader.get(loader)!;
+  batches.delete(batch);
+  if (batches.size === 0) pendingBatchesByLoader.delete(loader);
+  return [...batches];
+}
+
+/**
+ * Clear the callbacks of requests the abandoned loader left in flight, so a
+ * late answer or error cannot land in the retry that follows the reset.
+ */
+function detachInflightRequests(loader: Phaser.Loader.LoaderPlugin): void {
+  const inflight = loader as unknown as {
+    inflight: Set<{ resetXHR: () => void }>;
+  };
+  for (const file of inflight.inflight) file.resetXHR();
+}
+
 /**
  * Queue `queue` onto the scene's loader and settle when it completes, fails,
  * the scene stops or it times out. A stop rejects instead of hanging on a queue
  * Phaser clears at shutdown: a night start shuts Town's loader down mid-batch,
  * and a promise stuck there would never let the prefetch retry or hand its
- * batches over.
+ * batches over. A stalled batch also resets the loader, so a retry can start.
  */
 export function runQueuedLoader(
   scene: Phaser.Scene,
@@ -410,6 +464,7 @@ export function runQueuedLoader(
       return;
     }
     const loader = scene.load;
+    queue(loader);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
     // The last file that landed; a tab that slept takes this clock with it.
@@ -418,29 +473,71 @@ export function runQueuedLoader(
     const watchVisibility =
       typeof document !== "undefined" &&
       typeof document.addEventListener === "function";
-    const settle = (fn: () => void): void => {
+    const settle = (outcome: BatchOutcome): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (onVisibility)
         document.removeEventListener("visibilitychange", onVisibility);
-      fn();
-    };
-    const complete = (): void =>
-      settle(() => {
+      loader.off(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
+      loader.off(Phaser.Loader.Events.COMPLETE, onComplete);
+      loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+      const siblings = dropBatch(loader, batch);
+      if (!outcome.ok && outcome.abandonLoader) {
+        detachInflightRequests(loader);
+        loader.reset();
+        for (const sibling of siblings) sibling.fail(outcome.error);
+      }
+      if (outcome.ok) {
         // Every file was filtered as it landed; this sweep only closes over art
         // an earlier batch or another loader left unfiltered.
         configurePixelArtTextures(scene);
         resolve();
-      });
-    queue(loader);
+      } else {
+        reject(outcome.error);
+      }
+    };
     const armStallTimer = (): void => {
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(
-        () => settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE))),
+        () =>
+          settle({
+            ok: false,
+            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            abandonLoader: true,
+          }),
         BATCH_TIMEOUT_MS,
       );
     };
+    // Filter each texture as its file lands: ~500 `setFilter` calls in one
+    // block at the end of the field-art batch freeze the loop on a slow device.
+    // Each landed file is also progress, so the stall clock starts over.
+    const onFileComplete = (key: string): void => {
+      lastProgressAt = Date.now();
+      armStallTimer();
+      configurePixelArtTexture(scene, key);
+    };
+    const onComplete = (): void => {
+      settle({ ok: true });
+    };
+    const onFileLoadError = (file: { key: string }): void => {
+      settle({
+        ok: false,
+        error: new Error(`Failed to load asset: ${file.key}`),
+        abandonLoader: false,
+      });
+    };
+    const onShutdown = (): void => {
+      settle({
+        ok: false,
+        error: new Error(SCENE_STOPPED_MESSAGE),
+        abandonLoader: false,
+      });
+    };
+    const batch: PendingBatch = {
+      fail: (error) => settle({ ok: false, error, abandonLoader: false }),
+    };
+    trackBatch(loader, batch);
     armStallTimer();
     // A tab that wakes with its connections gone never lands another file, and
     // the 45 s timer only fires late (frozen tabs stop timers). Fail on wake, so
@@ -450,32 +547,23 @@ export function runQueuedLoader(
         if (settled || document.hidden) return;
         const idleFor = Date.now() - lastProgressAt;
         if (idleFor >= WAKE_STALL_GRACE_MS) {
-          settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE)));
+          settle({
+            ok: false,
+            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            abandonLoader: true,
+          });
           return;
         }
         armStallTimer();
       };
       document.addEventListener("visibilitychange", onVisibility);
     }
-    // Filter each texture as its file lands: ~500 `setFilter` calls in one
-    // block at the end of the field-art batch freeze the loop on a slow device.
-    // Each landed file is also progress, so the stall clock starts over.
-    loader.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
-      if (!settled) {
-        lastProgressAt = Date.now();
-        armStallTimer();
-      }
-      configurePixelArtTexture(scene, key);
-    });
-    loader.once(Phaser.Loader.Events.COMPLETE, complete);
-    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) =>
-      settle(() => reject(new Error(`Failed to load asset: ${file.key}`))),
-    );
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
-      settle(() => reject(new Error(SCENE_STOPPED_MESSAGE))),
-    );
+    loader.on(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
+    loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
+    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
     if (loader.list.size === 0) {
-      complete();
+      settle({ ok: true });
       return;
     }
     loader.start();

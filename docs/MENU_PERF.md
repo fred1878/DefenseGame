@@ -593,8 +593,11 @@ and nothing reports it, so the gate sat on "Preparing defense…" with no way ba
 Two clocks now catch it. Each data JSON request aborts after 15 s and is retried
 (`DataStore.fetchJson`, `JSON_FETCH_STALL_MS`). An asset batch that lands no file
 for 5 s after the page is visible again fails (`WAKE_STALL_GRACE_MS`), which drops
-its memo so the gate's Retry button queues the files fresh. Both paths end on the
-"Could not load defense" panel instead of a dead screen.
+its memo so the gate's Retry button queues the files fresh. A stalled batch also
+resets the scene loader (`runQueuedLoader`), because Phaser keeps the dead
+request in its inflight set and ignores every later `start()`. Both paths end on
+the "Could not load defense" panel instead of a dead screen, and Retry can
+start the files again.
 
 ## Caveats
 
