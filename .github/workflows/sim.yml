@@ -288,14 +288,31 @@ jobs:
             "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})" \
             "$OUT" "${OUT%.json}.curve.md"
 
+      # A run that did not commit its results keeps the whole output for a
+      # human to download.
       - name: Upload economy sim report
-        if: always()
+        if: always() && inputs.write_baseline != true && inputs.commit_results_to == ''
         uses: actions/upload-artifact@v6
         with:
           name: economy-sim
           path: sim-output/
           if-no-files-found: ignore
           # A hand-dispatched run repeats in minutes; 116 of these were 85 MB.
+          retention-days: 7
+
+      # The results already landed on a branch: keep only the report and log
+      # files, not the raw sim output or the per-seed folders.
+      - name: Upload the committed economy run's report
+        if: always() && (inputs.write_baseline == true || inputs.commit_results_to != '')
+        uses: actions/upload-artifact@v6
+        with:
+          name: economy-sim-report
+          path: |
+            sim-output/sim/headline.json
+            sim-output/sim/curve.md
+            sim-output/sim/console.txt
+            sim-output/bands.json
+          if-no-files-found: ignore
           retention-days: 7
 
   fights:
@@ -354,9 +371,10 @@ jobs:
             console.log(`inputs ok: ${nights.length} nights x ${tiers.length} tiers, ${process.env.RUNS} campaigns, seed ${process.env.SEED}`);
           '
 
-      # An earlier dispatch keeps its saves in its artifact for 90 days; the
-      # replay reads them instead of playing the sim again, so a report and a
-      # refit can be scored on the very same fights.
+      # An earlier dispatch keeps its sweep saves in the `fight-model-<task>`
+      # corpus artifact for 90 days (at most the newest two copies per task
+      # name); the replay reads them instead of playing the sim again, so a
+      # report and a refit can be scored on the very same fights.
       - name: Download the earlier run's saves
         if: inputs.fight_corpus != ''
         env:
@@ -366,7 +384,7 @@ jobs:
           set -euo pipefail
           mkdir -p sim-output/corpus
           gh run download "$RUN" --dir sim-output/corpus
-          saves=$(find sim-output/corpus -name snapshots.json -path '*fights/sweep/*' -print -quit)
+          saves=$(find sim-output/corpus -name snapshots.json -print -quit)
           if [ -z "$saves" ]; then echo "no snapshots.json in run $RUN"; exit 1; fi
           echo "saves: $saves"
           echo "FIGHT_SAVES=$saves" >> "$GITHUB_ENV"
@@ -676,13 +694,28 @@ jobs:
             "Record the per-regime power model fit" \
             "$out" "${out%.json}.md"
 
-      # 90 days: an artifact is the reusable fight corpus (`fight_corpus`), so
-      # it has to outlive the 14-day default. Its rebuild is a 100-minute run.
-      - name: Upload the fight run
+      # 90 days: the reusable fight corpus (`fight_corpus`) is the sweep saves
+      # only. Its rebuild is a 100-minute run, so it outlives the 14-day
+      # default. `cleanup-artifacts.yml` keeps at most the newest two copies of
+      # each task name. `perturb` has no sweep saves, so it uploads nothing here.
+      - name: Upload the fight corpus
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: fight-model-${{ inputs.task }}
-          path: sim-output/
+          path: sim-output/fights/sweep/snapshots.json
           if-no-files-found: ignore
           retention-days: 90
+
+      # Reports, fit results and logs: 7 days. The sweep saves are already in
+      # the corpus artifact above, so they are left out here.
+      - name: Upload the fight reports and logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fight-model-${{ inputs.task }}-results
+          path: |
+            sim-output/
+            !sim-output/fights/sweep/snapshots.json
+          if-no-files-found: ignore
+          retention-days: 7
