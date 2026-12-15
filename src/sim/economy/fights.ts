@@ -970,10 +970,10 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
  * independent coefficients (no simplex, no floor on the wall), because the
  * only thing the data can identify is the log-odds contribution of each
  * ratio: `ln odds = steepness × (o·ln O + d·ln D + w·ln W)`. A coefficient can
- * therefore legitimately fit to 0 — including the wall, which the previous
- * fit held at 0.1 by hand. The grid stops there: the widened 5 Dec run that
- * searched negative weights did not improve held-out log loss, so `atBound`
- * names a weight at 0 as the edge of the search.
+ * therefore legitimately fit to 0. The bottom stops at 0: the widened 5 Dec
+ * run that searched negative weights did not improve held-out log loss, so
+ * `atBound` names a weight at 0 as the edge of the search. The 15 Dec 2026
+ * refit chose 1.3 / 0.2 / 0.5, inside the grid.
  */
 export const WEIGHT_GRID = [
   0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5,
@@ -1034,8 +1034,8 @@ function knobsAtBound(
     if (value === lo || value === hi) out.push(`${knob}=${value}`);
   }
   for (const knob of WEIGHT_KNOBS) {
-    // Both ends of the search. The grid stops at 0, so a ratio at 0 or at 1.6
-    // is an edge the data did not pull away from.
+    // Both ends of the search. The grid stops at 0 and 1.6, so a ratio at
+    // either end is an edge the data did not pull away from.
     if (pinned.includes(knob)) continue;
     if (
       model[knob] === Math.min(...WEIGHT_GRID) ||

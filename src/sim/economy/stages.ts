@@ -1,5 +1,6 @@
 import type { Rng } from "../../core/rng";
 import {
+  combinedPressureRatio,
   nightPressure,
   winChance,
   type ConsumableBoost,
@@ -145,10 +146,12 @@ export function resolveNightStages(
       model,
       stageBoost,
     );
-    const score =
-      p.offenceRatio ** model.offenceWeight *
-      (p.defenceRatio * Math.max(EPS, hp)) ** model.defenceWeight *
-      (p.wallRatio * Math.max(EPS, wall)) ** model.wallWeight;
+    const score = combinedPressureRatio(
+      p.offenceRatio,
+      p.defenceRatio * Math.max(EPS, hp),
+      p.wallRatio * Math.max(EPS, wall),
+      model,
+    );
     const raw = winChance(score, model.steepness);
     const hpShare =
       totalHp > 0 ? Math.max(0, stage.totalHp) / totalHp : 1 / stages.length;
