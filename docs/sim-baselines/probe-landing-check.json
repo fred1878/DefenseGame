@@ -1,0 +1,32 @@
+{
+  "meta": {
+    "seed": 1,
+    "runs": 1,
+    "winModel": "power",
+    "winRate": 0.85,
+    "overrides": [],
+    "flags": {
+      "easy": 2,
+      "hard": 1
+    },
+    "generatedAt": "2026-12-15T12:19:24.707Z"
+  },
+  "summaries": [
+    {
+      "strategy": "balanced",
+      "finishedPct": 100,
+      "nightsPlayedP50": 25,
+      "lossesP50": 0,
+      "totalEarnedP50": 23710,
+      "totalSalesP50": 12180,
+      "totalSpentGearP50": 22124,
+      "totalSpentWallP50": 3020,
+      "finalGoldP50": 12802,
+      "finalAvgItemLevelP50": 24.727272727272727,
+      "finalPowerRatioP50": 400980.3562884321,
+      "deficitPct": 12,
+      "purchasingPowerP50": 4.767676767676767,
+      "lateLossPct": 0
+    }
+  ]
+}
