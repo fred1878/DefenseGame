@@ -47,6 +47,11 @@ import {
   setGearPlayerLookup,
   takeLifestealHeal,
 } from "./gearRuntime";
+import {
+  emptyRuntime,
+  gearRuntime,
+  replaceGearRuntime,
+} from "./gearRuntimeState";
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import { createEmptyGear } from "./saveGear";
 import { useTuning } from "../test/tuningFixture";
@@ -1349,6 +1354,29 @@ describe("applyWeaponHitEffects", () => {
     // the other, and each tick keeps its own item's attribution.
     expect(ticks.map((t) => t.amount)).toEqual([1, 2]);
     expect(ticks[0]?.source).not.toBe(ticks[1]?.source);
+  });
+
+  it("folds an untagged dot proc into the shared proc channel", () => {
+    const before = gearRuntime;
+    const next = emptyRuntime();
+    next.stats.procs = [
+      { kind: "dot", chancePct: 100, dps: 4, ms: 1000, damageType: "fire" },
+    ];
+    replaceGearRuntime(next);
+    try {
+      const status = new EnemySpellStatusMap();
+      const dot = vi.spyOn(status, "applyDot");
+      applyWeaponHitEffects({
+        enemyId: "e1",
+        damage: 5,
+        status,
+        player: damageable(10),
+        rng: () => 0,
+      });
+      expect(dot).toHaveBeenCalledWith("e1", 4, 1000, "fire", "proc", "proc");
+    } finally {
+      replaceGearRuntime(before);
+    }
   });
 
   it("applies stun procs and defaults to Math.random", () => {

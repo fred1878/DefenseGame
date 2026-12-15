@@ -98,8 +98,7 @@ export function sortEntries(
     .sort((a, b) => {
       const n = Math.max(a.k.length, b.k.length);
       for (let j = 0; j < n; j++) {
-        /* v8 ignore next -- compared keys always share a length: items 4, potions 2 */
-        const d = (a.k[j] ?? 0) - (b.k[j] ?? 0);
+        const d = a.k[j]! - b.k[j]!;
         if (d !== 0) return d;
       }
       return a.i - b.i;

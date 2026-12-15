@@ -33,7 +33,6 @@ export function addRosterPanelCard(
   g.fillRoundedRect(ROSTER_CARD_X, y, ROSTER_CARD_W, h, ROSTER_CARD_RADIUS);
   root.add(g);
   const frame = addUiFrame(scene, "ornate", ROSTER_CARD_X, y, ROSTER_CARD_W, h);
-  /* v8 ignore next -- the ornate frame ships with the UI atlas */
   if (frame) root.add(frame);
 }
 

@@ -40,7 +40,6 @@ export function applyWeaponHitEffects(opts: {
         proc.dps * dotDamageMult(),
         proc.ms,
         proc.damageType,
-        /* v8 ignore next -- every dot proc carries a channel id */
         proc.source ?? "proc",
         "proc",
       );

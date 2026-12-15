@@ -341,6 +341,14 @@ describe("TalentPanel views", () => {
     expect(p.texts().some((t) => t.startsWith("RANK "))).toBe(true);
   });
 
+  it("skips a node past the last row gate when painting the board", () => {
+    const catalog = structuredClone(talentFixture());
+    catalog.config.rowGates = [0, 2];
+    const p = openPanel({}, { catalog, registry: { talentTreeId: "a" } });
+    expect(p.panel.e2eTapTargets()["talents-node-a3"]).toBeUndefined();
+    expect(p.panel.e2eTapTargets()["talents-node-a1"]).toBeDefined();
+  });
+
   it("a capstone with an unmet attunement gate names the tier it needs", () => {
     // Tiers cost 6 / 12 / 18 in a tree; two ranks open station III but reach
     // no tier, so the capstone asks for attunement II.

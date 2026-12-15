@@ -252,7 +252,6 @@ function buildDefenseHudController(
   }
 
   if (isE2EEnabled()) {
-    /* v8 ignore next -- SpellBar pads the bar to four slots, so slot 0 always has a tap centre */
     publishHudDebug({
       spellSlot0CanvasY: spellBar.e2eSlotTapCenters()[0]?.y ?? null,
     });

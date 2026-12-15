@@ -3,6 +3,7 @@ import { applyPlayerTuning, basePlayerTuning } from "../../config/player";
 import {
   allyWeaponHit,
   applyDamage,
+  applyKitDamage,
   enemyHit,
   playerProcHit,
   playerSpellHit,
@@ -701,5 +702,20 @@ describe("gear and talent rows on the hit path", () => {
       "t",
       expect.objectContaining({ cause: "weapon" }),
     );
+  });
+
+  it("tags a kit hit with its firing enemy only when one is given", () => {
+    const hits: DamageHit[] = [];
+    const target: Damageable = {
+      ...makeTarget(100),
+      team: "player",
+      onDamaged: (_dealt, hit) => {
+        hits.push(hit);
+      },
+    };
+    applyKitDamage(target, 5, "impact", undefined, "e7");
+    applyKitDamage(target, 5, "impact", undefined);
+    expect(hits[0]?.sourceEnemyId).toBe("e7");
+    expect(hits[1]).not.toHaveProperty("sourceEnemyId");
   });
 });

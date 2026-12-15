@@ -17,6 +17,7 @@ import {
   applyThorns,
   GearMechanicsRuntime,
   mergeMechanics,
+  withMechanicSource,
 } from "./gearMechanics";
 import { displayItemLevel } from "./gearText";
 import type {
@@ -1141,6 +1142,134 @@ describe("damage hooks", () => {
       enemyHit(10, "impact", "weapon", "melee", { attackerId: "grunt" }),
     );
     expect(player.hp).toBe(100);
+  });
+});
+
+describe("mutation gaps after the V8 audit", () => {
+  it("tags only stacking mechanics with their source", () => {
+    const flurry = {
+      kind: "flurry" as const,
+      weapon: "melee" as const,
+      perStackPct: 4,
+      maxStacks: 3,
+      durationMs: 4000,
+    };
+    const momentum = {
+      kind: "momentum" as const,
+      perStackPct: 4,
+      maxStacks: 3,
+      durationMs: 4000,
+    };
+    const thorns = { kind: "thorns" as const, flat: 2 };
+    expect(withMechanicSource(flurry, "uid")).toEqual({
+      ...flurry,
+      source: "uid",
+    });
+    expect(withMechanicSource(momentum, "uid")).toEqual({
+      ...momentum,
+      source: "uid",
+    });
+    expect(withMechanicSource(thorns, "uid")).toBe(thorns);
+  });
+
+  it("reports no change on a kill with no kill buffs", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([], null);
+    expect(rt.enemyKilled(0)).toBe(false);
+  });
+
+  it("applies execute at exactly its HP threshold", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([{ kind: "execute", belowPct: 25, bonusPct: 40 }], null);
+    const enemy = target("enemy", 100);
+    enemy.hp = 25;
+    expect(rt.damageDealtMult(enemy, playerHit())).toBeCloseTo(1.4);
+  });
+
+  it("falls back to the context HP share when target max HP is zero", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "targetBelowHpPct", pct: 50 },
+          damagePct: 10,
+        },
+      ],
+      null,
+    );
+    const enemy: Damageable = {
+      id: "enemy-1",
+      hp: 0,
+      maxHp: 0,
+      alive: true,
+      team: "enemy",
+    };
+    expect(
+      rt.damageDealtMult(enemy, playerHit(), { targetHpPct: 10 }),
+    ).toBeCloseTo(1.1);
+  });
+
+  it("does not trigger thermal shock from a thorns hit", () => {
+    const applyStun = vi.fn();
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "thermalShock",
+          damageType: "fire",
+          bonusPct: 25,
+          stunMs: 700,
+          cooldownMs: 6000,
+        },
+      ],
+      null,
+    );
+    rt.setEffectHost(fakeHost({ isChilled: () => true, applyStun }));
+    expect(
+      rt.damageDealtMult(target("enemy"), playerThornsHit(1, "fire")),
+    ).toBe(1);
+    expect(applyStun).not.toHaveBeenCalled();
+  });
+
+  it("keeps a riposte live through its final millisecond", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [{ kind: "riposte", charges: 1, bonusPct: 50, durationMs: 1000 }],
+      null,
+    );
+    rt.playerHit(100);
+    rt.tick(1100);
+    expect(
+      rt.damageDealtMult(
+        target("enemy"),
+        playerWeaponHit(10, "impact", "melee"),
+      ),
+    ).toBeCloseTo(1.5);
+  });
+
+  it("does not fire onHealed when the player is already full", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [],
+      [
+        {
+          id: "rally",
+          name: "Rally",
+          cooldownMs: 8000,
+          effect: {
+            kind: "rally",
+            healPct: 25,
+            attackSpeedPct: 20,
+            durationMs: 4000,
+          },
+        },
+      ],
+    );
+    const onHealed = vi.fn();
+    const player = { ...target("player", 100), onHealed };
+    expect(rt.useActive(0, player)?.healed).toBe(0);
+    expect(onHealed).not.toHaveBeenCalled();
   });
 });
 

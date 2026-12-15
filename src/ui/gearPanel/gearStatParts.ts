@@ -65,9 +65,7 @@ function partsRun(
   color: string | undefined,
 ): StatEntry {
   return [
-    /* v8 ignore start -- every split and proc wording starts with a verb */
-    ...(parts.before ? [{ text: parts.before }] : []),
-    /* v8 ignore stop */
+    { text: parts.before },
     { text: parts.value, bold: !!color, ...(color ? { color } : {}) },
     ...(parts.after ? [{ text: parts.after }] : []),
   ];

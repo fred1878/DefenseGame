@@ -21,11 +21,7 @@ const AFFLICTION_ICONS = {
 } as const satisfies Record<EnemyAfflictionTooltipKind, TalentBuffIcon>;
 
 function wholeSecondRemainingMs(ms: number): number {
-  const seconds = buffSeconds(ms);
-  // Rows are built only for afflictions with time left, so a zero second
-  // bucket never reaches the strip.
-  /* v8 ignore next -- rows only carry a positive remaining time */
-  return seconds !== undefined && seconds > 0 ? seconds * 1000 : 0;
+  return buffSeconds(ms)! * 1000;
 }
 
 function afflictionDetail(

@@ -151,7 +151,6 @@ function nodeSheet(
       DG.textSecondary,
       { wordWrap: { width: right - left } },
     );
-    /* v8 ignore next -- a wrapped description stays inside the card's detail box */
     if (description.getBounds().bottom > L.detailY + L.detailH - 6) {
       description.destroy();
     }

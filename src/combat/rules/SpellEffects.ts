@@ -456,7 +456,6 @@ export function applySpellCone(
  */
 function playerRangeScale(): number {
   const base = basePlayerTuning().rangedMaxRangeWu;
-  /* v8 ignore next -- the shipped base ranged range is always above zero */
   if (base <= 0) return 1;
   return playerTuning().rangedMaxRangeWu / base;
 }
