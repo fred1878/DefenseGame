@@ -3,6 +3,7 @@ import { setSpellCatalog, type SpellId } from "../../content/spells";
 import { createEmptyGear } from "../../gear/saveGear";
 import type { SaveGear } from "../../gear/gearTypes";
 import {
+  combinedPressureRatio,
   crowdTargets,
   DEFAULT_POWER_MODEL,
   gearMechanicPower,
@@ -64,10 +65,12 @@ const night: NightDifficulty = {
 describe("power", () => {
   it("rates the bare player from the fixture player rows", () => {
     const p = playerPower(data.catalog, createEmptyGear());
-    // 15 dmg / (120+120+260 ms) = 30 DPS melee; 12 / 530 ms ranged.
-    expect(p.meleeDps).toBeCloseTo(30);
-    expect(p.rangedDps).toBeCloseTo(12 / 0.53);
-    expect(p.weaponDps).toBeCloseTo(30);
+    const dmg = DEFAULT_POWER_MODEL.damageCalibration;
+    // 15 dmg / (120+120+260 ms) = 30 DPS melee; 12 / 530 ms ranged, then
+    // scaled by the measured damage calibration.
+    expect(p.meleeDps).toBeCloseTo(30 * dmg);
+    expect(p.rangedDps).toBeCloseTo((12 / 0.53) * dmg);
+    expect(p.weaponDps).toBeCloseTo(30 * dmg);
     expect(p.procDps).toBe(0);
     expect(p.spellMult).toBe(1);
     expect(p.spells.length).toBeGreaterThan(0);
@@ -84,7 +87,7 @@ describe("power", () => {
             p.castMovingShare,
           ),
         0,
-      ),
+      ) * dmg,
     );
     // Every damaging spell on the bar is priced, not one filler; placed
     // objects (the totem) still stay out.
@@ -954,6 +957,30 @@ describe("power", () => {
     expect(winChance(1, 3)).toBe(0.5);
     expect(winChance(0, 3)).toBe(0);
     expect(winChance(2, 3)).toBeCloseTo(8 / 9);
+  });
+
+  it("caps a defence surplus when the wall is in deficit", () => {
+    const m = {
+      ...DEFAULT_POWER_MODEL,
+      offenceWeight: 1,
+      defenceWeight: 1,
+      wallWeight: 0.5,
+    };
+    // Defence 100 against wall 0.25: the defence term is capped at 1, so the
+    // ratio is the wall term 0.25^0.5 = 0.5, not the 50 a product would give.
+    expect(combinedPressureRatio(1, 100, 0.25, m)).toBeCloseTo(0.5);
+    expect(combinedPressureRatio(1, 100, 0.5, m)).toBeCloseTo(Math.sqrt(0.5));
+    // Offence still counts against a wall deficit: fast kills cut exposure.
+    expect(combinedPressureRatio(4, 100, 0.25, m)).toBeCloseTo(2);
+    // When defence is the weaker side its deficit still multiplies.
+    expect(combinedPressureRatio(0.5, 1, 0.25, m)).toBeCloseTo(0.25);
+    expect(combinedPressureRatio(1, 0.25, 0.25, m)).toBeCloseTo(0.125);
+    // A wall above parity does not cap a winning fight.
+    expect(combinedPressureRatio(2, 3, 2, m)).toBeCloseTo(6 * Math.sqrt(2));
+    // With no wall weight the gate is off.
+    expect(combinedPressureRatio(1, 100, 0.25, { ...m, wallWeight: 0 })).toBe(
+      100,
+    );
   });
 });
 

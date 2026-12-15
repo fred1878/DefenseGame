@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   cancel: null as (() => void) | null,
   resolve: null as (() => void) | null,
   reject: null as ((error: unknown) => void) | null,
+  fatal: [] as Array<{ title?: string; onRetry?: () => void }>,
 }));
 
 vi.mock("../ui/panels/EndlessModePanel", () => ({
@@ -36,6 +37,15 @@ vi.mock("./town/townSetupSceneLifecycle", async (importOriginal) => {
     await importOriginal<typeof import("./town/townSetupSceneLifecycle")>();
   return { ...real, closeTownSetupScene: vi.fn() };
 });
+
+vi.mock("../ui/panels/FatalErrorPanel", () => ({
+  reportFatal: (
+    _scene: unknown,
+    opts: { title?: string; onRetry?: () => void },
+  ) => {
+    state.fatal.push(opts);
+  },
+}));
 
 import { EndlessModeSetupScene } from "./EndlessModeSetupScene";
 
@@ -87,5 +97,22 @@ describe("EndlessModeSetupScene branch closure", () => {
 
     expect(priv.panel).toBeNull();
     expect(priv.loading).toBeNull();
+  });
+
+  it("reopens setup from the fatal panel's Retry callback", async () => {
+    state.fatal.length = 0;
+    const scene = new EndlessModeSetupScene();
+    const priv = scene as unknown as PrivateScene;
+    priv.openSetup({} as never);
+
+    state.reject!(new Error("offline"));
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const opts = state.fatal.at(-1);
+    expect(opts?.title).toBe("Could not load endless roster");
+    opts?.onRetry?.();
+    expect(priv.loading).not.toBeNull();
   });
 });

@@ -6,6 +6,10 @@ const state = vi.hoisted(() => ({
   pump: vi.fn(),
   sleep: vi.fn(),
   close: vi.fn(),
+  showTouch: false,
+  draw: null as null | {
+    pointerUiBlocked?: (pointer: unknown) => boolean;
+  },
 }));
 
 vi.mock("phaser", () => ({
@@ -27,7 +31,9 @@ vi.mock("../../debug/TouchInputDebugDraw", () => ({
       return {};
     }
     clear() {}
-    draw() {}
+    draw(opts: { pointerUiBlocked?: (pointer: unknown) => boolean }) {
+      state.draw = opts;
+    }
     destroy() {}
   },
 }));
@@ -44,7 +50,7 @@ vi.mock("../../debug/collectInteractiveScreenRects", () => ({
 }));
 
 vi.mock("../../debug/DebugState", () => ({
-  showTouchInput: () => false,
+  showTouchInput: () => state.showTouch,
 }));
 
 vi.mock("../../e2e/e2eMode", () => ({
@@ -150,6 +156,8 @@ describe("G2 roster setup scene branches", () => {
     state.pump.mockReset();
     state.sleep.mockReset();
     state.close.mockReset();
+    state.showTouch = false;
+    state.draw = null;
   });
 
   it("handles a missing Town, a wake without a panel, and update after shutdown", () => {
@@ -183,5 +191,16 @@ describe("G2 roster setup scene branches", () => {
     roster.update(0, 16);
 
     expect(state.pump).toHaveBeenCalledWith(town);
+  });
+
+  it("passes the touch-debug pointer blocker while touch input is shown", () => {
+    const { roster } = makeScene(undefined);
+    roster.create();
+    state.showTouch = true;
+
+    roster.update(0, 16);
+
+    expect(state.draw?.pointerUiBlocked).toBeTypeOf("function");
+    expect(state.draw?.pointerUiBlocked?.({})).toBe(false);
   });
 });

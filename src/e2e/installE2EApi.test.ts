@@ -542,7 +542,11 @@ describe("buildApi", () => {
     expect(api.getLivingEnemyHps()).toEqual([8, 3]);
     expect(api.getLivingEnemyPositions()).toEqual([{ x: 1, y: 2, hp: 8 }]);
     api.setAttackMode("ranged");
+    api.setFocusEnemyId("grunt");
+    api.primeDeathlessShadowform();
     expect(game.defenseMethods.setAttackMode).toHaveBeenCalledWith("ranged");
+    expect(game.defenseMethods.setFocusEnemyId).toHaveBeenCalledWith("grunt");
+    expect(game.defenseMethods.primeDeathlessShadowform).toHaveBeenCalledOnce();
     expect(api.getEnemyCount()).toBe(2);
     expect(api.nightEnded()).toBe(false);
     expect(api.hasReturnButton()).toBe(false);

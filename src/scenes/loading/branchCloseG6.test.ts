@@ -136,7 +136,9 @@ describe("GameAssetLoader branch closure", () => {
         ),
       ).toBe(true);
     } finally {
-      env.VITE_BUILD_ID = previous;
+      // Assigning undefined would leave the key as "undefined" in process.env.
+      if (previous === undefined) delete env.VITE_BUILD_ID;
+      else env.VITE_BUILD_ID = previous;
     }
   });
 

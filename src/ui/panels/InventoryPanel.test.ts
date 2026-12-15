@@ -255,6 +255,16 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("opens an item's card from the detail box info button", () => {
+    const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    h.tap("inv-bag-0");
+    expect(itemCard(h)).toHaveLength(0);
+    h.tap("inv-item-info");
+    expect(itemCard(h)).toHaveLength(1);
+    expect(itemCard(h)[0]!.last("setVisible")).toEqual([true]);
+    h.panel.destroy();
+  });
+
   it("opens an equipped slot's card from its info badge", () => {
     const h = open(
       panelSave(2, 0, [owned(2, "iron_sword")], { meleeWeapon: 2 }),

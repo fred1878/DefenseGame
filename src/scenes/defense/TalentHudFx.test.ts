@@ -167,6 +167,7 @@ describe("TalentHudFx", () => {
     fx.showCallout(0, 0, "live", "#fff", 0);
     fx.showCallout(0, 0, "spent", "#fff", 0);
     fx.update(900, null, null);
+    fx.showCallout(0, 0, "fresh", "#fff", 1000);
     fx.destroy();
     expect(world[0]!.destroyed).toBe(true);
     expect(ui.every((g) => g.destroyed)).toBe(true);

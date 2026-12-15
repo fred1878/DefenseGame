@@ -124,13 +124,12 @@ export default defineConfig({
       // Scene files are covered by the real-Phaser `scenes` project, including
       // the E2E hooks that drive them.
       // Floors only ratchet up: add tests, never lower them.
-      // Measured 15 Dec 2026 at 99.67 / 99.63 / 98.60 / 100: the floors sit
-      // at that level, rounded down to a tenth. Branch coverage is complete.
+      // Measured 15 Dec 2026 at 100 in all four metrics: coverage is complete.
       thresholds: {
-        lines: 99.6,
-        functions: 98.6,
+        lines: 100,
+        functions: 100,
         branches: 100,
-        statements: 99.6,
+        statements: 100,
         // The global number is an average: a save or economy module can be far
         // weaker than it and still leave the total above the floor. These hold
         // the paths where a wrong branch costs a player their save or gold at
@@ -147,20 +146,19 @@ export default defineConfig({
           branches: 100,
           statements: 100,
         },
-        // Measured 15 Dec 2026 at 100 / 99.86 / 100 / 100: the floors sit at
-        // that level, rounded down to a tenth.
+        // Measured 15 Dec 2026 at 100 in all four metrics.
         "src/combat/rules/**": {
           lines: 100,
           functions: 100,
           branches: 100,
-          statements: 99.8,
+          statements: 100,
         },
-        // Measured 14 Dec 2026 at 99.79 / 99.82 / 99.38 / 100, same rule.
+        // Measured 15 Dec 2026 at 100 in all four metrics.
         "src/gear/**": {
-          lines: 99.7,
-          functions: 99.3,
+          lines: 100,
+          functions: 100,
           branches: 100,
-          statements: 99.8,
+          statements: 100,
         },
         // The talent runtime is the one area that already slipped once (the
         // Nov 2026 talent rework), and a wrong branch here silently changes
@@ -180,19 +178,18 @@ export default defineConfig({
         },
         // The two largest areas used to sit below the global branch average,
         // and the average hid them: defense scenes were 87.3% and UI 91.4% on
-        // 11 Dec 2026. Both reached 100% branches on 14 Dec 2026; the other
-        // three metrics sit at their measured level, rounded to a tenth.
+        // 11 Dec 2026. Both reached 100% in all four metrics on 15 Dec 2026.
         "src/scenes/defense/**": {
-          lines: 99.3,
-          functions: 96.3,
+          lines: 100,
+          functions: 100,
           branches: 100,
-          statements: 99.2,
+          statements: 100,
         },
         "src/ui/**": {
-          lines: 99.6,
-          functions: 98.3,
+          lines: 100,
+          functions: 100,
           branches: 100,
-          statements: 99.6,
+          statements: 100,
         },
       },
     },

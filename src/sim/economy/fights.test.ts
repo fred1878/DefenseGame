@@ -632,9 +632,12 @@ describe("fights", () => {
     expect(md).toContain("| Knob | Start | Fitted | Change | At edge |");
     expect(md).toContain("| wallWeight | 0.1 | 0.5 | +0.4 | yes |");
     expect(md).toContain("| offenceWeight |");
-    // Every knob is listed, changed or not.
+    // Every numeric knob is listed, changed or not.
     const knobs = md.split("\n").filter((l) => l.startsWith("| ")).length - 1;
-    expect(knobs).toBe(Object.keys(start).length);
+    const numeric = Object.values(start).filter(
+      (v) => typeof v === "number",
+    ).length;
+    expect(knobs).toBe(numeric);
   });
 
   it("scores one fight sample the way the report does", () => {

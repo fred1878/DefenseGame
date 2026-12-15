@@ -26,9 +26,15 @@ const ability = (id: string, name: string): ActiveAbilityDef =>
     },
   }) as ActiveAbilityDef;
 
-const build = (actives: ActiveAbilityDef[]) => {
+const build = (
+  actives: ActiveAbilityDef[],
+  opts: {
+    scene?: ReturnType<typeof fakeScene>;
+    onUseActive?: (abilityId: string) => void;
+  } = {},
+) => {
   gear.actives = actives;
-  const scene = fakeScene();
+  const scene = opts.scene ?? fakeScene();
   // The aim edge tint asks for a canvas texture; the fake has no canvas.
   Object.assign(scene.textures, { createCanvas: () => null });
   return createDefenseHudController({
@@ -51,7 +57,7 @@ const build = (actives: ActiveAbilityDef[]) => {
     onLeaveEndless: () => undefined,
     onUsePotion: () => undefined,
     onUseBomb: () => undefined,
-    onUseActive: () => undefined,
+    onUseActive: opts.onUseActive ?? (() => undefined),
     getAutoAttackEnabled: () => true,
     setAutoAttackEnabled: () => undefined,
   });
@@ -108,5 +114,27 @@ describe("createDefenseHudController active ability buttons", () => {
       "defense-active-ability-rally",
       "defense-active-ability-bombard",
     ]);
+  });
+
+  it("fires the active callback and hides its button with the chrome", () => {
+    const scene = fakeScene();
+    const onUseActive = vi.fn();
+    const hud = build([ability("rally", "Rally")], { scene, onUseActive });
+    const container = hud.activeAbilityBtns[0]!
+      .container as unknown as FakeGameObject;
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    hud.stick.destroy(asScene(scene));
+    scene.input.hitTestPointer.mockReturnValue([container]);
+
+    container.emit("pointerdown", pointer, 0, 0, {
+      stopPropagation: () => undefined,
+    });
+    scene.input.emit("pointerup", pointer);
+    expect(onUseActive).toHaveBeenCalledWith("rally");
+
+    hud.setHudChromeVisible(false);
+    expect(container.visible).toBe(false);
+    hud.setHudChromeVisible(true);
+    expect(container.visible).toBe(true);
   });
 });

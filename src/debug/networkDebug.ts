@@ -415,6 +415,11 @@ export function mountNetworkOverlay(
 
 let installed = false;
 
+/** Clear the one-shot install guard so a shared worker can install again. */
+export function resetNetworkDebugForTests(): void {
+  installed = false;
+}
+
 /** Patches fetch and XHR and mounts the overlay. Safe to call twice. */
 export function installNetworkDebug(
   win: Window & typeof globalThis = window,

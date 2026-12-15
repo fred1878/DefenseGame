@@ -225,6 +225,18 @@ describe("ShopPanel", () => {
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("opens the selected item's info card from the detail box", () => {
+    const h = open("blacksmith");
+    h.tap("shop-card-0");
+    h.tap("shop-item-info");
+    const cards = h.scene
+      .made("container")
+      .filter((c) => Number(c.last("setDepth")?.[0]) === 560);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.last("setVisible")).toEqual([true]);
+    h.panel.destroy();
+  });
+
   it("equips straight from the sell tab and pages a full bag", () => {
     const items = Array.from({ length: 14 }, (_, i) =>
       owned(i + 1, "leather_cap"),

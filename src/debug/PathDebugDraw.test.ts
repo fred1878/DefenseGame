@@ -49,6 +49,10 @@ describe("PathDebugDraw", () => {
     expect(g.callsTo("strokePath").length).toBe(1);
     expect(g.callsTo("fillCircle").length).toBe(2);
 
+    draw.drawAllyHold({ x: 1, y: 2, targetX: 3, targetY: 4 });
+    expect(g.callsTo("lineBetween").length).toBeGreaterThan(0);
+    expect(g.callsTo("strokeCircle").length).toBeGreaterThan(0);
+
     draw.clear();
     draw.destroy();
     expect(g.destroyed).toBe(true);

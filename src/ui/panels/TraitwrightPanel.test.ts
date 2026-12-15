@@ -153,6 +153,20 @@ describe("TraitwrightPanel", () => {
     expect(cards()[0]!.last("setVisible")).toEqual([true]);
   });
 
+  it("opens an item's card from the detail box info button", () => {
+    const h = open();
+    const cards = () =>
+      h.scene
+        .made("container")
+        .filter((c) => Number(c.last("setDepth")?.[0]) === 560);
+    h.tap("tw-item-0");
+    expect(cards()).toHaveLength(0);
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.detail.infoTap.zone.emit("pointerup");
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]!.last("setVisible")).toEqual([true]);
+  });
+
   it("re-fits once the title font loads, and not after a teardown", async () => {
     // The panel re-fits its labels when the web font arrives on a cold cache.
     const { settle } = stubFontLoading();
@@ -261,4 +275,5 @@ type TraitwrightInternals = {
   selectItem(uid: number | null): void;
   onSalvage(): void;
   onImprint(): void;
+  detail: { infoTap: { zone: { emit(event: string): void } } };
 };

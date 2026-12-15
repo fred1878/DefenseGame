@@ -373,13 +373,16 @@ describe("TownOverlays panels", () => {
 
     const panel = lastPanel("shop") as Panel & { reopened: number };
     // ShopPanel(scene, getSave, onGearChanged, onClose, ctx).
-    const [, , , onClose] = panel.args as unknown as [
+    const [, getSave, onGearChanged, onClose] = panel.args as unknown as [
       unknown,
       () => SaveGame,
       (save: SaveGame) => void,
       () => void,
       unknown,
     ];
+    expect(getSave()).toBe(SAVE);
+    onGearChanged(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
     onClose();
     expect(overlays.gearPanel).toBeNull();
 
@@ -562,6 +565,12 @@ describe("TownOverlays debug and night transitions", () => {
     expect(state.open.fatal).toBe(1);
     expect(run).not.toHaveBeenCalled();
     expect(state.destroyed).toContain("loadingOverlay");
+
+    state.fatalOpts.at(-1)?.onRetry?.();
+    state.night?.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
 
