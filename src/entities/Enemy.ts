@@ -12,6 +12,7 @@ import {
   enemySpriteDisplaySize,
   enemySpriteSheetFor,
   enemySpriteTexture,
+  type EnemySwingTiming,
   playEnemyAnim,
 } from "../content/enemySpriteSheets";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
@@ -38,8 +39,10 @@ import {
   createStationaryRangedCombatState,
   createLobberCombatState,
   createRangedHybridCombatState,
+  createStructureCastState,
   type ArrowRainCombatState,
   type JavelineerCombatState,
+  type StructureCastState,
   type LobberCombatState,
   type RangedHybridCombatState,
   type StationaryRangedCombatState,
@@ -120,6 +123,8 @@ export type EnemyInstance = {
   javelineer?: JavelineerCombatState;
   stationaryRanged?: StationaryRangedCombatState;
   lobber?: LobberCombatState;
+  caster?: StructureCastState;
+  artillery?: StructureCastState;
   rangedHybrid?: RangedHybridCombatState;
   nameplate: EnemyNameplate;
   displayName: string;
@@ -132,6 +137,11 @@ export type EnemyInstance = {
   knockbackVy: number;
   /** Elite ground aura (see `scenes/defense/EliteEnemyFx`); null/absent for normal enemies. */
   eliteAura?: Phaser.GameObjects.Arc | null;
+  /**
+   * Set for a body that spawned past the field edge (a side wave): it walks in
+   * and is not held to the play bounds, so its spawn stays off camera.
+   */
+  enteringField?: boolean;
 };
 
 function defaultBehaviorExtra(
@@ -172,6 +182,8 @@ function bindEnemyBehaviorSubstate(
   delete enemy.javelineer;
   delete enemy.stationaryRanged;
   delete enemy.lobber;
+  delete enemy.caster;
+  delete enemy.artillery;
   delete enemy.rangedHybrid;
   if (behavior === "arrowRainArcher") {
     enemy.arrowRain = createArrowRainCombatState();
@@ -181,6 +193,10 @@ function bindEnemyBehaviorSubstate(
     enemy.stationaryRanged = createStationaryRangedCombatState();
   } else if (behavior === "lobber") {
     enemy.lobber = createLobberCombatState();
+  } else if (behavior === "caster") {
+    enemy.caster = createStructureCastState();
+  } else if (behavior === "artillery") {
+    enemy.artillery = createStructureCastState();
   } else if (behavior === "rangedHybrid") {
     enemy.rangedHybrid = createRangedHybridCombatState();
   }
@@ -389,15 +405,15 @@ function bindEnemyDeath(
   };
 }
 
-/**
- * Windup + active of the body's melee swing, in ms: the clip stretched over
- * this window puts its last frame (the strike) on the hit, which lands when the
- * active phase starts. Recovery then holds that frame.
- */
-function enemyMeleeStrikeMs(enemy: EnemyInstance): number | undefined {
+/** The body's melee swing phases, for clips that follow the swing's clock. */
+function enemyMeleeSwing(enemy: EnemyInstance): EnemySwingTiming | undefined {
   const melee = enemy.combatTuning.melee;
   if (!melee) return undefined;
-  return melee.windupMs + melee.activeMs;
+  return {
+    windupMs: melee.windupMs,
+    activeMs: melee.activeMs,
+    recoveryMs: melee.recoveryMs,
+  };
 }
 
 export function updateEnemySpriteFacing(enemy: EnemyInstance): void {
@@ -429,7 +445,9 @@ export function updateEnemySpriteFacing(enemy: EnemyInstance): void {
       sheet,
       clip,
       row,
-      sheet.attackSpansSwing ? enemyMeleeStrikeMs(enemy) : undefined,
+      sheet.attackSpansSwing || sheet.attackStrikeFrame !== undefined
+        ? enemyMeleeSwing(enemy)
+        : undefined,
     );
     return;
   }

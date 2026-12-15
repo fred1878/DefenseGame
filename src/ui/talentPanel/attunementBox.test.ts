@@ -56,4 +56,18 @@ describe("attunementBoxView", () => {
     expect(view.bar.fillW).toBeCloseTo(view.bar.w / 3);
     expect(view.label).toBe("6 / 18 TO ATTUNE");
   });
+
+  it("leaves the payoff line off a tier the tree has no entry for", () => {
+    // A shipped tree can describe fewer tiers than the box draws: the empty
+    // tiers still get a chevron and a cost, but no payoff text.
+    const short = talentFixture();
+    short.trees[0]!.attunement = [short.trees[0]!.attunement[0]!];
+    const view = attunementBoxView(
+      short,
+      { ranks: {}, earned: 0 },
+      short.trees[0]!,
+    );
+    expect(view.tiers[0]!.bonus.length).toBeGreaterThan(0);
+    expect(view.tiers.slice(1).every((t) => t.bonus === "")).toBe(true);
+  });
 });

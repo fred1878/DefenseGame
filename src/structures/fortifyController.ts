@@ -15,7 +15,7 @@ import {
   moveStructure,
   placeStructure,
   rebuildStructure,
-  repairAllCost,
+  repairAllFullCost,
   repairAllStructures,
   repairStructure,
   sellStructure,
@@ -189,9 +189,9 @@ export class FortifyController {
     return s ? structureSellRefund(this.cfg, s) : 0;
   }
 
-  /** Gold "Repair all" costs right now (0: nothing to repair). */
+  /** Gold "Repair all" costs right now (0: nothing to repair or rebuild). */
   repairCost(): number {
-    return repairAllCost(this.cfg, this.save.defense.structures);
+    return repairAllFullCost(this.cfg, this.save.defense.structures);
   }
 
   /** Gold to rebuild the selected ruin, or null when the selection is not a ruin. */

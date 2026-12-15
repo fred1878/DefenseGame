@@ -111,8 +111,7 @@ export class WavePlannerPanel extends RosterPanelBase {
       rows: ui.rows,
     });
 
-    const first = enemyIds[0];
-    if (first) this.selectOnly(first);
+    this.selectOnly(enemyIds[0]!);
     this.refreshSelection();
     this.refreshStartButton();
     this.refreshChallengeRating();

@@ -50,9 +50,13 @@ scores the shipped model (`DEFAULT_POWER_MODEL`), so
 `commit_results_to: docs/sim-baselines/fights-nights-7-20.md` with `model`
 blank writes the shipped model's table there — the 7–20 counterpart of
 `fights-nights-5-12.md`. `fight_runs: 150`
-campaigns per strategy is the same runner budget as the default 600 over ten
+campaigns per strategy is the same runner budget as the default 600 over eight
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
-100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
+100 minutes on a 4-vCPU runner, against the job's 300-minute timeout. The
+default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
+fights, measured at 1 hour 43 minutes on run 120 (12 Dec 2026) — about a third
+of the job's 300-minute timeout, and well under the 2¼ hours the slow per-fight
+rate that put the 980-fight sweep past four hours would predict.
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
@@ -134,6 +138,7 @@ Output goes to `sim-output/` (gitignored):
 |---|---|
 | `report.html` | Self-contained report (no scripts/network): strategy table, charts (gold, power vs difficulty, rarity mix, affordability), per-night tables, blacksmith price table, item-system explainer |
 | `nights.csv` | One row per strategy × night: reach %, losses, flag, rarity mix, and p10/p50/p90 of every per-night metric |
+| `trader-stock-bands.csv` | Per strategy and night band (5–10, 11–20, 21–25): mean and min % of trader gear rows in weapons / armour / jewellery (after each town restock). Console and `report.html` show the same table; when both ran, `balanced` and `shop-investor` are listed first. |
 | `runs.csv` | One row per run (totals, losses, final power) |
 | `summary.json` | Everything above, machine-readable |
 
@@ -201,7 +206,7 @@ Per night attempt:
    nights × 4 attempts, then the run is "unfinished"). Drops come from
    `rollNightDrops` (won / lost table) into the bag; full bag ⇒ auto-sold.
    A win wears the wall by 2 HP; a loss knocks it down (rebuilt next night).
-   The sim plays the 20 authored nights (`waves.json`); the campaign itself continues past them in the game.
+   The sim plays the 25 authored nights (`waves.json`); the campaign itself continues past them in the game.
 3. **Town.** Shops restock (`ensureShopStock`: trader stock and blacksmith
    masterworks at the bought shop level), blacksmith catalogue unlocks by
    night. The strategy equips upgrades, sells surplus at `sellBackPct`, and
@@ -345,33 +350,76 @@ the Kairos sweep it is opt-in and not part of `all`. Run
 
 Structures are modelled without tiles (`src/sim/economy/structurePower.ts`): a
 base is a list of `{ typeId, level }` and each term is a night average from
-`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce;
-spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
-turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
-damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
-`palisadeWallShare` of their HP to the wall. Structures never kill more than
-`maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
+`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce,
+and a catapult × `blastTargets` instead of pierce; spike traps: min(charges,
+enemies × `trapHitShare`) × damage; tar pits lift turret and trap damage by
+slow% × `tarSlowGain` (capped `tarMaxGain`); kegs: damage × `blastTargets`;
+palisades (and half of a turret or keg's HP) add
+`palisadeWallShare` of their HP to the wall. A solid gives up half of
+`ruinShare` over the night (the average point at which it falls); a trap is
+never a breach target, so its damage is unchanged. Structures never kill more
+than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-After each night the fortifier pays `nightRepairGold` (wear on solids, a share
-of trap charges, keg re-buys) before buying. `npm run sim:structures` prints the
-fully-spent power per night and the per-enemy breach table (threshold, hit
+The tar pit, the ballista and the catapult need Yard 3, so a Yard-2 fortifier
+buys palisades, spike traps, arrow turrets and powder kegs only. After each night the
+fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
+tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
+and `ruinShare` of the solid base rebuilt at the ruin price) before buying.
+Each structure's bill is whole gold, like `repairAllFullCost`. `npm run sim:structures` prints the
+fully built power per night and the per-enemy breach table (threshold, hit
 damage, seconds to break a palisade of each tier); `--set
 structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
 are debug modes and are not simulated. `nights.csv` has `spentStructures`,
 `yardLevel`, `structureCount` and `structureKillPct` columns.
 
-Structure prices are the halved ones (`structures.json` costs and the Yard's
+Structure prices are the shipped ones (`structures.json` costs, including the
+10 Dec 2026 raise to the tar pit, arrow turret and ballista, and the Yard's
 15 / 45 / 90). The sim prices repair with the game's own rules
 (`structureRepairCost` on a worn copy, `structureRebuildCost` for kegs, i.e.
 `rebuyPct` of the gold invested), caps and tiers with `structureCap` /
-`maxTier`, so it cannot drift from Fortify.
+`maxTier`, so it cannot drift from Fortify. A night also costs `ruinShare`
+(0.1) of the solid base's rebuild value, the ruins that "Repair all" would
+rebuild; traps are excluded because they never become ruins. That share is an
+assumption, not a measurement: refit it from real fights with structure saves.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
-`fortifier` strategy (recorded with `--runs 60 --seed 1`, re-recorded after the
-price cut: final power ratio p50 2.43 -> 2.87, gear spend 1461 -> 1737); other
-strategies' bands are unchanged by structures.
+`fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
+the ascendant gear pass: `npm run sim:economy -- --runs 60 --seed 1 --nights 25
+--jobs 4 --write-bands docs/sim-baselines/economy.json` after ilvl **23–25**
+bases, loot bands at ilvl **21/25**, and authored waves **21–25**. Headline
+shifts vs the old 20-night file include higher `totalEarnedP50`, final average
+ilvl in the low **23–25** range, and more masterwork spend in gear-first
+profiles. Re-check with `npm run sim:bands` after any further loot or shop
+change. The fortifier row from the weaker-fortifications pass (gear spend
+5161, banked gold 869 at 20 nights) is subsumed by this 25-night baseline.
+
+Recorded again on **10 Dec 2026**, after the structure re-price and the ruins
+term in `nightRepairGold` (same command, `--jobs 2`). Only `fortifier` moved,
+because it is the only strategy that buys structures: gear spend 15263 →
+13545, banked gold 10604 → 6906, final power ratio p50 30.64 → 26.93, losses 0
+either way. Every other strategy's row is unchanged, so the pooled block moves
+only in `meanDeficitPct` (14.24 → 14.25).
+
+Recorded again on **11 Dec 2026** for the ruins fix, on the compressed night
+6–25 spawns from #749 (same command, `--jobs 2`): `nightRepairGold` no longer
+charges ruins on traps and rounds each structure up, and `structureBoost`
+gives up the ruined share of the solids. Only `fortifier` moved: gear spend
+14306, banked gold 6457, final power ratio p50 22.29, deficit 11.9%, one loss
+in the median run.
+
+Recorded again on **11 Dec 2026**, after the 980-fight power-model refit
+(#763) changed both the win chance and the power ratio, and after the
+talent-candidate fix in #765 changed how the profiles spend points (same
+command, `--jobs 2`; no `--band-seeds`, so the file still carries no fitted
+tolerances). All 30 rows moved. The ratio scale rises everywhere: the median
+final power ratio goes 15.06 → 52.24, gear-led builds gain most (walls-first
+17.4 → 82.8) and the old outliers come back to the fleet (wager 3595.7 →
+41.3, destruction 130.9 → 52.2). The model also wins less than the old bands
+did: mean nights 27.2 → 29.0, mean losses 2.2 → 4.0, mean win rate 0.92 →
+0.86, nearer the model's own 0.85. Mean earned gold 24893 → 24254, mean
+deficit 14.2% → 21.7%, mean easy nights 24.1 → 23.7 and hard 0.13 → 0.
 
 ### Talents
 
@@ -440,10 +488,12 @@ ramp averages in that zone, the same read-model assumption as `lowHpShare`
 its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
 priced separately. The coin is priced in `nightPressure` from the talent
 runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
-flip, but the refresh gate allows at most two a second, one window is up at a
-time, and the window's damage is the heads share times its payout (plus The
-House Always Wins' attack speed) blended with the tails share times its cut,
-weighted by the share of the fight a window is up. Its payout is
+flip, and **Wildcard** adds a flip on a failed crit at its chance, so the
+model's flip rate is `c + (1 − c) × wildcard` per crit-roll event before the
+refresh cap. The refresh gate allows at most two a second, one window is up
+at a time, and the window's damage is the heads share times its payout (plus
+The House Always Wins' attack speed) blended with the tails share times its
+cut, weighted by the share of the fight a window is up. Its payout is
 `crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
 Double or Nothing — so the coin reads as damage and cost from the build's own
 crit. `--strategy wager` spends in that tree.
@@ -598,9 +648,9 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
   knobs are fitted to real headless fights (next section):
   - **Weapon:** single-target DPS (damage ÷ attack cycle + expected DoT
     procs) × uptime (melee 0.5, ranged 0.15 since the 29 November 2026
-    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (0) of the extra enemies in the
-    arc: real fights showed no measurable multi-hit gain, knockback scatters
-    packs.
+    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (1) of the extra enemies in the arc,
+    so the whole arc lands; the 11 Dec 2026 refit put it on the top of its
+    grid, so read it as a bound, not a measurement.
   - **Spells:** the default bar in the bot's auto-cast order (longest
     cooldown first) is replayed for a minute with the game's own
     `pickAutoCastSpell`, standing (whole bar) and moving (instant spells
@@ -716,7 +766,59 @@ npm run sim:fights -- fit sim-output/fights/* --fix steepness=2 --out fitted.jso
 npm run sim:fights -- sweep sim-output/fights/* --knob crowdControl --values 0,0.1,0.3,1
 # one input at a time: the same saves with wall HP / armour scaled, or control swapped
 npm run sim:fights -- perturb sim-output/fights/2026-12-05T12-00-00 --wall 1.25,0.8 --armour 1.25,0.8
+npm run sim:fights -- perturb sim-output/fights/2026-12-05T12-00-00 --wall 1 --armour 1 --no-control --enemy grunt@10=0.5,grunt@10=2
+npm run sim:fights -- nights sim-output/fights/2026-12-05T12-00-00   # measured night + per-base power
 ```
+
+### Enemy power from fights
+
+`npm run sim:fights -- nights DIR` reads a run's fights and measures what each
+night is worth. It fits one free log-odds shift per night on top of the win
+model's own chance. The baseline sample gives a night about 40 fights (eight
+builds, five tiers), so the shift is well determined. The interval treats those fights as independent;
+strategies on one night share the wave, so read it as a lower bound. The report prints the night's factor (measured
+difficulty ÷ the model's, with a 95% interval), the authored CR budget, and
+that budget scaled by the factor. A night that won or lost every fight stays
+in the table with its authored budget and no factor; the base fit leaves it
+out, because there is no shift to read. It also prints a per-base correction: a
+weighted ridge of each night's counts on the authored `challengeRating`,
+shrunk to the authored values, with λ chosen by leave-one-night-out.
+
+The fit needs at least as many readable nights as bases; below that it prints
+no correction, because the ridge is underdetermined and a small
+leave-one-night-out error can then beat the prior by chance. Read the base
+table only when its leave-one-night-out error is below the authored-rating
+baseline. It usually is not: the waves move every class
+together, so the counts do not separate one body from another. On the shipped
+`waves.json`, 25 nights carry 84 enemy ids in 18 bases, and each base's count
+is 99.9–100% predicted by the other bases. The night table is still
+measurable; the per-body split is not, unless the sample has variation.
+
+`--enemy id@night=scale` adds that variation. It replays the run's saves with
+one body's count on one night scaled, and the report gives the implied
+correction `c` from the paired change in win log-odds:
+
+```
+m = exp(−Δ / coupling)
+c = (m − 1) × budget ÷ ((scale − 1) × count × CR)
+```
+
+`coupling` is `steepness × (offenceWeight + defenceWeight + wallWeight)`, and
+`budget` is the night's authored CR. The estimate is local to the night; use
+`--repeats` for a usable interval. A variant that changes no pair prints no
+correction: the bootstrap's interval would be zero-width at 0, which would
+read as "this body is worth nothing" instead of "this sample did not price
+it".
+
+### Per-enemy telemetry
+
+Every replayed fight records, per enemy id, the wave bodies spawned (a
+splitter's child is not one), the hits that landed on the player, player and
+wall damage, and seconds alive. `report`
+prints them per body and per alive second. This is the direct read: `hp × dps`
+is a mechanical price, but reach, auras, dash and body-blocking show up here as
+damage and time. Runs recorded before the tally is written have no `enemies`
+field and print no table.
 
 Two replay options change the bot, not the game: `--full-cast` makes it
 finish every cast (it holds still through windups and channels, and stops
@@ -888,7 +990,7 @@ the result names to see where it split.
 
 ### Refit (29 November 2026)
 
-After the talent rework, crits, 69 uniques and the enemy changes, the
+After the talent rework, crits, 98 uniques and the enemy changes, the
 previous defaults no longer matched real fights. 1134 fixed-step fights (all
 27 strategies on the roster then — it now carries 30, the three Survivor tank
 profiles included — nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)
@@ -1182,7 +1284,7 @@ grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
 ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
 of the curve. `mode=fights` is still the arbiter for the late nights, and
 `docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
-The live nights 13–20 were retimed after this pass: the same groups and counts, with `atMs` and `intervalMs` spread so the last spawn falls at 52–80 s (see [WAVES.md](./WAVES.md)). The windows described above are the ones this re-author measured.
+The live nights 13–20 were retimed after this pass, and compressed again on 11 December 2026: the same groups and counts, with `atMs` and `intervalMs` spread so the last spawn now falls at 42–65 s (see [WAVES.md](./WAVES.md)). The windows described above are the ones this re-author measured.
 
 ### Composition re-author, nights 5–12 (30 November 2026)
 
@@ -1552,29 +1654,29 @@ to 68–72%. The waves themselves do not get easier:
 
 | Night | Groups | Enemies | Total HP | Total damage | Spawn span | Required DPS | Gold | Elite HP share | Required DPS per gold |
 |---|---|---|---|---|---|---|---|---|---|
-| 13 | 13 | 77 | 8,475 | 935 | 52 s | 87 | 400 | 0.44 | 0.219 |
-| 14 | 13 | 83 | 9,284 | 1,026 | 56 s | 92 | 500 | 0.44 | 0.184 |
-| 15 | 14 | 98 | 11,713 | 1,226 | 60 s | 112 | 600 | 0.47 | 0.186 |
-| 16 | 14 | 110 | 14,471 | 1,431 | 64 s | 133 | 700 | 0.47 | 0.190 |
-| 17 | 15 | 114 | 17,353 | 1,772 | 68 s | 154 | 800 | 0.45 | 0.192 |
-| 18 | 16 | 147 | 23,559 | 2,292 | 72 s | 201 | 1,000 | 0.46 | 0.201 |
-| 19 | 16 | 174 | 28,098 | 2,722 | 76 s | 232 | 1,500 | 0.44 | 0.155 |
-| 20 | 17 | 223 | 39,698 | 3,529 | 80 s | 318 | 2,000 | 0.51 | 0.159 |
+| 13 | 18 | 99 | 10,723 | 1,217 | 42 s | 123 | 400 | 0.38 | 0.307 |
+| 14 | 18 | 107 | 11,624 | 1,337 | 46 s | 128 | 500 | 0.38 | 0.256 |
+| 15 | 20 | 128 | 15,483 | 1,693 | 49 s | 165 | 600 | 0.41 | 0.275 |
+| 16 | 20 | 146 | 20,190 | 1,972 | 53 s | 206 | 700 | 0.47 | 0.294 |
+| 17 | 21 | 140 | 21,422 | 2,228 | 55 s | 214 | 800 | 0.41 | 0.268 |
+| 18 | 24 | 184 | 30,644 | 3,032 | 59 s | 295 | 1,000 | 0.45 | 0.295 |
+| 19 | 23 | 211 | 36,436 | 3,454 | 62 s | 341 | 1,500 | 0.46 | 0.227 |
+| 20 | 27 | 275 | 51,729 | 4,769 | 65 s | 470 | 2,000 | 0.50 | 0.235 |
 
 (Total HP, damage and required DPS are `NightDifficulty`'s own sums: HP over
-the spawn span plus `graceSec` 45. Required DPS rises every night, ×1.31, ×1.15
-and ×1.37 at 18/19/20.)
+the spawn span plus `graceSec` 45. Required DPS rises every night, ×1.38, ×1.16
+and ×1.38 at 18/19/20.)
 
 The reward curve is what moves out of step: 17 pays 800, 18 pays 1,000, 19
 pays 1,500 and 20 pays 2,000, so the last three nights pay 44% of the whole
-campaign's 10,210 night gold while required DPS per gold falls from 0.18–0.20
-(14–18) to 0.155 and 0.159. Night 19 is the outlier: +50% gold for +15%
-required DPS and +19% damage. That is a ~20% price cut on the two nights where
+campaign's 10,210 night gold while required DPS per gold falls from 0.26–0.30
+(14–18) to 0.23 and 0.24. Night 19 is the outlier: +50% gold for +16%
+required DPS and +14% damage. That is a 15–18% price cut on the two nights where
 gear power compounds hardest.
 
 What does *not* escalate is the roster. All eleven tier-3 bodies are already
 in play by night 13 and 18–20 only add count and tighten intervals (the spawn
-span grows 68 → 80 s while HP grows ×2.3); there is no boss stage and no new
+span grows 55 → 65 s while HP grows ×2.4); there is no boss stage and no new
 enemy. The tier-3 sentry archer exists in `enemies.json` and is in no wave at
 all, so there is an unused late-night body to spend that extra HP on.
 
@@ -1583,12 +1685,12 @@ replay wins 93% of 54 saves (94%, 89%, 94% by night) and neither armour, wall
 HP nor the control swap moves it, so a geared build clears those nights; the
 wide 4 December sample was harsher (84%, 76%, 79% over 90 fights a night), but
 both agree the last three nights are the cheapest required DPS per gold in the
-late campaign — every night from 10 to 18 sits at 0.17–0.22. The ratio jump is
+late campaign — every night from 10 to 18 sits at 0.25–0.31. The ratio jump is
 therefore a spend curve, not a wave curve, and it is testable in one dispatch:
 run the Kairos sweep with `sets: waves.19.rewardGold=1000,waves.20.rewardGold=1200`
 and see whether the ratio at 19–20 falls back into the 13–17 band. If it does,
-the lever is the reward table (19 especially, 1,500 → ~1,100 puts required DPS
-per gold back at 0.21) rather than more HP; if it does not, the waves need the
+the lever is the reward table (19 especially, 1,500 → ~1,300 puts required DPS
+per gold back at 0.26) rather than more HP; if it does not, the waves need the
 thing they currently lack — sentry archers, elites or a boss stage at 18–20.
 
 ## Reading the output
@@ -1680,14 +1782,12 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 9 December 2026, after the bar pricing change (`c26adb0c`): the
-model now prices every damaging spell on the bar at its own cycle, so seed 1's
-power ratio roughly tripled (balanced 7.10 → 18.02, walls-first 5.47 → 15.97,
-no-spend 0.54 → 2.87) and 29 of the 30 strategies now flag all 20 nights easy,
-with a median of 0 losses. The fitted medians over the 450 tolerances are
-±0 losses, ±0.41 power ratio and ±2.5 late-loss points; 192 of them are 0. The
-29 November 2026 fit (main at a5e8179) had ±1 loss, ±0.022 power ratio and
-±0.33 points, so the new bands are looser than that fit.
+Last fitted on **14 December 2026** on the post–Dec-14 power model (seed **1**,
+60 runs, 25 nights, 8 jobs, reseeds 2–20): `docs/sim-baselines/economy.json`
+medians match the
+10 December stamp with trader **L4**, structure re-price, and talent-candidate
+fixes; tolerances were refit from reseeds **2–20** on the same command. Older
+paragraphs below describe the 9–10 December fits before this tolerance pass.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and

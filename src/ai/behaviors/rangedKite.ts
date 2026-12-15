@@ -59,6 +59,9 @@ export function beginBehaviorFrame(
     ctx.objective ?? "defendWall",
     reg,
     ctx.playerAggroProbe,
+    ctx.peerAllies,
+    ctx.ignorePlayerAggro,
+    ctx.wallCrowd,
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
   return {

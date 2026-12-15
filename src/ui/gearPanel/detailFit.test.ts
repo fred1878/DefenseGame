@@ -9,8 +9,8 @@ import {
 
 // Detail-box geometry of the two panels: lines start 90 px under the card top,
 // and a grown card may cover the panel's content up to its first row.
-const BAG = { baseTop: 838, growTop: 586, bottom: 1108, header: 90 };
-const SHOP = { baseTop: 742, growTop: 218, bottom: 1086, header: 90 };
+const BAG = { baseTop: 838, bottom: 1108, header: 90 };
+const SHOP = { baseTop: 742, bottom: 1086, header: 90 };
 
 describe("detail line width", () => {
   it("gives a tagged line all the room left of its tag", () => {
@@ -81,7 +81,7 @@ describe("card plan", () => {
     });
     const shut = planCard({
       ...SHOP,
-      growTop: SHOP.baseTop,
+      grow: false,
       lineCount: 6,
       rowCount: 8,
       hasTable: true,
@@ -89,6 +89,18 @@ describe("card plan", () => {
     expect(shut.top).toBe(SHOP.baseTop);
     expect(shut.rows).toBeLessThan(open.rows);
     expect(shut.lines.shown).toBeLessThan(open.lines.shown);
+  });
+
+  it("grows past the grid and keeps every row when the table is long", () => {
+    // Twelve rows need 501 px: the card grows to 585 instead of cutting four.
+    const plan = planCard({
+      ...SHOP,
+      lineCount: 6,
+      rowCount: 12,
+      hasTable: true,
+    });
+    expect(plan.top).toBe(585);
+    expect(plan.rows).toBe(12);
   });
 
   it("keeps the short card top when the whole roll and table fit", () => {

@@ -96,6 +96,11 @@ describe("spellTargeting", () => {
     ).toBe(true);
     expect(
       spellAutoCastUsesRangedEnemyPick(
+        def({ id: "shadow_bolt", mechanicType: "tracking_projectile" }),
+      ),
+    ).toBe(true);
+    expect(
+      spellAutoCastUsesRangedEnemyPick(
         def({ id: "cone_of_cold", mechanicType: "cone" }),
       ),
     ).toBe(false);
@@ -103,6 +108,11 @@ describe("spellTargeting", () => {
 
   it("flags directed spells that need enemy aim on cast", () => {
     expect(spellCastUsesEnemyAim(def({ id: "fire_bolt" }))).toBe(true);
+    expect(
+      spellCastUsesEnemyAim(
+        def({ id: "shadow_bolt", mechanicType: "tracking_projectile" }),
+      ),
+    ).toBe(true);
     expect(
       spellCastUsesEnemyAim(def({ id: "heal", mechanicType: "heal" })),
     ).toBe(false);
@@ -113,7 +123,7 @@ describe("spellTargeting", () => {
     ).toBe(true);
   });
 
-  it("requires a combat target for auto-cast enemy and directional spells, but not ground AoE", () => {
+  it("requires a combat target for auto-cast enemy, directional, and caster nova spells, but not ground AoE", () => {
     expect(
       spellAutoCastRequiresCombatTarget(
         def({ id: "flamestrike", mechanicType: "blast", targetMode: "ground" }),
@@ -150,7 +160,7 @@ describe("spellTargeting", () => {
       spellAutoCastRequiresCombatTarget(
         def({ id: "fire_nova", mechanicType: "blast", centerOnCaster: true }),
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("infers target modes and tick/cast defaults from the mechanic", () => {

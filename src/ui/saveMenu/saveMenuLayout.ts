@@ -85,7 +85,7 @@ export function saveMenuLayout(): SaveMenuLayout {
   const listLeft = (GAME.width - rowW) / 2;
   const rowH = 148;
   const gap = 12;
-  const actionY = 1082;
+  const actionY = 1048;
   const actionH = 54;
   const btnW = 164;
   const btnGap = 8;
@@ -116,7 +116,7 @@ export function saveMenuLayout(): SaveMenuLayout {
     rowH,
     gap,
     listLeft,
-    listTop: 186,
+    listTop: 168,
     rowPlateInsetX: 20,
     rowPlateSize: 48,
     rowPlateFontPx: 24,
@@ -137,10 +137,10 @@ export function saveMenuLayout(): SaveMenuLayout {
     headerSubtitleFontPx: 14,
     sectionY: 168,
     sectionFontPx: 14,
-    promptY: 1004,
+    promptY: 972,
     promptFontPx: 20,
     promptWrapW: rowW,
-    hintY: 1042,
+    hintY: 1008,
     hintFontPx: 17,
     actionY,
     actionH,

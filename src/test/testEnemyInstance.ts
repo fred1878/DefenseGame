@@ -8,6 +8,25 @@ import { shippedEnemyCombatForBehavior } from "./shippedEnemyCombat";
 import type { EnemyInstance } from "../entities/Enemy";
 import { createEnemyCombat } from "../entities/EnemyCombat";
 
+/** Chainable Graphics stand-in: FX code draws, tests never read the art. */
+function stubGraphics(): Record<string, (...args: unknown[]) => unknown> {
+  const gfx: Record<string, (...args: unknown[]) => unknown> = {};
+  for (const method of [
+    "clear",
+    "fillStyle",
+    "fillCircle",
+    "lineStyle",
+    "strokeCircle",
+    "lineBetween",
+    "fillPoints",
+    "setDepth",
+    "destroy",
+  ]) {
+    gfx[method] = () => gfx;
+  }
+  return gfx;
+}
+
 /**
  * Kits ship crit chances and the roll is `Math.random`, so an enemy built from
  * the shipped row would crit at random and make damage and digest assertions
@@ -96,7 +115,7 @@ export function mockEnemyInstance(
       y: 0,
       setVelocity: vi.fn(),
       scene: {
-        add: { graphics: vi.fn() },
+        add: { graphics: vi.fn(() => stubGraphics()) },
         registry: { get: () => undefined },
       },
     } as unknown as EnemyInstance["sprite"],

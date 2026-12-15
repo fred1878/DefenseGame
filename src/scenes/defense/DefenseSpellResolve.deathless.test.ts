@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
 import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { SpellDefinition } from "../../content/spells";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,
@@ -89,6 +89,8 @@ describe("Deathless twin bolts", () => {
     expect(shadow.damage).toBe(100);
     expect(fire.talentHitSourceId).toBe("deathless");
     expect(shadow.talentHitSourceId).toBe("deathless");
+    expect(shadow.spellBehavior).toBe("tracking");
+    expect(shadow.trackEnemyId).toBe("e2");
     const fireV = (
       fire.sprite.body as unknown as { velocity: { x: number; y: number } }
     ).velocity;

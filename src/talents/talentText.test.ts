@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
-import { findTalent, type TalentLocation } from "./talentLogic";
+import { findTalent, type TalentLocation } from "./talentRanks";
 import type { SaveTalents, TalentAbility } from "./talentTypes";
 import {
   abilityLine,
@@ -77,11 +77,11 @@ describe("talentText", () => {
     ]);
   });
 
-  it("shows the chain a node sits behind, met or not", () => {
+  it("shows the chain a node waits on, and nothing once it is met", () => {
     expect(requirementLine(cat, empty, loc("a2y"))).toBe("Needs A One 0/1");
     expect(
       requirementLine(cat, { ranks: { a1: 1 }, earned: 9 }, loc("a2y")),
-    ).toBe("After A One 1/1");
+    ).toBe("");
     expect(requirementLine(cat, empty, loc("a1"))).toBe("");
   });
 
@@ -107,7 +107,7 @@ describe("talentText", () => {
   });
 
   it("formats effects, procs and modifiers", () => {
-    expect(nodeEffectLines(loc("a1"))).toEqual(["+3 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"))).toEqual(["+3 base Melee damage"]);
     expect(effectLines(loc("a2y").node.perRank)).toEqual([
       "10% on hit: Stun 0.3s",
     ]);
@@ -138,11 +138,11 @@ describe("talentText", () => {
   });
 
   it("shows a node's effects at the saved rank", () => {
-    expect(nodeEffectLines(loc("a1"), 1)).toEqual(["+3 Melee damage"]);
-    expect(nodeEffectLines(loc("a1"), 2)).toEqual(["+6 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 1)).toEqual(["+3 base Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 2)).toEqual(["+6 base Melee damage"]);
     // A rank past maxRank reads as maxed, and rank 0 reads as one rank.
-    expect(nodeEffectLines(loc("a1"), 5)).toEqual(["+6 Melee damage"]);
-    expect(nodeEffectLines(loc("a1"), 0)).toEqual(["+3 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 5)).toEqual(["+6 base Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 0)).toEqual(["+3 base Melee damage"]);
     // Proc chances scale with rank too.
     const procNode: TalentLocation = {
       ...loc("a2y"),
@@ -244,7 +244,7 @@ describe("talentText", () => {
     );
     expect(
       lockLine(cat, { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 }, loc("a2x")),
-    ).toBe("Needs A One 1/2");
+    ).toBe("Needs A One 0/1");
     expect(lockLine(cat, { ranks: { a1: 2 }, earned: 9 }, loc("a1"))).toBe("");
   });
 

@@ -7,6 +7,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import { projectileTravelAngle } from "./impactRotation";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.projectile;
 
@@ -23,11 +24,6 @@ function impactDisplaySize(): { w: number; h: number } {
     w: entry.frameWidth * IMPACT_SCALE,
     h: entry.frameHeight * IMPACT_SCALE,
   };
-}
-
-function travelAngleRad(projectile: PlayerProjectile): number {
-  const body = projectile.sprite.body as Phaser.Physics.Arcade.Body;
-  return Math.atan2(body.velocity.y, body.velocity.x);
 }
 
 /** PVFX `projectiles/lightning-bolt-impact` one-shot at world position. */
@@ -64,7 +60,7 @@ export function finishLightningBoltProjectileHit(
 ): void {
   const x = projectile.pvfxFlightFx?.sprite.x ?? projectile.sprite.x;
   const y = projectile.pvfxFlightFx?.sprite.y ?? projectile.sprite.y;
-  const rotation = travelAngleRad(projectile);
+  const rotation = projectileTravelAngle(projectile);
   if (projectile.pvfxFlightFx) {
     projectile.pvfxFlightFx.sprite.destroy();
     projectile.pvfxFlightFx = undefined;

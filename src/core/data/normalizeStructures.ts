@@ -52,6 +52,7 @@ export const STRUCTURES_BREACH_BOOT_KEYS = [
   "maxDetourCells",
   "structureDmgMul",
   "stallBreachMs",
+  "sapperTurretPathMarginCells",
 ] as const;
 
 export const STRUCTURES_TYPE_BOOT_KEYS = [
@@ -66,6 +67,7 @@ export const STRUCTURES_TYPE_BOOT_KEYS = [
 export const STRUCTURES_TYPE_OPTIONAL_KEYS = [
   "heroDetonateMul",
   "rebuyPct",
+  "wonNightChargeWearPct",
 ] as const;
 
 export const STRUCTURES_LEVEL_BOOT_KEYS = ["hp", "cost"] as const;
@@ -118,6 +120,7 @@ function normalizeBreach(
     maxDetourCells: pos("maxDetourCells"),
     structureDmgMul: pos("structureDmgMul"),
     stallBreachMs: nn("stallBreachMs"),
+    sapperTurretPathMarginCells: nn("sapperTurretPathMarginCells"),
   };
   if (!(out.hysteresis > 0 && out.hysteresis <= 1)) {
     throw new ConfigLoadError(
@@ -169,8 +172,8 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   const levels = requireArray(r.levels, `${path}.levels`).map((l, i) =>
     normalizeLevel(l, `${path}.levels[${i}]`, solid),
   );
-  if (levels.length < 3) {
-    throw new ConfigLoadError(`Expected at least 3 levels at ${path}.levels`);
+  if (levels.length < 1) {
+    throw new ConfigLoadError(`Expected at least 1 level at ${path}.levels`);
   }
   const def: StructureDef = {
     label: requireString(r.label, `${path}.label`),
@@ -192,6 +195,18 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   }
   if (r.rebuyPct !== undefined) {
     def.rebuyPct = requireNonNegative(r.rebuyPct, `${path}.rebuyPct`);
+  }
+  if (r.wonNightChargeWearPct !== undefined) {
+    const pct = requireNonNegative(
+      r.wonNightChargeWearPct,
+      `${path}.wonNightChargeWearPct`,
+    );
+    if (pct > 100) {
+      throw new ConfigLoadError(
+        `Expected a percent 0..100 at ${path}.wonNightChargeWearPct`,
+      );
+    }
+    def.wonNightChargeWearPct = pct;
   }
   return def;
 }

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
 import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { openPanel } from "../../test/panelHarness";
 import { TRAITWRIGHT_TILES } from "../gearPanel/traitwrightPanelView";
 import { TraitwrightPanel } from "./TraitwrightPanel";
@@ -55,10 +56,15 @@ function open(save = panelSave(1, 5000, [withTrait(1)])) {
 }
 
 describe("TraitwrightPanel", () => {
+  afterEach(async () => {
+    await restoreFontLoading();
+    vi.restoreAllMocks();
+  });
+
   it("opens on the bag and shows the selected item's detail", () => {
     const h = open();
     expect(h.ids()).toEqual(expect.arrayContaining(["tw-close", "tw-item-0"]));
-    expect(h.texts().join("\n")).toMatch(/Pick a bag item/);
+    expect(h.texts().join("\n")).not.toMatch(/Pick a bag item to work on/);
 
     h.tap("tw-item-0");
     expect(h.texts().join("\n")).toMatch(/Salvage/);
@@ -134,6 +140,48 @@ describe("TraitwrightPanel", () => {
     );
   });
 
+  it("opens an item's card from its info badge", () => {
+    const h = open();
+    // The card is the overlay container the panel builds at its own depth.
+    const cards = () =>
+      h.scene
+        .made("container")
+        .filter((c) => Number(c.last("setDepth")?.[0]) === 560);
+    expect(cards()).toHaveLength(0);
+    h.tap("tw-item-info-0");
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]!.last("setVisible")).toEqual([true]);
+  });
+
+  it("re-fits once the title font loads, and not after a teardown", async () => {
+    // The panel re-fits its labels when the web font arrives on a cold cache.
+    const { settle } = stubFontLoading();
+    const refresh = vi.spyOn(
+      TraitwrightPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+
+    const live = open();
+    // The hook re-rasterises each live Text through `style.update` first.
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
+    expect(await settle()).toBeGreaterThan(1);
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+    expect(live.ids()).toContain("tw-close");
+
+    // A panel gone before the font lands must not refresh itself again.
+    const late = open();
+    for (const t of late.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    late.panel.destroy();
+    const beforeLate = refresh.mock.calls.length;
+    await settle();
+    expect(refresh.mock.calls.length).toBe(beforeLate);
+  });
+
   it("closes once and dismisses", () => {
     const h = open();
     h.tap("tw-close");
@@ -141,4 +189,76 @@ describe("TraitwrightPanel", () => {
     h.panel.destroy();
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("toggles the bag order back to slot order", () => {
+    const h = open();
+    h.tap("tw-sort");
+    expect(h.texts().join("\n")).toMatch(/Bag order/);
+    // A second tap returns to the default order.
+    h.tap("tw-sort");
+    expect(h.texts().join("\n")).toMatch(/Level/);
+  });
+
+  it("clears a chosen trait when its chip is tapped again", () => {
+    const save = {
+      ...panelSave(1, 5000, [withTrait(1), plain(2)]),
+      learnedTraits: ["keen"],
+    };
+    const h = open(save);
+    h.tap("tw-item-1");
+    h.tap("tw-trait-keen");
+    expect(h.ids()).toContain("tw-imprint");
+    h.tap("tw-trait-keen");
+    // Nothing chosen: the imprint is no longer on offer.
+    expect(h.ids()).not.toContain("tw-imprint");
+  });
+
+  it("ignores both actions when nothing is selected", () => {
+    const h = open();
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.selectItem(null);
+    ui.onSalvage();
+    ui.onImprint();
+    expect(h.onChange).not.toHaveBeenCalled();
+    expect(h.ids()).toContain("tw-close");
+  });
+
+  it("reports a refused salvage and leaves the save alone", () => {
+    // A piece with no learnable trait: salvageTrait refuses it.
+    const h = open(panelSave(1, 5000, [plain(1)]));
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.selectItem(1);
+    ui.onSalvage();
+    expect(h.onChange).not.toHaveBeenCalled();
+    expect(h.save().gear.items).toHaveLength(1);
+  });
+
+  it("reports a refused imprint when the gold is short", () => {
+    const save = {
+      ...panelSave(1, 1, [withTrait(1), plain(2)]),
+      learnedTraits: ["keen"],
+    };
+    const h = open(save);
+    h.tap("tw-item-1");
+    h.tap("tw-trait-keen");
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.onImprint();
+    expect(h.onChange).not.toHaveBeenCalled();
+    expect(h.texts().join("\n")).toMatch(/Not enough gold/);
+  });
+
+  it("does not hide an overlay the scene already removed", () => {
+    const h = open();
+    const ui = h.panel as unknown as TraitwrightInternals;
+    ui.root.setActive(false);
+    h.panel.destroy();
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+  });
 });
+
+type TraitwrightInternals = {
+  root: { setActive(value: boolean): void };
+  selectItem(uid: number | null): void;
+  onSalvage(): void;
+  onImprint(): void;
+};

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createNewSave } from "../core/save/GameState";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { gearFixture } from "../test/gearFixture";
-import type { ItemDraft } from "./itemGen";
+import { createUniqueItem, type ItemDraft } from "./itemGen";
 import {
   addLootToSave,
   firstRollWeightsAt,
@@ -157,6 +157,12 @@ describe("loot rolls", () => {
     expect(rarityWeightsAt(table, 7)).toMatchObject({ rare: 1, common: 0 });
   });
 
+  it("starts a rarity band at its own level", () => {
+    // The level-5 band applies at 5; level 4 still reads the level-1 band.
+    expect(rarityWeightsAt(table, 5)).toMatchObject({ rare: 1, common: 0 });
+    expect(rarityWeightsAt(table, 4)).toMatchObject({ common: 1, rare: 0 });
+  });
+
   it("rolls the table count at level + offset", () => {
     const drops = rollLoot(catalog, table, 1, createRng(3));
     expect(drops).toHaveLength(2);
@@ -265,6 +271,32 @@ describe("loot rolls", () => {
     expect(r.save.gold).toBe(20);
   });
 
+  it("records a unique drop in the codex", () => {
+    const save = createNewSave();
+    save.night = 6;
+    const r = addLootToSave(
+      save,
+      [createUniqueItem(catalog, "flamebrand")],
+      catalog,
+      loot,
+    );
+    expect(r.save.discoveredUniques).toEqual({ flamebrand: 6 });
+  });
+
+  it("records a unique sold because the bag is full", () => {
+    const save = createNewSave();
+    save.night = 4;
+    const r = addLootToSave(
+      save,
+      [draft("cap"), draft("band"), createUniqueItem(catalog, "flamebrand")],
+      catalog,
+      loot,
+    );
+    expect(r.soldCount).toBe(1);
+    expect(r.save.gear.items.map((i) => i.baseId)).toEqual(["cap", "band"]);
+    expect(r.save.discoveredUniques).toEqual({ flamebrand: 4 });
+  });
+
   it("rerolls a unique the save already carries", () => {
     // Legendary rolls are the fixture's one unique (Flamebrand); an epic roll
     // is a plain item, so a reroll has somewhere to land.
@@ -326,6 +358,17 @@ describe("loot rolls", () => {
     expect(drops).toHaveLength(1);
     expect(drops[0]!.uniqueId).toBeUndefined();
     expect(drops[0]!.rarity).toBe("legendary");
+  });
+
+  it("ignores a unique id the catalog does not know", () => {
+    // A save from a newer build can name a unique this build no longer has.
+    const r = addLootToSave(
+      createNewSave(),
+      [{ ...draft("cap"), uniqueId: "ghostbrand" }],
+      catalog,
+      loot,
+    );
+    expect(r.save.discoveredUniques).not.toHaveProperty("ghostbrand");
   });
 
   it("uses the active config, falling back to the bundled file", () => {

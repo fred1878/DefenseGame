@@ -41,6 +41,15 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   entry — so a new rank repeats the bonuses of the ranks below it, and the
   loader rejects a rank that drops one, so `check:data` catches it instead of
   a player silently losing a bonus at the next gate.
+- **Rank scales what a rank can multiply.** `abilityAtRank` scales a kind only
+  when a rank can multiply a number the kind owns: a chance, a percent, a
+  per-stack value, a multiplier, a count or a radius. A duration, a cooldown, a
+  threshold or a flag stays as the node wrote it. So a kind that does not scale
+  on a node with more than one rank pays for the extra rank through the node's
+  `modifiers` instead — Cold Hands buys frost damage, Still Field buys flat
+  reduction. Lucky 7 is the one kind that carries its own value per rank. The
+  table test records one decision per kind (`RANK_RULES`), so a new kind must
+  say which of the three it is.
 - **Two sources add.** When a node, an attunement tier and a pact grant the
   same ability, their values combine: damage, chances, stacks and charges add;
   windows, ranges, caps, durations and thresholds take the larger one;
@@ -74,7 +83,9 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`,
   `meleeKillHealAllies`).
   `talentAbilities()` collapses them into
-  one runtime profile, `talentCombat` holds the per-fight state, and the melee
+  one runtime profile, the talent combat modules hold the per-fight state (the
+  module map is in
+  [TALENT_KITS.md](./TALENT_KITS.md#where-the-combat-rules-live)), and the melee
   hit path in the defense scene feeds them. Chances scale with rank; windows,
   cooldowns and caps do not. Flurry and momentum are stacking buffs, so they are
   not written twice: `talentStackBuffDefs()` hands their defs to the gear
@@ -148,8 +159,8 @@ lift only the flasks.
 |---------|-------|
 | I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +10% bomb radius · **Volatile Mix** 2: +10% blast damage |
 | II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
-| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each hit that fails to crit adds +5% crit chance and +10% crit damage, resetting on a crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
-| IV | **Powder Keg** 1: crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
+| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
+| IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
 | V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +3% crit chance, +5% crit damage, +10% bomb damage |
 
 Attunement: I +5% spell power · II +8% bomb damage · III +10% blast damage.
@@ -159,9 +170,10 @@ moved to Defender, below. Spell power and element damage apply to every spell
 on the bar, and bombs take `gearSpellDamageMult` at the blast so a flask scales
 with spell power and blast damage, then again with the bomb stats. Crit rolls
 catch spells and blasts because every hit that names a source can crit, and
-`DamageSystem` asks the talent runtime for extra chance (Combustion stacks,
-Deep Shatter) and extra damage (Shatterpoint) before it lands. Ignite uses the
-same crit signal to apply a permanent burn; Powder Keg uses it to leave a keg;
+`DamageSystem` asks the talent runtime for extra chance (Combustion stacks on
+spell hits, Deep Shatter) and extra damage (Shatterpoint) before it lands.
+Ignite uses the spell-crit signal to apply a permanent burn; Powder Keg uses
+it to leave a keg on a spell crit;
 Detonate charges a bomb in `DefenseConsumables` and shows a red aura on the
 player while the next flask is empowered. Static Charge ramps while the stick
 is still, and its lightning knockback multiplies the spell knockback helpers.
@@ -280,17 +292,18 @@ twice and pays a bonus when both land.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Loaded Dice** 1: +3% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
-| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance · **Card Sharp** 2: +4% attack speed, +4% move speed |
+| I | **Loaded Dice** 1: +1% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
+| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +1.5% crit chance/rank · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance · **Card Sharp** 2: +4% attack speed, +4% move speed |
 | III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +4% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
-| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +2% damage · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
+| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs a learned coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
 | V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
 
-The coin is state in `talentCombat`: one window, which side is up and when it
-ends. The side that lands replaces the other rather than stacking with it, and
-the payout is read from the player's current crit chance and crit damage (the
+The coin is state in `talentCoin`, which `talentCombatCritCoin` prices and
+`talentCombat` re-exports: one window, which side is up and when it ends. The
+side that lands replaces the other rather than stacking with it, and the payout
+is read from the player's current crit chance and crit damage (the
 crit that opened the window or the live stats, whichever are higher), so a
 change since the flip re-prices it. Double or Nothing multiplies both sides,
 Lucky Coin and The House Always Wins add heads, The House Always Wins also hastes
@@ -320,7 +333,7 @@ is the busiest tree in the game and the one that most needs a feel pass.
 | I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
 | III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
-| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
 The five winds are one chain and stack: each fires once a night when its own
@@ -480,6 +493,7 @@ stun as crowd control), spell power, cooldowns and the behaviour talents above.
 A melee swing's crowd is priced from its arc against a *pack* area
 (`meleePackAreaWu2`, 80 000 wu² — enemies converge on the player), so a wider
 swing banks more wide-arc stacks and sweeps more often; cleave damage itself is
-still damped by `weaponCrowd` (0, fitted to real fights). Ranged range and melee
-arc's extra targets therefore count only where a talent converts them, so Keen
-Eye and Long Draw's range are still underrated here.
+priced by `weaponCrowd` (1, the top of its grid after the 11 Dec 2026 refit, so
+a bound, not a measurement). Ranged range and melee arc's extra targets
+therefore count with the arc; Keen Eye and Long Draw's range are still
+underrated here.

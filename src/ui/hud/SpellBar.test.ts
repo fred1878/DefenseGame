@@ -1,8 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { DEFENSE_SPELL_BAR } from "../../config";
-import { spellGroundTapAutoCasts } from "../../content/spellGroundTapCast";
-import { getSpellCatalog } from "../../content/spells";
-import { spellUsesManualGroundAim } from "../../content/spellTargeting";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  type SpellDefinition,
+} from "../../content/spells";
 import type { TapOrLongPressCallbacks } from "../touch/touchButtonPress";
 
 type FakeObj = Record<string, ReturnType<typeof vi.fn>> & {
@@ -110,12 +120,51 @@ function fakeScene(existsIcon = false) {
   };
 }
 
-const catalog = getSpellCatalog();
-const instant = catalog.find((d) => !spellUsesManualGroundAim(d))!;
-const groundTap = catalog.find(
-  (d) => spellUsesManualGroundAim(d) && spellGroundTapAutoCasts(d.id),
-)!;
-const cooldownSpell = catalog.find((d) => d.cooldownMs > 0)!;
+/**
+ * Inline rows: the bar and its helpers read only ids and the targeting fields.
+ * The shipped catalog is swapped in only for them, then restored.
+ */
+function spellRow(
+  id: string,
+  mechanicType: SpellDefinition["mechanicType"],
+  over: Partial<SpellDefinition>,
+): SpellDefinition {
+  return {
+    name: id,
+    shortLabel: id.slice(0, 4),
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: 0,
+    channelMs: 0,
+    iconFile: `${id}.png`,
+    ...over,
+    id,
+    mechanicType,
+  };
+}
+
+const instant = spellRow("fixture_instant", "instant_targeted", {
+  damageType: "fire",
+});
+const groundTap = spellRow("fixture_ground", "blast", {
+  damageType: "fire",
+  targetMode: "ground",
+  cooldownMs: 6000,
+});
+const cooldownSpell = spellRow("fixture_bolt", "projectile", {
+  damageType: "fire",
+  cooldownMs: 8000,
+});
+
+const bundledSpells = getSpellCatalog();
+
+beforeAll(() => {
+  setSpellCatalog([instant, groundTap, cooldownSpell]);
+});
+
+afterAll(() => {
+  setSpellCatalog(bundledSpells);
+});
 
 function make(
   slots: string[],

@@ -6,6 +6,7 @@ import {
   requireNumberFields,
   requireRecord,
 } from "./configValidation";
+import { parseOnHitPlayerDebuffs } from "./normalizeEnemyOnHitPlayer";
 import type {
   EnemyArrowRainCombat,
   EnemyAttackMovement,
@@ -20,6 +21,7 @@ import type {
   EnemySplitCombat,
   EnemyHealCombat,
   EnemyStationaryRangedCombat,
+  EnemyStructureCastCombat,
   EnemyWallCombat,
   EnemyWallSiegeCombat,
   EnemyWardCombat,
@@ -59,6 +61,8 @@ export const ENEMY_COMBAT_MELEE_KEYS = [
   "vfxOffsetWu",
 ] as const;
 export const ENEMY_COMBAT_MELEE_OPTIONAL_KEYS = ["fxDurationMs"] as const;
+/** Optional debuffs when a kit damages the player (melee, bolts, caster/artillery zones). */
+export const ENEMY_COMBAT_ON_HIT_PLAYER_KEY = "onHitPlayer" as const;
 export const ENEMY_COMBAT_MELEE_BOOL_KEYS = [
   "fxRecycleOnDeath",
   "fxSurvivesStun",
@@ -141,6 +145,21 @@ export const ENEMY_COMBAT_LOBBER_KEYS = [
   "impactVfxBlastMul",
   "attackCreepSpeedMul",
 ] as const;
+export const ENEMY_COMBAT_STRUCTURE_CAST_KEYS = [
+  "damage",
+  "critChancePct",
+  "critDamagePct",
+  "preferredRangeWu",
+  "attackTriggerRangeWu",
+  "kiteBandSlackWu",
+  "castRangeWu",
+  "zoneRadiusWu",
+  "structureDamageScale",
+  "windupMs",
+  "activeMs",
+  "recoveryMs",
+  "cooldownMs",
+] as const;
 export const ENEMY_COMBAT_WARD_KEYS = [
   "protectRadiusWu",
   "screenOffsetWu",
@@ -191,6 +210,8 @@ export const ENEMY_COMBAT_KIT_KEY_LISTS = {
   wallSiege: ENEMY_COMBAT_WALL_SIEGE_KEYS,
   charger: ENEMY_COMBAT_CHARGER_KEYS,
   lobber: ENEMY_COMBAT_LOBBER_KEYS,
+  caster: ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
+  artillery: ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
   ward: ENEMY_COMBAT_WARD_KEYS,
   hybrid: ENEMY_COMBAT_HYBRID_KEYS,
   shield: ENEMY_COMBAT_SHIELD_KEYS,
@@ -207,6 +228,8 @@ const BEHAVIOR_KIT_SECTIONS: Record<string, (keyof EnemyCombatPartial)[]> = {
   wallSiege: ["wallSiege"],
   charger: ["charger"],
   lobber: ["lobber"],
+  caster: ["caster"],
+  artillery: ["artillery"],
   ward: ["ward"],
   rangedHybrid: ["stationaryRanged", "hybrid"],
   shieldBearer: ["ward", "shield"],
@@ -335,7 +358,16 @@ export function requireEnemyMeleeCombat(
     block.attackMovement,
     `${path}.attackMovement`,
   );
-  return finalizeEnemyMeleeFxTiming(enemyId, { ...preFx, attackMovement });
+  const onHitPlayer = parseOnHitPlayerDebuffs(
+    block.onHitPlayer,
+    `${path}.onHitPlayer`,
+  );
+  const melee = {
+    ...preFx,
+    attackMovement,
+    ...(onHitPlayer ? { onHitPlayer } : {}),
+  };
+  return finalizeEnemyMeleeFxTiming(enemyId, melee);
 }
 
 export function requireEnemyArrowRainCombat(
@@ -379,14 +411,17 @@ export function requireEnemyStationaryRangedCombat(
   const resolved = withAttackMovement(
     raw,
     path,
-    section<Omit<EnemyStationaryRangedCombat, "attackMovement">>(
-      raw,
-      path,
-      ENEMY_COMBAT_STATIONARY_RANGED_KEYS,
-    ),
+    section<
+      Omit<EnemyStationaryRangedCombat, "attackMovement" | "onHitPlayer">
+    >(raw, path, ENEMY_COMBAT_STATIONARY_RANGED_KEYS),
   );
   requireCritStats(resolved, path);
-  return resolved;
+  const block = requireRecord(raw, path);
+  const onHitPlayer = parseOnHitPlayerDebuffs(
+    block.onHitPlayer,
+    `${path}.onHitPlayer`,
+  );
+  return onHitPlayer ? { ...resolved, onHitPlayer } : resolved;
 }
 
 export function requireEnemyWallSiegeCombat(
@@ -433,6 +468,29 @@ export function requireEnemyLobberCombat(
   return aggro === undefined
     ? resolved
     : { ...resolved, playerAggroRadiusWu: aggro };
+}
+
+/** `caster` and `artillery` author the same kit; only the aim rule differs. */
+export function requireEnemyStructureCastCombat(
+  raw: unknown,
+  path: string,
+): EnemyStructureCastCombat {
+  const resolved = withAttackMovement(
+    raw,
+    path,
+    section<Omit<EnemyStructureCastCombat, "attackMovement" | "onHitPlayer">>(
+      raw,
+      path,
+      ENEMY_COMBAT_STRUCTURE_CAST_KEYS,
+    ),
+  );
+  requireCritStats(resolved, path);
+  const block = requireRecord(raw, path);
+  const onHitPlayer = parseOnHitPlayerDebuffs(
+    block.onHitPlayer,
+    `${path}.onHitPlayer`,
+  );
+  return onHitPlayer ? { ...resolved, onHitPlayer } : resolved;
 }
 
 export function requireEnemyWardCombat(

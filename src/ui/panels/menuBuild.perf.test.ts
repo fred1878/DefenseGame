@@ -6,6 +6,7 @@ import {
   inventoryPanelCtx,
   owned,
   panelSave,
+  resetGearPanelMemory,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { fakeScene, asScene } from "../../test/fakeScene";
@@ -978,6 +979,10 @@ function tapShopTarget(
  */
 function measureShopTaps(id: "trader" | "blacksmith"): TapRow {
   const build = () => {
+    // A shop remembers the chip and order its tab was last left on. Start every
+    // build on the defaults: otherwise the warm-up pass leaves a state behind
+    // that the measured pass has to build, and the tap budget reads a build.
+    resetGearPanelMemory();
     let save: SaveGame = panelSave(3, 5000, [
       owned(1, "iron_sword"),
       owned(2, "leather_cap"),

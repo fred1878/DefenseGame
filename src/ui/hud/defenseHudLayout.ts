@@ -177,25 +177,6 @@ export type SpellBarOrigin = {
 /** Minimum inset from canvas left/right edges for spell slot visuals and hit rects. */
 export const SPELL_BAR_VIEWPORT_MARGIN_PX = 8;
 
-/** Top edge (Y) of the defense spell grid in screen space. */
-export function defenseSpellBarGridTopY(
-  scene: Phaser.Scene,
-  safe: SafeInsets,
-): number {
-  const bottomStrip = bottomHudStripLayout(scene, safe);
-  const bar = DEFENSE_SPELL_BAR;
-  const rowSpan =
-    bar.slotSizePx * bar.rowCount + bar.rowGapPx * (bar.rowCount - 1);
-  const lowerBias = scaleUiY(6);
-  const centerY =
-    bottomStrip.stripBottom -
-    lowerBias -
-    rowSpan +
-    bar.slotSizePx / 2 -
-    bar.tapPaddingPx / 2;
-  return centerY - bar.slotSizePx / 2 - bar.tapPaddingPx;
-}
-
 /** First spell slot center X — left-packed, ends before AUTO/MEL/ATK cluster. */
 export function spellBarSlotOrigin(
   scene: Phaser.Scene,
@@ -287,7 +268,7 @@ export function combatChromeLayout(
     scene.scale.width - sideMargin - safe.right - atkRadius - clusterPullLeft;
   const stripInset = scaleUiY(6);
   const btnY = bottomStrip.stripBottom - stripInset - atkRadius;
-  let modeY = btnY - atkRadius - vGap - toggleH / 2;
+  const modeY = btnY - atkRadius - vGap - toggleH / 2;
   const pairSpan = toggleW + hGap;
   // Centre the pair over ATK, but never let MEL run past the right margin.
   const modeX = Math.min(
@@ -298,12 +279,6 @@ export function combatChromeLayout(
   const autoY = modeY;
   const autoOffsetY = 0;
   const modeOffsetX = pairSpan;
-
-  const spellTop = defenseSpellBarGridTopY(scene, safe);
-  const toggleTop = modeY - toggleH / 2;
-  if (toggleTop < spellTop) {
-    modeY = spellTop + toggleH / 2 + scaleUiY(1);
-  }
 
   const combatClusterLeft = autoX - toggleW / 2 - scaleUiX(4);
   const hudBand = hudBandHeight(safe.top);

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { basePlayerTuning } from "../../config/player";
-import { getSpellCatalog } from "../../content/spells";
-import { spellCastMs } from "../../content/spellTargeting";
+import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
+import type { SpellDefinition } from "../../content/spells";
 import { getGearCatalog, setGearCatalog } from "../../gear/gearCatalog";
 import { applyGearLoadout } from "../../gear/gearRuntime";
 import { createEmptyGear } from "../../gear/saveGear";
@@ -19,6 +19,24 @@ import type { SaveGame } from "./saveTypes";
 
 const fixture = gearFixture();
 const bundled = getGearCatalog();
+
+/** Inline row: the controller reads only its cooldown and cast length. */
+const COOLDOWN_MS = 8000;
+function quickCastSpell(): SpellDefinition {
+  return {
+    id: "fixture_bolt",
+    name: "Fixture Bolt",
+    shortLabel: "Bolt",
+    mechanicType: "projectile",
+    castableInDefense: true,
+    implementationPhase: 1,
+    cooldownMs: COOLDOWN_MS,
+    channelMs: 0,
+    iconFile: "fixture_bolt.png",
+    baseDamage: 10,
+    damageType: "fire",
+  };
+}
 
 function withCap(save: SaveGame): SaveGame {
   return {
@@ -84,29 +102,32 @@ describe("GameState gear", () => {
   });
 
   it("shortens spell cooldowns by gear cooldown reduction", () => {
-    const def = getSpellCatalog().find(
-      (d) => spellCastMs(d) <= 0 && d.channelMs <= 0 && d.cooldownMs > 0,
-    )!;
-    expect(def).toBeDefined();
-    applyGearLoadout(
-      {
-        items: [
-          {
-            uid: 1,
-            baseId: "band",
-            rarity: "magic",
-            itemLevel: 1,
-            affixes: [{ id: "of_quick", value: 25, spell: def.id }],
-          },
-        ],
-        equipped: { ring1: 1 },
-        nextUid: 2,
-      },
-      fixture,
-    );
-    const c = new SpellCastController();
-    expect(c.tryBeginCast(def.id)).toBe(def);
-    expect(c.getCooldownRemaining(def.id)).toBeCloseTo(def.cooldownMs * 0.75);
+    const previous = getSpellCatalog();
+    const def = quickCastSpell();
+    setSpellCatalog([def]);
+    try {
+      applyGearLoadout(
+        {
+          items: [
+            {
+              uid: 1,
+              baseId: "band",
+              rarity: "magic",
+              itemLevel: 1,
+              affixes: [{ id: "of_quick", value: 25, spell: def.id }],
+            },
+          ],
+          equipped: { ring1: 1 },
+          nextUid: 2,
+        },
+        fixture,
+      );
+      const c = new SpellCastController();
+      expect(c.tryBeginCast(def.id)).toBe(def);
+      expect(c.getCooldownRemaining(def.id)).toBeCloseTo(COOLDOWN_MS * 0.75);
+    } finally {
+      setSpellCatalog(previous);
+    }
   });
 });
 

@@ -1,5 +1,14 @@
 import type Phaser from "phaser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
@@ -7,11 +16,16 @@ import {
   spawnGroundZone,
   tickSpellGroundZones,
 } from "../../combat/rules/spellGroundZone";
-import { getSpellCatalog, spellById } from "../../content/spells";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  spellById,
+  type SpellDefinition,
+} from "../../content/spells";
 import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
 import type { GearCatalog } from "../../gear/gearTypes";
 import { createEmptyGear } from "../../gear/saveGear";
-import { talentBonus } from "../../talents/talentLogic";
+import { talentBonus } from "../../talents/talentEffects";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
 import { asScene, fakeScene } from "../../test/fakeScene";
@@ -27,13 +41,29 @@ const catalog = gearFixture();
 const emptyGear = { items: [], equipped: {}, nextUid: 1 };
 const noTalents = { ranks: {}, earned: 0 };
 
-const damagingSpell = getSpellCatalog().find(
-  (s) => (s.baseDamage ?? 0) > 0 && s.cooldownMs > 0 && !s.burstDamage,
-)!;
-const healSpell = getSpellCatalog().find((s) => (s.healAmount ?? 0) > 0)!;
-const dotSpell = getSpellCatalog().find(
-  (s) => (s.onHit?.dotDps ?? 0) > 0 && (s.onHit?.dotMs ?? 0) > 0,
-)!;
+const DAMAGE_PER_HIT = 40;
+const COOLDOWN_MS = 4000;
+
+/** Inline rows: the card model reads only the row's own fields. */
+const damagingSpell = synthetic({
+  id: "fixture_bolt",
+  baseDamage: DAMAGE_PER_HIT,
+  cooldownMs: COOLDOWN_MS,
+  damageType: "lightning",
+});
+const healSpell = synthetic({
+  id: "fixture_heal",
+  mechanicType: "heal",
+  healAmount: 30,
+  cooldownMs: 12000,
+  channelMs: 1000,
+});
+const dotSpell = synthetic({
+  id: "fixture_burn",
+  baseDamage: 20,
+  damageType: "fire",
+  onHit: { dotDps: 8, dotMs: 2500 },
+});
 
 /** One-node talent trees, so a learned rank shows up as a contributor line. */
 const talentCatalog = {
@@ -125,7 +155,14 @@ const amount = (v: number) => {
 
 describe("spellCardSchoolLabel", () => {
   it("uses pool school instead of damage type for Shadowform", () => {
-    expect(spellCardSchoolLabel(spellById("shadowform")!)).toBe("Shadow");
+    // Shadowform's physical impact type files under the authored Shadow school.
+    const shade = synthetic({
+      id: "shadowform",
+      mechanicType: "instant_targeted",
+      damageType: "impact",
+      poolSchool: "shadow",
+    });
+    expect(spellCardSchoolLabel(shade)).toBe("Shadow");
   });
 });
 
@@ -193,11 +230,13 @@ describe("spellCardModel", () => {
     // Gear gives +20% fire, the talent +5% spell power. Combat multiplies the
     // two factors, so the talent step is 6% of the base: the 5% and the 1% it
     // adds to gear's fire bonus. A plain percent split would lose that point.
-    const fireSpell =
-      getSpellCatalog().find((s) => s.id === "flamestrike") ??
-      getSpellCatalog().find(
-        (s) => s.damageType === "fire" && (s.baseDamage ?? 0) > 0,
-      )!;
+    const fireSpell = synthetic({
+      id: "fixture_flame",
+      baseDamage: 50,
+      cooldownMs: 8500,
+      mechanicType: "blast",
+      damageType: "fire",
+    });
     const model = spellCardModel(fireSpell, {
       gear: {
         items: [
@@ -266,6 +305,41 @@ describe("spellCardModel", () => {
     const damage = rowOf(model.rows, "Damage per hit");
     expect(numeric(damage.total)).toBeCloseTo(12, 5);
     expect(model.gear.totals).toBe("Physical damage +20%");
+  });
+
+  it("counts the general physical bonus for a physical spell", () => {
+    const damageCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        band: {
+          ...catalog.bases.band!,
+          modifiers: [{ stat: "damagePct", value: 10 }],
+        },
+      },
+    };
+    const spell = synthetic({ baseDamage: 10, damageType: "impact" });
+    const model = spellCardModel(spell, {
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "band",
+            rarity: "common" as const,
+            itemLevel: 1,
+            affixes: [],
+          },
+        ],
+        equipped: { ring1: 1 },
+        nextUid: 2,
+      },
+      talents: noTalents,
+      gearCatalog: damageCatalog,
+    });
+    const damage = rowOf(model.rows, "Damage per hit");
+    expect(numeric(damage.total)).toBeCloseTo(11, 5);
+    expect(model.gear.totals).toBe("Damage +10%");
+    expect(model.gear.rows[0]?.text).toContain("Physical damage bonus");
   });
 
   it("caps the cooldown at the item cap the runtime uses", () => {
@@ -404,8 +478,8 @@ describe("spellCardModel", () => {
 });
 
 /** A spell stub for rows the shipped catalog does not cover. */
-const synthetic = (over: Partial<Record<string, unknown>>) =>
-  ({
+function synthetic(over: Partial<Record<string, unknown>>): SpellDefinition {
+  return {
     id: "test_spell",
     name: "Test Spell",
     mechanicType: "projectile",
@@ -414,9 +488,8 @@ const synthetic = (over: Partial<Record<string, unknown>>) =>
     implementationPhase: 1,
     iconFile: "test.png",
     ...over,
-  }) as unknown as typeof getSpellCatalog extends () => readonly (infer T)[]
-    ? T
-    : never;
+  } as unknown as SpellDefinition;
+}
 
 describe("spellCardModel extras", () => {
   const ctx = { gear: emptyGear, talents: noTalents, gearCatalog: catalog };
@@ -452,6 +525,15 @@ describe("spellCardModel extras", () => {
     });
     const coneText = spellCardModel(cone, ctx).description;
     expect(coneText).toContain("45° cone, each tick");
+    // A plain cone is one cast, not a channel: no "each tick" behind it.
+    const flatCone = synthetic({
+      baseDamage: 5,
+      mechanicType: "cone",
+      coneArcDeg: 60,
+    });
+    const flatText = spellCardModel(flatCone, ctx).description;
+    expect(flatText).toContain("in a 60° cone");
+    expect(flatText).not.toContain("each tick");
   });
 
   it("mentions slows, roots, stuns, chains and blinks", () => {
@@ -503,6 +585,13 @@ describe("spellCardModel extras", () => {
       onClear: vi.fn(),
     });
     expect(labels).toContain("Weird Shape");
+  });
+
+  it("shows Homing on the shipped shadow_bolt spell card", () => {
+    const shadow = spellById("shadow_bolt");
+    expect(shadow).toBeDefined();
+    const { labels } = render(cardFor(shadow!));
+    expect(labels).toContain("Homing");
   });
 });
 
@@ -756,6 +845,34 @@ describe("renderSpellCard", () => {
 });
 
 describe("spellCardModel burn cross-check", () => {
+  // Inline rows the cross-check resolves by id, as the game resolves a cast.
+  const BOLT = synthetic({
+    id: "fixture_burn",
+    baseDamage: 20,
+    damageType: "fire",
+    onHit: { dotDps: 8, dotMs: 2500 },
+  });
+  const REND = synthetic({
+    id: "fixture_rend",
+    baseDamage: 11,
+    mechanicType: "swing",
+    damageType: "impact",
+    cooldownMs: 600,
+    onHit: { dotDps: 18, dotMs: 4000 },
+  });
+  const STRIKE = synthetic({
+    id: "fixture_strike",
+    baseDamage: 40,
+    mechanicType: "blast",
+    damageType: "fire",
+    cooldownMs: 8500,
+    blastRadiusWu: 78,
+    lingerMs: 3000,
+    lingerTickMs: 250,
+    onHit: { dotDps: 6, dotMs: 3000 },
+  });
+  const bundledSpells = getSpellCatalog();
+
   const gear = {
     items: [
       {
@@ -772,6 +889,13 @@ describe("spellCardModel burn cross-check", () => {
   const talents = { ranks: { kindling: 2 }, earned: 2 };
   const scene = { registry: { get: () => 1 } } as unknown as Phaser.Scene;
 
+  beforeAll(() => {
+    setSpellCatalog([BOLT, REND, STRIKE]);
+  });
+  afterAll(() => {
+    setSpellCatalog(bundledSpells);
+  });
+
   beforeEach(() => {
     applyGearLoadout(gear, catalog, talentBonus(talentCatalog, talents));
   });
@@ -780,8 +904,7 @@ describe("spellCardModel burn cross-check", () => {
     vi.restoreAllMocks();
   });
 
-  function cardBurnTotal(id: string): number {
-    const def = spellById(id)!;
+  function cardBurnTotal(def: SpellDefinition): number {
     const model = spellCardModel(def, {
       gear,
       talents,
@@ -795,8 +918,7 @@ describe("spellCardModel burn cross-check", () => {
     // No crit: the tick must be the plain burn, not a crit roll.
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     const tickMs = tuning("gameplay").combat.dotTickMs;
-    for (const id of ["fire_bolt", "rend"]) {
-      const def = spellById(id)!;
+    for (const def of [BOLT, REND]) {
       const status = new EnemySpellStatusMap();
       applySpellOnHitEffects(
         status,
@@ -817,13 +939,13 @@ describe("spellCardModel burn cross-check", () => {
       };
       status.applyDotTickToDamageable("e1", damageable);
       const runtimeTotal = ticks[0]! * ((def.onHit!.dotMs ?? 0) / tickMs);
-      expect(runtimeTotal).toBeCloseTo(cardBurnTotal(id), 1);
+      expect(runtimeTotal).toBeCloseTo(cardBurnTotal(def), 1);
     }
   });
 
   it("matches the linger burn for Flamestrike", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
-    const def = spellById("flamestrike")!;
+    const def = STRIKE;
     const zone = spawnGroundZone(
       scene,
       def,
@@ -854,6 +976,224 @@ describe("spellCardModel burn cross-check", () => {
       );
     }
     const runtimeTotal = ticks.reduce((sum, amount) => sum + amount, 0);
-    expect(runtimeTotal).toBeCloseTo(cardBurnTotal("flamestrike"), 1);
+    expect(runtimeTotal).toBeCloseTo(cardBurnTotal(STRIKE), 1);
+  });
+});
+
+describe("spellCardModel edge paths", () => {
+  const ctx = { gear: emptyGear, talents: noTalents, gearCatalog: catalog };
+
+  it("says 'each tick' for a channeled spell that is not a cone", () => {
+    const spell = synthetic({
+      baseDamage: 10,
+      damageType: "fire",
+      mechanicType: "channeled",
+      channelMs: 800,
+      channelTickMs: 400,
+    });
+    const model = spellCardModel(spell, ctx);
+    expect(model.description).toContain("each tick");
+    expect(model.description).not.toContain("cone");
+  });
+
+  it("describes a plain projectile with no shape text", () => {
+    const spell = synthetic({ baseDamage: 10, mechanicType: "projectile" });
+    const model = spellCardModel(spell, ctx);
+    expect(model.description).toContain("Deals");
+    expect(model.description).not.toContain("cone");
+    expect(model.description).not.toContain("radius");
+  });
+
+  it("blinks zero paces when the spell carries no distance", () => {
+    const spell = synthetic({ mechanicType: "blink" });
+    expect(spellCardModel(spell, ctx).description).toContain("Blinks 0 paces");
+  });
+
+  it("adds no splash row when a burst scale has no burst to scale", () => {
+    const spell = synthetic({ baseDamage: 5, burstBlastDamageScale: 0.5 });
+    const labels = spellCardModel(spell, ctx).rows.map((r) => r.label);
+    expect(labels.some((l) => l.startsWith("Splash burst"))).toBe(false);
+  });
+
+  it("falls back to 99% when the catalog sets no cooldown cap", () => {
+    const bare = { ...catalog, statCaps: {} } as unknown as GearCatalog;
+    const spell = synthetic({
+      id: "cap_fixture",
+      baseDamage: 10,
+      cooldownMs: 4000,
+    });
+    const model = spellCardModel(spell, { ...ctx, gearCatalog: bare });
+    expect(model.rows.some((r) => r.label === "Cooldown")).toBe(true);
+  });
+
+  it("ignores an equipped slot with no uid and a uid with no item", () => {
+    const emptySlot = {
+      items: [],
+      equipped: { weapon: undefined },
+      nextUid: 1,
+    } as unknown as typeof emptyGear;
+    const missing = {
+      items: [],
+      equipped: { weapon: 7 },
+      nextUid: 1,
+    } as unknown as typeof emptyGear;
+    const spell = synthetic({ baseDamage: 10 });
+    expect(
+      spellCardModel(spell, { ...ctx, gear: emptySlot }).gear.rows,
+    ).toEqual([]);
+    expect(spellCardModel(spell, { ...ctx, gear: missing }).gear.rows).toEqual(
+      [],
+    );
+  });
+
+  it("notes Deathless when the talent grants the Shadowform bonus", () => {
+    const deathless = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "grave",
+          name: "Grave",
+          icon: "skull",
+          attunement: [],
+          nodes: [
+            {
+              id: "deathless",
+              name: "Deathless",
+              icon: "skull",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [],
+                procs: [],
+                abilities: [
+                  {
+                    kind: "deathlessShadowform",
+                    durationMs: 5000,
+                    spellDamagePct: 25,
+                    shadowDamagePct: 25,
+                    boltPowerPct: 50,
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const talents = {
+      ranks: { deathless: 1 },
+      earned: 1,
+    } as unknown as typeof noTalents;
+    const model = spellCardModel(synthetic({ baseDamage: 10 }), {
+      gear: emptyGear,
+      talents,
+      gearCatalog: catalog,
+      talentCatalog: deathless,
+    });
+    expect(model.liveBonuses.join(" ")).toContain("Deathless");
+  });
+
+  it("reads a cooldown modifier that names the spell, not a school", () => {
+    const quickCast = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "haste",
+          name: "Haste",
+          icon: "haste",
+          attunement: [],
+          nodes: [
+            {
+              id: "quick",
+              name: "Quick",
+              icon: "haste",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [
+                  {
+                    stat: "spellCooldownPct",
+                    spell: "quick_fixture",
+                    value: 25,
+                  },
+                ],
+                procs: [],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const talents = {
+      ranks: { quick: 1 },
+      earned: 1,
+    } as unknown as typeof noTalents;
+    const model = spellCardModel(
+      synthetic({ id: "quick_fixture", baseDamage: 10, cooldownMs: 4000 }),
+      {
+        gear: emptyGear,
+        talents,
+        gearCatalog: catalog,
+        talentCatalog: quickCast,
+      },
+    );
+    expect(model.talents.rows[0]?.name).toBe("Quick");
+    expect(model.talents.totals).toContain("Cooldown");
+  });
+
+  it("writes a dash for a zero step and a minus for a negative one", () => {
+    const plain = spellCardModel(synthetic({ baseDamage: 10 }), ctx);
+    expect(plain.rows[0]?.gear).toBe("—");
+    expect(plain.rows[0]?.talents).toBe("—");
+
+    const weaken = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "ruin",
+          name: "Ruin",
+          icon: "skull",
+          attunement: [],
+          nodes: [
+            {
+              id: "weaken",
+              name: "Weaken",
+              icon: "skull",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [{ stat: "spellPowerPct", value: -25 }],
+                procs: [],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const talents = {
+      ranks: { weaken: 1 },
+      earned: 1,
+    } as unknown as typeof noTalents;
+    const weaker = spellCardModel(synthetic({ baseDamage: 40 }), {
+      gear: emptyGear,
+      talents,
+      gearCatalog: catalog,
+      talentCatalog: weaken,
+    });
+    expect(weaker.rows[0]?.talents).toContain("−");
+  });
+
+  it("tags a spell that is centred on the caster", () => {
+    const spell = synthetic({ mechanicType: "nova", centerOnCaster: true });
+    expect(spellCardModel(spell, ctx).tags).toContain("on the caster");
   });
 });

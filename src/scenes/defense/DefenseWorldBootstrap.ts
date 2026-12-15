@@ -2,10 +2,14 @@ import {
   defenseFieldTiles,
   defenseMapArt,
   defenseObstaclePlacements,
+  defenseWallBandLayout,
+  defenseWallFieldSign,
+  REGISTRY_WALL_FACE_KEY,
 } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import { recordPlayerHealed, recordPlayerHit } from "../../e2e/combatTally";
+import { recordEnemyPlayerHit } from "../../e2e/enemyTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -19,7 +23,6 @@ import { flashSpriteTint } from "../../combat/fx/HitFlash";
 import { playBlockedHitSfx } from "../../audio/blockedHitSfx";
 import { Player } from "../../entities/Player";
 import { DamageNumberFx } from "./DamageNumberFx";
-import { worldUnit } from "../../config/worldScale";
 import {
   correctPlayerObstacleBlockerOverlap,
   createDefenseObstacleCollider,
@@ -37,8 +40,12 @@ import {
   setDefenseWorldLayerTarget,
 } from "../../world/defenseWorldAddHook";
 import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
+import { propDepth } from "../../world/worldDepth";
 import { createWallBand, type WallBand } from "./WallBandArt";
-import { defensePlayerStart } from "../../world/defenseSpawns";
+import {
+  defensePlayerStart,
+  defenseSpawnGutter,
+} from "../../world/defenseSpawns";
 import {
   defensePlayAreaLayout,
   readSafeInsets,
@@ -81,7 +88,16 @@ export function bootstrapDefenseWorld(
   const halfW = defenseHalfWidth(reg);
   const halfH = defenseHalfHeight(reg);
   scene.registry.remove(DEFENSE_WORLD_LAYER_REGISTRY_KEY);
-  scene.physics.world.setBounds(-halfW, -halfH, halfW * 2, halfH * 2);
+  // Side waves spawn past the left/right edge so they are never seen to appear:
+  // the physics floor reaches into that gutter, while the camera stops at the
+  // field edge.
+  const spawnGutter = defenseSpawnGutter(reg);
+  scene.physics.world.setBounds(
+    -halfW - spawnGutter.x,
+    -halfH - spawnGutter.y,
+    halfW * 2 + spawnGutter.x * 2,
+    halfH * 2 + spawnGutter.y * 2,
+  );
   const mapArt = defenseMapArt();
   const field = defenseFieldTiles();
   const { ground: groundLayer, features: artFeatures } = buildGroundArtLayers(
@@ -98,14 +114,17 @@ export function bootstrapDefenseWorld(
   const safe = readSafeInsets();
   const playArea = defensePlayAreaLayout(scene, safe);
 
-  const start = defensePlayerStart();
+  const start = defensePlayerStart(reg);
   const player = new Player(scene, start.x, start.y, playerHpMax);
   player.damageable.hp = playerHpMax;
   player.damageable.alive = true;
   const damageNumbers = new DamageNumberFx(scene);
   player.damageable.onDamaged = (amount, hit) => {
     input.onPlayerHit?.(amount, hit);
-    if (isE2EEnabled()) recordPlayerHit(amount);
+    if (isE2EEnabled()) {
+      recordPlayerHit(amount);
+      if (hit.sourceEnemyId) recordEnemyPlayerHit(hit.sourceEnemyId, amount);
+    }
     flashSpriteTint(scene, player.sprite, hit.type);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
       damageType: hit.type,
@@ -136,20 +155,22 @@ export function bootstrapDefenseWorld(
   registerWorld(groundLayer);
   registerWorld(decorLayer);
   registerWorld(artFeatures);
-  registerWorld(player.sprite);
+  // Endless draws no band, so nothing stops a body at an invisible line.
+  reg.set(REGISTRY_WALL_FACE_KEY, !endless);
 
   let wallBand: WallBand | null = null;
   if (!endless) {
     // Runs from the field edge to the old 40 px face: the extra 20 px of
     // backdrop near doubles the masonry scale, so cracks read at gameplay zoom.
-    const wallTop = -halfH;
-    const bandHeight = worldUnit(60, scene.registry);
+    // The band and the gate damage span read the same layout.
+    const layout = defenseWallBandLayout(reg);
+    const southWall = defenseWallFieldSign() < 0;
     wallBand = createWallBand({
       scene,
-      leftX: -halfW,
-      topY: wallTop,
-      width: halfW * 2,
-      tileSize: bandHeight,
+      leftX: layout.leftX,
+      topY: layout.topY,
+      width: layout.width,
+      tileSize: layout.tileSize,
       ...(mapArt?.gate
         ? {
             gate: {
@@ -159,8 +180,16 @@ export function bootstrapDefenseWorld(
           }
         : {}),
       registerWorldDraw: registerWorld,
+      // A south wall stands between the camera and the field: draw it over the
+      // bodies, so a body at its foot reads as behind the masonry. A north
+      // wall keeps the default depth, behind the bodies.
+      depth: southWall ? DEFENSE_RENDER_DEPTH.wallBandFront : 0,
     });
   }
+
+  // The band goes under the hero and the crowd: a body stopped at the wall
+  // still draws in front of the masonry instead of vanishing into it.
+  registerWorld(player.sprite);
 
   const obstacleGroup = scene.physics.add.staticGroup();
   const obstacleBlockers = defenseObstacleBlockerRects(scene.registry);
@@ -173,8 +202,10 @@ export function bootstrapDefenseWorld(
       displayPos.y,
       placement.textureKey,
     );
-    art.setDepth(DEFENSE_RENDER_DEPTH.obstacleRock);
     configureDefenseObstacleArt(art, placement.textureKey, reg);
+    // Foot-y draw order with the bodies (see `worldDepth`), so a body south of
+    // the rock covers it and a body north of it goes behind.
+    art.setDepth(propDepth(art, halfH));
     registerWorld(art);
 
     const collider = createDefenseObstacleCollider(

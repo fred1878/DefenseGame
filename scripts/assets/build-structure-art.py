@@ -3,9 +3,9 @@
 
 The sprites are Pixor CC0 pieces (https://pixor.art/library/), cut to per-state
 PNGs under scripts/assets/structures/original/ and recoloured to the game's
-field palette (OKLab nearest-colour snap; emissive effects only get a light
-grade). The manifest lists each output: Pixor slug, recolour mode and per-sprite
-tweaks.
+field palette (OKLab nearest-colour snap; flame sprites also snap to a four-tone
+ember ramp, effects only get a light grade). The manifest lists each output:
+Pixor slug, recolour mode and per-sprite tweaks.
 
   python3 scripts/assets/build-structure-art.py          # rewrite public/assets/structures/
   python3 scripts/assets/build-structure-art.py --check  # fail if a shipped PNG differs
@@ -30,9 +30,15 @@ PARAMS = dict(
     fx=dict(l_gain=0.92, chroma=0.85),
 )
 
+# The field palette is rock, wood and cloth, with no warm bright tone, so a
+# glowing flame snapped to it alone turns brown (and its lightest tones even snap
+# to the field's green). Sprites drawn in `ember` mode snap to the field palette
+# plus this four-tone ember ramp.
+EMBER = ["#5c2a22", "#8f4526", "#c07a3a", "#e0b06a"]
 
-def load_palette():
-    hexes = json.load(open(os.path.join(SRC, "structure-palette.json")))
+
+def load_palette(extra=()):
+    hexes = list(json.load(open(os.path.join(SRC, "structure-palette.json")))) + list(extra)
     return rgb2lab(np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in hexes], float))
 
 
@@ -81,7 +87,7 @@ def process(img, mode, **over):
         lab = np.stack([lab[:, 0] * p["l_gain"], lab[:, 1] * p["chroma"], lab[:, 2] * p["chroma"]], 1)
         rgb = lab2rgb(lab)
     else:
-        pal = load_palette()
+        pal = load_palette(EMBER if mode == "ember" else ())
         if mode == "tar":
             Ln = (lab[:, 0] - lab[:, 0].min()) / max(np.ptp(lab[:, 0]), 1e-6)
             L = 0.14 + 0.30 * Ln ** 1.4

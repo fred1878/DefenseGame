@@ -2,11 +2,13 @@ import type Phaser from "phaser";
 import { NightTelemetry } from "../../combat/nightTelemetry";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
+import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
+import { setPlayerStatusMap } from "../../combat/rules/playerStatusRuntime";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
 import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
-import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
+import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
@@ -153,6 +155,7 @@ export class DefenseRunState
   spellCaster = new SpellCastController();
   spellInputQueue = new SpellInputQueue();
   enemySpellStatus = new EnemySpellStatusMap();
+  playerStatus = new PlayerStatusMap();
   spellChannelArea: { x: number; y: number } | null = null;
   spellGroundZones: SpellGroundZone[] = [];
   groundAim: { x: number; y: number } | null = null;
@@ -161,7 +164,7 @@ export class DefenseRunState
   blizzardChannelFx: SpellBlizzardChannelFx | null = null;
   healChannelFx: SpellHealChannelFx | null = null;
   coneOfFireIncinerateFx: ConeOfFireIncinerateChannelFx | null = null;
-  iceCastWindupFx: SpellIceCastWindupFx | null = null;
+  castWindupFx: SpellCastWindupFx | null = null;
   readonly enemyIceRootFx: EnemyIceRootFxController;
   readonly enemyIceStunFx: EnemyIceStunFxController;
   readonly enemyBurnFx: EnemyBurnFxController;
@@ -214,6 +217,7 @@ export class DefenseRunState
     this.maskWorldObject = services.registerWorldDraw;
     this.beginSpellCast = services.beginSpellCast;
     this.onPendingGroundCastChanged = services.onPendingGroundCastChanged;
+    setPlayerStatusMap(this.playerStatus);
   }
 
   get pendingGroundCast(): string | null {

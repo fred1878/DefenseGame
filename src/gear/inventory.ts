@@ -58,7 +58,25 @@ export function addItem(
   };
 }
 
-/** Remove an item (unequipping it first). */
+/** Whether the player locked this item against selling. */
+export function isItemLocked(gear: SaveGear, uid: number): boolean {
+  return gear.lockedUids?.includes(uid) ?? false;
+}
+
+/**
+ * Lock or unlock an owned item. A locked item stays in the bag and in every
+ * list; it only refuses to be sold. An unknown uid changes nothing.
+ */
+export function toggleItemLock(gear: SaveGear, uid: number): SaveGear {
+  if (!findItem(gear, uid)) return gear;
+  const locked = gear.lockedUids ?? [];
+  const next = locked.includes(uid)
+    ? locked.filter((u) => u !== uid)
+    : [...locked, uid];
+  return { ...gear, lockedUids: next };
+}
+
+/** Remove an item (unequipping it first, and dropping its lock). */
 export function removeItem(gear: SaveGear, uid: number): SaveGear {
   const slot = equippedSlotOf(gear, uid);
   const equipped = { ...gear.equipped };
@@ -67,6 +85,9 @@ export function removeItem(gear: SaveGear, uid: number): SaveGear {
     ...gear,
     items: gear.items.filter((i) => i.uid !== uid),
     equipped,
+    ...(gear.lockedUids
+      ? { lockedUids: gear.lockedUids.filter((u) => u !== uid) }
+      : {}),
   };
 }
 

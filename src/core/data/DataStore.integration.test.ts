@@ -6,7 +6,7 @@ import { SPELL_ICON_ASSETS, spellIconTextureKey } from "../../content/assets";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
 import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
 import { PRESENTATION_FAMILIES } from "../../combat/rules/damageTypes";
-import { DataStore } from "./DataStore";
+import { DataStore, JSON_FETCH_STALL_MS } from "./DataStore";
 
 const dataDir = path.join(process.cwd(), "public/data");
 
@@ -98,6 +98,8 @@ describe("public data fixtures", () => {
       "javelineer",
       "stationaryRanged",
       "lobber",
+      "caster",
+      "artillery",
     ]);
     for (const [id, row] of Object.entries(enemies)) {
       if (!rangedOnly.has(row.behavior)) continue;
@@ -226,6 +228,8 @@ describe("public data fixtures", () => {
       "javelineer",
       "stationaryRanged",
       "lobber",
+      "caster",
+      "artillery",
     ]);
     for (const [id, row] of Object.entries(enemies)) {
       expectFiniteNumber(row.combat.wall.damage, `${id}.combat.wall.damage`);
@@ -468,5 +472,61 @@ describe("DataStore wave lookup and prefetch", () => {
     );
     await expect(store.loadTownBoot("/")).resolves.toBeUndefined();
     vi.unstubAllGlobals();
+  });
+
+  it("retries after a dropped fetch and surfaces a typed error when retries exhaust", async () => {
+    vi.useFakeTimers();
+    const store = new DataStore();
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        attempts += 1;
+        throw "network down";
+      }),
+    );
+    const boot = store.loadTownBoot("/data/");
+    const settled = boot.then(
+      () => "ok" as const,
+      (err: unknown) => err,
+    );
+    await vi.runAllTimersAsync();
+    const err = await settled;
+    expect(err).toBeInstanceOf(Error);
+    expect(String(err)).toMatch(/network down|Failed to load/);
+    expect(attempts).toBeGreaterThanOrEqual(3);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("aborts a request that never answers and retries it", async () => {
+    vi.useFakeTimers();
+    const store = new DataStore();
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: { signal?: AbortSignal }) => {
+        const signal = init?.signal;
+        if (signal) signals.push(signal);
+        return new Promise<Response>((_resolve, reject) => {
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      }),
+    );
+    const loaded = store.ensureDefenseDataLoaded("/data/");
+    const settled = loaded.then(
+      () => "ok" as const,
+      (err: unknown) => err,
+    );
+    // A tab that slept keeps the request pending: no error, no body.
+    await vi.advanceTimersByTimeAsync(JSON_FETCH_STALL_MS * 3 + 2_000);
+    const err = await settled;
+    expect(err).toBeInstanceOf(Error);
+    expect(String(err)).toMatch(/Timed out loading/);
+    expect(signals.length).toBeGreaterThanOrEqual(3);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });

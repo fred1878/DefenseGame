@@ -13,7 +13,7 @@ export function applyDefenseMaps(
 ): void {
   const registry = normalizeDefenseMaps(raw);
   const map = resolveDefenseMap(registry, mapId);
-  applyDefenseMapLayout(map.field, map.obstacles, map.art);
+  applyDefenseMapLayout(map.field, map.obstacles, map.art, map.gameplay);
 }
 
 /** Re-apply one already-normalized map (Endless / Wave Planner map picks). */
@@ -22,5 +22,5 @@ export function applyDefenseMapById(
   mapId: string,
 ): void {
   const map = resolveDefenseMap(registry, mapId);
-  applyDefenseMapLayout(map.field, map.obstacles, map.art);
+  applyDefenseMapLayout(map.field, map.obstacles, map.art, map.gameplay);
 }

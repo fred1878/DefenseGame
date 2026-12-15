@@ -1,13 +1,20 @@
 /** Structure ids that can be placed on the night field (`structures.json -> types`). */
 export const STRUCTURE_TYPE_IDS = [
   "palisade",
+  "wall",
   "spike_trap",
   "tar_pit",
   "powder_keg",
   "arrow_turret",
   "ballista",
+  "catapult",
 ] as const;
 export type StructureTypeId = (typeof STRUCTURE_TYPE_IDS)[number];
+
+/** Types that fire a bolt at a target in reach: arrow turret, ballista, catapult. */
+export function isTurretType(id: StructureTypeId): boolean {
+  return id === "arrow_turret" || id === "ballista" || id === "catapult";
+}
 
 export function isStructureTypeId(value: unknown): value is StructureTypeId {
   return (
@@ -41,7 +48,7 @@ export type StructureLevelStats = {
   slowPct?: number | undefined;
   /** Tar pit slow duration (ms, refreshed while inside). */
   slowMs?: number | undefined;
-  /** Keg blast radius (world units). */
+  /** Blast radius (world units): the keg's explosion, or a catapult bolt's. */
   radiusWu?: number | undefined;
   /** Keg proximity trigger (world units). */
   triggerWu?: number | undefined;
@@ -63,6 +70,11 @@ export type StructureDef = {
   heroDetonateMul?: number | undefined;
   /** Consumed on use; rebuying it costs this percent of the gold invested in it (build + upgrades). */
   rebuyPct?: number | undefined;
+  /**
+   * Charges a won night uses up, as a percent of the type's max charges (the
+   * tar pit's upkeep). Absent or 0: charges drop only through use.
+   */
+  wonNightChargeWearPct?: number | undefined;
 };
 
 export type BreachConfig = {
@@ -85,6 +97,12 @@ export type BreachConfig = {
   structureDmgMul: number;
   /** Enemy hardly moving for this long next to a structure bashes it anyway (physics-stuck fallback). */
   stallBreachMs: number;
+  /**
+   * Fast-sapper turret vs wall goal: path-cost slack in nav cells. A turret must
+   * beat the wall by this much to steal the goal; a committed turret keeps the
+   * goal unless the wall path is better by this much.
+   */
+  sapperTurretPathMarginCells: number;
 };
 
 export type StructuresConfig = {
@@ -153,7 +171,7 @@ export type SaveDefense = {
 
 /**
  * Stats row for a level, clamped to 1..levels.length (config validation
- * guarantees at least three rows). The one level lookup every caller uses.
+ * guarantees at least one row). The one level lookup every caller uses.
  */
 export function levelStats(
   def: Pick<StructureDef, "levels">,

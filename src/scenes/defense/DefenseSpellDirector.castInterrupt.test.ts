@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
+import { asScene, fakeScene } from "../../test/fakeScene";
 import * as SpellGroundAoeTelegraph from "../../combat/fx/SpellGroundAoeTelegraph";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import {
@@ -37,10 +39,12 @@ describe("DefenseSpellDirector cast interrupt cleanup", () => {
       };
 
     const host = {
-      scene: {
-        registry: { get: () => undefined },
-        add: { graphics: () => gfx },
-      } as unknown as Phaser.Scene,
+      scene: asScene(
+        fakeScene({
+          textures: PVFX_FX_ASSETS.map((a) => a.key),
+          anims: Object.values(PVFX_ANIM),
+        }),
+      ),
       save: {
         buildings: {},
         player: { moveSpeedWu: 100 },

@@ -139,12 +139,38 @@ describe("requestPanelLogic", () => {
     expect(off[1]!.band).toBeDefined();
   });
 
+  it("says a locked copy is why a request has no match", () => {
+    const s = save([sword(1)]);
+    s.gear.lockedUids = [1];
+    const cards = requestCards(trader, s, wants(0));
+    expect(cards[0]!.flags?.map((f) => f.text)).toEqual([
+      "Any rarity",
+      "Locked",
+    ]);
+    expect(cards[0]!.flags?.[1]).toEqual({ text: "Locked", tone: "rose" });
+    expect(cards[0]!.band).toEqual({
+      lead: "Your locked copy — hold it to unlock",
+      changes: [],
+    });
+    expect(cards[0]!.stat).toBe("Your copy is locked");
+    expect(cards[0]!.price).toBe("—");
+    // The action stays off, and the detail box names the lock.
+    expect(requestActions(trader, s, wants(0))[0]).toMatchObject({
+      label: "Sell to trader",
+      enabled: false,
+    });
+    expect(requestDetail(trader, s, wants(0)).info).toEqual([]);
+    // With the lock off the same request lists the piece again.
+    expect(requestDetail(trader, save(), wants(0)).info[0]).toMatch(
+      /^In your bag: /,
+    );
+  });
+
   it("details a request with matches, or explains requests when none is picked", () => {
     const idle = requestDetail(trader, save(), wants());
     expect(idle.name).toBe("Trader wants");
-    expect(idle.info[0]).toMatch(
-      new RegExp(`pays ${payoutPct}% of an item's value`),
-    );
+    expect(idle.subline).toBe("");
+    expect(idle.info).toEqual([]);
     const d = requestDetail(trader, save(), wants(0));
     expect(d.name).toBe(catalog.bases.rusty_sword!.name);
     expect(d.subline).toBe(
@@ -152,9 +178,7 @@ describe("requestPanelLogic", () => {
     );
     expect(d.info[0]).toMatch(/^In your bag: .+\(\d+g\), .+\(\d+g\)$/);
     const miss = requestDetail(trader, save(), wants(2));
-    expect(miss.info).toEqual([
-      "Nothing in your bag matches (equipped gear doesn't count).",
-    ]);
+    expect(miss.info).toEqual([]);
     expect(requestDetail(trader, save(), wants(9)).name).toBe("Trader wants");
     expect(requestDetail(plain, save(), wants(0)).name).toBe("");
   });
@@ -176,9 +200,7 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), null)).toBeNull();
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
-    expect(shopFootnote(trader, save(), wants()).text).toBe(
-      `Requests pay ${payoutPct}%.`,
-    );
+    expect(shopFootnote(trader, save(), wants()).text).toBe("");
   });
 
   it("fills the selected request through the panel reducer", () => {

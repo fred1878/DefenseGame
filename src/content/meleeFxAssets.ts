@@ -24,6 +24,13 @@ const MELEE_ANIM_FACING_OFFSET: Record<
  */
 export const GRUNT_SLASH_128_S3_C1_TOP_RIGHT_BIAS_RAD = Math.atan2(1, 14);
 
+/**
+ * The slash crescent's visible arc is lopsided about the authored strike
+ * bearing; turning the swipe this much (clockwise-positive screen radians,
+ * about -8 deg) centres it on the grunt's melee hit sector.
+ */
+export const GRUNT_SLASH_HITBOX_ALIGN_RAD = (-8 * Math.PI) / 180;
+
 /** World-space strike bearing when the sprite rotation is 0. */
 export function slashTopBiasRightStrikeAtRot0(biasRad: number): number {
   return -Math.PI / 2 + biasRad;
@@ -187,7 +194,7 @@ export function enemyMeleeFxTransform(
     );
     return {
       flipX: false,
-      rotation: facingRad - strike0,
+      rotation: facingRad - strike0 + GRUNT_SLASH_HITBOX_ALIGN_RAD,
     };
   }
   const flipX = Math.cos(facingRad) < 0;

@@ -47,6 +47,20 @@
     "playerRetreatSpeedMul": 0.85,
     "playerRetreatMinWu": 64
   },
+  "caster": {
+    "followSpeedMul": 0.9,
+    "wallRetreatSpeedMul": 0.65,
+    "wallRetreatMinWu": 56,
+    "playerRetreatSpeedMul": 0.85,
+    "playerRetreatMinWu": 64
+  },
+  "artillery": {
+    "followSpeedMul": 0.85,
+    "wallRetreatSpeedMul": 0.6,
+    "wallRetreatMinWu": 96,
+    "playerRetreatSpeedMul": 0.8,
+    "playerRetreatMinWu": 96
+  },
   "rangedHybrid": {
     "retreatSpeedMul": 1.05,
     "retreatMinWu": 72,

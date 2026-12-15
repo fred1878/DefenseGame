@@ -272,8 +272,8 @@ describe("gearPanelView", () => {
     const boom = consumables.boom!;
     expect(consumableTypeLabel(pot)).toBe("Potion");
     expect(consumableTypeLabel(boom)).toBe("Bomb");
-    expect(consumableSubline(pot)).toMatch(/Q/);
-    expect(consumableSubline(boom)).toMatch(/E/);
+    expect(consumableSubline(pot)).toBe("Potion");
+    expect(consumableSubline(boom)).toBe("Bomb");
     expect(consumableLines(s, pot).map((l) => l.text)).toEqual([
       "Heals 40 HP",
       "Carrying 2/5",
@@ -503,6 +503,27 @@ describe("gearPanelView", () => {
       text: "+30% Water conversion",
       better: true,
     });
+  });
+
+  it("counts percent damage bonuses in the hero damage rows", () => {
+    const rowsFor = (affixes: { id: string; value: number }[]) =>
+      totalStatRows(
+        catalog,
+        {
+          items: [owned(1, "cap", { affixes })],
+          equipped: { helm: 1 },
+          nextUid: 2,
+        },
+        20,
+      );
+    const stat = (rows: { label: string; value: string }[], label: string) =>
+      Number(rows.find((r) => r.label === label)!.value);
+    for (const label of ["Melee damage", "Ranged damage"]) {
+      const plain = stat(rowsFor([]), label);
+      const boosted = stat(rowsFor([{ id: "late", value: 20 }]), label);
+      expect(boosted).toBeCloseTo(plain * 1.2, 1);
+      expect(boosted).toBeGreaterThan(plain);
+    }
   });
 
   it("totals stats with optional extras, capped to the list size", () => {

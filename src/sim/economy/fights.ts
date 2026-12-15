@@ -1,5 +1,6 @@
 import type { SaveGame } from "../../core/save/saveTypes";
-import { talentAbilities, talentBonus } from "../../talents/talentLogic";
+import { talentBonus } from "../../talents/talentEffects";
+import { talentAbilities } from "../../talents/talentAbilities";
 import {
   consumableBoost,
   DEFAULT_POWER_MODEL,
@@ -70,6 +71,23 @@ export function saveBarPower(
   );
 }
 
+/**
+ * One enemy id's real-fight telemetry (`npm run sim:fights`): bodies that
+ * appeared, attacks that removed player HP, HP removed from the night wall and
+ * the summed game seconds those bodies were on the map. A blocked (aegis) hit
+ * removes no HP and is not counted, the same rule `castTally.taken` uses.
+ */
+export type EnemyTallyRow = {
+  spawned: number;
+  hits: number;
+  playerDamage: number;
+  wallDamage: number;
+  aliveSec: number;
+};
+
+/** Per-enemy telemetry of one replayed fight, keyed by enemy id. */
+export type EnemyTally = Record<string, EnemyTallyRow>;
+
 /** One replayed fight: what the model said and what happened. */
 export type FightOutcome = {
   night: number;
@@ -96,6 +114,8 @@ export type FightOutcome = {
   damage?: number;
   /** The fixed-step fight hit its time cap and was recorded as a loss. */
   timedOut?: boolean;
+  /** Per-enemy telemetry; absent on runs recorded before it existed. */
+  enemies?: EnemyTally;
 };
 
 /** How many fights were read, and why the others were dropped. */
@@ -631,6 +651,55 @@ function leastSquares(points: readonly { x: number; y: number }[]): {
 }
 
 /**
+ * Per-enemy real-fight table: what each body did over the fights it appeared
+ * in, next to its authored challenge price. `Damage per alive s` is the player
+ * and wall damage it dealt over the game seconds it stood, so a body that is
+ * cheap to answer but shoots over the wall reads differently from one that
+ * only walks into melee. Empty when no row carries the tally.
+ */
+export function enemyPowerMarkdown(rows: readonly FightOutcome[]): string {
+  type Acc = { fights: number } & EnemyTallyRow;
+  const acc = new Map<string, Acc>();
+  for (const row of rows) {
+    if (!row.enemies) continue;
+    for (const [defId, tally] of Object.entries(row.enemies)) {
+      const a = acc.get(defId) ?? {
+        fights: 0,
+        spawned: 0,
+        hits: 0,
+        playerDamage: 0,
+        wallDamage: 0,
+        aliveSec: 0,
+      };
+      a.fights += 1;
+      a.spawned += tally.spawned;
+      a.hits += tally.hits;
+      a.playerDamage += tally.playerDamage;
+      a.wallDamage += tally.wallDamage;
+      a.aliveSec += tally.aliveSec;
+      acc.set(defId, a);
+    }
+  }
+  if (!acc.size) return "";
+  const per = (value: number, by: number) => (by > 0 ? value / by : 0);
+  const one = (value: number) => value.toFixed(1);
+  const sorted = [...acc.entries()].sort(
+    (a, b) =>
+      b[1].playerDamage +
+      b[1].wallDamage -
+      (a[1].playerDamage + a[1].wallDamage),
+  );
+  return [
+    "| Enemy | Fights | Bodies | Player hits/body | Player dmg/body | Wall dmg/body | Mean alive s | Damage per alive s |",
+    "|---|---|---|---|---|---|---|---|",
+    ...sorted.map(([defId, a]) => {
+      const dmgPerSec = per(a.playerDamage + a.wallDamage, a.aliveSec);
+      return `| ${defId} | ${a.fights} | ${a.spawned} | ${one(per(a.hits, a.spawned))} | ${one(per(a.playerDamage, a.spawned))} | ${one(per(a.wallDamage, a.spawned))} | ${one(per(a.aliveSec, a.spawned))} | ${one(dmgPerSec)} |`;
+    }),
+  ].join("\n");
+}
+
+/**
  * The real win rate's slope over nights, in win-chance points per night. The
  * campaign's difficulty ramp is this slope; a perturbation that changes one
  * input should move the slope, not just the level, if the input matters more
@@ -844,7 +913,7 @@ export function modelLogLoss(
 
 export type NumericKnob = Exclude<
   keyof PowerModel,
-  "offenceWeight" | "defenceWeight" | "wallWeight"
+  "offenceWeight" | "defenceWeight" | "wallWeight" | "zeroSpellCooldown"
 >;
 
 /**
@@ -874,11 +943,15 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
-  // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
-  // 1, so both edges are physical: a fit at 1 means "always in contact", not
-  // "wants to go further". They are deliberately not widened.
+  // `meleeUptime` and `lifestealUptime` are shares capped at 1, so both edges
+  // are physical: a fit at 1 means "always in contact", not "wants to go
+  // further". `rangedUptime` is not searched: it is measured from the fight
+  // records (see `power.ts`), because the fit used it as a "ranged builds are
+  // weak" dial and drove it to 0 while the recorded ranged weapons land hits.
+  // `spellUptime` is not searched either: it is measured from the same
+  // records, because the rotation's paper DPS is far above the spell damage
+  // the fights record.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
-  rangedUptime: [0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
   // Exponent on kill time ÷ fight time, multiplying damage taken: 0 (flat
   // threat) is the physical floor, so a fit at 0 is reported by `atBound`.
@@ -886,7 +959,9 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   threatScale: [0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   lifestealUptime: [0, 0.25, 0.5, 1],
   crowdControl: [0, 0.3, 0.6, 1],
-  graceSec: [10, 20, 30, 45],
+  // `graceSec` 0 and 5 were added on 11 Dec: the 980-fight refit stopped at
+  // 10, and the wins on the late nights end a few seconds after the last spawn.
+  graceSec: [0, 5, 10, 20, 30, 45],
   rangedThreat: [-1, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.5, 2],
 };
 
@@ -1213,13 +1288,15 @@ export function fitDeltaMarkdown(
   const edge = new Set(atBound);
   const num = (v: number) =>
     Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4)));
-  const keys = (Object.keys(start) as Array<keyof PowerModel>).sort();
+  const keys = (Object.keys(start) as Array<keyof PowerModel>)
+    .filter((key) => typeof start[key] === "number")
+    .sort();
   return [
     "| Knob | Start | Fitted | Change | At edge |",
     "|---|---|---|---|---|",
     ...keys.map((key) => {
-      const from = start[key];
-      const to = fitted[key];
+      const from = start[key] as number;
+      const to = fitted[key] as number;
       const delta = to - from;
       return `| ${key} | ${num(from)} | ${num(to)} | ${delta >= 0 ? "+" : ""}${num(delta)} | ${edge.has(`${key}=${to}`) ? "yes" : ""} |`;
     }),

@@ -5,9 +5,9 @@ import {
 } from "../../gear/gearRuntime";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
+import { noteTalentSpellCast } from "../../talents/talentCombat";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import { toggleAutoCastSpellId } from "../../content/spellBarAutoCast";
-import { spellGroundTapAutoCasts } from "../../content/spellGroundTapCast";
 import {
   spellById,
   type SpellDefinition,
@@ -29,7 +29,7 @@ import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
 import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
-import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
+import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import type { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import type { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
@@ -43,7 +43,6 @@ import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import {
   spellAutoCastRequiresCombatTarget,
   spellCastUsesEnemyAim,
-  spellRequiresManualTarget,
   spellTargetMode,
   spellUsesManualGroundAim,
 } from "../../content/spellTargeting";
@@ -57,12 +56,15 @@ import type { CastBar } from "../../ui/hud/CastBar";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { DefenseTargeting } from "./DefenseTargeting";
 import {
+  defenseAutoCastAoEEnemyInReach,
   defenseAutoCastCombatTarget,
   defenseAutoCastGroundTarget,
 } from "./DefenseSpellAutoCastTargets";
+import { prepareManualSpellCastTargeting } from "./defenseSpellManualTargeting";
 import {
   DefenseSpellChannelTicks,
   resumeDefenseMovementFromStick,
+  showDefenseCastStartFx,
   spawnDefensePostChannelLinger,
   startDefenseChanneledGroundZone,
   updateDefenseSpellChanneling,
@@ -126,7 +128,7 @@ export type DefenseSpellDirectorHost = {
   blizzardChannelFx: SpellBlizzardChannelFx | null;
   healChannelFx: SpellHealChannelFx | null;
   coneOfFireIncinerateFx: ConeOfFireIncinerateChannelFx | null;
-  iceCastWindupFx: SpellIceCastWindupFx | null;
+  castWindupFx: SpellCastWindupFx | null;
   enemyIceRootFx: EnemyIceRootFxController;
   enemyIceStunFx: EnemyIceStunFxController;
   enemyBurnFx: EnemyBurnFxController;
@@ -220,27 +222,42 @@ export class DefenseSpellDirector {
   tryAutoCastSpells(stickX: number, stickY: number): void {
     if (this.host.spellInputQueue.peek()) return;
     const moving = isStickMoving(stickX, stickY);
-    const pick = pickAutoCastSpell(
-      this.host.save.spellBar.slots,
-      this.host.save.spellBar.autoCastSpellIds,
-      moving,
-      (id) => this.host.spellCaster.getCooldownRemaining(id),
-      this.host.spellCaster.isChanneling(),
-    );
-    if (!pick) return;
-    const def = spellById(pick.spellId);
-    if (!def) return;
+    const { slots } = this.host.save.spellBar;
+    let startSlot = 0;
+    while (startSlot < slots.length) {
+      const pick = pickAutoCastSpell(
+        slots,
+        this.host.save.spellBar.autoCastSpellIds,
+        moving,
+        (id) => this.host.spellCaster.getCooldownRemaining(id),
+        this.host.spellCaster.isChanneling(),
+        startSlot,
+      );
+      if (!pick) return;
+      const def = spellById(pick.spellId);
+      if (!def || !this.prepareAutoCastSpell(def)) {
+        startSlot = pick.slotIndex + 1;
+        continue;
+      }
+      this.beginSpellCast(pick.spellId, "auto", stickX, stickY);
+      return;
+    }
+  }
+
+  /** Aim / target setup for auto-cast; false when this slot should not fire yet. */
+  private prepareAutoCastSpell(def: SpellDefinition): boolean {
+    if (!defenseAutoCastAoEEnemyInReach(this.host, def)) return false;
     if (spellTargetMode(def) === "ground") {
-      // Ground AoE never waits for a target: enemy aim when one is picked,
-      // else the facing direction (manual ground aim is placed before casting).
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-    } else if (spellAutoCastRequiresCombatTarget(def)) {
+      return true;
+    }
+    if (spellAutoCastRequiresCombatTarget(def)) {
       const target = defenseAutoCastCombatTarget(this.host, def);
-      if (!target) return;
+      if (!target) return false;
       this.host.targeting.setFocusEnemy(target.id);
       this.host.player.faceToward(target.x, target.y);
     }
-    this.beginSpellCast(pick.spellId, "auto", stickX, stickY);
+    return true;
   }
 
   /**
@@ -272,84 +289,36 @@ export class DefenseSpellDirector {
       this.host.spellInputQueue.enqueue(spellId);
       return;
     }
-    if (
-      spellRequiresManualTarget(def) &&
-      spellTargetMode(def) === "ground" &&
-      !this.host.pendingGroundCast &&
-      !spellGroundTapAutoCasts(def.id)
-    ) {
-      this.host.pendingGroundCast = spellId;
-      const aim = defenseAutoCastGroundTarget(this.host, def);
-      this.host.groundAim = aim;
-      this.host.groundReticle.showAt(
-        aim.x,
-        aim.y,
-        GroundTargetReticle.radiusForSpell(
-          this.host.scene,
-          spellBlastRadiusWu(def),
-        ),
-        GroundTargetReticle.styleForSpellId(spellId),
-      );
-      return;
-    }
     this.beginSpellCast(spellId, "manual", stickX, stickY);
   }
 
   tryFlushQueuedSpellCast(stickX: number, stickY: number): void {
     if (!this.host.player.canAttack()) return;
     if (this.host.spellCaster.isChanneling()) return;
-    const queued = this.host.spellInputQueue.consumeIfReady(
-      stickX,
-      stickY,
-      spellById,
-    );
-    if (!queued) return;
-    if (queued.kind === "manual_attack") {
+    const peek = this.host.spellInputQueue.peek();
+    if (!peek) return;
+    if (peek.kind === "manual_attack") {
+      this.host.spellInputQueue.consumeIfReady(stickX, stickY, spellById);
       this.flushQueuedManualAttack();
       return;
     }
-    const spellId = queued.spellId;
-    const def = spellById(spellId);
-    if (!def) return;
+    const def = spellById(peek.spellId);
+    if (!def) {
+      this.host.spellInputQueue.clear();
+      return;
+    }
     if (!this.prepareManualCastTargeting(def)) return;
+    this.host.spellInputQueue.consumeIfReady(stickX, stickY, spellById);
+    const spellId = peek.spellId;
     if (spellTargetMode(def) === "ground") {
       this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
     }
     this.beginSpellCast(spellId, "manual", stickX, stickY);
   }
 
-  /**
-   * Auto-acquire nearest valid target when the player has not picked one manually.
-   * Returns false when no valid target exists for spells that need one.
-   */
+  /** @see prepareManualSpellCastTargeting */
   prepareManualCastTargeting(def: SpellDefinition): boolean {
-    const mode = spellTargetMode(def);
-    const target = defenseAutoCastCombatTarget(this.host, def);
-
-    if (def.requireEnemyTarget === true && mode === "enemy") {
-      if (!this.host.targeting.focusEnemyId && !target) return false;
-      if (!this.host.targeting.focusEnemyId && target) {
-        this.host.targeting.setFocusEnemy(target.id);
-        this.host.player.faceToward(target.x, target.y);
-      }
-      return true;
-    }
-
-    if (spellGroundTapAutoCasts(def.id) && mode === "ground") {
-      // Ground AoE needs no target: enemy aim when one is picked, else the
-      // facing direction. A press-drag placement is kept by `beginSpellCast`.
-      this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-      return true;
-    }
-
-    if (target && mode === "enemy" && !this.host.targeting.focusEnemyId) {
-      this.host.targeting.setFocusEnemy(target.id);
-      this.host.player.faceToward(target.x, target.y);
-    }
-    if (target && mode === "ground" && !this.host.groundAim) {
-      this.host.groundAim = defenseAutoCastGroundTarget(this.host, def);
-    }
-    return true;
+    return prepareManualSpellCastTargeting(this.host, def);
   }
 
   private flushQueuedManualAttack(): void {
@@ -405,12 +374,20 @@ export class DefenseSpellDirector {
       this.host.player.sprite.setVelocity(0, 0);
       const target = this.host.targeting.facingTarget("ranged", true);
       if (target) this.host.player.faceToward(target.x, target.y);
+      // The cast FX and the cast pose start here, not on the first frame that
+      // reports the phase: a slow frame can swallow the whole windup.
+      const phase = begun === "windup" ? "windup" : "channeling";
+      this.host.player.showSpellCast(
+        phase,
+        this.host.spellCaster.getCastPhaseMs(),
+      );
+      showDefenseCastStartFx(this.host, this, def, phase);
       return;
     }
-    if (typeof begun === "object") {
-      this.aimDirectedSpellCast(def);
-      this.resolveSpellEffect(begun);
-    }
+    // False, windup and channel all returned above, so only a definition is
+    // left.
+    this.aimDirectedSpellCast(def);
+    this.resolveSpellEffect(begun);
     this.host.pendingGroundCast = null;
     if (!spellNeedsGroundAoeTelegraph(def)) {
       this.host.groundAim = null;
@@ -492,6 +469,8 @@ export class DefenseSpellDirector {
 
   resolveSpellEffect(def: SpellDefinition): void {
     const mult = this.spellDamageMult(def);
+    // A cast at a full Static Charge is the moment its bonus lands.
+    noteTalentSpellCast();
     resolveDefenseSpellEffect(this.host, def, mult);
     this.scheduleSpellEcho(def, mult);
   }

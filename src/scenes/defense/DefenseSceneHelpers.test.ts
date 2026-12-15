@@ -24,12 +24,9 @@ const baseHud = {
 describe("formatDefenseHudText", () => {
   it("formats the idle four-line HUD", () => {
     expect(formatDefenseHudText(baseHud)).toBe(
-      [
-        "Night 3 · Wall 41",
-        "HP 12/20",
-        "Enemies 2 · Melee · Auto OFF",
-        "Spells · tap enemy to focus · drag to move",
-      ].join("\n"),
+      ["Night 3 · Wall 41", "HP 12/20", "Enemies 2 · Melee · Auto OFF"].join(
+        "\n",
+      ),
     );
   });
 

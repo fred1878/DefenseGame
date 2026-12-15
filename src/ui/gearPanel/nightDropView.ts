@@ -6,13 +6,8 @@
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { compareGear } from "../../gear/gearCompare";
-import type { GearCatalog, SaveGear } from "../../gear/gearTypes";
-import {
-  bagItems,
-  equipItem,
-  equippedSlotOf,
-  targetSlotFor,
-} from "../../gear/inventory";
+import type { GearCatalog, ItemInstance, SaveGear } from "../../gear/gearTypes";
+import { equipItem, equippedSlotOf, targetSlotFor } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { displayItemLevel } from "../../gear/gearText";
 import type { UiIconName } from "../icons/uiIcons";
@@ -160,64 +155,25 @@ export type NightTipsInput = {
   traderName: string;
 };
 
-function nextLevelCost(
-  buildings: Readonly<Record<string, BuildingDef>>,
-  save: SaveGame,
-  id: string,
-): number | null {
-  const def = buildings[id];
-  if (!def) return null;
-  const level = save.buildings[id] ?? 0;
-  if (level >= def.maxLevel) return null;
-  return def.costByLevel[level] ?? null;
+/** Lost-night coaching tips (intentionally empty — flavor stays on the headline). */
+export function nightLossTips(_input: NightTipsInput): NightTip[] {
+  return [];
 }
 
-/** Up to two tips for the lost-night panel, all from live save / data values. */
-export function nightLossTips(input: NightTipsInput): NightTip[] {
-  const { save, catalog, buildings } = input;
-  const tips: NightTip[] = [];
-  const wallCost = nextLevelCost(buildings, save, "wall");
-  if (wallCost !== null) {
-    const afford = save.gold >= wallCost ? "" : ` · ${wallCost}g`;
-    tips.push({
-      icon: "shield",
-      title: "Raise the wall",
-      body: `${input.wallBuildingName} · next level +${input.wallHpPerLevel} wall HP${afford}`,
-    });
-  }
-  const better = bagItems(save.gear).filter(
-    (i) => dropVerdict(catalog, save.gear, i.uid) === "better",
-  ).length;
-  if (better > 0) {
-    tips.push({
-      icon: "star",
-      title: "Wear your best gear",
-      body:
-        better === 1
-          ? "1 item in your bag beats what you wear"
-          : `${better} items in your bag beat what you wear`,
-    });
-  }
-  for (const [id, name] of [
-    ["blacksmith", input.blacksmithName],
-    ["trader", input.traderName],
-  ] as const) {
-    if (tips.length >= 2) break;
-    const cost = nextLevelCost(buildings, save, id);
-    if (cost !== null && save.gold >= cost) {
-      tips.push({
-        icon: "hammer",
-        title: `Upgrade the ${id === "blacksmith" ? "Blacksmith" : "Trader"}`,
-        body: `${name} · next level ${cost}g`,
-      });
-    }
-  }
-  if (tips.length < 2) {
-    tips.push({
+/** The lost-night tip that names the Fragile pieces the hero's death destroyed. */
+export function shatteredGearTips(
+  catalog: GearCatalog,
+  items: readonly ItemInstance[],
+): NightTip[] {
+  if (items.length === 0) return [];
+  const names = items.map(
+    (item) => resolveItem(catalog, item)?.name ?? item.baseId,
+  );
+  return [
+    {
       icon: "hammer",
-      title: "Visit the Blacksmith",
-      body: `${input.blacksmithName} · spend your ${save.gold} gold on gear`,
-    });
-  }
-  return tips.slice(0, 2);
+      title: "Fragile",
+      body: `${names.join(", ")} shattered when you fell.`,
+    },
+  ];
 }

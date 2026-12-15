@@ -11,6 +11,7 @@
  * contains it, so a gap in a module everything depends on (`gearRuntime`,
  * `DataStore`, `save/migrations`) sorts above a cosmetic one with the same
  * count. Branches that no other module imports still appear, at the bottom.
+ * A branch with one path taken is not here — see `coverage-gaps-extra.mjs`.
  *
  * Needs `coverage/coverage-final.json`, written by the `json` coverage reporter:
  *
@@ -18,80 +19,21 @@
  *   npm run coverage:gaps -- --limit 40
  *   npm run coverage:gaps -- --json > gaps.json
  */
-import { existsSync, globSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  importers,
+  loadCoverage,
+  option,
+  relative,
+  weight,
+} from "./coverage-gaps-lib.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const COVERAGE = path.join(ROOT, "coverage/coverage-final.json");
 const DEFAULT_LIMIT = 20;
-
-function option(name, fallback) {
-  const args = process.argv.slice(2);
-  const at = args.indexOf(`--${name}`);
-  if (at === -1) return fallback;
-  const value = args[at + 1];
-  return value === undefined || value.startsWith("--") ? fallback : value;
-}
 
 const json = process.argv.includes("--json");
 const limit = Number(option("limit", String(DEFAULT_LIMIT)));
 
-function fail(message) {
-  console.error(message);
-  process.exit(1);
-}
-
-if (!existsSync(COVERAGE)) {
-  fail(
-    "coverage gaps: no coverage/coverage-final.json — run `npm run test:coverage` first",
-  );
-}
-
-/** Project-relative path, `/`-separated, for logs and keys. */
-function relative(abs) {
-  return path.relative(ROOT, abs).split(path.sep).join("/");
-}
-
-/** Every `src/**` module a file imports, resolved to an absolute path. */
-const IMPORT_RE = /(?:from\s*|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g;
-
-function resolveSpecifier(fromFile, spec) {
-  if (!spec.startsWith(".")) return null;
-  const base = path.resolve(path.dirname(fromFile), spec);
-  for (const candidate of [base, `${base}.ts`, path.join(base, "index.ts")]) {
-    if (candidate.endsWith(".ts") && existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
-/**
- * How many modules import each file, counting each importer once. A module
- * imported by nobody is still a valid target, so the score starts at 1.
- */
-function importers() {
-  const counts = new Map();
-  const files = globSync("src/**/*.ts", { cwd: ROOT }).filter(
-    (f) => !f.endsWith(".test.ts"),
-  );
-  const seen = new Set();
-  for (const rel of files) {
-    const absolute = path.join(ROOT, rel);
-    const text = readFileSync(absolute, "utf8");
-    for (const match of text.matchAll(IMPORT_RE)) {
-      const target = resolveSpecifier(absolute, match[1]);
-      if (!target) continue;
-      const edge = `${rel}\u0000${target}`;
-      if (seen.has(edge)) continue;
-      seen.add(edge);
-      counts.set(target, (counts.get(target) ?? 0) + 1);
-    }
-  }
-  return counts;
-}
-
 const fanIn = importers();
-const coverage = JSON.parse(readFileSync(COVERAGE, "utf8"));
+const coverage = loadCoverage("coverage gaps");
 
 const rows = [];
 for (const [absPath, data] of Object.entries(coverage)) {
@@ -109,8 +51,13 @@ for (const [absPath, data] of Object.entries(coverage)) {
     });
   }
   if (uncovered.length === 0) continue;
-  const weight = uncovered.length * (1 + (fanIn.get(absPath) ?? 0));
-  rows.push({ file: rel, fanIn: fanIn.get(absPath) ?? 0, uncovered, weight });
+  const fileFanIn = fanIn.get(absPath) ?? 0;
+  rows.push({
+    file: rel,
+    fanIn: fileFanIn,
+    uncovered,
+    weight: weight(uncovered.length, fileFanIn),
+  });
 }
 
 rows.sort(

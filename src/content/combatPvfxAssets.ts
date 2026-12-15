@@ -13,6 +13,8 @@ export const PVFX_SHADOW_BOLT_SOURCE_W = 112;
 export const PVFX_SHADOW_BOLT_SOURCE_H = 56;
 export const PVFX_SHADOW_BOLT_ORIGIN_X = 86 / PVFX_SHADOW_BOLT_SOURCE_W;
 export const PVFX_SHADOW_BOLT_ORIGIN_Y = 30 / PVFX_SHADOW_BOLT_SOURCE_H;
+/** First flight frame of the looped steady state (frames 6-7: full-length tail). */
+export const SHADOW_BOLT_FLIGHT_LOOP_START = 6;
 
 /** Ice shatter sheet is 100×64 source px. */
 export const PVFX_ICE_SHATTER_ASPECT = 64 / 100;
@@ -242,6 +244,8 @@ export const PVFX_ANIM = {
   lightningFlight: "pvfx_lightning_flight",
   lightningImpact: "pvfx_lightning_impact",
   shadowBoltFlight: "pvfx_shadow_bolt_flight",
+  /** Steady-state tail of the shadow bolt flight (last two frames, looped). */
+  shadowBoltFlightLoop: "pvfx_shadow_bolt_flight_loop",
   shadowBoltImpact: "pvfx_shadow_bolt_impact",
   critHit: "pvfx_crit_hit",
   holyCast: "pvfx_holy_cast",
@@ -455,6 +459,10 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
   >) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === flightKey)!;
     const animKey = FLIGHT_ANIM_BY_TEXTURE[flightKey]!;
+    // The shadow bolt clip is a launch, not an in-place loop: the comet's head
+    // streaks across the cell and its tail grows over the 8 frames. Play it
+    // once, then hold the steady tail (see `SHADOW_BOLT_FLIGHT_LOOP_START`).
+    const shadowBolt = flightKey === PVFX_TEXTURE.shadowBoltFlight;
     createFrameAnim(
       scene,
       animKey,
@@ -462,8 +470,19 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       0,
       entry.frameCount - 1,
       entry.frameRate,
-      -1,
+      shadowBolt ? 0 : -1,
     );
+    if (shadowBolt) {
+      createFrameAnim(
+        scene,
+        PVFX_ANIM.shadowBoltFlightLoop,
+        flightKey,
+        SHADOW_BOLT_FLIGHT_LOOP_START,
+        entry.frameCount - 1,
+        entry.frameRate,
+        -1,
+      );
+    }
   }
 
   for (const oneShot of [

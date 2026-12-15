@@ -12,6 +12,7 @@ import {
   getTapTarget,
   tapCanvas,
   tapGameButton,
+  tapUntil,
   waitForTapTargets,
 } from "./helpers/touch";
 
@@ -154,16 +155,19 @@ test("@manual touch debug overlays town interactive hit rects", async () => {
 });
 
 test("start night via a real canvas tap on Gallows Square", async () => {
-  await tapGameButton(page, "start-night");
-  await expect
-    .poll(
-      async () =>
-        page.evaluate(
-          () =>
-            window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
-            window.__DEFENSEGAME_E2E__?.ready === true,
-        ),
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+  const start = await tapGameButton(page, "start-night");
+  // The night starts once: a tap the game never saw leaves Town on screen, so
+  // tap the building again while the scene is still Town.
+  const started = await tapUntil(
+    page,
+    start,
+    () =>
+      page.evaluate(
+        () =>
+          window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
+          window.__DEFENSEGAME_E2E__?.ready === true,
+      ),
+    { attempts: 3, timeoutMs: 10_000 },
+  );
+  expect(started, "start-night tap never left Town").toBe(true);
 });

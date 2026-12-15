@@ -1,40 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
+import { getTalentCatalog } from "./talentCatalog";
+import { requirementLine } from "./talentText";
+import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
 import {
-  abilityAtRank,
-  attunementEffect,
-  attunementOf,
-  attunementThreshold,
-  attunementTier,
   awardNightTalentPoints,
   canLearn,
   canResetTalents,
+  learnTalent,
+  nightTalentPoints,
+  resetTalents,
+} from "./talentLearning";
+import { abilityAtRank, talentAbilities } from "./talentAbilities";
+import { normalizeSaveTalents, talentsLegal } from "./talentNormalize";
+import {
+  attunementOf,
+  attunementThreshold,
+  attunementTier,
   choiceTakenElsewhere,
   createEmptyTalents,
   earnedPacts,
   findTalent,
-  learnTalent,
   lockReason,
-  nightTalentPoints,
   nodeAttunementGate,
   nodeState,
-  normalizeSaveTalents,
   pactRank,
   pointsAvailable,
   pointsSpent,
   requirementLabel,
-  resetTalents,
   romanNumeral,
   rowGate,
   rowUnlocked,
-  talentAbilities,
-  talentBonus,
-  talentEffectAt,
   talentParents,
-  talentsLegal,
   treePointsSpent,
-} from "./talentLogic";
+} from "./talentRanks";
 import type { SaveTalents, TalentCatalog } from "./talentTypes";
 
 const cat = talentFixture();
@@ -55,7 +55,7 @@ const deepCat = () => {
   return c;
 };
 
-describe("talentLogic", () => {
+describe("talents", () => {
   it("reads attunement below tier 1 and past the last tier as nothing", () => {
     expect(attunementEffect(alpha, 0)).toEqual({ modifiers: [], procs: [] });
     expect(attunementEffect(alpha, 9)).toEqual({ modifiers: [], procs: [] });
@@ -153,10 +153,47 @@ describe("talentLogic", () => {
     const noParent: SaveTalents = { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 };
     expect(canLearn(cat, spread, "a2x")).toBe(true);
     expect(nodeState(cat, noParent, loc("a2x"))).toBe("prereqLocked");
-    expect(lockReason(cat, noParent, loc("a2x"))).toBe("Needs A One 1/2");
-    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!)).toBe(
-      "Needs A One 1/2",
+    expect(lockReason(cat, noParent, loc("a2x"))).toBe("Needs A One 0/1");
+    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!, 0)).toBe(
+      "Needs A One 0/1",
     );
+    // A parent held past the needed rank still reads as met, not "3/1".
+    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!, 3)).toBe(
+      "Needs A One 1/1",
+    );
+  });
+
+  it("labels every max-rank prerequisite as N/N, not progress", () => {
+    const shipped = getTalentCatalog();
+    for (const tree of shipped.trees) {
+      for (const node of tree.nodes) {
+        for (const req of node.requires ?? []) {
+          const parentLoc = findTalent(shipped, req.node);
+          const childLoc = findTalent(shipped, node.id);
+          if (!parentLoc || !childLoc || req.minRank < parentLoc.node.maxRank) {
+            continue;
+          }
+          const talents: SaveTalents = {
+            ranks: { [req.node]: req.minRank - 1 },
+            earned: 99,
+          };
+          expect(requirementLine(shipped, talents, childLoc)).toBe(
+            `Needs ${parentLoc.node.name} ${req.minRank}/${req.minRank}`,
+          );
+        }
+      }
+    }
+  });
+
+  it("reads a full-parent gate as 2/2, not progress 1/2", () => {
+    const shipped = getTalentCatalog();
+    const thirsty = findTalent(shipped, "bloodthirsty")!;
+    const bleedParent = talentParents(shipped, thirsty.node)[0]!;
+    expect(requirementLabel(bleedParent, 0)).toBe("Needs Bloodletting 2/2");
+    expect(requirementLabel(bleedParent, 1)).toBe("Needs Bloodletting 2/2");
+    const bloodFury = findTalent(shipped, "blood_fury")!;
+    const furyParent = talentParents(shipped, bloodFury.node)[0]!;
+    expect(requirementLabel(furyParent, 1)).toBe("Needs Bloodletting 1/1");
   });
 
   it("locks the other side of a pick-one group", () => {

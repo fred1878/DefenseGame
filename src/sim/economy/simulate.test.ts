@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SaveGame } from "../../core/save/saveTypes";
-import {
-  emptyAbilities,
-  pactRank,
-  talentBonus,
-} from "../../talents/talentLogic";
+import { talentBonus } from "../../talents/talentEffects";
+import { canLearn } from "../../talents/talentLearning";
+import { emptyAbilities } from "../../talents/talentAbilities";
+import { pactRank } from "../../talents/talentRanks";
 import { createEmptyGear } from "../../gear/saveGear";
 import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import {
+  CORE_TREES,
   defaultSimOptions,
   emptyRarityCounts,
   nightStreams,
@@ -96,6 +96,33 @@ describe("simulate", { timeout: 60_000 }, () => {
       else expect(r.failedStage).not.toBeNull();
     }
     expect(recs.filter((r) => !r.won).some((r) => r.stages > 1)).toBe(true);
+  });
+
+  it("records trader stock category shares when restocking", () => {
+    const run = simulateRun(
+      data,
+      opts({
+        strategy: "shop-investor",
+        nights: 26,
+        winModel: "fixed",
+        winRate: 1,
+      }),
+      42,
+    );
+    const late = run.records.filter((r) => r.night >= 15 && r.traderLevel >= 3);
+    expect(late.length).toBeGreaterThan(0);
+    for (const r of late) {
+      const sum =
+        r.traderStockWeaponsPct +
+        r.traderStockArmourPct +
+        r.traderStockJewelleryPct;
+      expect(sum).toBeGreaterThan(90);
+      expect(sum).toBeLessThanOrEqual(100.1);
+      expect(r.traderStockArmourPct).toBeGreaterThan(30);
+    }
+    const avgJewellery =
+      late.reduce((a, r) => a + r.traderStockJewelleryPct, 0) / late.length;
+    expect(avgJewellery).toBeGreaterThan(5);
   });
 
   it("records purchasing power, deficit nights and the forgone purchase", () => {
@@ -409,7 +436,9 @@ describe("simulate", { timeout: 60_000 }, () => {
     // caster ahead on EHP by drop luck alone, so average over enough runs that
     // the profile tilt decides the comparison instead of one jackpot. Every
     // night is won (fixed model) so each run is 20 nights: the tilt is about
-    // gear picks, and lost-night replays only made the test slow.
+    // gear picks, and lost-night replays only made the test slow. Two
+    // strategies x 30 seeds x 20 nights is over a minute on a 2-vCPU agent
+    // container, so the budget below is 90 s.
     const end = (strategy: SimOptions["strategy"]) =>
       simulateMany(
         data,
@@ -426,7 +455,7 @@ describe("simulate", { timeout: 60_000 }, () => {
     expect(avg(caster.map((p) => p.spellPowerPct))).toBeGreaterThan(
       avg(tank.map((p) => p.spellPowerPct)),
     );
-  }, 30_000);
+  }, 90_000);
 
   it("scores Survivor's flat mitigation, not only effective HP", () => {
     // Grit is flat reduction: it leaves `ehp` untouched, so scoring the
@@ -463,6 +492,10 @@ describe("simulate", { timeout: 60_000 }, () => {
     const raw = defaultRawData();
     applySetOverride(raw, "buildings.trader.maxLevel=0");
     applySetOverride(raw, "buildings.blacksmith.costByLevel=[]");
+    // `rerollCost` is a trader-stock price, not an upgrade, and the served
+    // shops price a reroll at level 0. A config with no shop levels has to drop
+    // that price too, or the reroller buys stock it can never upgrade.
+    applySetOverride(raw, "shops.trader.rerollCost=0");
     const noShops = loadSimData(raw);
     for (const strategy of ["shop-investor", "reroller"] as const) {
       const run = simulateRun(
@@ -530,9 +563,17 @@ describe("simulate", { timeout: 60_000 }, () => {
       expect(Object.keys(ranks).length).toBeGreaterThan(0);
       expect(Object.keys(ranks).every((id) => nodes.has(id))).toBe(true);
     }
-    const spentAll = (t: typeof ranged) =>
-      Object.values(t.ranks).reduce((a, b) => a + b, 0);
-    expect(spentAll(picks("gear-first"))).toBe(picks("gear-first").earned);
+    // A generic profile spends until nothing is learnable in the trees it may
+    // use. Row gates can leave a few points unspent (47 of 52 when the next row
+    // is still locked), so the check is "no learnable node left" rather than
+    // "every point spent": an allocator that stopped early would leave a node
+    // it could buy.
+    const leftover = picks("gear-first");
+    const learnable = data.talents.trees
+      .filter((tree) => (CORE_TREES as readonly string[]).includes(tree.id))
+      .flatMap((tree) => tree.nodes)
+      .filter((node) => canLearn(data.talents, leftover, node.id));
+    expect(learnable.map((node) => node.id)).toEqual([]);
   });
 
   it("the wager-survivor profile turns on the All In pact", () => {

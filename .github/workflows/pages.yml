@@ -17,6 +17,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      # The deploy job deletes the payload once it is published.
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -31,16 +34,45 @@ jobs:
         env:
           VITE_BUILD_ID: ${{ github.sha }}
       - name: Upload GitHub Pages payload
+        id: upload
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          # 30 payloads of about 5.5 MB were 165 MB of the stored total on
+          # 14 Dec 2026: the action keeps one per push to main, and its default
+          # retention is a day, not the 90 an ordinary artifact gets. The deploy
+          # job now deletes the payload as soon as it has published it. This day
+          # covers a deploy that starts late; a re-run of the whole workflow
+          # rebuilds the payload.
+          retention-days: 1
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow's, so list all three here.
+    permissions:
+      actions: write
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      # The deploy has consumed the archive, so deleting it now frees the bytes
+      # instead of a day later. A failed delete is not a failed deploy: the step
+      # warns and the 1-day retention removes the payload anyway.
+      - name: Delete the uploaded payload
+        if: steps.deployment.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ARTIFACT_ID:-}" ]; then
+            echo "::warning::The build job gave no artifact id; the payload expires within a day."
+            exit 0
+          fi
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" \
+            || echo "::warning::Delete of artifact $ARTIFACT_ID failed; it expires within a day."

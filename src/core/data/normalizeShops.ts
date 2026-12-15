@@ -3,6 +3,7 @@ import {
   type BuyRequestKind,
   type BuyRequestsConfig,
 } from "../../gear/buyRequests";
+import { GEAR_SHOP_CATEGORIES } from "../../gear/itemCategories";
 import { RARITY_IDS, type RarityId } from "../../gear/gearTypes";
 import type {
   BlacksmithConfig,
@@ -10,6 +11,8 @@ import type {
   ShopsConfig,
   TraderConfig,
   TraderLevelFields,
+  TraderSubtypeWeights,
+  TraderTypeWeights,
 } from "../../gear/shops";
 import {
   optionalFiniteNumber,
@@ -40,6 +43,16 @@ export const SHOPS_TRADER_BOOT_KEYS = [
   "payoutPct",
   "kindWeights",
   "minRarityWeights",
+  "typeWeights",
+  "typeSubtypeWeights",
+  "weapons",
+  "armour",
+  "jewellery",
+  "meleeWeapon",
+  "rangedWeapon",
+  "ring",
+  "trinket",
+  "guaranteedJewelleryFromLevel",
 ] as const;
 export const SHOPS_BLACKSMITH_BOOT_KEYS = [
   "items",
@@ -119,6 +132,46 @@ const DEFAULT_REQUESTS: BuyRequestsConfig = {
   minRarityWeights: { common: 0, magic: 1, rare: 0, epic: 0, legendary: 0 },
 };
 
+function normalizeTraderTypeWeights(
+  raw: unknown,
+  path: string,
+): TraderTypeWeights | undefined {
+  if (raw === undefined) return undefined;
+  const r = requireRecord(raw, path);
+  const out = {} as TraderTypeWeights;
+  for (const cat of GEAR_SHOP_CATEGORIES) {
+    const key = cat === "armour" ? "armour" : cat;
+    out[cat] = requireFiniteNumber(r[key], `${path}.${key}`);
+  }
+  return out;
+}
+
+function normalizeTraderSubtypeWeights(
+  raw: unknown,
+  path: string,
+): TraderSubtypeWeights | undefined {
+  if (raw === undefined) return undefined;
+  const r = requireRecord(raw, path);
+  const out: TraderSubtypeWeights = {};
+  if (r.weapons !== undefined) {
+    const w = requireRecord(r.weapons, `${path}.weapons`);
+    out.weapons = {};
+    for (const key of ["meleeWeapon", "rangedWeapon"] as const) {
+      const v = optionalFiniteNumber(w[key], `${path}.weapons.${key}`);
+      if (v !== undefined) out.weapons[key] = v;
+    }
+  }
+  if (r.jewellery !== undefined) {
+    const w = requireRecord(r.jewellery, `${path}.jewellery`);
+    out.jewellery = {};
+    for (const key of ["ring", "trinket"] as const) {
+      const v = optionalFiniteNumber(w[key], `${path}.jewellery.${key}`);
+      if (v !== undefined) out.jewellery[key] = v;
+    }
+  }
+  return out;
+}
+
 function normalizeRequests(raw: unknown, path: string): BuyRequestsConfig {
   if (raw === undefined) return structuredClone(DEFAULT_REQUESTS);
   const r = requireRecord(raw, path);
@@ -148,6 +201,40 @@ function normalizeRequests(raw: unknown, path: string): BuyRequestsConfig {
   };
 }
 
+type TraderSpreadFields = Pick<
+  TraderConfig,
+  "typeWeights" | "typeSubtypeWeights" | "guaranteedJewelleryFromLevel"
+>;
+
+/**
+ * Optional trader spread settings. Absent keys stay absent (not `undefined`),
+ * since `exactOptionalPropertyTypes` rejects an explicit `undefined`.
+ */
+function optionalTraderSpread(
+  row: Record<string, unknown>,
+  path: string,
+): TraderSpreadFields {
+  const typeWeights = normalizeTraderTypeWeights(
+    row.typeWeights,
+    `${path}.typeWeights`,
+  );
+  const typeSubtypeWeights = normalizeTraderSubtypeWeights(
+    row.typeSubtypeWeights,
+    `${path}.typeSubtypeWeights`,
+  );
+  const guaranteedJewelleryFromLevel = optionalFiniteNumber(
+    row.guaranteedJewelleryFromLevel,
+    `${path}.guaranteedJewelleryFromLevel`,
+  );
+  return {
+    ...(typeWeights !== undefined ? { typeWeights } : {}),
+    ...(typeSubtypeWeights !== undefined ? { typeSubtypeWeights } : {}),
+    ...(guaranteedJewelleryFromLevel !== undefined
+      ? { guaranteedJewelleryFromLevel }
+      : {}),
+  };
+}
+
 function normalizeTrader(raw: unknown): TraderConfig {
   const path = "shops.trader";
   const row = requireRecord(raw, path);
@@ -166,6 +253,7 @@ function normalizeTrader(raw: unknown): TraderConfig {
     requestCount:
       optionalFiniteNumber(row.requestCount, `${path}.requestCount`) ?? 0,
     requests: normalizeRequests(row.requests, `${path}.requests`),
+    ...optionalTraderSpread(row, path),
     rarityWeights: rarityWeights(row.rarityWeights, `${path}.rarityWeights`),
     consumables: requireArray(row.consumables, `${path}.consumables`).map(
       (c, i) => {

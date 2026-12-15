@@ -1,14 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
   panelBuildings,
   panelSave,
-  panelShopCtx,
+  resetGearPanelMemory,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
 import { ShopPanel } from "./ShopPanel";
+import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 
 function open(
   id: "blacksmith" | "trader",
@@ -24,6 +25,14 @@ function open(
 }
 
 describe("ShopPanel", () => {
+  // A reopened panel keeps the tab's chip and order, so each case starts on
+  // the defaults rather than on the last case's chip.
+  beforeEach(resetGearPanelMemory);
+  afterEach(async () => {
+    resetGearPanelMemory();
+    await restoreFontLoading();
+  });
+
   it("needs a shop context", () => {
     expect(() =>
       openPanel(
@@ -233,6 +242,10 @@ describe("ShopPanel", () => {
     expect(h.save().gear.equipped.helm).toBeDefined();
     // "Sell all" empties the bag but keeps the worn cap.
     expect(h.ids()).toContain("shop-sellAll");
+    // The first press marks the pieces and asks; the second sells them.
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(14);
+    expect(h.texts().join("\n")).toMatch(/Press again/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
     expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
@@ -247,9 +260,45 @@ describe("ShopPanel", () => {
     h.tap("shop-chip-armour");
     expect(h.ids()).toContain("shop-sellAll");
     h.tap("shop-sellAll");
+    h.tap("shop-sellAll");
     // The sword stays: the "armour" chip was active.
     expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
     expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
+  });
+
+  it("locks a held bag slip on the Sell tab", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "leather_cap"), owned(2, "iron_sword")]),
+    );
+    h.tap("shop-tab-sell");
+    // The first slip is the sword: a weapon sorts before a cap.
+    h.hold("shop-card-0");
+    expect(h.save().gear.lockedUids).toEqual([2]);
+    expect(h.texts().join("\n")).toMatch(/Locked Iron Sword/);
+    // The hold does not select, so the bar has no Sell for it.
+    expect(h.ids()).not.toContain("shop-sell");
+    h.hold("shop-card-0");
+    expect(h.save().gear.lockedUids).toEqual([]);
+    expect(h.texts().join("\n")).toMatch(/Unlocked/);
+  });
+
+  it("drops the Sell all confirm when the shop closes", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "iron_sword"), owned(2, "leather_cap")]),
+    );
+    h.tap("shop-tab-sell");
+    h.tap("shop-sellAll");
+    expect(h.texts().join("\n")).toMatch(/Press again/);
+    // A confirm must not outlive the visit: reopening needs both presses.
+    h.panel.close();
+    h.panel.reopen();
+    expect(h.texts().join("\n")).toMatch(/Sell all/);
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(2);
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(0);
   });
 
   it("starts each tab on the whole list, not the other tab's chip", () => {
@@ -305,15 +354,14 @@ describe("ShopPanel", () => {
     h.tap("shop-tab-wants");
     let t = h.texts().join("\n");
     expect(t).toMatch(/TRADER WANTS/i);
-    expect(t).toContain(
-      `Requests pay ${panelShopCtx.shops.trader.requests.payoutPct}%`,
-    );
+    expect(t).not.toMatch(/Requests pay \d+%/);
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");
     expect(h.ids()).not.toContain("shop-fill");
     h.tap("shop-card-1"); // no ring in the bag: Sell stays disabled
     expect(h.ids()).not.toContain("shop-fill");
-    expect(h.texts().join("\n")).toMatch(/Nothing in your bag matches/);
+    expect(h.texts().join("\n")).not.toMatch(/Nothing in your bag matches/);
+    expect(h.texts().join("\n")).toMatch(/No match in your bag/);
     h.tap("shop-card-0");
     h.tap("shop-fill");
     expect(h.save().gold).toBeGreaterThan(0);
@@ -348,7 +396,7 @@ describe("ShopPanel", () => {
     // A request with nothing to sell says so in the band, not with an empty
     // strip: the slip looks the same in both states.
     expect(t).toContain("No match");
-    expect(t).toContain("Nothing in your bag");
+    expect(t).not.toMatch(/Nothing in your bag matches/);
   });
 
   it("puts a verdict in each bag slip's band and prices the bag", () => {
@@ -384,8 +432,7 @@ describe("ShopPanel", () => {
     stocked.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
     const h = open("trader", stocked);
     const texts = h.texts().join("\n");
-    // The idle card keeps its hint, but no longer paints the shop info block.
-    expect(texts).toContain("Tap a card to see its stats and compare.");
+    expect(texts).not.toContain("Tap a card to see its stats and compare.");
     expect(texts).not.toContain("Stock changes after every night.");
     const atOpen = h.scene.made("text").length;
     h.tap("shop-card-0");
@@ -568,6 +615,35 @@ describe("ShopPanel", () => {
     expect(h.ids()).toContain("shop-chip-all");
     // A reopened panel starts with the sheet shut.
     expect(h.ids()).not.toContain("shop-upgrade-confirm");
+  });
+
+  it("re-fits once the title font loads, and not after a teardown", async () => {
+    // The shop re-measures its titles when the web font arrives on a cold cache.
+    const { settle } = stubFontLoading({ canvas: true });
+    const refresh = vi.spyOn(
+      ShopPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
+
+    const live = open("blacksmith");
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
+    expect(await settle()).toBeGreaterThan(1);
+    // The face arrived: the titles are measured again, not skipped by the key.
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+    live.panel.destroy();
+
+    // A panel gone before the font lands must not refresh itself again.
+    const late = open("blacksmith");
+    for (const t of late.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    late.panel.destroy();
+    const beforeLate = refresh.mock.calls.length;
+    await settle();
+    expect(refresh.mock.calls.length).toBe(beforeLate);
   });
 
   it("refuses to reopen after destroy", () => {

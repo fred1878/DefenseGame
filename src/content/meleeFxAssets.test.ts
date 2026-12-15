@@ -4,6 +4,7 @@ import { meleeSwipeRotation } from "../combat/fx/MeleeSwipeFx";
 import {
   MELEE_FX_ANIM,
   MELEE_FX_ASSETS,
+  GRUNT_SLASH_HITBOX_ALIGN_RAD,
   enemyMeleeFxFlipX,
   enemyMeleeFxRotation,
   enemyMeleeFxSpec,
@@ -69,7 +70,7 @@ describe("enemyMeleeFxTransform", () => {
     expect(enemyMeleeFxFlipX(0, spec)).toBe(false);
   });
 
-  it("grunt slashTopBiasRight aligns strike to facing without flipX", () => {
+  it("grunt slashTopBiasRight turns the crescent onto the hit sector without flipX", () => {
     const spec = enemyMeleeFxSpec("grunt")!;
     expect(spec.animFacing).toBe("slashTopBiasRight");
     const facings = [
@@ -86,7 +87,7 @@ describe("enemyMeleeFxTransform", () => {
       const pose = enemyMeleeFxTransform(facing, spec);
       expect(pose.flipX).toBe(false);
       const aim = enemyMeleeFxStrikeAim(facing, spec);
-      expect(aim).toBeCloseTo(facing, 4);
+      expect(aim).toBeCloseTo(facing + GRUNT_SLASH_HITBOX_ALIGN_RAD, 4);
     }
   });
 

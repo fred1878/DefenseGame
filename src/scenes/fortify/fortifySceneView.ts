@@ -8,6 +8,7 @@ import {
   YARD_BUILDING_ID,
   yardLevel,
 } from "../../structures/structureEconomy";
+import { wonNightWearCost } from "../../structures/structureNightEnd";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
   levelStats,
@@ -51,6 +52,8 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
     })),
     card: sel ? fortifyCardView(p.ctl, sel, p.sandbox !== null) : null,
     repairCost: p.sandbox === null ? p.ctl.repairCost() : 0,
+    wearCost:
+      p.sandbox === null ? wonNightWearCost(cfg, save.defense.structures) : 0,
     sandbox: p.sandbox,
     hint: p.hint,
   };

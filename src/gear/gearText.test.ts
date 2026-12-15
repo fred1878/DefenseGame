@@ -21,6 +21,7 @@ import {
   spellLabel,
   splitCardParts,
   splitDetailLabel,
+  traitEffectSummary,
   weaponLine,
 } from "./gearText";
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
@@ -33,6 +34,7 @@ import type {
   GearCatalog,
   GearMechanic,
   ItemInstance,
+  ItemTraitDef,
   RiderCondition,
   SaveGear,
 } from "./gearTypes";
@@ -87,7 +89,7 @@ describe("gearText labels", () => {
     });
 
     expect(rampLabel(ramp())).toBe(
-      "+5% Weapon damage per hit taken (up to 4 stacks; all expire after 4.25s without taking a hit)",
+      "+5% Physical damage bonus per hit taken (up to 4 stacks; all expire after 4.25s without taking a hit)",
     );
     expect(
       rampLabel(
@@ -141,6 +143,12 @@ describe("gearText labels", () => {
 
   it("formats modifiers, procs and spell names", () => {
     expect(modifierLabel({ stat: "armour", value: 12 })).toBe("+12 Armour");
+    expect(modifierLabel({ stat: "meleeDamage", value: 3 })).toBe(
+      "+3 base Melee damage",
+    );
+    expect(modifierLabel({ stat: "rangedDamage", value: 2 })).toBe(
+      "+2 base Ranged damage",
+    );
     expect(modifierLabel({ stat: "attackSpeedPct", value: -5 })).toBe(
       "−5% Attack speed",
     );
@@ -578,9 +586,8 @@ describe("gear diffs", () => {
       nextUid: 2,
     };
     expect(
-      Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))[
-        "Knockback"
-      ],
+      Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))
+        .Knockback,
     ).toMatchObject({ text: "+10% Knockback", better: true });
   });
 
@@ -723,5 +730,36 @@ describe("conditionLabel", () => {
     );
     expect(conditionLabel({ kind: "nearWall" })).toBe("while near the wall");
     expect(conditionLabel({ kind: "awayFromWall" })).toBe("away from the wall");
+  });
+});
+
+describe("traitEffectSummary", () => {
+  const traitWith = (effects: ItemTraitDef["effects"]): ItemTraitDef => ({
+    id: "trait",
+    label: "Trait",
+    weight: 1,
+    minRarity: "magic",
+    stackable: true,
+    learnable: false,
+    pricePoints: 1,
+    effects,
+  });
+
+  it("counts a trait's extra affixes in the plural", () => {
+    expect(traitEffectSummary(traitWith({ affixCountBonus: 2 }))).toBe(
+      "+2 affixes",
+    );
+    expect(traitEffectSummary(traitWith({ affixCountBonus: 1 }))).toBe(
+      "+1 affix",
+    );
+  });
+
+  it("says what the item does on death", () => {
+    expect(traitEffectSummary(traitWith({ onDeath: "destroy" }))).toBe(
+      "shatters on death",
+    );
+    expect(traitEffectSummary(traitWith({ onDeath: "explode" }))).toBe(
+      "explodes on death",
+    );
   });
 });

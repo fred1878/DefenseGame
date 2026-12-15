@@ -14,6 +14,10 @@ export function createDefaultSaveDebug(): SaveDebug {
     sfxVolumePercent: 100,
     infiniteGold: false,
     infiniteTalentPoints: false,
+    zeroSpellCooldown: false,
+    disablePlayerAggro: false,
+    infiniteWallHp: false,
+    infiniteStructureHp: false,
   };
 }
 
@@ -53,6 +57,16 @@ export function normalizeSaveDebug(raw: unknown): SaveDebug {
       src.infiniteTalentPoints,
       base.infiniteTalentPoints,
     ),
+    zeroSpellCooldown: readBool(src.zeroSpellCooldown, base.zeroSpellCooldown),
+    disablePlayerAggro: readBool(
+      src.disablePlayerAggro,
+      base.disablePlayerAggro,
+    ),
+    infiniteWallHp: readBool(src.infiniteWallHp, base.infiniteWallHp),
+    infiniteStructureHp: readBool(
+      src.infiniteStructureHp,
+      base.infiniteStructureHp,
+    ),
   };
 }
 
@@ -66,4 +80,8 @@ export function assignSaveDebug(target: SaveDebug, source: SaveDebug): void {
   target.sfxVolumePercent = source.sfxVolumePercent;
   target.infiniteGold = source.infiniteGold;
   target.infiniteTalentPoints = source.infiniteTalentPoints;
+  target.zeroSpellCooldown = source.zeroSpellCooldown;
+  target.disablePlayerAggro = source.disablePlayerAggro;
+  target.infiniteWallHp = source.infiniteWallHp;
+  target.infiniteStructureHp = source.infiniteStructureHp;
 }

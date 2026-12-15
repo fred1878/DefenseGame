@@ -10,6 +10,8 @@ import type { NightReport } from "../../gear/nightReportView";
 /** Type scale of the report, matching the night-end card's own scale. */
 export const REPORT_TYPE = {
   kicker: 10,
+  /** Overview / Damage / Spells / Field tab labels. */
+  tab: 13,
   title: 28,
   sub: 11,
   seal: 10,
@@ -253,7 +255,7 @@ function cardLayout(
   // A borrowed frame pins the footer to its bottom edge, so both boards share
   // the same button and hint; a board-sized card keeps the button after its body.
   const buttonRelY = frame ? cardH - 24 - 8 - 52 : bodyEndY + gapBeforeButton;
-  const hintRelY = buttonRelY + 52 + 8;
+  const hintRelY = buttonRelY + 52;
   return {
     off,
     header: {
@@ -488,20 +490,16 @@ function cellsPanel(y: number, gap = 6): NightReportCellsPanelLayout {
 }
 
 /** A panel of label / value rows with a foot line. */
-function rowsPanel(
-  y: number,
-  rows: number,
-  foot: boolean,
-): NightReportRowsPanelLayout {
+function rowsPanel(y: number, rows: number): NightReportRowsPanelLayout {
   const rowsY = panelContentY(y);
-  const h =
-    rowsY - y + rows * REPORT_ROW_H + (foot ? TABLE_FOOT_H : 0) + PANEL_PAD;
+  // Both row panels in this report carry a foot line; none is drawn without one.
+  const h = rowsY - y + rows * REPORT_ROW_H + TABLE_FOOT_H + PANEL_PAD;
   return {
     y,
     h,
     rowsY,
     rowH: REPORT_ROW_H,
-    footY: foot ? y + h - PANEL_PAD - 2 : null,
+    footY: y + h - PANEL_PAD - 2,
   };
 }
 
@@ -557,7 +555,7 @@ function spellsBody(report: NightReport, f: HeaderFrame): SpellsBodyLayout {
 
   let allies: NightReportRowsPanelLayout | null = null;
   if (spells?.allies) {
-    allies = rowsPanel(y, spells.allies.lines.length, true);
+    allies = rowsPanel(y, spells.allies.lines.length);
     y += allies.h + SECTION_GAP;
   }
 
@@ -599,7 +597,8 @@ export function layoutNightReportSpells(
       ? {
           ...place(body.allies),
           rowsY: off(body.allies.rowsY),
-          footY: body.allies.footY === null ? null : off(body.allies.footY),
+          // A rows panel always reserves its foot line.
+          footY: off(body.allies.footY!),
         }
       : null,
     discipline: {

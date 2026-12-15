@@ -7,6 +7,7 @@ import {
   type DefenseSpellDirectorHost,
 } from "../../scenes/defense/DefenseSpellDirector";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { createUniqueItem } from "../../gear/itemGen";
 import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveStorageKey } from "./storageKeys";
 import {
@@ -383,5 +384,55 @@ describe("GameState leftover branches", () => {
 
   it("treats a missing wall building as level zero", () => {
     expect(wallHpBonusFromBuildings({})).toBe(0);
+  });
+});
+
+describe("discovered uniques", () => {
+  it("defaults to an empty map on a save without the field", () => {
+    const raw: Partial<SaveGame> = { ...createNewSave() };
+    delete raw.discoveredUniques;
+    const next = normalizeSave(raw as SaveGame);
+    expect(next.discoveredUniques).toEqual({});
+  });
+
+  it("keeps catalog ids with a positive whole night and drops the rest", () => {
+    const ids = Object.keys(getGearCatalog().uniques);
+    const next = normalizeSave({
+      ...createNewSave(),
+      discoveredUniques: {
+        [ids[0]!]: 3.9,
+        ghost_unique: 2,
+        [ids[1]!]: 0,
+        other: "nope",
+      },
+    } as unknown as SaveGame);
+    expect(next.discoveredUniques).toEqual({ [ids[0]!]: 3 });
+  });
+
+  it("records a night drop at the night that was played", () => {
+    const catalog = getGearCatalog();
+    const id = Object.keys(catalog.uniques)[0]!;
+    const save = createNewSave();
+    save.night = 5;
+    const next = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 5,
+      drops: [createUniqueItem(catalog, id)],
+    });
+    expect(next.night).toBe(6);
+    expect(next.discoveredUniques).toEqual({ [id]: 5 });
+  });
+
+  it("defaults a missing or non-object block to an empty map", () => {
+    const base = createNewSave();
+    for (const raw of [undefined, null, 5, "x"]) {
+      const next = normalizeSave({
+        ...base,
+        discoveredUniques: raw,
+      } as unknown as SaveGame);
+      expect(next.discoveredUniques).toEqual({});
+    }
   });
 });

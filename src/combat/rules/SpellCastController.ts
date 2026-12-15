@@ -5,6 +5,7 @@ import {
   type SpellId,
 } from "../../content/spells";
 import { spellCastMs } from "../../content/spellTargeting";
+import { playerStatusIsSilenced } from "./playerStatusRuntime";
 import { stickDeflectionInterruptsCast } from "./spellStickInterrupt";
 
 export type ChannelUpdateResult =
@@ -22,12 +23,18 @@ export type ChannelUpdateResult =
 /** Movement during windup/channel cancels the cast (auto or manual). */
 export type SpellCastInputMode = "manual" | "auto";
 
+export type SpellCastControllerOptions = {
+  /** When true, casts are never blocked by cooldown and none are armed. */
+  zeroSpellCooldown?: () => boolean;
+};
+
 /** Spell cooldown after gear cooldown reduction for that spell. */
 function gearCooldownMs(def: SpellDefinition): number {
   return def.cooldownMs * gearSpellCooldownMul(def.id);
 }
 
 export class SpellCastController {
+  private readonly zeroSpellCooldown: () => boolean;
   private activeSpellId: SpellId | null = null;
   private windupElapsedMs = 0;
   private windupDurationMs = 0;
@@ -41,6 +48,10 @@ export class SpellCastController {
   private moveInterruptBaselineX = 0;
   private moveInterruptBaselineY = 0;
   private readonly cooldownRemainingMs = new Map<SpellId, number>();
+
+  constructor(options: SpellCastControllerOptions = {}) {
+    this.zeroSpellCooldown = options.zeroSpellCooldown ?? (() => false);
+  }
 
   getCastInputMode(): SpellCastInputMode {
     return this.castInputMode;
@@ -80,6 +91,7 @@ export class SpellCastController {
   }
 
   getCooldownRemaining(spellId: SpellId): number {
+    if (this.zeroSpellCooldown()) return 0;
     return this.cooldownRemainingMs.get(spellId) ?? 0;
   }
 
@@ -113,16 +125,17 @@ export class SpellCastController {
     stickX = 0,
     stickY = 0,
   ): SpellDefinition | "channel" | "windup" | false {
+    if (playerStatusIsSilenced()) return false;
     if (this.isChanneling()) return false;
     const def = spellById(spellId);
     if (!def) return false;
-    if ((this.cooldownRemainingMs.get(spellId) ?? 0) > 0) return false;
+    if (this.spellOnCooldown(spellId)) return false;
 
     const castMs = spellCastMs(def);
     const hasChannel = def.channelMs > 0;
 
     if (castMs <= 0 && !hasChannel) {
-      this.cooldownRemainingMs.set(spellId, gearCooldownMs(def));
+      this.armSpellCooldown(spellId, def);
       return def;
     }
 
@@ -174,20 +187,21 @@ export class SpellCastController {
         const inputMode = this.castInputMode;
         this.clearCast();
         if (!def) return { type: "idle" };
-        this.cooldownRemainingMs.set(spellId, gearCooldownMs(def));
+        this.armSpellCooldown(spellId, def);
         return { type: "completed", spellId, def, inputMode };
       }
     }
 
-    if (this.inChannel && this.channelDurationMs > 0) {
-      this.channelElapsedMs += deltaMs;
-      if (this.channelElapsedMs < this.channelDurationMs) {
-        return {
-          type: "channeling",
-          progress: this.getChannelProgress(),
-          spellId,
-        };
-      }
+    // A cast with a positive channel duration always arms `inChannel` above,
+    // so the channel clock runs on every frame that reaches here.
+    this.inChannel = true;
+    this.channelElapsedMs += deltaMs;
+    if (this.channelElapsedMs < this.channelDurationMs) {
+      return {
+        type: "channeling",
+        progress: this.getChannelProgress(),
+        spellId,
+      };
     }
 
     const def = spellById(spellId);
@@ -195,7 +209,7 @@ export class SpellCastController {
     this.clearCast();
     if (!def) return { type: "idle" };
     if (!this.cooldownArmedDuringChannel(spellId, def)) {
-      this.cooldownRemainingMs.set(spellId, gearCooldownMs(def));
+      this.armSpellCooldown(spellId, def);
     }
     return { type: "completed", spellId, def, inputMode };
   }
@@ -221,12 +235,22 @@ export class SpellCastController {
 
   /** Channeled spells arm CD when channeling begins, not when the channel ends. */
   private armChannelStartCooldown(
-    _spellId: SpellId,
+    spellId: SpellId,
     def: SpellDefinition,
   ): void {
-    if (def.channelMs > 0) {
-      this.cooldownRemainingMs.set(_spellId, gearCooldownMs(def));
-    }
+    if (def.channelMs > 0) this.armSpellCooldown(spellId, def);
+  }
+
+  private spellOnCooldown(spellId: SpellId): boolean {
+    if (this.zeroSpellCooldown()) return false;
+    return (this.cooldownRemainingMs.get(spellId) ?? 0) > 0;
+  }
+
+  private armSpellCooldown(spellId: SpellId, def: SpellDefinition): void {
+    if (this.zeroSpellCooldown()) return;
+    const ms = gearCooldownMs(def);
+    if (ms <= 0) this.cooldownRemainingMs.delete(spellId);
+    else this.cooldownRemainingMs.set(spellId, ms);
   }
 
   private cooldownArmedDuringChannel(
@@ -234,6 +258,12 @@ export class SpellCastController {
     def: SpellDefinition,
   ): boolean {
     return def.channelMs > 0;
+  }
+
+  /** Drops windup or channel when silence lands mid-cast. */
+  cancelForSilence(): void {
+    if (!this.activeSpellId) return;
+    this.clearCast();
   }
 
   private clearCast(): void {

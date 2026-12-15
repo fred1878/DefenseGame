@@ -1856,7 +1856,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 3
+                "value": 1
               }
             ],
             "abilities": [
@@ -1962,7 +1962,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 2
+                "value": 1.5
               }
             ],
             "abilities": [
@@ -2144,10 +2144,10 @@
           "maxRank": 2,
           "description": "Any card can be the one.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "damagePct",
-                "value": 2
+                "kind": "wildcard",
+                "chancePct": 15
               }
             ]
           },
@@ -2605,28 +2605,6 @@
             {
               "node": "bulwark_stance",
               "minRank": 1
-            }
-          ]
-        },
-        {
-          "station": 4,
-          "id": "survivors_instinct",
-          "name": "Survivor's Instinct",
-          "icon": "all-seeing-eye",
-          "maxRank": 2,
-          "description": "You see the blow before it lands.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "steady",
-              "minRank": 2
             }
           ]
         },

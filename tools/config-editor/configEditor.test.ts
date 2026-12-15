@@ -228,6 +228,58 @@ describe("Config Studio write path", () => {
     expect(dirtyPages()).toEqual(["enemies"]);
   });
 
+  it("adds and removes onHitPlayer debuff rows", () => {
+    selectEnemy("bruiser");
+    const arrayPath = "bruiser.combat.melee.onHitPlayer";
+    const before = (
+      at(readDoc() as Record<string, unknown>, "bruiser.combat.melee") as {
+        onHitPlayer?: unknown[];
+      }
+    ).onHitPlayer?.length;
+    if (before === undefined) throw new Error("expected bruiser melee onHitPlayer in snapshot");
+
+    q(`button[data-act='debuff-add'][data-debuff-array-path="${arrayPath}"]`).click();
+    const docAfterAdd = readDoc() as {
+      bruiser: { combat: { melee: { onHitPlayer: unknown[] } } };
+    };
+    expect(docAfterAdd.bruiser.combat.melee.onHitPlayer).toHaveLength(before + 1);
+
+    q(
+      `button[data-act='debuff-del'][data-debuff-array-path="${arrayPath}"][data-debuff-index="${before}"]`,
+    ).click();
+    const docAfterDel = readDoc() as {
+      bruiser: { combat: { melee: { onHitPlayer?: unknown[] } } };
+    };
+    expect(docAfterDel.bruiser.combat.melee.onHitPlayer?.length ?? 0).toBe(before);
+    expect(dirtyFlag()).toBe("all changes saved");
+  });
+
+  it("reshapes an onHitPlayer row when debuff kind changes", () => {
+    selectEnemy("bruiser");
+    const select = q<HTMLSelectElement>(
+      'select[data-debuff-kind][data-debuff-array-path="bruiser.combat.melee.onHitPlayer"]',
+    );
+    select.value = "chilled";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(
+      document.querySelector(
+        'input[data-path="bruiser.combat.melee.onHitPlayer.0.healReceivedPct"]',
+      ),
+    ).toBeNull();
+    expect(valueOf("bruiser.combat.melee.onHitPlayer.0.slowPct")).toBe("25");
+
+    const doc = readDoc() as {
+      bruiser: { combat: { melee: { onHitPlayer: Record<string, unknown>[] } } };
+    };
+    expect(doc.bruiser.combat.melee.onHitPlayer[0]).toEqual({
+      kind: "chilled",
+      ms: 6000,
+      slowPct: 25,
+    });
+    expect(q("#schemaPill").textContent).toContain("schema ok");
+  });
+
   it("writes through the stepper buttons like typing", () => {
     const id = selectEnemy(firstEnemyId());
     const before = Number(valueOf(`${id}.hp`));

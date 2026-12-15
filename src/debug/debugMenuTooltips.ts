@@ -45,4 +45,31 @@ export const DEBUG_TOOLTIPS: Record<string, DebugTooltip> = {
       "Switches the browser to fullscreen. Not available on iOS, where it shows N/A.",
     footnote: "No performance cost.",
   },
+  zerocd: {
+    intro:
+      "Your spell bar ignores cooldowns: spells are always ready and casts do not start a timer.",
+    footnote: "Defense only. Saved with this run.",
+  },
+  noaggro: {
+    intro:
+      "Enemies keep sieging the wall and ignore you: no chase, no chase memory, and no melee swings on the player.",
+    footnote: "Defense only. Saved with this run.",
+  },
+  infwall: {
+    intro:
+      "Enemy hits still play wall impact effects, but the night's wall HP bar does not drop.",
+    footnote:
+      "Defense only. Saved with this run. The buildings you place are a separate switch.",
+  },
+  infstruct: {
+    intro:
+      "Anything you place on the field keeps its HP: palisades, turrets, kegs and the rest. Enemy swings and blasts cannot break them.",
+    footnote:
+      "Defense only. Saved with this run. The night's wall is a separate switch.",
+  },
+  sandbox: {
+    intro:
+      "Turns on infinite gold, zero spell cooldown, ignore player aggro, infinite wall and building HP, and 100% SFX for stream or repro nights.",
+    footnote: "Saved with this run. Does not change overlays or graphics.",
+  },
 };

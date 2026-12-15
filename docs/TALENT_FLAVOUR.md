@@ -111,7 +111,7 @@ Each entry reads: what it owns, what it carries, and where the rest goes.
   allowed to make the player weaker for a window, and the only one that pays
   gold.
 - **Secondary:** attack and move speed while heads is up, and flat damage
-  (Wildcard, The Twenty-First) as the payout's floor.
+  (Copper Coin, The Twenty-First) as the payout's floor.
 - **Not here:** control, allies, armour as a plan, spell power.
 - **Test:** does the node change the *odds* or the *payout*? If neither, it is
   secondary.
@@ -121,7 +121,7 @@ Each entry reads: what it owns, what it carries, and where the rest goes.
 - **Owns:** armour that arrives when you are hit, flat reduction, max HP,
   healing received, threshold heals, out-of-combat regen, ignoring an enemy
   crit, and the low-HP state itself.
-- **Secondary:** move speed (Steady, Survivor's Instinct) for positioning,
+- **Secondary:** move speed (Steady) for positioning,
   lifesteal (Iron Grit), and damage at low HP (Last Stand, Undying Will,
   Thunderous Rebuke) as the wage paid for taking hits.
 - **Not here:** crit rolls, spell power, allies, control.
@@ -157,14 +157,14 @@ are left out: a pact is supposed to mix two trees.
 | Refused death | Kairos (Second Chance, Rewind), Wager (Fate's Favour), Survivor (Nine Lives) | Kairos owns the charge. Wager spends the same charge. Nine Lives is a separate buffer with no charge, by design — keep that difference visible in the text. |
 | Flat armour | Blade (Thick Skin, Iron Hide, Undying) and Survivor (most of the tree) | Blade's armour is static and buys reach; Survivor's arrives from being hit. A new *reactive* armour node goes to Survivor; a new *static* one may sit in Blade only if the node is about the swing. |
 | Lifesteal | Blade (Bloodletting, Undying), Survivor (Iron Grit), Bone Choir allies (Grave Touch) | Blade owns it. Survivor's single point and Bone Choir's ally line are the whole allowance; neither tree grows another. |
-| Move speed | Kairos (Sands of Time, Drift, Echo Step), Survivor (Steady, Survivor's Instinct), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
+| Move speed | Kairos (Sands of Time, Drift, Echo Step), Survivor (Steady), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
 | Crit stats | Wager (most nodes), Destruction (Sure Grip, Hair Trigger, Master Artificer), Blade (Gambler's Edge pact) | Wager owns the roll and the payout. Flat crit elsewhere is fine and should stay under about a fifth of that tree. |
 | Low HP as a state | Survivor (winds, Unbowed, Nine Lives), Wager (All In), Blade (Undying), Bone Choir (Undying pact) | Survivor owns it. Others may reference it once, as a payoff, never as a plan. |
 | Damage vs controlled | Destruction (Shatterpoint, Deep Shatter), Kairos (Kairos' Due) | Kairos owns control; Destruction owns the payoff for it. A node that adds control goes to Kairos; a node that only pays for it may go to Destruction. |
 | Flat damage reduction | Survivor (attunement, Unbowed, Last Stand, Hold the Line) and one Kairos line (Still Field) | Fixed. Blade's Ironclad is armour, Bone Choir's two nodes are ally-side only, and Rewind now refunds cooldowns. No new player-side flat reduction outside Survivor. |
 | Max HP | Survivor (all), one Blade line (Iron Hide), three Kairos lines (Still Hour, Second Chance, Rewind), two Bone Choir lines (attunement, Deathless Vow) | Survivor owns it. Blade lost its attunement tier and Grave Gift lost its +4. Kairos keeps three by decision; every new HP line outside Survivor must pay for that tree's own mechanic. |
 | Attack speed | 5 trees: Blade, Bone Choir, Kairos (Borrowed Hour), Wager (Card Sharp), Defender (attunement, Quick Nock, Suppressing Fire, Volley) | Blade owns the stack; flat haste is seasoning. Defender leaning on it is a warning for its kit, not an identity. |
-| Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, Wildcard, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
+| Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
 | Spell power | Destruction (attunement, Overcharge, Master Artificer) and Bone Choir (attunement, Grave Touch) | Destruction owns spell damage. Bone Choir's spell power is a support stat: the tree's spells feed its spell vamp. Keep it that way; no new spell-power node in Bone Choir. |
 | Dodge or negate a hit | Kairos (De-sync), Survivor (Stubborn), Wager (Snake Eyes) | Kairos owns it. Survivor's stops an enemy crit, Wager's is a crit roll — one node each, tied to that tree's own roll. No fourth tree. |
 | Answer a hit | Blade (Riposte, Counterguard), Kairos (Stolen Frame) | Blade answers with a stun; Kairos reflects. Two different answers are fine. Do not copy one into the other's tree. |
@@ -262,7 +262,7 @@ remaining overlaps are:
 |------|---------|-----------|------|
 | 1 | Kairos max HP | Still Hour `+10%`, Second Chance `+12`, Rewind `+15` — 3 of 19 nodes | Direct result of keeping Still Hour. Two of the three sit in the refusal chain, so the third is the one to drop if this grows again. |
 | 2 | Blade armour | 6 touches: attunement, Thick Skin, Riposte, Iron Hide, Undying, Ironclad — about a third of the tree | Fix 1 caused this: Ironclad used to be the one Blade line that was not armour. It is still the right trade (a flat-reduction node in four trees was worse), but Blade is now the second armour tree. Do not add a seventh. |
-| 3 | Wager raw damage | attunement, Copper Coin, Wildcard, The Twenty-First | Wager is the odds tree. Damage is the payout floor, so this is support, but it is the most damage-heavy tree after the change. |
+| 3 | Wager raw damage | attunement, Copper Coin, The Twenty-First | Wager is the odds tree. Damage is the payout floor, so this is support, but it is the most damage-heavy tree after the change. |
 | 4 | Attack speed | Blade (owner), Kairos' Borrowed Hour, Wager's Card Sharp, Bone Choir's ally lines | Fine at one line each. No action. |
 
 ## Pacts: mixing two trees is the point, not three

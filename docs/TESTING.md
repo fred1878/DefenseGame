@@ -6,18 +6,22 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 ## Layers
 
-**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
-| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:data` → `check:complexity` → Vitest |
+| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → Vitest |
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
 | `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI; the PR job measures only the files it changed (`--changed=<base sha>`) |
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
-| `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **80%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
+| `npm run check:artifacts` | Actions artifact policy on `.github/workflows/*`: every upload declares `retention-days`, no workflow repeats a name (a second upload fails with 409 Conflict), and every name kept 3 days is on `cleanup-artifacts.yml`'s PRUNE list. Static file read, no network. Part of `verify` and CI |
+| `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **90%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
+| `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
+| `npm run test:mutation` | Focused mutation run on nine high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Twice a day and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -33,7 +37,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -60,11 +64,28 @@ Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the sha
 
 `verify` took 102 s before and 73 s after, `static` 33 s, so the wait removed is bounded by about `verify − static` (69 s on this pair), not by `verify` alone. One shard also landed on a slow runner here (165 s of Playwright where that slot took 101 s before), which ate most of the gain. Different commits and a single sample: read the shards starting earlier as the durable result, and treat any "saves N seconds" figure as run-dependent.
 
-**Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a Town menu (save slots, gear bag, talents, spell sort, shops, endless / wave planner rosters, or the night report's Overview / Damage / Spells / Field board) builds more `objects` / `texts` / `labels` / `textures` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml`, run by hand when a menu change needs a before/after (it is not a PR check), and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 30-day artifact).
+**Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a Town menu (save slots, gear bag, talents, spell sort, shops, endless / wave planner rosters, or the night report's Overview / Damage / Spells / Field board) builds more `objects` / `texts` / `labels` / `textures` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml`, run by hand when a menu change needs a before/after (it is not a PR check), and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 7-day artifact that holds only `menu-audit.json` and `menu-audit.md`).
 
 **Job failure:** a failure in `static` (`typecheck` / `lint`) skips the e2e shards; a failure in `verify`'s later steps no longer stops them, so a verify-red PR still runs the shards and reports red on both checks. A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
-Local inner loop: `npm run verify` (`typecheck` + `lint` + `check:arch` + `check:complexity` + `check:data` + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
+Local inner loop: `npm run verify` (`typecheck` + `lint` + `check:arch` + `check:complexity` + `check:data` + `check:artifacts` + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
+
+## Debug menu checklist (cheat rows)
+
+Use this when adding or reordering **CHEATS** rows, or before merging a debug-menu PR.
+
+| Step | Command / action |
+|------|------------------|
+| Layout still fits 540×1200 | `npm test -- src/debug/debugMenuLayout.test.ts` (uses `debugMenuItems()`; footer stays on screen) |
+| Town debug sheet controls | `npm test -- src/scenes/SetupAndDebugScenes.scene.test.ts` (toggle/segment/info sweep; must not tap **Close** early) |
+| Sandbox preset wiring | `npm test -- src/debug/debugPresets.test.ts` |
+| Ignore-aggro AI contract | `npm test -- src/ai/brainShared.test.ts` (`ignorePlayerAggro` describe) |
+| Combat cheat flags | `npm test -- src/debug/debugCombat.test.ts` |
+| Save round-trip | `npm test -- src/debug/saveDebugSettings.test.ts` |
+| Branch current with `main` | `git fetch origin main:refs/remotes/origin/main` and merge or rebase before merge (ruleset requires up-to-date + green **verify** and **e2e**) |
+| Optional smoke | Town → Debug → **Sandbox night** → start a night: gold free, spells spammable, enemies ignore you, wall bar stable; structures still take damage |
+
+Automated coverage beats manual tap-through when the scene test is green; run the optional smoke only when cheat **behavior** changed, not for copy-only edits.
 
 ## E2E gate
 
@@ -97,7 +118,9 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
   survives the night start (the frame tick keeps it from dropping), for
   captures of a settled crowd against a wall that holds
 - `spawnTestEnemy()`, `setGodMode()`, `damagePlayer()`, `killAllEnemies()`, `forceWinNight()`
-- `textureLoaded(key)`, `getAttackPhase()`, `getProjectileCount()`, `sampleFps(seconds?)`
+- `textureLoaded(key)`, `getAttackPhase()`, `getMeleeSwingCount()`, `getProjectileCount()`, `sampleFps(seconds?)`
+- `getMeleeSwingCount()` is a monotone swing counter: a slow frame cannot hide a
+  swing from it, unlike the `attackPhase` snapshot
 - `getUiTapTargets()` / `isUiButtonPressed(testId)` — canvas tap centers and press-scale state
 
 DOM mirror for Playwright: hidden `[data-testid="start-night"]` button (e2e only).
@@ -124,6 +147,36 @@ Hidden `[data-testid]` buttons track combat UI centers from `api.getUiTapTargets
 ## Vitest data fixtures
 
 **Do not assert gameplay tuning from shipped `public/data/*.json` in unit tests.** Balance numbers change often; Vitest should use **inline minimal fixtures** and assert **normalization, validation, defaults, and wiring** only. Reserve reading shipped JSON for dedicated integration tests (for example `DataStore.integration.test.ts`, `dataFieldsDoc.test.ts`) that intentionally verify catalog shape or doc parity — not spell/enemy/player balance values.
+
+## Vitest shared workers and module memory
+
+Most unit tests run in the **`shared` Vitest project** with `isolate: false`, so one worker loads several test files and **module-level state survives** between them. Isolated files are only those that call `vi.mock` / `vi.doMock` (found automatically in `vitest.config.ts`). A test that passes alone can fail in `npm run test:coverage` if an earlier file in the same worker left module memory behind.
+
+**Gear panel tab filter/sort** is the common flake. `rememberTabChoices` in `src/ui/gearPanel/gearPanelState.ts` writes to module-level `remembered` (not save data). `createGearPanelState()` reads that memory on every new panel state. Any test that exercises filter/sort commands must call `rememberTabChoices` after the reducer (as real panels do via `panelDispatch`), and **any file that calls `createGearPanelState`, `inventoryView`, shop/inventory panel views, or `reduceGearPanel` should reset before each case**:
+
+```ts
+import { resetGearPanelMemory } from "../../test/gearPanelFixture";
+
+beforeEach(resetGearPanelMemory);
+afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next file in the worker
+```
+
+`resetGearPanelMemory()` wraps `forgetTabChoices()`. Symptom on CI: `inventoryPanelView` expects `sortLabel: "Slot"` but receives `"Rarity"` after another gear-panel test cycled sort in the same worker. Files that already reset include `gearPanelState.test.ts`, `inventoryPanelView.test.ts`, `gearPanelLogic.test.ts`, `gearPanelCommands.test.ts`, `panelDispatch.test.ts`, `ShopPanel.test.ts`, `InventoryPanel.test.ts`, and `menuBuild.perf.test.ts` (once per benchmark run).
+
+**Graphics method patching.** `DgKit.box` in `src/ui/gearPanel/dgPanelKit.ts` is today the only production code that replaces `setVisible`, `setAlpha`, or `destroy` on a `Graphics` object so a paired nine-slice stays in sync. `fakeGameObject` normally implements those methods on the proxy; when the **target** has its own property (the panel's replacement), the proxy must call that function instead — see `src/test/fakeScene.ts` and `src/test/fakeScene.test.ts` ("method replacement"). `src/ui/gearPanel/dgPanelKit.test.ts` exercises the DgKit path; if you add another frame-sync wrapper, extend the fake the same way or add a focused test.
+
+`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, and it calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent.
+
+**Other module-level state (audit).** Besides `gearPanelState.remembered`, few production modules keep cross-test globals:
+
+| Location | What persists | Typical risk |
+|----------|----------------|--------------|
+| `src/ui/gearPanel/gearPanelState.ts` | Tab filter/sort per inventory / shop tab | Shared-worker flakes (reset above) |
+| `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
+| `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
+| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes, catalogs, `forgetTabChoices` | Cleared each test **file** |
+
+When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or document + reset in the suites that touch it.
 
 ## Vitest suites (representative)
 
@@ -158,7 +211,7 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `town-touch.spec.ts` | Start night, Haunted Well / endless, drag-off (building debug overlay is `@manual`) |
 | `save-menu.spec.ts` | Daylit Market Stall opens the save menu; the run's slot is filled, a blank slot offers Start New Save, close and reopen |
 | `gear.spec.ts` | Inventory screen (town Gear): equip, sell, consumables tab; loot drops |
-| `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, upgrade + reroll |
+| `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, the two-press Sell all, upgrade + reroll, Wants requests |
 | `town-spell-panel-tap-toggle.spec.ts` | Town spell pool tap add/remove |
 | `town-spell-panel-load-time.spec.ts` | Daylit Beacon opens the spell sheet from a building tap; tap→sheet-up is timed cold and warm and must stay under 6 s |
 | `defense-hud-layout.spec.ts` | Core HUD chrome + combat anchor layout (minimap / play-band projection probes are `@manual`) |
@@ -203,7 +256,7 @@ GitHub `ubuntu-24.04` (4 vCPU), single job vs shards (slowest shard shown; run 1
 | 2 shards × 3 workers | 178 | | none |
 | 2 shards × 4 workers | 116 | 128 | none |
 | 3 shards × 2 workers | | 80 | none |
-| **3 shards × 3 workers** (CI default) | **98** | **75** | none |
+| **3 shards × 3 workers** (CI default then) | **98** | **75** | none |
 | 4 shards × 2 workers | 89 | 75 | none |
 
 More than 4 workers on a 4-vCPU runner gives nothing; sharding is what helps. 3 × 3 matched 4 × 2 with one fewer job of setup overhead.
@@ -223,7 +276,7 @@ Parallel PR e2e jobs are unchanged (no repo-wide queue); only per-spec file para
 | `town-spell-panel-layout.spec.ts`, `town-spell-panel-drag.spec.ts` | Redundant with tap-toggle behavior |
 | `fps.spec.ts` | Weak threshold (`> 5` fps); hook smoke only |
 
-CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/3` with `CI=true` in `.github/workflows/ci.yml`). The `mobile-chrome` project is optional for local device checks. Traces: **on-first-retry** in CI; **retain-on-failure** locally.
+CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/4` with `CI=true` in `.github/workflows/ci.yml`). The `mobile-chrome` project is optional for local device checks. Traces: **on-first-retry** in CI; **retain-on-failure** locally.
 
 ## Manual review captures vs e2e
 
@@ -276,7 +329,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 - Audio is off (`noAudio`); `FontFace` is polyfilled in
   `src/test/scene/sceneTestSetup.ts` by registering the font bytes with
   `@napi-rs/canvas`. Set `SCENE_SNAPSHOT_DIR` to write rendered PNGs (CI does
-  this and uploads them as the `scene-snapshots` artifact).
+  this and uploads them as the `scene-snapshots` artifact when a step fails).
 - Rendering uses Phaser's **Canvas** renderer, not WebGL: WebGL-only paths are
   not exercised and pixels will not match the game exactly.
 - Coverage: every scene file is counted (see "Coverage notes"); only
@@ -297,22 +350,29 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 
 `npm run test:coverage` (CI `verify` job) enforces thresholds in `vitest.config.ts`:
 
-| Metric | Floor | Typical actual |
-|--------|------:|---------------:|
-| lines | 97.8% | ~98.1% (scene files counted via real-Phaser scene tests) |
-| statements | 97% | ~97.2% |
-| functions | 97.5% | ~97.7% |
-| branches | 92% | ~92.0% — the tight one: there is almost no headroom, and a lean tree (Phaser suites skipped) sits right on the floor |
+<!-- coverage-floors:start -->
+| Scope | Lines | Statements | Functions | Branches |
+|:--|---:|---:|---:|---:|
+| all `src/**` | 98% | 97% | 97.5% | 94% |
+| `src/combat/rules/**` | 99.9% | 99.7% | 99.7% | 100% |
+| `src/core/data/DataStore.ts` | 96% | 94% | 88% | 85% |
+| `src/core/economyPolicy.ts` | 99% | 85% | 99% | 95% |
+| `src/core/save/**` | 99% | 98% | 98% | 93% |
+| `src/gear/**` | 99.7% | 99.8% | 99.3% | 100% |
+| `src/scenes/defense/**` | 99.3% | 99.2% | 96.3% | 100% |
+| `src/talents/**` | 100% | 100% | 100% | 100% |
+| `src/ui/**` | 99.6% | 99.6% | 98.3% | 100% |
+<!-- coverage-floors:end -->
 
-**Per-path floors** sit under the global four, where a wrong branch costs a player their save or their gold: `src/core/save/**` (99 lines / 93 branches), `src/core/economyPolicy.ts` (100 / 85), `src/combat/rules/**` (99 / 96), `src/gear/**` (98 / 93) and `src/core/data/DataStore.ts` (97 / 85). They sit at the measured level (1 Dec 2026), so those paths ratchet instead of hiding in the average.
+The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors are set at each area's measured score, rounded down to a tenth (14 Dec 2026), where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, used to hold only a branch floor, below the global branch average; both reached 100% branches on 14 Dec 2026 and now carry all four floors.
 
-**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
+**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), test scaffolding (`src/test/**`), and the E2E-only defense adapters (`DefenseSceneE2ECombat.ts`, `DefenseSceneE2EHud.ts`, `DefenseSceneE2EObstacles.ts`), which have their own coverage job (see below). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 
-CI's `verify` job writes those four numbers, their floors and any breach into the **job summary** (`scripts/coverage-job-summary.mjs`, run with `if: always()` right after the coverage step), so a red `test:coverage` is readable on the run page instead of a multi-megabyte log. The same script prints the table locally after `npm run test:coverage`; per-file numbers stay in the `vitest-coverage` artifact.
+CI's `verify` job writes those four numbers, their floors and any breach into the **job summary** (`scripts/coverage-job-summary.mjs`, run with `if: always()` right after the coverage step), so a red `test:coverage` is readable on the run page instead of a multi-megabyte log. The same script prints the table locally after `npm run test:coverage`. `coverage.reportOnFailure` is on in `vitest.config.ts`, so `coverage/coverage-summary.json` is written even when a test fails; without it Vitest stops before writing any report, and the upload had nothing to send. A failed run uploads that one file (the `vitest-coverage` artifact, 16 KiB zipped, 190 KiB open, kept 3 days); the HTML report and `coverage-final.json` stay local, so reproduce them with `npm run test:coverage` rather than downloading an artifact.
 
 ### New-module floor (`npm run check:coverage`)
 
-Global floors are a budget, so a module added with almost no tests used to surface only as a small, unattributable dip in the totals. `scripts/check-coverage-baseline.mjs` fails on the file instead: every `src/**` module in `coverage/coverage-summary.json` must be listed in `scripts/data/coverage-baseline.json`, and a module that is missing from that list is new, so it must reach **80% lines**. The baseline is only the list of modules that already existed — it deliberately stores no percentages, because per-file coverage moves between runs on its own (files share workers with `isolate: false`, so a module's lines are attributed differently depending on which test file touched it first: the same file measured 100%, 94.3% and 98.1% in three consecutive local runs). A deliberately under-tested module is recorded rather than hidden — and `--update-baseline` prints every module it newly records below the floor (`newly recorded below the 80% floor (justify in review): …`), so a bypass is named in the baseline diff instead of entering quietly:
+Global floors are a budget, so a module added with almost no tests used to surface only as a small, unattributable dip in the totals. `scripts/check-coverage-baseline.mjs` fails on the file instead: every `src/**` module in `coverage/coverage-summary.json` must be listed in `scripts/data/coverage-baseline.json`, and a module that is missing from that list is new, so it must reach **90% lines**. The baseline is only the list of modules that already existed — it deliberately stores no percentages, because per-file coverage moves between runs on its own (files share workers with `isolate: false`, so a module's lines are attributed differently depending on which test file touched it first: the same file measured 100%, 94.3% and 98.1% in three consecutive local runs). A deliberately under-tested module is recorded rather than hidden — and `--update-baseline` prints every module it newly records below the floor (`newly recorded below the 90% floor (justify in review): …`), so a bypass is named in the baseline diff instead of entering quietly:
 
 ```bash
 npm run test:coverage                             # writes coverage/coverage-summary.json
@@ -322,6 +382,50 @@ node scripts/check-coverage-baseline.mjs --update-baseline   # after adding a mo
 
 Local and CI agree on the rule but not always on the numbers (a lean tree skips the real-Phaser suites), so keep parity in mind when a module is covered only by `*.scene.test.ts`. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
 
+### Mutation tests (`npm run test:mutation`)
+
+Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in nine modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
+
+A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swapping it changes no behaviour, so no test could ever kill it. The runner skips those positions, which is why the scores below are higher than the same run before 14 Dec 2026.
+
+| Target | Why | Floor |
+|--------|-----|------:|
+| `src/core/save/migrations.ts` | a wrong migration loses a save | 100% |
+| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 100% |
+| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 90% |
+| `src/core/economyPolicy.ts` | gold and talent spending | 65% |
+| `src/systems/nightEndRules.ts` | win/loss and carried HP | 100% |
+| `src/combat/rules/DamageSystem.ts` | every hit and kill | 85% |
+| `src/gear/loot.ts` | every drop and its rarity band | 100% |
+| `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
+| `src/gear/gearMechanics.ts` | every gear mechanic merge, proc and timer | 90% |
+
+The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. On 14 Dec 2026 five floors moved up to sit at or just below their measured scores: `autoSave` 90% → 100%, `saveSlots` 80% → 90%, `nightEndRules` 90% → 100%, `loot` 90% → 100% and `economyPolicy` 30% → 65%, just below its 66.7% ceiling. A full 100% is only used where the sample is the whole file (`autoSave` has 4 points, `loot` 8) or where every point in the file is killed (`nightEndRules`, 13 of 13), so a later sample cannot read below it on unchanged code.
+
+`saveSlots` reads 90%, which is its ceiling in this sample. Its one survivor is the `&&` → `||` swap in `isNewerVersionSlot`: the slot union only gives a `newerVersion` key to the newer-version view, where it is `true`, so both operators answer the same for every slot the type allows. The sample's key for that line is stable, so the mutant stays in the run.
+
+`economyPolicy` reads 66.7% (14 Dec 2026), against a floor of 65%. Its sample is the whole file, 6 points. One survivor was a real gap: `hasEnoughGold`'s `>=` became `>` and no test spent exactly the balance, so a test now asks for exactly the gold held. The other two are equivalent mutants: when `cost` is 0, `hasEnoughGold`'s `<=` → `<` still ends at `gold >= 0`, and `spendGold`'s `<=` → `<` returns `balance - 0`, the same balance. Every spend path checks `hasEnoughGold` before it subtracts, so a balance is never negative and neither swap can change a result. 4 of 6 killed (66.7%) is the ceiling, so the floor is 65%.
+
+**`DamageSystem.ts` has 153 mutation points, the most of any target, so it samples 40** (a target sets `maxMutants` for this; the others use 10). Its 40 mutants read 87.5% on 14 Dec 2026, and 87.5% is the ceiling: five of them are equivalent mutants that no test can kill. The enemy-crit team test (`rollEnemyCrit`'s result is only read for the player), the zero-chance crit guard (a 0% roll always misses), the `scaled < 1` floor (both sides return 1 at exactly 1), the rider's zero-share guard and the zero-width conversion slice (both produce a 0-damage hit that `applyDamage` drops) cannot change a result. The floor is 85%, one real regression below the ceiling.
+
+**`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed and the target reads 100% (14 Dec 2026). The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
+
+**`gearMechanics` reads 90% against its 90% floor (15 Dec 2026).** Its ten-mutant sample has one survivor, the `nearWall = false` field initializer becoming `true`: `configure` resets every runtime field before any mechanic can read `nearWall`, and no accessor exposes it before `configure`, so the initializer cannot change a result. Every other sampled mutant is killed, so 90% is the ceiling for this sample and the floor sits on it.
+
+The run is twice a day (04:00 and 16:00 UTC) and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--plan`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
+
+### E2E adapter coverage (`npm run check:adapters`)
+
+The three files that implement the DefenseScene E2E hooks behind `window.__DEFENSEGAME_E2E__.api` have their own coverage run. They are excluded from the main totals because their Playwright-only paths would dilute the game-code numbers, but leaving them unmeasured hid a blind spot: the scene tests alone covered 37% of `DefenseSceneE2ECombat.ts`, 0% of `DefenseSceneE2EHud.ts` and 19% of `DefenseSceneE2EObstacles.ts`; the adapter tests added here lift them to 49%, 97% and 100%. `vitest.adapters.config.ts` runs the full suite with `coverage.include` set to those three files, and `scripts/check-e2e-adapter-coverage.mjs` checks each metric against `scripts/data/e2e-adapter-coverage.json`.
+
+| File | Lines | Statements | Functions | Branches |
+|------|------:|-----------:|----------:|---------:|
+| `DefenseSceneE2ECombat.ts` | 48% | 47% | 55% | 30% |
+| `DefenseSceneE2EHud.ts` | 96% | 96% | 99% | 56% |
+| `DefenseSceneE2EObstacles.ts` | 99% | 97% | 99% | 93% |
+
+The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs twice a day in `.github/workflows/quality.yml`, never as a pull-request gate.
+
 ## Defense enemy-loop safety net
 
 `src/test/defenseTickHarness.ts` runs the real `tickDefenseEnemies` headless: N enemies cycling every shipped behaviour, a fixed player, the wall, and sprite positions integrated from the AI's velocities (fake scene, all FX textures "exist").
@@ -329,7 +433,7 @@ Local and CI agree on the rule but not always on the numbers (a lean tree skips 
 | Check | Command | Notes |
 |---|---|---|
 | Golden behaviour snapshot | part of `npm run test` (`src/scenes/defense/defenseGolden.test.ts`) | Digests of positions, HP, combat phase, wall/player HP and projectile count after 10×600, 30×300 and 60×120 frames. Keyed by a hash of the shipped `public/data` tuning files: after a balance edit the comparison is **skipped** until refreshed with `UPDATE_GOLDEN=1 npx vitest run defenseGolden`. A refactor that changes a digest while the data hash is unchanged is a behaviour change. |
-| Enemy-loop perf | `npm run perf` | Opt-in (PERF=1). Prints median ms per frame for 20 / 60 / 120 enemies. Compare on the same machine only. |
+| Enemy-loop perf | `npm run perf` | Opt-in (PERF=1). Prints the median frame and the worst frame (ms) for 20 / 60 / 120 enemies, the blocker / zombie-wall / breach crowds, the free-spot search and a palisade fall. Compare on the same machine only. |
 
 Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frames):
 
@@ -344,6 +448,24 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 Same machine, 2026-12-08, with the change stashed: 0.18 / 1.84 / 2.62 ms. Two runs after the change gave 2.19 and 2.79 ms at 120 enemies, so the settlement passes and zombie path peers stay inside the machine's run-to-run noise. `npm run perf` also prints two crowd rows: 120 enemies beside a 13-zombie wall (2.11 / 2.23 ms plain vs walled in the same run) and the free-spot ring search for 120 bodies clamped into a zombie wall at the field edge (about 0.45 ms/frame). The wall row does little push-out work: an enemy holds melee range from the zombie it targets and the closest body stayed about 10 px clear.
 
 **The plain rows have no rocks.** A shipped map stands 17 solid blockers (8 rocks, 9 palisades) and the settle tests every enemy against each one twice a pass, so `npm run perf` gained a row with those 17 rects: on 2026-12-09, 120 enemies went from **2.26 ms plain to 4.14 ms blocked**. The settle is about half the enemy tick on a real map, still inside the 16.67 ms frame. Re-run this row after changing `obstacleBlockers`, the settle passes or the body radius. The same run reported 0.72 / 1.81 / 2.20 ms for the plain rows (the 20-enemy figure is noise on this box).
+
+**Obstacle broad phase, wall crowd scan, pooled peer rows (2026-12-13).** Three fixes landed together: a grid index over the solid rects so `pushBodyOutOfRects` stops testing every enemy against every blocker, one sorted spot-crowd scan per tick instead of an O(N²) rescan inside each wall seek, and pooled wall-scan rows and indexed peer-row writes. The rows now time **every** frame, so they print the median frame and the worst frame; a median alone hides the hitch a map-shape change causes. Three runs of the stashed tree and three of the new tree, alternating:
+
+| Workload | Median before | Median after | Worst before | Worst after |
+|---|---:|---:|---:|---:|
+| 20 enemies | 0.22 ms | 0.22 ms | 3.45 ms | 3.06 ms |
+| 60 enemies | 0.70 ms | 0.72 ms | 15.15 ms | 13.56 ms |
+| 120 enemies | 1.69 ms | 1.54 ms | 11.49 ms | 11.05 ms |
+| 120 enemies, 17 blockers | 2.55 ms | 2.32 ms | 17.45 ms | 18.01 ms |
+| 120 enemies, 13-zombie wall | 1.87 ms | 1.52 ms | 6.89 ms | 6.38 ms |
+| Breach, 113 enemies, 20 structures sealed | 2.17 ms | 1.91 ms | 15.89 ms | 16.42 ms |
+| Free-spot search, 120 bodies | 0.374 ms | 0.366 ms | 1.27 ms | 0.42 ms |
+
+Each cell is the median of the three runs' own figure (for the worst columns, the median of the three worst frames). The medians are per-frame medians, so they sit a little below the older rows above, which averaged each 120-frame block first; compare them within this table only. The worst frame is a GC or JIT pause as much as a slow frame: at 120 enemies the three runs spanned 11.1–20.4 ms with the change stashed and 11.0–12.9 ms with it in, and at 60 enemies one run hit 15.4 ms on either tree. **On this box a single frame passes the 16.67 ms budget at 60 enemies and above, before and after the change.**
+
+**Palisades falling (120 enemies, 17 structures, 9 fall).** Nine structure cells open on one frame, so every enemy detouring around them may replan through the new hole. Median frame before the fall 1.61 → 1.44 ms, the fall frame itself 1.59 → 1.42 ms, and the 60 frames after 1.65 → 1.46 ms (before tree → new tree). The worst frame in that window was 10.03 ms before and 11.94 ms after (median of the three runs), with one new-tree run at 29.2 ms: the fall frame is cheap, and the worst frame is the same GC spike the rows above show. Three runs per side cannot separate the two maxima, so read the medians as the result and the maxima as a warning that one frame in a busy night can overrun the budget.
+
+The broad phase was also timed on its own: 120 bodies against 17 rects with the index rebuilt per frame went 0.031 → 0.013 ms per frame (−58%, about 0.02 ms of the rows above). `DefenseUiFrame.perf.scene.test.ts` runs again once its fixture was fixed, and `npm run perf` is green (7 of 7); its rows are in [Defense UI frame](#defense-ui-frame).
 
 At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
 
@@ -371,7 +493,122 @@ Same opt-in `npm run perf`, real Phaser scene graph under the headless renderer,
 
 The split is the point: the per-frame cost here is text re-rasterisation, not transforms. Nameplate sync with static HP is 0.02 ms because the ratio guard skips `hpText.setText` and the Graphics rebuild; on a frame where every enemy's HP moves it is 3.2 ms — what the night paid every frame before the guard. Damage numbers behave the same way: `update()` re-poses live floaters for ~0.007 ms, while re-texting 20 of them costs ~2.5 ms. These run HEADLESS, so the render pass (GPU upload, batching) is not in the numbers.
 
+**Re-measured 2026-12-13, median and worst frame.** The `benchEnemy` fixture now builds its bodies with `mockEnemyInstance`, so they carry the shipped `combatTuning`; the old literal had none, and the facing pass threw on `combatTuning.melee` before a single row was timed. `npm run perf` is green again (7 of 7). Every row now prints the worst frame as well as the median:
+
+| Path | Median | Worst |
+|---|---:|---:|
+| Nameplate sync, 120 enemies, HP unchanged | 0.057 ms | 0.80 ms |
+| Nameplate sync, 120 enemies, HP changing every frame | 0.209 ms | 4.05 ms |
+| Damage numbers, 20 live floaters, pose only | 0.005 ms | 2.54 ms |
+| Damage numbers, 20 floaters re-texting every frame | 2.75 ms | 22.7 ms |
+| Damage numbers, maxActive floaters, pose only | 0.008 ms | 0.10 ms |
+| Damage numbers, gate off (`?dmgNum=0`) | ~0 ms | 0.010 ms |
+| Debug overlays, every flag off | 0.0003 ms | 0.025 ms |
+
+The churning-nameplate row reads 0.209 ms here and 3.2 ms in the 2026-11-28 table above, because plate labels are `BitmapText` now (`ensurePlateFont`) and a HP change no longer re-rasterises a canvas texture. That table stays as history: the two are not a before/after of one change. The worst frame of a re-texting AoE frame was 22.7 ms in that run — a single frame over the 16.67 ms budget — while posing the same maxActive floaters is 0.008 ms; text re-rasterisation is the whole cost, and the max is where a player sees it. The cut below removes half of that work.
+
+**Cut again 2026-12-13: the duplicate re-raster.** `DamageNumberFx.syncText` re-texted each floater with `text.setText(...)` and then always called `text.setStyle(...)`. A canvas `Text` re-draws and re-uploads its own texture on every `setStyle` call, even when the style object is identical, so a busy AoE frame rasterised every number twice. The pooled text now remembers the style key and the label it already shows: it restyles only when the kind, the crit/incoming flag, the font size or the fill changes, and it re-texts only when the string changes. `applyPose` also takes the entry it already has instead of scanning the active list again for every floater.
+
+Three runs per tree on the same box, alternating with `git stash`; the numbers are the median of the three medians and of the three worst frames:
+
+| Row | Before (median / worst) | After (median / worst) |
+|---|---:|---:|
+| 20 floaters re-texting every frame | 2.52 / 9.82 ms | 1.15 / 6.05 ms |
+| 20 floaters, pose only | 0.006 / 0.33 ms | 0.004 / 0.06 ms |
+
+The worst frame moves a lot between runs (8.4–12.5 ms before, 4.3–9.1 ms after), so read the worst column as a range, not a fixed cost. The median is the stable part: 2.52 ms to 1.15 ms. `npm run perf` is green on the new tree (7 of 7). The other rows did not move.
+
+A fixed canvas width was measured and dropped: `fixedWidth: 120` on every floater gave 1.05 ms, inside the run-to-run noise, and it would clip a longer label. The remaining ~1.1 ms is one canvas rasterisation per changed label (~0.05 ms each); canvas `Text` pays that on every new string. The cut below removes it.
+
+**Glyph atlas 2026-12-13: what is left of the re-text row.** `src/scenes/defense/damageNumberFont.ts` bakes one small atlas per label variant at the render resolution, through the same `ensurePlateFont` the enemy nameplates use, and `DamageNumberFx` now draws its labels as `BitmapText`. A new number only rebuilds glyph quads; no canvas is touched. Fill and stroke are baked into the atlas (a BitmapText can only tint, which would recolour the stroke too), so the key carries kind, crit, incoming and resolution. The charset is the 19 glyphs a label can show: digits, `+`, `-` and `BLOCKED`. Canvas `Text` stays as the fallback when the build has no BitmapText, and as the `{ labels: "canvas" }` switch the perf row uses.
+
+Three runs on the same box, both backends timed in one run so they share the machine:
+
+| Row | canvas `Text` (median / worst) | glyph atlas (median / worst) |
+|---|---:|---:|
+| 20 floaters re-texting every frame | 1.09 / 3.98 ms | 0.18 / 1.95 ms |
+| 20 floaters, pose only (atlas) | — | 0.004 / 0.06 ms |
+
+That is 2.52 ms → 0.18 ms for the row against the 2026-11-28 table, and the worst frame drops from 9.82 ms to 1.95 ms. The canvas column timed in the same run is 1.09 ms, so the atlas removes about 83% of that row.
+
+**The bake, and why it now happens at setup.** A variant used to bake its atlas on its first hit, mid-fight. The perf row warms up, so it never measured that. A dedicated row now times each variant cold (`DamageNumberFx` with `{ prebake: false }` keeps them cold, and `damageNumberFont` is called directly): one atlas costs **0.37 ms median, 2.8–10.4 ms worst** at resolution 1, and **0.54 ms median, 3.1–3.7 ms worst** at resolution 3 (three runs). A 3 ms frame is a fifth of the 16.67 ms budget, so it can drop one.
+
+`DamageNumberFx` now calls `prebakeDamageNumberFonts` when the scene is built: all 27 variants (9 kinds × hit, crit and incoming) in **14–19 ms** measured at resolution 2, once per night, while no frame is due. The gate-off path (`?dmgNum=0`) and the canvas backend bake nothing.
+
+**Glyph spacing, checked before keeping it.** `scripts/perf/damage-number-glyphs.mjs` renders both backends with the shipped fonts in a real browser, prints the width table below and writes a screenshot. To re-measure:
+
+```
+npm ci                             # full install: Playwright, left out of the lean one
+npx playwright install chromium
+node scripts/perf/damage-number-glyphs.mjs        # --zoom 2, --port 47315, --out <png>
+```
+
+Without Playwright the script stops and says so; it does not start a server first.
+
+It starts its own Vite dev server and loads `scripts/perf/damage-number-glyphs.html`, which imports the real `damageNumberFont`, so the page cannot drift from the game. The atlas bakes at the page's device pixel ratio, so the widths can move by a pixel on another machine.
+
+A canvas `Text` box is the glyph run plus one full stroke width of overhang (half on each side), so add the stroke back before comparing:
+
+| Label | canvas `Text` (with stroke) | glyph atlas run + stroke | Δ |
+|---|---:|---:|---:|
+| `18` | 32.0 px | 31.5 px | −0.5 |
+| `347` | 52.0 px | 51.0 px | −1.0 |
+| `1234` | 62.0 px | 61.5 px | −0.5 |
+| crit `18` | 44.0 px | 43.0 px | −1.0 |
+| `-25` | 46.0 px | 45.0 px | −1.0 |
+| `+40` | 52.0 px | 51.0 px | −1.0 |
+| `BLOCKED` | 99.0 px | 100.5 px | +1.5 |
+
+The runs match within a pixel: the atlas keeps the digit advances of "DG Digits" and **no kerning**, so `BLOCKED` is 1.5 px wider over seven letters and the other labels are up to 1 px narrower. Both objects keep their 0.5 origin, so the label stays centred over the target. The look in `docs/perf-results/2026-12-13-damage-number-glyphs/` (`1x-full.png`, `2x-labels.png`, `2x-blocked.png`) is the same glyphs and stroke; only `BLOCKED` spacing is visible at 2×. Kept on that evidence. The script writes the same view as `perf-results/damage-number-glyphs.png`, so the pictures can be taken again.
+
+The cost moves to the renderer: each glyph is its own quad from one shared texture, where 20 canvas labels were 20 textures. `docs/PERF_AUDIT.md` #8 measured no frame-time gain for the nameplate atlas on SwiftShader, but the nameplates were already cheap per frame; here the win is the CPU rasterisation a new number used to pay on every hit.
+
 The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
+
+**Busy night in the real game, numbers on and off.** Every row above is headless: it times the game's own update, not the renderer. `scripts/perf/damage-numbers-on-off.mjs` drives a real night instead, from the E2E build in Chromium: 60 enemies in a ring, god mode, auto attack on, a spell and a ranged tap every 250 ms, and 8 s recorded per run, twice on `?dmgNum=1` and twice on `?dmgNum=0` at canvas ratio 1.28 (2026-12-13). It reads frame time from the rAF delta, game CPU from prestep to postrender, and draws from the WebGL calls counted by `renderProbe.js`. A second session replayed the same scenario by hand at ratio 2 (2026-12-14), because the lean install has no Playwright and the script could not run there. Machine both times: Apple M4 Pro, ANGLE Metal WebGL, canvas 690×1536.
+
+| Canvas | Setting | Run | CPU p50 | Draws p50 / p90 / max |
+|---|---|---:|---:|---:|
+| ratio 1.28 | numbers on | 1 | 10.0 ms | 20 / 24 / 26 |
+| ratio 1.28 | numbers on | 2 | 11.6 ms | 19 / 22 / 24 |
+| ratio 1.28 | numbers off | 1 | 9.5 ms | 19 / 21 / 24 |
+| ratio 1.28 | numbers off | 2 | 10.0 ms | 18 / 21 / 22 |
+| ratio 2 | numbers on | 1 | 9.9 ms | 18 / 21 / 24 |
+| ratio 2 | numbers on | 2 | 9.9 ms | 18 / 20 / 23 |
+| ratio 2 | numbers off | 1 | 10.5 ms | 16 / 19 / 22 |
+| ratio 2 | numbers off | 2 | 9.6 ms | 16 / 21 / 25 |
+
+The draw count is the finding: the numbers add one draw at the median at ratio 1.28 (20 and 19 against 19 and 18) and two at ratio 2 (18 against 16), and two at the worst frame in the first session (26 and 24 against 24 and 22). Those extra draws are the extra glyph quads. Game CPU reads 9.5–11.6 ms in all eight runs, on both settings, so it cannot separate them from the spread. Compare draws within one canvas ratio only: the driver opens 540×1200 at ratio 1 by default, so another resolution gives other counts. One wave size and one machine, so a phone may cost more per draw than this.
+
+Frame time is not tabulated because every frame figure was a window's own floor, not the game's cost: the tab behind the 2026-12-13 rows was first called throttled at 9.5 fps, but a visible window reached the same figure, rendered an idle Town screen at 33.3 ms per frame and an empty night at 50 ms, so the limit is how the window presents a busy night, not a hidden-tab timer.
+
+To repeat it:
+
+```
+npm ci                                # full install: Playwright, left out of the lean one
+npx playwright install chromium
+npm run build:e2e
+node scripts/perf/damage-numbers-on-off.mjs     # --seconds 8, --repeat 2, --dpr 1.28, --port 47317
+```
+
+Without Playwright the script stops and says so. It serves `dist/` with `vite preview` (or `--dist <dir>`), records each run itself, and writes `perf-results/damage-numbers-on-off-<stamp>.json`. It alternates the settings run by run (on, off, on, off) so a drift in machine load spreads over both, and it reads the live gate in each run: a run whose numbers are not in the state its URL asked for fails instead of printing a zero delta. Each run line carries the canvas size, the device pixel ratio, the live label count at the end and the label backend. The script prints the fps column first on purpose: when fps is well under 60, read the CPU and draw columns and not the frame time. Before each run it samples the idle Town screen for 60 frames and stops if the median frame is over 50 ms (under 20 fps): a hidden, minimised or background window renders at about 1 fps, so its frame numbers would measure the browser timer and not the game.
+
+### Foot-y depth sort
+
+Same opt-in `npm run perf` (`src/world/worldDepth.perf.test.ts`): the sync that gives the hero, the allies and the enemies the draw order of their foot, with a night's worst crowd (120 bodies walking at 100 px/s) and 20 standing props. Median of 5 × 200 frames on the agent box (2026-12-13, Node 24). `writes` counts `setDepth` calls the sync made; `ties` counts bodies whose depth equaled a prop's depth, which is the palisade case. Run by hand, one step at a time, by editing `FOOT_SORT_STEP` in `src/world/worldDepth.ts`:
+
+| Band step | ms/frame | writes/frame (of 120) | ties/frame |
+|---|---:|---:|---:|
+| 0.001 (shipped) | 0.008 ms | 118.7 | 0.79 |
+| 0.002 | 0.009 ms | 118.6 | 1.61 |
+| 0.005 | 0.009 ms | 80.8 | 3.60 |
+| 0.01 | 0.008 ms | 40.5 | 7.03 |
+| 0.02 | 0.006 ms | 20.3 | 13.97 |
+| 0.05 | 0.009 ms | 8.2 | 35.10 |
+
+The millisecond column does not move: the sync costs about **0.008 ms of a 16.67 ms frame** at every step (0.05%), and the spread across rows is the box's noise. A coarser step does cut the writes, but a write is nearly free here — `setDepth` in the project's Phaser build only stores the number, and the display list sorts once per frame whatever the count is. The ties are what the step buys back with: one step covers `step × 489` px of foot y (3.4 depth units over a 1664 px field), so a resting body ties a palisade only when its foot is that close to the prop's foot. The `night-plaza` readings found a body 2 px south of a palisade foot, so 0.001 (0.49 px) keeps that clear, 0.002 (0.98 px) still does, and 0.005 (2.44 px) would tie it again. That is why the step stays at 0.001: a coarser step saves no measured time.
+
+The bench runs in Node with a stub sprite: it times the sync loop, not the render pass or the display-list sort. Re-record the table after changing `footDepth`, `syncFootDepth`, the band in `DEFENSE_RENDER_DEPTH`, or the prop set a night stands.
 
 ## Complexity gate
 
@@ -401,3 +638,24 @@ committed yet. `--update-baseline` always re-records the whole tree, so a
 narrowed run can never drop a file from the baseline. It has no per-file
 exceptions: split a function, or record the deliberate new one in the baseline
 so the review sees it.
+
+## Other scripts
+
+Commands that do not fit the sections above. `docScripts.test.ts` fails when a
+`package.json` script is missing here and in [AGENTS.md](./AGENTS.md).
+
+| Script | Use |
+|--------|-----|
+| `npm run typecheck:lean` | Typecheck `tsconfig.lean-stub.json` without the full toolchain. |
+| `npm run config-studio` | Serve the local JSON config editor on :8790 (needs `python3`; takes `config-studio:snapshot` first). |
+| `npm run check:sim-stamp` | Recompute the sim baselines' stamp and fail when a committed report no longer matches the data. |
+| `npm run sim:fights` | Replay sim saves in headless Chromium to fit the win model (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)). |
+| `npm run sim:structures` | Fortifier sweep for wall defenses (see [STRUCTURES.md](./STRUCTURES.md)). |
+| `npm run sim:gear-vs-talents` | Compare gear and talent power in the sim. |
+| `npm run perf:menus` | Full menu audit with millisecond timings, for a before/after. |
+| `npm run perf:sapper-path` | Opt-in (`PERF=1`): A* evaluations per fast-sapper turret-vs-wall pick; see `docs/ENEMY_AI_PATH_DISTANCE.md`. |
+| `node scripts/perf/damage-numbers-on-off.mjs` | Busy night in the real game, damage numbers on vs off: game CPU and WebGL draws, plus the idle frame sample that stops it in a throttled window (needs `npm run build:e2e` and Playwright). |
+| `npm run perf:menus:headless` | Headless menu build counters. CI's gate runs it with `MENU_BENCH_GATE=1` as `perf:menus:check`. |
+| `npm run test:e2e:ui` | Playwright UI mode for local debugging. |
+| `npm run build:atlas-pack` | Repack the town atlas (needs `python3`; see [TOWN_ART.md](./TOWN_ART.md)). |
+| `npm run build:ui-atlas` | Pack the 41 UI parts into one sheet and rewrite their rects (needs `python3`; see [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md)). |

@@ -62,7 +62,7 @@ export type TalentHooks = {
     delivery?: DamageDelivery,
   ) => void;
   /** A player-dealt hit could have crit and did not. */
-  onPlayerNonCrit: () => void;
+  onPlayerNonCrit: (targetId: string, hit: DamageHit) => void;
   /** Chance a failed crit roll is taken again (percent, Loaded Dice). */
   critRerollPct: () => number;
   /** Extra weapon damage from crit chance (Sharp Edge). */
@@ -260,8 +260,8 @@ export function noteTalentCrit(
 }
 
 /** Report a player-dealt hit that could crit and did not. */
-export function noteTalentNonCrit(): void {
-  hooks.onPlayerNonCrit();
+export function noteTalentNonCrit(targetId: string, hit: DamageHit): void {
+  hooks.onPlayerNonCrit(targetId, hit);
 }
 
 /** Chance a failed crit roll is taken again (percent). */

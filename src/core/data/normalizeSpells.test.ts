@@ -399,6 +399,23 @@ describe("normalizeSpellCatalog", () => {
     expect(spells.some((s) => s.id === "flash_burst")).toBe(true);
   });
 
+  it("rejects a requiresBurningTarget that is not a boolean", () => {
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [
+          spellRow({
+            id: "flag",
+            mechanicType: "instant_targeted",
+            knockbackWu: 1,
+            blastRadiusWu: 10,
+            blastKnockbackWu: 1,
+            requiresBurningTarget: "yes" as never,
+          }),
+        ],
+      }),
+    ).toThrow(/requiresBurningTarget must be a boolean/);
+  });
+
   it("reports a missing spell id in the error path", () => {
     expect(() =>
       normalizeSpellCatalog({

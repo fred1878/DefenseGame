@@ -82,6 +82,20 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     scene.input.emit("pointermove", ptr(end.x, end.y));
     scene.input.emit("pointerup", ptr(end.x, end.y, false));
   };
+  /** Press bar slot `from`, drag to bar slot `to`, release there. */
+  const slotDrag = (from: number, to: number) => {
+    const a = at(`spell-sort-slot-${from}`);
+    const b = at(`spell-sort-slot-${to}`);
+    views.slotViews[from]!.frame.emit(
+      "pointerdown",
+      ptr(a.x, a.y),
+      0,
+      0,
+      fakeEventData(),
+    );
+    scene.input.emit("pointermove", ptr(b.x, b.y));
+    scene.input.emit("pointerup", ptr(b.x, b.y, false));
+  };
   /** Press + release on a bar slot, holding for `holdMs`. */
   const slotGesture = (i: number, holdMs = 0) => {
     const now = vi.spyOn(performance, "now").mockReturnValue(1000);
@@ -146,6 +160,7 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     onDone,
     poolGesture,
     slotGesture,
+    slotDrag,
     at,
     chip,
     done,
@@ -214,6 +229,35 @@ describe("SpellBarSortPanel", () => {
     const { panel, poolGesture } = open([A]);
     poolGesture(B, { x: 2, y: 1190 });
     expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
+  });
+
+  it("dragging a bar slot onto another swaps the two spells", () => {
+    const { panel, slotDrag } = open([A, B, C]);
+    slotDrag(0, 2);
+    const bar = panel.e2eBarSlots();
+    expect(bar.slice(0, 3)).toEqual([C, B, A]);
+  });
+
+  it("dragging a bar slot onto an empty slot moves it", () => {
+    const { panel, slotDrag } = open([A]);
+    slotDrag(0, 5);
+    expect(panel.e2eBarSlots()[0]).toBe("");
+    expect(panel.e2eBarSlots()[5]).toBe(A);
+  });
+
+  it("dragging an empty slot does nothing", () => {
+    const { panel, slotDrag } = open([A]);
+    slotDrag(1, 0);
+    expect(panel.e2eBarSlots()[0]).toBe(A);
+    expect(panel.e2eBarSlots()[1]).toBe("");
+  });
+
+  it("keeps auto-cast on the spell after a swap", () => {
+    const { slotDrag, done } = open([A, B], [A]);
+    slotDrag(0, 1);
+    const result = done();
+    expect(result.slots.slice(0, 2)).toEqual([B, A]);
+    expect(result.autoCastSpellIds).toEqual([A]);
   });
 
   it("tapping a filled slot selects it; the card's Clear empties it", () => {
@@ -496,43 +540,26 @@ describe("SpellBarSortPanel leftover branches", () => {
     const { panel } = open([A, B, "", ""]);
     const box = panel as unknown as {
       slots: string[];
-      dragCtl: { takeDraggedSpell: () => string | null };
-      onDropOnSlot: (i: number) => void;
+      onDropOnSlot: (i: number, id: string) => void;
     };
-    box.dragCtl = { takeDraggedSpell: () => C };
-    box.onDropOnSlot(0);
+    box.onDropOnSlot(0, C);
     expect(box.slots[0]).toBe(C);
     expect(box.slots).toContain(A);
   });
 });
 
 describe("SpellBarSortPanel remaining leftover branches", () => {
-  it("does nothing when dropping on an empty slot with no drag", () => {
-    const { panel } = open(["", ""]);
-    const box = panel as unknown as {
-      slots: string[];
-      dragCtl: { takeDraggedSpell: () => string | null };
-      onDropOnSlot: (i: number) => void;
-    };
-    const before = [...box.slots];
-    box.dragCtl = { takeDraggedSpell: () => null };
-    box.onDropOnSlot(0);
-    expect(box.slots).toEqual(before);
-  });
-
   it("drops a displaced spell when the bar has no empty slot", () => {
     const filled = selectable.slice(0, 8);
     if (filled.length < 4 || !C) return;
     const { panel } = open(filled);
     const box = panel as unknown as {
       slots: string[];
-      dragCtl: { takeDraggedSpell: () => string | null };
-      onDropOnSlot: (i: number) => void;
+      onDropOnSlot: (i: number, id: string) => void;
     };
     const incoming = filled[1]!;
     const displaced = box.slots[0];
-    box.dragCtl = { takeDraggedSpell: () => incoming };
-    box.onDropOnSlot(0);
+    box.onDropOnSlot(0, incoming);
     expect(box.slots[0]).toBe(incoming);
     expect(box.slots.filter((id) => id === displaced).length).toBeLessThan(2);
   });
@@ -672,5 +699,137 @@ describe("SpellBarSortPanel loadout pages", () => {
     expect(box.state.pages[0]!.name).toBe("Ember");
     box.renamePage(7);
     expect(box.state.pages[0]!.name).toBe("Ember");
+  });
+});
+
+describe("SpellBarSortPanel lifecycle", () => {
+  it("closes once and reopens only while closed", () => {
+    const { panel } = open([A]);
+    panel.close();
+    panel.close();
+    expect(panel.isOpen).toBe(false);
+    panel.reopen({ slots: [B], autoCastSpellIds: [] });
+    expect(panel.isOpen).toBe(true);
+    // Already open: a second reopen changes nothing.
+    panel.reopen({ slots: [C], autoCastSpellIds: [] });
+    expect(panel.isOpen).toBe(true);
+  });
+
+  it("destroys once and refuses a reopen after destroy", () => {
+    const { panel } = open([A]);
+    panel.destroy();
+    panel.destroy();
+    expect(() => panel.reopen({ slots: [B], autoCastSpellIds: [] })).toThrow(
+      /after destroy/,
+    );
+  });
+});
+
+describe("SpellBarSortPanel defensive paths", () => {
+  it("attaches its scene listeners only once", () => {
+    const { scene, panel } = open([A]);
+    const box = panel as unknown as { attachInput(): void };
+    const moves = scene.input.listenerCount("pointermove");
+    box.attachInput();
+    expect(scene.input.listenerCount("pointermove")).toBe(moves);
+  });
+
+  it("labels a bar spell that the catalog no longer holds", () => {
+    const { panel, views } = open([A]);
+    const box = panel as unknown as {
+      slots: string[];
+      refreshSlotDisplay(): void;
+    };
+    // The page builder drops unknown ids, so put the stale id in after it.
+    box.slots[0] = "ghost_spell";
+    box.refreshSlotDisplay();
+    expect(lastCall(views.slotViews[0]!.nameLabel.obj, "setText")?.[0]).toBe(
+      "",
+    );
+    expect(views.slotViews[0]!.icon.visible).toBe(false);
+  });
+
+  it("reads a selection past the bar as not auto-cast", () => {
+    const { panel, scene } = open([A]);
+    const box = panel as unknown as {
+      selectedSlot: number;
+      renderCard(): void;
+    };
+    box.selectedSlot = 40;
+    box.renderCard();
+    // The empty card replaces the card labels; nothing threw.
+    expect(scene.created.length).toBeGreaterThan(0);
+  });
+
+  it("ignores Clear when the selected slot is empty", () => {
+    const { panel } = open([A]);
+    const box = panel as unknown as {
+      slots: string[];
+      selectSlot(index: number): void;
+      clearSelectedSlot(): void;
+    };
+    box.selectSlot(1);
+    box.clearSelectedSlot();
+    expect(box.slots[0]).toBe(A);
+  });
+
+  it("ignores a rename for a tab the rebuilt row no longer has", () => {
+    const { panel } = open([A]);
+    const box = panel as unknown as {
+      pageTabs: unknown[];
+      state: { pages: { name: string }[] };
+      renamePage(index: number): void;
+    };
+    box.pageTabs = [];
+    box.renamePage(0);
+    expect(box.state.pages[0]!.name).toBeTruthy();
+  });
+
+  it("ignores a press on a slot index the bar does not have", () => {
+    const { panel } = open([A]);
+    const box = panel as unknown as {
+      onSlotPointerDown(index: number, pointer: unknown): void;
+    };
+    box.onSlotPointerDown(40, fakePointer(1, 1, 1));
+  });
+
+  it("ignores a swap with itself and one off either end of the bar", () => {
+    const { panel } = open([A, B]);
+    const box = panel as unknown as {
+      slots: string[];
+      swapSlots(from: number, to: number): void;
+    };
+    box.swapSlots(0, 0);
+    expect(box.slots[0]).toBe(A);
+    // An index past the end reads as an empty slot, both ways round.
+    box.swapSlots(40, 2);
+    expect(box.slots[2]).toBe("");
+    box.swapSlots(2, 400);
+    expect(box.slots[2]).toBe("");
+    // The tail stays sparse rather than being filled in.
+    expect(box.slots[7]).toBe("");
+  });
+
+  it("ignores a drop on a slot index the bar does not have", () => {
+    const { panel } = open([A]);
+    const box = panel as unknown as {
+      slots: string[];
+      onDropOnSlot(index: number, spellId: string): void;
+    };
+    box.onDropOnSlot(40, B);
+    expect(box.slots[0]).toBe(A);
+  });
+
+  it("drops a displaced spell when every slot is full", () => {
+    const filled = selectable.slice(0, 8);
+    const outside = selectable[8] ?? selectable[0]!;
+    const { panel } = open(filled);
+    const box = panel as unknown as {
+      slots: string[];
+      onDropOnSlot(index: number, spellId: string): void;
+    };
+    box.onDropOnSlot(0, outside);
+    expect(box.slots[0]).toBe(outside);
+    expect(box.slots.filter((id) => id === filled[0]).length).toBe(0);
   });
 });

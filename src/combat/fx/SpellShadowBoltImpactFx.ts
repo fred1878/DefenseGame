@@ -4,10 +4,10 @@ import {
   assertPvfxClipReady,
   PVFX_ANIM,
   PVFX_FX_ASSETS,
-  PVFX_SHADOW_BOLT_ORIGIN_X,
-  PVFX_SHADOW_BOLT_ORIGIN_Y,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
+import { projectileTravelAngle } from "./impactRotation";
+import { applyShadowBoltOrigin } from "./shadowBoltPvfxOrigin";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
@@ -27,11 +27,6 @@ function impactDisplaySize(): { w: number; h: number } {
   };
 }
 
-function travelAngleRad(projectile: PlayerProjectile): number {
-  const body = projectile.sprite.body as Phaser.Physics.Arcade.Body;
-  return Math.atan2(body.velocity.y, body.velocity.x);
-}
-
 /** PVFX `shadow/shadow-bolt` impact one-shot (manifest frames 8+). */
 export function playShadowBoltImpactFx(
   scene: Phaser.Scene,
@@ -47,7 +42,7 @@ export function playShadowBoltImpactFx(
     "shadow_bolt impact",
   );
   const { w, h } = impactDisplaySize();
-  spawnOneShotSpriteFx(
+  const sprite = spawnOneShotSpriteFx(
     scene,
     {
       texture: PVFX_TEXTURE.shadowBoltImpact,
@@ -58,12 +53,11 @@ export function playShadowBoltImpactFx(
       alpha: 0.92,
       width: w,
       height: h,
-      originX: PVFX_SHADOW_BOLT_ORIGIN_X,
-      originY: PVFX_SHADOW_BOLT_ORIGIN_Y,
       rotationRad: angleRad,
     },
     registerWorldDraw,
   );
+  applyShadowBoltOrigin(sprite, "impact");
 }
 
 export function finishShadowBoltProjectileHit(
@@ -73,7 +67,7 @@ export function finishShadowBoltProjectileHit(
 ): void {
   const x = projectile.pvfxFlightFx?.sprite.x ?? projectile.sprite.x;
   const y = projectile.pvfxFlightFx?.sprite.y ?? projectile.sprite.y;
-  const rotation = travelAngleRad(projectile);
+  const rotation = projectileTravelAngle(projectile);
   if (projectile.pvfxFlightFx) {
     projectile.pvfxFlightFx.sprite.destroy();
     projectile.pvfxFlightFx = undefined;

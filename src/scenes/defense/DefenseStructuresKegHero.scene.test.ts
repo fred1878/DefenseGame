@@ -11,6 +11,7 @@ import {
   type TownBoot,
 } from "../../test/scene/townBoot";
 import { waitForDefense, tapTown } from "../../test/scene/sceneFlow";
+import { spawnPlayerProjectile } from "../../entities/Projectile";
 
 function kegSave(base: SaveGame): SaveGame {
   const l = getStructuresConfig().types.powder_keg.levels[0]!;
@@ -77,5 +78,69 @@ describe("hero detonates a powder keg (real Phaser)", () => {
     expect(hp0 - victim.damageable.hp).toBeGreaterThanOrEqual(
       (stats.damage ?? 0) * mul,
     );
+  });
+});
+
+describe("hero shots and a powder keg (real Phaser)", () => {
+  let boot: TownBoot;
+  let defense: DefenseScene;
+  let e2e: DefenseSceneE2eHost;
+
+  beforeAll(async () => {
+    registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
+    seedMathRandom(11);
+    boot = await bootToTown({ save: kegSave });
+    tapTown(boot.h, boot.town, "start-night");
+    defense = await waitForDefense(boot.h);
+    e2e = defense.e2e as DefenseSceneE2eHost;
+    defense.registry.set("e2eGodMode", true);
+    defense.run.spawnPlanComplete = true;
+  });
+
+  afterAll(async () => {
+    await boot?.teardown();
+    registerDefenseSceneE2eHostFactory(null);
+  });
+
+  it("a hero shot spends itself on the keg, but enemy and turret shots pass over it", () => {
+    const rect = defense.run.structures!.get("keg")!.rect;
+    const alive = () =>
+      e2e.structureStates().find((s) => s.uid === "keg")!.alive;
+    /** A hero shot parked where it is fired; the caller sets its owner. */
+    const shot = (x: number, y: number, id: string) => {
+      const p = spawnPlayerProjectile(
+        defense,
+        x,
+        y,
+        0,
+        0,
+        0,
+        5000,
+        id,
+        undefined,
+        "impact",
+      );
+      defense.run.projectiles.push(p);
+      return p;
+    };
+
+    // A bolt an enemy fired, then one a turret fired: neither counts as the
+    // hero's touch, even sitting inside the keg's footprint.
+    shot(rect.x, rect.y, "enemy-shot").sourceEnemyId = "grunt";
+    boot.h.step(2);
+    expect(alive()).toBe(true);
+    shot(rect.x, rect.y, "turret-shot").sourceStructureId = "arrow";
+    boot.h.step(2);
+    expect(alive()).toBe(true);
+
+    // A hero shot that lines up on x but misses on y does not touch the keg.
+    shot(rect.x, rect.y + rect.h / 2 + 20, "graze-shot");
+    boot.h.step(2);
+    expect(alive()).toBe(true);
+
+    // A hero shot inside the footprint is spent on the keg and sets it off.
+    shot(rect.x, rect.y, "hero-shot");
+    boot.h.step(2);
+    expect(alive()).toBe(false);
   });
 });

@@ -23,12 +23,20 @@ function wholeInt(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) ? v : null;
 }
 
-function normalizeLayoutStructure(raw: unknown): LayoutStructure | null {
+function normalizeLayoutStructure(
+  raw: unknown,
+  cfg: StructuresConfig,
+): LayoutStructure | null {
   if (!isRecord(raw) || !isStructureTypeId(raw.typeId)) return null;
   const tileX = wholeInt(raw.tileX);
   const tileY = wholeInt(raw.tileY);
   if (tileX === null || tileY === null) return null;
-  const level = Math.min(3, Math.max(1, wholeInt(raw.level) ?? 1));
+  // Type renames and ladder reshapes are save migrations (`SAVE_MIGRATIONS`),
+  // not read-time fix-ups: a fix-up here would run on every load.
+  const level = Math.min(
+    cfg.types[raw.typeId].levels.length,
+    Math.max(1, wholeInt(raw.level) ?? 1),
+  );
   return { typeId: raw.typeId, tileX, tileY, level };
 }
 
@@ -64,7 +72,7 @@ function normalizePlaced(
   raw: unknown,
   cfg: StructuresConfig,
 ): PlacedStructure | null {
-  const base = normalizeLayoutStructure(raw);
+  const base = normalizeLayoutStructure(raw, cfg);
   if (!base || !isRecord(raw)) return null;
   const uid =
     typeof raw.uid === "string" && raw.uid.length > 0 ? raw.uid : null;
@@ -109,7 +117,7 @@ function normalizeLayout(
   const list = Array.isArray(raw.structures) ? raw.structures : [];
   const structures = dropInvalidFootprints(
     list
-      .map(normalizeLayoutStructure)
+      .map((s) => normalizeLayoutStructure(s, cfg))
       .filter((s): s is LayoutStructure => s !== null),
     cfg,
   ).slice(0, cfg.sandboxMaxStructures);
@@ -127,8 +135,9 @@ function normalizeLayout(
 /**
  * Tolerant read of `SaveGame.defense`: saves without the field, bad entries
  * and unknown types normalise to something safe (dropped, clamped or empty)
- * instead of failing the load. No migration: older layouts are simply
- * re-validated against today's `structures.json` (boot loads it first).
+ * instead of failing the load, and each entry is re-validated against today's
+ * `structures.json` (boot loads it first). Type renames belong in
+ * `SAVE_MIGRATIONS`, not here: a read-time fix-up would run on every load.
  */
 export function normalizeSaveDefense(raw: unknown): SaveDefense {
   if (!isRecord(raw)) return createEmptySaveDefense();

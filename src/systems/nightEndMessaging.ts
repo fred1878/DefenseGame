@@ -27,11 +27,11 @@ export function campaignNightEndFlavor(
 }
 
 /** Shown on the loot summary panel under the flavor line. */
-export function campaignNightProgressNote(won: boolean, night: number): string {
-  if (won) {
-    return `Campaign advances — next defense is night ${night + 1}. Upgrade in town, then Gallows Square.`;
-  }
-  return `Campaign stays on night ${night} — no night advance. Town is open to upgrade gear and walls before you try again.`;
+export function campaignNightProgressNote(
+  _won: boolean,
+  _night: number,
+): string {
+  return "";
 }
 
 export function trainingEndHeadline(reason: TrainingEndReason): string {

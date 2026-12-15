@@ -6,9 +6,7 @@ game-sized sheets are committed under `public/assets/sprites/enemies/`. Point
 `--src` at a directory holding the unpacked packs:
 
     <src>/knight.png                                   # Calciumtrice, CC-BY 3.0
-    <src>/skeleton/Skeleton_Idle.png                   # Zerie, CC-BY 4.0
-    <src>/skeleton/Skeleton_Move.png
-    <src>/goblin/Enemy_Goblin_{Idle,Walk,Attack}_NN.png  # CC0/CC-BY (see CREDITS)
+    <src>/warrior/warrior_6.png                        # Calciumtrice, CC-BY 4.0 (grunt, fast sapper)
     <src>/vampires1/{Idle,Walk,Attack}/Vampires1_<clip>_full.png  # CraftPix, OGA-BY 3.0
     <src>/golem/Golem_{IdleA,Run,AttackA}.png                     # Admurin, CC-BY 4.0
     <src>/bovine/Monster Pack 21 (Bovine)/Spritesheets/Updated Boar/Boar_{Idle,Move,Attack}.png
@@ -17,6 +15,8 @@ game-sized sheets are committed under `public/assets/sprites/enemies/`. Point
     <src>/vampire2/{Idle,Walk,Attack}/Vampires2_<clip>_full.png   # CraftPix, OGA-BY 3.0
     <src>/lpc/entry/lpc_entry/png/{walkcycle,thrust,bow}/*.png     # wulax, OGA-BY 3.0
     <src>/lpc/expansion/expansion_pack-0.04/png/64x64/bow/*.png
+    <src>/caster/{walk,attack}.png                              # Redshrike, CC-BY 3.0 / OGA-BY 3.0
+    <src>/siege/{cannon_4,cannon-with-ball,cannon-wheels-fg}.png  # bluecarrot16, CC-BY 4.0
 
 Every output sheet is rows `n, e, s, w` (top to bottom) of `--cell` px squares,
 one file per clip, so `src/content/enemySpriteSheets.ts` can slice it without
@@ -69,6 +69,21 @@ class Image:
                 i = sx * self.bpp
                 alpha = self.rows[sy][i + 3] if self.bpp == 4 else 255
                 line += self.rows[sy][i : i + 3] + bytes((alpha,))
+            out.append(bytes(line))
+        return out
+
+    def crop(self, x0: int, y0: int, w: int, h: int) -> list[bytes]:
+        """`w` x `h` RGBA block at pixel (x0, y0); off-sheet pixels are blank."""
+        out: list[bytes] = []
+        for y in range(y0, y0 + h):
+            line = bytearray()
+            for x in range(x0, x0 + w):
+                if x >= self.w or y >= self.h:
+                    line += b"\x00\x00\x00\x00"
+                    continue
+                i = x * self.bpp
+                alpha = self.rows[y][i + 3] if self.bpp == 4 else 255
+                line += self.rows[y][i : i + 3] + bytes((alpha,))
             out.append(bytes(line))
         return out
 
@@ -136,15 +151,24 @@ def shift_block(block: list[bytes], dy: int, cell: int) -> list[bytes]:
     return block[-dy:] + [blank_row] * (-dy)
 
 
-def center_clips(clips: dict[str, list[list[bytes]]], cell: int) -> int:
+def center_clips(
+    clips: dict[str, list[list[bytes]]],
+    cell: int,
+    measure: tuple[str, ...] | None = None,
+) -> int:
     """Centre art in its cell using one shift for every frame of every clip.
 
     A single union bbox keeps feet from jumping between clips (a pose with a
-    raised weapon would otherwise pull the whole sprite down).
+    raised weapon would otherwise pull the whole sprite down). `measure` limits
+    the bbox to those clips for art whose attack reaches far past the body (the
+    warrior's sword is 20 px longer than the figure is tall); the shift still
+    applies to every clip.
     """
     tops: list[int] = []
     bottoms: list[int] = []
-    for per_cardinal in clips.values():
+    for clip, per_cardinal in clips.items():
+        if measure is not None and clip not in measure:
+            continue
         for block in per_cardinal:
             for frame in block:
                 bounds = art_rows(frame)
@@ -164,9 +188,14 @@ def center_clips(clips: dict[str, list[list[bytes]]], cell: int) -> int:
     return dy
 
 
-def pack(clips: dict[str, list[list[bytes]]], cell: int, out_dir: Path) -> None:
+def pack(
+    clips: dict[str, list[list[bytes]]],
+    cell: int,
+    out_dir: Path,
+    measure: tuple[str, ...] | None = None,
+) -> None:
     """One file per clip: rows n,e,s,w, padded to the clip's widest row."""
-    dy = center_clips(clips, cell)
+    dy = center_clips(clips, cell, measure)
     for clip, per_cardinal in clips.items():
         frames = max(len(block) for block in per_cardinal)
         rows: list[bytes] = []
@@ -294,36 +323,33 @@ def pack_ward(src: Path) -> None:
         )
 
 
+def pack_warrior_variant(src: Path, enemy_id: str, variant: str) -> None:
+    """Calciumtrice's 4-direction warrior, recoloured (see `warrior_variants.py`).
+
+    64 px cells, rows n/e/s/w = back/right/front/left, 12-frame idle, 8-frame
+    walk and a 6-frame sword attack whose frame 1 is the strike. The weapon
+    swings reach well past the body, so the art is centred on idle and walk.
+    `e` faces right, so no east/west swap in `enemySpriteSheets.ts`.
+    """
+    from warrior_variants import SOURCE_NAME, variant_clips  # numpy + Pillow
+
+    cell = 64
+    clips = variant_clips(src / SOURCE_NAME, variant)
+    pack(clips, cell, OUT / enemy_id, measure=("idle", "walk"))
+    # The static `enemy_<id>_<cardinal>.png` art is only the fallback for a
+    # sheet that never loaded: the first idle frame, the same cell size.
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(OUT / enemy_id / f"{cardinal}.png", cell, cell, block[0])
+
+
 def pack_grunt(src: Path) -> None:
-    """Zerie skeletons, 128 px cells. Source rows: up, left, right, down."""
-    cell = 128
-    source_row = {"n": 0, "e": 2, "s": 3, "w": 1}
-    clips: dict[str, list[list[bytes]]] = {}
-    for clip, name, limit in (("idle", "Skeleton_Idle.png", 4), ("walk", "Skeleton_Move.png", 6)):
-        sheet = Image(src / "skeleton" / name)
-        clips[clip] = []
-        for cardinal in CARDINALS:
-            row = source_row[cardinal]
-            frames = sheet.row_frames(row, cell, limit)
-            clips[clip].append([sheet.cell(col, row, cell) for col in range(frames)])
-    pack(clips, cell, OUT / "grunt")
+    """The orc brute: warrior art with green skin and tusks."""
+    pack_warrior_variant(src, "grunt", "orc")
 
 
 def pack_fast_sapper(src: Path) -> None:
-    """Goblin frames, 32 px cells. Single-direction art drawn facing left."""
-    goblin = src / "goblin"
-    cell = 32
-    spec = {"idle": ("Idle", 4), "walk": ("Walk", 4), "attack": ("Attack", 6)}
-    clips: dict[str, list[list[bytes]]] = {}
-    for clip, (prefix, count) in spec.items():
-        drawn = [
-            Image(goblin / f"Enemy_Goblin_{prefix}_{index:02d}.png").cell(0, 0, cell)
-            for index in range(1, count + 1)
-        ]
-        # Front/back have no dedicated art: reuse the drawn left profile so the
-        # placeholder still reads as a walk cycle; e is the mirrored profile.
-        clips[clip] = [drawn, [mirror(frame, cell) for frame in drawn], drawn, drawn]
-    pack(clips, cell, OUT / "fast_sapper")
+    """The rusty bandit: warrior art in rusted iron, hood and face mask."""
+    pack_warrior_variant(src, "fast_sapper", "bandit")
 
 
 # --- Admurin top-down monster packs ---------------------------------------
@@ -540,6 +566,97 @@ def pack_arrow_rain_archer(src: Path) -> None:
     lpc_actor("arrow_rain_archer", clips, cell)
 
 
+def lpc_frames(image: Image, cell: int) -> list[list[bytes]]:
+    """`n, e, s, w` frames from one already-flattened LPC-layout sheet."""
+    return [
+        [
+            image.cell(col, LPC_ROWS[cardinal], cell)
+            for col in range(image.w // cell)
+        ]
+        for cardinal in CARDINALS
+    ]
+
+
+def row_frame_count(sheet: Image, row: int, cell: int) -> int:
+    """Leading non-empty `cell`-wide columns in a `cell` x 2`cell` row band."""
+    count = 0
+    while count < sheet.w // cell and any(
+        sheet.rows[y][x * sheet.bpp + 3] > 8
+        for y in range(row * cell * 2, (row + 1) * cell * 2)
+        for x in range(count * cell, (count + 1) * cell)
+    ):
+        count += 1
+    return count
+
+
+def pack_artillery(src: Path) -> None:
+    """bluecarrot16 LPC siege cannon: 128 px cells, 4 directions.
+
+    The pack draws each cannon on a 128x256 cell and keeps the wheels on their
+    own foreground sheet so the roll animates independently. Both sheets share
+    that grid, and the whole frame sits in the top 128 rows, so each cell's top
+    square is cropped and the wheels layered over the gun. The pack's rows run
+    down (`s`), right (`e`), up (`n`), left (`w`).
+
+    The cannon sheet's later frames are the shot (recoil, muzzle flash), so the
+    walk holds frame 0 under the six-frame wheel roll: a rolling gun must not
+    fire as it walks. The attack uses the loaded sheet's recoil frames, and the
+    wheel sheet's extra frame is held under the gun's fifth pose.
+    """
+    cell = 128
+    folder = src / "siege"
+    wheels = Image(folder / "cannon-wheels-fg.png")
+    siege_rows = {"s": 0, "e": 1, "n": 2, "w": 3}
+
+    def cannon_clip(name: str, roll_only: bool) -> list[list[bytes]]:
+        gun = Image(folder / name)
+        per_cardinal: list[list[bytes]] = []
+        for cardinal in CARDINALS:
+            row = siege_rows[cardinal]
+            gun_frames = row_frame_count(gun, row, cell)
+            frames = row_frame_count(wheels, row, cell)
+            blocks = []
+            for col in range(frames):
+                gun_col = 0 if roll_only else min(col, gun_frames - 1)
+                blocks.append(
+                    composite(
+                        [
+                            gun.crop(gun_col * cell, row * cell * 2, cell, cell),
+                            wheels.crop(col * cell, row * cell * 2, cell, cell),
+                        ],
+                        cell,
+                    )
+                )
+            per_cardinal.append(blocks)
+        return per_cardinal
+
+    clips = {
+        "walk": cannon_clip("cannon_4.png", True),
+        "attack": cannon_clip("cannon-with-ball.png", False),
+    }
+    lpc_actor("artillery", clips, cell)
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(OUT / "artillery" / f"{cardinal}.png", cell, cell, block[0])
+
+
+def pack_caster(src: Path) -> None:
+    """Redshrike LPC mage (Suzerain): the caster, 64 px cells, 4 directions.
+
+    The two sheets are one character each, already flattened on the LPC grid,
+    so they are sliced straight into LPC rows like the layered packs above.
+    """
+    cell = 64
+    clips = {
+        "walk": lpc_frames(Image(src / "caster" / "walk.png"), cell),
+        "attack": lpc_frames(Image(src / "caster" / "attack.png"), cell),
+    }
+    lpc_actor("caster", clips, cell)
+    # The static card art is loaded for every sprite id, but never drawn once
+    # the sheets exist: keep it the same stand pose.
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(OUT / "caster" / f"{cardinal}.png", cell, cell, block[0])
+
+
 def pack_reaver(src: Path) -> None:
     """CraftPix vampire pack 2, the reaver: 64 px cells, rows per facing."""
     cell = 64
@@ -569,6 +686,8 @@ PACKERS = {
     "javelineer": pack_javelineer,
     "sentry_archer": pack_sentry_archer,
     "arrow_rain_archer": pack_arrow_rain_archer,
+    "caster": pack_caster,
+    "artillery": pack_artillery,
 }
 
 

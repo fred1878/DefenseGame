@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import layoutFixture from "../../test/fixtures/talent-layout.json";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { talentFixture } from "../../test/talentFixture";
+import type {
+  TalentCatalog,
+  TalentNodeDef,
+  TalentPactDef,
+  TalentTreeDef,
+} from "../../talents/talentTypes";
 import {
   headerVigilBox,
   layoutPactRing,
@@ -17,6 +23,40 @@ import {
  * Being a fixture, a later change to the shipped file cannot break these tests.
  */
 const layoutCatalog = () => normalizeTalents(layoutFixture);
+
+/** One node with a name, a station and optional parents. */
+function nodeDef(
+  id: string,
+  station: number,
+  requires: string[] = [],
+): TalentNodeDef {
+  return {
+    id,
+    name: id,
+    icon: "crossed-swords",
+    station,
+    maxRank: 1,
+    requires: requires.map((node) => ({ node, minRank: 1 })),
+    description: "",
+    perRank: { modifiers: [], procs: [] },
+  };
+}
+
+function treeOf(nodes: TalentNodeDef[], id = "edge"): TalentTreeDef {
+  return { id, name: id, icon: "crossed-swords", nodes, attunement: [] };
+}
+
+function catalogOf(
+  trees: TalentTreeDef[],
+  pacts: TalentPactDef[] = [],
+  rowGates: number[] = [0, 2],
+): TalentCatalog {
+  return {
+    config: { ...talentFixture().config, rowGates },
+    trees,
+    pacts,
+  };
+}
 
 type Node = ReturnType<typeof layoutTalentBoard>["nodes"][number];
 type Point = { x: number; y: number };
@@ -417,6 +457,53 @@ describe("talent board layout", () => {
     expect(drop.points).toHaveLength(2);
   });
 
+  it("steps across to a child in another column, then back into its orb", () => {
+    // Two parents in one row feed one child in the next: the child sits under
+    // one of them, and the other's link runs down its own column and steps
+    // across in the air above the orb — no lane, because nothing blocks it.
+    const cat = catalogOf([
+      treeOf([
+        nodeDef("p1", 1),
+        nodeDef("p2", 1),
+        nodeDef("c", 2, ["p1", "p2"]),
+      ]),
+    ]);
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    const across = lay.connectors.filter(
+      (c) => byId.get(c.parentId)!.x !== byId.get(c.childId)!.x,
+    );
+    expect(across).toHaveLength(1);
+    const link = across[0]!;
+    const parent = byId.get(link.parentId)!;
+    const child = byId.get(link.childId)!;
+    expect(link.points).toHaveLength(4);
+    expect(link.points[1]!.x).toBe(parent.x);
+    expect(link.points[1]!.y).toBe(link.points[2]!.y);
+    expect(link.points[2]!.x).toBe(child.x);
+    expect(link.points[1]!.y).toBeLessThan(child.y - TALENT_LAYOUT.orbR);
+  });
+
+  it("leaves out a talent placed outside the configured station rows", () => {
+    // A station beyond the row gates has no seat. The board must still place
+    // its siblings and draw only the links whose two ends both exist.
+    const cat = catalogOf([
+      treeOf([
+        nodeDef("p", 1),
+        nodeDef("q", 2, ["p"]),
+        nodeDef("out", 3),
+        nodeDef("r", 2, ["out"]),
+      ]),
+    ]);
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    expect(lay.stations).toBe(2);
+    expect(lay.nodes.map((n) => n.id)).not.toContain("out");
+    expect(lay.nodes).toHaveLength(3);
+    expect(lay.connectors.map((c) => `${c.parentId}>${c.childId}`)).toEqual([
+      "p>q",
+    ]);
+  });
+
   it("handles a tree with no chains and an empty catalog", () => {
     const fixture = talentFixture();
     const lay = layoutTalentBoard(fixture, 540, 1200);
@@ -522,6 +609,24 @@ describe("talent screen vertical rhythm", () => {
 });
 
 describe("pact ring layout", () => {
+  it("skips a pact that names a tree outside the ring", () => {
+    const cat = layoutCatalog();
+    const ghost: TalentPactDef = {
+      id: "ghost",
+      name: "Ghost",
+      icon: "gem",
+      trees: [cat.trees[0]!.id, "missing"],
+      ranks: [],
+    };
+    const ring = layoutPactRing(
+      { ...cat, pacts: [...cat.pacts, ghost] },
+      540,
+      TALENT_LAYOUT.navY,
+    );
+    expect(ring.chords.map((c) => c.pactId)).not.toContain("ghost");
+    expect(ring.chords).toHaveLength(cat.pacts.length);
+  });
+
   it("puts every tree on the rim and one reachable gem per pact", () => {
     const cat = layoutCatalog();
     const ring = layoutPactRing(cat, 540, TALENT_LAYOUT.navY);

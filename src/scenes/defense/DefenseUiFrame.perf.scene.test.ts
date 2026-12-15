@@ -9,39 +9,62 @@ import {
 import { syncDefenseEnemyNameplates } from "./DefenseEnemyTick";
 import { damageNumbersConfig } from "../../config/damageNumbers";
 import { DamageNumberFx } from "./DamageNumberFx";
+import { damageNumberFont, prebakeDamageNumberFonts } from "./damageNumberFont";
 import { DefenseDebugOverlays } from "./DefenseDebugOverlays";
 import { buildNavGrid } from "../../pathfinding/grid";
 import { DEFENSE_MAP } from "../../config";
 import type { EnemyInstance } from "../../entities/Enemy";
+import { mockEnemyInstance } from "../../test/testEnemyInstance";
 
 /**
  * Per-frame UI cost of the defense night with a real Phaser scene graph
  * (headless renderer): nameplate sync, damage-number poses and debug overlays.
  * Opt-in: `npm run perf` (PERF=1). Compare on the same machine only.
  *
+ * Each row prints the median frame and the worst frame; a median hides the one
+ * frame a player feels.
+ *
  * What this does *not* cover: GPU/canvas batch upload and rasterisation of the
- * display list. HEADLESS still runs the expensive CPU parts — Text.setText
- * re-rasterises its own canvas texture, Graphics rebuilds its command buffer —
- * which is the work `update()` does; the render pass is a separate budget.
+ * display list. HEADLESS still runs the expensive CPU parts — a canvas
+ * Text.setText re-rasterises its own texture (plate labels are BitmapText and
+ * skip that), Graphics rebuilds its command buffer — which is the work
+ * `update()` does; the render pass is a separate budget.
  */
 const enabled = process.env.PERF === "1";
 
-function medianMsPerFrame(
+/** Median and worst frame (ms) over the timed rounds; warm-up is not timed. */
+function frameStats(
   run: (frame: number) => void,
   frames: number,
-): number {
+): { median: number; max: number } {
   const samples: number[] = [];
   for (let round = 0; round < 5; round++) {
     for (let f = 0; f < 10; f++) run(f); // warm-up
-    const t0 = performance.now();
-    for (let f = 0; f < frames; f++) run(f);
-    samples.push((performance.now() - t0) / frames);
+    for (let f = 0; f < frames; f++) {
+      const t0 = performance.now();
+      run(f);
+      samples.push(performance.now() - t0);
+    }
   }
   samples.sort((a, b) => a - b);
-  return Number(samples[Math.floor(samples.length / 2)]!.toFixed(4));
+  return {
+    median: Number(samples[Math.floor(samples.length / 2)]!.toFixed(4)),
+    max: Number(samples[samples.length - 1]!.toFixed(4)),
+  };
 }
 
-/** Minimal enemy surface `syncDefenseEnemyNameplates` touches (sprite stays put). */
+/** Median of a sample list (rows report it next to the worst frame). */
+function medianOf(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+
+/**
+ * Minimal enemy surface `syncDefenseEnemyNameplates` touches (sprite stays put).
+ * Built through `mockEnemyInstance` so it carries the shipped `combatTuning`:
+ * the facing pass reads `combatTuning.melee` for the swing-phased clips, and a
+ * hand-built literal without it threw before the UI rows could be timed.
+ */
 function benchEnemy(
   scene: Phaser.Scene,
   x: number,
@@ -49,23 +72,22 @@ function benchEnemy(
   plate: EnemyNameplate,
   hp: number,
 ): EnemyInstance {
-  return {
-    id: `e${x}`,
-    defId: "grunt",
+  return mockEnemyInstance({
     behavior: "meleeChaser",
+    defId: "grunt",
+    id: `e${x}`,
     textureKey: "enemy_grunt",
     cardinalFacing: "s",
-    combat: { phase: "idle", facing: "s" },
     sprite: {
       x,
       y,
       body: { velocity: { x: 0, y: 0 } },
       texture: { key: "enemy_grunt_s" },
       scene,
-    },
+    } as unknown as EnemyInstance["sprite"],
     damageable: { id: `e${x}`, hp, maxHp: 100, alive: true, team: "enemy" },
     nameplate: plate,
-  } as unknown as EnemyInstance;
+  });
 }
 
 describe.skipIf(!enabled)("defense UI frame perf", () => {
@@ -95,14 +117,14 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
     }
 
     // Guarded path: HP never changes, so only the plate transform is written.
-    const nameplatesStatic = medianMsPerFrame(() => {
+    const nameplatesStatic = frameStats(() => {
       for (const e of staticEnemies) e.sprite.x += 0.05;
       syncDefenseEnemyNameplates(staticEnemies, scene.registry);
     }, 120);
 
     // Unguarded path: HP moves every frame, which forces the Graphics repaint
     // and the HP text re-rasterisation the ratio guard now skips.
-    const nameplatesChurning = medianMsPerFrame((frame) => {
+    const nameplatesChurning = frameStats((frame) => {
       for (const e of churningEnemies) {
         e.damageable.hp = 20 + ((frame * 7) % 80);
       }
@@ -114,7 +136,8 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
     // pays the per-number pose work (`update`), not spawn/expiry.
     const damageCfg = damageNumbersConfig();
     const count = Math.min(damageCfg.maxActive, 20);
-    const damage = new DamageNumberFx(scene);
+    // Atlases stay cold here so the bake rows below can time one.
+    const damage = new DamageNumberFx(scene, { prebake: false });
     const floaters = Array.from({ length: count }, (_, i) => ({
       x: i * 10,
       y: 0,
@@ -123,9 +146,9 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
     for (let i = 0; i < floaters.length; i++) {
       damage.float(`e${i}`, floaters[i]!, 10 + i, "physical");
     }
-    const damageOn = medianMsPerFrame(() => damage.update(), 120);
+    const damageOn = frameStats(() => damage.update(), 120);
     // A busy AoE frame: all numbers on screen take new damage and re-text.
-    const damageRetext = medianMsPerFrame((frame) => {
+    const damageRetext = frameStats((frame) => {
       for (let i = 0; i < floaters.length; i++) {
         damage.float(
           `e${i}`,
@@ -136,19 +159,37 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
       }
       damage.update();
     }, 120);
+    // The same busy frame through canvas Text, so both label backends are
+    // timed in one run on one box.
+    const canvasDamage = new DamageNumberFx(scene, { labels: "canvas" });
+    for (let i = 0; i < floaters.length; i++) {
+      canvasDamage.float(`e${i}`, floaters[i]!, 10 + i, "physical");
+    }
+    const damageRetextCanvas = frameStats((frame) => {
+      for (let i = 0; i < floaters.length; i++) {
+        canvasDamage.float(
+          `e${i}`,
+          floaters[i]!,
+          10 + ((frame * 3 + i) % 40),
+          "physical",
+        );
+      }
+      canvasDamage.update();
+    }, 120);
+    canvasDamage.destroy();
     // Same again at full maxActive to show how the per-frame pose cost scales.
-    const damageFull = new DamageNumberFx(scene);
+    const damageFull = new DamageNumberFx(scene, { prebake: false });
     for (let i = 0; i < damageCfg.maxActive; i++) {
       damageFull.float(`f${i}`, floaters[i % count]!, 10 + i, "physical");
     }
-    const damageMax = medianMsPerFrame(() => damageFull.update(), 120);
+    const damageMax = frameStats(() => damageFull.update(), 120);
     damage.destroy();
     damageFull.destroy();
 
     // Feature gate off (`?dmgNum=0`), so update() is a no-op.
     window.history.replaceState({}, "", "/?dmgNum=0");
     const damageOff = new DamageNumberFx(scene);
-    const damageDisabled = medianMsPerFrame(() => damageOff.update(), 120);
+    const damageDisabled = frameStats(() => damageOff.update(), 120);
     damageOff.destroy();
     window.history.replaceState({}, "", "/");
 
@@ -172,21 +213,77 @@ describe.skipIf(!enabled)("defense UI frame perf", () => {
       registerUiDraw: () => undefined,
     });
     overlays.draw(16);
-    const overlaysOff = medianMsPerFrame(() => overlays.draw(16), 120);
+    const overlaysOff = frameStats(() => overlays.draw(16), 120);
+
+    // A variant's atlas is baked on its first hit in a real night. Every row
+    // above warms up first, so the bake is timed here on the variants those
+    // rows never touch (physical hit is already baked, so it reads ~0).
+    const coldKinds = [
+      "physical",
+      "fire",
+      "frost",
+      "lightning",
+      "water",
+      "shadow",
+      "arcane",
+      "heal",
+      "blocked",
+    ] as const;
+    const coldBakeMs = (resolution: number): Record<string, number> => {
+      scene.registry.set("renderResolution", resolution);
+      const out: Record<string, number> = {};
+      for (const kind of coldKinds) {
+        for (const crit of [false, true]) {
+          const started = performance.now();
+          damageNumberFont(scene, kind, crit, false);
+          out[`${kind}-${crit ? "crit" : "hit"}`] = Number(
+            (performance.now() - started).toFixed(3),
+          );
+        }
+      }
+      return out;
+    };
+    const coldAt1 = coldBakeMs(1);
+    const coldAt3 = coldBakeMs(3);
+    // The shipped call at a phone's DPR: res 2 keys are untouched by the
+    // loops above, so this is 27 real bakes, like night setup pays them.
+    scene.registry.set("renderResolution", 2);
+    const prebakeStarted = performance.now();
+    prebakeDamageNumberFonts(scene);
+    const prebakeMs = Number((performance.now() - prebakeStarted).toFixed(3));
+    const coldStats = (samples: readonly number[]) => ({
+      median: Number(medianOf(samples).toFixed(3)),
+      max: Number(Math.max(...samples).toFixed(3)),
+    });
+    const coldBakeRes1 = coldStats(Object.values(coldAt1).filter((v) => v > 0));
+    const coldBakeRes3 = coldStats(Object.values(coldAt3));
+    scene.registry.set("renderResolution", 1);
 
     const rows = {
       nameplatesStatic120: nameplatesStatic,
       nameplatesHpChange120: nameplatesChurning,
       damageNumbers20PoseOnly: damageOn,
       damageNumbers20Retext: damageRetext,
+      damageNumbers20RetextCanvas: damageRetextCanvas,
       damageNumbersMaxActive: damageMax,
       damageNumbersDisabled: damageDisabled,
       debugOverlaysOff: overlaysOff,
+      damageNumberAtlasColdBakeRes1: coldBakeRes1,
+      damageNumberAtlasColdBakeRes3: coldBakeRes3,
+      damageNumberAtlasPrebakeRes2: { median: prebakeMs, max: prebakeMs },
     };
     process.stdout.write(
       `\ndefense-ui perf (ms/frame): ${JSON.stringify(rows)}\n`,
     );
-    for (const ms of Object.values(rows)) expect(ms).toBeGreaterThanOrEqual(0);
+    process.stdout.write(
+      `\ndamage-number atlas cold bake, res 1 (ms): ${JSON.stringify(coldAt1)}\n` +
+        `damage-number atlas cold bake, res 3 (ms): ${JSON.stringify(coldAt3)}\n` +
+        `damage-number atlas prebake, all 27 variants at res 2 (ms): ${prebakeMs}\n`,
+    );
+    for (const stats of Object.values(rows)) {
+      expect(stats.median).toBeGreaterThanOrEqual(0);
+      expect(stats.max).toBeGreaterThanOrEqual(stats.median);
+    }
     h.destroy();
   }, 300_000);
 });

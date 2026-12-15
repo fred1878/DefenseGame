@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   noteTalentCrit,
+  noteTalentEnemyDied,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteTalentSpellHit,
   noteTalentWeaponHitTalent,
+  talentControlCritMult,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
   talentDamageDealtMult,
   talentDodgePlayerHit,
+  talentIncomingHitDamage,
   talentLightningKnockbackPct,
   talentSpellDamageMult,
   talentStunDurationMs,
@@ -20,13 +24,17 @@ import {
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
+  drainTalentHudEvents,
   noteTalentMovement,
   noteTalentShadowform,
+  noteTalentSpellCast,
   resetTalentCombat,
   setTalentAbilities,
   setTalentSceneHooks,
+  stillnessRamp,
+  talentBuffViews,
   type TalentControlStatus,
   type TalentSceneHooks,
 } from "./talentCombat";
@@ -34,6 +42,13 @@ import {
 function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
 }
+
+type BurnShape = {
+  burnPct: number;
+  burnMs: number;
+  explodePct: number;
+  radiusWu: number;
+};
 
 const FREE: TalentControlStatus = {
   rooted: false,
@@ -47,6 +62,8 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     burn: [] as Array<[string, number]>,
     reflect: [] as Array<[string, number, number]>,
     line: [] as Array<[string, number, number, number]>,
+    spellBurn: [] as Array<[string, number, number]>,
+    detonate: [] as Array<[string, number, number]>,
   };
   const h: TalentSceneHooks = {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
@@ -59,6 +76,9 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
       calls.reflect.push([id, amount, stunMs]),
     stunLine: (id, stunMs, w, l) => calls.line.push([id, stunMs, w, l]),
     coinFlip: () => undefined,
+    applySpellBurn: (id, total, ms) => calls.spellBurn.push([id, total, ms]),
+    detonateBurn: (id, damage, radiusWu) =>
+      calls.detonate.push([id, damage, radiusWu]),
   };
   setTalentSceneHooks(h);
   return calls;
@@ -111,11 +131,48 @@ describe("stillness", () => {
     expect(talentSpellDamageMult()).toBe(1);
   });
 
+  it("feeds the aura and the buff strip from the same ramp", () => {
+    expect(stillnessRamp()).toBe(0);
+    install({ stillness });
+    noteTalentMovement(1000, false);
+    expect(stillnessRamp()).toBe(0);
+    expect(talentBuffViews().map((v) => v.id)).not.toContain("staticCharge");
+    noteTalentMovement(2000, false);
+    expect(stillnessRamp()).toBeCloseTo(0.5);
+    const view = talentBuffViews().find((v) => v.id === "staticCharge");
+    expect(view).toMatchObject({
+      label: "Static Charge",
+      stacks: 50,
+      stacksMax: 100,
+    });
+    expect(view?.icon).toEqual({ sheet: "talent", name: "static" });
+    // A push drops the charge, and its tile with it.
+    noteTalentMovement(2100, true);
+    expect(stillnessRamp()).toBe(0);
+    expect(talentBuffViews().map((v) => v.id)).not.toContain("staticCharge");
+  });
+
   it("ignores a zero-length ramp", () => {
     install({ stillness: { ...stillness, rampMs: 0 } });
     noteTalentMovement(1000, false);
     noteTalentMovement(5000, false);
     expect(talentSpellDamageMult()).toBe(1);
+  });
+
+  it("plays its burst on the cast that a full charge pays for", () => {
+    drainTalentHudEvents();
+    install({ stillness });
+    noteTalentMovement(1000, false);
+    // Halfway up the ramp a cast still gets a bonus, but no payoff burst.
+    noteTalentMovement(2000, false);
+    noteTalentSpellCast();
+    expect(drainTalentHudEvents()).toEqual([]);
+    // Full: the cast is the moment the charge pays off.
+    noteTalentMovement(3500, false);
+    noteTalentSpellCast();
+    expect(drainTalentHudEvents()).toEqual([{ kind: "staticSurge" }]);
+    // The ramp is not spent, so the aura and the tile stay full.
+    expect(stillnessRamp()).toBe(1);
   });
 });
 
@@ -144,23 +201,40 @@ describe("deathless shadowform", () => {
   });
 });
 
+const NON_CRIT_WEAPON = {
+  amount: 10,
+  type: "impact" as const,
+  cause: "weapon" as const,
+  delivery: "melee" as const,
+  origin: "player" as const,
+};
+const NON_CRIT_SPELL = playerSpellHit(10, "fire", "blast");
+
 describe("combustion and crit hooks", () => {
-  it("builds crit chance and damage on non-crits and resets on a crit", () => {
+  it("builds spell crit chance and damage on spell non-crits and resets on a spell crit", () => {
     install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
-    noteTalentNonCrit();
-    noteTalentNonCrit();
-    noteTalentNonCrit();
-    expect(talentCritChanceBonusPct("e1")).toBe(6);
-    expect(talentCritDamageBonusPct()).toBe(15);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(6);
+    expect(talentCritDamageBonusPct("spell")).toBe(15);
     noteTalentCrit("e1", "weapon");
-    expect(talentCritChanceBonusPct("e1")).toBe(0);
-    expect(talentCritDamageBonusPct()).toBe(0);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(6);
+    noteTalentCrit("e1", "spell");
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
+    expect(talentCritDamageBonusPct("spell")).toBe(0);
+  });
+
+  it("ignores weapon non-crits", () => {
+    install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
+    noteTalentNonCrit("e1", NON_CRIT_WEAPON);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
   });
 
   it("has no crit bonus without the talents", () => {
-    noteTalentNonCrit();
-    expect(talentCritChanceBonusPct("e1")).toBe(0);
-    expect(talentCritDamageBonusPct()).toBe(0);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
+    expect(talentCritDamageBonusPct("spell")).toBe(0);
   });
 
   it("adds crit chance only against rooted or stunned enemies", () => {
@@ -178,12 +252,14 @@ describe("combustion and crit hooks", () => {
     expect(talentCritChanceBonusPct("free")).toBe(0);
   });
 
-  it("drops a powder keg on any crit", () => {
+  it("drops a powder keg on a spell crit only", () => {
     install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
-    expect(calls.keg).toEqual(["e1", "e2"]);
+    expect(calls.keg).toEqual([]);
+    noteTalentCrit("e3", "spell");
+    expect(calls.keg).toEqual(["e3"]);
     expect(calls.burn).toEqual([]);
   });
 
@@ -309,5 +385,107 @@ describe("Kairos rolls", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     noteTalentWeaponHitTalent("e2");
     expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+  });
+
+  it("leaves a control's own crit roll alone at zero crit chance", () => {
+    install({ controlCrit: true });
+    applyEffectivePlayerTuning({ ...basePlayerTuning(), critChancePct: 0 });
+    try {
+      expect(talentControlCritMult("e1")).toBe(1);
+    } finally {
+      applyEffectivePlayerTuning(basePlayerTuning());
+    }
+  });
+
+  it("stretches a control by the crit damage when its own roll crits", () => {
+    install({ controlCrit: true });
+    applyEffectivePlayerTuning({
+      ...basePlayerTuning(),
+      critChancePct: 50,
+      critDamagePct: 100,
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      // The roll lands, so the control lasts twice as long.
+      expect(talentControlCritMult("e1")).toBeCloseTo(2);
+    } finally {
+      applyEffectivePlayerTuning(basePlayerTuning());
+    }
+  });
+});
+
+describe("Burning Effigy", () => {
+  const burn = (patch: Partial<BurnShape> = {}): BurnShape => ({
+    burnPct: 20,
+    burnMs: 1000,
+    explodePct: 50,
+    radiusWu: 30,
+    ...patch,
+  });
+
+  it("lights no burn for a spell outside fire and shadow", () => {
+    install({ elementSpellBurn: burn() });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 10, "impact");
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.spellBurn).toEqual([]);
+    expect(calls.detonate).toEqual([]);
+  });
+
+  it("lights no burn when the damage share is zero", () => {
+    install({ elementSpellBurn: burn({ burnPct: 0 }) });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 10, "fire");
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.spellBurn).toEqual([]);
+    expect(calls.detonate).toEqual([]);
+  });
+
+  it("detonates a live burn once for a share of the hit that lit it", () => {
+    install({ elementSpellBurn: burn() });
+    const calls = hooks();
+    noteTalentMovement(0, false);
+    noteTalentSpellHit("e1", 10, "shadow");
+    expect(calls.spellBurn).toEqual([["e1", 2, 1000]]);
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.detonate).toEqual([["e1", 5, 30]]);
+    // The window pays once, so a second death adds no blast.
+    noteTalentEnemyDied(200, "e1");
+    expect(calls.detonate).toHaveLength(1);
+  });
+
+  it("does not detonate a burn with no blast share", () => {
+    install({ elementSpellBurn: burn({ explodePct: 0 }) });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 10, "fire");
+    noteTalentEnemyDied(100, "e1");
+    expect(calls.spellBurn).toEqual([["e1", 2, 1000]]);
+    expect(calls.detonate).toEqual([]);
+  });
+
+  it("does not detonate a burn that has lapsed", () => {
+    install({ elementSpellBurn: burn({ burnMs: 500 }) });
+    const calls = hooks();
+    noteTalentMovement(0, false);
+    noteTalentSpellHit("e1", 10, "fire");
+    noteTalentEnemyDied(1000, "e1");
+    expect(calls.detonate).toEqual([]);
+  });
+});
+
+describe("crit luck rows", () => {
+  it("adds Lucky 7's bonus on its crit cadence", () => {
+    install({ luckySeven: { every: 1, pct: 7 } });
+    expect(talentCritDamageBonusPct()).toBeCloseTo(7);
+    install({ luckySeven: { every: 2, pct: 7 } });
+    expect(talentCritDamageBonusPct()).toBe(0);
+  });
+
+  it("halves a hit taken when Fate's Favour's crit roll lands", () => {
+    install({ fateRoll: { wardMs: 500 } });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    expect(talentIncomingHitDamage(100, 100)).toBe(50);
+    // With no crit chance the roll cannot land.
+    expect(talentIncomingHitDamage(100, 0)).toBe(100);
   });
 });

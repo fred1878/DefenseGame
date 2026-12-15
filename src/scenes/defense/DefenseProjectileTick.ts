@@ -2,7 +2,11 @@ import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
-import { applyKitDamage } from "../../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  applyKitDamage,
+  structureHit,
+} from "../../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -22,6 +26,7 @@ import {
 import type { EnemyInstance } from "../../entities/Enemy";
 import { clearLobberAirborneTelegraph } from "../../entities/enemyRanged/lobberCombat";
 import { spawnLobberGroundImpactSmokeFx } from "../../combat/fx/LobberImpactSmokeFx";
+import { stampBattlefieldDecal } from "../../combat/fx/BattlefieldDecals";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
 import {
   destroyIceBoltProjectileFx,
@@ -88,6 +93,9 @@ export type DefenseProjectileTickHost = {
   findEnemyInstance?: (id: string) => EnemyInstance | undefined;
   allyBodies?: () => EnemyProjectileBody[];
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void;
+  onPlayerProjectileDebuffs?: (
+    debuffs: readonly import("../../combat/rules/playerDebuffs").EnemyOnHitPlayerDebuff[],
+  ) => void;
 };
 
 export type DefenseProjectileTickResult = {
@@ -200,6 +208,14 @@ function distanceToSegment(
 }
 
 /**
+ * Player hits (`Projectile.ts` `findFirstHit`) use collision-body radius plus
+ * `playerProjectileHitSlackPx` and, for tracking shots only, an endpoint-inside
+ * fallback when a step never crosses the rim. Shield screens are separate:
+ * `shieldBlocker` runs first and tests distance from the travel segment to the
+ * bearer using `shield.blockRadiusWu`, not body radius — so a graze inside body
+ * slack while the shield is on cooldown does not become a body hit, and a block
+ * destroys the shot before `updateSpellProjectile` runs.
+ *
  * A living shield bearer whose screen stops this shot, or undefined. The test
  * covers the shot's whole travel this frame: a fast bolt can step past a small
  * screen between two frames, or land a hit before the next screen check.
@@ -281,7 +297,13 @@ function stepPlayerProjectile(
     }
   }
   if (result.hitEnemyId) applyProjectileHit(host, p, result.hitEnemyId);
-  if (result.detonation) detonatePlayerProjectile(host, p, result.detonation);
+  if (result.detonation) {
+    if (p.sourceStructureId) {
+      detonateStructureShot(host, p, result.detonation, result.hitEnemyId);
+    } else {
+      detonatePlayerProjectile(host, p, result.detonation);
+    }
+  }
   // A weapon shot that reaches max travel without touching anything breaks the
   // consecutive-hit chain; turret bolts and spell projectiles are not weapons.
   if (
@@ -316,6 +338,37 @@ function applyProjectileHit(
     def.id,
     host.spellDamageMult(def),
   );
+}
+
+/**
+ * A catapult bolt's blast: structure-sourced damage (no crit, no gear mods) to
+ * every enemy in the radius except the one the bolt itself struck.
+ */
+function detonateStructureShot(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  detonation: SpellProjectileDetonation,
+  struckEnemyId?: string,
+): void {
+  const radiusPx = host.wu(detonation.radiusWu);
+  for (const t of host.enemyTargets()) {
+    if (t.id === struckEnemyId) continue;
+    if (
+      Math.hypot(t.x - detonation.x, t.y - detonation.y) - t.radius >
+      radiusPx
+    ) {
+      continue;
+    }
+    applyDamage(
+      t.damageable,
+      structureHit(p.damage, p.damageType, "blast", {
+        sourceId: p.sourceStructureId!,
+      }),
+    );
+  }
+  host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
+    blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+  });
 }
 
 /** Blast damage + nova flash when a player projectile detonates. */
@@ -412,6 +465,12 @@ function stepEnemyProjectile(
       tuning("gameplay").combat.enemyProjectileKnockbackMul,
     playerIncomingDamageMult(),
     ctx.playerInvulnerable,
+    {
+      onPlayerDirectHit: (debuffs) => {
+        host.onPlayerHit?.();
+        if (debuffs?.length) host.onPlayerProjectileDebuffs?.(debuffs);
+      },
+    },
   );
   if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
     const owner = host.findEnemyInstance?.(p.sourceEnemyId);
@@ -448,6 +507,7 @@ function resolveEnemyDetonation(
       det.damage * scale * playerIncomingDamageMult(),
       det.damageType,
       det.attackerCrit,
+      p.sourceEnemyId,
     );
     host.onPlayerHit?.();
     playerInvulnMs = playerTuning().playerHitInvulnMs;
@@ -495,6 +555,8 @@ function spawnDetonationFx(
       host.registerWorldDraw,
     );
   }
+  // A spent area shot always scars the ground, hit or miss.
+  stampBattlefieldDecal(host.scene, det.x, det.y, blastR);
   host.flashNova(det.x, det.y, blastR, {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });

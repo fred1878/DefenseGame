@@ -160,6 +160,28 @@ describe("DefenseScene input (real Phaser)", () => {
     expect(defense.run.save.spellBar.autoCastSpellIds?.length ?? 0).toBe(auto0);
   });
 
+  it("holding a night bar slot toggles auto-cast before the release", () => {
+    hold();
+    h().step(60 * 10);
+    const auto = () => defense.run.save.spellBar.autoCastSpellIds?.length ?? 0;
+    const before = auto();
+    let duringHold = -1;
+    h().drag([slotCenter(4)], {
+      // 40 frames is ~667 ms of scene time: past the 520 ms hold.
+      holdFrames: 40,
+      beforeRelease: () => {
+        duringHold = auto();
+      },
+    });
+    // The toggle already happened while the finger was still down.
+    expect(duringHold).not.toBe(before);
+    // The release that follows does not toggle a second time.
+    expect(auto()).toBe(duringHold);
+    // Toggle back so later tests see the same bar.
+    h().drag([slotCenter(4)], { holdFrames: 40 });
+    expect(auto()).toBe(before);
+  });
+
   it("programmatic arm / cancel / cast paths", () => {
     hold();
     h().step(60 * 10);

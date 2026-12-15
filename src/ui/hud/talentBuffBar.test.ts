@@ -4,6 +4,7 @@ import {
   BUFF_TILE_GAP,
   BUFF_TILE_PX,
   buffDurationText,
+  buffSeconds,
   buffStackText,
   buffStatusText,
   createTalentBuffBar,
@@ -230,6 +231,42 @@ describe("talentBuffBar", () => {
     // zone is the one made after the strip's eight tiles).
     zones[8]!.emit("pointerdown");
     expect(shownText(scene, "Buff 7 · Buff 8")).toHaveLength(1);
+  });
+
+  it("colours segmented detail numbers, or leaves them in the status gold", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    const segments = (text: string) => [
+      { text: "Takes " },
+      { text, value: true },
+      { text: " more damage." },
+    ];
+    bar.update([
+      entry("cursed", {
+        label: "Cursed",
+        detailSegments: segments("30%"),
+        detailValueColor: "#ff4d4d",
+      }),
+      // A debuff with segments but no colour of its own falls back to gold.
+      entry("grievous", { label: "Grievous", detailSegments: segments("50%") }),
+    ]);
+    const zones = scene.made("zone") as FakeGameObject[];
+    const valueColour = (value: string) =>
+      (scene.made("text") as FakeGameObject[])
+        .filter((t) => t.visible && t.last("setText")?.[0] === value)
+        .map((t) => t.last("setColor")?.[0]);
+
+    zones[0]!.emit("pointerdown");
+    // The plate's own zone is the one made after the strip's eight tiles.
+    zones[8]!.emit("pointerdown");
+    expect(valueColour("30%")).toEqual(["#ff4d4d"]);
+
+    zones[1]!.emit("pointerdown");
+    zones[8]!.emit("pointerdown");
+    expect(valueColour("50%")).toEqual(["#f2c96b"]);
   });
 
   it("opens a buff's tooltip on its tile and dismisses it on a tap elsewhere", () => {
@@ -517,5 +554,58 @@ describe("talentBuffBar", () => {
         (r) => r.kind === "image",
       ),
     ).toBe(true);
+  });
+});
+
+describe("buff text helpers", () => {
+  it("rounds live seconds up and clamps a finished buff to zero", () => {
+    expect(buffSeconds(undefined)).toBeUndefined();
+    expect(buffSeconds(0)).toBe(0);
+    expect(buffSeconds(-250)).toBe(0);
+    expect(buffSeconds(1200)).toBe(2);
+    expect(buffSeconds(1001)).toBe(2);
+  });
+
+  it("writes no duration for a buff that has no time left", () => {
+    expect(buffDurationText(entry("a", { remainingMs: 0 }))).toBe("");
+    expect(buffDurationText(entry("a"))).toBe("");
+    expect(buffDurationText(entry("a", { remainingMs: 2500 }))).toBe("3");
+  });
+
+  it("writes no stack text when there are no stacks", () => {
+    expect(buffStackText(entry("a"))).toBe("");
+    expect(buffStackText(entry("a", { stacks: 0 }))).toBe("");
+    expect(buffStackText(entry("a", { stacks: 2.5 }))).toBe("2.5");
+    expect(buffStackText(entry("a", { counter: { current: 3, max: 8 } }))).toBe(
+      "3",
+    );
+  });
+
+  it("writes a bare count when the buff has no maximum", () => {
+    expect(buffStatusText(entry("a", { stacks: 3 }))).toBe("3");
+    expect(buffStatusText(entry("a", { stacks: 3, remainingMs: 4000 }))).toBe(
+      "3 · 4s",
+    );
+    expect(buffStatusText(entry("a", { stacks: 0 }))).toBe("");
+  });
+
+  it("names the hidden buffs with and without a live status", () => {
+    const many = [
+      entry("a", { remainingMs: 4000, stacks: 2, stacksMax: 5 }),
+      entry("b"),
+      entry("c"),
+      entry("d"),
+      entry("e"),
+    ];
+    const strip = stripEntries(many, 3);
+    expect(strip).toHaveLength(3);
+    const more = strip[2]!;
+    expect(more.label).toBe("+3 more buffs");
+    expect(more.detail).toContain("d");
+    const withStatus = stripEntries(
+      [entry("x", { remainingMs: 9000 }), entry("y"), entry("z"), entry("w")],
+      2,
+    );
+    expect(withStatus[1]!.detail).toContain("(9s)");
   });
 });

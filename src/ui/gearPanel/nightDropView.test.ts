@@ -10,6 +10,7 @@ import {
   nightDropCompare,
   nightDropRows,
   nightLossTips,
+  shatteredGearTips,
 } from "./nightDropView";
 
 const catalog = gearFixture();
@@ -112,34 +113,46 @@ describe("night drop rows", () => {
 });
 
 describe("nightLossTips", () => {
-  const base = {
-    catalog,
-    buildings: panelBuildings,
-    wallHpPerLevel: 20,
-    wallBuildingName: "Witchlight Beacon",
-    blacksmithName: "Moon Brazier",
-    traderName: "Market Stall",
-  };
-  it("uses the real next wall cost and HP step", () => {
+  it("returns no coaching tips", () => {
     const save = panelSave(3, 10);
-    const tips = nightLossTips({ ...base, save });
-    expect(tips[0]?.title).toBe("Raise the wall");
-    expect(tips[0]?.body).toContain("+20 wall HP");
-    expect(tips[0]?.body).toContain(`${panelBuildings.wall.costByLevel[0]}g`);
-    expect(tips).toHaveLength(2);
+    const tips = nightLossTips({
+      catalog,
+      buildings: panelBuildings,
+      wallHpPerLevel: 20,
+      wallBuildingName: "Witchlight Beacon",
+      blacksmithName: "Moon Brazier",
+      traderName: "Market Stall",
+      save,
+    });
+    expect(tips).toEqual([]);
   });
-  it("points at better bag items and affordable shop upgrades", () => {
-    const save = saveWith(owned(1, "cap"), owned(2, "cap", vital));
-    save.buildings = { wall: panelBuildings.wall.maxLevel };
-    save.gold = 1000;
-    const tips = nightLossTips({ ...base, save });
-    expect(tips.map((t) => t.title)).toEqual([
-      "Wear your best gear",
-      "Upgrade the Blacksmith",
+});
+
+describe("shatteredGearTips", () => {
+  it("names the Fragile piece the hero's death destroyed", () => {
+    expect(shatteredGearTips(catalog, [owned(1, "cap")])).toEqual([
+      {
+        icon: "hammer",
+        title: "Fragile",
+        body: expect.stringContaining("shattered when you fell."),
+      },
     ]);
-    expect(tips[1]?.body).toContain(
-      `${panelBuildings.blacksmith.costByLevel[0]}g`,
-    );
+  });
+
+  it("falls back to the base id when the piece will not resolve", () => {
+    expect(
+      shatteredGearTips(catalog, [{ ...owned(1, "cap"), baseId: "ghost" }]),
+    ).toEqual([
+      {
+        icon: "hammer",
+        title: "Fragile",
+        body: "ghost shattered when you fell.",
+      },
+    ]);
+  });
+
+  it("adds no tip when nothing shattered", () => {
+    expect(shatteredGearTips(catalog, [])).toEqual([]);
   });
 });
 
@@ -153,44 +166,5 @@ describe("night drop edge cases", () => {
   it("equipping an unknown uid leaves the save untouched", () => {
     const s = panelSave(1, 100, [owned(1, "cap")]);
     expect(equipNightDrop(catalog, s, 99)).toBe(s);
-  });
-
-  it("falls back to visiting the Blacksmith when nothing else applies", () => {
-    const save = saveWith(owned(1, "cap"), owned(2, "cap", vital));
-    save.buildings = {
-      wall: panelBuildings.wall.maxLevel,
-      blacksmith: panelBuildings.blacksmith.maxLevel,
-      trader: panelBuildings.trader.maxLevel,
-    };
-    save.gold = 7;
-    const tips = nightLossTips({
-      catalog,
-      buildings: panelBuildings,
-      wallHpPerLevel: 20,
-      wallBuildingName: "Beacon",
-      blacksmithName: "Moon Brazier",
-      traderName: "Market Stall",
-      save,
-    });
-    expect(tips.map((t) => t.title)).toEqual([
-      "Wear your best gear",
-      "Visit the Blacksmith",
-    ]);
-    expect(tips[0]?.body).toBe("1 item in your bag beats what you wear");
-  });
-
-  it("uses the wall cost when the wall cannot be afforded and handles missing defs", () => {
-    const save = panelSave(1, 0);
-    const tips = nightLossTips({
-      catalog,
-      buildings: { wall: panelBuildings.wall },
-      wallHpPerLevel: 20,
-      wallBuildingName: "Beacon",
-      blacksmithName: "Moon Brazier",
-      traderName: "Market Stall",
-      save,
-    });
-    expect(tips[0]?.body).toContain(`${panelBuildings.wall.costByLevel[0]}g`);
-    expect(tips).toHaveLength(2);
   });
 });

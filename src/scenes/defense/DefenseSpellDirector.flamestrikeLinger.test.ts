@@ -1,13 +1,49 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import {
   DefenseSpellDirector,
   type DefenseSpellDirectorHost,
 } from "./DefenseSpellDirector";
 import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
-import { spellById } from "../../content/spells";
-import { spellCastMs } from "../../content/spellTargeting";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  type SpellDefinition,
+} from "../../content/spells";
 import { asScene, fakeScene } from "../../test/fakeScene";
+
+/** Flamestrike row owned by this file: instant windup plus a ground linger. */
+const FLAMESTRIKE_CAST_MS = 500;
+const FLAMESTRIKE_LINGER_MS = 3000;
+
+function flamestrike(): SpellDefinition {
+  return {
+    id: "flamestrike",
+    name: "Flamestrike",
+    shortLabel: "Strike",
+    mechanicType: "blast",
+    castableInDefense: true,
+    implementationPhase: 4,
+    cooldownMs: 8500,
+    channelMs: 0,
+    castMs: FLAMESTRIKE_CAST_MS,
+    baseDamage: 40,
+    blastRadiusWu: 78,
+    lingerMs: FLAMESTRIKE_LINGER_MS,
+    lingerTickMs: 250,
+    damageType: "fire",
+    targetMode: "ground",
+    groundTargetMaxRangeWu: 240,
+    blastKnockbackWu: 0,
+    onHit: { dotDps: 6, dotMs: 3000 },
+    iconFile: "flamestrike.png",
+  };
+}
+
+const CATALOG_BEFORE = getSpellCatalog();
+setSpellCatalog([flamestrike()]);
+// Shared workers keep modules: put the catalog back for the next file.
+afterAll(() => setSpellCatalog(CATALOG_BEFORE));
 
 function flamestrikeHost(
   spellCaster: SpellCastController,
@@ -83,17 +119,11 @@ function flamestrikeHost(
 
 describe("DefenseSpellDirector flamestrike", () => {
   it("frees the player after cast while spawning an independent ground linger zone", () => {
-    const def = spellById("flamestrike");
-    expect(def).toBeDefined();
-    if (!def) return;
-    expect(def.channelMs).toBe(0);
-    expect(def.lingerMs).toBeGreaterThan(0);
-
     const spellCaster = new SpellCastController();
     spellCaster.tryBeginCast("flamestrike");
     const host = flamestrikeHost(spellCaster);
 
-    directorFinishCast(host, spellCastMs(def) + 1);
+    directorFinishCast(host, FLAMESTRIKE_CAST_MS + 1);
 
     expect(spellCaster.isChanneling()).toBe(false);
     expect(host.castBar.setVisible).toHaveBeenCalledWith(false);

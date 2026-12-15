@@ -16,6 +16,19 @@ describe("findEnemyNearWorldPointPure", () => {
     expect(id).toBe("a");
   });
 
+  it("takes the nearer enemy when a closer one comes later", () => {
+    const id = findEnemyNearWorldPointPure(
+      [
+        { id: "far", x: 104, y: 100, alive: true },
+        { id: "near", x: 101, y: 100, alive: true },
+      ],
+      102,
+      100,
+      10,
+    );
+    expect(id).toBe("near");
+  });
+
   it("returns null when nothing in range", () => {
     const id = findEnemyNearWorldPointPure(
       [{ id: "a", x: 0, y: 0, alive: true }],

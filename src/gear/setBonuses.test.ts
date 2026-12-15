@@ -136,6 +136,51 @@ describe("set totals", () => {
   });
 });
 
+describe("set bans", () => {
+  // Two frost affixes that are not armour, so Hollow's ban has no affix to
+  // reroll and the set row is the only thing the trait can reach.
+  const withSapping: GearCatalog = {
+    ...catalog,
+    affixes: {
+      ...catalog.affixes,
+      frost_c: { ...frostAffix("frost_c"), effect: { stat: "maxHp" } },
+      frost_d: { ...frostAffix("frost_d"), effect: { stat: "maxHp" } },
+    },
+    traits: {
+      sapping: {
+        id: "sapping",
+        label: "Sapping",
+        weight: 10,
+        minRarity: "magic",
+        stackable: true,
+        learnable: false,
+        pricePoints: 0,
+        effects: { banStats: ["armour"] },
+      },
+    },
+  };
+
+  it("drops a set row that a piece's trait bans", () => {
+    const r = resolveItem(withSapping, {
+      ...item(1, ["frost_c", "frost_d"]),
+      traits: ["sapping"],
+    })!;
+    const totals = setTotals(withSapping, [r]);
+    expect(totals.progress[0]!.pieces).toBe(2);
+    // The 2-piece armour row is gone; the 3-piece mechanic row still stands.
+    expect(totals.modifiers).toEqual([]);
+    expect(totals.progress[0]!.bonuses.map((b) => b.pieces)).toEqual([3]);
+    expect(sumItemStats(withSapping, [r]).flat.armour).toBe(0);
+  });
+
+  it("keeps a set row no piece bans", () => {
+    const plain = resolveItem(withSapping, item(2, ["frost_c", "frost_d"]))!;
+    expect(setTotals(withSapping, [plain]).modifiers).toEqual([
+      { stat: "armour", value: 5 },
+    ]);
+  });
+});
+
 describe("set stats", () => {
   it("adds family modifiers and mechanics into the summed stats", () => {
     const stats = sumItemStats(catalog, [

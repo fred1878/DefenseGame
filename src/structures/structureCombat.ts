@@ -149,6 +149,8 @@ export type TurretShot = {
   damage: number;
   /** Targets the bolt may hit before it is spent (ballista: `pierce`; arrows: 1). */
   hits: number;
+  /** Catapult: blast radius (world units) where the bolt lands. */
+  blastRadiusWu?: number | undefined;
 };
 
 export type TurretGeometry = {
@@ -215,5 +217,6 @@ export function tickTurret(
     angle,
     damage: stats.damage ?? 0,
     hits: Math.max(1, stats.pierce ?? 1),
+    blastRadiusWu: stats.radiusWu,
   };
 }

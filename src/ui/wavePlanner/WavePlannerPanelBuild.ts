@@ -203,8 +203,8 @@ function addPlannerColumnLabels(
   y: number,
 ): void {
   ["Count", "At (ms)", "Every (ms)"].forEach((label, i) => {
-    const x = centers[i];
-    if (x === undefined) return;
+    // `centers` is built from the three numeric columns, so each has one.
+    const x = centers[i]!;
     root.add(
       placeRosterLabel(scene, root, x, y, label.toUpperCase(), {
         size: scaleUiX(11),
@@ -513,10 +513,11 @@ export function buildWavePlannerPanelUi(
           def?.displayName ??
           enemyId)
         : (def?.displayName ?? enemyId);
+    // The loop below the builder seeds each id before any row mounts.
     const initial = {
-      count: counts.get(enemyId) ?? seedCount,
-      atMs: atMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_AT_MS,
-      intervalMs: intervalMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_INTERVAL_MS,
+      count: counts.get(enemyId)!,
+      atMs: atMs.get(enemyId)!,
+      intervalMs: intervalMs.get(enemyId)!,
     };
     counts.set(enemyId, initial.count);
     atMs.set(enemyId, initial.atMs);
@@ -568,8 +569,8 @@ export function buildWavePlannerPanelUi(
   applyWindow(0);
 
   function toggleGroup(baseId: string): void {
-    const laid = rowWindow.toggle(baseId);
-    if (!laid) return;
+    // Only a header with variants draws the chevron that calls this.
+    const laid = rowWindow.toggle(baseId)!;
     layout.contentHeight = laid.contentHeight;
     layout.maxScroll = laid.maxScroll;
     handlers.onGroupLayoutChanged();

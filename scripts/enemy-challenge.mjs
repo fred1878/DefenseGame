@@ -83,6 +83,8 @@ const RANGED_KITS = new Set([
   "javelineer",
   "lobber",
   "arrowRain",
+  "caster",
+  "artillery",
 ]);
 
 /** Melee vs ranged, by the kit the body actually attacks with. */
@@ -141,11 +143,20 @@ function primaryKit(enemy) {
     return { name: "lob", ...kitDps(combat.lobber, combat.lobber.damage) };
   }
 
+  // Caster and artillery cast one telegraphed hit on a cycle like any other kit.
+  if (combat.caster || combat.artillery) {
+    const cast = combat.caster ?? combat.artillery;
+    return {
+      name: combat.caster ? "spell" : "shell",
+      ...kitDps(cast, cast.damage),
+    };
+  }
+
   if (melee) return { name: "melee", ...kitDps(melee, enemy.damage) };
 
   if (ranged) return { name: "ranged", ...kitDps(ranged, ranged.damage) };
 
-  throw new Error(`No attack kit for enemy ${id}`);
+  throw new Error(`No attack kit for a ${enemy.behavior} body`);
 }
 
 function measure(enemies) {
@@ -158,7 +169,9 @@ function measure(enemies) {
       combat.stationaryRanged ??
       combat.javelineer ??
       combat.lobber ??
-      combat.arrowRain;
+      combat.arrowRain ??
+      combat.caster ??
+      combat.artillery;
     const wallSwing = swingSec(wallTiming);
     const structureDps =
       (combat.wall.damage * (enemy.structureDamageMul ?? 1)) / wallSwing;

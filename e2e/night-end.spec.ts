@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { getTapTarget, tapCanvas, waitForTapTargets } from "./helpers/touch";
+import { getTapTarget, tapUntil, waitForTapTargets } from "./helpers/touch";
 
 async function gotoManualReturn(page: import("@playwright/test").Page) {
   await page.addInitScript(() => {
@@ -73,15 +73,12 @@ test.describe("night end UX", () => {
 
     await waitForTapTargets(page, ["defense-return-to-town"]);
     const ret = await getTapTarget(page, "defense-return-to-town");
-    await tapCanvas(page, ret.x, ret.y);
-
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town"),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
+    // The return leaves Defense once, so a tap the game never saw cannot be
+    // waited out: tap the button again while the scene is still Defense.
+    const left = await tapUntil(page, ret, () =>
+      page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town"),
+    );
+    expect(left, "return-to-town tap never left Defense").toBe(true);
 
     const night = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.night ?? 0,

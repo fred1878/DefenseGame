@@ -61,17 +61,66 @@ export async function tapCanvas(
   gameX: number,
   gameY: number,
 ): Promise<void> {
-  const canvas = await canvasLocator(page);
-  const pos = await gameToCanvasPosition(page, gameX, gameY);
-  const hasTouch = await page.evaluate(
-    () => "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0,
-  );
-  const opts = { position: pos, force: true as const };
+  // One in-page read gives the canvas rect and the input type. Every protocol
+  // round trip waits on the renderer, which is slow under CI's software WebGL, so
+  // this replaces the separate bounding-box and touch-support reads and the
+  // element-targeted tap (which adds its own scroll / box / dispatch round
+  // trips). A tap at a page point is what a forced canvas tap ended up sending anyway.
+  const { box, hasTouch } = await (await canvasLocator(page)).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      box: { x: r.x, y: r.y, width: r.width, height: r.height },
+      hasTouch: "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0,
+    };
+  });
+  const x = box.x + (gameX / GAME_W) * box.width;
+  const y = box.y + (gameY / GAME_H) * box.height;
   if (hasTouch) {
-    await canvas.tap(opts);
+    await page.touchscreen.tap(x, y);
   } else {
-    await canvas.click(opts);
+    await page.mouse.click(x, y);
   }
+}
+
+/**
+ * Tap a game point, then tap it again while `isDone` stays false.
+ *
+ * For a one-shot latch that only a real action sets (a swing, a hit, a scene
+ * change): a tap the game never saw leaves the latch unset for good, so one tap
+ * plus a long wait cannot recover, but a new tap can.
+ *
+ * `isReady` keeps the next tap from landing while the action is still busy (an
+ * ATK tap during a swing is rejected): pass the idle check where one applies.
+ */
+export async function tapUntil(
+  page: Page,
+  point: { x: number; y: number },
+  isDone: () => Promise<boolean>,
+  {
+    attempts = 3,
+    timeoutMs = 5_000,
+    isReady,
+  }: {
+    attempts?: number;
+    timeoutMs?: number;
+    isReady?: () => Promise<boolean>;
+  } = {},
+): Promise<boolean> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (isReady) {
+      const readyBy = Date.now() + timeoutMs;
+      while (Date.now() < readyBy && !(await isReady())) {
+        await page.waitForTimeout(50);
+      }
+    }
+    await tapCanvas(page, point.x, point.y);
+    const seenBy = Date.now() + timeoutMs;
+    while (Date.now() < seenBy) {
+      if (await isDone()) return true;
+      await page.waitForTimeout(50);
+    }
+  }
+  return false;
 }
 
 /** Hold pointer down at game coords without releasing (press-scale feedback). */

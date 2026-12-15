@@ -10,6 +10,7 @@ import {
   effectivePlayerTuning,
   gearStatsFor,
   resolveItem,
+  weaponHitDamage,
   type GearStats,
   type ResolvedItem,
 } from "./itemStats";
@@ -31,14 +32,17 @@ import type {
   StatModifier,
 } from "./gearTypes";
 
-/** Display label + unit for each flat stat; shared by gear and talent text. */
+/**
+ * Display label + unit for each flat stat; shared by gear and talent text.
+ * A flat damage roll says "base": the compare card's total includes percents.
+ */
 export const FLAT_STAT_LABELS: Record<
   FlatStatId,
   { label: string; pct: boolean }
 > = {
-  meleeDamage: { label: "Melee damage", pct: false },
-  rangedDamage: { label: "Ranged damage", pct: false },
-  damagePct: { label: "Weapon damage", pct: true },
+  meleeDamage: { label: "base Melee damage", pct: false },
+  rangedDamage: { label: "base Ranged damage", pct: false },
+  damagePct: { label: "Physical damage bonus", pct: true },
   attackSpeedPct: { label: "Attack speed", pct: true },
   critChancePct: { label: "Crit chance", pct: true },
   critDamagePct: { label: "Crit damage", pct: true },
@@ -456,14 +460,26 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
   return [
     ...(e.modifiers ?? []).map(modifierLabel),
     ...(e.mechanics ?? []).map(mechanicLabel),
-    ...(e.affixCountBonus ? [`+${e.affixCountBonus} affix`] : []),
+    ...(e.affixCountBonus
+      ? [
+          `+${e.affixCountBonus} ${e.affixCountBonus === 1 ? "affix" : "affixes"}`,
+        ]
+      : []),
     ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
     ...(e.banStats?.length
       ? [
-          `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
+          `no ${[
+            ...new Set(
+              e.banStats.map((stat) =>
+                FLAT_STAT_LABELS[stat].label.toLowerCase(),
+              ),
+            ),
+          ].join(" / ")}`,
         ]
       : []),
-    ...(e.onDeath ? [e.onDeath] : []),
+    ...(e.onDeath
+      ? [e.onDeath === "destroy" ? "shatters on death" : "explodes on death"]
+      : []),
   ].join(" · ");
 }
 
@@ -587,8 +603,14 @@ type Measure = {
 };
 
 const MEASURES: Measure[] = [
-  { label: "Melee damage", value: (_s, t) => t.meleeDamage },
-  { label: "Ranged damage", value: (_s, t) => t.rangedDamage },
+  {
+    label: "Melee damage",
+    value: (s, t) => weaponHitDamage(t.meleeDamage, s),
+  },
+  {
+    label: "Ranged damage",
+    value: (s, t) => weaponHitDamage(t.rangedDamage, s),
+  },
   {
     label: "Swing time",
     value: (_s, t) => t.meleeWindupMs + t.meleeActiveMs + t.meleeRecoveryMs,
@@ -615,7 +637,11 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
-  { label: "Physical damage", value: (s) => s.flat.damagePct, pct: true },
+  {
+    label: "Physical damage bonus",
+    value: (s) => s.flat.damagePct,
+    pct: true,
+  },
   { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
   { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },
@@ -745,7 +771,7 @@ export function diffGear(
       sb.spellSchoolCooldownPct,
       sa.spellSchoolCooldownPct,
       (k) =>
-        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL] ?? k} cooldown`,
+        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL]} cooldown`,
       true,
     ),
     ...splitDiffs(sb.splits, sa.splits),

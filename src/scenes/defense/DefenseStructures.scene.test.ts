@@ -18,6 +18,7 @@ import { palisadeMaxHp } from "../../test/structuresFixture";
 import { applyDefenseMapFixture } from "../../test/defenseMapFixture";
 import { getDataStore } from "../../core/registryKeys";
 import { isTownReachableReady } from "../loading/GameAssetLoader";
+import { setDebugInfiniteStructureHp } from "../../debug/debugCombat";
 
 /** A palisade row across the field at tile row 12 (rocks leave a few tiles free). */
 function sealedRowSave(base: SaveGame): SaveGame {
@@ -138,6 +139,18 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(marks.every((m) => m.kind === "wall" && m.w > 0 && m.h > 0)).toBe(
       true,
     );
+  });
+
+  it("the infinite building HP cheat holds every structure at full HP", () => {
+    const maxHp = palisadeMaxHp();
+    const hpOf = (uid: string) =>
+      e2e.structureStates().find((s) => s.uid === uid)?.hp;
+    setDebugInfiniteStructureHp(defense.registry, true);
+    expect(e2e.damageStructure("p2", 500)).toBe(false);
+    expect(hpOf("p2")).toBe(maxHp);
+    setDebugInfiniteStructureHp(defense.registry, false);
+    expect(e2e.damageStructure("p2", 10)).toBe(false);
+    expect(hpOf("p2")).toBe(maxHp - 10);
   });
 
   it("a damaged wall shows an HP bar that hides when it falls", () => {

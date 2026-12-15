@@ -18,10 +18,11 @@ import { autoCastOrder } from "./spellBars";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
-import { defaultRawData, loadSimData, type NightDifficulty } from "./simData";
+} from "../../talents/talentAbilities";
+import type { NightDifficulty } from "./simData";
+import { loadSimFixture } from "./simFixture";
 
-const data = loadSimData(defaultRawData());
+const data = loadSimFixture();
 
 function gearWith(
   items: {
@@ -61,7 +62,7 @@ const night: NightDifficulty = {
 };
 
 describe("power", () => {
-  it("rates the bare player from player.json", () => {
+  it("rates the bare player from the fixture player rows", () => {
     const p = playerPower(data.catalog, createEmptyGear());
     // 15 dmg / (120+120+260 ms) = 30 DPS melee; 12 / 530 ms ranged.
     expect(p.meleeDps).toBeCloseTo(30);
@@ -388,7 +389,10 @@ describe("power", () => {
       { ...night, totalHp: 0, totalDamage: 0, totalWallDamage: 0 },
       100,
     );
-    expect(empty.offenceRatio).toBe(10);
+    // A night with nothing to beat is capped at the safe-ratio sentinel, not
+    // infinite, so the win chance reads as certain instead of turning NaN.
+    expect(empty.offenceRatio).toBeGreaterThan(100);
+    expect(Number.isFinite(empty.offenceRatio)).toBe(true);
     // Lifesteal heals a share of weapon damage over the fight into EHP.
     const leech = nightPressure({ ...p, lifestealPct: 10 }, night, 100);
     expect(leech.defenceRatio).toBeGreaterThan(easy.defenceRatio);
@@ -409,11 +413,21 @@ describe("power", () => {
     const r = nightPressure(p, crowd, 100, m);
     expect(r.alive).toBeGreaterThan(1);
     expect(r.weaponTargets).toBeGreaterThan(1);
-    expect(r.effectiveDps).toBeGreaterThan(p.offenceDps);
+    // `spellUptime` scales the spells in `effectiveDps` but not in
+    // `offenceDps` (paper DPS), so the single-target baseline is the same
+    // fight at one enemy.
+    expect(r.effectiveDps).toBeGreaterThan(
+      nightPressure(p, { ...crowd, enemyCount: 1 }, 100, m).effectiveDps,
+    );
     const ranged = nightPressure({ ...p, meleeBest: false }, crowd, 100, m);
     expect(ranged.weaponTargets).toBe(1);
-    // The fitted default: swings hit one enemy (knockback scatters packs).
-    expect(nightPressure(p, crowd, 100).weaponTargets).toBe(1);
+    // The fitted default counts the whole arc: `weaponCrowd` sits on the top
+    // of its grid at 1 after the 11 Dec 2026 refit. At 0 a swing hits one
+    // enemy, the pre-refit default.
+    expect(nightPressure(p, crowd, 100).weaponTargets).toBeGreaterThan(1);
+    expect(
+      nightPressure(p, crowd, 100, { ...m, weaponCrowd: 0 }).weaponTargets,
+    ).toBe(1);
     // A tighter crowd (smaller spread area) means more targets per swing.
     const tight = nightPressure(p, crowd, 100, { ...m, crowdAreaWu2: 5000 });
     expect(tight.effectiveDps).toBeGreaterThan(r.effectiveDps);
@@ -441,7 +455,15 @@ describe("power", () => {
       totalDamage: 400,
       totalWallDamage: 200,
     };
-    const m = { ...DEFAULT_POWER_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
+    // `exposure: 0` holds incoming damage flat across kill times: at the
+    // shipped 1.5 the crowd also changes the kill time, so more than the
+    // crowd's damage would move.
+    const m = {
+      ...DEFAULT_POWER_MODEL,
+      weaponCrowd: 1,
+      crowdAreaWu2: 40000,
+      exposure: 0,
+    };
     const chaff = nightPressure(p, { ...crowd, eliteHpShare: 0 }, 100, m);
     // Half the night's HP is in one big body: no extra bodies per swing.
     const elites = nightPressure(p, { ...crowd, eliteHpShare: 0.5 }, 100, m);
@@ -466,8 +488,9 @@ describe("power", () => {
       composition: { rangedDamageShare: 0.6 },
     };
     // The night carries its mix even when the model does not price it.
-    expect(nightPressure(p, rangedNight, 100).threatDamage).toBe(
-      nightPressure(p, meleeNight, 100).threatDamage,
+    const unpriced = { ...DEFAULT_POWER_MODEL, rangedThreat: 0 };
+    expect(nightPressure(p, rangedNight, 100, unpriced).threatDamage).toBe(
+      nightPressure(p, meleeNight, 100, unpriced).threatDamage,
     );
     const reach = { ...DEFAULT_POWER_MODEL, rangedThreat: 1 };
     const plain = nightPressure(p, meleeNight, 100, reach);
@@ -639,6 +662,24 @@ describe("power", () => {
     expect(nightPressure(cutOnly, night, 100).effectiveDps).toBeLessThan(
       plainNight.effectiveDps,
     );
+    // Wildcard flips the coin on failed crits, so coin uptime rises.
+    const coinBuild = {
+      ...emptyAbilities(),
+      coin: {
+        winChancePct: 50,
+        payoutMs: 400,
+        penaltyMs: 400,
+      },
+    };
+    const coinOnly = withAbilities(coinBuild);
+    const coinWildcard = withAbilities({
+      ...coinBuild,
+      wildcard: { chancePct: 100 },
+    });
+    expect(coinWildcard.critChancePct).toBe(coinOnly.critChancePct);
+    expect(
+      nightPressure(coinWildcard, night, 100).effectiveDps,
+    ).toBeGreaterThan(nightPressure(coinOnly, night, 100).effectiveDps);
   });
 
   it("prices spells as a control source and move speed as avoidance", () => {
@@ -675,8 +716,14 @@ describe("power", () => {
       totalDamage: 300,
       totalWallDamage: 150,
     };
-    expect(nightPressure(winds, crowd, 100).effectiveDps).toBeGreaterThan(
-      nightPressure(plain, crowd, 100).effectiveDps,
+    // A wide crowd spread keeps the bar's areas below the spread, so the
+    // widened blasts catch more targets; at the shipped 20000 the areas
+    // saturate and the bump cannot show.
+    const wideSpread = { ...DEFAULT_POWER_MODEL, crowdAreaWu2: 640000 };
+    expect(
+      nightPressure(winds, crowd, 100, wideSpread).effectiveDps,
+    ).toBeGreaterThan(
+      nightPressure(plain, crowd, 100, wideSpread).effectiveDps,
     );
     // Sands of Time is priced at 60% of its moving-speed cap.
     const fast = playerPower(
@@ -723,11 +770,13 @@ describe("power", () => {
         undefined,
         abilities,
       );
-    // Combustion stacks between crits: more chance and more damage.
+    // Combustion stacks between spell crits only: weapon crit unchanged.
     const combustion = withAbilities({
       ...emptyAbilities(),
       combustion: { critChancePct: 5, critDamagePct: 10 },
     });
+    expect(combustion.weaponCritMult).toBeCloseTo(base.weaponCritMult);
+    expect(combustion.spellCritMult).toBeGreaterThan(base.spellCritMult);
     expect(combustion.critChancePct).toBeGreaterThan(base.critChancePct);
     expect(combustion.critDamagePct).toBeGreaterThan(base.critDamagePct);
     // Ignite and Powder Keg leave damage behind a crit.
@@ -810,7 +859,7 @@ describe("power", () => {
     expect(noBombs.offenceRatio).toBeCloseTo(plainNight.offenceRatio, 5);
   });
 
-  it("measures spell areas and max cast rates from spells.json", () => {
+  it("measures spell areas and max cast rates from the fixture spells", () => {
     const def = (id: string) => data.spells.find((s) => s.id === id)!;
     expect(spellAreaWu2(def("fire_bolt"))).toBe(0);
     expect(spellAreaWu2(def("fire_nova"))).toBeCloseTo(Math.PI * 100 ** 2);
@@ -846,8 +895,8 @@ describe("power", () => {
         chainLightningHopRangeWu: undefined,
       } as never),
     ).toBe(0);
-    // Fire bolt: 40 + 6 dps × 2.5 s burn.
-    expect(spellCastDamage(def("fire_bolt"))).toBe(55);
+    // Fire bolt: 30 + 8 dps × 2.5 s burn.
+    expect(spellCastDamage(def("fire_bolt"))).toBe(50);
     expect(spellCastDamage(def("heal"))).toBe(0);
   });
 
@@ -889,6 +938,16 @@ describe("power", () => {
       still.get("lightning_bolt")!,
     );
     expect(autoCastRates([], 0, false).size).toBe(0);
+    const zero = autoCastRates(
+      ["lightning_bolt", "fire_bolt"],
+      0,
+      false,
+      0,
+      true,
+    );
+    expect(zero.get("lightning_bolt")!).toBeGreaterThan(
+      still.get("lightning_bolt")!,
+    );
   });
 
   it("maps ratio 1 to a coin flip", () => {
@@ -1057,6 +1116,6 @@ describe("gear mechanics", () => {
       ...bare,
       gear: { ...bare.gear, aegisCharges: 1000, aegisCooldownMs: 1 },
     };
-    expect(nightPressure(big, busy, 100).defenceRatio).toBe(10);
+    expect(nightPressure(big, busy, 100).defenceRatio).toBeGreaterThan(100);
   });
 });

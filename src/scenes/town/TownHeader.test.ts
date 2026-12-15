@@ -176,14 +176,15 @@ describe("TownHeader", () => {
     );
     expect(num?.text).toBe("12");
     expect(gold?.text).toBe("5");
-    expect(
-      texts.some((t) => String(t.text).includes("Grows at Town Lv 3")),
-    ).toBe(true);
+    expect(texts.some((t) => String(t.text) === "Ruined Camp")).toBe(true);
+    expect(texts.some((t) => String(t.text).includes("Grows at Town Lv"))).toBe(
+      false,
+    );
     hud.update(
       { night: 12, gold: 5 } as never,
       { ...(growth as object), nextStageTownLevel: null } as never,
     );
-    expect(texts.some((t) => String(t.text).includes("Max stage"))).toBe(true);
+    expect(texts.some((t) => String(t.text).includes("Max stage"))).toBe(false);
   });
 
   it("keeps the town level line and growth bar inside the bar's framed panel", () => {
@@ -254,12 +255,12 @@ describe("TownHeader", () => {
       townWallHpMax: 120,
     } as never;
     const view = townStatusView(save, store);
-    expect(view.wall).toBe("Wall L1 (HP 80/120) — next");
-    expect(view.cost).toBe("100g");
+    expect(view.wall).toBe("Wall L1 (HP 80/120)");
+    expect(view.cost).toBeNull();
     expect(`${view.wall} ${view.cost} ${view.build}`).not.toMatch(/Night|Gold/);
   });
 
-  it("paints the wall cost as its own amount after the wall line", () => {
+  it("shows only the wall line in the status block (no upgrade cost)", () => {
     const { scene, texts } = fakeScene();
     const hud = createTownHeader(scene);
     const store = {
@@ -273,25 +274,13 @@ describe("TownHeader", () => {
       townWallHpMax: 120,
     } as never;
     hud.showStatus(save, store);
-    const wall = texts.find(
-      (t) => t.text === "Wall L1 (HP 80/120) — next",
-    ) as Record<string, unknown>;
-    const amount = texts.find((t) => t.text === "100g") as Record<
-      string,
-      unknown
-    >;
-    expect(wall).toBeDefined();
-    expect(amount).toBeDefined();
-    // The amount starts past the wall line: the coin sits in that gap.
-    expect(amount.x as number).toBeGreaterThan(
-      (wall.x as number) + (wall.width as number),
-    );
+    expect(texts.some((t) => t.text === "Wall L1 (HP 80/120)")).toBe(true);
+    expect(texts.some((t) => t.text === "100g")).toBe(false);
 
-    // A message takes the block over; the next showStatus brings it back.
     hud.showMessage("Need 100g (have 10g)");
     expect(texts.some((t) => t.text === "Need 100g (have 10g)")).toBe(true);
     hud.showStatus(save, store);
-    expect(texts.some((t) => t.text === "100g")).toBe(true);
+    expect(texts.some((t) => t.text === "100g")).toBe(false);
   });
 
   it("keeps a max-level wall's line free of a cost", () => {

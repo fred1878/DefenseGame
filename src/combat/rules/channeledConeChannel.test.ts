@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   channeledConeMaxTicks,
   advanceChanneledConeTicks,
-  channeledConeChannelMs,
   createChanneledConeTickState,
 } from "./channeledConeChannel";
 import type { SpellDefinition } from "../../content/spells";
@@ -28,7 +27,7 @@ function channeledConeDef(): SpellDefinition {
 describe("channeledConeChannel", () => {
   it("fires three ticks on 250ms cadence (first tick after 250ms)", () => {
     const def = channeledConeDef();
-    expect(channeledConeChannelMs(def)).toBe(750);
+    expect(channeledConeMaxTicks(def)).toBe(3);
     const state = createChanneledConeTickState();
     expect(advanceChanneledConeTicks(state, def, 249)).toBe(0);
     expect(advanceChanneledConeTicks(state, def, 1)).toBe(1);

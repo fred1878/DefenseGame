@@ -4,6 +4,7 @@ import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   createTraitwrightState,
+  imprintRefusalText,
   TRAITWRIGHT_CHIPS,
   TRAITWRIGHT_TILES,
   traitwrightView,
@@ -73,7 +74,7 @@ describe("Traitwright view", () => {
         enabled: false,
       }),
     ]);
-    expect(v.footnote.text).toMatch(/Pick a bag item/);
+    expect(v.footnote.text).toBe("");
     expect(v.sortLabel).toBe("Level");
     expect(v.subtitle).toBe("0 traits known · 0 in bag");
   });
@@ -84,7 +85,31 @@ describe("Traitwright view", () => {
       label: "Salvage · learn Keen",
       enabled: true,
     });
-    expect(v.footnote.text).toMatch(/teaches Keen/);
+    expect(v.footnote.text).toBe("");
+  });
+
+  it("turns salvage off on a locked piece and still imprints it", () => {
+    const save = panelSave(1, 1000, [withTrait(1)]);
+    const locked = { ...save, gear: { ...save.gear, lockedUids: [1] } };
+    const v = view(locked, { selectedUid: 1 });
+    // The lesson is there, so only the lock keeps the button off.
+    expect(v.actions[0]).toMatchObject({
+      label: "Salvage · learn Keen",
+      enabled: false,
+    });
+    expect(v.footnote.text).toMatch(/Locked/);
+    const imprinting = view(learned(locked, "runed"), {
+      selectedUid: 1,
+      selectedTrait: "runed",
+    });
+    expect(imprinting.actions[1]?.enabled).toBe(true);
+    // A refused imprint explains itself first; the lock is only the fallback.
+    const refused = view(learned(locked, "runed"), {
+      selectedUid: 1,
+      selectedTrait: "keen",
+    });
+    expect(refused.footnote.text).toMatch(/Learn Keen first/);
+    expect(refused.footnote.text).not.toMatch(/Locked/);
   });
 
   it("lists only learnable traits the player knows and stops offering salvage", () => {
@@ -157,6 +182,13 @@ describe("Traitwright view", () => {
     expect(v.traitPage).toBe(1);
     expect(v.chips).toHaveLength(12 - TRAITWRIGHT_CHIPS);
     expect(v.tiles).toHaveLength(3);
+  });
+
+  it("names the magic rarity when the refused trait is unknown", () => {
+    // A save can name a trait the catalog no longer carries.
+    expect(imprintRefusalText(catalog, "rarity")).toBe(
+      "That trait needs a Magic item.",
+    );
   });
 
   it("sorts the bag by level or by bag order", () => {

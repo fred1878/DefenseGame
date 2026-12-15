@@ -5,6 +5,7 @@ import {
   brierInterval,
   brierScore,
   carriedBoost,
+  enemyPowerMarkdown,
   type FightOutcome,
   FIT_GRID,
   fightQuality,
@@ -35,7 +36,7 @@ import {
   WEIGHT_GRID,
 } from "./fights";
 import { createEmptyGear } from "../../gear/saveGear";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import { defaultRawData, loadSimData } from "./simData";
 
@@ -268,12 +269,13 @@ describe("fights", () => {
       expect(rows[i]!.predicted).toBeGreaterThan(rows[i - 1]!.predicted);
       expect(rows[i]!.fights).toBe(rows[0]!.fights);
     }
-    // On the shipped default the same sweep cannot move a prediction at all:
-    // `defenceWeight: 0` lifts the defence ratio out of the power ratio, which
-    // is what made the rangedThreat sweep read 0.573 at every value.
+    // With `defenceWeight: 0` the same sweep cannot move a prediction at all:
+    // the defence ratio is out of the power ratio, which is what made the
+    // rangedThreat sweep read 0.573 at every value. The shipped default now
+    // prices defence (0.2), so the check pins the weight, not the model.
     const inert = sweepKnob(
       samples,
-      DEFAULT_POWER_MODEL,
+      { ...DEFAULT_POWER_MODEL, defenceWeight: 0 },
       "crowdControl",
       [0, 0.3, 1],
     );
@@ -678,5 +680,56 @@ describe("fights", () => {
       gear: { items: [{ itemLevel: 3 }, { itemLevel: 4 }] },
     } as unknown as Parameters<typeof saveInvestment>[0];
     expect(saveInvestment(carried)).toBe(7);
+  });
+});
+
+describe("enemyPowerMarkdown", () => {
+  const fight = (enemies?: FightOutcome["enemies"]): FightOutcome => ({
+    night: 10,
+    strategy: "balanced",
+    tier: "p50",
+    predicted: 0.8,
+    won: true,
+    ...(enemies ? { enemies } : {}),
+  });
+
+  it("sums each enemy's bodies, damage and time on the map", () => {
+    const md = enemyPowerMarkdown([
+      fight({
+        grunt: {
+          spawned: 2,
+          hits: 3,
+          playerDamage: 30,
+          wallDamage: 10,
+          aliveSec: 8,
+        },
+      }),
+      fight({
+        grunt: {
+          spawned: 1,
+          hits: 1,
+          playerDamage: 12,
+          wallDamage: 4,
+          aliveSec: 4,
+        },
+        reaver: {
+          spawned: 1,
+          hits: 1,
+          playerDamage: 20,
+          wallDamage: 0,
+          aliveSec: 2,
+        },
+      }),
+    ]);
+    const lines = md.split("\n");
+    expect(lines[0]).toContain("Player dmg/body");
+    // 4 hits / 42 player / 14 wall over 3 bodies, 12 s alive. Sorted by damage dealt.
+    expect(lines[2]).toBe("| grunt | 2 | 3 | 1.3 | 14.0 | 4.7 | 4.0 | 4.7 |");
+    expect(lines[3]).toBe("| reaver | 1 | 1 | 1.0 | 20.0 | 0.0 | 2.0 | 10.0 |");
+  });
+
+  it("is empty when no row carries the tally", () => {
+    expect(enemyPowerMarkdown([])).toBe("");
+    expect(enemyPowerMarkdown([fight()])).toBe("");
   });
 });

@@ -1,17 +1,18 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
+import { nodeEffectAt } from "./talentLogic";
 import {
   lockReason,
-  nodeEffectAt,
   pactRank,
   pointsSpent,
   romanNumeral,
+  requirementRankFraction,
   rowGate,
   talentRank,
   treePointsSpent,
   type TalentLocation,
-} from "./talentLogic";
+} from "./talentRanks";
 import {
   ATTUNEMENT_TIERS,
   type SaveTalents,
@@ -68,7 +69,7 @@ export function formatModifierValue(m: StatModifier, value: number): string {
   return `${sign}${round1(Math.abs(v))}${p.pct ? "%" : ""}`;
 }
 
-/** "+2 Melee damage" — one modifier as a phrase. */
+/** "+2 base Melee damage" — one modifier as a phrase. */
 export function modifierLine(m: StatModifier, value = m.value): string {
   return `${formatModifierValue(m, value)} ${modifierParts(m).label}`;
 }
@@ -106,11 +107,11 @@ export function abilityLine(ability: TalentAbility): string {
     case "stillness":
       return `Standing still builds up to +${round1(ability.maxSpellDamagePct)}% spell damage over ${seconds(ability.rampMs)} and up to +${round1(ability.lightningKnockbackPct)}% lightning knockback`;
     case "combustion":
-      return `Each hit that fails to crit adds +${round1(ability.critChancePct)}% crit chance and +${round1(ability.critDamagePct)}% crit damage · resets on a crit`;
+      return `Each spell hit that fails to crit adds +${round1(ability.critChancePct)}% spell crit chance and +${round1(ability.critDamagePct)}% spell crit damage · resets on a spell crit`;
     case "spellCritBurn":
       return `Spell crits burn for ${round1(ability.dps)} damage a second until the target dies`;
     case "powderKeg":
-      return `A crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
+      return `A spell crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
     case "damageVsControlPct":
       return `+${round1(ability.pct)}% damage to rooted, stunned or slowed enemies`;
     case "critVsControlPct":
@@ -237,6 +238,8 @@ export function abilityLine(ability: TalentAbility): string {
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":
       return `+${round1(ability.chancePct)}% chance a failed crit roll is taken again`;
+    case "wildcard":
+      return `+${round1(ability.chancePct)}% chance a failed crit still flips the coin`;
     case "coinFlip":
       return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and half that on a loss`;
     case "coinBias":
@@ -363,25 +366,35 @@ export function lockLine(
 }
 
 /**
- * The chain a node sits behind, with each prerequisite's rank against the rank
- * it needs: "Needs Fifth Wind 1/1". Survivor's station V is a five-node wind
- * chain into Nine Lives, so the price of the capstone should read on the card
- * before the points are spent, not only as a lock reason.
+ * The chain a node still waits on, with each prerequisite's rank against the
+ * rank it needs: "Needs Fifth Wind 1/1". Survivor's station V is a five-node
+ * wind chain into Nine Lives, so the price of the capstone should read on the
+ * card before the points are spent, not only as a lock reason. A chain already
+ * met prints nothing: a requirement met is not a requirement.
  */
 export function requirementLine(
   catalog: TalentCatalog,
   talents: SaveTalents,
   loc: TalentLocation,
 ): string {
-  const reqs = loc.node.requires ?? [];
+  const reqs = loc.node.requires;
   if (reqs.length === 0) return "";
   const nodes = catalog.trees.flatMap((tree) => tree.nodes);
   const parts = reqs.map((req) => {
     const node = nodes.find((n) => n.id === req.node);
-    return `${node?.name ?? req.node} ${talentRank(talents, req.node)}/${req.minRank}`;
+    const name = node?.name ?? req.node;
+    const fraction =
+      node === undefined
+        ? `${Math.min(talentRank(talents, req.node), req.minRank)}/${req.minRank}`
+        : requirementRankFraction(
+            node,
+            req.minRank,
+            talentRank(talents, req.node),
+          );
+    return `${name} ${fraction}`;
   });
   const unmet = reqs.some((req) => talentRank(talents, req.node) < req.minRank);
-  return `${unmet ? "Needs" : "After"} ${parts.join(" · ")}`;
+  return unmet ? `Needs ${parts.join(" · ")}` : "";
 }
 
 /** "PACT · BLADE + HEX". */

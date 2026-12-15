@@ -16,11 +16,46 @@ shipped.
 | Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
 | Pacts | All 21 pairs of the seven trees, same 4 / 8 / 12 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
 | Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
-| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
+| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in the talent combat modules (map below), `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
 | Sim | `ranged` spends in Defender (where its nodes live) and `spell-caster` in Bone Choir; a profile with no `talentBranches` spends in the core trees (Blade, Defender), so the generic profiles keep measuring what they are named for |
 | Docs | `TALENTS.md` rewritten (seven-tree intro, per-tree station tables, 21-row pact table, sim paragraph); `ECONOMY_SIM.md` updated for the Bone Choir caster and the core-tree fallback |
 
-Blade and Destruction have combat kits (`src/talents/talentCombat.ts`).
+## Where the combat rules live
+
+The runtime is one face, fifteen rule-family modules and six HUD modules, all
+in `src/talents/`. Callers still import `talentCombat.ts`: it re-exports every
+family, so the old path keeps working.
+
+| Module | Owns |
+|--------|------|
+| `talentCombat.ts` | The face: the learned abilities for a caller, the sweeping row, and every family re-exported |
+| `talentCombatInstall.ts` | The shared hook table, the lifesteal rows, and the reset of every family |
+| `talentCombatBuffRows.ts` | The live rows the HUD strip and the gear stack buffs read |
+| `talentCombatScene.ts` | The player body, the night's hooks, control queries, live armour |
+| `talentCombatMovement.ts` | Stillness and movement ramps, Hold the Line's steps |
+| `talentCombatDefence.ts` | Hit stacks (Grit, Rebuke), mitigation, cast guards |
+| `talentCombatRefusal.ts` | The refused death, its ward, Rewind's HP history, Nine Lives |
+| `talentCombatCrit.ts` | The crit face: the two hit hooks, the crit reset, and the crit modules re-exported |
+| `talentCombatCritChance.ts` | Crit chance rows, Combustion stacks, The Twenty-First's counter |
+| `talentCombatCritDamage.ts` | Crit damage rows, Gambler's Edge and Reckless Spellweaving kills, Lucky 7 |
+| `talentCombatCritRolls.ts` | The crit rolls and riders: reroll, double crit, Sharp Edge, Fate's Favour, Snake Eyes, a control |
+| `talentCombatCritClock.ts` | Fate's Clock's melee-crit and spell-crit move-speed windows |
+| `talentCombatCritCoin.ts` | The wager coin's live pricing, the crit flip, Wildcard's flip |
+| `talentCombatStrike.ts` | Weapon hits, riposte, Second Cut, kill payouts |
+| `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
+| `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
+| `talentCombatHud.ts` | The HUD face: the strip's stable tile order, the HUD modules re-exported |
+| `talentCombatHudTypes.ts` | The tile, icon and per-frame snapshot shapes |
+| `talentCombatHudEvents.ts` | The callout queue: the HUD layer's only state |
+| `talentCombatHudIcons.ts` | The strip's icon art, and the icons it bakes at load |
+| `talentCombatHudStacks.ts` | The tiles that report a climbing count (armour, Grit, the line, Static Charge, Rebuke) |
+| `talentCombatHudWindows.ts` | The tiles that report a countdown (ward, Second Cut, Gambler's Edge, the coin) |
+| `talentCombatHudRamps.ts` | The gear ramp rows |
+
+Each module owns its own state and clears it in a `reset*` function, and
+`resetTalentCombat()` calls them all.
+
+Blade and Destruction have combat kits, spread across the modules in that map.
 Blade: wide-arc stacks, sweeping strikes, riposte and its ward, hang on, heavy
 blow, flurry and momentum stacks, crushing blow, bloodthirst. Destruction:
 stillness ramp, Combustion stacks, Ignite burn, Powder Keg on crit, damage and
@@ -105,7 +140,10 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 - **Echo Step / Winds of Change:** trail dots live in `DefenseScene`; every
   spell blast radius goes through `combat/rules/spellRadius.ts`, which widens
   the area when the spell's on-hit applies a slow, so the damage radius,
-  telegraph and FX always match.
+  telegraph and FX always match. Each dot draws the 64-frame frost-patch loop
+  `fx_kairos_frost_trail` as a fading ground sprite (art credit in
+  `CREDITS.md`). A dot slows as soon as it drops, but draws no marker until the
+  deferred FX batch has loaded the sheet.
 - **Kairos' Due:** a weapon-hit hook (`gearProcs`) calls back into the talent
   runtime, which asks the scene to stun the target and the line behind it.
 
@@ -143,11 +181,11 @@ special crits. A cut never takes a hit that would land below 1 damage.
 
 | Node | Station | Kit |
 |------|---------|-----|
-| Loaded Dice | I | +3% crit chance, and 40% chance a failed crit roll is taken again |
+| Loaded Dice | I | +1% crit chance, and 40% chance a failed crit roll is taken again |
 | Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
 | Beginner's Luck | I | +5% crit damage/rank (which raises every coin payout) |
 | Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
-| House Odds | II | +2% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
+| House Odds | II | +1.5% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
 | Lucky Coin | II | +4% crit damage; the coin is 60/40 (needs Copper Coin) |
 | Roulette | II | +3% crit chance/rank |
 | Snake Eyes | III | +6% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
@@ -156,7 +194,7 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | Lucky 7 | III | every 7th crit deals +50 / +100 / +777% crit damage at ranks 1–3 |
 | Sharp Edge | IV | +1 weapon damage per rank for every 8% crit chance |
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
-| Wildcard | IV | +2% damage/rank |
+| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs a learned coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
 | Loaded Deck | IV | +3% crit chance and +3% crit damage per rank, 5 ranks |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
@@ -167,12 +205,14 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
 
 ### Where the behaviours live
 
-- **The coin:** `talentCombat` keeps one window — which side is up and when it
+- **The coin:** `talentCoin` keeps one window — which side is up and when it
   ends. A crit flips it after the crit's own damage is read, and the side that
   lands replaces the other: a heads roll during tails turns the window to
   heads, a tails roll during heads turns it to tails. The window can only be
   replaced once every 0.5 s (`COIN_REFRESH_MS`), so a crit burst is one gamble
-  rather than a flip per hit.
+  rather than a flip per hit. **Wildcard** may also flip the coin when a hit
+  failed to crit, at its per-rank chance, priced from live crit stats without
+  spending a sure-crit hit.
 - **Pricing:** the payout is `crit chance × crit damage ÷ 50`, read live from
   the player's current stats and the crit that opened the window (whichever are
   higher; the flipping crit keeps its own Lucky 7 / The Twenty-First bonuses),
@@ -196,12 +236,12 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   a normal crit, both hits add `doubleCrit.bonusPct` of the crit's damage.
 - **Sharp Edge:** `DamageSystem` adds the flat weapon damage (from the player's
   active crit chance) to melee and ranged hits before the crit multiplier.
-- **The Twenty-First:** the count of rolled crits lives in `talentCombat`;
-  the hit whose turn it is gets +100% crit chance from
-  `critChanceBonusPct`, so it goes through the same crit roll and crit-damage
-  path as everything else.
-- **Lucky 7:** the crit counter in `talentCombat` pays the node's per-rank bonus
-  on the seventh crit through `critDamageBonusPct`.
+- **The Twenty-First:** the count of rolled crits lives in
+  `talentCombatCritChance`; the hit whose turn it is gets +100% crit chance
+  from `critChanceBonusPct`, so it goes through the same crit roll and
+  crit-damage path as everything else.
+- **Lucky 7:** the crit counter in `talentCombatCritDamage` pays the node's
+  per-rank bonus on the seventh crit through `critDamageBonusPct`.
 - **Enemy crits:** every damage kit in `enemies.json` carries its own required
   `critChancePct` / `critDamagePct`: grunt melee 10/50, bruiser melee 20/50,
   reaver melee and bolt 25/50, lobber blast 40/50, and 0/0 on every other kit
@@ -550,7 +590,6 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
-| IV | **Survivor's Instinct** | 2 | +4% move speed |
 | IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |

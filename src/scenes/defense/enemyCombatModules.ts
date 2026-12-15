@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { playBruiserMeleeCritHitOnPlayerFx } from "../../combat/fx/BruiserPlayerCritHitFx";
 import { spawnPlayerMeleeHitFx } from "../../combat/fx/ImpactDebrisFx";
-import { gruntSlashHitDelayMs } from "../../combat/fx/meleeFxTiming";
 import { attachPvfxProjectileFx } from "../../combat/fx/SpellPvfxProjectileFx";
 import { worldUnit } from "../../config/worldScale";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
@@ -11,11 +10,15 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { EnemyBehaviorId } from "../../core/enemyBehaviorIds";
+import type { EnemyOnHitPlayerDebuff } from "../../combat/rules/playerDebuffs";
 import { NO_CRIT_STATS, type EnemyCritStats } from "../../core/enemyTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
+import type { StructureTarget } from "../../entities/EnemyRangedCombat";
 import { updateEnemyCombat } from "../../entities/EnemyCombat";
 import {
   updateArrowRainCombat,
+  updateArtilleryCombat,
+  updateCasterCombat,
   updateJavelineerCombat,
   updateLobberCombat,
   updateRangedHybridCombat,
@@ -44,13 +47,20 @@ export type EnemyCombatTickContext = {
   maskWorldObject?: ((go: Phaser.GameObjects.GameObject) => void) | undefined;
   /** Adds a spawned enemy projectile to the frame's projectile list. */
   addProjectile: (proj: EnemyProjectile) => void;
+  /** Live player buildings a building kit can aim at (world px), empty off-structure nights. */
+  structureTargets?: readonly StructureTarget[] | undefined;
+  /** Lands one caster hit on a building. */
+  damageStructure?: ((uid: string, amount: number) => void) | undefined;
 };
 
 /**
  * Player damage from one behaviour step this frame, with the crit stats of the
  * kit that dealt it (row `damage` uses the melee kit).
  */
-export type EnemyPlayerHit = { damage: number } & EnemyCritStats;
+export type EnemyPlayerHit = {
+  damage: number;
+  onHitPlayerDebuffs?: EnemyOnHitPlayerDebuff[];
+} & EnemyCritStats;
 
 const NO_HIT: EnemyPlayerHit = { damage: 0, ...NO_CRIT_STATS };
 
@@ -61,12 +71,14 @@ export type EnemyCombatTick = (ctx: EnemyCombatTickContext) => EnemyPlayerHit;
 function kitHit(
   damage: number,
   crit: EnemyCritStats | undefined,
+  onHitPlayerDebuffs?: EnemyOnHitPlayerDebuff[],
 ): EnemyPlayerHit {
   if (damage <= 0) return NO_HIT;
   return {
     damage,
     critChancePct: crit?.critChancePct ?? 0,
     critDamagePct: crit?.critDamagePct ?? 0,
+    ...(onHitPlayerDebuffs?.length ? { onHitPlayerDebuffs } : {}),
   };
 }
 
@@ -74,24 +86,26 @@ function kitHit(
 const meleeCombat: EnemyCombatTick = (ctx) => {
   const { enemy: e, target } = ctx;
   if (!updateEnemyCombat(e, target, ctx.delta, ctx.onWallHit)) return NO_HIT;
-  // The grunt's slash lands with hit sparks on the hero (walls have their own),
-  // timed to the blade's strike frame rather than the first active tick.
-  const melee = e.combatTuning.melee;
+  // Grunt hit sparks on the hero fire on the damage frame: the slash's strike
+  // frame is timed to that same tick (finalizeEnemyMeleeFxTiming).
   if (
     target.kind === "player" &&
-    melee &&
-    enemyMeleeFxClipId(e.defId) === "grunt"
+    enemyMeleeFxClipId(e.defId) === "grunt" &&
+    ctx.scene.add
   ) {
-    const timer = ctx.scene.time;
-    if (timer?.delayedCall) {
-      const { x, y } = target;
-      const facing = e.combat.facing;
-      timer.delayedCall(gruntSlashHitDelayMs(melee), () =>
-        spawnPlayerMeleeHitFx(ctx.scene, x, y, facing, ctx.maskWorldObject),
-      );
-    }
+    spawnPlayerMeleeHitFx(
+      ctx.scene,
+      target.x,
+      target.y,
+      e.combat.facing,
+      ctx.maskWorldObject,
+    );
   }
-  return kitHit(e.damage, e.combatTuning.melee);
+  return kitHit(
+    e.damage,
+    e.combatTuning.melee,
+    e.combatTuning.melee?.onHitPlayer,
+  );
 };
 
 const bruiserCombat: EnemyCombatTick = (ctx) => {
@@ -105,7 +119,11 @@ const bruiserCombat: EnemyCombatTick = (ctx) => {
       ctx.maskWorldObject,
     );
   }
-  return kitHit(e.damage, e.combatTuning.melee);
+  return kitHit(
+    e.damage,
+    e.combatTuning.melee,
+    e.combatTuning.melee?.onHitPlayer,
+  );
 };
 
 const arrowRainCombat: EnemyCombatTick = (ctx) => {
@@ -197,6 +215,9 @@ const stationaryRangedCombat: EnemyCombatTick = (ctx) => {
     }
     boltProj.sourceEnemyId = e.id;
     boltProj.attackerCrit = tune;
+    if (tune.onHitPlayer?.length) {
+      boltProj.onHitPlayerDebuffs = tune.onHitPlayer;
+    }
     ctx.maskWorldObject?.(boltProj.sprite);
     ctx.addProjectile(boltProj);
   }
@@ -234,7 +255,49 @@ const rangedHybridCombat: EnemyCombatTick = (ctx) => {
     ctx.maskWorldObject?.(hybridProj.sprite);
     ctx.addProjectile(hybridProj);
   }
-  return kitHit(hybrid.meleeHit ? e.damage : 0, e.combatTuning.melee);
+  return kitHit(
+    hybrid.meleeHit ? e.damage : 0,
+    e.combatTuning.melee,
+    e.combatTuning.melee?.onHitPlayer,
+  );
+};
+
+const casterCombat: EnemyCombatTick = (ctx) => {
+  const e = ctx.enemy;
+  if (!e.caster) return meleeCombat(ctx);
+  const spell = updateCasterCombat(
+    e,
+    ctx.target,
+    e.caster,
+    ctx.delta,
+    ctx.structureTargets,
+    ctx.damageStructure,
+    ctx.onWallHit,
+  );
+  return kitHit(
+    spell.hitPlayer ? spell.damage : 0,
+    e.combatTuning.caster,
+    e.combatTuning.caster?.onHitPlayer,
+  );
+};
+
+const artilleryCombat: EnemyCombatTick = (ctx) => {
+  const e = ctx.enemy;
+  if (!e.artillery) return meleeCombat(ctx);
+  const shot = updateArtilleryCombat(
+    e,
+    ctx.target,
+    e.artillery,
+    ctx.delta,
+    ctx.structureTargets,
+    ctx.damageStructure,
+    ctx.onWallHit,
+  );
+  return kitHit(
+    shot.hitPlayer ? shot.damage : 0,
+    e.combatTuning.artillery,
+    e.combatTuning.artillery?.onHitPlayer,
+  );
 };
 
 const chargerCombat: EnemyCombatTick = (ctx) => {
@@ -311,6 +374,8 @@ const ENEMY_COMBAT: Record<EnemyBehaviorId, EnemyCombatTick> = {
   wallSiege: meleeCombat,
   charger: chargerCombat,
   lobber: lobberCombat,
+  caster: casterCombat,
+  artillery: artilleryCombat,
   rangedHybrid: rangedHybridCombat,
   ward: meleeCombat,
   shieldBearer: meleeCombat,

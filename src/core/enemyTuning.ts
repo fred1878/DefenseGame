@@ -3,9 +3,11 @@ import {
   playerBodyRadiusPx,
 } from "../entities/entityPhysics";
 import { ConfigLoadError } from "./data/configValidation";
+import type { EnemyOnHitPlayerDebuff } from "../combat/rules/playerDebuffs";
 import {
   behaviorCombatKitSections,
   requireEnemyArrowRainCombat,
+  requireEnemyStructureCastCombat,
   requireEnemyChargerCombat,
   requireEnemyHybridCombat,
   requireEnemyJavelineerCombat,
@@ -44,6 +46,34 @@ export type EnemyAttackMovement = {
   windupMul: number;
   activeMul: number;
   recoveryMul: number;
+};
+
+/** Telegraphed building cast: the `caster` cluster and the `artillery` shell. */
+type StructureCastCombatPartial = {
+  damage?: number;
+  /** Required in JSON: chance the cast crits the player (+ its damage below). */
+  critChancePct?: number;
+  /** Required in JSON: extra damage a crit adds, in percent. */
+  critDamagePct?: number;
+  preferredRangeWu?: number;
+  attackTriggerRangeWu?: number;
+  kiteBandSlackWu?: number;
+  /** Furthest WU from the caster a building may sit and still be aimed at. */
+  castRangeWu?: number;
+  /** Px radius of the telegraphed zone and the blast it lands. */
+  zoneRadiusWu?: number;
+  /** Dimensionless share of `damage` each building in the zone takes. */
+  structureDamageScale?: number;
+  windupMs?: number;
+  activeMs?: number;
+  recoveryMs?: number;
+  cooldownMs?: number;
+  /** Speed multipliers while this cast is in windup/active/recovery. */
+  attackMovement?: {
+    windupMul?: number;
+    activeMul?: number;
+    recoveryMul?: number;
+  };
 };
 
 /** Partial combat stats as authored in `public/data/enemies.json` (`combat` object). */
@@ -216,6 +246,10 @@ export type EnemyCombatPartial = {
       recoveryMul?: number;
     };
   };
+  /** Building-cluster AoE spell (`caster` behavior). */
+  caster?: StructureCastCombatPartial;
+  /** Long-range building shell (`artillery` behavior). */
+  artillery?: StructureCastCombatPartial;
   /** Bodyguard screening (`ward` behavior). */
   ward?: {
     protectRadiusWu?: number;
@@ -307,6 +341,8 @@ export type EnemyMeleeCombat = EnemyCritStats & {
   /** Per-enemy chase stop gap past combined body radii (WU); required for melee player chasers. */
   meleeChaseStandoffWu?: number;
   attackMovement: EnemyAttackMovement;
+  /** Debuffs applied when this melee kit damages the player. */
+  onHitPlayer?: EnemyOnHitPlayerDebuff[];
 };
 
 /** Behaviors that must author `combat.melee.meleeChaseStandoffWu` on each enemy row. */
@@ -327,6 +363,8 @@ export const RANGED_ONLY_MELEE_ACTIVATION_BEHAVIORS = new Set([
   "javelineer",
   "stationaryRanged",
   "lobber",
+  "caster",
+  "artillery",
 ]);
 
 export function enemyBehaviorRequiresMeleeBlock(behavior: string): boolean {
@@ -377,6 +415,7 @@ export type EnemyStationaryRangedCombat = EnemyCritStats & {
   projectileSpeedWu: number;
   projectileMaxTravelWu: number;
   attackMovement: EnemyAttackMovement;
+  onHitPlayer?: EnemyOnHitPlayerDebuff[];
 };
 
 export type EnemyWallSiegeCombat = {
@@ -411,6 +450,23 @@ export type EnemyLobberCombat = EnemyCritStats & {
   attackMovement: EnemyAttackMovement;
   /** Wall-siege lobbing: player aggro radius override (WU); omit → global. */
   playerAggroRadiusWu?: number;
+};
+
+/** A kit that casts a telegraphed zone on buildings (`caster`, `artillery`). */
+export type EnemyStructureCastCombat = EnemyCritStats & {
+  damage: number;
+  preferredRangeWu: number;
+  attackTriggerRangeWu: number;
+  kiteBandSlackWu: number;
+  castRangeWu: number;
+  zoneRadiusWu: number;
+  structureDamageScale: number;
+  windupMs: number;
+  activeMs: number;
+  recoveryMs: number;
+  cooldownMs: number;
+  attackMovement: EnemyAttackMovement;
+  onHitPlayer?: EnemyOnHitPlayerDebuff[];
 };
 
 export type EnemyWardCombat = {
@@ -492,6 +548,8 @@ export type ResolvedEnemyCombat = {
   wallSiege?: EnemyWallSiegeCombat;
   charger?: EnemyChargerCombat;
   lobber?: EnemyLobberCombat;
+  caster?: EnemyStructureCastCombat;
+  artillery?: EnemyStructureCastCombat;
   ward?: EnemyWardCombat;
   hybrid?: EnemyHybridCombat;
   shield?: EnemyShieldCombat;
@@ -589,6 +647,15 @@ const KIT_RESOLVERS: Partial<Record<keyof EnemyCombatPartial, KitResolver>> = {
   lobber: (combat, root) => ({
     lobber: requireEnemyLobberCombat(combat.lobber, `${root}.lobber`),
   }),
+  caster: (combat, root) => ({
+    caster: requireEnemyStructureCastCombat(combat.caster, `${root}.caster`),
+  }),
+  artillery: (combat, root) => ({
+    artillery: requireEnemyStructureCastCombat(
+      combat.artillery,
+      `${root}.artillery`,
+    ),
+  }),
   ward: (combat, root) => ({
     ward: requireEnemyWardCombat(combat.ward, `${root}.ward`),
   }),
@@ -607,6 +674,7 @@ const KIT_RESOLVERS: Partial<Record<keyof EnemyCombatPartial, KitResolver>> = {
  * Resolve per-enemy combat from an explicit `combat` block in `enemies.json`.
  * Missing required keys throw {@link ConfigLoadError} at boot.
  */
+
 export function resolveEnemyCombat(
   behavior: string,
   combat: EnemyCombatPartial | undefined,

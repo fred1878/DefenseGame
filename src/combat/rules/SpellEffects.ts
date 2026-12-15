@@ -460,6 +460,47 @@ function playerRangeScale(): number {
   return playerTuning().rangedMaxRangeWu / base;
 }
 
+/**
+ * Burst then splash on an instant hit: burst damage on the primary, then the
+ * splash (burst, or base damage when the row has none, × `burstBlastDamageScale`)
+ * around it. The row's own burn rides along through `applySpellBlastAt`.
+ */
+function applyBurstAndSplash(
+  scene: Phaser.Scene,
+  def: SpellDefinition,
+  enemies: SpellEnemyTarget[],
+  full: SpellEnemyTarget,
+  damageMult: number,
+  status: EnemySpellStatusMap | undefined,
+  knockbackExcludeIds: ReadonlySet<string>,
+  onSplash: ((x: number, y: number) => void) | undefined,
+): void {
+  const burst = def.burstDamage ?? 0;
+  if (burst > 0) {
+    applyDamage(
+      full.damageable,
+      playerSpellHit(burst * damageMult, requireSpellDamageType(def), "blast", {
+        sourceId: def.id,
+      }),
+    );
+  }
+  if (def.blastRadiusWu === undefined) return;
+  const splashDamage =
+    (burst > 0 ? burst : requireSpellNumber(def, "baseDamage")) *
+    requireSpellNumber(def, "burstBlastDamageScale");
+  applySpellBlastAt(
+    scene,
+    full.x,
+    full.y,
+    { ...def, baseDamage: splashDamage },
+    enemies,
+    damageMult,
+    status,
+    knockbackExcludeIds,
+  );
+  onSplash?.(full.x, full.y);
+}
+
 export function applyInstantTargeted(
   scene: Phaser.Scene,
   def: SpellDefinition,
@@ -469,6 +510,8 @@ export function applyInstantTargeted(
   playerY: number,
   damageMult: number,
   status?: EnemySpellStatusMap,
+  /** A splash landed at this point, so the caller can draw its own art. */
+  onSplash?: (x: number, y: number) => void,
 ): string | null {
   const maxR = worldUnit(
     requireSpellNumber(def, "groundTargetMaxRangeWu"),
@@ -479,8 +522,11 @@ export function applyInstantTargeted(
     (targetId && living.find((e) => e.id === targetId)) ||
     nearestEnemy(playerX, playerY, living, maxR);
   if (!target) return null;
-  const full = enemies.find((e) => e.id === target.id);
-  if (!full) return null;
+  // The pick came from `living`, so it is always one of its rows.
+  const full = living.find((e) => e.id === target.id)!;
+  // A row can gate its splash on an existing burn, so read the state before
+  // any of this hit's damage or its own burn lands.
+  const wasBurning = status?.isBurning(full.id) ?? false;
   const damageType = requireSpellDamageType(def);
   const hitDamage = (def.baseDamage ?? 0) * damageMult;
   const blastKnockbackExclude = new Set<string>([full.id]);
@@ -498,44 +544,16 @@ export function applyInstantTargeted(
   } else {
     blastKnockbackExclude.delete(full.id);
   }
-  if (def.burstDamage && def.burstDamage > 0) {
-    applyDamage(
-      full.damageable,
-      playerSpellHit(def.burstDamage * damageMult, damageType, "blast", {
-        sourceId: def.id,
-      }),
-    );
-    if (def.blastRadiusWu) {
-      applySpellBlastAt(
-        scene,
-        full.x,
-        full.y,
-        {
-          ...def,
-          baseDamage:
-            def.burstDamage * requireSpellNumber(def, "burstBlastDamageScale"),
-        },
-        enemies,
-        damageMult,
-        status,
-        blastKnockbackExclude,
-      );
-    }
-  } else if (def.blastRadiusWu) {
-    applySpellBlastAt(
+  if (!def.requiresBurningTarget || wasBurning) {
+    applyBurstAndSplash(
       scene,
-      full.x,
-      full.y,
-      {
-        ...def,
-        baseDamage:
-          requireSpellNumber(def, "baseDamage") *
-          requireSpellNumber(def, "burstBlastDamageScale"),
-      },
+      def,
       enemies,
+      full,
       damageMult,
       status,
       blastKnockbackExclude,
+      onSplash,
     );
   }
   if (status && def.onHit) {
@@ -609,13 +627,19 @@ export function applyChainLightning(
   );
   applyHopHit(start.id);
   if (def.id === CHAIN_LIGHTNING_SPELL_ID && pvfxPackLoaded(scene)) {
-    playLightningBoltImpactFx(scene, start.x, start.y);
+    // The bolt comes from the caster: point the burst along that travel.
+    playLightningBoltImpactFx(
+      scene,
+      start.x,
+      start.y,
+      Math.atan2(start.y - playerY, start.x - playerX),
+    );
   }
   let fromX = start.x;
   let fromY = start.y;
   for (const hop of chain) {
-    const full = living.find((e) => e.id === hop.id);
-    if (!full) continue;
+    // Hop ids are picked from `living` itself.
+    const full = living.find((e) => e.id === hop.id)!;
     applyDamage(
       full.damageable,
       playerSpellHit(damage, damageType, "instant", { sourceId: def.id }),
@@ -628,7 +652,13 @@ export function applyChainLightning(
     );
     applyHopHit(full.id);
     if (def.id === CHAIN_LIGHTNING_SPELL_ID && pvfxPackLoaded(scene)) {
-      playLightningBoltImpactFx(scene, hop.x, hop.y);
+      // Each hop arrives from the previous target, not from the caster.
+      playLightningBoltImpactFx(
+        scene,
+        hop.x,
+        hop.y,
+        Math.atan2(hop.y - fromY, hop.x - fromX),
+      );
     }
     fromX = hop.x;
     fromY = hop.y;
@@ -640,27 +670,6 @@ export function applyChainLightning(
       chain.map((h) => ({ x: h.x, y: h.y })),
     );
   }
-}
-
-/** @deprecated use spawnSpellProjectile */
-export function spawnChanneledFireball(
-  scene: Phaser.Scene,
-  playerX: number,
-  playerY: number,
-  angleRad: number,
-  def: SpellDefinition,
-  damageMult: number,
-  id: string,
-): PlayerProjectile {
-  return spawnSpellProjectile(
-    scene,
-    playerX,
-    playerY,
-    angleRad,
-    def,
-    damageMult,
-    id,
-  );
 }
 
 export { applyHealAmount };

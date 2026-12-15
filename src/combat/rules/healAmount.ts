@@ -1,4 +1,5 @@
 import type { Damageable } from "./DamageSystem";
+import { playerStatusHealingMult } from "./playerStatusRuntime";
 import { talentHealingReceivedMult } from "./talentHooks";
 
 /**
@@ -13,7 +14,7 @@ export function applyHealAmount(damageable: Damageable, amount: number): void {
   if (amount <= 0) return;
   const heal =
     damageable.team === "player"
-      ? amount * talentHealingReceivedMult()
+      ? amount * talentHealingReceivedMult() * playerStatusHealingMult()
       : amount;
   const before = damageable.hp;
   damageable.hp = Math.min(damageable.maxHp, damageable.hp + heal);

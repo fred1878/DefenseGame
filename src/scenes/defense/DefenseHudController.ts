@@ -10,6 +10,7 @@ import { isE2EEnabled } from "../../e2e/e2eMode";
 import { VirtualStick } from "../../input/VirtualStick";
 import type { Player } from "../../entities/Player";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
+import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import { CastBar } from "../../ui/hud/CastBar";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { ActiveAbilityButton } from "../../ui/hud/ActiveAbilityButton";
@@ -226,7 +227,9 @@ function buildDefenseHudController(
   );
   registerUi(autoToggle.container);
 
-  const spellCaster = new SpellCastController();
+  const spellCaster = new SpellCastController({
+    zeroSpellCooldown: () => debugZeroSpellCooldown(scene.registry),
+  });
   const castBar = new CastBar(scene);
   const spellBar = new SpellBar(
     scene,
@@ -447,11 +450,25 @@ function buildDefenseHudController(
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     reviveBtn?.setChromeVisible(visible);
     if (!visible) {
-      potionBtn.container.setVisible(false);
-      bombBtn.container.setVisible(false);
+      potionBtn?.container.setVisible(false);
+      bombBtn?.container.setVisible(false);
+      spellBar.setAimedSpell(null);
     }
     hudChrome?.setVisible(visible);
     minimap?.setVisible(visible);
+    castBar.setVisible(visible);
+    attackButton.setVisible(visible);
+    modeToggle.container.setVisible(visible);
+    autoToggle.container.setVisible(visible);
+    for (const c of spellBar.getUiContainers()) {
+      c.setVisible(visible);
+    }
+    for (const go of spellBar.getAimHighlightObjects()) {
+      (
+        go as Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.Visible
+      ).setVisible(visible);
+    }
   };
 
   refreshModeToggle(deps.player.mode);
@@ -522,9 +539,7 @@ export function formatDefenseHudText(input: DefenseHudTextInput): string {
   const auto = input.autoAttackEnabled ? "ON" : "OFF";
   const castLine = (() => {
     if (!input.castPhase) {
-      return input.attackPhase !== "idle"
-        ? `ATK: ${input.attackPhase}`
-        : "Spells · tap enemy to focus · drag to move";
+      return input.attackPhase !== "idle" ? `ATK: ${input.attackPhase}` : "";
     }
     const verb = input.castPhase === "windup" ? "Casting" : "Channeling";
     return `${verb}… ${input.castPct}%`;
@@ -534,5 +549,7 @@ export function formatDefenseHudText(input: DefenseHudTextInput): string {
     `HP ${Math.floor(input.playerHp)}/${input.playerHpMax}${input.infiniteHp ? " · ∞" : ""}${input.invulnerable ? " (i-frames)" : ""}`,
     `Enemies ${input.livingEnemies}${focus} · ${mode} · Auto ${auto}`,
     castLine,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

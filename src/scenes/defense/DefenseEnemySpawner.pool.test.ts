@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { playerWeaponHit } from "../../combat/rules/DamageSystem";
 import type { DataStore, EnemyDef } from "../../core/data/DataStore";
 import { fakeGameObject } from "../../test/fakeScene";
+import { enemyTally, resetEnemyTally } from "../../e2e/enemyTally";
 import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
-import { poolDefenseEnemy, spawnDefenseEnemyAt } from "./DefenseEnemySpawner";
+import {
+  poolDefenseEnemy,
+  retireDefenseEnemy,
+  spawnDefenseEnemyAt,
+} from "./DefenseEnemySpawner";
 
 const gruntDef: EnemyDef = {
   behavior: "meleeChaser",
@@ -120,6 +125,30 @@ describe("spawnDefenseEnemyAt pool", () => {
     expect(host.enemies[0]!.damageable.alive).toBe(true);
   });
 
+  it("counts a wave body in the e2e tally when e2e is on", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    try {
+      const host = mockHost();
+      resetEnemyTally();
+      spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+      expect(enemyTally().grunt?.spawned).toBe(1);
+      // A splitter's child is not a body the wave paid for.
+      spawnDefenseEnemyAt(
+        host,
+        10,
+        10,
+        gruntDef,
+        "grunt",
+        undefined,
+        null,
+        false,
+      );
+      expect(enemyTally().grunt?.spawned).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("pools a dead shell only after it leaves the live list", () => {
     const host = mockHost();
     spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
@@ -149,6 +178,18 @@ describe("spawnDefenseEnemyAt pool", () => {
     spawnDefenseEnemyAt(host, 10, 10, gruntDef, "grunt");
     expect(host.enemies).toHaveLength(2);
     expect(host.enemies[1]).not.toBe(listed);
+  });
+
+  it("retires an enemy whose sprite has no physics body", () => {
+    const host = mockHost();
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    const enemy = host.enemies[0]!;
+    // A body-less sprite (a decal-only shell) must still retire cleanly.
+    (enemy.sprite as unknown as { body: null }).body = null;
+
+    expect(() => retireDefenseEnemy(host, enemy)).not.toThrow();
+    expect(enemy.sprite.setActive).toHaveBeenCalledWith(false);
+    expect(host.enemyGroup.remove).toHaveBeenCalledWith(enemy.sprite);
   });
 
   it("recycles a playing swing when a reconfigured pooled enemy dies", () => {

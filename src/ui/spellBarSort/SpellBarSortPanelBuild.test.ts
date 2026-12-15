@@ -160,6 +160,7 @@ describe("pool pagination", () => {
     const handlers = {
       onSlotTap: vi.fn(),
       onSlotLongPress: vi.fn(),
+      onSlotPointerDown: vi.fn(),
       onPoolPointerDown: vi.fn(),
       onSchoolFilter: vi.fn(),
       onPageTap: vi.fn(),
@@ -329,7 +330,10 @@ describe("pool pagination", () => {
     const texts = scene.created
       .filter((o) => o.kind === "text")
       .map((o) => String(o.args[2]));
+    const coaching =
+      /^(Tap |Drag |Hold )|Press again|Enter returns|Esc to |win a night/i;
     expect(texts.some((t) => t.startsWith("Tap a slot"))).toBe(false);
+    expect(texts.some((t) => coaching.test(t))).toBe(false);
   });
 
   it("labels every page tab with the mockup's Page numeral and a name", () => {
@@ -409,5 +413,20 @@ describe("pool pagination", () => {
     } finally {
       setSpellCatalog(previous);
     }
+  });
+
+  it("numbers a fourth page past the roman numerals", () => {
+    // Three numerals ship; a save that grew a fourth page still needs a tab.
+    const page = {
+      slots: Array(8).fill(null),
+      autoCastSpellIds: [],
+    };
+    const { scene } = build(getSpellCatalog(), {
+      pages: [page, page, page, page],
+      activePage: 0,
+    } as unknown as SpellBarPages);
+    expect(
+      scene.created.some((o) => o.kind === "text" && o.args[2] === "Page 4"),
+    ).toBe(true);
   });
 });

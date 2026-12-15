@@ -7,7 +7,7 @@ import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { effectLines } from "../../talents/talentText";
-import { attunementThreshold } from "../../talents/talentLogic";
+import { attunementThreshold } from "../../talents/talentRanks";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { TalentPanel } from "./TalentPanel";
 
@@ -116,7 +116,7 @@ describe("TalentPanel views", () => {
     const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 1 } });
     p.ui.selectNode("b1");
     p.tapButton(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("No vigils left — win a night");
+    expect(textOf(p.ui.statusText)).toBe("");
     expect(p.onChange).not.toHaveBeenCalled();
   });
 
@@ -311,7 +311,7 @@ describe("TalentPanel views", () => {
     catalog.pacts = [];
     const p = openPanel({}, { catalog });
     p.ui.toggleView();
-    expect(p.texts()).toContain("Tap a gem to read its pact.");
+    expect(p.texts()).not.toContain("Tap a gem to read its pact.");
   });
 
   it("draws the shipped trees deep into a build", () => {
@@ -341,6 +341,14 @@ describe("TalentPanel views", () => {
     expect(p.texts().some((t) => t.startsWith("RANK "))).toBe(true);
   });
 
+  it("skips a node past the last row gate when painting the board", () => {
+    const catalog = structuredClone(talentFixture());
+    catalog.config.rowGates = [0, 2];
+    const p = openPanel({}, { catalog, registry: { talentTreeId: "a" } });
+    expect(p.panel.e2eTapTargets()["talents-node-a3"]).toBeUndefined();
+    expect(p.panel.e2eTapTargets()["talents-node-a1"]).toBeDefined();
+  });
+
   it("a capstone with an unmet attunement gate names the tier it needs", () => {
     // Tiers cost 6 / 12 / 18 in a tree; two ranks open station III but reach
     // no tier, so the capstone asks for attunement II.
@@ -367,7 +375,11 @@ describe("TalentPanel views", () => {
     );
     // Each tier's bonus sits under its chevron, so nothing needs opening.
     expect(p.texts()).toEqual(
-      expect.arrayContaining(["+2 Armour", "+4 Max HP", "+3% Weapon damage"]),
+      expect.arrayContaining([
+        "+2 Armour",
+        "+4 Max HP",
+        "+3% Physical damage bonus",
+      ]),
     );
     expect(p.texts()).not.toContain("1 TO GO");
     expect(p.panel.e2eTapTargets()["talents-attune-1"]).toBeUndefined();

@@ -11,7 +11,7 @@ and `shops.json`. The economy sim's HTML report embeds the same summary
 |---|---|---|---|
 | Night won | night − 1..0 (`nightWon.min/maxItemLevelOffset`, min 1), 2–3 items at night 1 rising to 3–5 by night 20 (`rollsByLevel`) | `nightWon.rarityByLevel`, first item boosted by `firstRollRarityMul` | – |
 | Night lost | night − 1..0 (min 1), **0 items** (`nightLost.maxRolls` 0) | `nightLost.rarityByLevel` | – |
-| Trader | night + 0..2, 6 items per restock (L3: night + 0..3, 9 items) | `shops.trader.rarityWeights` (15/52/25/7/1; better per level) | 125% (L2 115%, L3 105%) |
+| Trader | night − 1..+2 (L4: up to +3), 4 gear slots per restock (L4: 10 slots) | `shops.trader.rarityWeights` (30/40/25/5/0 at L0; better per level). Each gear slot picks a category from `typeWeights` (25% weapons / 60% armour / 15% jewellery), then a subtype (70/30 melee/ranged, 70/30 ring/trinket, equal armour slots); tier 4+ forces one jewellery slot. Jewellery bases span ilvl 1–28 with one authored base per ilvl 15–28. | 125% (L2 115%, L4 100%) |
 | Blacksmith | the base's own `minItemLevel` (always common, no affixes), unlocked by `unlockNight` | – | 100% (L1 90%, L2 85%, L3 80%) |
 | Blacksmith masterworks (upgrades only) | night + `stockItemLevelOffset` (L1 +0, L2 +1, L3 +2), 1–3 items per day | `shops.blacksmith.stockRarityWeights` | same as the blacksmith |
 
@@ -54,10 +54,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 23 | 1–3 | 65–105g |
-| Rare | 18 | 3–5 | 155–290g |
-| Epic | 17 | 7–9 | 300–500g |
-| Legendary | 20 | 8–17 | 390–660g |
+| Magic | 24 | 1–18 | 65–105g |
+| Rare | 21 | 3–28 | 155–290g |
+| Epic | 21 | 7–30 | 300–510g |
+| Legendary | 24 | 8–30 | 390–660g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -80,6 +80,28 @@ selection cannot hand out a second copy either, and buying a unique takes its
 row out of the shop. Selling or salvaging an item frees its unique id again. A paid trader reroll rolls against the uniques the save owns and the
 forge is showing, and heals only its own rows, so it can neither duplicate one
 nor hide or reroll the forge's copy.
+
+**The codex keeps the first find.** `save.discoveredUniques` maps a unique id to
+the night it entered the save. `recordUniqueDiscovery` writes it at the one
+point a unique is acquired: a night drop or a purchase. An id already in the
+map keeps its first night, so a second copy never rewrites it, and selling the
+item keeps the row found. The codex also counts uniques still in the bag, so an
+older save still shows them. The Gear panel's **Uniques** tab lists every
+authored unique: found first, then the higher rarity, then name. Its chip row
+groups that list — All, one chip per rarity, and Missing — and each chip carries
+its own count, so a player can see which tier is short and jump straight to what
+is left. A locked row keeps its rarity, slot and item-level gate: it says where
+the unique starts to roll, but never its name.
+
+**Sets pay once per run.** A codex set is a list of unique ids, and one unique
+can sit in more than one set: Emberwake and Primal Reactions share two members.
+A found card carries a line per set it belongs to (`Emberwake 3/5`), and the
+line turns gold with `· paid` once that set's gold has been claimed. The reward
+is paid at the acquire point that completes the set (a drop or a purchase), and
+`save.claimedUniqueSets` keeps the ids that have paid, so a set pays once in a
+run and the next run can pay it again. A save that finished a set before this
+rule shipped is paid on its next unique find. The set lists live in
+`src/gear/uniqueSets.ts`; they grant no stats and are never stored on an item.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
@@ -130,6 +152,35 @@ Signature mechanics the authored uniques cover (stats and procs resolve through
 - **Kill detonation and passive auras.** Pyrekeeper (legendary) detonates a
   killed enemy for a share of its max HP, and Stormward Plate (legendary) plus
   Static Cuff (magic) pulse elemental damage around the player on a timer.
+- **Ascendant tier (ilvl 23–25).** Eclipse Covenant (rare, `eclipse_band`) blends
+  crit, spell power and shadow damage. Tempest Sovereign (epic,
+  `wind_sovereign_jerkin`) is a lightning skirmisher piece. Archon Mantle (epic,
+  `archon_robes`) is pure caster throughput with arcane cooldown relief.
+  Nether Shroud (legendary, `planeweaver_robes`) is the shadow-cloth capstone with
+  spell echo. Crown of Hollows (legendary, `crown_sigil`) is a damage ring with
+  shadow DoT on hit. Wall of the North set legendaries (`heart_of_the_wall`,
+  `bulwark_plate`) and siege pieces (`worldsplitter`, `siegebreaker`) were
+  rebased onto ilvl 23–25 weapon and plate bases so they still drop in the
+  endgame band.
+
+**Ascendant unique index** (authored for ilvl **23+**; `items.json` `uniques`):
+
+| id | baseId | Rarity | From ilvl | Price |
+|---|---|---|---|---|
+| `eclipse_covenant` | `eclipse_band` | rare | 23 | 275g |
+| `nether_shroud` | `planeweaver_robes` | legendary | 24 | 650g |
+| `archon_mantle` | `archon_robes` | epic | 25 | 510g |
+| `tempest_sovereign_cloak` | `wind_sovereign_jerkin` | epic | 25 | 485g |
+| `crown_of_hollows` | `crown_sigil` | legendary | 25 | 630g |
+| `stonebound_plate` | `cataclysm_cuirass` | epic | 20 | 420g |
+| `bulwark_plate` | `last_bastion_plate` | legendary | 18 | 520g |
+| `heart_of_the_wall` | `last_bastion_plate` | legendary | 20 | 580g |
+| `worldsplitter` | `cataclysm_war_axe` | legendary | 18 | 620g |
+| `siegebreaker` | `cataclysm_maul` | legendary | 20 | 560g |
+
+Rebased Wall / siege rows keep lower `itemLevel` gates so the set still rolls
+through nights **20–25**.
+
 - **Statless uniques.** Those nine rows carry no `modifiers` and no `procs`:
   they are a base item plus one ability, priced near the top of their tier so
   the power outlier is paid for, not smuggled in as stats.
@@ -143,18 +194,21 @@ Current drop bands (`loot.json`, won night, common/magic/rare/epic/legendary):
 | 6 | 50/35/12/3 | 35/40/20/5 |
 | 9 | 42/38/15/4/1 | 25/40/25/8/2 |
 | 14 | 36/39/18/5.5/1.5 | – |
+| 21 | 32/40/20/6.5/1.5 | – |
+| 25 | 28/38/22/9/3 | – |
 
-A won night rolls 2–3 items at night 1, 2–4 from night 6, 3–4 from night 13
-and 3–5 from night 20 (`rollsByLevel`; the bands step, they do not
-interpolate, and nights past 20 keep the last band). Every drop's first item
+A won night rolls 2–3 items at night 1, 2–4 from night 6, 3–4 from night 13,
+3–5 from night 20 and 4–5 from ilvl 25 (`rollsByLevel`; the bands step, they do
+not interpolate). Nights 21–25 have their own wave tables in `waves.json`.
+Every drop's first item
 rolls the boosted weights above. Lost nights (unchanged): ilvl 1+ 80/20, 4+
 60/32/8, but they drop nothing (`maxRolls` 0).
 
 ## 3. Base item
 
-Uniform among bases with `minItemLevel` ≤ ilvl (weapons still top out around
-ilvl 17; armour bases now run through ilvl 22 — plate, mail, leather and cloth
-ladders across helm, chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
+Uniform among bases with `minItemLevel` ≤ ilvl (weapons and armour bases both
+run through ilvl 25 — plate, mail, leather and cloth ladders across helm,
+chest, hands, legs and boots). Staleness is `ilvl − base.minItemLevel`, and the pick
 weight tapers:
 
 | Levels stale | 0–3 | 4 | 5 | 6 | 7 | 8+ |
@@ -217,7 +271,7 @@ this pass.
   rider's value) keep those 2 decimals too, and their bands may carry
   fractional ends (`perStack` 2.5–3.5); counts and millisecond windows (stack
   caps, `ms`, `durationMs`, a ramp's `decayMs`) need whole ends and roll whole
-  numbers. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
+  numbers. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19/22/25;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
 - **Roll quality.** Every rolled value is graded by where it sits inside its
@@ -288,8 +342,20 @@ item at `generation.traitChanceByRarity`). Traits stack unless they name an
 `exclusiveGroup`; `stackable` says whether a second copy may be added. Some
 effects only matter at generation — `affixCountBonus` asks for more affixes
 (still capped per position), `banStats` removes those affix rows from the pool,
-`affixValueMulPct` scales every rolled value — and the rest (`modifiers`,
-`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
+`affixValueMulPct` scales every rolled value. A banned stat is also dropped
+at resolve time from the item's own base rows, so a Hollow piece gives no
+armour at all. A roll of a banned stat saved before the ban (or before a
+Traitwright imprint) is rerolled to a legal affix of the same position instead;
+with no legal affix left, the roll is lost. The reroll is seeded from the item,
+so it never changes. The ban also reaches the item's own set: a family, authored
+set or subtype set never gives back a stat a piece's trait bans, and the set row
+it would have earned is not shown. A unique never takes a trait that bans one of
+its own rows, so an authored effect is never stripped. The rest (`modifiers`,
+`mechanics`) apply while equipped, sourced `trait:<id>`. `onDeath` acts when the
+hero falls: on a campaign night lost by the player's death, a worn piece
+whose trait says `destroy` (Fragile) is torn out of the save and its slot is
+emptied, and the lost-night card names it in a Tip. Endless and custom-wave
+exits are training runs and keep the piece. Shipped: Ancient, Bound,
 Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
 and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
 only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
@@ -422,10 +488,10 @@ rather than at the floor.
 
 ## 7. Shop upgrades
 
-Both shops have three upgrade levels, bought with the Upgrade button in the
-shop panel (title shows `L1/3` etc.). Costs are in `buildings.json`; what each
-level does is `levels` in `shops.json`. Buying a level restocks that shop at
-the new level straight away.
+The trader upgrades to **four** levels and the blacksmith to **three**; costs
+are in `buildings.json` and behaviour in `shops.json`. Buying a level restocks
+that shop at the new level straight away. The shop panel title shows `Lx/y`
+against each building's `maxLevel`.
 
 Upgrade costs were cut in the nights 13–20 pass (trader 90/160/260 →
 60/120/200, blacksmith 100/180/280 → 80/140/220; rerolls 30/25/20 →
@@ -434,17 +500,28 @@ Selling still pays 30%.
 
 | Trader level | Cost | Items | Item level | Price | Rarity weights (common/magic/rare/epic/legendary) | Reroll |
 |---|---|---|---|---|---|---|
-| L0 | – | 6 | night + 0..2 | 125% | 15/52/25/7/1 | – |
-| L1 | 60g | 7 | night + 0..2 | 125% | 15/52/25/7/1 | 20g |
-| L2 | 120g | 8 | night + 0..2 | 115% | 10/50/30/9/1 | 18g |
-| L3 | 200g | 9 | night + 0..3 | 105% | 5/45/35/13/2 | 15g |
+| L0 | – | 4 | night + 0..2 | 125% | 30/40/25/5/0 | – |
+| L1 | 60g | 6 | night + 0..2 | 125% | 20/45/27/8/0 | 20g |
+| L2 | 120g | 8 | night + 0..2 | 115% | 15/47/28/9/1 | 18g |
+| L3 | 180g | 9 | night −1..+3 | 105% | 5/40/40/13.5/1.5 | 15g |
+| L4 | 240g | 10 | night −1..+3 | 100% | 0/35/45/17/3 | 12g |
 
-| Blacksmith level | Cost | Price | Masterworks per day | Masterwork item level | Masterwork rarity (magic/rare/epic) | Catalogue unlocks |
+| Blacksmith level | Cost | Price | Masterworks per day | Masterwork item level | Masterwork rarity (magic/rare/epic/legendary) | Catalogue unlocks |
 |---|---|---|---|---|---|---|
 | L0 | – | 100% | 0 | – | – | on `unlockNight` |
-| L1 | 80g | 90% | 1 | night + 0 | 80/20/0 | on `unlockNight` |
-| L2 | 140g | 85% | 2 | night + 1 | 60/40/0 | 1 night early |
-| L3 | 220g | 80% | 3 | night + 2 | 40/45/15 | 2 nights early |
+| L1 | 80g | 90% | 1 | night + 0 | 80/20/0/0 | on `unlockNight` |
+| L2 | 140g | 85% | 2 | night + 1 | 60/40/0/0 | 1 night early |
+| L3 | 220g | 80% | 3 | night + 3 | 35/45/18/2 | 2 nights early |
+
+**Endgame split (night 23+, both shops upgraded).** The trader rolls **ten**
+random items at night −1..+3 with full pool `typeWeights` (armour-heavy) and
+can reroll for 12g; legendaries are **1.5%** on L3 and **3%** on L4 (when ilvl
+allows). The blacksmith sells **three** masterworks at
+night **+3** (80% prices, same 2% legendary cap) plus **catalogue** commissions
+for ascendant bases unlocked from night 21–25 (two nights early at L3). Drops
+and trader stock remain the main source of jewellery; the forge is where you
+buy a known ilvl **25** base cheaply and chase rare/epic masterworks without
+paying the trader markup.
 
 Masterworks are rolled items (qty 1, restocked after every night) listed above
 the catalogue. Rare and epic still need item level 3 / 6.
@@ -453,6 +530,48 @@ The plain catalogue items are always commons at the base's minimum level:
 a common has no affixes, so a higher item level would only raise its price,
 not its stats. That is why the "stock at the night's item level" idea is done
 through masterworks instead.
+
+### Early nights: effective rarity (L0–L1)
+
+Trader **weights do not change by night**; night only sets each slot's ilvl
+(`night − 1` … `night + 2` at L0–L2). Tiers above the rolled ilvl count as
+weight 0 and the rest renormalize. Legendary weight is **0** on L0–L1, so
+legendaries never roll from the weight table until **L2** (still subject to
+ilvl ≥ 8).
+
+**L0** weights `30/40/25/5/0` — percent at a single ilvl (before unique rolls):
+
+| Ilvl | Common | Magic | Rare | Epic | Legendary |
+|------|--------|-------|------|------|-----------|
+| 1–2 | 42.9% | 57.1% | — | — | — |
+| 3–5 | 30.0% | 40.0% | 25.0% | 5.0% | — |
+| 6–7 | 30.0% | 40.0% | 25.0% | 5.0% | — |
+| ≥ 8 | 30.0% | 40.0% | 25.0% | 5.0% | 0% |
+
+**L1** weights `20/45/27/8/0` at ilvl ≥ 8: **20% / 45% / 27% / 8% / 0%**.
+At ilvl 1–2 only **20% / 80%** common/magic.
+
+**Campaign nights 1–5 (L0, uniform ilvl in band):**
+
+| Night | Ilvl band | Notes |
+|-------|-----------|--------|
+| 1 | 1–3 | Rare only on ilvl 3 rows; mostly magic |
+| 2 | 1–4 | Rare on ilvl 3–4; epic still blocked (needs 6) |
+| 3 | 2–5 | No epic/legendary in band |
+| 4 | 3–6 | Epic on ilvl 6 only |
+| 5 | 4–7 | Legendary weight still 0 at L0 |
+
+Computed in `src/gear/traderEffectiveRarity.ts`; tests in
+`traderEffectiveRarity.test.ts`.
+
+### Sim check (PR #840 trader tuning)
+
+120-run, seed 42, power win model — **shop-investor**: `requestFillPct` **6.4%**
+pre vs post (unchanged); mean buy-request gold **+4%** post; equipped-from-trader
+**60% → 64%**. **request-flipper**: fill **16.3%** both; flip gold **+3.7%**.
+No change to `requests.payoutPct` (155%) warranted. Preset for the old trader:
+`docs/sim-presets/trader-shops-pre-840.json`. Full numbers:
+`docs/sim-baselines/trader-weights-840.md`.
 
 
 ## 8. Trader buy requests
@@ -478,6 +597,16 @@ gone. They reroll with the trader stock after each night and are kept in the
 save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
 is enabled when a bag item matches (best payout first). In the sim, a median
 balanced run fills about 2 requests for about 500g over the campaign.
+
+### Locks
+
+A bag item can be **locked** (hold its tile on the Inventory screen, or its slip
+on a shop's Sell tab; hold again to unlock). A locked item stays in the bag and
+in every list, but it never sells: Sell greys out for it, and it is left out of
+Sell all and of the trader's requests (so a request matches the next best piece
+instead). Locks live in `save.gear.lockedUids` and are dropped with the item.
+The Sell tab's **Sell all** takes two presses: the first marks every piece it
+would sell and shows the gold, the second sells them.
 
 ## 9. Gear mechanics and active abilities
 

@@ -32,6 +32,35 @@ export type DefenseSpawnPlanInput = {
   ensureEndlessSpawnCap: () => void;
 };
 
+export type DefenseSpawnPlanGate = {
+  /** The field art and the data are in place: arm the plan now. */
+  isReady: () => boolean;
+  /** Finish the load an early start skipped; rejects when it cannot. */
+  ensureReady: () => Promise<void>;
+  /** The load failed: this night has nothing to spawn into. */
+  onFailure: (error: unknown) => void;
+};
+
+/**
+ * Arm the night's spawning only on a complete run: a Defense scene started
+ * before its field art and data were ready (a debug or API night start) would
+ * otherwise spawn enemies with no texture. A ready night arms right here, in
+ * the same step, as before.
+ */
+export function startDefenseSpawnPlanWhenReady(
+  input: DefenseSpawnPlanInput,
+  gate: DefenseSpawnPlanGate,
+): void {
+  if (gate.isReady()) {
+    startDefenseSpawnPlan(input);
+    return;
+  }
+  void gate.ensureReady().then(
+    () => startDefenseSpawnPlan(input),
+    (error: unknown) => gate.onFailure(error),
+  );
+}
+
 /** Start the night's spawning: endless top-up, a scheduled wave, or none. */
 export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
   const { wave, wavePlanner, progress } = input;

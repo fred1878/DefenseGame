@@ -182,6 +182,18 @@ export function assertEnemyResolvedCombat(id: string, row: EnemyDef): void {
       `${path}.combat.lobber.damage`,
     );
   }
+  if (resolved.caster) {
+    assertPositiveDamage(
+      resolved.caster.damage,
+      `${path}.combat.caster.damage`,
+    );
+  }
+  if (resolved.artillery) {
+    assertPositiveDamage(
+      resolved.artillery.damage,
+      `${path}.combat.artillery.damage`,
+    );
+  }
   if (resolved.charger) {
     assertPositiveDamage(
       resolved.charger.chargeDamage,

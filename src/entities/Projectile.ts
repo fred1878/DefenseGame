@@ -12,6 +12,7 @@ import {
   playerWeaponHit,
   structureHit,
 } from "../combat/rules/DamageSystem";
+import type { EnemyOnHitPlayerDebuff } from "../combat/rules/playerDebuffs";
 import type { EnemyCritStats } from "../core/enemyTuning";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
 import { applyKnockbackFrom } from "../combat/rules/Knockback";
@@ -68,6 +69,8 @@ export type PlayerProjectile = {
   sourceEnemyId?: string;
   /** Crit stats of the enemy kit that fired it; player shots leave it unset. */
   attackerCrit?: EnemyCritStats;
+  /** Debuffs the firing enemy kit applies when this bolt hits the player. */
+  onHitPlayerDebuffs?: EnemyOnHitPlayerDebuff[];
   /** Owning Fortify turret (uid): damage source "structure", no on-hit procs. */
   sourceStructureId?: string;
   /** Ice Effect 01 travel overlay for `ice_bolt`. */
@@ -77,6 +80,11 @@ export type PlayerProjectile = {
   /** Committed lob landing (blast center) while in flight. */
   lobAimX?: number;
   lobAimY?: number;
+  /**
+   * Travel angle of the last live frame. Impact FX read it after the hit
+   * despawns the sprite, when `body.stop()` has already zeroed the velocity.
+   */
+  travelAngleRad?: number;
   /** Stopped Clock: the shot holds still until this clock (scene-owned). */
   frozenUntilMs?: number;
   frozenVx?: number;
@@ -110,13 +118,15 @@ function projectileRotOffset(textureKey: string): number {
     : STONE_THROW_ROT_OFFSET;
 }
 
+/** Points the sprite along its velocity and returns that travel angle. */
 function aimProjectileSprite(
   sprite: Phaser.Physics.Arcade.Sprite,
   textureKey: string,
-): void {
+): number {
   const body = sprite.body as Phaser.Physics.Arcade.Body;
   const angle = Math.atan2(body.velocity.y, body.velocity.x);
   sprite.setRotation(angle + projectileRotOffset(textureKey));
+  return angle;
 }
 
 function despawnProjectileSprite(sprite: Phaser.Physics.Arcade.Sprite): void {
@@ -206,10 +216,18 @@ export function updateProjectile(
   const x1 = projectile.sprite.x;
   const y1 = projectile.sprite.y;
 
-  aimProjectileSprite(projectile.sprite, projectile.sprite.texture.key);
+  projectile.travelAngleRad = aimProjectileSprite(
+    projectile.sprite,
+    projectile.sprite.texture.key,
+  );
 
   const seg = { x0, y0, x1, y1 };
-  const hit = findFirstHit(enemies, seg, projectile.damagedEnemyIds);
+  const hit = findFirstHit(
+    enemies,
+    seg,
+    projectile.damagedEnemyIds,
+    projectile,
+  );
   if (hit) {
     const hitEnemyId = hitProjectileTarget(projectile, hit, seg, knockback);
     const behavior = projectile.spellBehavior ?? "default";
@@ -255,11 +273,14 @@ function findFirstHit(
   enemies: ProjectileTarget[],
   seg: ProjectileSegment,
   skipIds: Set<string> | undefined,
+  projectile: PlayerProjectile,
 ): { target: ProjectileTarget; t: number } | null {
   const slack = tuning("gameplay").combat.playerProjectileHitSlackPx;
+  const tracking = projectile.spellBehavior === "tracking";
   let best: { target: ProjectileTarget; t: number } | null = null;
   for (const e of enemies) {
     if (!e.damageable.alive || skipIds?.has(e.id)) continue;
+    const hitR = e.radius + slack;
     const t = segmentFirstCircleHitT(
       seg.x0,
       seg.y0,
@@ -267,10 +288,13 @@ function findFirstHit(
       seg.y1,
       e.x,
       e.y,
-      e.radius + slack,
+      hitR,
     );
-    if (t === null) continue;
-    if (!best || t < best.t) best = { target: e, t };
+    const insideEnd = Math.hypot(seg.x1 - e.x, seg.y1 - e.y) <= hitR;
+    // Tracking only: homing can orbit inside the hurtbox without crossing the rim.
+    const resolved = t ?? (tracking && insideEnd ? 1 : null);
+    if (resolved === null) continue;
+    if (!best || resolved < best.t) best = { target: e, t: resolved };
   }
   return best;
 }
@@ -549,6 +573,12 @@ function firstBodyHit(
   return hit;
 }
 
+export type EnemyProjectilePlayerHitHooks = {
+  onPlayerDirectHit?: (
+    debuffs: readonly EnemyOnHitPlayerDebuff[] | undefined,
+  ) => void;
+};
+
 export function updateEnemyProjectile(
   projectile: EnemyProjectile,
   deltaMs: number,
@@ -557,6 +587,7 @@ export function updateEnemyProjectile(
   incomingDamageMult = 1,
   /** The player cannot be hurt (win-screen hold): shots fly straight past. */
   invulnerable = false,
+  hooks?: EnemyProjectilePlayerHitHooks,
 ): boolean {
   if (!projectile.sprite.active) return false;
 
@@ -565,7 +596,10 @@ export function updateEnemyProjectile(
   const x1 = projectile.sprite.x;
   const y1 = projectile.sprite.y;
 
-  aimProjectileSprite(projectile.sprite, projectile.sprite.texture.key);
+  projectile.travelAngleRad = aimProjectileSprite(
+    projectile.sprite,
+    projectile.sprite.texture.key,
+  );
 
   const hit = firstBodyHit(bodies, x0, y0, x1, y1, invulnerable);
   if (hit) {
@@ -585,7 +619,12 @@ export function updateEnemyProjectile(
           projectile.damageType,
           "weapon",
           "projectile",
-          { attackerCrit: projectile.attackerCrit },
+          {
+            attackerCrit: projectile.attackerCrit,
+            ...(projectile.sourceEnemyId !== undefined
+              ? { sourceEnemyId: projectile.sourceEnemyId }
+              : {}),
+          },
         ),
       );
       // Push away from the impact point on this step's path (see enemy hits).
@@ -597,6 +636,7 @@ export function updateEnemyProjectile(
           y0 + (y1 - y0) * hitT,
           knockback,
         );
+        hooks?.onPlayerDirectHit?.(projectile.onHitPlayerDebuffs);
       }
     }
     despawnProjectileSprite(projectile.sprite);

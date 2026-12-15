@@ -13,7 +13,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 | Work | Notes |
 |------|--------|
-| **Wall defenses (Milestone J)** | Gravewright's Yard + Fortify (daytime build screen), six structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista; 3 tiers; Yard levels 1-3), per-enemy breach AI (`breachDetourCells` in `enemies.json`), persistent layout with wear and repair, Endless / Wave Planner layouts through an everything-unlocked Sandbox, Pixor CC0 art, `fortifier` sim strategy and `npm run sim:structures` ([docs/STRUCTURES.md](./docs/STRUCTURES.md)) |
+| **Wall defenses (Milestone J)** | Gravewright's Yard + Fortify (daytime build screen), seven structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista, catapult; 2-3 tiers; Yard levels 1-3), per-enemy breach AI (`breachDetourCells` in `enemies.json`), persistent layout with wear and repair, Endless / Wave Planner layouts through an everything-unlocked Sandbox, Pixor CC0 art, `fortifier` sim strategy and `npm run sim:structures` ([docs/STRUCTURES.md](./docs/STRUCTURES.md)) |
 | Crowd-aware sim win model + real-fight harness | `npm run sim:fights` replays sim saves in headless Chromium and fits the model (auto-cast rotation, weapon uptime, crowd, exposure); nights 13–20 retuned and checked in real fights ([ECONOMY_SIM.md](docs/ECONOMY_SIM.md)) |
 | **Phaser 4.2.1** | Custom trimmed vendor chunk; Vite 8 / Vitest 5 |
 | **Strict TypeScript** | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `allowImportingTsExtensions` |
@@ -35,7 +35,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 ## Execution order (agent / team)
 
-Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. **Next:** Milestone **B** (more campaign nights past 20 and night polish).
+Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. **Next:** Milestone **B** (more campaign nights past 25 and night polish).
 
 Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze (Milestone J) was **moved ahead of G/H/I**: it is a large pathfinding and placement feature and a gold sink, and its first deliverable is the enemy breach AI, so nothing else blocks it. G/H/I follow-ups continue after it. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
 
@@ -43,7 +43,7 @@ Spell interactions come next after remaining campaign polish because they sit on
 |------|------|--------|
 | **0** | Merge [docs PR #108](https://github.com/fred1878/DefenseGame/pull/108) (`REFACTOR_PLAN.md`, README, this roadmap) — **done** | S |
 | **1** | **DefenseScene refactor** — **done** (PRs 1–12, P1, P2; pooling landed in `5bc75e1`). Historical plan: [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md) | L |
-| **2** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
+| **2** | Milestone **B** remaining content (more campaign nights past 25, night polish) | M–L |
 | **3** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
 | **4** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — core **done** (see Recently landed); moved ahead of G/H/I by decision; follow-ups below, design in [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
 | **5** | Milestone **G** — Fully upgradeable town | L |
@@ -68,16 +68,16 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 
 ---
 
-## Milestone B — Core loop (nights 1–20+)
+## Milestone B — Core loop (nights 1–25+)
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Waves nights 1–20 | M | Yes | Balance pass (use `npm run sim:economy` for economy); docs in `WAVES.md` |
-| 12 enemy types | L | Yes | More behaviors tied to buildings; tuning |
+| Waves nights 1–25 | M | Yes | Balance pass through night 25 (`WAVES.md`); nights 26+ still reuse the night-25 wave (`getWaveForNight`) until more rows exist |
+| 18 enemy families (90 tiered rows) | L | Yes | More behaviors tied to buildings; tuning |
 | Wall win/lose + `NightResult` | M | Yes | Clearer lose UX; endless vs campaign rules |
 | Wall upgrades | M | Yes | More upgrade types — expanded in Milestone **G**. The smith damage upgrade was replaced by gear (Milestone **H**) |
 | Gallows / spell bar buildings | S | Yes | Art and copy |
-| **Campaign nights past 20** | M | No | The campaign has no set end: night 20 is only the **last authored night**, and `night` keeps advancing on wins. Until nights 21+ are authored, `getWaveForNight` **reuses the night-20 wave** for them. Needs more wave rows (continuous 20 → 21 difficulty), not an end screen |
+| **Campaign nights past 25** | M | Partial | Nights **1–25** are authored in `waves.json` / `WAVES.md`. The campaign still has no set end: on wins, `night` keeps advancing. **Night 26+** reuse the **night-25** wave until new rows land (same fallback `DataStore.getWaveForNight` already used below the last key). Future work is a 26+ ladder or a deliberate endless ruleset—not an end screen |
 | **Town building wiring** | S | **Done** | Haunted Well (endless), Plague Clinic (wave planner), night Market Stall (Trader + Gear), daylit Market Stall (saves) |
 | Endless concurrent spawn (if on `main`) | M | Partial | Polish, balance, docs |
 
@@ -87,7 +87,7 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| 23 spells in JSON | L | Yes | Balance, tooltips, VFX per spell |
+| 28 spells in JSON | L | Yes | Balance, tooltips, VFX per spell |
 | 8-slot spell bar + channeling | M | Yes | Cooldown UX, errors |
 | Town spell sort panel | M | Yes | Mobile drag edge cases |
 | Minimap + HUD chrome | M | Yes | Icons, scaling |
@@ -206,7 +206,7 @@ Candidates not yet in a milestone table above. Pull into execution order when a 
 | **Dependabot + secret scanning** | S | Repo settings — keep `package-lock.json` patchable without manual audit |
 | **Accessibility pass** | M | Touch targets audit, contrast on HUD text, reduced motion for screen shake |
 | **Spell bar mobile drag** | S | Town spell sort panel edge cases at screen borders (called out in Milestone C) |
-| **Night 20+ telemetry hooks** | S | Debug-only counters for how many saves sit past the current content limit (shows where to aim the next authored nights) |
+| **Night 26+ telemetry hooks** | S | Debug-only counters for how many saves sit past the current content limit (shows where to aim the next authored nights) |
 
 ---
 

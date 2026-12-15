@@ -3,7 +3,7 @@ import {
   attunementTier,
   pactRank,
   treePointsSpent,
-} from "../../talents/talentLogic";
+} from "../../talents/talentRanks";
 import {
   ATTUNEMENT_TIERS,
   type SaveTalents,

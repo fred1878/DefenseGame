@@ -5,6 +5,11 @@ import {
   shadowformActive,
   shadowformMoveSpeedMultiplier,
 } from "../../combat/rules/shadowform";
+import {
+  playerStatusMoveSpeedMult,
+  tickPlayerStatus,
+} from "../../combat/rules/playerStatusRuntime";
+import { applyPlayerDebuffsFromList } from "./defensePlayerDebuffs";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
   gearNotePlayerMotion,
@@ -15,7 +20,10 @@ import {
   gearWallbondRangeWu,
   setGearSpellArmourBonus,
 } from "../../gear/gearRuntime";
-import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import {
+  clampPlayerOffWall,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
 import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
 import { e2eWallHpOverride } from "../../e2e/wallHpOverride";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -27,6 +35,8 @@ import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
+import { defenseHalfHeight } from "../../config/defense";
+import { syncFootDepth } from "../../world/worldDepth";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
 import type { AllyInstance } from "../../entities/Ally";
 import {
@@ -45,7 +55,6 @@ import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
 import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
-  coinHeadsBuffPct,
   critMoveSpeedPct,
   crushingBlowKnockbackMul,
   meleeHastePct,
@@ -55,10 +64,11 @@ import {
   noteTalentCastPhase,
   noteTalentMovement,
   noteTalentShadowform,
-  chorusAttackSpeedPct,
   talentLiveArmour,
   talentNightTick,
 } from "../../talents/talentCombat";
+import { chorusAttackSpeedPct } from "../../talents/talentBoneChoir";
+import { coinHeadsBuffPct } from "../../talents/talentCoin";
 
 /** A risen body as the enemy tick sees it (id, position, hurt radius). */
 function allyBody(
@@ -110,10 +120,14 @@ export function tickDefensePlayer(
   delta: number,
 ): { px: number; py: number } {
   const { run } = h;
+  tickPlayerStatus(delta);
   // Enemy separation marks the body immovable (see the player/enemy collider
   // in DefenseWorldBootstrap); reset it before this frame's movement work, so
   // the flag never outlives the frame that set it.
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
+  // The wall band sits inside the field: a walk into it stops at its face, not
+  // at the field edge behind it.
+  clampPlayerOffWall(run.player.sprite, h.scene.registry);
   run.spellCaster.tickCooldowns(delta);
   const nowMs = h.scene.time.now;
   syncFrostArmorDefenseClock(run, nowMs);
@@ -138,7 +152,7 @@ export function tickDefensePlayer(
       h.spellDirector.clearSpellChannelState();
       h.spellDirector.clearGroundCastTelegraphs();
     }
-    run.coneOfFireIncinerateFx?.onChannelInterrupt();
+    run.coneOfFireIncinerateFx?.onChannelEnd();
     if (!run.coneOfFireIncinerateFx?.isActive()) {
       run.coneOfFireIncinerateFx = null;
     }
@@ -187,6 +201,7 @@ export function tickDefensePlayer(
       tuning("shadowform"),
     ) *
     movingSpeedMult() *
+    playerStatusMoveSpeedMult() *
     (1 + coinHaste.moveSpeedPct / 100) *
     (1 + meleeHaste.moveSpeedPct / 100) *
     (1 + critSpeed.meleePct / 100) *
@@ -219,6 +234,9 @@ export function tickDefensePlayer(
     }
     run.castBar.setVisible(false);
   }
+  // The movement step above can carry the hero into the wall, so clamp again
+  // before the attacks read the body.
+  clampPlayerOffWall(run.player.sprite, h.scene.registry);
 
   if (!run.spellCaster.isChanneling()) {
     h.combat.tryAutoAttack();
@@ -279,6 +297,12 @@ export function tickDefenseWorld(
     ...allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
     sprite: a.sprite,
   }));
+  const applyDebuffs = (
+    debuffs: readonly import("../../combat/rules/playerDebuffs").EnemyOnHitPlayerDebuff[],
+  ) => {
+    applyPlayerDebuffsFromList(run.playerStatus, debuffs, run.spellCaster);
+  };
+
   const projTick = tickDefenseProjectiles(
     {
       scene: h.scene,
@@ -304,6 +328,7 @@ export function tickDefenseWorld(
       findEnemyInstance: (id) => run.enemies.find((en) => en.id === id),
       registerWorldDraw: (go) => h.registerWorldDraw(go),
       allyBodies: () => allyBodies,
+      onPlayerProjectileDebuffs: applyDebuffs,
     },
     delta,
   );
@@ -377,6 +402,7 @@ export function tickDefenseWorld(
       maskWorldObject: (go) => h.registerWorldDraw(go),
       endlessInfiniteHp: run.endlessInfiniteHp,
       onPlayerHit: () => notePlayerHit(h.scene.time.now),
+      onPlayerDebuffs: applyDebuffs,
       obstacleBlockers: run.obstacleBlockers,
       allies: run.allies
         ?.targetableAllies()
@@ -412,4 +438,27 @@ export function tickDefenseWorld(
     wu: (n) => h.wu(n),
     nowMs: h.scene.time.now,
   });
+  syncFieldFootDepths(h, run);
+}
+
+/** The elite ground aura sits a hair under the body that owns it. */
+const AURA_DEPTH_GAP = 0.01;
+
+/**
+ * Foot-y draw order for every standing body, after this frame's movement: the
+ * hero, the risen allies and the living enemies each take a depth from the
+ * bottom of their art (see `worldDepth`). A body south of a rock covers it; a
+ * body north of it goes behind. The elite ground aura rides with its body.
+ */
+function syncFieldFootDepths(h: DefenseFrameHost, run: DefenseRunState): void {
+  const halfH = defenseHalfHeight(h.scene.registry);
+  syncFootDepth(run.player.sprite, halfH);
+  for (const ally of run.allies?.livingAllies() ?? []) {
+    syncFootDepth(ally.sprite, halfH);
+  }
+  for (const enemy of run.enemies) {
+    if (!enemy.damageable.alive || !enemy.sprite.active) continue;
+    const depth = syncFootDepth(enemy.sprite, halfH);
+    enemy.eliteAura?.setDepth(depth - AURA_DEPTH_GAP);
+  }
 }

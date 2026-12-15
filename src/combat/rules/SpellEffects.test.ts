@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyEffectivePlayerTuning,
+  applyPlayerTuning,
   basePlayerTuning,
 } from "../../config/player";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
@@ -27,7 +28,6 @@ import {
   applySpellBlastAt,
   applySpellCone,
   applySpellSwing,
-  spawnChanneledFireball,
   spawnSpellProjectile,
   strikeSpellCone,
   type SpellEnemyTarget,
@@ -80,13 +80,18 @@ function target(id: string, x: number, y: number, hp = 100): SpellEnemyTarget {
   };
 }
 
-function fakeStatus() {
+function fakeStatus(burning = false) {
   return {
     applyRoot: vi.fn(),
     applyStun: vi.fn(),
     applySlow: vi.fn(),
     applyDot: vi.fn(),
-  } as unknown as EnemySpellStatusMap & { applyStun: ReturnType<typeof vi.fn> };
+    isBurning: vi.fn(() => burning),
+  } as unknown as EnemySpellStatusMap & {
+    applyStun: ReturnType<typeof vi.fn>;
+    applyDot: ReturnType<typeof vi.fn>;
+    isBurning: ReturnType<typeof vi.fn>;
+  };
 }
 
 const hp = (t: SpellEnemyTarget) => t.damageable.hp;
@@ -229,7 +234,7 @@ describe("applySpellSwing / applySpellCone", () => {
     expect(dealt).toBe(0);
   });
 
-  it("cone of fire uses three PVFX incinerate streams instead of the procedural wedge", () => {
+  it("cone of fire uses travelling ground flames instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),
       anims: Object.values(PVFX_ANIM),
@@ -248,11 +253,14 @@ describe("applySpellSwing / applySpellCone", () => {
       1,
     );
     expect(scene.made("graphics")).toHaveLength(0);
-    expect(scene.made("sprite")).toHaveLength(3);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.incinerate);
+    const sprites = scene.made("sprite");
+    expect(sprites.length).toBeGreaterThan(0);
+    for (const sprite of sprites) {
+      expect(sprite.args[2]).toBe(PVFX_TEXTURE.groundFlames);
+    }
   });
 
-  it("cone of cold fans ice shatter art instead of the procedural wedge", () => {
+  it("cone of cold pushes an ice shatter wave instead of the procedural wedge", () => {
     const scene = fakeScene({
       textures: PVFX_FX_ASSETS.map((a) => a.key),
       anims: Object.values(PVFX_ANIM),
@@ -271,9 +279,10 @@ describe("applySpellSwing / applySpellCone", () => {
       [],
       1,
     );
+    // Art only: the cone is drawn by sprites, not a procedural wedge.
     expect(scene.made("graphics")).toHaveLength(0);
-    expect(scene.made("sprite")).toHaveLength(6);
-    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.iceShatter);
+    expect(scene.made("sprite")).toHaveLength(13);
+    expect(scene.made("sprite")[0]!.args[2]).toBe(PVFX_TEXTURE.frostNova);
   });
 });
 
@@ -408,6 +417,66 @@ describe("applyInstantTargeted", () => {
     expect(hp(neighbour)).toBe(87);
     expect(hp(primary)).toBe(67);
     expect(status.applyStun).toHaveBeenCalledWith("p", 9);
+  });
+
+  it("splashes only when the primary was already burning", () => {
+    const primary = target("p", 50, 0);
+    const neighbour = target("n", 60, 0);
+    const status = fakeStatus();
+    const onSplash = vi.fn();
+    applyInstantTargeted(
+      asScene(fakeScene()),
+      def({
+        groundTargetMaxRangeWu: 200,
+        baseDamage: 10,
+        burstDamage: 20,
+        blastRadiusWu: 110,
+        requiresBurningTarget: true,
+        onHit: { dotDps: 2.5, dotMs: 3500 },
+      }),
+      [primary, neighbour],
+      null,
+      0,
+      0,
+      1,
+      status,
+      onSplash,
+    );
+    // The hit (10) and its burn land; the burst and splash never run.
+    expect(hp(primary)).toBe(90);
+    expect(hp(neighbour)).toBe(100);
+    expect(status.applyDot).toHaveBeenCalledTimes(1);
+    expect(onSplash).not.toHaveBeenCalled();
+  });
+
+  it("splashes around a primary that was already burning", () => {
+    const primary = target("p", 50, 0);
+    const neighbour = target("n", 60, 0);
+    const status = fakeStatus(true);
+    const onSplash = vi.fn();
+    applyInstantTargeted(
+      asScene(fakeScene()),
+      def({
+        groundTargetMaxRangeWu: 200,
+        baseDamage: 10,
+        burstDamage: 20,
+        blastRadiusWu: 110,
+        requiresBurningTarget: true,
+        onHit: { dotDps: 2.5, dotMs: 3500 },
+      }),
+      [primary, neighbour],
+      null,
+      0,
+      0,
+      1,
+      status,
+      onSplash,
+    );
+    // primary: 10 + 20 + 13 splash; neighbour: 13 splash. Both burn.
+    expect(hp(primary)).toBe(57);
+    expect(hp(neighbour)).toBe(87);
+    expect(status.applyDot.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(onSplash).toHaveBeenCalledWith(50, 0);
   });
 
   it("a zero-damage spell still lets the splash push the primary", () => {
@@ -644,6 +713,26 @@ describe("spawnSpellProjectile", () => {
     }
   });
 
+  it("keeps the authored travel when the base ranged range is zero", () => {
+    const base = basePlayerTuning();
+    applyPlayerTuning({ ...base, rangedMaxRangeWu: 0 });
+    try {
+      const p = spawnSpellProjectile(
+        asScene(fakeScene()),
+        0,
+        0,
+        0,
+        bolt({ projectileMaxTravelWu: 275 }),
+        1,
+        "p0",
+      );
+      expect(p.maxTravel).toBe(275);
+    } finally {
+      applyPlayerTuning(base);
+      applyEffectivePlayerTuning(base);
+    }
+  });
+
   it("maps mechanics to projectile behaviours", () => {
     const scene = asScene(fakeScene());
     expect(() =>
@@ -693,7 +782,7 @@ describe("spawnSpellProjectile", () => {
     expect(tracking.spellBehavior).toBe("tracking");
     expect(tracking.trackEnemyId).toBe("e7");
 
-    const forced = spawnChanneledFireball(scene, 0, 0, 0, bolt({}), 1, "f");
+    const forced = spawnSpellProjectile(scene, 0, 0, 0, bolt({}), 1, "f");
     expect(forced.spellBehavior).toBe("default");
     const pierced = spawnSpellProjectile(scene, 0, 0, 0, bolt({}), 1, "x", {
       pierce: true,

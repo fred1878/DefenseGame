@@ -91,7 +91,7 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `bodyRadiusWu` | number (px) | Arcade circle radius, contact distance, nav clearance |
 | `weight` | number (dimensionless) | Knockback resistance (`100` = full authored knockback) |
 | `challengeRating` | number (≥ 0) | Endless / wave UI threat tier (not combat math) |
-| `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward`, `shieldBearer`, `blinkStalker` (unknown values fail at load) |
+| `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `caster`, `artillery`, `rangedHybrid`, `ward`, `shieldBearer`, `blinkStalker` (unknown values fail at load) |
 | `textureKey` | string | Boot texture key (`enemy_<id>`; tier rows reuse their base line's key) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
 | `placeholderArt` | boolean optional | The shipped animation sheet for this enemy's `textureKey` is a free stand-in, not final art (see CREDITS.md). Presentation only: no gameplay reads it. Drop the key when the real sprite lands. |
@@ -110,6 +110,8 @@ Every row needs `combat.wall`. Other sections depend on `behavior`:
 | javelineer | `wall`, `javelineer` |
 | stationaryRanged | `wall`, `stationaryRanged` |
 | lobber | `wall`, `lobber` |
+| caster | `wall`, `caster` |
+| artillery | `wall`, `artillery` |
 | wallSiege (also) | `wallSiege` kit |
 | charger (also) | `charger` kit |
 | ward (also) | `ward` kit |
@@ -117,9 +119,9 @@ Every row needs `combat.wall`. Other sections depend on `behavior`:
 | shieldBearer (also) | `ward`, `shield` kits |
 | blinkStalker (also) | `stationaryRanged`, `hybrid`, `blink` kits |
 
-**Do not** add `combat.melee` on `arrowRainArcher`, `javelineer`, `stationaryRanged`, `lobber`.
+**Do not** add `combat.melee` on `arrowRainArcher`, `javelineer`, `stationaryRanged`, `lobber`, `caster`, `artillery`.
 
-#### `attackMovement` (`combat.melee`, `combat.arrowRain`, `combat.javelineer`, `combat.stationaryRanged`, `combat.lobber`)
+#### `attackMovement` (`combat.melee`, `combat.arrowRain`, `combat.javelineer`, `combat.stationaryRanged`, `combat.lobber`, `combat.caster`, `combat.artillery`)
 
 Per-attack-kit walk-speed multipliers during that kit's combat phases. The block on the attack currently executing is used — for example a reaver uses `combat.melee.attackMovement` during a melee swing and `combat.stationaryRanged.attackMovement` during a volley. `0` holds the enemy still (knockback still applies). `1` is full walk speed. Values are required and must be `>= 0`.
 
@@ -147,7 +149,7 @@ North wall objective attacks (`EnemyCombat` wall FSM).
 
 Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward`, `rangedHybrid`, `shieldBearer`, `blinkStalker`).
 
-Every kit that can deal damage to the player — `melee`, `arrowRain`, `javelineer`, `stationaryRanged`, `charger` and `lobber` — requires both `critChancePct` and `critDamagePct`. `critChancePct` outside 0–100, or a negative `critDamagePct`, fails the load.
+Every kit that can deal damage to the player — `melee`, `arrowRain`, `javelineer`, `stationaryRanged`, `charger`, `lobber`, `caster` and `artillery` — requires both `critChancePct` and `critDamagePct`. `critChancePct` outside 0–100, or a negative `critDamagePct`, fails the load.
 
 | Field | Unit | Meaning |
 |-------|------|---------|
@@ -168,6 +170,7 @@ Every kit that can deal damage to the player — `melee`, `arrowRain`, `javeline
 | `meleeChaseStandoffWu` | WU | Extra WU gap when chase stops short of player body contact. |
 | `critChancePct` | percent 0–100 | Required. Chance each landed swipe (row `damage`) crits the player. `0` = never crits. |
 | `critDamagePct` | percent | Required. Extra damage a swipe crit adds (`50` = ×1.5). Required even at `0` chance. |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when this kit **damages the player** (melee swipe connect). Each entry is `{ kind, ms, … }` where `kind` is `grievous` (`healReceivedPct`), `chilled` or `dazed` (`slowPct`), `weakened` (`damageDealtPct`), or `silence`. |
 
 #### `combat.arrowRain` (`arrowRainArcher`)
 
@@ -225,6 +228,7 @@ Telegraphed ground zone ticks.
 | `projectileMaxTravelWu` | px | Maximum projectile travel in px. |
 | `critChancePct` | percent 0–100 | Required. Chance a thrown javelin crits the player (`0` = never). |
 | `critDamagePct` | percent | Required. Extra damage a javelin crit adds (`50` = ×1.5). |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when a bolt from this kit damages the player. Same schema as `combat.melee.onHitPlayer`. |
 
 #### `combat.wallSiege` (`wallSiege`)
 
@@ -267,6 +271,48 @@ Telegraphed ground zone ticks.
 | `playerAggroRadiusWu` | px | Optional. Overrides the global player aggro radius (the same rule as `combat.wallSiege`). A small value makes this lobber a wall-siege bomber: it walks to its lob standoff from the wall and lobs the wall until the player comes close. |
 | `critChancePct` | percent 0–100 | Required. Chance a lob blast crits the player, rolled per blast (`0` = never). |
 | `critDamagePct` | percent | Required. Extra damage a blast crit adds (`50` = ×1.5). |
+
+#### `combat.caster` (`caster`)
+
+Telegraphed building spell. The caster stops in its kite band, locks a zone on the densest building cluster inside `castRangeWu`, and drops one blast on it. Every live structure whose body reaches the zone takes `damage × structureDamageScale`; the player takes `damage` only when they stand in the same zone. With no building in range the zone falls back to the normal target, so the caster still fights on an empty board.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `damage` | number | Spell damage to the player and the base for building damage. |
+| `critChancePct` | percent 0–100 | Required. Chance the spell crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a crit adds (`50` = ×1.5). |
+| `preferredRangeWu` | px | Ideal standoff distance in px from target. |
+| `attackTriggerRangeWu` | px | Px range to begin the cast windup. |
+| `kiteBandSlackWu` | WU | WU slack around preferred range for the kite band. |
+| `castRangeWu` | WU | Furthest WU a building cluster may sit from the caster and still be chosen. |
+| `zoneRadiusWu` | px | Px radius of the telegraphed spell zone that hits buildings and the player. |
+| `structureDamageScale` | dimensionless | Share of `damage` each building inside the zone takes. |
+| `windupMs` | ms | Ms before the blast lands. |
+| `activeMs` | ms | Ms the zone stays lit after the blast. |
+| `recoveryMs` | ms | Ms after active before returning to idle. |
+| `cooldownMs` | ms | Ms before this spell can be cast again. |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when the spell zone damages the player. Same schema as `combat.melee.onHitPlayer`. |
+
+#### `combat.artillery` (`artillery`)
+
+Long-range building shot. The gun stops in its kite band, locks a shell on the nearest live building inside `castRangeWu`, and lands it on that one building. The target takes `damage × structureDamageScale`; the player takes `damage` only when they stand in the blast. With no building in range the shell falls back to the normal target, so the gun still fights on an empty board.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `damage` | number | Shell damage to the player and the base for building damage. |
+| `critChancePct` | percent 0–100 | Required. Chance the shell crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a crit adds (`50` = ×1.5). |
+| `preferredRangeWu` | px | Ideal standoff distance in px from target. |
+| `attackTriggerRangeWu` | px | Px range to begin the shot windup. |
+| `kiteBandSlackWu` | WU | WU slack around preferred range for the kite band. |
+| `castRangeWu` | WU | Furthest WU a building may sit from the gun and still be chosen. |
+| `zoneRadiusWu` | px | Px radius of the telegraphed zone and the blast in it. Only the aimed building takes building damage. |
+| `structureDamageScale` | dimensionless | Share of `damage` the aimed building takes. |
+| `windupMs` | ms | Ms before the shell lands. |
+| `activeMs` | ms | Ms the zone stays lit after the shell lands. |
+| `recoveryMs` | ms | Ms after active before returning to idle. |
+| `cooldownMs` | ms | Ms before the gun can fire again. |
+| `onHitPlayer` | debuff[] | Optional. Debuffs applied when the shell blast damages the player. Same schema as `combat.melee.onHitPlayer`. |
 
 #### `combat.ward` (`ward`)
 
@@ -356,7 +402,7 @@ once.
 | `amount` | HP | HP restored per pulse. |
 | `cooldownMs` | ms | Wait between pulses. |
 
-**Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `reaver`, `ward`, `herald`, `splitter`, `shaman`.
+**Shipped enemy ids:** `grunt`, `bruiser`, `arrow_rain_archer`, `skirmisher`, `sentry_archer`, `javelineer`, `slow_siege`, `fast_sapper`, `charger`, `lobber`, `caster`, `artillery`, `reaver`, `ward`, `herald`, `splitter`, `shaman`.
 
 ---
 
@@ -414,7 +460,7 @@ Nested sections below apply to every enemy of that behaviour (per-enemy attack n
 | `wallRetreatExtraWu` | WU | Extra distance beyond min range when backing off from the wall. |
 | `wallRetreatMinWu` | WU | Minimum flee goal distance when backing off from the wall. |
 
-### `stationaryRanged`, `arrowRainArcher`, `rangedHybrid`, `lobber`, `ward`
+### `stationaryRanged`, `arrowRainArcher`, `caster`, `artillery`, `rangedHybrid`, `lobber`, `ward`
 
 | Field | Unit | Meaning |
 |-------|------|---------|
@@ -615,9 +661,9 @@ Trait rows (`traits.<id>`):
 | `effects` | Object of the effects below. |
 | `affixCountBonus` | (Inside `effects`.) Extra affixes this trait asks for; the per-position cap still applies. |
 | `affixValueMulPct` | (Inside `effects`.) Percent multiplier on every affix value rolled with this trait (25 = +25%). |
-| `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool. |
+| `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool, and any row of those stats in the item's base block (base, implicit, unique, trait) is dropped at resolve time. A saved roll of one is rerolled to a legal affix of the same position at resolve time, seeded from the item uid so it stays stable. A set row of a banned stat is dropped for the pieces that ban it, and a unique refuses the trait when one of its own rows would be lost. |
 | `requiresSubtypeTags` | (Inside `effects`.) Only rolls on bases whose subtype carries one of these tags. |
-| `onDeath` | (Inside `effects`.) `destroy` or `explode`: what the item does when the player dies. |
+| `onDeath` | (Inside `effects`.) `destroy` or `explode`: what the item does when the player dies. `destroy` is implemented: on a campaign night lost by the player's death, every equipped piece with the trait is removed from the save (slot emptied), and the lost-night card names it in a Tip. Endless and custom-wave exits do not destroy gear. No shipped trait uses `explode`. |
 | `modifiers` / `mechanics` | (Inside `effects`.) Stats and mechanics applied while the item is equipped. |
 
 Family and set threshold rows (`bonuses`, shared by both blocks):
@@ -805,6 +851,16 @@ Trader:
 | `rarityWeights` | Rarity id → relative weight for trader items (rarity `minItemLevel` still applies; missing rarities never roll). |
 | `rerollCost` | Gold to reroll the day's trader stock from the shop panel; 0 hides the Reroll button. A paid reroll does not change the buy requests. |
 | `requestCount` | Buy requests the trader posts each night (Wants tab); 0 = none. |
+| `typeWeights` | Relative weights for each gear slot's shop category before subtype pick. Omitted = legacy unconstrained base rolls. |
+| `weapons` | Under `typeWeights`: relative weight for a weapon slot (melee or ranged). |
+| `armour` | Under `typeWeights`: relative weight for an armour slot (any armour piece). |
+| `jewellery` | Under `typeWeights`: relative weight for a jewellery slot (ring or trinket). |
+| `typeSubtypeWeights` | Optional per-category subtype weights: a `weapons` map and/or a `jewellery` map (below). Armour subtypes default to equal across helm, chest, hands, legs, boots. |
+| `meleeWeapon` | Under `typeSubtypeWeights.weapons`: relative weight for melee weapons. |
+| `rangedWeapon` | Under `typeSubtypeWeights.weapons`: relative weight for ranged weapons. |
+| `ring` | Under `typeSubtypeWeights.jewellery`: relative weight for rings. |
+| `trinket` | Under `typeSubtypeWeights.jewellery`: relative weight for trinkets. |
+| `guaranteedJewelleryFromLevel` | At this trader upgrade level or above, at least one gear row per restock targets jewellery (ring/trinket roll; may widen to any type on miss per stock fallback). |
 | `requests` | Buy-request settings: `payoutPct`, `kindWeights`, `minRarityWeights` (below). Requests are rolled from every item in items.json, so the player may never own a match. |
 | `payoutPct` | Gold paid for a matching bag item as a percent of its value (its item price before shop markup); 150 = 1.5× value. Default 150. |
 | `kindWeights` | Relative odds of each request kind: `base` (one specific base item, any rarity), `type` (any item of a slot type at or above a minimum rarity, e.g. "Rare+ Ring") and `unique` (one specific unique). Kinds left out never roll. |
@@ -833,7 +889,7 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 
 **TypeScript:** [StructuresConfig](../src/structures/structureTypes.ts) — [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts), [placement.ts](../src/structures/placement.ts). Design notes: [STRUCTURES.md](./STRUCTURES.md).
 
-Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret` and `ballista`; each one needs an entry under `types`.
+Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `wall`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret`, `ballista` and `catapult`; each one needs an entry under `types`.
 
 | Field | Meaning |
 |-------|---------|
@@ -849,14 +905,14 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
 | `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). A structure's repair never costs more than selling it and buying it back at the same level (`invested - refund`), so selling and rebuilding is never the cheaper repair. |
 | `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
-| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns wear off. A lost night adds no wear. |
+| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns off HP wear only, not a type's own charge wear. A lost night adds no wear. |
 | `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
 | `maxStructuresByYardLevel` | One whole number per Yard level (at least 3): the total structure cap. Extra entries extend the Yard, e.g. `8 / 14 / 20 / 26 / 32` for a level-5 Yard. |
 | `tierByYardLevel` | One number per `maxStructuresByYardLevel` entry (1..the longest `types[].levels`): the highest structure tier that Yard level unlocks. |
 | `maxSavedLayouts` | Sandbox layouts the player can save (Endless / Wave Planner debug modes). |
 | `layoutNameMaxLen` | Longest saved layout name, in characters. |
 | `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |
-| `turretBoltSpeedWu` | Flight speed of arrow turret and ballista bolts, in world units per second. Structure bolts never knock enemies back. |
+| `turretBoltSpeedWu` | Flight speed of arrow turret, ballista and catapult bolts, in world units per second. Structure bolts never knock enemies back. |
 | `breach` | Enemy breach AI settings (below). |
 | `types` | Structure type id to its definition (below). |
 
@@ -871,6 +927,7 @@ Breach AI (`breach`): an enemy compares walking around against bashing through a
 | `maxDetourCells` | Upper bound on any enemy's detour threshold. |
 | `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
 | `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
+| `sapperTurretPathMarginCells` | Nav cells of breach-aware path-cost slack for fast sappers choosing turret vs wall goals; avoids flip-flopping when costs are nearly tied. |
 
 Structure type (`types.<id>`):
 
@@ -884,23 +941,24 @@ Structure type (`types.<id>`):
 | `maxPerLayout` | Per-type cap on one layout; 0 means only the total cap applies. |
 | `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
 | `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
-| `levels` | Array of 3 level rows (tier 1, 2, 3), see below. |
+| `wonNightChargeWearPct` | Tar pit only: percent of the type's max charges a won night uses up, on top of the charges spent slowing enemies, so the pit pays a repair like the walls; 0 or absent means charges drop only through use. |
+| `levels` | Array of 1 or more level rows (tier 1, 2, ...), see below. |
 
 Level row (`levels[i]`):
 
 | Field | Meaning |
 |-------|---------|
 | `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
-| `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
+| `cost` | Gold: the build price on level 1, the upgrade price on later levels. |
 | `damage` | Damage per trap trigger, turret shot or keg blast. |
 | `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
 | `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
 | `rangeWu` | Turret firing range in world units (WU). |
-| `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |
+| `minRangeWu` | Ballista and catapult minimum range in WU; closer enemies are ignored. |
 | `pierce` | Enemies one ballista bolt can hit in total (3 = the first target and two more). |
 | `slowPct` | Tar pit move-speed reduction in percent (0-100), the same unit as the gear and talent `slowPct` fields (`spells.json` `slowPct` is a 0-1 fraction). Structure slows ignore the hero's slow-strength talents. |
 | `slowMs` | Tar pit slow duration in ms, refreshed while the enemy stands in it. |
-| `radiusWu` | Powder keg blast radius in WU. |
+| `radiusWu` | Blast radius in WU: the powder keg's explosion, or the burst a catapult bolt leaves where it lands. |
 | `triggerWu` | Distance in WU at which an enemy walking past sets a powder keg off. |
 
 ---
@@ -959,7 +1017,7 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `critMoveSpeed`, `frostCritDamage`, `controlCrit`, `lowHpNova`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `meleeCritChance`, `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`, `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`, `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`, `armourPerEnemyInRange`, `armourFromMaxHp`, `lifestealFromMaxHp`, `allyKillWeaponDamage`, `meleeKillHealAllies`, `elementSpellBurn`, `controlDuration`, `critMoveSpeed`, `frostCritDamage`, `controlCrit`, `lowHpNova`, `spellCritChance`, `spellCritDamage`, `coinHeadsFreeSpell`, `lowHpFreeCasts`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `wildcard`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `allySlowAura`, `coinHeadsSpellVamp`, `lowHpSpellVamp`, `allyCrit`, `summonedMaxHp`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `armourStacks`, `windHeal`, `healingReceived`, `slashingArmour`, `outOfCombatRegen`, `mailRangedGuard`, `critIgnore`, `thunderousRebuke`, `lowHpMeleeDamage`, `nineLives`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`; `critDamageOnMeleeKill`: crit damage percent each melee kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: most stacks that can be held at once (integer ≥ 1); `gritStacks`: most stacks Grit banks. |
 | `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches); `critMoveSpeed`: how long the move-speed window stays up. |
@@ -976,7 +1034,7 @@ Each ability entry (`abilities[]`):
 | `rampMs` | `stillness`: how long the caster must stand still to reach the full spell-damage bonus. |
 | `maxSpellDamagePct` | `stillness`: spell damage at the end of the ramp. |
 | `lightningKnockbackPct` | `stillness`: extra lightning knockback at the end of the ramp. |
-| `critDamagePct` | `combustion`: crit damage each hit that fails to crit adds; `critChancePct` is the chance it adds. Both reset on a crit. |
+| `critDamagePct` | `combustion`: spell crit damage each spell hit that fails to crit adds; `critChancePct` is the spell crit chance it adds. Both reset on a spell crit. |
 | `dps` | `spellCritBurn`: burn damage a second, applied on a spell crit and lasting until the target dies. |
 | `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
 | `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
@@ -1132,6 +1190,7 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `groundTargetMaxRangeWu` | Cast/aim range in WU; required on every ground-target and instant_targeted row. Authored per spell — no global fallback. |
 | `healAmount` | HP restored by heal mechanic rows (channeled heals spread it over the channel). |
 | `burstBlastDamageScale` | Splash damage multiplier on instant_targeted rows that have blastRadiusWu: splash = burstDamage (or baseDamage when no burst) × this. |
+| `requiresBurningTarget` | Optional boolean on instant_targeted rows. When true, the burst and its splash run only if the primary target is already burning before the hit lands; the hit's own burn never opens them. |
 | `coneRangeWu` | WU cone length for cone and channeled_cone types. |
 | `coneArcDeg` | Cone arc width in degrees. |
 | `blinkDistanceWu` | Attempted blink travel distance in WU. |
@@ -1181,7 +1240,7 @@ Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: 
 
 Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water totem), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 
-Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
+Hit-flash timing and per-family `colorFade` / `alphaFade` live in `public/data/hit-flash.json` (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
 
 ### Mechanic-specific boot validation (reference only)
 
@@ -1224,7 +1283,13 @@ Each map:
 | `cols` | Tile column count for defense field (>= 1). |
 | `rows` | Tile row count for defense field (>= 1). |
 | `obstacles` | Array of static obstacle placements on the field. May be empty for an open field. |
-| `art` | Optional ordered ground-art layers and north-wall gate for this map. Omitted maps use the shared ground and wall band. |
+| `art` | Optional ordered ground-art layers and wall gate for this map. Omitted maps use the shared ground and wall band. |
+| `gameplay` | Optional per-map gameplay switches. Omitted keys keep the shared night rules: waves walk in from the south, the hero starts at the field centre, enemies walk to the wall at their own column, any wall hit costs wall HP, the wall stands on the north edge. |
+| `enemySpawn` | Inside `gameplay`: where night bodies enter. `"south"` (shared road band), `"sides"` (past the left and right field edges, out of camera, so they walk in along the road), or `"roads"` (the same two side edges plus the top edge, down the vertical road). |
+| `playerStart` | Inside `gameplay`: where the hero starts. `"center"` (field middle) or `"gate"` (beside the gate, on the field side of the wall). |
+| `wallTarget` | Inside `gameplay`: where an enemy walks when it is not chasing the hero or a risen zombie. `"own-column"` heads for the wall above the enemy, `"gate"` heads for the nearest point of the gate span, so the crowd spreads across the gate. Target priority is unchanged. |
+| `gateOnlyWallDamage` | Inside `gameplay`: when true, only hits that land inside the gate span take wall HP. An enemy beside the gate aims at the nearest point of the gate, so it keeps walking instead of swinging at stone. |
+| `wallSide` | Inside `gameplay`: the field edge the wall band stands on. `"north"` (the shared edge) or `"south"`, which puts the band on the bottom edge, so the crowd walks down the field to reach it and the hero starts just north of the gate. |
 
 Each obstacle:
 
@@ -1316,7 +1381,7 @@ Each group:
 | `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Prefer a tier row (`grunt_t2`) over a multiplier when the group is meant to be a stronger kind of body. |
 | `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). |
 
-`DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–20 are authored; 20 is the current content limit, not a campaign end, so nights 21+ reuse the night-20 wave until more rows exist.
+`DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–25 are authored; 25 is the current content limit, not a campaign end, so nights 26+ reuse the night-25 wave until more rows exist.
 
 ---
 

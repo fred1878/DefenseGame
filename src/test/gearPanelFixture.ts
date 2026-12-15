@@ -18,6 +18,7 @@ import type { GearCatalog, ItemInstance } from "../gear/gearTypes";
 import type { LootConfig } from "../gear/loot";
 import type { ShopContext, ShopId, ShopsConfig } from "../gear/shops";
 import type { GearPanelContext } from "../ui/gearPanel/gearPanelLogic";
+import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { shopConsumablesRaw, shopLootRaw } from "./shopConfigFixture";
 
 /** Small `items.json` with one base per panel-relevant type. */
@@ -321,6 +322,15 @@ export function panelSave(
   s.gold = gold;
   s.gear = { items, equipped, nextUid: 500 };
   return s;
+}
+
+/**
+ * Put the gear panel's module-level tab memory back on its defaults. That
+ * memory outlives a panel, so a test that changes a filter or sort would
+ * otherwise hand it to the next test in the file.
+ */
+export function resetGearPanelMemory(): void {
+  forgetTabChoices();
 }
 
 export const owned = (

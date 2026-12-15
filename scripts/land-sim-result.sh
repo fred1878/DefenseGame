@@ -45,9 +45,10 @@ target="refs/heads/${result_branch}"
 base_branch="main"
 api_base="${GITHUB_API_URL:-https://api.github.com}"
 # A pull request opened with `GITHUB_TOKEN` starts no checks at all (GitHub
-# does not run workflows for events that token created; closing and reopening
-# the pull request starts them), so use the `AUTO_UPDATE_TOKEN` PAT when the
-# secret exists.
+# does not run workflows for events that token created), and the ruleset then
+# refuses its merge. The `AUTO_UPDATE_TOKEN` PAT is the only way to make the
+# pull request start its own checks, so without it the landing fails once the
+# result is pushed.
 token="${RESULT_TOKEN:-${GITHUB_TOKEN:-}}"
 
 # A result must not be committed onto a code branch: the commit would be that
@@ -89,8 +90,23 @@ land_on_result_branch() {
         # copies is safe. Untracked copies of files the branch carries (an
         # earlier landing's files left in the worktree) would block the merge,
         # so remove exactly those, then restore the tracked tree.
-        git ls-tree -r --name-only FETCH_HEAD | while IFS= read -r f; do
-          git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || rm -f -- "$f"
+        #
+        # Only a regular file or a symlink can be cleared with `rm -f`. A
+        # gitlink is a directory, and a stray path such as `node_modules` can
+        # sit over the installed dependency directory, so `rm -f` exited 1 and
+        # `set -e` stopped the landing after the commit and before the push
+        # (the fights-nights-6-25 report, run 48529786263). Skip those paths: a
+        # directory is left for the merge to handle, and the step no longer
+        # dies on it.
+        git ls-tree -r FETCH_HEAD | while IFS=$'\t' read -r meta f; do
+          case "${meta%% *}" in
+          100644 | 100755 | 120000) ;;
+          *) continue ;;
+          esac
+          if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+            continue
+          fi
+          if [ -f "$f" ] || [ -L "$f" ]; then rm -f -- "$f"; fi
         done
         git reset --quiet --hard HEAD
         # Earlier landings ride along in the merge. `-X ours` keeps this run's
@@ -214,6 +230,15 @@ open_pull_request() {
     echo "The result pull request was ${method}: ${url}"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       printf 'Sim result landing (%s): %s\n' "$method" "$url" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    # A PAT makes the pull request event real, so its checks run and the ruleset
+    # counts them. A `GITHUB_TOKEN` pull request gets no run at all, and a
+    # dispatched run would not be counted either (`2 of 2 required status checks
+    # are expected`: probe on PR #780), so fail here: a green sim job must not
+    # read as a mergeable landing.
+    if [ -z "${RESULT_TOKEN:-}" ]; then
+      echo "::error title=Sim landing cannot merge::${result_branch} has its pull request, but it was opened with GITHUB_TOKEN, so GitHub counts neither verify nor e2e for it and the main ruleset refuses the merge with '2 of 2 required status checks are expected'. Set the AUTO_UPDATE_TOKEN secret (a fine-grained PAT with Contents and Pull requests write) so the pull request starts and counts its own checks. Without the secret, close and reopen the pull request by hand to get a counted run."
+      exit 1
     fi
     return 0
   fi

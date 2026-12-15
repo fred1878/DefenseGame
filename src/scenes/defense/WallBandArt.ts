@@ -4,6 +4,7 @@ import {
   WALL_GATE_SETS,
   type WallGateSetKey,
 } from "../../content/assets";
+import { wallBandSegmentCount, wallGatePlacement } from "../../config/defense";
 
 /**
  * The settlement wall used to be a flat grey rectangle. It is now a band of
@@ -92,7 +93,7 @@ export type WallBandLook = "solid" | "cracked" | "critical";
 
 /** Which segment art a band tile of `index` is drawn with. */
 export function wallBandTileTexture(index: number): string {
-  return SEGMENT_CYCLE[index % SEGMENT_CYCLE.length] ?? WALL_BAND_TEXTURE.stone;
+  return SEGMENT_CYCLE[index % SEGMENT_CYCLE.length]!;
 }
 
 /** Deterministic 0…1 wobble, so no two knocked-out sections cut to the same depth. */
@@ -161,7 +162,6 @@ export type WallGateSection = {
 export type WallGate = {
   /** Left → right gate segments, each one wall tile wide. */
   sections: WallGateSection[];
-  look: WallBandLook;
 };
 
 export type WallBand = {
@@ -178,6 +178,11 @@ export type WallBandInput = {
   tileSize: number;
   /** Optional gate set drawn across the middle of the band. */
   gate?: { setKey: WallGateSetKey; tilesWide?: number };
+  /**
+   * Draw depth for every band piece. `0` keeps the band under the bodies; a
+   * south wall passes a depth above them, so a body at its foot is hidden.
+   */
+  depth?: number;
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void;
 };
 
@@ -209,7 +214,7 @@ function laySection(
   section.whole.setVisible(intact);
   section.columns.forEach((column, slot) => {
     const strip = CUT_STRIPS[slot]!;
-    const depth = depths[slot] ?? 0;
+    const depth = depths[slot]!;
     column.setVisible(!intact);
     if (intact) return;
     column.setCrop(
@@ -258,17 +263,14 @@ export function wallGateCutColumns(
 }
 
 function layGate(gate: WallGate, look: WallBandLook): void {
-  if (gate.look === look) return;
-  gate.look = look;
   const intact = look === "solid";
   gate.sections.forEach((section, index) => {
     section.whole.setVisible(intact);
     const depths = wallGateCutColumns(look, index);
     section.columns.forEach((column, slot) => {
       column.setVisible(!intact);
-      if (intact) return;
       const strip = CUT_STRIPS[slot]!;
-      const depth = depths[slot] ?? 0;
+      const depth = depths[slot]!;
       column.setCrop(
         strip.x,
         depth,
@@ -283,8 +285,9 @@ function layGate(gate: WallGate, look: WallBandLook): void {
 export function createWallBand(input: WallBandInput): WallBand {
   const { scene, leftX, topY, registerWorldDraw } = input;
   const tile = Math.max(1, Math.round(input.tileSize));
-  const count = Math.max(1, Math.ceil(input.width / tile));
+  const count = wallBandSegmentCount(input.width, tile);
   const scale = tile / WALL_BAND_TILE_SOURCE_PX;
+  const depth = input.depth ?? 0;
   const tiles: WallBandSection[] = [];
   for (let i = 0; i < count; i++) {
     const centerX = leftX + tile * (i + 0.5);
@@ -295,7 +298,7 @@ export function createWallBand(input: WallBandInput): WallBand {
     const flipX = i % 2 === 1;
     const makePiece = () => {
       const piece = scene.add.image(centerX, topY + tile * 0.5, key);
-      piece.setFlipX(flipX).setScale(scale);
+      piece.setFlipX(flipX).setScale(scale).setDepth(depth);
       registerWorldDraw?.(piece);
       return piece;
     };
@@ -308,12 +311,11 @@ export function createWallBand(input: WallBandInput): WallBand {
   let gate: WallGate | null = null;
   if (input.gate) {
     const set = WALL_GATE_SETS[input.gate.setKey];
-    const gateCount = Phaser.Math.Clamp(
-      Math.floor(input.gate.tilesWide ?? 4),
-      2,
-      count,
-    );
-    const start = Math.floor((count - gateCount) / 2);
+    // The gate's place comes from the shared layout, the one the damage span
+    // also reads: the drawn gate and the gate that takes hits cannot drift.
+    const placement = wallGatePlacement(count, input.gate.tilesWide ?? 4);
+    const gateCount = placement.count;
+    const start = placement.start;
     const sections: WallGateSection[] = [];
     for (let i = 0; i < gateCount; i++) {
       const key =
@@ -322,7 +324,7 @@ export function createWallBand(input: WallBandInput): WallBand {
       const centerY = topY + tile * 0.5;
       const makePiece = () => {
         const piece = scene.add.image(centerX, centerY, key);
-        piece.setScale(scale);
+        piece.setScale(scale).setDepth(depth);
         registerWorldDraw?.(piece);
         return piece;
       };
@@ -330,7 +332,7 @@ export function createWallBand(input: WallBandInput): WallBand {
       const columns = CUT_STRIPS.map(() => makePiece().setVisible(false));
       sections.push({ whole, columns });
     }
-    gate = { sections, look: "solid" };
+    gate = { sections };
   }
 
   return { tiles, gate, look: "solid" };

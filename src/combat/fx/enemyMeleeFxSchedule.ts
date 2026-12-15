@@ -79,7 +79,9 @@ export function scheduleEnemyMeleeFx(enemy: EnemyInstance): void {
 
   c.slashFxTimer = time.delayedCall(melee.fxStartMs, () => {
     c.slashFxTimer = undefined;
-    if (c.phase === "idle") return;
+    // No phase check: a frame long enough to finish the whole swing reads
+    // `idle` here, and the swipe still belongs to that swing. A stun or a death
+    // cancels this timer (`stopEnemyMeleeFx`) before it can fire.
     const sprite = showEnemyMeleeSwipe(
       scene,
       enemy.defId,

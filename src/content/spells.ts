@@ -126,6 +126,12 @@ export type SpellDefinition = {
   healAmount?: number;
   /** Splash damage = primary damage × this, for instant_targeted rows with blastRadiusWu. */
   burstBlastDamageScale?: number;
+  /**
+   * Instant targeted rows only: the burst and its splash run only when the
+   * primary target was already burning before the hit lands. The hit's own
+   * burn never opens them.
+   */
+  requiresBurningTarget?: boolean;
   iconFile: string;
   projectileTextureKey?: string;
   projectileFile?: string;

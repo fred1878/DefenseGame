@@ -264,6 +264,7 @@ export function createDefenseTickHarness(
             field.invalidate();
             return !st.alive;
           },
+          sapperTurretTargets: () => [],
         };
   const status = new EnemySpellStatusMap();
   const enemyPathGoals = new Map();

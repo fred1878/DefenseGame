@@ -57,6 +57,12 @@ export type DamageHit = {
   sourceId?: string;
   /** Enemy to retaliate against (melee swings only). */
   attackerId?: string;
+  /**
+   * Spawning enemy instance, for the real-fight harness's per-enemy tally.
+   * Telemetry only: no rule reads it, and it is set on ranged hits too, which
+   * `attackerId` deliberately is not (that one licenses thorns retaliation).
+   */
+  sourceEnemyId?: string;
   /** The attacking kit's crit stats; player-dealt hits never crit here. */
   attackerCrit?: EnemyCritStats;
   /** The hit already rolled its crit (allies roll their own swing crit). */
@@ -74,6 +80,7 @@ type AllyHitOptions = HitOptions & { crit?: boolean | undefined };
 type EnemyHitOptions = HitOptions & {
   attackerId?: string | undefined;
   attackerCrit?: EnemyCritStats | undefined;
+  sourceEnemyId?: string | undefined;
 };
 
 function makeHit(
@@ -88,6 +95,7 @@ function makeHit(
   if (opts.sourceId !== undefined) hit.sourceId = opts.sourceId;
   if (opts.attackerId !== undefined) hit.attackerId = opts.attackerId;
   if (opts.attackerCrit !== undefined) hit.attackerCrit = opts.attackerCrit;
+  if (opts.sourceEnemyId !== undefined) hit.sourceEnemyId = opts.sourceEnemyId;
   return hit;
 }
 
@@ -286,11 +294,8 @@ function rollEnemyCrit(
 }
 
 /** A landed enemy crit scales the hit by that kit's `critDamagePct`. */
-function enemyCritDamage(
-  dealt: number,
-  crit: EnemyCritStats | undefined,
-): number {
-  return crit ? dealt * (1 + crit.critDamagePct / 100) : dealt;
+function enemyCritDamage(dealt: number, crit: EnemyCritStats): number {
+  return dealt * (1 + crit.critDamagePct / 100);
 }
 
 /** One crit roll: whether it landed, whether both rolls landed, and the chance. */
@@ -457,7 +462,8 @@ function resolvePlayerHit(
   // Fate's Favour: a crit on the defence halves the hit taken.
   let dealt = talentIncomingHitDamage(amount, playerTuning().critChancePct);
   // An enemy crit hits harder by its kit's crit damage.
-  if (enemyCrit) dealt = enemyCritDamage(dealt, hit.attackerCrit);
+  // `enemyCrit` is rolled from the kit's crit row, so the row is here.
+  if (enemyCrit) dealt = enemyCritDamage(dealt, hit.attackerCrit!);
   // What reached the hero before the gear resolver's armour / flat cuts.
   const beforeMitigation = dealt;
   if (playerHitResolver) {
@@ -604,11 +610,14 @@ export function applyKitDamage(
   amount: number,
   type: DamageType,
   crit: EnemyCritStats | undefined,
+  /** Firing enemy instance, for the harness's per-enemy tally. */
+  sourceEnemyId?: string,
 ): void {
   applyDamage(
     target,
     enemyHit(amount, type, "weapon", "projectile", {
       ...(crit ? { attackerCrit: crit } : {}),
+      ...(sourceEnemyId !== undefined ? { sourceEnemyId } : {}),
     }),
   );
 }
@@ -710,7 +719,7 @@ function applyCrit(
   if (!roll.crit) {
     // A split hit never rolled: it must not feed the non-crit pity counters.
     if (hit.gain !== true && target.team === "enemy" && hitCansCrit(hit)) {
-      noteTalentNonCrit();
+      noteTalentNonCrit(target.id, hit);
     }
     return dealt;
   }
@@ -761,7 +770,7 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   // Conversion moves a slice out of the physical hit before HP is lost, so the
   // total a conversion deals is unchanged. Gains are copies: they land on top,
   // scaled by the parent's crit but not by the physical hit's own bonuses.
-  const critMult = beforeCrit > 0 ? dealt / beforeCrit : 1;
+  const critMult = dealt / beforeCrit;
   const split = resolveSplitHits(target, hit, dealt, critMult);
   if (split) dealt = split.dealt;
   // A curse on an enemy raises what it takes from every source (see

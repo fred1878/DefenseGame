@@ -10,10 +10,7 @@ import {
   createStructureArt,
   type StructureArt,
 } from "../../world/structureArt";
-import {
-  palisadeLinkMasks,
-  wallTileKey,
-} from "../../structures/wallConnections";
+import { wallLinkMasks, wallTileKey } from "../../structures/wallConnections";
 
 /** What the art sync reads from the editor and the scene. */
 export type StructureArtSync = {
@@ -34,10 +31,8 @@ export function syncStructureArt(
   p: StructureArtSync,
 ): void {
   // Walls join their standing neighbours, so a moved, sold or newly placed
-  // palisade re-derives the masks of the walls around it on the next sync.
-  const masks = palisadeLinkMasks(
-    p.structures.filter((s) => s.ruined !== true),
-  );
+  // wall re-derives the masks of the walls around it on the next sync.
+  const masks = wallLinkMasks(p.structures.filter((s) => s.ruined !== true));
   const live = new Set<string>();
   for (const s of p.structures) {
     live.add(s.uid);

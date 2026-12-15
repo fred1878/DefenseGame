@@ -40,6 +40,7 @@ import {
   shopLevel,
   shopOffers,
   traderAt,
+  traderGearCategoryShares,
   type ShopContext,
   type ShopId,
 } from "../../gear/shops";
@@ -67,15 +68,13 @@ import {
 } from "./structurePower";
 import { resolveNightStages, type NightOutcome } from "./stages";
 import type { NightDifficulty, SimData } from "./simData";
+import { talentBonus } from "../../talents/talentEffects";
+import { canLearn, learnTalent } from "../../talents/talentLearning";
 import {
-  canLearn,
-  learnTalent,
-  pointsAvailable,
   talentAbilities,
-  talentBonus,
-  talentRank,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
+import { pointsAvailable, talentRank } from "../../talents/talentRanks";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 import type { SpellId } from "../../content/spells";
 import { SPELL_BAR } from "../../config";
@@ -365,7 +364,7 @@ export type Profile = {
  * profile takes Kairos), so the generic profiles keep the builds they are
  * named for. Defender holds the old ranged nodes, so it takes Marksman's place
  * here. */
-const CORE_TREES = ["blade", "defender"] as const;
+export const CORE_TREES = ["blade", "defender"] as const;
 
 /** Fire bar: Destruction's blast and burn spells, with the fire-bolt filler. */
 const DESTRUCTION_BAR: readonly SpellId[] = [
@@ -1017,6 +1016,10 @@ export type NightRecord = {
   /** Score of the best upgrade the strategy could not afford (counterfactual purchase). */
   forgoneScore: number;
   traderMedianPrice: number;
+  /** Trader gear rows entering town: % weapons / armour / jewellery (category weights). */
+  traderStockWeaponsPct: number;
+  traderStockArmourPct: number;
+  traderStockJewelleryPct: number;
   equippedCount: number;
   avgItemLevel: number;
   equippedRarity: RarityCounts;
@@ -1299,9 +1302,13 @@ class Run {
       if (cap !== null && spentIn(branchId) >= cap) continue;
       return ids;
     }
-    // A tree-capped profile stops when every named tree is full; the core-tree
-    // fallback below is only for profiles that never named a branch.
+    // A tree-capped profile stops when every named tree is full, and a profile
+    // that named branches stops when every one of them has no open node: the
+    // core-tree fallback below is only for profiles that named no branch, so
+    // spare points stay unspent instead of buying a tree the profile does not
+    // measure.
     if (cap !== null) return [];
+    if (this.profile.talentBranches?.length) return [];
     // A profile with no branch of its own spends in the core trees only. The
     // experimental trees (Kairos, Wager, Survivor) are opt-in through
     // `talentBranches`, so the generic profiles keep measuring the builds they
@@ -1409,7 +1416,7 @@ class Run {
     const cost = this.wallCost();
     if (cost === null || cost > this.save.gold) return false;
     const r = handleTownBuildingTap(this.store, this.save, WALL_BUILDING);
-    /* v8 ignore next -- wallCost already checked level, cost and gold */
+    // wallCost checked level, cost and gold; this keeps the buy loop finite.
     if (r.result.kind !== "upgraded") return false;
     this.save = r.save;
     this.spent.wall += cost;
@@ -1424,7 +1431,6 @@ class Run {
     const probe =
       cost > this.save.gold ? { ...this.save, gold: cost } : this.save;
     const r = handleTownBuildingTap(this.store, probe, WALL_BUILDING);
-    /* v8 ignore next -- wallCost already checked level and cost */
     if (r.result.kind !== "upgraded") return null;
     const gain =
       this.score(this.save.gear, r.save.townWallHpMax) -
@@ -1491,7 +1497,6 @@ class Run {
 
   buyGear(o: GearOffer): void {
     const r = buyOffer(this.save, this.shopCtx, o.shop, o.index);
-    /* v8 ignore next -- offers are pre-filtered by gold and bag space */
     if (!r.ok) return;
     const uid = r.save.gear.nextUid - 1;
     this.origin.set(uid, o.shop);
@@ -1564,7 +1569,6 @@ class Run {
       if (!pick) return;
       const p: { shop: ShopId; index: number; price: number } = pick;
       const r = buyOffer(this.save, this.shopCtx, p.shop, p.index);
-      /* v8 ignore next -- offers are pre-filtered by gold and stack */
       if (!r.ok) return;
       this.save = r.save;
       this.spent.consumables += p.price;
@@ -1592,7 +1596,7 @@ class Run {
     const next = this.nextShopUpgrade(only);
     if (!next) return false;
     const r = upgradeShop(this.data.buildings, this.save, next.shop);
-    /* v8 ignore next -- nextShopUpgrade already checked level, cost and gold */
+    // nextShopUpgrade checked level, cost and gold; this keeps the loop finite.
     if (r.result.kind !== "upgraded") return false;
     this.save = ensureShopStock(r.save, this.shopCtx, this.streams.shops);
     this.spent.shops += next.cost;
@@ -1611,7 +1615,6 @@ class Run {
       const cost = traderAt(this.shopCtx, this.level("trader")).rerollCost;
       if (cost <= 0 || this.save.gold < cost * 2) return;
       const r = rerollTrader(this.save, this.shopCtx, this.streams.rerolls);
-      /* v8 ignore next -- cost and gold checked above */
       if (!r.ok) return;
       this.save = r.save;
       this.spent.rerolls += cost;
@@ -1825,7 +1828,6 @@ function rarityOf(drafts: readonly { rarity: RarityId }[]): RarityCounts {
 }
 
 function wallLevel(save: SaveGame): number {
-  /* v8 ignore next -- createNewSave always sets buildings.wall */
   return save.buildings.wall ?? 0;
 }
 
@@ -1950,6 +1952,9 @@ type TownStats = {
   offers: GearOffer[];
   shopMedianPrice: number;
   traderMedianPrice: number;
+  traderStockWeaponsPct: number;
+  traderStockArmourPct: number;
+  traderStockJewelleryPct: number;
   purchasingPower: number;
   deficit: boolean;
   deficitGold: number;
@@ -1961,6 +1966,10 @@ function townPhase(run: Run): TownStats {
   const { opts } = run;
   run.allocateTalents();
   run.save = ensureShopStock(run.save, run.shopCtx, run.streams.shops);
+  const traderShares = traderGearCategoryShares(
+    run.data.catalog,
+    run.save.shops.trader,
+  );
   const requestsPosted = run.save.shops.requests?.length ?? 0;
   const goldInTown = run.save.gold;
   const offers = run.gearOffers();
@@ -1982,6 +1991,9 @@ function townPhase(run: Run): TownStats {
     traderMedianPrice: median(
       offers.filter((o) => o.shop === "trader").map((o) => o.price),
     ),
+    traderStockWeaponsPct: traderShares.weapons,
+    traderStockArmourPct: traderShares.armour,
+    traderStockJewelleryPct: traderShares.jewellery,
     purchasingPower: shopMedianPrice > 0 ? goldInTown / shopMedianPrice : 0,
     deficit,
     deficitGold: deficit ? wanted!.cost - goldInTown : 0,
@@ -2078,6 +2090,9 @@ function nightRecord(
     deficitGold: town.deficitGold,
     forgoneScore: town.forgoneScore,
     traderMedianPrice: town.traderMedianPrice,
+    traderStockWeaponsPct: town.traderStockWeaponsPct,
+    traderStockArmourPct: town.traderStockArmourPct,
+    traderStockJewelleryPct: town.traderStockJewelleryPct,
     equippedCount: equipped.length,
     avgItemLevel: mean(equipped.map((i) => i.itemLevel)),
     equippedRarity: rarityOf(equipped),

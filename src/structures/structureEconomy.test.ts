@@ -12,6 +12,7 @@ import {
   placeStructure,
   rebuildStructure,
   repairAllCost,
+  repairAllFullCost,
   repairAllStructures,
   repairStructure,
   sellStructure,
@@ -128,9 +129,9 @@ describe("structureEconomy", () => {
     expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 1 })).toBe(
       l[0]!.cost,
     );
-    expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 3 })).toBe(
-      l[0]!.cost + l[1]!.cost + l[2]!.cost,
-    );
+    expect(
+      structureInvestedGold(cfg(), { typeId: "palisade", level: l.length }),
+    ).toBe(l.reduce((sum, row) => sum + row.cost, 0));
   });
 
   it("moving is free, keeps hp, and re-validates the target", () => {
@@ -241,19 +242,23 @@ describe("structureEconomy", () => {
       );
     });
 
-    it("repair all pays once for every standing structure and restores them", () => {
+    it("repair all pays once for every structure, repairs it and rebuilds the ruin", () => {
       const save = withLayout([
         palisade({ uid: "a", hp: 60 }),
         palisade({ uid: "b", tileX: 1, hp: 100 }),
         palisade({ uid: "c", tileX: 2, hp: 0, ruined: true }),
       ]);
-      const cost = repairAllCost(cfg(), save.defense.structures);
-      expect(cost).toBeGreaterThan(0);
+      const cost = repairAllFullCost(cfg(), save.defense.structures);
+      expect(cost).toBeGreaterThan(
+        repairAllCost(cfg(), save.defense.structures),
+      );
       const r = repairAllStructures(cfg(), save);
       expect(r.ok).toBe(true);
       expect(r.save.gold).toBe(500 - cost);
-      expect(r.save.defense.structures.map((s) => s.hp)).toEqual([120, 120, 0]);
-      expect(r.save.defense.structures[2]?.ruined).toBe(true);
+      expect(r.save.defense.structures.map((s) => s.hp)).toEqual([
+        120, 120, 120,
+      ]);
+      expect(r.save.defense.structures[2]?.ruined).toBeUndefined();
     });
 
     it("repairs one structure only, priced like its share of Repair all", () => {
@@ -286,6 +291,15 @@ describe("structureEconomy", () => {
       expect(repairStructure(cfg(), fine, "s1").message).toBe(
         "Nothing to repair",
       );
+    });
+
+    it("refuses to repair one structure when the gold is short", () => {
+      const broke = withLayout([palisade({ hp: 60 })], 2);
+      const cost = structureRepairCost(cfg(), broke.defense.structures[0]!);
+      const r = repairStructure(cfg(), broke, "s1");
+      expect(r.ok).toBe(false);
+      expect(r.message).toBe(`Need ${cost}g (have 2g)`);
+      expect(r.save).toBe(broke);
     });
 
     it("refuses repair when broke or when nothing is damaged", () => {
@@ -485,7 +499,7 @@ describe("structureEconomy edge cases", () => {
     expect(rebuildStructure(cfg(), save, "s1").message).toBe("Not a ruin");
   });
 
-  it("repair-all re-fills charges and skips ruins", () => {
+  it("repair-all re-fills charges and rebuilds ruins", () => {
     const l1 = cfg().types.spike_trap.levels[0]!;
     const save = saveOf([
       trap({ charges: 0 }),
@@ -494,7 +508,8 @@ describe("structureEconomy edge cases", () => {
     const r = repairAllStructures(cfg(), save);
     expect(r.ok).toBe(true);
     expect(r.save.defense.structures[0]?.charges).toBe(l1.charges);
-    expect(r.save.defense.structures[1]?.ruined).toBe(true);
+    expect(r.save.defense.structures[1]?.ruined).toBeUndefined();
+    expect(r.save.defense.structures[1]?.hp).toBe(120);
     // a trap never hit has all its charges: nothing to pay
     expect(structureRepairCost(cfg(), trap())).toBe(0);
   });
@@ -527,7 +542,7 @@ describe("sell + rebuild is never a cheaper repair (review B1)", () => {
   it("holds for every type, level and condition", () => {
     const c = cfg();
     for (const [typeId, def] of Object.entries(c.types)) {
-      for (let level = 1; level <= 3; level++) {
+      for (let level = 1; level <= def.levels.length; level++) {
         const st = def.levels[level - 1]!;
         for (const frac of [0, 0.01, 0.25, 0.5, 0.9, 1]) {
           const s: PlacedStructure = {

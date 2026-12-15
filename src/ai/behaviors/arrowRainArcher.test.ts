@@ -32,6 +32,7 @@ function mockArcher(x: number, y: number) {
       zoneY: 0,
       tickAccumulatorMs: 0,
       ticksDealt: 0,
+      groundDecalStamped: false,
     },
   });
 }

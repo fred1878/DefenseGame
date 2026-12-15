@@ -61,8 +61,8 @@ const EMPTY_LOADOUT: { gear: SaveGear; talents: SaveTalents } = {
 
 /**
  * Town overlay: drag spells between the 4-slot bar and the full catalog pool,
- * across loadout pages. Build, drag-and-drop and e2e helpers live in
- * `ui/spellBarSort/`.
+ * drag a bar slot onto another to rearrange the bar, across loadout pages.
+ * Build, drag-and-drop and e2e helpers live in `ui/spellBarSort/`.
  */
 export class SpellBarSortPanel {
   private readonly root: Phaser.GameObjects.Container;
@@ -127,6 +127,8 @@ export class SpellBarSortPanel {
     const ui = buildSpellBarSortPanelUi(scene, this.root, this.state, {
       onSlotTap: (slotIndex) => this.onSlotTap(slotIndex),
       onSlotLongPress: (slotIndex) => this.toggleAutoCast(slotIndex),
+      onSlotPointerDown: (slotIndex, pointer) =>
+        this.onSlotPointerDown(slotIndex, pointer),
       onPoolPointerDown: (spellId, pointer) =>
         this.dragCtl.onPoolPointerDown(spellId, pointer),
       onSchoolFilter: (filter) => this.applyPoolFilter(filter),
@@ -149,7 +151,8 @@ export class SpellBarSortPanel {
     this.clearAllBtn = ui.clearAllBtn;
     this.doneBtn = ui.doneBtn;
     this.dragCtl = new SpellBarSortDrag(scene, this.slotViews, {
-      onDropOnSlot: (index) => this.onDropOnSlot(index),
+      onDropOnSlot: (index, spellId) => this.onDropOnSlot(index, spellId),
+      onSwapSlots: (from, to) => this.swapSlots(from, to),
       onPoolTap: (spellId) => this.togglePoolSpell(spellId),
     });
 
@@ -437,25 +440,41 @@ export class SpellBarSortPanel {
     }
   }
 
-  /**
-   * Tap on a bar slot: make it the one the card describes. A pool spell being
-   * dragged still lands here; clearing moved to the card's Clear button.
-   */
+  /** Tap on a bar slot: make it the one the card describes. */
   private onSlotTap(index: number): void {
-    this.selectedSlot = index;
-    this.setSelectedSlotUi(index);
-    this.onDropOnSlot(index);
+    this.selectSlot(index);
+    this.renderCard();
   }
 
-  private onDropOnSlot(index: number): void {
+  private selectSlot(index: number): void {
     this.selectedSlot = index;
     this.setSelectedSlotUi(index);
-    const incoming = this.dragCtl.takeDraggedSpell();
-    if (incoming === null) {
-      this.renderCard();
-      return;
-    }
+  }
 
+  /** Press on a filled slot; dragging it to another slot swaps the two. */
+  private onSlotPointerDown(
+    index: number,
+    pointer: Phaser.Input.Pointer,
+  ): void {
+    const id = this.slots[index] ?? "";
+    if (!id) return;
+    this.dragCtl.onSlotPointerDown(index, id, pointer);
+  }
+
+  /** Two bar slots swapped: auto-cast follows the spell, not the slot. */
+  private swapSlots(from: number, to: number): void {
+    if (from === to) return;
+    const next = [...this.slots];
+    const a = next[from] ?? "";
+    next[from] = next[to] ?? "";
+    next[to] = a;
+    this.selectSlot(to);
+    this.setSlots(next);
+  }
+
+  /** A pool spell dropped on a bar slot: place it, re-homing what it displaces. */
+  private onDropOnSlot(index: number, incoming: SpellId): void {
+    this.selectSlot(index);
     const next = [...this.slots];
     const existingAt = next.indexOf(incoming);
     if (existingAt >= 0) next[existingAt] = "";

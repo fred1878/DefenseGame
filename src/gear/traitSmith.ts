@@ -16,7 +16,13 @@ import type {
   ItemTraitDef,
   RarityId,
 } from "./gearTypes";
-import { canAddTrait, rarityRank } from "./traits";
+import { isItemLocked } from "./inventory";
+import {
+  baseAllowsTrait,
+  canAddTrait,
+  rarityRank,
+  traitFitsUnique,
+} from "./traits";
 
 /**
  * Traits an item of each rarity can hold. Common gear has no room, so the
@@ -80,6 +86,8 @@ export type ImprintRefusal =
   | "roll-time"
   | "no-slots"
   | "rarity"
+  | "subtype"
+  | "incompatible"
   | "carried"
   | "conflict"
   | "gold"
@@ -116,6 +124,16 @@ export function checkImprint(
   }
   if (rarityRank(item.rarity) < rarityRank(trait.minRarity)) {
     return { ok: false, reason: "rarity" };
+  }
+  const base = catalog.bases[item.baseId];
+  if (!base || !baseAllowsTrait(catalog, trait, base)) {
+    return { ok: false, reason: "subtype" };
+  }
+  // A unique is its authored rows: a trait that bans one would strip the item
+  // it was built as, so the imprint is refused instead.
+  const unique = item.uniqueId ? catalog.uniques[item.uniqueId] : undefined;
+  if (unique && !traitFitsUnique(catalog, trait, unique)) {
+    return { ok: false, reason: "incompatible" };
   }
   if (!canAddTrait(trait, existing)) {
     return { ok: false, reason: "conflict" };
@@ -155,7 +173,8 @@ export function imprintTrait(
 
 /**
  * Destroy a bag item to learn one of its traits. Equipped gear is refused as
- * well as hidden, so no caller can disarm the hero through salvage.
+ * well as hidden, so no caller can disarm the hero through salvage; a locked
+ * piece is refused too, because a lock means the item stays.
  */
 export function salvageTrait(
   catalog: GearCatalog,
@@ -163,6 +182,8 @@ export function salvageTrait(
   uid: number,
 ): { save: SaveGame; learned: ItemTraitDef } | null {
   if (isEquipped(save, uid)) return null;
+  // A locked piece stays put, whatever the panel offers.
+  if (isItemLocked(save.gear, uid)) return null;
   const item = save.gear.items.find((i) => i.uid === uid);
   if (!item) return null;
   const lesson = salvageLesson(catalog, item, save.learnedTraits);

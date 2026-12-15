@@ -142,9 +142,8 @@ export function layoutRosterScrollbar(
     (layout.listViewportH / layout.contentHeight) * trackH,
   );
   const travel = Math.max(0, trackH - thumbH);
-  const thumbY =
-    layout.listTop +
-    (layout.maxScroll > 0 ? (scrollY / layout.maxScroll) * travel : 0);
+  // The early return above proved maxScroll > 0, so the ratio is finite.
+  const thumbY = layout.listTop + (scrollY / layout.maxScroll) * travel;
   scrollThumb.setDisplaySize(scrollThumb.width, thumbH);
   scrollThumb.y = thumbY;
 }

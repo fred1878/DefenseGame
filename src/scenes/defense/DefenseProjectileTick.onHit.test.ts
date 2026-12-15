@@ -1,14 +1,46 @@
 import type Phaser from "phaser";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
-import { spellById } from "../../content/spells";
+import {
+  getSpellCatalog,
+  setSpellCatalog,
+  type SpellDefinition,
+} from "../../content/spells";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
 import {
   tickDefenseProjectiles,
   type DefenseProjectileTickHost,
 } from "./DefenseProjectileTick";
+
+/** Ice bolt row owned by this file: the slow it applies is the file's own value. */
+const ICE_SLOW_PCT = 0.7;
+const ICE_SLOW_MS = 5000;
+
+const iceBolt: SpellDefinition = {
+  id: "ice_bolt",
+  name: "Ice Bolt",
+  shortLabel: "Ice",
+  mechanicType: "projectile",
+  castableInDefense: true,
+  implementationPhase: 1,
+  cooldownMs: 0,
+  channelMs: 0,
+  baseDamage: 26,
+  projectileTextureKey: "fx_spell_ice_bolt",
+  projectileSpeedWu: 450,
+  projectileMaxTravelWu: 400,
+  damageType: "frost",
+  knockbackWu: 0,
+  onHit: { slowPct: ICE_SLOW_PCT, slowMs: ICE_SLOW_MS },
+  iconFile: "ice_bolt.png",
+};
+
+const CATALOG_BEFORE = getSpellCatalog();
+setSpellCatalog([iceBolt]);
+// Shared workers keep modules: put the catalog back for the next file.
+afterAll(() => setSpellCatalog(CATALOG_BEFORE));
 
 function mockHost(
   projectiles: PlayerProjectile[],
@@ -149,8 +181,9 @@ describe("tickDefenseProjectiles onHit", () => {
     tickDefenseProjectiles(base, 16);
 
     expect(setActive).toHaveBeenCalledWith(false);
-    // ice_bolt's slow comes from spells.json: slowPct 0.7 leaves 30% speed.
-    const slowPct = spellById("ice_bolt")!.onHit!.slowPct!;
-    expect(base.status.moveSpeedMultiplier("grunt")).toBeCloseTo(1 - slowPct);
+    // The scaled row's slow leaves (1 - ICE_SLOW_PCT) of the move speed.
+    expect(base.status.moveSpeedMultiplier("grunt")).toBeCloseTo(
+      1 - ICE_SLOW_PCT,
+    );
   });
 });

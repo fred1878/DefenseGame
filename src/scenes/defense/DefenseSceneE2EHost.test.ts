@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deathlessCastBolts } from "../../talents/talentBoneChoir";
+import { resetTalentCombat } from "../../talents/talentCombat";
 import * as impl from "./DefenseSceneE2E";
 import { createDefenseSceneE2eHost } from "./DefenseSceneE2EHost";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
@@ -76,5 +78,86 @@ describe("setAutoAttackEnabled", () => {
     const host = createDefenseSceneE2eHost(scene);
     host.setAutoAttackEnabled(false);
     expect(host.autoAttackEnabled()).toBe(false);
+  });
+});
+
+describe("spell projectile probes", () => {
+  it("snapshots active spell projectiles", () => {
+    const body = { velocity: { x: 100, y: -20 } };
+    const sprite = { active: true, x: 5, y: 6, body };
+    const scene = {
+      run: {
+        projectiles: [
+          {
+            sprite,
+            spellId: "shadow_bolt",
+            trackEnemyId: "e2",
+            talentHitSourceId: "deathless",
+          },
+        ],
+      },
+    } as unknown as DefenseSceneE2eDelegate;
+    const host = createDefenseSceneE2eHost(scene);
+    expect(host.playerSpellProjectiles()).toEqual([
+      {
+        spellId: "shadow_bolt",
+        trackEnemyId: "e2",
+        talentHitSourceId: "deathless",
+        x: 5,
+        y: 6,
+        vx: 100,
+        vy: -20,
+      },
+    ]);
+  });
+
+  it("lists living enemies and sets focus", () => {
+    const setFocusEnemy = vi.fn();
+    const scene = {
+      run: {
+        enemies: [
+          { id: "a", damageable: { alive: true }, sprite: { x: 1, y: 2 } },
+        ],
+        targeting: { setFocusEnemy },
+      },
+    } as unknown as DefenseSceneE2eDelegate;
+    const host = createDefenseSceneE2eHost(scene);
+    expect(host.livingEnemies()).toEqual([{ id: "a", x: 1, y: 2 }]);
+    host.setFocusEnemyId("a");
+    expect(setFocusEnemy).toHaveBeenCalledWith("a");
+  });
+
+  it("offsets a living enemy by id", () => {
+    const setPosition = vi.fn();
+    const scene = {
+      run: {
+        enemies: [
+          {
+            id: "a",
+            damageable: { alive: true },
+            sprite: { x: 10, y: 20, setPosition },
+          },
+        ],
+      },
+    } as unknown as DefenseSceneE2eDelegate;
+    const host = createDefenseSceneE2eHost(scene);
+    expect(host.offsetEnemyById("a", 2, 3)).toBe(true);
+    expect(setPosition).toHaveBeenCalledWith(12, 23);
+    expect(host.offsetEnemyById("missing", 0, 0)).toBe(false);
+  });
+});
+
+describe("primeDeathlessShadowform", () => {
+  beforeEach(() => resetTalentCombat());
+
+  it("extends shadowform and enables Deathless bolt procs", () => {
+    const scene = {
+      time: { now: 1000 },
+      run: { shadowformEndsAt: 0 },
+    } as unknown as DefenseSceneE2eDelegate;
+    const host = createDefenseSceneE2eHost(scene);
+    host.primeDeathlessShadowform();
+    expect(scene.run.shadowformEndsAt).toBe(51_000);
+    expect(deathlessCastBolts()).toEqual({ powerPct: 100 });
   });
 });

@@ -6,6 +6,7 @@ import {
   DEFENSE_FX_READY_KEY,
   TOWN_FLUFF_READY_KEY,
   TOWN_SFX_READY_KEY,
+  WAKE_STALL_GRACE_MS,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
   ensureNightExtras,
@@ -29,6 +30,10 @@ import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
 import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
 import { SFX_ASSETS } from "../../content/audioAssets";
 
+// The loader memos (in-flight promises) outlive a test, so a case that leaves
+// one set would hand its load to the next case in this file.
+beforeEach(resetGameAssetLoaderForTests);
+
 function fakeLoader(listSize = 0) {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
   const loader = {
@@ -39,6 +44,12 @@ function fakeLoader(listSize = 0) {
     spritesheet: vi.fn(),
     multiatlas: vi.fn(),
     once: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      const list = listeners.get(event) ?? [];
+      list.push(fn);
+      listeners.set(event, list);
+    }),
+    // The batch also listens for every file, so it can filter the art as it lands.
+    on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
       const list = listeners.get(event) ?? [];
       list.push(fn);
       listeners.set(event, list);
@@ -217,13 +228,27 @@ describe("runQueuedLoader", () => {
     loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "player_s" });
     await expect(pending).rejects.toThrow("Failed to load asset: player_s");
   });
+
+  it("filters each pixel-art texture as its file lands, once", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const pending = runQueuedLoader(scene, () => undefined);
+
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    const filter = scene.texturesMap.get("player_s");
+    expect(filter?.setFilter).toHaveBeenCalledWith(
+      Phaser.Textures.FilterMode.NEAREST,
+    );
+
+    // A second file event for the same key, and the sweep at COMPLETE, skip it.
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await pending;
+    expect(filter?.setFilter).toHaveBeenCalledOnce();
+  });
 });
 
 describe("ensure asset loaders", () => {
-  afterEach(() => {
-    vi.resetModules();
-  });
-
   it("returns immediately when registry flags are already set", async () => {
     const loader = fakeLoader(0);
     const scene = fakeScene(loader, {
@@ -347,7 +372,8 @@ describe("ensure asset loaders", () => {
     expect(fluffScene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
 
     const loader = fakeLoader(2);
-    const scene = fakeScene(loader);
+    // The field art is already in, so only the deferred FX sheets queue here.
+    const scene = fakeScene(loader, { [DEFENSE_ASSETS_READY_KEY]: true });
     const fx = ensureDefenseFxLoaded(scene);
     expect(loader.spritesheet).not.toHaveBeenCalled();
     loader.emit(Phaser.Loader.Events.COMPLETE);
@@ -423,6 +449,72 @@ describe("ensure asset loaders", () => {
     }
   });
 
+  it("keeps a slow batch alive while files keep landing, and fails it once they stop", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(3);
+      const pending = runQueuedLoader(fakeScene(loader), () => undefined);
+      let outcome: "pending" | "resolved" | "rejected" = "pending";
+      pending.then(
+        () => {
+          outcome = "resolved";
+        },
+        () => {
+          outcome = "rejected";
+        },
+      );
+      // Well past BATCH_TIMEOUT_MS in total, but never that long between files.
+      for (const key of ["a", "b", "c"]) {
+        await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS - 1_000);
+        expect(outcome).toBe("pending");
+        loader.emit(Phaser.Loader.Events.FILE_COMPLETE, key, "image");
+      }
+      const rejection = expect(pending).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails a batch that stopped landing files while the page slept", async () => {
+    vi.useFakeTimers();
+    // A page whose visibility can be toggled (this file runs in node).
+    const visibilityListeners = new Set<() => void>();
+    vi.stubGlobal("document", {
+      hidden: false,
+      addEventListener: (_event: string, fn: () => void) =>
+        visibilityListeners.add(fn),
+      removeEventListener: (_event: string, fn: () => void) =>
+        visibilityListeners.delete(fn),
+    });
+    const wake = (): void => {
+      for (const fn of [...visibilityListeners]) fn();
+    };
+    try {
+      const loader = fakeLoader(2);
+      const pending = runQueuedLoader(fakeScene(loader), () => undefined);
+      let outcome: "pending" | "rejected" = "pending";
+      pending.catch(() => {
+        outcome = "rejected";
+      });
+      loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "a", "image");
+      // A quick tab switch with progress behind it is not a stall.
+      wake();
+      await Promise.resolve();
+      expect(outcome).toBe("pending");
+      // The tab slept: no file lands, and the player comes back to it.
+      await vi.advanceTimersByTimeAsync(WAKE_STALL_GRACE_MS);
+      wake();
+      await expect(pending).rejects.toThrow("Timed out");
+      // The batch dropped its listener with the promise it settled.
+      expect(visibilityListeners.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
   it("clears a failed gate batch so Retry queues it again", async () => {
     resetGameAssetLoaderForTests();
     const fluffLoader = fakeLoader(2);
@@ -447,10 +539,6 @@ describe("ensure asset loaders", () => {
 });
 
 describe("a night that interrupts the town prefetch", () => {
-  beforeEach(() => {
-    resetGameAssetLoaderForTests();
-  });
-
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

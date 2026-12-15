@@ -23,11 +23,9 @@ describe("campaignNightEndHeadline", () => {
 });
 
 describe("campaignNightProgressNote", () => {
-  it("explains campaign vs training outcomes", () => {
-    expect(campaignNightProgressNote(true, 3)).toContain("night 4");
-    expect(campaignNightProgressNote(true, 3)).toContain("Gallows");
-    expect(campaignNightProgressNote(false, 3)).toContain("stays on night 3");
-    expect(campaignNightProgressNote(false, 3)).toContain("no night advance");
+  it("returns no coaching copy", () => {
+    expect(campaignNightProgressNote(true, 3)).toBe("");
+    expect(campaignNightProgressNote(false, 3)).toBe("");
   });
 });
 

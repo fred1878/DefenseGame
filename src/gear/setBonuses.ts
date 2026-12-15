@@ -14,6 +14,8 @@ import type {
   GearCatalog,
   GearMechanic,
   ItemInstance,
+  ItemTraitDef,
+  RolledAffix,
   SetBonus,
   SetDef,
   StatModifier,
@@ -22,11 +24,17 @@ import type {
   SubtypeSetMatch,
   UniqueDef,
 } from "./gearTypes";
+import { traitGenerationEffects } from "./traits";
 
 /** The slice of a resolved item the counting needs (a `ResolvedItem` fits). */
 export type SetPiece = {
   item: ItemInstance;
   unique?: UniqueDef | undefined;
+  /**
+   * The rolls as they read now: a banned stat rerolled by a trait changes its
+   * family, so the count follows the resolved list, never the save's own rolls.
+   */
+  affixes: readonly RolledAffix[];
 };
 
 export type SetProgress = {
@@ -35,7 +43,11 @@ export type SetProgress = {
   label: string;
   /** Pieces counted on the equipped gear right now. */
   pieces: number;
-  /** Every threshold the family / set defines, sorted by `pieces`. */
+  /**
+   * Every threshold the family / set still grants, sorted by `pieces`. A
+   * threshold a piece's banned stat wipes out is not listed, so the panel never
+   * promises a stat the totals do not give.
+   */
   bonuses: SetBonus[];
 };
 
@@ -62,6 +74,17 @@ function subtypeMatchesSet(
   return match.tags?.some((tag) => subtype.tags.includes(tag)) ?? false;
 }
 
+/** Stats the item's traits ban, from the traits it carries right now. */
+function pieceBans(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): ReadonlySet<string> {
+  const traits = (item.traits ?? [])
+    .map((id) => catalog.traits[id])
+    .filter((t): t is ItemTraitDef => !!t);
+  return traitGenerationEffects(traits).banStats;
+}
+
 function countPieces(
   catalog: GearCatalog,
   items: readonly SetPiece[],
@@ -69,22 +92,57 @@ function countPieces(
   families: Map<string, number>;
   sets: Map<string, number>;
   subtypes: Map<string, number>;
+  /** Banned stats per `kind:id` set, pooled across the pieces that add to it. */
+  bans: Map<string, Set<string>>;
 } {
   const families = new Map<string, number>();
   const sets = new Map<string, number>();
   const subtypes = new Map<string, number>();
+  const bans = new Map<string, Set<string>>();
+  const note = (kind: string, id: string, banned: ReadonlySet<string>) => {
+    if (banned.size === 0) return;
+    const key = `${kind}:${id}`;
+    let row = bans.get(key);
+    if (!row) {
+      row = new Set();
+      bans.set(key, row);
+    }
+    for (const stat of banned) row.add(stat);
+  };
   for (const r of items) {
-    for (const rolled of r.item.affixes) {
+    const banned = pieceBans(catalog, r.item);
+    for (const rolled of r.affixes) {
       const family = catalog.affixes[rolled.id]?.family;
-      if (family) families.set(family, (families.get(family) ?? 0) + 1);
+      if (!family) continue;
+      families.set(family, (families.get(family) ?? 0) + 1);
+      note("family", family, banned);
     }
     const setId = r.unique?.setId;
-    if (setId) sets.set(setId, (sets.get(setId) ?? 0) + 1);
+    if (setId) {
+      sets.set(setId, (sets.get(setId) ?? 0) + 1);
+      note("set", setId, banned);
+    }
     for (const id of matchingSubtypeSetIds(catalog, r.item.baseId)) {
       subtypes.set(id, (subtypes.get(id) ?? 0) + 1);
+      note("subtype", id, banned);
     }
   }
-  return { families, sets, subtypes };
+  return { families, sets, subtypes, bans };
+}
+
+/**
+ * True when the threshold still gives something once `banned` is removed: a
+ * mechanic always counts, a stat row only when it is not banned.
+ */
+function bonusSurvives(
+  bonus: SetBonus,
+  banned: ReadonlySet<string> | undefined,
+): boolean {
+  const modifiers = bonus.modifiers ?? [];
+  // A label-only threshold names progress, so it always stays.
+  if (modifiers.length === 0) return true;
+  if ((bonus.mechanics?.length ?? 0) > 0) return true;
+  return modifiers.some((m) => !banned?.has(m.stat));
 }
 
 /** Subtype sets the item's base subtype satisfies (a ring / trinket: none). */
@@ -105,7 +163,7 @@ function setKey(progress: SetProgress): string {
 /** The family / authored set / subtype sets the item itself belongs to. */
 function ownSetKeys(catalog: GearCatalog, focus: SetPiece): Set<string> {
   const own = new Set<string>();
-  for (const rolled of focus.item.affixes) {
+  for (const rolled of focus.affixes) {
     const family = catalog.affixes[rolled.id]?.family;
     if (family) own.add(`family:${family}`);
   }
@@ -140,10 +198,16 @@ export function setTotals(
     def: FamilyDef | SetDef | SubtypeSetDef,
     pieces: number,
   ) => {
-    out.progress.push(progressFor(kind, id, label, pieces, def.bonuses));
-    for (const bonus of def.bonuses) {
+    // A piece's trait ban reaches its own set: a Hollow plate never gains the
+    // plate set's armour back, and the row it would have earned is not listed.
+    const banned = counts.bans.get(`${kind}:${id}`);
+    const live = def.bonuses.filter((bonus) => bonusSurvives(bonus, banned));
+    out.progress.push(progressFor(kind, id, label, pieces, live));
+    for (const bonus of live) {
       if (bonus.pieces > pieces) continue;
-      out.modifiers.push(...(bonus.modifiers ?? []));
+      out.modifiers.push(
+        ...(bonus.modifiers ?? []).filter((m) => !banned?.has(m.stat)),
+      );
       for (const mechanic of bonus.mechanics ?? []) {
         out.mechanics.push(withSetSource(mechanic, `set:${id}`));
       }
@@ -158,8 +222,9 @@ export function setTotals(
     if (set) add("set", id, set.name, set, pieces);
   }
   for (const [id, pieces] of counts.subtypes) {
-    const set = catalog.subtypeSets[id];
-    if (set) add("subtype", id, set.label, set, pieces);
+    // The ids came from `catalog.subtypeSets`, so every one has a def.
+    const set = catalog.subtypeSets[id]!;
+    add("subtype", id, set.label, set, pieces);
   }
   return out;
 }

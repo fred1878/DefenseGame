@@ -14,7 +14,7 @@ import type {
   RolledAffix,
 } from "./gearTypes";
 import { isWholeBandParam, RARITY_IDS, RIDER_ARG_KEYS } from "./gearTypes";
-import { pickWeighted, randInt, type Rng } from "../core/rng";
+import { createRng, pickWeighted, randInt, type Rng } from "../core/rng";
 import { rollTrait, traitGenerationEffects } from "./traits";
 
 /** An item before it is added to an inventory (no uid yet). */
@@ -313,6 +313,114 @@ function rollBandValue(rng: Rng, min: number, max: number): number {
   return Math.round((lo + rng() * (hi - lo)) * 100) / 100;
 }
 
+/**
+ * Every affix `base` may roll at `itemLevel`: the type fits, the tier is
+ * unlocked, the window is open and no trait bans its stat. `requires.subtypes`
+ * is a second gate on top of `types`: a spear can never roll a bow-only affix,
+ * even though both are weapons.
+ */
+function affixPoolFor(
+  catalog: GearCatalog,
+  base: ItemBase,
+  itemLevel: number,
+  bans: ReadonlySet<string>,
+): AffixDef[] {
+  const subtype = base.subtype;
+  const banned = (a: AffixDef) => "stat" in a.effect && bans.has(a.effect.stat);
+  return Object.values(catalog.affixes).filter(
+    (a) =>
+      a.types.includes(base.type) &&
+      affixRollableAt(a, itemLevel) &&
+      !banned(a) &&
+      (!a.requires?.subtypes ||
+        (subtype !== undefined && a.requires.subtypes.includes(subtype))),
+  );
+}
+
+/** Draw one affix's value and params from `rng` and build its saved roll. */
+function rollOneAffix(
+  rng: Rng,
+  itemLevel: number,
+  affix: AffixDef,
+  valueMul: number,
+): RolledAffix {
+  const tier = affixTierFor(affix, itemLevel)!;
+  const raw = rollBandValue(rng, tier.min, tier.max);
+  const rolled: RolledAffix = {
+    id: affix.id,
+    value:
+      Math.round(roundAffixRoll(raw, tier.min, tier.max) * valueMul * 100) /
+      100,
+    // Keep the roll under the hood: the info card shows the range it came
+    // from and the drawn value even if `items.json` is rebalanced later.
+    roll: { raw, min: tier.min, max: tier.max, tier: tier.minItemLevel },
+  };
+  if ("spells" in affix.effect) {
+    const spells = affix.effect.spells;
+    rolled.spell = spells[randInt(rng, 0, spells.length - 1)]!;
+  } else if ("schools" in affix.effect) {
+    const schools = affix.effect.schools;
+    rolled.school = schools[randInt(rng, 0, schools.length - 1)]!;
+  }
+  const params = resolveAffixParams(affix, rng);
+  if (params) rolled.params = params;
+  return rolled;
+}
+
+/**
+ * The item's affixes with every banned stat rerolled: a saved roll of a stat
+ * its traits now ban (rolled before the ban, or imprinted later) is replaced by
+ * a fresh legal affix of the same position and, when it can, the same pool. The
+ * seed is the item uid and the affix index, so a load always draws the same
+ * replacement. A roll with no legal affix left is dropped: no banned stat ever
+ * reaches the resolve.
+ */
+export function rerollBannedAffixes(
+  catalog: GearCatalog,
+  item: ItemInstance,
+  base: ItemBase,
+  rarity: RarityId,
+  banned: ReadonlySet<string>,
+  valueMul = 1,
+): RolledAffix[] {
+  if (banned.size === 0) return item.affixes;
+  const bannedStat = (def: AffixDef | undefined) =>
+    !!def && "stat" in def.effect && banned.has(def.effect.stat);
+  const pool = affixPoolFor(catalog, base, item.itemLevel, banned);
+  const used = new Set(item.affixes.map((a) => a.id));
+  const perPool: Record<AffixPool, number> = { stat: 0, mechanic: 0 };
+  for (const rolled of item.affixes) {
+    const def = catalog.affixes[rolled.id];
+    if (def && !bannedStat(def)) perPool[def.pool] += 1;
+  }
+  const out: RolledAffix[] = [];
+  item.affixes.forEach((rolled, index) => {
+    const def = catalog.affixes[rolled.id];
+    if (!def || !bannedStat(def)) {
+      out.push(rolled);
+      return;
+    }
+    const rng = createRng(item.uid * 64 + index + 1);
+    used.delete(rolled.id);
+    const pick = pickWeighted(rng, pool, (a) => {
+      if (used.has(a.id)) return 0;
+      if (a.position !== def.position) return 0;
+      const rules = catalog.generation.pools[a.pool];
+      const cap = rules?.maxPerItemByRarity?.[rarity];
+      if (cap !== undefined && perPool[a.pool] >= cap) return 0;
+      const weight = a.weight * (rules?.weightMulByRarity?.[rarity] ?? 1);
+      // The same kind of affix (stat for stat, mechanic for mechanic) is the
+      // closest like-for-like swap, so it draws twice as often.
+      return a.pool === def.pool ? weight * 2 : weight;
+    });
+    if (!pick) return;
+    used.add(pick.id);
+    perPool[pick.pool] += 1;
+    out.push(rollOneAffix(rng, item.itemLevel, pick, valueMul));
+  });
+  return out;
+}
+
 function rollAffixes(
   catalog: GearCatalog,
   rng: Rng,
@@ -323,20 +431,7 @@ function rollAffixes(
   bans: ReadonlySet<string> = new Set(),
   valueMul = 1,
 ): RolledAffix[] {
-  const type = base.type;
-  // `requires.subtypes` is a second gate on top of `types`: a spear can never
-  // roll a bow-only affix, even though both are weapons. A trait's `banStats`
-  // removes its stat's rows from the pool the same way.
-  const subtype = base.subtype;
-  const banned = (a: AffixDef) => "stat" in a.effect && bans.has(a.effect.stat);
-  const pool = Object.values(catalog.affixes).filter(
-    (a) =>
-      a.types.includes(type) &&
-      affixRollableAt(a, itemLevel) &&
-      !banned(a) &&
-      (!a.requires?.subtypes ||
-        (subtype !== undefined && a.requires.subtypes.includes(subtype))),
-  );
+  const pool = affixPoolFor(catalog, base, itemLevel, bans);
   const out: RolledAffix[] = [];
   const used = new Set<string>();
   const perPosition = { prefix: 0, suffix: 0 };
@@ -358,27 +453,7 @@ function rollAffixes(
     used.add(affix.id);
     perPosition[affix.position] += 1;
     perPool[affix.pool] += 1;
-    const tier = affixTierFor(affix, itemLevel)!;
-    const raw = rollBandValue(rng, tier.min, tier.max);
-    const rolled: RolledAffix = {
-      id: affix.id,
-      value:
-        Math.round(roundAffixRoll(raw, tier.min, tier.max) * valueMul * 100) /
-        100,
-      // Keep the roll under the hood: the info card shows the range it came
-      // from and the drawn value even if `items.json` is rebalanced later.
-      roll: { raw, min: tier.min, max: tier.max, tier: tier.minItemLevel },
-    };
-    if ("spells" in affix.effect) {
-      const spells = affix.effect.spells;
-      rolled.spell = spells[randInt(rng, 0, spells.length - 1)]!;
-    } else if ("schools" in affix.effect) {
-      const schools = affix.effect.schools;
-      rolled.school = schools[randInt(rng, 0, schools.length - 1)]!;
-    }
-    const params = resolveAffixParams(affix, rng);
-    if (params) rolled.params = params;
-    out.push(rolled);
+    out.push(rollOneAffix(rng, itemLevel, affix, valueMul));
   }
   return out;
 }

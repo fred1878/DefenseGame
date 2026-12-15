@@ -12,7 +12,13 @@ import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
+import { emptyAbilities } from "../talents/talentAbilities";
+import {
+  noteCombatClock,
+  setCombatAbilities,
+} from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
+import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
@@ -102,6 +108,9 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
+  // A panel writes the chip and sort its tab was left on; the next file must
+  // not inherit them.
+  forgetTabChoices();
   // Catalogs a test may have swapped; the game itself sets these at Boot.
   setGearCatalog(normalizeItems(readPublicJson("items.json")));
   setLootConfig(normalizeLoot(readPublicJson("loot.json")));
@@ -111,6 +120,10 @@ function resetSharedModuleState(): void {
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
+  // The last night's learned abilities and clock outlive their file: a buff
+  // duration read from them made a spell test order-dependent.
+  setCombatAbilities(emptyAbilities());
+  noteCombatClock(0);
 }
 
 resetSharedModuleState();
