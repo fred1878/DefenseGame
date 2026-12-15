@@ -15,7 +15,7 @@ Then: `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npm run t
 ```bash
 npm run setup -- --with-tsc-biome --with-coverage
 npm run test:coverage
-npm run check:coverage    # new-module floor: a new src/** module needs 80%+ lines
+npm run check:coverage    # new-module floor: a new src/** module needs 100% lines
 ```
 
 Anything that adds or changes `src/**` should run `test:coverage` before pushing: new modules count toward the global floors even when nothing imports them, and a test can be green in CI for a reason (or skip) that a local run does not reproduce.

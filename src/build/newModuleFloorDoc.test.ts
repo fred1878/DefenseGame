@@ -18,7 +18,7 @@ function read(relative: string): string {
   return fs.readFileSync(path.join(process.cwd(), relative), "utf8");
 }
 
-/** The floor the check enforces: `90` from `const NEW_FILE_FLOOR = 90;`. */
+/** The floor the check enforces: `100` from `const NEW_FILE_FLOOR = 100;`. */
 function scriptFloor(): number | undefined {
   return (
     Number(read(SCRIPT).match(/const NEW_FILE_FLOOR = (\d+);/)?.[1]) ||
