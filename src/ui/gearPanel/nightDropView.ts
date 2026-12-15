@@ -6,7 +6,7 @@
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { compareGear } from "../../gear/gearCompare";
-import type { GearCatalog, SaveGear } from "../../gear/gearTypes";
+import type { GearCatalog, ItemInstance, SaveGear } from "../../gear/gearTypes";
 import { equipItem, equippedSlotOf, targetSlotFor } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { displayItemLevel } from "../../gear/gearText";
@@ -158,4 +158,22 @@ export type NightTipsInput = {
 /** Lost-night coaching tips (intentionally empty — flavor stays on the headline). */
 export function nightLossTips(_input: NightTipsInput): NightTip[] {
   return [];
+}
+
+/** The lost-night tip that names the Fragile pieces the hero's death destroyed. */
+export function shatteredGearTips(
+  catalog: GearCatalog,
+  items: readonly ItemInstance[],
+): NightTip[] {
+  if (items.length === 0) return [];
+  const names = items.map(
+    (item) => resolveItem(catalog, item)?.name ?? item.baseId,
+  );
+  return [
+    {
+      icon: "hammer",
+      title: "Fragile",
+      body: `${names.join(", ")} shattered when you fell.`,
+    },
+  ];
 }

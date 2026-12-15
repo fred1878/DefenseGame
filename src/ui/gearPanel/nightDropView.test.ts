@@ -10,6 +10,7 @@ import {
   nightDropCompare,
   nightDropRows,
   nightLossTips,
+  shatteredGearTips,
 } from "./nightDropView";
 
 const catalog = gearFixture();
@@ -124,6 +125,34 @@ describe("nightLossTips", () => {
       save,
     });
     expect(tips).toEqual([]);
+  });
+});
+
+describe("shatteredGearTips", () => {
+  it("names the Fragile piece the hero's death destroyed", () => {
+    expect(shatteredGearTips(catalog, [owned(1, "cap")])).toEqual([
+      {
+        icon: "hammer",
+        title: "Fragile",
+        body: expect.stringContaining("shattered when you fell."),
+      },
+    ]);
+  });
+
+  it("falls back to the base id when the piece will not resolve", () => {
+    expect(
+      shatteredGearTips(catalog, [{ ...owned(1, "cap"), baseId: "ghost" }]),
+    ).toEqual([
+      {
+        icon: "hammer",
+        title: "Fragile",
+        body: "ghost shattered when you fell.",
+      },
+    ]);
+  });
+
+  it("adds no tip when nothing shattered", () => {
+    expect(shatteredGearTips(catalog, [])).toEqual([]);
   });
 });
 

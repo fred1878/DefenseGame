@@ -351,7 +351,11 @@ so it never changes. The ban also reaches the item's own set: a family, authored
 set or subtype set never gives back a stat a piece's trait bans, and the set row
 it would have earned is not shown. A unique never takes a trait that bans one of
 its own rows, so an authored effect is never stripped. The rest (`modifiers`,
-`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
+`mechanics`) apply while equipped, sourced `trait:<id>`. `onDeath` acts when the
+hero falls: on a campaign night lost by the player's death, a worn piece
+whose trait says `destroy` (Fragile) is torn out of the save and its slot is
+emptied, and the lost-night card names it in a Tip. Endless and custom-wave
+exits are training runs and keep the piece. Shipped: Ancient, Bound,
 Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
 and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
 only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
