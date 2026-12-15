@@ -33,7 +33,12 @@ tolerances for the selected strategies), plus optional `model` (a fitted model
 file to score the run with instead of the shipped defaults) and `sets`
 (comma-separated `--set` expressions such as `waves.20.rewardGold=200`, to test
 one data lever without editing `public/data`), and uploads `sim-output/` as the
-`economy-sim` artifact. `mode: fight-model` replays the saves in the real game
+`economy-sim` artifact (7 days). A run that already commits its results
+(`write_baseline`, or `commit_results_to` set) instead uploads only the report
+and log files (`sim-output/sim/headline.json`, `curve.md`, `console.txt`, and
+`sim-output/bands.json` when a band fit was written) as `economy-sim-report`
+for 7 days; the raw output and per-seed folders are not kept. `mode:
+fight-model` replays the saves in the real game
 and then either sweeps one power-model knob (`task: sweep`), refits the whole
 model on those fights (`task: refit`), fits one model per regime
 (`task: regimes`) or only scores a model against them (`task: report`); see
@@ -78,9 +83,12 @@ default dispatch replays their fights at the same tiers. `gear` is opt-in: it
 ranks by the summed item levels the run carries, a model-independent axis, so a
 `gear` run is not the same fights at the same tiers.
 `fight_seed` is the fight RNG seed, and `fight_corpus` names an earlier
-dispatch's run id: its artifact (kept 90 days) carries the saves, and the
-replay scores that run's fights again instead of playing the sim, which is how
-a report and a refit are compared on one sample.
+dispatch's run id: its `fight-model-<task>` artifact carries only the sweep
+saves (`fights/sweep/snapshots.json`) and keeps them 90 days, and the cleanup
+keeps at most the newest two copies per task name. The replay scores that
+run's fights again instead of playing the sim, which is how a report and a
+refit are compared on one sample. The run's reports, fit results and logs are
+in the `fight-model-<task>-results` artifact, kept 7 days.
 
 The run checks its inputs before the replay: a model path that does not parse,
 a malformed `nights` or `fight_tiers` list, or a corpus id that is not a run

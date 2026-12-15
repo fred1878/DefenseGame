@@ -9,12 +9,16 @@ name: Cleanup artifacts
 # short retention; this job deletes the ephemeral outputs again once they are a
 # few days old, so a retention edit that is missed cannot rebuild the backlog.
 #
-# Only the names in PRUNE are touched: the artifacts that declare 3 days. A
-# longer retention is left to expire on its own, so a declared 7 or 90 days
-# means 7 or 90. The `fight-model-*` corpus is kept 90 days on purpose (its
-# rebuild is a 100-minute run) and a shipped file such as the APK is never
-# deleted here. The `github-pages` payload is not on the list either: it is
-# kept 1 day by the Pages action and `pages.yml` deletes it after the deploy.
+# Only the names in PRUNE are touched by the 3-day rule: the artifacts that
+# declare 3 days. A longer retention is left to expire on its own, so a
+# declared 7 or 90 days means 7 or 90, with one exception: the reusable
+# `fight-model-<task>` corpus (its rebuild is a 100-minute run) is kept 90
+# days, but only the newest CORPUS_KEEP copies of each task name. Older copies
+# are deleted early so repeated dispatches cannot stack. The 7-day
+# `fight-model-<task>-results` reports and logs are not touched, and a shipped
+# file such as the APK is never deleted here. The `github-pages` payload is
+# not on the list either: it is kept 1 day by the Pages action and `pages.yml`
+# deletes it after the deploy.
 #
 # The newest copy of each name for the head commit of an open pull request is
 # kept even past the cutoff: a PR that stays open for a week should still have
@@ -88,6 +92,11 @@ jobs:
           # pruning them at 3 days deleted the run history their own retention
           # was set to keep.
           PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+)$'
+          # The 90-day corpus artifacts (`fight-model-<task>`) are capped by
+          # name: only the newest copies stay, older ones are deleted here.
+          CORPUS='^fight-model-'
+          CORPUS_RESULTS='-results$'
+          CORPUS_KEEP=2
           cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
           echo "Deleting artifacts created before $cutoff (older than ${DAYS} days)."
 
@@ -118,6 +127,17 @@ jobs:
             | sort -t$'\t' -k3,3nr \
             | awk -F'\t' 'NR <= 8 { printf "| `%s` | %d | %.1f |\n", $1, $2, $3 }')
 
+          # Old corpus copies: group the `fight-model-<task>` artifacts (not
+          # the 7-day `-results` artifacts) by name and mark every copy after
+          # the newest CORPUS_KEEP for deletion.
+          corpus_old="$work/corpus-old-ids.txt"
+          awk -F'\t' -v re="$CORPUS" -v res="$CORPUS_RESULTS" \
+            '$4 ~ re && $4 !~ res { print $3 "\t" $1 "\t" $4 }' "$artifacts" \
+            | sort -t$'\t' -k1,1r -k2,2r \
+            | awk -F'\t' -v keep="$CORPUS_KEEP" \
+              '{ if (count[$3]++ >= keep) print $2 }' > "$corpus_old"
+          corpus_old_count=$(wc -l < "$corpus_old" | tr -d ' ')
+
           # One artifact per name stays while its pull request is open: the
           # newest for that name on that head commit. No open pull requests is
           # normal and keeps nothing. A failed listing stops the run instead:
@@ -142,6 +162,10 @@ jobs:
           kept_pr=0
           while IFS=$'\t' read -r id size created name _sha; do
             [ -n "$id" ] || continue
+            if grep -qxF "$id" "$corpus_old"; then
+              printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> "$prune"
+              continue
+            fi
             if [[ ! "$name" =~ $PRUNE ]]; then
               kept=$((kept + 1))
               kept_bytes=$((kept_bytes + size))
@@ -181,6 +205,7 @@ jobs:
               echo "| Cutoff | \`$cutoff\` (older than ${DAYS} days) |"
               echo "| Stored now | $total_count artifact(s), $total_mb MiB |"
               echo "| Matched | $count artifact(s), $mb MiB |"
+              echo "| Old fight corpus copies past the newest $CORPUS_KEEP per task | $corpus_old_count |"
               echo "| Kept past the cutoff for an open pull request | $kept_pr |"
               echo "| Deleted | $1 |"
               echo "| Kept (not on the prune list or still inside retention) | $kept artifact(s), $((kept_bytes / 1024 / 1024)) MiB |"
