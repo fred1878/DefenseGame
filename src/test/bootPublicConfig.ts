@@ -13,6 +13,7 @@ import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
+import { resetTalentCombat } from "../talents/talentCombat";
 import { emptyAbilities } from "../talents/talentAbilities";
 import {
   noteCombatClock,
@@ -125,6 +126,9 @@ function resetSharedModuleState(): void {
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
+  // Talent runtimes (crit, defence, movement, spells, winds, armour, coin,
+  // HUD callouts) start each file at night start.
+  resetTalentCombat();
   // The last night's learned abilities and clock outlive their file: a buff
   // duration read from them made a spell test order-dependent.
   setCombatAbilities(emptyAbilities());
