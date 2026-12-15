@@ -12,6 +12,11 @@ import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
+import { emptyAbilities } from "../talents/talentAbilities";
+import {
+  noteCombatClock,
+  setCombatAbilities,
+} from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
@@ -115,6 +120,10 @@ function resetSharedModuleState(): void {
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
+  // The last night's learned abilities and clock outlive their file: a buff
+  // duration read from them made a spell test order-dependent.
+  setCombatAbilities(emptyAbilities());
+  noteCombatClock(0);
 }
 
 resetSharedModuleState();
