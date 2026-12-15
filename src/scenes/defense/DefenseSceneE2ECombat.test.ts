@@ -676,7 +676,7 @@ function makeTapScene() {
     c.input = {
       hitArea: { x: 0, y: 0, width: w, height: h },
       enabled: true,
-    };
+    } as unknown as NonNullable<typeof c.input>;
     return c;
   };
   const noHitContainer = () => scene.add.container(0, 0);
