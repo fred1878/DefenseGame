@@ -428,6 +428,28 @@ describe("gearRuntime", () => {
     expect(damageEnemy).not.toHaveBeenCalled();
   });
 
+  it("draws a detonation for a positive blast under one damage", () => {
+    const showDetonation = vi.fn();
+    const damageEnemy = vi.fn();
+    applyGearLoadout(REACTION_GEAR, REACTION_CATALOG);
+    setGearEffectHost({
+      playerPosition: () => ({ x: 0, y: 0 }),
+      enemiesNear: () => ["e1"],
+      damageEnemy,
+      isChilled: () => false,
+      isBurning: () => false,
+      applyStun: () => {},
+      showArc: () => {},
+      showAuraPulse: () => {},
+      showDetonation,
+    });
+    // 50% of 1 max HP is 0.5 damage: positive, so the blast still lands.
+    gearNoteEnemyKilled(200, { id: "e9", x: 50, y: 60, maxHp: 1 });
+    gearFlushDeferredHits();
+    expect(showDetonation).toHaveBeenCalledWith(50, 60, 100, "fire");
+    expect(damageEnemy).toHaveBeenCalledWith("e1", 0.5, "fire");
+  });
+
   it("adds the element and class bonus into one, applied once per hit", () => {
     applyGearLoadout(createEmptyGear(), catalog, {
       modifiers: [
@@ -854,6 +876,18 @@ describe("gearRuntime", () => {
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
   });
 
+  it("treats an attack-speed cap of zero as a real cap", () => {
+    const zeroCap: GearCatalog = {
+      ...catalog,
+      statCaps: { ...catalog.statCaps, attackSpeedPct: 0 },
+    };
+    applyGearLoadout(createEmptyGear(), zeroCap);
+    const swing = playerTuning().meleeWindupMs;
+    gearSetTalentAttackSpeedPct(10);
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
+    gearSetTalentAttackSpeedPct(0);
+  });
+
   it("queues thorns so the hit back lands after the enemy loop", () => {
     const raw = gearFixtureRaw();
     (raw.uniques as Record<string, unknown>).spike_cap = {
@@ -1255,6 +1289,54 @@ describe("defensive riders", () => {
     setGearPlayerLookup(() => player);
     gearTick(2000);
     expect(player.maxHp).toBeCloseTo(baseMax);
+  });
+
+  it("reads full HP percent for a one-HP player", () => {
+    const raw = gearFixtureRaw();
+    (raw.affixes as Record<string, unknown>).above_rider = {
+      label: "Above",
+      position: "prefix",
+      types: ["helm"],
+      weight: 1,
+      effect: {
+        stat: "elementDamagePct",
+        element: "fire",
+        rider: { condition: "whileAboveHpPct", args: { pct: 50 }, value: 50 },
+      },
+      tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+    };
+    const aboveCatalog = normalizeItems(raw);
+    applyGearLoadout(
+      gearOf(
+        [
+          {
+            baseId: "cap",
+            rarity: "magic",
+            itemLevel: 1,
+            affixes: [{ id: "above_rider", value: 0 }],
+          },
+        ],
+        ["helm"],
+      ),
+      aboveCatalog,
+    );
+    const player: Damageable = {
+      id: "player",
+      hp: 1,
+      maxHp: 1,
+      alive: true,
+      team: "player",
+    };
+    setGearPlayerLookup(() => player);
+    const fire = enemyTarget();
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    try {
+      applyDamage(fire, playerWeaponHit(10, "fire", "melee"));
+    } finally {
+      rnd.mockRestore();
+    }
+    // 1/1 HP is 100%, which is above 50%: the rider pays out.
+    expect(fire.hp).toBeCloseTo(85);
   });
 });
 

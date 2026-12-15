@@ -1,0 +1,27 @@
+{
+  "note": "Known mutation survivors, per target id and mutant key, each with the reason no test can kill it. A survivor not listed here fails the run even when the score stays above the floor. Write a test that kills the mutant when its swap can change a result; add it here only when both sides give the same result for every input the type allows, and delete the entry when a test starts to kill it.",
+  "targets": {
+    "save-slots": {
+      "operator|return \"newerVersion\" in slot && slot.newerVersion === true;#0": "the slot union only gives a newerVersion key to the newer-version view, where it is true, so `&&` and `||` answer the same for every slot the type allows",
+      "operator|savedAt: read.savedAt ?? 0,#0": "a stored timestamp is a positive number or null, and both `??` and `||` keep a timestamp and turn null into 0, so the result is the same"
+    },
+    "economy-policy": {
+      "operator|if (cost <= 0) return true;#0": "a zero cost short-circuits either way: `cost < 0` still ends at gold >= 0, so the result is the same",
+      "operator|if (cost <= 0 || policy?.infiniteGold) return balance;#1": "a zero subtraction returns the balance either way (`balance - 0`), and every spend path checks the cost first"
+    },
+    "damage-system": {
+      "boolean|if (target.team !== \"player\") return false;#0": "rollEnemyCrit's result is only read for the player team, so returning true for enemies changes no hit",
+      "operator|if (!attackerCrit || attackerCrit.critChancePct <= 0) return false;#1": "a 0% crit chance always misses, so `<` and `<=` both reject the roll",
+      "operator|return dealt > 0 && scaled < 1 ? 1 : scaled;#2": "both sides return 1 at exactly 1: `scaled <= 1` picks the 1 branch where `<` returns scaled, which is 1",
+      "operator|if (pct <= 0 || dealt <= 0 || !target.alive) return;#0": "the rider's zero rules guard a hit that applyDamage drops either way, so no damage result changes",
+      "operator|if (slice <= 0) continue;#0": "a zero-width conversion slice produces a 0-damage hit that applyDamage drops, the same as skipping it"
+    },
+    "loot-tables": {
+      "operator|const claimed = new Set(claimedUniques ?? []);#0": "claimedUniques is a Set when present, and a Set is always truthy, so `??` and `||` both keep the set and fall back to [] only when it is null or undefined"
+    },
+    "gear-mechanics": {
+      "boolean|private nearWall = false;#0": "configure resets every runtime field before any mechanic can read nearWall, and no accessor exposes it before configure",
+      "number|this.aegisCharges = this.find(\"aegis\")?.charges ?? 0;#0": "with no aegis item there are no charges to spend: playerHit checks the item is present, refreshAegis returns early, and configure resets the field"
+    }
+  }
+}

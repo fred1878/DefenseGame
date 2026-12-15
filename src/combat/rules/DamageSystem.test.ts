@@ -536,10 +536,23 @@ describe("hits on the player that talents stop", () => {
 
   it("saves a hit that is exactly lethal when Nine Lives is armed", () => {
     setTalentHooks({ nineLivesSave: () => true });
+    const onDamaged = vi.fn();
     const t = player(10);
+    t.onDamaged = onDamaged;
     applyDamage(t, enemyHit(10, "impact", "weapon", "melee"));
     expect(t.hp).toBe(1);
     expect(t.alive).toBe(true);
+    // The hook reports the 9 HP the save lost, not the full 10 HP hit.
+    expect(onDamaged).toHaveBeenCalledWith(9, expect.anything());
+  });
+
+  it("notes a one-point hit taken", () => {
+    const onPlayerHitTaken = vi.fn();
+    setTalentHooks({ onPlayerHitTaken });
+    const t = player(100);
+    applyDamage(t, enemyHit(1, "impact", "weapon", "melee"));
+    expect(t.hp).toBe(99);
+    expect(onPlayerHitTaken).toHaveBeenCalledOnce();
   });
 });
 
