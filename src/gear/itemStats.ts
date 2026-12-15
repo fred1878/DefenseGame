@@ -653,21 +653,26 @@ export function emptyGearStats(): GearStats {
   };
 }
 
-function addModifier(stats: GearStats, m: StatModifier): void {
+/** Add `value` of one modifier to the stat bucket it names. */
+export function addStatModifier(
+  stats: GearStats,
+  m: StatModifier,
+  value: number,
+): void {
   if (m.stat === "elementDamagePct") {
     stats.elementDamagePct[m.element] =
-      (stats.elementDamagePct[m.element] ?? 0) + m.value;
+      (stats.elementDamagePct[m.element] ?? 0) + value;
   } else if (m.stat === "classDamagePct") {
     stats.classDamagePct[m.class] =
-      (stats.classDamagePct[m.class] ?? 0) + m.value;
+      (stats.classDamagePct[m.class] ?? 0) + value;
   } else if (m.stat === "spellCooldownPct" && "school" in m) {
     stats.spellSchoolCooldownPct[m.school] =
-      (stats.spellSchoolCooldownPct[m.school] ?? 0) + m.value;
+      (stats.spellSchoolCooldownPct[m.school] ?? 0) + value;
   } else if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     const bucket = stats[m.stat];
-    bucket[m.spell] = (bucket[m.spell] ?? 0) + m.value;
+    bucket[m.spell] = (bucket[m.spell] ?? 0) + value;
   } else {
-    stats.flat[m.stat] += m.value;
+    stats.flat[m.stat] += value;
   }
 }
 
@@ -683,7 +688,7 @@ export function sumItemStats(
   const stats = emptyGearStats();
   const rawMechanics: GearMechanic[] = [];
   for (const r of items) {
-    for (const m of r.modifiers) addModifier(stats, m);
+    for (const m of r.modifiers) addStatModifier(stats, m, m.value);
     stats.procs.push(...r.procs);
     // Tag each row with its item, so two items' flurry / momentum never pool.
     for (const m of r.mechanics) {
@@ -702,11 +707,11 @@ export function sumItemStats(
   // Families and authored sets read the equipped pieces, so their bonuses land
   // before the caps and their mechanics merge like an item's own.
   const setT = setTotals(catalog, items);
-  for (const m of setT.modifiers) addModifier(stats, m);
+  for (const m of setT.modifiers) addStatModifier(stats, m, m.value);
   for (const m of setT.mechanics) rawMechanics.push(m);
   stats.mechanics = mergeMechanics(rawMechanics);
   if (bonus) {
-    for (const m of bonus.modifiers) addModifier(stats, m);
+    for (const m of bonus.modifiers) addStatModifier(stats, m, m.value);
     stats.procs.push(...bonus.procs);
   }
   // Armour percent is a multiplier on the summed armour, so it lands before the

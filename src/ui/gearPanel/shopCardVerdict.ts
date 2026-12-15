@@ -4,8 +4,8 @@
  */
 import type { SaveGame } from "../../core/save/saveTypes";
 import { requestMatchesInBag, requestPayout } from "../../gear/buyRequests";
-import { isItemLocked } from "../../gear/inventory";
-import type { CompareRow } from "../../gear/gearCompare";
+import { swapValue } from "../../gear/gearValue";
+import { equipItem, isItemLocked } from "../../gear/inventory";
 import { setTotals } from "../../gear/setBonuses";
 import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
 import type { GearCatalog } from "../../gear/gearTypes";
@@ -13,7 +13,6 @@ import { setProgressDetails } from "../../gear/setBonuses";
 import type { GearPanelContext, PanelEntry } from "./gearPanelLogic";
 import {
   draftItemCompare,
-  itemTypeShort,
   ownedItemCompare,
   type CompareView,
 } from "./gearPanelView";
@@ -29,12 +28,11 @@ export type CardFlag = { text: string; tone: CardFlagTone };
 export type CardBandChange = { text: string; better: boolean };
 
 /**
- * A bag slip's verdict: let the piece go, or keep it, and the one fact that
- * decides it, so the Sell tab answers the question it asks.
+ * A bag slip's verdict: let the piece go, or keep it, so the Sell tab answers
+ * the question it asks.
  */
 export type CardVerdict = {
   action: "sell" | "keep";
-  reason: string;
 };
 
 /**
@@ -49,9 +47,9 @@ export type CardBand = {
   verdict?: CardVerdict;
 };
 
+/** Magnitude of a stat delta: "▲8" → 8. Effect rows (GAINED / LOST) are filtered out before sorting. */
 function deltaSize(delta: string): number {
-  const n = Number.parseFloat(delta.replace(/[^\d.]/g, ""));
-  return Number.isFinite(n) ? n : 0;
+  return Number.parseFloat(delta.replace(/[^\d.]/g, ""));
 }
 
 /**
@@ -130,20 +128,6 @@ function uniqueOwnership(
 }
 
 /**
- * The biggest stat change of a compare, or null when nothing about it helps.
- * Effect rows read "GAINED", not a number, so they never become a sell reason;
- * a unique that only hands over an effect earns its keep in the unique rule.
- */
-function biggestGain(rows: readonly CompareRow[]): CompareRow | null {
-  let best: CompareRow | null = null;
-  for (const r of rows) {
-    if (!r.better || r.effect) continue;
-    if (!best || deltaSize(r.delta) > deltaSize(best.delta)) best = r;
-  }
-  return best;
-}
-
-/**
  * The set this piece would finish: a top threshold the worn gear is short of
  * and that this piece reaches. Counted with and without it, because each kind
  * counts its own way (a family counts affixes, an authored set and a subtype
@@ -188,10 +172,10 @@ export function requestAsks(
 
 /**
  * A bag slip's verdict, one rule read in order: KEEP when the piece fills an
- * empty slot or beats what the player wears in it, would finish a set, or is a
- * unique — the band names the fact. SELL otherwise, and the band says why: a
- * stall's request asks for it (with what that pays), or nothing about it beats
- * the worn piece. The tab never calls a piece junk: that would teach nothing.
+ * empty slot, would finish a set, is a unique, or is worth more overall than
+ * the piece worn in its slot (see `gearValue` — one higher stat does not save a
+ * piece that loses the fight), unless a trader's request asks for it. SELL
+ * otherwise. The tab shows only the word: the score is an estimate.
  */
 export function sellVerdict(
   ctx: GearPanelContext,
@@ -201,42 +185,25 @@ export function sellVerdict(
   cmp: CompareView,
 ): CardVerdict {
   // A piece with no counterpart has nothing to beat: the slot wants it.
-  if (cmp.against === "Empty slot") {
-    const slot = itemTypeShort(r.base.type).toLowerCase();
-    return { action: "keep", reason: `fills your empty ${slot}` };
-  }
-  const gain = biggestGain(cmp.rows);
-  if (gain) {
-    const against = cmp.against.replace(/\s*\([^)]*\)$/, "");
-    const delta = gain.delta.replace("▲", "+").replace("▼", "−");
-    return {
-      action: "keep",
-      reason: `${delta} ${gain.label} over ${against}`,
-    };
-  }
+  if (cmp.against === "Empty slot") return { action: "keep" };
   const set = finishedSet(ctx.catalog, save.gear, r);
-  if (set) return { action: "keep", reason: `completes the ${set} set` };
+  if (set) return { action: "keep" };
   if (r.unique) {
     // The first copy is worth keeping for what only it does; a spare is still
-    // worth selling, and the trader's request pays best for it.
-    const uniqueId = r.unique.id;
-    const spare = uniqueOwnership(save.gear, uniqueId, uid) !== null;
-    if (!spare) {
-      return {
-        action: "keep",
-        reason: "a unique — nothing else rolls like it",
-      };
-    }
+    // worth selling.
+    const spare = uniqueOwnership(save.gear, r.unique.id, uid) !== null;
+    return { action: spare ? "sell" : "keep" };
+  }
+  const swap = swapValue(
+    ctx.catalog,
+    save.gear,
+    equipItem(ctx.catalog, save.gear, uid),
+  );
+  if (swap.verdict === "better") {
     const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
-    return ask
-      ? { action: "sell", reason: `the trader asks for it · ${ask.gold}g` }
-      : { action: "sell", reason: "a spare — you already own this one" };
+    return { action: ask ? "sell" : "keep" };
   }
-  const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
-  if (ask) {
-    return { action: "sell", reason: `the trader asks for it · ${ask.gold}g` };
-  }
-  return { action: "sell", reason: "beats nothing you wear" };
+  return { action: "sell" };
 }
 
 /**
@@ -259,7 +226,7 @@ export function itemBand(
     return {
       lead: "",
       changes: [],
-      verdict: { action: "keep", reason: "locked — hold it to unlock" },
+      verdict: { action: "keep" },
     };
   }
   const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key);

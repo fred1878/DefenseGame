@@ -615,6 +615,47 @@ describe("gear diffs", () => {
     ).toMatchObject({ text: "+10% Knockback", better: true });
   });
 
+  it("lists class damage and named spell cooldown rows", () => {
+    const scoped: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        magic_band: {
+          ...catalog.uniques.spark_band!,
+          baseId: "band",
+          modifiers: [{ stat: "classDamagePct", class: "magic", value: 15 }],
+        },
+        quick_band: {
+          ...catalog.uniques.spark_band!,
+          baseId: "band",
+          modifiers: [{ stat: "spellCooldownPct", spell: "meteor", value: 20 }],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [
+        inst(1, "band", { rarity: "magic", uniqueId: "magic_band" }),
+        inst(2, "band", { rarity: "magic", uniqueId: "quick_band" }),
+      ],
+      equipped: {},
+      nextUid: 3,
+    };
+    expect(equipDiff(scoped, gear, 1)).toContainEqual(
+      expect.objectContaining({
+        label: "Magic damage",
+        text: "+15% Magic damage",
+        better: true,
+      }),
+    );
+    expect(equipDiff(scoped, gear, 2)).toContainEqual(
+      expect.objectContaining({
+        label: "Meteor cooldown",
+        text: "−20% Meteor cooldown",
+        better: true,
+      }),
+    );
+  });
+
   it("formats ranged shot time in whole tenths", () => {
     const gear: SaveGear = {
       items: [inst(1, "bow", { itemLevel: 2 })],

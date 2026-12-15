@@ -1,15 +1,19 @@
 /**
  * Pure view model for the campaign night-end panel: one row per kept drop with a
- * Better / Worse / Same / Mixed / New verdict against what is worn, and the
- * loss-screen Tips built only from real save + data state.
+ * Better / Equal / Worse verdict against what is worn, and the loss-screen Tips
+ * built only from real save + data state.
+ *
+ * The verdict is the drop's worth against the worn piece (see `gearValue`), not
+ * a count of compare rows: a piece that wins overall reads Better even when one
+ * stat falls, and Equal means the two sides came out level.
  */
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { compareGear } from "../../gear/gearCompare";
+import { displayItemLevel } from "../../gear/gearText";
 import type { GearCatalog, ItemInstance, SaveGear } from "../../gear/gearTypes";
+import { swapValue } from "../../gear/gearValue";
 import { equipItem, equippedSlotOf, targetSlotFor } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
-import { displayItemLevel } from "../../gear/gearText";
 import type { UiIconName } from "../icons/uiIcons";
 import {
   itemKeyStatParts,
@@ -22,23 +26,19 @@ import {
   type TileView,
 } from "./gearPanelView";
 
-export type DropVerdict = "better" | "worse" | "same" | "mixed" | "new";
+export type DropVerdict = "better" | "equal" | "worse";
 
 export const VERDICT_LABEL: Record<DropVerdict, string> = {
   better: "Better",
+  equal: "Equal",
   worse: "Worse",
-  same: "Same",
-  mixed: "Mixed",
-  new: "New",
 };
 
 /** `dg-v-*` sprite for each verdict (public/assets/ui/itch). */
 export const VERDICT_PART = {
   better: "dg-v-up",
+  equal: "dg-v-same",
   worse: "dg-v-down",
-  same: "dg-v-same",
-  mixed: "dg-v-mixed",
-  new: "dg-v-new",
 } as const;
 
 /** Uids of drops added to the bag by the night (new uids since `before`). */
@@ -49,22 +49,38 @@ export function keptDropUids(before: SaveGear, after: SaveGear): number[] {
     .sort((a, b) => a - b);
 }
 
+type DropValue = { verdict: DropVerdict };
+
+const EQUAL: DropValue = { verdict: "equal" };
+
+/** Verdict for equipping bag item `uid` over what the target slot holds now. */
+function dropValue(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  uid: number,
+): DropValue {
+  const item = gear.items.find((i) => i.uid === uid);
+  if (!item) return EQUAL;
+  const slot = targetSlotFor(catalog, gear, item);
+  if (slot && gear.equipped[slot] === undefined) {
+    return { verdict: "better" };
+  }
+  const swap = swapValue(catalog, gear, equipItem(catalog, gear, uid));
+  return {
+    verdict:
+      swap.verdict === "better" || swap.verdict === "worse"
+        ? swap.verdict
+        : "equal",
+  };
+}
+
 /** Verdict for equipping bag item `uid` over what the target slot holds now. */
 export function dropVerdict(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
 ): DropVerdict {
-  const item = gear.items.find((i) => i.uid === uid);
-  if (!item) return "same";
-  const slot = targetSlotFor(catalog, gear, item);
-  if (slot && gear.equipped[slot] === undefined) return "new";
-  const rows = compareGear(catalog, gear, equipItem(catalog, gear, uid));
-  if (rows.length === 0) return "same";
-  const better = rows.filter((r) => r.better).length;
-  if (better === rows.length) return "better";
-  if (better === 0) return "worse";
-  return "mixed";
+  return dropValue(catalog, gear, uid).verdict;
 }
 
 export type NightDropRow = {
@@ -91,6 +107,7 @@ export function nightDropRow(
   const r = item ? resolveItem(catalog, item) : null;
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
+  const value = equipped ? EQUAL : dropValue(catalog, gear, uid);
   return {
     uid,
     name: r.name,
@@ -101,7 +118,7 @@ export function nightDropRow(
     statParts: itemKeyStatParts(catalog, r),
     tile: itemTile(r),
     glow: perfectAffixGlow(r),
-    verdict: equipped ? "same" : dropVerdict(catalog, gear, uid),
+    verdict: value.verdict,
     equipped,
   };
 }

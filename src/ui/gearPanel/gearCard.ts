@@ -335,20 +335,12 @@ export function createCard(
     const right = x + TEXT_R - 2;
     const mid = y + BAND_MID;
     // A bag slip answers its own question in the band: keep the piece or let
-    // it go, and why — a sale is decided here, not on a compare row.
+    // it go. A sale is decided here, not on a compare row.
     // `ensureBand` built the "vs" and lead labels together.
     const vs = bandVs!;
     const leadLabel = bandLead!;
     if (band.verdict) {
-      paintVerdict(
-        skin,
-        // The lead is the bold label, the quiet one the reason beside it.
-        { word: leadLabel, why: vs },
-        band.verdict,
-        left,
-        right,
-        mid,
-      );
+      paintVerdict(skin, { word: leadLabel, why: vs }, band.verdict, left, mid);
       for (const t of bandChanges) t.setVisible(false);
       return;
     }
@@ -488,7 +480,7 @@ function cardShowKey(v: ShopCardView): string {
     v.tile.lock ? 1 : 0,
     flags.join(","),
     v.band?.lead ?? "",
-    v.band?.verdict ? `${v.band.verdict.action}:${v.band.verdict.reason}` : "",
+    v.band?.verdict ? v.band.verdict.action : "",
     changes.join(","),
     parts.join("|"),
   ].join("\u001f");
