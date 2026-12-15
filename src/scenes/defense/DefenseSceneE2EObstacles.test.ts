@@ -143,6 +143,8 @@ describe("obstacle AABBs and overlap", () => {
     };
     expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene)).toBe(0);
     expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene, 9)).toBe(0);
+    (scene.run.obstacleBlockers as unknown[]).push(undefined);
+    expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene)).toBe(0);
     scene.run.player.sprite.body = null;
     expect(defenseSceneE2eMaxPlayerObstacleOverlapPx(scene)).toBe(0);
     expect(defenseSceneE2ePlayerBodyRadius(scene)).toBe(0);
@@ -179,6 +181,12 @@ describe("defenseSceneE2eObstacleBumpProbe", () => {
     expect(() => defenseSceneE2eObstacleBumpProbe(scene, 3, "north")).toThrow(
       /out of range/,
     );
+    expect(
+      defenseSceneE2eObstacleBumpProbe(scene, 0, "bogus" as unknown as "north"),
+    ).toMatchObject({
+      surfaceGapPx: expect.any(Number),
+      edgeErrPx: expect.any(Number),
+    });
   });
 });
 
