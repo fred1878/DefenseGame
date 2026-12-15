@@ -22,9 +22,14 @@ name: Cleanup artifacts
 # older in that group is pruned as usual, including the runs of older heads.
 #
 # Every run also writes the stored total and the largest names to its job
-# summary, and warns past `warn_gib`. The 90 % incident was found on the billing
-# page because nothing in CI said what was stored; the table names the culprit
-# (30 copies of one name showed up this way on 14 Dec 2026).
+# summary. Past `warn_gib` it opens an issue with the stored total and the
+# largest names, or adds a comment to the open issue it already made, then
+# fails the job. A failed scheduled run sends GitHub's workflow failure notice,
+# so a leak reaches a person and not only the billing page. The 90 % incident
+# was found on the billing page because nothing in CI said what was stored; the
+# table names the culprit (30 copies of one name showed up this way on 14 Dec
+# 2026). A `dry_run` reports the total and stays green: it opens no issue and
+# fails nothing.
 #
 # Run it by hand with `dry_run` first: Actions -> Cleanup artifacts -> Run
 # workflow.
@@ -43,7 +48,7 @@ on:
         type: boolean
         default: false
       warn_gib:
-        description: Warn in the summary when the stored artifacts pass this many GiB
+        description: Open or update an issue and fail the job when stored artifacts pass this many GiB
         default: "2"
         required: false
 
@@ -51,6 +56,8 @@ permissions:
   contents: read
   # Deleting an artifact is an `actions` write.
   actions: write
+  # Opening or commenting on the storage warning issue.
+  issues: write
   # Reading the open pull requests, whose newest artifact is kept.
   pull-requests: read
 
@@ -188,31 +195,72 @@ jobs:
 
           warn_bytes=$(awk -v g="${WARN_GIB:-2}" \
             'BEGIN { printf "%d", (g ~ /^[0-9]+$/) ? g * 1073741824 : 2 * 1073741824 }')
+          over_warn=false
           if [ "$total_bytes" -gt "$warn_bytes" ]; then
-            echo "::warning::Stored artifacts are $total_mb MiB, past the ${WARN_GIB} GiB warning line. The summary lists the largest names."
+            over_warn=true
           fi
 
+          # Escalate past the warning line: one open issue carries the stored
+          # total and the largest names. A later run adds a comment to that
+          # issue instead of opening a second one.
+          escalate() {
+            title='Actions artifact storage past the warning line'
+            body="$work/issue.md"
+            {
+              echo "Stored Actions artifacts are **$total_mb MiB** ($total_count artifact(s)), past the \`${WARN_GIB}\` GiB warning line."
+              echo ""
+              echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo ""
+              echo "Largest names now:"
+              echo ""
+              echo "| Name | Copies | MiB |"
+              echo "|---|---:|---:|"
+              echo "$top_table"
+              echo ""
+              echo "The cleanup job opens or updates this issue when the stored total passes \`warn_gib\`. Check the largest names and the workflows that upload them."
+            } > "$body"
+            existing=$(gh issue list --state open --limit 100 \
+              --json number,title \
+              --jq '.[] | select(.title == "Actions artifact storage past the warning line") | .number' \
+              | awk 'NR == 1')
+            if [ -n "$existing" ]; then
+              echo "Updating issue #$existing with the stored total and the largest names."
+              gh issue comment "$existing" --body-file "$body"
+            else
+              echo "Opening an issue with the stored total and the largest names."
+              gh issue create --title "$title" --body-file "$body"
+            fi
+          }
+
+          deleted="0"
           if [ "${DRY_RUN:-false}" = "true" ]; then
             echo "Dry run: nothing deleted."
-            summary "0 (dry run)"
-            exit 0
-          fi
-
-          if [ "$count" -eq 0 ]; then
+            deleted="0 (dry run)"
+          elif [ "$count" -eq 0 ]; then
             echo "Nothing to delete."
-            summary "0"
-            exit 0
+          else
+            # Four at a time: a full backlog is thousands of artifacts and each
+            # DELETE is one API call.
+            failed=0
+            cut -f1 "$prune" | xargs -r -P 4 -I{} \
+              gh api -X DELETE "repos/$REPO/actions/artifacts/{}" > /dev/null || failed=1
+            if [ "$failed" -ne 0 ]; then
+              echo "::error::Some deletes failed; see the step log."
+              summary "$count or fewer (some deletes failed)"
+              exit 1
+            fi
+            echo "Deleted $count artifact(s), $mb MiB."
+            deleted="$count ($mb MiB)"
           fi
 
-          # Four at a time: a full backlog is thousands of artifacts and each
-          # DELETE is one API call.
-          failed=0
-          cut -f1 "$prune" | xargs -r -P 4 -I{} \
-            gh api -X DELETE "repos/$REPO/actions/artifacts/{}" > /dev/null || failed=1
-          if [ "$failed" -ne 0 ]; then
-            echo "::error::Some deletes failed; see the step log."
-            summary "$count or fewer (some deletes failed)"
+          summary "$deleted"
+
+          if [ "$over_warn" = "true" ]; then
+            if [ "${DRY_RUN:-false}" = "true" ]; then
+              echo "::warning::Stored artifacts are $total_mb MiB, past the ${WARN_GIB} GiB warning line. Dry run: no issue opened or updated, and the job stays green."
+              exit 0
+            fi
+            echo "::error::Stored artifacts are $total_mb MiB, past the ${WARN_GIB} GiB warning line. The summary and the storage issue list the largest names."
+            escalate
             exit 1
           fi
-          echo "Deleted $count artifact(s), $mb MiB."
-          summary "$count ($mb MiB)"
