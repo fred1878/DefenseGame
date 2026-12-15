@@ -597,8 +597,8 @@ export function layoutNightReportSpells(
       ? {
           ...place(body.allies),
           rowsY: off(body.allies.rowsY),
-          /* v8 ignore next -- an allies panel always reserves its foot line */
-          footY: body.allies.footY === null ? null : off(body.allies.footY),
+          // A rows panel always reserves its foot line.
+          footY: off(body.allies.footY!),
         }
       : null,
     discipline: {

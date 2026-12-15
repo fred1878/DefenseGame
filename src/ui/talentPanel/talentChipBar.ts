@@ -49,10 +49,8 @@ export function paintChipBar(
       ctx,
       view,
       tree,
-      // `attunementOf` returns one entry per catalog tree, so the fallback is
-      // never taken.
-      /* v8 ignore next -- attunementOf covers every tree */
-      attunement.get(tree.id)?.tier ?? 0,
+      // `attunementOf` maps the catalog's own trees, so every id is present.
+      attunement.get(tree.id)!.tier,
       L.pad + i * step,
       step - L.chipGap,
     );

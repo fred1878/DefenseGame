@@ -181,7 +181,6 @@ function buildItemInfoOverlay(
     },
   );
 
-  let view: ItemInfoView | null = null;
   let page = 0;
   let pagesCache: Line[][] = [];
   /** Body labels of the page on screen, destroyed with it. */
@@ -232,13 +231,10 @@ function buildItemInfoOverlay(
   };
 
   const render = () => {
-    /* v8 ignore next -- render only runs from open() and an armed pager */
-    if (!view) return;
     clearBody();
     const total = pagesCache.length;
     page = Math.max(0, Math.min(page, total - 1));
-    /* v8 ignore next -- open() always caches at least one page */
-    const slice = pagesCache[page] ?? [];
+    const slice = pagesCache[page]!;
     let y = BODY_TOP;
     for (const line of slice) {
       if (line.kind === "section") {
@@ -283,7 +279,6 @@ function buildItemInfoOverlay(
   };
 
   const close = () => {
-    view = null;
     pagesCache = [];
     page = 0;
     clearBody();
@@ -351,7 +346,6 @@ function buildItemInfoOverlay(
   setTaps(false);
 
   const open = (next: ItemInfoView) => {
-    view = next;
     page = 0;
     pagesCache = paginate(next.sections);
     root.setVisible(true);

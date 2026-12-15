@@ -731,10 +731,10 @@ function capCooldown(stats: GearStats, cdCap: number | undefined): void {
   }
   for (const school of Object.keys(stats.spellSchoolCooldownPct)) {
     const key = school as SpellPoolSchool;
+    // The key comes from this map's own keys.
     stats.spellSchoolCooldownPct[key] = Math.min(
       cdCap,
-      /* v8 ignore next -- the key comes from this map's own keys */
-      stats.spellSchoolCooldownPct[key] ?? 0,
+      stats.spellSchoolCooldownPct[key]!,
     );
   }
 }

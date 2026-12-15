@@ -141,9 +141,9 @@ function momentsPanel(
   L: NightReportLayout,
   moments: readonly NightReportMoment[],
 ): void {
-  const p = L.moments;
-  /* v8 ignore next -- paintOverview calls this only when the layout built the cells */
-  if (!p) return;
+  // paintOverview builds `L` from the same report, so a non-empty moments list
+  // means the layout built these cells.
+  const p = L.moments!;
   reportPanelHeader(kit, L, p.y, p.h, "Significant moments");
   const w = (L.innerW - 24 - p.gap * 3) / 4;
   moments.slice(0, 4).forEach((moment, i) => {

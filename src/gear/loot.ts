@@ -125,8 +125,8 @@ export function firstRollWeightsAt(
   const mul = table.firstRollRarityMul;
   if (!mul) return base;
   const out: RarityWeights = {};
-  /* v8 ignore next -- rarityWeightsAt fills every rarity id */
-  for (const id of RARITY_IDS) out[id] = (base[id] ?? 0) * (mul[id] ?? 1);
+  // `rarityWeightsAt` fills every rarity, so `base` has each id.
+  for (const id of RARITY_IDS) out[id] = base[id]! * (mul[id] ?? 1);
   return out;
 }
 

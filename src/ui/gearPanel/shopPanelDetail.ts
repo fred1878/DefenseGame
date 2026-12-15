@@ -72,15 +72,12 @@ function idleDetail(
 ): DetailView {
   const shop = ctx.shop!;
   const d = emptyDetail();
-  const info = shopUpgradeInfo(ctx, save);
+  const info = shopUpgradeInfo(ctx, save)!;
   d.idle = true;
   d.name = shopTitle(shop.ctx, shop.id);
   void state;
   d.subline = "";
-  /* v8 ignore next -- idleDetail dereferences ctx.shop before this */
-  if (info) {
-    d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
-  }
+  d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
   return d;
 }
 

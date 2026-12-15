@@ -169,8 +169,7 @@ export function createTalentBuffTooltip(
       .setColor(DETAIL_COLOR)
       .setPosition(x, y)
       .setVisible(expanded);
-    /* v8 ignore next -- paintDetail is only called from the expanded branch */
-    return expanded ? Math.ceil(detail.height) : 0;
+    return Math.ceil(detail.height);
   };
 
   const layout = (): void => {

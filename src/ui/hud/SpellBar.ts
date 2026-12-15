@@ -85,10 +85,8 @@ export class SpellBar {
     const safe = readSafeInsets();
 
     for (let i = 0; i < DEFENSE_SPELL_BAR.slotCount; i++) {
-      // `slots` is padded to `slotCount` in the constructor, so the fallback
-      // below can never run.
-      /* v8 ignore next -- slots is padded to slotCount above */
-      const spellId = this.slots[i] ?? "";
+      // `slots` is padded to `slotCount` in the constructor.
+      const spellId = this.slots[i]!;
       const iconKey = spellId ? spellIconTextureKey(spellId) : "";
       const hasIcon = Boolean(iconKey && scene.textures.exists(iconKey));
       const label = spellId && !hasIcon ? "" : spellId ? "" : "—";
@@ -179,10 +177,7 @@ export class SpellBar {
         .setFillStyle(PALETTE.black, 0)
         .setScrollFactor(0)
         .setDepth(depth + 2)
-        .setVisible(
-          /* v8 ignore next -- one flag per slot */
-          autoFlags[i] ?? false,
-        );
+        .setVisible(autoFlags[i]!);
       const half = DEFENSE_SPELL_BAR.slotSizePx / 2;
       const autoTag = scene.add
         .text(
@@ -198,10 +193,7 @@ export class SpellBar {
         )
         .setScrollFactor(0)
         .setDepth(depth + 3)
-        .setVisible(
-          /* v8 ignore next -- one flag per slot */
-          autoFlags[i] ?? false,
-        );
+        .setVisible(autoFlags[i]!);
 
       const overlay = scene.add
         .rectangle(

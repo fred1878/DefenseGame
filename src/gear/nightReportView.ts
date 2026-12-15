@@ -227,8 +227,7 @@ function shareRows<S extends string>(
   const rows = counted
     .filter((row) => row.amount > 0)
     .map((row) => {
-      /* v8 ignore next -- rows with no amount are filtered out above */
-      const pct = total > 0 ? row.amount / total : 0;
+      const pct = row.amount / total;
       return {
         source: row.source,
         label: labels[row.source],
@@ -421,8 +420,7 @@ function topMeter(
     .map((row) => ({
       label: row.label,
       value: reportCount(row.amount),
-      /* v8 ignore next -- rows with no amount are filtered out above */
-      pct: peak > 0 ? Math.max(0, row.amount) / peak : 0,
+      pct: Math.max(0, row.amount) / peak,
       tone: row.tone,
     }));
   return {
@@ -719,8 +717,7 @@ function buildNightField(
         .map((enemy) => ({
           label: enemy.name,
           value: reportCount(enemy.slain),
-          /* v8 ignore next -- rows with no kill are filtered out above */
-          pct: peakKills > 0 ? enemy.slain / peakKills : 0,
+          pct: enemy.slain / peakKills,
           tone: "plain" as const,
         })),
     },

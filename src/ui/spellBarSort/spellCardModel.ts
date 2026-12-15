@@ -467,8 +467,6 @@ function formatAmount(v: number): string {
 
 function signed(v: number, digits: number): string {
   const rounded = Number(v.toFixed(digits));
-  /* v8 ignore next -- both callers skip a zero value before calling */
-  if (rounded === 0) return "—";
   return `${rounded > 0 ? "+" : "−"}${Math.abs(rounded)}`;
 }
 
@@ -519,15 +517,14 @@ function effectPhrases(spell: SpellDefinition, type: string): string[] {
       { fire: "burns", frost: "chills", lightning: "arcs", water: "soaks" }[
         type
       ] ?? "bleeds";
-    /* v8 ignore next -- `dotTotal` needs a positive `dotMs` to reach here */
-    const seconds = ((spell.onHit?.dotMs ?? 0) / 1000).toFixed(1);
+    // `dotTotal` needs a positive `dotMs` to reach this line.
+    const seconds = (spell.onHit!.dotMs! / 1000).toFixed(1);
     out.push(`${verb} ${formatAmount(dot)} over ${seconds}s`);
   }
   if (spell.onHit?.slowPct) {
     out.push(`slows ${Math.round(spell.onHit.slowPct * 100)}%`);
   }
-  /* v8 ignore next -- `span` is only called with a truthy root or stun time */
-  const span = (ms: number | undefined) => `${((ms ?? 0) / 1000).toFixed(1)}s`;
+  const span = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   if (spell.onHit?.rootMs) out.push(`roots for ${span(spell.onHit.rootMs)}`);
   if (spell.onHit?.stunMs) out.push(`stuns for ${span(spell.onHit.stunMs)}`);
   if (spell.chainLightningHops) {

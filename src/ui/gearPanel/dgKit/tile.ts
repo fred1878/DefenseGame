@@ -217,8 +217,7 @@ export function createTile(
         18,
         DG_THEME.accentGoldBright,
       );
-      /* v8 ignore next -- kit.icon always returns an image */
-      if (lockIcon) kit.root.moveTo(lockIcon, kit.root.getIndex(ring) + 1);
+      kit.root.moveTo(lockIcon, kit.root.getIndex(ring) + 1);
     }
     lockIcon?.setVisible(on);
   };

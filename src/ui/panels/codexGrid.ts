@@ -208,10 +208,10 @@ export class CodexGrid {
         night,
         line,
         sets,
-        tap: kit.tap(x, y, CARD_W, CARD_H, () => {
-          /* v8 ignore next -- the card tap is armed only for a card with an info card */
-          if (slot.card?.info) handlers.info(slot.card.info);
-        }),
+        // Armed only by a paint for a card that has an info card.
+        tap: kit.tap(x, y, CARD_W, CARD_H, () =>
+          handlers.info(slot.card!.info!),
+        ),
         tapOn: true,
       };
       this.slots.push(slot);
@@ -296,7 +296,6 @@ export class CodexGrid {
       chip.label.setText(`${view.label.toUpperCase()} ${view.count}`);
       return chip.label.width();
     });
-    /* v8 ignore next -- the chip row is built once per CODEX_GROUPS entry, so it always has gaps */
     const gaps = this.chips.length - 1;
     const rowWidth = (pad: number) =>
       widths.reduce(

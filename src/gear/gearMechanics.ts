@@ -500,12 +500,10 @@ export class GearMechanicsRuntime {
     this.now = now;
     const ids =
       weapon === "melee" ? this.stacking.meleeHit : this.stacking.rangedHit;
-    let added = false;
-    for (const id of ids) {
-      /* v8 ignore next -- the ids come from the configured buffs */
-      if (this.buffs.add(id, now)) added = true;
-    }
-    return added ? this.updateBonus() : false;
+    // Every id here came from the same defs `configure` installed, so `add`
+    // always takes it.
+    for (const id of ids) this.buffs.add(id, now);
+    return ids.length > 0 ? this.updateBonus() : false;
   }
 
   /**
@@ -582,18 +580,14 @@ export class GearMechanicsRuntime {
    */
   enemyKilled(now: number): boolean {
     this.now = now;
-    let added = false;
-    for (const id of this.stacking.kill) {
-      /* v8 ignore next -- the ids come from the configured buffs */
-      if (this.buffs.add(id, now)) added = true;
-    }
+    for (const id of this.stacking.kill) this.buffs.add(id, now);
     const refund = this.find("killRefund");
     if (refund && refund.ms > 0) {
       for (const state of this.actives) {
         state.readyAt = Math.max(now, state.readyAt - refund.ms);
       }
     }
-    return added ? this.updateBonus() : false;
+    return this.stacking.kill.length > 0 ? this.updateBonus() : false;
   }
 
   /** Percent of max HP a kill heals (0 = no kill-heal gear). */
@@ -652,17 +646,13 @@ export class GearMechanicsRuntime {
   private refreshAegis(now: number): void {
     const aegis = this.find("aegis");
     if (!aegis) return;
-    /* v8 ignore next -- mergeMechanics always fills the charge count */
-    const max = aegis.charges ?? 1;
+    // `mergeMechanics` always fills the charge count.
+    const max = aegis.charges!;
     if (this.aegisCharges >= max) {
       this.aegisRechargeAt = NEVER;
       return;
     }
-    /* v8 ignore next -- spending a charge always starts its timer */
-    if (this.aegisRechargeAt === NEVER) {
-      this.aegisRechargeAt = now + aegis.cooldownMs;
-      return;
-    }
+    // A missing charge always has its timer running (`playerHit` starts it).
     if (now < this.aegisRechargeAt) return;
     // Catch up on whole cooldowns at once (a long frame / long idle), and keep the
     // leftover offset so the next charge is not delayed by the overshoot.

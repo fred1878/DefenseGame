@@ -276,8 +276,9 @@ export function shopUpgradeView(
   if (!info || info.maxLevel <= 0) return null;
   const shop = ctx.shop!;
   const maxed = info.level >= info.maxLevel;
-  /* v8 ignore next -- a level above 0 needs the buildings entry below */
-  const costs = shop.buildings?.[shop.id]?.costByLevel ?? [];
+  // A building with levels to buy is in `buildings` (that is where maxLevel
+  // comes from).
+  const costs = shop.buildings![shop.id]!.costByLevel;
   const nextCost = info.nextCost;
   const affordable =
     nextCost !== null && hasEnoughGold(save, nextCost, shopEconomyPolicy(ctx));
