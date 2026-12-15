@@ -36,10 +36,11 @@ export function shouldStartBlink(params: {
 }
 
 /** Land short of the player at the kit's landing gap, facing the player. */
-function blinkToPlayer(ctx: EnemyBehaviorContext): void {
+function blinkToPlayer(
+  ctx: EnemyBehaviorContext,
+  blink: NonNullable<EnemyInstance["combatTuning"]["blink"]>,
+): void {
   const { enemy, playerX, playerY } = ctx;
-  const blink = enemy.combatTuning.blink;
-  if (!blink) return;
   const reg = enemy.sprite.scene.registry;
   const ex = enemy.sprite.x;
   const ey = enemy.sprite.y;
@@ -99,7 +100,7 @@ export const blinkStalkerBehavior: EnemyBehavior = (ctx) => {
     }
     if (extra.blinkWindupMs > 0) {
       extra.blinkWindupMs = Math.max(0, extra.blinkWindupMs - deltaMs);
-      if (extra.blinkWindupMs <= 0) blinkToPlayer(ctx);
+      if (extra.blinkWindupMs <= 0) blinkToPlayer(ctx, blink);
       setEnemyChaseVelocity(enemy, 0, 0);
       return {
         targetX: ctx.playerX,

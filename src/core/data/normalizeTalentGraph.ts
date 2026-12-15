@@ -114,7 +114,7 @@ export function requireAcyclic(trees: TalentTreeDef[]): void {
         throw new ConfigLoadError(`Talent ${id} has a dependency cycle`);
       }
       state.set(id, "visiting");
-      for (const req of byId.get(id)?.requires ?? []) visit(req.node);
+      for (const req of byId.get(id)!.requires) visit(req.node);
       state.set(id, "done");
     };
     for (const node of tree.nodes) visit(node.id);

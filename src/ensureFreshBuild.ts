@@ -24,9 +24,6 @@ export async function ensureFreshBuild(): Promise<void> {
     if (url.searchParams.get("b") === data.buildId) return;
 
     url.searchParams.set("b", data.buildId);
-    if (import.meta.env.VITE_E2E === "true") {
-      url.searchParams.set("e2e", "1");
-    }
     window.location.replace(url.toString());
   } catch {
     // Offline or first visit — play with the loaded bundle.

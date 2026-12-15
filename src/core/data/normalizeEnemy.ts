@@ -147,12 +147,7 @@ export function assertEnemyResolvedCombat(id: string, row: EnemyDef): void {
   if (MELEE_CHASE_STANDOFF_BEHAVIORS.has(row.behavior)) {
     assertPositiveDamage(row.damage, `${path}.damage (melee)`);
     const gap = row.combat?.melee?.meleeChaseStandoffWu;
-    if (gap === undefined) {
-      throw new ConfigLoadError(
-        `Missing number at ${path}.combat.melee.meleeChaseStandoffWu`,
-      );
-    }
-    if (!Number.isFinite(gap) || gap < 0) {
+    if (!Number.isFinite(gap) || (gap as number) < 0) {
       throw new ConfigLoadError(
         `Invalid number at ${path}.combat.melee.meleeChaseStandoffWu`,
       );

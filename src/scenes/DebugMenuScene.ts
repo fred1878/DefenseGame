@@ -18,10 +18,7 @@ import { readSafeInsets } from "../ui/layout/screenLayout";
 import { uiTextStyle } from "../ui/layout/uiTextStyle";
 import { setDebugWorldPixelScale } from "../core/render/worldPixelScale";
 import { getWorldPixelScale } from "../config/worldScale";
-import {
-  DEBUG_MENU_CLOSE,
-  isDefenseDebugHost,
-} from "../debug/debugMenuLifecycle";
+import { DEBUG_MENU_CLOSE } from "../debug/debugMenuLifecycle";
 import { debugMenuPushedRow, layoutDebugMenu } from "../debug/debugMenuLayout";
 import type { WorldTextureFilterMode } from "../core/render/pixelArtTextures";
 import { addUiFrame } from "../ui/layout/uiFrame";
@@ -109,7 +106,8 @@ export class DebugMenuScene extends Phaser.Scene {
     const safe = readSafeInsets();
     const w = this.scale.width;
     const h = this.scale.height;
-    const fromDefense = isDefenseDebugHost(this);
+    const fromDefense =
+      this.scene.get("Defense")?.scene.isPaused("Defense") === true;
     const reg = this.game.registry;
     const items = debugMenuItems();
     const L = layoutDebugMenu(w, h, safe, items);
@@ -523,9 +521,8 @@ export class DebugMenuScene extends Phaser.Scene {
 
   /** Mid-night exit — same deferred Town transition as Return to town (#169). */
   private leaveDefenseForTown(): void {
-    if (!isDefenseDebugHost(this)) return;
     const defense = this.scene.get("Defense");
-    if (!defense) return;
+    if (!defense?.scene.isPaused("Defense")) return;
     transitionDefenseToTown(defense);
   }
 }

@@ -124,38 +124,36 @@ export default defineConfig({
       // Scene files are covered by the real-Phaser `scenes` project, including
       // the E2E hooks that drive them.
       // Floors only ratchet up: add tests, never lower them.
-      // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
-      // talent / defense spell code under-tested; functions are back at 97.5 and
-      // lines at 98 (1 Dec 2026), and branches / statements still ratchet
-      // toward 93 / 98.
+      // Measured 15 Dec 2026 at 99.67 / 99.63 / 98.60 / 100: the floors sit
+      // at that level, rounded down to a tenth. Branch coverage is complete.
       thresholds: {
-        lines: 98,
-        functions: 97.5,
-        branches: 94,
-        statements: 97,
+        lines: 99.6,
+        functions: 98.6,
+        branches: 100,
+        statements: 99.6,
         // The global number is an average: a save or economy module can be far
         // weaker than it and still leave the total above the floor. These hold
         // the paths where a wrong branch costs a player their save or gold at
-        // their own measured level (1 Dec 2026).
+        // their own measured level (15 Dec 2026).
         "src/core/save/**": {
-          lines: 99,
-          functions: 98,
-          branches: 93,
-          statements: 98,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/core/economyPolicy.ts": {
-          lines: 99,
-          functions: 99,
-          branches: 95,
-          statements: 85,
-        },
-        // Measured 14 Dec 2026 at 99.92 / 99.79 / 99.73 / 100: the floors sit
-        // at that level, rounded down to a tenth.
-        "src/combat/rules/**": {
-          lines: 99.9,
-          functions: 99.7,
+          lines: 100,
+          functions: 100,
           branches: 100,
-          statements: 99.7,
+          statements: 100,
+        },
+        // Measured 15 Dec 2026 at 100 / 99.86 / 100 / 100: the floors sit at
+        // that level, rounded down to a tenth.
+        "src/combat/rules/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 99.8,
         },
         // Measured 14 Dec 2026 at 99.79 / 99.82 / 99.38 / 100, same rule.
         "src/gear/**": {
@@ -175,10 +173,10 @@ export default defineConfig({
           statements: 100,
         },
         "src/core/data/DataStore.ts": {
-          lines: 96,
-          functions: 88,
-          branches: 85,
-          statements: 94,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         // The two largest areas used to sit below the global branch average,
         // and the average hid them: defense scenes were 87.3% and UI 91.4% on
