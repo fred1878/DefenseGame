@@ -354,17 +354,17 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 | Scope | Lines | Statements | Functions | Branches |
 |:--|---:|---:|---:|---:|
 | all `src/**` | 98% | 97% | 97.5% | 94% |
-| `src/combat/rules/**` | 97.5% | 97% | 96.5% | 95% |
+| `src/combat/rules/**` | 99.9% | 99.7% | 99.7% | 100% |
 | `src/core/data/DataStore.ts` | 96% | 94% | 88% | 85% |
 | `src/core/economyPolicy.ts` | 99% | 85% | 99% | 95% |
 | `src/core/save/**` | 99% | 98% | 98% | 93% |
-| `src/gear/**` | 97% | 96% | 97% | 93.5% |
-| `src/scenes/defense/**` | - | - | - | 93% |
-| `src/talents/**` | 99.5% | 99.5% | 99.5% | 98% |
-| `src/ui/**` | - | - | - | 93.5% |
+| `src/gear/**` | 99.7% | 99.8% | 99.3% | 100% |
+| `src/scenes/defense/**` | 99.3% | 99.2% | 96.3% | 100% |
+| `src/talents/**` | 100% | 100% | 100% | 100% |
+| `src/ui/**` | 99.6% | 99.6% | 98.3% | 100% |
 <!-- coverage-floors:end -->
 
-The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors sit under the global four, where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, held their own branch floor while they sat below the global branch average; both were lifted above it on 14 Dec 2026 and keep the floor.
+The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors are set at each area's measured score, rounded down to a tenth (14 Dec 2026), where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, used to hold only a branch floor, below the global branch average; both reached 100% branches on 14 Dec 2026 and now carry all four floors.
 
 **Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), test scaffolding (`src/test/**`), and the E2E-only defense adapters (`DefenseSceneE2ECombat.ts`, `DefenseSceneE2EHud.ts`, `DefenseSceneE2EObstacles.ts`), which have their own coverage job (see below). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 

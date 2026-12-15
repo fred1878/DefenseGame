@@ -149,28 +149,30 @@ export default defineConfig({
           branches: 95,
           statements: 85,
         },
+        // Measured 14 Dec 2026 at 99.92 / 99.79 / 99.73 / 100: the floors sit
+        // at that level, rounded down to a tenth.
         "src/combat/rules/**": {
-          lines: 97.5,
-          functions: 96.5,
-          branches: 95,
-          statements: 97,
+          lines: 99.9,
+          functions: 99.7,
+          branches: 100,
+          statements: 99.7,
         },
+        // Measured 14 Dec 2026 at 99.79 / 99.82 / 99.38 / 100, same rule.
         "src/gear/**": {
-          lines: 97,
-          functions: 97,
-          branches: 93.5,
-          statements: 96,
+          lines: 99.7,
+          functions: 99.3,
+          branches: 100,
+          statements: 99.8,
         },
         // The talent runtime is the one area that already slipped once (the
         // Nov 2026 talent rework), and a wrong branch here silently changes
-        // what a node does. Measured 14 Dec 2026 at 100 / 100 / 98.5 / 99.9;
-        // the floors sit half a point below, so run-to-run movement in a
-        // shared worker cannot turn CI red.
+        // what a node does. Measured 14 Dec 2026 at 100 in all four, so every
+        // floor is 100.
         "src/talents/**": {
-          lines: 99.5,
-          functions: 99.5,
-          branches: 98,
-          statements: 99.5,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/core/data/DataStore.ts": {
           lines: 96,
@@ -180,14 +182,19 @@ export default defineConfig({
         },
         // The two largest areas used to sit below the global branch average,
         // and the average hid them: defense scenes were 87.3% and UI 91.4% on
-        // 11 Dec 2026. Both were lifted above it on 14 Dec 2026 (93.95% and
-        // 94.34%). The floors leave about a point below the measured level, so
-        // normal run-to-run movement cannot turn CI red.
+        // 11 Dec 2026. Both reached 100% branches on 14 Dec 2026; the other
+        // three metrics sit at their measured level, rounded to a tenth.
         "src/scenes/defense/**": {
-          branches: 93,
+          lines: 99.3,
+          functions: 96.3,
+          branches: 100,
+          statements: 99.2,
         },
         "src/ui/**": {
-          branches: 93.5,
+          lines: 99.6,
+          functions: 98.3,
+          branches: 100,
+          statements: 99.6,
         },
       },
     },
