@@ -36,7 +36,7 @@ export class WavePlannerPanel extends RosterPanelBase {
   private readonly layoutPicker: LayoutPicker;
   private readonly mapPicker: MapPicker;
   private readonly scroll: WavePlannerPanelScroll;
-  private pumpRows: () => boolean = () => false;
+  private pumpRows: () => boolean;
 
   constructor(
     scene: Phaser.Scene,

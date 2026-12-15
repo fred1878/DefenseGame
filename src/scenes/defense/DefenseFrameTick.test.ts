@@ -377,6 +377,10 @@ describe("tickDefenseWorld", () => {
     expect(enemySpellStatus.applyStun).toHaveBeenCalledWith("e1", 300);
     expect(struck.damageable.hp).toBeLessThan(40);
     expect(mocks.lightningFx).toHaveBeenCalledTimes(1);
+    const fxArgs = mocks.lightningFx.mock.calls[0] as unknown[];
+    const drawFx = fxArgs[4] as (go: unknown) => void;
+    drawFx({});
+    expect(host.registerWorldDraw).toHaveBeenCalledWith({});
 
     // An id the run no longer knows spends the charge but draws nothing.
     run.lightningShieldCharges = 2;
@@ -472,6 +476,37 @@ describe("tickDefenseWorld", () => {
     expect(crush.wu(5)).toBe(5);
     // A run with no starting wall HP reports the band as full.
     expect(run.wallHp).toBe(10);
+  });
+
+  it("applies enemy debuffs and reports rescued bodies through the callbacks", () => {
+    const status = {
+      isSilenced: vi.fn(() => false),
+      applyDebuffs: vi.fn(),
+    };
+    const run = makeRun({ playerStatus: status });
+    const host = makeHost(run);
+    tickDefenseWorld(host, 16, 10, 20);
+
+    const projHost = callOf<
+      [{ onPlayerProjectileDebuffs: (debuffs: unknown[]) => void }]
+    >(mocks.tickProjectiles)[0];
+    const debuffs = [{ id: "slow" }];
+    projHost.onPlayerProjectileDebuffs(debuffs);
+    expect(status.applyDebuffs).toHaveBeenCalledWith(debuffs);
+
+    const enemyHost = callOf<
+      [
+        {
+          onPlayerDebuffs: (debuffs: unknown[]) => void;
+          onBodyRescue: () => void;
+        },
+      ]
+    >(mocks.tickEnemies)[0];
+    enemyHost.onPlayerDebuffs(debuffs);
+    expect(status.applyDebuffs).toHaveBeenCalledTimes(2);
+    enemyHost.onBodyRescue();
+    const telemetry = run.telemetry as { recordBodyRescue: Mock };
+    expect(telemetry.recordBodyRescue).toHaveBeenCalledTimes(1);
   });
 
   it("counts a missing ally roster as no damage", () => {

@@ -173,6 +173,56 @@ describe("fetch tracking", () => {
       status: "done",
     });
   });
+
+  it("marks a failing body read as failed and reports the error", async () => {
+    const tracker = new NetworkRequestTracker();
+    const target = {
+      fetch: (async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              controller.error(new Error("stream broke"));
+            },
+          }),
+        )) as unknown as typeof fetch,
+    };
+    installFetchTracking(tracker, target);
+    const res = await target.fetch("/broken.json");
+    await expect(res.arrayBuffer()).rejects.toThrow("stream broke");
+    expect(tracker.snapshot()[0]).toMatchObject({
+      status: "failed",
+      error: "stream broke",
+    });
+  });
+
+  it("marks a cancelled body as aborted", async () => {
+    const tracker = new NetworkRequestTracker();
+    const target = {
+      fetch: (async () =>
+        streamResponse([new Uint8Array(4)])) as unknown as typeof fetch,
+    };
+    installFetchTracking(tracker, target);
+    const res = await target.fetch("/cancelled.json");
+    await res.body!.cancel();
+    expect(tracker.snapshot()[0]).toMatchObject({
+      status: "failed",
+      error: "aborted",
+    });
+  });
+
+  it("counts body bytes from zero when the tracker has no snapshot row", async () => {
+    const tracker = new NetworkRequestTracker();
+    const progress = vi.spyOn(tracker, "progress");
+    vi.spyOn(tracker, "snapshot").mockReturnValue([]);
+    const target = {
+      fetch: (async () =>
+        streamResponse([new Uint8Array(7)])) as unknown as typeof fetch,
+    };
+    installFetchTracking(tracker, target);
+    const res = await target.fetch("/unlisted.json");
+    await res.arrayBuffer();
+    expect(progress).toHaveBeenCalledWith(expect.any(Number), 7, null);
+  });
 });
 
 describe("XHR tracking", () => {
@@ -263,6 +313,21 @@ describe("XHR tracking", () => {
       .map((r) => r.error)
       .sort();
     expect(errors).toEqual(["HTTP 404", "aborted", "network error", "timeout"]);
+  });
+
+  it("ignores content-length header access errors", () => {
+    const { tracker, xhr } = setup();
+    xhr.getResponseHeader = () => {
+      throw new Error("denied");
+    };
+    xhr.open("GET", "/broken.png");
+    xhr.send();
+    xhr.status = 200;
+    xhr.readyState = 2;
+    expect(() =>
+      xhr.dispatchEvent(new Event("readystatechange")),
+    ).not.toThrow();
+    expect(tracker.snapshot()[0]?.total).toBeNull();
   });
 });
 

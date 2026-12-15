@@ -9,7 +9,12 @@ import type { TownScene } from "./TownScene";
 import { WavePlannerSetupScene } from "./WavePlannerSetupScene";
 import { townGrowthView } from "../world/townIso/townGrowth";
 import { bootToTown, type TownBoot } from "../test/scene/townBoot";
-import { tapText, tapTown, waitForScene } from "../test/scene/sceneFlow";
+import {
+  interactiveObjects,
+  tapText,
+  tapTown,
+  waitForScene,
+} from "../test/scene/sceneFlow";
 
 type TownPrivate = {
   flashTransientStatus(message: string, store: DataStore): void;
@@ -85,6 +90,18 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
     );
     expect(town.e2eGetSpellSortSlotHitRects()).toEqual([]);
     expect(town.e2eGetSpellSortBarSlots()).toEqual([]);
+  });
+
+  it("applies gear changes from the overlay host", () => {
+    const save = getSave(town.registry);
+    const overlays = (
+      town as unknown as {
+        overlays: { host: { onGearChanged(next: typeof save): void } };
+      }
+    ).overlays;
+
+    expect(() => overlays.host.onGearChanged(save)).not.toThrow();
+    expect(getSave(town.registry)).toBeDefined();
   });
 
   it("replaces a live status flash and removes it on shutdown", async () => {
@@ -227,6 +244,18 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
     info.emit("pointerup");
     expect(priv.tooltipFor).toBeNull();
 
+    const beforeTip = new Set(menu.children.list);
+    info.emit("pointerup");
+    const tipHit = menu.children.list.find(
+      (o): o is Phaser.GameObjects.Rectangle =>
+        !beforeTip.has(o) &&
+        o instanceof Phaser.GameObjects.Rectangle &&
+        Boolean(o.input?.enabled),
+    );
+    if (!tipHit) throw new Error("no tooltip hit area");
+    tipHit.emit("pointerup");
+    expect(priv.tooltipFor).toBeNull();
+
     priv.showTooltip("__missing_tooltip__", 10);
     expect(priv.tooltipFor).toBeNull();
 
@@ -236,6 +265,34 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
     if (!row) throw new Error("no debug row");
     row.objects[0]!.go.active = false;
     expect(() => priv.pushRowsBelow(-100, 100)).not.toThrow();
+
+    const interactive = interactiveObjects(menu) as unknown as Array<{
+      x: number;
+      y: number;
+      input?: { enabled?: boolean };
+      emit(event: string): void;
+    }>;
+    const labels = {
+      noaggro: "Ignore player aggro",
+      infwall: "Infinite wall HP",
+      infstruct: "Infinite building HP",
+      sandbox: "Sandbox night",
+    } as const;
+    for (const label of Object.values(labels)) {
+      const text = menu.children.list.find(
+        (o): o is Phaser.GameObjects.Text =>
+          o instanceof Phaser.GameObjects.Text && o.text === label,
+      );
+      if (!text) throw new Error(`no debug label ${label}`);
+      const target = interactive.find(
+        (o) =>
+          o.input?.enabled !== false &&
+          Math.abs(o.y - text.y) < 1 &&
+          o.x < menu.scale.width - 60,
+      );
+      if (!target) throw new Error(`no tap zone for ${label}`);
+      target.emit("pointerup");
+    }
 
     priv.leaveDefenseForTown();
     expect(h().game.scene.isActive("DebugMenu")).toBe(true);

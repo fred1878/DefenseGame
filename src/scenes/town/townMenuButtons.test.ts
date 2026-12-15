@@ -27,7 +27,11 @@ vi.mock("../../ui/layout/uiFrame", () => ({
 
 vi.mock("../../ui/layout/uiTextStyle", () => ({
   uiTextStyle: (_s: unknown, style: object) => style,
-  rerenderTextsWhenFontReady: vi.fn(),
+  rerenderTextsWhenFontReady: vi.fn(
+    (_font: string, texts: () => readonly unknown[]) => {
+      texts();
+    },
+  ),
 }));
 
 vi.mock("../../ui/touch/touchButton", () => ({

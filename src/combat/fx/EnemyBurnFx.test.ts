@@ -77,6 +77,22 @@ describe("EnemyBurnFxController", () => {
     for (const sprite of sprites) expect(sprite.destroy).toHaveBeenCalled();
   });
 
+  it("destroys active burn layers on reset", () => {
+    const { scene, sprites } = mockScene();
+    const fx = new EnemyBurnFxController(scene);
+    const status = new EnemySpellStatusMap();
+    const enemy = {
+      id: "e1",
+      sprite: { x: 10, y: 20, active: true } as Phaser.Physics.Arcade.Sprite,
+    };
+    status.applyDot("e1", 4, 2000, "fire");
+    fx.tick([enemy], status);
+    expect(sprites).toHaveLength(5);
+
+    fx.reset();
+    for (const sprite of sprites) expect(sprite.destroy).toHaveBeenCalled();
+  });
+
   it("throws when burn starts but art is missing", () => {
     const scene = {
       textures: { exists: () => false },

@@ -453,6 +453,26 @@ describe("SpellBarSortPanel school filter", () => {
       expect(offBar.icon!.alpha).toBe(1);
     });
   });
+
+  it("applies a school filter from a chip tap", () => {
+    const { panel, scene, views } = open();
+    const label = scene.made("text").find((t) => t.args[2] === "Fire")!;
+    const layer = label.parentContainer as FakeGameObject;
+    const pill = (layer.list as FakeGameObject[]).find(
+      (o) => o.kind === "rectangle" && o.x === label.x && o.y === label.y,
+    )!;
+    pill.emit("pointerdown");
+    const fireIds = getSpellCatalog()
+      .filter((def) => def.damageType === "fire")
+      .map((def) => def.id)
+      .sort();
+    expect(views.poolChips.map((c) => c.spellId).sort()).toEqual(fireIds);
+    for (const key of Object.keys(panel.e2eTapTargets()).filter((k) =>
+      k.startsWith("spell-sort-pool-"),
+    )) {
+      expect(fireIds).toContain(key.slice("spell-sort-pool-".length));
+    }
+  });
 });
 
 describe("SpellBarSortPanel pool paging", () => {
@@ -501,6 +521,24 @@ describe("SpellBarSortPanel pool paging", () => {
         panel as unknown as { applyPoolFilter(f: string): void }
       ).applyPoolFilter("fire");
       expect(pageOf()).toBe(firstPage);
+    } finally {
+      setSpellCatalog(previous);
+    }
+  });
+
+  it("turns the pool page from the header arrow", () => {
+    const previous = getSpellCatalog();
+    setSpellCatalog(longCatalog());
+    try {
+      const { scene, views } = open();
+      const before = views.poolChips.map((c) => c.spellId).join(",");
+      const glyph = scene.made("text").find((t) => t.args[2] === "›")!;
+      const header = glyph.parentContainer as FakeGameObject;
+      const arrow = (header.list as FakeGameObject[]).find(
+        (o) => o.kind === "rectangle" && o.x === glyph.x && o.y === glyph.y,
+      )!;
+      arrow.emit("pointerdown");
+      expect(views.poolChips.map((c) => c.spellId).join(",")).not.toBe(before);
     } finally {
       setSpellCatalog(previous);
     }
@@ -592,6 +630,8 @@ describe("SpellBarSortPanel loadout pages", () => {
     selectPage(index: number): void;
     renamePage(index: number): void;
     onPageTap(index: number): void;
+    pageTabs: Array<{ index: number; frame: FakeGameObject }>;
+    closeNameInput: (() => void) | null;
   };
   const boxOf = (panel: SpellBarSortPanel) => panel as unknown as PageBox;
 
@@ -602,6 +642,13 @@ describe("SpellBarSortPanel loadout pages", () => {
     expect(box.state.pages).toHaveLength(3);
     expect(panel.e2eTapTargets()["spell-sort-page-0"]).toBeDefined();
     expect(panel.e2eTapTargets()["spell-sort-page-2"]).toBeDefined();
+  });
+
+  it("switches pages when the tab row is tapped", () => {
+    const { panel } = open([A]);
+    const box = boxOf(panel);
+    box.pageTabs.find((tab) => tab.index === 1)!.frame.emit("pointerdown");
+    expect(box.state.activePage).toBe(1);
   });
 
   it("shows each page's own bar and keeps edits apart", () => {
@@ -699,6 +746,73 @@ describe("SpellBarSortPanel loadout pages", () => {
     expect(box.state.pages[0]!.name).toBe("Ember");
     box.renamePage(7);
     expect(box.state.pages[0]!.name).toBe("Ember");
+  });
+
+  it("renames a page from the inline input and closes it on cancel", () => {
+    const { panel } = open([A]);
+    const box = boxOf(panel);
+    const makeInput = () => {
+      const handlers = new Map<
+        string,
+        (event: { key: string; preventDefault(): void }) => void
+      >();
+      const input = {
+        type: "",
+        maxLength: 0,
+        value: "",
+        isConnected: false,
+        style: {} as Record<string, string>,
+        setAttribute: vi.fn(),
+        addEventListener: (
+          name: string,
+          fn: (event: { key: string; preventDefault(): void }) => void,
+        ) => {
+          handlers.set(name, fn);
+        },
+        focus: vi.fn(),
+        select: vi.fn(),
+        remove: vi.fn(() => {
+          input.isConnected = false;
+        }),
+      };
+      return { input, handlers };
+    };
+    let current = makeInput();
+    const body = {
+      appendChild: vi.fn((el: { isConnected: boolean }) => {
+        el.isConnected = true;
+      }),
+    };
+    vi.stubGlobal("document", {
+      createElement: (tag: string) => {
+        if (tag === "input") {
+          current = makeInput();
+          return current.input;
+        }
+        return { getContext: () => null };
+      },
+      body,
+    });
+    try {
+      box.renamePage(0);
+      current.input.value = "Cinder";
+      current.handlers.get("keydown")!({
+        key: "Enter",
+        preventDefault: vi.fn(),
+      });
+      expect(box.state.pages[0]!.name).toBe("Cinder");
+      expect(box.closeNameInput).toBeNull();
+      const before = box.state.pages[1]!.name;
+      box.renamePage(1);
+      current.handlers.get("keydown")!({
+        key: "Escape",
+        preventDefault: vi.fn(),
+      });
+      expect(box.state.pages[1]!.name).toBe(before);
+      expect(box.closeNameInput).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

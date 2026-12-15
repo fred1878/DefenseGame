@@ -66,4 +66,28 @@ describe("resetDefenseRun cooldown gate", () => {
     resetDefenseRun(run, services());
     expect(cooldownGate(run)()).toBe(true);
   });
+
+  it("destroys leftover ice walls and totems, then clears both lists", () => {
+    const run = makeRun(null);
+    const wallDestroy = vi.fn();
+    const totemDestroy = vi.fn();
+    const fields = run as unknown as {
+      iceWallExpires: Array<{
+        sprite: { destroy: () => void };
+        expiresAt: number;
+      }>;
+      totems: Array<{ sprite: { destroy: () => void } }>;
+    };
+    fields.iceWallExpires = [
+      { sprite: { destroy: wallDestroy }, expiresAt: 10 },
+    ];
+    fields.totems = [{ sprite: { destroy: totemDestroy } }];
+
+    resetDefenseRun(run, services());
+
+    expect(wallDestroy).toHaveBeenCalledTimes(1);
+    expect(totemDestroy).toHaveBeenCalledTimes(1);
+    expect(fields.iceWallExpires).toEqual([]);
+    expect(fields.totems).toEqual([]);
+  });
 });

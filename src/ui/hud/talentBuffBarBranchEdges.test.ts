@@ -126,6 +126,26 @@ describe("createTalentBuffBar icon baking", () => {
       restore();
     }
   });
+
+  it("keeps the source when drawing the rounded bake throws", () => {
+    const restore = installFakeDocument();
+    try {
+      const scene = fakeScene({ textures: ["talent_icons_48"] });
+      (scene.textures as { get: (key: string) => unknown }).get = () =>
+        textureWith(cell());
+      (scene.textures as { addCanvas: unknown }).addCanvas = () => {
+        throw new Error("canvas unavailable");
+      };
+      const bar = createTalentBuffBar(asScene(scene), () => ({
+        left: 0,
+        top: 0,
+      }));
+      bar.update([entry("grit")]);
+      expect(scene.made("image")[0]!.args[2]).toBe("talent_icons_48");
+    } finally {
+      restore();
+    }
+  });
 });
 
 describe("createTalentBuffBar cells", () => {
