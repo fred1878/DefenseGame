@@ -55,6 +55,7 @@ const ARTIFACT_POLICY = [
   { name: "perf-ui-parts-ab", ceiling: 7 },
   { name: "perf-live-origin", ceiling: 7 },
   { name: "mobilerpg-spell-pngs", ceiling: 7 },
+  { name: "artifact-storage-trend", ceiling: 7 },
   {
     name: `fight-model-\${{ inputs.task }}`,
     pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})$`),
