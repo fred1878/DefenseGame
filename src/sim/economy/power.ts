@@ -282,11 +282,25 @@ export type PlayerPower = {
   castMovingShare: number;
   /** weaponDps + spellDps (single target, no crowd). */
   offenceDps: number;
-  /** Expected crit chance / bonus damage on everything the player deals. */
+  /** Expected crit chance / bonus damage on weapon swings (Combustion excluded). */
+  weaponCritChancePct: number;
+  weaponCritDamagePct: number;
+  weaponCritMult: number;
+  /** Expected crit chance / bonus damage on spell casts (Combustion included). */
+  spellCritChancePct: number;
+  spellCritDamagePct: number;
+  spellCritMult: number;
+  /**
+   * Spell-side crit multiplier — matches `spellCritMult`. Kept for older
+   * scoring hooks that read `critMult`.
+   */
   critChancePct: number;
   critDamagePct: number;
-  /** Expected damage multiplier from crits (1 = no crits). */
   critMult: number;
+  /** Weapon hits per second at the model's swing cycle. */
+  weaponHitsPerSec: number;
+  /** Damaging spell casts per second on the bar. */
+  spellCastsPerSec: number;
   /** Crit events per second: weapon hits plus damaging casts on the bar. */
   critEventsPerSec: number;
   /** Gear bomb damage / blast-radius multipliers (1 = none). */
@@ -465,9 +479,9 @@ function cycleSec(windupMs: number, activeMs: number, recoveryMs: number) {
 }
 
 /**
- * Expected Combustion stacks between crits: each non-crit raises the next
- * hit's chance, so the chance of surviving k non-crits is the product of
- * (1 − chance) at each stack. Stacks sum those survival odds.
+ * Expected Combustion stacks between spell crits: each spell non-crit raises
+ * the next hit's chance, so the chance of surviving k non-crits is the product
+ * of (1 − chance) at each stack. Stacks sum those survival odds.
  */
 function combustionStacks(baseChancePct: number, chancePerStackPct: number) {
   let stacks = 0;
@@ -777,9 +791,11 @@ function critProfile(
   baseDamagePct: number,
   ccUptime: number,
   weaponCycleSec: number,
+  applyCombustion: boolean,
 ): { chancePct: number; damagePct: number; weaponFlatDps: number } {
   const critBase = Math.min(100, Math.max(0, baseChancePct));
-  const combustion = abilities.combustion;
+  const combustion =
+    applyCombustion && abilities.combustion ? abilities.combustion : null;
   const stacks = combustion
     ? combustionStacks(critBase, combustion.critChancePct)
     : 0;
@@ -863,16 +879,17 @@ function spellEchoMult(
 function critBonusDps(opts: {
   ignite: { dps: number } | null | undefined;
   keg: { damage: number; radiusWu: number } | null | undefined;
-  critChancePct: number;
-  critEventsPerSec: number;
+  spellCritChancePct: number;
+  spellCritsPerSec: number;
   dotMult: number;
   bombDamageMult: number;
   bombRadiusMult: number;
 }): Array<{ dps: number; areaWu2: number }> {
   const { ignite, keg } = opts;
   const out: Array<{ dps: number; areaWu2: number }> = [];
+  const spellCritRate = Math.min(1, Math.max(0, opts.spellCritChancePct / 100));
   const igniteDps = ignite
-    ? ignite.dps * opts.dotMult * Math.min(1, (opts.critChancePct / 100) * 2)
+    ? ignite.dps * opts.dotMult * Math.min(1, spellCritRate * 2)
     : 0;
   if (igniteDps > 0) out.push({ dps: igniteDps, areaWu2: 0 });
   if (!keg) return out;
@@ -880,7 +897,11 @@ function critBonusDps(opts: {
     gearSpellDamageMult({ id: "powder_keg", mechanicType: "blast" }) *
     gearDamageTypeMult("fire", "talent");
   const kegDps =
-    opts.critEventsPerSec * keg.damage * kegMult * opts.bombDamageMult;
+    opts.spellCritsPerSec *
+    spellCritRate *
+    keg.damage *
+    kegMult *
+    opts.bombDamageMult;
   if (kegDps > 0) {
     out.push({
       dps: kegDps,
@@ -1199,17 +1220,35 @@ export function playerPower(
     hitsPerSec,
     model,
   );
-  const crit = critProfile(
+  const weaponCycle = meleeBest ? meleeCycle : rangedCycle;
+  const weaponCrit = critProfile(
     abilities,
     t.critChancePct,
     t.critDamagePct,
     ccUptime,
-    meleeBest ? meleeCycle : rangedCycle,
+    weaponCycle,
+    false,
   );
-  const critChancePct = crit.chancePct;
-  const critDamagePct = crit.damagePct;
-  weaponDps += crit.weaponFlatDps;
-  const critMult = 1 + (critChancePct / 100) * (critDamagePct / 100);
+  const spellCrit = critProfile(
+    abilities,
+    t.critChancePct,
+    t.critDamagePct,
+    ccUptime,
+    weaponCycle,
+    true,
+  );
+  const weaponCritChancePct = weaponCrit.chancePct;
+  const weaponCritDamagePct = weaponCrit.damagePct;
+  const spellCritChancePct = spellCrit.chancePct;
+  const spellCritDamagePct = spellCrit.damagePct;
+  weaponDps += weaponCrit.weaponFlatDps;
+  const weaponCritMult =
+    1 + (weaponCritChancePct / 100) * (weaponCritDamagePct / 100);
+  const spellCritMult =
+    1 + (spellCritChancePct / 100) * (spellCritDamagePct / 100);
+  const critChancePct = spellCritChancePct;
+  const critDamagePct = spellCritDamagePct;
+  const critMult = spellCritMult;
   const bombDamageMult = 1 + Math.max(0, stats.flat.bombDamagePct) / 100;
   const bombRadiusMult = 1 + Math.max(0, stats.flat.bombRadiusPct) / 100;
   const bombKnockbackMult = 1 + Math.max(0, stats.flat.bombKnockbackPct) / 100;
@@ -1220,12 +1259,13 @@ export function playerPower(
       stillShare * (still.get(s.id as SpellId) ?? 0) +
       movingShare * (move.get(s.id as SpellId) ?? 0);
   }
-  const critEventsPerSec = hitsPerSec + spellCastsPerSec;
+  const weaponHitsPerSec = hitsPerSec;
+  const critEventsPerSec = weaponHitsPerSec + spellCastsPerSec;
   const bonusDps = critBonusDps({
     ignite: abilities.spellCritBurn,
     keg: abilities.powderKeg,
-    critChancePct,
-    critEventsPerSec,
+    spellCritChancePct,
+    spellCritsPerSec: spellCastsPerSec,
     dotMult,
     bombDamageMult,
     bombRadiusMult,
@@ -1252,9 +1292,17 @@ export function playerPower(
     castStillShare: stillShare,
     castMovingShare: movingShare,
     offenceDps: weaponDps + spellDps,
+    weaponCritChancePct,
+    weaponCritDamagePct,
+    weaponCritMult,
+    spellCritChancePct,
+    spellCritDamagePct,
+    spellCritMult,
     critChancePct,
     critDamagePct,
     critMult,
+    weaponHitsPerSec,
+    spellCastsPerSec,
     critEventsPerSec,
     bombDamageMult,
     bombRadiusMult,
@@ -1376,13 +1424,27 @@ function coinMult(power: PlayerPower): number {
   if (!coin) return 1;
   const headsShare =
     Math.min(100, coin.winChancePct + power.abilities.coinBiasPct) / 100;
-  const critRate = Math.min(1, Math.max(0, power.critChancePct / 100));
+  const weaponCritRate = Math.min(
+    1,
+    Math.max(0, power.weaponCritChancePct / 100),
+  );
+  const spellCritRate = Math.min(
+    1,
+    Math.max(0, power.spellCritChancePct / 100),
+  );
   const wildcardRate = Math.min(
     1,
     Math.max(0, (power.abilities.wildcard?.chancePct ?? 0) / 100),
   );
-  // Crits flip the coin; Wildcard flips on a failed crit at its own chance.
-  const flipChancePerEvent = critRate + (1 - critRate) * wildcardRate;
+  const events = power.weaponHitsPerSec + power.spellCastsPerSec;
+  const flipChancePerEvent =
+    events > 0
+      ? (power.weaponHitsPerSec *
+          (weaponCritRate + (1 - weaponCritRate) * wildcardRate) +
+          power.spellCastsPerSec *
+            (spellCritRate + (1 - spellCritRate) * wildcardRate)) /
+        events
+      : spellCritRate + (1 - spellCritRate) * wildcardRate;
   const flipsPerSec = Math.min(
     COIN_FLIPS_PER_SEC,
     power.critEventsPerSec * flipChancePerEvent,
@@ -1536,8 +1598,8 @@ export function nightPressure(
     return {
       wt,
       dps:
-        (weaponHit * wt + spells + bonus + bombs) *
-          power.critMult *
+        (weaponHit * wt * power.weaponCritMult +
+          (spells + bonus + bombs) * power.spellCritMult) *
           coin *
           power.damageVsControlMult *
           power.gear.damageMult +

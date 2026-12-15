@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
 import { getTalentCatalog } from "./talentCatalog";
+import { requirementLine } from "./talentText";
 import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
 import {
   awardNightTalentPoints,
@@ -160,6 +161,28 @@ describe("talents", () => {
     expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!, 3)).toBe(
       "Needs A One 1/1",
     );
+  });
+
+  it("labels every max-rank prerequisite as N/N, not progress", () => {
+    const shipped = getTalentCatalog();
+    for (const tree of shipped.trees) {
+      for (const node of tree.nodes) {
+        for (const req of node.requires ?? []) {
+          const parentLoc = findTalent(shipped, req.node);
+          const childLoc = findTalent(shipped, node.id);
+          if (!parentLoc || !childLoc || req.minRank < parentLoc.node.maxRank) {
+            continue;
+          }
+          const talents: SaveTalents = {
+            ranks: { [req.node]: req.minRank - 1 },
+            earned: 99,
+          };
+          expect(requirementLine(shipped, talents, childLoc)).toBe(
+            `Needs ${parentLoc.node.name} ${req.minRank}/${req.minRank}`,
+          );
+        }
+      }
+    }
   });
 
   it("reads a full-parent gate as 2/2, not progress 1/2", () => {
