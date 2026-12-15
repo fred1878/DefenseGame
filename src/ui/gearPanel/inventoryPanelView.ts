@@ -122,7 +122,12 @@ function itemDetail(
 ): DetailView | null {
   const r = selectedItem(ctx, save, state);
   if (!r) return null;
-  const cmp = ownedItemCompare(ctx.catalog, save.gear, r.item.uid);
+  const cmp = ownedItemCompare(
+    ctx.catalog,
+    save.gear,
+    r.item.uid,
+    save.night,
+  );
   const locked = isItemLocked(save.gear, r.item.uid);
   return {
     tile: itemTile(r, { locked }),
@@ -262,7 +267,13 @@ export function inventoryView(
     consumableCount: String(carried),
     slots: slotViews(ctx, save, state),
     heroCaption: `Hero · Night ${save.night}`,
-    stats: totalStatRows(ctx.catalog, save.gear, 8, saveTalentBonus(save)),
+    stats: totalStatRows(
+      ctx.catalog,
+      save.gear,
+      8,
+      saveTalentBonus(save),
+      save.night,
+    ),
     bagLabel: uniques
       ? ""
       : consumables

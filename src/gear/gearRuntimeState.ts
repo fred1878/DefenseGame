@@ -80,6 +80,8 @@ export type GearRuntime = {
    * frame from the buff row, so an expired shield never lingers in the hit path.
    */
   spellArmourBonus: number;
+  /** Campaign night whose siege fatigue applies to armour DR (pinned per defense). */
+  armourNight: number;
 };
 
 /** A "no gear" runtime: every stat empty and every timer at rest. */
@@ -104,6 +106,7 @@ export function emptyRuntime(): GearRuntime {
     talentAttackSpeedPct: 0,
     talentArmourBonus: 0,
     spellArmourBonus: 0,
+    armourNight: 1,
   };
 }
 

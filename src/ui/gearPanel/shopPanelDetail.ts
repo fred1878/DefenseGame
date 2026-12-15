@@ -120,8 +120,8 @@ export function shopDetail(
     ...setProgressDetailLines(ctx.catalog, save.gear, r),
   ];
   const cmp = selling
-    ? ownedItemCompare(ctx.catalog, save.gear, entry.key)
-    : draftItemCompare(ctx.catalog, save.gear, r);
+    ? ownedItemCompare(ctx.catalog, save.gear, entry.key, save.night)
+    : draftItemCompare(ctx.catalog, save.gear, r, save.night);
   d.compareTitle = cmp.title;
   d.against = cmp.against;
   d.againstColor = cmp.againstColor;

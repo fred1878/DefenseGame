@@ -388,6 +388,17 @@ describe("gear stats", () => {
     expect(armourReduction(catalog, 60)).toBeCloseTo(0.5);
     expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.75);
   });
+
+  it("raises halfReductionAt with campaign night when siege fatigue is set", () => {
+    const fatigued: GearCatalog = {
+      ...catalog,
+      armourSiegeFatiguePerNight: 3,
+      armourSiegeCapShrinkPerNight: 0,
+      armourSiegeCapFloorPct: 0,
+    };
+    expect(armourReduction(fatigued, 90, 1)).toBeCloseTo(0.6);
+    expect(armourReduction(fatigued, 90, 20)).toBeCloseTo(90 / (90 + 60 + 3 * 19));
+  });
 });
 
 describe("mechanic affixes", () => {

@@ -36,7 +36,12 @@ export type CompareRow = {
   effect?: boolean;
 };
 
-type Ctx = { catalog: GearCatalog; s: GearStats; t: PlayerTuning };
+type Ctx = {
+  catalog: GearCatalog;
+  s: GearStats;
+  t: PlayerTuning;
+  armourNight: number;
+};
 
 type Measure = {
   label: string;
@@ -61,7 +66,8 @@ const MEASURES: Measure[] = [
   { label: "Armour", value: ({ s }) => s.flat.armour },
   {
     label: "Damage reduction",
-    value: ({ catalog, s }) => armourReduction(catalog, s.flat.armour) * 100,
+    value: ({ catalog, s, armourNight }) =>
+      armourReduction(catalog, s.flat.armour, armourNight) * 100,
     digits: 2,
     suffix: "%",
   },
@@ -275,6 +281,7 @@ export function compareGear(
   before: SaveGear,
   after: SaveGear,
   base: PlayerTuning = basePlayerTuning(),
+  armourNight = 1,
 ): CompareRow[] {
   // Resolve each side once: the stats and the unique effects read the same
   // equipped items, so neither needs its own walk.
@@ -282,8 +289,18 @@ export function compareGear(
   const afterItems = equippedItems(catalog, after);
   const sb = sumItemStats(catalog, beforeItems);
   const sa = sumItemStats(catalog, afterItems);
-  const cb: Ctx = { catalog, s: sb, t: effectivePlayerTuning(base, sb) };
-  const ca: Ctx = { catalog, s: sa, t: effectivePlayerTuning(base, sa) };
+  const cb: Ctx = {
+    catalog,
+    s: sb,
+    t: effectivePlayerTuning(base, sb),
+    armourNight,
+  };
+  const ca: Ctx = {
+    catalog,
+    s: sa,
+    t: effectivePlayerTuning(base, sa),
+    armourNight,
+  };
   const out: CompareRow[] = [];
   // Unique identity first: a piece can change nothing numeric and still hand
   // over an aura or an active, which a stat table would call "No stat change".

@@ -1102,7 +1102,7 @@ class Run {
    *  gear thousands of times per night (every candidate purchase). */
   private readonly powerCache = new WeakMap<
     SaveGear,
-    { talents: SaveTalents; power: PlayerPower }
+    { talents: SaveTalents; night: number; power: PlayerPower }
   >();
   private readonly scoreCache = new WeakMap<
     SaveGear,
@@ -1184,8 +1184,9 @@ class Run {
     gear: SaveGear = this.save.gear,
     talents: SaveTalents = this.save.talents,
   ): PlayerPower {
+    const night = this.save.night;
     const hit = this.powerCache.get(gear);
-    if (hit && hit.talents === talents) return hit.power;
+    if (hit && hit.talents === talents && hit.night === night) return hit.power;
     const power = playerPower(
       this.data.catalog,
       gear,
@@ -1193,8 +1194,9 @@ class Run {
       this.talentEffects(talents).bonus,
       this.talentEffects(talents).abilities,
       this.bar,
+      night,
     );
-    this.powerCache.set(gear, { talents, power });
+    this.powerCache.set(gear, { talents, night, power });
     return power;
   }
 
