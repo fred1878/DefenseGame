@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
+import { SpellBar } from "../../ui/hud/SpellBar";
 import { createDefenseHudController } from "./DefenseHudController";
 
 /** The gear abilities the HUD build sees; one entry means a single button. */
@@ -55,6 +56,27 @@ const build = (actives: ActiveAbilityDef[]) => {
     setAutoAttackEnabled: () => undefined,
   });
 };
+
+describe("createDefenseHudController E2E spell slot probe", () => {
+  it("publishes a null slot Y when the spell bar has no tap centres", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", { __HUD_DEBUG__: {} });
+    const spy = vi
+      .spyOn(SpellBar.prototype, "e2eSlotTapCenters")
+      .mockReturnValue([]);
+    try {
+      build([]);
+      expect(
+        (window as unknown as { __HUD_DEBUG__: Record<string, unknown> })
+          .__HUD_DEBUG__.spellSlot0CanvasY,
+      ).toBeNull();
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("createDefenseHudController active ability buttons", () => {
   it("gives a lone gear active the plain test id", () => {

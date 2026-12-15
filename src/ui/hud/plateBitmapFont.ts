@@ -198,9 +198,7 @@ export function ensurePlateFont(
   const texture = scene.textures.addCanvas(key, canvas);
   if (texture) {
     for (const g of layout.glyphs) {
-      /* v8 ignore next -- every char in the plate charset measures wider than zero */
-      if (g.w > 0)
-        texture.add(String.fromCharCode(g.code), 0, g.x, g.y, g.w, g.h);
+      texture.add(String.fromCharCode(g.code), 0, g.x, g.y, g.w, g.h);
     }
   }
   scene.cache.bitmapFont.add(key, {

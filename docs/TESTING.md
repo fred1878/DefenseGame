@@ -20,7 +20,7 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **90%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
-| `npm run test:mutation` | Focused mutation run on eight high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run test:mutation` | Focused mutation run on nine high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
 | `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Twice a day and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
@@ -384,7 +384,7 @@ Local and CI agree on the rule but not always on the numbers (a lean tree skips 
 
 ### Mutation tests (`npm run test:mutation`)
 
-Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in eight modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
+Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in nine modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
 
 A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swapping it changes no behaviour, so no test could ever kill it. The runner skips those positions, which is why the scores below are higher than the same run before 14 Dec 2026.
 
@@ -398,6 +398,7 @@ A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swa
 | `src/combat/rules/DamageSystem.ts` | every hit and kill | 85% |
 | `src/gear/loot.ts` | every drop and its rarity band | 100% |
 | `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
+| `src/gear/gearMechanics.ts` | every gear mechanic merge, proc and timer | 90% |
 
 The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. On 14 Dec 2026 five floors moved up to sit at or just below their measured scores: `autoSave` 90% → 100%, `saveSlots` 80% → 90%, `nightEndRules` 90% → 100%, `loot` 90% → 100% and `economyPolicy` 30% → 65%, just below its 66.7% ceiling. A full 100% is only used where the sample is the whole file (`autoSave` has 4 points, `loot` 8) or where every point in the file is killed (`nightEndRules`, 13 of 13), so a later sample cannot read below it on unchanged code.
 

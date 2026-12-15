@@ -269,10 +269,6 @@ function layGate(gate: WallGate, look: WallBandLook): void {
     const depths = wallGateCutColumns(look, index);
     section.columns.forEach((column, slot) => {
       column.setVisible(!intact);
-      // Only a wall repaired back to solid reaches this arm, and no night
-      // raises the band's hp fraction, so the cut columns never see it.
-      /* v8 ignore next -- a band's look only ever worsens within one night */
-      if (intact) return;
       const strip = CUT_STRIPS[slot]!;
       const depth = depths[slot]!;
       column.setCrop(

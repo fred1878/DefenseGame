@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyEffectivePlayerTuning,
+  applyPlayerTuning,
   basePlayerTuning,
 } from "../../config/player";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
@@ -708,6 +709,26 @@ describe("spawnSpellProjectile", () => {
       );
       expect(p.maxTravel).toBe(550);
     } finally {
+      applyEffectivePlayerTuning(base);
+    }
+  });
+
+  it("keeps the authored travel when the base ranged range is zero", () => {
+    const base = basePlayerTuning();
+    applyPlayerTuning({ ...base, rangedMaxRangeWu: 0 });
+    try {
+      const p = spawnSpellProjectile(
+        asScene(fakeScene()),
+        0,
+        0,
+        0,
+        bolt({ projectileMaxTravelWu: 275 }),
+        1,
+        "p0",
+      );
+      expect(p.maxTravel).toBe(275);
+    } finally {
+      applyPlayerTuning(base);
       applyEffectivePlayerTuning(base);
     }
   });

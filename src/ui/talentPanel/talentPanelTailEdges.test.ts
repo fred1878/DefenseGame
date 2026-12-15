@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import type {
   TalentCatalog,
@@ -9,6 +9,8 @@ import { asScene, fakeScene } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
 import { attunementBoxView, drawAttunementBox } from "./attunementBox";
 import { layoutTalentBoard } from "./talentPanelLayout";
+import { paintSheet } from "./talentSheet";
+import type { TalentPanelPaintCtx } from "./talentPanelCtx";
 
 const container = (scene: ReturnType<typeof fakeScene>) =>
   (
@@ -63,6 +65,49 @@ function nodeDef(
     perRank: { modifiers: [], procs: [] },
   };
 }
+
+describe("paintSheet description overflow", () => {
+  it("drops a description that runs past the card's detail box", () => {
+    const catalog = talentFixture();
+    const tree = catalog.trees[0]!;
+    const made: Array<{ value: string; obj: Record<string, unknown> }> = [];
+    let overflow = true;
+    const ctx = {
+      clear: vi.fn(),
+      text: vi.fn((_layer: unknown, _x: number, _y: number, value: string) => {
+        const obj: Record<string, unknown> = {
+          height: 14,
+          width: 80,
+          x: 0,
+          getBounds: () => ({
+            bottom: overflow ? 2000 : 100,
+          }),
+          setOrigin: () => obj,
+          destroy: vi.fn(),
+        };
+        made.push({ value, obj });
+        return obj;
+      }),
+    } as unknown as TalentPanelPaintCtx;
+    const view = {
+      catalog,
+      talents: { ranks: {}, earned: 0 },
+      view: "tree" as const,
+      tree,
+      selectedNodeId: "a1",
+      selectedPactId: "",
+      layer: {} as never,
+    };
+    paintSheet(ctx, view);
+    const first = made.find((m) => m.value === "Hit harder.")!;
+    expect(first.obj.destroy).toHaveBeenCalledOnce();
+    made.length = 0;
+    overflow = false;
+    paintSheet(ctx, view);
+    const second = made.find((m) => m.value === "Hit harder.")!;
+    expect(second.obj.destroy).not.toHaveBeenCalled();
+  });
+});
 
 describe("layoutTalentBoard with a talent past the last row gate", () => {
   it("leaves out a talent no station row can seat", () => {

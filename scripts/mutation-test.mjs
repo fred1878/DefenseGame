@@ -93,6 +93,15 @@ const TARGETS = [
     ],
     floor: 90,
   },
+  {
+    id: "gear-mechanics",
+    source: "src/gear/gearMechanics.ts",
+    tests: [
+      "src/gear/gearMechanics.test.ts",
+      "src/gear/gearMechanicsCoverage.test.ts",
+    ],
+    floor: 90,
+  },
 ];
 
 /** Operator swaps that keep the expression well typed in almost every case. */

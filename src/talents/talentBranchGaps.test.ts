@@ -11,7 +11,6 @@ import {
   isInMeleeRange,
   setTalentSceneHooks,
   talentLiveArmour,
-  type TalentSceneHooks,
 } from "./talentCombatScene";
 import { stackBuffViews } from "./talentCombatHudStacks";
 import { windowBuffViews } from "./talentCombatHudWindows";
@@ -109,10 +108,21 @@ describe("talent refusal and scene hooks", () => {
   it("reports no melee reach and no enemy count without scene hooks", () => {
     setTalentSceneHooks(null);
     expect(isInMeleeRange("e1", 0)).toBe(false);
-    setTalentSceneHooks({
-      controlStatus: () => null,
-    } as unknown as TalentSceneHooks);
+    setTalentAbilities({
+      ...emptyAbilities(),
+      armourPerEnemyInRange: { armour: 5, rangeWu: 100 },
+    });
     expect(talentLiveArmour()).toBe(0);
+    setTalentSceneHooks({
+      controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
+    });
+    expect(talentLiveArmour()).toBe(0);
+    setTalentSceneHooks({
+      controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
+      enemiesInRange: () => 2,
+    });
+    expect(talentLiveArmour()).toBe(10);
+    setTalentAbilities(emptyAbilities());
   });
 });
 

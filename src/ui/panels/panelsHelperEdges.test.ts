@@ -180,6 +180,13 @@ describe("roster panel chrome", () => {
     expect(root.add).toHaveBeenCalledTimes(1);
   });
 
+  it("adds the ornate frame with the fill when its art is loaded", () => {
+    const scene = fakeScene({ textures: ["uipart_da-frame-ornate"] });
+    const root = container();
+    addRosterPanelCard(asScene(scene), root, 100, 80);
+    expect(root.add).toHaveBeenCalledTimes(2);
+  });
+
   it("returns no stepper art before the parts load", () => {
     const scene = fakeScene();
     const art = addRosterStepperArt(asScene(scene), 10, 10, "less", 24, 24);

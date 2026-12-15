@@ -454,20 +454,14 @@ function resolveEnemyStrike(
 ): number {
   if (hit.damage <= 0) return playerInvulnMs;
   const ignorePlayer = debugDisablePlayerAggro(host.registry);
-  let invuln = playerInvulnMs;
-  // Ignoring the player sends the enemy at the wall, so a body swing never
-  // reaches this guard with `ignorePlayer` true.
-  /* v8 ignore next -- a body swing only happens with player aggro on */
-  if (!(ignorePlayer && target.damageable.team === "player")) {
-    invuln = landSwingOn(
-      host,
-      enemy,
-      hit,
-      target,
-      playerInvulnMs,
-      playerDamageable,
-    );
-  }
+  let invuln = landSwingOn(
+    host,
+    enemy,
+    hit,
+    target,
+    playerInvulnMs,
+    playerDamageable,
+  );
   const melee = enemy.combatTuning.melee;
   if (!melee) return invuln;
   const arcHalf = Phaser.Math.DegToRad(melee.arcDeg / 2);

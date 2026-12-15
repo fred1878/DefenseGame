@@ -42,3 +42,30 @@ describe("lane candidates", () => {
     expect(link.points.some((p) => p.x < 300)).toBe(true);
   });
 });
+
+describe("overlapping same-row links with no clear route", () => {
+  it("keeps the first route and still returns every link", () => {
+    const sameRow = {
+      trees: [
+        {
+          id: "tree",
+          nodes: [
+            { id: "a", requires: [] },
+            { id: "b", requires: [] },
+            { id: "c", requires: [{ node: "a", minRank: 1 }] },
+            { id: "d", requires: [{ node: "b", minRank: 1 }] },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const slots = new Map<string, NodeSlot>([
+      ["a", { id: "a", station: 1, x: 100, y: 100 }],
+      ["b", { id: "b", station: 1, x: 110, y: 100 }],
+      ["c", { id: "c", station: 1, x: 160, y: 100 }],
+      ["d", { id: "d", station: 1, x: 170, y: 100 }],
+    ]);
+    const connectors = buildConnectors(sameRow, slots, 400);
+    expect(connectors).toHaveLength(2);
+    expect(connectors.map((c) => c.childId).sort()).toEqual(["c", "d"]);
+  });
+});
