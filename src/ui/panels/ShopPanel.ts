@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
+import { ACTION_BAND } from "../gearPanel/actionBand";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import type { DgKit, Tap } from "../gearPanel/dgPanelKit";
 import {
@@ -57,10 +58,6 @@ import { ShopFilterChips } from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
-// The card, the action bar and the footnote stack inside the 1200 px canvas,
-// like the inventory's: the footnote used to sit on the bar's bottom edge.
-const DETAIL_BOTTOM = 1124;
-const ACTION_Y = 1136;
 
 /**
  * Tabs and section headings: larger than the shared DG panels' 9 px macrotabs,
@@ -177,18 +174,18 @@ export class ShopPanel {
     this.detail = createDetailBox(
       kit,
       DETAIL_TOP,
-      DETAIL_BOTTOM,
+      ACTION_BAND.detailBottom,
       (view) => this.itemInfo.open(view),
       skin,
     );
     this.actionBar = createActionBar(
       kit,
-      ACTION_Y,
-      48,
+      ACTION_BAND.actionY,
+      ACTION_BAND.actionH,
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.label(270, 1192, "", {
+    this.footnote = kit.label(270, ACTION_BAND.footnoteY, "", {
       size: 13,
       color: skin.inkSoft,
       originX: 0.5,
