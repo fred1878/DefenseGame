@@ -11,7 +11,7 @@ import { itemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
 import type { GearPanelContext } from "./gearPanelLogic";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
-import { implicitDetailLine, itemDetailLines } from "./gearPanelView";
+import { itemDetailLines } from "./gearPanelView";
 import { traitEffectSummary } from "../../gear/gearText";
 import { inventoryView } from "./inventoryPanelView";
 import { shopCards, shopDetail } from "./shopPanelView";
@@ -93,11 +93,6 @@ const buy = (state: Partial<GearPanelState> = {}): GearPanelState => ({
 describe("the implicit reads the same in every panel", () => {
   const r = resolveItem(catalog, withImplicit())!;
 
-  it("is one gold-tagged line built by the shared helper", () => {
-    const line = implicitDetailLine(r)!;
-    expect(line).toMatchObject({ tag: "Implicit", text: "+2 Armour" });
-  });
-
   it("joins the built-in stats as one iconless, dimmed top row", () => {
     const [inherent] = itemDetailLines(catalog, r);
     expect(inherent!.icon).toBeUndefined();
@@ -142,6 +137,23 @@ describe("the implicit reads the same in every panel", () => {
       { label: "text", value: "+2 Armour" },
       { label: "counts as affix", value: "no" },
     ]);
+  });
+
+  it("sums the implicit with a base row of the same stat", () => {
+    const plateHelm: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        iron_helm: { ...catalog.bases.iron_helm!, subtype: "plate" },
+      },
+    };
+    const helm = resolveItem(plateHelm, {
+      ...owned(1, "iron_helm", { itemLevel: 4 }),
+      implicit: 2,
+    })!;
+    expect(itemDetailLines(plateHelm, helm)[0]!.text).toBe(
+      "+10 Armour · +5 Max HP",
+    );
   });
 
   it("tags a trait's own stats with its name, once", () => {
