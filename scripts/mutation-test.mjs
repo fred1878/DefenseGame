@@ -27,7 +27,8 @@ const VITEST = path.join(ROOT, "node_modules", ".bin", "vitest");
 
 /**
  * One entry per module. `tests` is the smallest set that should notice a
- * behaviour change; a mutant that survives them is a real gap in that set.
+ * behaviour change; a mutant that survives them is re-run against the full
+ * suite, so a test outside the list still kills it and a stale list shows up.
  */
 const TARGETS = [
   {
@@ -329,14 +330,27 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   });
 }
 
-function runTests(tests) {
+const LISTED_TEST_TIMEOUT_MS = 120_000;
+const FULL_SUITE_TIMEOUT_MS = 600_000;
+
+const OUTCOME_LABEL = {
+  error: "error",
+  survived: "SURVIVED",
+  "survived-timeout": "SURVIVED (full suite timed out)",
+  "survived-baseline": "SURVIVED (full suite baseline is red)",
+  killed: "killed",
+  "killed-by-full-suite": "killed by full suite (tests list is stale)",
+};
+
+/** An empty `tests` list runs the whole suite, as `npm test` does. */
+function runTests(tests, timeout = LISTED_TEST_TIMEOUT_MS) {
   const result = spawnSync(
     VITEST,
     ["run", ...tests, "--reporter=dot", "--silent=passed-only"],
     {
       cwd: ROOT,
       encoding: "utf8",
-      timeout: 120_000,
+      timeout,
       env: { ...process.env, CI: "1", NO_COLOR: "1" },
     },
   );
@@ -355,6 +369,8 @@ process.stdout.write(
   `Mutation run: ${selected.length} target(s)` +
     `${thresholdOverride === null ? "" : `, floor ${thresholdOverride}%`}\n\n`,
 );
+
+let fullSuiteBaseline = "unknown";
 
 for (const target of selected) {
   const absolute = path.join(ROOT, target.source);
@@ -380,8 +396,9 @@ for (const target of selected) {
   );
   const allPoints = mutationPoints(sourceFile);
   const points = pickPoints(allPoints, sampleSize(target));
-  const counts = { killed: 0, survived: 0, errored: 0 };
+  const counts = { killed: 0, killedByFullSuite: 0, survived: 0, errored: 0 };
   const survivors = [];
+  const fullSuiteKills = [];
 
   for (const [index, point] of points.entries()) {
     const mutated =
@@ -389,26 +406,70 @@ for (const target of selected) {
     if (mutated === original) continue;
     active = { path: absolute, original };
     writeFileSync(absolute, mutated);
+    let outcome;
     const status = runTests(target.tests);
+    if (status === null) {
+      outcome = "error";
+    } else if (status !== 0) {
+      outcome = "killed";
+    } else if (fullSuiteBaseline === "red") {
+      outcome = "survived-baseline";
+    } else {
+      // The listed tests passed. Check the full suite before this counts as a
+      // survivor: a test outside the list still kills it, and a kill here
+      // means the target's `tests` list needs that file.
+      const fullStatus = runTests([], FULL_SUITE_TIMEOUT_MS);
+      if (fullStatus === null) {
+        outcome = "survived-timeout";
+      } else if (fullStatus === 0) {
+        outcome = "survived";
+      } else {
+        // A failure only shows a kill if the clean tree passes the suite.
+        // Check that once; if the clean tree already fails, give no credit.
+        restoreActive();
+        if (fullSuiteBaseline === "unknown") {
+          fullSuiteBaseline =
+            runTests([], FULL_SUITE_TIMEOUT_MS) === 0 ? "green" : "red";
+          if (fullSuiteBaseline === "red") {
+            process.stdout.write(
+              "  warning: the clean tree fails the full suite, so its failures cannot show a kill; survivors use the target's tests only\n",
+            );
+          }
+        }
+        outcome =
+          fullSuiteBaseline === "green"
+            ? "killed-by-full-suite"
+            : "survived-baseline";
+      }
+    }
     restoreActive();
 
-    if (status === null) {
+    const entry = {
+      key: point.key,
+      line: point.line,
+      from: original.slice(point.start, point.end),
+      to: point.text,
+    };
+    if (outcome === "error") {
       counts.errored += 1;
-    } else if (status === 0) {
-      counts.survived += 1;
-      survivors.push({
-        key: point.key,
-        line: point.line,
-        from: original.slice(point.start, point.end),
-        to: point.text,
-      });
-    } else {
+    } else if (outcome === "killed") {
       counts.killed += 1;
+    } else if (outcome === "killed-by-full-suite") {
+      counts.killed += 1;
+      counts.killedByFullSuite += 1;
+      fullSuiteKills.push(entry);
+    } else {
+      counts.survived += 1;
+      const note =
+        outcome === "survived-timeout"
+          ? "timeout"
+          : outcome === "survived-baseline"
+            ? "baseline-red"
+            : null;
+      survivors.push(note ? { ...entry, fullSuite: note } : entry);
     }
     process.stdout.write(
-      `  ${target.id} ${index + 1}/${points.length}: ${
-        status === null ? "error" : status === 0 ? "SURVIVED" : "killed"
-      } L${point.line}\n`,
+      `  ${target.id} ${index + 1}/${points.length}: ${OUTCOME_LABEL[outcome]} L${point.line}\n`,
     );
   }
 
@@ -428,23 +489,30 @@ for (const target of selected) {
     floor,
     passed,
     survivors,
+    fullSuiteKills,
   });
+  const fullSuiteNote =
+    counts.killedByFullSuite > 0
+      ? `, ${counts.killedByFullSuite} by the full suite`
+      : "";
   process.stdout.write(
-    `  ${target.id}: ${score}% (${counts.killed} killed, ${counts.survived} survived, ${counts.errored} errors), floor ${floor}%\n\n`,
+    `  ${target.id}: ${score}% (${counts.killed} killed${fullSuiteNote}, ${counts.survived} survived, ${counts.errored} errors), floor ${floor}%\n\n`,
   );
 }
 
+report.fullSuiteBaseline =
+  fullSuiteBaseline === "unknown" ? "not-checked" : fullSuiteBaseline;
 const failed = report.targets.filter((target) => target.passed === false);
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
 
 const lines = [
-  "| Target | Mutants | Killed | Survived | Errors | Score | Floor |",
-  "|:--|---:|---:|---:|---:|---:|---:|",
+  "| Target | Mutants | Killed | Full-suite kills | Survived | Errors | Score | Floor |",
+  "|:--|---:|---:|---:|---:|---:|---:|---:|",
   ...report.targets.map((target) => {
     if (target.skipped) {
-      return `| ${target.id} | - | - | - | - | skipped | - |`;
+      return `| ${target.id} | - | - | - | - | - | skipped | - |`;
     }
-    return `| ${target.id} | ${target.mutants} | ${target.killed} | ${target.survived} | ${target.errored} | ${target.score}% | ${target.floor}% |`;
+    return `| ${target.id} | ${target.mutants} | ${target.killed} | ${target.killedByFullSuite} | ${target.survived} | ${target.errored} | ${target.score}% | ${target.floor}% |`;
   }),
 ];
 const table = `${lines.join("\n")}\n`;
