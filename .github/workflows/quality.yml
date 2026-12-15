@@ -51,8 +51,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --include=dev
-      - name: Shuffled shared-suite isolation check
+      - name: Shuffled shared-suite isolation check (fixed + rotating seeds)
         run: npm run test:isolation
+      - name: Repeat stateful key files in one worker
+        run: npm run test:isolation:repeat
 
   mutation:
     runs-on: ubuntu-24.04
