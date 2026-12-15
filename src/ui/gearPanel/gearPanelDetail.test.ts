@@ -280,8 +280,9 @@ describe("createDetailBox corner buttons", () => {
 
     // The card shrinks back to its base top: the buttons must follow it.
     detail.show(emptyDetail(), "");
-    expect(info!.y).toBe(525);
-    expect(shrink!.y).toBe(525);
+    // Glyph centre sits 36 px under the card top (14 inset + half the 44 px box).
+    expect(info!.y).toBe(536);
+    expect(shrink!.y).toBe(536);
     // Neither view earns them now.
     expect(info!.visible).toBe(false);
     expect(shrink!.visible).toBe(false);
@@ -292,16 +293,16 @@ describe("createDetailBox corner buttons", () => {
     detail.show(longView(), "");
     const [infoGlyph] = glyph("i");
     expect(infoGlyph!.y).toBeLessThan(525);
-    // The 26 px corner zones: the minimise button sits left of the info one.
+    // The 52 px corner zones: the minimise button sits left of the info one.
     const zones = scene
       .made("rectangle")
-      .filter((r) => r.args[2] === 26 && r.args[3] === 26)
+      .filter((r) => r.args[2] === 52 && r.args[3] === 52)
       .sort((a, b) => (a.args[0] as number) - (b.args[0] as number));
     zones[0]!.emit("pointerup");
     const [shrink] = glyph("–");
     expect(shrink!.last("setText")).toEqual(["+"]);
-    expect(shrink!.y).toBe(525);
-    expect(infoGlyph!.y).toBe(525);
+    expect(shrink!.y).toBe(536);
+    expect(infoGlyph!.y).toBe(536);
   });
 });
 
@@ -319,11 +320,11 @@ describe("createDetailBox info tap", () => {
     );
     const onInfo = vi.fn();
     const detail = createDetailBox(kit, 500, 700, onInfo);
-    /** The two 26 px corner zones, left (minimise) first. */
+    /** The two 52 px corner zones, left (minimise) first. */
     const cornerZones = () =>
       scene
         .made("rectangle")
-        .filter((r) => r.args[2] === 26 && r.args[3] === 26)
+        .filter((r) => r.args[2] === 52 && r.args[3] === 52)
         .sort((a, b) => (a.args[0] as number) - (b.args[0] as number));
 
     // An idle card disables the button, so a tap hands nothing over.
