@@ -40,6 +40,7 @@ npm run format           # Biome formatter (fix what `lint` reports as unformatt
 npm run test             # Vitest only (the economy-sim suite is NOT included)
 npm run test:sim         # economy-sim suite: opt-in only, never gates, sim.yml dispatch only
 npm run test:coverage    # Vitest + coverage thresholds
+npm run test:isolation   # shuffled shared suite in one worker across fixed seeds (quality.yml, never a PR gate)
 npm run build            # tsc -b + production bundle → dist/ (plain tsc, so full install; lean: build:app)
 npm run build:e2e        # production build with E2E hooks
 npm run test:e2e         # Playwright (run build:e2e first; not part of verify)
