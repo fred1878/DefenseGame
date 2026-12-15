@@ -22,6 +22,7 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
 | `npm run test:mutation` | Focused mutation run on nine high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
 | `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Twice a day and by hand in the same workflow |
+| `npm run test:isolation` | Shared suite with files and tests shuffled in one worker across fixed seeds, catching module state left behind between test files. Twice a day and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -165,7 +166,9 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 
 **Graphics method patching.** `DgKit.box` in `src/ui/gearPanel/dgPanelKit.ts` is today the only production code that replaces `setVisible`, `setAlpha`, or `destroy` on a `Graphics` object so a paired nine-slice stays in sync. `fakeGameObject` normally implements those methods on the proxy; when the **target** has its own property (the panel's replacement), the proxy must call that function instead — see `src/test/fakeScene.ts` and `src/test/fakeScene.test.ts` ("method replacement"). `src/ui/gearPanel/dgPanelKit.test.ts` exercises the DgKit path; if you add another frame-sync wrapper, extend the fake the same way or add a focused test.
 
-`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, and it calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent.
+`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, calls `resetCombatTally()` / `resetEnemyTally()`, and calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent.
+
+**Isolation check (`npm run test:isolation`).** `scripts/check-test-isolation.mjs` runs the `shared` project in one worker (`--no-file-parallelism --maxWorkers=1`) with files and tests shuffled (`--sequence.shuffle`) under fixed seeds 4242, 1 and 2. A file that leaves module state behind fails when another seed puts it before the file that reads that state; reproduce a failure with `npx vitest run --project shared --no-file-parallelism --maxWorkers=1 --sequence.shuffle --sequence.seed=<seed>`. The check runs twice a day and by hand in `.github/workflows/quality.yml`, never as a PR gate. Seed 4242 exposed the stale E2E enemy tally: `DefenseEnemySpawner.pool.test.ts` left a `grunt` row that `installE2EApi.test.ts` then read; `resetEnemyTally()` in `resetSharedModuleState()` and the per-file reset fixed it. Seed 2 exposed the network-debug install flag left true by `branchCloseG6.test.ts` (which resets modules and dynamically imports it) before `networkDebug.test.ts` ran; `resetNetworkDebugForTests()` now clears it each test file.
 
 **Other module-level state (audit).** Besides `gearPanelState.remembered`, few production modules keep cross-test globals:
 
@@ -173,8 +176,10 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 |----------|----------------|--------------|
 | `src/ui/gearPanel/gearPanelState.ts` | Tab filter/sort per inventory / shop tab | Shared-worker flakes (reset above) |
 | `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
+| `src/e2e/enemyTally.ts`, `src/e2e/combatTally.ts` | E2E enemy and combat/cast tallies | Cleared each test **file** via `bootPublicConfig.ts` |
+| `src/debug/networkDebug.ts` | One-shot `installed` flag; fetch/XHR patch and overlay mount | Cleared each test **file** via `bootPublicConfig.ts` |
 | `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
-| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes, catalogs, `forgetTabChoices` | Cleared each test **file** |
+| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes, catalogs, E2E tallies, `forgetTabChoices` | Cleared each test **file** |
 
 When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or document + reset in the suites that touch it.
 

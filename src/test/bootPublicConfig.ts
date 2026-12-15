@@ -5,6 +5,7 @@ import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
 import { resetGearRuntime } from "../gear/gearRuntime";
 import { resetCombatTally } from "../e2e/combatTally";
+import { resetEnemyTally } from "../e2e/enemyTally";
 import { setGearCatalog } from "../gear/gearCatalog";
 import { setLootConfig } from "../gear/loot";
 import { setConsumablesConfig } from "../gear/consumables";
@@ -18,6 +19,7 @@ import {
   setCombatAbilities,
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
+import { resetNetworkDebugForTests } from "../debug/networkDebug";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
@@ -106,6 +108,8 @@ function resetSharedModuleState(): void {
   resetShadowformRuntimeMults();
   resetFrostArmorRuntime();
   resetCombatTally();
+  resetEnemyTally();
+  resetNetworkDebugForTests();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must

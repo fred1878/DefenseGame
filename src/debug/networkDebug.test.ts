@@ -11,6 +11,7 @@ import {
   NETWORK_DEBUG_OVERLAY_ID,
   progressFraction,
   renderNetworkOverlay,
+  resetNetworkDebugForTests,
   shortRequestName,
 } from "./networkDebug";
 import { networkDebugEnabledFromSearch } from "./networkDebugFlag";
@@ -18,6 +19,7 @@ import { NetworkRequestTracker } from "./networkDebugTracker";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  resetNetworkDebugForTests();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
 });
