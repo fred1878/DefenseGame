@@ -1,6 +1,6 @@
 {
   "grunt": {
-    "hp": 55,
+    "hp": 63,
     "speedWu": 87,
     "damage": 8,
     "damageType": "impact",
@@ -45,7 +45,7 @@
     "bodyRadiusWu": 24
   },
   "grunt_t2": {
-    "hp": 75,
+    "hp": 86,
     "speedWu": 96,
     "damage": 14,
     "damageType": "impact",
@@ -90,7 +90,7 @@
     "bodyRadiusWu": 24
   },
   "grunt_t3": {
-    "hp": 96,
+    "hp": 110,
     "speedWu": 84,
     "damage": 20,
     "damageType": "impact",
@@ -147,7 +147,7 @@
     "bodyRadiusWu": 26
   },
   "grunt_t4": {
-    "hp": 168,
+    "hp": 193,
     "speedWu": 80,
     "damage": 31,
     "damageType": "impact",
@@ -192,7 +192,7 @@
     "bodyRadiusWu": 30
   },
   "grunt_t5": {
-    "hp": 220,
+    "hp": 253,
     "speedWu": 76,
     "damage": 40,
     "damageType": "impact",
@@ -249,7 +249,7 @@
     "bodyRadiusWu": 33
   },
   "bruiser": {
-    "hp": 299,
+    "hp": 344,
     "speedWu": 49,
     "damage": 14,
     "damageType": "impact",
@@ -301,7 +301,7 @@
     "bodyRadiusWu": 28
   },
   "bruiser_t2": {
-    "hp": 380,
+    "hp": 437,
     "speedWu": 51,
     "damage": 16,
     "damageType": "impact",
@@ -353,7 +353,7 @@
     "bodyRadiusWu": 30
   },
   "bruiser_t3": {
-    "hp": 520,
+    "hp": 598,
     "speedWu": 53,
     "damage": 20,
     "damageType": "impact",
@@ -405,7 +405,7 @@
     "bodyRadiusWu": 34
   },
   "bruiser_t4": {
-    "hp": 880,
+    "hp": 1012,
     "speedWu": 60,
     "damage": 36,
     "damageType": "impact",
@@ -457,7 +457,7 @@
     "bodyRadiusWu": 36
   },
   "bruiser_t5": {
-    "hp": 1200,
+    "hp": 1380,
     "speedWu": 65,
     "damage": 46,
     "damageType": "impact",
@@ -509,7 +509,7 @@
     "bodyRadiusWu": 38
   },
   "arrow_rain_archer": {
-    "hp": 40,
+    "hp": 46,
     "speedWu": 48,
     "damage": 4,
     "damageType": "impact",
@@ -551,7 +551,7 @@
     "bodyRadiusWu": 25
   },
   "arrow_rain_archer_t2": {
-    "hp": 48,
+    "hp": 55,
     "speedWu": 50,
     "damage": 4,
     "damageType": "impact",
@@ -593,7 +593,7 @@
     "bodyRadiusWu": 25
   },
   "arrow_rain_archer_t3": {
-    "hp": 56,
+    "hp": 64,
     "speedWu": 52,
     "damage": 4,
     "damageType": "impact",
@@ -635,7 +635,7 @@
     "bodyRadiusWu": 27
   },
   "arrow_rain_archer_t4": {
-    "hp": 74,
+    "hp": 85,
     "speedWu": 54,
     "damage": 9,
     "damageType": "impact",
@@ -677,7 +677,7 @@
     "bodyRadiusWu": 29
   },
   "arrow_rain_archer_t5": {
-    "hp": 98,
+    "hp": 113,
     "speedWu": 56,
     "damage": 10,
     "damageType": "impact",
@@ -719,7 +719,7 @@
     "bodyRadiusWu": 31
   },
   "skirmisher": {
-    "hp": 34,
+    "hp": 39,
     "speedWu": 119,
     "damage": 7,
     "damageType": "impact",
@@ -764,7 +764,7 @@
     "bodyRadiusWu": 27
   },
   "skirmisher_t2": {
-    "hp": 40,
+    "hp": 46,
     "speedWu": 128,
     "damage": 8,
     "damageType": "impact",
@@ -821,7 +821,7 @@
     "bodyRadiusWu": 27
   },
   "skirmisher_t3": {
-    "hp": 46,
+    "hp": 53,
     "speedWu": 136,
     "damage": 9,
     "damageType": "impact",
@@ -878,7 +878,7 @@
     "bodyRadiusWu": 27
   },
   "skirmisher_t4": {
-    "hp": 62,
+    "hp": 71,
     "speedWu": 144,
     "damage": 16,
     "damageType": "impact",
@@ -935,7 +935,7 @@
     "bodyRadiusWu": 27
   },
   "skirmisher_t5": {
-    "hp": 80,
+    "hp": 92,
     "speedWu": 152,
     "damage": 21,
     "damageType": "impact",
@@ -992,7 +992,7 @@
     "bodyRadiusWu": 28
   },
   "sentry_archer": {
-    "hp": 24,
+    "hp": 28,
     "speedWu": 40,
     "damage": 10,
     "damageType": "impact",
@@ -1032,7 +1032,7 @@
     "bodyRadiusWu": 20
   },
   "sentry_archer_t2": {
-    "hp": 30,
+    "hp": 35,
     "speedWu": 42,
     "damage": 15,
     "damageType": "impact",
@@ -1072,7 +1072,7 @@
     "bodyRadiusWu": 20
   },
   "sentry_archer_t3": {
-    "hp": 40,
+    "hp": 46,
     "speedWu": 44,
     "damage": 22,
     "damageType": "impact",
@@ -1112,7 +1112,7 @@
     "bodyRadiusWu": 22
   },
   "sentry_archer_t4": {
-    "hp": 60,
+    "hp": 69,
     "speedWu": 46,
     "damage": 32,
     "damageType": "impact",
@@ -1152,7 +1152,7 @@
     "bodyRadiusWu": 24
   },
   "sentry_archer_t5": {
-    "hp": 85,
+    "hp": 98,
     "speedWu": 48,
     "damage": 40,
     "damageType": "impact",
@@ -1192,7 +1192,7 @@
     "bodyRadiusWu": 26
   },
   "javelineer": {
-    "hp": 26,
+    "hp": 30,
     "speedWu": 93,
     "damage": 11,
     "damageType": "impact",
@@ -1234,7 +1234,7 @@
     "bodyRadiusWu": 16
   },
   "javelineer_t2": {
-    "hp": 32,
+    "hp": 37,
     "speedWu": 96,
     "damage": 12,
     "damageType": "impact",
@@ -1276,7 +1276,7 @@
     "bodyRadiusWu": 16
   },
   "javelineer_t3": {
-    "hp": 38,
+    "hp": 44,
     "speedWu": 100,
     "damage": 15,
     "damageType": "impact",
@@ -1318,7 +1318,7 @@
     "bodyRadiusWu": 17
   },
   "javelineer_t4": {
-    "hp": 46,
+    "hp": 53,
     "speedWu": 104,
     "damage": 21,
     "damageType": "impact",
@@ -1360,7 +1360,7 @@
     "bodyRadiusWu": 18
   },
   "javelineer_t5": {
-    "hp": 56,
+    "hp": 64,
     "speedWu": 108,
     "damage": 26,
     "damageType": "impact",
@@ -1402,7 +1402,7 @@
     "bodyRadiusWu": 19
   },
   "slow_siege": {
-    "hp": 92,
+    "hp": 106,
     "speedWu": 27,
     "damage": 14,
     "damageType": "impact",
@@ -1451,7 +1451,7 @@
     "bodyRadiusWu": 25
   },
   "slow_siege_t2": {
-    "hp": 135,
+    "hp": 155,
     "speedWu": 29,
     "damage": 14,
     "damageType": "impact",
@@ -1500,7 +1500,7 @@
     "bodyRadiusWu": 27
   },
   "slow_siege_t3": {
-    "hp": 205,
+    "hp": 236,
     "speedWu": 31,
     "damage": 16,
     "damageType": "impact",
@@ -1549,7 +1549,7 @@
     "bodyRadiusWu": 30
   },
   "slow_siege_t4": {
-    "hp": 330,
+    "hp": 379,
     "speedWu": 33,
     "damage": 24,
     "damageType": "impact",
@@ -1598,7 +1598,7 @@
     "bodyRadiusWu": 32
   },
   "slow_siege_t5": {
-    "hp": 430,
+    "hp": 494,
     "speedWu": 35,
     "damage": 33,
     "damageType": "impact",
@@ -1647,7 +1647,7 @@
     "bodyRadiusWu": 34
   },
   "fast_sapper": {
-    "hp": 39,
+    "hp": 45,
     "speedWu": 103,
     "damage": 6,
     "damageType": "impact",
@@ -1696,7 +1696,7 @@
     "bodyRadiusWu": 18
   },
   "fast_sapper_t2": {
-    "hp": 46,
+    "hp": 53,
     "speedWu": 108,
     "damage": 6,
     "damageType": "impact",
@@ -1745,7 +1745,7 @@
     "bodyRadiusWu": 18
   },
   "fast_sapper_t3": {
-    "hp": 55,
+    "hp": 63,
     "speedWu": 114,
     "damage": 7,
     "damageType": "impact",
@@ -1794,7 +1794,7 @@
     "bodyRadiusWu": 19
   },
   "fast_sapper_t4": {
-    "hp": 160,
+    "hp": 184,
     "speedWu": 119,
     "damage": 9,
     "damageType": "impact",
@@ -1843,7 +1843,7 @@
     "bodyRadiusWu": 20
   },
   "fast_sapper_t5": {
-    "hp": 260,
+    "hp": 299,
     "speedWu": 124,
     "damage": 11,
     "damageType": "impact",
@@ -1892,7 +1892,7 @@
     "bodyRadiusWu": 21
   },
   "charger": {
-    "hp": 85,
+    "hp": 98,
     "speedWu": 89,
     "damage": 12,
     "damageType": "impact",
@@ -1949,7 +1949,7 @@
     "bodyRadiusWu": 23
   },
   "charger_t2": {
-    "hp": 105,
+    "hp": 121,
     "speedWu": 92,
     "damage": 14,
     "damageType": "impact",
@@ -2006,7 +2006,7 @@
     "bodyRadiusWu": 24
   },
   "charger_t3": {
-    "hp": 140,
+    "hp": 161,
     "speedWu": 96,
     "damage": 17,
     "damageType": "impact",
@@ -2063,7 +2063,7 @@
     "bodyRadiusWu": 26
   },
   "charger_t4": {
-    "hp": 175,
+    "hp": 201,
     "speedWu": 100,
     "damage": 24,
     "damageType": "impact",
@@ -2120,7 +2120,7 @@
     "bodyRadiusWu": 28
   },
   "charger_t5": {
-    "hp": 230,
+    "hp": 265,
     "speedWu": 104,
     "damage": 30,
     "damageType": "impact",
@@ -2177,7 +2177,7 @@
     "bodyRadiusWu": 30
   },
   "lobber": {
-    "hp": 32,
+    "hp": 37,
     "speedWu": 49,
     "damage": 9,
     "damageType": "impact",
@@ -2220,7 +2220,7 @@
     "bodyRadiusWu": 14
   },
   "lobber_t2": {
-    "hp": 38,
+    "hp": 44,
     "speedWu": 51,
     "damage": 9,
     "damageType": "impact",
@@ -2263,7 +2263,7 @@
     "bodyRadiusWu": 15
   },
   "lobber_t3": {
-    "hp": 46,
+    "hp": 53,
     "speedWu": 53,
     "damage": 10,
     "damageType": "impact",
@@ -2307,7 +2307,7 @@
     "bodyRadiusWu": 17
   },
   "lobber_t4": {
-    "hp": 58,
+    "hp": 67,
     "speedWu": 55,
     "damage": 11,
     "damageType": "impact",
@@ -2351,7 +2351,7 @@
     "bodyRadiusWu": 18
   },
   "lobber_t5": {
-    "hp": 72,
+    "hp": 83,
     "speedWu": 57,
     "damage": 12,
     "damageType": "impact",
@@ -2395,7 +2395,7 @@
     "bodyRadiusWu": 19
   },
   "caster": {
-    "hp": 38,
+    "hp": 44,
     "speedWu": 70,
     "damage": 12,
     "damageType": "arcane",
@@ -2436,7 +2436,7 @@
     "bodyRadiusWu": 20
   },
   "caster_t2": {
-    "hp": 50,
+    "hp": 57,
     "speedWu": 72,
     "damage": 15,
     "damageType": "arcane",
@@ -2477,7 +2477,7 @@
     "bodyRadiusWu": 21
   },
   "caster_t3": {
-    "hp": 64,
+    "hp": 74,
     "speedWu": 74,
     "damage": 18,
     "damageType": "arcane",
@@ -2518,7 +2518,7 @@
     "bodyRadiusWu": 22
   },
   "caster_t4": {
-    "hp": 83,
+    "hp": 95,
     "speedWu": 76,
     "damage": 25,
     "damageType": "arcane",
@@ -2559,7 +2559,7 @@
     "bodyRadiusWu": 24
   },
   "caster_t5": {
-    "hp": 102,
+    "hp": 117,
     "speedWu": 78,
     "damage": 32,
     "damageType": "arcane",
@@ -2600,7 +2600,7 @@
     "bodyRadiusWu": 26
   },
   "artillery": {
-    "hp": 60,
+    "hp": 69,
     "speedWu": 34,
     "damage": 18,
     "damageType": "impact",
@@ -2648,7 +2648,7 @@
     "bodyRadiusWu": 26
   },
   "artillery_t2": {
-    "hp": 78,
+    "hp": 90,
     "speedWu": 36,
     "damage": 22,
     "damageType": "impact",
@@ -2696,7 +2696,7 @@
     "bodyRadiusWu": 27
   },
   "artillery_t3": {
-    "hp": 100,
+    "hp": 115,
     "speedWu": 38,
     "damage": 26,
     "damageType": "impact",
@@ -2744,7 +2744,7 @@
     "bodyRadiusWu": 28
   },
   "artillery_t4": {
-    "hp": 150,
+    "hp": 173,
     "speedWu": 40,
     "damage": 36,
     "damageType": "impact",
@@ -2792,7 +2792,7 @@
     "bodyRadiusWu": 30
   },
   "artillery_t5": {
-    "hp": 210,
+    "hp": 241,
     "speedWu": 42,
     "damage": 48,
     "damageType": "impact",
@@ -2840,7 +2840,7 @@
     "bodyRadiusWu": 32
   },
   "reaver": {
-    "hp": 70,
+    "hp": 81,
     "speedWu": 107,
     "damage": 12,
     "damageType": "impact",
@@ -2917,7 +2917,7 @@
     "bodyRadiusWu": 14
   },
   "reaver_t2": {
-    "hp": 88,
+    "hp": 101,
     "speedWu": 124,
     "damage": 14,
     "damageType": "impact",
@@ -2994,7 +2994,7 @@
     "bodyRadiusWu": 15
   },
   "reaver_t3": {
-    "hp": 110,
+    "hp": 126,
     "speedWu": 138,
     "damage": 17,
     "damageType": "impact",
@@ -3071,7 +3071,7 @@
     "bodyRadiusWu": 16
   },
   "reaver_t4": {
-    "hp": 132,
+    "hp": 152,
     "speedWu": 152,
     "damage": 20,
     "damageType": "impact",
@@ -3155,7 +3155,7 @@
     "bodyRadiusWu": 17
   },
   "reaver_t5": {
-    "hp": 145,
+    "hp": 167,
     "speedWu": 166,
     "damage": 24,
     "damageType": "impact",
@@ -3239,7 +3239,7 @@
     "bodyRadiusWu": 18
   },
   "ward": {
-    "hp": 94,
+    "hp": 108,
     "speedWu": 49,
     "damage": 12,
     "damageType": "impact",
@@ -3306,7 +3306,7 @@
     "bodyRadiusWu": 27
   },
   "ward_t2": {
-    "hp": 140,
+    "hp": 161,
     "speedWu": 50,
     "damage": 16,
     "damageType": "impact",
@@ -3377,7 +3377,7 @@
     "bodyRadiusWu": 28
   },
   "ward_t3": {
-    "hp": 195,
+    "hp": 224,
     "speedWu": 52,
     "damage": 18,
     "damageType": "impact",
@@ -3448,7 +3448,7 @@
     "bodyRadiusWu": 30
   },
   "ward_t4": {
-    "hp": 275,
+    "hp": 316,
     "speedWu": 54,
     "damage": 24,
     "damageType": "impact",
@@ -3519,7 +3519,7 @@
     "bodyRadiusWu": 32
   },
   "ward_t5": {
-    "hp": 380,
+    "hp": 437,
     "speedWu": 56,
     "damage": 32,
     "damageType": "impact",
@@ -3590,7 +3590,7 @@
     "bodyRadiusWu": 34
   },
   "herald": {
-    "hp": 77,
+    "hp": 89,
     "speedWu": 70,
     "damage": 6,
     "damageType": "impact",
@@ -3638,7 +3638,7 @@
     "bodyRadiusWu": 24
   },
   "splitter": {
-    "hp": 102,
+    "hp": 117,
     "speedWu": 62,
     "damage": 10,
     "damageType": "impact",
@@ -3688,7 +3688,7 @@
     "bodyRadiusWu": 28
   },
   "shaman": {
-    "hp": 45,
+    "hp": 52,
     "speedWu": 44,
     "damage": 6,
     "damageType": "shadow",
@@ -3738,7 +3738,7 @@
     "bodyRadiusWu": 20
   },
   "herald_t2": {
-    "hp": 105,
+    "hp": 121,
     "speedWu": 72,
     "damage": 8,
     "damageType": "impact",
@@ -3786,7 +3786,7 @@
     "bodyRadiusWu": 25
   },
   "splitter_t2": {
-    "hp": 136,
+    "hp": 156,
     "speedWu": 64,
     "damage": 13,
     "damageType": "impact",
@@ -3836,7 +3836,7 @@
     "bodyRadiusWu": 30
   },
   "shaman_t2": {
-    "hp": 58,
+    "hp": 67,
     "speedWu": 46,
     "damage": 8,
     "damageType": "shadow",
@@ -3886,7 +3886,7 @@
     "bodyRadiusWu": 21
   },
   "herald_t3": {
-    "hp": 143,
+    "hp": 164,
     "speedWu": 74,
     "damage": 10,
     "damageType": "impact",
@@ -3934,7 +3934,7 @@
     "bodyRadiusWu": 26
   },
   "splitter_t3": {
-    "hp": 183,
+    "hp": 210,
     "speedWu": 66,
     "damage": 17,
     "damageType": "impact",
@@ -3984,7 +3984,7 @@
     "bodyRadiusWu": 32
   },
   "shaman_t3": {
-    "hp": 74,
+    "hp": 85,
     "speedWu": 48,
     "damage": 10,
     "damageType": "shadow",
@@ -4034,7 +4034,7 @@
     "bodyRadiusWu": 22
   },
   "herald_t4": {
-    "hp": 204,
+    "hp": 235,
     "speedWu": 76,
     "damage": 14,
     "damageType": "impact",
@@ -4082,7 +4082,7 @@
     "bodyRadiusWu": 28
   },
   "splitter_t4": {
-    "hp": 246,
+    "hp": 283,
     "speedWu": 68,
     "damage": 23,
     "damageType": "impact",
@@ -4132,7 +4132,7 @@
     "bodyRadiusWu": 34
   },
   "shaman_t4": {
-    "hp": 95,
+    "hp": 109,
     "speedWu": 50,
     "damage": 14,
     "damageType": "shadow",
@@ -4182,7 +4182,7 @@
     "bodyRadiusWu": 24
   },
   "herald_t5": {
-    "hp": 275,
+    "hp": 316,
     "speedWu": 78,
     "damage": 18,
     "damageType": "impact",
@@ -4230,7 +4230,7 @@
     "bodyRadiusWu": 30
   },
   "splitter_t5": {
-    "hp": 323,
+    "hp": 371,
     "speedWu": 70,
     "damage": 30,
     "damageType": "impact",
@@ -4280,7 +4280,7 @@
     "bodyRadiusWu": 36
   },
   "shaman_t5": {
-    "hp": 120,
+    "hp": 138,
     "speedWu": 52,
     "damage": 18,
     "damageType": "shadow",
@@ -4330,7 +4330,7 @@
     "bodyRadiusWu": 26
   },
   "rime_caster": {
-    "hp": 38,
+    "hp": 44,
     "speedWu": 70,
     "damage": 12,
     "damageType": "frost",
@@ -4378,7 +4378,7 @@
     "bodyRadiusWu": 20
   },
   "rime_caster_t2": {
-    "hp": 50,
+    "hp": 57,
     "speedWu": 72,
     "damage": 15,
     "damageType": "frost",
@@ -4426,7 +4426,7 @@
     "bodyRadiusWu": 21
   },
   "rime_caster_t3": {
-    "hp": 64,
+    "hp": 74,
     "speedWu": 74,
     "damage": 18,
     "damageType": "frost",
@@ -4474,7 +4474,7 @@
     "bodyRadiusWu": 22
   },
   "rime_caster_t4": {
-    "hp": 83,
+    "hp": 95,
     "speedWu": 76,
     "damage": 25,
     "damageType": "frost",
@@ -4522,7 +4522,7 @@
     "bodyRadiusWu": 24
   },
   "rime_caster_t5": {
-    "hp": 102,
+    "hp": 117,
     "speedWu": 78,
     "damage": 32,
     "damageType": "frost",
