@@ -226,7 +226,10 @@ export function resolveCampaignNightEnd(
     input.catalog,
     loot,
   );
-  const next: SaveGame = { ...applied.save, townWallHp: finalWallHp };
+  const next: SaveGame = {
+    ...applied.save,
+    townWallHp: applied.save.townWallHpMax,
+  };
   // A won night pays a vigil into the talent purse.
   const vigilsEarned = Math.max(
     0,
