@@ -15,6 +15,10 @@
  * (one Vitest start per mutant), so `.github/workflows/quality.yml` runs it on
  * a schedule and by hand. No new dependency: the TypeScript compiler that the
  * repo already ships finds the mutation points.
+ *
+ * Every survivor must be listed with a reason in
+ * `scripts/data/mutation-survivors.json`. A new survivor fails the run, even
+ * when the score stays above the floor.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -24,6 +28,10 @@ import ts from "typescript";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VITEST = path.join(ROOT, "node_modules", ".bin", "vitest");
+const SURVIVOR_BASELINE = path.join(
+  ROOT,
+  "scripts/data/mutation-survivors.json",
+);
 
 /**
  * One entry per module. `tests` is the smallest set that should notice a
@@ -206,6 +214,51 @@ if (selected.length === 0) {
 }
 
 /**
+ * Known survivors, per target, keyed by mutant key, each with the reason no
+ * test can kill it. A survivor not listed here fails the run, even when the
+ * score stays above the floor: one new gap cannot hide behind one new kill.
+ */
+function loadSurvivorBaseline() {
+  const label = path.relative(ROOT, SURVIVOR_BASELINE);
+  let data;
+  try {
+    data = JSON.parse(readFileSync(SURVIVOR_BASELINE, "utf8"));
+  } catch (error) {
+    console.error(`mutation-test: cannot read ${label}: ${error.message}`);
+    process.exit(2);
+  }
+  const targets = data?.targets;
+  if (!targets || typeof targets !== "object" || Array.isArray(targets)) {
+    console.error(`mutation-test: ${label} needs a \`targets\` object`);
+    process.exit(2);
+  }
+  const knownIds = new Set(TARGETS.map((target) => target.id));
+  for (const [id, entries] of Object.entries(targets)) {
+    if (!knownIds.has(id)) {
+      console.error(`mutation-test: ${label} names unknown target "${id}"`);
+      process.exit(2);
+    }
+    if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
+      console.error(
+        `mutation-test: ${label} target "${id}" needs an object of key to reason`,
+      );
+      process.exit(2);
+    }
+    for (const [key, reason] of Object.entries(entries)) {
+      if (typeof reason !== "string" || reason.trim() === "") {
+        console.error(
+          `mutation-test: ${label} survivor ${id} "${key}" needs a reason`,
+        );
+        process.exit(2);
+      }
+    }
+  }
+  return targets;
+}
+
+const survivorBaseline = loadSurvivorBaseline();
+
+/**
  * One place in the source that can be replaced, with its line for the log.
  * Operators and booleans only; a boolean inside a type is skipped because it
  * cannot change behaviour.
@@ -382,6 +435,8 @@ for (const target of selected) {
   const points = pickPoints(allPoints, sampleSize(target));
   const counts = { killed: 0, survived: 0, errored: 0 };
   const survivors = [];
+  const newSurvivors = [];
+  const knownSurvivors = survivorBaseline[target.id] ?? {};
 
   for (const [index, point] of points.entries()) {
     const mutated =
@@ -392,23 +447,36 @@ for (const target of selected) {
     const status = runTests(target.tests);
     restoreActive();
 
+    const reason = status === 0 ? knownSurvivors[point.key] : undefined;
     if (status === null) {
       counts.errored += 1;
     } else if (status === 0) {
       counts.survived += 1;
-      survivors.push({
+      const entry = {
         key: point.key,
         line: point.line,
         from: original.slice(point.start, point.end),
         to: point.text,
-      });
+      };
+      if (typeof reason === "string") {
+        survivors.push({ ...entry, known: true, reason });
+      } else {
+        survivors.push({ ...entry, known: false });
+        newSurvivors.push(entry);
+      }
     } else {
       counts.killed += 1;
     }
+    const label =
+      status === null
+        ? "error"
+        : status !== 0
+          ? "killed"
+          : typeof reason === "string"
+            ? "known survivor"
+            : "NEW SURVIVOR";
     process.stdout.write(
-      `  ${target.id} ${index + 1}/${points.length}: ${
-        status === null ? "error" : status === 0 ? "SURVIVED" : "killed"
-      } L${point.line}\n`,
+      `  ${target.id} ${index + 1}/${points.length}: ${label} L${point.line}\n`,
     );
   }
 
@@ -416,7 +484,7 @@ for (const target of selected) {
   const score =
     scored === 0 ? 100 : Math.round((counts.killed / scored) * 1000) / 10;
   const floor = thresholdOverride ?? target.floor;
-  const passed = score >= floor;
+  const passed = score >= floor && newSurvivors.length === 0;
   report.targets.push({
     id: target.id,
     source: target.source,
@@ -428,9 +496,14 @@ for (const target of selected) {
     floor,
     passed,
     survivors,
+    newSurvivors,
   });
+  const newNote =
+    newSurvivors.length > 0
+      ? `, ${newSurvivors.length} new survivor(s) not in the baseline`
+      : "";
   process.stdout.write(
-    `  ${target.id}: ${score}% (${counts.killed} killed, ${counts.survived} survived, ${counts.errored} errors), floor ${floor}%\n\n`,
+    `  ${target.id}: ${score}% (${counts.killed} killed, ${counts.survived} survived, ${counts.errored} errors)${newNote}, floor ${floor}%\n\n`,
   );
 }
 
@@ -438,13 +511,13 @@ const failed = report.targets.filter((target) => target.passed === false);
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
 
 const lines = [
-  "| Target | Mutants | Killed | Survived | Errors | Score | Floor |",
-  "|:--|---:|---:|---:|---:|---:|---:|",
+  "| Target | Mutants | Killed | Survived | New survivors | Errors | Score | Floor |",
+  "|:--|---:|---:|---:|---:|---:|---:|---:|",
   ...report.targets.map((target) => {
     if (target.skipped) {
-      return `| ${target.id} | - | - | - | - | skipped | - |`;
+      return `| ${target.id} | - | - | - | - | - | skipped | - |`;
     }
-    return `| ${target.id} | ${target.mutants} | ${target.killed} | ${target.survived} | ${target.errored} | ${target.score}% | ${target.floor}% |`;
+    return `| ${target.id} | ${target.mutants} | ${target.killed} | ${target.survived} | ${target.newSurvivors.length} | ${target.errored} | ${target.score}% | ${target.floor}% |`;
   }),
 ];
 const table = `${lines.join("\n")}\n`;
@@ -459,8 +532,31 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 process.stdout.write(`Report: ${path.relative(ROOT, outPath)}\n`);
 
 if (failed.length > 0) {
-  process.stdout.write(
-    `\nBelow the floor: ${failed.map((target) => target.id).join(", ")}\n`,
+  const belowFloor = report.targets.filter(
+    (target) => target.score < target.floor,
   );
+  if (belowFloor.length > 0) {
+    process.stdout.write(
+      `\nBelow the floor: ${belowFloor.map((target) => target.id).join(", ")}\n`,
+    );
+  }
+  const withNew = report.targets.filter(
+    (target) => (target.newSurvivors?.length ?? 0) > 0,
+  );
+  if (withNew.length > 0) {
+    process.stdout.write(
+      `\nNew survivors not in ${path.relative(ROOT, SURVIVOR_BASELINE)}:\n`,
+    );
+    for (const target of withNew) {
+      for (const survivor of target.newSurvivors) {
+        process.stdout.write(
+          `  ${target.id} L${survivor.line}: ${survivor.key}\n`,
+        );
+      }
+    }
+    process.stdout.write(
+      "Add a test that kills each new survivor, or add it to the baseline with a reason if it cannot change a result.\n",
+    );
+  }
   process.exit(1);
 }
