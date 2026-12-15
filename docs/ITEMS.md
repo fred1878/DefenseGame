@@ -687,27 +687,26 @@ all four are stats the ramp pass reads. Both fold into the same stats the rest
 of the score reads, so a ramping attack speed, weapon damage or spell bonus
 lands where it applies.
 
-**Spell stats are priced from the bar.** Callers pass the player's spell bar
-(`swapValue(…, spells)`), and `gearValue` reads which damaging spells it holds:
-a percent of spell power, cooldown or blast is worth that share of the bar that
-casts damage, and a percent of fire damage only the share of the bar that
-casts fire (plus its share of any fire weapon gain in offence). A caster's
-spell piece is therefore a real gain, while the same piece on a weapon-only
-bar stays a small tie-break. With no damaging spell on the bar the flat
-half-percent weight holds, because the player can put a spell there at any
-time. The price counts slots, not a fight: a bar of eight spells reads
-stronger than a bar of two, whatever those spells hit for.
+**Spell stats use fixed weights.** The score does not read the player's spell
+bar. Weights fall with how many spells a stat reaches: general spell stats
+(spell power, global cooldown, blast, damage over time, spell vamp and magic
+damage) count 0.5% a point; element damage and school cooldown count 0.3% a
+point; one named spell's damage or cooldown counts 0.15% a point. An element
+bonus can also lift a matching weapon hit through offence. The same piece
+therefore gets the same utility value whatever spells the player carries.
+Named-spell damage and school cooldown totals add up every entry on the item,
+without checking whether a spell is on the bar.
 
 A swap is **Better** when the score rises more than 2%, **Worse** when it falls
-more than 2%, and **Mixed** inside that band — unless every compare row moves
+more than 2%, and **Equal** inside that band — unless every compare row moves
 the same way. A piece that gives nothing up is a clean gain the player can feel
-even at +1%, so the band calls it Better (and Worse when no row rises). Mixed
-is left for a real trade. A drop with one lower stat reads Better when it wins
-overall, and the night-end tooltip prints the change ("+12% overall"). A bag
-slip on the Sell tab keeps a piece worth more overall than the worn one, and
-sells it (naming the change) when it is worth less or level. The request, set
-and unique rules come first, so gold and the things only one copy can do still
-decide the slip.
+even at +1%, so the band calls it Better (and Worse when no row rises). Equal
+is left for a real trade or no change. A drop with one lower stat reads Better
+when it wins overall. The night-end row and tooltip show only the verdict word
+(Better, Equal or Worse) with no percent or explanation, since the score is an
+estimate. A bag slip on the Sell tab shows only **KEEP** or **SELL**. The
+request, set and unique rules come first, so gold and the things only one copy
+can do still decide the slip.
 
 ## 9. Gear mechanics and active abilities
 

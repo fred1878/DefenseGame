@@ -11,7 +11,6 @@ import {
   nightDropRows,
   nightLossTips,
   shatteredGearTips,
-  verdictSentence,
 } from "./nightDropView";
 
 const catalog = gearFixture();
@@ -28,13 +27,13 @@ function saveWith(
 }
 
 describe("dropVerdict", () => {
-  it("is New when the target slot is empty", () => {
+  it("is Better when the target slot is empty", () => {
     const s = panelSave(1, 100, [owned(1, "cap")]);
-    expect(dropVerdict(catalog, s.gear, 1)).toBe("new");
+    expect(dropVerdict(catalog, s.gear, 1)).toBe("better");
   });
-  it("is Same when nothing changes", () => {
+  it("is Equal when nothing changes", () => {
     const s = saveWith(owned(1, "cap"), owned(2, "cap"));
-    expect(dropVerdict(catalog, s.gear, 2)).toBe("same");
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("equal");
   });
   it("is Better / Worse when every changed stat moves one way", () => {
     expect(
@@ -58,10 +57,10 @@ describe("dropVerdict", () => {
     const s = saveWith(owned(1, "cap", vital), owned(2, "cap", tough));
     expect(dropVerdict(catalog, s.gear, 2)).toBe("better");
   });
-  it("is Mixed only when the two sides come out level", () => {
+  it("is Equal only when the two sides come out level", () => {
     // One armour down for +3% fire damage: inside the band, and a real trade.
     const s = saveWith(owned(1, "cap", toughSmall), owned(2, "cap", hot));
-    expect(dropVerdict(catalog, s.gear, 2)).toBe("mixed");
+    expect(dropVerdict(catalog, s.gear, 2)).toBe("equal");
   });
   it("is Better inside the band when no stat falls", () => {
     // +1 armour is under the band, but nothing gives way, so it is a gain.
@@ -124,36 +123,10 @@ describe("night drop rows", () => {
     const s = saveWith(owned(1, "cap"), owned(2, "cap", vital));
     const [row] = nightDropRows(catalog, s.gear, [2]);
     expect(row).toMatchObject({ uid: 2, verdict: "better", equipped: false });
-    expect(row?.verdictPct).toBeGreaterThan(2);
     expect(row?.sub).toContain("ilvl 1");
     const cmp = nightDropCompare(catalog, s.gear, 2);
     expect(cmp.rows.length).toBeGreaterThan(0);
     expect(cmp.rows.every((r) => r.better)).toBe(true);
-  });
-});
-
-describe("verdictSentence", () => {
-  it("names the overall worth change and what it means", () => {
-    expect(verdictSentence("better", 12.4)).toBe(
-      "+12% overall. One lower stat does not sink it.",
-    );
-    expect(verdictSentence("better", 1.2, true)).toBe(
-      "+1.2% overall. Better on every stat.",
-    );
-    expect(verdictSentence("worse", -7.5)).toBe(
-      "−7.5% overall. The gains do not cover the losses.",
-    );
-    expect(verdictSentence("worse", -1.2, true)).toBe(
-      "−1.2% overall. Worse on every stat.",
-    );
-    expect(verdictSentence("mixed", 1.4)).toBe(
-      "+1.4% overall: a sidegrade, so keep the stats you use.",
-    );
-    expect(verdictSentence("mixed", -0.01)).toBe(
-      "0.0% overall: a sidegrade, so keep the stats you use.",
-    );
-    expect(verdictSentence("same", 0)).toBe("No stat changes.");
-    expect(verdictSentence("new", 0)).toBe("Fills an empty slot.");
   });
 });
 
@@ -202,9 +175,9 @@ describe("shatteredGearTips", () => {
 });
 
 describe("night drop edge cases", () => {
-  it("treats a missing item as Same and skips unknown rows", () => {
+  it("treats a missing item as Equal and skips unknown rows", () => {
     const s = panelSave(1, 100, [owned(1, "cap")]);
-    expect(dropVerdict(catalog, s.gear, 99)).toBe("same");
+    expect(dropVerdict(catalog, s.gear, 99)).toBe("equal");
     expect(nightDropRows(catalog, s.gear, [99])).toEqual([]);
   });
 

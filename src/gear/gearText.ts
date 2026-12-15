@@ -141,17 +141,6 @@ export const MINUS = "−";
 
 const signed = (v: number) => `${v >= 0 ? "+" : MINUS}${Math.abs(round2(v))}`;
 
-/**
- * A percent change as the panels print it: "+12%", "−7%", "+1.4%". A change
- * under 10% keeps one decimal, since the two sides of a close swap sit there.
- */
-export function signedPercent(pct: number): string {
-  const size = Math.abs(pct);
-  const n = size >= 10 ? String(Math.round(size)) : size.toFixed(1);
-  if (Number(n) === 0) return "0.0%";
-  return `${pct > 0 ? "+" : MINUS}${n}%`;
-}
-
 /** What a modifier adds, without repeating its stat name. */
 export function modifierValue(m: StatModifier): string {
   if (m.stat === "elementDamagePct" || m.stat === "classDamagePct") {

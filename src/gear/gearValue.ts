@@ -44,12 +44,11 @@
  * widens a crowd swing, and a flat point off every hit is large against a small
  * enemy hit. `UTILITY_POINT_WEIGHT` holds the table and why each value is there.
  *
- * Spell and element stats are priced from the bar the player carries: a percent
- * of spell power is worth the share of the bar that casts damage, and a percent
- * of fire damage only the share of the bar that casts fire. A caster's spell
- * piece is therefore a real gain, while the same piece on a weapon-only bar
- * stays a small tie-break. With no damaging spell on the bar the old flat weight
- * holds, since the player can put a spell there at any time.
+ * Spell stats use fixed weights ordered by reach, and the score does not read
+ * the player's spell bar: general spell power counts most, element damage and
+ * school cooldown less, and one named spell's damage or cooldown less again.
+ * The same piece therefore gets the same value whatever spells the player
+ * carries.
  *
  * The stats neither axis reads (lifesteal, speed, reach, procs) multiply the
  * score at a small weight. None of them wins a fight alone, so they break close
@@ -61,7 +60,6 @@
  */
 import { damageClass, type DamageType } from "../combat/rules/damageTypes";
 import { basePlayerTuning, type PlayerTuning } from "../config/player";
-import { type SpellId, spellById } from "../content/spells";
 import { CONDITION_UPTIME } from "./affixConditions";
 import { compareGear } from "./gearCompare";
 import type {
@@ -182,6 +180,15 @@ function rampStatApplies(m: StatModifier): boolean {
       return false;
   }
 }
+
+/**
+ * Fixed weight of spell stats per point, ordered by how many spells they
+ * reach: general spell stats first, one element or spell school next, one
+ * named spell last.
+ */
+const SPELL_STAT_WEIGHT = 0.005;
+const ELEMENT_STAT_WEIGHT = 0.003;
+const NAMED_SPELL_STAT_WEIGHT = 0.0015;
 
 /**
  * Weight of each stat the two axes cannot read, per point. Each point is
@@ -307,68 +314,29 @@ function weaponHitTotal(
   return total;
 }
 
-/** The bar's spell damage, split by the type each damaging spell hits with. */
-type SpellBar = {
-  /** Damaging spells on the bar, counted once each. */
-  count: number;
-  /** Damaging spells of each damage type. */
-  byType: ReadonlyMap<string, number>;
-};
-
-/** A spell that hits for damage, so the bar can be read as a damage source. */
-function isDamageSpell(id: SpellId): boolean {
-  const def = spellById(id);
-  if (!def) return false;
-  return (
-    (def.baseDamage ?? 0) > 0 ||
-    (def.burstDamage ?? 0) > 0 ||
-    (def.onHit?.dotDps ?? 0) > 0
-  );
-}
-
-/** Read the spell bar once: how many damaging spells, and of which types. */
-function spellBar(spells: readonly SpellId[]): SpellBar {
-  const ids = [...new Set(spells)].filter(isDamageSpell);
-  const byType = new Map<string, number>();
-  for (const id of ids) {
-    // Every damaging spell carries a damage type.
-    const type = spellById(id)?.damageType as string;
-    byType.set(type, (byType.get(type) ?? 0) + 1);
-  }
-  return { count: ids.length, byType };
-}
-
 /**
  * The stats neither axis reads, as one multiplier.
  *
- * A spell percent is worth the share of the bar that casts damage (a tenth off
- * a tenth of the bar's damage is a tenth of a percent of the score), and an
- * element percent the share of the bar that casts that element. Each other stat
- * takes its own weight from `UTILITY_POINT_WEIGHT`, and one proc, mechanic or
- * active is a flat 2%. A unique with no stats at all is therefore never valued
- * at nothing.
+ * Spell stats use fixed weights: general spell stats (spell power, global
+ * cooldown, blast, damage over time, spell vamp and magic damage) count most,
+ * element damage and school cooldown less, and one named spell's damage or
+ * cooldown less again. Each other stat takes its own weight from
+ * `UTILITY_POINT_WEIGHT`, and one proc, mechanic or active is a flat 2%. A
+ * unique with no stats at all is therefore never valued at nothing.
  */
-function utilityMult(stats: GearStats, bar: SpellBar): number {
+function utilityMult(stats: GearStats): number {
   const f = stats.flat;
-  // With no damaging spell the bar says nothing about the build, so the shared
-  // fallback weight (half a percent a point) holds.
-  const spellShare = bar.count === 0 ? 0.5 : bar.count / (bar.count + 1);
-  const spellPct =
+  const generalSpellPct =
     f.spellPowerPct +
     f.cooldownPct +
     f.blastDamagePct +
     f.dotDamagePct +
     f.spellVampPct +
-    (stats.classDamagePct.magic ?? 0) +
-    mapTotal(stats.spellDamagePct) +
-    mapTotal(stats.spellCooldownPct) +
-    mapTotal(stats.spellSchoolCooldownPct);
-  let elementPct = 0;
-  const elements = Object.entries(stats.elementDamagePct) as [string, number][];
-  for (const [type, value] of elements) {
-    const share = bar.count === 0 ? 1 : (bar.byType.get(type) ?? 0) / bar.count;
-    elementPct += value * share;
-  }
+    (stats.classDamagePct.magic ?? 0);
+  const elementPct =
+    mapTotal(stats.elementDamagePct) + mapTotal(stats.spellSchoolCooldownPct);
+  const namedSpellPct =
+    mapTotal(stats.spellDamagePct) + mapTotal(stats.spellCooldownPct);
   const w = UTILITY_POINT_WEIGHT;
   const offAxis =
     f.moveSpeedPct * w.moveSpeedPct +
@@ -382,19 +350,20 @@ function utilityMult(stats: GearStats, bar: SpellBar): number {
   const effects =
     stats.procs.length + stats.mechanics.length + stats.actives.length;
   return (
-    1 + spellShare * 0.01 * (spellPct + elementPct) + offAxis + effects * 0.02
+    1 +
+    SPELL_STAT_WEIGHT * generalSpellPct +
+    ELEMENT_STAT_WEIGHT * elementPct +
+    NAMED_SPELL_STAT_WEIGHT * namedSpellPct +
+    offAxis +
+    effects * 0.02
   );
 }
 
-/**
- * What the gear on `gear` is worth, worn as it is. `spells` is the player's bar:
- * it prices the spell and element stats against what the player casts.
- */
+/** What the gear on `gear` is worth, worn as it is. */
 export function gearValue(
   catalog: GearCatalog,
   gear: SaveGear,
   base: PlayerTuning = basePlayerTuning(),
-  spells: readonly SpellId[] = [],
 ): GearValue {
   const stats = expectedStats(gearStatsFor(catalog, gear));
   const t = effectivePlayerTuning(base, stats);
@@ -414,7 +383,7 @@ export function gearValue(
       SECOND_MODE_WEIGHT * Math.min(meleeDps, rangedDps)) *
     crit;
   const defence = t.maxHp / (1 - armourReduction(catalog, stats.flat.armour));
-  const utility = utilityMult(stats, spellBar(spells));
+  const utility = utilityMult(stats);
   return {
     offence,
     defence,
@@ -442,10 +411,9 @@ export function swapValue(
   before: SaveGear,
   after: SaveGear,
   base: PlayerTuning = basePlayerTuning(),
-  spells: readonly SpellId[] = [],
 ): SwapValue {
-  const b = gearValue(catalog, before, base, spells);
-  const a = gearValue(catalog, after, base, spells);
+  const b = gearValue(catalog, before, base);
+  const a = gearValue(catalog, after, base);
   const changePct = ((a.score - b.score) / b.score) * 100;
   const gain = changePct > 0;
   // Inside the band the score cannot separate the two, so the compare rows

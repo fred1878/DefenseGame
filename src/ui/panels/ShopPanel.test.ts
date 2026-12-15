@@ -403,13 +403,13 @@ describe("ShopPanel", () => {
     const h = open("blacksmith", panelSave(1, 0, [owned(2, "leather_cap")]));
     h.tap("shop-tab-sell");
     const t = h.texts().join("\n");
-    // An empty helm slot takes the cap, and the band says which slot it fills:
-    // a sale is the tab's one question, so the slip answers it.
+    // An empty helm slot takes the cap: a sale is the tab's one question, so
+    // the slip answers it with the single word.
     expect(t).toContain("KEEP");
-    expect(t).toContain("fills your empty helm");
+    expect(t).not.toContain("fills your empty helm");
     expect(t).toMatch(/1 item · worth \d+g/);
     h.tap("shop-tab-buy");
-    expect(h.texts().join("\n")).not.toContain("fills your empty helm");
+    expect(h.texts().join("\n")).not.toContain("KEEP");
   });
 
   it("tells a slip to sell when the worn piece is worth more overall", () => {
@@ -422,9 +422,9 @@ describe("ShopPanel", () => {
     h.tap("shop-tab-sell");
     const t = h.texts().join("\n");
     // The worn steel sword is worth more overall, so the band lets the rusty
-    // one go and says by how much.
+    // one go with no percent or explanation.
     expect(t).toContain("SELL");
-    expect(t).toMatch(/^.*−[\d.]+% overall against Steel Sword.*$/m);
+    expect(t).not.toMatch(/overall/);
   });
 
   it("opens without building the detail card's slots", () => {

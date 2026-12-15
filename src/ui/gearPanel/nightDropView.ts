@@ -1,16 +1,15 @@
 /**
  * Pure view model for the campaign night-end panel: one row per kept drop with a
- * Better / Worse / Same / Mixed / New verdict against what is worn, and the
- * loss-screen Tips built only from real save + data state.
+ * Better / Equal / Worse verdict against what is worn, and the loss-screen Tips
+ * built only from real save + data state.
  *
  * The verdict is the drop's worth against the worn piece (see `gearValue`), not
  * a count of compare rows: a piece that wins overall reads Better even when one
- * stat falls, and Mixed means the two sides came out level.
+ * stat falls, and Equal means the two sides came out level.
  */
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
-import type { SpellId } from "../../content/spells";
-import { displayItemLevel, signedPercent } from "../../gear/gearText";
+import { displayItemLevel } from "../../gear/gearText";
 import type { GearCatalog, ItemInstance, SaveGear } from "../../gear/gearTypes";
 import { swapValue } from "../../gear/gearValue";
 import { equipItem, equippedSlotOf, targetSlotFor } from "../../gear/inventory";
@@ -27,23 +26,19 @@ import {
   type TileView,
 } from "./gearPanelView";
 
-export type DropVerdict = "better" | "worse" | "same" | "mixed" | "new";
+export type DropVerdict = "better" | "equal" | "worse";
 
 export const VERDICT_LABEL: Record<DropVerdict, string> = {
   better: "Better",
+  equal: "Equal",
   worse: "Worse",
-  same: "Same",
-  mixed: "Mixed",
-  new: "New",
 };
 
 /** `dg-v-*` sprite for each verdict (public/assets/ui/itch). */
 export const VERDICT_PART = {
   better: "dg-v-up",
+  equal: "dg-v-same",
   worse: "dg-v-down",
-  same: "dg-v-same",
-  mixed: "dg-v-mixed",
-  new: "dg-v-new",
 } as const;
 
 /** Uids of drops added to the bag by the night (new uids since `before`). */
@@ -54,38 +49,28 @@ export function keptDropUids(before: SaveGear, after: SaveGear): number[] {
     .sort((a, b) => a - b);
 }
 
-type DropValue = { verdict: DropVerdict; changePct: number; strict: boolean };
+type DropValue = { verdict: DropVerdict };
 
-const SAME: DropValue = { verdict: "same", changePct: 0, strict: false };
+const EQUAL: DropValue = { verdict: "equal" };
 
-/**
- * Verdict and overall worth change (%) for equipping bag item `uid` over what
- * the target slot holds now. `spells` is the player's bar: it prices the spell
- * and element stats against what the player casts.
- */
+/** Verdict for equipping bag item `uid` over what the target slot holds now. */
 function dropValue(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
-  spells: readonly SpellId[] = [],
 ): DropValue {
   const item = gear.items.find((i) => i.uid === uid);
-  if (!item) return SAME;
+  if (!item) return EQUAL;
   const slot = targetSlotFor(catalog, gear, item);
   if (slot && gear.equipped[slot] === undefined) {
-    return { verdict: "new", changePct: 0, strict: false };
+    return { verdict: "better" };
   }
-  const swap = swapValue(
-    catalog,
-    gear,
-    equipItem(catalog, gear, uid),
-    undefined,
-    spells,
-  );
+  const swap = swapValue(catalog, gear, equipItem(catalog, gear, uid));
   return {
-    verdict: swap.verdict,
-    changePct: swap.changePct,
-    strict: swap.strict,
+    verdict:
+      swap.verdict === "better" || swap.verdict === "worse"
+        ? swap.verdict
+        : "equal",
   };
 }
 
@@ -94,38 +79,8 @@ export function dropVerdict(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
-  spells: readonly SpellId[] = [],
 ): DropVerdict {
-  return dropValue(catalog, gear, uid, spells).verdict;
-}
-
-/**
- * The tooltip's verdict line: the verdict, the overall worth change and why it
- * earns that word, so a falling stat on a Better piece reads as a trade and not
- * as a contradiction.
- */
-export function verdictSentence(
-  verdict: DropVerdict,
-  changePct: number,
-  strict = false,
-): string {
-  const pct = signedPercent(changePct);
-  switch (verdict) {
-    case "better":
-      return strict
-        ? `${pct} overall. Better on every stat.`
-        : `${pct} overall. One lower stat does not sink it.`;
-    case "worse":
-      return strict
-        ? `${pct} overall. Worse on every stat.`
-        : `${pct} overall. The gains do not cover the losses.`;
-    case "mixed":
-      return `${pct} overall: a sidegrade, so keep the stats you use.`;
-    case "same":
-      return "No stat changes.";
-    case "new":
-      return "Fills an empty slot.";
-  }
+  return dropValue(catalog, gear, uid).verdict;
 }
 
 export type NightDropRow = {
@@ -140,10 +95,6 @@ export type NightDropRow = {
   /** Halo on the icon and name: two or more top-5% affixes. */
   glow: boolean;
   verdict: DropVerdict;
-  /** Overall worth change against the worn piece, % (0 for New and Same). */
-  verdictPct: number;
-  /** Every compare row moves the verdict's way: no stat trade-off. */
-  strict: boolean;
   equipped: boolean;
 };
 
@@ -151,13 +102,12 @@ export function nightDropRow(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
-  spells: readonly SpellId[] = [],
 ): NightDropRow | null {
   const item = gear.items.find((i) => i.uid === uid);
   const r = item ? resolveItem(catalog, item) : null;
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
-  const value = equipped ? SAME : dropValue(catalog, gear, uid, spells);
+  const value = equipped ? EQUAL : dropValue(catalog, gear, uid);
   return {
     uid,
     name: r.name,
@@ -169,8 +119,6 @@ export function nightDropRow(
     tile: itemTile(r),
     glow: perfectAffixGlow(r),
     verdict: value.verdict,
-    verdictPct: value.changePct,
-    strict: value.strict,
     equipped,
   };
 }
@@ -180,11 +128,10 @@ export function nightDropRows(
   catalog: GearCatalog,
   gear: SaveGear,
   uids: readonly number[],
-  spells: readonly SpellId[] = [],
 ): NightDropRow[] {
   const out: NightDropRow[] = [];
   for (const uid of uids) {
-    const row = nightDropRow(catalog, gear, uid, spells);
+    const row = nightDropRow(catalog, gear, uid);
     if (row) out.push(row);
   }
   return out;

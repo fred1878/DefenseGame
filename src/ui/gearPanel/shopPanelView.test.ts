@@ -483,7 +483,7 @@ describe("shopPanelView", () => {
     expect(shopFootnote(smith, s, sell()).text).not.toMatch(/request/);
   });
 
-  it("tells each bag slip to keep or sell, and why", () => {
+  it("tells each bag slip to keep or sell", () => {
     // The iron sword hits harder than the worn rusty one: keep it.
     const worn = panelSave(1, 0, [owned(2, "iron_sword")], {
       meleeWeapon: 1,
@@ -492,8 +492,7 @@ describe("shopPanelView", () => {
     const visible = { visible: new Set([2]) };
     const cards = shopCards(smith, worn, sell({ selectedUid: 2 }), visible);
     const keep = cards[0]!.band!.verdict!;
-    expect(keep.action).toBe("keep");
-    expect(keep.reason).toMatch(/^\+[\d.]+% overall over Rusty Sword$/);
+    expect(keep).toEqual({ action: "keep" });
     // The stock cards keep their compare band: only a sale gets a verdict.
     const stock = shopCards(smith, worn, buy());
     const shown = shopCards(smith, worn, buy(), {
@@ -506,18 +505,14 @@ describe("shopPanelView", () => {
       meleeWeapon: 1,
     });
     worse.gear.items.unshift(owned(1, "steel_sword"));
-    expect(
-      shopCards(smith, worse, sell(), visible)[0]!.band!.verdict,
-    ).toMatchObject({
+    expect(shopCards(smith, worse, sell(), visible)[0]!.band!.verdict).toEqual({
       action: "sell",
-      reason: expect.stringMatching(/^−[\d.]+% overall against Steel Sword$/),
     });
 
-    // An empty slot takes the piece, and the band says which slot it fills.
+    // An empty slot takes the piece.
     const empty = panelSave(1, 0, [owned(2, "leather_cap")]);
     expect(shopCards(smith, empty, sell(), visible)[0]!.band!.verdict).toEqual({
       action: "keep",
-      reason: "fills your empty helm",
     });
 
     // A unique is kept whatever its roll says.
@@ -533,10 +528,7 @@ describe("shopPanelView", () => {
     expect(
       shopCards(smith, unique, sell(), { visible: new Set([2]) })[0]!.band!
         .verdict,
-    ).toEqual({
-      action: "keep",
-      reason: "a unique — nothing else rolls like it",
-    });
+    ).toEqual({ action: "keep" });
 
     // The piece that would finish a family keeps a slot the worn piece has.
     const family = {
@@ -564,19 +556,16 @@ describe("shopPanelView", () => {
         againstColor: panelCatalog.rarities.common.color,
         rows: [],
       }),
-    ).toEqual({ action: "keep", reason: "completes the Light set" });
+    ).toEqual({ action: "keep" });
 
-    // The trader's request beats the worn piece, so the slip names the sale.
+    // The trader's request beats the worn piece, so the slip says to sell it.
     const asked = panelSave(2, 0, [owned(2, "rusty_sword")], {
       meleeWeapon: 1,
     });
     asked.gear.items.unshift(owned(1, "steel_sword"));
     asked.shops.requests = [{ kind: "base", baseId: "rusty_sword" }];
     expect(shopCards(trader, asked, sell(), visible)[0]!.band!.verdict).toEqual(
-      {
-        action: "sell",
-        reason: "the trader asks for it · 35g",
-      },
+      { action: "sell" },
     );
   });
 
@@ -594,7 +583,7 @@ describe("shopPanelView", () => {
     expect(
       shopCards(smith, spare, sell(), { visible: new Set([2]) })[0]!.band!
         .verdict,
-    ).toEqual({ action: "sell", reason: "a spare — you already own this one" });
+    ).toEqual({ action: "sell" });
   });
 
   it("puts a gained unique effect on the shop band before any stat", () => {

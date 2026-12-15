@@ -481,7 +481,8 @@ describe("NightLootSummaryPanel drops and tips", () => {
     const labels = textsOf(scene);
     expect(labels).toContain("NEW DROP");
     expect(labels).toContain("Keep current");
-    expect(labels.some((t) => t.startsWith("Better."))).toBe(true);
+    expect(labels).toContain("Better");
+    expect(labels).not.toContain("One lower stat does not sink it.");
   });
 
   it("skips the Tips chrome when no tips are passed", () => {
@@ -925,7 +926,7 @@ describe("NightLootSummaryPanel quirk branches", () => {
     expect(Number(box.args[1])).toBeLessThan(last.info.y);
   });
 
-  it("says so when a drop changes no stats", () => {
+  it("marks a drop with no stat changes as Equal", () => {
     const wornItem = owned(1, "cap");
     const drop = owned(2, "cap");
     const save = panelSave(3, 90, [wornItem, drop], { helm: 1 });
@@ -939,7 +940,8 @@ describe("NightLootSummaryPanel quirk branches", () => {
       },
     );
     panel.openCompare(2);
-    expect(textsOf(scene)).toContain("No stat changes.");
+    expect(textsOf(scene)).not.toContain("No stat changes.");
+    expect(textsOf(scene)).toContain("Equal");
   });
 
   it("closes the pinned tooltip from its own Close and Keep current buttons", () => {

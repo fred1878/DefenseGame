@@ -25,10 +25,8 @@ import { ROW_NAME_W, TIP_H } from "./nightLootSummaryLayout";
 
 export const VERDICT_COLOR: Record<DropVerdict, string> = {
   better: DG_THEME.statePositive,
+  equal: DG_THEME.textSecondary,
   worse: DG_THEME.stateNegative,
-  mixed: DG_THEME.accentGoldBright,
-  same: DG_THEME.textSecondary,
-  new: "#FDE68A",
 };
 
 export type DropRowView = {

@@ -400,7 +400,7 @@ describe("card and detail guards", () => {
     expect(shown).not.toContain("the next run cannot fit");
   });
 
-  it("names the worn piece in a keep verdict", () => {
+  it("gives a keep verdict to a better bag piece", () => {
     const ctx = shopPanelCtx("trader");
     const save = panelSave(
       1,
@@ -415,8 +415,7 @@ describe("card and detail guards", () => {
       againstColor: "#ffffff",
       rows: [],
     });
-    expect(verdict.action).toBe("keep");
-    expect(verdict.reason).toMatch(/^\+[\d.]+% overall over Leather Cap$/);
+    expect(verdict).toEqual({ action: "keep" });
   });
 });
 

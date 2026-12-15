@@ -131,45 +131,39 @@ describe("gearValue", () => {
     expect(band.utility).toBeCloseTo(1.05, 5);
   });
 
-  it("ignores a spell id that is not in the catalog or does no damage", () => {
-    const band = gearValue(
-      catalog,
-      gear([item(1, "band")], { ring1: 1 }),
-      undefined,
-      ["not_a_spell", "heal"],
-    );
-    // Neither is a damaging spell, so the empty-bar fallback holds.
-    expect(band.utility).toBeCloseTo(1.05, 5);
-  });
-
-  it("prices a spell percent by the share of the bar that casts it", () => {
-    const band = gear([item(1, "band")], { ring1: 1 });
-    const weaponOnly = gearValue(catalog, band);
-    const caster = gearValue(catalog, band, undefined, [
-      "fire_bolt",
-      "fire_nova",
-      "cone_of_fire",
-    ]);
-    expect(caster.utility).toBeGreaterThan(weaponOnly.utility);
-    expect(caster.utility).toBeCloseTo(1.075, 5);
-  });
-
-  it("pays an element only for the spells of that element", () => {
-    const idol = gear([item(1, "idol")], { trinket1: 1 });
-    const frostBar = gearValue(catalog, idol, undefined, [
-      "ice_bolt",
-      "cone_of_cold",
-      "deep_freeze",
-    ]);
-    const fireBar = gearValue(catalog, idol, undefined, [
-      "fire_bolt",
-      "fire_nova",
-      "cone_of_fire",
-    ]);
-    // +20% fire damage: a frost bar casts none of it, a fire bar casts it all.
-    expect(frostBar.utility).toBeCloseTo(1, 5);
-    expect(fireBar.utility).toBeCloseTo(1.15, 5);
-    expect(fireBar.utility).toBeGreaterThan(frostBar.utility);
+  it("weights general spell power above element damage above one spell", () => {
+    const cat = catalogWith({
+      runed: affixDef("of Power", ["ring"], { stat: "spellPowerPct" }, 20),
+      blazing: affixDef(
+        "Fire",
+        ["ring"],
+        { stat: "elementDamagePct", element: "fire" },
+        20,
+      ),
+      study: affixDef(
+        "of Study",
+        ["ring"],
+        { stat: "spellDamagePct", spells: ["meteor"] },
+        20,
+      ),
+    });
+    const ring = (affix: string) =>
+      gearValue(
+        cat,
+        gear([item(1, "band", { affixes: [{ id: affix, value: 20 }] })], {
+          ring1: 1,
+        }),
+      );
+    // Band +10 general spell power. Each affix adds +20 at its tier weight:
+    // 0.5% for general spell power, 0.3% for an element, 0.15% for one spell.
+    const power = ring("runed").utility;
+    const element = ring("blazing").utility;
+    const spell = ring("study").utility;
+    expect(power).toBeCloseTo(1.15, 5);
+    expect(element).toBeCloseTo(1.11, 5);
+    expect(spell).toBeCloseTo(1.08, 5);
+    expect(power).toBeGreaterThan(element);
+    expect(element).toBeGreaterThan(spell);
   });
 
   it("prices a gain split on the weapon hit and scales it by its element bonus", () => {
@@ -371,7 +365,7 @@ describe("gearValue", () => {
     expect(
       blade([{ id: "swift_rider", value: 10 }]).offence / blade([]).offence,
     ).toBeCloseTo(1.1, 5);
-    // Band 10 + affix 10 spell power, at the half-percent bar fallback; the
+    // Band 10 + affix 10 spell power, at the fixed half-percent weight; the
     // rider on spell power is ignored.
     const ring = gearValue(
       cat,
@@ -533,15 +527,12 @@ describe("gearValue", () => {
           ],
           { meleeWeapon: 1 },
         ),
-        undefined,
-        ["fire_bolt"],
       );
     const plain = blade();
     // Base 10% physical class + 20% × 0.55 rider = 21% on the physical hit.
     expect(blade("phys_rider").offence / plain.offence).toBeCloseTo(1.21, 5);
-    // Base 10% + 11% rider = 21% fire on a one-spell fire bar:
-    // 1 + 0.5 × 0.01 × 21.
-    expect(blade("fire_rider").utility).toBeCloseTo(1.105, 5);
+    // Base 10% + 11% rider = 21% fire at the 0.3% element weight.
+    expect(blade("fire_rider").utility).toBeCloseTo(1.063, 5);
   });
 
   it("prices flat and weapon ramps at half the stack cap", () => {
@@ -615,7 +606,7 @@ describe("gearValue", () => {
     expect(ring.utility).toBeCloseTo(1.1, 5);
   });
 
-  it("prices a spell ramp on the bar that casts it", () => {
+  it("prices a named-spell ramp at half its stack cap", () => {
     const cat = catalogWith({
       study: affixDef(
         "of Study",
@@ -639,24 +630,17 @@ describe("gearValue", () => {
         15,
       ),
     });
-    const spells = ["fire_bolt", "fire_nova", "cone_of_fire"] as const;
     const ring = (affixes: ItemInstance["affixes"]) =>
-      gearValue(
-        cat,
-        gear([item(1, "band", { affixes })], { ring1: 1 }),
-        undefined,
-        spells,
-      );
-    // Band spell power 10 + 15 named + 5 × 4 × 0.5 ramp = 35 on the bar's
-    // 3/4 damaging share: 1 + 0.75 × 0.01 × 35.
+      gearValue(cat, gear([item(1, "band", { affixes })], { ring1: 1 }));
+    // Band spell power 10 at 0.5%; named 15 + 5 × 4 × 0.5 ramp = 25 at 0.15%.
     expect(ring([{ id: "study_ramp", value: 15 }]).utility).toBeCloseTo(
-      1.2625,
+      1.0875,
       5,
     );
-    expect(ring([{ id: "study", value: 15 }]).utility).toBeCloseTo(1.1875, 5);
+    expect(ring([{ id: "study", value: 15 }]).utility).toBeCloseTo(1.0725, 5);
   });
 
-  it("prices a school cooldown ramp on the bar that casts it", () => {
+  it("prices a school cooldown ramp at half its stack cap", () => {
     const cat = catalogWith({
       quickening: affixDef(
         "of Quickening",
@@ -674,18 +658,15 @@ describe("gearValue", () => {
         10,
       ),
     });
-    const spells = ["fire_bolt", "fire_nova", "cone_of_fire"] as const;
     const ring = gearValue(
       cat,
       gear([item(1, "band", { affixes: [{ id: "quickening", value: 10 }] })], {
         ring1: 1,
       }),
-      undefined,
-      spells,
     );
-    // Band spell power 10 + 10 school cooldown + 5 × 4 × 0.5 ramp = 30 on the
-    // bar's 3/4 damaging share: 1 + 0.75 × 0.01 × 30.
-    expect(ring.utility).toBeCloseTo(1.225, 5);
+    // Band spell power 10 at 0.5%; school cooldown 10 + 5 × 4 × 0.5 ramp = 20
+    // at 0.3%.
+    expect(ring.utility).toBeCloseTo(1.11, 5);
   });
 });
 
@@ -750,25 +731,16 @@ describe("swapValue", () => {
     expect(swap.verdict).toBe("worse");
   });
 
-  it("calls a caster piece Better when the bar casts its element", () => {
+  it("calls a clean element gain Better inside the band", () => {
     const worn = gear(
-      [
-        item(1, "idol"),
-        item(2, "idol", { affixes: [{ id: "hot", value: 3 }] }),
-      ],
-      { trinket1: 1 },
+      [item(1, "cap"), item(2, "cap", { affixes: [{ id: "hot", value: 3 }] })],
+      { helm: 1 },
     );
-    const spells = ["fire_bolt", "fire_nova", "cone_of_fire"];
-    const swap = swapValue(
-      catalog,
-      worn,
-      equipItem(catalog, worn, 2),
-      undefined,
-      spells,
-    );
-    // +3% fire on a fire bar is 2.25% of the score: past the band, so Better.
+    const swap = swapValue(catalog, worn, equipItem(catalog, worn, 2));
+    // +3% fire is 0.9% of the score: inside the band, and no stat falls.
+    expect(swap.changePct).toBeCloseTo(0.9, 5);
+    expect(swap.strict).toBe(true);
     expect(swap.verdict).toBe("better");
-    expect(swap.changePct).toBeGreaterThan(2);
   });
 
   it("calls identical gear Same", () => {

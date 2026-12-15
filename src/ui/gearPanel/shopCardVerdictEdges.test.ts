@@ -108,18 +108,14 @@ describe("sellVerdict, unique copies", () => {
       owned(2, "steel_sword", { uniqueId: "emberbrand" }),
     ]);
 
-  it("calls a spare owned when no copy is worn", () => {
+  it("sells a spare when no copy is worn", () => {
     const save = twoCopies();
     const r = resolveItem(panelCatalog, save.gear.items[1]!)!;
-    expect(sellVerdict(smith, save, r, 2, noRows)).toEqual({
-      action: "sell",
-      reason: "a spare — you already own this one",
-    });
+    expect(sellVerdict(smith, save, r, 2, noRows)).toEqual({ action: "sell" });
   });
 
-  it("names the trader's ask for a spare", () => {
-    // One copy worn, one in the bag: the bag copy is the only match, so the
-    // ask names the piece being sold.
+  it("sells a spare the trader asks for", () => {
+    // One copy worn, one in the bag: the bag copy is the only match.
     const save = panelSave(
       1,
       0,
@@ -131,9 +127,7 @@ describe("sellVerdict, unique copies", () => {
     );
     save.shops.requests = [{ kind: "unique", uniqueId: "emberbrand" }];
     const r = resolveItem(panelCatalog, save.gear.items[1]!)!;
-    const verdict = sellVerdict(trader, save, r, 2, noRows);
-    expect(verdict.action).toBe("sell");
-    expect(verdict.reason).toMatch(/^the trader asks for it · \d+g$/);
+    expect(sellVerdict(trader, save, r, 2, noRows)).toEqual({ action: "sell" });
   });
 });
 
@@ -157,7 +151,7 @@ describe("sellVerdict, sets", () => {
     const r = resolveItem(catalog, save.gear.items[0]!)!;
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 2, noRows),
-    ).toEqual({ action: "keep", reason: "completes the Light set" });
+    ).toEqual({ action: "keep" });
   });
 
   it("does not call a set complete when the worn gear already finished it", () => {
@@ -176,10 +170,7 @@ describe("sellVerdict, sets", () => {
     // Same roll as the worn cap: the two are level, so nothing beats it.
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 3, noRows),
-    ).toEqual({
-      action: "sell",
-      reason: "no better overall than what you wear",
-    });
+    ).toEqual({ action: "sell" });
   });
 
   it("ignores a set with no bonuses", () => {
@@ -196,10 +187,7 @@ describe("sellVerdict, sets", () => {
     const r = resolveItem(catalog, save.gear.items[1]!)!;
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 2, noRows),
-    ).toEqual({
-      action: "sell",
-      reason: "no better overall than what you wear",
-    });
+    ).toEqual({ action: "sell" });
   });
 });
 
