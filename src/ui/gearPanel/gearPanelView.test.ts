@@ -164,6 +164,65 @@ describe("gearPanelView", () => {
     expect(idolLines[0]!.text).toBe("+20% Fire damage");
   });
 
+  it("sums shared built-in stats into one row", () => {
+    const prism = r(
+      owned(7, "cap", { rarity: "epic", itemLevel: 5, uniqueId: "prism_cap" }),
+    );
+    expect(itemDetailLines(catalog, prism)[0]!.text).toBe(
+      "+10 Armour · +17 Max HP",
+    );
+  });
+
+  it("sums each built-in stat type and keeps separate keys apart", () => {
+    const mergedCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        cap: {
+          ...catalog.bases.cap!,
+          modifiers: [
+            { stat: "elementDamagePct", element: "fire", value: 5 },
+            { stat: "elementDamagePct", element: "frost", value: 2 },
+            { stat: "classDamagePct", class: "physical", value: 4 },
+            { stat: "spellDamagePct", spell: "fire_bolt", value: 10 },
+            { stat: "spellCooldownPct", school: "fire", value: 5 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 6 },
+            { stat: "spellCooldownPct", school: "heal", value: 10 },
+            { stat: "spellCooldownPct", spell: "heal", value: 4 },
+            { stat: "maxHp", value: 10 },
+            { stat: "maxHpPct", value: 5 },
+            { stat: "cooldownPct", value: 8 },
+            { stat: "attackSpeedPct", value: 5 },
+          ],
+        },
+      },
+      uniques: {
+        ...catalog.uniques,
+        prism_cap: {
+          ...catalog.uniques.prism_cap!,
+          modifiers: [
+            { stat: "elementDamagePct", element: "fire", value: 3 },
+            { stat: "classDamagePct", class: "physical", value: 2 },
+            { stat: "spellDamagePct", spell: "fire_bolt", value: 5 },
+            { stat: "spellCooldownPct", school: "fire", value: 4 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 3 },
+            { stat: "maxHp", value: 5 },
+            { stat: "maxHpPct", value: 5 },
+            { stat: "cooldownPct", value: 2 },
+            { stat: "attackSpeedPct", value: 5 },
+          ],
+        },
+      },
+    };
+    const prism = resolveItem(
+      mergedCatalog,
+      owned(7, "cap", { rarity: "epic", itemLevel: 5, uniqueId: "prism_cap" }),
+    )!;
+    expect(itemDetailLines(mergedCatalog, prism)[0]!.text).toBe(
+      "+8% Fire damage · +2% Frost damage · +6% Physical damage · +15% Fire Bolt damage · −9% Fire cooldown · −9% Fire Bolt cooldown · −10% Healing cooldown · −4% Heal cooldown · +15 Max HP · +10% Max HP · −10% Spell cooldowns · +10% Attack speed",
+    );
+  });
+
   it("marks rolled card stats apart from base stats", () => {
     const ring = r(
       owned(2, "band", {
