@@ -9,6 +9,7 @@ import { SLOT_LABELS } from "../../gear/gearText";
 import { EQUIP_SLOTS, type EquipSlot } from "../../gear/gearTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
+import { ACTION_BAND } from "../gearPanel/actionBand";
 import type { DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
@@ -66,10 +67,6 @@ const BAG_BOTTOM =
   BAG_TILE;
 /** Detail card: 16 px under the bag grid, down to the action bar. */
 const DETAIL_TOP = BAG_BOTTOM + 16;
-// The card, the Equip / Sell bar and the footnote stack inside the 1200 px
-// canvas; the bar used to run past its edge, so the buttons were cut off.
-const DETAIL_BOTTOM = 1124;
-const ACTION_Y = 1136;
 const STAT_ROWS = 8;
 /** Gear / Consumables tabs: match the shop panel macrotab size. */
 const MACRO_TAB_FACE = 14;
@@ -280,13 +277,19 @@ export class InventoryPanel {
 
     // A wide item's card grows over the bag grid to show all of its compare
     // rows; its minimise button gives the grid back.
-    this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
-      this.itemInfo.open(view),
+    this.detail = createDetailBox(
+      kit,
+      DETAIL_TOP,
+      ACTION_BAND.detailBottom,
+      (view) => this.itemInfo.open(view),
     );
-    this.actionBar = createActionBar(kit, ACTION_Y, 48, (id) =>
-      this.onAction(id),
+    this.actionBar = createActionBar(
+      kit,
+      ACTION_BAND.actionY,
+      ACTION_BAND.actionH,
+      (id) => this.onAction(id),
     );
-    this.footnote = kit.label(270, 1192, "", {
+    this.footnote = kit.label(270, ACTION_BAND.footnoteY, "", {
       size: 12,
       color: DG_THEME.textSecondary,
       originX: 0.5,
