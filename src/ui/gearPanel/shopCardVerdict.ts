@@ -233,12 +233,7 @@ export function itemBand(
       verdict: { action: "keep" },
     };
   }
-  const cmp = ownedItemCompare(
-    ctx.catalog,
-    save.gear,
-    entry.key,
-    save.night,
-  );
+  const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key, save.night);
   return {
     lead: "",
     changes: [],

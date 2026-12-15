@@ -122,12 +122,7 @@ function itemDetail(
 ): DetailView | null {
   const r = selectedItem(ctx, save, state);
   if (!r) return null;
-  const cmp = ownedItemCompare(
-    ctx.catalog,
-    save.gear,
-    r.item.uid,
-    save.night,
-  );
+  const cmp = ownedItemCompare(ctx.catalog, save.gear, r.item.uid, save.night);
   const locked = isItemLocked(save.gear, r.item.uid);
   return {
     tile: itemTile(r, { locked }),

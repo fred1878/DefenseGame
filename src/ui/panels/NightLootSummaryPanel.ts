@@ -430,12 +430,7 @@ export class NightLootSummaryPanel {
     const ctx = this.drops;
     if (!ctx) return;
     const save = ctx.getSave();
-    const rows = nightDropRows(
-      ctx.catalog,
-      save.gear,
-      ctx.uids,
-      save.night,
-    );
+    const rows = nightDropRows(ctx.catalog, save.gear, ctx.uids, save.night);
     for (const view of this.rows) {
       const row = rows.find((r) => r.uid === view.uid);
       if (row) paintDropRow(view, row);

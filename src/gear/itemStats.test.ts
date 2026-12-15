@@ -397,7 +397,9 @@ describe("gear stats", () => {
       armourSiegeCapFloorPct: 0,
     };
     expect(armourReduction(fatigued, 90, 1)).toBeCloseTo(0.6);
-    expect(armourReduction(fatigued, 90, 20)).toBeCloseTo(90 / (90 + 60 + 3 * 19));
+    expect(armourReduction(fatigued, 90, 20)).toBeCloseTo(
+      90 / (90 + 60 + 3 * 19),
+    );
   });
 });
 
