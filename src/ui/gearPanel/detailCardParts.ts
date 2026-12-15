@@ -1,6 +1,9 @@
 import type Phaser from "phaser";
+import type { EquipSlot } from "../../gear/gearTypes";
 import { type CardLabel, textLabel } from "./cardLabelAtlas";
 import {
+  CMP_SLOT_H,
+  CMP_SLOT_W,
   compareColumns,
   DETAIL_RIGHT,
   INITIAL_LINES,
@@ -33,6 +36,13 @@ export type CompareRowSlot = {
   from: CardLabel;
   to: CardLabel;
   delta: CardLabel;
+};
+
+/** One selectable ring / trinket slot chip in the compare heading. */
+export type CompareSlotPart = {
+  box: Box;
+  label: CardLabel;
+  tap: Tap;
 };
 
 /** The lazily built half of the card: everything an item needs to be painted. */
@@ -69,6 +79,11 @@ export type DetailParts = {
   shrinkGlyph: CardLabel | null;
   shrinkTap: Tap | null;
   content: DetailContent | null;
+  /** Two-slot compare chips, built on first use. */
+  compareSlots: CompareSlotPart[];
+  /** Slots the visible compare chips select when tapped. */
+  compareSlotTargets: EquipSlot[];
+  onCompareSlot: ((slot: EquipSlot) => void) | null;
 };
 
 /** A view-model ink read on a material (identity without one). */
@@ -191,6 +206,34 @@ export function ensureRows(
   content.rows.push(...rowSlots(kit, count - content.rows.length, skin));
 }
 
+/** Build the two-slot compare chips on first need; slot targets update per view. */
+export function ensureCompareSlots(
+  card: DetailParts,
+  count: number,
+  skin: ShopSkin | undefined,
+): void {
+  while (card.compareSlots.length < count) {
+    const index = card.compareSlots.length;
+    const box = card.kit.box(0, 0, CMP_SLOT_W, CMP_SLOT_H, {
+      fill: skin?.chipFace ?? DG_THEME.bgSlot,
+      stroke: skin?.chipEdge ?? DG_THEME.borderSteel,
+      strokeWidth: 1,
+      radius: 4,
+    });
+    const label = card.kit.label(0, 0, "", {
+      size: 11,
+      bold: true,
+      originX: 0.5,
+      originY: 0.5,
+    });
+    const tap = card.kit.tap(0, 0, CMP_SLOT_W, CMP_SLOT_H, (event) => {
+      event?.stopPropagation?.();
+      card.onCompareSlot?.(card.compareSlotTargets[index]!);
+    });
+    card.compareSlots.push({ box, label, tap });
+  }
+}
+
 /** Hide the previous item, place the title, or show the empty hint. */
 
 export function resetCard(
@@ -201,6 +244,11 @@ export function resetCard(
 ): void {
   const { tile, name, subline, top } = card;
   if (card.content) hideDetailContent(card.content);
+  for (const part of card.compareSlots) {
+    part.box.g.setVisible(false);
+    part.label.setVisible(false);
+    part.tap.setEnabled(false);
+  }
   tile.setVisible(!!d?.tile);
   if (d?.tile) {
     tile.show(

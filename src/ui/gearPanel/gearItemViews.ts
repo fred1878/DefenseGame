@@ -2,16 +2,22 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { consumableCount, consumableEffectLine } from "../../gear/consumables";
 import type { ConsumableDef } from "../../gear/consumableTypes";
 import { compareGear, type CompareRow } from "../../gear/gearCompare";
-import { displayItemLevel } from "../../gear/gearText";
+import { displayItemLevel, SLOT_LABELS } from "../../gear/gearText";
+import { equipSlotsForType } from "../../gear/itemGen";
 import {
   addItem,
   equipItem,
   equippedSlotOf,
-  targetSlotFor,
+  equipTargetSlot,
   unequipSlot,
 } from "../../gear/inventory";
 import { resolveItem, type ResolvedItem } from "../../gear/itemStats";
-import type { EquipSlot, GearCatalog, SaveGear } from "../../gear/gearTypes";
+import type {
+  EquipSlot,
+  GearCatalog,
+  ItemInstance,
+  SaveGear,
+} from "../../gear/gearTypes";
 import {
   iconForConsumable,
   iconForItemType,
@@ -22,6 +28,13 @@ import type { DetailLine } from "./gearDetailLines";
 import { CONSUMABLE_COLOR } from "./gearStatParts";
 import { secs } from "./gearNumberText";
 
+/** One selectable comparison slot for a ring or trinket with two slots. */
+export type CompareSlotOption = {
+  slot: EquipSlot;
+  label: string;
+  selected: boolean;
+};
+
 /** Compare block: what the item replaces and the stat rows. */
 export type CompareView = {
   title: string;
@@ -29,7 +42,42 @@ export type CompareView = {
   against: string;
   againstColor: string;
   rows: CompareRow[];
+  /** Both fitting slots for a ring or trinket; omitted for other items. */
+  slots?: CompareSlotOption[];
 };
+
+function compareSlotLabel(slot: EquipSlot): string {
+  return `${SLOT_LABELS[slot]} ${slot.slice(-1)}`;
+}
+
+type CompareSlotChoice = {
+  target: EquipSlot | undefined;
+  slots?: CompareSlotOption[];
+};
+
+/** The slot an item would fill and, for rings / trinkets, both slot choices. */
+function compareSlotChoice(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  item: ItemInstance,
+  preferred?: EquipSlot | null,
+): CompareSlotChoice {
+  const base = catalog.bases[item.baseId];
+  const slots = base ? equipSlotsForType(base.type) : [];
+  const target = equipTargetSlot(catalog, gear, item, preferred);
+  return {
+    target,
+    ...(slots.length > 1
+      ? {
+          slots: slots.map((slot) => ({
+            slot,
+            label: compareSlotLabel(slot),
+            selected: slot === target,
+          })),
+        }
+      : {}),
+  };
+}
 
 function replacedLabel(
   catalog: GearCatalog,
@@ -50,6 +98,7 @@ export function ownedItemCompare(
   gear: SaveGear,
   uid: number,
   armourNight = 1,
+  compareSlot?: EquipSlot | null,
 ): CompareView {
   const slot = equippedSlotOf(gear, uid);
   if (slot) {
@@ -67,17 +116,21 @@ export function ownedItemCompare(
     };
   }
   const item = gear.items.find((i) => i.uid === uid);
-  const target = item ? targetSlotFor(catalog, gear, item) : null;
+  const choice: CompareSlotChoice = item
+    ? compareSlotChoice(catalog, gear, item, compareSlot)
+    : { target: undefined };
+  const target = choice.target ?? null;
   return {
     title: "Compared with equipped",
-    ...replacedLabel(catalog, gear, target ?? null),
+    ...replacedLabel(catalog, gear, target),
     rows: compareGear(
       catalog,
       gear,
-      equipItem(catalog, gear, uid),
+      equipItem(catalog, gear, uid, target ?? undefined),
       undefined,
       armourNight,
     ),
+    ...(choice.slots ? { slots: choice.slots } : {}),
   };
 }
 
@@ -87,23 +140,24 @@ export function draftItemCompare(
   gear: SaveGear,
   r: ResolvedItem,
   armourNight = 1,
+  compareSlot?: EquipSlot | null,
 ): CompareView {
   const { uid: _uid, ...rest } = r.item;
   const added = addItem(gear, rest);
-  const target = targetSlotFor(catalog, added.gear, {
-    ...rest,
-    uid: added.uid,
-  });
+  const draft = { ...rest, uid: added.uid };
+  const choice = compareSlotChoice(catalog, added.gear, draft, compareSlot);
+  const target = choice.target ?? null;
   return {
     title: "Compared with equipped",
-    ...replacedLabel(catalog, gear, target ?? null),
+    ...replacedLabel(catalog, gear, target),
     rows: compareGear(
       catalog,
       gear,
-      equipItem(catalog, added.gear, added.uid),
+      equipItem(catalog, added.gear, added.uid, target ?? undefined),
       undefined,
       armourNight,
     ),
+    ...(choice.slots ? { slots: choice.slots } : {}),
   };
 }
 

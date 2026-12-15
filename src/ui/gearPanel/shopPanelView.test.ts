@@ -281,6 +281,53 @@ describe("shopPanelView", () => {
     });
   });
 
+  it("compares a two-slot ring against the chosen slot", () => {
+    const ring1 = owned(1, "copper_ring", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "copper_ring");
+    const stock = panelSave(2, 5000, [ring1, ring2], {
+      ring1: 1,
+      ring2: 2,
+    });
+    stock.shops.trader = [
+      {
+        kind: "item",
+        item: {
+          baseId: "copper_ring",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+        qty: 1,
+      },
+    ];
+    const name2 = resolveItem(panelCatalog, ring2)!.name;
+    const bought = shopDetail(
+      trader,
+      stock,
+      buy({ selectedOffer: 0, compareSlot: "ring2" }),
+    );
+    expect(bought.against).toBe(`${name2} (Common)`);
+    expect(bought.compareSlots?.[1]).toMatchObject({
+      slot: "ring2",
+      selected: true,
+    });
+
+    const bag = panelSave(2, 0, [ring1, ring2, owned(3, "copper_ring")], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const sold = shopDetail(
+      trader,
+      bag,
+      sell({ selectedUid: 3, compareSlot: "ring2" }),
+    );
+    expect(sold.against).toBe(`${name2} (Common)`);
+    expect(sold.compareSlots?.[1]?.selected).toBe(true);
+    expect(sold.rows.at(-1)).toMatchObject({ label: "Gold after sale" });
+  });
+
   it("leaves the level belt to the header and the bar to the item", () => {
     const s = panelSave(1, 10);
     // The belt buys the next level and rerolls the stall, so an idle buy tab

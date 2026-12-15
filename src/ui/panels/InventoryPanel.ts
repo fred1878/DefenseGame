@@ -282,6 +282,8 @@ export class InventoryPanel {
       DETAIL_TOP,
       ACTION_BAND.detailBottom,
       (view) => this.itemInfo.open(view),
+      undefined,
+      (slot) => this.dispatch({ type: "compareSlot", slot }),
     );
     this.actionBar = createActionBar(
       kit,

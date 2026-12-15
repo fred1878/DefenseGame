@@ -225,6 +225,36 @@ describe("ShopPanel", () => {
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("compares and buys a ring into the other ring slot", () => {
+    const save = panelSave(
+      1,
+      5000,
+      [owned(1, "copper_ring"), owned(2, "copper_ring")],
+      { ring1: 1, ring2: 2 },
+    );
+    save.shops.trader = [
+      {
+        kind: "item",
+        item: {
+          baseId: "copper_ring",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+        qty: null,
+      },
+    ];
+    const h = open("trader", save);
+    h.tap("shop-card-0");
+    const chips = h.scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(chips).toHaveLength(2);
+    chips[1]!.emit("pointerup");
+    h.tap("shop-buyEquip");
+    expect(h.save().gear.equipped).toEqual({ ring1: 1, ring2: 500 });
+  });
+
   it("opens the selected item's info card from the detail box", () => {
     const h = open("blacksmith");
     h.tap("shop-card-0");

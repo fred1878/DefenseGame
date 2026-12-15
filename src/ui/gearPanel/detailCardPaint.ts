@@ -7,6 +7,10 @@ import {
   CMP_DIVIDER_GAP,
   CMP_ROW_PITCH,
   CMP_ROWS_GAP,
+  CMP_SLOT_GAP,
+  CMP_SLOT_GAP_X,
+  CMP_SLOT_H,
+  CMP_SLOT_W,
   CMP_TITLE_AIR,
   CMP_TITLE_GAP,
   compareColumns,
@@ -26,11 +30,13 @@ import {
   type DetailLineFit,
 } from "./detailCardPlan";
 import {
+  ensureCompareSlots,
   ensureContent,
   ensureLines,
   ensureName,
   ensureRows,
   type CompareRowSlot,
+  type CompareSlotPart,
   type DetailLineSlot,
   type DetailParts,
 } from "./detailCardParts";
@@ -52,6 +58,14 @@ export function paintCard(
   const content = ensureContent(card, skin);
   ensureLines(content, kit, d.lines.length, skin);
   ensureRows(content, kit, plan.rows, skin);
+  const compareSlots =
+    d.compareSlots && d.compareSlots.length > 1 ? d.compareSlots : [];
+  if (compareSlots.length > 0) {
+    ensureCompareSlots(card, compareSlots.length, skin);
+    card.compareSlotTargets = compareSlots.map((option) => option.slot);
+  } else {
+    card.compareSlotTargets = [];
+  }
   const textX = d.tile ? NAME_X : TEXT_X;
   panel.paint(detailPlate(skin, d.borderColor));
   name
@@ -93,6 +107,8 @@ export function paintCard(
     limit,
     shown: plan.rows,
     skin,
+    slots: compareSlots,
+    slotParts: card.compareSlots,
   });
   return laid.trimmed;
 }
@@ -206,8 +222,12 @@ function layoutCompareRows(input: {
   shown: number;
   /** Shop material, for the row inks; undefined keeps the DG panel palette. */
   skin?: ShopSkin | undefined;
+  /** Ring / trinket compare-slot choices; empty for every other item. */
+  slots: NonNullable<DetailView["compareSlots"]>;
+  slotParts: readonly CompareSlotPart[];
 }): void {
-  const { rows, detail, divider, cmpTitle, against, skin } = input;
+  const { rows, detail, divider, cmpTitle, against, skin, slots, slotParts } =
+    input;
   const good = skin?.good ?? DG_THEME.statePositive;
   const bad = skin?.bad ?? DG_THEME.stateNegative;
   const cols = compareColumns();
@@ -215,17 +235,26 @@ function layoutCompareRows(input: {
   divider.move(TEXT_X, y, TEXT_W, 1);
   divider.g.setVisible(true);
   y += CMP_TITLE_GAP;
+  const hasSlots = slots.length > 1;
   cmpTitle
     .setPosition(TEXT_X, y)
-    .setText(detail.compareTitle!.toUpperCase())
+    .setText((hasSlots ? "Compare" : detail.compareTitle!).toUpperCase())
     .setVisible(true);
-  // The "against" name heads the old-value column the rows read from, and
-  // takes the room the title leaves on that line: a width tuned to one title
-  // would collide the day the title changes.
+  // A ring / trinket swaps the long heading for its two slot chips. The
+  // "against" name still heads the old-value column and takes what room is left.
+  const controlsRight = hasSlots
+    ? layoutCompareSlots(
+        slotParts,
+        slots,
+        TEXT_X + cmpTitle.width() + CMP_SLOT_GAP,
+        y,
+        skin,
+      )
+    : TEXT_X + cmpTitle.width();
   against
     .setPosition(cols.from, y)
     .setColor(skinInkOr(skin, detail.againstColor))
-    .fit(detail.against, cols.from - TEXT_X - cmpTitle.width() - CMP_TITLE_AIR)
+    .fit(detail.against, Math.max(0, cols.from - controlsRight - CMP_TITLE_AIR))
     .setVisible(true);
   y += CMP_ROWS_GAP;
   if (detail.rows.length === 0) {
@@ -279,4 +308,44 @@ function layoutCompareRows(input: {
       .setVisible(true);
     y += CMP_ROW_PITCH;
   });
+}
+
+/** Two-slot compare chips beside the heading; returns the last chip's right edge. */
+function layoutCompareSlots(
+  parts: readonly CompareSlotPart[],
+  options: NonNullable<DetailView["compareSlots"]>,
+  startX: number,
+  y: number,
+  skin: ShopSkin | undefined,
+): number {
+  let x = startX;
+  options.forEach((option, index) => {
+    const part = parts[index]!;
+    const top = y - CMP_SLOT_H / 2;
+    part.box.move(x, top, CMP_SLOT_W, CMP_SLOT_H);
+    part.box.paint({
+      fill: option.selected
+        ? (skin?.chipOn ?? DG_THEME.bgSelected)
+        : (skin?.chipFace ?? DG_THEME.bgSlot),
+      stroke: option.selected
+        ? (skin?.accent ?? DG_THEME.accentGold)
+        : (skin?.chipEdge ?? DG_THEME.borderSteel),
+      strokeWidth: 1,
+      radius: 4,
+    });
+    part.box.g.setVisible(true);
+    part.label
+      .setPosition(x + CMP_SLOT_W / 2, y)
+      .fit(option.label.toUpperCase(), CMP_SLOT_W - 8)
+      .setColor(
+        option.selected
+          ? (skin?.chipOnInk ?? DG_THEME.accentGoldBright)
+          : (skin?.chipInk ?? DG_THEME.textSecondary),
+      )
+      .setVisible(true);
+    part.tap.move(x, top, CMP_SLOT_W, CMP_SLOT_H);
+    part.tap.setEnabled(true);
+    x += CMP_SLOT_W + CMP_SLOT_GAP_X;
+  });
+  return x - CMP_SLOT_GAP_X;
 }
