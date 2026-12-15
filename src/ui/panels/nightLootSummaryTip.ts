@@ -10,11 +10,7 @@ import {
 } from "../gearPanel/dgPanelKit";
 import { type NightDropRow, VERDICT_LABEL } from "../gearPanel/nightDropView";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  type DropRowView,
-  VERDICT_COLOR,
-  VERDICT_LINE,
-} from "./nightLootSummaryDraw";
+import { type DropRowView, VERDICT_COLOR } from "./nightLootSummaryDraw";
 
 /** What the tooltip's own taps report back to the panel. */
 type CompareTipHooks = {
@@ -133,13 +129,7 @@ export function paintCompareTip(
     });
   }
   y += 22;
-  if (shown.length === 0) {
-    kit.label(col.label, y, "No stat changes.", {
-      size: 13,
-      color: DG_THEME.textSecondary,
-    });
-    y += 24;
-  }
+  if (shown.length === 0) y += 24;
   for (const r of shown) {
     const c = r.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
     kit.label(col.label, y, r.label, {
@@ -157,18 +147,12 @@ export function paintCompareTip(
   }
   y += 8;
   const verdict = row.equipped ? null : row.verdict;
-  kit.text(
-    col.label,
-    y,
-    verdict
-      ? `${VERDICT_LABEL[verdict]}. ${VERDICT_LINE[verdict]}`
-      : "Worn now. Equipping another drop swaps it back to the bag.",
-    {
+  if (verdict) {
+    kit.text(col.label, y, VERDICT_LABEL[verdict], {
       size: 13,
-      color: verdict ? VERDICT_COLOR[verdict] : DG_THEME.textSecondary,
-      wrap: w - 48,
-    },
-  );
+      color: VERDICT_COLOR[verdict],
+    });
+  }
   if (!pinned) return buttons;
   const by = top + h - 62;
   const bw = (w - 48 - 12) / 2;

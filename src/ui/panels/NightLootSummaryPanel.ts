@@ -271,13 +271,11 @@ export class NightLootSummaryPanel {
       ),
     );
     const kit = new DgKit(scene, root);
-    const dropRows = extras.drops
-      ? nightDropRows(
-          extras.drops.catalog,
-          extras.drops.getSave().gear,
-          extras.drops.uids,
-        )
-      : null;
+    const dropsSave = extras.drops?.getSave();
+    const dropRows =
+      extras.drops && dropsSave
+        ? nightDropRows(extras.drops.catalog, dropsSave.gear, extras.drops.uids)
+        : null;
     const fallbackRows = summary.items.filter((i) => !i.sold);
     const tips = summary.won ? [] : (extras.tips ?? []);
     const L = layoutNightLootSummary(summary, {

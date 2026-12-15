@@ -82,15 +82,14 @@ export function paintBandChanges(
 }
 
 /**
- * The verdict: KEEP in the material's brass, SELL in its own green, then the
- * reason beside it in the band's quiet ink, fitted into what the word left.
+ * The verdict: KEEP in the material's brass, SELL in its own green. The shared
+ * quiet label stays hidden: a bag slip shows only the word.
  */
 export function paintVerdict(
   skin: ShopSkin,
   labels: { word: CardLabel; why: CardLabel },
   verdict: CardVerdict,
   left: number,
-  right: number,
   mid: number,
 ): void {
   const keep = verdict.action === "keep";
@@ -99,12 +98,7 @@ export function paintVerdict(
     .setColor(keep ? skin.accentHi : skin.good)
     .setVisible(true)
     .setPosition(left, mid);
-  const whyX = left + labels.word.width() + 6;
-  labels.why
-    .setText(verdict.reason)
-    .setVisible(true)
-    .setPosition(whyX, mid)
-    .fit(verdict.reason, right - whyX);
+  labels.why.setVisible(false);
 }
 
 /** The band's lead, split into the quiet "vs" and the name beside it. */
