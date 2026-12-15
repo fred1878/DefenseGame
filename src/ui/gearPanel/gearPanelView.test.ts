@@ -344,7 +344,7 @@ describe("gearPanelView", () => {
       { slot: "ring2", label: "Ring 2", selected: false },
     ]);
 
-    const second = ownedItemCompare(catalog, gear, 3, "ring2");
+    const second = ownedItemCompare(catalog, gear, 3, 1, "ring2");
     expect(second.against).toBe(`${nameB} (Common)`);
     expect(second.slots).toEqual([
       { slot: "ring1", label: "Ring 1", selected: false },
@@ -353,7 +353,7 @@ describe("gearPanelView", () => {
     expect(second.rows).not.toEqual(first.rows);
 
     // A slot that does not fit falls back to the default target.
-    const wrongSlot = ownedItemCompare(catalog, gear, 3, "trinket2");
+    const wrongSlot = ownedItemCompare(catalog, gear, 3, 1, "trinket2");
     expect(wrongSlot.against).toBe(`${nameA} (Common)`);
     expect(wrongSlot.slots?.[0]?.selected).toBe(true);
     // A worn ring is compared with taking it off, so it has no slot toggle.
@@ -362,7 +362,7 @@ describe("gearPanelView", () => {
     const draftItem = r(
       owned(0, "band", { affixes: [{ id: "vital", value: 4 }] }),
     );
-    const draft = draftItemCompare(catalog, gear, draftItem, "ring2");
+    const draft = draftItemCompare(catalog, gear, draftItem, 1, "ring2");
     expect(draft.against).toBe(`${nameB} (Common)`);
     expect(draft.slots?.[1]?.selected).toBe(true);
 
@@ -371,7 +371,7 @@ describe("gearPanelView", () => {
       equipped: { trinket1: 4, trinket2: 5 },
       nextUid: 10,
     };
-    const trinket = ownedItemCompare(catalog, idolGear, 6, "trinket2");
+    const trinket = ownedItemCompare(catalog, idolGear, 6, 1, "trinket2");
     expect(trinket.slots?.map((option) => option.label)).toEqual([
       "Trinket 1",
       "Trinket 2",

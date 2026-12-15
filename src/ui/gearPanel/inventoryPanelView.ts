@@ -126,6 +126,7 @@ function itemDetail(
     ctx.catalog,
     save.gear,
     r.item.uid,
+    save.night,
     state.compareSlot,
   );
   const locked = isItemLocked(save.gear, r.item.uid);
@@ -268,7 +269,13 @@ export function inventoryView(
     consumableCount: String(carried),
     slots: slotViews(ctx, save, state),
     heroCaption: `Hero · Night ${save.night}`,
-    stats: totalStatRows(ctx.catalog, save.gear, 8, saveTalentBonus(save)),
+    stats: totalStatRows(
+      ctx.catalog,
+      save.gear,
+      8,
+      saveTalentBonus(save),
+      save.night,
+    ),
     bagLabel: uniques
       ? ""
       : consumables

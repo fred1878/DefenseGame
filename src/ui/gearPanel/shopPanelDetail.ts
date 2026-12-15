@@ -123,8 +123,20 @@ export function shopDetail(
     ...setProgressDetailLines(ctx.catalog, save.gear, r),
   ];
   const cmp = selling
-    ? ownedItemCompare(ctx.catalog, save.gear, entry.key, state.compareSlot)
-    : draftItemCompare(ctx.catalog, save.gear, r, state.compareSlot);
+    ? ownedItemCompare(
+        ctx.catalog,
+        save.gear,
+        entry.key,
+        save.night,
+        state.compareSlot,
+      )
+    : draftItemCompare(
+        ctx.catalog,
+        save.gear,
+        r,
+        save.night,
+        state.compareSlot,
+      );
   d.compareTitle = cmp.title;
   d.against = cmp.against;
   d.againstColor = cmp.againstColor;

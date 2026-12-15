@@ -158,6 +158,13 @@ function normalizeAffixPools(
   return out;
 }
 
+function optionalNonNegativeNumber(raw: unknown, path: string): number {
+  if (raw === undefined) return 0;
+  const n = requireFiniteNumber(raw, path);
+  if (n < 0) throw new ConfigLoadError(`${path} must be at least 0`);
+  return n;
+}
+
 /** Optional per-source percent modifiers to the per-rarity unique chances. */
 function normalizeUniqueChanceBySource(
   raw: unknown,
@@ -254,6 +261,18 @@ export function normalizeItems(raw: unknown): GearCatalog {
     armourMaxReductionPct: requireFiniteNumber(
       armour.maxReductionPct,
       "items.armour.maxReductionPct",
+    ),
+    armourSiegeFatiguePerNight: optionalNonNegativeNumber(
+      armour.siegeFatiguePerNight,
+      "items.armour.siegeFatiguePerNight",
+    ),
+    armourSiegeCapShrinkPerNight: optionalNonNegativeNumber(
+      armour.siegeCapShrinkPerNight,
+      "items.armour.siegeCapShrinkPerNight",
+    ),
+    armourSiegeCapFloorPct: optionalNonNegativeNumber(
+      armour.siegeCapFloorPct,
+      "items.armour.siegeCapFloorPct",
     ),
     itemLevelPriceStepPct: requireFiniteNumber(
       root.itemLevelPriceStepPct,

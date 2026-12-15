@@ -97,6 +97,7 @@ export function ownedItemCompare(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
   compareSlot?: EquipSlot | null,
 ): CompareView {
   const slot = equippedSlotOf(gear, uid);
@@ -105,7 +106,13 @@ export function ownedItemCompare(
       title: "If unequipped",
       against: "Empty slot",
       againstColor: DG_THEME.textSecondary,
-      rows: compareGear(catalog, gear, unequipSlot(gear, slot)),
+      rows: compareGear(
+        catalog,
+        gear,
+        unequipSlot(gear, slot),
+        undefined,
+        armourNight,
+      ),
     };
   }
   const item = gear.items.find((i) => i.uid === uid);
@@ -120,6 +127,8 @@ export function ownedItemCompare(
       catalog,
       gear,
       equipItem(catalog, gear, uid, target ?? undefined),
+      undefined,
+      armourNight,
     ),
     ...(choice.slots ? { slots: choice.slots } : {}),
   };
@@ -130,6 +139,7 @@ export function draftItemCompare(
   catalog: GearCatalog,
   gear: SaveGear,
   r: ResolvedItem,
+  armourNight = 1,
   compareSlot?: EquipSlot | null,
 ): CompareView {
   const { uid: _uid, ...rest } = r.item;
@@ -144,6 +154,8 @@ export function draftItemCompare(
       catalog,
       gear,
       equipItem(catalog, added.gear, added.uid, target ?? undefined),
+      undefined,
+      armourNight,
     ),
     ...(choice.slots ? { slots: choice.slots } : {}),
   };

@@ -77,7 +77,7 @@ export function gearSpellVampPct(): number {
 
 /** Damage share armour removes at `armour` on the shared curve. */
 export function gearArmourReduction(armour: number): number {
-  return armourReduction(getGearCatalog(), armour);
+  return armourReduction(getGearCatalog(), armour, gearRuntime.armourNight);
 }
 
 /**
@@ -166,7 +166,8 @@ export function gearDefenceStats(
     ),
   );
   return {
-    damageTakenMult: 1 - armourReduction(getGearCatalog(), armour),
+    damageTakenMult:
+      1 - armourReduction(getGearCatalog(), armour, gearRuntime.armourNight),
     flatReduction: Math.max(0, flatReduction),
     maxHpBonus: liveMaxHp - playerTuning().maxHp,
   };

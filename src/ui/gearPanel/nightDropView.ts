@@ -58,6 +58,7 @@ function dropValue(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
 ): DropValue {
   const item = gear.items.find((i) => i.uid === uid);
   if (!item) return EQUAL;
@@ -65,7 +66,13 @@ function dropValue(
   if (slot && gear.equipped[slot] === undefined) {
     return { verdict: "better" };
   }
-  const swap = swapValue(catalog, gear, equipItem(catalog, gear, uid));
+  const swap = swapValue(
+    catalog,
+    gear,
+    equipItem(catalog, gear, uid),
+    undefined,
+    armourNight,
+  );
   return {
     verdict:
       swap.verdict === "better" || swap.verdict === "worse"
@@ -79,8 +86,9 @@ export function dropVerdict(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
 ): DropVerdict {
-  return dropValue(catalog, gear, uid).verdict;
+  return dropValue(catalog, gear, uid, armourNight).verdict;
 }
 
 export type NightDropRow = {
@@ -102,12 +110,13 @@ export function nightDropRow(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
 ): NightDropRow | null {
   const item = gear.items.find((i) => i.uid === uid);
   const r = item ? resolveItem(catalog, item) : null;
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
-  const value = equipped ? EQUAL : dropValue(catalog, gear, uid);
+  const value = equipped ? EQUAL : dropValue(catalog, gear, uid, armourNight);
   return {
     uid,
     name: r.name,
@@ -128,10 +137,11 @@ export function nightDropRows(
   catalog: GearCatalog,
   gear: SaveGear,
   uids: readonly number[],
+  armourNight = 1,
 ): NightDropRow[] {
   const out: NightDropRow[] = [];
   for (const uid of uids) {
-    const row = nightDropRow(catalog, gear, uid);
+    const row = nightDropRow(catalog, gear, uid, armourNight);
     if (row) out.push(row);
   }
   return out;
@@ -142,8 +152,9 @@ export function nightDropCompare(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
 ): CompareView {
-  return ownedItemCompare(catalog, gear, uid);
+  return ownedItemCompare(catalog, gear, uid, armourNight);
 }
 
 /**
