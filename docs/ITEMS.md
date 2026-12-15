@@ -33,7 +33,7 @@ allowed, and how strong affix values are. It also raises the price.
    epic 6, legendary 8.
 3. **Unique chance.** `uniqueChanceByRarity` gives each rarity a percent chance
    to be an authored unique *of that rarity* instead of a base plus affixes:
-   magic 20, rare 30, epic 45, legendary 100. Common never rolls a unique.
+   magic 20, rare 25, epic 35, legendary 100. Common never rolls a unique.
    A unique fits when its `itemLevel` ≤ the ilvl and its base matches the rolled
    type; its item level is the rolled one (never below the unique's own level),
    and it keeps its authored stats and price. When the roll hits but no unique
@@ -45,7 +45,7 @@ allowed, and how strong affix values are. It also raises the price.
    multiplicative percent modifier applied to the rarity's chance after the
    roll is drawn: night drops are unchanged (0), trader stock rolls at +30% (a
    20% magic roll becomes 26%) and blacksmith masterworks at −50% (20% becomes
-   10%, rare 30% becomes 15%, epic 45% becomes 22.5%). The result is clamped to
+   10%, rare 25% becomes 12.5%, epic 35% becomes 17.5%). The result is clamped to
    0–100, and the trader's plain catalogue rows are commons, so the bonus only
    shows on its rolled stock and rerolls. The modifier changes only how often a
    rarity turns into a unique, never which rarity the item ends up as: the
