@@ -233,6 +233,23 @@ function boxOf(o: FakeGameObject, x: number, y: number): Box {
   return { left, top, right: left + w, bottom: top + h };
 }
 
+/** The boxes a Graphics fills, in canvas pixels from its own origin. */
+function graphicsBoxes(o: FakeGameObject, x: number, y: number): Box[] {
+  const out: Box[] = [];
+  for (const method of ["fillRect", "fillRoundedRect"]) {
+    for (const call of o.callsTo(method)) {
+      const [fx, fy, w, h] = call as number[];
+      out.push({
+        left: x + fx!,
+        top: y + fy!,
+        right: x + fx! + w!,
+        bottom: y + fy! + h!,
+      });
+    }
+  }
+  return out;
+}
+
 /** Every box a layer draws, as canvas pixels. */
 function boxesUnder(layer: FakeGameObject): Box[] {
   const out: Box[] = [];
@@ -242,17 +259,7 @@ function boxesUnder(layer: FakeGameObject): Box[] {
     const y = oy + Number(o.y);
     if (o.kind === "graphics") {
       // A Graphics draws in its own frame, so its fills move with it.
-      for (const method of ["fillRect", "fillRoundedRect"]) {
-        for (const call of o.callsTo(method)) {
-          const [fx, fy, w, h] = call as number[];
-          out.push({
-            left: x + fx!,
-            top: y + fy!,
-            right: x + fx! + w!,
-            bottom: y + fy! + h!,
-          });
-        }
-      }
+      out.push(...graphicsBoxes(o, x, y));
       return;
     }
     if (o.kind === "container") {
