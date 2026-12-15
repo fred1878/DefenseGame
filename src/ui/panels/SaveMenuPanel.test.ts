@@ -141,6 +141,22 @@ describe("SaveMenuPanel", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it("cancels a pending overwrite without writing", () => {
+    stubStorage();
+    writeSaveSlot(
+      1,
+      Object.assign(createNewSave(), { night: 8, gold: 200 }),
+      50,
+    );
+    const current = Object.assign(createNewSave(), { night: 2, gold: 10 });
+    const { ui, tapZone, tapButton } = openPanel(current);
+    tapZone(ui.rows[1]!.tap);
+    tapButton(ui.saveBtn);
+    expect(ui.state.confirm).toBe("overwrite");
+    tapButton(ui.cancelBtn);
+    expect(ui.state.confirm).toBeNull();
+  });
+
   it("shows the failure instead of a saved slot when the write is refused", () => {
     stubStorage();
     writeSaveSlot(

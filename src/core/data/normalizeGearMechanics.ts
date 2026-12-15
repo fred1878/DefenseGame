@@ -2,11 +2,7 @@
  * `items.json` mechanics rows (uniques, sets and traits, plus the non-stat
  * affix kinds): the shared affix condition, the reactions, and the rest.
  */
-import {
-  requireRecord,
-  requireOneOf,
-  ConfigLoadError,
-} from "./configValidation";
+import { requireRecord, requireOneOf } from "./configValidation";
 import {
   type AffixCondition,
   AFFIX_CONDITION_KINDS,
@@ -15,6 +11,13 @@ import {
   type WeaponKind,
 } from "../../gear/gearTypes";
 import { GEAR_MECHANIC_KINDS } from "./itemsConfigKeys";
+
+type ReactionMechanicKind =
+  | "thermalShock"
+  | "stormchain"
+  | "riposte"
+  | "soulflare"
+  | "arcAura";
 import {
   num,
   optionalPositive,
@@ -99,9 +102,17 @@ export function normalizeGearMechanic(
   path: string,
 ): GearMechanic {
   const row = requireRecord(raw, path);
-  const kind = requireOneOf(row.kind, GEAR_MECHANIC_KINDS, `${path}.kind`);
-  const reaction = normalizeReactionMechanic(row, kind, path);
+  const rawKind = requireOneOf(
+    row.kind,
+    GEAR_MECHANIC_KINDS,
+    `${path}.kind`,
+  ) as (typeof GEAR_MECHANIC_KINDS)[number];
+  const reaction = normalizeReactionMechanic(row, rawKind, path);
   if (reaction) return reaction;
+  const kind = rawKind as Exclude<
+    (typeof GEAR_MECHANIC_KINDS)[number],
+    ReactionMechanicKind
+  >;
   switch (kind) {
     case "thorns":
       return { kind, flat: num(row, "flat", path) };
@@ -161,5 +172,4 @@ export function normalizeGearMechanic(
         damagePct: num(row, "damagePct", path),
       };
   }
-  throw new ConfigLoadError(`${path}.kind: unhandled mechanic "${kind}"`);
 }

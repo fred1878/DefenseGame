@@ -99,16 +99,23 @@ export class SpellBar {
         DEFENSE_SPELL_BAR.rowGapPx,
       );
 
-      const btn = createTouchButton(scene, x, y, label, () => {}, {
-        width: DEFENSE_SPELL_BAR.slotSizePx,
-        height: DEFENSE_SPELL_BAR.slotSizePx,
-        depth,
-        fontSize: DEFENSE_SPELL_BAR.fontSize,
-        fillColor: SLOT_FILL,
-        strokeColor: 0x3a2f24,
-        tapPadding: DEFENSE_SPELL_BAR.tapPaddingPx,
-        skipPressBinding: true,
-      });
+      const btn = createTouchButton(
+        scene,
+        x,
+        y,
+        label,
+        this.onGroundCastCancel,
+        {
+          width: DEFENSE_SPELL_BAR.slotSizePx,
+          height: DEFENSE_SPELL_BAR.slotSizePx,
+          depth,
+          fontSize: DEFENSE_SPELL_BAR.fontSize,
+          fillColor: SLOT_FILL,
+          strokeColor: 0x3a2f24,
+          tapPadding: DEFENSE_SPELL_BAR.tapPaddingPx,
+          skipPressBinding: true,
+        },
+      );
       const slotPx = DEFENSE_SPELL_BAR.slotSizePx;
       frameTouchButton(scene, btn.container, "slot", slotPx + 6, slotPx + 6);
       if (hasIcon) {

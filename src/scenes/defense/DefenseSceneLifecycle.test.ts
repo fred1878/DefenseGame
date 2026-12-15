@@ -22,6 +22,11 @@ describe("destroyDefenseSceneObjects", () => {
     ] as unknown as Parameters<
       typeof destroyDefenseSceneObjects
     >[0]["projectiles"];
+    const enemyProjectiles = [
+      { sprite: fakeGameObject("sprite") },
+    ] as unknown as Parameters<
+      typeof destroyDefenseSceneObjects
+    >[0]["enemyProjectiles"];
     destroyDefenseSceneObjects({
       scene: scene as never,
       stick,
@@ -29,7 +34,7 @@ describe("destroyDefenseSceneObjects", () => {
       returnToTownBtn: returnBtn as never,
       leaveEndlessBtn: null,
       projectiles,
-      enemyProjectiles: [],
+      enemyProjectiles,
       enemies: [],
     });
     expect(stick.destroy).toHaveBeenCalled();
@@ -38,6 +43,10 @@ describe("destroyDefenseSceneObjects", () => {
     );
     const sprite = projectiles[0]?.sprite as unknown as { destroyed: boolean };
     expect(sprite?.destroyed).toBe(true);
+    const enemySprite = enemyProjectiles[0]?.sprite as unknown as {
+      destroyed: boolean;
+    };
+    expect(enemySprite?.destroyed).toBe(true);
   });
 });
 

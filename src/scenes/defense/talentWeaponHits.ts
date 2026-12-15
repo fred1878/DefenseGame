@@ -21,8 +21,6 @@ export type TalentWeaponHitHost = {
   playerRangePx: number;
   status: EnemySpellStatusMap;
   nowMs: number;
-  /** Authored world units → pixels (enemy body contact). */
-  wu: (atDefault2x: number) => number;
   /** Adds invulnerability to the current run (riposte ward). */
   grantInvuln: (ms: number) => void;
   rng?: () => number;

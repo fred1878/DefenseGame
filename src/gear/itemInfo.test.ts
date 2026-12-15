@@ -97,6 +97,40 @@ describe("itemInfoView", () => {
     );
   });
 
+  it("lists a ramp in the gameplay numbers", () => {
+    const ramp: AffixDef = {
+      id: "ramp_haste",
+      label: "Ramp Haste",
+      position: "suffix",
+      types: ["helm"],
+      weight: 1,
+      pool: "stat",
+      trigger: "hit",
+      effect: {
+        stat: "attackSpeedPct",
+        ramp: {
+          source: "consecutiveHit",
+          perStack: { min: 2, max: 2 },
+          maxStacks: { min: 3, max: 3 },
+          decayMs: { min: 1500, max: 1500 },
+        },
+      },
+      tiers: [{ minItemLevel: 1, min: 5, max: 5 }],
+    };
+    const cat = {
+      ...catalog,
+      affixes: { ...catalog.affixes, ramp_haste: ramp },
+    };
+    const r = resolveItem(
+      cat,
+      inst(1, "cap", { affixes: [{ id: "ramp_haste", value: 5 }] }),
+    )!;
+    const view = itemInfoView(cat, r);
+    expect(
+      field(view, "Gameplay numbers", "ramp:consecutiveHit").value,
+    ).toContain("Attack speed");
+  });
+
   it("derives groups, tags and elements at runtime", () => {
     const r = resolveItem(catalog, rolled())!;
     const view = itemInfoView(catalog, r);

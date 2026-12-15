@@ -108,7 +108,7 @@ export abstract class RosterPanelBase {
   }
 
   /** Subclass hook: re-clamp scrolling or repaint state a reopen must show. */
-  protected afterReopen(): void {}
+  protected abstract afterReopen(): void;
 
   destroy(): void {
     if (this.tornDown) return;

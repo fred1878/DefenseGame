@@ -535,6 +535,30 @@ describe("gear diffs", () => {
     expect(removeAll.find((d) => d.label === "Swing time")?.better).toBe(false);
   });
 
+  it("lists keyed class damage and spell cooldown changes", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        spark_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [
+            { stat: "classDamagePct", class: "magic", value: 10 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 12 },
+          ],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [inst(1, "band", { rarity: "magic", uniqueId: "spark_band" })],
+      equipped: {},
+      nextUid: 2,
+    };
+    const labels = equipDiff(cat, gear, 1).map((d) => d.label);
+    expect(labels).toContain("Magic damage");
+    expect(labels).toContain("Fire Bolt cooldown");
+  });
+
   it("lists melee arc and flat spell cooldown rows", () => {
     const wide: GearCatalog = {
       ...catalog,

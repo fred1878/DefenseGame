@@ -133,6 +133,17 @@ function makeHost(
 }
 
 describe("DefenseSpellDirector manual targeting", () => {
+  it("builds the default ground target when a telegraph has no aim centre", () => {
+    const meteor = getSpellCatalog().find((spell) => spell.id === "meteor");
+    if (!meteor) throw new Error("meteor spell missing from fixture");
+    const host = makeHost({ groundAim: null, spellChannelArea: null });
+    const director = new DefenseSpellDirector(host);
+
+    director.syncGroundCastTelegraphs(meteor, "windup", 0, 16);
+
+    expect(host.groundReticle.showAt).toHaveBeenCalled();
+  });
+
   it("prepareManualCastTargeting acquires focus for deep_freeze", () => {
     const targeting = {
       focusEnemyId: null,
