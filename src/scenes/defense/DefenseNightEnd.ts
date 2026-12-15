@@ -21,6 +21,7 @@ import {
   survivedPlayerHp,
 } from "../../systems/nightEndRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { destroyFragileOnDeath } from "../../gear/deathEffects";
 import { ownedUniqueIds } from "../../gear/inventory";
 import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
@@ -53,6 +54,7 @@ import {
   equipNightDrop,
   keptDropUids,
   nightLossTips,
+  shatteredGearTips,
   type NightTip,
 } from "../../ui/gearPanel/nightDropView";
 
@@ -261,8 +263,14 @@ export function runDefenseCampaignNightEnd(
     catalog,
     ...(structures ? { structures } : {}),
   });
+  // A hero who fell loses the worn piece its Fragile trait marks. The night is
+  // lost, so the piece is gone from the save and the card names it.
+  const fallen =
+    !input.won && input.lossReason === "player"
+      ? destroyFragileOnDeath(catalog, resolved.save)
+      : { save: resolved.save, destroyed: [] };
   const goldBefore = input.save.gold;
-  const next = resolved.save;
+  const next = fallen.save;
   if (resolved.result.goldEarned > 0 || resolved.soldGold > 0) {
     playCoinDeltaSfx(ctx.scene, goldBefore, next.gold);
   }
@@ -309,7 +317,12 @@ export function runDefenseCampaignNightEnd(
           return current;
         },
       },
-      tips: input.won ? [] : lossTips(ctx.registry, next, catalog),
+      tips: input.won
+        ? []
+        : [
+            ...lossTips(ctx.registry, next, catalog),
+            ...shatteredGearTips(catalog, fallen.destroyed),
+          ],
       report: {
         slain: input.progress.slain,
         spawned: input.progress.spawned,
