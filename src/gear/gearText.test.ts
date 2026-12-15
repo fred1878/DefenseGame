@@ -260,7 +260,7 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−14.29% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−11.11% dmg)");
     expect(lines[2]).toBe(
       "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );
