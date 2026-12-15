@@ -190,6 +190,16 @@ describe("normalizeItems", () => {
     ]);
   });
 
+  it("rejects negative armour siege tuning fields", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.armour = { ...raw.armour, siegeFatiguePerNight: -1 };
+        }),
+      ),
+    ).toThrow(/items\.armour\.siegeFatiguePerNight must be at least 0/);
+  });
+
   it("parses rarities, bases, weapon profiles, affixes and uniques", () => {
     const c = normalizeItems(gearFixtureRaw());
     expect(c.armourHalfReductionAt).toBe(60);

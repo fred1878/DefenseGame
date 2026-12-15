@@ -13,8 +13,10 @@ import type {
 } from "./gearTypes";
 import {
   affixValueColor,
+  armourMaxReductionPct,
   armourReduction,
   effectivePlayerTuning,
+  resolveArmourNight,
   emptyGearStats,
   equippedItems,
   gearStatsFor,
@@ -387,6 +389,50 @@ describe("gear stats", () => {
     expect(armourReduction(catalog, 0)).toBe(0);
     expect(armourReduction(catalog, 60)).toBeCloseTo(0.5);
     expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.75);
+  });
+
+  it("raises halfReductionAt with campaign night when siege fatigue is set", () => {
+    const fatigued: GearCatalog = {
+      ...catalog,
+      armourSiegeFatiguePerNight: 3,
+      armourSiegeCapShrinkPerNight: 0,
+      armourSiegeCapFloorPct: 0,
+    };
+    expect(armourReduction(fatigued, 90, 1)).toBeCloseTo(0.6);
+    expect(armourReduction(fatigued, 90, 20)).toBeCloseTo(
+      90 / (90 + 60 + 3 * 19),
+    );
+  });
+
+  it("pins armour night to 1 for endless and wave planner", () => {
+    expect(resolveArmourNight(12)).toBe(12);
+    expect(resolveArmourNight(0)).toBe(1);
+    expect(resolveArmourNight(12, { endless: true })).toBe(1);
+    expect(resolveArmourNight(12, { wavePlanner: true })).toBe(1);
+  });
+
+  it("shrinks max armour DR per night down to the configured floor", () => {
+    const shrinking: GearCatalog = {
+      ...catalog,
+      armourMaxReductionPct: 75,
+      armourSiegeFatiguePerNight: 0,
+      armourSiegeCapShrinkPerNight: 5,
+      armourSiegeCapFloorPct: 60,
+    };
+    expect(armourMaxReductionPct(shrinking, 1)).toBe(75);
+    expect(armourMaxReductionPct(shrinking, 4)).toBe(60);
+    expect(armourReduction(shrinking, 10_000, 4)).toBeCloseTo(0.6);
+  });
+
+  it("does not shrink below the cap when no siege cap floor is configured", () => {
+    const shrinking: GearCatalog = {
+      ...catalog,
+      armourMaxReductionPct: 75,
+      armourSiegeFatiguePerNight: 0,
+      armourSiegeCapShrinkPerNight: 5,
+      armourSiegeCapFloorPct: 0,
+    };
+    expect(armourMaxReductionPct(shrinking, 4)).toBe(75);
   });
 });
 

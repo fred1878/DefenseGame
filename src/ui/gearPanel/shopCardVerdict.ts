@@ -198,6 +198,8 @@ export function sellVerdict(
     ctx.catalog,
     save.gear,
     equipItem(ctx.catalog, save.gear, uid),
+    undefined,
+    save.night,
   );
   if (swap.verdict === "better") {
     const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
@@ -219,7 +221,9 @@ export function itemBand(
 ): CardBand {
   if (soldOut) return { lead: "Sold out", changes: [] };
   if (!selling) {
-    return compareBand(draftItemCompare(ctx.catalog, save.gear, entry.item));
+    return compareBand(
+      draftItemCompare(ctx.catalog, save.gear, entry.item, save.night),
+    );
   }
   // A locked piece has no verdict to give: the player already said no.
   if (isItemLocked(save.gear, entry.key)) {
@@ -229,7 +233,7 @@ export function itemBand(
       verdict: { action: "keep" },
     };
   }
-  const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key);
+  const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key, save.night);
   return {
     lead: "",
     changes: [],

@@ -767,11 +767,51 @@ export function gearStatsFor(
   return sumItemStats(catalog, equippedItems(catalog, gear), bonus);
 }
 
-/** Damage reduction fraction (0..max) from armour: armour / (armour + halfReductionAt). */
-export function armourReduction(catalog: GearCatalog, armour: number): number {
+/** Campaign night index for armour DR (1 on endless / wave planner). */
+export function resolveArmourNight(
+  night: number,
+  mode?: { endless?: boolean; wavePlanner?: boolean },
+): number {
+  if (mode?.endless || mode?.wavePlanner) return 1;
+  return Math.max(1, Math.floor(night));
+}
+
+/** `halfReductionAt` after siege fatigue for this night. */
+export function armourHalfReductionAt(
+  catalog: GearCatalog,
+  night: number,
+): number {
+  const index = Math.max(1, Math.floor(night));
+  return (
+    catalog.armourHalfReductionAt +
+    catalog.armourSiegeFatiguePerNight * (index - 1)
+  );
+}
+
+/** Max armour DR percent after optional cap shrink. */
+export function armourMaxReductionPct(
+  catalog: GearCatalog,
+  night: number,
+): number {
+  const cap = catalog.armourMaxReductionPct;
+  const shrink = catalog.armourSiegeCapShrinkPerNight;
+  if (shrink <= 0) return cap;
+  const index = Math.max(1, Math.floor(night));
+  const floor =
+    catalog.armourSiegeCapFloorPct > 0 ? catalog.armourSiegeCapFloorPct : cap;
+  return Math.max(floor, cap - shrink * (index - 1));
+}
+
+/** Damage reduction fraction (0..max) from armour for one night. */
+export function armourReduction(
+  catalog: GearCatalog,
+  armour: number,
+  night = 1,
+): number {
   if (armour <= 0) return 0;
-  const raw = armour / (armour + catalog.armourHalfReductionAt);
-  return Math.min(catalog.armourMaxReductionPct / 100, raw);
+  const half = armourHalfReductionAt(catalog, night);
+  const raw = armour / (armour + half);
+  return Math.min(armourMaxReductionPct(catalog, night) / 100, raw);
 }
 
 /**

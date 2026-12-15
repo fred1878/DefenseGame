@@ -863,6 +863,12 @@ export type AffixPoolRules = {
 export type GearCatalog = {
   armourHalfReductionAt: number;
   armourMaxReductionPct: number;
+  /** Raises the armour curve's knee each campaign night (`items.armour`). */
+  armourSiegeFatiguePerNight: number;
+  /** Lowers the armour DR cap each night (0 = cap fixed). */
+  armourSiegeCapShrinkPerNight: number;
+  /** Lowest allowed `maxReductionPct` after siege shrink. */
+  armourSiegeCapFloorPct: number;
   itemLevelPriceStepPct: number;
   statCaps: Partial<Record<FlatStatId | "spellCooldownPct", number>>;
   /**

@@ -1077,8 +1077,9 @@ export function playerPower(
   abilities: TalentAbilities = emptyAbilities(),
   /** Spells on the bar (default: the starting bar). */
   slots: readonly SpellId[] = createDefaultSpellBarSlots(),
+  armourNight = 1,
 ): PlayerPower {
-  const stats = applyGearLoadout(gear, catalog, bonus);
+  const stats = applyGearLoadout(gear, catalog, bonus, armourNight);
   const allMailArmour = gearArmourIsAllMail();
   const gm = gearMechanicPower(stats.mechanics, stats.actives, model);
   const { flurryPct, momentumPct } = stackSpeedPcts(abilities, gm);
@@ -1222,6 +1223,7 @@ export function playerPower(
   const damageReduction = armourReduction(
     catalog,
     stats.flat.armour + talentArmour,
+    armourNight,
   );
   // A dodged hit deals nothing, so it multiplies effective HP. Reflection of
   // that hit needs the night's damage, so it is priced in `nightPressure`.

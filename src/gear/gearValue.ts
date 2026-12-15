@@ -364,6 +364,7 @@ export function gearValue(
   catalog: GearCatalog,
   gear: SaveGear,
   base: PlayerTuning = basePlayerTuning(),
+  armourNight = 1,
 ): GearValue {
   const stats = expectedStats(gearStatsFor(catalog, gear));
   const t = effectivePlayerTuning(base, stats);
@@ -382,7 +383,8 @@ export function gearValue(
     (Math.max(meleeDps, rangedDps) +
       SECOND_MODE_WEIGHT * Math.min(meleeDps, rangedDps)) *
     crit;
-  const defence = t.maxHp / (1 - armourReduction(catalog, stats.flat.armour));
+  const defence =
+    t.maxHp / (1 - armourReduction(catalog, stats.flat.armour, armourNight));
   const utility = utilityMult(stats);
   return {
     offence,
@@ -411,9 +413,10 @@ export function swapValue(
   before: SaveGear,
   after: SaveGear,
   base: PlayerTuning = basePlayerTuning(),
+  armourNight = 1,
 ): SwapValue {
-  const b = gearValue(catalog, before, base);
-  const a = gearValue(catalog, after, base);
+  const b = gearValue(catalog, before, base, armourNight);
+  const a = gearValue(catalog, after, base, armourNight);
   const changePct = ((a.score - b.score) / b.score) * 100;
   const gain = changePct > 0;
   // Inside the band the score cannot separate the two, so the compare rows
@@ -421,7 +424,7 @@ export function swapValue(
   // not a trade. The rows are only read when the band needs them.
   let strict = false;
   if (changePct !== 0 && Math.abs(changePct) <= VALUE_BAND_PCT) {
-    const rows = compareGear(catalog, before, after, base);
+    const rows = compareGear(catalog, before, after, base, armourNight);
     strict = rows.length > 0 && rows.every((r) => r.better === gain);
   }
   const verdict: SwapVerdict =

@@ -1,7 +1,10 @@
 {
   "armour": {
     "halfReductionAt": 60,
-    "maxReductionPct": 75
+    "maxReductionPct": 75,
+    "siegeFatiguePerNight": 3,
+    "siegeCapShrinkPerNight": 0,
+    "siegeCapFloorPct": 65
   },
   "itemLevelPriceStepPct": 8,
   "traits": {
