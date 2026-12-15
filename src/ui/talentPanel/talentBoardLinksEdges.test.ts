@@ -43,6 +43,35 @@ describe("lane candidates", () => {
   });
 });
 
+describe("overlapping drops with a clear lane", () => {
+  it("reroutes the first link onto a free lane", () => {
+    const crossing = {
+      trees: [
+        {
+          id: "tree",
+          nodes: [
+            { id: "a", requires: [] },
+            { id: "m", requires: [] },
+            { id: "c", requires: [{ node: "a", minRank: 1 }] },
+            { id: "b", requires: [] },
+            { id: "d", requires: [{ node: "b", minRank: 1 }] },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const slots = new Map<string, NodeSlot>([
+      ["a", { id: "a", station: 1, x: 100, y: 100 }],
+      ["m", { id: "m", station: 2, x: 100, y: 200 }],
+      ["c", { id: "c", station: 3, x: 100, y: 300 }],
+      ["b", { id: "b", station: 1, x: 140, y: 100 }],
+      ["d", { id: "d", station: 3, x: 140, y: 300 }],
+    ]);
+    const connectors = buildConnectors(crossing, slots, 400);
+    expect(connectors).toHaveLength(2);
+    expect(connectors[0]!.points.some((p) => p.x < 90)).toBe(true);
+  });
+});
+
 describe("overlapping same-row links with no clear route", () => {
   it("keeps the first route and still returns every link", () => {
     const sameRow = {
