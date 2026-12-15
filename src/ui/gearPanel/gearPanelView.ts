@@ -13,7 +13,6 @@ export {
 } from "./gearStatParts";
 export type { StatPart } from "./gearStatParts";
 export {
-  implicitDetailLine,
   itemEffectLines,
   setProgressDetailLines,
   itemDetailLines,

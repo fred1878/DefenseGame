@@ -325,15 +325,15 @@ this pass.
 
 A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
 item of that subtype then gets one value in that range, at 2 decimal places
-like an affix value, never removable, and it reads the same everywhere: the
-first line of the detail box in the shop, the
-bag and the inventory, tagged `Implicit` in gold, and an `Implicit` heading of
-its own in the item info card (stat, roll, range). One helper,
-`implicitDetailLine`, builds that line for all three panels. It is not an affix: it does not count
-toward the rarity's affix count or the prefix/suffix caps, and it is stored as
-its own `implicit` number on the item, so a save without one simply has no
-implicit. Authored uniques and blacksmith base stock carry none. The range lives
-in `subtypes`, so a weapon class can be retuned in one edit.
+like an affix value, never removable, and it reads the same everywhere: in the
+iconless, dimmed built-in stats row at the top of the detail box in the shop,
+the bag and the inventory (summed with any base or unique row of the same
+stat), and under an `Implicit` heading of its own in the item info card (stat,
+roll, range). It is not an affix: it does not count toward the rarity's affix
+count or the prefix/suffix caps, and it is stored as its own `implicit` number
+on the item, so a save without one simply has no implicit. Authored uniques and
+blacksmith base stock carry none. The range lives in `subtypes`, so a weapon
+class can be retuned in one edit.
 
 ### Traits
 
