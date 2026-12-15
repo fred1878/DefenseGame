@@ -12,6 +12,7 @@ import type { PlayerProjectile } from "../../entities/Projectile";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import {
   asScene,
+  type FakeGameObject,
   fakeGameObject,
   fakeScene,
   finishTween,
@@ -174,8 +175,12 @@ describe("oneShotSpriteFx branch closure", () => {
       originY: 0.75,
     });
 
-    expect(xOnly.last("setOrigin")).toEqual([0.25, 0.5]);
-    expect(yOnly.last("setOrigin")).toEqual([0.5, 0.75]);
+    expect((xOnly as unknown as FakeGameObject).last("setOrigin")).toEqual([
+      0.25, 0.5,
+    ]);
+    expect((yOnly as unknown as FakeGameObject).last("setOrigin")).toEqual([
+      0.5, 0.75,
+    ]);
   });
 });
 

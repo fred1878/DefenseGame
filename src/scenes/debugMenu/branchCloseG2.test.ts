@@ -166,21 +166,23 @@ describe("G2 debug menu branches", () => {
   it("does nothing before the FPS strip is created", () => {
     const strip = new DebugMenuFpsStrip();
     const scene = fakeScene();
-    expect(() => strip.tick(scene.registry, 16, 60)).not.toThrow();
+    const registry = scene.registry as unknown as Phaser.Data.DataManager;
+    expect(() => strip.tick(registry, 16, 60)).not.toThrow();
   });
 
   it("shows and hides the FPS strip with the overlay flag", () => {
     const scene = fakeScene();
+    const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const strip = new DebugMenuFpsStrip();
     strip.create(asScene(scene), 10);
     const text = scene.made("text")[0]!;
 
-    setShowFpsCounter(scene.registry, false);
-    strip.tick(scene.registry, 16, 60);
+    setShowFpsCounter(registry, false);
+    strip.tick(registry, 16, 60);
     expect(text.last("setVisible")).toEqual([false]);
 
-    setShowFpsCounter(scene.registry, true);
-    strip.tick(scene.registry, 16, 60);
+    setShowFpsCounter(registry, true);
+    strip.tick(registry, 16, 60);
     expect(text.last("setVisible")).toEqual([true]);
   });
 });
