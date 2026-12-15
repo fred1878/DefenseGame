@@ -77,6 +77,15 @@ describe("spellBarPages", () => {
     expect(spellBarPages({ activePage: "x" }).activePage).toBe(0);
   });
 
+  it("falls back to page 0 when activePage is out of range", () => {
+    const bar = spellBarFromPages({
+      pages: [{ name: "a", slots: [first], autoCastSpellIds: [] }],
+      activePage: 9,
+    });
+    expect(bar.slots[0]).toBe(first);
+    expect(bar.activePage).toBe(9);
+  });
+
   it("mirrors the active page into slots and auto-cast ids", () => {
     const state = spellBarPages({
       pages: [

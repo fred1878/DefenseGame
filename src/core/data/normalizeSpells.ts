@@ -401,9 +401,6 @@ function validateSpellKnockbackFields(
       requireBlastKnockback(def, path);
       requireBlastRadiusWu(def, path);
       return def;
-    case "channeled_area":
-      requireBlastRadiusWu(def, path);
-      return def;
     case "totem":
       requireKnockback(def, path);
       return def;

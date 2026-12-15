@@ -225,8 +225,7 @@ export class EnemyBurnFxController {
     now: number,
   ): void {
     for (const [id, entry] of this.entries) {
-      const pos = posById.get(id);
-      if (!pos) continue;
+      const pos = posById.get(id)!;
       maybeRerollBurnOffsets(entry, id, now);
       syncBurnLayerPositions(entry, pos);
     }
@@ -264,8 +263,7 @@ export class EnemyBurnFxController {
   }
 
   private destroyEntry(enemyId: string): void {
-    const entry = this.entries.get(enemyId);
-    if (!entry) return;
+    const entry = this.entries.get(enemyId)!;
     for (const layer of entry.layers) layer.destroy();
     this.entries.delete(enemyId);
   }

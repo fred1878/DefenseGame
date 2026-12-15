@@ -292,7 +292,6 @@ function popScaleAt(
 
 function alphaAt(t: number, motion: DamageNumberMotion): number {
   if (t <= motion.fadeStartT) return 1;
-  if (motion.fadeStartT >= 1) return 1;
   const fadeT = (t - motion.fadeStartT) / (1 - motion.fadeStartT);
   return Math.max(0, 1 - fadeT);
 }

@@ -308,49 +308,45 @@ function hitProjectileTarget(
 ): string | undefined {
   const behavior = projectile.spellBehavior ?? "default";
   const damaged = projectile.damagedEnemyIds ?? new Set<string>();
-  let hitEnemyId: string | undefined;
-  if (!damaged.has(hit.target.id)) {
-    damaged.add(hit.target.id);
-    hitEnemyId = hit.target.id;
-    applyDamage(
-      hit.target.damageable,
-      projectile.sourceStructureId
-        ? structureHit(projectile.damage, projectile.damageType, "projectile", {
-            sourceId: projectile.sourceStructureId,
-          })
-        : projectile.talentHitSourceId
-          ? playerTalentHit(
+  damaged.add(hit.target.id);
+  applyDamage(
+    hit.target.damageable,
+    projectile.sourceStructureId
+      ? structureHit(projectile.damage, projectile.damageType, "projectile", {
+          sourceId: projectile.sourceStructureId,
+        })
+      : projectile.talentHitSourceId
+        ? playerTalentHit(
+            projectile.damage,
+            projectile.damageType,
+            "projectile",
+            { sourceId: projectile.talentHitSourceId },
+          )
+        : projectile.spellId
+          ? playerSpellHit(
               projectile.damage,
               projectile.damageType,
               "projectile",
-              { sourceId: projectile.talentHitSourceId },
+              { sourceId: projectile.spellId },
             )
-          : projectile.spellId
-            ? playerSpellHit(
-                projectile.damage,
-                projectile.damageType,
-                "projectile",
-                { sourceId: projectile.spellId },
-              )
-            : playerWeaponHit(
-                projectile.damage,
-                projectile.damageType,
-                "projectile",
-              ),
+          : playerWeaponHit(
+              projectile.damage,
+              projectile.damageType,
+              "projectile",
+            ),
+  );
+  if (behavior !== "aoe_on_hit") {
+    // Push away from where the projectile struck, not from where it ended
+    // the step (a fast shot can overshoot the target within one frame).
+    applyEnemyKnockbackFrom(
+      hit.target.enemy,
+      seg.x0 + (seg.x1 - seg.x0) * hit.t,
+      seg.y0 + (seg.y1 - seg.y0) * hit.t,
+      knockback,
     );
-    if (behavior !== "aoe_on_hit") {
-      // Push away from where the projectile struck, not from where it ended
-      // the step (a fast shot can overshoot the target within one frame).
-      applyEnemyKnockbackFrom(
-        hit.target.enemy,
-        seg.x0 + (seg.x1 - seg.x0) * hit.t,
-        seg.y0 + (seg.y1 - seg.y0) * hit.t,
-        knockback,
-      );
-    }
   }
   projectile.damagedEnemyIds = damaged;
-  return hitEnemyId;
+  return hit.target.id;
 }
 
 /** Pierce flies on with one fewer target (or lands when its pierces run out). */

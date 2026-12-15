@@ -374,7 +374,7 @@ function timedAttackAnimKey(
     frames: frames.map((frame, i) => ({
       key: frame.textureKey,
       frame: frame.textureFrame,
-      duration: durations[i] ?? 0,
+      duration: durations[i]!,
     })),
     frameRate: base.frameRate,
     repeat: 0,
@@ -477,8 +477,11 @@ function registerClipRows(
 }
 
 /** Register `<textureKey>_<clip>_<cardinal>` once per scene; skips unloaded sheets. */
-export function registerEnemySpriteSheetAnimations(scene: Phaser.Scene): void {
-  for (const sheet of ENEMY_SPRITE_SHEETS) {
+export function registerEnemySpriteSheetAnimations(
+  scene: Phaser.Scene,
+  sheets: readonly EnemySpriteSheet[] = ENEMY_SPRITE_SHEETS,
+): void {
+  for (const sheet of sheets) {
     for (const clip of ENEMY_ANIM_CLIPS) {
       const frameRate = sheet.clips[clip];
       if (frameRate === undefined) continue;

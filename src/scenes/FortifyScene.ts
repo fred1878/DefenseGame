@@ -500,7 +500,7 @@ export class FortifyScene extends Phaser.Scene {
     const out = this.ctl.dropDragged(anchor.tileX, anchor.tileY);
     this.previewTile = anchor;
     this.ghostTile = out.kind === "refused" ? anchor : null;
-    this.hint = out.message || this.defaultHint();
+    this.hint = out.message;
     this.refresh();
   }
 

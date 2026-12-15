@@ -89,8 +89,7 @@ export class EnemyCurseFxController {
     }
 
     for (const [id, entry] of this.entries) {
-      const pos = posById.get(id);
-      if (!pos) continue;
+      const pos = posById.get(id)!;
       entry.shadowLoop.setPosition(pos.x, pos.y + 4);
       entry.shadowBurst.setPosition(pos.x, pos.y - 6);
     }
