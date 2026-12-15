@@ -104,7 +104,7 @@ No number in the kit has been agreed.
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
 | Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
-| Winds of Change | II | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
+| Winds of Change | II | +2% slow strength per rank and +15% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Long Second | III | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun; gates Kairos' Due |
@@ -115,7 +115,7 @@ No number in the kit has been agreed.
 | Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
 | Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
-| Still Field | V | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
+| Still Field | V | +0.5 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
@@ -312,26 +312,26 @@ from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
 
 | Station | Node | Ranks | Kit |
 |---------|------|-------|-----|
-| I | **Grave Touch** | 2 | +4% spell power per rank; allies gain +5% lifesteal per rank |
-| I | **Ossuary** | 2 | +5 armour per rank; allies gain +20% of their own armour per rank (a wraith has none of its own) |
+| I | **Grave Touch** | 2 | +4% spell power per rank; allies gain +3% lifesteal per rank |
+| I | **Ossuary** | 2 | +4 armour per rank; allies gain +15% of their own armour per rank (a wraith has none of its own) |
 | I | **Choir Initiate** | 1 | +6 max HP per ally summoned this fight, counting every summon including a re-summon |
 | I | **Grave Gift** | 1 | **Raises the zombie at night start**. Moved here from II |
 | II | **Cold Hands** | 2 | +10% frost damage per rank (up from 8%); for 5 s after you cast a frost spell, melee allies' hits slow 40% |
-| II | **Marrow Gift** | 2 | +3% spell vamp per rank (was +2% lifesteal) |
-| II | **Bone Armour** | 2 | +4 armour per rank; allies gain 1 flat damage reduction |
+| II | **Marrow Gift** | 2 | +2% spell vamp per rank (was +2% lifesteal) |
+| II | **Bone Armour** | 2 | +3 armour per rank; allies gain +0.25 flat damage reduction per rank |
 | II | **Spirit Caller** | 1 | **New.** Raises the wraith at night start |
-| III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +5% lifesteal |
+| III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +3% lifesteal |
 | III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
 | III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
-| III | **Gravecall** | 1 | +6 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
+| III | **Gravecall** | 1 | +4 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
 | IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; your frost spells also deal 50% / 100% of their damage as **shadow** *(needs Cold Hands 2/2)* |
-| IV | **Bone Wall** | 3 | Allies gain +5 armour, +5% max HP and +0.5 flat damage reduction per rank |
+| IV | **Bone Wall** | 3 | Allies gain +4 armour, +5% max HP and +0.25 flat damage reduction per rank |
 | IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
 | IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
 | IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |
 | V | **The Choir** | 1 | +10% damage, +20% frost damage, +20% attack speed, and the attack speed applies to allies too; allies deal an extra 20% of their melee damage as a separate frost hit. Pick-one against Deathless |
 | V | **Deathless** | 1 | Shadowform lasts 50 s; while it is up it grants +20% spell damage and +100% shadow spell damage, and each spell you cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest, both at the fireball's damage, ignoring terrain and line of sight. Pick-one against The Choir |
-| V | **Kindred Bones** | 3 | +2% spell vamp per rank, no armour any more; each rank cuts the zombie revive's kill requirement by 5 |
+| V | **Kindred Bones** | 3 | +1% spell vamp per rank, no armour any more; each rank cuts the zombie revive's kill requirement by 5 |
 
 Attunement stays frost/spell-power flavoured: I +4% spell power, II +6 max HP,
 III +5% frost damage.
@@ -497,8 +497,8 @@ ally as a share of player DPS, up all night) and a spell-vamp term (healing
 priced as effective HP), or those four bands drift when the kit lands. Refit
 with `sim.yml` (`strategy=all`) after implementation, not before.
 
-Pacts: Bone Guard's second rank (+1% lifesteal, +1% spell vamp) and Undying's second
-rank (up to +4% spell vamp at low health) match the tree. Burning Effigy, Grave
+Pacts: Bone Guard's second rank (+0.5% lifesteal, +0.5% spell vamp) and Undying's
+second rank (up to +3% spell vamp at low health) match the tree. Burning Effigy, Grave
 Hour, Roll the Bones and Bone Rampart keep their own shape. Bone Guard, Undying
 and Bone Rampart still push this tree at the tank role, which the ally kit now
 partly answers.
@@ -520,15 +520,15 @@ all.
 
 | # | Question | Draft |
 |---|----------|-------|
-| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 3% per rank (6% at 2/2)? | Yes to the first; 3% per rank |
-| 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 5% per rank? | Heals the ally; 5% per rank (10% at 2/2) |
+| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 2% per rank (4% at 2/2)? | Yes to the first; 2% per rank |
+| 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 3% per rank? | Heals the ally; 3% per rank (6% at 2/2) |
 | 3 | Cold Hands: is the 5 s a buff window after any frost cast, and how long does the 40% slow last? Does the wraith count as a melee ally? | 5 s window, 2 s slow, wraith counts |
-| 4 | Ossuary's ally +20/40% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |
+| 4 | Ossuary's ally +15/30% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |
 | 5 | Choir Initiate's +6 HP: do the night-start summons count, and does every re-summon stack for the rest of the night? | **Decided: yes.** +6 current and max HP per summon, revives included, stacks, resets each night |
 | 6 | Grave Pact: duration of the heal and the halving ("over rs" in the brief), does a second ally death refresh it, and do wraith deaths trigger it? | 3 s, refreshes, yes |
 | 7 | Chorus Master: 4% per rank per ally (8% per ally at 2/2), on the player only? | Yes |
 | 8 | Rite of Bones: allies +5% damage per rank, so +15% at 3/3, with no prerequisite? | Yes |
-| 9 | Kindred Bones: 2% spell vamp per rank (6% at 3/3) and the revive cost 50 → 35? | Yes |
+| 9 | Kindred Bones: 1% spell vamp per rank (3% at 3/3) and the revive cost 50 → 35? | Yes |
 | 10 | Necrotic Bloom's shadow hit: a separate number and a separate hit that can feed spell vamp, or folded into the frost hit? | Separate shadow hit, feeds spell vamp |
 | 11 | Deathless' fireball/shadow bolt: only while Shadowform is up, and do they count as spells for spell vamp? Is +100% shadow a flat stat? | Yes; the twin bolts, the +20% spell and the +100% shadow all apply only while Shadowform is up |
 | 12 | The Choir's +20% attack speed: player only or allies too? Is the frost rider a separate 20% hit? | **Decided: allies too, separate frost hit.** A zombie therefore swings at +30% (node + inherited half) and a wraith at +40%; the double benefit is intended |
@@ -575,7 +575,7 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 
 | Station | Node | Ranks | Effect |
 |---------|------|-------|--------|
-| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3), each hit refreshing |
+| I | **Adaptive Armor** | 3 | a hit taken adds +2 armour per rank for 5 s, to 3 stacks (18 armour at 3/3), each hit refreshing |
 | I | **Endure** | 2 | +8 max HP |
 | I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** | 3 | no base reduction; each hit taken adds +0.75 per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapsing 6 s after its hit |
@@ -583,14 +583,14 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | II | **Steady** | 2 | +5% move speed |
 | II | **Tough** | 1 | +6% max HP |
 | II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +1 reduction (pick-one) |
-| III | **Unbowed** | 1 | +2 reduction, rising to +5 as health falls 50% → 0 (pick-one) |
-| III | **Bulwark Stance** | 2 | +7 armour per rank while the melee weapon deals slashing damage |
+| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +0.5 reduction (pick-one) |
+| III | **Unbowed** | 1 | +1 reduction, rising to +3 as health falls 50% → 0 (pick-one) |
+| III | **Bulwark Stance** | 2 | +5 armour per rank while the melee weapon deals slashing damage |
 | III | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
-| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
+| IV | **Iron Grit** | 2 | +1% lifesteal, +1 armour |
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
 | V | **Undying Will** | 1 | +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* (pick-one) |
@@ -603,7 +603,7 @@ stay Last Stand / Unbowed at III and Thunderous Rebuke / Undying Will at V, so
 Undying Will costs the Unbowed half of the III pair. Stations hold I 3, II 5,
 III 5, IV 5, V 5, so no row is wider than five orbs.
 
-Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
+Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.
 
 ### Engine surfaces
 
@@ -646,8 +646,8 @@ armour, the winds and Iron Stomach as healing, Grit / Hold the Line / Unbowed /
 Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, Stubborn
 and Shieldwall as reduced incoming damage, and Thunderous Rebuke as damage off
 hits taken. The stack and low-HP shares it assumes are `PowerModel` knobs with
-documented defaults, not fitted values. Pacts are untouched (Survivor's six
-pairings do not move).
+documented defaults, not fitted values. Pacts are not part of this pass;
+their shipped values are in `TALENTS.md`.
 
 | Question | Answer |
 |----------|--------|

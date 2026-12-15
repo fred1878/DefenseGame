@@ -387,8 +387,8 @@ describe("gear stats", () => {
 
   it("computes armour reduction with a cap", () => {
     expect(armourReduction(catalog, 0)).toBe(0);
-    expect(armourReduction(catalog, 60)).toBeCloseTo(0.5);
-    expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.75);
+    expect(armourReduction(catalog, 80)).toBeCloseTo(0.5);
+    expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.65);
   });
 
   it("raises halfReductionAt with campaign night when siege fatigue is set", () => {
@@ -398,9 +398,9 @@ describe("gear stats", () => {
       armourSiegeCapShrinkPerNight: 0,
       armourSiegeCapFloorPct: 0,
     };
-    expect(armourReduction(fatigued, 90, 1)).toBeCloseTo(0.6);
+    expect(armourReduction(fatigued, 90, 1)).toBeCloseTo(90 / (90 + 80));
     expect(armourReduction(fatigued, 90, 20)).toBeCloseTo(
-      90 / (90 + 60 + 3 * 19),
+      90 / (90 + 80 + 3 * 19),
     );
   });
 
