@@ -1018,6 +1018,33 @@ landed on 0.5 and 1, so the fitted value read the search path, not the
 fights. `fit` keeps the start model's steepness (1 by default), and the three
 weights it searches are the log-odds coefficients.
 
+After the ratio knobs, `fit` adds a **per-night and per-strategy log-odds
+calibration layer** (`nightOffsets` and `strategyOffsets`): one additive
+constant per night and one per strategy on top of the power ratios, fitted by
+coordinate descent on the same fights with an L2 ridge penalty. A night offset
+carries what the whole night's fights shared (for example early nights the
+power ratios under-read); a strategy offset carries what one build shared
+across nights. Both are shrunk toward zero so a noisy group does not get an
+extreme offset: `--night-lambda` (default 4) and `--strategy-lambda` (default
+1) set the penalties, and `--calibrate-only` skips the knob search and fits
+only the calibration on the start model. Interior nights between observed
+nights are linearly interpolated; nights with no fights and strategies not in
+the fit use 0. A bar or school suffix (`balanced/frost`) reads its base
+strategy's offset unless the full label was fitted itself. `fit` reports the
+base log loss, the calibrated train log loss and the held-out score; held-out
+nights that were not in the fit get no night offset, while strategy offsets
+carry over. The `model` field written to `--out` includes both maps.
+
+`fit --night-cv` runs the leave-one-night-out ridge check inside the fit path.
+It holds each night out in turn, fits the offsets on the other nights and
+scores the held-out night, adding a strategy-only row with no night offsets.
+The default grid is `0.5,1,2,4,10,25,50,100` (`--night-lambdas` changes it).
+The check prints a table of held-out log loss and change against the
+uncalibrated base; the JSON output also keeps the per-night scores.
+`--night-lambda auto` uses the lowest held-out log loss from that check, with
+ties within 1e-4 log loss picking the heavier ridge (more shrinkage). A fixed
+`--night-lambda` still fits and prints the check when `--night-cv` is present.
+
 `fit --per-regime` splits the fights at that regime shift instead: it fits
 one model on the nights before it and one from the shift on, so the early
 nights get coefficients for surviving the wall and the late nights for
@@ -1136,6 +1163,39 @@ sample). The table scores the shipped model (weights above, `crowdControl`
 | Log loss, all 980 fights (84% predicted, 90% real) | 0.312 |
 | Brier, all 980 fights | 0.091 |
 | Validation, 13 fights (88% predicted, 77% real) | log loss 0.552, Brier 0.186 |
+
+### Night and strategy calibration (15 December 2026)
+
+The second layer of the new model adds one log-odds offset per night and one
+per strategy (`nightOffsets`, `strategyOffsets`) to the same three ratio
+weights. It was fitted with `fit --calibrate-only` (night ridge 4, strategy
+ridge 1) on the 980 fights, with the shipped `crowdControl` 0.3. The night
+ridge was chosen by leave-one-night-out: holding each of the 14 nights out,
+fitting on the other 13 and predicting the held-out night through the
+interpolated night offset plus strategy offsets gives log loss 0.247 with
+strategy offsets only, 0.240 at night ridge 2 or 4, 0.241 at 10, and 0.246 at
+100 or heavier. Ridge 4 is the pick. Reproduce the check and the fit with:
+
+```bash
+node scripts/sim-fights.mjs fit sim-output/corpus/refit/fights/sweep \
+  --min-night 6 --calibrate-only --night-lambda auto --night-cv \
+  --strategy-lambda 1 --out /tmp/calibrated-model.json
+```
+
+`--night-cv` prints the ridge table; `--night-lambda auto` selects 4 from it.
+On all 980 fights the fitted model lowers
+log loss from 0.308 to 0.215 (predicted 83% → 89%, real 90%), Brier from 0.091
+to 0.058, and the mean absolute residuals fall to 2 points per night and 1
+point per strategy (largest night residual: night 7 at −7 points, down from
+−29).
+The same calibration fitted only on train nights ≥ 13 lowers train log loss
+from 0.233 to 0.193 and held-out nights 6–12 from 0.442 to 0.367; those
+held-out nights had no night offset (their offset is 0 when unseen), so that
+gain is the strategy offsets carrying over. The shipped table holds the fitted
+values for nights 6–25 (interior gaps 9, 11, 13, 15, 17 and 19 are
+interpolated) and the ten corpus builds; nights 1–5 and strategies without a
+fit offset stay at 0. The 13-fight validation sample is still validation only
+and was not used for the offsets.
 
 The calibration split is a progression curve, not a train / test difference.
 Pooled by night, the ratio of recorded damage to the uncalibrated paper
@@ -1873,18 +1933,18 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on **15 December 2026** on the 15 December win model (wall gate,
-`damageCalibration` 0.91, weights 1.3 / 0.2 / 0.5), with the commands above
-(seed **1**, 60 runs, 25 nights, 8 jobs, reseeds 2–20); tolerances were refit
-from reseeds **2–20** on the same command. Headline shifts against the
-14 December 2026 bands: the median final power ratio falls from 458,264 to
-119 (the 0.9 / 1.5 / 0.6 weights made the ratio much larger), mean nights
-played rises 26.2 → 28.8, mean losses 1.2 → 3.8, mean deficit 15.8% → 18.5%,
-mean earned gold 23,813 → 24,299, and mean easy nights 24.4 → 23.4; mean hard
-nights stays 0.07 and every strategy still finishes 100% of runs. The
-14 December 2026 fit had matched the 10 December stamp with trader **L4**,
-structure re-price, and talent-candidate fixes. Older paragraphs below
-describe the 9–10 December fits before this tolerance pass.
+Last fitted on **15 December 2026** on the calibrated win model (per-night ridge
+4, per-strategy ridge 1, wall gate, `damageCalibration` 0.91, weights
+1.3 / 0.2 / 0.5), with the commands above (seed **1**, 60 runs, 25 nights,
+8 jobs, reseeds 2–20); tolerances were refit from reseeds **2–20** on the same
+command. Headline shifts against the previous 15 December bands: the median
+final power ratio falls 119 → 90, mean nights played 28.8 → 28.0, mean losses
+3.83 → 2.97, mean deficit 18.5% → 17.8%, mean earned gold 24,299 → 24,257,
+mean easy nights 23.4 → 23.2 and mean hard nights 0.07 → 0; every strategy
+still finishes 100% of runs. The earlier 15 December fit had matched the
+10 December stamp with trader **L4**, structure re-price, and talent-candidate
+fixes. Older paragraphs below describe the 9–10 December fits before this
+tolerance pass.
 
 Tolerances are sized from the 9 December 2026 refit data, not picked by hand:
 adding runs to the same seed moves a strategy's median by up to 4 nights and

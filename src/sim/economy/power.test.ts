@@ -3,6 +3,7 @@ import { setSpellCatalog, type SpellId } from "../../content/spells";
 import { createEmptyGear } from "../../gear/saveGear";
 import type { SaveGear } from "../../gear/gearTypes";
 import {
+  calibrationOffset,
   combinedPressureRatio,
   crowdTargets,
   DEFAULT_POWER_MODEL,
@@ -953,10 +954,27 @@ describe("power", () => {
     );
   });
 
-  it("maps ratio 1 to a coin flip", () => {
+  it("maps ratio 1 to a coin flip and adds calibration offsets in log odds", () => {
     expect(winChance(1, 3)).toBe(0.5);
     expect(winChance(0, 3)).toBe(0);
     expect(winChance(2, 3)).toBeCloseTo(8 / 9);
+    // An offset multiplies the odds by exp(offset).
+    const base = winChance(0.5, 1);
+    const shifted = winChance(0.5, 1, Math.log(3));
+    expect(shifted / (1 - shifted)).toBeCloseTo((base / (1 - base)) * 3, 10);
+    expect(winChance(1, 1, 0)).toBe(0.5);
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: { "7": 0.5 },
+      strategyOffsets: { balanced: 0.25, ranged: -0.75 },
+    };
+    expect(calibrationOffset(model, 7, "balanced")).toBeCloseTo(0.75);
+    expect(calibrationOffset(model, 7, "ranged")).toBeCloseTo(-0.25);
+    // A bar or school suffix falls back to its base strategy.
+    expect(calibrationOffset(model, 7, "ranged/frost")).toBeCloseTo(-0.25);
+    // An unmeasured strategy has only the night offset.
+    expect(calibrationOffset(model, 7, "unknown")).toBeCloseTo(0.5);
+    expect(calibrationOffset(model, 8, "unknown")).toBe(0);
   });
 
   it("caps a defence surplus when the wall is in deficit", () => {

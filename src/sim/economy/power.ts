@@ -106,6 +106,18 @@ export type PowerModel = {
   defenceWeight: number;
   wallWeight: number;
   /**
+   * Fitted log-odds calibration per night, keyed by night number as a string.
+   * Positive means the fights were easier than the power ratios said. A night
+   * with no offset uses 0.
+   */
+  nightOffsets: Record<string, number>;
+  /**
+   * Fitted log-odds calibration per strategy. Positive means the fights were
+   * easier than the power ratios said. A strategy with no offset uses 0, and
+   * a bar or school suffix (`balanced/frost`) falls back to its base strategy.
+   */
+  strategyOffsets: Record<string, number>;
+  /**
    * Area (world units²) the living enemies are spread over around the
    * player. An attack covering area A hits 1 + (alive − 1) × min(1, A / this)
    * enemies.
@@ -232,6 +244,49 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   offenceWeight: 1.3,
   defenceWeight: 0.2,
   wallWeight: 0.5,
+  // Fitted on the 980-fight corpus after the 15 Dec 2026 weights (see
+  // docs/ECONOMY_SIM.md, "Night and strategy calibration (15 December 2026)").
+  // Both maps are calibrated log-odds offsets from `fitCalibrationOffsets`
+  // (night ridge 4, strategy ridge 1); the night ridge was chosen by
+  // leave-one-night-out: held-out log loss 0.247 with strategy offsets only,
+  // 0.240 with interpolated night offsets at ridge 2–4, and higher at heavier
+  // ridges. Interior nights with no fights (9, 11, 13, 15, 17, 19) are
+  // interpolated between the fitted neighbours. Nights 1–5 have no fights in
+  // the corpus and use 0.
+  nightOffsets: {
+    "6": 0.807,
+    "7": 1.232,
+    "8": 0.327,
+    "9": 0.335,
+    "10": 0.344,
+    "11": 0.075,
+    "12": -0.194,
+    "13": 0.007,
+    "14": 0.208,
+    "15": 0.041,
+    "16": -0.126,
+    "17": -0.158,
+    "18": -0.19,
+    "19": -0.313,
+    "20": -0.437,
+    "21": -0.217,
+    "22": -0.037,
+    "23": 0.254,
+    "24": -0.278,
+    "25": -0.333,
+  },
+  strategyOffsets: {
+    balanced: 0.456,
+    destruction: -0.522,
+    "frost-caster": 1.961,
+    "gear-first": 0.431,
+    kairos: 2.131,
+    "no-spend": 0.136,
+    ranged: -1.081,
+    survivor: 0.932,
+    tank: 0.58,
+    "walls-first": 0.419,
+  },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0.5,
@@ -1500,6 +1555,25 @@ function coinMult(power: PlayerPower): number {
   return 1 + uptime * (up - 1);
 }
 
+/**
+ * The log-odds calibration for a night and strategy. A strategy label with a
+ * bar or school suffix (`balanced/frost`) reads its base strategy's offset
+ * unless the full label was fitted itself.
+ */
+export function calibrationOffset(
+  model: PowerModel,
+  night: number,
+  strategy?: string,
+): number {
+  const byNight = model.nightOffsets?.[String(night)] ?? 0;
+  if (!strategy) return byNight;
+  const byStrategy =
+    model.strategyOffsets?.[strategy] ??
+    model.strategyOffsets?.[strategy.split("/")[0]!] ??
+    0;
+  return byNight + byStrategy;
+}
+
 /** Compare player power and wall HP to a night's enemy totals. */
 export function nightPressure(
   power: PlayerPower,
@@ -1507,6 +1581,7 @@ export function nightPressure(
   wallHpMax: number,
   model: PowerModel = DEFAULT_POWER_MODEL,
   boost: ConsumableBoost = NO_BOOST,
+  strategy?: string,
 ): NightPressure {
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
@@ -1759,7 +1834,11 @@ export function nightPressure(
     wallRatio,
     powerRatio,
     threatDamage,
-    winChance: winChance(powerRatio, model.steepness),
+    winChance: winChance(
+      powerRatio,
+      model.steepness,
+      calibrationOffset(model, night.night, strategy),
+    ),
   };
 }
 
@@ -1785,8 +1864,15 @@ export function combinedPressureRatio(
   return offence * Math.min(defence, 1) * wall;
 }
 
-export function winChance(powerRatio: number, steepness: number): number {
-  if (powerRatio <= 0) return 0;
-  const x = powerRatio ** steepness;
-  return x / (1 + x);
+export function winChance(
+  powerRatio: number,
+  steepness: number,
+  offset = 0,
+): number {
+  if (powerRatio <= 0) return offset > 0 ? 1 / (1 + Math.exp(-offset)) : 0;
+  if (powerRatio === 1 && offset === 0) return 0.5;
+  const logOdds = Math.log(powerRatio) * steepness + offset;
+  if (logOdds >= 0) return 1 / (1 + Math.exp(-logOdds));
+  const z = Math.exp(logOdds);
+  return z / (1 + z);
 }

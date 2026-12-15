@@ -13,10 +13,12 @@ import {
   fightSummaryMarkdown,
   type FitSample,
   findRegimeShift,
+  fitCalibrationOffsets,
   fitDeltaMarkdown,
   fitPowerModel,
   fitPowerModelPerRegime,
   invalidReason,
+  leaveOneNightOutCalibration,
   logLoss,
   logLossInterval,
   logitCoefficients,
@@ -638,6 +640,103 @@ describe("fights", () => {
       (v) => typeof v === "number",
     ).length;
     expect(knobs).toBe(numeric);
+  });
+
+  it("fits a shrunk log-odds offset per night and strategy", () => {
+    const base = fightSample(data, createNewSave());
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: {},
+      strategyOffsets: {},
+    };
+    const samples: FitSample[] = [1, 3].flatMap((night) => {
+      const def = { ...base.night, night };
+      return [0, 1, 2].flatMap((reps) => [
+        {
+          ...base,
+          night: def,
+          strategy: "alpha",
+          won: reps < 3,
+        },
+        {
+          ...base,
+          night: def,
+          strategy: "beta",
+          won: reps >= 3,
+        },
+      ]);
+    });
+    const fit = fitCalibrationOffsets(samples, model, {
+      nightLambda: 4,
+      strategyLambda: 2,
+    });
+    expect(fit.logLoss).toBeLessThan(fit.startLogLoss);
+    expect(fit.strategies.alpha!).toBeGreaterThan(fit.strategies.beta!);
+    // Night 2 was not played: it interpolates between nights 1 and 3.
+    expect(fit.nights["2"]).toBeCloseTo(
+      (fit.nights["1"]! + fit.nights["3"]!) / 2,
+      10,
+    );
+    // A stronger ridge shrinks the same offsets toward zero.
+    const shrunk = fitCalibrationOffsets(samples, model, {
+      nightLambda: 400,
+      strategyLambda: 400,
+    });
+    expect(Math.abs(shrunk.strategies.alpha!)).toBeLessThan(
+      Math.abs(fit.strategies.alpha!),
+    );
+    // No samples: nothing to fit, no offsets.
+    expect(fitCalibrationOffsets([], model)).toMatchObject({
+      nights: {},
+      strategies: {},
+      logLoss: 0,
+    });
+  });
+
+  it("checks the night ridge on held-out nights", () => {
+    const base = fightSample(data, createNewSave());
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: {},
+      strategyOffsets: {},
+    };
+    const samples: FitSample[] = [1, 2, 3].flatMap((night) => {
+      const def = { ...base.night, night };
+      return [0, 1, 2, 3].flatMap((reps) => [
+        {
+          ...base,
+          night: def,
+          strategy: "alpha",
+          won: reps === 0,
+        },
+        {
+          ...base,
+          night: def,
+          strategy: "beta",
+          won: reps > 0,
+        },
+      ]);
+    });
+    const cv = leaveOneNightOutCalibration(samples, model, {
+      nightLambdas: [null, 1, 4],
+      strategyLambda: 2,
+    });
+    expect(cv.folds).toBe(3);
+    expect(cv.rows).toHaveLength(3);
+    expect(cv.rows[0]!.nightLambda).toBeNull();
+    for (const row of cv.rows) {
+      expect(row.nights).toHaveLength(3);
+      expect(row.logLoss).toBeGreaterThanOrEqual(0);
+      expect(row.baseLogLoss).toBeGreaterThan(0);
+      expect(Number.isFinite(row.logLoss)).toBe(true);
+    }
+    expect(cv.rows.some((row) => row.nightLambda === cv.bestNightLambda)).toBe(
+      true,
+    );
+    // A strategy-only fit leaves the night map empty.
+    expect(
+      fitCalibrationOffsets(samples, model, { skipNights: true }).nights,
+    ).toEqual({});
   });
 
   it("scores one fight sample the way the report does", () => {
