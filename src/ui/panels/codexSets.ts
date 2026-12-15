@@ -15,7 +15,7 @@ import { DG_THEME } from "../theme/dgTheme";
 const X = 16;
 const W = 508;
 const TOP = 200;
-/** The last row stops clear of the panel's bottom edge (which ends at 1108). */
+/** The last row stops clear of the action bar (which starts at 1136). */
 const BOTTOM = 1088;
 const PAD = 16;
 const ROW_GAP = 12;
