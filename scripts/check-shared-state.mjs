@@ -8,7 +8,7 @@
  * WeakSet`, empty `{}` and `[]`) and requires each module that has one to be:
  *
  *   - imported and used in `src/test/bootPublicConfig.ts` (reset before every
- *     test file), or
+ *     test file), directly or through a `reset*`/`clear*` helper it calls, or
  *   - listed with a reason in `scripts/data/shared-state-allowlist.json`.
  *
  * A new caching or flag module without either fails here, before a shuffle
@@ -118,37 +118,165 @@ function usedIdentifiers(sourceFile) {
   return names;
 }
 
-function importLocals(statement) {
+function importBindings(statement) {
   if (!ts.isImportDeclaration(statement)) return [];
   const clause = statement.importClause;
   if (!clause || clause.isTypeOnly) return [];
   if (!ts.isStringLiteral(statement.moduleSpecifier)) return [];
-  const locals = [];
-  if (clause.name) locals.push(clause.name.text);
-  const bindings = clause.namedBindings;
-  if (bindings && ts.isNamespaceImport(bindings)) {
-    locals.push(bindings.name.text);
+  const bindings = [];
+  if (clause.name) {
+    bindings.push({ local: clause.name.text, imported: "default" });
   }
-  if (bindings && ts.isNamedImports(bindings)) {
-    for (const element of bindings.elements) {
-      if (!element.isTypeOnly) locals.push(element.name.text);
+  const named = clause.namedBindings;
+  if (named && ts.isNamespaceImport(named)) {
+    bindings.push({ local: named.name.text, imported: "*" });
+  }
+  if (named && ts.isNamedImports(named)) {
+    for (const element of named.elements) {
+      if (element.isTypeOnly) continue;
+      bindings.push({
+        local: element.name.text,
+        imported: (element.propertyName ?? element.name).text,
+      });
     }
   }
-  return locals;
+  return bindings;
+}
+
+const RESET_NAME = /^(reset|clear)/;
+const moduleCache = new Map();
+
+function sourceFile(file) {
+  const source = readFileSync(file, "utf8");
+  return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+}
+
+function calledIdentifiers(body) {
+  const names = new Set();
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      names.add(node.expression.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(body);
+  return names;
+}
+
+function recordImport(file, statement, info) {
+  if (!ts.isStringLiteral(statement.moduleSpecifier)) return;
+  const target = resolveImportFile(file, statement.moduleSpecifier.text);
+  if (!target) return;
+  for (const binding of importBindings(statement)) {
+    info.imports.set(binding.local, { target, name: binding.imported });
+  }
+}
+
+function recordReexport(file, statement, info) {
+  if (
+    !statement.moduleSpecifier ||
+    !ts.isStringLiteral(statement.moduleSpecifier)
+  ) {
+    return;
+  }
+  const target = resolveImportFile(file, statement.moduleSpecifier.text);
+  if (!target) return;
+  if (!statement.exportClause) {
+    info.stars.push(target);
+  } else if (ts.isNamedExports(statement.exportClause)) {
+    for (const element of statement.exportClause.elements) {
+      info.reexports.push({
+        exported: element.name.text,
+        local: (element.propertyName ?? element.name).text,
+        target,
+      });
+    }
+  }
+}
+
+function moduleInfo(file) {
+  if (moduleCache.has(file)) return moduleCache.get(file);
+  const sf = sourceFile(file);
+  const info = {
+    imports: new Map(),
+    reexports: [],
+    stars: [],
+    functions: new Map(),
+  };
+  for (const statement of sf.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      recordImport(file, statement, info);
+    } else if (ts.isExportDeclaration(statement)) {
+      recordReexport(file, statement, info);
+    } else if (
+      ts.isFunctionDeclaration(statement) &&
+      statement.name &&
+      statement.body
+    ) {
+      info.functions.set(
+        statement.name.text,
+        calledIdentifiers(statement.body),
+      );
+    }
+  }
+  moduleCache.set(file, info);
+  return info;
+}
+
+function resolveExport(file, name, seen = new Set()) {
+  const key = `${file}#${name}`;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  const info = moduleInfo(file);
+  if (info.functions.has(name)) return { file, name };
+  for (const reexport of info.reexports) {
+    if (reexport.exported !== name) continue;
+    const found = resolveExport(reexport.target, reexport.local, seen);
+    if (found) return found;
+  }
+  for (const star of info.stars) {
+    const found = resolveExport(star, name, seen);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Mark modules a called reset/clear helper clears, following helpers it calls. */
+function collectResetModules(file, name, managed, seen = new Set()) {
+  const resolved = resolveExport(file, name);
+  if (!resolved) return;
+  const key = `${resolved.file}#${resolved.name}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  managed.add(resolved.file);
+  const info = moduleInfo(resolved.file);
+  for (const called of info.functions.get(resolved.name) ?? []) {
+    const binding = info.imports.get(called);
+    if (!binding || !RESET_NAME.test(binding.name)) continue;
+    collectResetModules(binding.target, binding.name, managed, seen);
+  }
 }
 
 /** Modules reset through a runtime import used in bootPublicConfig.ts. */
 function bootManagedModules() {
-  const source = readFileSync(BOOT, "utf8");
-  const sf = ts.createSourceFile(BOOT, source, ts.ScriptTarget.Latest, true);
+  const sf = sourceFile(BOOT);
   const used = usedIdentifiers(sf);
   const managed = new Set();
   for (const statement of sf.statements) {
-    const locals = importLocals(statement);
-    if (!locals.some((name) => used.has(name))) continue;
+    if (!ts.isImportDeclaration(statement)) continue;
     if (!ts.isStringLiteral(statement.moduleSpecifier)) continue;
     const target = resolveImportFile(BOOT, statement.moduleSpecifier.text);
-    if (target) managed.add(target);
+    if (!target) continue;
+    const bindings = importBindings(statement).filter((binding) =>
+      used.has(binding.local),
+    );
+    if (bindings.length === 0) continue;
+    managed.add(target);
+    for (const binding of bindings) {
+      if (RESET_NAME.test(binding.imported)) {
+        collectResetModules(target, binding.imported, managed);
+      }
+    }
   }
   return managed;
 }
