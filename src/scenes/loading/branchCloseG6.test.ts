@@ -65,6 +65,16 @@ function fakeLoader(listSize = 0) {
       list.push(fn);
       listeners.set(event, list);
     }),
+    off: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      const list = listeners.get(event);
+      if (!list) return;
+      listeners.set(
+        event,
+        list.filter((entry) => entry !== fn),
+      );
+    }),
+    reset: vi.fn(),
+    inflight: new Set<{ resetXHR: () => void }>(),
     list: { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
