@@ -176,6 +176,17 @@ describe("loot rolls", () => {
     expect(high[0]?.itemLevel).toBe(6);
   });
 
+  it("adds the item-level offset to the level", () => {
+    const offsetTable: LootTable = {
+      ...table,
+      minItemLevelOffset: 2,
+      maxItemLevelOffset: 2,
+    };
+    const drops = rollLoot(catalog, offsetTable, 3, createRng(3));
+    expect(drops).toHaveLength(2);
+    expect(drops.every((d) => d.itemLevel === 5)).toBe(true);
+  });
+
   it("weights the roll count when rollWeights is set", () => {
     const weighted = {
       ...table,

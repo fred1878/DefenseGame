@@ -56,22 +56,22 @@ const TARGETS = [
     id: "save-slots",
     source: "src/core/save/saveSlots.ts",
     tests: ["src/core/save/saveSlots.test.ts"],
-    floor: 90,
+    // One known equivalent survivor is excluded from the score.
+    floor: 95,
   },
   {
     id: "economy-policy",
     source: "src/core/economyPolicy.ts",
     tests: ["src/core/economyPolicy.test.ts"],
-    // 6 points: the sample covers the whole file. Two survivors are equivalent
-    // (a zero cost short-circuits, a zero subtraction returns the balance), so
-    // 66.7% is its ceiling.
-    floor: 65,
+    // 9 points: the sample covers the whole file. Two known equivalent operator
+    // survivors are excluded from the score.
+    floor: 95,
   },
   {
     id: "night-end-rules",
     source: "src/systems/nightEndRules.ts",
     tests: ["src/systems/nightEndRules.test.ts"],
-    // All 13 points are killed, so any sample reads 100%.
+    // Every sampled point is killed, so it reads 100%.
     floor: 100,
   },
   {
@@ -82,15 +82,15 @@ const TARGETS = [
       "src/combat/rules/DamageSystem.talentRiders.test.ts",
       "src/combat/rules/DamageSystem.structure.test.ts",
     ],
-    // 153 points is the most of any target; 10 of them was too thin a measure.
+    // 224 points is the most of any target; 10 of them was too thin a measure.
     maxMutants: 40,
-    floor: 85,
+    floor: 95,
   },
   {
     id: "loot-tables",
     source: "src/gear/loot.ts",
     tests: ["src/gear/loot.test.ts"],
-    // 8 points: the sample covers the whole file, so it can hold 100%.
+    // 34 points: one known equivalent survivor is excluded from the score.
     floor: 100,
   },
   {
@@ -100,7 +100,8 @@ const TARGETS = [
       "src/gear/gearRuntime.test.ts",
       "src/gear/talentArmourConditions.test.ts",
     ],
-    floor: 90,
+    // Every sampled point is killed, so it reads 100%.
+    floor: 95,
   },
   {
     id: "gear-mechanics",
@@ -109,7 +110,8 @@ const TARGETS = [
       "src/gear/gearMechanics.test.ts",
       "src/gear/gearMechanicsCoverage.test.ts",
     ],
-    floor: 90,
+    // One known equivalent survivor is excluded from the score.
+    floor: 95,
   },
 ];
 
@@ -123,7 +125,20 @@ const OPERATOR_SWAPS = new Map([
   [ts.SyntaxKind.GreaterThanEqualsToken, ">"],
   [ts.SyntaxKind.AmpersandAmpersandToken, "||"],
   [ts.SyntaxKind.BarBarToken, "&&"],
+  [ts.SyntaxKind.QuestionQuestionToken, "||"],
+  [ts.SyntaxKind.PlusToken, "-"],
+  [ts.SyntaxKind.MinusToken, "+"],
+  [ts.SyntaxKind.AsteriskToken, "/"],
+  [ts.SyntaxKind.SlashToken, "*"],
 ]);
+
+/** Small step for an integer literal: 0 -> 1, 1 -> 2, 100 -> 101. */
+function numberSwap(text) {
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isSafeInteger(value)) return null;
+  return String(value + 1);
+}
 
 function option(name, fallback) {
   const args = process.argv.slice(2);
@@ -261,8 +276,8 @@ const survivorBaseline = loadSurvivorBaseline();
 
 /**
  * One place in the source that can be replaced, with its line for the log.
- * Operators and booleans only; a boolean inside a type is skipped because it
- * cannot change behaviour.
+ * Operators, small number steps and booleans only; a literal inside a type is
+ * skipped because it cannot change behaviour.
  *
  * Each point also gets a `key` built from the line of code that holds it, so
  * the same mutant keeps the same name after lines move above it. Identical
@@ -305,6 +320,12 @@ function mutationPoints(sourceFile) {
       add(node.getStart(sourceFile), node.getEnd(), "false", "boolean");
     } else if (!inType && node.kind === ts.SyntaxKind.FalseKeyword) {
       add(node.getStart(sourceFile), node.getEnd(), "true", "boolean");
+    }
+    if (!inType && ts.isNumericLiteral(node)) {
+      const swap = numberSwap(node.text);
+      if (swap !== null) {
+        add(node.getStart(sourceFile), node.getEnd(), swap, "number");
+      }
     }
     ts.forEachChild(node, (child) =>
       visit(child, inType || ts.isTypeNode(child)),
@@ -548,7 +569,9 @@ for (const target of selected) {
     );
   }
 
-  const scored = counts.killed + counts.survived;
+  // A known equivalent survivor cannot change a result, so it does not lower
+  // the score. A new survivor does, and it also fails the baseline check.
+  const scored = counts.killed + newSurvivors.length;
   const score =
     scored === 0 ? 100 : Math.round((counts.killed / scored) * 1000) / 10;
   const floor = thresholdOverride ?? target.floor;

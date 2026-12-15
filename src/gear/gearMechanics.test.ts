@@ -540,7 +540,7 @@ describe("reaction mechanics", () => {
     rt.playerHit(100);
     expect(
       rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
-    ).toBeCloseTo(1.5);
+    ).toBe(1.5);
     // The charge is spent.
     expect(
       rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),

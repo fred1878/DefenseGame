@@ -27,4 +27,11 @@ describe("economyPolicy", () => {
     expect(hasEnoughGold(save, 100)).toBe(false);
     expect(hasEnoughGold(save, 100, { infiniteGold: true })).toBe(true);
   });
+
+  it("treats a cost of one gold as a real cost", () => {
+    const save = createNewSave();
+    save.gold = 0;
+    expect(hasEnoughGold(save, 1)).toBe(false);
+    expect(spendGold(12, 1)).toBe(11);
+  });
 });
