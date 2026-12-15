@@ -10,6 +10,7 @@ import {
   CMP_TITLE_AIR,
   CMP_TITLE_GAP,
   compareColumns,
+  DETAIL_BUTTON_FOOTPRINT,
   DETAIL_RIGHT,
   NAME_X,
   detailTextRight,
@@ -56,8 +57,11 @@ export function paintCard(
   name
     .setColor(skin ? skin.titleInk : d.nameColor)
     .setGlow(skinInkOr(skin, d.nameColor), !!d.glow);
-  // Each corner button takes 30 px of the title row, plus the card's padding.
-  const buttons = (showInfo ? 30 : 0) + (showShrink ? 30 : 0);
+  // Each corner button takes its box and gap on the title row, plus the card's
+  // padding.
+  const buttons =
+    (showInfo ? DETAIL_BUTTON_FOOTPRINT : 0) +
+    (showShrink ? DETAIL_BUTTON_FOOTPRINT : 0);
   const nameRight = DETAIL_RIGHT - textX - buttons - 16;
   name.fit(d.name, nameRight);
   subline.fit(d.subline, nameRight);
