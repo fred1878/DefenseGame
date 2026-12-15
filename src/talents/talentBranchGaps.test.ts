@@ -11,6 +11,7 @@ import {
   isInMeleeRange,
   setTalentSceneHooks,
   talentLiveArmour,
+  type TalentSceneHooks,
 } from "./talentCombatScene";
 import { stackBuffViews } from "./talentCombatHudStacks";
 import { windowBuffViews } from "./talentCombatHudWindows";
@@ -115,12 +116,12 @@ describe("talent refusal and scene hooks", () => {
     expect(talentLiveArmour()).toBe(0);
     setTalentSceneHooks({
       controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
-    });
+    } as unknown as TalentSceneHooks);
     expect(talentLiveArmour()).toBe(0);
     setTalentSceneHooks({
       controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
       enemiesInRange: () => 2,
-    });
+    } as unknown as TalentSceneHooks);
     expect(talentLiveArmour()).toBe(10);
     setTalentAbilities(emptyAbilities());
   });
