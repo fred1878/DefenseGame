@@ -76,6 +76,21 @@ export type PowerModel = {
   meleeUptime: number;
   rangedUptime: number;
   /**
+   * Scale on the paper outgoing damage (weapon, procs, spells and bonus DPS;
+   * consumable bombs, thorns, reflected damage and structures stay unscaled)
+   * that matches the recorded fights. Measured, not fitted: on the 980-fight
+   * replay corpus (10 builds × nights 6–25) summed recorded damage ÷ summed
+   * uncalibrated `offenceDps` is 0.912, rounded to 0.91. That ratio is not a
+   * constant share across the campaign: it rises from 0.20 on night 6 to 1.05
+   * on night 25 (train nights >= 13 0.98, held out nights 6–12 0.35), because
+   * paper `offenceDps` is single-target with the default bar's full spell
+   * rotation and no crit or gear multipliers, while recorded damage is mostly
+   * weapon hits and gains those multipliers and crowd hits late. 0.91 is the
+   * pooled figure, dominated by the later fights. The 4-night replay sample
+   * (13 fights) is validation only.
+   */
+  damageCalibration: number;
+  /**
    * Share of the crowd-area extra targets a melee swing actually hits
    * (knockback scatters packs; 0 = always one target).
    */
@@ -165,13 +180,23 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 14 Dec 2026 on a 273-fight replay corpus (5 focus builds + `diverse`,
+  // Refit 15 Dec 2026 on the 980-fight replay corpus (10 builds × nights 6–25;
+  // train nights >= 13 = 630 fights, held out nights 6–12 = 350) after the
+  // wall gate and the damage calibration measured on that corpus. Only the
+  // three ratio weights were moved: offenceWeight 1.3, defenceWeight 0.2,
+  // wallWeight 0.5 (all inside the grid). The fit pins crowdControl at 0:
+  // train log loss 0.236, held out 0.450, all 980 fights 0.312 and validation
+  // 0.553. The shipped model (crowdControl 0.3) scores train 0.236, held out
+  // 0.449, all 980 fights 0.312 (84% predicted vs 90% real, Brier 0.091) and
+  // validation 0.552 (88% predicted vs 77% real, Brier 0.186). The 4-night
+  // sample (nights 10/12/14/16, 13 fights) is validation only. The rest of the
+  // knobs keep the earlier fits. The wall gate caps a defence surplus when the
+  // wall is in deficit, so a large defence ratio cannot cancel a wall deficit;
+  // offence still counts because fast kills cut exposure.
+  // Previous fit: 14 Dec 2026, 273-fight corpus (5 focus builds + `diverse`,
   // nights 7–20, p10/p50/p90; train nights >= 13 = 156 fights, held out 7–12 =
   // 117): train log loss 0.275 → 0.227, held out 0.626 → 0.581. Full result in
-  // docs/sim-baselines/power-model-refit-2026-12-14.json. On the same 273
-  // fights, pooled log loss vs real wins 0.425 → 0.379 (shipped vs this
-  // model). Weights now price defence and wall HP (the prior fit held
-  // `defenceWeight` at 0, which underrated survivor and overrated no-spend).
+  // docs/sim-baselines/power-model-refit-2026-12-14.json.
   // `crowdControl` stays at 0.3; harness refits pin it at 0
   // (`--fix crowdControl=0`). Knobs on the grid edge read as bounds:
   // `crowdAreaWu2` 640000, `weaponCrowd` 1, `lifestealUptime` 1, `threatScale` 1.
@@ -196,13 +221,17 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    * `FIT_GRID`.
    */
   rangedUptime: 0.88,
+  // Measured, not fitted: summed recorded damage ÷ summed uncalibrated paper
+  // offence DPS is 0.912 on the 980-fight corpus, rounded to 0.91 (see the
+  // field comment; the ratio rises with night).
+  damageCalibration: 0.91,
   weaponCrowd: 1,
   graceSec: 5,
   threatScale: 1,
   steepness: 1,
-  offenceWeight: 0.9,
-  defenceWeight: 1.5,
-  wallWeight: 0.6,
+  offenceWeight: 1.3,
+  defenceWeight: 0.2,
+  wallWeight: 0.5,
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0.5,
@@ -1105,15 +1134,18 @@ export function playerPower(
   const lowMeleeMult = abilities.lowHpMeleeDamage
     ? 1 + (abilities.lowHpMeleeDamage.maxBonusPct * model.lowHpShare) / 100
     : 1;
-  const meleeHitDamage = t.meleeDamage * offenceMult;
+  // Calibrate outgoing damage to what the fights record (`damageCalibration`).
+  const dmg = Math.max(0, model.damageCalibration);
+  const meleeHitDamage = t.meleeDamage * offenceMult * dmg;
   const meleeDps =
     (meleeHitDamage * lowMeleeMult * heavyBlowMult * meleeTypeMult) /
     meleeCycle;
   const rangedDps =
-    (t.rangedDamage * offenceMult * rangedTypeMult) / rangedCycle;
+    (t.rangedDamage * offenceMult * rangedTypeMult * dmg) / rangedCycle;
   const meleeBest = meleeDps >= rangedDps;
   const hitsPerSec = 1 / (meleeBest ? meleeCycle : rangedCycle);
   const procs = expectedProcs(stats, hitsPerSec);
+  procs.dps *= dmg;
   let weaponDps = Math.max(meleeDps, rangedDps) + procs.dps;
   // Global cooldown reduction casts the bar proportionally more often.
   const cdCap = catalog.statCaps.spellCooldownPct ?? 100;
@@ -1181,7 +1213,8 @@ export function playerPower(
     ) *
     echoMult *
     stillnessMult *
-    offenceMult;
+    offenceMult *
+    dmg;
   // Adaptive Armor's stacks and Bulwark Stance's slashing armour land as live
   // armour on top of the gear total; the stacks are priced at their average.
   const weaponSlashes = gearWeaponDamageType("melee") === "slashing";
@@ -1241,7 +1274,9 @@ export function playerPower(
   const weaponCritDamagePct = weaponCrit.damagePct;
   const spellCritChancePct = spellCrit.chancePct;
   const spellCritDamagePct = spellCrit.damagePct;
-  weaponDps += weaponCrit.weaponFlatDps;
+  // Sharp Edge's flat weapon DPS is weapon damage too, so it takes the same
+  // calibration as the weapon and proc DPS above.
+  weaponDps += weaponCrit.weaponFlatDps * dmg;
   const weaponCritMult =
     1 + (weaponCritChancePct / 100) * (weaponCritDamagePct / 100);
   const spellCritMult =
@@ -1269,7 +1304,7 @@ export function playerPower(
     dotMult,
     bombDamageMult,
     bombRadiusMult,
-  });
+  }).map((b) => ({ ...b, dps: b.dps * dmg }));
   // Sands of Time ramps while moving; a fight averages 60% of its cap (the
   // same share Flurry is priced at). Drift and Footwork are flat stats.
   const moveSpeedPct =
@@ -1708,10 +1743,12 @@ export function nightPressure(
     wallHpMax + (boost.structureWallHp ?? 0),
     night.totalWallDamage * model.threatScale * exposure,
   );
-  const powerRatio =
-    offenceRatio ** model.offenceWeight *
-    defenceRatio ** model.defenceWeight *
-    wallRatio ** model.wallWeight;
+  const powerRatio = combinedPressureRatio(
+    offenceRatio,
+    defenceRatio,
+    wallRatio,
+    model,
+  );
   return {
     requiredDps,
     effectiveDps: cur.dps,
@@ -1724,6 +1761,28 @@ export function nightPressure(
     threatDamage,
     winChance: winChance(powerRatio, model.steepness),
   };
+}
+
+/**
+ * Combine the three resource ratios into one power ratio. Offence and defence
+ * are one combat budget, so a surplus in either can cover a deficit in the
+ * other. The wall is not: when its ratio is below parity, a defence surplus
+ * above parity is capped. A large defence ratio cannot buy a wall deficit,
+ * because a fallen wall ends the night whatever the player's HP. Offence still
+ * counts, because killing faster cuts how long enemies hit the wall.
+ */
+export function combinedPressureRatio(
+  offenceRatio: number,
+  defenceRatio: number,
+  wallRatio: number,
+  model: PowerModel,
+): number {
+  const offence = offenceRatio ** model.offenceWeight;
+  const defence = defenceRatio ** model.defenceWeight;
+  const wall = wallRatio ** model.wallWeight;
+  if (!(model.wallWeight > 0) || wallRatio >= 1)
+    return offence * defence * wall;
+  return offence * Math.min(defence, 1) * wall;
 }
 
 export function winChance(powerRatio: number, steepness: number): number {
