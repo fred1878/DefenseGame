@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeStackBuffDefs, StackBuffs } from "./stackBuffs";
+import { mergeStackBuffDefs, STACK_BUFF_LOOKS, StackBuffs } from "./stackBuffs";
 
 describe("mergeStackBuffDefs", () => {
   it("sums per-stack value, stack cap and window", () => {
@@ -17,6 +17,22 @@ describe("mergeStackBuffDefs", () => {
 
   it("is empty for nothing", () => {
     expect(mergeStackBuffDefs([])).toEqual([]);
+  });
+
+  it("keeps the first look a merged buff carries", () => {
+    const look = STACK_BUFF_LOOKS.flurry;
+    const base = {
+      id: "flurry",
+      perStackPct: 5,
+      maxStacks: 4,
+      durationMs: 4000,
+    };
+    expect(mergeStackBuffDefs([{ ...base, look }, base])[0]?.look).toEqual(
+      look,
+    );
+    expect(mergeStackBuffDefs([base, { ...base, look }])[0]?.look).toEqual(
+      look,
+    );
   });
 });
 
@@ -52,6 +68,7 @@ describe("StackBuffs", () => {
     expect(buffs.totalPct(0)).toBe(7);
     expect(buffs.def("flurry")?.id).toBe("flurry");
     expect(buffs.def("rally")).toBeUndefined();
+    expect(buffs.allDefs().map((def) => def.id)).toEqual(["flurry"]);
   });
 
   it("reports what lapses, once", () => {

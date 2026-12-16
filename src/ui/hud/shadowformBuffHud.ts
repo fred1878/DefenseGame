@@ -28,5 +28,6 @@ export function shadowformBuffEntry(
     remainingMs,
     durationMs,
     detail: `Speed ×${multLine(mechanics.moveSpeedMult)}, damage taken ×${multLine(mechanics.damageTakenMult)}, aggro radius ×${multLine(mechanics.aggroRadiusMult)}`,
+    pulse: true,
   };
 }
