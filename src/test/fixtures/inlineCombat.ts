@@ -65,6 +65,7 @@ export const testChargerCombat: EnemyChargerCombat = {
   dashSpeedMul: 2,
   dashCooldownMs: 2000,
   dashOvershootRangeWu: 64,
+  chargeHitSlackWu: 0,
 };
 
 export const testWallSiegeCombat: EnemyWallSiegeCombat = {
