@@ -131,19 +131,19 @@ pick-one pair, and a row at IV that carries every choice into a follow-up.
 |---------|-------|
 | I | **Sharpened Edge** 3: +3 melee damage · **Footwork** 2: +4% move speed, +3% attack speed · **Thick Skin** 1: +3 armour |
 | II | **Heavy Swing** 2: 15% chance for a heavy blow at +70% · **Flurry** 2: +2% attack speed per melee hit, 5 stacks, 4 s *(needs Footwork 2/2)* · **Bloodletting** 2: +1% lifesteal · **Blood Fury** 3: momentum, +3 attack speed per kill, 5 stacks, 6 s *(needs Bloodletting 1/2)* |
-| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +5 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun · 2 s cooldown — those two are pick-one · **Weapon Mastery** 5: +2% melee range, no pick-one |
+| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +5 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun and 100% weapon damage · 2 s cooldown — those two are pick-one · **Weapon Mastery** 5: +2% melee range, no pick-one |
 | IV | **Iron Hide** 2: +4 armour, +8 max HP · **Crushing Blow** 1: a heavy blow pushes 100% further and deals its damage to the bodies it throws into *(needs Heavy Swing 2/2)* · **Sweeping Strikes** 3: 15% chance to also strike an enemy in reach *(needs Wide Arc)* · **Counterguard** 1: 0.5 s invulnerable when an answer lands *(needs Riposte)* · **Bloodthirsty** 1: a kill adds 3 current and max HP for that fight *(needs Bloodletting 2/2)* |
-| V | **Executioner** 1: +15% weapon damage, +15% damage to stunned or slowed enemies · **Undying** 1: +3% lifesteal rising to ×2 at low health, +7 armour — pick one · **Ironclad** 3: +2 armour per rank, no attunement gate (`attunement: 0`) *(needs Iron Hide 2/2)* |
+| V | **Executioner** 1: +15% weapon damage, +15% damage to stunned or slowed enemies · **Undying** 1: +3% lifesteal rising to ×2 at low health, +7 armour — pick one · **Ironclad** 3: +2 armour and +3% damage per rank, no attunement gate (`attunement: 0`) *(needs Iron Hide 2/2)* |
 
 Attunement: I +3 armour · II +6% attack speed · III +6% weapon damage.
 
 Blade is the only tree with parry state: a hit you take arms Riposte, and your
-next melee hit inside 0.5 s stuns at 100% and (with Counterguard) makes you
+next melee hit inside 0.5 s stuns at 100%, deals 100% weapon damage and (with Counterguard) makes you
 invulnerable for 0.5 s. The window re-arms at most every 2 s, counted from the
 hit that opened it. Flurry mirrors the item mechanic: each melee hit banks
 attack speed, five stacks at most, four seconds each; Blood Fury is the same
 idea off kills (momentum, six seconds a stack). Bloodthirsty's HP is a run-only
-bonus (a fresh player starts every night); Ironclad is plain armour, so it takes
+bonus (a fresh player starts every night); Ironclad gives armour and a small damage rider, so its armour takes
 the same diminishing curve as every other armour point. A Crushing Blow throw
 hurts bodies frame by frame as the thrown enemy actually travels, not once at
 the hit.
@@ -158,10 +158,10 @@ lift only the flasks.
 | Station | Nodes |
 |---------|-------|
 | I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +6% bomb radius · **Volatile Mix** 2: +8% blast damage |
-| II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
-| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
+| II | **Static Charge** 1: standing still ramps up to +100% spell damage over 5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage, hits have a 15% chance per rank to slow 30% for 1.5 s · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
+| III | **Ignite** 1: spell crits burn for 20% of the hit a second until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
 | IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
-| V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +3% crit chance, +5% crit damage, +10% bomb damage |
+| V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +5% crit damage, +10% bomb damage |
 
 Attunement: I +5% spell power · II +8% bomb damage · III +8% blast damage.
 
@@ -172,7 +172,7 @@ with spell power and blast damage, then again with the bomb stats. Crit rolls
 catch spells and blasts because every hit that names a source can crit, and
 `DamageSystem` asks the talent runtime for extra chance (Combustion stacks on
 spell hits, Deep Shatter) and extra damage (Shatterpoint) before it lands.
-Ignite uses the spell-crit signal to apply a permanent burn; Powder Keg uses
+Ignite uses the spell-crit signal to apply a burn worth a share of the hit that lasts until the target dies; Powder Keg uses
 it to leave a keg on a spell crit;
 Detonate charges a bomb in `DefenseConsumables` and shows a red aura on the
 player while the next flask is empowered. Static Charge ramps while the stick
@@ -198,7 +198,7 @@ and Blade keeps lifesteal.
 | II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +2% spell vamp · **Bone Armour** 2: +3 armour, allies +0.25 damage reduction per rank · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: +4 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
 | III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +3% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned |
 | IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: allies +4 armour, +5% max HP and +0.25 damage reduction per rank · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
-| V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +20% spell damage and +100% shadow damage, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +1% spell vamp; each rank cuts the revive charge by 5 kills |
+| V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +100% shadow damage and +8% move speed, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +1% spell vamp; each rank cuts the revive charge by 5 kills |
 
 Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
 
@@ -255,8 +255,8 @@ Stutter clears spell, gear-active and consumable cooldowns outright. Drift turns
 player ↔ enemy collider for the night. Echo Step drops a slowing dot every
 250 ms while moving; each lives 1.5 s. Winds of Change multiplies the slow
 percentage in the same status map every slow passes through, and widens every
-blast that carries a slow (blizzard and the Echo Step trail), with one shared
-radius helper so damage, telegraph and FX agree. Rewind needs Second Chance and supersedes its guard: the
+blast that carries a slow (blizzard and the Echo Step trail) by 20% per rank
+(20 / 40 / 60%), with one shared radius helper so damage, telegraph and FX agree. Rewind needs Second Chance and supersedes its guard: the
 pair still spends one refused-death charge a night, so the killing blow is
 stopped at the HP floor, Rewind's ward starts, and health rises to its sample
 from 3 s ago (health only, never lower). Second Chance's own shorter guard
@@ -271,32 +271,32 @@ doubled. The values are drafts;
 
 Every node is crit chance, crit damage or raw damage, and the tree adds a
 coin: Copper Coin starts it, and a crit flips it. Heads pays extra damage for
-2.5 s and tails takes a cut for 2.5 s. Only one side is up at a time — the side
+2.5 s and tails takes the same cut for 2.5 s. Only one side is up at a time — the side
 that lands replaces the other — and the window can be replaced at most once
 every 0.5 s, so a crit burst is one gamble rather than one flip per hit. The
 payout is not a node value: it is `crit chance × crit damage ÷ 50`, read live
 from the stats the window landed with (the flipping crit, its own bonuses and
 all, or the player's current stats, whichever are higher), so the tree's own
 crit chance and crit damage feed the coin and a stat that has moved since the
-flip re-prices the open window. The cut is half the payout, so the upside is
-twice the downside, and a cut never turns a hit that would land into nothing
-(it deals at least 1). At base crit (10% / +50%) that is +10% / −5%; a full
-Wager build pays several times that.
+flip re-prices the open window. The cut is the same as the payout and neither
+side is capped, so a lost flip risks exactly what a won flip pays at every crit
+stat. A cut above 100% stops the hit's damage, but a hit that would land still
+deals at least 1. At base crit (10% / +50%) that is +10% / −10%; big crit
+numbers raise both sides together.
 
 The rest of the tree moves the coin: Lucky Coin and The House Always Wins buy
-heads, Double or Nothing doubles the whole modifier, and Jackpot pays gold per
+heads, Double or Nothing doubles the whole modifier (×2 per rank), and Jackpot pays gold per
 win. The roll is the normal crit roll, so the tree leans on `critChancePct` /
-`critDamagePct`; Loaded Dice and House Odds retake a failed crit, Loaded Deck is
-a flat stack of both crit stats, and The Twenty-First pays a certain crit once
+`critDamagePct`; Loaded Dice and House Odds retake a failed crit, Loaded Deck loads one card on each kill (+0.2% crit chance and +0.2% crit damage per rank per card for the night, to 52 cards; a full deck adds +100% crit chance), Card Sharp grants attack and move speed after a crit, and The Twenty-First pays a certain crit once
 every 21 hits (each rank counts five hits sooner). Oddsmaker rolls every crit
 twice and pays a bonus when both land.
 
 | Station | Nodes |
 |---------|-------|
 | I | **Loaded Dice** 1: +1% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
-| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +1.5% crit chance/rank · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance · **Card Sharp** 2: +4% attack speed, +4% move speed |
-| III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +4% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
-| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs a learned coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
+| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +1.5% crit chance/rank · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance · **Card Sharp** 2: a crit grants +4% attack speed and +4% move speed per rank for 2 s |
+| III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +1% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
+| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs a learned coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
 | V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
@@ -333,9 +333,9 @@ is the busiest tree in the game and the one that most needs a feel pass.
 |---------|-------|
 | I | **Adaptive Armor** 3: a hit taken adds +2 armour per rank for 5 s, to 3 stacks (18 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Unbowed** 1: +1 damage reduction, rising to +3 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +1 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
-| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
+| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +45% melee damage, rising from 60% HP to 0 — pick one · **Hold the Line** 3: +3 armour, +4 max HP per rank · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
 The five winds are one chain and stack: each fires once a night when its own
 threshold is crossed, and their heals overlap. Each pays 5% of max HP a second

@@ -11,6 +11,7 @@ import {
   noteTalentEnemyKilled,
   noteTalentNonCrit,
   talentCritChanceBonusPct,
+  talentCritDamageBonusPct,
   talentCritRerollPct,
   talentDamageDealtMult,
 } from "../combat/rules/talentHooks";
@@ -21,6 +22,7 @@ import {
   resetTalentCombat,
   setTalentAbilities,
   setTalentSceneHooks,
+  talentBuffViews,
   wagerCoinPct,
   type TalentSceneHooks,
 } from "./talentCombat";
@@ -73,16 +75,16 @@ afterEach(() => {
 });
 
 describe("Wager coin", () => {
-  it("pays crit chance × crit damage on heads, and half that on tails", () => {
+  it("pays crit chance × crit damage on heads, and the same cut on tails", () => {
     const { flips } = hooks();
     install({ coin: COIN });
     noteTalentMovement(0, false);
     const random = vi.spyOn(Math, "random").mockReturnValue(0);
-    // 20% crit chance × 100% crit damage pays 40%, cut 20%.
+    // 20% crit chance × 100% crit damage pays 40%, and cuts 40%.
     noteTalentCrit("e1", undefined, 20, 100);
     expect(flips).toEqual([true]);
     expect(wagerCoinPct(true)).toBeCloseTo(40, 5);
-    expect(wagerCoinPct(false)).toBeCloseTo(20, 5);
+    expect(wagerCoinPct(false)).toBeCloseTo(40, 5);
     expect(talentDamageDealtMult("e1")).toBeCloseTo(1.4, 5);
     // The window closes with time, not with the next flip.
     noteTalentMovement(2000, false);
@@ -90,7 +92,7 @@ describe("Wager coin", () => {
     random.mockReturnValue(0.99);
     noteTalentCrit("e1", undefined, 20, 100);
     expect(flips).toEqual([true, false]);
-    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.8, 5);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.6, 5);
   });
 
   it("flips the window to the side that lands instead of stacking both", () => {
@@ -105,10 +107,10 @@ describe("Wager coin", () => {
     noteTalentMovement(1000, false);
     random.mockReturnValue(0.99);
     noteTalentCrit("e1", undefined, 20, 100);
-    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.8, 5);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.6, 5);
     // The heads window would still be running here had it not flipped.
     noteTalentMovement(2000, false);
-    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.8, 5);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.6, 5);
   });
 
   it("replaces the window at most once every 0.5 s", () => {
@@ -126,17 +128,18 @@ describe("Wager coin", () => {
     noteTalentMovement(500, false);
     noteTalentCrit("e1", undefined, 20, 100); // the gate has passed
     expect(flips).toEqual([true, false]);
-    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.8, 5);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(0.6, 5);
   });
 
-  it("leaves a hit the tails cut would zero at 1 damage instead", () => {
+  it("leaves a hit the uncapped tails cut would zero at 1 damage instead", () => {
     hooks();
-    // ×4 on 40% × 100% is a 320% payout and a 160% cut (a negative multiplier).
+    // ×4 on 40% × 100% is a 320% payout and a 320% cut, with no cap.
     install({ coin: COIN, coinDoubleMult: 4 });
     noteTalentMovement(0, false);
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     noteTalentCrit("e1", undefined, 40, 100);
-    expect(wagerCoinPct(false)).toBeCloseTo(160, 5);
+    expect(wagerCoinPct(true)).toBeCloseTo(320, 5);
+    expect(wagerCoinPct(false)).toBeCloseTo(320, 5);
     const enemy: Damageable = {
       id: "e1",
       hp: 10,
@@ -155,12 +158,13 @@ describe("Wager coin", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     noteTalentCrit("e1", undefined, 20, 100); // 20% × 100% pays 40%
     expect(talentDamageDealtMult("e1")).toBeCloseTo(1.4, 5);
-    // 40% × 200% pays 160%, and the window is read live.
+    // 40% × 200% pays 160%, with no cap, and the window is read live.
     applyEffectivePlayerTuning({
       ...BASE_TUNING,
       critChancePct: 40,
       critDamagePct: 200,
     });
+    expect(wagerCoinPct(true)).toBeCloseTo(160, 5);
     expect(talentDamageDealtMult("e1")).toBeCloseTo(2.6, 5);
     // The next refresh opens at the stats it lands with.
     noteTalentMovement(3000, false);
@@ -169,14 +173,27 @@ describe("Wager coin", () => {
     expect(talentDamageDealtMult("e1")).toBeCloseTo(2.6, 5);
   });
 
-  it("doubles the payout and the cut with Double or Nothing", () => {
+  it("doubles the payout and the cut with Double or Nothing, without a cap", () => {
     hooks();
     install({ coin: COIN, coinDoubleMult: 4 });
     noteTalentMovement(0, false);
     vi.spyOn(Math, "random").mockReturnValue(0);
     noteTalentCrit("e1", undefined, 20, 100);
     expect(wagerCoinPct(true)).toBeCloseTo(160, 5);
-    expect(wagerCoinPct(false)).toBeCloseTo(80, 5);
+    expect(wagerCoinPct(false)).toBeCloseTo(160, 5);
+    // Smaller crit stats show the ×4 on the base formula.
+    noteTalentMovement(3000, false);
+    noteTalentCrit("e1", undefined, 5, 100);
+    expect(wagerCoinPct(true)).toBeCloseTo(40, 5);
+    expect(wagerCoinPct(false)).toBeCloseTo(40, 5);
+    // Big numbers keep growing on both sides instead of stopping at 100%.
+    applyEffectivePlayerTuning({
+      ...BASE_TUNING,
+      critChancePct: 100,
+      critDamagePct: 1000,
+    });
+    expect(wagerCoinPct(true)).toBeCloseTo(8000, 5);
+    expect(wagerCoinPct(false)).toBeCloseTo(8000, 5);
   });
 
   it("adds bias to the flip and pays gold on a win", () => {
@@ -208,6 +225,42 @@ describe("Wager coin", () => {
     noteTalentCrit("e1", undefined, 20, 100);
     expect(flips).toEqual([]);
     expect(talentDamageDealtMult("e1")).toBe(1);
+  });
+});
+
+describe("Loaded Deck", () => {
+  it("loads one card a kill, caps at 52, and crits every hit at a full deck", () => {
+    hooks();
+    install({
+      loadedDeck: {
+        chancePct: 1,
+        damagePct: 1,
+        maxStacks: 52,
+        fullDeckCritChancePct: 100,
+      },
+    });
+    noteTalentMovement(0, false);
+    expect(talentCritChanceBonusPct("e1")).toBe(0);
+    expect(talentCritDamageBonusPct()).toBe(0);
+    for (let i = 0; i < 10; i++) noteTalentEnemyKilled(0);
+    expect(talentCritChanceBonusPct("e1")).toBeCloseTo(10, 5);
+    expect(talentCritDamageBonusPct()).toBeCloseTo(10, 5);
+    expect(
+      talentBuffViews().find((view) => view.id === "loadedDeck"),
+    ).toMatchObject({ label: "Loaded Deck", stacks: 10, stacksMax: 52 });
+    for (let i = 0; i < 41; i++) noteTalentEnemyKilled(0);
+    // 51 cards: still one short of the full deck.
+    expect(talentCritChanceBonusPct("e1")).toBeCloseTo(51, 5);
+    noteTalentEnemyKilled(0);
+    // 52 cards: the deck is full, so every hit crits; extra kills add nothing.
+    expect(talentCritChanceBonusPct("e1")).toBeCloseTo(152, 5);
+    expect(talentCritDamageBonusPct()).toBeCloseTo(52, 5);
+    expect(
+      talentBuffViews().find((view) => view.id === "loadedDeck"),
+    ).toMatchObject({ stacks: 52, stacksMax: 52 });
+    for (let i = 0; i < 10; i++) noteTalentEnemyKilled(0);
+    expect(talentCritChanceBonusPct("e1")).toBeCloseTo(152, 5);
+    expect(talentCritDamageBonusPct()).toBeCloseTo(52, 5);
   });
 });
 

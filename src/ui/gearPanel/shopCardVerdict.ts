@@ -5,10 +5,10 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { requestMatchesInBag, requestPayout } from "../../gear/buyRequests";
 import { swapValue } from "../../gear/gearValue";
-import { equipItem, isItemLocked } from "../../gear/inventory";
+import { equipItem, equipTargetSlot, isItemLocked } from "../../gear/inventory";
 import { setTotals } from "../../gear/setBonuses";
 import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import { setProgressDetails } from "../../gear/setBonuses";
 import type { GearPanelContext, PanelEntry } from "./gearPanelLogic";
 import {
@@ -183,6 +183,7 @@ export function sellVerdict(
   r: ResolvedItem,
   uid: number,
   cmp: CompareView,
+  compareSlot?: EquipSlot | null,
 ): CardVerdict {
   // A piece with no counterpart has nothing to beat: the slot wants it.
   if (cmp.against === "Empty slot") return { action: "keep" };
@@ -194,10 +195,11 @@ export function sellVerdict(
     const spare = uniqueOwnership(save.gear, r.unique.id, uid) !== null;
     return { action: spare ? "sell" : "keep" };
   }
+  const target = equipTargetSlot(ctx.catalog, save.gear, r.item, compareSlot);
   const swap = swapValue(
     ctx.catalog,
     save.gear,
-    equipItem(ctx.catalog, save.gear, uid),
+    equipItem(ctx.catalog, save.gear, uid, target),
     undefined,
     save.night,
   );
@@ -218,11 +220,18 @@ export function itemBand(
   selling: boolean,
   ctx: GearPanelContext,
   soldOut: boolean,
+  compareSlot?: EquipSlot | null,
 ): CardBand {
   if (soldOut) return { lead: "Sold out", changes: [] };
   if (!selling) {
     return compareBand(
-      draftItemCompare(ctx.catalog, save.gear, entry.item, save.night),
+      draftItemCompare(
+        ctx.catalog,
+        save.gear,
+        entry.item,
+        save.night,
+        compareSlot,
+      ),
     );
   }
   // A locked piece has no verdict to give: the player already said no.
@@ -233,10 +242,16 @@ export function itemBand(
       verdict: { action: "keep" },
     };
   }
-  const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key, save.night);
+  const cmp = ownedItemCompare(
+    ctx.catalog,
+    save.gear,
+    entry.key,
+    save.night,
+    compareSlot,
+  );
   return {
     lead: "",
     changes: [],
-    verdict: sellVerdict(ctx, save, entry.item, entry.key, cmp),
+    verdict: sellVerdict(ctx, save, entry.item, entry.key, cmp, compareSlot),
   };
 }

@@ -229,7 +229,12 @@ describe("ShopPanel", () => {
     const save = panelSave(
       1,
       5000,
-      [owned(1, "copper_ring"), owned(2, "copper_ring")],
+      [
+        owned(1, "copper_ring", {
+          affixes: [{ id: "vital", value: 4 }],
+        }),
+        owned(2, "copper_ring"),
+      ],
       { ring1: 1, ring2: 2 },
     );
     save.shops.trader = [
@@ -250,7 +255,13 @@ describe("ShopPanel", () => {
       .made("rectangle")
       .filter((r) => r.args[2] === 68 && r.args[3] === 20);
     expect(chips).toHaveLength(2);
+    // The slip band follows the chosen slot too: before the swap it differs
+    // from ring 1, after it the band and the detail card both say no change.
+    const noChange = () =>
+      h.texts().filter((t) => t === "No stat change").length;
+    expect(noChange()).toBe(0);
     chips[1]!.emit("pointerup");
+    expect(noChange()).toBe(2);
     h.tap("shop-buyEquip");
     expect(h.save().gear.equipped).toEqual({ ring1: 1, ring2: 500 });
   });

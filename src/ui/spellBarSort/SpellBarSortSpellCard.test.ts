@@ -1072,9 +1072,9 @@ describe("spellCardModel edge paths", () => {
                   {
                     kind: "deathlessShadowform",
                     durationMs: 5000,
-                    spellDamagePct: 25,
                     shadowDamagePct: 25,
                     boltPowerPct: 50,
+                    moveSpeedPct: 8,
                   },
                 ],
               },

@@ -104,6 +104,18 @@ export function applyTalentWeaponHit(
   const answer = noteMeleeHit(host.nowMs);
   if (answer.riposteStunMs > 0) {
     host.status.applyStun(hit.enemyId, answer.riposteStunMs);
+    const bonusPct = talentCombatAbilities().riposte?.damagePct ?? 0;
+    const target = host.enemies.find((e) => e.id === hit.enemyId);
+    if (bonusPct > 0 && target?.damageable.alive) {
+      applyDamage(
+        target.damageable,
+        playerWeaponHit(
+          (hit.damage * bonusPct) / 100,
+          gearWeaponDamageType("melee"),
+          "melee",
+        ),
+      );
+    }
   }
   if (answer.wardMs > 0) host.grantInvuln(answer.wardMs);
 }

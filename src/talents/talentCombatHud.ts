@@ -13,7 +13,7 @@ import { windowBuffViews } from "./talentCombatHudWindows";
  * - `talentCombatHudIcons` — the icon art, and the icons to bake at load.
  * - `talentCombatHudStacks` — the tiles that report a climbing count.
  * - `talentCombatHudWindows` — the tiles that report a countdown.
- * - `talentCombatHudRamps` — the gear ramp rows.
+ * - `talentCombatHudRamps` — the gear ramp and shared stack-buff rows.
  *
  * This file stays the path every caller imports: it re-exports the modules a
  * caller needs and owns the strip's stable tile order. Nothing here writes
@@ -28,7 +28,11 @@ export {
   drainTalentHudEvents,
 } from "./talentCombatHudEvents";
 export { warmIconsFor } from "./talentCombatHudIcons";
-export { gearRampBuffViews } from "./talentCombatHudRamps";
+export {
+  gearRampBuffViews,
+  gearStackBuffViews,
+  gearStackBuffWarmIcons,
+} from "./talentCombatHudRamps";
 
 /**
  * Every buff the HUD strip shows right now, in a stable order: the counts that

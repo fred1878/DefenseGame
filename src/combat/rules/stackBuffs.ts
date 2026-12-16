@@ -58,6 +58,16 @@ type LiveBuff = {
   expiresAt: number;
 };
 
+/** One live buff, with the definition a HUD tile needs to draw it. */
+export type LiveStackBuff = {
+  id: string;
+  stacks: number;
+  maxStacks: number;
+  perStackPct: number;
+  durationMs: number;
+  remainingMs: number;
+};
+
 /** The live state of a set of stacking buffs. */
 export class StackBuffs {
   private defs = new Map<string, StackBuffDef>();
@@ -91,6 +101,30 @@ export class StackBuffs {
       }
     }
     return lapsed;
+  }
+
+  /** Configured buff ids, in the order they were installed. */
+  ids(): string[] {
+    return [...this.defs.keys()];
+  }
+
+  /** Every live buff with its def, in configured order (lapses first). */
+  liveBuffs(now: number): LiveStackBuff[] {
+    this.expire(now);
+    const out: LiveStackBuff[] = [];
+    for (const [id, def] of this.defs) {
+      const buff = this.live.get(id);
+      if (!buff) continue;
+      out.push({
+        id,
+        stacks: buff.stacks,
+        maxStacks: def.maxStacks,
+        perStackPct: def.perStackPct,
+        durationMs: def.durationMs,
+        remainingMs: buff.expiresAt - now,
+      });
+    }
+    return out;
   }
 
   /** Def of one buff, or undefined when nothing grants it. */

@@ -41,12 +41,14 @@ export type TalentAbility =
     }
   /** A melee hit may also strike a second enemy in reach for the same damage. */
   | { kind: "sweepingStrikes"; chancePct: number }
-  /** Taking a hit opens a short window; the next melee hit stuns. */
+  /** Taking a hit opens a short window; the next melee hit stuns and may deal extra damage. */
   | {
       kind: "riposte";
       windowMs: number;
       cooldownMs: number;
       stunMs: number;
+      /** Extra damage as a share of the answering hit (omitted = 0). */
+      damagePct?: number;
     }
   /** Invulnerability granted when a riposte lands. */
   | { kind: "riposteWard"; invulnMs: number }
@@ -91,8 +93,8 @@ export type TalentAbility =
     }
   /** Each spell hit that fails to crit banks spell crit chance and damage. */
   | { kind: "combustion"; critChancePct: number; critDamagePct: number }
-  /** Spell crits apply a burn that lasts until the target dies. */
-  | { kind: "spellCritBurn"; dps: number }
+  /** Spell crits burn for a share of the hit every second until the target dies. */
+  | { kind: "spellCritBurn"; pctPerSec: number }
   /** A spell crit leaves a keg that detonates after `fuseMs`. */
   | { kind: "powderKeg"; damage: number; fuseMs: number; radiusWu: number }
   /** Extra damage against rooted, stunned or slowed enemies. */
@@ -209,7 +211,7 @@ export type TalentAbility =
   | { kind: "castGuard"; pctPerRank: number }
   /** Hold the Line: +1 flat reduction per step planted, +1 cap per rank. */
   | { kind: "holdTheLine"; stepMs: number; decayMs: number; maxSteps: number }
-  /** Unbowed: flat reduction that rises as health falls. */
+  /** All In pact: flat reduction that rises as health falls. */
   | { kind: "lowHpReduction"; maxBonus: number; fromHpPct: number }
   /** Grit: flat reduction from hits taken in a row. */
   | { kind: "gritStacks"; perStack: number; maxStacks: number; holdMs: number }
@@ -289,12 +291,28 @@ export type TalentAbility =
     }
   /** A failed crit roll is taken again `chancePct`% of the time. */
   | { kind: "critReroll"; chancePct: number }
+  /** A critical hit grants attack and move speed for `ms` (Card Sharp). */
+  | {
+      kind: "critHaste";
+      attackSpeedPct: number;
+      moveSpeedPct: number;
+      ms: number;
+    }
+  /** Each kill loads a card: crit chance and damage for the night, up to a full deck. */
+  | {
+      kind: "loadedDeck";
+      chancePct: number;
+      damagePct: number;
+      maxStacks: number;
+      /** Extra crit chance granted once every card is loaded. */
+      fullDeckCritChancePct: number;
+    }
   /** A failed crit roll may still flip the wager coin `chancePct`% of the time. */
   | { kind: "wildcard"; chancePct: number }
   /**
    * The wager coin: each crit flips it. Heads pays damage for `payoutMs`;
-   * tails costs half that for `penaltyMs`. Both scale with the crit chance and
-   * crit damage of the hit that flipped it.
+   * tails cuts the same for `penaltyMs`. Both scale with the crit chance and
+   * crit damage of the hit that flipped it, with no cap.
    */
   | {
       kind: "coinFlip";
@@ -359,13 +377,13 @@ export type TalentAbility =
       ms: number;
       damageTakenMult: number;
     }
-  /** Deathless: Shadowform's length, spell damage and the twin bolts per cast. */
+  /** Deathless: Shadowform's length, shadow damage, move speed and the twin bolts per cast. */
   | {
       kind: "deathlessShadowform";
       durationMs: number;
-      spellDamagePct: number;
       shadowDamagePct: number;
       boltPowerPct: number;
+      moveSpeedPct: number;
     }
   /** Deathless Vow: the player heals for a share of the wraiths' damage. */
   | { kind: "allyDamageHeal"; healPct: number }
