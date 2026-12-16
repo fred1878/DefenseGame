@@ -53,6 +53,7 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         windowMs: whole("windowMs"),
         cooldownMs: whole("cooldownMs"),
         stunMs: whole("stunMs"),
+        ...(row.damagePct === undefined ? {} : { damagePct: n("damagePct") }),
       };
     case "riposteWard":
       return { kind, invulnMs: whole("invulnMs") };
@@ -93,7 +94,7 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         critDamagePct: n("critDamagePct"),
       };
     case "spellCritBurn":
-      return { kind, dps: n("dps") };
+      return { kind, pctPerSec: n("pctPerSec") };
     case "powderKeg":
       return {
         kind,
@@ -249,6 +250,21 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
     case "critReroll":
     case "wildcard":
       return { kind, chancePct: n("chancePct") };
+    case "critHaste":
+      return {
+        kind,
+        attackSpeedPct: n("attackSpeedPct"),
+        moveSpeedPct: n("moveSpeedPct"),
+        ms: whole("ms"),
+      };
+    case "loadedDeck":
+      return {
+        kind,
+        chancePct: n("chancePct"),
+        damagePct: n("damagePct"),
+        maxStacks: whole("maxStacks"),
+        fullDeckCritChancePct: n("fullDeckCritChancePct"),
+      };
     case "coinFlip":
       return {
         kind,
@@ -406,9 +422,9 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return {
         kind,
         durationMs: whole("durationMs"),
-        spellDamagePct: n("spellDamagePct"),
         shadowDamagePct: n("shadowDamagePct"),
         boltPowerPct: n("boltPowerPct"),
+        moveSpeedPct: n("moveSpeedPct"),
       };
     case "allyDamageHeal":
       return { kind, healPct: n("healPct") };

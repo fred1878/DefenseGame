@@ -28,8 +28,8 @@ export type CoinCritBasis = { chancePct: number; damagePct: number };
 
 /**
  * The heads bonus of one coin window: the build's own crit, crit chance × crit
- * damage ÷ 50 (base 10% / +50% pays 10%), doubled by Double or Nothing. The cut
- * on a lost flip is half of it, so the upside outweighs the downside.
+ * damage ÷ 50 (base 10% / +50% pays 10%), doubled by Double or Nothing. It is
+ * not capped.
  */
 export function coinHeadsPct(
   critChancePct: number,
@@ -43,13 +43,17 @@ export function coinHeadsPct(
   );
 }
 
-/** The cut a lost flip takes: half the heads bonus. */
+/**
+ * The cut a lost flip takes: the same as the heads bonus, so a lost flip risks
+ * exactly what a won flip pays at every crit stat. A cut of 100% or more zeroes
+ * the hit's damage, but a hit that would land still deals at least 1.
+ */
 export function coinTailsPct(
   critChancePct: number,
   critDamagePct: number,
   doubleMult = 1,
 ): number {
-  return coinHeadsPct(critChancePct, critDamagePct, doubleMult) / 2;
+  return coinHeadsPct(critChancePct, critDamagePct, doubleMult);
 }
 
 /** The coin's heads bonus as the window stands now. */
@@ -61,7 +65,7 @@ export function coinPayoutPct(basis: CoinCritBasis): number {
   );
 }
 
-/** The coin's cut as the window stands now: half the heads bonus. */
+/** The coin's cut as the window stands now: the same as the heads bonus. */
 export function coinCutPct(basis: CoinCritBasis): number {
   return coinTailsPct(
     basis.chancePct,

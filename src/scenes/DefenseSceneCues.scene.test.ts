@@ -162,7 +162,7 @@ describe("DefenseScene talent cues and guards (real Phaser)", () => {
     defense.applyBleed(enemy.id, 10, 0);
     defense.applySpellBurn("nobody", 10, 100);
     defense.applySpellBurn(enemy.id, 0, 100);
-    defense.applyIgnite("nobody", 10);
+    defense.applyIgnite("nobody", 10, 3000);
     defense.reflectTalentHit("nobody", 10, 100);
     defense.stunTalentLine("nobody", 100, 10, 10);
     expect(defense.talentEnemyInMeleeRange("nobody", 0)).toBe(false);

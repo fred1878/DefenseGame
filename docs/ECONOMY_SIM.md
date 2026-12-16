@@ -292,7 +292,7 @@ Mixed / deeper agents:
 - **survivor** – balanced spending, every talent point in Survivor (armour,
   HP, flat mitigation), gear and talents scored by the night's **defence
   ratio** rather than effective HP, so flat reduction (Grit, Hold the Line,
-  Unbowed, Last Stand) counts instead of scoring as a tie.
+  Last Stand) counts instead of scoring as a tie.
 - **survivor-gear**, **survivor-walls** – the same tank on gear-first and
   walls-first spending: a defence build that pours gold into armour versus one
   that pours it into walls, which is what separates defence from wall weight
@@ -502,9 +502,9 @@ refresh cap. The refresh gate allows at most two a second, one window is up
 at a time, and the window's damage is the heads share times its payout (plus
 The House Always Wins' attack speed) blended with the tails share times its
 cut, weighted by the share of the fight a window is up. Its payout is
-`crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
-Double or Nothing — so the coin reads as damage and cost from the build's own
-crit. `--strategy wager` spends in that tree.
+`crit chance × crit damage ÷ 50` and the cut is the same, both doubled by
+Double or Nothing and uncapped — so the coin reads as damage and cost from the
+build's own crit, and a tails cut of 100% or more leaves a hit at 1 damage. `--strategy wager` spends in that tree.
 
 `--strategy wager-survivor` is the pact build. A pact rank needs spend in both
 of its trees, and a roster profile spends in one, so this profile keeps Wager

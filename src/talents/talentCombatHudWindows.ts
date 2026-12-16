@@ -1,6 +1,10 @@
 import {
+  BUFF_ICON_CARD_SHARP,
   BUFF_ICON_COIN,
+  BUFF_ICON_GRAVE_PACT,
   BUFF_ICON_HASTE,
+  BUFF_ICON_HOURGLASS,
+  BUFF_ICON_REQUIEM,
   BUFF_ICON_SWORD,
   BUFF_ICON_WARD,
 } from "./talentCombatHudIcons";
@@ -11,10 +15,9 @@ import type {
 import { abilityLine } from "./talentText";
 
 /**
- * The tiles that report a countdown: the refusal ward, Second Cut's haste,
- * Gambler's Edge's kill stacks and the wager coin. Each reads its own clock
- * against the snapshot's, so a lapsed window drops out instead of showing zero
- * seconds.
+ * The tiles that report a countdown: the refusal ward, timed talent windows
+ * and the wager coin. Each reads its own clock against the snapshot's, so a
+ * lapsed window drops out instead of showing zero seconds.
  */
 
 function wardBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
@@ -60,6 +63,66 @@ function meleeKillBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
   };
 }
 
+function critHasteBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
+  const haste = s.abilities.critHaste;
+  if (!haste || s.clockMs >= s.critHasteUntil) return null;
+  return {
+    id: "critHaste",
+    label: "Card Sharp",
+    icon: BUFF_ICON_CARD_SHARP,
+    detail: abilityLine({ kind: "critHaste", ...haste }),
+    remainingMs: s.critHasteUntil - s.clockMs,
+    durationMs: haste.ms,
+  };
+}
+
+function fatesClockBuffView(
+  s: TalentBuffSnapshot,
+  kind: "melee" | "spell",
+): TalentBuffView | null {
+  const speed = s.abilities.critMoveSpeed;
+  if (!speed) return null;
+  const until =
+    kind === "melee" ? s.meleeCritSpeedUntil : s.spellCritSpeedUntil;
+  if (s.clockMs >= until) return null;
+  return {
+    id: kind === "melee" ? "fatesClockMelee" : "fatesClockSpell",
+    label: `Fate's Clock: ${kind}`,
+    icon: BUFF_ICON_HOURGLASS,
+    detail: abilityLine({ kind: "critMoveSpeed", ...speed }),
+    remainingMs: until - s.clockMs,
+    durationMs: speed.ms,
+  };
+}
+
+function requiemBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
+  const vamp = s.abilities.allySpellVamp;
+  const live = s.requiem;
+  if (!vamp || !live) return null;
+  return {
+    id: "requiem",
+    label: "Requiem",
+    icon: BUFF_ICON_REQUIEM,
+    detail: abilityLine({ kind: "spellVampOnAllyHit", ...vamp }),
+    stacks: live.stacks,
+    remainingMs: live.remainingMs,
+    durationMs: vamp.ms,
+  };
+}
+
+function gravePactBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
+  const pact = s.abilities.gravePact;
+  if (!pact || s.gravePactRemainingMs <= 0) return null;
+  return {
+    id: "gravePact",
+    label: "Grave Pact",
+    icon: BUFF_ICON_GRAVE_PACT,
+    detail: abilityLine({ kind: "gravePact", ...pact }),
+    remainingMs: s.gravePactRemainingMs,
+    durationMs: pact.ms,
+  };
+}
+
 function coinBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
   const coin = s.abilities.coin;
   if (!coin || s.coinRemainingMs <= 0) return null;
@@ -78,7 +141,12 @@ export function windowBuffViews(s: TalentBuffSnapshot): TalentBuffView[] {
   return [
     wardBuffView(s),
     meleeHasteBuffView(s),
+    critHasteBuffView(s),
+    fatesClockBuffView(s, "melee"),
+    fatesClockBuffView(s, "spell"),
     meleeKillBuffView(s),
+    requiemBuffView(s),
+    gravePactBuffView(s),
     coinBuffView(s),
   ].filter((view): view is TalentBuffView => view !== null);
 }

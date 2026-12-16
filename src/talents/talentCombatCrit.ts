@@ -35,7 +35,7 @@ import { combatAbilities } from "./talentCombatState";
  */
 
 export { critChanceBonus } from "./talentCombatCritChance";
-export { critMoveSpeedPct } from "./talentCombatCritClock";
+export { critHastePct, critMoveSpeedPct } from "./talentCombatCritClock";
 export { wagerCoinPct } from "./talentCombatCritCoin";
 export {
   critDamageBonus,
@@ -68,7 +68,14 @@ export function noteCrit(
   }
   const burn = abilities.spellCritBurn;
   // Ignite rides spell crits only, never weapon, proc, talent or reflect crits.
-  if (burn && cause === "spell") hooks?.applyBurn(targetId, burn.dps);
+  // It burns until the target dies; a stronger crit raises the burn rate.
+  if (burn && cause === "spell" && dealt > 0) {
+    hooks?.applyBurn(
+      targetId,
+      (dealt * burn.pctPerSec) / 100,
+      Number.POSITIVE_INFINITY,
+    );
+  }
   // Gambler's Edge: a melee weapon crit leaves a bleed worth a share of it.
   const bleed = abilities.meleeCritBleed;
   if (bleed && cause === "weapon" && delivery === "melee" && dealt > 0) {

@@ -786,7 +786,7 @@ describe("power", () => {
     // Ignite and Powder Keg leave damage behind a crit.
     const ignite = withAbilities({
       ...emptyAbilities(),
-      spellCritBurn: { dps: 8 },
+      spellCritBurn: { pctPerSec: 20 },
     });
     expect(ignite.bonusDps.length).toBe(1);
     const keg = withAbilities({

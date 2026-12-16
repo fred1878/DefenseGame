@@ -48,6 +48,7 @@ import {
   setTalentSceneHooks,
   aoeRadiusMult,
   gearRampBuffViews,
+  gearStackBuffViews,
   talentBuffViews,
   stillnessRamp,
   talentCombatAbilities,
@@ -624,6 +625,7 @@ export class DefenseScene extends Phaser.Scene {
       ...playerDebuffBuffEntries(this.run.playerStatus),
       ...focusAfflictions,
       ...talentBuffViews(),
+      ...gearStackBuffViews(now),
       ...(shadowformBuff ? [shadowformBuff] : []),
       ...(frostArmorBuff ? [frostArmorBuff] : []),
       ...gearRampBuffViews(now),
@@ -1116,14 +1118,14 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   /** @internal Surface read by `DefenseSceneSetup`. */
-  /** Ignite: a spell crit burns until the target dies. */
-  applyIgnite(targetId: string, dps: number): void {
+  /** Ignite: a spell crit burns for a share of the hit every second until it dies. */
+  applyIgnite(targetId: string, dps: number, ms: number): void {
     const status = this.run.enemySpellStatus;
     if (!this.run.enemies.some((e) => e.id === targetId)) return;
     status.applyDot(
       targetId,
       dps * dotDamageMult(),
-      Number.MAX_SAFE_INTEGER,
+      ms,
       "fire",
       "ignite",
       "talent",

@@ -15,7 +15,7 @@ import {
 } from "./affixRamps";
 import { applyActiveRiders } from "./affixRiders";
 import { planAffixSplits } from "./affixSplits";
-import type { StackBuffDef } from "../combat/rules/stackBuffs";
+import type { LiveStackBuff, StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { frostArmorMitigateMelee } from "../combat/rules/frostArmorRuntime";
 import { playerStatusWeaponDamageMult } from "../combat/rules/playerStatusRuntime";
@@ -298,6 +298,9 @@ export function applyGearLoadout(
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: gearRuntime.enemyLookup,
     playerLookup: gearRuntime.playerLookup,
+    // Talents install their stack defs before this call; keep them across the
+    // fresh runtime so `configure` below sees them.
+    talentStackBuffs: gearRuntime.talentStackBuffs,
   });
   gearRuntime.liveMaxHpApplied = hadLiveMaxHp;
   gearRuntime.mechanics.setEffectHost(effectHost);
@@ -341,6 +344,16 @@ export function setGearPlayerLookup(
  */
 export function setGearEffectHost(host: GearEffectHost | null): void {
   gearRuntime.mechanics.setEffectHost(host);
+}
+
+/** Every live gear/talent stack buff (flurry, momentum, rally) for the HUD. */
+export function liveGearStackBuffs(now: number): LiveStackBuff[] {
+  return gearRuntime.mechanics.liveStackBuffs(now);
+}
+
+/** Configured stack-buff ids, so the HUD can warm their icons at load. */
+export function gearStackBuffIds(): string[] {
+  return gearRuntime.mechanics.stackBuffIds();
 }
 
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */

@@ -455,7 +455,7 @@ export function profileBarSlots(
 
 /**
  * Score for the tank profiles: the night's defence ratio, which counts flat
- * mitigation (Grit, Hold the Line, Unbowed, Last Stand) as well as effective
+ * mitigation (Grit, Hold the Line, Last Stand) as well as effective
  * HP. Scoring on `ehp` alone left those nodes invisible — flat reduction never
  * enters `ehp` — so a Survivor node that only adds mitigation scored as a tie
  * and talent points were spent on whatever came first.

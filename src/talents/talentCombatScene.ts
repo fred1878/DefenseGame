@@ -19,7 +19,7 @@ export type TalentControlStatus = {
 export type TalentSceneHooks = {
   controlStatus: (enemyId: string) => TalentControlStatus;
   spawnKeg: (targetId: string) => void;
-  applyBurn: (targetId: string, dps: number) => void;
+  applyBurn: (targetId: string, dps: number, ms: number) => void;
   /** A melee crit bleeds the target for `totalDamage` over `ms` (Gambler's Edge). */
   applyBleed: (targetId: string, totalDamage: number, ms: number) => void;
   /** The enemy is burning with a fire DoT (Fury of Flames). */

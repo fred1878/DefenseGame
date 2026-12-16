@@ -72,8 +72,8 @@ function detonateBurn(targetId: string): void {
 }
 
 /**
- * Spell damage from talents: the stillness ramp, plus Deathless's spell and
- * shadow bonuses, which apply only while Shadowform is up.
+ * Spell damage from talents: the stillness ramp, plus Deathless's shadow
+ * bonus, which applies only while Shadowform is up.
  */
 export function spellDamageMult(def?: {
   damageType?: DamageType | undefined;
@@ -83,13 +83,15 @@ export function spellDamageMult(def?: {
   const still = abilities.stillness;
   if (still) mult *= 1 + (stillnessRamp() * still.maxSpellDamagePct) / 100;
   const deathless = abilities.deathlessShadowform;
-  if (deathless && shadowformUp) {
-    mult *= 1 + deathless.spellDamagePct / 100;
-    if (def?.damageType === "shadow") {
-      mult *= 1 + deathless.shadowDamagePct / 100;
-    }
+  if (deathless && shadowformUp && def?.damageType === "shadow") {
+    mult *= 1 + deathless.shadowDamagePct / 100;
   }
   return mult;
+}
+
+/** Deathless: extra move speed while Shadowform is up (the scene checks it is up). */
+export function deathlessShadowformMoveSpeedPct(): number {
+  return combatAbilities().deathlessShadowform?.moveSpeedPct ?? 0;
 }
 
 /**
