@@ -23,6 +23,8 @@
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
 //   npm run sim:fights -- nights DIR [DIR...]  measured night difficulty and
 //       per-base power from the run's fights (needs saves + results)
+//   npm run sim:fights -- recover LOG [LOG...] [--out results.jsonl]
+//       rebuild results.jsonl from FIGHT_RESULT lines in a downloaded job log
 //   npm run sim:fights -- perturb DIR          replay DIR's saves with one input changed
 //       [--wall 1.25,0.8] [--armour 1.25,0.8] [--no-control]
 //       [--enemy grunt@10=0.5,grunt@10=2,...]  scale one body's count on one night
@@ -133,6 +135,7 @@ const command = [
   "tally",
   "perturb",
   "nights",
+  "recover",
 ].includes(argv[0])
   ? argv.shift()
   : "run";
@@ -166,6 +169,16 @@ const BOOTSTRAP = () => Number(flag("--bootstrap", "2000")) || 0;
 
 /** Served-to-game data files an overrides file may change. */
 const GAME_FILES = ["waves", "enemies", "spells", "player"];
+
+/** One finished fight's log line; the recover command reads these back. */
+const FIGHT_RESULT_PREFIX = "FIGHT_RESULT ";
+
+/** Result row for the log: one JSON line without the per-second trace. */
+function resultLogLine(row) {
+  const rest = { ...row };
+  delete rest.trace;
+  return `${FIGHT_RESULT_PREFIX}${JSON.stringify(rest)}`;
+}
 
 function loadData(overrides) {
   const raw = simData.defaultRawData();
@@ -598,7 +611,8 @@ function ensureBuild() {
 
 /**
  * Live fight counter: follows the results file as Playwright workers append
- * rows, so a long replay shows completed and remaining fights in the log.
+ * rows, logs each finished row as a FIGHT_RESULT line, and prints progress so
+ * a canceled or stopped run can rebuild results.jsonl from its job log.
  */
 function watchFightProgress(results, total) {
   let fd = null;
@@ -606,15 +620,49 @@ function watchFightProgress(results, total) {
   let done = 0;
   let lastCount = 0;
   let lastAt = Date.now();
+  let lastProgressAt = Date.now();
+  let pending = Buffer.alloc(0);
+  // --resume keeps earlier rows; only new fights go to this run's log.
+  if (fs.existsSync(results)) {
+    fd = fs.openSync(results, "r");
+    offset = fs.fstatSync(fd).size;
+  }
+  const emit = (line) => {
+    if (!line.trim()) return;
+    done++;
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      console.warn(`unreadable result row in ${results}`);
+      return;
+    }
+    // Write synchronously so a signal handler's process.exit cannot drop this
+    // row before the log pipe reads it.
+    fs.writeSync(1, `${resultLogLine(row)}\n`);
+  };
   const readNewRows = () => {
-    if (!fs.existsSync(results)) return;
-    if (fd === null) fd = fs.openSync(results, "r");
+    if (fd === null) {
+      if (!fs.existsSync(results)) return;
+      fd = fs.openSync(results, "r");
+    }
     const size = fs.fstatSync(fd).size;
     if (size <= offset) return;
     const buf = Buffer.alloc(size - offset);
     const read = fs.readSync(fd, buf, 0, buf.length, offset);
     offset += read;
-    for (let i = 0; i < read; i++) if (buf[i] === 10) done++;
+    pending = Buffer.concat([pending, buf.subarray(0, read)]);
+    for (;;) {
+      const nl = pending.indexOf(10);
+      if (nl < 0) break;
+      emit(pending.subarray(0, nl).toString("utf8").replace(/\r$/, ""));
+      pending = pending.subarray(nl + 1);
+    }
+  };
+  const flushPending = () => {
+    if (!pending.length) return;
+    emit(pending.toString("utf8"));
+    pending = Buffer.alloc(0);
   };
   const print = () => {
     const shown = Math.min(done, total);
@@ -627,20 +675,94 @@ function watchFightProgress(results, total) {
   const timer = setInterval(() => {
     readNewRows();
     const now = Date.now();
-    if (done !== lastCount || now - lastAt >= 30_000) {
+    if (
+      (done !== lastCount && now - lastProgressAt >= 5_000) ||
+      now - lastAt >= 30_000
+    ) {
       lastCount = done;
+      lastProgressAt = now;
       lastAt = now;
       print();
     }
-  }, 5_000);
+  }, 1_000);
+  let stopped = false;
   return {
     stop() {
+      if (stopped) return;
+      stopped = true;
       clearInterval(timer);
       readNewRows();
+      flushPending();
       print();
       if (fd !== null) fs.closeSync(fd);
+      fd = null;
     },
   };
+}
+
+/** One FIGHT_RESULT line's row, null when the line has no marker. */
+function parsedResultLine(line) {
+  const at = line.indexOf(FIGHT_RESULT_PREFIX);
+  if (at < 0) return null;
+  let row;
+  try {
+    row = JSON.parse(line.slice(at + FIGHT_RESULT_PREFIX.length).trim());
+  } catch {
+    return undefined;
+  }
+  if (
+    !row ||
+    typeof row !== "object" ||
+    Array.isArray(row) ||
+    typeof row.id !== "string"
+  )
+    return undefined;
+  return row;
+}
+
+/**
+ * Rebuild results.jsonl from the FIGHT_RESULT lines in downloaded job logs.
+ * Duplicate id/rep rows keep the last line, so retries do not double-count.
+ */
+function recoverResults(files) {
+  if (!files.length) throw new Error("recover needs a log file");
+  const rows = new Map();
+  let malformed = 0;
+  let duplicates = 0;
+  for (const file of files) {
+    const log = fs.readFileSync(path.resolve(file), "utf8");
+    for (const line of log.split(/\r?\n/)) {
+      const row = parsedResultLine(line);
+      if (row === null) continue;
+      if (row === undefined) {
+        malformed++;
+        continue;
+      }
+      const key = row.rep === undefined ? null : `${row.id}#${row.rep}`;
+      if (key === null) {
+        rows.set(Symbol(), row);
+        continue;
+      }
+      if (rows.has(key)) duplicates++;
+      rows.set(key, row);
+    }
+  }
+  const out = path.resolve(flag("--out", "results.jsonl"));
+  if (!rows.size)
+    throw new Error(
+      `no ${FIGHT_RESULT_PREFIX.trim()} lines in ${files.join(", ")}`,
+    );
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(
+    out,
+    [...rows.values()].map((row) => `${JSON.stringify(row)}\n`).join(""),
+  );
+  console.log(
+    `recovered ${rows.size} fight(s) from ${files.length} log(s) → ${out}`,
+  );
+  if (duplicates)
+    console.log(`kept the last of ${duplicates} duplicate row(s)`);
+  if (malformed) console.warn(`skipped ${malformed} unreadable result line(s)`);
 }
 
 /** `done` prints the out folder's summary (the perturb report overrides it). */
@@ -696,6 +818,15 @@ async function playFights({
       },
     },
   );
+  const onSignal = (signal, code) => {
+    progress.stop();
+    if (child.exitCode === null) child.kill(signal);
+    process.exit(code);
+  };
+  const onSigint = () => onSignal("SIGINT", 130);
+  const onSigterm = () => onSignal("SIGTERM", 143);
+  process.once("SIGINT", onSigint);
+  process.once("SIGTERM", onSigterm);
   const status = await new Promise((resolve) => {
     child.once("error", (err) => {
       console.error(`playwright failed to start: ${err.message}`);
@@ -704,6 +835,8 @@ async function playFights({
     child.once("close", (code) => resolve(code ?? 1));
   });
   progress.stop();
+  process.removeListener("SIGINT", onSigint);
+  process.removeListener("SIGTERM", onSigterm);
   const played = fs.existsSync(results)
     ? fs.readFileSync(results, "utf8").split("\n").filter(Boolean).length
     : 0;
@@ -2086,6 +2219,7 @@ if (command === "run") await runFights();
 else if (command === "nights") runNights(positional);
 else if (command === "tally") tally(positional);
 else if (command === "perturb") await runPerturb(positional);
+else if (command === "recover") recoverResults(positional);
 else if (command === "report") report(positional);
 else if (command === "sweep") sweepKnob(positional);
 else runFit(positional);

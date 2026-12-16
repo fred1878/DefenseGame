@@ -879,6 +879,24 @@ run's saves instead of playing the sim again, so a rerun uses the very same
 saves. `--resume` keeps the out folder's results and plays only the
 fights still missing one (use it with `--saves` so the snapshots match).
 
+Every finished fight also prints one log line `FIGHT_RESULT ` followed by
+its JSON result row without the per-second `trace`. The script flushes new
+rows when it receives `SIGINT` or `SIGTERM`, so a cancellation keeps the
+fights completed since its last poll. If a run is canceled or stopped before
+its results artifact uploads, download the job log and rebuild
+`results.jsonl` with:
+
+```bash
+npm run sim:fights -- recover path/to/job.log --out path/to/results.jsonl
+```
+
+`recover` accepts one or more log files, finds the `FIGHT_RESULT` lines even
+with timestamps or Playwright dots on the same line, keeps the last row for a
+repeated `id` and `rep`, and writes one JSON row per fight. The recovered
+rows have no `trace` field, so the fight report's mean `alive` value is not
+available. Put the file next to the run's `snapshots.json` to run `report` or
+`perturb` again; `--out` defaults to `results.jsonl` in the current folder.
+
 `perturb` replays one run's saves with exactly one input changed: wall HP
 (`--wall 1.25,0.8`), every item's armour (`--armour`, served to the game as
 an `items.json` data override) or the bar's control spells swapped for the
