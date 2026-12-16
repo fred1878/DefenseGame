@@ -53,7 +53,7 @@ function baseRaw(): Record<string, unknown> {
     heroClearingRowMax: 11,
     refundPct: 70,
     ruinRebuildPct: 50,
-    repairGoldPerHp: 0.075,
+    repairHpPct: 30,
     repairChargePct: 30,
     structureWinWearPct: 10,
     yardUnlockNight: 3,
