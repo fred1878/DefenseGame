@@ -215,7 +215,9 @@ describe("structureEconomy", () => {
     it("scales hp repair with upgrade investment", () => {
       const l2 = palisade({ hp: 180, level: 2 });
       const invested = structureInvestedGold(cfg(), l2);
-      expect(invested).toBeGreaterThan(structureInvestedGold(cfg(), palisade()));
+      expect(invested).toBeGreaterThan(
+        structureInvestedGold(cfg(), palisade()),
+      );
       const cost = structureRepairCost(cfg(), l2);
       expect(cost).toBe(
         Math.ceil(((360 - 180) / 360) * ((invested * cfg().repairHpPct) / 100)),
@@ -227,9 +229,7 @@ describe("structureEconomy", () => {
       const hurt = palisade({ hp: 60 });
       const invested = structureInvestedGold(cfg(), hurt);
       expect(structureRepairCost(cfg(), hurt)).toBe(
-        Math.ceil(
-          ((120 - 60) / 120) * ((invested * cfg().repairHpPct) / 100),
-        ),
+        Math.ceil(((120 - 60) / 120) * ((invested * cfg().repairHpPct) / 100)),
       );
       const spike: PlacedStructure = {
         uid: "t",
