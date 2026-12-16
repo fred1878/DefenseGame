@@ -123,8 +123,8 @@ edges marked, and the paired interval of the improvement on the fights it was
 fitted on — the "what changed" paragraph without the transcription.
 `task: regimes` fits one model on either side of the regime shift the report
 detects and commits `docs/sim-baselines/power-model-regimes.json` and `.md`;
-`sweep_min_night` and `fit_min_night` move the train / held-out split, which
-the two tasks used to pin at night 13.
+`min_night` moves the train / held-out split for both tasks, which used to be
+pinned at night 13.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
@@ -855,9 +855,9 @@ log-odds changes minus the pair change: positive means the pair hurts more
 together than separately, negative means their effects overlap, and `–` means
 no save flipped so the sample cannot price it. In `sim.yml`, use mode
 `fight-model`, task `enemy-grid`, and `fight_corpus` set to an earlier run id
-to replay its saves; `enemy_grid`, `enemy_scale`, `enemy_roster` and
-`enemy_pair_nights` set the grid. Results stay in the run's
-`fight-model-enemy-grid-results` artifact.
+to replay its saves; `enemy_grid` is `singles`, `pairs`, or
+`pairs=<comma-separated ids>` (counts scale ×2 and pairs use up to four shared
+nights). Results stay in the run's `fight-model-enemy-grid-results` artifact.
 
 ### Per-enemy telemetry
 
