@@ -1666,9 +1666,36 @@ column next to predicted and real, per night, per strategy and per cell, plus
 the overall bias and the mean absolute residual: the sign of the miss is what
 says whether the model is mis-levelled or mis-shaped.
 
+### Night trim (16 December 2026)
+
+The 560-fight real-fight report on the pre-trim data (nights 7–20, 40 fights a
+night, eight builds) put nights 9, 10, 11 and 14 furthest below the model
+(night 8 was next at +11 points, on a 73% real win rate, so it was left alone):
+
+| night | predicted | real | residual | night factor | bodies | summed CR | est. real after |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9 | 79% | 57% | +21 pts | ×1.68 | 52 → 39 | 1,056 → 784 (−26%) | ~71% |
+| 10 | 75% | 45% | +30 pts | ×1.91 | 72 → 44 | 1,393 → 833 (−40%) | ~70% |
+| 11 | 81% | 68% | +14 pts | ×1.42 | 89 → 76 | 1,786 → 1,521 (−15%) | ~75% |
+| 14 | 89% | 78% | +12 pts | ×1.51 | 98 → 86 | 2,299 → 2,009 (−13%) | ~82% |
+
+The cuts use the night fit: scaling a night's totals by `r` moves its log-odds
+by `coupling × ln(1/r)`, with coupling 2.0. The four cuts aim the real rates at
+the 70–82% band of the nights either side (night 8 is 73%, night 12 is 75%,
+night 15 is 83%). The new rates are estimates: they hold each measured night
+factor fixed and assume body counts scale the night's totals. Rewards and group
+start times are unchanged; each trimmed multi-body group's spawn interval is
+stretched so its last spawn stays at the old time. The cuts make both real and
+model fights easier but do not remove the model's night factor, so the next
+`mode: fight-model` replay is needed to measure the new win rates. The committed
+`sim-baselines/` reports were not rewritten. In a 20-run-per-strategy, seed-1
+economy-sim check (all 30 strategies), the median model win chance at nights 9
+and 10 rises from 86% and 85% to 90% and 89%, while nights 11 and 14 stay near
+92% and 95%.
+
 ## What the December runs say
 
-Four runs on this content answer most of the balance questions without another
+Four earlier runs answer most of the balance questions without another
 sim: the 420-fight `crowdControl` sweep, the Kairos sweep
 (`docs/sim-baselines/kairos-sweep.json`, 60 runs × 38 variants), the tree-order
 sweep (`order-sweep.json`, 60 runs × 27) and the 18–20 perturbation
