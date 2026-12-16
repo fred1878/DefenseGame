@@ -4,7 +4,12 @@ import {
   type DamageHit,
   type Damageable,
 } from "../combat/rules/DamageSystem";
-import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
+import {
+  STACK_BUFF_LOOKS,
+  StackBuffs,
+  type LiveStackBuff,
+  type StackBuffDef,
+} from "../combat/rules/stackBuffs";
 import {
   conditionKey,
   matchesCondition,
@@ -427,6 +432,10 @@ export class GearMechanicsRuntime {
             : m.weapon === "melee"
               ? "meleeHit"
               : "rangedHit",
+        look:
+          m.kind === "momentum"
+            ? STACK_BUFF_LOOKS.momentum
+            : STACK_BUFF_LOOKS.flurry,
       });
     }
     // Every configured buff says which event feeds it, so a talent's flurry or
@@ -446,6 +455,7 @@ export class GearMechanicsRuntime {
         maxStacks: 1,
         durationMs: def.effect.durationMs,
         trigger: "use",
+        look: { ...STACK_BUFF_LOOKS.rally, label: def.name },
       });
     }
     this.buffs.configure(defs);
@@ -598,6 +608,16 @@ export class GearMechanicsRuntime {
   /** Live stacks of one buff (tests and the HUD can read it). */
   buffStacks(id: string, now: number): number {
     return this.buffs.stacks(id, now);
+  }
+
+  /** Every live stack buff (flurry, momentum, rally) for the HUD. */
+  liveStackBuffs(now: number): LiveStackBuff[] {
+    return this.buffs.liveBuffs(now);
+  }
+
+  /** Configured stack-buff defs (look, trigger, values), in installed order. */
+  stackBuffDefs(): StackBuffDef[] {
+    return this.buffs.allDefs();
   }
 
   private updateBonus(): boolean {

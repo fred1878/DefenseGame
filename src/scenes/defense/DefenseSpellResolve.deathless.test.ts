@@ -13,9 +13,9 @@ import { resolveDefenseSpellEffect } from "./DefenseSpellResolve";
 
 const DEATHLESS = {
   durationMs: 50_000,
-  spellDamagePct: 20,
   shadowDamagePct: 100,
   boltPowerPct: 100,
+  moveSpeedPct: 8,
 };
 
 /** A channeled spell: its own mechanic resolves nothing, so only bolts fire. */

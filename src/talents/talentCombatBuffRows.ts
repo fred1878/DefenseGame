@@ -1,8 +1,26 @@
-import type { StackBuffDef } from "../combat/rules/stackBuffs";
+import {
+  STACK_BUFF_LOOKS,
+  type StackBuffDef,
+} from "../combat/rules/stackBuffs";
 import type { TalentAbilities } from "./talentAbilities";
 import { adaptiveArmourBonus, armourWindowRemainingMs } from "./talentArmour";
+import {
+  gravePactWindowRemainingMs,
+  requiemBuffStatus,
+} from "./talentBoneChoir";
 import { coinIsHeads, coinWindowRemainingMs } from "./talentCoin";
 import { meleeKillStacks, newestMeleeKillAt } from "./talentCombatCrit";
+import {
+  combustionStacks,
+  loadedDeckStacks,
+  sureCritCounter,
+} from "./talentCombatCritChance";
+import {
+  critHasteUntilMs,
+  meleeCritMoveSpeedUntilMs,
+  spellCritMoveSpeedUntilMs,
+} from "./talentCombatCritClock";
+import { spellCritKills } from "./talentCombatCritDamage";
 import {
   gritStacks,
   newestHitTakenAt,
@@ -14,10 +32,19 @@ import {
   type TalentBuffView,
   warmIconsFor,
 } from "./talentCombatHud";
-import { holdStepsNow, stillnessRamp } from "./talentCombatMovement";
+import {
+  holdStepsNow,
+  movingSpeedPctNow,
+  stillnessRamp,
+} from "./talentCombatMovement";
 import { wardSource, wardUntilMsNow } from "./talentCombatRefusal";
 import { combatAbilities, combatClockMs } from "./talentCombatState";
-import { meleeHasteUntilMs } from "./talentCombatStrike";
+import {
+  allyKillStacksNow,
+  bloodthirstKillsNow,
+  meleeHasteUntilMs,
+  wideArcStacks,
+} from "./talentCombatStrike";
 
 /**
  * The rows a caller asks the live runtime for: the buffs the HUD strip shows
@@ -32,9 +59,11 @@ import { meleeHasteUntilMs } from "./talentCombatStrike";
  * into one snapshot and hands it over, so the strip reads no globals.
  */
 export function talentBuffViews(): TalentBuffView[] {
+  const abilities = combatAbilities();
+  const now = combatClockMs();
   return buffViewsFrom({
-    abilities: combatAbilities(),
-    clockMs: combatClockMs(),
+    abilities,
+    clockMs: now,
     armourBonus: adaptiveArmourBonus(),
     armourRemainingMs: armourWindowRemainingMs(),
     gritStacks: gritStacks(),
@@ -49,6 +78,19 @@ export function talentBuffViews(): TalentBuffView[] {
     newestMeleeKillAt: newestMeleeKillAt(),
     coinRemainingMs: coinWindowRemainingMs(),
     coinHeads: coinIsHeads(),
+    loadedDeckStacks: loadedDeckStacks(),
+    combustionStacks: combustionStacks(),
+    wideArcStacks: wideArcStacks(now),
+    sureCritCounter: sureCritCounter(),
+    movingSpeedPct: movingSpeedPctNow(),
+    critHasteUntil: critHasteUntilMs(),
+    meleeCritSpeedUntil: meleeCritMoveSpeedUntilMs(),
+    spellCritSpeedUntil: spellCritMoveSpeedUntilMs(),
+    requiem: requiemBuffStatus(),
+    gravePactRemainingMs: gravePactWindowRemainingMs(),
+    allyKillStacks: allyKillStacksNow(),
+    spellCritKills: spellCritKills(),
+    bloodthirstKills: bloodthirstKillsNow(),
   });
 }
 
@@ -71,6 +113,7 @@ export function talentStackBuffDefs(learned: TalentAbilities): StackBuffDef[] {
       maxStacks: learned.flurry.maxStacks,
       durationMs: learned.flurry.ms,
       trigger: "meleeHit",
+      look: STACK_BUFF_LOOKS.flurry,
     });
   }
   if (learned.momentum) {
@@ -80,6 +123,7 @@ export function talentStackBuffDefs(learned: TalentAbilities): StackBuffDef[] {
       maxStacks: learned.momentum.maxStacks,
       durationMs: learned.momentum.ms,
       trigger: "kill",
+      look: STACK_BUFF_LOOKS.momentum,
     });
   }
   return defs;

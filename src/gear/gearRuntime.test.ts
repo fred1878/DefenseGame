@@ -12,6 +12,7 @@ import {
 } from "../combat/rules/DamageSystem";
 import { basePlayerTuning } from "../config/player";
 import { playerIncomingDamageMult } from "../combat/rules/shadowformRuntime";
+import { setTalentHooks } from "../combat/rules/talentHooks";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import { getGearCatalog, setGearCatalog } from "./gearCatalog";
@@ -40,11 +41,13 @@ import {
   gearTick,
   gearUseActiveAbility,
   gearWallbondRangeWu,
+  liveGearStackBuffs,
   gearWeaponDamageType,
   gearWeaponProcs,
   setGearEffectHost,
   setGearEnemyLookup,
   setGearPlayerLookup,
+  setTalentStackBuffs,
   takeLifestealHeal,
 } from "./gearRuntime";
 import {
@@ -54,6 +57,10 @@ import {
 } from "./gearRuntimeState";
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import { createEmptyGear } from "./saveGear";
+import {
+  gearStackBuffViews,
+  gearStackBuffWarmIcons,
+} from "../talents/talentCombat";
 import { useTuning } from "../test/tuningFixture";
 
 const catalog = gearFixture();
@@ -781,6 +788,18 @@ describe("gearRuntime", () => {
       durationMs: 3000,
     });
     expect(player.hp).toBe(75);
+    expect(gearStackBuffViews(1000)).toEqual([
+      expect.objectContaining({
+        label: "Rally",
+        stacks: 1,
+        stacksMax: 1,
+        remainingMs: 3000,
+        durationMs: 3000,
+        detail:
+          "Now +20% attack speed · at cap · +20% attack speed per stack · up to 1 stack",
+        pulse: true,
+      }),
+    ]);
     expect(gearActiveCooldownRemaining(2000, "rally")).toBe(7000);
     expect(gearUseActiveAbility(2000, player, "rally")).toBeNull();
   });
@@ -798,6 +817,10 @@ describe("gearRuntime", () => {
     expect(gearUseActiveAbility(1000, player, "second_wind")?.healed).toBe(10);
     expect(gearActiveCooldownRemaining(1000, "rally")).toBe(8000);
     expect(gearActiveCooldownRemaining(1000, "second_wind")).toBe(12000);
+    // Each active names its own tile and pulses like a player-cast buff.
+    const views = gearStackBuffViews(1000);
+    expect(views.map((view) => view.label)).toEqual(["Rally", "Second Wind"]);
+    expect(views.every((view) => view.pulse)).toBe(true);
   });
 
   it("stacks flurry and momentum and drops them on expiry", () => {
@@ -813,6 +836,48 @@ describe("gearRuntime", () => {
 
     gearNoteEnemyKilled(2000);
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.18, 5);
+
+    expect(liveGearStackBuffs(2000)).toEqual([
+      {
+        id: "momentum@1",
+        stacks: 1,
+        maxStacks: 2,
+        perStackPct: 3,
+        durationMs: 2000,
+        remainingMs: 2000,
+      },
+      {
+        id: "flurryMelee@1",
+        stacks: 3,
+        maxStacks: 3,
+        perStackPct: 5,
+        durationMs: 4000,
+        remainingMs: 3300,
+      },
+    ]);
+    const views = gearStackBuffViews(2000);
+    expect(views.map((view) => view.label)).toEqual(["Momentum", "Flurry"]);
+    expect(views[0]).toMatchObject({
+      stacks: 1,
+      stacksMax: 2,
+      remainingMs: 2000,
+      durationMs: 2000,
+    });
+    expect(views[1]).toMatchObject({
+      stacks: 3,
+      stacksMax: 3,
+      remainingMs: 3300,
+      durationMs: 4000,
+    });
+    expect(views[1]?.detail).toContain("Now +15% attack speed");
+    expect(views[1]?.detail).toContain("+5% attack speed per stack");
+    // Triggered stacks are not player casts, so they do not pulse.
+    expect(views.every((view) => view.pulse === undefined)).toBe(true);
+    expect(
+      gearStackBuffWarmIcons().map((icon) =>
+        icon.sheet === "talent" ? icon.name : icon.key,
+      ),
+    ).toEqual(["bloody-sword", "sword-spin", "windy-stripes"]);
 
     expect(gearWallbondRangeWu()).toBe(120);
     gearSetWallProximity(true);
@@ -830,6 +895,64 @@ describe("gearRuntime", () => {
 
     gearTick(6001);
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
+  });
+
+  it("falls back to a generic tile for an unknown stack buff id", () => {
+    try {
+      setTalentStackBuffs([
+        {
+          id: "mystery@talent",
+          perStackPct: 2,
+          maxStacks: 2,
+          durationMs: 1000,
+          trigger: "kill",
+        },
+      ]);
+      applyGearLoadout(createEmptyGear(), catalog);
+      gearNoteEnemyKilled(1000);
+      expect(gearStackBuffViews(1000)).toEqual([
+        expect.objectContaining({
+          id: "mystery@talent",
+          label: "Buff",
+          stacks: 1,
+          stacksMax: 2,
+          detail:
+            "Now +2% attack speed · Next stack +4% attack speed · +2% attack speed per stack · up to 2 stacks",
+        }),
+      ]);
+      expect(gearStackBuffWarmIcons()).toEqual([
+        { sheet: "talent", name: "crossed-swords" },
+      ]);
+    } finally {
+      setTalentStackBuffs([]);
+    }
+  });
+
+  it("warms each stack-buff icon once when two defs share art", () => {
+    const look = {
+      label: "Flurry",
+      iconName: "sword-spin",
+      effectLabel: "attack speed",
+    };
+    const def = {
+      perStackPct: 2,
+      maxStacks: 2,
+      durationMs: 1000,
+      trigger: "kill" as const,
+      look,
+    };
+    try {
+      setTalentStackBuffs([
+        { ...def, id: "first@talent" },
+        { ...def, id: "second@talent" },
+      ]);
+      applyGearLoadout(createEmptyGear(), catalog);
+      expect(gearStackBuffWarmIcons()).toEqual([
+        { sheet: "talent", name: "sword-spin" },
+      ]);
+    } finally {
+      setTalentStackBuffs([]);
+    }
   });
 
   it("takes live talent armour into the damage-taken multiplier", () => {
@@ -1132,6 +1255,25 @@ const FIRE_RIDER_GEAR = gearOf(
   ["helm"],
 );
 
+/** Fixture catalog with the shipped Nimble trait (move speed, -2 flat reduction). */
+const NIMBLE_CATALOG: GearCatalog = {
+  ...catalog,
+  traits: { ...catalog.traits, nimble: getGearCatalog().traits.nimble! },
+};
+
+const NIMBLE_GEAR = gearOf(
+  [
+    {
+      baseId: "blade",
+      rarity: "magic",
+      itemLevel: 1,
+      traits: ["nimble"],
+      affixes: [],
+    },
+  ],
+  ["meleeWeapon"],
+);
+
 describe("defensive riders", () => {
   afterEach(() => {
     applyGearLoadout(createEmptyGear(), catalog);
@@ -1222,6 +1364,38 @@ describe("defensive riders", () => {
     const before = player.hp;
     applyDamage(player, enemyHit(50, "impact", "weapon", "melee"));
     expect(player.hp).toBeCloseTo(before - (50 - 4));
+  });
+
+  it("adds damage for a negative flat reduction with no other source", () => {
+    applyGearLoadout(NIMBLE_GEAR, NIMBLE_CATALOG);
+    const player = damageable(50);
+    setGearPlayerLookup(() => player);
+
+    expect(gearDefenceStats().flatReduction).toBe(-2);
+    applyDamage(player, enemyHit(10, "impact", "weapon", "melee"));
+    expect(player.hp).toBeCloseTo(38);
+  });
+
+  it("multiplies a positive flat reduction with Still Field, never a penalty", () => {
+    setTalentHooks({ flatReductionMult: () => 2 });
+    try {
+      applyGearLoadout(createEmptyGear(), catalog, {
+        modifiers: [{ stat: "flatDamageReduction", value: 2 }],
+        procs: [],
+      });
+      const reduced = damageable(50);
+      setGearPlayerLookup(() => reduced);
+      applyDamage(reduced, enemyHit(10, "impact", "weapon", "melee"));
+      expect(reduced.hp).toBeCloseTo(44);
+
+      applyGearLoadout(NIMBLE_GEAR, NIMBLE_CATALOG);
+      const penalised = damageable(50);
+      setGearPlayerLookup(() => penalised);
+      applyDamage(penalised, enemyHit(10, "impact", "weapon", "melee"));
+      expect(penalised.hp).toBeCloseTo(38);
+    } finally {
+      setTalentHooks(null);
+    }
   });
 
   it("grows the live max HP while the rider holds, keeping the HP fraction", () => {

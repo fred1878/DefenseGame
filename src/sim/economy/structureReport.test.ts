@@ -48,7 +48,6 @@ describe("structureReport", () => {
     expect(row?.breakSec).toEqual([
       Number.POSITIVE_INFINITY,
       Number.POSITIVE_INFINITY,
-      Number.POSITIVE_INFINITY,
     ]);
     const text = structureReportText(data, odd);
     expect(text).toContain("inf");

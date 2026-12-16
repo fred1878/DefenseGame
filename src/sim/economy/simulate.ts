@@ -455,7 +455,7 @@ export function profileBarSlots(
 
 /**
  * Score for the tank profiles: the night's defence ratio, which counts flat
- * mitigation (Grit, Hold the Line, Unbowed, Last Stand) as well as effective
+ * mitigation (Grit, Hold the Line, Last Stand) as well as effective
  * HP. Scoring on `ehp` alone left those nodes invisible — flat reduction never
  * enters `ehp` — so a Survivor node that only adds mitigation scored as a tie
  * and talent points were spent on whatever came first.
@@ -1162,6 +1162,8 @@ class Run {
       this.difficulty(),
       this.save.townWallHpMax,
       opts.model,
+      undefined,
+      opts.strategy,
     );
     this.focusBase = Math.max(
       1e-6,
@@ -1257,6 +1259,7 @@ class Run {
         wallHpMax,
         this.opts.model,
         boost,
+        this.opts.strategy,
       );
     const here = pressureAt(0);
     let ratio = here.powerRatio;
@@ -1734,6 +1737,7 @@ class Run {
         structureDamage: b.damage,
         structureWallHp: b.wallHp,
       },
+      this.opts.strategy,
     ).powerRatio;
   }
 
@@ -1868,6 +1872,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
     run.save.townWallHpMax,
     opts.model,
     fort,
+    opts.strategy,
   );
   opts.onNightStart?.(run.save, pressure);
   let consumablesUsed = 0;
@@ -1885,6 +1890,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
       run.save.townWallHpMax,
       opts.model,
       boost,
+      opts.strategy,
     );
   }
   // The power model resolves the night spawn group by spawn group; the fixed
@@ -1900,6 +1906,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
           boost,
           streams.win,
           pressure,
+          opts.strategy,
         );
   const won = outcome ? outcome.won : streams.win() < opts.winRate;
   const drops: ItemDraft[] = rollNightDrops(

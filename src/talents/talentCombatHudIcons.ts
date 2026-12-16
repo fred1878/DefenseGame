@@ -45,11 +45,11 @@ export const BUFF_ICON_COIN: TalentBuffIcon = {
   name: "coinflip",
   tint: 0xe8c46a,
 };
-export const BUFF_ICON_MASTERY: TalentBuffIcon = {
+export const BUFF_ICON_MAGIC_SWIRL: TalentBuffIcon = {
   sheet: "talent",
   name: "magic-swirl",
 };
-export const BUFF_ICON_QUICKENING: TalentBuffIcon = {
+export const BUFF_ICON_HOURGLASS: TalentBuffIcon = {
   sheet: "talent",
   name: "hourglass",
 };
@@ -57,9 +57,52 @@ export const BUFF_ICON_RAMP: TalentBuffIcon = {
   sheet: "talent",
   name: "crossed-swords",
 };
+export const BUFF_ICON_LOADED_DECK: TalentBuffIcon = {
+  sheet: "talent",
+  name: "card-draw",
+};
+export const BUFF_ICON_COMBUSTION: TalentBuffIcon = {
+  sheet: "talent",
+  name: "fireball",
+};
+export const BUFF_ICON_WIDE_ARC: TalentBuffIcon = {
+  sheet: "talent",
+  name: "dervish-swords",
+};
+export const BUFF_ICON_CARD_SHARP: TalentBuffIcon = {
+  sheet: "talent",
+  name: "card-play",
+};
+export const BUFF_ICON_BONE_GUARD: TalentBuffIcon = {
+  sheet: "talent",
+  name: "skull-shield",
+};
+export const BUFF_ICON_BLOODTHIRST: TalentBuffIcon = {
+  sheet: "talent",
+  name: "blood",
+};
+export const BUFF_ICON_REQUIEM: TalentBuffIcon = {
+  sheet: "talent",
+  name: "candles",
+};
+export const BUFF_ICON_GRAVE_PACT: TalentBuffIcon = {
+  sheet: "talent",
+  name: "evil-hand",
+};
+export const BUFF_ICON_SANDS_OF_TIME: TalentBuffIcon = {
+  sheet: "talent",
+  name: "sands-of-time",
+};
+export const BUFF_ICON_TWENTY_FIRST: TalentBuffIcon = {
+  sheet: "talent",
+  name: "spade-skull",
+};
 
-/** Icons the HUD may need this night — baked during load, not on first hit. */
-export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
+/**
+ * Icons the HUD may need this night — baked during load, not on first hit.
+ * Shared stack buffs (flurry, momentum) warm through `gearStackBuffWarmIcons`.
+ */
+function warmBaseIcons(abilities: TalentAbilities): TalentBuffIcon[] {
   const icons: TalentBuffIcon[] = [];
   if (abilities.armourStacks) icons.push(BUFF_ICON_ARMOUR);
   if (abilities.gritStacks) icons.push(BUFF_ICON_GRIT);
@@ -73,4 +116,27 @@ export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
   if (abilities.meleeHaste) icons.push(BUFF_ICON_HASTE);
   if (abilities.critDamageOnMeleeKill) icons.push(BUFF_ICON_SWORD);
   return icons;
+}
+
+function warmStackIcons(abilities: TalentAbilities): TalentBuffIcon[] {
+  const icons: TalentBuffIcon[] = [];
+  if (abilities.loadedDeck) icons.push(BUFF_ICON_LOADED_DECK);
+  if (abilities.combustion) icons.push(BUFF_ICON_COMBUSTION);
+  if (abilities.wideArc) icons.push(BUFF_ICON_WIDE_ARC);
+  if (abilities.sureCrit) icons.push(BUFF_ICON_TWENTY_FIRST);
+  if (abilities.movingSpeed) icons.push(BUFF_ICON_SANDS_OF_TIME);
+  if (abilities.critHaste) icons.push(BUFF_ICON_CARD_SHARP);
+  if (abilities.critMoveSpeed) icons.push(BUFF_ICON_HOURGLASS);
+  if (abilities.spellCritDamagePerKillPct > 0) {
+    icons.push(BUFF_ICON_MAGIC_SWIRL);
+  }
+  if (abilities.allyKillWeaponDamage) icons.push(BUFF_ICON_BONE_GUARD);
+  if (abilities.bloodthirst) icons.push(BUFF_ICON_BLOODTHIRST);
+  if (abilities.allySpellVamp) icons.push(BUFF_ICON_REQUIEM);
+  if (abilities.gravePact) icons.push(BUFF_ICON_GRAVE_PACT);
+  return icons;
+}
+
+export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
+  return [...warmBaseIcons(abilities), ...warmStackIcons(abilities)];
 }

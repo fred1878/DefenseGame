@@ -83,7 +83,7 @@ export type TalentHooks = {
   playerWarding: () => boolean;
   /** Multiplier on the player's flat damage reduction (Still Field). */
   flatReductionMult: () => number;
-  /** Flat reduction talents add on top (Hold the Line, Grit, Unbowed, Last Stand). */
+  /** Flat reduction talents add on top (Hold the Line, Grit, All In, Last Stand). */
   flatReductionBonus: () => number;
   /** Multiplier on healing the player receives (Iron Stomach). */
   healingReceivedMult: () => number;
@@ -323,7 +323,7 @@ export function talentFlatReductionMult(): number {
   return hooks.flatReductionMult();
 }
 
-/** Flat reduction talents add after the gear total (Hold the Line, Grit, Unbowed). */
+/** Flat reduction talents add after the gear total (Hold the Line, Grit, All In). */
 export function talentFlatReductionBonus(): number {
   return hooks.flatReductionBonus();
 }

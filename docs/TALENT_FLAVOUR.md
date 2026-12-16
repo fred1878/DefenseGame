@@ -159,9 +159,9 @@ are left out: a pact is supposed to mix two trees.
 | Lifesteal | Blade (Bloodletting, Undying), Survivor (Iron Grit), Bone Choir allies (Grave Touch) | Blade owns it. Survivor's single point and Bone Choir's ally line are the whole allowance; neither tree grows another. |
 | Move speed | Kairos (Sands of Time, Drift, Echo Step), Survivor (Steady), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
 | Crit stats | Wager (most nodes), Destruction (Sure Grip, Hair Trigger, Master Artificer), Blade (Gambler's Edge pact) | Wager owns the roll and the payout. Flat crit elsewhere is fine and should stay under about a fifth of that tree. |
-| Low HP as a state | Survivor (winds, Unbowed, Nine Lives), Wager (All In), Blade (Undying), Bone Choir (Undying pact) | Survivor owns it. Others may reference it once, as a payoff, never as a plan. |
+| Low HP as a state | Survivor (winds, Nine Lives), Wager (All In), Blade (Undying), Bone Choir (Undying pact) | Survivor owns it. Others may reference it once, as a payoff, never as a plan. |
 | Damage vs controlled | Destruction (Shatterpoint, Deep Shatter), Kairos (Kairos' Due) | Kairos owns control; Destruction owns the payoff for it. A node that adds control goes to Kairos; a node that only pays for it may go to Destruction. |
-| Flat damage reduction | Survivor (attunement, Unbowed, Last Stand, Hold the Line) and one Kairos line (Still Field) | Fixed. Blade's Ironclad is armour, Bone Choir's two nodes are ally-side only, and Rewind now refunds cooldowns. No new player-side flat reduction outside Survivor. |
+| Flat damage reduction | Survivor (attunement, Last Stand) and one Kairos line (Still Field) | Fixed. Blade's Ironclad is armour, Bone Choir's two nodes are ally-side only, and Rewind now refunds cooldowns. No new player-side flat reduction outside Survivor. |
 | Max HP | Survivor (all), one Blade line (Iron Hide), three Kairos lines (Still Hour, Second Chance, Rewind), two Bone Choir lines (attunement, Deathless Vow) | Survivor owns it. Blade lost its attunement tier and Grave Gift lost its +4. Kairos keeps three by decision; every new HP line outside Survivor must pay for that tree's own mechanic. |
 | Attack speed | 5 trees: Blade, Bone Choir, Kairos (Borrowed Hour), Wager (Card Sharp), Defender (attunement, Quick Nock, Suppressing Fire, Volley) | Blade owns the stack; flat haste is seasoning. Defender leaning on it is a warning for its kit, not an identity. |
 | Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
@@ -201,8 +201,7 @@ Survivor and leave each of the others with its own kind of protection.
 | Bone Choir **Bone Wall** (IV, 3) | `+1 flat reduction`, allies `+5 armour, +5% max HP` | Drop the player's share and move it to the allies: `allyFlatReduction +0.5 per rank` with the existing ally lines. The wall is the allies'. |
 | Kairos **Rewind** (V) | `+15 max HP, +2 flat reduction` | `+15 max HP, −5% cooldowns`. Rewind turns the clock back, so it refunds time; cooldowns are Kairos'. |
 
-Left after this: player flat reduction in Survivor (attunement, Unbowed, Last
-Stand) and one Kairos line (Still Field). That one is Kairos' still-time
+Left after this: player flat reduction in Survivor (attunement, Last Stand) and one Kairos line (Still Field). That one is Kairos' still-time
 mechanic, so it stays.
 
 ### 2. Max HP is default filler in four trees
@@ -337,9 +336,9 @@ and the Shield Wall / Shieldwall name clash goes with them.
 ### Open
 
 - Nothing in the pact set is open until Defender's kit lands. All In's
-  `lowHpReduction` shipped at +2 on top of the +1 flat, the shape of Survivor's
-  Unbowed. A player who also learned the All In node gets 5 (3 + 2) and 45%
-  crit damage (30 + 15); see rule 4 above.
+  `lowHpReduction` shipped at +2 on top of the +1 flat. A player who also
+  learned the All In node gets 5 (3 + 2) and 45% crit damage (30 + 15); see
+  rule 4 above.
 
 ### What these fixes leave
 

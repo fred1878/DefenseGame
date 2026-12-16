@@ -18030,7 +18030,7 @@ window.CONFIG_MOCK = {
       "heroClearingRowMax": 11,
       "refundPct": 70,
       "ruinRebuildPct": 50,
-      "repairGoldPerHp": 0.12,
+      "repairHpPct": 50,
       "repairChargePct": 30,
       "structureWinWearPct": 8,
       "yardUnlockNight": 3,

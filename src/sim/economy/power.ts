@@ -106,6 +106,18 @@ export type PowerModel = {
   defenceWeight: number;
   wallWeight: number;
   /**
+   * Fitted log-odds calibration per night, keyed by night number as a string.
+   * Positive means the fights were easier than the power ratios said. A night
+   * with no offset uses 0.
+   */
+  nightOffsets: Record<string, number>;
+  /**
+   * Fitted log-odds calibration per strategy. Positive means the fights were
+   * easier than the power ratios said. A strategy with no offset uses 0, and
+   * a bar or school suffix (`balanced/frost`) falls back to its base strategy.
+   */
+  strategyOffsets: Record<string, number>;
+  /**
    * Area (world units²) the living enemies are spread over around the
    * player. An attack covering area A hits 1 + (alive − 1) × min(1, A / this)
    * enemies.
@@ -159,7 +171,7 @@ export type PowerModel = {
    */
   talentStackShare: number;
   /**
-   * Share of a fight spent below a low-HP threshold (Unbowed, Last Stand,
+   * Share of a fight spent below a low-HP threshold (Last Stand,
    * Undying Will). The tree reads these on a curve, not at their cap.
    */
   lowHpShare: number;
@@ -232,6 +244,43 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   offenceWeight: 1.3,
   defenceWeight: 0.2,
   wallWeight: 0.5,
+  // Fitted on the 560-fight corpus of run 130 (16 Dec 2026) on the
+  // post-balance content (waves@8638d7b0 enemies@e990c7b1 items@0bb891ad): 8
+  // diverse builds on nights 7–20, five power tiers a night (see
+  // docs/ECONOMY_SIM.md, "Night and strategy calibration (16 December 2026)").
+  // Both maps are calibrated log-odds offsets from `fitCalibrationOffsets`
+  // (night ridge 1, strategy ridge 1); the night ridge was chosen by
+  // leave-one-night-out: held-out log loss 0.360 with strategy offsets only,
+  // 0.349 at ridge 0.5–1, 0.350 at 2, and higher at heavier ridges. Nights
+  // outside 7–20 have no fights in the corpus and use 0. Only the eight
+  // corpus builds carry a strategy offset; other strategies use 0.
+  nightOffsets: {
+    "7": 1.155,
+    "8": -0.016,
+    "9": -0.541,
+    "10": -0.99,
+    // biome-ignore lint/suspicious/noApproximativeNumericConstant: fitted log-odds offset
+    "11": -0.434,
+    "12": -0.378,
+    "13": 0.047,
+    "14": -0.344,
+    "15": -0.032,
+    "16": 0.001,
+    "17": 0.314,
+    "18": 0.628,
+    "19": -0.04,
+    "20": 0.768,
+  },
+  strategyOffsets: {
+    destruction: -0.623,
+    "gear-first": 0.257,
+    kairos: 2.087,
+    "no-spend": -1.528,
+    ranged: -1.244,
+    survivor: 2.384,
+    tank: -0.058,
+    "walls-first": -1.137,
+  },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0.5,
@@ -901,15 +950,17 @@ function spellEchoMult(
  * talents), using the game's own stat code.
  */
 /**
- * On-crit bonus damage, priced with the gear that boosts it: Ignite's burn runs
- * at full uptime once two crit rolls land, and Powder Keg's blast is fire and a
- * blast, so it takes spell, fire and bomb gear.
+ * On-crit bonus damage, priced with the gear that boosts it: Ignite burns for
+ * a share of the spell hit every second until the target dies, and Powder
+ * Keg's blast is fire and a blast, so it takes spell, fire and bomb gear.
  */
 function critBonusDps(opts: {
-  ignite: { dps: number } | null | undefined;
+  ignite: { pctPerSec: number } | null | undefined;
   keg: { damage: number; radiusWu: number } | null | undefined;
   spellCritChancePct: number;
   spellCritsPerSec: number;
+  /** Average spell hit (crit and gear included), for a share-of-hit burn. */
+  spellHitDamage: number;
   dotMult: number;
   bombDamageMult: number;
   bombRadiusMult: number;
@@ -917,8 +968,14 @@ function critBonusDps(opts: {
   const { ignite, keg } = opts;
   const out: Array<{ dps: number; areaWu2: number }> = [];
   const spellCritRate = Math.min(1, Math.max(0, opts.spellCritChancePct / 100));
+  // Ignite never lapses once a spell crit lands, so it reads as full uptime
+  // whenever the cast bar can roll a crit.
+  const igniteUptime = spellCritRate > 0 && opts.spellCritsPerSec > 0 ? 1 : 0;
   const igniteDps = ignite
-    ? ignite.dps * opts.dotMult * Math.min(1, spellCritRate * 2)
+    ? opts.spellHitDamage *
+      (ignite.pctPerSec / 100) *
+      opts.dotMult *
+      igniteUptime
     : 0;
   if (igniteDps > 0) out.push({ dps: igniteDps, areaWu2: 0 });
   if (!keg) return out;
@@ -966,7 +1023,7 @@ function survivorArmour(
 
 /**
  * Flat reduction the Survivor talents add after gear: hits taken (Grit),
- * planted time (Hold the Line) and low health (Unbowed, Last Stand), each at
+ * planted time (Hold the Line) and low health (All In, Last Stand), each at
  * the share of a fight the model assumes it holds.
  */
 function survivorFlatReduction(
@@ -1303,6 +1360,7 @@ export function playerPower(
     keg: abilities.powderKeg,
     spellCritChancePct,
     spellCritsPerSec: spellCastsPerSec,
+    spellHitDamage: spellCastsPerSec > 0 ? spellDps / spellCastsPerSec : 0,
     dotMult,
     bombDamageMult,
     bombRadiusMult,
@@ -1502,6 +1560,25 @@ function coinMult(power: PlayerPower): number {
   return 1 + uptime * (up - 1);
 }
 
+/**
+ * The log-odds calibration for a night and strategy. A strategy label with a
+ * bar or school suffix (`balanced/frost`) reads its base strategy's offset
+ * unless the full label was fitted itself.
+ */
+export function calibrationOffset(
+  model: PowerModel,
+  night: number,
+  strategy?: string,
+): number {
+  const byNight = model.nightOffsets?.[String(night)] ?? 0;
+  if (!strategy) return byNight;
+  const byStrategy =
+    model.strategyOffsets?.[strategy] ??
+    model.strategyOffsets?.[strategy.split("/")[0]!] ??
+    0;
+  return byNight + byStrategy;
+}
+
 /** Compare player power and wall HP to a night's enemy totals. */
 export function nightPressure(
   power: PlayerPower,
@@ -1509,6 +1586,7 @@ export function nightPressure(
   wallHpMax: number,
   model: PowerModel = DEFAULT_POWER_MODEL,
   boost: ConsumableBoost = NO_BOOST,
+  strategy?: string,
 ): NightPressure {
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
@@ -1761,7 +1839,11 @@ export function nightPressure(
     wallRatio,
     powerRatio,
     threatDamage,
-    winChance: winChance(powerRatio, model.steepness),
+    winChance: winChance(
+      powerRatio,
+      model.steepness,
+      calibrationOffset(model, night.night, strategy),
+    ),
   };
 }
 
@@ -1787,8 +1869,15 @@ export function combinedPressureRatio(
   return offence * Math.min(defence, 1) * wall;
 }
 
-export function winChance(powerRatio: number, steepness: number): number {
-  if (powerRatio <= 0) return 0;
-  const x = powerRatio ** steepness;
-  return x / (1 + x);
+export function winChance(
+  powerRatio: number,
+  steepness: number,
+  offset = 0,
+): number {
+  if (powerRatio <= 0) return offset > 0 ? 1 / (1 + Math.exp(-offset)) : 0;
+  if (powerRatio === 1 && offset === 0) return 0.5;
+  const logOdds = Math.log(powerRatio) * steepness + offset;
+  if (logOdds >= 0) return 1 / (1 + Math.exp(-logOdds));
+  const z = Math.exp(logOdds);
+  return z / (1 + z);
 }
