@@ -64,7 +64,7 @@ shared with gear. Kairos: the refused-death guard with Rewind's HP history,
 Still Field's still-time reduction, and Stopped Clock's enemy/shot freeze.
 Wager: the wager coin (heads pays, tails cuts, both scaled by the build's
 crit) with Loaded Dice' and House Odds' crit reroll, Oddsmaker's double roll,
-Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor's kit is in (23 nodes, values are
+Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor's kit is in (18 nodes, values are
 drafts). Defender still holds stats and procs only.
 
 **Ground rule for the kit pass:** outside Destruction, a node keeps its id,
@@ -556,7 +556,7 @@ all.
   player's next hit, not for the DoT's.
 
 
-## Survivor — the tank wage (shipped, rebuilt to 23 nodes)
+## Survivor — the tank wage (shipped, rebuilt to 18 nodes)
 
 **Shipped.** Every number below is a draft. The tree was rebuilt after its
 first pass: Thick Hide became Adaptive Armor, Second Wind became the first of
@@ -568,7 +568,7 @@ dealt. Survivor has no crit, no spell power and no allies; it wins by not dying
 while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
 Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
 
-**Shape: 23 nodes / 36 ranks.** All ids that already shipped are kept
+**Shape: 18 nodes / 29 ranks** after Stubborn, Steady and Tough were removed. All ids that already shipped are kept
 (`thick_hide` is still Adaptive Armor, `cheat_death` is Thunderous Rebuke,
 `regrowth` is Regenerate) so saves and chains hold; only names, text and
 effects changed. Two new ids: `sixth_wind` and `nine_lives`.
@@ -582,12 +582,9 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** | 3 | no base reduction; each hit taken adds +0.75 per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapsing 6 s after its hit |
 | II | **Iron Stomach** | 2 | +10% healing received per rank, from any source |
-| II | **Steady** | 2 | +5% move speed |
-| II | **Tough** | 1 | +6% max HP |
 | II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
 | III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +0.5 reduction (pick-one) |
 | III | **Bulwark Stance** | 2 | +5 armour per rank while the melee weapon deals slashing damage |
-| III | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
@@ -600,8 +597,8 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
 Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. The pick-one
-pair stays Thunderous Rebuke / Undying Will at V. Stations hold I 3, II 5,
-III 5, IV 5, V 5, so no row is wider than five orbs.
+pair stays Thunderous Rebuke / Undying Will at V. Stations hold I 3, II 3,
+III 3, IV 4, V 5, so no row is wider than five orbs.
 
 Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.
 
@@ -643,8 +640,8 @@ Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.
 
 `power.ts` now prices all of it: Adaptive Armor and Bulwark Stance as live
 armour, the winds and Iron Stomach as healing, Grit / Hold the Line /
-Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, Stubborn
-and Shieldwall as reduced incoming damage, and Thunderous Rebuke as damage off
+Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, and Shieldwall
+as reduced incoming damage, and Thunderous Rebuke as damage off
 hits taken. The stack and low-HP shares it assumes are `PowerModel` knobs with
 documented defaults, not fitted values. Pacts are not part of this pass;
 their shipped values are in `TALENTS.md`.

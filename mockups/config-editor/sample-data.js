@@ -20653,22 +20653,6 @@ window.CONFIG_MOCK = {
             },
             {
               "station": 2,
-              "id": "tough",
-              "name": "Tough",
-              "icon": "bracers",
-              "maxRank": 1,
-              "description": "Stubborn flesh.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "maxHpPct",
-                    "value": 6
-                  }
-                ]
-              }
-            },
-            {
-              "station": 2,
               "id": "iron_stomach",
               "name": "Iron Stomach",
               "icon": "meat",
@@ -20679,22 +20663,6 @@ window.CONFIG_MOCK = {
                   {
                     "kind": "healingReceived",
                     "pct": 10
-                  }
-                ]
-              }
-            },
-            {
-              "station": 2,
-              "id": "steady",
-              "name": "Steady",
-              "icon": "steeltoe-boots",
-              "maxRank": 2,
-              "description": "Wounded feet still move.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 5
                   }
                 ]
               }
@@ -20802,22 +20770,6 @@ window.CONFIG_MOCK = {
                   {
                     "kind": "slashingArmour",
                     "armour": 7
-                  }
-                ]
-              }
-            },
-            {
-              "station": 3,
-              "id": "stubborn",
-              "name": "Stubborn",
-              "icon": "rock",
-              "maxRank": 1,
-              "description": "Still here.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "critIgnore",
-                    "chancePct": 25
                   }
                 ]
               }
