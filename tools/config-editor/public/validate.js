@@ -400,7 +400,7 @@ window.CONFIG_VALIDATE = (() => {
     "heroClearingRowMax",
     "refundPct",
     "ruinRebuildPct",
-    "repairGoldPerHp",
+    "repairHpPct",
     "repairChargePct",
     "structureWinWearPct",
     "yardUnlockNight",
@@ -425,7 +425,7 @@ window.CONFIG_VALIDATE = (() => {
     "yardUnlockNight",
     "maxSavedLayouts",
   ];
-  const STRUCTURES_NON_NEGATIVE = ["refundPct", "ruinRebuildPct", "repairGoldPerHp", "repairChargePct", "structureWinWearPct"];
+  const STRUCTURES_NON_NEGATIVE = ["refundPct", "ruinRebuildPct", "repairHpPct", "repairChargePct", "structureWinWearPct"];
   const STRUCTURES_POSITIVE = ["layoutNameMaxLen", "sandboxMaxStructures", "turretBoltSpeedWu"];
   const BREACH_KEYS = [
     "defaultDetourCells",
