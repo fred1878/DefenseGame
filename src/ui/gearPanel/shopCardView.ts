@@ -5,7 +5,7 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
 import { consumableEffectLine } from "../../gear/consumables";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import { createBaseItem } from "../../gear/itemGen";
 import { isItemLocked } from "../../gear/inventory";
 import { type ResolvedItem, resolveItem } from "../../gear/itemStats";
@@ -118,6 +118,7 @@ function entryCard(
   ctx: GearPanelContext,
   policy?: EconomyPolicy,
   onPage = false,
+  compareSlot?: EquipSlot | null,
 ): ShopCardView {
   const catalog = ctx.catalog;
   const price = entry.price;
@@ -155,7 +156,9 @@ function entryCard(
   }
   const r = entry.item;
   const statParts = itemKeyStatParts(catalog, r);
-  const band = onPage ? itemBand(entry, save, selling, ctx, soldOut) : null;
+  const band = onPage
+    ? itemBand(entry, save, selling, ctx, soldOut, compareSlot)
+    : null;
   const locked = selling && isItemLocked(save.gear, entry.key);
   return {
     key: entry.key,
@@ -196,14 +199,17 @@ export function shopCards(
     // about to go stay lit while the button asks for the second press.
     const marked =
       selling && state.sellAllArmed && !isItemLocked(save.gear, e.key);
+    const isSelected = e.key === selectedKey;
     return entryCard(
       e,
       save,
-      e.key === selectedKey || marked,
+      isSelected || marked,
       selling,
       ctx,
       policy,
       !!opts.visible?.has(e.key),
+      // Only the selected slip has a detail card to disagree with.
+      isSelected ? state.compareSlot : null,
     );
   });
 }
