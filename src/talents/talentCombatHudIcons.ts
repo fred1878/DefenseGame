@@ -69,10 +69,6 @@ export const BUFF_ICON_WIDE_ARC: TalentBuffIcon = {
   sheet: "talent",
   name: "dervish-swords",
 };
-export const BUFF_ICON_FLURRY: TalentBuffIcon = {
-  sheet: "talent",
-  name: "sword-spin",
-};
 export const BUFF_ICON_CARD_SHARP: TalentBuffIcon = {
   sheet: "talent",
   name: "card-play",

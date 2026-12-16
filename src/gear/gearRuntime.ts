@@ -352,9 +352,9 @@ export function liveGearStackBuffs(now: number): LiveStackBuff[] {
   return gearRuntime.mechanics.liveStackBuffs(now);
 }
 
-/** Configured stack-buff ids, so the HUD can warm their icons at load. */
-export function gearStackBuffIds(): string[] {
-  return gearRuntime.mechanics.stackBuffIds();
+/** Configured stack-buff defs, so the HUD can draw and warm them from data. */
+export function gearStackBuffDefs(): StackBuffDef[] {
+  return gearRuntime.mechanics.stackBuffDefs();
 }
 
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */

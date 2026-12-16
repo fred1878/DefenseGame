@@ -22,7 +22,38 @@ export type StackBuffDef = {
   durationMs: number;
   /** Event that adds a stack; unset buffs are only added by explicit calls. */
   trigger?: StackTrigger;
+  /** HUD look (title, icon, effect word); unset falls back to a generic tile. */
+  look?: StackBuffLook;
 };
+
+/** What the HUD needs to draw one stack buff, carried by its definition. */
+export type StackBuffLook = {
+  /** Tile title and tooltip name. */
+  label: string;
+  /** Talent strip silhouette name for the tile art. */
+  iconName: string;
+  /** What one stack adds, for the tooltip text ("attack speed"). */
+  effectLabel: string;
+};
+
+/** Shared looks for the stack buff kinds gear and talents both grant. */
+export const STACK_BUFF_LOOKS = {
+  flurry: {
+    label: "Flurry",
+    iconName: "sword-spin",
+    effectLabel: "attack speed",
+  },
+  momentum: {
+    label: "Momentum",
+    iconName: "bloody-sword",
+    effectLabel: "attack speed",
+  },
+  rally: {
+    label: "Rally",
+    iconName: "windy-stripes",
+    effectLabel: "attack speed",
+  },
+} as const satisfies Record<string, StackBuffLook>;
 
 /**
  * One def per id, summed field by field: an item and a talent both granting
@@ -47,6 +78,8 @@ export function mergeStackBuffDefs(
     };
     const trigger = cur.trigger ?? def.trigger;
     if (trigger) merged.trigger = trigger;
+    const look = cur.look ?? def.look;
+    if (look) merged.look = look;
     out.set(def.id, merged);
   }
   return [...out.values()];
@@ -103,9 +136,9 @@ export class StackBuffs {
     return lapsed;
   }
 
-  /** Configured buff ids, in the order they were installed. */
-  ids(): string[] {
-    return [...this.defs.keys()];
+  /** Every configured def, in the order it was installed. */
+  allDefs(): StackBuffDef[] {
+    return [...this.defs.values()];
   }
 
   /** Every live buff with its def, in configured order (lapses first). */

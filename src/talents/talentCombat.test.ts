@@ -143,6 +143,11 @@ describe("stack buff defs", () => {
         maxStacks: 5,
         durationMs: 4000,
         trigger: "meleeHit",
+        look: {
+          label: "Flurry",
+          iconName: "sword-spin",
+          effectLabel: "attack speed",
+        },
       },
       {
         id: "momentum@talent",
@@ -150,6 +155,11 @@ describe("stack buff defs", () => {
         maxStacks: 5,
         durationMs: 6000,
         trigger: "kill",
+        look: {
+          label: "Momentum",
+          iconName: "bloody-sword",
+          effectLabel: "attack speed",
+        },
       },
     ]);
   });
@@ -953,6 +963,7 @@ describe("hud state", () => {
       remainingMs: 1000,
       durationMs: 1000,
     });
+    expect(byId.get("meleeHaste")?.pulse).toBeUndefined();
     expect(byId.get("critDamageOnMeleeKill")).toMatchObject({
       label: "Gambler's Edge",
       stacks: 1,
@@ -1057,27 +1068,32 @@ describe("hud state", () => {
       label: "Card Sharp",
       remainingMs: 2000,
       durationMs: 2000,
+      pulse: true,
     });
     expect(byId.get("fatesClockMelee")).toMatchObject({
       label: "Fate's Clock: melee",
       remainingMs: 4000,
       durationMs: 4000,
+      pulse: true,
     });
     expect(byId.get("fatesClockSpell")).toMatchObject({
       label: "Fate's Clock: spell",
       remainingMs: 4000,
       durationMs: 4000,
+      pulse: true,
     });
     expect(byId.get("requiem")).toMatchObject({
       label: "Requiem",
       stacks: 2,
       remainingMs: 2000,
       durationMs: 2000,
+      pulse: true,
     });
     expect(byId.get("gravePact")).toMatchObject({
       label: "Grave Pact",
       remainingMs: 4000,
       durationMs: 4000,
+      pulse: true,
     });
     // Each timed row drops out when its own window lapses.
     noteTalentMovement(5000, false);
@@ -1115,11 +1131,19 @@ describe("hud state", () => {
     });
     // The HUD shows the current count only; the cap stays in the tooltip.
     expect(view.stacksMax).toBeUndefined();
+    expect(view.detail).toContain("Now +2% Attack speed");
+    expect(view.detail).toContain("Next stack +4% Attack speed");
     expect(view.detail).toContain("up to 4 stacks");
     expect(view.detail).toContain("1.5s without a hit");
+    noteRampEvent("consecutiveHit", 1300);
+    noteRampEvent("consecutiveHit", 1400);
+    noteRampEvent("consecutiveHit", 1500);
+    const capped = gearRampBuffViews(1600)[0]!;
+    expect(capped.stacks).toBe(4);
+    expect(capped.detail).toContain("Now +8% Attack speed · at cap");
 
-    rampTick(2500);
-    expect(gearRampBuffViews(2500)).toEqual([]);
+    rampTick(3000);
+    expect(gearRampBuffViews(3000)).toEqual([]);
   });
 
   it("titles each ramp by the stat it raises", () => {

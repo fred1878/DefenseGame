@@ -795,7 +795,9 @@ describe("gearRuntime", () => {
         stacksMax: 1,
         remainingMs: 3000,
         durationMs: 3000,
-        detail: "+20% attack speed per stack · up to 1 stack",
+        detail:
+          "Now +20% attack speed · at cap · +20% attack speed per stack · up to 1 stack",
+        pulse: true,
       }),
     ]);
     expect(gearActiveCooldownRemaining(2000, "rally")).toBe(7000);
@@ -815,6 +817,10 @@ describe("gearRuntime", () => {
     expect(gearUseActiveAbility(1000, player, "second_wind")?.healed).toBe(10);
     expect(gearActiveCooldownRemaining(1000, "rally")).toBe(8000);
     expect(gearActiveCooldownRemaining(1000, "second_wind")).toBe(12000);
+    // Each active names its own tile and pulses like a player-cast buff.
+    const views = gearStackBuffViews(1000);
+    expect(views.map((view) => view.label)).toEqual(["Rally", "Second Wind"]);
+    expect(views.every((view) => view.pulse)).toBe(true);
   });
 
   it("stacks flurry and momentum and drops them on expiry", () => {
@@ -863,7 +869,10 @@ describe("gearRuntime", () => {
       remainingMs: 3300,
       durationMs: 4000,
     });
+    expect(views[1]?.detail).toContain("Now +15% attack speed");
     expect(views[1]?.detail).toContain("+5% attack speed per stack");
+    // Triggered stacks are not player casts, so they do not pulse.
+    expect(views.every((view) => view.pulse === undefined)).toBe(true);
     expect(
       gearStackBuffWarmIcons().map((icon) =>
         icon.sheet === "talent" ? icon.name : icon.key,
@@ -907,11 +916,39 @@ describe("gearRuntime", () => {
           label: "Buff",
           stacks: 1,
           stacksMax: 2,
-          detail: "+2% attack speed per stack · up to 2 stacks",
+          detail:
+            "Now +2% attack speed · Next stack +4% attack speed · +2% attack speed per stack · up to 2 stacks",
         }),
       ]);
       expect(gearStackBuffWarmIcons()).toEqual([
         { sheet: "talent", name: "crossed-swords" },
+      ]);
+    } finally {
+      setTalentStackBuffs([]);
+    }
+  });
+
+  it("warms each stack-buff icon once when two defs share art", () => {
+    const look = {
+      label: "Flurry",
+      iconName: "sword-spin",
+      effectLabel: "attack speed",
+    };
+    const def = {
+      perStackPct: 2,
+      maxStacks: 2,
+      durationMs: 1000,
+      trigger: "kill" as const,
+      look,
+    };
+    try {
+      setTalentStackBuffs([
+        { ...def, id: "first@talent" },
+        { ...def, id: "second@talent" },
+      ]);
+      applyGearLoadout(createEmptyGear(), catalog);
+      expect(gearStackBuffWarmIcons()).toEqual([
+        { sheet: "talent", name: "sword-spin" },
       ]);
     } finally {
       setTalentStackBuffs([]);

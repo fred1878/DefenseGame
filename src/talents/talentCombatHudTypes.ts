@@ -29,6 +29,8 @@ export type TalentBuffView = {
   counter?: { current: number; max: number };
   /** One-line explanation for the HUD tooltip. */
   detail?: string;
+  /** Pulse the tile in its last seconds (high-impact or player-cast buffs). */
+  pulse?: boolean;
 };
 
 /**
