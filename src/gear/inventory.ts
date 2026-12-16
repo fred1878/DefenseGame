@@ -91,18 +91,32 @@ export function removeItem(gear: SaveGear, uid: number): SaveGear {
   };
 }
 
-/** Slot an item would go into: its own slot, or the first empty ring / trinket slot. */
-export function targetSlotFor(
+/**
+ * Slot an item would go into: its own slot, a preferred fitting slot (for a
+ * two-slot ring / trinket comparison), or the first empty ring / trinket slot.
+ */
+export function equipTargetSlot(
   catalog: GearCatalog,
   gear: SaveGear,
   item: ItemInstance,
+  preferred?: EquipSlot | null,
 ): EquipSlot | undefined {
   const base = catalog.bases[item.baseId];
   if (!base) return undefined;
   const slots = equipSlotsForType(base.type);
   const current = equippedSlotOf(gear, item.uid);
   if (current) return current;
+  if (preferred && slots.includes(preferred)) return preferred;
   return slots.find((s) => gear.equipped[s] === undefined) ?? slots[0];
+}
+
+/** Slot an item would go into with no preferred two-slot choice. */
+export function targetSlotFor(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  item: ItemInstance,
+): EquipSlot | undefined {
+  return equipTargetSlot(catalog, gear, item);
 }
 
 /** Equip an owned item; whatever was in the slot goes back to the bag. */

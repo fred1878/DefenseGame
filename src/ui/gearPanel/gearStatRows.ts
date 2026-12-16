@@ -82,11 +82,12 @@ export function totalStatRows(
   gear: SaveGear,
   max = 8,
   bonus?: StatBonus,
+  armourNight = 1,
 ): StatRow[] {
   const s = gearStatsFor(catalog, gear, bonus);
   const t = effectivePlayerTuning(basePlayerTuning(), s);
   const f = s.flat;
-  const dr = round2(armourReduction(catalog, f.armour) * 100);
+  const dr = round2(armourReduction(catalog, f.armour, armourNight) * 100);
   const rows: StatRow[] = [
     { label: "Max HP", value: String(Math.round(t.maxHp)) },
     { label: "Armour", value: `${f.armour} · ${dr}% DR` },

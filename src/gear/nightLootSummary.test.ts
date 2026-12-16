@@ -228,7 +228,7 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.result.wallDamage).toBe(20 + wear);
     expect(resolved.save.night).toBe(4);
     expect(resolved.save.gold).toBe(60);
-    expect(resolved.save.townWallHp).toBe(80 - wear);
+    expect(resolved.save.townWallHp).toBe(100);
     expect(resolved.save.shops.trader).toBeNull();
     expect(resolved.save.gear.items).toHaveLength(1);
     expect(resolved.save.gear.items[0]?.baseId).toBe("cap");

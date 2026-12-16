@@ -1,7 +1,10 @@
 {
   "armour": {
-    "halfReductionAt": 60,
-    "maxReductionPct": 75
+    "halfReductionAt": 80,
+    "maxReductionPct": 65,
+    "siegeFatiguePerNight": 3,
+    "siegeCapShrinkPerNight": 0,
+    "siegeCapFloorPct": 65
   },
   "itemLevelPriceStepPct": 8,
   "traits": {
@@ -146,7 +149,7 @@
         "modifiers": [
           {
             "stat": "lifestealPct",
-            "value": 3
+            "value": 2
           },
           {
             "stat": "maxHp",
@@ -3311,7 +3314,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 4
+          "value": 3
         },
         {
           "stat": "damagePct",
@@ -3400,7 +3403,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 2
+          "value": 1
         }
       ]
     },
@@ -3496,7 +3499,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 5
+          "value": 3
         },
         {
           "stat": "spellPowerPct",
@@ -3558,7 +3561,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 3
+          "value": 2
         }
       ]
     },
@@ -6437,37 +6440,37 @@
         {
           "minItemLevel": 2,
           "min": 1,
-          "max": 2
+          "max": 1
         },
         {
           "minItemLevel": 5,
-          "min": 2,
-          "max": 4
+          "min": 1,
+          "max": 3
         },
         {
           "minItemLevel": 8,
+          "min": 3,
+          "max": 4
+        },
+        {
+          "minItemLevel": 12,
           "min": 4,
           "max": 6
         },
         {
-          "minItemLevel": 12,
-          "min": 6,
-          "max": 8
-        },
-        {
           "minItemLevel": 17,
-          "min": 8,
-          "max": 10
+          "min": 6,
+          "max": 7
         },
         {
           "minItemLevel": 20,
-          "min": 10,
-          "max": 12
+          "min": 7,
+          "max": 9
         },
         {
           "minItemLevel": 23,
-          "min": 12,
-          "max": 14
+          "min": 8,
+          "max": 10
         }
       ]
     },
@@ -7239,48 +7242,48 @@
       "tiers": [
         {
           "minItemLevel": 1,
+          "min": 3,
+          "max": 4
+        },
+        {
+          "minItemLevel": 4,
           "min": 4,
           "max": 6
         },
         {
-          "minItemLevel": 4,
+          "minItemLevel": 7,
           "min": 6,
           "max": 9
         },
         {
-          "minItemLevel": 7,
-          "min": 9,
-          "max": 13
-        },
-        {
           "minItemLevel": 10,
-          "min": 13,
-          "max": 17
+          "min": 9,
+          "max": 12
         },
         {
           "minItemLevel": 13,
-          "min": 17,
-          "max": 21
+          "min": 12,
+          "max": 15
         },
         {
           "minItemLevel": 16,
-          "min": 21,
-          "max": 26
+          "min": 15,
+          "max": 19
         },
         {
           "minItemLevel": 19,
-          "min": 26,
-          "max": 32
+          "min": 19,
+          "max": 23
         },
         {
           "minItemLevel": 22,
-          "min": 32,
-          "max": 38
+          "min": 23,
+          "max": 27
         },
         {
           "minItemLevel": 25,
-          "min": 38,
-          "max": 44
+          "min": 27,
+          "max": 31
         }
       ]
     },
@@ -8290,48 +8293,48 @@
       "tiers": [
         {
           "minItemLevel": 1,
-          "min": 6,
-          "max": 10
+          "min": 4,
+          "max": 7
         },
         {
           "minItemLevel": 4,
-          "min": 10,
-          "max": 15
+          "min": 7,
+          "max": 10
         },
         {
           "minItemLevel": 7,
-          "min": 15,
-          "max": 20
+          "min": 10,
+          "max": 14
         },
         {
           "minItemLevel": 10,
-          "min": 20,
-          "max": 26
+          "min": 14,
+          "max": 18
         },
         {
           "minItemLevel": 13,
-          "min": 26,
-          "max": 32
+          "min": 18,
+          "max": 23
         },
         {
           "minItemLevel": 16,
-          "min": 32,
-          "max": 38
+          "min": 23,
+          "max": 27
         },
         {
           "minItemLevel": 19,
-          "min": 38,
-          "max": 45
+          "min": 27,
+          "max": 32
         },
         {
           "minItemLevel": 22,
-          "min": 45,
-          "max": 52
+          "min": 32,
+          "max": 37
         },
         {
           "minItemLevel": 25,
-          "min": 52,
-          "max": 59
+          "min": 37,
+          "max": 42
         }
       ]
     },
@@ -8528,8 +8531,8 @@
         "from": "physical",
         "to": "fire",
         "scope": "any",
-        "splashPct": 50,
-        "radiusWu": 150
+        "splashPct": 35,
+        "radiusWu": 120
       },
       "tiers": [
         {
@@ -8683,8 +8686,8 @@
         "from": "physical",
         "to": "frost",
         "scope": "any",
-        "splashPct": 50,
-        "radiusWu": 150
+        "splashPct": 35,
+        "radiusWu": 120
       },
       "tiers": [
         {
@@ -8838,8 +8841,8 @@
         "from": "physical",
         "to": "lightning",
         "scope": "any",
-        "splashPct": 50,
-        "radiusWu": 150
+        "splashPct": 35,
+        "radiusWu": 120
       },
       "tiers": [
         {
@@ -8993,8 +8996,8 @@
         "from": "physical",
         "to": "water",
         "scope": "any",
-        "splashPct": 50,
-        "radiusWu": 150
+        "splashPct": 35,
+        "radiusWu": 120
       },
       "tiers": [
         {
@@ -9139,7 +9142,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 5
+          "value": 3
         }
       ],
       "procs": [
@@ -9228,7 +9231,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 2
+          "value": 1
         },
         {
           "stat": "maxHp",
@@ -9512,7 +9515,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 2
+          "value": 1
         }
       ],
       "procs": [],
@@ -9812,7 +9815,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 3
+          "value": 2
         },
         {
           "stat": "maxHp",
@@ -10056,7 +10059,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 3
+          "value": 2
         }
       ],
       "procs": [],
@@ -10203,7 +10206,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 6
+          "value": 4
         },
         {
           "stat": "maxHp",
@@ -10460,7 +10463,7 @@
       "modifiers": [
         {
           "stat": "lifestealPct",
-          "value": 6
+          "value": 4
         },
         {
           "stat": "attackSpeedPct",
@@ -10613,7 +10616,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 5
+          "value": 3
         }
       ],
       "procs": [
@@ -10646,7 +10649,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 4
+          "value": 3
         }
       ],
       "procs": [],
@@ -10699,7 +10702,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 4
+          "value": 3
         }
       ],
       "procs": [],
@@ -11277,7 +11280,7 @@
         },
         {
           "stat": "lifestealPct",
-          "value": 6
+          "value": 4
         }
       ],
       "procs": [

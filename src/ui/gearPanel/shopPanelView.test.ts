@@ -29,6 +29,7 @@ import {
 } from "./shopPanelView";
 import { createUniqueItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
+import { gearFixture } from "../../test/gearFixture";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 const smith = shopPanelCtx("blacksmith", true);
@@ -279,6 +280,133 @@ describe("shopPanelView", () => {
       label: "Gold after sale",
       better: true,
     });
+  });
+
+  it("compares a two-slot ring against the chosen slot", () => {
+    const ring1 = owned(1, "copper_ring", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "copper_ring");
+    const stock = panelSave(2, 5000, [ring1, ring2], {
+      ring1: 1,
+      ring2: 2,
+    });
+    stock.shops.trader = [
+      {
+        kind: "item",
+        item: {
+          baseId: "copper_ring",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+        qty: 1,
+      },
+    ];
+    const name2 = resolveItem(panelCatalog, ring2)!.name;
+    const bought = shopDetail(
+      trader,
+      stock,
+      buy({ selectedOffer: 0, compareSlot: "ring2" }),
+    );
+    expect(bought.against).toBe(`${name2} (Common)`);
+    expect(bought.compareSlots?.[1]).toMatchObject({
+      slot: "ring2",
+      selected: true,
+    });
+
+    const bag = panelSave(2, 0, [ring1, ring2, owned(3, "copper_ring")], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const sold = shopDetail(
+      trader,
+      bag,
+      sell({ selectedUid: 3, compareSlot: "ring2" }),
+    );
+    expect(sold.against).toBe(`${name2} (Common)`);
+    expect(sold.compareSlots?.[1]?.selected).toBe(true);
+    expect(sold.rows.at(-1)).toMatchObject({ label: "Gold after sale" });
+  });
+
+  it("makes the selected shop slip band follow the chosen compare slot", () => {
+    const base = gearFixture();
+    const ringBase = base.bases.band!;
+    const catalog: GearCatalog = {
+      ...base,
+      bases: {
+        ...base.bases,
+        moon_band: { ...ringBase, name: "Moon Band" },
+      },
+    };
+    const ctx: GearPanelContext = { ...trader, catalog };
+    const ring1 = owned(1, "band", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "moon_band", {
+      affixes: [{ id: "of_haste", value: 10 }],
+    });
+    const stock = panelSave(2, 5000, [ring1, ring2], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const offer = {
+      kind: "item" as const,
+      item: {
+        baseId: "band",
+        rarity: "common" as const,
+        itemLevel: 1,
+        affixes: [],
+      },
+      qty: 1,
+    };
+    stock.shops.trader = [offer, offer];
+    const visible = { visible: new Set([0, 1]) };
+    const name1 = resolveItem(catalog, ring1)!.name;
+    const name2 = resolveItem(catalog, ring2)!.name;
+    const chosen = buy({ selectedOffer: 1, compareSlot: "ring2" });
+    const detail = shopDetail(ctx, stock, chosen);
+    const cards = shopCards(ctx, stock, chosen, visible);
+    // The selected slip names the same slot as its detail card; the other
+    // slip keeps its own default target.
+    expect(detail.against).toBe(`${name2} (Common)`);
+    expect(cards[1]!.band?.lead).toBe(`vs ${name2}`);
+    expect(cards[0]!.band?.lead).toBe(`vs ${name1}`);
+    // Without the choice the selected slip compares against the first slot.
+    const defaults = shopCards(ctx, stock, buy({ selectedOffer: 1 }), visible);
+    expect(defaults[1]!.band?.lead).toBe(`vs ${name1}`);
+    expect(cards[1]!.band?.changes).not.toEqual(defaults[1]!.band?.changes);
+  });
+
+  it("makes the sell slip verdict follow the chosen compare slot", () => {
+    const catalog = gearFixture();
+    const ctx: GearPanelContext = { ...smith, catalog };
+    const ring1 = owned(1, "band", {
+      affixes: [
+        { id: "vital", value: 4 },
+        { id: "of_haste", value: 10 },
+      ],
+    });
+    const ring2 = owned(2, "band");
+    const bagRing = owned(3, "band", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const save = panelSave(1, 0, [ring1, ring2, bagRing], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const visible = { visible: new Set([3]) };
+    // The default target is ring 1, which holds a stronger ring.
+    const plain = shopCards(ctx, save, sell({ selectedUid: 3 }), visible);
+    expect(plain[0]!.band?.verdict).toEqual({ action: "sell" });
+    // Chosen ring 2 holds a weaker one, so the same piece is worth keeping.
+    const chosen = shopCards(
+      ctx,
+      save,
+      sell({ selectedUid: 3, compareSlot: "ring2" }),
+      visible,
+    );
+    expect(chosen[0]!.band?.verdict).toEqual({ action: "keep" });
   });
 
   it("leaves the level belt to the header and the bar to the item", () => {

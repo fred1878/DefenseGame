@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
+import type { EquipSlot } from "../../gear/gearTypes";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import { DG_THEME } from "../theme/dgTheme";
 import { SHOP_SKINS } from "../theme/shopTheme";
@@ -7,7 +8,7 @@ import { DgKit } from "./dgPanelKit";
 import { createDetailBox } from "./gearPanelDetail";
 import { emptyDetail } from "./shopPanelView";
 
-function makeDetail() {
+function makeDetail(onCompareSlot?: (slot: EquipSlot) => void) {
   const scene = fakeScene();
   const root = (
     scene.add as unknown as {
@@ -18,7 +19,14 @@ function makeDetail() {
     asScene(scene),
     root as unknown as Phaser.GameObjects.Container,
   );
-  const detail = createDetailBox(kit, 500, 700, () => undefined);
+  const detail = createDetailBox(
+    kit,
+    500,
+    700,
+    () => undefined,
+    undefined,
+    onCompareSlot ?? null,
+  );
   /** Created with this glyph as their text, oldest first. */
   const glyph = (ch: string) =>
     scene.made("text").filter((t) => t.args[2] === ch);
@@ -336,6 +344,64 @@ describe("createDetailBox info tap", () => {
     detail.show(d, "");
     cornerZones()[1]!.emit("pointerup");
     expect(onInfo).toHaveBeenCalledWith(d.infoView);
+  });
+});
+
+describe("createDetailBox two-slot compare", () => {
+  it("draws ring slot chips, calls back with the tapped slot, and hides them on another item", () => {
+    const picked: EquipSlot[] = [];
+    const { scene, detail } = makeDetail((slot) => picked.push(slot));
+    const d = emptyDetail();
+    d.name = "Gold Ring";
+    d.compareTitle = "Compared with equipped";
+    d.against = "Ring One";
+    d.compareSlots = [
+      { slot: "ring1", label: "Ring 1", selected: true },
+      { slot: "ring2", label: "Ring 2", selected: false },
+    ];
+    detail.show(d, "");
+    const labels = scene.made("text");
+    const ring1 = labels.find((t) => t.last("setText")?.[0] === "RING 1");
+    const ring2 = labels.find((t) => t.last("setText")?.[0] === "RING 2");
+    expect(ring1?.visible).toBe(true);
+    expect(ring2?.visible).toBe(true);
+    const chips = scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(chips).toHaveLength(2);
+    chips[1]!.emit("pointerup");
+    expect(picked).toEqual(["ring2"]);
+
+    detail.show(
+      compareView({
+        label: "Armour",
+        from: "2",
+        to: "4",
+        delta: "▲2",
+        better: true,
+      }),
+      "",
+    );
+    expect(ring1?.visible).toBe(false);
+    expect(ring2?.visible).toBe(false);
+    chips[1]!.emit("pointerup");
+    expect(picked).toEqual(["ring2"]);
+  });
+
+  it("ignores a slot chip tap when no handler is set", () => {
+    const { scene, detail } = makeDetail();
+    const d = emptyDetail();
+    d.name = "Gold Ring";
+    d.compareTitle = "Compared with equipped";
+    d.compareSlots = [
+      { slot: "ring1", label: "Ring 1", selected: true },
+      { slot: "ring2", label: "Ring 2", selected: false },
+    ];
+    detail.show(d, "");
+    const chips = scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(() => chips[0]!.emit("pointerup")).not.toThrow();
   });
 });
 

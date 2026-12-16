@@ -8,6 +8,7 @@ import {
   bagItems,
   equipItem,
   equippedSlotOf,
+  equipTargetSlot,
   findItem,
   isItemLocked,
   nextSortMode,
@@ -59,6 +60,7 @@ type NavCommand = Extract<
     type:
       | "select"
       | "selectSlot"
+      | "compareSlot"
       | "selectConsumable"
       | "page"
       | "sort"
@@ -107,6 +109,11 @@ function reduceGearPanelNav(
         },
       };
     }
+    case "compareSlot":
+      return {
+        save,
+        state: { ...state, compareSlot: cmd.slot, status: "" },
+      };
     case "selectConsumable":
       return {
         save,
@@ -251,7 +258,14 @@ function reduceGearPanelBag(
           save,
           state: { ...state, status: `${sel.name} is already worn` },
         };
-      const gear = equipItem(ctx.catalog, save.gear, sel.item.uid);
+      const item = findItem(save.gear, sel.item.uid)!;
+      const target = equipTargetSlot(
+        ctx.catalog,
+        save.gear,
+        item,
+        state.compareSlot,
+      );
+      const gear = equipItem(ctx.catalog, save.gear, sel.item.uid, target);
       const next = { ...save, gear };
       return {
         save: next,
@@ -344,7 +358,14 @@ function reduceGearPanelBuy(
   if (r.ok && equipAfter && offer?.kind === "item") {
     // addItem gives the new item the save's nextUid.
     const uid = save.gear.nextUid;
-    next = { ...next, gear: equipItem(ctx.catalog, next.gear, uid) };
+    const bought = findItem(next.gear, uid)!;
+    const target = equipTargetSlot(
+      ctx.catalog,
+      next.gear,
+      bought,
+      state.compareSlot,
+    );
+    next = { ...next, gear: equipItem(ctx.catalog, next.gear, uid, target) };
     status = `${r.message} and equipped it`;
   }
   const offers = shopOffers(next, ctx.shop.ctx, ctx.shop.id);
@@ -468,9 +489,17 @@ export function reduceGearPanel(
   perPage?: number,
 ): GearPanelReduceResult {
   // Anything but a "Sell all" press takes the confirm back, so a second press
-  // only sells when the player pressed the same button twice.
-  const base =
-    cmd.type === "sellAll" ? state : { ...state, sellAllArmed: false };
+  // only sells when the player pressed the same button twice. A compare-slot
+  // choice survives only its own tap and the equip it directs.
+  const keepCompare =
+    cmd.type === "compareSlot" ||
+    cmd.type === "equip" ||
+    cmd.type === "buyEquip";
+  const base = {
+    ...state,
+    sellAllArmed: cmd.type === "sellAll" ? state.sellAllArmed : false,
+    ...(keepCompare ? {} : { compareSlot: null }),
+  };
   const frame: GearPanelReduceFrame = {
     ctx,
     save,

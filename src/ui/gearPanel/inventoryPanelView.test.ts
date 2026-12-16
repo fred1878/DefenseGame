@@ -68,6 +68,29 @@ describe("inventoryView", () => {
     expect(v.detail?.info).toEqual([]);
   });
 
+  it("lets a selected ring compare against either ring slot", () => {
+    const ring1 = owned(1, "copper_ring", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "copper_ring");
+    const bagRing = owned(3, "copper_ring");
+    const s = panelSave(2, 0, [ring1, ring2, bagRing], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const name2 = resolveItem(panelCatalog, ring2)!.name;
+    const view = inventoryView(
+      ctx,
+      s,
+      st({ selectedUid: 3, compareSlot: "ring2" }),
+    );
+    expect(view.detail?.against).toBe(`${name2} (Common)`);
+    expect(view.detail?.compareSlots).toEqual([
+      { slot: "ring1", label: "Ring 1", selected: false },
+      { slot: "ring2", label: "Ring 2", selected: true },
+    ]);
+  });
+
   it("shows equipped items in slots with unequip", () => {
     const s = panelSave(
       9,

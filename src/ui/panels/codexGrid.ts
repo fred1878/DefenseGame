@@ -4,10 +4,11 @@
  * row. A found card opens the item info card; a locked card stays a dim "???"
  * row with its item-level gate, so a name is the reward.
  *
- * The chips own no plate: they spread across the panel's width with even gaps
- * and are centred, so the panel starts under them. Nothing shows behind them:
- * the panel hides the gear card while the codex is open, and each label is
- * centred in its own box so a long count keeps equal room on both sides.
+ * The chips and the cards sit straight on the screen backdrop, with no frame
+ * around the grid: the chips spread across the panel's width with even gaps
+ * and are centred, and a cover in the backdrop's own gradient hides the gear
+ * body while the codex is open. Each chip label is centred in its own box so a
+ * long count keeps equal room on both sides.
  *
  * The chip row and the pager are shared with the Sets view (`CodexSets`), which
  * draws set rows in the cards' place: on that page the grid gives up its cards
@@ -26,16 +27,21 @@ import {
   type CodexGroupChip,
   type CodexPageView,
 } from "../gearPanel/codexView";
+import { paintBackdrop } from "../gearPanel/chromeOverlayRoot";
 import type { Box, DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
-import { DG_THEME } from "../theme/dgTheme";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
 
-/** Panel edge and inner width, for the chip row and the backing plate. */
+/** Panel edge and inner width, for the chip row and the card columns. */
 const PANEL_X = 16;
 const PANEL_W = 508;
 const COLS_X = [PANEL_X, 188, 360] as const;
-/** The plate starts under the chips; the cards start 10 px inside its top. */
-const PANEL_TOP = 190;
-const PLATE_H = 1108 - PANEL_TOP;
+/**
+ * The backdrop cover hides the gear body from the tabs' foot (150) to the
+ * detail card's foot (1124). It starts at the frame's foot, not above it, so
+ * the cover never clips the tab frame's bottom border.
+ */
+const COVER_TOP = 150;
+const COVER_BOTTOM = 1124;
 const GRID_TOP = 200;
 const CARD_W = 164;
 const CARD_H = 140;
@@ -58,8 +64,10 @@ const NAME_LINES = 2;
 const MECH_LINE_H = 12;
 
 /** Group chips: one centred row across the panel, spaced by its own free room. */
-const CHIP_Y = 164;
-const CHIP_H = 22;
+const CHIP_Y = 161;
+const CHIP_H = 26;
+/** Pill radius: full round ends read as a button, not a flat label box. */
+const CHIP_R = CHIP_H / 2;
 const CHIP_GAP_MIN = 3;
 const CHIP_GAP_MAX = 14;
 const CHIP_PAD = 8;
@@ -70,8 +78,9 @@ const CHIP_PAD = 8;
  */
 export const CHIP_INK = 3;
 /**
- * The chip touch band: just under the tabs' foot (146), down to the plate's top
- * (190). A chip is then a 42 px high target, taller than the 36 px pager.
+ * The chip touch band: just under the tabs' foot (146) and 10 px clear of the
+ * first card row (200). A chip is then a 42 px high target, taller than the
+ * 36 px pager.
  */
 const CHIP_TAP_TOP = 148;
 const CHIP_TAP_H = 42;
@@ -109,7 +118,7 @@ export type CodexGridHandlers = {
 };
 
 export class CodexGrid {
-  /** The backdrop, heading, pager, chips; the cards paint themselves in `show`. */
+  /** The cover, pager and chips; the cards paint themselves in `show`. */
   private readonly shown: { setVisible(on: boolean): unknown }[] = [];
   private readonly slots: Slot[] = [];
   private readonly chips: Chip[] = [];
@@ -122,15 +131,12 @@ export class CodexGrid {
   private hidden = true;
 
   constructor(kit: DgKit, handlers: CodexGridHandlers) {
-    // The backing panel hides the gear card and the bag underneath. It starts
-    // under the chips, which need no plate of their own.
-    this.shown.push(
-      kit.box(PANEL_X, PANEL_TOP, PANEL_W, PLATE_H, {
-        fill: DG_THEME.bgPanel,
-        stroke: DG_THEME.borderIron,
-        radius: 14,
-      }).g,
-    );
+    // Hide the gear body under a cover in the backdrop's own gradient: the
+    // cards and set rows then sit straight on the dark ground, with no frame.
+    const cover = kit.scene.add.graphics({ x: 0, y: 0 });
+    kit.root.add(cover);
+    paintBackdrop(cover, COVER_TOP, COVER_BOTTOM, kit.skin);
+    this.shown.push(cover);
     this.pager = kit.pager(PAGER_PREV_X, PAGER_NEXT_X, PAGER_Y, handlers.page);
     this.pageLabel = kit.label(PAGER_LABEL_X, PAGER_Y, "", {
       size: 9,
@@ -146,9 +152,9 @@ export class CodexGrid {
 
     for (let i = 0; i < CODEX_GROUPS.length; i++) {
       const box = kit.box(COLS_X[0], CHIP_Y, 0, CHIP_H, {
-        fill: DG_THEME.bgPanel,
+        fill: DG_THEME.bgRaised,
         stroke: DG_THEME.borderIron,
-        radius: 6,
+        radius: CHIP_R,
       });
       const label = kit.label(COLS_X[0], CHIP_Y + CHIP_H / 2, "", {
         size: 10,
@@ -283,11 +289,12 @@ export class CodexGrid {
    * the width its label measures, so a count like `98/98` is never trimmed;
    * its label is centred in that width, so the ink has the same room on both
    * sides. Labels stay normal weight: a 10 px bold chip is drawn from the
-   * 18 px bold atlas, scaled down, and looks thick and soft. The active chip
-   * is told apart by gold text and the selected fill. The spare room goes
-   * evenly into the gaps, and the row is centred whatever the counts leave. The
-   * page always carries one view per group, so a chip and its view share an
-   * index.
+   * 18 px bold atlas, scaled down, and looks thick and soft. Each chip is a
+   * raised pill with a hard foot shadow; the active one adds a gold rim, a
+   * faint warm halo, the selected fill and gold-bright text. The spare room
+   * goes evenly into the gaps, and the row is centred whatever the counts
+   * leave. The page always carries one view per group, so a chip and its view
+   * share an index.
    */
   private paintChips(chips: readonly CodexGroupChip[]): void {
     const widths = this.chips.map((chip, i) => {
@@ -330,10 +337,28 @@ export class CodexGrid {
         );
       chip.box.move(cx, CHIP_Y, w, CHIP_H);
       chip.box.paint({
-        fill: view.active ? DG_THEME.bgSelected : DG_THEME.bgPanel,
+        fill: view.active ? DG_THEME.bgSelected : DG_THEME.bgRaised,
         stroke: view.active ? DG_THEME.accentGold : DG_THEME.borderIron,
-        radius: 6,
+        strokeWidth: view.active ? 2 : 1,
+        radius: CHIP_R,
+        // A hard foot shadow lifts the chip off the dark ground.
+        drop: {
+          color: "#000000",
+          height: 2,
+          alpha: view.active ? 0.55 : 0.4,
+        },
       });
+      // A faint warm halo marks the chosen chip without a second border.
+      if (view.active) {
+        chip.box.g.lineStyle(3, hexToInt(DG_THEME.accentGold), 0.25);
+        chip.box.g.strokeRoundedRect(
+          cx - 2,
+          CHIP_Y - 2,
+          w + 4,
+          CHIP_H + 4,
+          CHIP_R + 2,
+        );
+      }
       chip.tap.move(cx, CHIP_TAP_TOP, w, CHIP_TAP_H);
       cx += w + gap;
     }

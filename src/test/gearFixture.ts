@@ -5,7 +5,7 @@ import type { GearCatalog } from "../gear/gearTypes";
 export function gearFixtureRaw(): Record<string, unknown> {
   return {
     // Shipped `armour` curve too (public/data/items.json).
-    armour: { halfReductionAt: 60, maxReductionPct: 75 },
+    armour: { halfReductionAt: 80, maxReductionPct: 65 },
     itemLevelPriceStepPct: 10,
     // Same caps as the shipped `public/data/items.json`, so tests see real behaviour.
     statCaps: { spellCooldownPct: 99, critChancePct: 100 },

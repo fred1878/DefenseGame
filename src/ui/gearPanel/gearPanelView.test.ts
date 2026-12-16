@@ -324,6 +324,61 @@ describe("gearPanelView", () => {
     expect(draft.rows.length).toBeGreaterThan(0);
   });
 
+  it("lets rings and trinkets compare against either of their two slots", () => {
+    const ringA = owned(1, "band", { affixes: [{ id: "tough", value: 2 }] });
+    const ringB = owned(2, "band", { affixes: [{ id: "vital", value: 4 }] });
+    const ringC = owned(3, "band", {
+      affixes: [{ id: "of_haste", value: 10 }],
+    });
+    const gear = {
+      items: [ringA, ringB, ringC],
+      equipped: { ring1: 1, ring2: 2 },
+      nextUid: 10,
+    };
+    const nameA = r(ringA).name;
+    const nameB = r(ringB).name;
+    const first = ownedItemCompare(catalog, gear, 3);
+    expect(first.against).toBe(`${nameA} (Common)`);
+    expect(first.slots).toEqual([
+      { slot: "ring1", label: "Ring 1", selected: true },
+      { slot: "ring2", label: "Ring 2", selected: false },
+    ]);
+
+    const second = ownedItemCompare(catalog, gear, 3, 1, "ring2");
+    expect(second.against).toBe(`${nameB} (Common)`);
+    expect(second.slots).toEqual([
+      { slot: "ring1", label: "Ring 1", selected: false },
+      { slot: "ring2", label: "Ring 2", selected: true },
+    ]);
+    expect(second.rows).not.toEqual(first.rows);
+
+    // A slot that does not fit falls back to the default target.
+    const wrongSlot = ownedItemCompare(catalog, gear, 3, 1, "trinket2");
+    expect(wrongSlot.against).toBe(`${nameA} (Common)`);
+    expect(wrongSlot.slots?.[0]?.selected).toBe(true);
+    // A worn ring is compared with taking it off, so it has no slot toggle.
+    expect(ownedItemCompare(catalog, gear, 1).slots).toBeUndefined();
+
+    const draftItem = r(
+      owned(0, "band", { affixes: [{ id: "vital", value: 4 }] }),
+    );
+    const draft = draftItemCompare(catalog, gear, draftItem, 1, "ring2");
+    expect(draft.against).toBe(`${nameB} (Common)`);
+    expect(draft.slots?.[1]?.selected).toBe(true);
+
+    const idolGear = {
+      items: [owned(4, "idol"), owned(5, "idol"), owned(6, "idol")],
+      equipped: { trinket1: 4, trinket2: 5 },
+      nextUid: 10,
+    };
+    const trinket = ownedItemCompare(catalog, idolGear, 6, 1, "trinket2");
+    expect(trinket.slots?.map((option) => option.label)).toEqual([
+      "Trinket 1",
+      "Trinket 2",
+    ]);
+    expect(trinket.slots?.[1]?.selected).toBe(true);
+  });
+
   it("describes consumables and tiles", () => {
     const s = panelSave();
     s.consumables = { pot: 2 };
@@ -615,7 +670,7 @@ describe("gearPanelView", () => {
     };
     const rows = totalStatRows(catalog, gear, 20);
     const by = Object.fromEntries(rows.map((x) => [x.label, x.value]));
-    expect(by.Armour).toBe("10 · 14.29% DR");
+    expect(by.Armour).toBe("10 · 11.11% DR");
     expect(by["Attack speed"]).toBe("+10%");
     expect(by["Fire damage"]).toBe("+20%");
     expect(by["Spell power"]).toBe("+10%");

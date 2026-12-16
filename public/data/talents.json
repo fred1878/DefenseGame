@@ -28,7 +28,7 @@
           "modifiers": [
             {
               "stat": "armour",
-              "value": 4
+              "value": 3
             }
           ]
         },
@@ -97,7 +97,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 6
+                "value": 3
               }
             ]
           }
@@ -130,7 +130,7 @@
             "modifiers": [
               {
                 "stat": "lifestealPct",
-                "value": 2
+                "value": 1
               }
             ]
           }
@@ -220,7 +220,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 8
+                "value": 5
               }
             ],
             "abilities": [
@@ -261,7 +261,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 6
+                "value": 4
               },
               {
                 "stat": "maxHp",
@@ -393,11 +393,11 @@
             "modifiers": [
               {
                 "stat": "lifestealPct",
-                "value": 5
+                "value": 3
               },
               {
                 "stat": "armour",
-                "value": 10
+                "value": 7
               }
             ],
             "abilities": [
@@ -426,7 +426,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 3
+                "value": 2
               },
               {
                 "stat": "damagePct",
@@ -462,7 +462,7 @@
           "modifiers": [
             {
               "stat": "blastDamagePct",
-              "value": 10
+              "value": 8
             }
           ]
         }
@@ -503,7 +503,7 @@
               },
               {
                 "stat": "bombRadiusPct",
-                "value": 10
+                "value": 6
               }
             ]
           }
@@ -519,7 +519,7 @@
             "modifiers": [
               {
                 "stat": "blastDamagePct",
-                "value": 10
+                "value": 8
               }
             ]
           }
@@ -919,7 +919,7 @@
               },
               {
                 "stat": "allyLifeStealPct",
-                "value": 5
+                "value": 3
               }
             ]
           },
@@ -936,11 +936,11 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 6
+                "value": 4
               },
               {
                 "stat": "allyArmourPct",
-                "value": 20
+                "value": 15
               }
             ]
           },
@@ -1019,7 +1019,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 3
+                "value": 2
               }
             ]
           },
@@ -1036,11 +1036,11 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 5
+                "value": 3
               },
               {
                 "stat": "allyFlatReduction",
-                "value": 0.5
+                "value": 0.25
               }
             ]
           },
@@ -1075,7 +1075,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 8
+                "value": 4
               }
             ],
             "abilities": [
@@ -1117,7 +1117,7 @@
               },
               {
                 "stat": "allyLifeStealPct",
-                "value": 5
+                "value": 3
               }
             ]
           },
@@ -1202,11 +1202,11 @@
             "modifiers": [
               {
                 "stat": "allyFlatReduction",
-                "value": 0.5
+                "value": 0.25
               },
               {
                 "stat": "allyArmour",
-                "value": 5
+                "value": 4
               },
               {
                 "stat": "allyMaxHpPct",
@@ -1357,7 +1357,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 2
+                "value": 1
               }
             ],
             "abilities": [
@@ -1611,8 +1611,8 @@
             "abilities": [
               {
                 "kind": "slowStrength",
-                "pctPerRank": 3,
-                "aoeRadiusPct": 20
+                "pctPerRank": 2,
+                "aoeRadiusPct": 15
               }
             ]
           }
@@ -1803,7 +1803,7 @@
             "modifiers": [
               {
                 "stat": "flatDamageReduction",
-                "value": 1
+                "value": 0.5
               }
             ],
             "abilities": [
@@ -2294,7 +2294,7 @@
           "modifiers": [
             {
               "stat": "armour",
-              "value": 4
+              "value": 3
             }
           ]
         },
@@ -2327,7 +2327,7 @@
             "abilities": [
               {
                 "kind": "armourStacks",
-                "armourPerRank": 3,
+                "armourPerRank": 2,
                 "maxStacks": 3,
                 "ms": 5000
               }
@@ -2483,7 +2483,7 @@
                 "kind": "cornered",
                 "hpPct": 35,
                 "damagePct": 10,
-                "flatReduction": 1
+                "flatReduction": 0.5
               }
             ]
           }
@@ -2499,7 +2499,7 @@
             "abilities": [
               {
                 "kind": "slashingArmour",
-                "armour": 7
+                "armour": 5
               }
             ]
           }
@@ -2604,7 +2604,7 @@
               },
               {
                 "stat": "armour",
-                "value": 2
+                "value": 1
               }
             ]
           },
@@ -3032,7 +3032,7 @@
           "abilities": [
             {
               "kind": "armourPerEnemyInRange",
-              "armour": 5,
+              "armour": 3,
               "rangeWu": 120
             }
           ]
@@ -3041,17 +3041,17 @@
           "modifiers": [
             {
               "stat": "lifestealPct",
-              "value": 1
+              "value": 0.5
             },
             {
               "stat": "spellVampPct",
-              "value": 1
+              "value": 0.5
             }
           ],
           "abilities": [
             {
               "kind": "armourPerEnemyInRange",
-              "armour": 5,
+              "armour": 3,
               "rangeWu": 120
             }
           ]
@@ -3060,17 +3060,17 @@
           "modifiers": [
             {
               "stat": "lifestealPct",
-              "value": 1
+              "value": 0.5
             },
             {
               "stat": "spellVampPct",
-              "value": 1
+              "value": 0.5
             }
           ],
           "abilities": [
             {
               "kind": "armourPerEnemyInRange",
-              "armour": 5,
+              "armour": 3,
               "rangeWu": 120
             },
             {
@@ -3217,7 +3217,7 @@
           "abilities": [
             {
               "kind": "armourFromMaxHp",
-              "pct": 10
+              "pct": 7
             }
           ]
         },
@@ -3231,11 +3231,11 @@
           "abilities": [
             {
               "kind": "armourFromMaxHp",
-              "pct": 10
+              "pct": 7
             },
             {
               "kind": "lifestealFromMaxHp",
-              "pct": 1
+              "pct": 0.5
             }
           ]
         }
@@ -3329,7 +3329,7 @@
             },
             {
               "stat": "spellVampPct",
-              "value": 2
+              "value": 1
             }
           ]
         },
@@ -3347,7 +3347,7 @@
             },
             {
               "stat": "spellVampPct",
-              "value": 2
+              "value": 1
             }
           ],
           "abilities": [
@@ -3669,7 +3669,7 @@
             },
             {
               "stat": "spellVampPct",
-              "value": 3
+              "value": 2
             }
           ],
           "abilities": [
@@ -3727,7 +3727,7 @@
           "abilities": [
             {
               "kind": "coinHeadsSpellVamp",
-              "pct": 4
+              "pct": 2
             }
           ]
         },
@@ -3750,7 +3750,7 @@
           "abilities": [
             {
               "kind": "coinHeadsSpellVamp",
-              "pct": 4
+              "pct": 2
             },
             {
               "kind": "allyCrit",
@@ -3788,7 +3788,7 @@
           "abilities": [
             {
               "kind": "lowHpSpellVamp",
-              "maxPct": 4,
+              "maxPct": 3,
               "fromHpPct": 50
             }
           ]
@@ -3803,7 +3803,7 @@
           "abilities": [
             {
               "kind": "lowHpSpellVamp",
-              "maxPct": 4,
+              "maxPct": 3,
               "fromHpPct": 50
             },
             {
@@ -3966,7 +3966,7 @@
             },
             {
               "stat": "flatDamageReduction",
-              "value": 5
+              "value": 2
             }
           ],
           "abilities": [
@@ -4098,7 +4098,7 @@
           "abilities": [
             {
               "kind": "lowHpReduction",
-              "maxBonus": 2,
+              "maxBonus": 1,
               "fromHpPct": 50
             },
             {

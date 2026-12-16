@@ -558,9 +558,12 @@ export function gearSummaryLines(
   catalog: GearCatalog,
   stats: GearStats,
   tuning: PlayerTuning,
+  armourNight = 1,
 ): string[] {
   const f = stats.flat;
-  const reduction = round2(armourReduction(catalog, f.armour) * 100);
+  const reduction = round2(
+    armourReduction(catalog, f.armour, armourNight) * 100,
+  );
   const lines = [
     `HP ${Math.round(tuning.maxHp)} · Armour ${f.armour} (−${reduction}% dmg) · Speed ${signed(f.moveSpeedPct)}%`,
     `Melee ${round2(tuning.meleeDamage)} · Ranged ${round2(tuning.rangedDamage)} · Atk speed ${signed(f.attackSpeedPct)}%`,
