@@ -604,8 +604,8 @@ export type TraitEffects = {
   banStats?: FlatStatId[];
   /** Only rolls on bases whose subtype carries one of these tags. */
   requiresSubtypeTags?: string[];
-  /** What happens to the item when the player dies (`destroy` / `explode`). */
-  onDeath?: "destroy" | "explode";
+  /** What happens to the item when the player dies (`destroy`). */
+  onDeath?: "destroy";
 };
 
 export type ItemTraitDef = {
