@@ -845,6 +845,20 @@ correction: the bootstrap's interval would be zero-width at 0, which would
 read as "this body is worth nothing" instead of "this sample did not price
 it".
 
+`--grid singles` automates the strength read over one run's saves: each enemy
+body is scaled on its most expensive selected night and replayed only on that
+night's saves. The report sorts the bodies by measured power ÷ authored CR.
+`--grid pairs --roster id,id,...` also scales every roster pair together on
+up to `--pair-nights` shared nights (the default 4) and scales each roster
+body alone on the same nights. Its synergy column is the two single-body win
+log-odds changes minus the pair change: positive means the pair hurts more
+together than separately, negative means their effects overlap, and `–` means
+no save flipped so the sample cannot price it. In `sim.yml`, use mode
+`fight-model`, task `enemy-grid`, and `fight_corpus` set to an earlier run id
+to replay its saves; `enemy_grid`, `enemy_scale`, `enemy_roster` and
+`enemy_pair_nights` set the grid. Results stay in the run's
+`fight-model-enemy-grid-results` artifact.
+
 ### Per-enemy telemetry
 
 Every replayed fight records, per enemy id, the wave bodies spawned (a
