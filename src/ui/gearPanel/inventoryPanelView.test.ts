@@ -47,6 +47,19 @@ describe("inventoryView", () => {
     // The sell-back rate is not repeated here; the Sell button labels carry
     // the real sale value.
     expect(v.footnote.text).toBe("");
+    expect(v.chips.map((chip) => chip.id)).toEqual([
+      "all",
+      "weapons",
+      "armour",
+      "jewellery",
+    ]);
+    expect(v.chips.find((chip) => chip.active)?.id).toBe("all");
+    const filtered = inventoryView(
+      ctx,
+      panelSave(3, 77),
+      st({ filter: "weapons" }),
+    );
+    expect(filtered.chips.find((chip) => chip.active)?.id).toBe("weapons");
   });
 
   it("selects bag items with equip + real sell value", () => {
@@ -159,6 +172,7 @@ describe("inventoryView", () => {
     expect(none.actions).toEqual([]);
     expect(none.detail).toBeNull();
     expect(none.footnote.text).toBe("");
+    expect(none.chips).toEqual([]);
     const v = inventoryView(
       ctx,
       s,

@@ -29,6 +29,11 @@ import {
   type ItemInfoOverlay,
 } from "../gearPanel/itemInfoOverlay";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
+import { createCodexToast } from "../gearPanel/codexToast";
+import {
+  codexDiscoverNotice,
+  newlyDiscoveredUniqueIds,
+} from "../../gear/uniqueCodex";
 import {
   requestActions,
   requestCards,
@@ -94,6 +99,7 @@ export class ShopPanel {
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: CardLabel;
+  private readonly codexToast: ReturnType<typeof createCodexToast>;
   private readonly itemInfo: ItemInfoOverlay;
   /** The mockup's upgrade sheet: the belt's Upgrade opens it instead of buying. */
   private readonly upgradeSheet: ShopUpgradeSheet;
@@ -192,6 +198,12 @@ export class ShopPanel {
       originX: 0.5,
       originY: 0.5,
     });
+    this.codexToast = createCodexToast(kit, {
+      x: 70,
+      y: 1076,
+      w: 400,
+      h: 40,
+    });
     this.itemInfo = createItemInfoOverlay(scene, this.modal.root);
     // Built on its first open: a shop that never upgrades never pays for it.
     this.upgradeSheet = createShopUpgradeSheet(
@@ -279,9 +291,10 @@ export class ShopPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
+    const before = this.getSave();
     dispatchGearPanelCommand({
       ctx: this.ctx,
-      save: this.getSave(),
+      save: before,
       state: this.state,
       cmd,
       perPage: this.perPage,
@@ -291,7 +304,13 @@ export class ShopPanel {
       },
       playSfx: (type, changed) =>
         playPanelSfx(this.kit.scene, gearCommandSfx(type, changed)),
-      onSaveChange: this.onSaveChange,
+      onSaveChange: (save) => {
+        this.onSaveChange(save);
+        const fresh = newlyDiscoveredUniqueIds(before, save);
+        if (fresh.length > 0) {
+          this.codexToast.show(codexDiscoverNotice(this.ctx.catalog, fresh));
+        }
+      },
       refresh: () => this.refresh(),
     });
   }
@@ -469,6 +488,7 @@ export class ShopPanel {
     const wasOpen = !this.closed;
     this.tornDown = true;
     this.itemInfo.destroy();
+    this.codexToast.destroy();
     this.upgradeSheet.destroy();
     this.modal.close();
     if (wasOpen) this.onDismiss?.();

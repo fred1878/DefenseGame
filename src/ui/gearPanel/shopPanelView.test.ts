@@ -98,10 +98,12 @@ describe("shopPanelView", () => {
 
   it("shows every category chip, whatever the list holds", () => {
     const all = ["all", "weapons", "armour", "jewellery", "consumables"];
+    const gear = ["all", "weapons", "armour", "jewellery"];
     // The row is the mockup's fixed one: empty categories stay as slots, so the
-    // row does not reshuffle from one open to the next.
+    // row does not reshuffle from one open to the next. The Sell tab lists
+    // gear only, so it has no consumables chip.
     expect(filterChips(buy()).map((c) => c.id)).toEqual(all);
-    expect(filterChips(sell()).map((c) => c.id)).toEqual(all);
+    expect(filterChips(sell()).map((c) => c.id)).toEqual(gear);
     // The chosen filter is the lit one, even when its list is empty.
     expect(
       filterChips(sell({ filter: "weapons" })).find((c) => c.active)?.id,

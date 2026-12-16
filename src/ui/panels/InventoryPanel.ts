@@ -3,6 +3,7 @@ import { playUiSfx } from "../../audio/uiSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { CodexGrid } from "./codexGrid";
 import { CodexSets } from "./codexSets";
+import { InventoryFilterChips } from "./inventoryFilterChips";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { SLOT_LABELS } from "../../gear/gearText";
@@ -40,21 +41,21 @@ import type { ActionView } from "../gearPanel/shopPanelView";
  * The gear card's rect. The codex hides it while it covers the body, and the
  * panel tests find it by this rect.
  */
-export const GEAR_CARD = { x: 16, y: 176, w: 508, h: 384 } as const;
+export const GEAR_CARD = { x: 16, y: 190, w: 508, h: 384 } as const;
 const SLOT_TILE = 54;
 /** Slot tile top-left positions around the hero portrait (540×1200 canvas). */
 const SLOT_POS: Record<EquipSlot, { x: number; y: number }> = {
-  helm: { x: 30, y: 190 },
-  chest: { x: 30, y: 262 },
-  hands: { x: 30, y: 334 },
-  legs: { x: 30, y: 406 },
-  meleeWeapon: { x: 456, y: 190 },
-  rangedWeapon: { x: 456, y: 262 },
-  boots: { x: 456, y: 334 },
-  ring1: { x: 138, y: 478 },
-  ring2: { x: 206, y: 478 },
-  trinket1: { x: 280, y: 478 },
-  trinket2: { x: 348, y: 478 },
+  helm: { x: 30, y: 204 },
+  chest: { x: 30, y: 276 },
+  hands: { x: 30, y: 348 },
+  legs: { x: 30, y: 420 },
+  meleeWeapon: { x: 456, y: 204 },
+  rangedWeapon: { x: 456, y: 276 },
+  boots: { x: 456, y: 348 },
+  ring1: { x: 138, y: 492 },
+  ring2: { x: 206, y: 492 },
+  trinket1: { x: 280, y: 492 },
+  trinket2: { x: 348, y: 492 },
 };
 const BAG_TILE = 64;
 const BAG_PITCH = 74;
@@ -67,7 +68,11 @@ const BAG_BOTTOM =
   BAG_TILE;
 /** Detail card: 16 px under the bag grid, down to the action bar. */
 const DETAIL_TOP = BAG_BOTTOM + 16;
+/** Total-stat rows on one hero-card page; the pager shows every extra row. */
 const STAT_ROWS = 8;
+const STAT_TOP = 322;
+const STAT_PITCH = 18;
+const STAT_FACE = 13;
 /** Gear / Consumables tabs: match the shop panel macrotab size. */
 const MACRO_TAB_FACE = 14;
 
@@ -110,7 +115,11 @@ export class InventoryPanel {
   private readonly bagLabel: ReturnType<DgKit["section"]>;
   private readonly sortText: CardLabel;
   private readonly sortTap: Tap;
+  private readonly filterChips: InventoryFilterChips;
   private readonly pager: ReturnType<DgKit["pager"]>;
+  private readonly statsPager: ReturnType<DgKit["pager"]>;
+  private readonly statsPageLabel: CardLabel;
+  private statsPage = 0;
   /** Bag cells, each with its own `i` badge. */
   private readonly tiles: BagCell[] = [];
   private readonly detail: DetailBox;
@@ -121,8 +130,6 @@ export class InventoryPanel {
   private codex: CodexGrid | null = null;
   /** The codex's Sets view, built the first time its chip is tapped. */
   private codexSets: CodexSets | null = null;
-  /** True while the codex holds the slots, bag, sort and bag pager. */
-  private underlayHeld = false;
   private state: GearPanelState = createGearPanelState("bag");
   private tornDown = false;
   /** Closed but kept built; `reopen()` shows it again without rebuilding. */
@@ -179,13 +186,13 @@ export class InventoryPanel {
         frame: "dark",
       },
     );
-    kit.box(98, 190, 344, 100, {
+    kit.box(98, 204, 344, 100, {
       fill: DG_THEME.bgSelected,
       stroke: DG_THEME.accentGold,
       radius: 10,
     });
-    kit.icon(270, 230, "user", 40, DG_THEME.textSecondary);
-    this.heroCaption = kit.label(270, 272, "", {
+    kit.icon(270, 244, "user", 40, DG_THEME.textSecondary);
+    this.heroCaption = kit.label(270, 286, "", {
       size: 12,
       bold: true,
       color: DG_THEME.accentGoldBright,
@@ -193,23 +200,33 @@ export class InventoryPanel {
       originY: 0.5,
     });
     for (let i = 0; i < STAT_ROWS; i++) {
-      const y = 308 + i * 20;
+      const y = STAT_TOP + i * STAT_PITCH;
       this.statRows.push({
         label: kit.label(104, y, "", {
-          size: 14,
+          size: STAT_FACE,
           color: DG_THEME.textSecondary,
           originY: 0.5,
         }),
         value: kit.label(436, y, "", {
-          size: 14,
+          size: STAT_FACE,
           bold: true,
           originX: 1,
           originY: 0.5,
         }),
       });
     }
-    kit.box(98, 466, 344, 1, { fill: DG_THEME.borderIron, radius: 0 });
-    kit.box(269, 482, 1, 46, { fill: DG_THEME.borderIron, radius: 0 });
+    this.statsPager = kit.pager(236, 304, 468, (delta) => {
+      this.statsPage = Math.max(0, this.statsPage + delta);
+      this.refresh();
+    });
+    this.statsPageLabel = kit.label(270, 468, "", {
+      size: 9,
+      color: DG_THEME.textSecondary,
+      originX: 0.5,
+      originY: 0.5,
+    });
+    kit.box(98, 480, 344, 1, { fill: DG_THEME.borderIron, radius: 0 });
+    kit.box(269, 496, 1, 46, { fill: DG_THEME.borderIron, radius: 0 });
     for (const slot of EQUIP_SLOTS) {
       const p = SLOT_POS[slot];
       const cell: SlotCell = {
@@ -255,6 +272,9 @@ export class InventoryPanel {
     this.sortTap = kit.tap(424, 566, 104, 40, () =>
       this.dispatch({ type: "sort" }),
     );
+    this.filterChips = new InventoryFilterChips(kit, {
+      filter: (id) => this.dispatch({ type: "filter", filter: id }),
+    });
     this.pager = kit.pager(316, 404, 586, (delta) =>
       this.dispatch({ type: "page", delta }),
     );
@@ -300,8 +320,9 @@ export class InventoryPanel {
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (this.tornDown) return;
-      // A cold codex sized its chips from the fallback face: lay them out again.
+      // Cold chip rows sized from the fallback face: lay them out again.
       this.codex?.relayout();
+      this.filterChips.relayout();
       this.refresh();
     });
   }
@@ -330,7 +351,9 @@ export class InventoryPanel {
 
   /** Build the codex's Sets view on its first open. */
   private ensureCodexSets(): CodexSets {
-    this.codexSets ??= new CodexSets(this.kit);
+    this.codexSets ??= new CodexSets(this.kit, {
+      info: (view) => this.itemInfo.open(view),
+    });
     return this.codexSets;
   }
 
@@ -396,11 +419,22 @@ export class InventoryPanel {
       });
     });
     this.heroCaption.setText(v.heroCaption);
+    const statPages = Math.max(1, Math.ceil(v.stats.length / STAT_ROWS));
+    this.statsPage = Math.min(this.statsPage, statPages - 1);
+    const shownStats = v.stats.slice(
+      this.statsPage * STAT_ROWS,
+      (this.statsPage + 1) * STAT_ROWS,
+    );
+    this.statsPager.set(this.statsPage, statPages);
+    this.statsPageLabel
+      .setText(statPages > 1 ? `${this.statsPage + 1}/${statPages}` : "")
+      .setVisible(statPages > 1);
     this.statRows.forEach((row, i) => {
-      const s = v.stats[i];
+      const s = shownStats[i];
       row.label.setText(s?.label ?? "");
       row.value.setText(s?.value ?? "");
     });
+    this.filterChips.show(v.chips);
     this.bagLabel.left.setText(v.bagLabel.toUpperCase());
     const paged = v.pages > 1;
     this.bagLabel.right
@@ -428,13 +462,10 @@ export class InventoryPanel {
 
   /**
    * Arm or hold the controls under the codex. A hold also drops the `i`
-   * badges; the next `show()` arms them again.
+   * badges; the next `show()` arms them again. This runs after every refresh
+   * because `tile.show` and `pager.set` re-arm their own taps.
    */
   private setUnderlayInput(on: boolean): void {
-    // The state only changes on a tab switch: a settled refresh arms or holds
-    // nothing, so the tiles keep their interactive state untouched.
-    if (this.underlayHeld === !on) return;
-    this.underlayHeld = !on;
     for (const cell of [...this.slots, ...this.tiles]) {
       cell.tile.tap?.setEnabled(on);
       if (!on) cell.tile.infoTap?.setEnabled(false);
@@ -443,6 +474,8 @@ export class InventoryPanel {
     if (!on) {
       this.pager.prev.setEnabled(false);
       this.pager.next.setEnabled(false);
+      this.statsPager.prev.setEnabled(false);
+      this.statsPager.next.setEnabled(false);
     }
   }
 
@@ -501,9 +534,15 @@ export class InventoryPanel {
     const codexPager = this.codex?.pagerTaps();
     add("inv-codex-prev", codexPager?.prev ?? null);
     add("inv-codex-next", codexPager?.next ?? null);
+    for (const piece of this.codexSets?.pieceTaps() ?? [])
+      add(`inv-codex-piece-${piece.setId}-${piece.id}`, piece.tap);
+    for (const chip of this.filterChips.taps())
+      add(`inv-chip-${chip.id}`, chip.tap);
     add("inv-sort", this.sortTap);
     add("inv-prev", this.pager.prev);
     add("inv-next", this.pager.next);
+    add("inv-stats-prev", this.statsPager.prev);
+    add("inv-stats-next", this.statsPager.next);
     for (const s of this.slots) {
       add(`inv-slot-${s.slot}`, s.tile.tap);
       add(`inv-slot-info-${s.slot}`, s.tile.infoTap);
