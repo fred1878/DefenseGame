@@ -155,6 +155,23 @@ describe("applyTalentWeaponHit reactions", () => {
     expect(stuns).toEqual([["a", 400]]);
     expect(wards).toEqual([]);
   });
+
+  it("an armed riposte with bonus damage hits the stunned target", () => {
+    install({
+      riposte: {
+        windowMs: 500,
+        cooldownMs: 2000,
+        stunMs: 400,
+        damagePct: 50,
+      },
+    });
+    const target = enemy("a", 40, 0);
+    const { host, stuns } = makeHost([target]);
+    notePlayerHit(900);
+    applyTalentWeaponHit(host, { enemyId: "a", damage: 10, source: "melee" });
+    expect(stuns).toEqual([["a", 400]]);
+    expect(target.damageable.hp).toBe(95);
+  });
 });
 
 describe("Crushing Blow edge cases", () => {

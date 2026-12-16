@@ -4,7 +4,11 @@ import {
   type DamageHit,
   type Damageable,
 } from "../combat/rules/DamageSystem";
-import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
+import {
+  StackBuffs,
+  type LiveStackBuff,
+  type StackBuffDef,
+} from "../combat/rules/stackBuffs";
 import {
   conditionKey,
   matchesCondition,
@@ -598,6 +602,16 @@ export class GearMechanicsRuntime {
   /** Live stacks of one buff (tests and the HUD can read it). */
   buffStacks(id: string, now: number): number {
     return this.buffs.stacks(id, now);
+  }
+
+  /** Every live stack buff (flurry, momentum, rally) for the HUD. */
+  liveStackBuffs(now: number): LiveStackBuff[] {
+    return this.buffs.liveBuffs(now);
+  }
+
+  /** Configured stack-buff ids, so their icons warm at load. */
+  stackBuffIds(): string[] {
+    return this.buffs.ids();
   }
 
   private updateBonus(): boolean {

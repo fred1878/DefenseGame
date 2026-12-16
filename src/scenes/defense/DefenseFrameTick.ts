@@ -55,8 +55,10 @@ import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
 import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
+  critHastePct,
   critMoveSpeedPct,
   crushingBlowKnockbackMul,
+  deathlessShadowformMoveSpeedPct,
   meleeHastePct,
   meleeHitMultiplier,
   movingSpeedMult,
@@ -179,9 +181,12 @@ export function tickDefensePlayer(
   const meleeHaste = meleeHastePct();
   // Fate's Clock: a melee crit and a spell crit each open their own window.
   const critSpeed = critMoveSpeedPct();
+  // Card Sharp: a crit hastes attacks and movement for a moment.
+  const critHaste = critHastePct();
   gearSetTalentAttackSpeedPct(
     coinHaste.attackSpeedPct +
       meleeHaste.attackSpeedPct +
+      critHaste.attackSpeedPct +
       chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
   );
   // The Survivor armour talents (Adaptive Armor, Bulwark Stance), and the
@@ -195,15 +200,15 @@ export function tickDefensePlayer(
       Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
     );
   }
+  const shadowformUp = shadowformActive(run.shadowformEndsAt, h.scene.time.now);
   const moveSpeed =
-    shadowformMoveSpeedMultiplier(
-      shadowformActive(run.shadowformEndsAt, h.scene.time.now),
-      tuning("shadowform"),
-    ) *
+    shadowformMoveSpeedMultiplier(shadowformUp, tuning("shadowform")) *
+    (1 + (shadowformUp ? deathlessShadowformMoveSpeedPct() : 0) / 100) *
     movingSpeedMult() *
     playerStatusMoveSpeedMult() *
     (1 + coinHaste.moveSpeedPct / 100) *
     (1 + meleeHaste.moveSpeedPct / 100) *
+    (1 + critHaste.moveSpeedPct / 100) *
     (1 + critSpeed.meleePct / 100) *
     (1 + critSpeed.spellPct / 100);
 

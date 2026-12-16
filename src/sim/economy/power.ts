@@ -159,7 +159,7 @@ export type PowerModel = {
    */
   talentStackShare: number;
   /**
-   * Share of a fight spent below a low-HP threshold (Unbowed, Last Stand,
+   * Share of a fight spent below a low-HP threshold (Last Stand,
    * Undying Will). The tree reads these on a curve, not at their cap.
    */
   lowHpShare: number;
@@ -901,15 +901,17 @@ function spellEchoMult(
  * talents), using the game's own stat code.
  */
 /**
- * On-crit bonus damage, priced with the gear that boosts it: Ignite's burn runs
- * at full uptime once two crit rolls land, and Powder Keg's blast is fire and a
- * blast, so it takes spell, fire and bomb gear.
+ * On-crit bonus damage, priced with the gear that boosts it: Ignite burns for
+ * a share of the spell hit every second until the target dies, and Powder
+ * Keg's blast is fire and a blast, so it takes spell, fire and bomb gear.
  */
 function critBonusDps(opts: {
-  ignite: { dps: number } | null | undefined;
+  ignite: { pctPerSec: number } | null | undefined;
   keg: { damage: number; radiusWu: number } | null | undefined;
   spellCritChancePct: number;
   spellCritsPerSec: number;
+  /** Average spell hit (crit and gear included), for a share-of-hit burn. */
+  spellHitDamage: number;
   dotMult: number;
   bombDamageMult: number;
   bombRadiusMult: number;
@@ -917,8 +919,14 @@ function critBonusDps(opts: {
   const { ignite, keg } = opts;
   const out: Array<{ dps: number; areaWu2: number }> = [];
   const spellCritRate = Math.min(1, Math.max(0, opts.spellCritChancePct / 100));
+  // Ignite never lapses once a spell crit lands, so it reads as full uptime
+  // whenever the cast bar can roll a crit.
+  const igniteUptime = spellCritRate > 0 && opts.spellCritsPerSec > 0 ? 1 : 0;
   const igniteDps = ignite
-    ? ignite.dps * opts.dotMult * Math.min(1, spellCritRate * 2)
+    ? opts.spellHitDamage *
+      (ignite.pctPerSec / 100) *
+      opts.dotMult *
+      igniteUptime
     : 0;
   if (igniteDps > 0) out.push({ dps: igniteDps, areaWu2: 0 });
   if (!keg) return out;
@@ -966,7 +974,7 @@ function survivorArmour(
 
 /**
  * Flat reduction the Survivor talents add after gear: hits taken (Grit),
- * planted time (Hold the Line) and low health (Unbowed, Last Stand), each at
+ * planted time (Hold the Line) and low health (All In, Last Stand), each at
  * the share of a fight the model assumes it holds.
  */
 function survivorFlatReduction(
@@ -1303,6 +1311,7 @@ export function playerPower(
     keg: abilities.powderKeg,
     spellCritChancePct,
     spellCritsPerSec: spellCastsPerSec,
+    spellHitDamage: spellCastsPerSec > 0 ? spellDps / spellCastsPerSec : 0,
     dotMult,
     bombDamageMult,
     bombRadiusMult,

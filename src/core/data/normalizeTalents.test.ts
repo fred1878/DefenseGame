@@ -37,8 +37,9 @@ describe("normalizeTalents", () => {
       expect(tree.attunement).toHaveLength(3);
       const stations = new Set(tree.nodes.map((n) => n.station));
       expect(stations).toEqual(new Set([1, 2, 3, 4, 5]));
+      // Survivor's station III has one node (Last Stand) since Unbowed was cut.
       const pickOne = tree.nodes.filter((n) => n.group === `${tree.id}_3`);
-      expect(pickOne).toHaveLength(2);
+      expect(pickOne).toHaveLength(tree.id === "survivor" ? 0 : 2);
       const capstones = tree.nodes.filter((n) => n.station === 5);
       // A pick-one pair, plus Blade's solo capstone (Ironclad).
       expect(capstones.filter((n) => n.group === `${tree.id}_5`)).toHaveLength(

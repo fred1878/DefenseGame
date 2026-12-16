@@ -285,7 +285,7 @@ function installTalentHooks(scene: DefenseScene): void {
       slowed: scene.run.enemySpellStatus.isSlowed(id),
     }),
     spawnKeg: (targetId) => scene.spawnPowderKeg(targetId),
-    applyBurn: (targetId, dps) => scene.applyIgnite(targetId, dps),
+    applyBurn: (targetId, dps, ms) => scene.applyIgnite(targetId, dps, ms),
     applyBleed: (targetId, totalDamage, ms) =>
       scene.applyBleed(targetId, totalDamage, ms),
     isBurning: (enemyId) => scene.run.enemySpellStatus.isBurning(enemyId),

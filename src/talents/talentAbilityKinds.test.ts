@@ -16,7 +16,13 @@ import type { TalentAbility } from "./talentTypes";
 const SAMPLES: TalentAbility[] = [
   { kind: "wideArcStacks", pctPerStack: 5, maxStacks: 4, ms: 4000 },
   { kind: "sweepingStrikes", chancePct: 15 },
-  { kind: "riposte", windowMs: 500, cooldownMs: 2000, stunMs: 400 },
+  {
+    kind: "riposte",
+    windowMs: 500,
+    cooldownMs: 2000,
+    stunMs: 400,
+    damagePct: 100,
+  },
   { kind: "riposteWard", invulnMs: 300 },
   { kind: "hangOn", maxMultiplier: 1.5 },
   { kind: "heavyBlow", chancePct: 10, multiplier: 1.5 },
@@ -32,7 +38,7 @@ const SAMPLES: TalentAbility[] = [
     lightningKnockbackPct: 30,
   },
   { kind: "combustion", critChancePct: 2, critDamagePct: 5 },
-  { kind: "spellCritBurn", dps: 4 },
+  { kind: "spellCritBurn", pctPerSec: 10 },
   { kind: "powderKeg", damage: 30, fuseMs: 1500, radiusWu: 60 },
   { kind: "damageVsControlPct", pct: 8 },
   { kind: "critVsControlPct", pct: 6 },
@@ -122,6 +128,14 @@ const SAMPLES: TalentAbility[] = [
   { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
   { kind: "lineStun", chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
   { kind: "critReroll", chancePct: 25 },
+  { kind: "critHaste", attackSpeedPct: 4, moveSpeedPct: 4, ms: 2000 },
+  {
+    kind: "loadedDeck",
+    chancePct: 0.25,
+    damagePct: 0.25,
+    maxStacks: 52,
+    fullDeckCritChancePct: 100,
+  },
   { kind: "wildcard", chancePct: 15 },
   {
     kind: "coinFlip",
@@ -158,9 +172,9 @@ const SAMPLES: TalentAbility[] = [
   {
     kind: "deathlessShadowform",
     durationMs: 50000,
-    spellDamagePct: 20,
     shadowDamagePct: 100,
     boltPowerPct: 100,
+    moveSpeedPct: 8,
   },
   { kind: "allyDamageHeal", healPct: 30 },
   { kind: "allySlowAura", radiusWu: 70, slowPct: 40 },
@@ -385,7 +399,20 @@ describe("abilityAtRank", () => {
     });
     expect(abilityAtRank(byKind("slowStrength"), 3)).toMatchObject({
       pctPerRank: 15,
-      aoeRadiusPct: 10,
+      aoeRadiusPct: 30,
+    });
+    expect(abilityAtRank(byKind("critHaste"), 2)).toEqual({
+      kind: "critHaste",
+      attackSpeedPct: 8,
+      moveSpeedPct: 8,
+      ms: 2000,
+    });
+    expect(abilityAtRank(byKind("loadedDeck"), 5)).toEqual({
+      kind: "loadedDeck",
+      chancePct: 1.25,
+      damagePct: 1.25,
+      maxStacks: 52,
+      fullDeckCritChancePct: 100,
     });
     // Echo Step: each rank doubles the dot's slow and its life.
     expect(abilityAtRank(byKind("slowTrail"), 2)).toMatchObject({
@@ -460,7 +487,12 @@ describe("talentAbilities (every kind)", () => {
     expect(out).toEqual({
       wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 },
       sweeping: { chancePct: 15 },
-      riposte: { windowMs: 500, cooldownMs: 2000, stunMs: 400 },
+      riposte: {
+        windowMs: 500,
+        cooldownMs: 2000,
+        stunMs: 400,
+        damagePct: 100,
+      },
       riposteWardMs: 300,
       hangOn: { maxMultiplier: 1.5 },
       heavyBlow: { chancePct: 10, multiplier: 1.5 },
@@ -475,7 +507,7 @@ describe("talentAbilities (every kind)", () => {
         lightningKnockbackPct: 30,
       },
       combustion: { critChancePct: 2, critDamagePct: 5 },
-      spellCritBurn: { dps: 4 },
+      spellCritBurn: { pctPerSec: 10 },
       powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
       damageVsControlPct: 8,
       critVsControlPct: 6,
@@ -561,6 +593,13 @@ describe("talentAbilities (every kind)", () => {
       slowStrength: { pct: 5, aoeRadiusPct: 10 },
       lineStun: { chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
       critReroll: { chancePct: 25 },
+      critHaste: { attackSpeedPct: 4, moveSpeedPct: 4, ms: 2000 },
+      loadedDeck: {
+        chancePct: 0.25,
+        damagePct: 0.25,
+        maxStacks: 52,
+        fullDeckCritChancePct: 100,
+      },
       wildcard: { chancePct: 15 },
       coin: {
         winChancePct: 50,
@@ -590,9 +629,9 @@ describe("talentAbilities (every kind)", () => {
       gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
       deathlessShadowform: {
         durationMs: 50000,
-        spellDamagePct: 20,
         shadowDamagePct: 100,
         boltPowerPct: 100,
+        moveSpeedPct: 8,
       },
       allyDamageHealPct: 30,
       allySlowAura: { radiusWu: 70, slowPct: 40 },
@@ -608,7 +647,7 @@ describe("talentAbilities (every kind)", () => {
     expect(out.heavyBlow).toEqual({ chancePct: 20, multiplier: 1.5 });
     expect(out.dodge).toEqual({ chancePct: 10 });
     expect(out.movingSpeed).toEqual({ rampMs: 2000, minPct: 4, maxPct: 24 });
-    expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 10 });
+    expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 20 });
     expect(out.powderKeg).toEqual({ damage: 30, fuseMs: 1500, radiusWu: 60 });
     // Due Time: each rank adds 10% mitigation.
     expect(out.castGuard).toEqual({ pct: 20 });
@@ -720,7 +759,9 @@ describe("talentAbilities (every kind)", () => {
 const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
   wideArcStacks: { wideArc: { pctPerStack: 15, maxStacks: 8, ms: 8000 } },
   sweepingStrikes: { sweeping: { chancePct: 45 } },
-  riposte: { riposte: { windowMs: 1000, cooldownMs: 2000, stunMs: 800 } },
+  riposte: {
+    riposte: { windowMs: 1000, cooldownMs: 2000, stunMs: 800, damagePct: 200 },
+  },
   riposteWard: { riposteWardMs: 600 },
   hangOn: { hangOn: { maxMultiplier: 3 } },
   heavyBlow: { heavyBlow: { chancePct: 30, multiplier: 3 } },
@@ -737,7 +778,7 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
     },
   },
   combustion: { combustion: { critChancePct: 6, critDamagePct: 15 } },
-  spellCritBurn: { spellCritBurn: { dps: 12 } },
+  spellCritBurn: { spellCritBurn: { pctPerSec: 30 } },
   powderKeg: { powderKeg: { damage: 90, fuseMs: 1500, radiusWu: 120 } },
   damageVsControlPct: { damageVsControlPct: 24 },
   critVsControlPct: { critVsControlPct: 18 },
@@ -839,6 +880,15 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
     lineStun: { chancePct: 30, stunMs: 1200, widthWu: 40, lengthWu: 160 },
   },
   critReroll: { critReroll: { chancePct: 75 } },
+  critHaste: { critHaste: { attackSpeedPct: 12, moveSpeedPct: 12, ms: 4000 } },
+  loadedDeck: {
+    loadedDeck: {
+      chancePct: 0.75,
+      damagePct: 0.75,
+      maxStacks: 104,
+      fullDeckCritChancePct: 200,
+    },
+  },
   wildcard: { wildcard: { chancePct: 45 } },
   coinFlip: { coin: { winChancePct: 100, payoutMs: 5000, penaltyMs: 2000 } },
   coinBias: { coinBiasPct: 45 },
@@ -873,9 +923,9 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
   deathlessShadowform: {
     deathlessShadowform: {
       durationMs: 100000,
-      spellDamagePct: 60,
       shadowDamagePct: 300,
       boltPowerPct: 300,
+      moveSpeedPct: 24,
     },
   },
   allyDamageHeal: { allyDamageHealPct: 90 },
@@ -938,9 +988,11 @@ const RANK_RULES: Record<TalentAbility["kind"], "scales" | "fixed" | "table"> =
     critDamageOnMeleeKill: "fixed",
     critIgnore: "fixed",
     critMoveSpeed: "fixed",
+    critHaste: "scales",
     critReroll: "scales",
     critVsControlPct: "scales",
     critWeaponDamage: "scales",
+    loadedDeck: "scales",
     crushingBlow: "fixed",
     damageVsControlPct: "scales",
     deathlessShadowform: "fixed",
@@ -1123,7 +1175,7 @@ describe("abilityLine (every kind)", () => {
       "10% chance to stun for 0.6 s · also stuns a 20 wide, 80 long line behind",
     );
     expect(abilityLine(byKind("coinFlip"))).toBe(
-      "50% heads: the coin pays crit chance × crit damage ÷ 50 for 2.5 s, and half that on a loss",
+      "50% heads: the coin pays crit chance × crit damage ÷ 50 for 2.5 s, and cuts the same on a loss",
     );
     expect(abilityLine(byKind("luckySeven"))).toBe(
       "Every 7th crit deals +50% crit damage",

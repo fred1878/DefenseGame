@@ -10,7 +10,7 @@ import { combatAbilities, combatClockMs } from "./talentCombatState";
 /**
  * What happens to a hit the player takes: the stacks it banks (Grit, Adaptive
  * Armor, Thunderous Rebuke), and every multiplier and flat value the resolver
- * asks for after armour — Hold the Line, Unbowed, Last Stand, Shieldwall,
+ * asks for after armour — Hold the Line, Last Stand, Shieldwall,
  * Stubborn, De-sync and the cast guards.
  */
 
