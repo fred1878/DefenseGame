@@ -227,13 +227,15 @@ describe("codex sets and night card edges", () => {
         found: i < found,
         label: i < found ? `Piece ${i}` : "???",
         color: i < found ? "#93c5fd" : "",
+        ownership: null,
+        info: null,
       })),
     };
   }
 
   it("shows an empty set list without drawing a row", () => {
     const { scene, kit } = makeKit();
-    new CodexSets(kit).show([]);
+    new CodexSets(kit, { info: vi.fn() }).show([]);
     expect(scene.made("graphics")).toHaveLength(0);
   });
 
@@ -241,7 +243,7 @@ describe("codex sets and night card edges", () => {
     const { scene, kit } = makeKit();
     const set = row("a", 1, 2);
     set.pieces[0]!.color = "";
-    new CodexSets(kit).show([set]);
+    new CodexSets(kit, { info: vi.fn() }).show([set]);
     const label = scene
       .made("text")
       .find(
