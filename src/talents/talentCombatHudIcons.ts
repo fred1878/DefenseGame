@@ -106,7 +106,7 @@ export const BUFF_ICON_TWENTY_FIRST: TalentBuffIcon = {
  * Icons the HUD may need this night — baked during load, not on first hit.
  * Shared stack buffs (flurry, momentum) warm through `gearStackBuffWarmIcons`.
  */
-export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
+function warmBaseIcons(abilities: TalentAbilities): TalentBuffIcon[] {
   const icons: TalentBuffIcon[] = [];
   if (abilities.armourStacks) icons.push(BUFF_ICON_ARMOUR);
   if (abilities.gritStacks) icons.push(BUFF_ICON_GRIT);
@@ -119,6 +119,11 @@ export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
   if (abilities.coin) icons.push(BUFF_ICON_COIN);
   if (abilities.meleeHaste) icons.push(BUFF_ICON_HASTE);
   if (abilities.critDamageOnMeleeKill) icons.push(BUFF_ICON_SWORD);
+  return icons;
+}
+
+function warmStackIcons(abilities: TalentAbilities): TalentBuffIcon[] {
+  const icons: TalentBuffIcon[] = [];
   if (abilities.loadedDeck) icons.push(BUFF_ICON_LOADED_DECK);
   if (abilities.combustion) icons.push(BUFF_ICON_COMBUSTION);
   if (abilities.wideArc) icons.push(BUFF_ICON_WIDE_ARC);
@@ -134,4 +139,8 @@ export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
   if (abilities.allySpellVamp) icons.push(BUFF_ICON_REQUIEM);
   if (abilities.gravePact) icons.push(BUFF_ICON_GRAVE_PACT);
   return icons;
+}
+
+export function warmIconsFor(abilities: TalentAbilities): TalentBuffIcon[] {
+  return [...warmBaseIcons(abilities), ...warmStackIcons(abilities)];
 }

@@ -1096,6 +1096,20 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
   }
 }
 
+function mergeRiposte(
+  out: TalentAbilities,
+  a: Extract<TalentAbility, { kind: "riposte" }>,
+): void {
+  const cur = out.riposte;
+  const damagePct = Math.max(cur?.damagePct ?? 0, a.damagePct ?? 0);
+  const next = {
+    windowMs: atLeast(cur?.windowMs, a.windowMs),
+    cooldownMs: atMost(cur?.cooldownMs, a.cooldownMs),
+    stunMs: atLeast(cur?.stunMs, a.stunMs),
+  };
+  out.riposte = damagePct > 0 ? { ...next, damagePct } : next;
+}
+
 function addAbility(out: TalentAbilities, a: TalentAbility): void {
   if (addStatefulAbility(out, a)) return;
   switch (a.kind) {
@@ -1115,18 +1129,11 @@ function addAbility(out: TalentAbilities, a: TalentAbility): void {
         chancePct: Math.min(100, (out.sweeping?.chancePct ?? 0) + a.chancePct),
       };
       return;
-    case "riposte": {
+    case "riposte":
       // One parry, but every field takes its stronger reading, so a second
       // source cannot be ignored.
-      const damagePct = Math.max(out.riposte?.damagePct ?? 0, a.damagePct ?? 0);
-      out.riposte = {
-        windowMs: atLeast(out.riposte?.windowMs, a.windowMs),
-        cooldownMs: atMost(out.riposte?.cooldownMs, a.cooldownMs),
-        stunMs: atLeast(out.riposte?.stunMs, a.stunMs),
-        ...(damagePct > 0 ? { damagePct } : {}),
-      };
+      mergeRiposte(out, a);
       return;
-    }
     case "riposteWard":
       out.riposteWardMs = Math.max(out.riposteWardMs, a.invulnMs);
       return;
