@@ -666,7 +666,9 @@ describe("power", () => {
     expect(nightPressure(cutOnly, night, 100).effectiveDps).toBeLessThan(
       plainNight.effectiveDps,
     );
-    // Wildcard flips the coin on failed crits, so coin uptime rises.
+    // Wildcard flips the coin on failed crits, so coin uptime rises. A fair
+    // coin with equal payout and cut has no expected bonus; bias the coin so
+    // more uptime pays.
     const coinBuild = {
       ...emptyAbilities(),
       coin: {
@@ -674,6 +676,7 @@ describe("power", () => {
         payoutMs: 400,
         penaltyMs: 400,
       },
+      coinBiasPct: 25,
     };
     const coinOnly = withAbilities(coinBuild);
     const coinWildcard = withAbilities({

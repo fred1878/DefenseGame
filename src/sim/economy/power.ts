@@ -244,48 +244,42 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   offenceWeight: 1.3,
   defenceWeight: 0.2,
   wallWeight: 0.5,
-  // Fitted on the 980-fight corpus after the 15 Dec 2026 weights (see
-  // docs/ECONOMY_SIM.md, "Night and strategy calibration (15 December 2026)").
+  // Fitted on the 560-fight corpus of run 130 (16 Dec 2026) on the
+  // post-balance content (waves@8638d7b0 enemies@e990c7b1 items@0bb891ad): 8
+  // diverse builds on nights 7–20, five power tiers a night (see
+  // docs/ECONOMY_SIM.md, "Night and strategy calibration (16 December 2026)").
   // Both maps are calibrated log-odds offsets from `fitCalibrationOffsets`
-  // (night ridge 4, strategy ridge 1); the night ridge was chosen by
-  // leave-one-night-out: held-out log loss 0.247 with strategy offsets only,
-  // 0.240 with interpolated night offsets at ridge 2–4, and higher at heavier
-  // ridges. Interior nights with no fights (9, 11, 13, 15, 17, 19) are
-  // interpolated between the fitted neighbours. Nights 1–5 have no fights in
-  // the corpus and use 0.
+  // (night ridge 1, strategy ridge 1); the night ridge was chosen by
+  // leave-one-night-out: held-out log loss 0.360 with strategy offsets only,
+  // 0.349 at ridge 0.5–1, 0.350 at 2, and higher at heavier ridges. Nights
+  // outside 7–20 have no fights in the corpus and use 0. Only the eight
+  // corpus builds carry a strategy offset; other strategies use 0.
   nightOffsets: {
-    "6": 0.807,
-    "7": 1.232,
-    "8": 0.327,
-    "9": 0.335,
-    "10": 0.344,
-    "11": 0.075,
-    "12": -0.194,
-    "13": 0.007,
-    "14": 0.208,
-    "15": 0.041,
-    "16": -0.126,
-    "17": -0.158,
-    "18": -0.19,
-    "19": -0.313,
-    "20": -0.437,
-    "21": -0.217,
-    "22": -0.037,
-    "23": 0.254,
-    "24": -0.278,
-    "25": -0.333,
+    "7": 1.155,
+    "8": -0.016,
+    "9": -0.541,
+    "10": -0.99,
+    // biome-ignore lint/suspicious/noApproximativeNumericConstant: fitted log-odds offset
+    "11": -0.434,
+    "12": -0.378,
+    "13": 0.047,
+    "14": -0.344,
+    "15": -0.032,
+    "16": 0.001,
+    "17": 0.314,
+    "18": 0.628,
+    "19": -0.04,
+    "20": 0.768,
   },
   strategyOffsets: {
-    balanced: 0.456,
-    destruction: -0.522,
-    "frost-caster": 1.961,
-    "gear-first": 0.431,
-    kairos: 2.131,
-    "no-spend": 0.136,
-    ranged: -1.081,
-    survivor: 0.932,
-    tank: 0.58,
-    "walls-first": 0.419,
+    destruction: -0.623,
+    "gear-first": 0.257,
+    kairos: 2.087,
+    "no-spend": -1.528,
+    ranged: -1.244,
+    survivor: 2.384,
+    tank: -0.058,
+    "walls-first": -1.137,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
