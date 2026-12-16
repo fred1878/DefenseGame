@@ -448,7 +448,26 @@ timings after attack speed, and `knockbackPct` / `projectileSpeedPct` scale
 those weapon numbers. Attack timings are divided
 by the raw attack-speed multiplier (`1 + attackSpeedPct/100`) and move speed is
 `moveSpeedWu × (1 + moveSpeedPct/100)`; neither is floored. Armour gives
-`armour / (armour + halfReductionAt(night))` damage reduction, capped at `maxReductionPct(night)`. Night 1 uses `halfReductionAt` 80 and cap 65%; each campaign night adds `siegeFatiguePerNight` (3) to the curve knee so the same armour stat yields a lower DR% unless the player stacks more armour. Town and combat UI show DR for the current save night; a defense pins that night at run start.
+`armour / (armour + halfReductionAt(night))` damage reduction, capped at
+`maxReductionPct(night)`. Shipped tuning uses `halfReductionAt` **80** and a **65%**
+cap on night 1; each later campaign night adds **3** to that knee
+(`siegeFatiguePerNight`). Field reference: [`DATA_FIELDS.md`](./DATA_FIELDS.md)
+(`items.armour`).
+
+**Siege fatigue (what players see).** Item cards still read `Armour N · X% DR`
+and compare panels still say **Damage reduction**; only the **X%** moves with
+your **save night**. Town, shop compare and night loot use the night on the save;
+when you start a campaign defense, that night is **pinned for the run** so DR
+does not change mid-fight. **Flat damage reduction** does not fatigue. **Endless**
+and **wave planner** runs always use night **1** (no siege fatigue).
+
+Design intent: nights 13–25 stay threatening even for a build that “solved”
+armour early. The **armour stat on a piece is unchanged**—only how much % DR
+that total armour buys softens unless you keep upgrading or stacking armour.
+Example with shipped knees: **80** armour is about **50% DR** on night 1
+(`80 / (80 + 80)`), about **43%** on night 10 (`80 / (80 + 107)`), and about
+**37%** on night 20 (`80 / (80 + 137)`). The **65% cap** is fixed today
+(`siegeCapShrinkPerNight` is 0).
 
 Crit chance and crit damage add to the player's authored base (`player.json`
 10% / +50% today). Everything the player deals to an enemy rolls, including
