@@ -198,10 +198,12 @@ describe("structureNightEnd", () => {
       [{ uid: "a", hp: 60, alive: true }],
       true,
     );
-    // Night damage dominates the bill; wear stacks on top when it changes the ceil.
-    expect(summary.repairGold).toBe(2);
-    expect(summary.wearGold).toBe(0);
-    expect(structureSummaryText(worn, summary)).toBe("repair 2g");
+    // Night damage dominates; wear can add a little when the ceil steps up.
+    expect(summary.repairGold).toBe(3);
+    expect(summary.wearGold).toBe(1);
+    expect(structureSummaryText(worn, summary)).toBe(
+      "repair 3g (won-night wear 1g)",
+    );
   });
 
   it("does not blame the wear for damage the night did", () => {
@@ -231,8 +233,7 @@ describe("structureNightEnd", () => {
       true,
     );
     expect(wonNightWearCost(worn, [palisade("a", 120)])).toBe(summary.wearGold);
-    // A lightly damaged wall can ceil to the same repair as after wear (0g delta).
-    expect(wonNightWearCost(worn, [palisade("a", 100)])).toBe(0);
+    expect(wonNightWearCost(worn, [palisade("a", 100)])).toBe(1);
   });
 
   it("quotes no wear when there is nothing solid or wear is off", () => {
