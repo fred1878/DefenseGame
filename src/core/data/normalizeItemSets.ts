@@ -109,7 +109,7 @@ function normalizeTraitEffects(raw: unknown, path: string): TraitEffects {
   if (row.onDeath !== undefined) {
     out.onDeath = requireOneOf(
       row.onDeath,
-      ["destroy", "explode"] as const,
+      ["destroy"] as const,
       `${path}.onDeath`,
     );
   }
