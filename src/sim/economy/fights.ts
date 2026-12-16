@@ -989,6 +989,124 @@ function interpolateNightOffsets(
   return out;
 }
 
+function indexCalibrationSamples(
+  nights: readonly string[],
+  strategies: readonly string[],
+  skipNights: boolean,
+): {
+  nights: Map<string, number[]>;
+  strategies: Map<string, number[]>;
+} {
+  const nightIndex = new Map<string, number[]>();
+  const strategyIndex = new Map<string, number[]>();
+  for (let i = 0; i < nights.length; i++) {
+    const nk = nights[i]!;
+    if (!skipNights) {
+      const nl = nightIndex.get(nk) ?? [];
+      nl.push(i);
+      nightIndex.set(nk, nl);
+    }
+    const sk = strategies[i]!;
+    if (!sk) continue;
+    const sl = strategyIndex.get(sk) ?? [];
+    sl.push(i);
+    strategyIndex.set(sk, sl);
+  }
+  return { nights: nightIndex, strategies: strategyIndex };
+}
+
+function updateCalibrationGroup(
+  samples: readonly FitSample[],
+  eta: number[],
+  rows: readonly number[],
+  current: number,
+  lambda: number,
+): number {
+  let offset = current;
+  for (let iter = 0; iter < 25; iter++) {
+    let score = 0;
+    let information = 0;
+    for (const i of rows) {
+      const p = sigmoid(eta[i]!);
+      score += (samples[i]!.won ? 1 : 0) - p;
+      information += p * (1 - p);
+    }
+    score -= lambda * offset;
+    information += lambda;
+    if (!(information > 0)) break;
+    const next = Math.min(
+      CALIBRATION_MAX_OFFSET,
+      Math.max(-CALIBRATION_MAX_OFFSET, offset + score / information),
+    );
+    const delta = next - offset;
+    if (Math.abs(delta) < 1e-10) break;
+    offset = next;
+    for (const i of rows) eta[i] = eta[i]! + delta;
+  }
+  return offset;
+}
+
+function fitCalibrationGroups(
+  samples: readonly FitSample[],
+  eta: number[],
+  nightIndex: ReadonlyMap<string, number[]>,
+  strategyIndex: ReadonlyMap<string, number[]>,
+  skipNights: boolean,
+  nightLambda: number,
+  strategyLambda: number,
+  passes: number,
+): { nights: Record<string, number>; strategies: Record<string, number> } {
+  const nightOffsets: Record<string, number> = {};
+  const strategyOffsets: Record<string, number> = {};
+  for (const key of nightIndex.keys()) nightOffsets[key] = 0;
+  for (const key of strategyIndex.keys()) strategyOffsets[key] = 0;
+  for (let pass = 0; pass < passes; pass++) {
+    let moved = 0;
+    if (!skipNights) {
+      for (const [key, rows] of nightIndex) {
+        const before = nightOffsets[key]!;
+        const after = updateCalibrationGroup(
+          samples,
+          eta,
+          rows,
+          before,
+          nightLambda,
+        );
+        nightOffsets[key] = after;
+        moved = Math.max(moved, Math.abs(after - before));
+      }
+    }
+    for (const [key, rows] of strategyIndex) {
+      const before = strategyOffsets[key]!;
+      const after = updateCalibrationGroup(
+        samples,
+        eta,
+        rows,
+        before,
+        strategyLambda,
+      );
+      strategyOffsets[key] = after;
+      moved = Math.max(moved, Math.abs(after - before));
+    }
+    if (moved < 1e-8) break;
+  }
+  return { nights: nightOffsets, strategies: strategyOffsets };
+}
+
+function sortCalibrationRecord(
+  record: Record<string, number>,
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(record).sort((a, b) => {
+      const an = Number(a[0]);
+      const bn = Number(b[0]);
+      return Number.isFinite(an) && Number.isFinite(bn)
+        ? an - bn
+        : a[0].localeCompare(b[0]);
+    }),
+  );
+}
+
 /**
  * Fit the per-night and per-strategy log-odds calibration on top of a model's
  * power ratios. The base model supplies each fight's log-odds from its ratios;
@@ -1023,95 +1141,32 @@ export function fitCalibrationOffsets(
       strategyLambda,
     };
   }
-  const n = samples.length;
   const eta = samples.map((s) => logit(sampleWinChance(s, baseModel)));
-  const nights = samples.map((s) => String(s.night.night));
-  const strategies = samples.map((s) => s.strategy ?? "");
-  const nightIndex = new Map<string, number[]>();
-  const strategyIndex = new Map<string, number[]>();
-  for (let i = 0; i < n; i++) {
-    const nk = nights[i]!;
-    if (!skipNights) {
-      const nl = nightIndex.get(nk) ?? [];
-      nl.push(i);
-      nightIndex.set(nk, nl);
-    }
-    const sk = strategies[i]!;
-    if (!sk) continue;
-    const sl = strategyIndex.get(sk) ?? [];
-    sl.push(i);
-    strategyIndex.set(sk, sl);
-  }
-  const nightOffsets: Record<string, number> = {};
-  const strategyOffsets: Record<string, number> = {};
-  for (const key of nightIndex.keys()) nightOffsets[key] = 0;
-  for (const key of strategyIndex.keys()) strategyOffsets[key] = 0;
-  const updateGroup = (
-    rows: readonly number[],
-    current: number,
-    lambda: number,
-  ): number => {
-    let offset = current;
-    for (let iter = 0; iter < 25; iter++) {
-      let score = 0;
-      let information = 0;
-      for (const i of rows) {
-        const p = sigmoid(eta[i]!);
-        score += (samples[i]!.won ? 1 : 0) - p;
-        information += p * (1 - p);
-      }
-      score -= lambda * offset;
-      information += lambda;
-      if (!(information > 0)) break;
-      const next = Math.min(
-        CALIBRATION_MAX_OFFSET,
-        Math.max(-CALIBRATION_MAX_OFFSET, offset + score / information),
-      );
-      const delta = next - offset;
-      if (Math.abs(delta) < 1e-10) break;
-      offset = next;
-      for (const i of rows) eta[i] = eta[i]! + delta;
-    }
-    return offset;
-  };
-  for (let pass = 0; pass < passes; pass++) {
-    let moved = 0;
-    if (!skipNights) {
-      for (const [key, rows] of nightIndex) {
-        const before = nightOffsets[key]!;
-        const after = updateGroup(rows, before, nightLambda);
-        nightOffsets[key] = after;
-        moved = Math.max(moved, Math.abs(after - before));
-      }
-    }
-    for (const [key, rows] of strategyIndex) {
-      const before = strategyOffsets[key]!;
-      const after = updateGroup(rows, before, strategyLambda);
-      strategyOffsets[key] = after;
-      moved = Math.max(moved, Math.abs(after - before));
-    }
-    if (moved < 1e-8) break;
-  }
-  const filledNights = interpolateNightOffsets(nightOffsets);
+  const indexes = indexCalibrationSamples(
+    samples.map((s) => String(s.night.night)),
+    samples.map((s) => s.strategy ?? ""),
+    skipNights,
+  );
+  const groups = fitCalibrationGroups(
+    samples,
+    eta,
+    indexes.nights,
+    indexes.strategies,
+    skipNights,
+    nightLambda,
+    strategyLambda,
+    passes,
+  );
+  const filledNights = interpolateNightOffsets(groups.nights);
   const model: PowerModel = {
     ...baseModel,
     nightOffsets: filledNights,
-    strategyOffsets,
+    strategyOffsets: groups.strategies,
   };
   const logLoss = modelLogLoss(samples, model);
-  const sortRecord = (record: Record<string, number>) =>
-    Object.fromEntries(
-      Object.entries(record).sort((a, b) => {
-        const an = Number(a[0]);
-        const bn = Number(b[0]);
-        return Number.isFinite(an) && Number.isFinite(bn)
-          ? an - bn
-          : a[0].localeCompare(b[0]);
-      }),
-    );
   return {
-    nights: sortRecord(filledNights),
-    strategies: sortRecord(strategyOffsets),
+    nights: sortCalibrationRecord(filledNights),
+    strategies: sortCalibrationRecord(groups.strategies),
     startLogLoss,
     logLoss,
     nightLambda,

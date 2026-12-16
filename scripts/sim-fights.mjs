@@ -874,6 +874,38 @@ function nightCvMarkdown(nightCv) {
   ];
 }
 
+function runPerRegimeFit(rows, start, grid, pinned, offenceHeld) {
+  // One model on either side of the regime shift, each trained on its own
+  // nights (with the default --min-night the early model has no held-out
+  // nights, so compare its coefficients, not its log loss).
+  const split = fights.fitPowerModelPerRegime(
+    rows.map((r) => ({ ...r.sample, won: r.won, endedOn: r.endedOn })),
+    start,
+    grid,
+    3,
+    pinned,
+  );
+  if (!split) throw new Error("no regime shift in these fights");
+  const text = `${JSON.stringify(split, null, 1)}\n`;
+  const out = flag("--out", "");
+  if (out) fs.writeFileSync(out, text);
+  console.log(text);
+  failUnshippable([split.before?.model, split.after?.model], offenceHeld);
+  const tables = [
+    ["Before the shift", split.before],
+    ["From the shift on", split.after],
+  ]
+    .filter(([, side]) => side)
+    .map(
+      ([label, side]) =>
+        `### ${label}\n\n${fights.fitDeltaMarkdown(start, side.model, side.atBound)}`,
+    );
+  if (!tables.length) return;
+  const md = `${tables.join("\n\n")}\n\n${contentStamp(root, modelFiles()[0] ?? "").text}\n`;
+  if (out) fs.writeFileSync(`${out}.md`, md);
+  console.log(md);
+}
+
 function runFit(dirs) {
   // --fix steepness=3,exposure=1 pins knobs (set, and left out of the search).
   // The ratio weights are held too, so `--fix offenceWeight=1.3` really fits
@@ -901,36 +933,7 @@ function runFit(dirs) {
   );
   const rows = outcomes(dirs, start);
   if (flag("--per-regime", "")) {
-    // One model on either side of the regime shift, each trained on its own
-    // nights (with the default --min-night the early model has no held-out
-    // nights, so compare its coefficients, not its log loss).
-    const split = fights.fitPowerModelPerRegime(
-      rows.map((r) => ({ ...r.sample, won: r.won, endedOn: r.endedOn })),
-      start,
-      grid,
-      3,
-      pinned,
-    );
-    if (!split) throw new Error("no regime shift in these fights");
-    const text = `${JSON.stringify(split, null, 1)}\n`;
-    const out = flag("--out", "");
-    if (out) fs.writeFileSync(out, text);
-    console.log(text);
-    failUnshippable([split.before?.model, split.after?.model], offenceHeld);
-    const tables = [
-      ["Before the shift", split.before],
-      ["From the shift on", split.after],
-    ]
-      .filter(([, side]) => side)
-      .map(
-        ([label, side]) =>
-          `### ${label}\n\n${fights.fitDeltaMarkdown(start, side.model, side.atBound)}`,
-      );
-    if (tables.length) {
-      const md = `${tables.join("\n\n")}\n\n${contentStamp(root, modelFiles()[0] ?? "").text}\n`;
-      if (out) fs.writeFileSync(`${out}.md`, md);
-      console.log(md);
-    }
+    runPerRegimeFit(rows, start, grid, pinned, offenceHeld);
     return;
   }
   const minNight = Number(flag("--min-night", "13"));
