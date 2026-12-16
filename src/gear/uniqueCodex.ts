@@ -38,6 +38,9 @@ export function recordUniqueDiscovery(
   return claimUniqueSetRewards(found).save;
 }
 
+/** Where a found unique is now: worn, in the bag, or no longer owned. */
+export type UniqueOwnership = "worn" | "bag" | "gone";
+
 /** One row of the codex: a unique, found or still missing. */
 export type UniqueCodexEntry = {
   id: string;
@@ -45,6 +48,8 @@ export type UniqueCodexEntry = {
   rarity: RarityId;
   /** Authored level gate, shown for life (it gates rolls, not the item). */
   itemLevel: number;
+  /** Highest item level (exclusive) where this unique still rolls. */
+  maxItemLevel: number;
   found: boolean;
   /** Night first acquired; null when not found, or found with no record. */
   firstNight: number | null;
@@ -96,6 +101,45 @@ export function foundUniqueIds(save: SaveGame): Set<string> {
   return ids;
 }
 
+/**
+ * Where every found or owned unique is now, keyed by unique id: `worn` when a
+ * worn item carries it, `bag` when only a bag item does, and `gone` when the
+ * codex knows it but no item in the save carries it any more.
+ */
+export function uniqueOwnership(save: SaveGame): Map<string, UniqueOwnership> {
+  const out = new Map<string, UniqueOwnership>();
+  const worn = new Set(Object.values(save.gear.equipped));
+  for (const item of save.gear.items) {
+    if (!item.uniqueId) continue;
+    out.set(item.uniqueId, worn.has(item.uid) ? "worn" : "bag");
+  }
+  for (const id of Object.keys(save.discoveredUniques)) {
+    if (!out.has(id)) out.set(id, "gone");
+  }
+  return out;
+}
+
+/** Unique ids recorded in `after` that were not recorded in `before`. */
+export function newlyDiscoveredUniqueIds(
+  before: SaveGame,
+  after: SaveGame,
+): string[] {
+  return Object.keys(after.discoveredUniques).filter(
+    (id) => before.discoveredUniques[id] === undefined,
+  );
+}
+
+/** Toast text for new codex entries; empty when no unique was newly found. */
+export function codexDiscoverNotice(
+  catalog: GearCatalog,
+  ids: readonly string[],
+): string {
+  const names = ids.map((id) => catalog.uniques[id]?.name ?? id);
+  if (names.length === 0) return "";
+  const lead = names.length === 1 ? "New codex entry" : "New codex entries";
+  return `${lead}: ${names.join(", ")}`;
+}
+
 function compareEntries(a: UniqueCodexEntry, b: UniqueCodexEntry): number {
   if (a.found !== b.found) return a.found ? -1 : 1;
   // Higher rarity sorts first (`RARITY_IDS` runs common → legendary).
@@ -121,6 +165,7 @@ export function uniqueCodexEntries(
       name: unique.name,
       rarity: unique.rarity,
       itemLevel: unique.itemLevel,
+      maxItemLevel: unique.maxItemLevel,
       found: found.has(unique.id),
       firstNight: save.discoveredUniques[unique.id] ?? null,
       mechanicText: unique.mechanics.map(mechanicCardLabel).join(" · "),
@@ -132,15 +177,21 @@ export function uniqueCodexEntries(
 
 /**
  * The rows one group shows: every row, one rarity's rows, or the unfound ones.
- * Found-first order is kept, so a group still reads as the codex does. The set
- * view has no card rows: it draws one row per set from `uniqueSetProgress`.
+ * Found-first order is kept, so a group still reads as the codex does; Missing
+ * is a target list ordered by its roll gate (lowest first, then the codex
+ * order). The set view has no card rows: it draws one row per set from
+ * `uniqueSetProgress`.
  */
 export function codexGroupEntries(
   entries: readonly UniqueCodexEntry[],
   group: CodexGroup,
 ): UniqueCodexEntry[] {
   if (group === "all") return [...entries];
-  if (group === "missing") return entries.filter((entry) => !entry.found);
+  if (group === "missing") {
+    return entries
+      .filter((entry) => !entry.found)
+      .sort((a, b) => a.itemLevel - b.itemLevel || compareEntries(a, b));
+  }
   if (group === "sets") return [];
   return entries.filter((entry) => entry.rarity === group);
 }

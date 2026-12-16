@@ -37,7 +37,6 @@ import type {
 const cleared = (state: GearPanelState): GearPanelState => ({
   ...state,
   page: 0,
-  codexGroup: "all",
   selectedOffer: null,
   selectedUid: null,
   selectedConsumable: null,
@@ -124,11 +123,14 @@ function reduceGearPanelNav(
           status: "",
         },
       };
-    case "page":
+    case "page": {
+      const next = clamp(save, { ...state, page: state.page + cmd.delta });
       return {
         save,
-        state: clamp(save, { ...state, page: state.page + cmd.delta }),
+        state:
+          state.view === "uniques" ? { ...next, codexPage: next.page } : next,
       };
+    }
     case "sort": {
       const sort = nextSortMode(state.sort);
       return {
@@ -153,10 +155,26 @@ function reduceGearPanelNav(
     case "codexGroup":
       return {
         save,
-        state: { ...state, codexGroup: cmd.group, page: 0, status: "" },
+        state: {
+          ...state,
+          codexGroup: cmd.group,
+          page: 0,
+          codexPage: 0,
+          status: "",
+        },
       };
-    case "view":
-      return { save, state: { ...cleared(state), view: cmd.view } };
+    case "view": {
+      const next = clamp(save, {
+        ...cleared(state),
+        view: cmd.view,
+        page: cmd.view === "uniques" ? state.codexPage : 0,
+      });
+      return {
+        save,
+        state:
+          cmd.view === "uniques" ? { ...next, codexPage: next.page } : next,
+      };
+    }
     case "tab":
       // A chip narrows the tab it was tapped on, and each tab comes back the
       // way it was left: Buy keeps its own filter and sort, Sell its own.

@@ -223,6 +223,63 @@ describe("gear panel commands", () => {
     takes(trader, asking, shop({ selectedOffer: 0 }), { type: "fillRequest" });
   });
 
+  it("remembers the codex group and page across tab visits", () => {
+    const fixture = gearFixture();
+    const manyCatalog = {
+      ...fixture,
+      uniques: Object.fromEntries(
+        Array.from({ length: 19 }, (_, i) => [
+          `many_${i}`,
+          {
+            ...fixture.uniques.spark_band!,
+            id: `many_${i}`,
+            name: `Many ${i}`,
+          },
+        ]),
+      ),
+    };
+    const ctx = { ...bag, catalog: manyCatalog };
+    const save = panelSave(1, 0);
+    const opened = reduceGearPanel(
+      ctx,
+      save,
+      st({ view: "uniques", codexGroup: "magic" }),
+      { type: "page", delta: 1 },
+    ).state;
+    expect(opened.page).toBe(1);
+    expect(opened.codexPage).toBe(1);
+
+    const inGear = reduceGearPanel(ctx, save, opened, {
+      type: "view",
+      view: "gear",
+    }).state;
+    expect(inGear.page).toBe(0);
+    expect(inGear.codexGroup).toBe("magic");
+    expect(inGear.codexPage).toBe(1);
+
+    const back = reduceGearPanel(ctx, save, inGear, {
+      type: "view",
+      view: "uniques",
+    }).state;
+    expect(back.page).toBe(1);
+    expect(back.codexGroup).toBe("magic");
+
+    // A smaller codex clamps the remembered page when the tab reopens.
+    const shrunk = reduceGearPanel(bag, save, inGear, {
+      type: "view",
+      view: "uniques",
+    }).state;
+    expect(shrunk.page).toBe(0);
+    expect(shrunk.codexPage).toBe(0);
+
+    const regrouped = reduceGearPanel(ctx, save, back, {
+      type: "codexGroup",
+      group: "all",
+    }).state;
+    expect(regrouped.page).toBe(0);
+    expect(regrouped.codexPage).toBe(0);
+  });
+
   it("has a case for every command type", () => {
     // A new command joins the union: this map stops compiling until the tests
     // above give it a case, so no command can land untried.

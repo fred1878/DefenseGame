@@ -8,6 +8,7 @@ export {
   BAG_TILES_PER_PAGE,
   CODEX_CARDS_PER_PAGE,
   GEAR_FILTERS,
+  INVENTORY_FILTERS,
   createGearPanelState,
   rememberTabChoices,
 } from "./gearPanelState";
