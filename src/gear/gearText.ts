@@ -477,9 +477,7 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
           ].join(" / ")}`,
         ]
       : []),
-    ...(e.onDeath
-      ? [e.onDeath === "destroy" ? "shatters on death" : "explodes on death"]
-      : []),
+    ...(e.onDeath ? ["shatters on death"] : []),
   ].join(" · ");
 }
 

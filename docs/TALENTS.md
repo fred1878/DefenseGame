@@ -262,8 +262,9 @@ stopped at the HP floor, Rewind's ward starts, and health rises to its sample
 from 3 s ago (health only, never lower). Second Chance's own shorter guard
 adds nothing once Rewind is learned. Still Hour and Due Time both cut damage
 after mitigation, from the cast phase the scene reports: Still Hour only while
-a channel runs, Due Time only during the cast windup (`castMs`), 10% a rank. Still Field doubles the flat reduction the gear resolver applies
-while the player stands still. The values are drafts;
+a channel runs, Due Time only during the cast windup (`castMs`), 10% a rank. Still Field doubles a positive flat reduction the gear resolver
+applies while the player stands still; a negative total (Nimble) is not
+doubled. The values are drafts;
 [TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
 ### Wager — crit, and the house's cut
