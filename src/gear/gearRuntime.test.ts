@@ -12,6 +12,7 @@ import {
 } from "../combat/rules/DamageSystem";
 import { basePlayerTuning } from "../config/player";
 import { playerIncomingDamageMult } from "../combat/rules/shadowformRuntime";
+import { setTalentHooks } from "../combat/rules/talentHooks";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import { getGearCatalog, setGearCatalog } from "./gearCatalog";
@@ -1254,6 +1255,25 @@ const FIRE_RIDER_GEAR = gearOf(
   ["helm"],
 );
 
+/** Fixture catalog with the shipped Nimble trait (move speed, -2 flat reduction). */
+const NIMBLE_CATALOG: GearCatalog = {
+  ...catalog,
+  traits: { ...catalog.traits, nimble: getGearCatalog().traits.nimble! },
+};
+
+const NIMBLE_GEAR = gearOf(
+  [
+    {
+      baseId: "blade",
+      rarity: "magic",
+      itemLevel: 1,
+      traits: ["nimble"],
+      affixes: [],
+    },
+  ],
+  ["meleeWeapon"],
+);
+
 describe("defensive riders", () => {
   afterEach(() => {
     applyGearLoadout(createEmptyGear(), catalog);
@@ -1344,6 +1364,38 @@ describe("defensive riders", () => {
     const before = player.hp;
     applyDamage(player, enemyHit(50, "impact", "weapon", "melee"));
     expect(player.hp).toBeCloseTo(before - (50 - 4));
+  });
+
+  it("adds damage for a negative flat reduction with no other source", () => {
+    applyGearLoadout(NIMBLE_GEAR, NIMBLE_CATALOG);
+    const player = damageable(50);
+    setGearPlayerLookup(() => player);
+
+    expect(gearDefenceStats().flatReduction).toBe(-2);
+    applyDamage(player, enemyHit(10, "impact", "weapon", "melee"));
+    expect(player.hp).toBeCloseTo(38);
+  });
+
+  it("multiplies a positive flat reduction with Still Field, never a penalty", () => {
+    setTalentHooks({ flatReductionMult: () => 2 });
+    try {
+      applyGearLoadout(createEmptyGear(), catalog, {
+        modifiers: [{ stat: "flatDamageReduction", value: 2 }],
+        procs: [],
+      });
+      const reduced = damageable(50);
+      setGearPlayerLookup(() => reduced);
+      applyDamage(reduced, enemyHit(10, "impact", "weapon", "melee"));
+      expect(reduced.hp).toBeCloseTo(44);
+
+      applyGearLoadout(NIMBLE_GEAR, NIMBLE_CATALOG);
+      const penalised = damageable(50);
+      setGearPlayerLookup(() => penalised);
+      applyDamage(penalised, enemyHit(10, "impact", "weapon", "melee"));
+      expect(penalised.hp).toBeCloseTo(38);
+    } finally {
+      setTalentHooks(null);
+    }
   });
 
   it("grows the live max HP while the rider holds, keeping the HP fraction", () => {

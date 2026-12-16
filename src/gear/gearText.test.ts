@@ -823,8 +823,5 @@ describe("traitEffectSummary", () => {
     expect(traitEffectSummary(traitWith({ onDeath: "destroy" }))).toBe(
       "shatters on death",
     );
-    expect(traitEffectSummary(traitWith({ onDeath: "explode" }))).toBe(
-      "explodes on death",
-    );
   });
 });

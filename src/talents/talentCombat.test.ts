@@ -773,6 +773,11 @@ describe("still field", () => {
     noteTalentMovement(1700, false);
     expect(talentFlatReductionMult()).toBe(2);
   });
+
+  it("leaves flat reduction alone when Still Field is not learned", () => {
+    install({});
+    expect(talentFlatReductionMult()).toBe(1);
+  });
 });
 
 describe("runtime reset", () => {
