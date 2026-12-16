@@ -57,9 +57,7 @@ const BLADE_OVERFLOW = [
 const SURVIVOR_OVERFLOW = [
   "thick_hide",
   "endure",
-  "tough",
   "iron_stomach",
-  "steady",
   "grit",
   "second_wind",
   "third_wind",

@@ -326,14 +326,14 @@ see what the coin is doing without a text per crit. The values are drafts;
 The tank tree. Its currency is mitigation and recovery rather than damage
 dealt: live armour while the fight is on you, flat reduction paid after
 armour, threshold heals that buy back a mistake, and one very large buffer
-against dying at all. Twelve of its twenty-three nodes hold a behaviour, so it
+against dying at all. Fifteen of its eighteen nodes hold a behaviour, so it
 is the busiest tree in the game and the one that most needs a feel pass.
 
 | Station | Nodes |
 |---------|-------|
 | I | **Adaptive Armor** 3: a hit taken adds +2 armour per rank for 5 s, to 3 stacks (18 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
-| II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +1 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +45% melee damage, rising from 60% HP to 0 — pick one · **Hold the Line** 3: +3 armour, +4 max HP per rank · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
