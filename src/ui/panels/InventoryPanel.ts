@@ -166,8 +166,7 @@ export class InventoryPanel {
       MACRO_TAB_FACE,
     );
 
-    // Equipment card. The codex hides it: its top edge would show behind the
-    // chips, which start above the codex plate.
+    // Equipment card. The Uniques tab hides it while the codex holds the body.
     this.gearCard = kit.box(
       GEAR_CARD.x,
       GEAR_CARD.y,

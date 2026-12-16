@@ -67,7 +67,7 @@ function pageView(): CodexPageView {
 const YOUNG = [34, 40, 38, 38, 34, 38, 38] as const;
 const FULL = [48, 60, 54, 52, 45, 47, 50] as const;
 
-/** The chip band: above the codex plate (190) and under the tabs (146). */
+/** The chip band: above the card rows (200) and under the tabs (146). */
 const inBand = (y: unknown): boolean =>
   typeof y === "number" && y > 150 && y < 190;
 
@@ -171,7 +171,7 @@ describe("CodexGrid chips", () => {
     setChipWidths(scene, YOUNG);
     grid.show(pageView());
 
-    // The only taps above the plate are the chips: the pager sits at 1072.
+    // The only taps above the cards are the chips: the pager sits at 1072.
     const zones = scene.made("rectangle").filter((r) => r.y < 190);
     expect(zones).toHaveLength(CODEX_GROUPS.length);
     const height = zones[0]!.height;
