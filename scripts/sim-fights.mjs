@@ -12,8 +12,11 @@
 //   npm run sim:fights -- report DIR [DIR...]   predicted vs real, with
 //       [--model a.json[,b.json]] [--bootstrap 2000]; several models are
 //       scored on the same fights with a paired interval
-//   npm run sim:fights -- fit DIR [DIR...]      refit the model knobs
+//   npm run sim:fights -- fit DIR [DIR...]      refit the model knobs and the
+//       per-night / per-strategy calibration layer
 //       [--min-night 13] [--model start.json] [--fix knob=v,...]
+//       [--calibrate-only] [--night-lambda 4|auto] [--strategy-lambda 1]
+//       [--night-cv] [--night-lambdas 0.5,1,2,4,10,25,50,100]
 //       [--per-regime] [--out fitted.json]
 //   npm run sim:fights -- sweep DIR [DIR...]    one knob's log-loss curve, others pinned
 //       [--knob crowdControl] [--values 0,0.1,...] [--min-night 13] [--model x.json] [--out sweep.json]
@@ -145,6 +148,8 @@ for (let i = 0; i < argv.length; i++) {
       "--full-cast",
       "--no-auto-attack",
       "--no-control",
+      "--calibrate-only",
+      "--night-cv",
       "--per-regime",
       "--realtime",
       "--resume",
@@ -422,8 +427,9 @@ function outcomes(dirs, model) {
         tier: snap.tier,
         won: r.won,
         endedOn: endedOn(r),
-        predicted: fights.savePressure(data, snap.save, model).winChance,
-        sample: fights.fightSample(data, snap.save),
+        predicted: fights.savePressure(data, snap.save, model, snap.strategy)
+          .winChance,
+        sample: fights.fightSample(data, snap.save, snap.strategy),
         tally,
         enemies: r.enemies,
         damage,
@@ -818,6 +824,88 @@ function report(dirs) {
  * Fit on nights >= --min-night (default 13); earlier nights are held out
  * and only scored. Writes the fitted model to --out (default stdout).
  */
+function calibrationFit(train, startModel, flags, flag, list) {
+  const strategyLambda = Number(flag("--strategy-lambda", "1"));
+  const nightLambdaFlag = flag("--night-lambda", "4");
+  const wantNightCv = flags.has("--night-cv") || nightLambdaFlag === "auto";
+  let nightCv = null;
+  if (wantNightCv) {
+    const nightLambdas = list(
+      "--night-lambdas",
+      fights.NIGHT_CROSS_VALIDATION_LAMBDAS.join(","),
+    ).map(Number);
+    if (nightLambdas.some((v) => !Number.isFinite(v) || v < 0))
+      throw new Error("--night-lambdas needs non-negative numbers");
+    nightCv = fights.leaveOneNightOutCalibration(train, startModel, {
+      nightLambdas: [null, ...nightLambdas],
+      strategyLambda,
+    });
+  }
+  let selectedNightLambda = 4;
+  if (nightLambdaFlag === "auto") {
+    const bestNight = nightCv?.bestNightLambda;
+    if (bestNight === null || bestNight === undefined)
+      throw new Error("night ridge check found no finite ridge to use");
+    selectedNightLambda = bestNight;
+  } else {
+    selectedNightLambda = Number(nightLambdaFlag);
+  }
+  const calibration = fights.fitCalibrationOffsets(train, startModel, {
+    nightLambda: selectedNightLambda,
+    strategyLambda,
+  });
+  return { calibration, nightCv };
+}
+
+function nightCvMarkdown(nightCv) {
+  if (!nightCv) return [];
+  return [
+    `Night ridge check (leave-one-night-out, ${nightCv.folds} nights, strategy ridge ${nightCv.strategyLambda}; base ${nightCv.baseLogLoss.toFixed(3)}):`,
+    "",
+    "| Night ridge | Held-out log loss | Change vs base |",
+    "|---|---|---|",
+    ...nightCv.rows.map(
+      (row) =>
+        `| ${row.nightLambda === null ? "strategy only" : row.nightLambda} | ${row.logLoss.toFixed(3)} | ${(row.logLoss - row.baseLogLoss).toFixed(3)} |`,
+    ),
+    "",
+    `Selected night ridge: ${nightCv.bestNightLambda === null ? "none (strategy only)" : nightCv.bestNightLambda}.`,
+    "",
+  ];
+}
+
+function runPerRegimeFit(rows, start, grid, pinned, offenceHeld) {
+  // One model on either side of the regime shift, each trained on its own
+  // nights (with the default --min-night the early model has no held-out
+  // nights, so compare its coefficients, not its log loss).
+  const split = fights.fitPowerModelPerRegime(
+    rows.map((r) => ({ ...r.sample, won: r.won, endedOn: r.endedOn })),
+    start,
+    grid,
+    3,
+    pinned,
+  );
+  if (!split) throw new Error("no regime shift in these fights");
+  const text = `${JSON.stringify(split, null, 1)}\n`;
+  const out = flag("--out", "");
+  if (out) fs.writeFileSync(out, text);
+  console.log(text);
+  failUnshippable([split.before?.model, split.after?.model], offenceHeld);
+  const tables = [
+    ["Before the shift", split.before],
+    ["From the shift on", split.after],
+  ]
+    .filter(([, side]) => side)
+    .map(
+      ([label, side]) =>
+        `### ${label}\n\n${fights.fitDeltaMarkdown(start, side.model, side.atBound)}`,
+    );
+  if (!tables.length) return;
+  const md = `${tables.join("\n\n")}\n\n${contentStamp(root, modelFiles()[0] ?? "").text}\n`;
+  if (out) fs.writeFileSync(`${out}.md`, md);
+  console.log(md);
+}
+
 function runFit(dirs) {
   // --fix steepness=3,exposure=1 pins knobs (set, and left out of the search).
   // The ratio weights are held too, so `--fix offenceWeight=1.3` really fits
@@ -828,7 +916,14 @@ function runFit(dirs) {
       return [k, Number(v)];
     }),
   );
-  const start = { ...modelFlag(), ...fixed };
+  // The calibration layer is fitted after the power knobs, so the knob search
+  // starts without the old offsets and does not let them hide a ratio problem.
+  const start = {
+    ...modelFlag(),
+    ...fixed,
+    nightOffsets: {},
+    strategyOffsets: {},
+  };
   const pinned = Object.keys(fixed);
   // A pin at a non-zero weight is a choice the fit works around; a pin at 0 is
   // still a model that prices no damage and must not be committed.
@@ -838,67 +933,70 @@ function runFit(dirs) {
   );
   const rows = outcomes(dirs, start);
   if (flag("--per-regime", "")) {
-    // One model on either side of the regime shift, each trained on its own
-    // nights (with the default --min-night the early model has no held-out
-    // nights, so compare its coefficients, not its log loss).
-    const split = fights.fitPowerModelPerRegime(
-      rows.map((r) => ({ ...r.sample, won: r.won, endedOn: r.endedOn })),
-      start,
-      grid,
-      3,
-      pinned,
-    );
-    if (!split) throw new Error("no regime shift in these fights");
-    const text = `${JSON.stringify(split, null, 1)}\n`;
-    const out = flag("--out", "");
-    if (out) fs.writeFileSync(out, text);
-    console.log(text);
-    failUnshippable([split.before?.model, split.after?.model], offenceHeld);
-    const tables = [
-      ["Before the shift", split.before],
-      ["From the shift on", split.after],
-    ]
-      .filter(([, side]) => side)
-      .map(
-        ([label, side]) =>
-          `### ${label}\n\n${fights.fitDeltaMarkdown(start, side.model, side.atBound)}`,
-      );
-    if (tables.length) {
-      const md = `${tables.join("\n\n")}\n\n${contentStamp(root, modelFiles()[0] ?? "").text}\n`;
-      if (out) fs.writeFileSync(`${out}.md`, md);
-      console.log(md);
-    }
+    runPerRegimeFit(rows, start, grid, pinned, offenceHeld);
     return;
   }
   const minNight = Number(flag("--min-night", "13"));
   const sample = (r) => ({ ...r.sample, won: r.won });
   const train = rows.filter((r) => r.night >= minNight).map(sample);
   const held = rows.filter((r) => r.night < minNight).map(sample);
-  const best = fights.fitPowerModel(train, start, grid, 3, pinned);
+  const best = flags.has("--calibrate-only")
+    ? {
+        model: start,
+        logLoss: fights.modelLogLoss(train, start),
+        startLogLoss: fights.modelLogLoss(train, start),
+        coefficients: fights.logitCoefficients(start),
+        atBound: [],
+      }
+    : fights.fitPowerModel(train, start, grid, 3, pinned);
+  // Add the per-night and per-strategy log-odds calibration layer after the
+  // ratios: nights and builds the base model reads systematically too kind or
+  // too harsh get their own shrunk offset instead of distorting the ratios.
+  const { calibration, nightCv } = calibrationFit(
+    train,
+    best.model,
+    flags,
+    flag,
+    list,
+  );
+  const calibratedModel = {
+    ...best.model,
+    nightOffsets: calibration.nights,
+    strategyOffsets: calibration.strategies,
+  };
   const result = {
     ...best,
+    model: calibratedModel,
+    logLoss: calibration.logLoss,
+    calibration,
     trainFights: train.length,
     heldOutFights: held.length,
     heldOutStartLogLoss: held.length ? fights.modelLogLoss(held, start) : null,
-    heldOutLogLoss: held.length ? fights.modelLogLoss(held, best.model) : null,
+    heldOutBaseLogLoss: held.length
+      ? fights.modelLogLoss(held, best.model)
+      : null,
+    heldOutLogLoss: held.length
+      ? fights.modelLogLoss(held, calibratedModel)
+      : null,
+    ...(nightCv ? { nightCrossValidation: nightCv } : {}),
   };
   const text = `${JSON.stringify(result, null, 1)}\n`;
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, text);
   console.log(text);
-  failUnshippable([best.model], offenceHeld);
+  failUnshippable([calibratedModel], offenceHeld);
   // What changed, transcribed from the fit instead of by hand, plus the
   // paired interval of the improvement on the fights it was fitted on.
   const score = (model) =>
     train.map((s) => ({
       night: s.night.night,
-      strategy: "",
+      strategy: s.strategy ?? "",
       tier: "",
       won: s.won,
       predicted: fights.sampleWinChance(s, model),
     }));
   const paired = fights.pairedDifferenceInterval(
-    score(best.model),
+    score(calibratedModel),
     score(start),
     {
       resamples: BOOTSTRAP(),
@@ -907,10 +1005,15 @@ function runFit(dirs) {
   const md = [
     `Fitted on ${train.length} fights (nights >= ${minNight}); held out ${held.length}.`,
     "",
-    fights.fitDeltaMarkdown(start, best.model, best.atBound),
+    fights.fitDeltaMarkdown(start, calibratedModel, best.atBound),
     "",
-    `Train log loss ${result.startLogLoss.toFixed(3)} → ${result.logLoss.toFixed(3)}, change ${(result.logLoss - result.startLogLoss).toFixed(3)}${paired ? ` (95% CI ${paired.lo.toFixed(3)}–${paired.hi.toFixed(3)})` : ""}. Positive change = worse; the interval is paired over the same fights.`,
+    `Train log loss ${result.startLogLoss.toFixed(3)} → ${calibration.startLogLoss.toFixed(3)} after the ratio fit → ${calibration.logLoss.toFixed(3)} after the night and strategy calibration, change ${(calibration.logLoss - result.startLogLoss).toFixed(3)}${paired ? ` (95% CI ${paired.lo.toFixed(3)}–${paired.hi.toFixed(3)})` : ""}. Positive change = worse; the interval is paired over the same fights.`,
     "",
+    `Calibration: ${Object.keys(calibration.nights).length} night offsets (ridge ${calibration.nightLambda}), ${Object.keys(calibration.strategies).length} strategy offsets (ridge ${calibration.strategyLambda}). Held-out nights use no night offset when they were not fitted, and strategy offsets carry over.`,
+    "",
+    `Held out: base log loss ${result.heldOutBaseLogLoss === null ? "–" : result.heldOutBaseLogLoss.toFixed(3)} → with calibration ${result.heldOutLogLoss === null ? "–" : result.heldOutLogLoss.toFixed(3)}.`,
+    "",
+    ...nightCvMarkdown(nightCv),
     contentStamp(root, modelFiles()[0] ?? "").text,
     "",
   ].join("\n");
