@@ -73,7 +73,7 @@
 // old 90 s default every fight that ran past it was killed and dropped from
 // the sample, and the fights it killed were the long ones - the stalemates
 // that end as losses - so a sweep scored a sample with its losses deleted.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -479,7 +479,7 @@ function requestedStrategies() {
   return requested;
 }
 
-function runFights() {
+async function runFights() {
   const nights = list("--nights", "3,5,7,9,10,12,14,16,18,20").map(Number);
   const strategies = requestedStrategies();
   const tiers = list("--tiers", "p10,p50,p90");
@@ -574,7 +574,7 @@ function runFights() {
   } else {
     fs.rmSync(results, { force: true });
   }
-  playFights({ out, toPlay, results, dataDir, repeats });
+  await playFights({ out, toPlay, results, dataDir, repeats });
 }
 
 /**
@@ -596,8 +596,55 @@ function ensureBuild() {
   }
 }
 
+/**
+ * Live fight counter: follows the results file as Playwright workers append
+ * rows, so a long replay shows completed and remaining fights in the log.
+ */
+function watchFightProgress(results, total) {
+  let fd = null;
+  let offset = 0;
+  let done = 0;
+  let lastCount = 0;
+  let lastAt = Date.now();
+  const readNewRows = () => {
+    if (!fs.existsSync(results)) return;
+    if (fd === null) fd = fs.openSync(results, "r");
+    const size = fs.fstatSync(fd).size;
+    if (size <= offset) return;
+    const buf = Buffer.alloc(size - offset);
+    const read = fs.readSync(fd, buf, 0, buf.length, offset);
+    offset += read;
+    for (let i = 0; i < read; i++) if (buf[i] === 10) done++;
+  };
+  const print = () => {
+    const shown = Math.min(done, total);
+    console.log(
+      `progress: ${shown}/${total} fights done, ${Math.max(0, total - shown)} remaining`,
+    );
+  };
+  readNewRows();
+  print();
+  const timer = setInterval(() => {
+    readNewRows();
+    const now = Date.now();
+    if (done !== lastCount || now - lastAt >= 30_000) {
+      lastCount = done;
+      lastAt = now;
+      print();
+    }
+  }, 5_000);
+  return {
+    stop() {
+      clearInterval(timer);
+      readNewRows();
+      print();
+      if (fd !== null) fs.closeSync(fd);
+    },
+  };
+}
+
 /** `done` prints the out folder's summary (the perturb report overrides it). */
-function playFights({
+async function playFights({
   out,
   toPlay,
   results,
@@ -610,7 +657,12 @@ function playFights({
   // sample keeps its losses only if the wall clock covers the game-time cap.
   const fightTimeout = flag("--fight-timeout", "900000");
   const maxGameMs = flag("--max-game-ms", "300000");
-  const p = spawnSync(
+  const pending = fs.existsSync(toPlay)
+    ? JSON.parse(fs.readFileSync(toPlay, "utf8")).length
+    : 0;
+  const total = pending * repeats;
+  const progress = watchFightProgress(results, total);
+  const child = spawn(
     "npx",
     [
       "playwright",
@@ -644,13 +696,21 @@ function playFights({
       },
     },
   );
+  const status = await new Promise((resolve) => {
+    child.once("error", (err) => {
+      console.error(`playwright failed to start: ${err.message}`);
+      resolve(1);
+    });
+    child.once("close", (code) => resolve(code ?? 1));
+  });
+  progress.stop();
   const played = fs.existsSync(results)
     ? fs.readFileSync(results, "utf8").split("\n").filter(Boolean).length
     : 0;
-  if (p.status !== 0 || played === 0) {
-    console.warn(`playwright exited ${p.status}; ${played} fight(s) recorded`);
+  if (status !== 0 || played === 0) {
+    console.warn(`playwright exited ${status}; ${played} fight(s) recorded`);
     done();
-    process.exit(p.status || 1);
+    process.exit(status || 1);
   }
   done();
 }
@@ -1573,7 +1633,7 @@ function writePerturbData(out, groups) {
  * variant, so a paired win difference is that one input's effect, and its
  * slope over nights says whether the effect grows with difficulty.
  */
-function runPerturb(dirs) {
+async function runPerturb(dirs) {
   const dir = dirs[0];
   if (!dir) throw new Error("perturb needs a run folder (snapshots.json)");
   const settings = perturbSettings();
@@ -1627,7 +1687,7 @@ function runPerturb(dirs) {
   console.log(
     `${snaps.length} snapshots across ${groups.size} data groups → ${path.relative(root, out)}`,
   );
-  playFights({
+  await playFights({
     out,
     toPlay,
     results,
@@ -2022,10 +2082,10 @@ function perturbReport(dirs, sourceDir) {
   console.log(text);
 }
 
-if (command === "run") runFights();
+if (command === "run") await runFights();
 else if (command === "nights") runNights(positional);
 else if (command === "tally") tally(positional);
-else if (command === "perturb") runPerturb(positional);
+else if (command === "perturb") await runPerturb(positional);
 else if (command === "report") report(positional);
 else if (command === "sweep") sweepKnob(positional);
 else runFit(positional);
