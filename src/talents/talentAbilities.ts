@@ -17,7 +17,12 @@ import type {
 export type TalentAbilities = {
   wideArc: { pctPerStack: number; maxStacks: number; ms: number } | null;
   sweeping: { chancePct: number } | null;
-  riposte: { windowMs: number; cooldownMs: number; stunMs: number } | null;
+  riposte: {
+    windowMs: number;
+    cooldownMs: number;
+    stunMs: number;
+    damagePct?: number;
+  } | null;
   riposteWardMs: number;
   hangOn: { maxMultiplier: number } | null;
   heavyBlow: { chancePct: number; multiplier: number } | null;
@@ -32,7 +37,7 @@ export type TalentAbilities = {
     lightningKnockbackPct: number;
   } | null;
   combustion: { critChancePct: number; critDamagePct: number } | null;
-  spellCritBurn: { dps: number } | null;
+  spellCritBurn: { pctPerSec: number } | null;
   powderKeg: { damage: number; fuseMs: number; radiusWu: number } | null;
   damageVsControlPct: number;
   critVsControlPct: number;
@@ -85,6 +90,12 @@ export type TalentAbilities = {
   controlDurationPct: number;
   /** Move speed after a melee crit, and after a spell crit, tracked apart. */
   critMoveSpeed: { meleePct: number; spellPct: number; ms: number } | null;
+  /** Attack and move speed after any crit (Card Sharp). */
+  critHaste: {
+    attackSpeedPct: number;
+    moveSpeedPct: number;
+    ms: number;
+  } | null;
   /** Crit damage worth this share of the frost damage bonus (percent). */
   frostCritDamagePct: number;
   /** Control effects roll crit on their own and last longer on a crit. */
@@ -101,6 +112,13 @@ export type TalentAbilities = {
   spellCritDamagePct: number;
   /** Crit damage each kill of the night adds to spell hits (percent). */
   spellCritDamagePerKillPct: number;
+  /** Cards loaded by kills: crit chance and damage per card (Loaded Deck). */
+  loadedDeck: {
+    chancePct: number;
+    damagePct: number;
+    maxStacks: number;
+    fullDeckCritChancePct: number;
+  } | null;
   /** The spell a heads flip casts for free (Reckless Spellweaving). */
   coinHeadsFreeSpell: { spellId: string } | null;
   /** The low-health free cast burst, once a night (Last Ember). */
@@ -119,7 +137,7 @@ export type TalentAbilities = {
   castGuard: { pct: number } | null;
   /** Planted flat reduction (Hold the Line). */
   holdTheLine: { stepMs: number; decayMs: number; maxSteps: number } | null;
-  /** Flat reduction that rises as health falls (Unbowed). */
+  /** Flat reduction that rises as health falls (All In pact). */
   lowHpReduction: { maxBonus: number; fromHpPct: number } | null;
   /** Flat reduction from consecutive hits taken (Grit). */
   gritStacks: {
@@ -244,12 +262,12 @@ export type TalentAbilities = {
     ms: number;
     damageTakenMult: number;
   } | null;
-  /** Deathless: Shadowform's length, spell damage and twin bolts. */
+  /** Deathless: Shadowform's length, shadow damage, move speed and twin bolts. */
   deathlessShadowform: {
     durationMs: number;
-    spellDamagePct: number;
     shadowDamagePct: number;
     boltPowerPct: number;
+    moveSpeedPct: number;
   } | null;
   /** Deathless Vow: share of wraith damage the player heals. */
   allyDamageHealPct: number;
@@ -303,12 +321,14 @@ export function emptyAbilities(): TalentAbilities {
     elementSpellBurn: null,
     controlDurationPct: 0,
     critMoveSpeed: null,
+    critHaste: null,
     frostCritDamagePct: 0,
     controlCrit: false,
     lowHpNova: null,
     spellCritChancePct: 0,
     spellCritDamagePct: 0,
     spellCritDamagePerKillPct: 0,
+    loadedDeck: null,
     coinHeadsFreeSpell: null,
     lowHpFreeCasts: null,
     empoweredBomb: null,
@@ -423,6 +443,19 @@ export function abilityAtRank(
       };
     case "critWeaponDamage":
       return { ...ability, damage: ability.damage * rank };
+    case "critHaste":
+      return {
+        ...ability,
+        attackSpeedPct: ability.attackSpeedPct * rank,
+        moveSpeedPct: ability.moveSpeedPct * rank,
+      };
+    case "loadedDeck":
+      // Each rank loads a stronger card; the deck size stays a full 52.
+      return {
+        ...ability,
+        chancePct: ability.chancePct * rank,
+        damagePct: ability.damagePct * rank,
+      };
     case "doubleCrit":
       return { ...ability, bonusPct: ability.bonusPct * rank };
     case "luckySeven": {
@@ -445,6 +478,12 @@ export function abilityAtRank(
         slowPct: ability.slowPct * rank,
       };
     case "slowStrength":
+      // Winds of Change: the slow deepens and the area widens at every rank.
+      return {
+        ...ability,
+        pctPerRank: ability.pctPerRank * rank,
+        aoeRadiusPct: ability.aoeRadiusPct * rank,
+      };
     case "castGuard":
       return { ...ability, pctPerRank: ability.pctPerRank * rank };
     case "holdTheLine":
@@ -568,10 +607,6 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "deathlessShadowform":
       out.deathlessShadowform = {
         durationMs: atLeast(out.deathlessShadowform?.durationMs, a.durationMs),
-        spellDamagePct: add(
-          out.deathlessShadowform?.spellDamagePct,
-          a.spellDamagePct,
-        ),
         shadowDamagePct: add(
           out.deathlessShadowform?.shadowDamagePct,
           a.shadowDamagePct,
@@ -579,6 +614,10 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         boltPowerPct: add(
           out.deathlessShadowform?.boltPowerPct,
           a.boltPowerPct,
+        ),
+        moveSpeedPct: add(
+          out.deathlessShadowform?.moveSpeedPct,
+          a.moveSpeedPct,
         ),
       };
       return true;
@@ -631,7 +670,9 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       };
       return true;
     case "spellCritBurn":
-      out.spellCritBurn = { dps: add(out.spellCritBurn?.dps, a.dps) };
+      out.spellCritBurn = {
+        pctPerSec: add(out.spellCritBurn?.pctPerSec, a.pctPerSec),
+      };
       return true;
     case "powderKeg":
       out.powderKeg = {
@@ -725,6 +766,24 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         meleePct: add(out.critMoveSpeed?.meleePct, a.meleePct),
         spellPct: add(out.critMoveSpeed?.spellPct, a.spellPct),
         ms: atLeast(out.critMoveSpeed?.ms, a.ms),
+      };
+      return true;
+    case "critHaste":
+      out.critHaste = {
+        attackSpeedPct: add(out.critHaste?.attackSpeedPct, a.attackSpeedPct),
+        moveSpeedPct: add(out.critHaste?.moveSpeedPct, a.moveSpeedPct),
+        ms: atLeast(out.critHaste?.ms, a.ms),
+      };
+      return true;
+    case "loadedDeck":
+      out.loadedDeck = {
+        chancePct: add(out.loadedDeck?.chancePct, a.chancePct),
+        damagePct: add(out.loadedDeck?.damagePct, a.damagePct),
+        maxStacks: atLeast(out.loadedDeck?.maxStacks, a.maxStacks),
+        fullDeckCritChancePct: atLeast(
+          out.loadedDeck?.fullDeckCritChancePct,
+          a.fullDeckCritChancePct,
+        ),
       };
       return true;
     case "frostCritDamage":
@@ -1056,15 +1115,18 @@ function addAbility(out: TalentAbilities, a: TalentAbility): void {
         chancePct: Math.min(100, (out.sweeping?.chancePct ?? 0) + a.chancePct),
       };
       return;
-    case "riposte":
+    case "riposte": {
       // One parry, but every field takes its stronger reading, so a second
       // source cannot be ignored.
+      const damagePct = Math.max(out.riposte?.damagePct ?? 0, a.damagePct ?? 0);
       out.riposte = {
         windowMs: atLeast(out.riposte?.windowMs, a.windowMs),
         cooldownMs: atMost(out.riposte?.cooldownMs, a.cooldownMs),
         stunMs: atLeast(out.riposte?.stunMs, a.stunMs),
+        ...(damagePct > 0 ? { damagePct } : {}),
       };
       return;
+    }
     case "riposteWard":
       out.riposteWardMs = Math.max(out.riposteWardMs, a.invulnMs);
       return;

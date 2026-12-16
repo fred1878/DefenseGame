@@ -97,7 +97,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 4
+                "value": 6
               }
             ]
           }
@@ -228,7 +228,8 @@
                 "kind": "riposte",
                 "windowMs": 500,
                 "cooldownMs": 2000,
-                "stunMs": 500
+                "stunMs": 500,
+                "damagePct": 100
               }
             ]
           }
@@ -426,6 +427,10 @@
               {
                 "stat": "armour",
                 "value": 3
+              },
+              {
+                "stat": "damagePct",
+                "value": 3
               }
             ]
           }
@@ -530,7 +535,7 @@
             "abilities": [
               {
                 "kind": "stillness",
-                "rampMs": 2500,
+                "rampMs": 5000,
                 "maxSpellDamagePct": 100,
                 "lightningKnockbackPct": 150
               }
@@ -567,6 +572,14 @@
                 "value": 8,
                 "element": "frost"
               }
+            ],
+            "procs": [
+              {
+                "kind": "slow",
+                "chancePct": 15,
+                "slowPct": 30,
+                "ms": 1500
+              }
             ]
           }
         },
@@ -590,7 +603,6 @@
             ]
           }
         },
-
         {
           "id": "hair_trigger",
           "name": "Hair Trigger",
@@ -633,7 +645,7 @@
             "abilities": [
               {
                 "kind": "spellCritBurn",
-                "dps": 8
+                "pctPerSec": 20
               }
             ]
           }
@@ -682,7 +694,6 @@
             ]
           }
         },
-
         {
           "id": "chain_reaction",
           "name": "Chain Reaction",
@@ -729,7 +740,8 @@
               }
             ]
           }
-        },        {
+        },
+        {
           "id": "shatterpoint",
           "name": "Shatterpoint",
           "icon": "shatter",
@@ -757,7 +769,8 @@
               }
             ]
           }
-        },        {
+        },
+        {
           "id": "deep_shatter",
           "name": "Deep Shatter",
           "icon": "implosion",
@@ -847,10 +860,6 @@
                 "value": 4
               },
               {
-                "stat": "critChancePct",
-                "value": 3
-              },
-              {
                 "stat": "critDamagePct",
                 "value": 5
               },
@@ -927,7 +936,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 5
+                "value": 6
               },
               {
                 "stat": "allyArmourPct",
@@ -1027,7 +1036,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 4
+                "value": 5
               },
               {
                 "stat": "allyFlatReduction",
@@ -1055,7 +1064,6 @@
           },
           "requires": []
         },
-
         {
           "id": "gravecall",
           "name": "Gravecall",
@@ -1067,7 +1075,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 6
+                "value": 8
               }
             ],
             "abilities": [
@@ -1153,7 +1161,8 @@
             ]
           },
           "requires": []
-        },        {
+        },
+        {
           "id": "necrotic_bloom",
           "name": "Necrotic Bloom",
           "icon": "lotus-flower",
@@ -1328,9 +1337,9 @@
               {
                 "kind": "deathlessShadowform",
                 "durationMs": 50000,
-                "spellDamagePct": 20,
                 "shadowDamagePct": 100,
-                "boltPowerPct": 100
+                "boltPowerPct": 100,
+                "moveSpeedPct": 8
               }
             ]
           },
@@ -1603,7 +1612,7 @@
               {
                 "kind": "slowStrength",
                 "pctPerRank": 3,
-                "aoeRadiusPct": 30
+                "aoeRadiusPct": 20
               }
             ]
           }
@@ -2041,7 +2050,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 4
+                "value": 1
               }
             ],
             "abilities": [
@@ -2075,7 +2084,8 @@
             ]
           },
           "requires": []
-        },        {
+        },
+        {
           "id": "roulette",
           "name": "Roulette",
           "icon": "bullseye",
@@ -2092,7 +2102,6 @@
           },
           "requires": []
         },
-
         {
           "id": "card_sharp",
           "name": "Card Sharp",
@@ -2101,14 +2110,12 @@
           "maxRank": 2,
           "description": "Fast hands, faster feet.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "attackSpeedPct",
-                "value": 4
-              },
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
+                "kind": "critHaste",
+                "attackSpeedPct": 4,
+                "moveSpeedPct": 4,
+                "ms": 2000
               }
             ]
           },
@@ -2189,14 +2196,13 @@
           "maxRank": 5,
           "description": "Every card a winner.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "critChancePct",
-                "value": 3
-              },
-              {
-                "stat": "critDamagePct",
-                "value": 3
+                "kind": "loadedDeck",
+                "chancePct": 0.2,
+                "damagePct": 0.2,
+                "maxStacks": 52,
+                "fullDeckCritChancePct": 100
               }
             ]
           },
@@ -2480,32 +2486,7 @@
                 "flatReduction": 1
               }
             ]
-          },
-          "group": "survivor_3"
-        },
-        {
-          "station": 3,
-          "id": "unbowed",
-          "name": "Unbowed",
-          "icon": "templar-shield",
-          "maxRank": 1,
-          "description": "Cornered is a fortress.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 2
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "lowHpReduction",
-                "maxBonus": 3,
-                "fromHpPct": 50
-              }
-            ]
-          },
-          "group": "survivor_3"
+          }
         },
         {
           "station": 3,
@@ -2690,17 +2671,11 @@
             "abilities": [
               {
                 "kind": "lowHpMeleeDamage",
-                "maxBonusPct": 30,
-                "fromHpPct": 50
+                "maxBonusPct": 45,
+                "fromHpPct": 60
               }
             ]
           },
-          "requires": [
-            {
-              "node": "unbowed",
-              "minRank": 1
-            }
-          ],
           "group": "survivor_5"
         },
         {
@@ -2719,14 +2694,6 @@
               {
                 "stat": "maxHp",
                 "value": 4
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "holdTheLine",
-                "stepMs": 500,
-                "decayMs": 250,
-                "maxSteps": 1
               }
             ]
           },

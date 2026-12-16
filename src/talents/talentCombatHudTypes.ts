@@ -25,7 +25,7 @@ export type TalentBuffView = {
   stacksMax?: number;
   remainingMs?: number;
   durationMs?: number;
-  /** A hit counter rather than stacks (Thunderous Rebuke). */
+  /** A hit counter rather than stacks (Thunderous Rebuke, The Twenty-First). */
   counter?: { current: number; max: number };
   /** One-line explanation for the HUD tooltip. */
   detail?: string;
@@ -55,4 +55,29 @@ export type TalentBuffSnapshot = {
   newestMeleeKillAt: number | undefined;
   coinRemainingMs: number;
   coinHeads: boolean;
+  /** Loaded Deck: cards loaded this night. */
+  loadedDeckStacks: number;
+  /** Combustion: failed spell crits banked since the last spell crit. */
+  combustionStacks: number;
+  /** Wide Arc: melee stacks banked by enemy hits. */
+  wideArcStacks: number;
+  /** The Twenty-First: hits counted toward the next certain crit. */
+  sureCritCounter: { current: number; max: number } | null;
+  /** Sands of Time: live move-speed percent. */
+  movingSpeedPct: number;
+  /** Card Sharp: when its crit-haste window ends. */
+  critHasteUntil: number;
+  /** Fate's Clock: when its melee- and spell-crit windows end. */
+  meleeCritSpeedUntil: number;
+  spellCritSpeedUntil: number;
+  /** Requiem: live ally windows and the longest one left (null = none). */
+  requiem: { stacks: number; remainingMs: number } | null;
+  /** Grave Pact: window left after an ally's death. */
+  gravePactRemainingMs: number;
+  /** Bone Guard: ally kills banked this fight. */
+  allyKillStacks: number;
+  /** Reckless Spellweaving: kills banked this night. */
+  spellCritKills: number;
+  /** Bloodthirsty: kills that added max HP this fight. */
+  bloodthirstKills: number;
 };

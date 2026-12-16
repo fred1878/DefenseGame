@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   coinHeadsBuffPct: vi.fn(() => ({ attackSpeedPct: 0, moveSpeedPct: 0 })),
   meleeHastePct: vi.fn(() => ({ attackSpeedPct: 0, moveSpeedPct: 0 })),
   critMoveSpeedPct: vi.fn(() => ({ meleePct: 0, spellPct: 0 })),
+  critHastePct: vi.fn(() => ({ attackSpeedPct: 0, moveSpeedPct: 0 })),
+  deathlessShadowformMoveSpeedPct: vi.fn(() => 0),
   meleeHitMultiplier: vi.fn(() => 1),
   crushingBlowKnockbackMul: vi.fn(() => 1),
   movingSpeedMult: vi.fn(() => 1),
@@ -73,7 +75,9 @@ vi.mock("../../talents/talentCoin", () => ({
 }));
 vi.mock("../../talents/talentCombat", () => ({
   critMoveSpeedPct: mocks.critMoveSpeedPct,
+  critHastePct: mocks.critHastePct,
   crushingBlowKnockbackMul: mocks.crushingBlowKnockbackMul,
+  deathlessShadowformMoveSpeedPct: mocks.deathlessShadowformMoveSpeedPct,
   meleeHastePct: mocks.meleeHastePct,
   meleeHitMultiplier: mocks.meleeHitMultiplier,
   movingSpeedMult: mocks.movingSpeedMult,
@@ -228,6 +232,8 @@ function callOf<T extends unknown[]>(mock: unknown, index = 0): T {
 describe("tickDefensePlayer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.critHastePct.mockReturnValue({ attackSpeedPct: 0, moveSpeedPct: 0 });
+    mocks.deathlessShadowformMoveSpeedPct.mockReturnValue(0);
   });
 
   it("cancels a channel when the night settles and lets an active FX finish", () => {
@@ -317,6 +323,24 @@ describe("tickDefensePlayer", () => {
     expect(host.onWeaponHit).toHaveBeenCalledWith("e2", 8, "melee");
     expect(host.onMeleeSwingLanded).toHaveBeenCalledTimes(1);
     expect(host.combat.fireProjectile).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds Card Sharp haste and Deathless Shadowform speed to movement", () => {
+    mocks.critHastePct.mockReturnValue({ attackSpeedPct: 5, moveSpeedPct: 10 });
+    mocks.deathlessShadowformMoveSpeedPct.mockReturnValue(20);
+    const run = makeRun({ shadowformEndsAt: 9_999_999 });
+    const host = makeHost(run);
+
+    tickDefensePlayer(host, 16);
+
+    expect(mocks.gearSetTalentAttackSpeedPct).toHaveBeenCalledWith(5);
+    const player = run.player as { setVelocityFromStick: Mock };
+    expect(player.setVelocityFromStick).toHaveBeenCalledWith(
+      1,
+      0,
+      expect.closeTo(100 * 0.6 * 1.2 * 1.1, 4),
+      expect.anything(),
+    );
   });
 });
 

@@ -172,8 +172,9 @@ rolls crit twice, and guarantees one crit in every 21 hits, so Wager is lucky
 rather than merely bigger.
 
 **The payout is the build's own crit.** There is no payout stat: a flip pays
-`crit chance × crit damage ÷ 50` (base 10% / +50% pays 10%) and the cut is half
-that, so upside is twice downside and more crit multiplies harder. All In lowers
+`crit chance × crit damage ÷ 50` (base 10% / +50% pays 10%), and the cut is the
+same number, so a lost flip risks what a won flip pays and more crit multiplies
+both harder. All In lowers
 that multiplier as health falls; Lucky 7 and Oddsmaker pay extra crit damage on
 special crits. A cut never takes a hit that would land below 1 damage.
 
@@ -182,7 +183,7 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | Node | Station | Kit |
 |------|---------|-----|
 | Loaded Dice | I | +1% crit chance, and 40% chance a failed crit roll is taken again |
-| Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
+| Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes the same cut for 2.5 s |
 | Beginner's Luck | I | +5% crit damage/rank (which raises every coin payout) |
 | Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
 | House Odds | II | +1.5% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
@@ -196,7 +197,7 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
 | Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs a learned coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
-| Loaded Deck | IV | +3% crit chance and +3% crit damage per rank, 5 ranks |
+| Loaded Deck | IV | each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
 | Fate's Favour | V | +4% crit chance; every hit taken rolls crit and a crit halves it; a lethal crit is refused for 1 HP and 1 s ward (the shared refused-death charge) |
 | The Twenty-First | V | +6% crit damage, +3% damage/rank; one hit in every 21 is a certain crit (16 at rank 2, 11 at rank 3) |
@@ -218,12 +219,13 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   higher; the flipping crit keeps its own Lucky 7 / The Twenty-First bonuses),
   so a stat that moved since the flip (All In at low health, Combustion stacks,
   a gear change) re-prices the open window instead of waiting for the next one.
-  Double or Nothing multiplies both sides, Lucky Coin and The House Always Wins
+  The cut matches the payout and neither side is capped; Double or Nothing
+  multiplies both sides, Lucky Coin and The House Always Wins
   add heads, and Jackpot banks gold in its own pot that a won night pays and a
   lost night drops.
   `damageDealtMult` multiplies the coin into every hit the player deals, so
-  weapon, spell and DoT damage all take it, and a cut never zeroes a hit that
-  would land: the tails side leaves it at 1 damage.
+  weapon, spell and DoT damage all take it, and a cut above 100% stops the hit's
+  damage: a hit that would land still deals at least 1.
 - **The House Always Wins:** while the coin is heads, `coinHeadsBuffPct` reports
   +10% attack and move speed. `DefenseFrameTick` feeds the attack speed to
   `gearSetTalentAttackSpeedPct` (the gear runtime re-applies the player's swing
@@ -279,9 +281,9 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   heads cap (~75%) is the other lever if it does not.
 - The capstone's +10% attack speed while heads is priced by the economy sim
   (`wager` strategy) as weapon haste; its +10% move speed is not priced.
-- The tails cut floors a hit at 1 damage, so Double or Nothing's ×4 cut can no
-  longer turn a build's damage off, but at high crit it does flatten every hit
-  to 1 for the window; that needs a balance pass before shipping.
+- The cut matches the payout and neither side is capped, so at high crit heads
+  pays a very large bonus and tails leaves hits at 1 damage for the window.
+  Watch whether the uncapped heads payout climbs too far.
 - The economy model prices the coin as one expected window (side shares,
   refresh gate and uptime), so a swingy Wager build reads slightly better here
   than it plays; the runtime's live re-pricing is not modelled.
@@ -584,7 +586,6 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | II | **Tough** | 1 | +6% max HP |
 | II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
 | III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +1 reduction (pick-one) |
-| III | **Unbowed** | 1 | +2 reduction, rising to +5 as health falls 50% → 0 (pick-one) |
 | III | **Bulwark Stance** | 2 | +7 armour per rank while the melee weapon deals slashing damage |
 | III | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
@@ -593,14 +594,13 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
-| V | **Undying Will** | 1 | +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* (pick-one) |
-| V | **Hold the Line** | 3 | +3 armour, +4 max HP; +1 reduction per 0.5 s planted, one step shed per 0.25 s moving, cap +1 per rank |
+| V | **Undying Will** | 1 | +45% melee damage, rising from 60% HP to 0 (pick-one) |
+| V | **Hold the Line** | 3 | +3 armour, +4 max HP per rank |
 | V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* |
 | V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
-Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. Pick-one pairs
-stay Last Stand / Unbowed at III and Thunderous Rebuke / Undying Will at V, so
-Undying Will costs the Unbowed half of the III pair. Stations hold I 3, II 5,
+Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. The pick-one
+pair stays Thunderous Rebuke / Undying Will at V. Stations hold I 3, II 5,
 III 5, IV 5, V 5, so no row is wider than five orbs.
 
 Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
@@ -642,7 +642,7 @@ Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
 ### Sim, pacts and open questions
 
 `power.ts` now prices all of it: Adaptive Armor and Bulwark Stance as live
-armour, the winds and Iron Stomach as healing, Grit / Hold the Line / Unbowed /
+armour, the winds and Iron Stomach as healing, Grit / Hold the Line /
 Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, Stubborn
 and Shieldwall as reduced incoming damage, and Thunderous Rebuke as damage off
 hits taken. The stack and low-HP shares it assumes are `PowerModel` knobs with
@@ -654,7 +654,7 @@ pairings do not move).
 | Radius of Thunderous Rebuke's shockwave? | 140 WU, with 70 WU of knockback (short enough that a melee target stays in swing range) |
 | Do the winds stack, and can each fire more than once a night? | They stack; each fires once, keyed by its threshold, and a multi-threshold burst staggers them 1.2 s apart |
 | Does Nine Lives spend the refusal charge? | No — it is a separate buffer, so a ward and Nine Lives can both save the player. Every hit that would deal damage spends one; sub-1 chip ticks are left to land, so the buffer cannot become permanent immunity |
-| Does Undying Will stack with Last Stand? | Only through Unbowed: Undying Will requires it, so the III pick is forced |
+| Does Undying Will stack with Last Stand? | Yes: Undying Will has no prerequisite, so both can be learned |
 | Ranks of the rewritten fixed-effect nodes | 1 each (Shieldwall dropped from 2), one rank per wind and for Nine Lives |
 
 ## Defender — after Survivor

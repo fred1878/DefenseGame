@@ -211,7 +211,7 @@ function liveBonusNotes(
     out.push("Static Charge: spell damage rises while you stand still.");
   }
   if (abilities.deathlessShadowform) {
-    out.push("Deathless: spell damage rises while Shadowform is up.");
+    out.push("Deathless: shadow damage rises while Shadowform is up.");
   }
   return out;
 }
