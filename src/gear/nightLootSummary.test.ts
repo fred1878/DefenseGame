@@ -1,4 +1,3 @@
-import { tuning } from "../tuning/gameTuning";
 import { describe, expect, it } from "vitest";
 import { getLootConfig } from "./loot";
 import { createNewSave } from "../core/save/GameState";
@@ -44,11 +43,10 @@ describe("campaign night gold and wall", () => {
     expect(campaignNightGoldEarned(false, 41, 25)).toBe(10);
   });
 
-  it("applies the win wear penalty and floors at zero", () => {
-    const wear = tuning("gameplay").wall.campaignWinWear;
-    expect(campaignNightFinalWallHp(true, 80)).toBe(Math.max(0, 80 - wear));
+  it("floors combat wall HP at zero", () => {
+    expect(campaignNightFinalWallHp(true, 80)).toBe(80);
     expect(campaignNightFinalWallHp(false, 80)).toBe(80);
-    expect(campaignNightFinalWallHp(true, 1)).toBe(0);
+    expect(campaignNightFinalWallHp(true, 0)).toBe(0);
     expect(campaignNightFinalWallHp(false, -3)).toBe(0);
   });
 });
@@ -206,8 +204,7 @@ describe("assembleNightLootSummary", () => {
 });
 
 describe("resolveCampaignNightEnd", () => {
-  it("applies a win: gold, night advance, wall wear, and bag drops", () => {
-    const wear = tuning("gameplay").wall.campaignWinWear;
+  it("applies a win: gold, night advance, full wall heal, and bag drops", () => {
     const save = createNewSave();
     save.gold = 20;
     save.night = 3;
@@ -225,7 +222,7 @@ describe("resolveCampaignNightEnd", () => {
     });
     expect(resolved.result.goldEarned).toBe(40);
     expect(resolved.result.night).toBe(3);
-    expect(resolved.result.wallDamage).toBe(20 + wear);
+    expect(resolved.result.wallDamage).toBe(20);
     expect(resolved.save.night).toBe(4);
     expect(resolved.save.gold).toBe(60);
     expect(resolved.save.townWallHp).toBe(100);
@@ -235,7 +232,7 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.soldCount).toBe(0);
     expect(resolved.summary.headline).toBe("Night 3 defended!");
     expect(resolved.summary.goldTotalText).toBe("60 gold");
-    expect(resolved.summary.wallText).toBe(`${80 - wear} / 100 HP`);
+    expect(resolved.summary.wallText).toBe("80 / 100 HP");
     expect(resolved.summary.items[0]?.name).toBe("Cap");
     expect(resolved.summary.items[0]?.sold).toBe(false);
   });

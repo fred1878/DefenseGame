@@ -1403,7 +1403,6 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 |-------|------|---------|
 | `baseHp` | dimensionless | Town wall max HP on a new save and at wall level 0. |
 | `hpPerLevel` | dimensionless | Extra wall max HP per `wall` building level. |
-| `campaignWinWear` | dimensionless | Wall HP lost at the end of a won campaign night. |
 
 ### `nightEnd`
 

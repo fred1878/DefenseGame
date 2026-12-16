@@ -11,7 +11,7 @@ import {
  * feel). Every key is a required finite number (see `DATA_FIELDS.md`).
  */
 export const GAMEPLAY_SECTION_KEYS = {
-  wall: ["baseHp", "hpPerLevel", "campaignWinWear"],
+  wall: ["baseHp", "hpPerLevel"],
   nightEnd: ["winHealHp"],
   waves: ["eliteHpMul"],
   spawn: ["marginXWu", "southInsetWu", "jitterYWu"],

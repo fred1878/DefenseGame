@@ -84,7 +84,7 @@
     arcDeg: "Arc", windupMs: "Windup", activeMs: "Active", recoveryMs: "Recovery",
     cooldownMs: "Cooldown", critChancePct: "Crit chance", critDamagePct: "Crit damage",
     hitRangeWu: "Hit range", damagePct: "Damage", baseHp: "Base HP", hpPerLevel: "HP per level",
-    campaignWinWear: "Win wear", winHealHp: "Win heal", eliteHpMul: "Elite HP multiplier",
+    winHealHp: "Win heal", eliteHpMul: "Elite HP multiplier",
     marginXWu: "Side margin", southInsetWu: "South inset", jitterYWu: "Spawn jitter",
     moveSpeedWu: "Move speed", meleeDamage: "Melee damage", rangedDamage: "Ranged damage",
     meleeStrikeRangeWu: "Strike range", meleeArcDeg: "Swing arc", rangedMaxRangeWu: "Max range",

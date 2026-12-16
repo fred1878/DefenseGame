@@ -213,7 +213,9 @@ Per night attempt:
    `rewardGold` and advances; a loss pays `loot.lostNightGoldPct` (15%) and repeats the night (capped at
    nights × 4 attempts, then the run is "unfinished"). Drops come from
    `rollNightDrops` (won / lost table) into the bag; full bag ⇒ auto-sold.
-   A win wears the wall by 2 HP; a loss knocks it down (rebuilt next night).
+   Campaign wall HP is restored to max after every night (combat damage is
+   recorded on the summary only); a loss treats the wall as breached for that
+   night's `wallDamage` math, then the save still stores full HP.
    The sim plays the 25 authored nights (`waves.json`); the campaign itself continues past them in the game.
 3. **Town.** Shops restock (`ensureShopStock`: trader stock and blacksmith
    masterworks at the bought shop level), blacksmith catalogue unlocks by
