@@ -250,6 +250,7 @@ Telegraphed ground zone ticks.
 | `dashSpeedMul` | dimensionless | Speed multiplier during dash burst. |
 | `dashCooldownMs` | ms | Ms cooldown before next dash. |
 | `dashOvershootRangeWu` | WU | WU overshoot past dash aim point. |
+| `chargeHitSlackWu` | WU | Extra touch slack on dash hits (added to body + player radii). |
 
 #### `combat.lobber` (`lobber`)
 

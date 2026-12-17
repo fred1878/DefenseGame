@@ -431,6 +431,8 @@ export type EnemyChargerCombat = EnemyCritStats & {
   dashSpeedMul: number;
   dashCooldownMs: number;
   dashOvershootRangeWu: number;
+  /** Extra WU added to body+player touch range when a dash hit is checked. */
+  chargeHitSlackWu: number;
 };
 
 export type EnemyLobberCombat = EnemyCritStats & {

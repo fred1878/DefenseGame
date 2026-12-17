@@ -127,6 +127,7 @@ export const ENEMY_COMBAT_CHARGER_KEYS = [
   "dashSpeedMul",
   "dashCooldownMs",
   "dashOvershootRangeWu",
+  "chargeHitSlackWu",
 ] as const;
 export const ENEMY_COMBAT_LOBBER_KEYS = [
   "damage",

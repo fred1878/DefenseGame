@@ -309,10 +309,12 @@ const chargerCombat: EnemyCombatTick = (ctx) => {
     ctx.target.kind === "player" &&
     !extra.chargeHitThisDash
   ) {
+    const reg = e.sprite.scene.registry;
     const bodyR = enemyCollisionBodyRadius(e.defId);
+    const slackWu = worldUnit(chargerTune.chargeHitSlackWu, reg);
     const touch =
       Math.hypot(ctx.playerX - e.sprite.x, ctx.playerY - e.sprite.y) <=
-      bodyR + ctx.playerRadius;
+      bodyR + ctx.playerRadius + slackWu;
     if (touch) {
       extra.chargeHitThisDash = true;
       return kitHit(chargerTune.chargeDamage, chargerTune);

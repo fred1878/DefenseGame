@@ -110,6 +110,7 @@ window.CONFIG_VALIDATE = (() => {
       "dashSpeedMul",
       "dashCooldownMs",
       "dashOvershootRangeWu",
+      "chargeHitSlackWu",
     ],
     lobber: [
       "damage",
