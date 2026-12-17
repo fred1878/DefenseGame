@@ -759,8 +759,10 @@ is left for a real trade or no change. A drop with one lower stat reads Better
 when it wins overall. The night-end row and tooltip show only the verdict word
 (Better, Equal or Worse) with no percent or explanation, since the score is an
 estimate. A bag slip on the Sell tab shows only **KEEP** or **SELL**. The
-request, set and unique rules come first, so gold and the things only one copy
-can do still decide the slip.
+request and unique rules come first, so gold and the things only one copy can do
+still decide the slip. A set completion bonus is priced into the same score as
+every other stat and effect, so a piece that finishes a set keeps its place
+only when the bonus makes it worth more overall.
 
 ## 9. Gear mechanics and active abilities
 
