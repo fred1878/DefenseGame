@@ -246,6 +246,9 @@ this pass.
 | Epic | 3–5 | 3.2 |
 | Unique (any of the four tiers) | fixed authored stats | fixed authored price |
 
+The `Price ×` column is `rarity.priceMul`; random affixes also scale the final
+price with the count, type and roll quality factors in §6.
+
 - At most 3 prefixes and 3 suffixes, no duplicate affix, chosen by affix
   `weight` among affixes allowed on the slot.
 - **Pools.** Every affix belongs to a roll pool (`stat` by default, or
@@ -477,7 +480,8 @@ untagged damage never crit, and nothing the enemies do to the player crits.
 ## 6. Price
 
 ```
-price = round(basePrice × rarity.priceMul × (1 + itemLevelPriceStepPct/100 × (ilvl − base.minItemLevel)))   (min 1)
+basePrice = round(base.price × (1 + itemLevelPriceStepPct/100 × (ilvl − base.minItemLevel)))
+price = round(basePrice × rarity.priceMul × countFactor × typeFactor × qualityFactor)   (min 1)
 unique price = round5(((rarityBase + points) × goldPerPoint[rarity] + extras) × jitter)   (min 1)
   round5 = nearest multiple of 5, jitter = fixed 0.93–1.07 per unique
 shop price = round(price × shop.priceMulPct / 100)   (min 1)
@@ -486,6 +490,30 @@ sell value = floor(price × loot.sellBackPct / 100)     (30%)
 
 `itemLevelPriceStepPct` is 8, so each level above the base's minimum adds 8%
 of the base price.
+
+**Random affixes change the price.** A magic, rare or epic item is worth more
+when it has more affixes, stronger affix types, or higher rolls. Common items
+(no affixes) keep `basePrice × rarity.priceMul`, and a plain legendary with no
+affixes uses the same flat price. Uniques keep their authored price.
+
+| Factor | Value |
+|--------|-------|
+| `countFactor` | Rolled affix count ÷ the rarity's average count `(minAffixes + maxAffixes) / 2` (magic 2, rare 3, epic 4). Trait bonus affixes count, so a Hollow rare with 6 affixes has `countFactor` 2. A rarity with average 0 (legendary) keeps `countFactor` 1. |
+| `typeFactor` | Mean `priceWeight` of the rolled affixes ÷ the roll-weight-weighted mean `priceWeight` of every affix the base can roll at its item level and rarity (same type, subtype `requires` and `affixRollableAt` gates as generation, with `generation.pools.*.weightMulByRarity`). Affixes with zero roll weight are left out; pool caps, position limits and trait bans do not change the average. When the pool average is 0, `typeFactor` is 1. |
+| `qualityFactor` | Mean roll-band multiplier from each saved `roll.raw` percentile inside its tier range: below 20% ×0.85, 20–40% ×0.92, 40–60% ×1.00, 60–80% ×1.08, 80–95% ×1.15, 95% and up ×1.25. A roll with no saved record, or a zero-width tier (min = max), counts as ×1. |
+
+`priceWeight` per affix (data in `items.json`, default 1, must be 0 or more):
+
+| Weight | Affixes |
+|--------|---------|
+| 1.4 | crit chance (`Precise`, `Deadeye`), lifesteal (`of Leeching`) |
+| 1.3 | armour (`Sturdy`), max HP (`Vital`), melee damage (`Sharp`), ranged damage (`Keen`), damage % (`Brutal`), spell power (`Arcane`), armour % (`Plated`) |
+| 1.0 | all other affixes: attack speed, element damage and splits, named spell damage / cooldown, crit damage, windup, recovery, move speed, procs, mechanics |
+| 0.6 | melee reach (`Reach`), melee arc (`Cleaving`), knockback (`of Impact`), projectile speed (`of Loosing`), conditional damage (`Desperate`, `of the Last Gate`, `Opportunist`), scaling damage (`of Reprisal`, `of Requital`, `of the Avenger`) |
+
+The factors are multiplied unrounded and the result rounds once at the end.
+A banned affix rerolled at resolve counts as the rerolled affix. Unknown affix
+ids are ignored; an item with no known affix uses `basePrice × rarity.priceMul`.
 
 Uniques ignore that step and price from their **stat budget** instead, so a
 legendary with three weak lines does not cost more than an epic with four

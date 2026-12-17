@@ -37,10 +37,19 @@ import {
   type UniqueDef,
 } from "./gearTypes";
 import { isWholeBandParam, withDotSource } from "./gearTypes";
-import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
+import {
+  affixRollColor,
+  affixRollPercent,
+  isPerfectAffixRoll,
+} from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
-import { affixDisplayName, affixTierFor, rerollBannedAffixes } from "./itemGen";
+import {
+  affixDisplayName,
+  affixPoolFor,
+  affixTierFor,
+  rerollBannedAffixes,
+} from "./itemGen";
 import { traitGenerationEffects } from "./traits";
 
 export type ResolvedItem = {
@@ -421,17 +430,119 @@ function riderContribution(
   };
 }
 
+/** Quality price multiplier by roll percentile inside the saved tier range. */
+const QUALITY_PRICE_BANDS: readonly { belowPct: number; mul: number }[] = [
+  { belowPct: 20, mul: 0.85 },
+  { belowPct: 40, mul: 0.92 },
+  { belowPct: 60, mul: 1 },
+  { belowPct: 80, mul: 1.08 },
+  { belowPct: 95, mul: 1.15 },
+];
+
+/** Empty ban set: trait bans do not change the baseline affix pool. */
+const NO_BANS: ReadonlySet<string> = new Set();
+
+/** Affix price weight, defaulting to 1 for catalogs that omit it. */
+function affixPriceWeight(def: AffixDef): number {
+  return def.priceWeight ?? 1;
+}
+
+/**
+ * Price multiplier of one rolled affix from its raw draw inside the tier range:
+ * bottom 20% 0.85 up to the top 5% 1.25. A roll with no saved record, or a
+ * zero-width tier (min = max), grades at 1: there is no draw to be lucky in.
+ */
+function affixQualityPriceMul(rolled: RolledAffix): number {
+  const roll = rolled.roll;
+  if (!roll || !(roll.max > roll.min)) return 1;
+  const pct = affixRollPercent(roll.raw, roll.min, roll.max);
+  for (const band of QUALITY_PRICE_BANDS) {
+    if (pct < band.belowPct) return band.mul;
+  }
+  return 1.25;
+}
+
+/**
+ * Roll-weight-weighted mean `priceWeight` of every affix the base can roll at
+ * `itemLevel` for `rarityId`: the generation eligibility pool (type, subtype
+ * `requires`, tier and window) with the pool `weightMulByRarity`. Trait bans,
+ * pool caps and position limits do not change this baseline.
+ */
+function affixPoolAveragePriceWeight(
+  catalog: GearCatalog,
+  base: ItemBase,
+  itemLevel: number,
+  rarityId: RarityDef["id"],
+): number {
+  let totalWeight = 0;
+  let weighted = 0;
+  for (const affix of affixPoolFor(catalog, base, itemLevel, NO_BANS)) {
+    const rules = catalog.generation.pools[affix.pool];
+    const weight = affix.weight * (rules?.weightMulByRarity?.[rarityId] ?? 1);
+    if (weight <= 0) continue;
+    totalWeight += weight;
+    weighted += weight * affixPriceWeight(affix);
+  }
+  return totalWeight > 0 ? weighted / totalWeight : 1;
+}
+
+/**
+ * Gold price of an item. Uniques keep their authored price. A normal item
+ * starts from the rounded base price at its item level and multiplies by:
+ * - `rarity.priceMul`;
+ * - `countFactor`: rolled affix count / the rarity's average count
+ *   (`(minAffixes + maxAffixes) / 2`, or 1 when that average is 0); trait bonus
+ *   affixes raise it;
+ * - `typeFactor`: mean `priceWeight` of the rolled affixes / the eligible pool
+ *   average for the base type, subtype and item level at this rarity (1 when
+ *   that average is 0);
+ * - `qualityFactor`: mean roll-band multiplier (0.85–1.25) from each saved
+ *   `roll.raw` percentile; a missing roll or zero-width tier counts as 1.
+ * Unknown affix ids are ignored. Zero known affixes (common, plain legendary)
+ * keep the flat `basePrice × rarity.priceMul` price.
+ */
 export function itemPrice(
   catalog: GearCatalog,
   base: ItemBase,
   rarity: RarityDef,
   itemLevel: number,
+  affixes: readonly RolledAffix[] = [],
   unique?: UniqueDef,
 ): number {
   if (unique) return unique.price;
   const levels = Math.max(0, itemLevel - base.minItemLevel);
-  const step = 1 + (levels * catalog.itemLevelPriceStepPct) / 100;
-  return Math.max(1, Math.round(base.price * rarity.priceMul * step));
+  const basePrice = Math.round(
+    base.price * (1 + (levels * catalog.itemLevelPriceStepPct) / 100),
+  );
+  let count = 0;
+  let weightSum = 0;
+  let qualitySum = 0;
+  for (const rolled of affixes) {
+    const def = catalog.affixes[rolled.id];
+    if (!def) continue;
+    count += 1;
+    weightSum += affixPriceWeight(def);
+    qualitySum += affixQualityPriceMul(rolled);
+  }
+  if (count === 0) {
+    return Math.max(1, Math.round(basePrice * rarity.priceMul));
+  }
+  const avgCount = (rarity.minAffixes + rarity.maxAffixes) / 2;
+  const countFactor = avgCount > 0 ? count / avgCount : 1;
+  const poolAverage = affixPoolAveragePriceWeight(
+    catalog,
+    base,
+    itemLevel,
+    rarity.id,
+  );
+  const typeFactor = poolAverage > 0 ? weightSum / count / poolAverage : 1;
+  const qualityFactor = qualitySum / count;
+  return Math.max(
+    1,
+    Math.round(
+      basePrice * rarity.priceMul * countFactor * typeFactor * qualityFactor,
+    ),
+  );
 }
 
 /** Gold returned when selling an item worth `price`. */
@@ -543,7 +654,7 @@ function resolveItemUncached(
     ramps,
     active: unique?.active ?? null,
     perfectAffixRolls,
-    price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
+    price: itemPrice(catalog, base, rarity, item.itemLevel, affixes, unique),
   };
 }
 
