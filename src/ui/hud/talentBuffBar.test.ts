@@ -192,6 +192,16 @@ describe("talentBuffBar", () => {
     expect(order(2900, 2300)).toEqual(["ward", "grit"]);
   });
 
+  it("puts higher-priority buffs first, then uses urgency", () => {
+    expect(
+      sortedBuffEntries([
+        entry("low", { priority: 0, remainingMs: 1000 }),
+        entry("high", { priority: 5, remainingMs: 9000 }),
+        entry("normal", { priority: 0, remainingMs: 2000 }),
+      ]).map((e) => e.id),
+    ).toEqual(["high", "low", "normal"]);
+  });
+
   it("wraps onto a second row instead of hiding buffs behind an overflow tile", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const bar = createTalentBuffBar(asScene(scene), () => ({

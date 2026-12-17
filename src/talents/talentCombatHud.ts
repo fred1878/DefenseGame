@@ -8,6 +8,7 @@ import { windowBuffViews } from "./talentCombatHudWindows";
 /**
  * What the HUD strip draws from the talent and gear-ramp state, in modules:
  *
+ * - `buffDefinitions` — the shared tile definition for every buff source.
  * - `talentCombatHudTypes` — the tile, icon and snapshot shapes.
  * - `talentCombatHudEvents` — the callout queue, the layer's only state.
  * - `talentCombatHudIcons` — the icon art, and the icons to bake at load.
