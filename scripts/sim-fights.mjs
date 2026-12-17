@@ -721,6 +721,21 @@ function parsedResultLine(line) {
   return row;
 }
 
+/** Add one log line's row; returns "malformed", "duplicate" or null. */
+function addRecoveredRow(rows, line) {
+  const row = parsedResultLine(line);
+  if (row === null) return null;
+  if (row === undefined) return "malformed";
+  const key = row.rep === undefined ? null : `${row.id}#${row.rep}`;
+  if (key === null) {
+    rows.set(Symbol(), row);
+    return null;
+  }
+  const duplicate = rows.has(key);
+  rows.set(key, row);
+  return duplicate ? "duplicate" : null;
+}
+
 /**
  * Rebuild results.jsonl from the FIGHT_RESULT lines in downloaded job logs.
  * Duplicate id/rep rows keep the last line, so retries do not double-count.
@@ -733,19 +748,9 @@ function recoverResults(files) {
   for (const file of files) {
     const log = fs.readFileSync(path.resolve(file), "utf8");
     for (const line of log.split(/\r?\n/)) {
-      const row = parsedResultLine(line);
-      if (row === null) continue;
-      if (row === undefined) {
-        malformed++;
-        continue;
-      }
-      const key = row.rep === undefined ? null : `${row.id}#${row.rep}`;
-      if (key === null) {
-        rows.set(Symbol(), row);
-        continue;
-      }
-      if (rows.has(key)) duplicates++;
-      rows.set(key, row);
+      const result = addRecoveredRow(rows, line);
+      if (result === "malformed") malformed++;
+      if (result === "duplicate") duplicates++;
     }
   }
   const out = path.resolve(flag("--out", "results.jsonl"));
@@ -1483,42 +1488,41 @@ function waveOccurrences(raw, nights) {
  * expensive selected night (`singles`), or every pair of a roster on up to
  * `pairNights` shared nights plus each roster body's own scaling (`pairs`).
  */
-function enemyGridVariants(raw, base, { grid, scale, roster, pairNights }) {
-  const nights = [...new Set(base.map((s) => s.night))].sort((a, b) => a - b);
-  const occ = waveOccurrences(raw, nights);
-  if (grid === "singles") {
-    return [...occ.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([enemyId, byNight]) => {
-        let best = null;
-        for (const [night, info] of byNight) {
-          const score = info.count * info.cr;
-          if (
-            !best ||
-            score > best.score ||
-            (score === best.score && night > best.night)
-          )
-            best = { night, score };
-        }
-        return { scale, changes: [{ enemyId, night: best.night }] };
-      });
-  }
-  const rosterIds = roster.length
-    ? [...new Set(roster)]
-    : [...occ.entries()]
-        .sort((a, b) => {
-          if (a[1].size !== b[1].size) return b[1].size - a[1].size;
-          const priced = ([, m]) =>
-            [...m.values()].reduce((sum, i) => sum + i.count * i.cr, 0);
-          return priced(b) - priced(a) || a[0].localeCompare(b[0]);
-        })
-        .slice(0, 8)
-        .map(([id]) => id);
-  for (const id of rosterIds)
-    if (!occ.has(id))
-      throw new Error(
-        `enemy-grid roster body ${id} does not appear on the selected nights`,
-      );
+/** One single-body variant per body on its most expensive selected night. */
+function gridSingles(occ, scale) {
+  return [...occ.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([enemyId, byNight]) => {
+      let best = null;
+      for (const [night, info] of byNight) {
+        const score = info.count * info.cr;
+        if (
+          !best ||
+          score > best.score ||
+          (score === best.score && night > best.night)
+        )
+          best = { night, score };
+      }
+      return { scale, changes: [{ enemyId, night: best.night }] };
+    });
+}
+
+/** Requested roster bodies, or the 8 most common when --roster is empty. */
+function gridRoster(roster, occ) {
+  if (roster.length) return [...new Set(roster)];
+  const priced = ([, byNight]) =>
+    [...byNight.values()].reduce((sum, i) => sum + i.count * i.cr, 0);
+  return [...occ.entries()]
+    .sort((a, b) => {
+      if (a[1].size !== b[1].size) return b[1].size - a[1].size;
+      return priced(b) - priced(a) || a[0].localeCompare(b[0]);
+    })
+    .slice(0, 8)
+    .map(([id]) => id);
+}
+
+/** Pair variants for the roster, plus each body's own scaling on those nights. */
+function gridPairVariants(rosterIds, occ, scale, pairNights) {
   const pairVariants = [];
   const bodyNights = new Map();
   for (let i = 0; i < rosterIds.length; i++) {
@@ -1562,6 +1566,19 @@ function enemyGridVariants(raw, base, { grid, scale, roster, pairNights }) {
         .map((night) => ({ enemyId, night })),
     }));
   return [...singles, ...pairVariants];
+}
+
+function enemyGridVariants(raw, base, { grid, scale, roster, pairNights }) {
+  const nights = [...new Set(base.map((s) => s.night))].sort((a, b) => a - b);
+  const occ = waveOccurrences(raw, nights);
+  if (grid === "singles") return gridSingles(occ, scale);
+  const rosterIds = gridRoster(roster, occ);
+  for (const id of rosterIds)
+    if (!occ.has(id))
+      throw new Error(
+        `enemy-grid roster body ${id} does not appear on the selected nights`,
+      );
+  return gridPairVariants(rosterIds, occ, scale, pairNights);
 }
 
 function gridSettings() {
@@ -1650,51 +1667,57 @@ function perturbSave(v, save) {
  * each variant is played under: armour variants get their own items.json,
  * the other variants the run's own overrides (if any).
  */
+/** Data overrides for one variant. */
+function variantOverrides(v, sourceOverrides, baseItems) {
+  if (v.armour)
+    return {
+      ...(sourceOverrides ?? {}),
+      items: perturb.withScaledArmour(baseItems, v.armour),
+    };
+  return v.enemy ? withEnemyChanges(sourceOverrides, v.enemy) : sourceOverrides;
+}
+
+/** Add one variant's snapshots and covariate samples to the run. */
+function addVariantSnapshots({ v, base, data, group, snaps, samples }) {
+  const target = v.enemy ? new Set(v.enemy.changes.map((c) => c.night)) : null;
+  const variantBase = target ? base.filter((s) => target.has(s.night)) : base;
+  if (!variantBase.length)
+    throw new Error(`no saves for ${v.name} on its target nights`);
+  for (const s of variantBase) {
+    const save = v.armour ? s.save : perturbSave(v, s.save);
+    const snap = {
+      ...s,
+      id: `${s.id}#${v.name}`,
+      source: s.id,
+      variant: v.name,
+      save,
+      mode: modeFor(data, save),
+    };
+    snaps.push(snap);
+    group.snaps.push(snap);
+    const own = barPower(data, save);
+    samples.push({
+      wallHp: save.townWallHpMax,
+      ehp: own.ehp,
+      control: own.ccUptime,
+      dps: own.offenceDps,
+    });
+  }
+}
+
 function perturbSnapshots(base, variants, sourceOverrides, baseItems) {
   const covariates = new Map();
   const groups = new Map();
   const snaps = [];
   for (const v of variants) {
-    const overrides = v.armour
-      ? {
-          ...(sourceOverrides ?? {}),
-          items: perturb.withScaledArmour(baseItems, v.armour),
-        }
-      : v.enemy
-        ? withEnemyChanges(sourceOverrides, v.enemy)
-        : sourceOverrides;
+    const overrides = variantOverrides(v, sourceOverrides, baseItems);
     const key = v.armour || v.enemy ? v.name : "source";
     const group = groups.get(key) ?? { overrides, snaps: [] };
     groups.set(key, group);
     const { data } = loadData(overrides);
     const samples = [];
     covariates.set(v.name, samples);
-    const target = v.enemy
-      ? new Set(v.enemy.changes.map((c) => c.night))
-      : null;
-    const variantBase = target ? base.filter((s) => target.has(s.night)) : base;
-    if (!variantBase.length)
-      throw new Error(`no saves for ${v.name} on its target nights`);
-    for (const s of variantBase) {
-      const save = v.armour ? s.save : perturbSave(v, s.save);
-      const snap = {
-        ...s,
-        id: `${s.id}#${v.name}`,
-        source: s.id,
-        variant: v.name,
-        save,
-        mode: modeFor(data, save),
-      };
-      snaps.push(snap);
-      group.snaps.push(snap);
-      const own = barPower(data, save);
-      samples.push({
-        wallHp: save.townWallHpMax,
-        ehp: own.ehp,
-        control: own.ccUptime,
-        dps: own.offenceDps,
-      });
-    }
+    addVariantSnapshots({ v, base, data, group, snaps, samples });
   }
   return { covariates, groups, snaps };
 }
@@ -1993,6 +2016,77 @@ function enemyInteraction(records) {
  * each body scaled alone. The synergy column is the pair's harm minus the two
  * single-body harms; positive means the pair is worse together than separate.
  */
+/** Map `scale|body` to that single-body variant's name. */
+function gridSingleNames(variants) {
+  const singles = new Map();
+  for (const v of variants) {
+    if (!v.enemy) continue;
+    const bodies = enemyBodies(v.enemy);
+    if (bodies.length === 1)
+      singles.set(`${v.enemy.scale}|${bodies[0]}`, v.name);
+  }
+  return singles;
+}
+
+/** Paired outcomes for one combo on its baseline, pair and single variants. */
+function comboRecords(wins, singles, v, bodies) {
+  const baseline = wins.get("baseline") ?? new Map();
+  const pairMap = wins.get(v.name) ?? new Map();
+  const aMap =
+    wins.get(singles.get(`${v.enemy.scale}|${bodies[0]}`)) ?? new Map();
+  const bMap =
+    wins.get(singles.get(`${v.enemy.scale}|${bodies[1]}`)) ?? new Map();
+  const records = [];
+  for (const [key, pair] of pairMap) {
+    if (!baseline.has(key) || !aMap.has(key) || !bMap.has(key)) continue;
+    records.push({
+      base: baseline.get(key),
+      pair,
+      a: aMap.get(key),
+      b: bMap.get(key),
+      // The source save alone is the cluster: its repeats are not independent.
+      source: key.slice(0, key.lastIndexOf("#")),
+    });
+  }
+  return records;
+}
+
+/** One priced combo row, or null when the sample cannot price it. */
+function comboRow(v, bodies, nights, records) {
+  const anyChange = records.some(
+    (r) => r.base !== r.pair || r.base !== r.a || r.base !== r.b,
+  );
+  if (!records.length || !anyChange) return null;
+  const n = records.length;
+  const winsOf = (key) => records.filter((r) => r[key]).length;
+  const baseWins = winsOf("base");
+  const pairWins = winsOf("pair");
+  const pairDelta = pairedDelta(baseWins, pairWins, n);
+  const singlesDelta =
+    pairedDelta(baseWins, winsOf("a"), n) +
+    pairedDelta(baseWins, winsOf("b"), n);
+  const synergy = singlesDelta - pairDelta;
+  const interval = fights.clusterBootstrapInterval(
+    records,
+    (r) => r.source,
+    enemyInteraction,
+    { resamples: BOOTSTRAP() },
+  );
+  return {
+    bodies,
+    nights,
+    scale: v.enemy.scale,
+    total: n,
+    baseWins,
+    pairWins,
+    pairDelta,
+    singlesDelta,
+    synergy,
+    ci: interval ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}` : "–",
+    unpriced: false,
+  };
+}
+
 function enemyCombinationMarkdown(out, model) {
   const variants = JSON.parse(
     fs.readFileSync(path.join(out, "variants.json"), "utf8"),
@@ -2001,81 +2095,27 @@ function enemyCombinationMarkdown(out, model) {
     (v) => v.enemy && enemyBodies(v.enemy).length >= 2,
   );
   if (!combos.length) return [];
-  const singles = new Map();
-  for (const v of variants) {
-    if (!v.enemy) continue;
-    const bodies = enemyBodies(v.enemy);
-    if (bodies.length !== 1) continue;
-    singles.set(`${v.enemy.scale}|${bodies[0]}`, v.name);
-  }
+  const singles = gridSingleNames(variants);
   const rows = outcomes([out], model);
   const wins = fights.variantWinsByFight(rows);
-  const baseline = wins.get("baseline") ?? new Map();
   const results = [];
   const unpriced = [];
   for (const v of combos) {
     const bodies = enemyBodies(v.enemy);
     const nights = [...new Set(v.enemy.changes.map((c) => c.night))];
-    const pairMap = wins.get(v.name) ?? new Map();
-    const aMap =
-      wins.get(singles.get(`${v.enemy.scale}|${bodies[0]}`)) ?? new Map();
-    const bMap =
-      wins.get(singles.get(`${v.enemy.scale}|${bodies[1]}`)) ?? new Map();
-    const records = [];
-    for (const [key, pair] of pairMap) {
-      if (!baseline.has(key) || !aMap.has(key) || !bMap.has(key)) continue;
-      records.push({
-        base: baseline.get(key),
-        pair,
-        a: aMap.get(key),
-        b: bMap.get(key),
-        // The source save alone is the cluster: its repeats are not independent.
-        source: key.slice(0, key.lastIndexOf("#")),
-      });
-    }
-    const anyChange = records.some(
-      (r) => r.base !== r.pair || r.base !== r.a || r.base !== r.b,
-    );
-    if (!records.length || !anyChange) {
-      unpriced.push(v.name);
-      results.push({
-        bodies,
-        nights,
-        scale: v.enemy.scale,
-        total: records.length,
-        unpriced: true,
-      });
+    const records = comboRecords(wins, singles, v, bodies);
+    const row = comboRow(v, bodies, nights, records);
+    if (row) {
+      results.push(row);
       continue;
     }
-    const n = records.length;
-    const winsOf = (key) => records.filter((r) => r[key]).length;
-    const baseWins = winsOf("base");
-    const pairWins = winsOf("pair");
-    const pairDelta = pairedDelta(baseWins, pairWins, n);
-    const singlesDelta =
-      pairedDelta(baseWins, winsOf("a"), n) +
-      pairedDelta(baseWins, winsOf("b"), n);
-    const synergy = singlesDelta - pairDelta;
-    const interval = fights.clusterBootstrapInterval(
-      records,
-      (r) => r.source,
-      enemyInteraction,
-      { resamples: BOOTSTRAP() },
-    );
+    unpriced.push(v.name);
     results.push({
       bodies,
       nights,
       scale: v.enemy.scale,
-      total: n,
-      baseWins,
-      pairWins,
-      pairDelta,
-      singlesDelta,
-      synergy,
-      ci: interval
-        ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}`
-        : "–",
-      unpriced: false,
+      total: records.length,
+      unpriced: true,
     });
   }
   const priced = results
