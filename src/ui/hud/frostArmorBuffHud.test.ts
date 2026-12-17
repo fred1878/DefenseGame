@@ -18,6 +18,7 @@ describe("frostArmorBuffEntry", () => {
     expect(entry?.id).toBe("frost_armor");
     expect(entry?.stacks).toBe(2);
     expect(entry?.remainingMs).toBe(5000);
+    expect(entry?.pulse).toBe(true);
     expect(entry?.icon).toEqual({
       sheet: "spell",
       key: "spell_icon_frost_armor",

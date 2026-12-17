@@ -90,8 +90,15 @@ older save still shows them. The Gear panel's **Uniques** tab lists every
 authored unique: found first, then the higher rarity, then name. Its chip row
 groups that list — All, one chip per rarity, and Missing — and each chip carries
 its own count, so a player can see which tier is short and jump straight to what
-is left. A locked row keeps its rarity, slot and item-level gate: it says where
-the unique starts to roll, but never its name.
+is left. A locked row keeps its rarity, slot and night band: it names the nights
+where the unique starts and stops rolling (`Nights 4–9`) and, while the current
+night is in that band, says it can roll now, but never its name. Missing is a
+target list ordered by the earliest gate. A found row and a found set piece say
+where the unique is now (`Worn`, `In bag`, `Not owned`), a find from the
+current night or the night just won carries a `NEW` badge, and a found set piece
+opens its info card. A new codex entry shows a short toast on purchase and on
+the night-end card. The Inventory Gear tab has its own filter chips above the
+bag, and the hero stat sheet pages every row eight at a time.
 
 **Sets pay once per run.** A codex set is a list of unique ids, and one unique
 can sit in more than one set: Emberwake and Primal Reactions share two members.

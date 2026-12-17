@@ -41,7 +41,8 @@ import {
   type StatRow,
   type TileView,
 } from "./gearPanelView";
-import type { ActionView, DetailView } from "./shopPanelView";
+import type { ActionView, ChipView, DetailView } from "./shopPanelView";
+import { filterChips } from "./shopPanelTabs";
 
 export type SlotView = {
   slot: EquipSlot;
@@ -80,6 +81,8 @@ export type InventoryView = {
   detail: DetailView | null;
   actions: ActionView[];
   footnote: { text: string; color: string };
+  /** Gear tab's category filter chips; empty on the other tabs. */
+  chips: ChipView[];
   /** Uniques tab badge: found / total over every authored unique. */
   codexBadge: string;
   /** The page of the codex to draw; null on the other tabs. */
@@ -272,10 +275,11 @@ export function inventoryView(
     stats: totalStatRows(
       ctx.catalog,
       save.gear,
-      8,
+      undefined,
       saveTalentBonus(save),
       save.night,
     ),
+    chips: state.view === "gear" ? filterChips(state) : [],
     bagLabel: uniques
       ? ""
       : consumables

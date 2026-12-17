@@ -5,6 +5,7 @@ import {
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import {
+  STACK_BUFF_LOOKS,
   StackBuffs,
   type LiveStackBuff,
   type StackBuffDef,
@@ -431,6 +432,10 @@ export class GearMechanicsRuntime {
             : m.weapon === "melee"
               ? "meleeHit"
               : "rangedHit",
+        look:
+          m.kind === "momentum"
+            ? STACK_BUFF_LOOKS.momentum
+            : STACK_BUFF_LOOKS.flurry,
       });
     }
     // Every configured buff says which event feeds it, so a talent's flurry or
@@ -450,6 +455,7 @@ export class GearMechanicsRuntime {
         maxStacks: 1,
         durationMs: def.effect.durationMs,
         trigger: "use",
+        look: { ...STACK_BUFF_LOOKS.rally, label: def.name },
       });
     }
     this.buffs.configure(defs);
@@ -609,9 +615,9 @@ export class GearMechanicsRuntime {
     return this.buffs.liveBuffs(now);
   }
 
-  /** Configured stack-buff ids, so their icons warm at load. */
-  stackBuffIds(): string[] {
-    return this.buffs.ids();
+  /** Configured stack-buff defs (look, trigger, values), in installed order. */
+  stackBuffDefs(): StackBuffDef[] {
+    return this.buffs.allDefs();
   }
 
   private updateBonus(): boolean {

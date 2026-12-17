@@ -7,6 +7,7 @@ import { nextBlacksmithUnlock, shopLevel, shopTitle } from "../../gear/shops";
 import {
   entryMatches,
   GEAR_FILTERS,
+  INVENTORY_FILTERS,
   bagEntries,
   filteredBagEntries,
   shopEntries,
@@ -36,13 +37,16 @@ export function tabEntries(
 }
 
 /**
- * Chips for the active tab: every category, always, the way the mockup's
- * `.chips` row draws them. A fixed set holds each chip in the same slot from
- * one open to the next, whatever the night's stock (or the bag) happens to
- * carry; a category with nothing in it filters to the panel's own empty note.
+ * Chips for the active tab: the Buy tab shows every category (stock can hold
+ * consumables); the Sell tab and Inventory Gear tab show gear categories only,
+ * since their lists hold gear. A fixed set holds each chip in the same slot
+ * from one open to the next, whatever the night's stock (or the bag) happens
+ * to carry; a category with nothing in it filters to the panel's own empty
+ * note.
  */
 export function filterChips(state: GearPanelState): ChipView[] {
-  return GEAR_FILTERS.map((id) => ({
+  const filters = state.tab === "shop" ? GEAR_FILTERS : INVENTORY_FILTERS;
+  return filters.map((id) => ({
     id,
     label: FILTER_LABELS[id],
     active: id === state.filter,

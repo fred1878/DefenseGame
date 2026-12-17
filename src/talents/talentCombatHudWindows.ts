@@ -30,6 +30,7 @@ function wardBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
     // play; no source means no description rather than a stale sentence.
     detail: s.wardSource ? abilityLine(s.wardSource) : "",
     remainingMs: s.wardUntilMs - s.clockMs,
+    pulse: true,
   };
 }
 
@@ -73,6 +74,7 @@ function critHasteBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
     detail: abilityLine({ kind: "critHaste", ...haste }),
     remainingMs: s.critHasteUntil - s.clockMs,
     durationMs: haste.ms,
+    pulse: true,
   };
 }
 
@@ -92,6 +94,7 @@ function fatesClockBuffView(
     detail: abilityLine({ kind: "critMoveSpeed", ...speed }),
     remainingMs: until - s.clockMs,
     durationMs: speed.ms,
+    pulse: true,
   };
 }
 
@@ -107,6 +110,7 @@ function requiemBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
     stacks: live.stacks,
     remainingMs: live.remainingMs,
     durationMs: vamp.ms,
+    pulse: true,
   };
 }
 
@@ -120,6 +124,7 @@ function gravePactBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
     detail: abilityLine({ kind: "gravePact", ...pact }),
     remainingMs: s.gravePactRemainingMs,
     durationMs: pact.ms,
+    pulse: true,
   };
 }
 
@@ -133,6 +138,7 @@ function coinBuffView(s: TalentBuffSnapshot): TalentBuffView | null {
     detail: abilityLine({ kind: "coinFlip", ...coin }),
     remainingMs: s.coinRemainingMs,
     durationMs: s.coinHeads ? coin.payoutMs : coin.penaltyMs,
+    pulse: true,
   };
 }
 

@@ -250,6 +250,7 @@ Telegraphed ground zone ticks.
 | `dashSpeedMul` | dimensionless | Speed multiplier during dash burst. |
 | `dashCooldownMs` | ms | Ms cooldown before next dash. |
 | `dashOvershootRangeWu` | WU | WU overshoot past dash aim point. |
+| `chargeHitSlackWu` | WU | Extra touch slack on dash hits (added to body + player radii). |
 
 #### `combat.lobber` (`lobber`)
 
@@ -666,7 +667,7 @@ Trait rows (`traits.<id>`):
 | `affixValueMulPct` | (Inside `effects`.) Percent multiplier on every affix value rolled with this trait (25 = +25%). |
 | `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool, and any row of those stats in the item's base block (base, implicit, unique, trait) is dropped at resolve time. A saved roll of one is rerolled to a legal affix of the same position at resolve time, seeded from the item uid so it stays stable. A set row of a banned stat is dropped for the pieces that ban it, and a unique refuses the trait when one of its own rows would be lost. |
 | `requiresSubtypeTags` | (Inside `effects`.) Only rolls on bases whose subtype carries one of these tags. |
-| `onDeath` | (Inside `effects`.) `destroy` or `explode`: what the item does when the player dies. `destroy` is implemented: on a campaign night lost by the player's death, every equipped piece with the trait is removed from the save (slot emptied), and the lost-night card names it in a Tip. Endless and custom-wave exits do not destroy gear. No shipped trait uses `explode`. |
+| `onDeath` | (Inside `effects`.) Only `destroy` is supported: on a campaign night lost by the player's death, every equipped piece with the trait is removed from the save (slot emptied), and the lost-night card names it in a Tip. Endless and custom-wave exits do not destroy gear. `explode` is rejected. |
 | `modifiers` / `mechanics` | (Inside `effects`.) Stats and mechanics applied while the item is equipped. |
 
 Family and set threshold rows (`bonuses`, shared by both blocks):
@@ -748,7 +749,7 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, spellVampPct (heal a share of spell damage dealt), meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), allyArmour / allyArmourPct / allyMaxHpPct / allyFlatReduction / allyLifeStealPct / allyDamagePct / allyAttackSpeedPct / allyFrostRiderPct (risen allies), elementDamagePct (including `shadow`), classDamagePct (weapon and physical-spell damage, keyed by damage class), spellDamagePct or spellCooldownPct. `damagePct` is general physical damage (all physical hits); `classDamagePct` is weapon damage, and physical-class spells take `classDamagePct.physical` instead of `spellPowerPct`. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, spellVampPct (heal a share of spell damage dealt), meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour; negative values add damage taken), cooldownPct (every spell), allyArmour / allyArmourPct / allyMaxHpPct / allyFlatReduction / allyLifeStealPct / allyDamagePct / allyAttackSpeedPct / allyFrostRiderPct (risen allies), elementDamagePct (including `shadow`), classDamagePct (weapon and physical-spell damage, keyed by damage class), spellDamagePct or spellCooldownPct. `damagePct` is general physical damage (all physical hits); `classDamagePct` is weapon damage, and physical-class spells take `classDamagePct.physical` instead of `spellPowerPct`. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage type for `elementDamagePct` (`impact`, `slashing`, `piercing`, `bludgeoning`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`); boosts damage of that type. |
 | `class` | Damage class for `classDamagePct` (`physical` or `magic`); boosts every type of that class (Obsidian Glaive's +10% physical). |
@@ -907,7 +908,7 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `heroClearingRowMax` | Last tile row of the hero's reserved start area. |
 | `refundPct` | Percent of everything invested (build + upgrades) refunded when a structure is sold in Fortify, scaled by its condition (HP share for solids, charge share for traps and kegs, the lower of the two). A battered wall or a spent trap refunds little; a ruin refunds nothing. |
 | `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
-| `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). A structure's repair never costs more than selling it and buying it back at the same level (`invested - refund`), so selling and rebuilding is never the cheaper repair. |
+| `repairHpPct` | Refilling all missing HP of a damaged solid in Fortify costs this percent of what was invested (build + upgrades); the bill is pro rata to the missing HP share (rounded up per structure). Repair never costs more than selling and buying back at the same level (`invested - refund`). |
 | `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
 | `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns off HP wear only, not a type's own charge wear. A lost night adds no wear. |
 | `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |

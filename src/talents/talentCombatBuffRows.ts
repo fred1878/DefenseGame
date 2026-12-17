@@ -1,4 +1,7 @@
-import type { StackBuffDef } from "../combat/rules/stackBuffs";
+import {
+  STACK_BUFF_LOOKS,
+  type StackBuffDef,
+} from "../combat/rules/stackBuffs";
 import type { TalentAbilities } from "./talentAbilities";
 import { adaptiveArmourBonus, armourWindowRemainingMs } from "./talentArmour";
 import {
@@ -110,6 +113,7 @@ export function talentStackBuffDefs(learned: TalentAbilities): StackBuffDef[] {
       maxStacks: learned.flurry.maxStacks,
       durationMs: learned.flurry.ms,
       trigger: "meleeHit",
+      look: STACK_BUFF_LOOKS.flurry,
     });
   }
   if (learned.momentum) {
@@ -119,6 +123,7 @@ export function talentStackBuffDefs(learned: TalentAbilities): StackBuffDef[] {
       maxStacks: learned.momentum.maxStacks,
       durationMs: learned.momentum.ms,
       trigger: "kill",
+      look: STACK_BUFF_LOOKS.momentum,
     });
   }
   return defs;

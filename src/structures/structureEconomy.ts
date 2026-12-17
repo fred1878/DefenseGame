@@ -244,15 +244,16 @@ export function structureRepairCost(
   if (s.ruined === true) return 0;
   const def = cfg.types[s.typeId];
   const stats = levelStats(def, s.level);
+  const invested = structureInvestedGold(cfg, s);
   let gold = 0;
   if (def.solid && stats.hp > 0) {
-    gold += Math.max(0, stats.hp - s.hp) * cfg.repairGoldPerHp;
+    const missing = Math.max(0, stats.hp - s.hp);
+    gold += (missing / stats.hp) * ((invested * cfg.repairHpPct) / 100);
   }
   if (stats.charges !== undefined && stats.charges > 0) {
     const missing = Math.max(0, stats.charges - (s.charges ?? stats.charges));
     gold +=
-      (missing / stats.charges) *
-      ((structureInvestedGold(cfg, s) * cfg.repairChargePct) / 100);
+      (missing / stats.charges) * ((invested * cfg.repairChargePct) / 100);
   }
   const raw = Math.max(0, Math.ceil(gold - 1e-9));
   const cap = structureInvestedGold(cfg, s) - structureSellRefund(cfg, s);

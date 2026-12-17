@@ -40,6 +40,7 @@ describe("shadowformBuffEntry", () => {
     });
     expect(entry?.remainingMs).toBe(5800);
     expect(entry?.durationMs).toBe(7000);
+    expect(entry?.pulse).toBe(true);
     expect(entry?.detail).toContain("Speed ×1.7");
   });
 });

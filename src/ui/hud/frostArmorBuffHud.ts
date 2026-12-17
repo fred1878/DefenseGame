@@ -23,5 +23,6 @@ export function frostArmorBuffEntry(
     durationMs,
     stacks: chargesLeft,
     detail: `${chargesLeft} charge${chargesLeft === 1 ? "" : "s"} · absorbs frost shell hits`,
+    pulse: true,
   };
 }

@@ -213,10 +213,10 @@ describe("simulate", { timeout: 60_000 }, () => {
     expect(
       profileBarSlots(["chain_lightning", "lightning_bolt", "fire_bolt"]),
     ).toEqual([
-      "heal",
       "chain_lightning",
       "flash_heal",
       "lightning_bolt",
+      "heal",
       "fire_bolt",
     ]);
     // Too many spells: the shortest cooldowns go, the filler stays.
@@ -225,7 +225,7 @@ describe("simulate", { timeout: 60_000 }, () => {
         ["fire_nova", "flamestrike", "combustion", "cone_of_fire", "fire_bolt"],
         4,
       ),
-    ).toEqual(["fire_nova", "heal", "flamestrike", "fire_bolt"]);
+    ).toEqual(["fire_nova", "flamestrike", "combustion", "fire_bolt"]);
     const bars: Record<string, string[]> = {};
     for (const strategy of ["frost-caster", "balanced"] as const) {
       simulateRun(
@@ -242,11 +242,11 @@ describe("simulate", { timeout: 60_000 }, () => {
       );
     }
     expect(bars["frost-caster"]).toEqual([
-      "heal",
       "deep_freeze",
       "frost_nova",
       "cone_of_cold",
       "flash_heal",
+      "heal",
       "blizzard",
     ]);
     expect(bars.balanced).not.toEqual(bars["frost-caster"]);
