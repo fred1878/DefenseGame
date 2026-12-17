@@ -437,6 +437,7 @@ function outcomes(dirs, model) {
         strategy: snap.strategy,
         variant: snap.variant,
         source: snap.source,
+        rep: r.rep,
         tier: snap.tier,
         won: r.won,
         endedOn: endedOn(r),
@@ -1858,28 +1859,6 @@ function enemyCorrection(e, pairs, coupling) {
   return Number.isFinite(c) ? c : 0;
 }
 
-/** Baseline win per source save, for the paired read. */
-function baselineWins(rows) {
-  const wins = new Map();
-  for (const r of rows) {
-    if ((r.variant ?? "baseline") === "baseline" && r.source)
-      wins.set(r.source, r.won);
-  }
-  return wins;
-}
-
-/** The paired replays of one variant: its save's baseline result and its own. */
-function variantPairs(rows, name, baseline) {
-  const pairs = [];
-  for (const r of rows) {
-    if (r.variant !== name || !r.source) continue;
-    const base = baseline.get(r.source);
-    if (base === undefined) continue;
-    pairs.push({ base, variant: r.won });
-  }
-  return pairs;
-}
-
 /** One variant's row, and whether the sample could price it. */
 function enemyVariantRow(name, e, pairs, coupling) {
   const { total, base: baseWins, variant: variantWins } = pairWins(pairs);
@@ -1895,8 +1874,9 @@ function enemyVariantRow(name, e, pairs, coupling) {
   if (!pairs.some((p) => p.base !== p.variant))
     return { line: `${head} | – | – |`, unpriced: true };
   const point = enemyCorrection(e, pairs, coupling);
-  const interval = fights.bootstrapInterval(
+  const interval = fights.clusterBootstrapInterval(
     pairs,
+    (p) => p.source,
     (sample) => enemyCorrection(e, sample, coupling),
     { resamples: BOOTSTRAP() },
   );
@@ -1958,10 +1938,10 @@ function enemyVariantMarkdown(out, model) {
     ];
   const rows = outcomes([out], model);
   const unpriced = [];
-  const baseline = baselineWins(rows);
+  const baseline = fights.baselineWinsByFight(rows);
   const ranked = [];
   for (const [name, e] of meta) {
-    const pairs = variantPairs(rows, name, baseline);
+    const pairs = fights.variantPairs(rows, name, baseline);
     const row = enemyVariantRow(name, e, pairs, coupling);
     if (row.unpriced) unpriced.push(name);
     if (row.point !== undefined && Number.isFinite(row.point))
@@ -1990,21 +1970,6 @@ function enemyVariantMarkdown(out, model) {
     );
   }
   return lines;
-}
-
-/** Paired results of one variant, keyed by the source save id. */
-function winsBySource(rows) {
-  const maps = new Map();
-  for (const r of rows) {
-    if (!r.variant || !r.source) continue;
-    let wins = maps.get(r.variant);
-    if (!wins) {
-      wins = new Map();
-      maps.set(r.variant, wins);
-    }
-    wins.set(r.source, r.won);
-  }
-  return maps;
 }
 
 /**
@@ -2044,7 +2009,7 @@ function enemyCombinationMarkdown(out, model) {
     singles.set(`${v.enemy.scale}|${bodies[0]}`, v.name);
   }
   const rows = outcomes([out], model);
-  const wins = winsBySource(rows);
+  const wins = fights.variantWinsByFight(rows);
   const baseline = wins.get("baseline") ?? new Map();
   const results = [];
   const unpriced = [];
@@ -2057,14 +2022,15 @@ function enemyCombinationMarkdown(out, model) {
     const bMap =
       wins.get(singles.get(`${v.enemy.scale}|${bodies[1]}`)) ?? new Map();
     const records = [];
-    for (const [source, pair] of pairMap) {
-      if (!baseline.has(source) || !aMap.has(source) || !bMap.has(source))
-        continue;
+    for (const [key, pair] of pairMap) {
+      if (!baseline.has(key) || !aMap.has(key) || !bMap.has(key)) continue;
       records.push({
-        base: baseline.get(source),
+        base: baseline.get(key),
         pair,
-        a: aMap.get(source),
-        b: bMap.get(source),
+        a: aMap.get(key),
+        b: bMap.get(key),
+        // The source save alone is the cluster: its repeats are not independent.
+        source: key.slice(0, key.lastIndexOf("#")),
       });
     }
     const anyChange = records.some(
@@ -2090,9 +2056,12 @@ function enemyCombinationMarkdown(out, model) {
       pairedDelta(baseWins, winsOf("a"), n) +
       pairedDelta(baseWins, winsOf("b"), n);
     const synergy = singlesDelta - pairDelta;
-    const interval = fights.bootstrapInterval(records, enemyInteraction, {
-      resamples: BOOTSTRAP(),
-    });
+    const interval = fights.clusterBootstrapInterval(
+      records,
+      (r) => r.source,
+      enemyInteraction,
+      { resamples: BOOTSTRAP() },
+    );
     results.push({
       bodies,
       nights,

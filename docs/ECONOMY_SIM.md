@@ -857,7 +857,13 @@ no save flipped so the sample cannot price it. In `sim.yml`, use mode
 `fight-model`, task `enemy-grid`, and `fight_corpus` set to an earlier run id
 to replay its saves; `enemy_grid` is `singles`, `pairs`, or
 `pairs=<comma-separated ids>` (counts scale ×2 and pairs use up to four shared
-nights). Results stay in the run's `fight-model-enemy-grid-results` artifact.
+nights). Each form takes an optional repeat suffix `*N` (for example
+`singles*8` or `pairs=grunt_t4,bruiser_t4*5`), passed to `--repeats`: every
+save is replayed N times with fixed-step seeds 1..N and paired by save and
+repeat, so repeats widen the pair count instead of overwriting earlier rows.
+The paired intervals resample whole source saves (all their repeats together),
+because repeats of one save are not independent samples. Results stay in the
+run's `fight-model-enemy-grid-results` artifact.
 
 ### Per-enemy telemetry
 

@@ -106,7 +106,7 @@ on:
         description: Perturb - campaigns per strategy for the source saves
         default: "3"
       enemy_grid:
-        description: Enemy-grid - singles, pairs, or pairs=<comma-separated enemy ids> (counts are scaled ×2; pairs replay up to 4 shared nights)
+        description: Enemy-grid - singles, pairs, or pairs=<comma-separated enemy ids>, each with an optional *N repeat suffix (e.g. singles*8); counts scale ×2 and pairs use up to four shared nights
         default: "singles"
       commit_results_to:
         description: Repo path for the report / sweep / refit file (blank uses the default path)
@@ -372,9 +372,13 @@ jobs:
             if (!["gear", "power"].includes(process.env.STRATIFY))
               fail("fight_stratify: gear or power");
             if (process.env.TASK === "enemy-grid") {
-              const grid = String(process.env.ENEMY_GRID ?? "");
+              const raw = String(process.env.ENEMY_GRID ?? "");
+              const suffix = raw.match(/\*(\d+)$/);
+              if (suffix && !(Number(suffix[1]) > 0))
+                fail("enemy_grid: repeats after * must be a positive integer");
+              const grid = raw.replace(/\*\d+$/, "");
               if (!["singles", "pairs"].includes(grid) && !/^pairs=.+/.test(grid))
-                fail("enemy_grid: singles, pairs, or pairs=<ids>");
+                fail("enemy_grid: singles, pairs, or pairs=<ids>, with an optional *N repeat suffix");
               if (!process.env.CORPUS)
                 fail("enemy_grid needs fight_corpus: the run id whose saves to replay");
             }
@@ -477,6 +481,12 @@ jobs:
           source_dir=$(dirname "$FIGHT_SAVES")
           mkdir -p sim-output/perturb/enemy-grid
           grid="$GRID_SPEC"
+          repeats=1
+          if [[ "$grid" =~ ^(.*)\*([0-9]+)$ ]]; then
+            grid="${BASH_REMATCH[1]}"
+            repeats="${BASH_REMATCH[2]}"
+            if [ "$repeats" -lt 1 ]; then echo "enemy_grid repeats must be positive"; exit 1; fi
+          fi
           roster=""
           case "$grid" in
             pairs=*) roster="${grid#pairs=}"; grid="pairs" ;;
@@ -488,6 +498,7 @@ jobs:
             --grid "$grid"
             --scale 2
             --pair-nights 4
+            --repeats "$repeats"
             --strategies "$STRATEGIES"
             --tiers "$TIERS"
             --nights "$NIGHTS"
