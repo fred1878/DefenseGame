@@ -156,6 +156,9 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "family",
 ] as const;
 
+/** Documented `items.json` affix pricing field. */
+export const ITEMS_AFFIX_PRICING_DOC_KEYS = ["priceWeight"] as const;
+
 /** Documented (optional) `items.json` affix window / tier-name fields. */
 export const ITEMS_AFFIX_WINDOW_DOC_KEYS = [
   "maxItemLevel",

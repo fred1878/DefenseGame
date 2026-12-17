@@ -412,6 +412,27 @@ describe("normalizeItemAffixes class damage", () => {
       stat: "classDamagePct",
       class: "physical",
     });
+    expect(affix.priceWeight).toBe(1);
+  });
+
+  it("keeps an authored priceWeight, allows zero and rejects a negative one", () => {
+    const base = {
+      label: "of Slaying",
+      position: "suffix",
+      types: ["meleeWeapon"],
+      weight: 1,
+      effect: { stat: "attackSpeedPct" },
+      tiers: [{ minItemLevel: 1, min: 1, max: 1 }],
+    };
+    expect(normalizeAffix("a", { ...base, priceWeight: 1.4 }).priceWeight).toBe(
+      1.4,
+    );
+    expect(normalizeAffix("b", { ...base, priceWeight: 0 }).priceWeight).toBe(
+      0,
+    );
+    expect(() => normalizeAffix("c", { ...base, priceWeight: -1 })).toThrow(
+      /priceWeight must be >= 0/,
+    );
   });
 });
 
