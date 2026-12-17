@@ -547,7 +547,7 @@ Top level:
 | `siegeFatiguePerNight` | Optional. Added to `halfReductionAt` for each campaign night after the first (`halfReductionAt + siegeFatiguePerNight × (night − 1)`). Endless and wave-planner runs use night 1. |
 | `siegeCapShrinkPerNight` | Optional. Lowers `maxReductionPct` each night after the first (0 = cap fixed). |
 | `siegeCapFloorPct` | Optional. Lowest `maxReductionPct` allowed after siege shrink (defaults to `maxReductionPct` when shrink is 0). |
-| `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
+| `itemLevelPriceStepPct` | Base price grows by this percent per item level above the base's `minItemLevel`; the rounded base price is then multiplied by rarity and affix factors (ITEMS.md §6). |
 | `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99), `critChancePct` (100), `windupPct` (40) and `recoveryPct` (40). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
 | `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
@@ -625,7 +625,7 @@ Each rarity:
 | `color` | `#rrggbb` text colour used for item names of this rarity. |
 | `minAffixes` | Fewest random affixes an item of this rarity rolls (integer). |
 | `maxAffixes` | Most random affixes an item of this rarity rolls (integer, ≥ minAffixes; max 3 prefixes + 3 suffixes). |
-| `priceMul` | Price multiplier over the base price for generated items of this rarity. |
+| `priceMul` | Price multiplier over the base price for generated items of this rarity; the final price also applies the affix count, type and quality factors (ITEMS.md §6). |
 | `minItemLevel` | Lowest item level at which this rarity can roll (drops, trader). |
 | `weight` | Default relative roll weight; shops and drops can override per source. |
 
@@ -703,6 +703,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `types` | Array of item types this affix can roll on. |
 | `requires` | Optional extra gate `{ subtypes: [...] }`: the affix only rolls on bases whose subtype is in the list (a spear can never roll a bow affix). Omit for the current behaviour. |
 | `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
+| `priceWeight` | Optional price weight of this affix's effect (0 or more, default 1): 0.6 utility and conditional damage, 1.3 main stats, 1.4 crit chance and lifesteal. The item price divides the mean rolled weight by the eligible pool average (ITEMS.md §6). |
 | `family` | Optional family id (pseudo-set). Pieces are counted across equipped items whenever stats are summed, so nothing is stored in the save. |
 | `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
 | `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat: classDamagePct, class }`, `{ stat: spellDamagePct, spells }`, `{ stat: spellCooldownPct, schools }`, `{ proc, … }`, `{ mechanic }` or `{ split, … }`. |
