@@ -10,14 +10,23 @@ import {
   foundUniqueIds,
   uniqueCodexEntries,
   uniqueCodexProgress,
+  uniqueOwnership,
   uniqueSetProgress,
   type CodexGroup,
   type UniqueCodexEntry,
+  type UniqueOwnership,
   type UniqueSetProgress,
 } from "../../gear/uniqueCodex";
 import { iconForItemType } from "../icons/uiIcons";
 import { CODEX_CARDS_PER_PAGE, pageCount, visibleRows } from "./gearPanelLogic";
 import { itemTypeShort, type TileView } from "./gearPanelView";
+
+/** Ownership wording on a found card or set piece. */
+export const OWNERSHIP_LABELS: Record<UniqueOwnership, string> = {
+  worn: "Worn",
+  bag: "In bag",
+  gone: "Not owned",
+};
 
 /** One codex card: the unique as a found row, or a locked "???" row. */
 export type CodexCardView = {
@@ -28,8 +37,13 @@ export type CodexCardView = {
   /** "EPIC · Ring", always readable (rarity and slot never spoil the name). */
   meta: string;
   /** "Night 3" for a recorded find, "Found" when only the bag proves it, and
-   * "Rolls at ilvl 23+" on a locked row. */
+   * the unique's night band on a locked row. */
   night: string;
+  /** True when this unique was first found on the current night (or the night
+   * just won, whose drops are recorded on the night that ended). */
+  isNew: boolean;
+  /** Where the unique is now; null on a locked row. */
+  ownership: UniqueOwnership | null;
   /** The mechanic in card wording, or the locked-row note. */
   line: string;
   /** One line per set the unique belongs to ("Emberwake 3/5 · paid"). */
@@ -67,6 +81,10 @@ export type CodexSetPiece = {
   label: string;
   /** The unique's rarity colour; "" until it is found. */
   color: string;
+  /** Where a found piece is now; null while it is missing. */
+  ownership: UniqueOwnership | null;
+  /** Full info card for a found piece; null while it is missing. */
+  info: ItemInfoView | null;
 };
 
 /** One row of the Sets view: a set's progress, its reward and its pieces. */
@@ -147,11 +165,35 @@ function setLinesByUnique(
   return out;
 }
 
+function uniqueInfo(
+  catalog: GearCatalog,
+  id: string,
+  sellBackPct: number | undefined,
+): ItemInfoView | null {
+  const resolved = resolveItem(catalog, {
+    ...createUniqueItem(catalog, id),
+    uid: 0,
+  });
+  return resolved
+    ? itemInfoView(catalog, resolved, {
+        ...(sellBackPct === undefined ? {} : { sellBackPct }),
+      })
+    : null;
+}
+
+function isNewFind(firstNight: number | null, night: number): boolean {
+  return (
+    firstNight !== null && (firstNight === night || firstNight === night - 1)
+  );
+}
+
 function cardView(
   catalog: GearCatalog,
   entry: UniqueCodexEntry,
+  night: number,
   sellBackPct: number | undefined,
-  sets: string[] = [],
+  sets: string[],
+  ownership: UniqueOwnership | null,
 ): CodexCardView {
   const unique = catalog.uniques[entry.id]!;
   const base = catalog.bases[unique.baseId];
@@ -165,24 +207,28 @@ function cardView(
     badge: "",
   };
   if (!entry.found) {
+    // A won night rolls drops at ilvl night-1..night, so a unique whose band is
+    // [itemLevel, maxItemLevel) can appear from night itemLevel through night
+    // maxItemLevel (the last night whose lowest roll still sits in the band).
+    const first = entry.itemLevel;
+    const last = entry.maxItemLevel;
+    const rollable = night >= first && night <= last;
     return {
       id: entry.id,
       found: false,
       tile,
       name: "???",
       meta,
-      // The gate is public: a locked row names where it starts to roll.
-      night: `Rolls at ilvl ${entry.itemLevel}+`,
-      line: "Not yet found.",
+      // The gate in plain nights: where the unique starts and stops rolling.
+      night: `Nights ${first}–${last}`,
+      isNew: false,
+      ownership: null,
+      line: rollable ? "Not yet found. Rollable now." : "Not yet found.",
       // A locked row names no set: the list would hint at what it belongs to.
       sets: [],
       info: null,
     };
   }
-  const resolved = resolveItem(catalog, {
-    ...createUniqueItem(catalog, entry.id),
-    uid: 0,
-  });
   const line =
     [entry.mechanicText, entry.activeText].filter(Boolean).join(" · ") ||
     "No mechanic — raw stats only.";
@@ -193,13 +239,11 @@ function cardView(
     name: entry.name,
     meta,
     night: entry.firstNight !== null ? `Night ${entry.firstNight}` : "Found",
+    isNew: isNewFind(entry.firstNight, night),
+    ownership,
     line,
     sets,
-    info: resolved
-      ? itemInfoView(catalog, resolved, {
-          ...(sellBackPct === undefined ? {} : { sellBackPct }),
-        })
-      : null,
+    info: uniqueInfo(catalog, entry.id, sellBackPct),
   };
 }
 
@@ -211,6 +255,8 @@ function setRows(
   catalog: GearCatalog,
   save: SaveGame,
   progress: readonly UniqueSetProgress[],
+  ownership: ReadonlyMap<string, UniqueOwnership>,
+  sellBackPct: number | undefined,
 ): CodexSetRow[] {
   const found = foundUniqueIds(save);
   return progress.map((set) => ({
@@ -221,7 +267,9 @@ function setRows(
     complete: set.complete,
     reward: set.reward,
     claimed: set.claimed,
-    pieces: set.memberIds.map((id) => setPiece(catalog, found, id)),
+    pieces: set.memberIds.map((id) =>
+      setPiece(catalog, found, ownership, id, sellBackPct),
+    ),
   }));
 }
 
@@ -229,12 +277,21 @@ function setRows(
 function setPiece(
   catalog: GearCatalog,
   found: ReadonlySet<string>,
+  ownership: ReadonlyMap<string, UniqueOwnership>,
   id: string,
+  sellBackPct: number | undefined,
 ): CodexSetPiece {
   const unique = catalog.uniques[id];
   const isFound = found.has(id);
   if (!unique)
-    return { id, found: isFound, label: isFound ? id : "???", color: "" };
+    return {
+      id,
+      found: isFound,
+      label: isFound ? id : "???",
+      color: "",
+      ownership: null,
+      info: null,
+    };
   const rarity = catalog.rarities[unique.rarity];
   const base = catalog.bases[unique.baseId];
   const slot = base ? itemTypeShort(base.type) : "Unique";
@@ -243,6 +300,8 @@ function setPiece(
     found: isFound,
     label: isFound ? unique.name : `??? · ${rarity?.label ?? "Unique"} ${slot}`,
     color: isFound ? (rarity?.color ?? "") : "",
+    ownership: isFound ? ownership.get(id)! : null,
+    info: isFound ? uniqueInfo(catalog, id, sellBackPct) : null,
   };
 }
 
@@ -260,14 +319,25 @@ export function codexPageView(
 ): CodexPageView {
   const entries = uniqueCodexEntries(catalog, save);
   const setProgress = uniqueSetProgress(save);
-  const sets = group === "sets" ? setRows(catalog, save, setProgress) : null;
+  const ownership = uniqueOwnership(save);
+  const sets =
+    group === "sets"
+      ? setRows(catalog, save, setProgress, ownership, sellBackPct)
+      : null;
   const rows = codexGroupEntries(entries, group);
   const pages = pageCount(rows.length, CODEX_CARDS_PER_PAGE);
   const at = Math.min(Math.max(0, page), pages - 1);
   const setLines = setLinesByUnique(setProgress);
   return {
     cards: visibleRows(rows, at, CODEX_CARDS_PER_PAGE).map((entry) =>
-      cardView(catalog, entry, sellBackPct, setLines.get(entry.id) ?? []),
+      cardView(
+        catalog,
+        entry,
+        save.night,
+        sellBackPct,
+        setLines.get(entry.id) ?? [],
+        ownership.get(entry.id) ?? null,
+      ),
     ),
     page: at,
     pages,

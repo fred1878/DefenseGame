@@ -250,6 +250,7 @@ Telegraphed ground zone ticks.
 | `dashSpeedMul` | dimensionless | Speed multiplier during dash burst. |
 | `dashCooldownMs` | ms | Ms cooldown before next dash. |
 | `dashOvershootRangeWu` | WU | WU overshoot past dash aim point. |
+| `chargeHitSlackWu` | WU | Extra touch slack on dash hits (added to body + player radii). |
 
 #### `combat.lobber` (`lobber`)
 
@@ -906,7 +907,7 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `heroClearingRowMax` | Last tile row of the hero's reserved start area. |
 | `refundPct` | Percent of everything invested (build + upgrades) refunded when a structure is sold in Fortify, scaled by its condition (HP share for solids, charge share for traps and kegs, the lower of the two). A battered wall or a spent trap refunds little; a ruin refunds nothing. |
 | `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
-| `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). A structure's repair never costs more than selling it and buying it back at the same level (`invested - refund`), so selling and rebuilding is never the cheaper repair. |
+| `repairHpPct` | Refilling all missing HP of a damaged solid in Fortify costs this percent of what was invested (build + upgrades); the bill is pro rata to the missing HP share (rounded up per structure). Repair never costs more than selling and buying back at the same level (`invested - refund`). |
 | `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
 | `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns off HP wear only, not a type's own charge wear. A lost night adds no wear. |
 | `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |

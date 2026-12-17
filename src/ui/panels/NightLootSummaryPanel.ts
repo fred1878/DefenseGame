@@ -18,6 +18,7 @@ import {
   type NightTip,
 } from "../gearPanel/nightDropView";
 import { DG_THEME } from "../theme/dgTheme";
+import { createCodexToast, type CodexToast } from "../gearPanel/codexToast";
 import {
   layoutNightLootSummary,
   type NightSummaryLayout,
@@ -75,6 +76,8 @@ export type NightSummaryExtras = {
    * `cost` is at most the card's total gold.
    */
   repair?: { cost: number; run: () => number };
+  /** Toast for uniques this night added to the codex (empty/none: no toast). */
+  codexNotice?: string;
 };
 
 /**
@@ -100,6 +103,7 @@ export class NightLootSummaryPanel {
   private reportPanel: NightReportPanel | null = null;
   private reportTap: Tap | null = null;
   private repair: { cost: number; run: () => number } | null = null;
+  private codexToast: CodexToast | null = null;
   private repairNote: Phaser.GameObjects.Text | null = null;
   private repairDone = false;
   private goldText: Phaser.GameObjects.Text | null = null;
@@ -235,6 +239,8 @@ export class NightLootSummaryPanel {
     this.scene.events.off("shutdown", this.shutdownHandler);
     this.reportPanel?.destroy();
     this.reportPanel = null;
+    this.codexToast?.destroy();
+    this.codexToast = null;
     this.root.destroy();
     if (this.returnBtn.container.active !== false) {
       this.returnBtn.container.destroy();
@@ -331,6 +337,15 @@ export class NightLootSummaryPanel {
         : null;
 
     const returnBtn = paintReturnButton(scene, L, () => this.returnToTown());
+    if (extras.codexNotice) {
+      this.codexToast = createCodexToast(kit, {
+        x: 70,
+        y: 8,
+        w: 400,
+        h: 40,
+      });
+      this.codexToast.show(extras.codexNotice);
+    }
     return { root, returnBtn, repairBtn };
   }
 

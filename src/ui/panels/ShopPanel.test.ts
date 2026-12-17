@@ -130,6 +130,17 @@ describe("ShopPanel", () => {
     h.panel.destroy();
   });
 
+  it("shows a codex toast when a purchase records a new unique", () => {
+    const s = panelSave(1, 5000);
+    s.shops.trader = [emberbrand];
+    const h = open("trader", s);
+    h.tap("shop-card-0");
+    h.tap("shop-buy");
+    expect(h.save().discoveredUniques.emberbrand).toBe(1);
+    expect(h.texts()).toContain("New codex entry: Emberbrand");
+    h.panel.destroy();
+  });
+
   it("keeps the rest of the stock beside a hidden unique", () => {
     // Hiding a repeated unique leaves its neighbours on the grid.
     const s = panelSave(1, 5000);
