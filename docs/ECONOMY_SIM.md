@@ -219,7 +219,7 @@ Per night attempt:
    masterworks at the bought shop level), blacksmith catalogue unlocks by
    night. The strategy equips upgrades, sells surplus at `sellBackPct`, and
    first sells any bag item that matches a trader **buy request** (best
-   payout first, 150% of the item's value), then spends gold: wall levels (`handleTownBuildingTap`), gear, potions, shop
+   payout first, 155% of the item's value), then spends gold: wall levels (`handleTownBuildingTap`), gear, potions, shop
    levels (`upgradeShop`, which restocks that shop) and trader rerolls
    (`rerollTrader`) — all through the game's own functions.
 
@@ -277,7 +277,7 @@ Mixed / deeper agents:
 - **adaptive** – balanced, but its gear focus flips between effective HP and
   offence DPS depending on which ratio is currently behind.
 - **request-flipper** – balanced, then buys shop items that match an
-  outstanding trader buy request when the payout beats the price (150% of
+  outstanding trader buy request when the payout beats the price (155% of
   value), and sells them to the request.
 - **kairos** – balanced spending, every talent point in Kairos. The bar
   opens on Shadowform, then a frost bar (slows, roots, stuns) so the tree's
