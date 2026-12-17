@@ -867,7 +867,7 @@ Trader:
 | `trinket` | Under `typeSubtypeWeights.jewellery`: relative weight for trinkets. |
 | `guaranteedJewelleryFromLevel` | At this trader upgrade level or above, at least one gear row per restock targets jewellery (ring/trinket roll; may widen to any type on miss per stock fallback). |
 | `requests` | Buy-request settings: `payoutPct`, `kindWeights`, `minRarityWeights` (below). Requests are rolled from every item in items.json, so the player may never own a match. |
-| `payoutPct` | Gold paid for a matching bag item as a percent of its value (its item price before shop markup); 150 = 1.5× value. Default 150. |
+| `payoutPct` | Gold paid for a matching bag item as a percent of its value (its item price before shop markup); 155 = 1.55× value. Default 150. |
 | `kindWeights` | Relative odds of each request kind: `base` (one specific base item, any rarity), `type` (any item of a slot type at or above a minimum rarity, e.g. "Rare+ Ring") and `unique` (one specific unique). Kinds left out never roll. |
 | `minRarityWeights` | Rarity id → relative weight for the minimum rarity of `type` requests (missing rarities never roll). |
 | `levels` | Upgrade rows (level 1, 2, …). Each row may override `itemCount`, `minItemLevelOffset`, `maxItemLevelOffset`, `priceMulPct`, `rarityWeights`, `rerollCost` and `requestCount` (trader) or `priceMulPct`, `stockCount`, `stockItemLevelOffset`, `stockRarityWeights` and `unlockNightsEarly` (blacksmith). |

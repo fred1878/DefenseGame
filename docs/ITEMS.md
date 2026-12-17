@@ -631,7 +631,7 @@ No change to `requests.payoutPct` (155%) warranted. Preset for the old trader:
 ## 8. Trader buy requests
 
 Every night the trader also posts **buy requests** (`shops.trader.requestCount`:
-3, 4 at trader L3). Each request pays `requests.payoutPct` (**150%**) of a
+3, 4 at trader L3). Each request pays `requests.payoutPct` (**155%**) of a
 matching item's value, far more than the 30% normal sell price. A request is
 one of (`requests.kindWeights`):
 
