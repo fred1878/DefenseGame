@@ -333,7 +333,9 @@ function drawEnemyHitboxes(
   if (e.behavior === "charger") {
     const extra = e.behaviorExtra;
     const touchR =
-      wu(enemyCollisionBodyRadius(e.defId)) + wu(playerBodyRadiusPx());
+      wu(enemyCollisionBodyRadius(e.defId)) +
+      wu(playerBodyRadiusPx()) +
+      wu(e.combatTuning.charger!.chargeHitSlackWu);
     if (extra.chargeActiveMs > 0) {
       hitboxDebug.drawChargeTouchRadius(e.sprite.x, e.sprite.y, touchR);
     }

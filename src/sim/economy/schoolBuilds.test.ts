@@ -345,8 +345,8 @@ describe("school builds", () => {
       "combustion",
       "cone_of_fire",
       "arc_bomb",
-      "heal",
       "flash_heal",
+      "heal",
       "fire_bolt",
     ]);
     expect(fire.spellBar.autoCastSpellIds).toEqual(fire.spellBar.slots);

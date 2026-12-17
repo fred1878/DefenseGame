@@ -134,12 +134,13 @@
         "dashMinRangeWu": 140,
         "dashTriggerRangeWu": 300,
         "dashWindupMs": 380,
-        "dashDurationMs": 1400,
+        "dashDurationMs": 980,
         "dashSpeedMul": 3,
         "dashCooldownMs": 1800,
         "dashOvershootRangeWu": 100,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 130,
@@ -236,12 +237,13 @@
         "dashMinRangeWu": 100,
         "dashTriggerRangeWu": 380,
         "dashWindupMs": 300,
-        "dashDurationMs": 1400,
+        "dashDurationMs": 980,
         "dashSpeedMul": 4,
         "dashCooldownMs": 1500,
         "dashOvershootRangeWu": 130,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 230,
@@ -810,10 +812,11 @@
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 140,
         "dashWindupMs": 120,
-        "dashDurationMs": 220,
+        "dashDurationMs": 154,
         "dashSpeedMul": 3.2,
         "dashCooldownMs": 1700,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
@@ -867,10 +870,11 @@
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 150,
         "dashWindupMs": 120,
-        "dashDurationMs": 228,
+        "dashDurationMs": 160,
         "dashSpeedMul": 3.2,
         "dashCooldownMs": 1600,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
@@ -924,10 +928,11 @@
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 160,
         "dashWindupMs": 120,
-        "dashDurationMs": 236,
+        "dashDurationMs": 165,
         "dashSpeedMul": 3.3,
         "dashCooldownMs": 1500,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
@@ -981,10 +986,11 @@
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 170,
         "dashWindupMs": 120,
-        "dashDurationMs": 244,
+        "dashDurationMs": 171,
         "dashSpeedMul": 3.3,
         "dashCooldownMs": 1400,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
@@ -1938,10 +1944,11 @@
         "dashMinRangeWu": 120,
         "dashTriggerRangeWu": 260,
         "dashWindupMs": 400,
-        "dashDurationMs": 2000,
+        "dashDurationMs": 1400,
         "dashSpeedMul": 3.2,
         "dashCooldownMs": 3000,
-        "dashOvershootRangeWu": 100
+        "dashOvershootRangeWu": 100,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 125,
@@ -1993,12 +2000,13 @@
         "dashMinRangeWu": 120,
         "dashTriggerRangeWu": 280,
         "dashWindupMs": 360,
-        "dashDurationMs": 2000,
+        "dashDurationMs": 1400,
         "dashSpeedMul": 3.4,
         "dashCooldownMs": 2600,
         "dashOvershootRangeWu": 100,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 135,
@@ -2050,12 +2058,13 @@
         "dashMinRangeWu": 90,
         "dashTriggerRangeWu": 330,
         "dashWindupMs": 320,
-        "dashDurationMs": 2400,
+        "dashDurationMs": 1680,
         "dashSpeedMul": 3.6,
         "dashCooldownMs": 2300,
         "dashOvershootRangeWu": 120,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 160,
@@ -2107,12 +2116,13 @@
         "dashMinRangeWu": 90,
         "dashTriggerRangeWu": 300,
         "dashWindupMs": 300,
-        "dashDurationMs": 2000,
+        "dashDurationMs": 1400,
         "dashSpeedMul": 3.8,
         "dashCooldownMs": 2000,
         "dashOvershootRangeWu": 120,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 175,
@@ -2164,12 +2174,13 @@
         "dashMinRangeWu": 85,
         "dashTriggerRangeWu": 330,
         "dashWindupMs": 300,
-        "dashDurationMs": 2200,
+        "dashDurationMs": 1540,
         "dashSpeedMul": 4,
         "dashCooldownMs": 1900,
         "dashOvershootRangeWu": 130,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 190,

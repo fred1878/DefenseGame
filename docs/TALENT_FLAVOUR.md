@@ -40,7 +40,7 @@ single-owner rules, not budgets.
 | Attack speed as a stacking resource | **Blade** | a heads-up buff or an ally line may add flat attack speed |
 | Flat attack speed (not a stack) | nobody | any tree may use it to serve its mechanic; Defender leans on it hardest today |
 | Raw damage percentage | nobody | five trees carry it; it is the shared axis and never a headline |
-| Dodging or negating a hit | **Kairos** (De-sync) | Survivor (Stubborn) and Wager (Snake Eyes) keep one each; no fourth tree |
+| Dodging or negating a hit | **Kairos** (De-sync) | Wager (Snake Eyes) keeps one; no fourth tree |
 | Answering a hit (counter or reflect) | **Blade** (riposte) | Kairos' Stolen Frame is the reflect; each keeps its own one |
 | A counter that builds from an event | shared | every tree uses one; only Blade and Survivor build a fight around it |
 | Move speed as a resource | **Kairos** | a tree may add flat move speed for positioning |
@@ -119,11 +119,10 @@ Each entry reads: what it owns, what it carries, and where the rest goes.
 ### Survivor — "a wage for enduring"
 
 - **Owns:** armour that arrives when you are hit, flat reduction, max HP,
-  healing received, threshold heals, out-of-combat regen, ignoring an enemy
-  crit, and the low-HP state itself.
-- **Secondary:** move speed (Steady) for positioning,
-  lifesteal (Iron Grit), and damage at low HP (Last Stand, Undying Will,
-  Thunderous Rebuke) as the wage paid for taking hits.
+  healing received, threshold heals, out-of-combat regen, and the low-HP
+  state itself.
+- **Secondary:** lifesteal (Iron Grit), and damage at low HP (Last Stand,
+  Undying Will, Thunderous Rebuke) as the wage paid for taking hits.
 - **Not here:** crit rolls, spell power, allies, control.
 - **Test:** does the node pay you for a hit you *took*? If it pays for a hit
   you dealt, it is secondary.
@@ -157,7 +156,7 @@ are left out: a pact is supposed to mix two trees.
 | Refused death | Kairos (Second Chance, Rewind), Wager (Fate's Favour), Survivor (Nine Lives) | Kairos owns the charge. Wager spends the same charge. Nine Lives is a separate buffer with no charge, by design — keep that difference visible in the text. |
 | Flat armour | Blade (Thick Skin, Iron Hide, Undying) and Survivor (most of the tree) | Blade's armour is static and buys reach; Survivor's arrives from being hit. A new *reactive* armour node goes to Survivor; a new *static* one may sit in Blade only if the node is about the swing. |
 | Lifesteal | Blade (Bloodletting, Undying), Survivor (Iron Grit), Bone Choir allies (Grave Touch) | Blade owns it. Survivor's single point and Bone Choir's ally line are the whole allowance; neither tree grows another. |
-| Move speed | Kairos (Sands of Time, Drift, Echo Step), Survivor (Steady), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
+| Move speed | Kairos (Sands of Time, Drift, Echo Step), Wager (heads), Blade (Footwork) | Kairos owns the ramp and the trail. Everyone else may add flat move speed only, and only to reach or hold a position. |
 | Crit stats | Wager (most nodes), Destruction (Sure Grip, Hair Trigger, Master Artificer), Blade (Gambler's Edge pact) | Wager owns the roll and the payout. Flat crit elsewhere is fine and should stay under about a fifth of that tree. |
 | Low HP as a state | Survivor (winds, Nine Lives), Wager (All In), Blade (Undying), Bone Choir (Undying pact) | Survivor owns it. Others may reference it once, as a payoff, never as a plan. |
 | Damage vs controlled | Destruction (Shatterpoint, Deep Shatter), Kairos (Kairos' Due) | Kairos owns control; Destruction owns the payoff for it. A node that adds control goes to Kairos; a node that only pays for it may go to Destruction. |
@@ -166,7 +165,7 @@ are left out: a pact is supposed to mix two trees.
 | Attack speed | 5 trees: Blade, Bone Choir, Kairos (Borrowed Hour), Wager (Card Sharp), Defender (attunement, Quick Nock, Suppressing Fire, Volley) | Blade owns the stack; flat haste is seasoning. Defender leaning on it is a warning for its kit, not an identity. |
 | Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
 | Spell power | Destruction (attunement, Overcharge, Master Artificer) and Bone Choir (attunement, Grave Touch) | Destruction owns spell damage. Bone Choir's spell power is a support stat: the tree's spells feed its spell vamp. Keep it that way; no new spell-power node in Bone Choir. |
-| Dodge or negate a hit | Kairos (De-sync), Survivor (Stubborn), Wager (Snake Eyes) | Kairos owns it. Survivor's stops an enemy crit, Wager's is a crit roll — one node each, tied to that tree's own roll. No fourth tree. |
+| Dodge or negate a hit | Kairos (De-sync), Wager (Snake Eyes) | Kairos owns it. Wager's is a crit roll, tied to that tree's own roll. No fourth tree. |
 | Answer a hit | Blade (Riposte, Counterguard), Kairos (Stolen Frame) | Blade answers with a stun; Kairos reflects. Two different answers are fine. Do not copy one into the other's tree. |
 | A counter that builds | Blade (flurry, momentum, wide arc), Destruction (Combustion, The Twenty-First), Survivor (Adaptive Armor, Grit, Hold the Line), Kairos (Sands of Time) | Shared pattern, keep it. Only Blade and Survivor may make it the tree's core. Kairos' ramp is tempo, not stacks, so it stays one node. |
 | Threshold heals and restore | Survivor (five winds), Bone Choir (Grave Pact), Kairos (Rewind), Blade (Undying) | Survivor owns healing. Each other tree keeps one recovery line; none adds a second. |

@@ -58,6 +58,7 @@ type PanelOptions = {
   tips: unknown[];
   repair?: { cost: number; run: () => number };
   report: unknown;
+  codexNotice?: string;
 };
 
 type PanelStub = {
@@ -544,6 +545,18 @@ describe("runDefenseCampaignNightEnd", () => {
     expect(mocks.equip).toHaveBeenCalledWith(expect.anything(), current, 2);
     expect(mocks.saveProgress).toHaveBeenCalledWith(swapped);
     expect(t.ctx.registry.get(REGISTRY_SAVE_KEY)).toBe(swapped);
+  });
+
+  it("passes a codex toast notice for a unique found this night", () => {
+    const t = nightRun();
+    mocks.destroyFragile.mockReturnValueOnce({
+      save: { ...t.save, discoveredUniques: { spark_band: 3 } },
+      destroyed: [],
+    });
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
+    expect(mocks.panels.at(-1)!.options.codexNotice).toBe(
+      "New codex entry: Spark Band",
+    );
   });
 
   it("goes straight back to town under e2e, with no summary card", () => {

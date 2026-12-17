@@ -23,6 +23,10 @@ import {
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { destroyFragileOnDeath } from "../../gear/deathEffects";
 import { ownedUniqueIds } from "../../gear/inventory";
+import {
+  codexDiscoverNotice,
+  newlyDiscoveredUniqueIds,
+} from "../../gear/uniqueCodex";
 import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
@@ -271,6 +275,10 @@ export function runDefenseCampaignNightEnd(
       : { save: resolved.save, destroyed: [] };
   const goldBefore = input.save.gold;
   const next = fallen.save;
+  const codexNotice = codexDiscoverNotice(
+    catalog,
+    newlyDiscoveredUniqueIds(input.save, next),
+  );
   if (resolved.result.goldEarned > 0 || resolved.soldGold > 0) {
     playCoinDeltaSfx(ctx.scene, goldBefore, next.gold);
   }
@@ -323,6 +331,7 @@ export function runDefenseCampaignNightEnd(
             ...lossTips(ctx.registry, next, catalog),
             ...shatteredGearTips(catalog, fallen.destroyed),
           ],
+      ...(codexNotice ? { codexNotice } : {}),
       report: {
         slain: input.progress.slain,
         spawned: input.progress.spawned,

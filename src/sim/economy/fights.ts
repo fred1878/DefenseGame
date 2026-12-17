@@ -34,6 +34,7 @@ export function savePressure(
   data: SimData,
   save: SaveGame,
   model: PowerModel,
+  strategy?: string,
 ): NightPressure {
   const power = playerPower(
     data.catalog,
@@ -50,6 +51,7 @@ export function savePressure(
     save.townWallHpMax,
     model,
     carriedBoost(data, save),
+    strategy,
   );
 }
 
@@ -109,6 +111,8 @@ export type FightOutcome = {
   variant?: string;
   /** The unperturbed save a variant was replayed from, for the paired read. */
   source?: string;
+  /** Repeat number of a replayed save (`--repeats`): 1, 2, ...; absent on old rows. */
+  rep?: number;
   /** Game seconds of a fixed-step fight; wall seconds on real-time runs. */
   seconds?: number;
   /** Mean enemies alive over the sampled seconds; absent when nothing traced. */
@@ -281,6 +285,34 @@ export function pairedDifferenceInterval(
     pairs,
     (sample) =>
       logLoss(sample.map(([a]) => a)) - logLoss(sample.map(([, b]) => b)),
+    opts,
+  );
+}
+
+/**
+ * Percentile bootstrap that resamples whole clusters (for example one source
+ * save and all its repeats) with replacement. Repeated fights of one save
+ * share that save and its rolls, so they are not independent: resampling
+ * fights one at a time would read N repeats as N independent saves and make
+ * the interval too narrow.
+ */
+export function clusterBootstrapInterval<T>(
+  rows: readonly T[],
+  clusterOf: (row: T) => string,
+  stat: (sample: readonly T[]) => number,
+  opts: IntervalOptions = {},
+): Interval | null {
+  if (!rows.length) return null;
+  const clusters = new Map<string, T[]>();
+  for (const r of rows) {
+    const id = clusterOf(r);
+    const list = clusters.get(id) ?? [];
+    list.push(r);
+    clusters.set(id, list);
+  }
+  return bootstrapInterval(
+    [...clusters.values()],
+    (sample) => stat(sample.flat()),
     opts,
   );
 }
@@ -729,6 +761,15 @@ export function nightTrend(
 }
 
 /**
+ * Key of one replayed fight: its source save id and repeat number. Repeats of
+ * the same save are different fights with different fixed-step seeds, so a
+ * variant pairs with the baseline fight of the same save and repeat.
+ */
+export function fightPairKey(source: string, rep?: number): string {
+  return `${source}#${rep ?? 1}`;
+}
+
+/**
  * The win-rate slope of a perturbed replay next to the same save's baseline,
  * paired save by save: the same snapshot (and fixed-step seed) is played with
  * one input changed, so the difference in wins is the input's own effect and
@@ -754,7 +795,7 @@ function pairedTrend(
   let lost = 0;
   for (const r of rows) {
     if (!r.source) continue;
-    const base = baselineWins.get(r.source);
+    const base = baselineWins.get(fightPairKey(r.source, r.rep));
     if (base === undefined) continue;
     const diff = (r.won ? 1 : 0) - (base ? 1 : 0);
     if (diff > 0) won += 1;
@@ -811,13 +852,15 @@ export type PerturbationSummary = {
  */
 /**
  * The save a row played, as both the source run and its replay label it: the
- * night, the build and the power tier. The build has to be in the key, because
- * a run with more than one strategy has several fights per night and tier:
- * keyed by night and tier alone, the last row written stood for all of them and
- * every other build was scored against a stranger's outcome.
+ * night, the build, the power tier and the repeat. The build has to be in the
+ * key, because a run with more than one strategy has several fights per night
+ * and tier: keyed by night and tier alone, the last row written stood for all
+ * of them and every other build was scored against a stranger's outcome. Only
+ * repeat 1 replays the source fight; later repeats use other fixed-step seeds,
+ * so they are new fights and are not checked as reproductions.
  */
 const sourceKey = (r: FightOutcome): string =>
-  `${r.night}/${r.strategy}/${r.tier}`;
+  `${r.night}/${r.strategy}/${r.tier}#${r.rep ?? 1}`;
 
 export function summarizePerturbations(
   rows: readonly FightOutcome[],
@@ -828,7 +871,8 @@ export function summarizePerturbations(
   const base = groups.get(baseline);
   if (!base?.length) return null;
   const baselineWins = new Map<string, boolean>();
-  for (const r of base) if (r.source) baselineWins.set(r.source, r.won);
+  for (const r of base)
+    if (r.source) baselineWins.set(fightPairKey(r.source, r.rep), r.won);
   const forecast = (variant: string, list: FightOutcome[]): Perturbation => {
     const wins = list.filter((r) => r.won).length;
     const nights = [...groupBy(list, (r) => r.night)].sort(
@@ -872,15 +916,70 @@ export function summarizePerturbations(
   };
 }
 
+/** Baseline win per source save and repeat, for the paired enemy-grid read. */
+export function baselineWinsByFight(
+  rows: readonly FightOutcome[],
+): Map<string, boolean> {
+  const wins = new Map<string, boolean>();
+  for (const r of rows) {
+    if ((r.variant ?? "baseline") === "baseline" && r.source)
+      wins.set(fightPairKey(r.source, r.rep), r.won);
+  }
+  return wins;
+}
+
+/**
+ * One variant's paired replays: each fight next to the baseline fight of the
+ * same source save and repeat. `source` is the save id alone, the cluster key
+ * the bootstrap resamples.
+ */
+export function variantPairs(
+  rows: readonly FightOutcome[],
+  name: string,
+  baseline: ReadonlyMap<string, boolean>,
+): Array<{ base: boolean; variant: boolean; source: string }> {
+  const pairs: Array<{ base: boolean; variant: boolean; source: string }> = [];
+  for (const r of rows) {
+    if (r.variant !== name || !r.source) continue;
+    const base = baseline.get(fightPairKey(r.source, r.rep));
+    if (base === undefined) continue;
+    pairs.push({ base, variant: r.won, source: r.source });
+  }
+  return pairs;
+}
+
+/** Variant wins per source save and repeat, for the paired pair/single read. */
+export function variantWinsByFight(
+  rows: readonly FightOutcome[],
+): Map<string, Map<string, boolean>> {
+  const maps = new Map<string, Map<string, boolean>>();
+  for (const r of rows) {
+    if (!r.variant || !r.source) continue;
+    let wins = maps.get(r.variant);
+    if (!wins) {
+      wins = new Map();
+      maps.set(r.variant, wins);
+    }
+    wins.set(fightPairKey(r.source, r.rep), r.won);
+  }
+  return maps;
+}
+
 /** Model inputs for one fight that don't depend on the model's knobs. */
 export type FightSample = {
   power: PlayerPower;
   night: NightDifficulty;
   wallHpMax: number;
   boost: ConsumableBoost;
+  /** The build or strategy the save belongs to, for its calibration offset. */
+  strategy?: string;
 };
 
-export function fightSample(data: SimData, save: SaveGame): FightSample {
+export function fightSample(
+  data: SimData,
+  save: SaveGame,
+  strategy?: string,
+): FightSample {
   return {
     power: playerPower(
       data.catalog,
@@ -894,6 +993,7 @@ export function fightSample(data: SimData, save: SaveGame): FightSample {
     night: nightFor(data, save.night),
     wallHpMax: save.townWallHpMax,
     boost: carriedBoost(data, save),
+    ...(strategy !== undefined ? { strategy } : {}),
   };
 }
 
@@ -910,10 +1010,413 @@ export function modelLogLoss(
       strategy: "",
       tier: "",
       won: s.won,
-      predicted: nightPressure(s.power, s.night, s.wallHpMax, model, s.boost)
-        .winChance,
+      predicted: nightPressure(
+        s.power,
+        s.night,
+        s.wallHpMax,
+        model,
+        s.boost,
+        s.strategy,
+      ).winChance,
     })),
   );
+}
+
+/** A fitted log-odds calibration layer: one offset per night and strategy. */
+type CalibrationFit = {
+  nights: Record<string, number>;
+  strategies: Record<string, number>;
+  /** Train log loss before the offsets. */
+  startLogLoss: number;
+  /** Train log loss with the offsets. */
+  logLoss: number;
+  nightLambda: number;
+  strategyLambda: number;
+};
+
+type CalibrationOptions = {
+  /** Ridge penalty on each night offset (prior precision in log-odds). */
+  nightLambda?: number;
+  /** Ridge penalty on each strategy offset. */
+  strategyLambda?: number;
+  /** Fit only strategy offsets and leave every night offset at 0. */
+  skipNights?: boolean;
+  /** Coordinate-descent sweeps over all nights and strategies. */
+  passes?: number;
+};
+
+const CALIBRATION_MAX_OFFSET = 30;
+
+const clampProbability = (p: number) => Math.min(1 - 1e-6, Math.max(1e-6, p));
+const logit = (p: number) =>
+  Math.log(clampProbability(p) / (1 - clampProbability(p)));
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+
+/** A plain model with both calibration maps removed. */
+function withoutOffsets(model: PowerModel): PowerModel {
+  return { ...model, nightOffsets: {}, strategyOffsets: {} };
+}
+
+/** Linear interpolation across interior night gaps in an offset table. */
+function interpolateNightOffsets(
+  offsets: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const keys = Object.keys(offsets)
+    .map(Number)
+    .filter((n) => Number.isFinite(n))
+    .sort((a, b) => a - b);
+  const out: Record<string, number> = { ...offsets };
+  for (let i = 1; i < keys.length; i++) {
+    const lo = keys[i - 1]!;
+    const hi = keys[i]!;
+    if (hi <= lo + 1) continue;
+    const a = offsets[String(lo)]!;
+    const b = offsets[String(hi)]!;
+    for (let night = lo + 1; night < hi; night++) {
+      const share = (night - lo) / (hi - lo);
+      out[String(night)] = a + (b - a) * share;
+    }
+  }
+  return out;
+}
+
+function indexCalibrationSamples(
+  nights: readonly string[],
+  strategies: readonly string[],
+  skipNights: boolean,
+): {
+  nights: Map<string, number[]>;
+  strategies: Map<string, number[]>;
+} {
+  const nightIndex = new Map<string, number[]>();
+  const strategyIndex = new Map<string, number[]>();
+  for (let i = 0; i < nights.length; i++) {
+    const nk = nights[i]!;
+    if (!skipNights) {
+      const nl = nightIndex.get(nk) ?? [];
+      nl.push(i);
+      nightIndex.set(nk, nl);
+    }
+    const sk = strategies[i]!;
+    if (!sk) continue;
+    const sl = strategyIndex.get(sk) ?? [];
+    sl.push(i);
+    strategyIndex.set(sk, sl);
+  }
+  return { nights: nightIndex, strategies: strategyIndex };
+}
+
+function updateCalibrationGroup(
+  samples: readonly FitSample[],
+  eta: number[],
+  rows: readonly number[],
+  current: number,
+  lambda: number,
+): number {
+  let offset = current;
+  for (let iter = 0; iter < 25; iter++) {
+    let score = 0;
+    let information = 0;
+    for (const i of rows) {
+      const p = sigmoid(eta[i]!);
+      score += (samples[i]!.won ? 1 : 0) - p;
+      information += p * (1 - p);
+    }
+    score -= lambda * offset;
+    information += lambda;
+    if (!(information > 0)) break;
+    const next = Math.min(
+      CALIBRATION_MAX_OFFSET,
+      Math.max(-CALIBRATION_MAX_OFFSET, offset + score / information),
+    );
+    const delta = next - offset;
+    if (Math.abs(delta) < 1e-10) break;
+    offset = next;
+    for (const i of rows) eta[i] = eta[i]! + delta;
+  }
+  return offset;
+}
+
+function fitCalibrationGroups(
+  samples: readonly FitSample[],
+  eta: number[],
+  nightIndex: ReadonlyMap<string, number[]>,
+  strategyIndex: ReadonlyMap<string, number[]>,
+  skipNights: boolean,
+  nightLambda: number,
+  strategyLambda: number,
+  passes: number,
+): { nights: Record<string, number>; strategies: Record<string, number> } {
+  const nightOffsets: Record<string, number> = {};
+  const strategyOffsets: Record<string, number> = {};
+  for (const key of nightIndex.keys()) nightOffsets[key] = 0;
+  for (const key of strategyIndex.keys()) strategyOffsets[key] = 0;
+  for (let pass = 0; pass < passes; pass++) {
+    let moved = 0;
+    if (!skipNights) {
+      for (const [key, rows] of nightIndex) {
+        const before = nightOffsets[key]!;
+        const after = updateCalibrationGroup(
+          samples,
+          eta,
+          rows,
+          before,
+          nightLambda,
+        );
+        nightOffsets[key] = after;
+        moved = Math.max(moved, Math.abs(after - before));
+      }
+    }
+    for (const [key, rows] of strategyIndex) {
+      const before = strategyOffsets[key]!;
+      const after = updateCalibrationGroup(
+        samples,
+        eta,
+        rows,
+        before,
+        strategyLambda,
+      );
+      strategyOffsets[key] = after;
+      moved = Math.max(moved, Math.abs(after - before));
+    }
+    if (moved < 1e-8) break;
+  }
+  return { nights: nightOffsets, strategies: strategyOffsets };
+}
+
+function sortCalibrationRecord(
+  record: Record<string, number>,
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(record).sort((a, b) => {
+      const an = Number(a[0]);
+      const bn = Number(b[0]);
+      return Number.isFinite(an) && Number.isFinite(bn)
+        ? an - bn
+        : a[0].localeCompare(b[0]);
+    }),
+  );
+}
+
+/**
+ * Fit the per-night and per-strategy log-odds calibration on top of a model's
+ * power ratios. The base model supplies each fight's log-odds from its ratios;
+ * the offsets add one constant per night and one per strategy. Both are shrunk
+ * toward zero by a ridge penalty, so a small night or a noisy strategy does
+ * not get an extreme offset. The result is an additive two-way fit, not a
+ * separate model per cell: a night offset carries the night's shared surprise
+ * and a strategy offset carries the build's shared surprise.
+ *
+ * `strategy` is read from each sample; samples without one get only the night
+ * offset. Interior nights between observed nights are linearly interpolated so
+ * the campaign's unplayed nights do not jump back to zero.
+ */
+export function fitCalibrationOffsets(
+  samples: readonly FitSample[],
+  base: PowerModel,
+  opts: CalibrationOptions = {},
+): CalibrationFit {
+  const skipNights = opts.skipNights === true;
+  const nightLambda = Math.max(0, opts.nightLambda ?? 4);
+  const strategyLambda = Math.max(0, opts.strategyLambda ?? 1);
+  const passes = Math.max(1, opts.passes ?? 30);
+  const baseModel = withoutOffsets(base);
+  const startLogLoss = modelLogLoss(samples, baseModel);
+  if (!samples.length) {
+    return {
+      nights: {},
+      strategies: {},
+      startLogLoss,
+      logLoss: startLogLoss,
+      nightLambda,
+      strategyLambda,
+    };
+  }
+  const eta = samples.map((s) => logit(sampleWinChance(s, baseModel)));
+  const indexes = indexCalibrationSamples(
+    samples.map((s) => String(s.night.night)),
+    samples.map((s) => s.strategy ?? ""),
+    skipNights,
+  );
+  const groups = fitCalibrationGroups(
+    samples,
+    eta,
+    indexes.nights,
+    indexes.strategies,
+    skipNights,
+    nightLambda,
+    strategyLambda,
+    passes,
+  );
+  const filledNights = interpolateNightOffsets(groups.nights);
+  const model: PowerModel = {
+    ...baseModel,
+    nightOffsets: filledNights,
+    strategyOffsets: groups.strategies,
+  };
+  const logLoss = modelLogLoss(samples, model);
+  return {
+    nights: sortCalibrationRecord(filledNights),
+    strategies: sortCalibrationRecord(groups.strategies),
+    startLogLoss,
+    logLoss,
+    nightLambda,
+    strategyLambda,
+  };
+}
+
+export type NightCrossValidationRow = {
+  /** Night ridge, or null for strategy offsets only. */
+  nightLambda: number | null;
+  baseLogLoss: number;
+  logLoss: number;
+  nights: {
+    night: number;
+    fights: number;
+    baseLogLoss: number;
+    logLoss: number;
+  }[];
+};
+
+export type NightCrossValidation = {
+  strategyLambda: number;
+  /** Number of held-out nights (folds). */
+  folds: number;
+  baseLogLoss: number;
+  rows: NightCrossValidationRow[];
+  /** Lowest held-out log loss; heavier ridge wins a tie within 1e-4. */
+  bestNightLambda: number | null;
+};
+
+type NightCrossValidationOptions = {
+  /** Night ridges to compare; null adds a strategy-offsets-only row. */
+  nightLambdas?: readonly (number | null)[];
+  strategyLambda?: number;
+  passes?: number;
+};
+
+/** Ridge grid compared by the default leave-one-night-out check. */
+export const NIGHT_CROSS_VALIDATION_LAMBDAS = [0.5, 1, 2, 4, 10, 25, 50, 100];
+
+type NightFold = {
+  night: number;
+  train: readonly FitSample[];
+  held: readonly FitSample[];
+};
+
+function nightCrossValidationRow(
+  folds: readonly NightFold[],
+  baseModel: PowerModel,
+  nightLambda: number | null,
+  strategyLambda: number,
+  passes: number,
+): NightCrossValidationRow {
+  if (
+    nightLambda !== null &&
+    (!Number.isFinite(nightLambda) || nightLambda < 0)
+  )
+    throw new Error(
+      `night ridge must be finite and non-negative: ${nightLambda}`,
+    );
+  const nights: NightCrossValidationRow["nights"] = [];
+  let heldFights = 0;
+  let heldBase = 0;
+  let heldCalibrated = 0;
+  for (const fold of folds) {
+    const fit = fitCalibrationOffsets(fold.train, baseModel, {
+      ...(nightLambda === null ? { skipNights: true } : { nightLambda }),
+      strategyLambda,
+      passes,
+    });
+    const model: PowerModel = {
+      ...baseModel,
+      nightOffsets: fit.nights,
+      strategyOffsets: fit.strategies,
+    };
+    const foldBase = modelLogLoss(fold.held, baseModel);
+    const foldCalibrated = modelLogLoss(fold.held, model);
+    const count = fold.held.length;
+    heldFights += count;
+    heldBase += foldBase * count;
+    heldCalibrated += foldCalibrated * count;
+    nights.push({
+      night: fold.night,
+      fights: count,
+      baseLogLoss: foldBase,
+      logLoss: foldCalibrated,
+    });
+  }
+  return {
+    nightLambda,
+    baseLogLoss: heldFights ? heldBase / heldFights : 0,
+    logLoss: heldFights ? heldCalibrated / heldFights : 0,
+    nights,
+  };
+}
+
+function pickBestNightLambda(
+  rows: readonly NightCrossValidationRow[],
+): number | null {
+  let best = rows[0] ?? null;
+  for (const row of rows) {
+    if (!best) {
+      best = row;
+      continue;
+    }
+    const better = row.logLoss < best.logLoss - 1e-4;
+    const tied = Math.abs(row.logLoss - best.logLoss) <= 1e-4;
+    if (better || (tied && (row.nightLambda ?? -1) > (best.nightLambda ?? -1)))
+      best = row;
+  }
+  return best?.nightLambda ?? null;
+}
+
+/**
+ * Leave-one-night-out check for the night calibration ridge. Each fold fits
+ * the per-night and per-strategy offsets on every night except one, then
+ * predicts that held-out night with the fitted model. A night between two
+ * fitted nights gets its offset by interpolation; the first and last fitted
+ * nights have no neighbour on one side, so an unseen endpoint gets no night
+ * offset. Strategy offsets always carry over. A strategy-only row uses no
+ * night offsets, so the table shows what the night offsets add on unseen
+ * nights. Ties within 1e-4 log loss pick the heavier ridge (more shrinkage).
+ */
+export function leaveOneNightOutCalibration(
+  samples: readonly FitSample[],
+  base: PowerModel,
+  opts: NightCrossValidationOptions = {},
+): NightCrossValidation {
+  const strategyLambda = Math.max(0, opts.strategyLambda ?? 1);
+  const passes = Math.max(1, opts.passes ?? 30);
+  const lambdas = opts.nightLambdas ?? [
+    null,
+    ...NIGHT_CROSS_VALIDATION_LAMBDAS,
+  ];
+  const baseModel = withoutOffsets(base);
+  const allNights = Array.from(new Set(samples.map((s) => s.night.night))).sort(
+    (a, b) => a - b,
+  );
+  const folds: NightFold[] = allNights.map((night) => ({
+    night,
+    train: samples.filter((s) => s.night.night !== night),
+    held: samples.filter((s) => s.night.night === night),
+  }));
+  const rows = lambdas.map((nightLambda) =>
+    nightCrossValidationRow(
+      folds,
+      baseModel,
+      nightLambda,
+      strategyLambda,
+      passes,
+    ),
+  );
+  return {
+    strategyLambda,
+    folds: folds.length,
+    baseLogLoss: modelLogLoss(samples, baseModel),
+    rows,
+    bestNightLambda: pickBestNightLambda(rows),
+  };
 }
 
 export type NumericKnob = Exclude<
@@ -1224,8 +1727,14 @@ export function sweepKnob(
       strategy: "",
       tier: "",
       won: s.won,
-      predicted: nightPressure(s.power, s.night, s.wallHpMax, m, s.boost)
-        .winChance,
+      predicted: nightPressure(
+        s.power,
+        s.night,
+        s.wallHpMax,
+        m,
+        s.boost,
+        s.strategy,
+      ).winChance,
     }));
     const loss = logLoss(rows);
     baseline ??= loss;
@@ -1267,6 +1776,7 @@ export function sampleWinChance(sample: FitSample, model: PowerModel): number {
     sample.wallHpMax,
     model,
     sample.boost,
+    sample.strategy,
   ).winChance;
 }
 

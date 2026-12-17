@@ -1114,4 +1114,21 @@ describe("NightLootSummaryPanel quirk branches", () => {
       expect(title.callsTo("setText").length).toBeGreaterThan(0),
     );
   });
+
+  it("shows a new-codex toast and tears it down with the card", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      { codexNotice: "New codex entry: Spark Band" },
+    );
+    expect(textsOf(scene)).toContain("New codex entry: Spark Band");
+    const toastText = scene
+      .made("text")
+      .find((t) => t.last("setText")?.[0] === "New codex entry: Spark Band")!;
+    expect(toastText.visible).toBe(true);
+    panel.destroy();
+    expect(toastText.destroyed).toBe(true);
+  });
 });
