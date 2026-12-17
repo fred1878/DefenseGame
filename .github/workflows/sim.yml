@@ -60,6 +60,7 @@ on:
           - perturb
           - arms
           - enemy-power
+          - enemy-grid
         default: sweep
       knob:
         description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
@@ -92,11 +93,8 @@ on:
       fight_corpus:
         description: Fight mode - replay the saves of an earlier dispatch's artifact (its run id; blank plays the sim again)
         default: ""
-      sweep_min_night:
-        description: Fight mode - sweep trains on nights at or after this one and holds the earlier nights out
-        default: "13"
-      fit_min_night:
-        description: Fight mode - refit trains on nights at or after this one and holds the earlier nights out
+      min_night:
+        description: Fight mode - sweep and refit train on nights at or after this one and hold the earlier nights out
         default: "13"
       wall:
         description: Perturb - comma-separated wall HP factors to replay
@@ -107,6 +105,9 @@ on:
       perturb_runs:
         description: Perturb - campaigns per strategy for the source saves
         default: "3"
+      enemy_grid:
+        description: Enemy-grid - singles, pairs, or pairs=<comma-separated enemy ids>, each with an optional *N repeat suffix (e.g. singles*8); counts scale ×2 and pairs use up to four shared nights
+        default: "singles"
       commit_results_to:
         description: Repo path for the report / sweep / refit file (blank uses the default path)
         default: ""
@@ -131,7 +132,7 @@ concurrency:
   # count and the output path are left out: they do not change what is
   # measured), and `cancel-in-progress: false` keeps a queued duplicate from
   # cancelling the run it duplicates.
-  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
+  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.enemy_grid }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -334,6 +335,7 @@ jobs:
       # end of a 100-minute run.
       - name: Check the dispatch inputs
         env:
+          TASK: ${{ inputs.task }}
           MODEL: ${{ inputs.model }}
           NIGHTS: ${{ inputs.nights }}
           TIERS: ${{ inputs.fight_tiers }}
@@ -341,6 +343,7 @@ jobs:
           SEED: ${{ inputs.fight_seed }}
           CORPUS: ${{ inputs.fight_corpus }}
           STRATIFY: ${{ inputs.fight_stratify }}
+          ENEMY_GRID: ${{ inputs.enemy_grid }}
         run: |
           set -euo pipefail
           node -e '
@@ -368,6 +371,17 @@ jobs:
               fail("fight_corpus: an Actions run id");
             if (!["gear", "power"].includes(process.env.STRATIFY))
               fail("fight_stratify: gear or power");
+            if (process.env.TASK === "enemy-grid") {
+              const raw = String(process.env.ENEMY_GRID ?? "");
+              const suffix = raw.match(/\*(\d+)$/);
+              if (suffix && !(Number(suffix[1]) > 0))
+                fail("enemy_grid: repeats after * must be a positive integer");
+              const grid = raw.replace(/\*\d+$/, "");
+              if (!["singles", "pairs"].includes(grid) && !/^pairs=.+/.test(grid))
+                fail("enemy_grid: singles, pairs, or pairs=<ids>, with an optional *N repeat suffix");
+              if (!process.env.CORPUS)
+                fail("enemy_grid needs fight_corpus: the run id whose saves to replay");
+            }
             console.log(`inputs ok: ${nights.length} nights x ${tiers.length} tiers, ${process.env.RUNS} campaigns, seed ${process.env.SEED}`);
           '
 
@@ -410,7 +424,7 @@ jobs:
         run: npm run build:e2e
 
       - name: Play the real fights
-        if: inputs.task != 'perturb'
+        if: inputs.task != 'perturb' && inputs.task != 'enemy-grid'
         # The sweep sample: eight varied builds (one per archetype and spend
         # plan), 600 campaigns each and five evenly spaced power tiers a night:
         # 8 builds x 14 nights x 5 tiers = 560 fights. That is 4/7 of the old
@@ -449,6 +463,53 @@ jobs:
             --seed "${SEED}" \
             "${saves_args[@]}" \
             --out sim-output/fights/sweep | tee sim-output/fights/run.log
+
+      # Enemy grid: replay an earlier run's saves with enemy counts scaled on
+      # the waves. `singles` tests one body per night; `pairs` tests every
+      # roster pair on shared nights next to each body's own perturbation.
+      - name: Replay enemy count perturbations
+        if: inputs.task == 'enemy-grid'
+        env:
+          GRID_SPEC: ${{ inputs.enemy_grid }}
+          NIGHTS: ${{ inputs.nights }}
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          TIERS: ${{ inputs.fight_tiers }}
+          SEED: ${{ inputs.fight_seed }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIGHT_SAVES:-}" ]; then echo "enemy-grid needs fight_corpus"; exit 1; fi
+          source_dir=$(dirname "$FIGHT_SAVES")
+          mkdir -p sim-output/perturb/enemy-grid
+          grid="$GRID_SPEC"
+          repeats=1
+          if [[ "$grid" =~ ^(.*)\*([0-9]+)$ ]]; then
+            grid="${BASH_REMATCH[1]}"
+            repeats="${BASH_REMATCH[2]}"
+            if [ "$repeats" -lt 1 ]; then echo "enemy_grid repeats must be positive"; exit 1; fi
+          fi
+          roster=""
+          case "$grid" in
+            pairs=*) roster="${grid#pairs=}"; grid="pairs" ;;
+          esac
+          args=(
+            --wall 1
+            --armour 1
+            --no-control
+            --grid "$grid"
+            --scale 2
+            --pair-nights 4
+            --repeats "$repeats"
+            --strategies "$STRATEGIES"
+            --tiers "$TIERS"
+            --nights "$NIGHTS"
+            --workers 8
+            --seed "$SEED"
+            --out sim-output/perturb/enemy-grid
+          )
+          if [ -n "$roster" ]; then args+=(--roster "$roster"); fi
+          node scripts/sim-fights.mjs perturb "$source_dir" "${args[@]}" \
+            | tee sim-output/perturb/enemy-grid.log
+          { echo '```'; cat sim-output/perturb/enemy-grid/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # Perturb: a small sample played once, then replayed with one input
       # changed (wall HP, item armour, control swap), paired by save.
@@ -513,7 +574,7 @@ jobs:
         env:
           KNOB: ${{ inputs.knob }}
           VALUES: ${{ inputs.values }}
-          MIN_NIGHT: ${{ inputs.sweep_min_night }}
+          MIN_NIGHT: ${{ inputs.min_night }}
           MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
@@ -632,7 +693,7 @@ jobs:
       - name: Refit the model
         if: inputs.task == 'refit'
         env:
-          MIN_NIGHT: ${{ inputs.fit_min_night }}
+          MIN_NIGHT: ${{ inputs.min_night }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fit
@@ -717,5 +778,7 @@ jobs:
           path: |
             sim-output/
             !sim-output/fights/sweep/snapshots.json
+            !sim-output/perturb/enemy-grid/snapshots.json
+            !sim-output/perturb/enemy-grid/data/**
           if-no-files-found: ignore
           retention-days: 7

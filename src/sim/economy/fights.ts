@@ -111,6 +111,8 @@ export type FightOutcome = {
   variant?: string;
   /** The unperturbed save a variant was replayed from, for the paired read. */
   source?: string;
+  /** Repeat number of a replayed save (`--repeats`): 1, 2, ...; absent on old rows. */
+  rep?: number;
   /** Game seconds of a fixed-step fight; wall seconds on real-time runs. */
   seconds?: number;
   /** Mean enemies alive over the sampled seconds; absent when nothing traced. */
@@ -283,6 +285,34 @@ export function pairedDifferenceInterval(
     pairs,
     (sample) =>
       logLoss(sample.map(([a]) => a)) - logLoss(sample.map(([, b]) => b)),
+    opts,
+  );
+}
+
+/**
+ * Percentile bootstrap that resamples whole clusters (for example one source
+ * save and all its repeats) with replacement. Repeated fights of one save
+ * share that save and its rolls, so they are not independent: resampling
+ * fights one at a time would read N repeats as N independent saves and make
+ * the interval too narrow.
+ */
+export function clusterBootstrapInterval<T>(
+  rows: readonly T[],
+  clusterOf: (row: T) => string,
+  stat: (sample: readonly T[]) => number,
+  opts: IntervalOptions = {},
+): Interval | null {
+  if (!rows.length) return null;
+  const clusters = new Map<string, T[]>();
+  for (const r of rows) {
+    const id = clusterOf(r);
+    const list = clusters.get(id) ?? [];
+    list.push(r);
+    clusters.set(id, list);
+  }
+  return bootstrapInterval(
+    [...clusters.values()],
+    (sample) => stat(sample.flat()),
     opts,
   );
 }
@@ -731,6 +761,15 @@ export function nightTrend(
 }
 
 /**
+ * Key of one replayed fight: its source save id and repeat number. Repeats of
+ * the same save are different fights with different fixed-step seeds, so a
+ * variant pairs with the baseline fight of the same save and repeat.
+ */
+export function fightPairKey(source: string, rep?: number): string {
+  return `${source}#${rep ?? 1}`;
+}
+
+/**
  * The win-rate slope of a perturbed replay next to the same save's baseline,
  * paired save by save: the same snapshot (and fixed-step seed) is played with
  * one input changed, so the difference in wins is the input's own effect and
@@ -756,7 +795,7 @@ function pairedTrend(
   let lost = 0;
   for (const r of rows) {
     if (!r.source) continue;
-    const base = baselineWins.get(r.source);
+    const base = baselineWins.get(fightPairKey(r.source, r.rep));
     if (base === undefined) continue;
     const diff = (r.won ? 1 : 0) - (base ? 1 : 0);
     if (diff > 0) won += 1;
@@ -813,13 +852,15 @@ export type PerturbationSummary = {
  */
 /**
  * The save a row played, as both the source run and its replay label it: the
- * night, the build and the power tier. The build has to be in the key, because
- * a run with more than one strategy has several fights per night and tier:
- * keyed by night and tier alone, the last row written stood for all of them and
- * every other build was scored against a stranger's outcome.
+ * night, the build, the power tier and the repeat. The build has to be in the
+ * key, because a run with more than one strategy has several fights per night
+ * and tier: keyed by night and tier alone, the last row written stood for all
+ * of them and every other build was scored against a stranger's outcome. Only
+ * repeat 1 replays the source fight; later repeats use other fixed-step seeds,
+ * so they are new fights and are not checked as reproductions.
  */
 const sourceKey = (r: FightOutcome): string =>
-  `${r.night}/${r.strategy}/${r.tier}`;
+  `${r.night}/${r.strategy}/${r.tier}#${r.rep ?? 1}`;
 
 export function summarizePerturbations(
   rows: readonly FightOutcome[],
@@ -830,7 +871,8 @@ export function summarizePerturbations(
   const base = groups.get(baseline);
   if (!base?.length) return null;
   const baselineWins = new Map<string, boolean>();
-  for (const r of base) if (r.source) baselineWins.set(r.source, r.won);
+  for (const r of base)
+    if (r.source) baselineWins.set(fightPairKey(r.source, r.rep), r.won);
   const forecast = (variant: string, list: FightOutcome[]): Perturbation => {
     const wins = list.filter((r) => r.won).length;
     const nights = [...groupBy(list, (r) => r.night)].sort(
@@ -872,6 +914,55 @@ export function summarizePerturbations(
       }),
     reproduced,
   };
+}
+
+/** Baseline win per source save and repeat, for the paired enemy-grid read. */
+export function baselineWinsByFight(
+  rows: readonly FightOutcome[],
+): Map<string, boolean> {
+  const wins = new Map<string, boolean>();
+  for (const r of rows) {
+    if ((r.variant ?? "baseline") === "baseline" && r.source)
+      wins.set(fightPairKey(r.source, r.rep), r.won);
+  }
+  return wins;
+}
+
+/**
+ * One variant's paired replays: each fight next to the baseline fight of the
+ * same source save and repeat. `source` is the save id alone, the cluster key
+ * the bootstrap resamples.
+ */
+export function variantPairs(
+  rows: readonly FightOutcome[],
+  name: string,
+  baseline: ReadonlyMap<string, boolean>,
+): Array<{ base: boolean; variant: boolean; source: string }> {
+  const pairs: Array<{ base: boolean; variant: boolean; source: string }> = [];
+  for (const r of rows) {
+    if (r.variant !== name || !r.source) continue;
+    const base = baseline.get(fightPairKey(r.source, r.rep));
+    if (base === undefined) continue;
+    pairs.push({ base, variant: r.won, source: r.source });
+  }
+  return pairs;
+}
+
+/** Variant wins per source save and repeat, for the paired pair/single read. */
+export function variantWinsByFight(
+  rows: readonly FightOutcome[],
+): Map<string, Map<string, boolean>> {
+  const maps = new Map<string, Map<string, boolean>>();
+  for (const r of rows) {
+    if (!r.variant || !r.source) continue;
+    let wins = maps.get(r.variant);
+    if (!wins) {
+      wins = new Map();
+      maps.set(r.variant, wins);
+    }
+    wins.set(fightPairKey(r.source, r.rep), r.won);
+  }
+  return maps;
 }
 
 /** Model inputs for one fight that don't depend on the model's knobs. */

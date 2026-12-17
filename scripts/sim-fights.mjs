@@ -23,6 +23,8 @@
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
 //   npm run sim:fights -- nights DIR [DIR...]  measured night difficulty and
 //       per-base power from the run's fights (needs saves + results)
+//   npm run sim:fights -- recover LOG [LOG...] [--out results.jsonl]
+//       rebuild results.jsonl from FIGHT_RESULT lines in a downloaded job log
 //   npm run sim:fights -- perturb DIR          replay DIR's saves with one input changed
 //       [--wall 1.25,0.8] [--armour 1.25,0.8] [--no-control]
 //       [--enemy grunt@10=0.5,grunt@10=2,...]  scale one body's count on one night
@@ -73,7 +75,7 @@
 // old 90 s default every fight that ran past it was killed and dropped from
 // the sample, and the fights it killed were the long ones - the stalemates
 // that end as losses - so a sweep scored a sample with its losses deleted.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -133,6 +135,7 @@ const command = [
   "tally",
   "perturb",
   "nights",
+  "recover",
 ].includes(argv[0])
   ? argv.shift()
   : "run";
@@ -166,6 +169,16 @@ const BOOTSTRAP = () => Number(flag("--bootstrap", "2000")) || 0;
 
 /** Served-to-game data files an overrides file may change. */
 const GAME_FILES = ["waves", "enemies", "spells", "player"];
+
+/** One finished fight's log line; the recover command reads these back. */
+const FIGHT_RESULT_PREFIX = "FIGHT_RESULT ";
+
+/** Result row for the log: one JSON line without the per-second trace. */
+function resultLogLine(row) {
+  const rest = { ...row };
+  delete rest.trace;
+  return `${FIGHT_RESULT_PREFIX}${JSON.stringify(rest)}`;
+}
 
 function loadData(overrides) {
   const raw = simData.defaultRawData();
@@ -424,6 +437,7 @@ function outcomes(dirs, model) {
         strategy: snap.strategy,
         variant: snap.variant,
         source: snap.source,
+        rep: r.rep,
         tier: snap.tier,
         won: r.won,
         endedOn: endedOn(r),
@@ -479,7 +493,7 @@ function requestedStrategies() {
   return requested;
 }
 
-function runFights() {
+async function runFights() {
   const nights = list("--nights", "3,5,7,9,10,12,14,16,18,20").map(Number);
   const strategies = requestedStrategies();
   const tiers = list("--tiers", "p10,p50,p90");
@@ -574,7 +588,7 @@ function runFights() {
   } else {
     fs.rmSync(results, { force: true });
   }
-  playFights({ out, toPlay, results, dataDir, repeats });
+  await playFights({ out, toPlay, results, dataDir, repeats });
 }
 
 /**
@@ -596,8 +610,169 @@ function ensureBuild() {
   }
 }
 
+/**
+ * Live fight counter: follows the results file as Playwright workers append
+ * rows, logs each finished row as a FIGHT_RESULT line, and prints progress so
+ * a canceled or stopped run can rebuild results.jsonl from its job log.
+ */
+function watchFightProgress(results, total) {
+  let fd = null;
+  let offset = 0;
+  let done = 0;
+  let lastCount = 0;
+  let lastAt = Date.now();
+  let lastProgressAt = Date.now();
+  let pending = Buffer.alloc(0);
+  // --resume keeps earlier rows; only new fights go to this run's log.
+  if (fs.existsSync(results)) {
+    fd = fs.openSync(results, "r");
+    offset = fs.fstatSync(fd).size;
+  }
+  const emit = (line) => {
+    if (!line.trim()) return;
+    done++;
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      console.warn(`unreadable result row in ${results}`);
+      return;
+    }
+    // Write synchronously so a signal handler's process.exit cannot drop this
+    // row before the log pipe reads it.
+    fs.writeSync(1, `${resultLogLine(row)}\n`);
+  };
+  const readNewRows = () => {
+    if (fd === null) {
+      if (!fs.existsSync(results)) return;
+      fd = fs.openSync(results, "r");
+    }
+    const size = fs.fstatSync(fd).size;
+    if (size <= offset) return;
+    const buf = Buffer.alloc(size - offset);
+    const read = fs.readSync(fd, buf, 0, buf.length, offset);
+    offset += read;
+    pending = Buffer.concat([pending, buf.subarray(0, read)]);
+    for (;;) {
+      const nl = pending.indexOf(10);
+      if (nl < 0) break;
+      emit(pending.subarray(0, nl).toString("utf8").replace(/\r$/, ""));
+      pending = pending.subarray(nl + 1);
+    }
+  };
+  const flushPending = () => {
+    if (!pending.length) return;
+    emit(pending.toString("utf8"));
+    pending = Buffer.alloc(0);
+  };
+  const print = () => {
+    const shown = Math.min(done, total);
+    console.log(
+      `progress: ${shown}/${total} fights done, ${Math.max(0, total - shown)} remaining`,
+    );
+  };
+  readNewRows();
+  print();
+  const timer = setInterval(() => {
+    readNewRows();
+    const now = Date.now();
+    if (
+      (done !== lastCount && now - lastProgressAt >= 5_000) ||
+      now - lastAt >= 30_000
+    ) {
+      lastCount = done;
+      lastProgressAt = now;
+      lastAt = now;
+      print();
+    }
+  }, 1_000);
+  let stopped = false;
+  return {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(timer);
+      readNewRows();
+      flushPending();
+      print();
+      if (fd !== null) fs.closeSync(fd);
+      fd = null;
+    },
+  };
+}
+
+/** One FIGHT_RESULT line's row, null when the line has no marker. */
+function parsedResultLine(line) {
+  const at = line.indexOf(FIGHT_RESULT_PREFIX);
+  if (at < 0) return null;
+  let row;
+  try {
+    row = JSON.parse(line.slice(at + FIGHT_RESULT_PREFIX.length).trim());
+  } catch {
+    return undefined;
+  }
+  if (
+    !row ||
+    typeof row !== "object" ||
+    Array.isArray(row) ||
+    typeof row.id !== "string"
+  )
+    return undefined;
+  return row;
+}
+
+/** Add one log line's row; returns "malformed", "duplicate" or null. */
+function addRecoveredRow(rows, line) {
+  const row = parsedResultLine(line);
+  if (row === null) return null;
+  if (row === undefined) return "malformed";
+  const key = row.rep === undefined ? null : `${row.id}#${row.rep}`;
+  if (key === null) {
+    rows.set(Symbol(), row);
+    return null;
+  }
+  const duplicate = rows.has(key);
+  rows.set(key, row);
+  return duplicate ? "duplicate" : null;
+}
+
+/**
+ * Rebuild results.jsonl from the FIGHT_RESULT lines in downloaded job logs.
+ * Duplicate id/rep rows keep the last line, so retries do not double-count.
+ */
+function recoverResults(files) {
+  if (!files.length) throw new Error("recover needs a log file");
+  const rows = new Map();
+  let malformed = 0;
+  let duplicates = 0;
+  for (const file of files) {
+    const log = fs.readFileSync(path.resolve(file), "utf8");
+    for (const line of log.split(/\r?\n/)) {
+      const result = addRecoveredRow(rows, line);
+      if (result === "malformed") malformed++;
+      if (result === "duplicate") duplicates++;
+    }
+  }
+  const out = path.resolve(flag("--out", "results.jsonl"));
+  if (!rows.size)
+    throw new Error(
+      `no ${FIGHT_RESULT_PREFIX.trim()} lines in ${files.join(", ")}`,
+    );
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(
+    out,
+    [...rows.values()].map((row) => `${JSON.stringify(row)}\n`).join(""),
+  );
+  console.log(
+    `recovered ${rows.size} fight(s) from ${files.length} log(s) → ${out}`,
+  );
+  if (duplicates)
+    console.log(`kept the last of ${duplicates} duplicate row(s)`);
+  if (malformed) console.warn(`skipped ${malformed} unreadable result line(s)`);
+}
+
 /** `done` prints the out folder's summary (the perturb report overrides it). */
-function playFights({
+async function playFights({
   out,
   toPlay,
   results,
@@ -610,7 +785,12 @@ function playFights({
   // sample keeps its losses only if the wall clock covers the game-time cap.
   const fightTimeout = flag("--fight-timeout", "900000");
   const maxGameMs = flag("--max-game-ms", "300000");
-  const p = spawnSync(
+  const pending = fs.existsSync(toPlay)
+    ? JSON.parse(fs.readFileSync(toPlay, "utf8")).length
+    : 0;
+  const total = pending * repeats;
+  const progress = watchFightProgress(results, total);
+  const child = spawn(
     "npx",
     [
       "playwright",
@@ -644,13 +824,32 @@ function playFights({
       },
     },
   );
+  const onSignal = (signal, code) => {
+    progress.stop();
+    if (child.exitCode === null) child.kill(signal);
+    process.exit(code);
+  };
+  const onSigint = () => onSignal("SIGINT", 130);
+  const onSigterm = () => onSignal("SIGTERM", 143);
+  process.once("SIGINT", onSigint);
+  process.once("SIGTERM", onSigterm);
+  const status = await new Promise((resolve) => {
+    child.once("error", (err) => {
+      console.error(`playwright failed to start: ${err.message}`);
+      resolve(1);
+    });
+    child.once("close", (code) => resolve(code ?? 1));
+  });
+  progress.stop();
+  process.removeListener("SIGINT", onSigint);
+  process.removeListener("SIGTERM", onSigterm);
   const played = fs.existsSync(results)
     ? fs.readFileSync(results, "utf8").split("\n").filter(Boolean).length
     : 0;
-  if (p.status !== 0 || played === 0) {
-    console.warn(`playwright exited ${p.status}; ${played} fight(s) recorded`);
+  if (status !== 0 || played === 0) {
+    console.warn(`playwright exited ${status}; ${played} fight(s) recorded`);
     done();
-    process.exit(p.status || 1);
+    process.exit(status || 1);
   }
   done();
 }
@@ -1240,9 +1439,160 @@ function enemySettings() {
       throw new Error(
         `--enemy scale must be 0 or more and not 1, got "${spec}"`,
       );
-    out.push({ enemyId: match[1], night: Number(match[2]), scale });
+    out.push({
+      scale,
+      changes: [{ enemyId: match[1], night: Number(match[2]) }],
+    });
   }
   return out;
+}
+
+/** Stable label for one enemy perturbation (single body or a pair). */
+function enemyVariantName({ changes, scale }) {
+  const bodies = [...new Set(changes.map((c) => c.enemyId))];
+  const nights = [...new Set(changes.map((c) => c.night))].sort(
+    (a, b) => a - b,
+  );
+  return `enemy ${bodies.join("+")}@${nights.join("+")}×${scale}`;
+}
+
+/** Counts and authored budget of every enemy body on every selected night. */
+function waveOccurrences(raw, nights) {
+  const occ = new Map();
+  for (const night of nights) {
+    const groups = raw.waves[String(night)]?.groups ?? [];
+    let budget = 0;
+    for (const g of groups)
+      budget += (g.count ?? 0) * (raw.enemies[g.enemyId]?.challengeRating ?? 0);
+    const counts = new Map();
+    for (const g of groups) {
+      const count = g.count ?? 0;
+      if (!(count > 0)) continue;
+      counts.set(g.enemyId, (counts.get(g.enemyId) ?? 0) + count);
+    }
+    for (const [enemyId, count] of counts) {
+      const cr = raw.enemies[enemyId]?.challengeRating ?? 0;
+      let byNight = occ.get(enemyId);
+      if (!byNight) {
+        byNight = new Map();
+        occ.set(enemyId, byNight);
+      }
+      byNight.set(night, { count, cr, budget });
+    }
+  }
+  return occ;
+}
+
+/**
+ * Automated enemy grid: one scale-×count perturbation per body on its most
+ * expensive selected night (`singles`), or every pair of a roster on up to
+ * `pairNights` shared nights plus each roster body's own scaling (`pairs`).
+ */
+/** One single-body variant per body on its most expensive selected night. */
+function gridSingles(occ, scale) {
+  return [...occ.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([enemyId, byNight]) => {
+      let best = null;
+      for (const [night, info] of byNight) {
+        const score = info.count * info.cr;
+        if (
+          !best ||
+          score > best.score ||
+          (score === best.score && night > best.night)
+        )
+          best = { night, score };
+      }
+      return { scale, changes: [{ enemyId, night: best.night }] };
+    });
+}
+
+/** Requested roster bodies, or the 8 most common when --roster is empty. */
+function gridRoster(roster, occ) {
+  if (roster.length) return [...new Set(roster)];
+  const priced = ([, byNight]) =>
+    [...byNight.values()].reduce((sum, i) => sum + i.count * i.cr, 0);
+  return [...occ.entries()]
+    .sort((a, b) => {
+      if (a[1].size !== b[1].size) return b[1].size - a[1].size;
+      return priced(b) - priced(a) || a[0].localeCompare(b[0]);
+    })
+    .slice(0, 8)
+    .map(([id]) => id);
+}
+
+/** Pair variants for the roster, plus each body's own scaling on those nights. */
+function gridPairVariants(rosterIds, occ, scale, pairNights) {
+  const pairVariants = [];
+  const bodyNights = new Map();
+  for (let i = 0; i < rosterIds.length; i++) {
+    for (let j = i + 1; j < rosterIds.length; j++) {
+      const a = rosterIds[i];
+      const b = rosterIds[j];
+      const shared = [...occ.get(a).keys()].filter((night) =>
+        occ.get(b).has(night),
+      );
+      if (!shared.length) continue;
+      const chosen = shared
+        .sort((x, y) => {
+          const bx = occ.get(a).get(x).budget;
+          const by = occ.get(a).get(y).budget;
+          return by - bx || y - x;
+        })
+        .slice(0, pairNights)
+        .sort((x, y) => x - y);
+      pairVariants.push({
+        scale,
+        changes: chosen.flatMap((night) => [
+          { enemyId: a, night },
+          { enemyId: b, night },
+        ]),
+      });
+      for (const id of [a, b]) {
+        const own = bodyNights.get(id) ?? new Set();
+        for (const night of chosen) own.add(night);
+        bodyNights.set(id, own);
+      }
+    }
+  }
+  if (!pairVariants.length)
+    throw new Error("enemy-grid pairs found no shared nights for the roster");
+  const singles = [...bodyNights.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([enemyId, own]) => ({
+      scale,
+      changes: [...own]
+        .sort((a, b) => a - b)
+        .map((night) => ({ enemyId, night })),
+    }));
+  return [...singles, ...pairVariants];
+}
+
+function enemyGridVariants(raw, base, { grid, scale, roster, pairNights }) {
+  const nights = [...new Set(base.map((s) => s.night))].sort((a, b) => a - b);
+  const occ = waveOccurrences(raw, nights);
+  if (grid === "singles") return gridSingles(occ, scale);
+  const rosterIds = gridRoster(roster, occ);
+  for (const id of rosterIds)
+    if (!occ.has(id))
+      throw new Error(
+        `enemy-grid roster body ${id} does not appear on the selected nights`,
+      );
+  return gridPairVariants(rosterIds, occ, scale, pairNights);
+}
+
+function gridSettings() {
+  const grid = flag("--grid", "");
+  if (!grid) return null;
+  if (!["singles", "pairs"].includes(grid))
+    throw new Error(`--grid needs "singles" or "pairs", got "${grid}"`);
+  const scale = Number(flag("--scale", "2"));
+  if (!Number.isFinite(scale) || scale <= 0 || scale === 1)
+    throw new Error("--scale must be positive and not 1");
+  const pairNights = Number(flag("--pair-nights", "4"));
+  if (!Number.isInteger(pairNights) || pairNights < 1)
+    throw new Error("--pair-nights must be a positive integer");
+  return { grid, scale, roster: list("--roster", ""), pairNights };
 }
 
 function perturbSettings() {
@@ -1273,33 +1623,35 @@ function perturbVariants({ walls, armours, control, enemies }) {
     ...walls.map((f) => ({ name: `wall×${f}`, wall: f })),
     ...armours.map((f) => ({ name: `armour×${f}`, armour: f })),
     ...(control ? [{ name: "control-swap", control: true }] : []),
-    ...enemies.map((e) => ({
-      name: `enemy ${e.enemyId}@${e.night}×${e.scale}`,
-      enemy: e,
+    ...enemies.map((enemy) => ({
+      name: enemyVariantName(enemy),
+      enemy,
     })),
   ];
 }
 
 /**
- * The run's data with one body's count on one night scaled. The whole waves
- * file is served to the game, so the night's group list is rebuilt; every
- * other night and group is untouched.
+ * The run's data with the listed bodies' counts on their target nights scaled.
+ * The whole waves file is served to the game, so each night's group list is
+ * rebuilt; every other night and group is untouched.
  */
-function withEnemyCount(sourceOverrides, { enemyId, night, scale }) {
+function withEnemyChanges(sourceOverrides, { changes, scale }) {
   const { raw } = loadData(sourceOverrides);
   const waves = structuredClone(raw.waves);
-  const wave = waves[String(night)];
-  if (!wave?.groups?.length) throw new Error(`night ${night} has no groups`);
-  let found = false;
-  wave.groups = wave.groups.map((group) => {
-    if (group.enemyId !== enemyId) return group;
-    found = true;
-    return {
-      ...group,
-      count: Math.max(0, Math.round((group.count ?? 0) * scale)),
-    };
-  });
-  if (!found) throw new Error(`night ${night} has no ${enemyId} group`);
+  for (const { enemyId, night } of changes) {
+    const wave = waves[String(night)];
+    if (!wave?.groups?.length) throw new Error(`night ${night} has no groups`);
+    let found = false;
+    wave.groups = wave.groups.map((group) => {
+      if (group.enemyId !== enemyId) return group;
+      found = true;
+      return {
+        ...group,
+        count: Math.max(0, Math.round((group.count ?? 0) * scale)),
+      };
+    });
+    if (!found) throw new Error(`night ${night} has no ${enemyId} group`);
+  }
   return { ...(sourceOverrides ?? {}), waves };
 }
 
@@ -1315,45 +1667,57 @@ function perturbSave(v, save) {
  * each variant is played under: armour variants get their own items.json,
  * the other variants the run's own overrides (if any).
  */
+/** Data overrides for one variant. */
+function variantOverrides(v, sourceOverrides, baseItems) {
+  if (v.armour)
+    return {
+      ...(sourceOverrides ?? {}),
+      items: perturb.withScaledArmour(baseItems, v.armour),
+    };
+  return v.enemy ? withEnemyChanges(sourceOverrides, v.enemy) : sourceOverrides;
+}
+
+/** Add one variant's snapshots and covariate samples to the run. */
+function addVariantSnapshots({ v, base, data, group, snaps, samples }) {
+  const target = v.enemy ? new Set(v.enemy.changes.map((c) => c.night)) : null;
+  const variantBase = target ? base.filter((s) => target.has(s.night)) : base;
+  if (!variantBase.length)
+    throw new Error(`no saves for ${v.name} on its target nights`);
+  for (const s of variantBase) {
+    const save = v.armour ? s.save : perturbSave(v, s.save);
+    const snap = {
+      ...s,
+      id: `${s.id}#${v.name}`,
+      source: s.id,
+      variant: v.name,
+      save,
+      mode: modeFor(data, save),
+    };
+    snaps.push(snap);
+    group.snaps.push(snap);
+    const own = barPower(data, save);
+    samples.push({
+      wallHp: save.townWallHpMax,
+      ehp: own.ehp,
+      control: own.ccUptime,
+      dps: own.offenceDps,
+    });
+  }
+}
+
 function perturbSnapshots(base, variants, sourceOverrides, baseItems) {
   const covariates = new Map();
   const groups = new Map();
   const snaps = [];
   for (const v of variants) {
-    const overrides = v.armour
-      ? {
-          ...(sourceOverrides ?? {}),
-          items: perturb.withScaledArmour(baseItems, v.armour),
-        }
-      : v.enemy
-        ? withEnemyCount(sourceOverrides, v.enemy)
-        : sourceOverrides;
+    const overrides = variantOverrides(v, sourceOverrides, baseItems);
     const key = v.armour || v.enemy ? v.name : "source";
     const group = groups.get(key) ?? { overrides, snaps: [] };
     groups.set(key, group);
     const { data } = loadData(overrides);
     const samples = [];
     covariates.set(v.name, samples);
-    for (const s of base) {
-      const save = v.armour ? s.save : perturbSave(v, s.save);
-      const snap = {
-        ...s,
-        id: `${s.id}#${v.name}`,
-        source: s.id,
-        variant: v.name,
-        save,
-        mode: modeFor(data, save),
-      };
-      snaps.push(snap);
-      group.snaps.push(snap);
-      const own = barPower(data, save);
-      samples.push({
-        wallHp: save.townWallHpMax,
-        ehp: own.ehp,
-        control: own.ccUptime,
-        dps: own.offenceDps,
-      });
-    }
+    addVariantSnapshots({ v, base, data, group, snaps, samples });
   }
   return { covariates, groups, snaps };
 }
@@ -1362,16 +1726,26 @@ function perturbSnapshots(base, variants, sourceOverrides, baseItems) {
 function perturbTable(variants, covariates, sourceOverrides) {
   const mean = (l, k) => l.reduce((a, x) => a + x[k], 0) / l.length;
   const { raw } = loadData(sourceOverrides);
-  const enemyMeta = (e) => {
-    const groups = raw.waves[String(e.night)]?.groups ?? [];
-    const count = groups
-      .filter((g) => g.enemyId === e.enemyId)
-      .reduce((a, g) => a + (g.count ?? 0), 0);
-    const cr = raw.enemies[e.enemyId]?.challengeRating ?? 0;
-    let budget = 0;
-    for (const g of groups)
-      budget += (g.count ?? 0) * (raw.enemies[g.enemyId]?.challengeRating ?? 0);
-    return { ...e, count, cr, budget };
+  const enemyMeta = ({ changes, scale }) => {
+    const meta = changes.map(({ enemyId, night }) => {
+      const groups = raw.waves[String(night)]?.groups ?? [];
+      const count = groups
+        .filter((g) => g.enemyId === enemyId)
+        .reduce((a, g) => a + (g.count ?? 0), 0);
+      const cr = raw.enemies[enemyId]?.challengeRating ?? 0;
+      let budget = 0;
+      for (const g of groups)
+        budget +=
+          (g.count ?? 0) * (raw.enemies[g.enemyId]?.challengeRating ?? 0);
+      return { enemyId, night, count, cr, budget };
+    });
+    // Keep the old flat fields for a single body on a single night so sibling
+    // reports and saved runs keep reading the same shape.
+    return {
+      scale,
+      changes: meta,
+      ...(meta.length === 1 ? meta[0] : {}),
+    };
   };
   return variants.map((v) => {
     const l = covariates.get(v.name);
@@ -1416,7 +1790,7 @@ function writePerturbData(out, groups) {
  * variant, so a paired win difference is that one input's effect, and its
  * slope over nights says whether the effect grows with difficulty.
  */
-function runPerturb(dirs) {
+async function runPerturb(dirs) {
   const dir = dirs[0];
   if (!dir) throw new Error("perturb needs a run folder (snapshots.json)");
   const settings = perturbSettings();
@@ -1437,8 +1811,13 @@ function runPerturb(dirs) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const out = path.resolve(root, flag("--out", `sim-output/perturb/${stamp}`));
   fs.mkdirSync(out, { recursive: true });
-  const variants = perturbVariants(settings);
   const sourceOverrides = readOverrides(dir);
+  const grid = gridSettings();
+  if (grid) {
+    const { raw } = loadData(sourceOverrides);
+    settings.enemies.push(...enemyGridVariants(raw, base, grid));
+  }
+  const variants = perturbVariants(settings);
   const { covariates, groups, snaps } = perturbSnapshots(
     base,
     variants,
@@ -1450,6 +1829,8 @@ function runPerturb(dirs) {
     `${JSON.stringify(perturbTable(variants, covariates, sourceOverrides), null, 1)}\n`,
   );
   writePerturbData(out, groups);
+  for (const [, g] of groups)
+    for (const snap of g.snaps) snap.dataDir = g.dataDir;
   fs.writeFileSync(
     path.join(out, "snapshots.json"),
     `${JSON.stringify(snaps)}\n`,
@@ -1458,21 +1839,19 @@ function runPerturb(dirs) {
   fs.rmSync(results, { force: true });
   ensureBuild();
   const repeats = Number(flag("--repeats", "1"));
-  for (const [key, g] of groups) {
-    const toPlay = path.join(out, `pending-${safeName(key)}.json`);
-    fs.writeFileSync(toPlay, JSON.stringify(g.snaps));
-    console.log(
-      `${g.snaps.length} ${key} snapshots → ${path.relative(root, out)}`,
-    );
-    playFights({
-      out,
-      toPlay,
-      results,
-      dataDir: g.dataDir,
-      repeats,
-      done: () => {},
-    });
-  }
+  const toPlay = path.join(out, "pending.json");
+  fs.writeFileSync(toPlay, JSON.stringify(snaps));
+  console.log(
+    `${snaps.length} snapshots across ${groups.size} data groups → ${path.relative(root, out)}`,
+  );
+  await playFights({
+    out,
+    toPlay,
+    results,
+    dataDir: "",
+    repeats,
+    done: () => {},
+  });
   perturbReport([out], dir);
 }
 
@@ -1503,28 +1882,6 @@ function enemyCorrection(e, pairs, coupling) {
   return Number.isFinite(c) ? c : 0;
 }
 
-/** Baseline win per source save, for the paired read. */
-function baselineWins(rows) {
-  const wins = new Map();
-  for (const r of rows) {
-    if ((r.variant ?? "baseline") === "baseline" && r.source)
-      wins.set(r.source, r.won);
-  }
-  return wins;
-}
-
-/** The paired replays of one variant: its save's baseline result and its own. */
-function variantPairs(rows, name, baseline) {
-  const pairs = [];
-  for (const r of rows) {
-    if (r.variant !== name || !r.source) continue;
-    const base = baseline.get(r.source);
-    if (base === undefined) continue;
-    pairs.push({ base, variant: r.won });
-  }
-  return pairs;
-}
-
 /** One variant's row, and whether the sample could price it. */
 function enemyVariantRow(name, e, pairs, coupling) {
   const { total, base: baseWins, variant: variantWins } = pairWins(pairs);
@@ -1540,15 +1897,34 @@ function enemyVariantRow(name, e, pairs, coupling) {
   if (!pairs.some((p) => p.base !== p.variant))
     return { line: `${head} | – | – |`, unpriced: true };
   const point = enemyCorrection(e, pairs, coupling);
-  const interval = fights.bootstrapInterval(
+  const interval = fights.clusterBootstrapInterval(
     pairs,
+    (p) => p.source,
     (sample) => enemyCorrection(e, sample, coupling),
     { resamples: BOOTSTRAP() },
   );
   const ci = interval
     ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}`
     : "–";
-  return { line: `${head} | ${point.toFixed(2)} | ${ci} |` };
+  return {
+    line: `${head} | ${point.toFixed(2)} | ${ci} |`,
+    point,
+    ci,
+  };
+}
+
+/** Unique enemy bodies changed by one perturbation. */
+function enemyBodies(enemy) {
+  return [...new Set(enemy.changes.map((c) => c.enemyId))];
+}
+
+/** A compact night list: a contiguous run reads `first–last`. */
+function nightsLabel(nights) {
+  const list = [...new Set(nights)].sort((a, b) => a - b);
+  const contiguous = list.every((n, i) => i === 0 || n === list[i - 1] + 1);
+  return contiguous && list.length > 2
+    ? `${list[0]}–${list[list.length - 1]}`
+    : list.join(",");
 }
 
 /**
@@ -1563,7 +1939,9 @@ function enemyVariantMarkdown(out, model) {
     fs.readFileSync(path.join(out, "variants.json"), "utf8"),
   );
   const meta = new Map(
-    variants.filter((v) => v.enemy).map((v) => [v.name, v.enemy]),
+    variants
+      .filter((v) => v.enemy?.changes?.length === 1)
+      .map((v) => [v.name, v.enemy]),
   );
   if (!meta.size) return [];
   const coupling = nightPower.difficultyCoupling(model);
@@ -1583,17 +1961,189 @@ function enemyVariantMarkdown(out, model) {
     ];
   const rows = outcomes([out], model);
   const unpriced = [];
-  const baseline = baselineWins(rows);
+  const baseline = fights.baselineWinsByFight(rows);
+  const ranked = [];
   for (const [name, e] of meta) {
-    const pairs = variantPairs(rows, name, baseline);
+    const pairs = fights.variantPairs(rows, name, baseline);
     const row = enemyVariantRow(name, e, pairs, coupling);
     if (row.unpriced) unpriced.push(name);
+    if (row.point !== undefined && Number.isFinite(row.point))
+      ranked.push({ e, point: row.point, ci: row.ci });
     lines.push(row.line);
   }
   if (unpriced.length)
     lines.push(
       "",
       `A row with \`–\` for its correction (${unpriced.join(", ")}) changed no pair: every save won or lost the same way under the scaled count, so this sample cannot price that body. A larger sample, or a night where the body decides fights, is needed.`,
+    );
+  if (ranked.length) {
+    ranked.sort((a, b) => b.point - a.point);
+    lines.push(
+      "",
+      "### Relative strength",
+      "",
+      "Single-body perturbations sorted by correction (measured power ÷ authored challengeRating, higher = stronger than the authored rating).",
+      "",
+      "| Rank | Body | Night | Scale | Correction | 95% CI |",
+      "|---|---|---|---|---|---|",
+      ...ranked.map(
+        (r, i) =>
+          `| ${i + 1} | ${r.e.enemyId} | ${r.e.night} | ${r.e.scale} | ${r.point.toFixed(2)} | ${r.ci} |`,
+      ),
+    );
+  }
+  return lines;
+}
+
+/**
+ * Excess harm of a pair: positive when scaling both bodies hurts more than
+ * the sum of scaling each body alone; negative when their effects overlap.
+ */
+function enemyInteraction(records) {
+  const n = records.length;
+  if (!n) return 0;
+  const wins = (key) => records.filter((r) => r[key]).length;
+  const base = wins("base");
+  return (
+    pairedDelta(base, wins("a"), n) +
+    pairedDelta(base, wins("b"), n) -
+    pairedDelta(base, wins("pair"), n)
+  );
+}
+
+/**
+ * Pair perturbations: the same saves with two bodies scaled together, next to
+ * each body scaled alone. The synergy column is the pair's harm minus the two
+ * single-body harms; positive means the pair is worse together than separate.
+ */
+/** Map `scale|body` to that single-body variant's name. */
+function gridSingleNames(variants) {
+  const singles = new Map();
+  for (const v of variants) {
+    if (!v.enemy) continue;
+    const bodies = enemyBodies(v.enemy);
+    if (bodies.length === 1)
+      singles.set(`${v.enemy.scale}|${bodies[0]}`, v.name);
+  }
+  return singles;
+}
+
+/** Paired outcomes for one combo on its baseline, pair and single variants. */
+function comboRecords(wins, singles, v, bodies) {
+  const baseline = wins.get("baseline") ?? new Map();
+  const pairMap = wins.get(v.name) ?? new Map();
+  const aMap =
+    wins.get(singles.get(`${v.enemy.scale}|${bodies[0]}`)) ?? new Map();
+  const bMap =
+    wins.get(singles.get(`${v.enemy.scale}|${bodies[1]}`)) ?? new Map();
+  const records = [];
+  for (const [key, pair] of pairMap) {
+    if (!baseline.has(key) || !aMap.has(key) || !bMap.has(key)) continue;
+    records.push({
+      base: baseline.get(key),
+      pair,
+      a: aMap.get(key),
+      b: bMap.get(key),
+      // The source save alone is the cluster: its repeats are not independent.
+      source: key.slice(0, key.lastIndexOf("#")),
+    });
+  }
+  return records;
+}
+
+/** One priced combo row, or null when the sample cannot price it. */
+function comboRow(v, bodies, nights, records) {
+  const anyChange = records.some(
+    (r) => r.base !== r.pair || r.base !== r.a || r.base !== r.b,
+  );
+  if (!records.length || !anyChange) return null;
+  const n = records.length;
+  const winsOf = (key) => records.filter((r) => r[key]).length;
+  const baseWins = winsOf("base");
+  const pairWins = winsOf("pair");
+  const pairDelta = pairedDelta(baseWins, pairWins, n);
+  const singlesDelta =
+    pairedDelta(baseWins, winsOf("a"), n) +
+    pairedDelta(baseWins, winsOf("b"), n);
+  const synergy = singlesDelta - pairDelta;
+  const interval = fights.clusterBootstrapInterval(
+    records,
+    (r) => r.source,
+    enemyInteraction,
+    { resamples: BOOTSTRAP() },
+  );
+  return {
+    bodies,
+    nights,
+    scale: v.enemy.scale,
+    total: n,
+    baseWins,
+    pairWins,
+    pairDelta,
+    singlesDelta,
+    synergy,
+    ci: interval ? `${interval.lo.toFixed(2)}–${interval.hi.toFixed(2)}` : "–",
+    unpriced: false,
+  };
+}
+
+function enemyCombinationMarkdown(out, model) {
+  const variants = JSON.parse(
+    fs.readFileSync(path.join(out, "variants.json"), "utf8"),
+  );
+  const combos = variants.filter(
+    (v) => v.enemy && enemyBodies(v.enemy).length >= 2,
+  );
+  if (!combos.length) return [];
+  const singles = gridSingleNames(variants);
+  const rows = outcomes([out], model);
+  const wins = fights.variantWinsByFight(rows);
+  const results = [];
+  const unpriced = [];
+  for (const v of combos) {
+    const bodies = enemyBodies(v.enemy);
+    const nights = [...new Set(v.enemy.changes.map((c) => c.night))];
+    const records = comboRecords(wins, singles, v, bodies);
+    const row = comboRow(v, bodies, nights, records);
+    if (row) {
+      results.push(row);
+      continue;
+    }
+    unpriced.push(v.name);
+    results.push({
+      bodies,
+      nights,
+      scale: v.enemy.scale,
+      total: records.length,
+      unpriced: true,
+    });
+  }
+  const priced = results
+    .filter((r) => !r.unpriced)
+    .sort((a, b) => b.synergy - a.synergy);
+  const rest = results.filter((r) => r.unpriced);
+  const signed = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
+  const lines = [
+    "",
+    "## Enemy synergy",
+    "",
+    "Each row scales two bodies together and each alone on the same saves. Pair Δ is the pair's win log-odds change against baseline; Single Δ sum is the two single-body changes added. Synergy = Single Δ sum − Pair Δ, so positive means the pair hurts more together than separately (synergy) and negative means overlap. Sorted by synergy.",
+    "",
+    "| Bodies | Nights | Scale | Pairs | Baseline won | Pair won | Pair Δ | Single Δ sum | Synergy (excess harm) | 95% CI |",
+    "|---|---|---|---|---|---|---|---|---|---|",
+    ...priced.map(
+      (r) =>
+        `| ${r.bodies.join(" + ")} | ${nightsLabel(r.nights)} | ${r.scale} | ${r.total} | ${r.baseWins} | ${r.pairWins} | ${signed(r.pairDelta)} | ${signed(r.singlesDelta)} | ${signed(r.synergy)} | ${r.ci} |`,
+    ),
+    ...rest.map(
+      (r) =>
+        `| ${r.bodies.join(" + ")} | ${nightsLabel(r.nights)} | ${r.scale} | ${r.total} | – | – | – | – | – | – |`,
+    ),
+  ];
+  if (unpriced.length)
+    lines.push(
+      "",
+      `A row with \`–\` (${unpriced.join(", ")}) changed no outcome: every save won or lost the same way under the pair and its single-body variants, so this sample cannot price that combination.`,
     );
   return lines;
 }
@@ -1664,6 +2214,7 @@ function perturbReport(dirs, sourceDir) {
       return `| ${n.night} | ${cells.join(" | ")} |`;
     }),
     ...enemyVariantMarkdown(out, modelFlag()),
+    ...enemyCombinationMarkdown(out, modelFlag()),
     "",
     contentStamp(root, modelFiles()[0] ?? "").text,
     "",
@@ -1673,10 +2224,11 @@ function perturbReport(dirs, sourceDir) {
   console.log(text);
 }
 
-if (command === "run") runFights();
+if (command === "run") await runFights();
 else if (command === "nights") runNights(positional);
 else if (command === "tally") tally(positional);
-else if (command === "perturb") runPerturb(positional);
+else if (command === "perturb") await runPerturb(positional);
+else if (command === "recover") recoverResults(positional);
 else if (command === "report") report(positional);
 else if (command === "sweep") sweepKnob(positional);
 else runFit(positional);

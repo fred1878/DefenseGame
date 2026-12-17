@@ -123,8 +123,8 @@ edges marked, and the paired interval of the improvement on the fights it was
 fitted on — the "what changed" paragraph without the transcription.
 `task: regimes` fits one model on either side of the regime shift the report
 detects and commits `docs/sim-baselines/power-model-regimes.json` and `.md`;
-`sweep_min_night` and `fit_min_night` move the train / held-out split, which
-the two tasks used to pin at night 13.
+`min_night` moves the train / held-out split for both tasks, which used to be
+pinned at night 13.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
@@ -845,6 +845,26 @@ correction: the bootstrap's interval would be zero-width at 0, which would
 read as "this body is worth nothing" instead of "this sample did not price
 it".
 
+`--grid singles` automates the strength read over one run's saves: each enemy
+body is scaled on its most expensive selected night and replayed only on that
+night's saves. The report sorts the bodies by measured power ÷ authored CR.
+`--grid pairs --roster id,id,...` also scales every roster pair together on
+up to `--pair-nights` shared nights (the default 4) and scales each roster
+body alone on the same nights. Its synergy column is the two single-body win
+log-odds changes minus the pair change: positive means the pair hurts more
+together than separately, negative means their effects overlap, and `–` means
+no save flipped so the sample cannot price it. In `sim.yml`, use mode
+`fight-model`, task `enemy-grid`, and `fight_corpus` set to an earlier run id
+to replay its saves; `enemy_grid` is `singles`, `pairs`, or
+`pairs=<comma-separated ids>` (counts scale ×2 and pairs use up to four shared
+nights). Each form takes an optional repeat suffix `*N` (for example
+`singles*8` or `pairs=grunt_t4,bruiser_t4*5`), passed to `--repeats`: every
+save is replayed N times with fixed-step seeds 1..N and paired by save and
+repeat, so repeats widen the pair count instead of overwriting earlier rows.
+The paired intervals resample whole source saves (all their repeats together),
+because repeats of one save are not independent samples. Results stay in the
+run's `fight-model-enemy-grid-results` artifact.
+
 ### Per-enemy telemetry
 
 Every replayed fight records, per enemy id, the wave bodies spawned (a
@@ -864,6 +884,24 @@ per bar above (gear and talents stay the save's own, labelled
 run's saves instead of playing the sim again, so a rerun uses the very same
 saves. `--resume` keeps the out folder's results and plays only the
 fights still missing one (use it with `--saves` so the snapshots match).
+
+Every finished fight also prints one log line `FIGHT_RESULT ` followed by
+its JSON result row without the per-second `trace`. The script flushes new
+rows when it receives `SIGINT` or `SIGTERM`, so a cancellation keeps the
+fights completed since its last poll. If a run is canceled or stopped before
+its results artifact uploads, download the job log and rebuild
+`results.jsonl` with:
+
+```bash
+npm run sim:fights -- recover path/to/job.log --out path/to/results.jsonl
+```
+
+`recover` accepts one or more log files, finds the `FIGHT_RESULT` lines even
+with timestamps or Playwright dots on the same line, keeps the last row for a
+repeated `id` and `rep`, and writes one JSON row per fight. The recovered
+rows have no `trace` field, so the fight report's mean `alive` value is not
+available. Put the file next to the run's `snapshots.json` to run `report` or
+`perturb` again; `--out` defaults to `results.jsonl` in the current folder.
 
 `perturb` replays one run's saves with exactly one input changed: wall HP
 (`--wall 1.25,0.8`), every item's armour (`--armour`, served to the game as
