@@ -63,6 +63,25 @@ describe("normalizeItems guard rails", () => {
     expect(c.affixes.tough!.requires).toBeUndefined();
   });
 
+  it("accepts destroy onDeath and rejects explode", () => {
+    const death = (onDeath: string) =>
+      withPatch((raw) => {
+        raw.traits = {
+          probe: {
+            label: "Probe",
+            weight: 5,
+            effects: { onDeath },
+          },
+        };
+      });
+    expect(normalizeItems(death("destroy")).traits.probe!.effects.onDeath).toBe(
+      "destroy",
+    );
+    expect(() => normalizeItems(death("explode"))).toThrow(
+      /onDeath.*expected one of destroy/,
+    );
+  });
+
   it("rejects a fractional trait affix bonus but keeps a roll-time multiplier", () => {
     expect(() =>
       normalizeItems(

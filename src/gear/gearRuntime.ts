@@ -221,16 +221,17 @@ function installCombatHooks(): void {
     const melee = Boolean(meleeAttackerId);
     let mitigated = amount;
     if (melee) mitigated = frostArmorMitigateMelee(mitigated);
+    // A negative gear total (Nimble) is a penalty: it adds damage taken.
+    // Still Field only boosts positive flat reduction, never a penalty.
+    const flatCut =
+      defence.flatReduction > 0
+        ? defence.flatReduction * talentFlatReductionMult()
+        : defence.flatReduction;
     return {
       // Grave Pact halves what is left after armour and flat reduction, and
       // the Survivor talents add flat reduction on top of the gear total.
       damage:
-        Math.max(
-          0,
-          mitigated -
-            defence.flatReduction * talentFlatReductionMult() -
-            talentFlatReductionBonus(),
-        ) *
+        Math.max(0, mitigated - flatCut - talentFlatReductionBonus()) *
         talentIncomingDamageMult() *
         (melee ? 1 : talentRangedHitMult()),
       blocked: false,
@@ -351,9 +352,9 @@ export function liveGearStackBuffs(now: number): LiveStackBuff[] {
   return gearRuntime.mechanics.liveStackBuffs(now);
 }
 
-/** Configured stack-buff ids, so the HUD can warm their icons at load. */
-export function gearStackBuffIds(): string[] {
-  return gearRuntime.mechanics.stackBuffIds();
+/** Configured stack-buff defs, so the HUD can draw and warm them from data. */
+export function gearStackBuffDefs(): StackBuffDef[] {
+  return gearRuntime.mechanics.stackBuffDefs();
 }
 
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */

@@ -3,14 +3,15 @@ import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
   BUFF_TILE_GAP,
   BUFF_TILE_PX,
+  buffCapText,
   buffDurationText,
+  buffEndingSoon,
   buffSeconds,
   buffStackText,
   buffStatusText,
   createTalentBuffBar,
   prewarmTalentBuffIcons,
   sortedBuffEntries,
-  stripEntries,
   talentBuffBarLayout,
   talentBuffIconArt,
   type TalentBuffEntry,
@@ -41,6 +42,8 @@ describe("talentBuffBar", () => {
     expect(layout.maxCells).toBe(8);
     // The duration line sits under the tile, so the strip is taller than one tile.
     expect(layout.height).toBeGreaterThan(BUFF_TILE_PX);
+    // A row of tiles plus its duration line, then a gap before the next row.
+    expect(layout.rowStride).toBeGreaterThan(layout.height);
   });
 
   it("sorts persistent buffs first, then the timed ones soonest-first", () => {
@@ -189,28 +192,17 @@ describe("talentBuffBar", () => {
     expect(order(2900, 2300)).toEqual(["ward", "grit"]);
   });
 
-  it("stands the buffs past the strip's width in on the last tile", () => {
-    const entries = Array.from({ length: 9 }, (_, i) =>
-      entry(`b${i}`, { label: `Buff ${i}` }),
-    );
-    const strip = stripEntries(entries, 8);
-    expect(strip).toHaveLength(8);
-    expect(strip.slice(0, 7).map((e) => e.id)).toEqual([
-      "b0",
-      "b1",
-      "b2",
-      "b3",
-      "b4",
-      "b5",
-      "b6",
-    ]);
-    // The stand-in names what it swallowed, so it can be tapped and read.
-    expect(strip[7]!.label).toBe("+2 more buffs");
-    expect(strip[7]!.icon).toBe(undefined);
-    expect(strip[7]!.detail).toBe("Buff 7 · Buff 8");
+  it("puts higher-priority buffs first, then uses urgency", () => {
+    expect(
+      sortedBuffEntries([
+        entry("low", { priority: 0, remainingMs: 1000 }),
+        entry("high", { priority: 5, remainingMs: 9000 }),
+        entry("normal", { priority: 0, remainingMs: 2000 }),
+      ]).map((e) => e.id),
+    ).toEqual(["high", "low", "normal"]);
   });
 
-  it("draws and opens the overflow tile when the strip is full", () => {
+  it("wraps onto a second row instead of hiding buffs behind an overflow tile", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const bar = createTalentBuffBar(asScene(scene), () => ({
       left: 20,
@@ -221,16 +213,93 @@ describe("talentBuffBar", () => {
         entry(`b${i}`, { label: `Buff ${i}` }),
       ),
     );
-    // Seven buffs keep their art; the eighth tile is the stand-in.
-    expect(scene.made("image")).toHaveLength(7);
-    expect(shownText(scene, "+")).toHaveLength(1);
-    const zones = scene.made("zone") as FakeGameObject[];
-    zones[7]!.emit("pointerdown");
-    expect(shownText(scene, "+2 more buffs")).toHaveLength(1);
-    // The plate's own tap opens the list of what it swallowed (the tooltip's
-    // zone is the one made after the strip's eight tiles).
+    const images = scene.made("image") as FakeGameObject[];
+    expect(images).toHaveLength(9);
+    // The ninth buff starts a second row under the first tile.
+    expect(images[8]!.last("setPosition")).toEqual([
+      36.5,
+      100 + bar.layout.rowStride + 16.5,
+    ]);
+    // No stand-in tile replaced a real buff.
+    expect(shownText(scene, "+")).toHaveLength(0);
+  });
+
+  it("keeps wrapping into more rows when many buffs are live", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update(
+      Array.from({ length: 17 }, (_, i) =>
+        entry(`b${i}`, { label: `Buff ${i}` }),
+      ),
+    );
+    const images = scene.made("image") as FakeGameObject[];
+    expect(images).toHaveLength(17);
+    expect(images[16]!.last("setPosition")).toEqual([
+      36.5,
+      100 + bar.layout.rowStride * 2 + 16.5,
+    ]);
+  });
+
+  it("opens a second-row tile's tooltip and keeps it open on a tap in that row", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update(
+      Array.from({ length: 9 }, (_, i) =>
+        entry(`b${i}`, { label: `Buff ${i}` }),
+      ),
+    );
+    const zones = (scene.made("zone") as FakeGameObject[]).filter(
+      (z) => z.args[2] === BUFF_TILE_PX,
+    );
     zones[8]!.emit("pointerdown");
-    expect(shownText(scene, "Buff 7 · Buff 8")).toHaveLength(1);
+    expect(shownText(scene, "Buff 8")).toHaveLength(1);
+    scene.input.emit("pointerdown", {
+      x: 60,
+      y: 100 + bar.layout.rowStride + 10,
+    });
+    expect(shownText(scene, "Buff 8")).toHaveLength(1);
+  });
+
+  it("pulses a flagged tile in its last seconds and stops when the window passes", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    const flagged = (remainingMs: number) =>
+      entry("ward", {
+        label: "Ward",
+        pulse: true,
+        remainingMs,
+        durationMs: 20_000,
+      });
+    // Still far from the end: no tween.
+    bar.update([flagged(9000)]);
+    expect(scene.tweenConfigs).toHaveLength(0);
+    // Last three seconds: the tile pulses until it lapses.
+    bar.update([flagged(2500)]);
+    expect(scene.tweenConfigs).toHaveLength(1);
+    expect(scene.tweenConfigs[0]).toMatchObject({
+      alpha: 0.35,
+      duration: 280,
+      yoyo: true,
+      repeat: -1,
+    });
+    const image = scene.made("image")[0]!;
+    expect(scene.tweenConfigs[0]!.targets).toBe(image);
+    // The pulse stops when the tile no longer needs it.
+    bar.update([entry("grit", { remainingMs: 200, durationMs: 6000 })]);
+    expect(scene.tweens.killTweensOf).toHaveBeenCalledWith(image);
+    expect(image.last("setAlpha")).toEqual([1]);
+    // A buff without the flag never pulses, however close the end is.
+    bar.update([entry("grit", { remainingMs: 100, durationMs: 6000 })]);
+    expect(scene.tweenConfigs).toHaveLength(1);
   });
 
   it("colours segmented detail numbers, or leaves them in the status gold", () => {
@@ -589,23 +658,79 @@ describe("buff text helpers", () => {
     expect(buffStatusText(entry("a", { stacks: 0 }))).toBe("");
   });
 
-  it("names the hidden buffs with and without a live status", () => {
-    const many = [
-      entry("a", { remainingMs: 4000, stacks: 2, stacksMax: 5 }),
-      entry("b"),
-      entry("c"),
-      entry("d"),
-      entry("e"),
-    ];
-    const strip = stripEntries(many, 3);
-    expect(strip).toHaveLength(3);
-    const more = strip[2]!;
-    expect(more.label).toBe("+3 more buffs");
-    expect(more.detail).toContain("d");
-    const withStatus = stripEntries(
-      [entry("x", { remainingMs: 9000 }), entry("y"), entry("z"), entry("w")],
-      2,
+  it("writes how many stacks or hits remain until the cap", () => {
+    expect(buffCapText(entry("a"))).toBe("");
+    expect(buffCapText(entry("a", { stacks: 3, stacksMax: 8 }))).toBe(
+      "5 stacks to cap",
     );
-    expect(withStatus[1]!.detail).toContain("(9s)");
+    expect(buffCapText(entry("a", { stacks: 1.5, stacksMax: 3 }))).toBe(
+      "1.5 stacks to cap",
+    );
+    expect(buffCapText(entry("a", { stacks: 2, stacksMax: 3 }))).toBe(
+      "1 stack to cap",
+    );
+    expect(buffCapText(entry("a", { stacks: 3, stacksMax: 3 }))).toBe("at cap");
+    expect(buffCapText(entry("a", { counter: { current: 2, max: 5 } }))).toBe(
+      "3 hits to cap",
+    );
+  });
+
+  it("shows the stacks to cap in the expanded tooltip", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([
+      entry("loadedDeck", {
+        label: "Loaded Deck",
+        detail: "Each kill loads a card",
+        stacks: 3,
+        stacksMax: 52,
+      }),
+    ]);
+    const zones = scene.made("zone") as FakeGameObject[];
+    zones[0]!.emit("pointerdown");
+    zones[8]!.emit("pointerdown");
+    expect(
+      shownText(scene, "Each kill loads a card · 49 stacks to cap"),
+    ).toHaveLength(1);
+  });
+
+  it("flags ending soon only for flagged buffs near their end", () => {
+    expect(buffEndingSoon(entry("a", { remainingMs: 500 }))).toBe(false);
+    expect(buffEndingSoon(entry("a", { pulse: true, remainingMs: 9000 }))).toBe(
+      false,
+    );
+    // A 20 s window pulses in its last 3 s.
+    expect(
+      buffEndingSoon(
+        entry("a", { pulse: true, remainingMs: 2500, durationMs: 20_000 }),
+      ),
+    ).toBe(true);
+    // A short 3 s window scales to its last 0.75 s.
+    expect(
+      buffEndingSoon(
+        entry("a", { pulse: true, remainingMs: 1000, durationMs: 3000 }),
+      ),
+    ).toBe(false);
+    expect(
+      buffEndingSoon(
+        entry("a", { pulse: true, remainingMs: 600, durationMs: 3000 }),
+      ),
+    ).toBe(true);
+    // No duration at all falls back to the 3 s window.
+    expect(buffEndingSoon(entry("a", { pulse: true, remainingMs: 2500 }))).toBe(
+      true,
+    );
+    expect(
+      buffEndingSoon(
+        entry("a", { pulse: true, remainingMs: 2500, durationMs: 0 }),
+      ),
+    ).toBe(true);
+    // A lapsed or zero-time buff has nothing to pulse.
+    expect(buffEndingSoon(entry("a", { pulse: true, remainingMs: 0 }))).toBe(
+      false,
+    );
   });
 });
