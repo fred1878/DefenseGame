@@ -38,7 +38,7 @@ import {
   paintTips,
 } from "./nightLootSummaryCard";
 import { type DropRowHooks, paintDropRowView } from "./nightLootSummaryRows";
-import { paintCompareTip } from "./nightLootSummaryTip";
+import { type CompareTipResult, paintCompareTip } from "./nightLootSummaryTip";
 import { NightReportPanel, type ReportTab } from "./NightReportPanel";
 import {
   addButtonTapTarget,
@@ -108,6 +108,7 @@ export class NightLootSummaryPanel {
   private repairDone = false;
   private goldText: Phaser.GameObjects.Text | null = null;
   private goldTotal = 0;
+  private layout!: NightSummaryLayout;
   private tip: {
     layer: Phaser.GameObjects.Container;
     uid: number;
@@ -295,6 +296,7 @@ export class NightLootSummaryPanel {
       report: !!this.reportCounters,
       repair: this.repair !== null,
     });
+    this.layout = L;
 
     kit.box(L.cardX, L.cardTop, L.cardW, L.cardH, {
       fill: DG_THEME.bgPanel,
@@ -474,11 +476,8 @@ export class NightLootSummaryPanel {
     const scene = this.scene;
     const layer = scene.add.container(0, 0);
     this.root.add(layer);
-    // Hide the card's buttons (they sit above it) while the tooltip is up.
-    this.returnBtn.container.setVisible(false).disableInteractive();
-    this.setRepairVisible(false);
     const kit = new DgKit(scene, layer);
-    const buttons = paintCompareTip(
+    const painted = paintCompareTip(
       kit,
       { view, row, cmp, pinned },
       {
@@ -486,6 +485,23 @@ export class NightLootSummaryPanel {
         onEquip: () => this.equip(uid),
       },
     );
-    this.tip = { layer, uid, pinned, buttons };
+    this.tip = { layer, uid, pinned, buttons: painted.buttons };
+    this.hideButtonsUnder(painted.box);
+  }
+
+  /**
+   * The card's buttons sit above the tooltip layer, so hide only the ones the
+   * tooltip covers. A tooltip that opens above its row leaves Back to Town up.
+   */
+  private hideButtonsUnder(box: CompareTipResult["box"]): void {
+    const L = this.layout;
+    const hit = (x: number, y: number, w: number, h: number): boolean =>
+      box.x < x + w && box.x + box.w > x && box.y < y + h && box.y + box.h > y;
+    if (hit(L.centerX - L.button.w / 2, L.button.y, L.button.w, L.button.h)) {
+      this.returnBtn.container.setVisible(false).disableInteractive();
+    }
+    if (L.repair && hit(L.innerL, L.repair.y, L.repair.w, L.repair.h)) {
+      this.setRepairVisible(false);
+    }
   }
 }
