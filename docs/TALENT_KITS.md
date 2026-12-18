@@ -45,6 +45,7 @@ family, so the old path keeps working.
 | `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
 | `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
 | `talentCombatHud.ts` | The HUD face: the strip's stable tile order, the HUD modules re-exported |
+| `buffDefinitions.ts` | One shared tile definition for talent, gear, Shadowform and Frost Armor buffs: icon, pulse rule, priority and tooltip text |
 | `talentCombatHudTypes.ts` | The tile, icon and per-frame snapshot shapes |
 | `talentCombatHudEvents.ts` | The callout queue: the HUD layer's only state |
 | `talentCombatHudIcons.ts` | The strip's icon art, and the icons it bakes at load |

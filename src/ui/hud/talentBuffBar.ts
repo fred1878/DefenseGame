@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import type { BuffIcon, BuffTile } from "../../talents/buffDefinitions";
 import { talentIconFrame } from "../talentPanel/talentIcons";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import {
@@ -17,32 +18,13 @@ import type { BuffTooltipDetailSegment } from "./buffTooltipDetailLayout";
  * in `talents/talentCombat.ts`; this module only draws what it is handed, so
  * the geometry and the text format are unit-testable.
  */
-export type TalentBuffIcon =
-  /** White silhouette from the talent strip (`talent-icons-48.png`), tinted. */
-  | { sheet: "talent"; name: string; tint?: number }
-  /** Spell art from `assets/spells/icons`, already coloured. */
-  | { sheet: "spell"; key: string };
+export type TalentBuffIcon = BuffIcon;
 
-export type TalentBuffEntry = {
-  /** Stable id (`armourStacks`, `grit`, `thunderousRebuke`, …). */
-  id: string;
-  label: string;
-  /** Omitted when the tile has no art: it draws its label's first character
-   * instead. */
-  icon?: TalentBuffIcon;
-  stacks?: number;
-  stacksMax?: number;
-  /** Remaining and full duration: the number under the tile. */
-  remainingMs?: number;
-  durationMs?: number;
-  counter?: { current: number; max: number };
-  /** One-line explanation shown when the tooltip is expanded. */
-  detail?: string;
+/** One tile on the strip: shared buff fields plus optional coloured detail. */
+export type TalentBuffEntry = BuffTile & {
   /** When set, expanded detail uses coloured runs (values take `detailValueColor`). */
   detailSegments?: readonly BuffTooltipDetailSegment[];
   detailValueColor?: string;
-  /** Pulse the tile in its last seconds (high-impact or player-cast buffs). */
-  pulse?: boolean;
 };
 
 /** Where the play area starts, in logical px. */
@@ -125,10 +107,18 @@ function urgency(entry: TalentBuffEntry): number {
   return Math.floor(Math.max(0, entry.remainingMs) / URGENCY_BUCKET_MS);
 }
 
+function buffPriority(entry: TalentBuffEntry): number {
+  return entry.priority ?? 0;
+}
+
 export function sortedBuffEntries(
   entries: readonly TalentBuffEntry[],
 ): TalentBuffEntry[] {
-  return entries.slice().sort((a, b) => urgency(a) - urgency(b));
+  return entries
+    .slice()
+    .sort(
+      (a, b) => buffPriority(b) - buffPriority(a) || urgency(a) - urgency(b),
+    );
 }
 
 /** Whole seconds left, rounded up so a live buff never reads as zero. */
@@ -210,7 +200,7 @@ const ROUNDED_PREFIX = "buff_round_";
 /** Texture key (+ optional frame) the buff bar draws for one entry icon. */
 export function talentBuffIconArt(
   scene: Phaser.Scene,
-  icon: TalentBuffIcon,
+  icon: BuffIcon,
 ): { key: string; frame?: string } | null {
   if (icon.sheet === "spell") {
     return scene.textures.exists(icon.key) ? { key: icon.key } : null;
@@ -227,7 +217,7 @@ export function talentBuffIconArt(
  */
 export function bakeTalentBuffRoundedIcon(
   scene: Phaser.Scene,
-  icon: TalentBuffIcon,
+  icon: BuffIcon,
 ): void {
   const art = talentBuffIconArt(scene, icon);
   if (!art) return;
@@ -240,7 +230,7 @@ export function bakeTalentBuffRoundedIcon(
  */
 export function prewarmTalentBuffIcons(
   scene: Phaser.Scene,
-  icons: readonly TalentBuffIcon[],
+  icons: readonly BuffIcon[],
 ): () => void {
   let next = 0;
   const stop = () => scene.events.off("postrender", step);
