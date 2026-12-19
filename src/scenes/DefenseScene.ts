@@ -47,6 +47,7 @@ import {
   setTalentPlayer,
   setTalentSceneHooks,
   aoeRadiusMult,
+  gearMechanicBuffViews,
   gearRampBuffViews,
   gearStackBuffViews,
   talentBuffViews,
@@ -621,15 +622,22 @@ export class DefenseScene extends Phaser.Scene {
       focusId && this.run.targeting.getEnemyById(focusId)?.damageable.alive
         ? enemySpellStatusBuffEntries(focusId, this.run.enemySpellStatus)
         : [];
-    this.talentBuffBar?.update([
+    const entries = [
       ...playerDebuffBuffEntries(this.run.playerStatus),
       ...focusAfflictions,
       ...talentBuffViews(),
       ...gearStackBuffViews(now),
       ...(shadowformBuff ? [shadowformBuff] : []),
       ...(frostArmorBuff ? [frostArmorBuff] : []),
+      ...gearMechanicBuffViews(now),
       ...gearRampBuffViews(now),
-    ]);
+    ];
+    this.talentBuffBar?.update(entries);
+    // Uptime covers the player's buffs, not debuffs or enemy afflictions.
+    this.run.telemetry.sampleBuffs(
+      now,
+      entries.filter((entry) => entry.category === "buff"),
+    );
   }
 
   /**

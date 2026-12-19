@@ -62,6 +62,8 @@ import {
   type TalentBuffIcon,
 } from "../../ui/hud/talentBuffBar";
 import {
+  buffDefinitionWarmIcons,
+  buffIconKey,
   gearStackBuffWarmIcons,
   talentBuffWarmIcons,
 } from "../../talents/talentCombat";
@@ -301,16 +303,15 @@ function buildDefenseHudController(
     DEFENSE_UI_DEPTH.hud,
     registerUi,
   );
-  const warmBuffIcons: TalentBuffIcon[] = [
-    ...new Set([...talentBuffWarmIcons(), ...gearStackBuffWarmIcons()]),
-  ];
-  if (scene.textures.exists("spell_icon_shadowform")) {
-    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_shadowform" });
+  const warmBuffIcons = new Map<string, TalentBuffIcon>();
+  for (const icon of [
+    ...talentBuffWarmIcons(),
+    ...gearStackBuffWarmIcons(),
+    ...buffDefinitionWarmIcons(),
+  ]) {
+    warmBuffIcons.set(buffIconKey(icon), icon);
   }
-  if (scene.textures.exists("spell_icon_frost_armor")) {
-    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_frost_armor" });
-  }
-  prewarmTalentBuffIcons(scene, warmBuffIcons);
+  prewarmTalentBuffIcons(scene, [...warmBuffIcons.values()]);
   const debugBtn = createTouchButton(
     scene,
     tl.debugX + tl.debugW / 2,

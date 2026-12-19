@@ -381,9 +381,9 @@ describe("talentBuffBar", () => {
       top: 100,
     }));
     const plateX = () =>
-      (scene.made("graphics") as FakeGameObject[])[0]!.last(
-        "fillRoundedRect",
-      )?.[0];
+      (scene.made("graphics") as FakeGameObject[])
+        .find((g) => g.callsTo("fillRoundedRect").length > 0)!
+        .last("fillRoundedRect")?.[0];
     // Soonest first: ward (4 s) then grit (9 s).
     bar.update([
       entry("grit", { label: "Grit", remainingMs: 9000 }),
@@ -501,6 +501,9 @@ describe("talentBuffBar", () => {
     tick();
     expect(emits.postrender).toHaveLength(0);
     stop();
+    // An empty warm list registers no frame hook at all.
+    prewarmTalentBuffIcons(phaserScene, []);
+    expect(emits.postrender).toHaveLength(0);
   });
 
   it("bakes a rounded black tile behind the art, so no mask filter is needed", () => {
@@ -601,6 +604,15 @@ describe("talentBuffBar", () => {
     expect(
       (bar.roots as unknown as FakeGameObject[]).filter((r) => r.visible),
     ).toEqual([]);
+    // An update while hidden rebuilds tiles but draws no ring.
+    bar.update([
+      entry("grit", { stacks: 2, remainingMs: 5000, durationMs: 10_000 }),
+    ]);
+    expect(
+      (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
+        g.callsTo("strokeCircle"),
+      ),
+    ).toEqual([]);
   });
 
   it("registers every object, including icons created after the build", () => {
@@ -673,6 +685,95 @@ describe("buff text helpers", () => {
     expect(buffCapText(entry("a", { counter: { current: 2, max: 5 } }))).toBe(
       "3 hits to cap",
     );
+    expect(
+      buffCapText(entry("a", { stacks: 1, stacksMax: 3, unit: "charge" })),
+    ).toBe("2 charges to cap");
+    expect(
+      buffCapText(entry("a", { stacks: 2, stacksMax: 3, unit: "charge" })),
+    ).toBe("1 charge to cap");
+  });
+
+  it("marks harmful tiles with a coloured edge", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([
+      entry("grit", { category: "buff" }),
+      entry("chilled", { category: "debuff" }),
+      entry("stunned", { category: "affliction" }),
+    ]);
+    const styles = (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
+      g.callsTo("lineStyle"),
+    );
+    // Buffs keep the plain tile; debuffs get red and afflictions violet.
+    expect(styles.some((call) => call[1] === 0xe05a4a)).toBe(true);
+    expect(styles.some((call) => call[1] === 0xb894ff)).toBe(true);
+    const edges = (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
+      g.callsTo("strokeRoundedRect"),
+    );
+    expect(edges).toHaveLength(2);
+  });
+
+  it("drains a thin ring around a timed tile every frame", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([
+      entry("ward", { remainingMs: 3000, durationMs: 10_000 }),
+      entry("persistent"),
+    ]);
+    const graphs = scene.made("graphics") as FakeGameObject[];
+    const tracks = () => graphs.flatMap((g) => g.callsTo("strokeCircle"));
+    const arcs = () => graphs.flatMap((g) => g.callsTo("arc"));
+    expect(tracks()).toHaveLength(1);
+    // A tile with no full window has no ring at all. The timed tile is the
+    // second one (the persistent entry sorts first).
+    const [x, y, r] = tracks()[0]!;
+    expect(x).toBeCloseTo(20 + (BUFF_TILE_PX + 8) * 1 + BUFF_TILE_PX / 2, 5);
+    expect(y).toBeCloseTo(100 + BUFF_TILE_PX / 2, 5);
+    expect(r).toBeGreaterThan(BUFF_TILE_PX / 2);
+    expect(arcs()).toHaveLength(1);
+    expect(arcs()[0]?.[0]).toBe(x);
+    expect(arcs()[0]?.[1]).toBe(y);
+    expect(arcs()[0]?.[2]).toBe(r);
+    expect(arcs()[0]?.[4]).toBeCloseTo(-Math.PI / 2 + Math.PI * 2 * 0.3, 6);
+
+    // The whole-second label is unchanged, but the ring still redraws.
+    bar.update([
+      entry("ward", { remainingMs: 2000, durationMs: 10_000 }),
+      entry("persistent"),
+    ]);
+    expect(tracks()).toHaveLength(2);
+    expect(arcs()).toHaveLength(2);
+    expect(arcs()[1]?.[4]).toBeCloseTo(-Math.PI / 2 + Math.PI * 2 * 0.2, 6);
+
+    // Zero remaining time keeps the track but draws no filled arc.
+    bar.update([
+      entry("ward", { remainingMs: 0, durationMs: 10_000 }),
+      entry("persistent"),
+    ]);
+    expect(tracks()).toHaveLength(3);
+    expect(arcs()).toHaveLength(2);
+  });
+
+  it("draws no ring without a positive full duration", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 0,
+      top: 0,
+    }));
+    bar.update([
+      entry("no-duration", { remainingMs: 5000 }),
+      entry("zero-duration", { remainingMs: 5000, durationMs: 0 }),
+    ]);
+    const tracks = (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
+      g.callsTo("strokeCircle"),
+    );
+    expect(tracks).toEqual([]);
   });
 
   it("shows the stacks to cap in the expanded tooltip", () => {

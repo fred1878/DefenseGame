@@ -19,6 +19,10 @@ describe("enemySpellStatusBuffEntries", () => {
       "enemy_afflict_stunned",
       "enemy_afflict_cursed",
     ]);
+    for (const entry of entries) {
+      expect(entry.category).toBe("affliction");
+      expect(entry.priority).toBe(10);
+    }
     const cursed = entries.find((e) => e.id === "enemy_afflict_cursed")!;
     expect(cursed.detail).toContain("30%");
     expect(

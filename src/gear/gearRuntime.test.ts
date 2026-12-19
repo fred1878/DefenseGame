@@ -41,6 +41,7 @@ import {
   gearTick,
   gearUseActiveAbility,
   gearWallbondRangeWu,
+  liveGearHudWindows,
   liveGearStackBuffs,
   gearWeaponDamageType,
   gearWeaponProcs,
@@ -58,6 +59,7 @@ import {
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import { createEmptyGear } from "./saveGear";
 import {
+  gearMechanicBuffViews,
   gearStackBuffViews,
   gearStackBuffWarmIcons,
 } from "../talents/talentCombat";
@@ -796,7 +798,7 @@ describe("gearRuntime", () => {
         remainingMs: 3000,
         durationMs: 3000,
         detail:
-          "Now +20% attack speed · at cap · +20% attack speed per stack · up to 1 stack",
+          "Now +20% attack speed · at cap · +20% attack speed per stack · up to 1 stack · Gain: on use",
         pulse: true,
       }),
     ]);
@@ -917,7 +919,7 @@ describe("gearRuntime", () => {
           stacks: 1,
           stacksMax: 2,
           detail:
-            "Now +2% attack speed · Next stack +4% attack speed · +2% attack speed per stack · up to 2 stacks",
+            "Now +2% attack speed · Next stack +4% attack speed · +2% attack speed per stack · up to 2 stacks · Gain: on kill",
         }),
       ]);
       expect(gearStackBuffWarmIcons()).toEqual([
@@ -1575,5 +1577,128 @@ describe("applyWeaponHitEffects", () => {
       player: damageable(10),
     });
     expect(stun).toHaveBeenCalledWith("e2", 300);
+  });
+});
+
+describe("gear HUD windows", () => {
+  afterEach(() => {
+    applyGearLoadout(createEmptyGear(), catalog);
+    setGearEffectHost(null);
+    setGearPlayerLookup(null);
+  });
+
+  it("turns aegis, riposte and thermal shock into buff tiles", () => {
+    applyGearLoadout(createEmptyGear(), catalog);
+    expect(liveGearHudWindows(0)).toEqual({
+      aegis: null,
+      riposte: null,
+      thermalShock: null,
+    });
+    expect(gearMechanicBuffViews(0)).toEqual([]);
+
+    const windowCatalog: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        window_blade: {
+          id: "window_blade",
+          name: "Window Blade",
+          rarity: "legendary",
+          baseId: "blade",
+          itemLevel: 6,
+          maxItemLevel: 11,
+          price: 300,
+          modifiers: [],
+          procs: [],
+          mechanics: [
+            { kind: "aegis", cooldownMs: 5000, charges: 2 },
+            { kind: "riposte", charges: 2, bonusPct: 30, durationMs: 2000 },
+            {
+              kind: "thermalShock",
+              damageType: "fire",
+              bonusPct: 40,
+              stunMs: 500,
+              cooldownMs: 6000,
+              buffMs: 2000,
+            },
+          ],
+          active: null,
+          note: "Test only.",
+        },
+      },
+    };
+    const windowGear = gearOf(
+      [
+        {
+          baseId: "blade",
+          rarity: "legendary",
+          itemLevel: 6,
+          uniqueId: "window_blade",
+          affixes: [],
+        },
+      ],
+      ["meleeWeapon"],
+    );
+    applyGearLoadout(windowGear, windowCatalog);
+    setGearPlayerLookup(() => damageable(100));
+    setGearEffectHost({
+      playerPosition: () => ({ x: 0, y: 0 }),
+      enemiesNear: () => [],
+      damageEnemy: () => {},
+      isChilled: () => true,
+      isBurning: () => false,
+      applyStun: () => {},
+      showArc: () => {},
+      showAuraPulse: () => {},
+      showDetonation: () => {},
+    });
+
+    // A full charge has no countdown yet.
+    const full = gearMechanicBuffViews(0);
+    expect(full).toHaveLength(1);
+    expect(full[0]).toMatchObject({
+      id: "aegis",
+      label: "Aegis",
+      category: "buff",
+      unit: "charge",
+      stacks: 2,
+      stacksMax: 2,
+    });
+    expect(full[0]?.remainingMs).toBeUndefined();
+
+    // A fire hit opens the thermal window, then a hit on the hero spends an
+    // aegis charge and banks a riposte charge.
+    gearTick(100);
+    applyDamage(enemyTarget(), playerWeaponHit(10, "fire", "melee"));
+    applyDamage(damageable(100), enemyHit(10, "impact", "weapon", "melee"));
+    const views = gearMechanicBuffViews(100);
+    expect(views.map((view) => view.id)).toEqual([
+      "aegis",
+      "riposte",
+      "thermal_shock",
+    ]);
+    expect(views[0]).toMatchObject({
+      stacks: 1,
+      stacksMax: 2,
+      remainingMs: 5000,
+      durationMs: 5000,
+    });
+    expect(views[1]).toMatchObject({
+      label: "Riposte",
+      stacks: 1,
+      stacksMax: 2,
+      remainingMs: 2000,
+      durationMs: 2000,
+    });
+    expect(views[2]).toMatchObject({
+      label: "Thermal Shock",
+      remainingMs: 2000,
+      durationMs: 2000,
+    });
+
+    // Both timed windows drop off once their clocks run out.
+    expect(gearMechanicBuffViews(2200).map((view) => view.id)).toEqual([
+      "aegis",
+    ]);
   });
 });

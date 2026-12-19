@@ -1,6 +1,10 @@
 import Phaser from "phaser";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
-import type { BuffIcon, BuffTile } from "../../talents/buffDefinitions";
+import type {
+  BuffCategory,
+  BuffIcon,
+  BuffTile,
+} from "../../talents/buffDefinitions";
 import { talentIconFrame } from "../talentPanel/talentIcons";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import {
@@ -76,6 +80,17 @@ const PULSE_DURATION_SHARE = 0.25;
 const PULSE_MIN_WINDOW_MS = 500;
 const PULSE_ALPHA = 0.35;
 const PULSE_TWEEN_MS = 280;
+/** Harmful tiles carry a red edge; enemy afflictions a violet one. */
+const CATEGORY_EDGE: Partial<Record<BuffCategory, number>> = {
+  debuff: 0xe05a4a,
+  affliction: 0xb894ff,
+};
+const CATEGORY_EDGE_WIDTH = scaleUiX(1);
+/** A thin ring outside the tile drains as the buff's window runs out. */
+const RING_WIDTH = scaleUiX(1.5);
+const RING_PAD = scaleUiX(2);
+const RING_TRACK_COLOR = 0x3a3029;
+const RING_COLOR = 0xf2c96b;
 
 export function talentBuffBarLayout(
   bounds: TalentBuffBarBounds,
@@ -174,7 +189,7 @@ export function buffCapText(entry: TalentBuffEntry): string {
   if (count === undefined || max === undefined || !(max > 0)) return "";
   if (count >= max) return "at cap";
   const left = Math.round((max - count) * 10) / 10;
-  const unit = entry.counter ? "hit" : "stack";
+  const unit = entry.counter ? "hit" : (entry.unit ?? "stack");
   return `${countText(left)} ${unit}${left === 1 ? "" : "s"} to cap`;
 }
 
@@ -313,6 +328,8 @@ type Cell = {
   glyph: Phaser.GameObjects.Text;
   stack: Phaser.GameObjects.Text;
   duration: Phaser.GameObjects.Text;
+  /** Category edge and remaining-time ring, redrawn as the clock moves. */
+  fx: Phaser.GameObjects.Graphics;
   /** Object whose alpha the ending-soon pulse tweens, or null. */
   pulseTarget: Phaser.GameObjects.GameObject | null;
 };
@@ -348,10 +365,12 @@ export function createTalentBuffBar(
   };
 
   // The icon is created after these texts, so it would sit on top of them at
-  // the same depth: lift every label one step so the stacks stay readable over
-  // the art.
-  const textDepth = depth + 1;
+  // the same depth: lift the edge and labels above it so the stacks stay
+  // readable over the art.
+  const fxDepth = depth + 1;
+  const textDepth = depth + 2;
   const makeCell = (): Cell => {
+    const fx = keep(scene.add.graphics()).setDepth(fxDepth);
     const glyph = keep(
       scene.add
         .text(
@@ -404,6 +423,7 @@ export function createTalentBuffBar(
       glyph,
       stack,
       duration,
+      fx,
       pulseTarget: null,
     };
   };
@@ -565,6 +585,47 @@ export function createTalentBuffBar(
     cell.glyph.setVisible(false);
     cell.stack.setVisible(false);
     cell.duration.setVisible(false);
+    cell.fx.clear();
+  };
+
+  /** Draw the category edge and the remaining-time ring for one live tile. */
+  const drawCellFx = (cell: Cell, entry: TalentBuffEntry, i: number) => {
+    cell.fx.clear();
+    const left = tileLeft(i);
+    const top = rowTop(i);
+    const centerX = left + L.tile / 2;
+    const centerY = top + L.tile / 2;
+    const edge = entry.category ? CATEGORY_EDGE[entry.category] : undefined;
+    if (edge) {
+      cell.fx.lineStyle(CATEGORY_EDGE_WIDTH, edge, 1);
+      cell.fx.strokeRoundedRect(left, top, L.tile, L.tile, BUFF_TILE_RADIUS);
+    }
+    if (
+      entry.remainingMs !== undefined &&
+      entry.durationMs !== undefined &&
+      entry.durationMs > 0
+    ) {
+      const ratio = Math.max(
+        0,
+        Math.min(1, entry.remainingMs / entry.durationMs),
+      );
+      const radius = L.tile / 2 + RING_PAD;
+      cell.fx.lineStyle(RING_WIDTH, RING_TRACK_COLOR, 0.8);
+      cell.fx.strokeCircle(centerX, centerY, radius);
+      if (ratio > 0) {
+        cell.fx.lineStyle(RING_WIDTH, RING_COLOR, 1);
+        cell.fx.beginPath();
+        cell.fx.arc(
+          centerX,
+          centerY,
+          radius,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ratio,
+          false,
+        );
+        cell.fx.strokePath();
+      }
+    }
   };
 
   /** The art an entry draws, as one comparable string. */
@@ -635,6 +696,12 @@ export function createTalentBuffBar(
         else hideCell(cell);
       }
       syncZones();
+    }
+    // The ring drains every frame, even while the whole-second label holds.
+    if (shown) {
+      for (let i = 0; i < visible.length; i++) {
+        drawCellFx(cells[i]!, visible[i]!, i);
+      }
     }
   };
 

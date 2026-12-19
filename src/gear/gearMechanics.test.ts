@@ -553,6 +553,108 @@ describe("reaction mechanics", () => {
     ).toBe(1);
   });
 
+  it("reports aegis charges and their recharge clock", () => {
+    const rt = new GearMechanicsRuntime();
+    expect(rt.hudWindows(0)).toEqual({
+      aegis: null,
+      riposte: null,
+      thermalShock: null,
+    });
+    rt.configure([{ kind: "aegis", cooldownMs: 4000, charges: 2 }], null);
+    expect(rt.hudWindows(100).aegis).toEqual({
+      charges: 2,
+      maxCharges: 2,
+      cooldownMs: 4000,
+      rechargeMs: 0,
+    });
+    // A spent charge starts its timer and keeps the tile on countdown.
+    rt.playerHit(100);
+    expect(rt.hudWindows(1100).aegis).toEqual({
+      charges: 1,
+      maxCharges: 2,
+      cooldownMs: 4000,
+      rechargeMs: 3000,
+    });
+    // At the recharge instant the charge returns and the clock clears.
+    expect(rt.hudWindows(4100).aegis).toEqual({
+      charges: 2,
+      maxCharges: 2,
+      cooldownMs: 4000,
+      rechargeMs: 0,
+    });
+  });
+
+  it("reports riposte charges only while their counter window is open", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [{ kind: "riposte", charges: 2, bonusPct: 30, durationMs: 2000 }],
+      null,
+    );
+    expect(rt.hudWindows(0).riposte).toBeNull();
+    rt.playerHit(100);
+    expect(rt.hudWindows(100).riposte).toEqual({
+      charges: 1,
+      maxCharges: 2,
+      bonusPct: 30,
+      remainingMs: 2000,
+      durationMs: 2000,
+    });
+    rt.playerHit(300);
+    expect(rt.hudWindows(600).riposte).toMatchObject({
+      charges: 2,
+      remainingMs: 1700,
+    });
+    expect(rt.hudWindows(2301).riposte).toBeNull();
+  });
+
+  it("reports a timed thermal-shock window while it is open", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "thermalShock",
+          damageType: "fire",
+          bonusPct: 40,
+          stunMs: 700,
+          cooldownMs: 5000,
+          buffMs: 2000,
+        },
+        {
+          kind: "thermalShock",
+          damageType: "frost",
+          bonusPct: 0,
+          stunMs: 0,
+          cooldownMs: 5000,
+          buffMs: 1000,
+        },
+      ],
+      null,
+    );
+    rt.setEffectHost(
+      fakeHost({ isChilled: () => true, isBurning: () => true }),
+    );
+    const enemy = target("enemy");
+    expect(rt.hudWindows(0).thermalShock).toBeNull();
+    rt.damageDealtMult(enemy, playerSpellHit(1.5, "fire", "dot"));
+    expect(rt.hudWindows(0).thermalShock).toEqual({
+      bonusPct: 40,
+      remainingMs: 2000,
+      durationMs: 2000,
+    });
+    expect(rt.hudWindows(1999).thermalShock).not.toBeNull();
+    expect(rt.hudWindows(2000).thermalShock).toBeNull();
+    // A zero-bonus window has nothing to show.
+    const other: Damageable = {
+      id: "enemy-3",
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      team: "enemy",
+    };
+    rt.damageDealtMult(other, playerSpellHit(1.5, "frost", "dot"));
+    expect(rt.hudWindows(0).thermalShock).toBeNull();
+  });
+
   it("fills and resets the stormchain meter", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure(
