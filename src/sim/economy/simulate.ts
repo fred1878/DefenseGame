@@ -1921,7 +1921,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
   const uidBefore = run.save.gear.nextUid;
   const added = resolveCampaignNightEnd({
     won,
-    // A loss means the wall fell (rebuilt to full by prepareDefenseNight).
+    // Loss: wall counted as fallen for night-end damage; save tops to full after.
     wallHp: won ? run.save.townWallHp : 0,
     wallHpStart: run.save.townWallHp,
     rewardGold: difficulty.rewardGold,

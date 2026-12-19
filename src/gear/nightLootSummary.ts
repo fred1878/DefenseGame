@@ -1,4 +1,3 @@
-import { tuning } from "../tuning/gameTuning";
 import type { NightResult, SaveGame } from "../core/save/saveTypes";
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
 import {
@@ -56,11 +55,12 @@ export function campaignNightGoldEarned(
   return won ? rewardGold : Math.floor((rewardGold * lostNightGoldPct) / 100);
 }
 
-/** Wall HP left after the night, including the win wear penalty. */
-export function campaignNightFinalWallHp(won: boolean, wallHp: number): number {
-  // Campaign nights wear the wall a little even on a win (`gameplay.json` wall).
-  const penalty = won ? tuning("gameplay").wall.campaignWinWear : 0;
-  return Math.max(0, Math.floor(wallHp) - penalty);
+/** Wall HP at the end of combat (floored at zero). Persisted save HP is topped to max separately. */
+export function campaignNightFinalWallHp(
+  _won: boolean,
+  wallHp: number,
+): number {
+  return Math.max(0, Math.floor(wallHp));
 }
 
 /** Green / amber / red fill for the remaining-wall bar. */
