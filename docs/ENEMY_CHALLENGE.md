@@ -161,9 +161,9 @@ Median authored÷measured across ranged bodies: ×3.73.
 
 Total challenge of the authored wave beside the reward it pays. A group's price is scaled by
 its own optional `hpMul`/`damageMul`; no campaign night sets either (night 12's reaver group
-carries 0 on both) — the ramp lives in the tier rows (`grunt_t2`–`grunt_t5`), and nights
-13–25 field about 10% fewer bodies than their original line-up, so each night's curve is the
-sum of the bodies it spawns.
+carries 0 on both) — the ramp lives in the tier rows (`grunt_t2`–`grunt_t5`), and most nights
+13–25 field about 10% fewer bodies than their original line-up (night 14 fields 86, down from
+107 after the 16 December 2026 trim). Each night's curve is the sum of the bodies it spawns.
 
 The sum is linear in the body count; measured difficulty is not. When nights 5–12 were
 re-authored onto tier-2 bodies at their old challenge with ~24% fewer bodies, the replay lost
@@ -186,12 +186,12 @@ composition.
 | 6 | 31 | 413 | ×0.98 | 406 | 1.85 | 12% | 15% | grunt_t2 48% | 220 |
 | 7 | 36 | 470 | ×0.91 | 429 | 1.79 | 8% | 10% | grunt_t2 42% | 240 |
 | 8 | 40 | 519 | ×0.87 | 450 | 1.87 | 16% | 10% | grunt_t2 58% | 240 |
-| 9 | 52 | 681 | ×0.76 | 517 | 1.72 | 15% | 11% | grunt_t2 27% | 300 |
-| 10 | 72 | 964 | ×0.65 | 622 | 1.94 | 13% | 11% | grunt_t2 17% | 320 |
-| 11 | 89 | 1258 | ×0.58 | 730 | 2.15 | 11% | 9% | grunt_t2 42% | 340 |
+| 9 | 39 | 519 | ×0.88 | 456 | 1.52 | 13% | 9% | grunt_t2 29% | 300 |
+| 10 | 44 | 597 | ×0.83 | 493 | 1.54 | 11% | 9% | grunt_t2 19% | 320 |
+| 11 | 76 | 1083 | ×0.63 | 681 | 2 | 10% | 8% | grunt_t2 43% | 340 |
 | 12 | 115 | 1319 | ×0.51 | 674 | 1.82 | 20% | 12% | grunt_t2 33% | 370 |
 | 13 | 91 | 1415 | ×0.57 | 813 | 2.03 | 13% | 10% | grunt_t2 31% | 400 |
-| 14 | 98 | 1542 | ×0.55 | 853 | 1.71 | 15% | 9% | grunt_t2 29% | 500 |
+| 14 | 86 | 1369 | ×0.59 | 808 | 1.62 | 13% | 8% | grunt_t2 30% | 500 |
 | 15 | 118 | 1983 | ×0.5 | 1000 | 1.67 | 13% | 9% | grunt_t2 24% | 600 |
 | 16 | 134 | 2413 | ×0.47 | 1142 | 1.63 | 16% | 8% | grunt_t2 23% | 700 |
 | 17 | 127 | 2568 | ×0.49 | 1248 | 1.56 | 14% | 9% | bruiser_t3 22% | 800 |
