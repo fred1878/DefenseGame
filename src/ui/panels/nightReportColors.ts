@@ -53,12 +53,13 @@ export const SHARE_COLOR: Record<ShareSource, string> = {
 
 export type ShareRow = NightReportDamageRow & { source: ShareSource };
 
-export type ReportTab = "overview" | "damage" | "spells" | "field";
+export type ReportTab = "overview" | "damage" | "spells" | "buffs" | "field";
 
 export const REPORT_TABS: ReadonlyArray<readonly [ReportTab, string]> = [
   ["overview", "OVERVIEW"],
   ["damage", "DAMAGE"],
   ["spells", "SPELLS"],
+  ["buffs", "BUFFS"],
   ["field", "FIELD"],
 ];
 

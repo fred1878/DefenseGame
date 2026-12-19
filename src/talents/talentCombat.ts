@@ -3,10 +3,12 @@ import { combatAbilities } from "./talentCombatState";
 
 export {
   drainTalentHudEvents,
+  gearMechanicBuffViews,
   gearRampBuffViews,
   gearStackBuffViews,
   gearStackBuffWarmIcons,
 } from "./talentCombatHud";
+export { buffDefinitionWarmIcons, buffIconKey } from "./buffDefinitions";
 export type {
   TalentControlStatus,
   TalentSceneHooks,

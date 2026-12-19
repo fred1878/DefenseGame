@@ -1,17 +1,26 @@
 import { liveRamps, type LiveRamp } from "../gear/affixRamps";
-import { gearStackBuffDefs, liveGearStackBuffs } from "../gear/gearRuntime";
 import {
+  gearStackBuffDefs,
+  liveGearHudWindows,
+  liveGearStackBuffs,
+} from "../gear/gearRuntime";
+import {
+  aegisBuffDef,
+  buffIconKey,
   buffTile,
   rampBuffDef,
+  riposteBuffDef,
   stackBuffDef,
   stackBuffIcon,
+  thermalShockBuffDef,
 } from "./buffDefinitions";
 import type { TalentBuffIcon, TalentBuffView } from "./talentCombatHudTypes";
 
 /**
- * The gear rows of the HUD strip: live affix ramps and the shared stack buffs
- * (flurry, momentum, rally). Both read the gear runtime directly and share the
- * definitions every other buff tile uses.
+ * The gear rows of the HUD strip: live affix ramps, the shared stack buffs
+ * (flurry, momentum, rally) and the gear mechanic windows (aegis, riposte,
+ * thermal shock). All read the gear runtime directly and share the definitions
+ * every other buff tile uses.
  */
 
 /** One HUD row per live gear ramp: current stacks and the decay clock. */
@@ -49,13 +58,54 @@ export function gearStackBuffViews(now: number): TalentBuffView[] {
   });
 }
 
+/** Live aegis, riposte and thermal-shock rows for the HUD strip. */
+export function gearMechanicBuffViews(now: number): TalentBuffView[] {
+  const windows = liveGearHudWindows(now);
+  const out: TalentBuffView[] = [];
+  const aegis = windows.aegis;
+  if (aegis) {
+    out.push(
+      buffTile(aegisBuffDef(aegis.maxCharges, aegis.cooldownMs), {
+        stacks: aegis.charges,
+        stacksMax: aegis.maxCharges,
+        unit: "charge",
+        ...(aegis.rechargeMs > 0
+          ? { remainingMs: aegis.rechargeMs, durationMs: aegis.cooldownMs }
+          : {}),
+      }),
+    );
+  }
+  const riposte = windows.riposte;
+  if (riposte) {
+    out.push(
+      buffTile(riposteBuffDef(riposte.bonusPct), {
+        stacks: riposte.charges,
+        stacksMax: riposte.maxCharges,
+        unit: "charge",
+        remainingMs: riposte.remainingMs,
+        durationMs: riposte.durationMs,
+      }),
+    );
+  }
+  const thermal = windows.thermalShock;
+  if (thermal) {
+    out.push(
+      buffTile(thermalShockBuffDef(thermal.bonusPct), {
+        remainingMs: thermal.remainingMs,
+        durationMs: thermal.durationMs,
+      }),
+    );
+  }
+  return out;
+}
+
 /** Icons the configured gear/talent stack buffs need, deduplicated. */
 export function gearStackBuffWarmIcons(): TalentBuffIcon[] {
   const icons: TalentBuffIcon[] = [];
   const seen = new Set<string>();
   for (const def of gearStackBuffDefs()) {
     const icon = stackBuffIcon(def);
-    const key = JSON.stringify(icon);
+    const key = buffIconKey(icon);
     if (seen.has(key)) continue;
     seen.add(key);
     icons.push(icon);

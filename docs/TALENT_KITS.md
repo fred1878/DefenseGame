@@ -45,13 +45,13 @@ family, so the old path keeps working.
 | `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
 | `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
 | `talentCombatHud.ts` | The HUD face: the strip's stable tile order, the HUD modules re-exported |
-| `buffDefinitions.ts` | One shared tile definition for talent, gear, Shadowform and Frost Armor buffs: icon, pulse rule, priority and tooltip text |
+| `buffDefinitions.ts` | One shared tile definition for talent, gear, Shadowform, Frost Armor, player debuffs and enemy afflictions: icon, category, priority band, stack unit, pulse rule and tooltip text (stack gain line included), plus the gear window defs and the warm-icon list |
 | `talentCombatHudTypes.ts` | The tile, icon and per-frame snapshot shapes |
 | `talentCombatHudEvents.ts` | The callout queue: the HUD layer's only state |
 | `talentCombatHudIcons.ts` | The strip's icon art, and the icons it bakes at load |
 | `talentCombatHudStacks.ts` | The tiles that report a climbing count (armour, Grit, the line, Static Charge, Rebuke) |
 | `talentCombatHudWindows.ts` | The tiles that report a countdown (ward, Second Cut, Gambler's Edge, the coin) |
-| `talentCombatHudRamps.ts` | The gear ramp rows |
+| `talentCombatHudRamps.ts` | The gear ramp rows, the shared stack buffs and the gear mechanic windows (aegis, riposte, thermal shock) |
 
 Each module owns its own state and clears it in a `reset*` function, and
 `resetTalentCombat()` calls them all.
