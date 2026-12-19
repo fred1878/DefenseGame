@@ -1236,7 +1236,7 @@
       }
     },
     "weight": 80,
-    "challengeRating": 19,
+    "challengeRating": 23,
     "bodyRadiusWu": 16
   },
   "javelineer_t2": {
@@ -1278,7 +1278,7 @@
       }
     },
     "weight": 80,
-    "challengeRating": 31,
+    "challengeRating": 38,
     "bodyRadiusWu": 16
   },
   "javelineer_t3": {
@@ -1320,7 +1320,7 @@
       }
     },
     "weight": 85,
-    "challengeRating": 44,
+    "challengeRating": 54,
     "bodyRadiusWu": 17
   },
   "javelineer_t4": {
@@ -1362,7 +1362,7 @@
       }
     },
     "weight": 90,
-    "challengeRating": 54,
+    "challengeRating": 66,
     "bodyRadiusWu": 18
   },
   "javelineer_t5": {
@@ -1404,7 +1404,7 @@
       }
     },
     "weight": 95,
-    "challengeRating": 65,
+    "challengeRating": 80,
     "bodyRadiusWu": 19
   },
   "slow_siege": {
@@ -1796,7 +1796,7 @@
       }
     },
     "weight": 70,
-    "challengeRating": 14,
+    "challengeRating": 21,
     "bodyRadiusWu": 19
   },
   "fast_sapper_t4": {
@@ -1845,7 +1845,7 @@
       }
     },
     "weight": 82,
-    "challengeRating": 25,
+    "challengeRating": 38,
     "bodyRadiusWu": 20
   },
   "fast_sapper_t5": {
@@ -2010,7 +2010,7 @@
       }
     },
     "weight": 135,
-    "challengeRating": 27,
+    "challengeRating": 34,
     "bodyRadiusWu": 24
   },
   "charger_t3": {
@@ -2068,7 +2068,7 @@
       }
     },
     "weight": 160,
-    "challengeRating": 35,
+    "challengeRating": 44,
     "bodyRadiusWu": 26
   },
   "charger_t4": {
@@ -2126,7 +2126,7 @@
       }
     },
     "weight": 175,
-    "challengeRating": 46,
+    "challengeRating": 57,
     "bodyRadiusWu": 28
   },
   "charger_t5": {
@@ -2184,7 +2184,7 @@
       }
     },
     "weight": 190,
-    "challengeRating": 57,
+    "challengeRating": 71,
     "bodyRadiusWu": 30
   },
   "lobber": {
