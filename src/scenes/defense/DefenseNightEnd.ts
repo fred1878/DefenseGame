@@ -317,9 +317,9 @@ export function runDefenseCampaignNightEnd(
         catalog,
         uids: keptDropUids(input.save.gear, next.gear),
         getSave: () => current,
-        equip: (uid) => {
+        equip: (uid, slot) => {
           // A swap: the worn item goes back to the bag, so a full bag is fine.
-          current = equipNightDrop(catalog, current, uid);
+          current = equipNightDrop(catalog, current, uid, slot);
           saveProgress(current);
           setSave(ctx.registry, current);
           return current;

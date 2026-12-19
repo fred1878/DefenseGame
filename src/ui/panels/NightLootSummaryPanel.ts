@@ -5,7 +5,7 @@ import {
   buildNightReport,
   type NightReportCounters,
 } from "../../gear/nightReportView";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { playUiSfx } from "../../audio/uiSfx";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -59,8 +59,8 @@ export {
 export type NightDropsContext = {
   catalog: GearCatalog;
   getSave: () => SaveGame;
-  /** Equip `uid` (a swap), persist, and return the new save. */
-  equip: (uid: number) => SaveGame;
+  /** Equip `uid` (a swap) into `slot` when chosen, persist, and return the save. */
+  equip: (uid: number, slot?: EquipSlot) => SaveGame;
   uids: readonly number[];
 };
 
@@ -433,11 +433,11 @@ export class NightLootSummaryPanel {
     this.setRepairVisible(true);
   }
 
-  private equip(uid: number): void {
+  private equip(uid: number, slot?: EquipSlot): void {
     const ctx = this.drops;
     if (!ctx || this.tornDown) return;
     const before = ctx.getSave();
-    const next = ctx.equip(uid);
+    const next = ctx.equip(uid, slot);
     if (next.gear !== before.gear) playUiSfx(this.scene, "equip");
     this.hideTip();
     this.refreshRows();
@@ -463,7 +463,11 @@ export class NightLootSummaryPanel {
   }
 
   /** Compare tooltip for a drop; pinned (tap) adds buttons + tap-outside close. */
-  private showTip(uid: number, pinned: boolean): void {
+  private showTip(
+    uid: number,
+    pinned: boolean,
+    compareSlot: EquipSlot | null = null,
+  ): void {
     const ctx = this.drops;
     if (!ctx || this.tornDown) return;
     this.hideTip();
@@ -472,7 +476,16 @@ export class NightLootSummaryPanel {
     const save = ctx.getSave();
     const row = nightDropRows(ctx.catalog, save.gear, [uid], save.night)[0];
     if (!row) return;
-    const cmp = nightDropCompare(ctx.catalog, save.gear, uid, save.night);
+    const cmp = nightDropCompare(
+      ctx.catalog,
+      save.gear,
+      uid,
+      save.night,
+      compareSlot,
+    );
+    // Equip goes into the slot the tooltip compared against (single-slot items
+    // and worn drops have no choices, so Equip uses its default target).
+    const chosen = cmp.slots?.find((option) => option.selected)?.slot;
     const scene = this.scene;
     const layer = scene.add.container(0, 0);
     this.root.add(layer);
@@ -482,7 +495,8 @@ export class NightLootSummaryPanel {
       { view, row, cmp, pinned },
       {
         onClose: () => this.hideTip(),
-        onEquip: () => this.equip(uid),
+        onEquip: () => this.equip(uid, chosen),
+        onCompareSlot: (slot) => this.showTip(uid, pinned, slot),
       },
     );
     this.tip = { layer, uid, pinned, buttons: painted.buttons };

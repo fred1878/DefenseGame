@@ -3,7 +3,9 @@ import { GAME } from "../../config";
 import { assembleNightLootSummary } from "../../gear/nightLootSummary";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelSave } from "../../test/gearPanelFixture";
-import { equipNightDrop } from "../gearPanel/nightDropView";
+import { uiPartKey } from "../../content/uiParts";
+import type { EquipSlot } from "../../gear/gearTypes";
+import { equipNightDrop, VERDICT_PART } from "../gearPanel/nightDropView";
 import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
@@ -460,7 +462,7 @@ describe("NightLootSummaryPanel drops and tips", () => {
       );
     expect(zones.length).toBeGreaterThan(0);
     (zones[0] as unknown as { emit(e: string): void }).emit("pointerup");
-    expect(equip).toHaveBeenCalledWith(2);
+    expect(equip).toHaveBeenCalledWith(2, undefined);
     expect(save.gear.equipped.helm).toBe(2);
     expect(textsOf(scene)).toContain("Worn");
   });
@@ -645,7 +647,7 @@ describe("NightLootSummaryPanel compare tooltip", () => {
     expect(tapThrough(scene, tipTarget(panel, "defense-drop-tip-equip"))).toBe(
       true,
     );
-    expect(equip).toHaveBeenCalledWith(2);
+    expect(equip).toHaveBeenCalledWith(2, undefined);
     expect(save().gear.equipped.helm).toBe(2);
   });
 
@@ -693,6 +695,111 @@ describe("NightLootSummaryPanel compare tooltip", () => {
     info.emit("pointerup");
     panel.destroy();
     panel.destroy();
+  });
+
+  it("shows one slot chip per ring slot and equips into the chosen slot", () => {
+    const ringA = owned(1, "band");
+    const ringB = owned(2, "band", {
+      rarity: "magic",
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const drop = owned(3, "band", { affixes: [{ id: "vital", value: 4 }] });
+    let save = panelSave(3, 90, [ringA, ringB, drop], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const equip = vi.fn((uid: number, slot?: EquipSlot) => {
+      save = equipNightDrop(catalog, save, uid, slot);
+      return save;
+    });
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        drops: { catalog, uids: [3], getSave: () => save, equip },
+      },
+    );
+    const [row] = panel.dropTargets();
+    if (!row) throw new Error("missing drop row");
+    const infoZone = scene
+      .made("rectangle")
+      .find((z) => z.args[0] === row.info.x && z.args[1] === row.info.y) as
+      | { emit(e: string): void }
+      | undefined;
+
+    // The row carries one verdict mark and slot tag per ring slot.
+    expect(textsOf(scene)).toEqual(expect.arrayContaining(["R1", "R2"]));
+    expect(textsOf(scene)).not.toContain("WORN");
+
+    // Hover shows both slot indicators, but they do not take taps.
+    infoZone?.emit("pointerover");
+    const hoverLabels = textsOf(scene);
+    expect(hoverLabels).toContain("RING 1");
+    expect(hoverLabels).toContain("RING 2");
+    const hoverTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(hoverTargets);
+    expect(hoverTargets["defense-drop-tip-slot-ring1"]).toBeUndefined();
+    infoZone?.emit("pointerout");
+
+    // Pinning makes the chips tappable: choosing Ring 2 compares with it.
+    panel.openCompare(3);
+    const chips = scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(chips).toHaveLength(2);
+    expect(textsOf(scene)).toContain("Band (Common)");
+    expect(
+      tapThrough(scene, tipTarget(panel, "defense-drop-tip-slot-ring2")),
+    ).toBe(true);
+    expect(textsOf(scene)).toContain("Vital Band (Magic)");
+    // Tap Ring 1: the pinned tooltip repaints against that slot.
+    const painted = scene.made("text").length;
+    expect(
+      tapThrough(scene, tipTarget(panel, "defense-drop-tip-slot-ring1")),
+    ).toBe(true);
+    expect(
+      scene
+        .made("text")
+        .slice(painted)
+        .map((t) => t.args[2]),
+    ).toContain("Band (Common)");
+    // Back to Ring 2, then Equip goes into ring2.
+    expect(
+      tapThrough(scene, tipTarget(panel, "defense-drop-tip-slot-ring2")),
+    ).toBe(true);
+    expect(tapThrough(scene, tipTarget(panel, "defense-drop-tip-equip"))).toBe(
+      true,
+    );
+    expect(equip).toHaveBeenCalledWith(3, "ring2");
+    expect(save.gear.equipped).toEqual({ ring1: 1, ring2: 3 });
+    // The equipped row hides its slot verdicts and reads WORN.
+    expect(textsOf(scene)).toContain("WORN");
+  });
+
+  it("draws two verdict icons on a ring drop row when the art exists", () => {
+    const ringA = owned(1, "band");
+    const ringB = owned(2, "band", {
+      rarity: "magic",
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const drop = owned(3, "band", { affixes: [{ id: "vital", value: 4 }] });
+    const save = panelSave(3, 90, [ringA, ringB, drop], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const scene = fakeScene({
+      textures: [uiPartKey(VERDICT_PART.better)],
+    });
+    new NightLootSummaryPanel(asScene(scene), summaryWon(), vi.fn(), {
+      drops: { catalog, uids: [3], getSave: () => save, equip: () => save },
+    });
+    const icons = scene
+      .made("image")
+      .filter((i) => i.args[2] === uiPartKey(VERDICT_PART.better));
+    expect(icons).toHaveLength(2);
+    expect(textsOf(scene)).toEqual(expect.arrayContaining(["R1", "R2"]));
   });
 
   it("an equipped drop shows a Close-only tooltip", () => {
@@ -1091,7 +1198,7 @@ describe("NightLootSummaryPanel quirk branches", () => {
     const [row] = panel.dropTargets();
     if (!row) throw new Error("missing drop row");
     zoneAt(scene, row.equip).emit("pointerup");
-    expect(equip).toHaveBeenCalledWith(2);
+    expect(equip).toHaveBeenCalledWith(2, undefined);
     // The row stays drawn from the unchanged gear.
     expect(textsOf(scene)).toContain("BETTER");
   });

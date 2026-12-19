@@ -11,6 +11,8 @@ import { paintDropRow } from "./nightLootSummaryDraw";
 import { ShopCardGrid } from "./shopCardGrid";
 import { ShopFilterChips } from "./shopFilterChips";
 
+import { uiPartKey } from "../../content/uiParts";
+import { DG_THEME } from "../theme/dgTheme";
 import { SHOP_SKINS } from "../theme/shopTheme";
 import { DgKit } from "../gearPanel/dgPanelKit";
 import { addRosterPanelCard } from "./rosterPanelShared";
@@ -213,23 +215,23 @@ describe("shop grid and chips without handlers", () => {
 });
 
 describe("night drop row verdicts", () => {
+  const label = () => ({
+    fit: vi.fn(),
+    setText: vi.fn(),
+    setColor: vi.fn(),
+    setGlow: vi.fn(),
+    setShadow: vi.fn(),
+    setVisible: vi.fn(),
+    setPosition: vi.fn(),
+    obj: {},
+    text: "",
+  });
+  const image = () => ({
+    setVisible: vi.fn(),
+    setTexture: vi.fn(),
+    setDisplaySize: vi.fn(),
+  });
   function view() {
-    const label = () => ({
-      fit: vi.fn(),
-      setText: vi.fn(),
-      setColor: vi.fn(),
-      setGlow: vi.fn(),
-      setShadow: vi.fn(),
-      setVisible: vi.fn(),
-      setPosition: vi.fn(),
-      obj: {},
-      text: "",
-    });
-    const verdict = {
-      setVisible: vi.fn(),
-      setTexture: vi.fn(),
-      setDisplaySize: vi.fn(),
-    };
     return {
       name: label(),
       sub: label(),
@@ -239,28 +241,36 @@ describe("night drop row verdicts", () => {
         right: 100,
         line: { layout: vi.fn() },
       },
-      verdict,
+      verdict: image(),
       verdictLabel: label(),
-      info: {},
+      slotVerdicts: [] as Array<{
+        slot: string;
+        image: ReturnType<typeof image>;
+        label: ReturnType<typeof label>;
+      }>,
       equip: { set: vi.fn() },
     };
+  }
+  function slotMark(slot: string) {
+    return { slot, image: image(), label: label() };
+  }
+  function row(over: Record<string, unknown> = {}) {
+    return {
+      uid: 1,
+      name: "Ash Ring",
+      sub: "Magic ring",
+      color: "#ffffff",
+      glow: null,
+      statParts: [],
+      equipped: false,
+      verdict: "better",
+      ...over,
+    } as never;
   }
 
   it("dims the verdict mark on an already worn drop", () => {
     const v = view();
-    paintDropRow(
-      v as never,
-      {
-        uid: 1,
-        name: "Ash Ring",
-        sub: "Magic ring",
-        color: "#ffffff",
-        glow: null,
-        statParts: [],
-        equipped: true,
-        verdict: "better",
-      } as never,
-    );
+    paintDropRow(v as never, row({ equipped: true }));
     expect(v.verdict.setVisible).toHaveBeenCalledWith(false);
     expect(v.verdictLabel.setText).toHaveBeenCalledWith("WORN");
     expect(v.equip.set).toHaveBeenCalledWith({
@@ -274,16 +284,7 @@ describe("night drop row verdicts", () => {
     const v = view();
     paintDropRow(
       v as never,
-      {
-        uid: 2,
-        name: "Cap",
-        sub: "Rare cap",
-        color: "#ffffff",
-        glow: "#ff0",
-        statParts: [],
-        equipped: false,
-        verdict: "better",
-      } as never,
+      row({ uid: 2, name: "Cap", sub: "Rare cap", glow: "#ff0" }),
     );
     expect(v.verdict.setVisible).toHaveBeenCalledWith(true);
     expect(v.verdict.setTexture).toHaveBeenCalledOnce();
@@ -292,6 +293,79 @@ describe("night drop row verdicts", () => {
       style: "equip",
       enabled: true,
     });
+  });
+
+  it("shows one verdict icon and slot tag per ring slot", () => {
+    const v = view();
+    v.slotVerdicts = [slotMark("ring1"), slotMark("ring2")];
+    paintDropRow(
+      v as never,
+      row({
+        uid: 3,
+        name: "Band",
+        sub: "Band ring",
+        slotVerdicts: [
+          { slot: "ring1", verdict: "better" },
+          { slot: "ring2", verdict: "worse" },
+        ],
+      }),
+    );
+    expect(v.verdict.setVisible).toHaveBeenCalledWith(false);
+    expect(v.verdictLabel.setVisible).toHaveBeenCalledWith(false);
+    expect(v.slotVerdicts[0]!.image.setTexture).toHaveBeenCalledWith(
+      uiPartKey("dg-v-up"),
+    );
+    expect(v.slotVerdicts[1]!.image.setTexture).toHaveBeenCalledWith(
+      uiPartKey("dg-v-down"),
+    );
+    expect(v.slotVerdicts[0]!.image.setDisplaySize).toHaveBeenCalledWith(
+      28,
+      28,
+    );
+    expect(v.slotVerdicts[0]!.label.setText).toHaveBeenCalledWith("R1");
+    expect(v.slotVerdicts[1]!.label.setText).toHaveBeenCalledWith("R2");
+    expect(v.slotVerdicts[1]!.label.setColor).toHaveBeenCalledWith(
+      DG_THEME.stateNegative,
+    );
+  });
+
+  it("tags trinket slots T1 and T2, and hides both marks when worn", () => {
+    const v = view();
+    v.slotVerdicts = [slotMark("trinket1"), slotMark("trinket2")];
+    paintDropRow(
+      v as never,
+      row({
+        uid: 4,
+        name: "Idol",
+        sub: "Idol trinket",
+        slotVerdicts: [
+          { slot: "trinket1", verdict: "equal" },
+          { slot: "trinket2", verdict: "equal" },
+        ],
+      }),
+    );
+    expect(v.slotVerdicts[0]!.label.setText).toHaveBeenCalledWith("T1");
+    expect(v.slotVerdicts[1]!.label.setText).toHaveBeenCalledWith("T2");
+    const worn = view();
+    worn.slotVerdicts = [slotMark("trinket1"), slotMark("trinket2")];
+    paintDropRow(
+      worn as never,
+      row({
+        uid: 4,
+        name: "Idol",
+        sub: "Equipped",
+        equipped: true,
+        slotVerdicts: [
+          { slot: "trinket1", verdict: "equal" },
+          { slot: "trinket2", verdict: "equal" },
+        ],
+      }),
+    );
+    for (const mark of worn.slotVerdicts) {
+      expect(mark.image.setVisible).toHaveBeenCalledWith(false);
+      expect(mark.label.setVisible).toHaveBeenCalledWith(false);
+    }
+    expect(worn.verdictLabel.setText).toHaveBeenCalledWith("WORN");
   });
 });
 
