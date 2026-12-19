@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { playerWeaponHit } from "../../combat/rules/DamageSystem";
 import type { DataStore, EnemyDef } from "../../core/data/DataStore";
 import { fakeGameObject } from "../../test/fakeScene";
+import { enemyTally, resetEnemyTally } from "../../e2e/enemyTally";
 import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
-import { poolDefenseEnemy, spawnDefenseEnemyAt } from "./DefenseEnemySpawner";
+import {
+  poolDefenseEnemy,
+  retireDefenseEnemy,
+  spawnDefenseEnemyAt,
+} from "./DefenseEnemySpawner";
 
 const gruntDef: EnemyDef = {
   behavior: "meleeChaser",
@@ -22,6 +27,7 @@ const gruntDef: EnemyDef = {
 function mockHost() {
   const enemies: import("../../entities/Enemy").EnemyInstance[] = [];
   const enemyGroup = { add: vi.fn(), remove: vi.fn() };
+  const handlers = new Map<string, (...args: unknown[]) => void>();
   const scene = {
     registry: { get: () => undefined },
     tweens: {
@@ -44,8 +50,12 @@ function mockHost() {
             setCircle: vi.fn(),
             setDepth: vi.fn(),
             setInteractive: vi.fn(),
-            removeAllListeners: vi.fn(),
-            on: vi.fn(),
+            removeAllListeners: vi.fn((event: string) => {
+              handlers.delete(event);
+            }),
+            on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+              handlers.set(event, fn);
+            }),
             setTexture: vi.fn(),
             setPosition: vi.fn(),
             setVelocity: vi.fn(),
@@ -95,6 +105,7 @@ function mockHost() {
     enemies,
     enemyGroup: enemyGroup as unknown as Phaser.Physics.Arcade.Group,
     hooks: { onRemovedFromPlay: vi.fn(), onFocusEnemy: vi.fn() },
+    handlers,
   };
 }
 
@@ -118,6 +129,30 @@ describe("spawnDefenseEnemyAt pool", () => {
     expect(host.enemies).toHaveLength(1);
     expect(host.enemies[0]!.sprite).toBe(firstSprite);
     expect(host.enemies[0]!.damageable.alive).toBe(true);
+  });
+
+  it("counts a wave body in the e2e tally when e2e is on", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    try {
+      const host = mockHost();
+      resetEnemyTally();
+      spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+      expect(enemyTally().grunt?.spawned).toBe(1);
+      // A splitter's child is not a body the wave paid for.
+      spawnDefenseEnemyAt(
+        host,
+        10,
+        10,
+        gruntDef,
+        "grunt",
+        undefined,
+        null,
+        false,
+      );
+      expect(enemyTally().grunt?.spawned).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("pools a dead shell only after it leaves the live list", () => {
@@ -149,6 +184,31 @@ describe("spawnDefenseEnemyAt pool", () => {
     spawnDefenseEnemyAt(host, 10, 10, gruntDef, "grunt");
     expect(host.enemies).toHaveLength(2);
     expect(host.enemies[1]).not.toBe(listed);
+  });
+
+  it("retires an enemy whose sprite has no physics body", () => {
+    const host = mockHost();
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    const enemy = host.enemies[0]!;
+    // A body-less sprite (a decal-only shell) must still retire cleanly.
+    (enemy.sprite as unknown as { body: null }).body = null;
+
+    expect(() => retireDefenseEnemy(host, enemy)).not.toThrow();
+    expect(enemy.sprite.setActive).toHaveBeenCalledWith(false);
+    expect(host.enemyGroup.remove).toHaveBeenCalledWith(enemy.sprite);
+  });
+
+  it("focuses the enemy when its sprite is tapped", () => {
+    const host = mockHost();
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    const enemy = host.enemies[0]!;
+    const onTap = host.handlers.get("pointerdown");
+    expect(onTap).toBeTypeOf("function");
+    const stopPropagation = vi.fn();
+    onTap!({}, 0, 0, { stopPropagation });
+
+    expect(host.hooks.onFocusEnemy).toHaveBeenCalledWith(enemy.id);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
   });
 
   it("recycles a playing swing when a reconfigured pooled enemy dies", () => {

@@ -8,14 +8,9 @@ import type {
 } from "../../gear/gearTypes";
 import type { SpellId } from "../../content/spells";
 import type { SaveSpellBar } from "../../core/save/saveTypes";
-import {
-  canLearn,
-  clampTalentRanks,
-  learnTalent,
-  pointsSpent,
-  rowUnlocked,
-  talentsLegal,
-} from "../../talents/talentLogic";
+import { canLearn, learnTalent } from "../../talents/talentLearning";
+import { clampTalentRanks, talentsLegal } from "../../talents/talentNormalize";
+import { pointsSpent, rowUnlocked } from "../../talents/talentRanks";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
 import { type ElementBar, elementBar } from "./spellBars";
 import { withSpellBarSlots } from "./perturb";

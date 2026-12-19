@@ -58,7 +58,25 @@ export function addItem(
   };
 }
 
-/** Remove an item (unequipping it first). */
+/** Whether the player locked this item against selling. */
+export function isItemLocked(gear: SaveGear, uid: number): boolean {
+  return gear.lockedUids?.includes(uid) ?? false;
+}
+
+/**
+ * Lock or unlock an owned item. A locked item stays in the bag and in every
+ * list; it only refuses to be sold. An unknown uid changes nothing.
+ */
+export function toggleItemLock(gear: SaveGear, uid: number): SaveGear {
+  if (!findItem(gear, uid)) return gear;
+  const locked = gear.lockedUids ?? [];
+  const next = locked.includes(uid)
+    ? locked.filter((u) => u !== uid)
+    : [...locked, uid];
+  return { ...gear, lockedUids: next };
+}
+
+/** Remove an item (unequipping it first, and dropping its lock). */
 export function removeItem(gear: SaveGear, uid: number): SaveGear {
   const slot = equippedSlotOf(gear, uid);
   const equipped = { ...gear.equipped };
@@ -67,21 +85,38 @@ export function removeItem(gear: SaveGear, uid: number): SaveGear {
     ...gear,
     items: gear.items.filter((i) => i.uid !== uid),
     equipped,
+    ...(gear.lockedUids
+      ? { lockedUids: gear.lockedUids.filter((u) => u !== uid) }
+      : {}),
   };
 }
 
-/** Slot an item would go into: its own slot, or the first empty ring / trinket slot. */
-export function targetSlotFor(
+/**
+ * Slot an item would go into: its own slot, a preferred fitting slot (for a
+ * two-slot ring / trinket comparison), or the first empty ring / trinket slot.
+ */
+export function equipTargetSlot(
   catalog: GearCatalog,
   gear: SaveGear,
   item: ItemInstance,
+  preferred?: EquipSlot | null,
 ): EquipSlot | undefined {
   const base = catalog.bases[item.baseId];
   if (!base) return undefined;
   const slots = equipSlotsForType(base.type);
   const current = equippedSlotOf(gear, item.uid);
   if (current) return current;
+  if (preferred && slots.includes(preferred)) return preferred;
   return slots.find((s) => gear.equipped[s] === undefined) ?? slots[0];
+}
+
+/** Slot an item would go into with no preferred two-slot choice. */
+export function targetSlotFor(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  item: ItemInstance,
+): EquipSlot | undefined {
+  return equipTargetSlot(catalog, gear, item);
 }
 
 /** Equip an owned item; whatever was in the slot goes back to the bag. */

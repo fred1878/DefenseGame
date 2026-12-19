@@ -30,7 +30,7 @@ import { SPELL_ECHO_CHANCE_CAP } from "../../gear/gearMechanics";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import {
   COIN_REFRESH_MS,
   coinHeadsPct,
@@ -76,6 +76,21 @@ export type PowerModel = {
   meleeUptime: number;
   rangedUptime: number;
   /**
+   * Scale on the paper outgoing damage (weapon, procs, spells and bonus DPS;
+   * consumable bombs, thorns, reflected damage and structures stay unscaled)
+   * that matches the recorded fights. Measured, not fitted: on the 980-fight
+   * replay corpus (10 builds × nights 6–25) summed recorded damage ÷ summed
+   * uncalibrated `offenceDps` is 0.912, rounded to 0.91. That ratio is not a
+   * constant share across the campaign: it rises from 0.20 on night 6 to 1.05
+   * on night 25 (train nights >= 13 0.98, held out nights 6–12 0.35), because
+   * paper `offenceDps` is single-target with the default bar's full spell
+   * rotation and no crit or gear multipliers, while recorded damage is mostly
+   * weapon hits and gains those multipliers and crowd hits late. 0.91 is the
+   * pooled figure, dominated by the later fights. The 4-night replay sample
+   * (13 fights) is validation only.
+   */
+  damageCalibration: number;
+  /**
    * Share of the crowd-area extra targets a melee swing actually hits
    * (knockback scatters packs; 0 = always one target).
    */
@@ -90,6 +105,18 @@ export type PowerModel = {
   offenceWeight: number;
   defenceWeight: number;
   wallWeight: number;
+  /**
+   * Fitted log-odds calibration per night, keyed by night number as a string.
+   * Positive means the fights were easier than the power ratios said. A night
+   * with no offset uses 0.
+   */
+  nightOffsets: Record<string, number>;
+  /**
+   * Fitted log-odds calibration per strategy. Positive means the fights were
+   * easier than the power ratios said. A strategy with no offset uses 0, and
+   * a bar or school suffix (`balanced/frost`) falls back to its base strategy.
+   */
+  strategyOffsets: Record<string, number>;
   /**
    * Area (world units²) the living enemies are spread over around the
    * player. An attack covering area A hits 1 + (alive − 1) × min(1, A / this)
@@ -144,7 +171,7 @@ export type PowerModel = {
    */
   talentStackShare: number;
   /**
-   * Share of a fight spent below a low-HP threshold (Unbowed, Last Stand,
+   * Share of a fight spent below a low-HP threshold (Last Stand,
    * Undying Will). The tree reads these on a curve, not at their cap.
    */
   lowHpShare: number;
@@ -157,22 +184,36 @@ export type PowerModel = {
    * (Stubborn turns a crit back into that plain hit).
    */
   enemyCritDamageShare: number;
+  /**
+   * Debug / what-if: player spells ignore cooldown in cast-rate math (separate
+   * spell cadence from gearing and talents when sweeping balance).
+   */
+  zeroSpellCooldown: boolean;
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 11 Dec 2026 on the 980-fight sweep on the current waves (10 diverse
-  // builds, nights 6–25, 7 power tiers = 980 fights; train nights >= 13, held
-  // out 6–12): train log loss 0.321 → 0.240, held out 0.436 → 0.402. The full
-  // result is in docs/sim-baselines/power-model-refit-2026-12-11-spell.json.
-  // This constant is the shipped model; there is no file mirror.
-  // Six knobs landed on a grid edge, so read them as bounds, not
-  // measurements: `crowdAreaWu2` 640000, `meleeUptime` 1, `weaponCrowd` 1,
-  // `lifestealUptime` 1, `rangedThreat` −1 and `defenceWeight` 0.
-  // `rangedThreat` −1 also flipped sign: the fit now prices a night with more
-  // ranged damage as easier, so this sample does not identify the knob either
-  // way. `crowdControl` stays at 0.3: the run pinned it at 0
-  // (`--fix crowdControl=0`) because the sweep is a tie across 0–0.3, so its 0
-  // in the record is the harness's choice, not a fit result.
+  // Refit 15 Dec 2026 on the 980-fight replay corpus (10 builds × nights 6–25;
+  // train nights >= 13 = 630 fights, held out nights 6–12 = 350) after the
+  // wall gate and the damage calibration measured on that corpus. Only the
+  // three ratio weights were moved: offenceWeight 1.3, defenceWeight 0.2,
+  // wallWeight 0.5 (all inside the grid). The fit pins crowdControl at 0:
+  // train log loss 0.236, held out 0.450, all 980 fights 0.312 and validation
+  // 0.553. The shipped model (crowdControl 0.3) scores train 0.236, held out
+  // 0.449, all 980 fights 0.312 (84% predicted vs 90% real, Brier 0.091) and
+  // validation 0.552 (88% predicted vs 77% real, Brier 0.186). The 4-night
+  // sample (nights 10/12/14/16, 13 fights) is validation only. The rest of the
+  // knobs keep the earlier fits. The wall gate caps a defence surplus when the
+  // wall is in deficit, so a large defence ratio cannot cancel a wall deficit;
+  // offence still counts because fast kills cut exposure.
+  // Previous fit: 14 Dec 2026, 273-fight corpus (5 focus builds + `diverse`,
+  // nights 7–20, p10/p50/p90; train nights >= 13 = 156 fights, held out 7–12 =
+  // 117): train log loss 0.275 → 0.227, held out 0.626 → 0.581. Full result in
+  // docs/sim-baselines/power-model-refit-2026-12-14.json.
+  // `crowdControl` stays at 0.3; harness refits pin it at 0
+  // (`--fix crowdControl=0`). Knobs on the grid edge read as bounds:
+  // `crowdAreaWu2` 640000, `weaponCrowd` 1, `lifestealUptime` 1, `threatScale` 1.
+  // `graceSec` stays 5: the 273-fight refit pinned 0 (grid edge); at 0 the economy
+  // sim cannot clear the campaign (every strategy exhausts maxAttempts).
   castStillShare: 0.1,
   castMovingShare: 0.25,
   /**
@@ -183,7 +224,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    * of pricing the damage the fights show.
    */
   spellUptime: 0.028,
-  meleeUptime: 1,
+  meleeUptime: 0.8,
   /**
    * Measured, not fitted: the ranged saves in the 980-fight sweep dealt 0.88
    * of the model's single-target weapon DPS over the fight (median of the
@@ -192,13 +233,54 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
    * `FIT_GRID`.
    */
   rangedUptime: 0.88,
+  // Measured, not fitted: summed recorded damage ÷ summed uncalibrated paper
+  // offence DPS is 0.912 on the 980-fight corpus, rounded to 0.91 (see the
+  // field comment; the ratio rises with night).
+  damageCalibration: 0.91,
   weaponCrowd: 1,
   graceSec: 5,
-  threatScale: 0.75,
+  threatScale: 1,
   steepness: 1,
-  offenceWeight: 1,
-  defenceWeight: 0,
-  wallWeight: 0.2,
+  offenceWeight: 1.3,
+  defenceWeight: 0.2,
+  wallWeight: 0.5,
+  // Fitted on the 560-fight corpus of run 130 (16 Dec 2026) on the
+  // post-balance content (waves@8638d7b0 enemies@e990c7b1 items@0bb891ad): 8
+  // diverse builds on nights 7–20, five power tiers a night (see
+  // docs/ECONOMY_SIM.md, "Night and strategy calibration (16 December 2026)").
+  // Both maps are calibrated log-odds offsets from `fitCalibrationOffsets`
+  // (night ridge 1, strategy ridge 1); the night ridge was chosen by
+  // leave-one-night-out: held-out log loss 0.360 with strategy offsets only,
+  // 0.349 at ridge 0.5–1, 0.350 at 2, and higher at heavier ridges. Nights
+  // outside 7–20 have no fights in the corpus and use 0. Only the eight
+  // corpus builds carry a strategy offset; other strategies use 0.
+  nightOffsets: {
+    "7": 1.155,
+    "8": -0.016,
+    "9": -0.541,
+    "10": -0.99,
+    // biome-ignore lint/suspicious/noApproximativeNumericConstant: fitted log-odds offset
+    "11": -0.434,
+    "12": -0.378,
+    "13": 0.047,
+    "14": -0.344,
+    "15": -0.032,
+    "16": 0.001,
+    "17": 0.314,
+    "18": 0.628,
+    "19": -0.04,
+    "20": 0.768,
+  },
+  strategyOffsets: {
+    destruction: -0.623,
+    "gear-first": 0.257,
+    kairos: 2.087,
+    "no-spend": -1.528,
+    ranged: -1.244,
+    survivor: 2.384,
+    tank: -0.058,
+    "walls-first": -1.137,
+  },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0.5,
@@ -211,7 +293,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // siege shares). The 11 Dec 2026 refit on the current waves put −1 on it, the
   // bottom of its signed grid and the opposite sign to the earlier fit: on
   // these fights a night with more ranged bodies reads as easier. Unidentified.
-  rangedThreat: -1,
+  rangedThreat: 0.75,
   // Survivor pricing. These are read-model assumptions, not measurements:
   // they should be fitted once a tank profile is in the sim's strategies.
   talentStackShare: 0.5,
@@ -219,6 +301,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   outOfCombatShare: 0.3,
   holdLineUptime: 0.5,
   enemyCritDamageShare: 0.1,
+  zeroSpellCooldown: false,
 };
 
 /** One damaging spell on the bar, as the game's auto-cast rotation uses it. */
@@ -277,11 +360,25 @@ export type PlayerPower = {
   castMovingShare: number;
   /** weaponDps + spellDps (single target, no crowd). */
   offenceDps: number;
-  /** Expected crit chance / bonus damage on everything the player deals. */
+  /** Expected crit chance / bonus damage on weapon swings (Combustion excluded). */
+  weaponCritChancePct: number;
+  weaponCritDamagePct: number;
+  weaponCritMult: number;
+  /** Expected crit chance / bonus damage on spell casts (Combustion included). */
+  spellCritChancePct: number;
+  spellCritDamagePct: number;
+  spellCritMult: number;
+  /**
+   * Spell-side crit multiplier — matches `spellCritMult`. Kept for older
+   * scoring hooks that read `critMult`.
+   */
   critChancePct: number;
   critDamagePct: number;
-  /** Expected damage multiplier from crits (1 = no crits). */
   critMult: number;
+  /** Weapon hits per second at the model's swing cycle. */
+  weaponHitsPerSec: number;
+  /** Damaging spell casts per second on the bar. */
+  spellCastsPerSec: number;
   /** Crit events per second: weapon hits plus damaging casts on the bar. */
   critEventsPerSec: number;
   /** Gear bomb damage / blast-radius multipliers (1 = none). */
@@ -460,9 +557,9 @@ function cycleSec(windupMs: number, activeMs: number, recoveryMs: number) {
 }
 
 /**
- * Expected Combustion stacks between crits: each non-crit raises the next
- * hit's chance, so the chance of surviving k non-crits is the product of
- * (1 − chance) at each stack. Stacks sum those survival odds.
+ * Expected Combustion stacks between spell crits: each spell non-crit raises
+ * the next hit's chance, so the chance of surviving k non-crits is the product
+ * of (1 − chance) at each stack. Stacks sum those survival odds.
  */
 function combustionStacks(baseChancePct: number, chancePerStackPct: number) {
   let stacks = 0;
@@ -609,10 +706,11 @@ export function autoCastRates(
   moving: boolean,
   /** Stutter: every `resetMs` every cooldown clears (0 = no reset). */
   resetMs = 0,
+  zeroSpellCooldown = false,
 ): Map<SpellId, number> {
   // Memoised: the sim asks for the same bar every night (the spell
   // catalog's def objects are part of the key, so swapping it recomputes).
-  const key = `${slots.join(",")}|${cooldownPct}|${moving}|${resetMs}`;
+  const key = `${slots.join(",")}|${cooldownPct}|${moving}|${resetMs}|${zeroSpellCooldown}`;
   const defs = slots.map((id) => spellById(id));
   const hit = rateCache.get(key);
   if (hit?.defs.every((d, i) => d === defs[i])) return hit.rates;
@@ -638,7 +736,10 @@ export function autoCastRates(
     }
     const def = spellById(pick.spellId)!;
     casts.set(pick.spellId, (casts.get(pick.spellId) ?? 0) + 1);
-    ready.set(pick.spellId, t + def.cooldownMs * (1 - cooldownPct / 100));
+    const cdMs = zeroSpellCooldown
+      ? 0
+      : def.cooldownMs * (1 - cooldownPct / 100);
+    ready.set(pick.spellId, t + cdMs);
     t += Math.max(CAST_GAP_MS, spellCastMs(def) + def.channelMs);
   }
   const rates = new Map<SpellId, number>();
@@ -659,6 +760,7 @@ function spellCycleRates(
   cooldownPct: number,
   moving: boolean,
   resetMs: number,
+  zeroSpellCooldown: boolean,
 ): Map<SpellId, number> {
   const cut = 1 - Math.min(100, Math.max(0, cooldownPct)) / 100;
   const rates = new Map<SpellId, number>();
@@ -666,7 +768,7 @@ function spellCycleRates(
     const def = spellById(id);
     if (!def) continue;
     const castMs = spellCastMs(def) + def.channelMs;
-    const cooldownMs = def.cooldownMs * cut;
+    const cooldownMs = zeroSpellCooldown ? 0 : def.cooldownMs * cut;
     const freeMs = resetMs > 0 ? Math.min(cooldownMs, resetMs) : cooldownMs;
     const cycleMs = Math.max(castMs, freeMs, 50);
     if (moving && spellRequiresStationary(def)) continue;
@@ -754,7 +856,7 @@ function spellBarPower(
 
 /**
  * Expected crit chance and crit damage for a build, plus Sharp Edge's flat
- * weapon DPS. Combustion banks one stack per hit that did not crit (expected
+ * weapon DPS. Combustion banks one stack per spell hit that did not crit (expected
  * (1 − c) / c); Oddsmaker rolls twice, so chance becomes 1 − (1 − c)² and its
  * double-crit bonus is priced as extra crit damage. All In's ramp is priced at
  * a quarter of its cap: half the fight below 50% HP, times the half of the cap
@@ -767,9 +869,11 @@ function critProfile(
   baseDamagePct: number,
   ccUptime: number,
   weaponCycleSec: number,
+  applyCombustion: boolean,
 ): { chancePct: number; damagePct: number; weaponFlatDps: number } {
   const critBase = Math.min(100, Math.max(0, baseChancePct));
-  const combustion = abilities.combustion;
+  const combustion =
+    applyCombustion && abilities.combustion ? abilities.combustion : null;
   const stacks = combustion
     ? combustionStacks(critBase, combustion.critChancePct)
     : 0;
@@ -846,23 +950,32 @@ function spellEchoMult(
  * talents), using the game's own stat code.
  */
 /**
- * On-crit bonus damage, priced with the gear that boosts it: Ignite's burn runs
- * at full uptime once two crit rolls land, and Powder Keg's blast is fire and a
- * blast, so it takes spell, fire and bomb gear.
+ * On-crit bonus damage, priced with the gear that boosts it: Ignite burns for
+ * a share of the spell hit every second until the target dies, and Powder
+ * Keg's blast is fire and a blast, so it takes spell, fire and bomb gear.
  */
 function critBonusDps(opts: {
-  ignite: { dps: number } | null | undefined;
+  ignite: { pctPerSec: number } | null | undefined;
   keg: { damage: number; radiusWu: number } | null | undefined;
-  critChancePct: number;
-  critEventsPerSec: number;
+  spellCritChancePct: number;
+  spellCritsPerSec: number;
+  /** Average spell hit (crit and gear included), for a share-of-hit burn. */
+  spellHitDamage: number;
   dotMult: number;
   bombDamageMult: number;
   bombRadiusMult: number;
 }): Array<{ dps: number; areaWu2: number }> {
   const { ignite, keg } = opts;
   const out: Array<{ dps: number; areaWu2: number }> = [];
+  const spellCritRate = Math.min(1, Math.max(0, opts.spellCritChancePct / 100));
+  // Ignite never lapses once a spell crit lands, so it reads as full uptime
+  // whenever the cast bar can roll a crit.
+  const igniteUptime = spellCritRate > 0 && opts.spellCritsPerSec > 0 ? 1 : 0;
   const igniteDps = ignite
-    ? ignite.dps * opts.dotMult * Math.min(1, (opts.critChancePct / 100) * 2)
+    ? opts.spellHitDamage *
+      (ignite.pctPerSec / 100) *
+      opts.dotMult *
+      igniteUptime
     : 0;
   if (igniteDps > 0) out.push({ dps: igniteDps, areaWu2: 0 });
   if (!keg) return out;
@@ -870,7 +983,11 @@ function critBonusDps(opts: {
     gearSpellDamageMult({ id: "powder_keg", mechanicType: "blast" }) *
     gearDamageTypeMult("fire", "talent");
   const kegDps =
-    opts.critEventsPerSec * keg.damage * kegMult * opts.bombDamageMult;
+    opts.spellCritsPerSec *
+    spellCritRate *
+    keg.damage *
+    kegMult *
+    opts.bombDamageMult;
   if (kegDps > 0) {
     out.push({
       dps: kegDps,
@@ -906,7 +1023,7 @@ function survivorArmour(
 
 /**
  * Flat reduction the Survivor talents add after gear: hits taken (Grit),
- * planted time (Hold the Line) and low health (Unbowed, Last Stand), each at
+ * planted time (Hold the Line) and low health (All In, Last Stand), each at
  * the share of a fight the model assumes it holds.
  */
 function survivorFlatReduction(
@@ -1017,8 +1134,9 @@ export function playerPower(
   abilities: TalentAbilities = emptyAbilities(),
   /** Spells on the bar (default: the starting bar). */
   slots: readonly SpellId[] = createDefaultSpellBarSlots(),
+  armourNight = 1,
 ): PlayerPower {
-  const stats = applyGearLoadout(gear, catalog, bonus);
+  const stats = applyGearLoadout(gear, catalog, bonus, armourNight);
   const allMailArmour = gearArmourIsAllMail();
   const gm = gearMechanicPower(stats.mechanics, stats.actives, model);
   const { flurryPct, momentumPct } = stackSpeedPcts(abilities, gm);
@@ -1074,15 +1192,18 @@ export function playerPower(
   const lowMeleeMult = abilities.lowHpMeleeDamage
     ? 1 + (abilities.lowHpMeleeDamage.maxBonusPct * model.lowHpShare) / 100
     : 1;
-  const meleeHitDamage = t.meleeDamage * offenceMult;
+  // Calibrate outgoing damage to what the fights record (`damageCalibration`).
+  const dmg = Math.max(0, model.damageCalibration);
+  const meleeHitDamage = t.meleeDamage * offenceMult * dmg;
   const meleeDps =
     (meleeHitDamage * lowMeleeMult * heavyBlowMult * meleeTypeMult) /
     meleeCycle;
   const rangedDps =
-    (t.rangedDamage * offenceMult * rangedTypeMult) / rangedCycle;
+    (t.rangedDamage * offenceMult * rangedTypeMult * dmg) / rangedCycle;
   const meleeBest = meleeDps >= rangedDps;
   const hitsPerSec = 1 / (meleeBest ? meleeCycle : rangedCycle);
   const procs = expectedProcs(stats, hitsPerSec);
+  procs.dps *= dmg;
   let weaponDps = Math.max(meleeDps, rangedDps) + procs.dps;
   // Global cooldown reduction casts the bar proportionally more often.
   const cdCap = catalog.statCaps.spellCooldownPct ?? 100;
@@ -1094,8 +1215,9 @@ export function playerPower(
   // pulse. Only the spell part changes this model's DPS; the bar replay lets
   // the pulse free the long cooldowns instead of waiting them out.
   const resetMs = abilities.cooldownReset?.cooldownMs ?? 0;
-  const still = spellCycleRates(bar, cdPct, false, resetMs);
-  const move = spellCycleRates(bar, cdPct, true, resetMs);
+  const zeroCd = model.zeroSpellCooldown;
+  const still = spellCycleRates(bar, cdPct, false, resetMs, zeroCd);
+  const move = spellCycleRates(bar, cdPct, true, resetMs, zeroCd);
   // The bar casts in the time its own rotation takes: four bolts at 0.4 s a
   // cast keep the player busy nearly every second. The fitted shares stay as
   // a floor, since they also carry the moving the fight forces on the player.
@@ -1114,8 +1236,8 @@ export function playerPower(
   const movingShare = castShare(move, model.castMovingShare);
   // Spell-borne control counts too: a frost bar's slows, roots and stuns are
   // a slow/stun source for Winds of Change and Time Well.
-  const controlStill = autoCastRates(bar, cdPct, false, resetMs);
-  const controlMove = autoCastRates(bar, cdPct, true, resetMs);
+  const controlStill = autoCastRates(bar, cdPct, false, resetMs, zeroCd);
+  const controlMove = autoCastRates(bar, cdPct, true, resetMs, zeroCd);
   const controlRadiusMult = abilities.slowStrength
     ? 1 + abilities.slowStrength.aoeRadiusPct / 100
     : 1;
@@ -1149,7 +1271,8 @@ export function playerPower(
     ) *
     echoMult *
     stillnessMult *
-    offenceMult;
+    offenceMult *
+    dmg;
   // Adaptive Armor's stacks and Bulwark Stance's slashing armour land as live
   // armour on top of the gear total; the stacks are priced at their average.
   const weaponSlashes = gearWeaponDamageType("melee") === "slashing";
@@ -1157,6 +1280,7 @@ export function playerPower(
   const damageReduction = armourReduction(
     catalog,
     stats.flat.armour + talentArmour,
+    armourNight,
   );
   // A dodged hit deals nothing, so it multiplies effective HP. Reflection of
   // that hit needs the night's damage, so it is priced in `nightPressure`.
@@ -1188,17 +1312,37 @@ export function playerPower(
     hitsPerSec,
     model,
   );
-  const crit = critProfile(
+  const weaponCycle = meleeBest ? meleeCycle : rangedCycle;
+  const weaponCrit = critProfile(
     abilities,
     t.critChancePct,
     t.critDamagePct,
     ccUptime,
-    meleeBest ? meleeCycle : rangedCycle,
+    weaponCycle,
+    false,
   );
-  const critChancePct = crit.chancePct;
-  const critDamagePct = crit.damagePct;
-  weaponDps += crit.weaponFlatDps;
-  const critMult = 1 + (critChancePct / 100) * (critDamagePct / 100);
+  const spellCrit = critProfile(
+    abilities,
+    t.critChancePct,
+    t.critDamagePct,
+    ccUptime,
+    weaponCycle,
+    true,
+  );
+  const weaponCritChancePct = weaponCrit.chancePct;
+  const weaponCritDamagePct = weaponCrit.damagePct;
+  const spellCritChancePct = spellCrit.chancePct;
+  const spellCritDamagePct = spellCrit.damagePct;
+  // Sharp Edge's flat weapon DPS is weapon damage too, so it takes the same
+  // calibration as the weapon and proc DPS above.
+  weaponDps += weaponCrit.weaponFlatDps * dmg;
+  const weaponCritMult =
+    1 + (weaponCritChancePct / 100) * (weaponCritDamagePct / 100);
+  const spellCritMult =
+    1 + (spellCritChancePct / 100) * (spellCritDamagePct / 100);
+  const critChancePct = spellCritChancePct;
+  const critDamagePct = spellCritDamagePct;
+  const critMult = spellCritMult;
   const bombDamageMult = 1 + Math.max(0, stats.flat.bombDamagePct) / 100;
   const bombRadiusMult = 1 + Math.max(0, stats.flat.bombRadiusPct) / 100;
   const bombKnockbackMult = 1 + Math.max(0, stats.flat.bombKnockbackPct) / 100;
@@ -1209,16 +1353,18 @@ export function playerPower(
       stillShare * (still.get(s.id as SpellId) ?? 0) +
       movingShare * (move.get(s.id as SpellId) ?? 0);
   }
-  const critEventsPerSec = hitsPerSec + spellCastsPerSec;
+  const weaponHitsPerSec = hitsPerSec;
+  const critEventsPerSec = weaponHitsPerSec + spellCastsPerSec;
   const bonusDps = critBonusDps({
     ignite: abilities.spellCritBurn,
     keg: abilities.powderKeg,
-    critChancePct,
-    critEventsPerSec,
+    spellCritChancePct,
+    spellCritsPerSec: spellCastsPerSec,
+    spellHitDamage: spellCastsPerSec > 0 ? spellDps / spellCastsPerSec : 0,
     dotMult,
     bombDamageMult,
     bombRadiusMult,
-  });
+  }).map((b) => ({ ...b, dps: b.dps * dmg }));
   // Sands of Time ramps while moving; a fight averages 60% of its cap (the
   // same share Flurry is priced at). Drift and Footwork are flat stats.
   const moveSpeedPct =
@@ -1241,9 +1387,17 @@ export function playerPower(
     castStillShare: stillShare,
     castMovingShare: movingShare,
     offenceDps: weaponDps + spellDps,
+    weaponCritChancePct,
+    weaponCritDamagePct,
+    weaponCritMult,
+    spellCritChancePct,
+    spellCritDamagePct,
+    spellCritMult,
     critChancePct,
     critDamagePct,
     critMult,
+    weaponHitsPerSec,
+    spellCastsPerSec,
     critEventsPerSec,
     bombDamageMult,
     bombRadiusMult,
@@ -1365,9 +1519,30 @@ function coinMult(power: PlayerPower): number {
   if (!coin) return 1;
   const headsShare =
     Math.min(100, coin.winChancePct + power.abilities.coinBiasPct) / 100;
+  const weaponCritRate = Math.min(
+    1,
+    Math.max(0, power.weaponCritChancePct / 100),
+  );
+  const spellCritRate = Math.min(
+    1,
+    Math.max(0, power.spellCritChancePct / 100),
+  );
+  const wildcardRate = Math.min(
+    1,
+    Math.max(0, (power.abilities.wildcard?.chancePct ?? 0) / 100),
+  );
+  const events = power.weaponHitsPerSec + power.spellCastsPerSec;
+  const flipChancePerEvent =
+    events > 0
+      ? (power.weaponHitsPerSec *
+          (weaponCritRate + (1 - weaponCritRate) * wildcardRate) +
+          power.spellCastsPerSec *
+            (spellCritRate + (1 - spellCritRate) * wildcardRate)) /
+        events
+      : spellCritRate + (1 - spellCritRate) * wildcardRate;
   const flipsPerSec = Math.min(
     COIN_FLIPS_PER_SEC,
-    power.critEventsPerSec * (power.critChancePct / 100),
+    power.critEventsPerSec * flipChancePerEvent,
   );
   if (flipsPerSec <= 0) return 1;
   const windowSec =
@@ -1385,6 +1560,25 @@ function coinMult(power: PlayerPower): number {
   return 1 + uptime * (up - 1);
 }
 
+/**
+ * The log-odds calibration for a night and strategy. A strategy label with a
+ * bar or school suffix (`balanced/frost`) reads its base strategy's offset
+ * unless the full label was fitted itself.
+ */
+export function calibrationOffset(
+  model: PowerModel,
+  night: number,
+  strategy?: string,
+): number {
+  const byNight = model.nightOffsets?.[String(night)] ?? 0;
+  if (!strategy) return byNight;
+  const byStrategy =
+    model.strategyOffsets?.[strategy] ??
+    model.strategyOffsets?.[strategy.split("/")[0]!] ??
+    0;
+  return byNight + byStrategy;
+}
+
 /** Compare player power and wall HP to a night's enemy totals. */
 export function nightPressure(
   power: PlayerPower,
@@ -1392,6 +1586,7 @@ export function nightPressure(
   wallHpMax: number,
   model: PowerModel = DEFAULT_POWER_MODEL,
   boost: ConsumableBoost = NO_BOOST,
+  strategy?: string,
 ): NightPressure {
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
@@ -1518,8 +1713,8 @@ export function nightPressure(
     return {
       wt,
       dps:
-        (weaponHit * wt + spells + bonus + bombs) *
-          power.critMult *
+        (weaponHit * wt * power.weaponCritMult +
+          (spells + bonus + bombs) * power.spellCritMult) *
           coin *
           power.damageVsControlMult *
           power.gear.damageMult +
@@ -1628,10 +1823,12 @@ export function nightPressure(
     wallHpMax + (boost.structureWallHp ?? 0),
     night.totalWallDamage * model.threatScale * exposure,
   );
-  const powerRatio =
-    offenceRatio ** model.offenceWeight *
-    defenceRatio ** model.defenceWeight *
-    wallRatio ** model.wallWeight;
+  const powerRatio = combinedPressureRatio(
+    offenceRatio,
+    defenceRatio,
+    wallRatio,
+    model,
+  );
   return {
     requiredDps,
     effectiveDps: cur.dps,
@@ -1642,12 +1839,45 @@ export function nightPressure(
     wallRatio,
     powerRatio,
     threatDamage,
-    winChance: winChance(powerRatio, model.steepness),
+    winChance: winChance(
+      powerRatio,
+      model.steepness,
+      calibrationOffset(model, night.night, strategy),
+    ),
   };
 }
 
-export function winChance(powerRatio: number, steepness: number): number {
-  if (powerRatio <= 0) return 0;
-  const x = powerRatio ** steepness;
-  return x / (1 + x);
+/**
+ * Combine the three resource ratios into one power ratio. Offence and defence
+ * are one combat budget, so a surplus in either can cover a deficit in the
+ * other. The wall is not: when its ratio is below parity, a defence surplus
+ * above parity is capped. A large defence ratio cannot buy a wall deficit,
+ * because a fallen wall ends the night whatever the player's HP. Offence still
+ * counts, because killing faster cuts how long enemies hit the wall.
+ */
+export function combinedPressureRatio(
+  offenceRatio: number,
+  defenceRatio: number,
+  wallRatio: number,
+  model: PowerModel,
+): number {
+  const offence = offenceRatio ** model.offenceWeight;
+  const defence = defenceRatio ** model.defenceWeight;
+  const wall = wallRatio ** model.wallWeight;
+  if (!(model.wallWeight > 0) || wallRatio >= 1)
+    return offence * defence * wall;
+  return offence * Math.min(defence, 1) * wall;
+}
+
+export function winChance(
+  powerRatio: number,
+  steepness: number,
+  offset = 0,
+): number {
+  if (powerRatio <= 0) return offset > 0 ? 1 / (1 + Math.exp(-offset)) : 0;
+  if (powerRatio === 1 && offset === 0) return 0.5;
+  const logOdds = Math.log(powerRatio) * steepness + offset;
+  if (logOdds >= 0) return 1 / (1 + Math.exp(-logOdds));
+  const z = Math.exp(logOdds);
+  return z / (1 + z);
 }

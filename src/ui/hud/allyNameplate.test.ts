@@ -3,6 +3,7 @@ import {
   ALLY_DISPOSITION_ICON,
   ALLY_DISPOSITION_TINT,
   createAllyNameplate,
+  resetAllyNameplateIconCache,
   updateAllyNameplate,
 } from "./allyNameplate";
 import {
@@ -82,5 +83,8 @@ describe("ally nameplate", () => {
       "leash_recall",
     );
     expect(plate.icon?.setTint).toHaveBeenCalledWith(0xfbbf24);
+    resetAllyNameplateIconCache(plate);
+    expect(plate.lastDisposition).toBe("");
+    expect(plate.lastIconKey).toBe("");
   });
 });

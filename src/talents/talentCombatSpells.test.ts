@@ -24,7 +24,7 @@ import {
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   drainTalentHudEvents,
   noteTalentMovement,
@@ -59,7 +59,7 @@ const FREE: TalentControlStatus = {
 function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
   const calls = {
     keg: [] as string[],
-    burn: [] as Array<[string, number]>,
+    burn: [] as Array<[string, number, number]>,
     reflect: [] as Array<[string, number, number]>,
     line: [] as Array<[string, number, number, number]>,
     spellBurn: [] as Array<[string, number, number]>,
@@ -68,7 +68,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
   const h: TalentSceneHooks = {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
     spawnKeg: (id) => calls.keg.push(id),
-    applyBurn: (id, dps) => calls.burn.push([id, dps]),
+    applyBurn: (id, dps, ms) => calls.burn.push([id, dps, ms]),
     applyBleed: () => undefined,
     isBurning: () => false,
     inMeleeRange: () => false,
@@ -179,18 +179,18 @@ describe("stillness", () => {
 describe("deathless shadowform", () => {
   const deathless = {
     durationMs: 50000,
-    spellDamagePct: 20,
     shadowDamagePct: 100,
     boltPowerPct: 100,
+    moveSpeedPct: 8,
   };
 
-  it("applies its spell and shadow bonuses only while Shadowform is up", () => {
+  it("applies its shadow bonus only while Shadowform is up and not to other spells", () => {
     install({ deathlessShadowform: deathless });
     noteTalentShadowform(false);
     expect(talentSpellDamageMult({ damageType: "fire" })).toBe(1);
     noteTalentShadowform(true);
-    expect(talentSpellDamageMult({ damageType: "fire" })).toBeCloseTo(1.2);
-    expect(talentSpellDamageMult({ damageType: "shadow" })).toBeCloseTo(2.4);
+    expect(talentSpellDamageMult({ damageType: "fire" })).toBe(1);
+    expect(talentSpellDamageMult({ damageType: "shadow" })).toBeCloseTo(2);
     noteTalentShadowform(false);
     expect(talentSpellDamageMult({ damageType: "shadow" })).toBe(1);
   });
@@ -201,23 +201,53 @@ describe("deathless shadowform", () => {
   });
 });
 
+const NON_CRIT_WEAPON = {
+  amount: 10,
+  type: "impact" as const,
+  cause: "weapon" as const,
+  delivery: "melee" as const,
+  origin: "player" as const,
+};
+const NON_CRIT_SPELL = playerSpellHit(10, "fire", "blast");
+
 describe("combustion and crit hooks", () => {
-  it("builds crit chance and damage on non-crits and resets on a crit", () => {
+  it("shows banked Combustion stacks in the HUD and clears them on a spell crit", () => {
     install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
-    noteTalentNonCrit();
-    noteTalentNonCrit();
-    noteTalentNonCrit();
-    expect(talentCritChanceBonusPct("e1")).toBe(6);
-    expect(talentCritDamageBonusPct()).toBe(15);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(
+      talentBuffViews().find((view) => view.id === "combustion"),
+    ).toMatchObject({ label: "Combustion", stacks: 2 });
+    noteTalentCrit("e1", "spell");
+    expect(talentBuffViews().some((view) => view.id === "combustion")).toBe(
+      false,
+    );
+  });
+
+  it("builds spell crit chance and damage on spell non-crits and resets on a spell crit", () => {
+    install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(6);
+    expect(talentCritDamageBonusPct("spell")).toBe(15);
     noteTalentCrit("e1", "weapon");
-    expect(talentCritChanceBonusPct("e1")).toBe(0);
-    expect(talentCritDamageBonusPct()).toBe(0);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(6);
+    noteTalentCrit("e1", "spell");
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
+    expect(talentCritDamageBonusPct("spell")).toBe(0);
+  });
+
+  it("ignores weapon non-crits", () => {
+    install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
+    noteTalentNonCrit("e1", NON_CRIT_WEAPON);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
   });
 
   it("has no crit bonus without the talents", () => {
-    noteTalentNonCrit();
-    expect(talentCritChanceBonusPct("e1")).toBe(0);
-    expect(talentCritDamageBonusPct()).toBe(0);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(talentCritChanceBonusPct("e1", NON_CRIT_SPELL)).toBe(0);
+    expect(talentCritDamageBonusPct("spell")).toBe(0);
   });
 
   it("adds crit chance only against rooted or stunned enemies", () => {
@@ -235,17 +265,19 @@ describe("combustion and crit hooks", () => {
     expect(talentCritChanceBonusPct("free")).toBe(0);
   });
 
-  it("drops a powder keg on any crit", () => {
+  it("drops a powder keg on a spell crit only", () => {
     install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
-    expect(calls.keg).toEqual(["e1", "e2"]);
+    expect(calls.keg).toEqual([]);
+    noteTalentCrit("e3", "spell");
+    expect(calls.keg).toEqual(["e3"]);
     expect(calls.burn).toEqual([]);
   });
 
-  it("burns only on spell crits", () => {
-    install({ spellCritBurn: { dps: 4 } });
+  it("burns only on spell crits, as a share of the hit per second", () => {
+    install({ spellCritBurn: { pctPerSec: 20 } });
     const calls = hooks();
     for (const cause of [
       "weapon",
@@ -256,24 +288,24 @@ describe("combustion and crit hooks", () => {
       "structure",
       undefined,
     ] as const) {
-      noteTalentCrit("e1", cause);
+      noteTalentCrit("e1", cause, 10, 50, 100);
     }
     expect(calls.burn).toEqual([]);
-    noteTalentCrit("e2", "spell");
-    expect(calls.burn).toEqual([["e2", 4]]);
+    noteTalentCrit("e2", "spell", 10, 50, 100);
+    expect(calls.burn).toEqual([["e2", 20, Number.POSITIVE_INFINITY]]);
     expect(calls.keg).toEqual([]);
   });
 
   it("crits safely with no scene hooks installed", () => {
     install({
       powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
-      spellCritBurn: { dps: 4 },
+      spellCritBurn: { pctPerSec: 20 },
     });
-    expect(() => noteTalentCrit("e1", "spell")).not.toThrow();
+    expect(() => noteTalentCrit("e1", "spell", 10, 50, 100)).not.toThrow();
   });
 
   it("ignites on a spell crit only, never a talent or reflect crit", () => {
-    install({ spellCritBurn: { dps: 4 } });
+    install({ spellCritBurn: { pctPerSec: 20 } });
     const calls = hooks();
     const enemy = (id: string): Damageable => ({
       id,
@@ -295,7 +327,8 @@ describe("combustion and crit hooks", () => {
     } finally {
       applyEffectivePlayerTuning(basePlayerTuning());
     }
-    expect(calls.burn).toEqual([["spell", 4]]);
+    // A 10-damage spell crit at +50% crit damage deals 15; 20% of it is 3 a second.
+    expect(calls.burn).toEqual([["spell", 3, Number.POSITIVE_INFINITY]]);
   });
 });
 

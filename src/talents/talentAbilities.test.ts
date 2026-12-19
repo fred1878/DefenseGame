@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTalents } from "../core/data/normalizeTalents";
-import { learnTalent, talentAbilities } from "./talentLogic";
+import { learnTalent } from "./talentLearning";
+import { talentAbilities } from "./talentAbilities";
 import type { SaveTalents, TalentAbility } from "./talentTypes";
 
 function rawCatalog(nodes: unknown[]): Record<string, unknown> {
@@ -116,12 +117,14 @@ describe("talentAbilities", () => {
       elementSpellBurn: null,
       controlDurationPct: 0,
       critMoveSpeed: null,
+      critHaste: null,
       frostCritDamagePct: 0,
       controlCrit: false,
       lowHpNova: null,
       spellCritChancePct: 0,
       spellCritDamagePct: 0,
       spellCritDamagePerKillPct: 0,
+      loadedDeck: null,
       coinHeadsFreeSpell: null,
       lowHpFreeCasts: null,
       empoweredBomb: null,
@@ -155,6 +158,7 @@ describe("talentAbilities", () => {
       slowStrength: null,
       lineStun: null,
       critReroll: null,
+      wildcard: null,
       coin: null,
       coinBiasPct: 0,
       coinDoubleMult: 1,

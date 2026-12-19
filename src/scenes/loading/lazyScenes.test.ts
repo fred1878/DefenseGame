@@ -138,6 +138,29 @@ describe("ensureWavePlannerSetupScene", () => {
       false,
     );
   });
+
+  it("retries the wave planner chunk after a failure instead of caching the rejection", async () => {
+    let attempts = 0;
+    const add = vi.fn(() => {
+      attempts++;
+      if (attempts === 1) throw new Error("chunk failed");
+    });
+    const game = {
+      scene: { getScene: vi.fn(() => null), add },
+    } as unknown as Phaser.Game;
+
+    await expect(ensureWavePlannerSetupScene(game)).rejects.toThrow(
+      "chunk failed",
+    );
+    await ensureWavePlannerSetupScene(game);
+
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(add).toHaveBeenLastCalledWith(
+      "TownWavePlannerSetup",
+      expect.any(Function),
+      false,
+    );
+  });
 });
 
 describe("ensureFortifyScene", () => {

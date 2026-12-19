@@ -21,7 +21,7 @@ import {
   setGearSpellArmourBonus,
 } from "../../gear/gearRuntime";
 import {
-  clampPlayerSouthOfWall,
+  clampPlayerOffWall,
   playerBodyRadiusPx,
 } from "../../entities/entityPhysics";
 import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
@@ -35,6 +35,8 @@ import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
 import { syncFrostArmorDefenseClock } from "./frostArmorDefense";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
+import { defenseHalfHeight } from "../../config/defense";
+import { syncFootDepth } from "../../world/worldDepth";
 import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
 import type { AllyInstance } from "../../entities/Ally";
 import {
@@ -53,8 +55,10 @@ import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
 import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
+  critHastePct,
   critMoveSpeedPct,
   crushingBlowKnockbackMul,
+  deathlessShadowformMoveSpeedPct,
   meleeHastePct,
   meleeHitMultiplier,
   movingSpeedMult,
@@ -123,9 +127,9 @@ export function tickDefensePlayer(
   // in DefenseWorldBootstrap); reset it before this frame's movement work, so
   // the flag never outlives the frame that set it.
   (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
-  // The wall band sits inside the field: a walk north stops at its face, not
+  // The wall band sits inside the field: a walk into it stops at its face, not
   // at the field edge behind it.
-  clampPlayerSouthOfWall(run.player.sprite, h.scene.registry);
+  clampPlayerOffWall(run.player.sprite, h.scene.registry);
   run.spellCaster.tickCooldowns(delta);
   const nowMs = h.scene.time.now;
   syncFrostArmorDefenseClock(run, nowMs);
@@ -177,9 +181,12 @@ export function tickDefensePlayer(
   const meleeHaste = meleeHastePct();
   // Fate's Clock: a melee crit and a spell crit each open their own window.
   const critSpeed = critMoveSpeedPct();
+  // Card Sharp: a crit hastes attacks and movement for a moment.
+  const critHaste = critHastePct();
   gearSetTalentAttackSpeedPct(
     coinHaste.attackSpeedPct +
       meleeHaste.attackSpeedPct +
+      critHaste.attackSpeedPct +
       chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
   );
   // The Survivor armour talents (Adaptive Armor, Bulwark Stance), and the
@@ -193,15 +200,15 @@ export function tickDefensePlayer(
       Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
     );
   }
+  const shadowformUp = shadowformActive(run.shadowformEndsAt, h.scene.time.now);
   const moveSpeed =
-    shadowformMoveSpeedMultiplier(
-      shadowformActive(run.shadowformEndsAt, h.scene.time.now),
-      tuning("shadowform"),
-    ) *
+    shadowformMoveSpeedMultiplier(shadowformUp, tuning("shadowform")) *
+    (1 + (shadowformUp ? deathlessShadowformMoveSpeedPct() : 0) / 100) *
     movingSpeedMult() *
     playerStatusMoveSpeedMult() *
     (1 + coinHaste.moveSpeedPct / 100) *
     (1 + meleeHaste.moveSpeedPct / 100) *
+    (1 + critHaste.moveSpeedPct / 100) *
     (1 + critSpeed.meleePct / 100) *
     (1 + critSpeed.spellPct / 100);
 
@@ -232,6 +239,9 @@ export function tickDefensePlayer(
     }
     run.castBar.setVisible(false);
   }
+  // The movement step above can carry the hero into the wall, so clamp again
+  // before the attacks read the body.
+  clampPlayerOffWall(run.player.sprite, h.scene.registry);
 
   if (!run.spellCaster.isChanneling()) {
     h.combat.tryAutoAttack();
@@ -433,4 +443,27 @@ export function tickDefenseWorld(
     wu: (n) => h.wu(n),
     nowMs: h.scene.time.now,
   });
+  syncFieldFootDepths(h, run);
+}
+
+/** The elite ground aura sits a hair under the body that owns it. */
+const AURA_DEPTH_GAP = 0.01;
+
+/**
+ * Foot-y draw order for every standing body, after this frame's movement: the
+ * hero, the risen allies and the living enemies each take a depth from the
+ * bottom of their art (see `worldDepth`). A body south of a rock covers it; a
+ * body north of it goes behind. The elite ground aura rides with its body.
+ */
+function syncFieldFootDepths(h: DefenseFrameHost, run: DefenseRunState): void {
+  const halfH = defenseHalfHeight(h.scene.registry);
+  syncFootDepth(run.player.sprite, halfH);
+  for (const ally of run.allies?.livingAllies() ?? []) {
+    syncFootDepth(ally.sprite, halfH);
+  }
+  for (const enemy of run.enemies) {
+    if (!enemy.damageable.alive || !enemy.sprite.active) continue;
+    const depth = syncFootDepth(enemy.sprite, halfH);
+    enemy.eliteAura?.setDepth(depth - AURA_DEPTH_GAP);
+  }
 }

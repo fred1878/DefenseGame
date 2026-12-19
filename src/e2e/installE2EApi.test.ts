@@ -4,6 +4,7 @@ import { createNewSave } from "../core/save/GameState";
 import { SPELL_BAR } from "../config";
 import { applyPlayerTuning } from "../config/player";
 import { spellIconTextureKey } from "../content/assets";
+import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { getE2EState, publishE2E } from "./e2eGlobal";
 import { buildApi } from "./installE2EApi";
 
@@ -21,6 +22,11 @@ const E2E_METHODS = [
   "forceWinNight",
   "attackPhase",
   "projectileCount",
+  "playerSpellProjectiles",
+  "livingEnemies",
+  "offsetEnemyById",
+  "setFocusEnemyId",
+  "primeDeathlessShadowform",
   "attackMode",
   "livingEnemyHps",
   "livingEnemyPositions",
@@ -248,6 +254,9 @@ function makeGame(opts: {
       set: (key: string, value: unknown) => {
         registry.set(key, value);
       },
+      remove: (key: string) => {
+        registry.delete(key);
+      },
     },
   };
   const town = {
@@ -360,6 +369,9 @@ describe("buildApi", () => {
     expect(api.getLivingEnemyPositions()).toEqual([]);
     api.resetCombatTally();
     expect(api.getCombatTally()).toEqual({});
+    expect(api.getEnemyTally()).toEqual({});
+    api.resetEnemyTally();
+    expect(api.getEnemyTally()).toEqual({});
     expect(api.getCastTally()).toEqual({
       casts: {},
       healed: 0,
@@ -424,6 +436,40 @@ describe("buildApi", () => {
     );
     api.startNight();
     expect(game.scene.start).toHaveBeenCalledWith("Defense");
+  });
+
+  it("forwards projectiles, enemies and offsets, or reports empty fallbacks", () => {
+    // No active Defense scene: each getter falls back to its empty value.
+    const idle = buildApi(makeGame({ defenseActive: false }) as never);
+    expect(idle.getPlayerSpellProjectiles()).toEqual([]);
+    expect(idle.getLivingEnemies()).toEqual([]);
+    expect(idle.offsetEnemyById("grunt", 4, -2)).toBe(false);
+
+    // With Defense running, the same calls pass through to its E2E host.
+    const game = makeGame({ defenseActive: true });
+    const projectiles = [
+      {
+        spellId: "firebolt",
+        trackEnemyId: null,
+        x: 1,
+        y: 2,
+        vx: 3,
+        vy: 4,
+      },
+    ];
+    const enemies = [{ id: "grunt", x: 5, y: 6 }];
+    game.defenseMethods.playerSpellProjectiles.mockReturnValue(projectiles);
+    game.defenseMethods.livingEnemies.mockReturnValue(enemies);
+    game.defenseMethods.offsetEnemyById.mockReturnValue(true);
+    const api = buildApi(game as never);
+    expect(api.getPlayerSpellProjectiles()).toEqual(projectiles);
+    expect(api.getLivingEnemies()).toEqual(enemies);
+    expect(api.offsetEnemyById("grunt", 4, -2)).toBe(true);
+    expect(game.defenseMethods.offsetEnemyById).toHaveBeenCalledWith(
+      "grunt",
+      4,
+      -2,
+    );
   });
 
   it("starts the night from an active Town scene", () => {
@@ -496,7 +542,11 @@ describe("buildApi", () => {
     expect(api.getLivingEnemyHps()).toEqual([8, 3]);
     expect(api.getLivingEnemyPositions()).toEqual([{ x: 1, y: 2, hp: 8 }]);
     api.setAttackMode("ranged");
+    api.setFocusEnemyId("grunt");
+    api.primeDeathlessShadowform();
     expect(game.defenseMethods.setAttackMode).toHaveBeenCalledWith("ranged");
+    expect(game.defenseMethods.setFocusEnemyId).toHaveBeenCalledWith("grunt");
+    expect(game.defenseMethods.primeDeathlessShadowform).toHaveBeenCalledOnce();
     expect(api.getEnemyCount()).toBe(2);
     expect(api.nightEnded()).toBe(false);
     expect(api.hasReturnButton()).toBe(false);
@@ -540,6 +590,9 @@ describe("buildApi", () => {
     api.setGodMode(true);
     expect(game.registryMap.get("e2eGodMode")).toBe(true);
     expect(getE2EState().flags.godMode).toBe(true);
+    expect(api.isZeroSpellCooldown()).toBe(false);
+    api.setZeroSpellCooldown(true);
+    expect(api.isZeroSpellCooldown()).toBe(true);
     expect(getE2EState().flags.lastEnemyMeleeFxSide).toBe("");
     expect(getE2EState().flags.enemyMeleeFxSpawned).toBe(0);
   });
@@ -944,6 +997,24 @@ describe("buildApi remaining scene hooks", () => {
     const api = buildApi(game as never);
     await expect(api.setStick(1, 0)).rejects.toThrow(
       /DefenseScene E2E host not registered/,
+    );
+  });
+
+  it("seeds and clears the flame-ring stretch override", () => {
+    const game = makeGame({ defenseActive: true });
+    const api = buildApi(game as never);
+    api.setFlameRingVerticalStretch(2.5);
+    expect(game.registryMap.get(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(2.5);
+    api.setFlameRingVerticalStretch(null);
+    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(
+      false,
+    );
+
+    // No Defense scene: the hook is a no-op.
+    const idle = buildApi(makeGame({ defenseActive: false }) as never);
+    idle.setFlameRingVerticalStretch(3);
+    expect(game.registryMap.has(E2E_FLAME_RING_VERTICAL_STRETCH_KEY)).toBe(
+      false,
     );
   });
 

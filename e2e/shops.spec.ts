@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { gotoE2E, startDefense } from "./helpers/game";
-import { tapGameButton, waitForTapTargets } from "./helpers/touch";
+import {
+  getTapTarget,
+  holdCanvas,
+  releasePointer,
+  tapGameButton,
+  waitForTapTargets,
+} from "./helpers/touch";
 
 const TRADER = "town-building-town_market_stall";
 const BLACKSMITH = "town-building-town_special_moon_brazier";
@@ -148,6 +154,115 @@ test("consumables: drink a potion in combat", async ({ page }) => {
       ),
     )
     .not.toContain("defense-potion");
+});
+
+test("shops: Sell all only sells on the second press", async ({ page }) => {
+  await gotoE2E(page);
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.setSave({
+      gold: 10,
+      night: 3,
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "rusty_sword",
+            rarity: "common",
+            itemLevel: 2,
+            affixes: [],
+          },
+          {
+            uid: 2,
+            baseId: "rusty_sword",
+            rarity: "common",
+            itemLevel: 2,
+            affixes: [],
+          },
+        ],
+        equipped: {},
+        nextUid: 3,
+      },
+      shops: { trader: null, blacksmith: null, requests: [] },
+    });
+  });
+  const items = () =>
+    saveField<unknown[]>(page, "gear.items").then((i) => i.length);
+  await waitForTapTargets(page, [BLACKSMITH]);
+  await tapGameButton(page, BLACKSMITH);
+  await waitForTapTargets(page, ["shop-tab-sell"]);
+  await tapGameButton(page, "shop-tab-sell");
+  await waitForTapTargets(page, ["shop-sellAll", "shop-card-0", "shop-card-1"]);
+  // The first press only arms the button: no item and no gold moves. The wait
+  // is a settle, so a sale that should not happen has had time to show.
+  await tapGameButton(page, "shop-sellAll");
+  await page.waitForTimeout(500);
+  expect(await items()).toBe(2);
+  expect(await saveField<number>(page, "gold")).toBe(10);
+  // The second press is the confirm: both pieces go and the purse fills.
+  await tapGameButton(page, "shop-sellAll");
+  await expect.poll(() => items()).toBe(0);
+  await expect.poll(() => saveField<number>(page, "gold")).toBeGreaterThan(10);
+  await tapGameButton(page, "shop-close");
+});
+
+test("shops: hold a bag card to lock it, hold again to unlock", async ({
+  page,
+}) => {
+  await gotoE2E(page);
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.setSave({
+      gold: 10,
+      night: 3,
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "rusty_sword",
+            rarity: "common",
+            itemLevel: 2,
+            affixes: [],
+          },
+        ],
+        equipped: {},
+        nextUid: 2,
+      },
+      shops: { trader: null, blacksmith: null, requests: [] },
+    });
+  });
+  const lockedUids = () =>
+    saveField<number[] | undefined>(page, "gear.lockedUids").then(
+      (u) => u ?? [],
+    );
+  const holdCard0 = async () => {
+    const at = await getTapTarget(page, "shop-card-0");
+    await holdCanvas(page, at.x, at.y);
+    // Longer than the 450ms lock hold, so the game sees one hold, not a tap.
+    await page.waitForTimeout(900);
+    await releasePointer(page);
+  };
+  await waitForTapTargets(page, [BLACKSMITH]);
+  await tapGameButton(page, BLACKSMITH);
+  await waitForTapTargets(page, ["shop-tab-sell"]);
+  await tapGameButton(page, "shop-tab-sell");
+  await waitForTapTargets(page, ["shop-card-0"]);
+  await holdCard0();
+  await expect.poll(lockedUids).toContain(1);
+  // A locked piece greys Sell, so the action leaves the tap targets.
+  await tapGameButton(page, "shop-card-0");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {}),
+      ),
+    )
+    .not.toContain("shop-sell");
+  // The second hold unlocks it. The card is still selected, so Sell returns.
+  await holdCard0();
+  await expect.poll(lockedUids).toEqual([]);
+  await waitForTapTargets(page, ["shop-sell"]);
+  await tapGameButton(page, "shop-sell");
+  await expect.poll(() => saveField<number>(page, "gold")).toBeGreaterThan(10);
+  await tapGameButton(page, "shop-close");
 });
 
 test("shops: sell a bag item to a trader buy request on the Wants tab", async ({

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { NavGrid } from "../../pathfinding/grid";
-import type { TalentAbilities } from "../../talents/talentLogic";
-import { emptyAbilities } from "../../talents/talentLogic";
+import type { TalentAbilities } from "../../talents/talentAbilities";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,
@@ -567,6 +567,17 @@ describe("wraith behaviour", () => {
     allies.notePlayerDamaged("e2");
 
     expect(wraiths.map((w) => w.holdId)).toEqual(["e1", "e2"]);
+  });
+
+  it("sends nothing when no wraith is alive to hold the enemy", () => {
+    install({ wraiths: 1 });
+    const { allies } = setUp();
+
+    allies.notePlayerDamaged("e1");
+
+    expect(
+      allies.livingAllies().filter((a) => a.kind === "wraith"),
+    ).toHaveLength(0);
   });
 
   it("adds no second wraith when the player hits an enemy one already holds", () => {

@@ -62,6 +62,13 @@ describe("pickAutoCastSpell", () => {
     );
     expect(pick?.spellId).toBe("fire_bolt");
   });
+
+  it("can resume priority scan after a given slot index", () => {
+    const auto = ["fire_nova", "fire_bolt"];
+    const pick = pickAutoCastSpell(slots, auto, false, () => 0, false, 1);
+    expect(pick?.spellId).toBe("fire_bolt");
+    expect(pick?.slotIndex).toBe(1);
+  });
 });
 
 describe("pickAutoCastSpell leftover branches", () => {

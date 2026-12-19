@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRE_BOLT_SPELL_ID } from "../../combat/fx/SpellFireBoltImpactFx";
 import { SHADOW_BOLT_SPELL_ID } from "../../combat/fx/SpellShadowBoltImpactFx";
 import type { SpellDefinition } from "../../content/spells";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,
@@ -13,9 +13,9 @@ import { resolveDefenseSpellEffect } from "./DefenseSpellResolve";
 
 const DEATHLESS = {
   durationMs: 50_000,
-  spellDamagePct: 20,
   shadowDamagePct: 100,
   boltPowerPct: 100,
+  moveSpeedPct: 8,
 };
 
 /** A channeled spell: its own mechanic resolves nothing, so only bolts fire. */

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PlayerStatusMap } from "../../combat/rules/playerDebuffs";
 import { buffDurationText } from "./talentBuffBar";
-import { playerDebuffBuffEntries } from "./playerDebuffHud";
+import { PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR } from "../../combat/rules/playerDebuffTooltipCopy";
+import {
+  playerDebuffBuffEntries,
+  playerDebuffDetailText,
+} from "./playerDebuffHud";
 
 describe("playerDebuffBuffEntries", () => {
   it("returns one entry per active debuff", () => {
@@ -24,11 +28,33 @@ describe("playerDebuffBuffEntries", () => {
     ]);
     for (const entry of entries) {
       expect(entry.icon?.sheet).toBe("talent");
+      expect(entry.category).toBe("debuff");
+      expect(entry.priority).toBe(30);
     }
+    expect(entries[4]?.label).toBe("Silenced");
   });
 
   it("returns nothing when clean", () => {
     expect(playerDebuffBuffEntries(new PlayerStatusMap())).toEqual([]);
+  });
+
+  it("writes tooltip detail with live potencies like talent buffs", () => {
+    const status = new PlayerStatusMap();
+    status.applyDebuffs([
+      { kind: "grievous", ms: 5000, healReceivedPct: 50 },
+      { kind: "weakened", ms: 4000, damageDealtPct: 25 },
+    ]);
+    expect(playerDebuffDetailText("grievous", status)).toContain("50%");
+    expect(playerDebuffDetailText("weakened", status)).toContain("25%");
+    expect(playerDebuffDetailText("silence", status)).toMatch(/Cannot start/);
+    const grievous = playerDebuffBuffEntries(status).find(
+      (e) => e.id === "debuff_grievous",
+    );
+    expect(grievous?.detail).toContain("50%");
+    expect(
+      grievous?.detailSegments?.some((s) => s.value && s.text === "50%"),
+    ).toBe(true);
+    expect(grievous?.detailValueColor).toBe(PLAYER_DEBUFF_TOOLTIP_VALUE_COLOR);
   });
 
   it("buckets remaining time to whole seconds for the buff strip", () => {

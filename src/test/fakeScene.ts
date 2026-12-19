@@ -270,7 +270,18 @@ export function fakeGameObject(
   proxy = new Proxy(target, {
     get(t, prop, recv) {
       if (typeof prop === "symbol") return Reflect.get(t, prop, recv);
-      if (prop in own) return own[prop];
+      if (prop in own) {
+        // Panels sometimes replace these on the real object (DgKit frame sync).
+        if (
+          (prop === "setVisible" ||
+            prop === "setAlpha" ||
+            prop === "destroy") &&
+          Object.hasOwn(t, prop)
+        ) {
+          return (t as Record<string, unknown>)[prop];
+        }
+        return own[prop];
+      }
       if (prop in t) return t[prop];
       if (prop === "then") return undefined;
       return (...a: unknown[]) => {

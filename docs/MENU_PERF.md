@@ -240,7 +240,10 @@ median grows > 30 % and > 75 ms, or new-Text / texture-upload medians grow
 Menu performance → Run workflow, inputs `baseline_ref`, `runs`, `cpu`, `dpr`,
 `gate` — and not a PR check. A run builds the chosen ref and its baseline as
 E2E builds, runs the interleaved A/B, writes the table to the job summary and
-uploads `perf-menu-results/` (JSON, markdown) for 14 days. No secrets needed.
+uploads `perf-menu-results/menu-audit.json` and `menu-audit.md` for 7 days
+(every row and the table; the `.cpuprofile` files each open can write are
+summarised as top self-time functions inside both, so they stay on the runner).
+No secrets needed.
 Roughly 6–10 minutes per run, and its numbers move with the runner, so leaving
 it on every UI PR only added a pending `measure` that never gated a merge:
 those PRs are covered by the deterministic counters in `verify`
@@ -251,7 +254,10 @@ those PRs are covered by the deterministic counters in `verify`
 `.github/workflows/menu-perf-trend.yml` runs the audit daily at **DPR 3, CPU
 ×4**, 5 fresh-context runs per menu, cold + warm + `--early`, no gate. It is a
 trend line, not a target: the DPR-1 targets above do not apply to these
-numbers, and shared runners are too noisy to fail on.
+numbers, and shared runners are too noisy to fail on. The daily artifact is
+`menu-audit.json` and `menu-audit.md` for 7 days; the per-open `.cpuprofile`
+files (about 2.9 MB a run) are not uploaded, because the top self-time
+functions are already in those two files.
 
 First recorded reading (1 Dec 2026, `main` @ `d69770aa`, 5 runs, [run
 46622307559](https://github.com/fred1878/DefenseGame/actions/runs/46622307559)):
@@ -527,9 +533,15 @@ but it no longer waits on a 6 s asset batch. The audit server is HTTP/1.1 (six
 connections); on GitHub Pages (HTTP/2) the queue tail is shorter to begin with,
 so the preload is worth less there — the 113 KB of fog holds on any link.
 
-Still on the table: the 105 KB Traitwright workshop JPEG in the boot batch (only
-the panel uses it, and `openTraitwrightPanel` is synchronous, so deferring it
-needs a lazy-load path).
+### The Traitwright art left the boot batch (14 Dec 2026)
+
+`assets/ui/traitwright/traitwright-workshop.jpg` (105 KB) was in the batch that
+Town's first frame waits for, and only the Traitwright panel draws it. It now
+queues after the prefetch settles (`ensureTownPanelArt`, called from
+`TownScene.startTownPrefetch`). The panel paints the detail card without it and
+repaints when the texture lands (`addtexture-<key>`), so an open before the file
+arrives shows no workshop art for a moment. Boot loses one request and ~105 KB.
+No milliseconds were measured: the agent container has no Playwright.
 
 ### A night start no longer waits on the effect sheets or the SFX (5 Dec 2026)
 
@@ -573,6 +585,19 @@ The trade: those bytes and the audio decode now land during the night's first
 seconds. The flat strike/projectile frames stay in the gate, so the opening
 melee and shots are unaffected; a deferred sheet used before it arrives (a spell
 cast in the first ~3 s on a shaped link) simply does not draw.
+
+### A night start no longer hangs after the tab sleeps (14 Dec 2026)
+
+A sleeping tab can lose its connections with no error: the request stays pending
+and nothing reports it, so the gate sat on "Preparing defense…" with no way back.
+Two clocks now catch it. Each data JSON request aborts after 15 s and is retried
+(`DataStore.fetchJson`, `JSON_FETCH_STALL_MS`). An asset batch that lands no file
+for 5 s after the page is visible again fails (`WAKE_STALL_GRACE_MS`), which drops
+its memo so the gate's Retry button queues the files fresh. A stalled batch also
+resets the scene loader (`runQueuedLoader`), because Phaser keeps the dead
+request in its inflight set and ignores every later `start()`. Both paths end on
+the "Could not load defense" panel instead of a dead screen, and Retry can
+start the files again.
 
 ## Caveats
 
@@ -751,7 +776,7 @@ right after the coverage ratchet). It never asserts milliseconds — only the
 deterministic counters — and takes about a second. The numbers the gate cannot
 see (Phaser text shaping, texture uploads, tap→frame) are the daily
 `.github/workflows/menu-perf-trend.yml` run at DPR 3: trend only, no gate, with
-the table in the job summary and the JSON kept 30 days. The table loads the painted stepper art
+the table in the job summary and the JSON kept 7 days. The table loads the painted stepper art
 (`uipart_tr-step-less` / `-more`) the shipped build ships, because a menu without
 it builds vector + glyph-text fallbacks instead.
 

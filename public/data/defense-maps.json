@@ -68,6 +68,13 @@
     {
       "id": "night-crossroads",
       "field": { "cols": 13, "rows": 26 },
+      "gameplay": {
+        "enemySpawn": "roads",
+        "playerStart": "gate",
+        "wallTarget": "gate",
+        "gateOnlyWallDamage": true,
+        "wallSide": "south"
+      },
       "obstacles": [
         { "tileX": 10, "tileY": 7, "textureKey": "obstacle_boulder_med" },
         { "tileX": 1, "tileY": 18, "textureKey": "obstacle_boulder_sm" },

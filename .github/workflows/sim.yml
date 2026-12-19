@@ -10,7 +10,10 @@ name: Simulation sweeps
 # unless `model` names another), predicted vs real with residuals
 # (`task: report`), replays a small sample with one input changed at a time
 # (`task: perturb`) or replays every save as gear only / talents only / both
-# (`task: arms`). See docs/ECONOMY_SIM.md, "The crowdControl 0".
+# (`task: arms`). `task: enemy-power` plays a small sample and then checks the
+# two readings the fights add: the per-enemy tally and the measured night
+# difficulty, plus a count-scaling replay of one body. See
+# docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
   workflow_dispatch:
     inputs:
@@ -56,6 +59,8 @@ on:
           - report
           - perturb
           - arms
+          - enemy-power
+          - enemy-grid
         default: sweep
       knob:
         description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
@@ -88,11 +93,8 @@ on:
       fight_corpus:
         description: Fight mode - replay the saves of an earlier dispatch's artifact (its run id; blank plays the sim again)
         default: ""
-      sweep_min_night:
-        description: Fight mode - sweep trains on nights at or after this one and holds the earlier nights out
-        default: "13"
-      fit_min_night:
-        description: Fight mode - refit trains on nights at or after this one and holds the earlier nights out
+      min_night:
+        description: Fight mode - sweep and refit train on nights at or after this one and hold the earlier nights out
         default: "13"
       wall:
         description: Perturb - comma-separated wall HP factors to replay
@@ -103,13 +105,19 @@ on:
       perturb_runs:
         description: Perturb - campaigns per strategy for the source saves
         default: "3"
+      enemy_grid:
+        description: Enemy-grid - singles, pairs, or pairs=<comma-separated enemy ids>, each with an optional *N repeat suffix (e.g. singles*8); counts scale ×2 and pairs use up to four shared nights
+        default: "singles"
       commit_results_to:
         description: Repo path for the report / sweep / refit file (blank uses the default path)
         default: ""
 
 permissions:
-  # Read for the checkout; write so the results steps can commit, and open the
-  # pull request that lands a result when the branch rejects a direct push.
+  # Read for the checkout; write so the results steps can commit and open the
+  # pull request that lands a result when the branch rejects a direct push. The
+  # landing starts no checks itself: it fails with an error that names
+  # `AUTO_UPDATE_TOKEN`, because only a real pull request event gives the head
+  # checks the ruleset counts.
   contents: write
   pull-requests: write
 
@@ -124,15 +132,17 @@ concurrency:
   # count and the output path are left out: they do not change what is
   # measured), and `cancel-in-progress: false` keeps a queued duplicate from
   # cancelling the run it duplicates.
-  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
+  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.enemy_grid }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
   cancel-in-progress: false
 
 env:
   # The result steps commit and, on a protected branch, open a pull request. A
-  # pull request opened with `GITHUB_TOKEN` starts no checks at all (GitHub does
-  # not run workflows for events that token created; close and reopen the pull
-  # request to start them), so `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull
-  # requests write) starts them like any other pull request.
+  # pull request opened with `GITHUB_TOKEN` starts no checks at all: GitHub runs
+  # no workflow for an event that token created, and a dispatched run would not
+  # be counted by the ruleset either, so the landing does not dispatch one. It
+  # fails with an error that names the secret. `AUTO_UPDATE_TOKEN` (a PAT with
+  # Contents + Pull requests write) makes the pull request start and count its
+  # own checks.
   GITHUB_TOKEN: ${{ github.token }}
   RESULT_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN }}
 
@@ -279,14 +289,32 @@ jobs:
             "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})" \
             "$OUT" "${OUT%.json}.curve.md"
 
+      # A run that did not commit its results keeps the whole output for a
+      # human to download.
       - name: Upload economy sim report
-        if: always()
+        if: always() && inputs.write_baseline != true && inputs.commit_results_to == ''
         uses: actions/upload-artifact@v6
         with:
           name: economy-sim
           path: sim-output/
           if-no-files-found: ignore
-          retention-days: 14
+          # A hand-dispatched run repeats in minutes; 116 of these were 85 MB.
+          retention-days: 7
+
+      # The results already landed on a branch: keep only the report and log
+      # files, not the raw sim output or the per-seed folders.
+      - name: Upload the committed economy run's report
+        if: always() && (inputs.write_baseline == true || inputs.commit_results_to != '')
+        uses: actions/upload-artifact@v6
+        with:
+          name: economy-sim-report
+          path: |
+            sim-output/sim/headline.json
+            sim-output/sim/curve.md
+            sim-output/sim/console.txt
+            sim-output/bands.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   fights:
     if: inputs.mode == 'fight-model'
@@ -307,6 +335,7 @@ jobs:
       # end of a 100-minute run.
       - name: Check the dispatch inputs
         env:
+          TASK: ${{ inputs.task }}
           MODEL: ${{ inputs.model }}
           NIGHTS: ${{ inputs.nights }}
           TIERS: ${{ inputs.fight_tiers }}
@@ -314,6 +343,7 @@ jobs:
           SEED: ${{ inputs.fight_seed }}
           CORPUS: ${{ inputs.fight_corpus }}
           STRATIFY: ${{ inputs.fight_stratify }}
+          ENEMY_GRID: ${{ inputs.enemy_grid }}
         run: |
           set -euo pipefail
           node -e '
@@ -341,12 +371,24 @@ jobs:
               fail("fight_corpus: an Actions run id");
             if (!["gear", "power"].includes(process.env.STRATIFY))
               fail("fight_stratify: gear or power");
+            if (process.env.TASK === "enemy-grid") {
+              const raw = String(process.env.ENEMY_GRID ?? "");
+              const suffix = raw.match(/\*(\d+)$/);
+              if (suffix && !(Number(suffix[1]) > 0))
+                fail("enemy_grid: repeats after * must be a positive integer");
+              const grid = raw.replace(/\*\d+$/, "");
+              if (!["singles", "pairs"].includes(grid) && !/^pairs=.+/.test(grid))
+                fail("enemy_grid: singles, pairs, or pairs=<ids>, with an optional *N repeat suffix");
+              if (!process.env.CORPUS)
+                fail("enemy_grid needs fight_corpus: the run id whose saves to replay");
+            }
             console.log(`inputs ok: ${nights.length} nights x ${tiers.length} tiers, ${process.env.RUNS} campaigns, seed ${process.env.SEED}`);
           '
 
-      # An earlier dispatch keeps its saves in its artifact for 90 days; the
-      # replay reads them instead of playing the sim again, so a report and a
-      # refit can be scored on the very same fights.
+      # An earlier dispatch keeps its sweep saves in the `fight-model-<task>`
+      # corpus artifact for 90 days (at most the newest two copies per task
+      # name); the replay reads them instead of playing the sim again, so a
+      # report and a refit can be scored on the very same fights.
       - name: Download the earlier run's saves
         if: inputs.fight_corpus != ''
         env:
@@ -356,7 +398,7 @@ jobs:
           set -euo pipefail
           mkdir -p sim-output/corpus
           gh run download "$RUN" --dir sim-output/corpus
-          saves=$(find sim-output/corpus -name snapshots.json -path '*fights/sweep/*' -print -quit)
+          saves=$(find sim-output/corpus -name snapshots.json -print -quit)
           if [ -z "$saves" ]; then echo "no snapshots.json in run $RUN"; exit 1; fi
           echo "saves: $saves"
           echo "FIGHT_SAVES=$saves" >> "$GITHUB_ENV"
@@ -382,14 +424,14 @@ jobs:
         run: npm run build:e2e
 
       - name: Play the real fights
-        if: inputs.task != 'perturb'
+        if: inputs.task != 'perturb' && inputs.task != 'enemy-grid'
         # The sweep sample: eight varied builds (one per archetype and spend
         # plan), 600 campaigns each and five evenly spaced power tiers a night:
         # 8 builds x 14 nights x 5 tiers = 560 fights. That is 4/7 of the old
         # 980-fight sample, which took 100 minutes at the fast rate and over
-        # four hours at the slow one, so expect about 1 to 2 1/4 hours, inside
-        # the job's 300-minute timeout. `nights` defaults to the whole campaign
-        # span the refit scores on.
+        # four hours at the slow one. This sample measured 1 hour 43 minutes on
+        # run 120 (12 Dec 2026), inside the job's 300-minute timeout. `nights`
+        # defaults to the whole campaign span the refit scores on.
         env:
           NIGHTS: ${{ inputs.nights }}
           STRATEGIES: ${{ inputs.fight_strategies }}
@@ -421,6 +463,53 @@ jobs:
             --seed "${SEED}" \
             "${saves_args[@]}" \
             --out sim-output/fights/sweep | tee sim-output/fights/run.log
+
+      # Enemy grid: replay an earlier run's saves with enemy counts scaled on
+      # the waves. `singles` tests one body per night; `pairs` tests every
+      # roster pair on shared nights next to each body's own perturbation.
+      - name: Replay enemy count perturbations
+        if: inputs.task == 'enemy-grid'
+        env:
+          GRID_SPEC: ${{ inputs.enemy_grid }}
+          NIGHTS: ${{ inputs.nights }}
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          TIERS: ${{ inputs.fight_tiers }}
+          SEED: ${{ inputs.fight_seed }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIGHT_SAVES:-}" ]; then echo "enemy-grid needs fight_corpus"; exit 1; fi
+          source_dir=$(dirname "$FIGHT_SAVES")
+          mkdir -p sim-output/perturb/enemy-grid
+          grid="$GRID_SPEC"
+          repeats=1
+          if [[ "$grid" =~ ^(.*)\*([0-9]+)$ ]]; then
+            grid="${BASH_REMATCH[1]}"
+            repeats="${BASH_REMATCH[2]}"
+            if [ "$repeats" -lt 1 ]; then echo "enemy_grid repeats must be positive"; exit 1; fi
+          fi
+          roster=""
+          case "$grid" in
+            pairs=*) roster="${grid#pairs=}"; grid="pairs" ;;
+          esac
+          args=(
+            --wall 1
+            --armour 1
+            --no-control
+            --grid "$grid"
+            --scale 2
+            --pair-nights 4
+            --repeats "$repeats"
+            --strategies "$STRATEGIES"
+            --tiers "$TIERS"
+            --nights "$NIGHTS"
+            --workers 8
+            --seed "$SEED"
+            --out sim-output/perturb/enemy-grid
+          )
+          if [ -n "$roster" ]; then args+=(--roster "$roster"); fi
+          node scripts/sim-fights.mjs perturb "$source_dir" "${args[@]}" \
+            | tee sim-output/perturb/enemy-grid.log
+          { echo '```'; cat sim-output/perturb/enemy-grid/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # Perturb: a small sample played once, then replayed with one input
       # changed (wall HP, item armour, control swap), paired by save.
@@ -485,7 +574,7 @@ jobs:
         env:
           KNOB: ${{ inputs.knob }}
           VALUES: ${{ inputs.values }}
-          MIN_NIGHT: ${{ inputs.sweep_min_night }}
+          MIN_NIGHT: ${{ inputs.min_night }}
           MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
@@ -523,6 +612,51 @@ jobs:
             "Record ${KNOB} isolation sweep (nights ${NIGHTS})" \
             "$out" "${out%.json}.md"
 
+      # The two readings this run adds: what each body did (the per-enemy
+      # tally) and what each night was worth (the night fit), then the same
+      # saves replayed with one body's count scaled on one night, so the
+      # per-body correction is read from a paired change instead of a wave.
+      - name: Measure night difficulty and per-enemy power
+        if: inputs.task == 'enemy-power'
+        env:
+          NIGHTS: ${{ inputs.nights }}
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          TIERS: ${{ inputs.fight_tiers }}
+        run: |
+          set -euo pipefail
+          out=sim-output/fights/sweep
+          npm run sim:fights -- nights "$out" | tee "$out/nights.log"
+
+          # Scale the body with the largest priced count on the sampled nights,
+          # so the perturb replay changes the budget by a readable amount and
+          # needs no extra dispatch input to name it.
+          read -r body night < <(NIGHTS="$NIGHTS" node -e '
+            const fs = require("node:fs");
+            const waves = JSON.parse(fs.readFileSync("public/data/waves.json", "utf8"));
+            const enemies = JSON.parse(fs.readFileSync("public/data/enemies.json", "utf8"));
+            let best = null;
+            for (const n of String(process.env.NIGHTS).split(",").map(Number)) {
+              for (const g of waves[String(n)]?.groups ?? []) {
+                if ((g.count ?? 0) < 4) continue;
+                const score = (enemies[g.enemyId]?.challengeRating ?? 0) * g.count;
+                if (!best || score > best.score) best = { n, enemyId: g.enemyId, score };
+              }
+            }
+            if (!best) { console.error("no group with a count of 4 or more"); process.exit(1); }
+            console.log(best.enemyId, best.n);
+          ')
+          echo "scaling ${body} on night ${night}"
+          mkdir -p sim-output/perturb
+          node scripts/sim-fights.mjs perturb "$out" \
+            --wall 1 --armour 1 --no-control \
+            --strategies "$STRATEGIES" \
+            --tiers "$TIERS" \
+            --nights "$NIGHTS" \
+            --enemy "${body}@${night}=0.5,${body}@${night}=2" \
+            --out sim-output/perturb/enemy | tee sim-output/perturb/enemy.log
+
+          { cat "$out/enemy-power.md"; echo; cat "$out/summary.md"; echo; cat sim-output/perturb/enemy/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+
       # Report only: the shipped model on these nights, no new fit. The summary
       # carries predicted / real / residual per night, strategy and cell.
       - name: Report predicted vs real
@@ -559,7 +693,7 @@ jobs:
       - name: Refit the model
         if: inputs.task == 'refit'
         env:
-          MIN_NIGHT: ${{ inputs.fit_min_night }}
+          MIN_NIGHT: ${{ inputs.min_night }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fit
@@ -621,13 +755,30 @@ jobs:
             "Record the per-regime power model fit" \
             "$out" "${out%.json}.md"
 
-      # 90 days: an artifact is the reusable fight corpus (`fight_corpus`), so
-      # it has to outlive the 14-day default. Its rebuild is a 100-minute run.
-      - name: Upload the fight run
+      # 90 days: the reusable fight corpus (`fight_corpus`) is the sweep saves
+      # only. Its rebuild is a 100-minute run, so it outlives the 14-day
+      # default. `cleanup-artifacts.yml` keeps at most the newest two copies of
+      # each task name. `perturb` has no sweep saves, so it uploads nothing here.
+      - name: Upload the fight corpus
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: fight-model-${{ inputs.task }}
-          path: sim-output/
+          path: sim-output/fights/sweep/snapshots.json
           if-no-files-found: ignore
           retention-days: 90
+
+      # Reports, fit results and logs: 7 days. The sweep saves are already in
+      # the corpus artifact above, so they are left out here.
+      - name: Upload the fight reports and logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fight-model-${{ inputs.task }}-results
+          path: |
+            sim-output/
+            !sim-output/fights/sweep/snapshots.json
+            !sim-output/perturb/enemy-grid/snapshots.json
+            !sim-output/perturb/enemy-grid/data/**
+          if-no-files-found: ignore
+          retention-days: 7

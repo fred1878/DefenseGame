@@ -21,7 +21,12 @@ import {
   survivedPlayerHp,
 } from "../../systems/nightEndRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { destroyFragileOnDeath } from "../../gear/deathEffects";
 import { ownedUniqueIds } from "../../gear/inventory";
+import {
+  codexDiscoverNotice,
+  newlyDiscoveredUniqueIds,
+} from "../../gear/uniqueCodex";
 import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
@@ -53,6 +58,7 @@ import {
   equipNightDrop,
   keptDropUids,
   nightLossTips,
+  shatteredGearTips,
   type NightTip,
 } from "../../ui/gearPanel/nightDropView";
 
@@ -261,8 +267,18 @@ export function runDefenseCampaignNightEnd(
     catalog,
     ...(structures ? { structures } : {}),
   });
+  // A hero who fell loses the worn piece its Fragile trait marks. The night is
+  // lost, so the piece is gone from the save and the card names it.
+  const fallen =
+    !input.won && input.lossReason === "player"
+      ? destroyFragileOnDeath(catalog, resolved.save)
+      : { save: resolved.save, destroyed: [] };
   const goldBefore = input.save.gold;
-  const next = resolved.save;
+  const next = fallen.save;
+  const codexNotice = codexDiscoverNotice(
+    catalog,
+    newlyDiscoveredUniqueIds(input.save, next),
+  );
   if (resolved.result.goldEarned > 0 || resolved.soldGold > 0) {
     playCoinDeltaSfx(ctx.scene, goldBefore, next.gold);
   }
@@ -301,15 +317,21 @@ export function runDefenseCampaignNightEnd(
         catalog,
         uids: keptDropUids(input.save.gear, next.gear),
         getSave: () => current,
-        equip: (uid) => {
+        equip: (uid, slot) => {
           // A swap: the worn item goes back to the bag, so a full bag is fine.
-          current = equipNightDrop(catalog, current, uid);
+          current = equipNightDrop(catalog, current, uid, slot);
           saveProgress(current);
           setSave(ctx.registry, current);
           return current;
         },
       },
-      tips: input.won ? [] : lossTips(ctx.registry, next, catalog),
+      tips: input.won
+        ? []
+        : [
+            ...lossTips(ctx.registry, next, catalog),
+            ...shatteredGearTips(catalog, fallen.destroyed),
+          ],
+      ...(codexNotice ? { codexNotice } : {}),
       report: {
         slain: input.progress.slain,
         spawned: input.progress.spawned,

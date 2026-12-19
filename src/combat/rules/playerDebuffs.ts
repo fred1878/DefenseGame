@@ -113,6 +113,23 @@ export class PlayerStatusMap {
     return this.weakenedRemainingMs > 0 && this.weakenedPct > 0;
   }
 
+  /** Active grievous strength for UI copy (0 when inactive). */
+  grievousHealReceivedPct(): number {
+    return this.grievousActive() ? this.grievousPct : 0;
+  }
+
+  chilledSlowPct(): number {
+    return this.chilledActive() ? this.chilledPct : 0;
+  }
+
+  dazedSlowPct(): number {
+    return this.dazedActive() ? this.dazedPct : 0;
+  }
+
+  weakenedDamageDealtPct(): number {
+    return this.weakenedActive() ? this.weakenedPct : 0;
+  }
+
   grievousRemaining(): number {
     return this.grievousRemainingMs;
   }

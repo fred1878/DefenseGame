@@ -37,7 +37,7 @@ function settleOrForget(
     const finish = (failure?: { reason: unknown }): void => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
       if (!failure) {
         resolve();
         return;

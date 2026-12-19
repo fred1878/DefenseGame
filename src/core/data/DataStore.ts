@@ -288,6 +288,12 @@ function requestedDefenseMapId(): string | undefined {
 /** A dropped request, a 429 or an edge 5xx gets two more tries before Boot gives up. */
 const JSON_FETCH_ATTEMPTS = 3;
 const JSON_FETCH_RETRY_MS = 250;
+/**
+ * A request that never answers must not hang the load for the session. A tab
+ * that went to sleep can keep its request pending with no error, and a night
+ * start waits on this data. Each attempt is aborted at this age and retried.
+ */
+export const JSON_FETCH_STALL_MS = 15_000;
 
 /** 4xx other than 429 means the file is really missing or blocked, so stop. */
 function isRetryableStatus(status: number): boolean {
@@ -299,18 +305,27 @@ function wait(ms: number): Promise<void> {
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  let failure: Error | null = null;
+  let failure = new Error(`Failed to load ${url}`);
   for (let attempt = 1; attempt <= JSON_FETCH_ATTEMPTS; attempt += 1) {
     if (attempt > 1) await wait(JSON_FETCH_RETRY_MS * (attempt - 1));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), JSON_FETCH_STALL_MS);
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: controller.signal });
       if (res.ok) return (await res.json()) as T;
       failure = new Error(`Failed to load ${url}: ${res.status}`);
       if (!isRetryableStatus(res.status)) break;
     } catch (err) {
-      // Network drop, CORS or a truncated body: worth one more try.
-      failure = err instanceof Error ? err : new Error(`Failed to load ${url}`);
+      // Network drop, CORS, a truncated body or a request that never answered:
+      // worth one more try.
+      failure = controller.signal.aborted
+        ? new Error(`Timed out loading ${url}`)
+        : err instanceof Error
+          ? err
+          : new Error(`Failed to load ${url}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
-  throw failure ?? new Error(`Failed to load ${url}`);
+  throw failure;
 }

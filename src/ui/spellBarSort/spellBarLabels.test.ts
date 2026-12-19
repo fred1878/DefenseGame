@@ -119,6 +119,22 @@ describe("spellSheetLabel", () => {
     });
   });
 
+  it("defaults a label with no colour and no origins", () => {
+    const { label } = build(false);
+    // Explicit `undefined` keys: `exactOptionalPropertyTypes` forbids the
+    // literal, but a runtime style can carry them, and the label must not
+    // bake a colour or an origin for them.
+    const style = {
+      color: undefined,
+      originX: undefined,
+      originY: undefined,
+    } as unknown as Parameters<typeof label>[1];
+    const l = label("Plain", style);
+    const text = l.obj as unknown as FakeGameObject;
+    expect(text.args[3]).not.toHaveProperty("color");
+    expect(text.last("setOrigin")).toEqual([0, 0]);
+  });
+
   it("works without BitmapText at all (headless scenes)", () => {
     const { label } = build(false);
     const l = label("Ember", { originX: 0, originY: 1 });

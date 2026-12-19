@@ -124,7 +124,7 @@ function richReport() {
 }
 
 /** A report from the current build, minus one runtime-optional board. */
-function reportWithout(key: "spells" | "field"): NightReport {
+function reportWithout(key: "spells" | "buffs" | "field"): NightReport {
   const report = { ...richReport() } as Record<string, unknown>;
   delete report[key];
   return report as unknown as NightReport;
@@ -170,12 +170,14 @@ describe("NightReportPanel", () => {
     expect(labels).toContain("Night 18");
     expect(labels).toContain("OVERVIEW");
     expect(labels).toContain("DAMAGE");
+    expect(labels).toContain("BUFFS");
     expect(labels).toContain("Back to summary");
 
     const targets: Record<string, { x: number; y: number }> = {};
     panel.e2eTapTargets(targets);
     expect(Object.keys(targets).sort()).toEqual([
       "defense-report-close",
+      "defense-report-tab-buffs",
       "defense-report-tab-damage",
       "defense-report-tab-field",
       "defense-report-tab-overview",
@@ -203,6 +205,10 @@ describe("NightReportPanel", () => {
     expect(labels).toContain("UTILITY & UPKEEP");
     expect(labels).not.toContain("No casts this night.");
 
+    const spellTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(spellTargets);
+    expect(Object.keys(spellTargets)).toContain("defense-report-tab-spells");
+
     tap(scene, "defense-report-tab-field");
     expect(panel.board()).toBe("field");
     const fieldLabels = textsOf(scene);
@@ -210,6 +216,10 @@ describe("NightReportPanel", () => {
     expect(fieldLabels).toContain("Arrow turret");
     expect(fieldLabels).toContain("BREACH LOG");
     expect(fieldLabels).toContain("Wall bottomed at 61 HP");
+
+    const fieldTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(fieldTargets);
+    expect(Object.keys(fieldTargets)).toContain("defense-report-tab-field");
 
     tap(scene, "defense-report-tab-overview");
     expect(panel.board()).toBe("overview");
@@ -298,6 +308,10 @@ describe("NightReportPanel", () => {
     const fieldLabels = textsOf(scene);
     expect(fieldLabels).toContain("None.");
     expect(fieldLabels).toContain("No breaches or walls lost this night.");
+
+    tap(scene, "defense-report-tab-buffs");
+    expect(panel.board()).toBe("buffs");
+    expect(textsOf(scene)).toContain("No buffs recorded this night.");
   });
 
   it("draws the None row of a quiet board without a spoils plate", () => {
@@ -327,6 +341,92 @@ describe("NightReportPanel", () => {
     expect(labels).not.toContain("SPOILS OF THE NIGHT");
     expect(labels).not.toContain("No loot this night.");
     expect(labels).toContain("None.");
+  });
+
+  it("draws the Buffs board's uptime rows and folds a long list", () => {
+    const buffs = {
+      gamma: {
+        id: "gamma",
+        label: "Gamma",
+        liveMs: 5000,
+        stackMs: 20_000,
+        peakStacks: 2,
+      },
+      alpha: {
+        id: "alpha",
+        label: "Alpha",
+        liveMs: 4000,
+        stackMs: 0,
+        peakStacks: 3,
+      },
+    };
+    const scene = fakeScene();
+    const panel = new NightReportPanel(
+      asScene(scene),
+      buildNightReport(summary(), {
+        ...counters,
+        telemetry: { ...telemetry, elapsedMs: 10_000, buffs },
+      }),
+      vi.fn(),
+    );
+    tap(scene, "defense-report-tab-buffs");
+    expect(panel.board()).toBe("buffs");
+    const buffTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(buffTargets);
+    expect(Object.keys(buffTargets)).toContain("defense-report-tab-buffs");
+    const labels = textsOf(scene);
+    expect(labels).toContain("UPTIME BY BUFF");
+    expect(labels).toContain("TOP UPTIME");
+    expect(labels).toContain("BUFF TIME");
+    expect(labels).toContain("BUFF");
+    expect(labels).toContain("UPTIME");
+    expect(labels).toContain("AVG STACKS");
+    expect(labels).toContain("Gamma");
+    expect(labels).toContain("Alpha");
+    expect(labels).toContain("50%");
+    expect(labels).toContain("4.0");
+    expect(labels).not.toContain("No buffs recorded this night.");
+    // A second visit reuses the same painted board. The hidden Buffs board's
+    // own tab is marked active, so tap the Overview board's copy of the tab.
+    tap(scene, "defense-report-tab-overview");
+    const built = scene.created.length;
+    const backToBuffs = (scene.made("rectangle") as FakeGameObject[]).find(
+      (go) =>
+        go
+          .callsTo("setData")
+          .some(
+            (call) =>
+              call[0] === "testid" && call[1] === "defense-report-tab-buffs",
+          ),
+    );
+    backToBuffs!.emit("pointerup");
+    expect(panel.board()).toBe("buffs");
+    expect(scene.created.length).toBe(built);
+
+    const crowded = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [
+        `b${i}`,
+        {
+          id: `b${i}`,
+          label: `Buff ${i}`,
+          liveMs: 1000 + i,
+          stackMs: 0,
+          peakStacks: 0,
+        },
+      ]),
+    );
+    const longScene = fakeScene();
+    const longPanel = new NightReportPanel(
+      asScene(longScene),
+      buildNightReport(summary(), {
+        ...counters,
+        telemetry: { ...telemetry, elapsedMs: 100_000, buffs: crowded },
+      }),
+      vi.fn(),
+    );
+    tap(longScene, "defense-report-tab-buffs");
+    expect(longPanel.board()).toBe("buffs");
+    expect(textsOf(longScene)).toContain("2 more buffs tracked this night.");
   });
 
   it("hides and shows the same built report", () => {
@@ -389,6 +489,15 @@ describe("NightReportPanel", () => {
       reportWithout("field"),
       vi.fn(),
     );
+    const noBuffs = fakeScene();
+    const buffsPanel = new NightReportPanel(
+      asScene(noBuffs),
+      reportWithout("buffs"),
+      vi.fn(),
+    );
+    tap(noBuffs, "defense-report-tab-buffs");
+    expect(buffsPanel.board()).toBe("overview");
+
     tap(noField, "defense-report-tab-field");
     expect(fieldPanel.board()).toBe("overview");
   });

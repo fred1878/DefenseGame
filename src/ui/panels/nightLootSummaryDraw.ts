@@ -1,5 +1,6 @@
 /** Drawing helpers for `NightLootSummaryPanel`: plates, medallion, rows, tips. */
 import type Phaser from "phaser";
+import type { EquipSlot } from "../../gear/gearTypes";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
 import { isNightSummaryReturnKey } from "../../gear/nightLootSummary";
 import { uiPartKey } from "../../content/uiParts";
@@ -25,18 +26,8 @@ import { ROW_NAME_W, TIP_H } from "./nightLootSummaryLayout";
 
 export const VERDICT_COLOR: Record<DropVerdict, string> = {
   better: DG_THEME.statePositive,
+  equal: DG_THEME.textSecondary,
   worse: DG_THEME.stateNegative,
-  mixed: DG_THEME.accentGoldBright,
-  same: DG_THEME.textSecondary,
-  new: "#FDE68A",
-};
-
-export const VERDICT_LINE: Record<DropVerdict, string> = {
-  better: "Every stat that changes gets better.",
-  worse: "Every stat that changes gets worse.",
-  mixed: "Some stats go up, some go down.",
-  same: "No stat changes.",
-  new: "Fills an empty slot.",
 };
 
 export type DropRowView = {
@@ -54,9 +45,28 @@ export type DropRowView = {
   };
   verdict: Phaser.GameObjects.Image | null;
   verdictLabel: CardLabel;
+  /** Per-slot compare marks for a two-slot ring / trinket; empty otherwise. */
+  slotVerdicts: DropSlotMark[];
   info: Tap;
   equip: Button;
 };
+
+/** One slot's compare mark on a ring / trinket drop row. */
+export type DropSlotMark = {
+  slot: EquipSlot;
+  image: Phaser.GameObjects.Image | null;
+  label: CardLabel;
+};
+
+/** Compact slot tag under a ring / trinket verdict mark: "R1", "T2". */
+function slotMarkLabel(slot: EquipSlot): string {
+  return `${slot[0]!.toUpperCase()}${slot.slice(-1)}`;
+}
+
+function setSlotMarkVisible(mark: DropSlotMark, visible: boolean): void {
+  if (mark.image) mark.image.setVisible(visible);
+  mark.label.setVisible(visible);
+}
 
 export function paintDropRow(view: DropRowView, row: NightDropRow): void {
   setTextGlow(view.name, row.color, row.glow);
@@ -69,17 +79,38 @@ export function paintDropRow(view: DropRowView, row: NightDropRow): void {
     view.stat.right,
     DG_THEME.textSecondary,
   );
-  const v = row.equipped ? null : row.verdict;
-  if (view.verdict) {
-    view.verdict.setVisible(v !== null);
-    if (v) {
-      const part = VERDICT_PART[v];
-      view.verdict.setTexture(uiPartKey(part));
+  const slotVerdicts = row.slotVerdicts ?? [];
+  if (row.equipped) {
+    view.verdict?.setVisible(false);
+    for (const mark of view.slotVerdicts) setSlotMarkVisible(mark, false);
+    view.verdictLabel.setVisible(true);
+    view.verdictLabel.setText("WORN");
+    view.verdictLabel.setColor(DG_THEME.textMuted);
+  } else if (slotVerdicts.length > 0) {
+    // A ring / trinket has a verdict icon and slot tag for each of its slots.
+    view.verdict?.setVisible(false);
+    view.verdictLabel.setVisible(false);
+    view.slotVerdicts.forEach((mark, i) => {
+      const v = slotVerdicts[i]!.verdict;
+      setSlotMarkVisible(mark, true);
+      if (mark.image) {
+        mark.image.setTexture(uiPartKey(VERDICT_PART[v]));
+        mark.image.setDisplaySize(28, 28);
+      }
+      mark.label.setText(slotMarkLabel(mark.slot));
+      mark.label.setColor(VERDICT_COLOR[v]);
+    });
+  } else {
+    const v = row.verdict;
+    if (view.verdict) {
+      view.verdict.setVisible(true);
+      view.verdict.setTexture(uiPartKey(VERDICT_PART[v]));
       view.verdict.setDisplaySize(40, 40);
     }
+    view.verdictLabel.setVisible(true);
+    view.verdictLabel.setText(VERDICT_LABEL[v].toUpperCase());
+    view.verdictLabel.setColor(VERDICT_COLOR[v]);
   }
-  view.verdictLabel.setText(v ? VERDICT_LABEL[v].toUpperCase() : "WORN");
-  view.verdictLabel.setColor(v ? VERDICT_COLOR[v] : DG_THEME.textMuted);
   // Equip is a swap: always available unless this drop is already worn.
   view.equip.set(
     row.equipped
@@ -182,6 +213,26 @@ export function coinValue(
     .setStroke("#000000", 3);
 }
 
+/**
+ * The 10px wall fill bar: black bed, coloured share, gold frame. The night card
+ * and the night report's Field board both draw it, so it lives here.
+ */
+export function wallBar(
+  kit: DgKit,
+  x: number,
+  y: number,
+  w: number,
+  ratio: number,
+  fill: number,
+): void {
+  const g = kit.scene.add.graphics();
+  g.fillStyle(0x000000, 0.7).fillRect(x, y, w, 10);
+  const fw = Math.round((w - 4) * Math.max(0, Math.min(1, ratio)));
+  if (fw > 0) g.fillStyle(fill, 1).fillRect(x + 2, y + 2, fw, 6);
+  g.lineStyle(1, hexToInt(DG_THEME.accentGold), 1).strokeRect(x, y, w, 10);
+  kit.root.add(g);
+}
+
 export function wallValue(
   kit: DgKit,
   x: number,
@@ -201,15 +252,7 @@ export function wallValue(
     color: DG_THEME.textSecondary,
     originY: 0.5,
   });
-  const bx = x + 12;
-  const bw = s.w - 24;
-  const by = s.y + 54;
-  const g = kit.scene.add.graphics();
-  g.fillStyle(0x000000, 0.7).fillRect(bx, by, bw, 10);
-  const fw = Math.round((bw - 4) * summary.wallRatio);
-  if (fw > 0) g.fillStyle(summary.wallFill, 1).fillRect(bx + 2, by + 2, fw, 6);
-  g.lineStyle(1, hexToInt(DG_THEME.accentGold), 1).strokeRect(bx, by, bw, 10);
-  kit.root.add(g);
+  wallBar(kit, x + 12, s.y + 54, s.w - 24, summary.wallRatio, summary.wallFill);
 }
 
 export function tipRow(

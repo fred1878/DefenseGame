@@ -3,10 +3,15 @@ import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { setConsumablesConfig } from "../../gear/consumables";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
-import { emptyAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentAbilities";
 import { setTalentAbilities } from "../../talents/talentCombat";
 import { consumablesFixture } from "../../test/consumablesFixture";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeScene,
+  finishTween,
+  type FakeGameObject,
+} from "../../test/fakeScene";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { createNewSave } from "../../core/save/GameState";
 import {
@@ -194,8 +199,11 @@ describe("DefenseConsumables HUD", () => {
 
     hud.use("heal");
 
+    const toast = h.texts()[0]!;
     expect(h.texts().map((t) => t.args[2])).toContain("Already at full HP");
     expect(h.save.consumables.minor_healing_potion).toBe(1);
+    finishTween(h.scene.tweenConfigs.at(-1)!);
+    expect(toast.destroyed).toBe(true);
     hud.destroy();
   });
 
@@ -288,5 +296,49 @@ describe("DefenseConsumables HUD", () => {
     const aura = h.scene.created.find((go) => go.kind === "ellipse");
     expect(aura!.destroyed).toBe(true);
     hud.destroy();
+  });
+
+  it("reuses the charged aura on later ready frames", () => {
+    setTalentAbilities({
+      ...emptyAbilities(),
+      empoweredBomb: { cooldownMs: 1000, multiplier: 3 },
+    });
+    const h = makeHarness();
+    const hud = new DefenseConsumables(h.host);
+
+    hud.update(0);
+    hud.update(1000);
+    hud.update(1000);
+
+    expect(h.scene.created.filter((go) => go.kind === "ellipse")).toHaveLength(
+      1,
+    );
+    hud.destroy();
+  });
+
+  it("ignores a kind with no owned charge", () => {
+    const h = makeHarness({ minor_healing_potion: 1 });
+    const hud = new DefenseConsumables(h.host);
+
+    hud.use("bomb");
+
+    expect(h.save.consumables.minor_healing_potion).toBe(1);
+    expect(h.texts()).toHaveLength(0);
+    hud.destroy();
+  });
+});
+
+describe("DefenseConsumables with no window", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setTalentAbilities(emptyAbilities());
+    setConsumablesConfig(consumablesFixture());
+  });
+
+  it("builds and tears down without a key listener", () => {
+    const h = makeHarness();
+    const hud = new DefenseConsumables(h.host);
+
+    expect(() => hud.destroy()).not.toThrow();
   });
 });

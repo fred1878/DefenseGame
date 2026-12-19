@@ -54,6 +54,7 @@ import {
   defenseHalfHeight,
   defenseHalfWidth,
 } from "../../config";
+import { defenseWallFaceActive } from "../../config/defense";
 import { spellTargetMode } from "../../content/spellTargeting";
 import {
   COMBAT_FX_TEXTURE,
@@ -65,7 +66,12 @@ import {
   defenseObstacleBlockerAabb,
   readArcadeStaticBodyWorldAabb,
 } from "../../world/defenseObstacleBlocker";
-import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import { propDepth } from "../../world/worldDepth";
+import {
+  clampYOffWall,
+  heroWallStopY,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
 import {
   playFireWhooshSfx,
   spellPlaysFireWhooshOnResolve,
@@ -564,11 +570,16 @@ export function castDefenseBlink(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const playerR = host.wu(playerBodyRadiusPx());
+  // A blink is a move the physics step never sees: keep its landing on the
+  // field side of the wall foot, or the hero would land inside the masonry.
+  const wallStop = defenseWallFaceActive(reg) ? heroWallStopY(reg) : null;
+  const offWall = (y: number) =>
+    wallStop === null ? y : clampYOffWall(y, wallStop);
   const bounds = {
     minX: -halfW + inset,
     maxX: halfW - inset,
-    minY: -halfH + inset,
-    maxY: halfH - inset,
+    minY: offWall(-halfH + inset),
+    maxY: offWall(halfH - inset),
   };
   const enemies = host
     .enemyTargets()
@@ -677,9 +688,9 @@ export function spawnDefenseTotem(
     spellTotemTextureKey(def.id),
   );
   sprite.setDisplaySize(size, size);
-  // Placed structure: above the player and enemies so the fire pulse reads,
-  // still under projectiles and nameplates.
-  sprite.setDepth(DEFENSE_RENDER_DEPTH.structure);
+  // A standing prop: it sorts by its own foot like the structures do, so a body
+  // in front of the totem draws over it and a body behind it stays behind.
+  sprite.setDepth(propDepth(sprite, defenseHalfHeight(host.scene.registry)));
   host.maskWorldObject?.(sprite);
   const now = host.timeNow();
   host.totems.push({

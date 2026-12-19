@@ -6,6 +6,7 @@ import { rollItem, type ItemDraft, type RarityWeights } from "./itemGen";
 import { resolveItem, sellValue } from "./itemStats";
 import { RARITY_IDS, type GearCatalog, type RarityId } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
+import { recordUniqueDiscovery } from "./uniqueCodex";
 
 /** One step of a table's roll-count ramp, keyed by the drop's level. */
 export type RollCountBand = {
@@ -124,7 +125,8 @@ export function firstRollWeightsAt(
   const mul = table.firstRollRarityMul;
   if (!mul) return base;
   const out: RarityWeights = {};
-  for (const id of RARITY_IDS) out[id] = (base[id] ?? 0) * (mul[id] ?? 1);
+  // `rarityWeightsAt` fills every rarity, so `base` has each id.
+  for (const id of RARITY_IDS) out[id] = base[id]! * (mul[id] ?? 1);
   return out;
 }
 
@@ -190,21 +192,29 @@ export function addLootToSave(
   drops: readonly ItemDraft[],
   catalog: GearCatalog,
   loot: LootConfig = getLootConfig(),
+  night: number = save.night,
 ): LootAddResult {
   let gear = save.gear;
   let soldGold = 0;
   let soldCount = 0;
+  const found: string[] = [];
   for (const draft of drops) {
     if (bagItems(gear).length >= loot.inventoryCapacity) {
       const r = resolveItem(catalog, { ...draft, uid: 0 });
       soldGold += r ? sellValue(r.price, loot.sellBackPct) : 0;
       soldCount += 1;
-      continue;
+    } else {
+      gear = addItem(gear, draft).gear;
     }
-    gear = addItem(gear, draft).gear;
+    // A drop sold because the bag is full still counts as found.
+    if (draft.uniqueId && catalog.uniques[draft.uniqueId]) {
+      found.push(draft.uniqueId);
+    }
   }
+  let next: SaveGame = { ...save, gear, gold: save.gold + soldGold };
+  for (const id of found) next = recordUniqueDiscovery(next, id, night);
   return {
-    save: { ...save, gear, gold: save.gold + soldGold },
+    save: next,
     soldGold,
     soldCount,
   };

@@ -1,5 +1,6 @@
 import { tuning } from "../../tuning/gameTuning";
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { worldUnit } from "../../config/worldScale";
 import type { EnemyBehavior } from "./types";
 import {
@@ -37,7 +38,7 @@ export const arrowRainArcherBehavior: EnemyBehavior = (ctx) => {
     }
     return applyKiteBand(ctx, frame, {
       ...kite,
-      dist: ey - wallY,
+      dist: (ey - wallY) * defenseWallFieldSign(),
       threatX: ex,
       threatY: wallY,
       retreatSpeedMul: move.wallRetreatSpeedMul,

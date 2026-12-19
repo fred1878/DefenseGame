@@ -112,6 +112,54 @@ describe("finishTween leftover branches", () => {
   });
 });
 
+describe("fakeGameObject method replacement", () => {
+  it("delegates to setVisible, setAlpha and destroy assigned on the target", () => {
+    type GfxHarness = {
+      setAlpha: (a?: number) => unknown;
+      setVisible: (v: boolean) => unknown;
+      destroy: (fromScene?: boolean) => void;
+    };
+    const g = fakeGameObject("graphics") as unknown as GfxHarness;
+    let frameVisible: boolean | undefined;
+    let frameAlpha: number | undefined;
+    let frameDestroyed = false;
+    const frame = {
+      setVisible(v: boolean) {
+        frameVisible = v;
+      },
+      setAlpha(a: number) {
+        frameAlpha = a;
+      },
+      destroy() {
+        frameDestroyed = true;
+      },
+    };
+    // Same pattern as DgKit.box when a nine-slice frame wraps the graphics object.
+    const setVisible = g.setVisible.bind(g);
+    g.setVisible = (v: boolean) => {
+      frame.setVisible(v);
+      return setVisible(v);
+    };
+    const setAlpha = g.setAlpha.bind(g);
+    g.setAlpha = (a?: number) => {
+      frame.setAlpha(a ?? 1);
+      return setAlpha(a ?? 1);
+    };
+    const destroy = g.destroy.bind(g);
+    g.destroy = () => {
+      frame.destroy();
+      destroy();
+    };
+
+    g.setAlpha();
+    expect(frameAlpha).toBe(1);
+    g.setVisible(false);
+    expect(frameVisible).toBe(false);
+    g.destroy();
+    expect(frameDestroyed).toBe(true);
+  });
+});
+
 describe("fakeGameObject leftover branches", () => {
   it("falls back to Object.prototype when the stub class is missing", () => {
     const objects = Phaser.GameObjects as unknown as Record<string, unknown>;

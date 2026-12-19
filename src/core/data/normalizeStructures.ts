@@ -30,7 +30,7 @@ export const STRUCTURES_ROOT_BOOT_KEYS = [
   "heroClearingRowMax",
   "refundPct",
   "ruinRebuildPct",
-  "repairGoldPerHp",
+  "repairHpPct",
   "repairChargePct",
   "structureWinWearPct",
   "yardUnlockNight",
@@ -52,6 +52,7 @@ export const STRUCTURES_BREACH_BOOT_KEYS = [
   "maxDetourCells",
   "structureDmgMul",
   "stallBreachMs",
+  "sapperTurretPathMarginCells",
 ] as const;
 
 export const STRUCTURES_TYPE_BOOT_KEYS = [
@@ -119,6 +120,7 @@ function normalizeBreach(
     maxDetourCells: pos("maxDetourCells"),
     structureDmgMul: pos("structureDmgMul"),
     stallBreachMs: nn("stallBreachMs"),
+    sapperTurretPathMarginCells: nn("sapperTurretPathMarginCells"),
   };
   if (!(out.hysteresis > 0 && out.hysteresis <= 1)) {
     throw new ConfigLoadError(
@@ -170,8 +172,8 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   const levels = requireArray(r.levels, `${path}.levels`).map((l, i) =>
     normalizeLevel(l, `${path}.levels[${i}]`, solid),
   );
-  if (levels.length < 3) {
-    throw new ConfigLoadError(`Expected at least 3 levels at ${path}.levels`);
+  if (levels.length < 1) {
+    throw new ConfigLoadError(`Expected at least 1 level at ${path}.levels`);
   }
   const def: StructureDef = {
     label: requireString(r.label, `${path}.label`),
@@ -227,7 +229,7 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
     heroClearingRowMax: whole("heroClearingRowMax"),
     refundPct: nn("refundPct"),
     ruinRebuildPct: nn("ruinRebuildPct"),
-    repairGoldPerHp: nn("repairGoldPerHp"),
+    repairHpPct: nn("repairHpPct"),
     repairChargePct: nn("repairChargePct"),
     structureWinWearPct: nn("structureWinWearPct"),
     yardUnlockNight: whole("yardUnlockNight"),

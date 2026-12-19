@@ -222,7 +222,12 @@ export function updateProjectile(
   );
 
   const seg = { x0, y0, x1, y1 };
-  const hit = findFirstHit(enemies, seg, projectile.damagedEnemyIds);
+  const hit = findFirstHit(
+    enemies,
+    seg,
+    projectile.damagedEnemyIds,
+    projectile,
+  );
   if (hit) {
     const hitEnemyId = hitProjectileTarget(projectile, hit, seg, knockback);
     const behavior = projectile.spellBehavior ?? "default";
@@ -268,11 +273,14 @@ function findFirstHit(
   enemies: ProjectileTarget[],
   seg: ProjectileSegment,
   skipIds: Set<string> | undefined,
+  projectile: PlayerProjectile,
 ): { target: ProjectileTarget; t: number } | null {
   const slack = tuning("gameplay").combat.playerProjectileHitSlackPx;
+  const tracking = projectile.spellBehavior === "tracking";
   let best: { target: ProjectileTarget; t: number } | null = null;
   for (const e of enemies) {
     if (!e.damageable.alive || skipIds?.has(e.id)) continue;
+    const hitR = e.radius + slack;
     const t = segmentFirstCircleHitT(
       seg.x0,
       seg.y0,
@@ -280,10 +288,13 @@ function findFirstHit(
       seg.y1,
       e.x,
       e.y,
-      e.radius + slack,
+      hitR,
     );
-    if (t === null) continue;
-    if (!best || t < best.t) best = { target: e, t };
+    const insideEnd = Math.hypot(seg.x1 - e.x, seg.y1 - e.y) <= hitR;
+    // Tracking only: homing can orbit inside the hurtbox without crossing the rim.
+    const resolved = t ?? (tracking && insideEnd ? 1 : null);
+    if (resolved === null) continue;
+    if (!best || resolved < best.t) best = { target: e, t: resolved };
   }
   return best;
 }
@@ -297,49 +308,45 @@ function hitProjectileTarget(
 ): string | undefined {
   const behavior = projectile.spellBehavior ?? "default";
   const damaged = projectile.damagedEnemyIds ?? new Set<string>();
-  let hitEnemyId: string | undefined;
-  if (!damaged.has(hit.target.id)) {
-    damaged.add(hit.target.id);
-    hitEnemyId = hit.target.id;
-    applyDamage(
-      hit.target.damageable,
-      projectile.sourceStructureId
-        ? structureHit(projectile.damage, projectile.damageType, "projectile", {
-            sourceId: projectile.sourceStructureId,
-          })
-        : projectile.talentHitSourceId
-          ? playerTalentHit(
+  damaged.add(hit.target.id);
+  applyDamage(
+    hit.target.damageable,
+    projectile.sourceStructureId
+      ? structureHit(projectile.damage, projectile.damageType, "projectile", {
+          sourceId: projectile.sourceStructureId,
+        })
+      : projectile.talentHitSourceId
+        ? playerTalentHit(
+            projectile.damage,
+            projectile.damageType,
+            "projectile",
+            { sourceId: projectile.talentHitSourceId },
+          )
+        : projectile.spellId
+          ? playerSpellHit(
               projectile.damage,
               projectile.damageType,
               "projectile",
-              { sourceId: projectile.talentHitSourceId },
+              { sourceId: projectile.spellId },
             )
-          : projectile.spellId
-            ? playerSpellHit(
-                projectile.damage,
-                projectile.damageType,
-                "projectile",
-                { sourceId: projectile.spellId },
-              )
-            : playerWeaponHit(
-                projectile.damage,
-                projectile.damageType,
-                "projectile",
-              ),
+          : playerWeaponHit(
+              projectile.damage,
+              projectile.damageType,
+              "projectile",
+            ),
+  );
+  if (behavior !== "aoe_on_hit") {
+    // Push away from where the projectile struck, not from where it ended
+    // the step (a fast shot can overshoot the target within one frame).
+    applyEnemyKnockbackFrom(
+      hit.target.enemy,
+      seg.x0 + (seg.x1 - seg.x0) * hit.t,
+      seg.y0 + (seg.y1 - seg.y0) * hit.t,
+      knockback,
     );
-    if (behavior !== "aoe_on_hit") {
-      // Push away from where the projectile struck, not from where it ended
-      // the step (a fast shot can overshoot the target within one frame).
-      applyEnemyKnockbackFrom(
-        hit.target.enemy,
-        seg.x0 + (seg.x1 - seg.x0) * hit.t,
-        seg.y0 + (seg.y1 - seg.y0) * hit.t,
-        knockback,
-      );
-    }
   }
   projectile.damagedEnemyIds = damaged;
-  return hitEnemyId;
+  return hit.target.id;
 }
 
 /** Pierce flies on with one fewer target (or lands when its pierces run out). */
@@ -608,7 +615,12 @@ export function updateEnemyProjectile(
           projectile.damageType,
           "weapon",
           "projectile",
-          { attackerCrit: projectile.attackerCrit },
+          {
+            attackerCrit: projectile.attackerCrit,
+            ...(projectile.sourceEnemyId !== undefined
+              ? { sourceEnemyId: projectile.sourceEnemyId }
+              : {}),
+          },
         ),
       );
       // Push away from the impact point on this step's path (see enemy hits).

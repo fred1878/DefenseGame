@@ -1,0 +1,477 @@
+name: Cleanup artifacts
+
+# Actions storage is billed on the total bytes of every stored artifact, not on
+# how long a run stays useful. CI used to upload coverage (3.7 MB) and scene
+# snapshots (0.2 MB) on every run -- green or red -- and a red shard adds a
+# 23 MB Playwright report, so about 1,100 runs (3 days of PRs and merges) left
+# 6.3 GiB stored and the account reached 90 % of its plan. `ci.yml` now uploads
+# coverage and snapshots only when a step failed, and every upload step sets a
+# short retention; this job deletes the ephemeral outputs again once they are a
+# few days old, so a retention edit that is missed cannot rebuild the backlog.
+#
+# Only the names in PRUNE are touched by the 3-day rule: the artifacts that
+# declare 3 days. A longer retention is left to expire on its own, so a
+# declared 7 or 90 days means 7 or 90, with one exception: the reusable
+# `fight-model-<task>` corpus (its rebuild is a 100-minute run) is kept 90
+# days, but only the newest CORPUS_KEEP copies of each task name. Older copies
+# are deleted early so repeated dispatches cannot stack. The 7-day
+# `fight-model-<task>-results` reports and logs are not touched, and a shipped
+# file such as the APK is never deleted here. The `github-pages` payload is
+# not on the list either: it is kept 1 day by the Pages action and `pages.yml`
+# deletes it after the deploy.
+#
+# The newest copy of each name for the head commit of an open pull request is
+# kept even past the cutoff: a PR that stays open for a week should still have
+# the red run's evidence. One artifact per name and head survives; everything
+# older in that group is pruned as usual, including the runs of older heads.
+#
+# Every run also writes the stored total and the largest names to its job
+# summary. A size alarm warns when one stored artifact is past
+# `max_artifact_mib` (50 MiB by default), and a growth alarm warns when one
+# artifact name grows by `growth_pct` (50 %) and at least `growth_min_mib`
+# (10 MiB) over the previous run. Both alarms add a warning annotation and a
+# table in the summary but do not fail the job. The run also appends one small
+# line (time, count, bytes, bytes per name) to `artifact-storage-trend`, a
+# 7-day artifact that keeps the last 90 lines; the summary shows the last 14
+# runs, so a slow leak is visible before the total passes the warning line.
+# Past `warn_gib` it opens an issue with the stored total and the largest
+# names, or adds a comment to the open issue it already made, then fails the
+# job. A failed scheduled run sends GitHub's workflow failure notice, so a leak
+# reaches a person and not only the billing page. The 90 % incident was found
+# on the billing page because nothing in CI said what was stored; the table
+# names the culprit (30 copies of one name showed up this way on 14 Dec 2026).
+# A `dry_run` reports the total and stays green: it opens no issue, uploads no
+# trend line, deletes nothing and fails nothing.
+#
+# Run it by hand with `dry_run` first: Actions -> Cleanup artifacts -> Run
+# workflow.
+on:
+  schedule:
+    # 03:37 UTC daily, off the hour so it does not queue with the night's jobs.
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+    inputs:
+      older_than_days:
+        description: Delete ephemeral artifacts created more than this many days ago
+        default: "3"
+        required: false
+      dry_run:
+        description: Only list what would be deleted, delete nothing
+        type: boolean
+        default: false
+      warn_gib:
+        description: Open or update an issue and fail the job when stored artifacts pass this many GiB
+        default: "2"
+        required: false
+      max_artifact_mib:
+        description: Warn when one stored artifact is larger than this many MiB
+        default: "50"
+        required: false
+      growth_pct:
+        description: Warn when one artifact name grows by at least this percent over the previous run
+        default: "50"
+        required: false
+      growth_min_mib:
+        description: Smallest MiB increase that can trigger the growth warning
+        default: "10"
+        required: false
+
+permissions:
+  contents: read
+  # Deleting an artifact is an `actions` write.
+  actions: write
+  # Opening or commenting on the storage warning issue.
+  issues: write
+  # Reading the open pull requests, whose newest artifact is kept.
+  pull-requests: read
+
+concurrency:
+  group: cleanup-artifacts
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DAYS: ${{ inputs.older_than_days || '3' }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      WARN_GIB: ${{ inputs.warn_gib || '2' }}
+      MAX_ARTIFACT_MIB: ${{ inputs.max_artifact_mib || '50' }}
+      GROWTH_PCT: ${{ inputs.growth_pct || '50' }}
+      GROWTH_MIN_MIB: ${{ inputs.growth_min_mib || '10' }}
+    steps:
+      - name: Delete ephemeral artifacts older than ${{ inputs.older_than_days || '3' }} days
+        id: cleanup
+        run: |
+          set -euo pipefail
+          # Only the names that declare a 3-day retention. Each is rebuilt by
+          # the next run of the workflow that made it, so deleting it early
+          # loses nothing. The scheduled and on-demand results (`economy-sim`,
+          # `e2e-adapter-coverage`, `mutation-report`, `menu-performance*`,
+          # `perf-boot-ab`, `perf-boot-ab-parity`, `perf-ui-parts-ab`,
+          # `perf-live-origin`) declare 7 days and hold small result files:
+          # pruning them at 3 days deleted the run history their own retention
+          # was set to keep.
+          PRUNE='^(vitest-coverage|scene-snapshots|playwright-report-shard-[0-9]+)$'
+          # The 90-day corpus artifacts (`fight-model-<task>`) are capped by
+          # name: only the newest copies stay, older ones are deleted here.
+          CORPUS='^fight-model-'
+          CORPUS_RESULTS='-results$'
+          CORPUS_KEEP=2
+          # Size and growth alarms and the one-line-per-run storage trend.
+          TREND_NAME='artifact-storage-trend'
+          TREND_KEEP=90
+          TREND_SUMMARY_ROWS=14
+          max_mib="${MAX_ARTIFACT_MIB:-50}"
+          if ! [[ "$max_mib" =~ ^[0-9]+$ ]] || [ "$max_mib" -lt 1 ]; then max_mib=50; fi
+          growth_pct="${GROWTH_PCT:-50}"
+          if ! [[ "$growth_pct" =~ ^[0-9]+$ ]] || [ "$growth_pct" -lt 1 ]; then growth_pct=50; fi
+          growth_min_mib="${GROWTH_MIN_MIB:-10}"
+          if ! [[ "$growth_min_mib" =~ ^[0-9]+$ ]] || [ "$growth_min_mib" -lt 1 ]; then growth_min_mib=10; fi
+          max_artifact_bytes=$((max_mib * 1048576))
+          growth_min_bytes=$((growth_min_mib * 1048576))
+          cutoff=$(date -u -d "-${DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+          echo "Deleting artifacts created before $cutoff (older than ${DAYS} days)."
+
+          work=$(mktemp -d)
+          artifacts="$work/artifacts.tsv"
+          prune="$work/prune.tsv"
+          open_prs="$work/open-prs.txt"
+          keep_ids="$work/keep-ids.tsv"
+
+          # The list endpoint leaves out expired artifacts (since 24 Sep 2026),
+          # so every row here is a byte that is stored right now.
+          # The last field is the head SHA: it identifies one commit of one pull
+          # request, where a branch name would also match a fork's `main`.
+          gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | [.id, .size_in_bytes, .created_at, .name, (.workflow_run.head_sha // "")] | @tsv' \
+            > "$artifacts"
+
+          total_count=$(wc -l < "$artifacts" | tr -d ' ')
+          total_bytes=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$artifacts")
+          total_mb=$((total_bytes / 1024 / 1024))
+
+          name_bytes="$work/name-bytes.tsv"
+          awk -F'\t' '
+            { bytes[$4] += $2 }
+            END { for (name in bytes) printf "%s\t%d\n", name, bytes[name] }' "$artifacts" \
+            | sort -t$'\t' -k2,2nr > "$name_bytes"
+
+          # Size alarm: any single stored artifact past the per-artifact limit.
+          oversized="$work/oversized.tsv"
+          awk -F'\t' -v limit="$max_artifact_bytes" \
+            '$2 > limit { printf "%s\t%s\t%s\n", $2, $4, $1 }' "$artifacts" \
+            | sort -t$'\t' -k1,1nr > "$oversized"
+          oversized_count=$(wc -l < "$oversized" | tr -d ' ')
+          oversized_table=$(awk -F'\t' \
+            'NR <= 10 { printf "| `%s` | %.1f | %s |\n", $2, $1 / 1048576, $3 }' "$oversized")
+
+          # Read the newest trend artifact for the growth comparison, and list
+          # every old copy so the upload step can replace them with the new one.
+          previous_trend_ids=$(awk -F'\t' -v n="$TREND_NAME" '$4 == n { print $1 }' "$artifacts" \
+            | sort -nr | paste -sd, -)
+          echo "previous_trend_ids=$previous_trend_ids" >> "$GITHUB_OUTPUT"
+          previous_trend_id=${previous_trend_ids%%,*}
+          previous_trend="$work/previous-trend.tsv"
+          previous_available=false
+          if [ -n "$previous_trend_id" ]; then
+            if gh api "repos/$REPO/actions/artifacts/$previous_trend_id/zip" > "$work/trend.zip" 2>/dev/null \
+              && unzip -q "$work/trend.zip" -d "$work/previous-trend" >/dev/null 2>&1; then
+              found=$(find "$work/previous-trend" -name trend.tsv -print -quit)
+              if [ -n "$found" ] && [ -s "$found" ]; then
+                cp "$found" "$previous_trend"
+                previous_available=true
+              fi
+            fi
+            if [ "$previous_available" != true ]; then
+              echo "::warning::Could not read the previous storage trend artifact $previous_trend_id; the growth alarm is skipped this run."
+            fi
+          fi
+
+          previous_names="$work/previous-names.tsv"
+          : > "$previous_names"
+          if [ "$previous_available" = true ]; then
+            tail -n 1 "$previous_trend" | awk -F'\t' '
+              {
+                n = split($4, pairs, ",")
+                for (i = 1; i <= n; i++) {
+                  split(pairs[i], kv, "=")
+                  if (kv[1] != "") print kv[1] "\t" kv[2]
+                }
+              }' > "$previous_names"
+          fi
+
+          # Growth alarm: one name up by the percent and at least the MiB floor.
+          growth="$work/growth.tsv"
+          : > "$growth"
+          if [ "$previous_available" = true ]; then
+            awk -F'\t' -v pct="$growth_pct" -v minbytes="$growth_min_bytes" '
+              FILENAME == ARGV[1] { previous[$1] = $2 + 0; next }
+              {
+                now = $2 + 0
+                before = previous[$1] + 0
+                if (before > 0 && now > before) {
+                  diff = now - before
+                  if (diff >= minbytes && diff * 100 >= before * pct) {
+                    printf "%s\t%d\t%d\t%d\n", $1, before, now, diff
+                  }
+                }
+              }' "$previous_names" "$name_bytes" \
+              | sort -t$'\t' -k4,4nr > "$growth"
+          fi
+          growth_count=$(wc -l < "$growth" | tr -d ' ')
+          growth_table=$(awk -F'\t' \
+            'NR <= 10 { printf "| `%s` | %.1f | %.1f | +%.1f (+%d%%) |\n", $1, $2 / 1048576, $3 / 1048576, $4 / 1048576, ($4 * 100) / $2 }' "$growth")
+
+          # Append one line for this run and keep the last TREND_KEEP lines.
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          names_field=$(awk -F'\t' 'BEGIN { sep = "" } { printf "%s%s=%s", sep, $1, $2; sep = "," }' "$name_bytes")
+          trend_file="$work/trend.tsv"
+          if [ "$previous_available" = true ]; then cp "$previous_trend" "$trend_file"; else : > "$trend_file"; fi
+          printf '%s\t%s\t%s\t%s\n' "$now" "$total_count" "$total_bytes" "$names_field" >> "$trend_file"
+          tail -n "$TREND_KEEP" "$trend_file" > "$work/trend-keep.tsv"
+          mkdir -p "artifact-storage-trend"
+          cp "$work/trend-keep.tsv" "artifact-storage-trend/trend.tsv"
+          trend_table=$(tail -n "$TREND_SUMMARY_ROWS" "$work/trend-keep.tsv" | awk -F'\t' '
+            {
+              max_name = ""
+              max_bytes = 0
+              n = split($4, pairs, ",")
+              for (i = 1; i <= n; i++) {
+                split(pairs[i], kv, "=")
+                if (kv[2] + 0 > max_bytes) { max_bytes = kv[2] + 0; max_name = kv[1] }
+              }
+              printf "| `%s` | %.1f MiB | %s | `%s` %.1f MiB |\n", $1, $3 / 1048576, $2, max_name, max_bytes / 1048576
+            }')
+
+          # The largest names, so a leak has a name on the run page.
+          top_table=$(awk -F'\t' '
+            { bytes[$4] += $2; copies[$4]++ }
+            END {
+              for (name in bytes) printf "%s\t%d\t%.1f\n", name, copies[name], bytes[name] / 1048576
+            }' "$artifacts" \
+            | sort -t$'\t' -k3,3nr \
+            | awk -F'\t' 'NR <= 8 { printf "| `%s` | %d | %.1f |\n", $1, $2, $3 }')
+
+          # Old corpus copies: group the `fight-model-<task>` artifacts (not
+          # the 7-day `-results` artifacts) by name and mark every copy after
+          # the newest CORPUS_KEEP for deletion.
+          corpus_old="$work/corpus-old-ids.txt"
+          awk -F'\t' -v re="$CORPUS" -v res="$CORPUS_RESULTS" \
+            '$4 ~ re && $4 !~ res { print $3 "\t" $1 "\t" $4 }' "$artifacts" \
+            | sort -t$'\t' -k1,1r -k2,2r \
+            | awk -F'\t' -v keep="$CORPUS_KEEP" \
+              '{ if (count[$3]++ >= keep) print $2 }' > "$corpus_old"
+          corpus_old_count=$(wc -l < "$corpus_old" | tr -d ' ')
+
+          # One artifact per name stays while its pull request is open: the
+          # newest for that name on that head commit. No open pull requests is
+          # normal and keeps nothing. A failed listing stops the run instead:
+          # pruning on a guess would delete the evidence this rule preserves.
+          gh pr list --state open --limit 500 --json headRefOid \
+            --jq '.[].headRefOid' > "$open_prs"
+          : > "$keep_ids"
+          if [ -s "$open_prs" ]; then
+            awk -F'\t' '
+              NR == FNR { open[$0] = 1; next }
+              $5 != "" && ($5 in open) {
+                key = $4 "\t" $5
+                if (!(key in newest) || $3 > newest[key]) { newest[key] = $3; id[key] = $1 }
+              }
+              END { for (key in id) print id[key] }' \
+              "$open_prs" "$artifacts" | sort -u > "$keep_ids"
+          fi
+
+          : > "$prune"
+          kept=0
+          kept_bytes=0
+          kept_pr=0
+          while IFS=$'\t' read -r id size created name _sha; do
+            [ -n "$id" ] || continue
+            if grep -qxF "$id" "$corpus_old"; then
+              printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> "$prune"
+              continue
+            fi
+            if [[ ! "$name" =~ $PRUNE ]]; then
+              kept=$((kept + 1))
+              kept_bytes=$((kept_bytes + size))
+              continue
+            fi
+            # `grep -qxF`: the id must match a whole line, and the file is small.
+            if [[ "$created" < "$cutoff" ]] && grep -qxF "$id" "$keep_ids"; then
+              echo "  keeping $name for an open pull request (past the cutoff)"
+              kept_pr=$((kept_pr + 1))
+              kept=$((kept + 1))
+              kept_bytes=$((kept_bytes + size))
+              continue
+            fi
+            if [[ "$created" < "$cutoff" ]]; then
+              printf '%s\t%s\t%s\n' "$id" "$size" "$name" >> "$prune"
+            else
+              kept=$((kept + 1))
+              kept_bytes=$((kept_bytes + size))
+            fi
+          done < "$artifacts"
+
+          count=$(wc -l < "$prune" | tr -d ' ')
+          bytes=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$prune")
+          mb=$((bytes / 1024 / 1024))
+          echo "$count artifact(s) match, $mb MiB. Next 10, largest first:"
+          # awk, not `head`: the step runs with `pipefail`, and a `head` that
+          # exits first makes `sort` fail with a broken pipe and reddens the job.
+          sort -t$'\t' -k2,2nr "$prune" | awk -F'\t' \
+            'NR <= 10 { printf "  %8.2f MiB  %s\n", $2 / 1048576, $3 }'
+
+          if [ "$oversized_count" -gt 0 ]; then
+            oversized_top=$(awk -F'\t' 'NR == 1 { printf "`%s` %.1f MiB", $2, $1 / 1048576 }' "$oversized")
+            echo "::warning::$oversized_count stored artifact(s) are larger than ${max_mib} MiB; largest: $oversized_top."
+          fi
+          if [ "$growth_count" -gt 0 ]; then
+            growth_top=$(awk -F'\t' 'NR == 1 { printf "`%s` +%.1f MiB (+%d%%)", $1, $4 / 1048576, ($4 * 100) / $2 }' "$growth")
+            echo "::warning::$growth_count artifact name(s) grew sharply since the previous run; largest: $growth_top."
+          fi
+
+          summary() {
+            {
+              echo "## Artifact cleanup"
+              echo ""
+              echo "| | |"
+              echo "|---|---|"
+              echo "| Cutoff | \`$cutoff\` (older than ${DAYS} days) |"
+              echo "| Stored now | $total_count artifact(s), $total_mb MiB |"
+              echo "| Matched | $count artifact(s), $mb MiB |"
+              echo "| Old fight corpus copies past the newest $CORPUS_KEEP per task | $corpus_old_count |"
+              echo "| Size alarms (one artifact > ${max_mib} MiB) | $oversized_count |"
+              echo "| Growth alarms (one name up >= ${growth_pct}% and >= ${growth_min_mib} MiB) | $growth_count |"
+              echo "| Kept past the cutoff for an open pull request | $kept_pr |"
+              echo "| Deleted | $1 |"
+              echo "| Kept (not on the prune list or still inside retention) | $kept artifact(s), $((kept_bytes / 1024 / 1024)) MiB |"
+              echo ""
+              echo "Largest names now:"
+              echo ""
+              echo "| Name | Copies | MiB |"
+              echo "|---|---:|---:|"
+              echo "$top_table"
+              if [ "$oversized_count" -gt 0 ]; then
+                echo ""
+                echo "### Size alarms (one artifact > ${max_mib} MiB)"
+                echo ""
+                echo "| Name | MiB | ID |"
+                echo "|---|---:|---:|"
+                echo "$oversized_table"
+              fi
+              if [ "$growth_count" -gt 0 ]; then
+                echo ""
+                echo "### Growth alarms (name up >= ${growth_pct}% and >= ${growth_min_mib} MiB)"
+                echo ""
+                echo "| Name | Before MiB | Now MiB | Change |"
+                echo "|---|---:|---:|---:|"
+                echo "$growth_table"
+              fi
+              echo ""
+              echo "### Storage trend (last $TREND_SUMMARY_ROWS runs, kept in \`$TREND_NAME\`)"
+              echo ""
+              echo "| When (UTC) | Stored | Artifacts | Largest name |"
+              echo "|---|---:|---:|---|"
+              echo "$trend_table"
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          warn_bytes=$(awk -v g="${WARN_GIB:-2}" \
+            'BEGIN { printf "%d", (g ~ /^[0-9]+$/) ? g * 1073741824 : 2 * 1073741824 }')
+          over_warn=false
+          if [ "$total_bytes" -gt "$warn_bytes" ]; then
+            over_warn=true
+          fi
+
+          # Escalate past the warning line: one open issue carries the stored
+          # total and the largest names. A later run adds a comment to that
+          # issue instead of opening a second one.
+          escalate() {
+            title='Actions artifact storage past the warning line'
+            body="$work/issue.md"
+            {
+              echo "Stored Actions artifacts are **$total_mb MiB** ($total_count artifact(s)), past the \`${WARN_GIB}\` GiB warning line."
+              echo ""
+              echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo ""
+              echo "Largest names now:"
+              echo ""
+              echo "| Name | Copies | MiB |"
+              echo "|---|---:|---:|"
+              echo "$top_table"
+              echo ""
+              echo "The cleanup job opens or updates this issue when the stored total passes \`warn_gib\`. Check the largest names and the workflows that upload them."
+            } > "$body"
+            existing=$(gh issue list --state open --limit 100 \
+              --json number,title \
+              --jq '.[] | select(.title == "Actions artifact storage past the warning line") | .number' \
+              | awk 'NR == 1')
+            if [ -n "$existing" ]; then
+              echo "Updating issue #$existing with the stored total and the largest names."
+              gh issue comment "$existing" --body-file "$body"
+            else
+              echo "Opening an issue with the stored total and the largest names."
+              gh issue create --title "$title" --body-file "$body"
+            fi
+          }
+
+          deleted="0"
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            echo "Dry run: nothing deleted."
+            deleted="0 (dry run)"
+          elif [ "$count" -eq 0 ]; then
+            echo "Nothing to delete."
+          else
+            # Four at a time: a full backlog is thousands of artifacts and each
+            # DELETE is one API call.
+            failed=0
+            cut -f1 "$prune" | xargs -r -P 4 -I{} \
+              gh api -X DELETE "repos/$REPO/actions/artifacts/{}" > /dev/null || failed=1
+            if [ "$failed" -ne 0 ]; then
+              echo "::error::Some deletes failed; see the step log."
+              summary "$count or fewer (some deletes failed)"
+              exit 1
+            fi
+            echo "Deleted $count artifact(s), $mb MiB."
+            deleted="$count ($mb MiB)"
+          fi
+
+          summary "$deleted"
+
+          if [ "$over_warn" = "true" ]; then
+            if [ "${DRY_RUN:-false}" = "true" ]; then
+              echo "::warning::Stored artifacts are $total_mb MiB, past the ${WARN_GIB} GiB warning line. Dry run: no issue opened or updated, and the job stays green."
+              exit 0
+            fi
+            echo "::error::Stored artifacts are $total_mb MiB, past the ${WARN_GIB} GiB warning line. The summary and the storage issue list the largest names."
+            escalate
+            exit 1
+          fi
+
+      - name: Upload the storage trend
+        id: upload_trend
+        if: always() && inputs.dry_run != true
+        uses: actions/upload-artifact@v6
+        with:
+          name: artifact-storage-trend
+          path: artifact-storage-trend/trend.tsv
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Replace the previous storage trend copies
+        if: always() && inputs.dry_run != true && steps.upload_trend.outcome == 'success' && steps.cleanup.outputs.previous_trend_ids != ''
+        env:
+          OLD_TREND_IDS: ${{ steps.cleanup.outputs.previous_trend_ids }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -r -a ids <<< "$OLD_TREND_IDS"
+          for id in "${ids[@]}"; do
+            [ -n "$id" ] || continue
+            if ! gh api -X DELETE "repos/$REPO/actions/artifacts/$id" > /dev/null; then
+              echo "::warning::Could not delete the previous storage trend artifact $id; it expires in 7 days."
+            fi
+          done

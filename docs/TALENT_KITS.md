@@ -16,11 +16,47 @@ shipped.
 | Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
 | Pacts | All 21 pairs of the seven trees, same 4 / 8 / 12 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
 | Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
-| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
+| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in the talent combat modules (map below), `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
 | Sim | `ranged` spends in Defender (where its nodes live) and `spell-caster` in Bone Choir; a profile with no `talentBranches` spends in the core trees (Blade, Defender), so the generic profiles keep measuring what they are named for |
 | Docs | `TALENTS.md` rewritten (seven-tree intro, per-tree station tables, 21-row pact table, sim paragraph); `ECONOMY_SIM.md` updated for the Bone Choir caster and the core-tree fallback |
 
-Blade and Destruction have combat kits (`src/talents/talentCombat.ts`).
+## Where the combat rules live
+
+The runtime is one face, fifteen rule-family modules and six HUD modules, all
+in `src/talents/`. Callers still import `talentCombat.ts`: it re-exports every
+family, so the old path keeps working.
+
+| Module | Owns |
+|--------|------|
+| `talentCombat.ts` | The face: the learned abilities for a caller, the sweeping row, and every family re-exported |
+| `talentCombatInstall.ts` | The shared hook table, the lifesteal rows, and the reset of every family |
+| `talentCombatBuffRows.ts` | The live rows the HUD strip and the gear stack buffs read |
+| `talentCombatScene.ts` | The player body, the night's hooks, control queries, live armour |
+| `talentCombatMovement.ts` | Stillness and movement ramps, Hold the Line's steps |
+| `talentCombatDefence.ts` | Hit stacks (Grit, Rebuke), mitigation, cast guards |
+| `talentCombatRefusal.ts` | The refused death, its ward, Rewind's HP history, Nine Lives |
+| `talentCombatCrit.ts` | The crit face: the two hit hooks, the crit reset, and the crit modules re-exported |
+| `talentCombatCritChance.ts` | Crit chance rows, Combustion stacks, The Twenty-First's counter |
+| `talentCombatCritDamage.ts` | Crit damage rows, Gambler's Edge and Reckless Spellweaving kills, Lucky 7 |
+| `talentCombatCritRolls.ts` | The crit rolls and riders: reroll, double crit, Sharp Edge, Fate's Favour, Snake Eyes, a control |
+| `talentCombatCritClock.ts` | Fate's Clock's melee-crit and spell-crit move-speed windows |
+| `talentCombatCritCoin.ts` | The wager coin's live pricing, the crit flip, Wildcard's flip |
+| `talentCombatStrike.ts` | Weapon hits, riposte, Second Cut, kill payouts |
+| `talentCombatSpells.ts` | Burning Effigy, spell damage, Fury of Flames riders |
+| `talentCombatDamage.ts` | Damage and control multipliers, stuns and the line stun |
+| `talentCombatHud.ts` | The HUD face: the strip's stable tile order, the HUD modules re-exported |
+| `buffDefinitions.ts` | One shared tile definition for talent, gear, Shadowform, Frost Armor, player debuffs and enemy afflictions: icon, category, priority band, stack unit, pulse rule and tooltip text (stack gain line included), plus the gear window defs and the warm-icon list |
+| `talentCombatHudTypes.ts` | The tile, icon and per-frame snapshot shapes |
+| `talentCombatHudEvents.ts` | The callout queue: the HUD layer's only state |
+| `talentCombatHudIcons.ts` | The strip's icon art, and the icons it bakes at load |
+| `talentCombatHudStacks.ts` | The tiles that report a climbing count (armour, Grit, the line, Static Charge, Rebuke) |
+| `talentCombatHudWindows.ts` | The tiles that report a countdown (ward, Second Cut, Gambler's Edge, the coin) |
+| `talentCombatHudRamps.ts` | The gear ramp rows, the shared stack buffs and the gear mechanic windows (aegis, riposte, thermal shock) |
+
+Each module owns its own state and clears it in a `reset*` function, and
+`resetTalentCombat()` calls them all.
+
+Blade and Destruction have combat kits, spread across the modules in that map.
 Blade: wide-arc stacks, sweeping strikes, riposte and its ward, hang on, heavy
 blow, flurry and momentum stacks, crushing blow, bloodthirst. Destruction:
 stillness ramp, Combustion stacks, Ignite burn, Powder Keg on crit, damage and
@@ -29,7 +65,7 @@ shared with gear. Kairos: the refused-death guard with Rewind's HP history,
 Still Field's still-time reduction, and Stopped Clock's enemy/shot freeze.
 Wager: the wager coin (heads pays, tails cuts, both scaled by the build's
 crit) with Loaded Dice' and House Odds' crit reroll, Oddsmaker's double roll,
-Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor's kit is in (23 nodes, values are
+Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor's kit is in (18 nodes, values are
 drafts). Defender still holds stats and procs only.
 
 **Ground rule for the kit pass:** outside Destruction, a node keeps its id,
@@ -69,7 +105,7 @@ No number in the kit has been agreed.
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
 | Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
-| Winds of Change | II | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
+| Winds of Change | II | +2% slow strength per rank and +15% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Long Second | III | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun; gates Kairos' Due |
@@ -80,7 +116,7 @@ No number in the kit has been agreed.
 | Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
 | Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
-| Still Field | V | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
+| Still Field | V | +0.5 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
@@ -137,8 +173,9 @@ rolls crit twice, and guarantees one crit in every 21 hits, so Wager is lucky
 rather than merely bigger.
 
 **The payout is the build's own crit.** There is no payout stat: a flip pays
-`crit chance × crit damage ÷ 50` (base 10% / +50% pays 10%) and the cut is half
-that, so upside is twice downside and more crit multiplies harder. All In lowers
+`crit chance × crit damage ÷ 50` (base 10% / +50% pays 10%), and the cut is the
+same number, so a lost flip risks what a won flip pays and more crit multiplies
+both harder. All In lowers
 that multiplier as health falls; Lucky 7 and Oddsmaker pay extra crit damage on
 special crits. A cut never takes a hit that would land below 1 damage.
 
@@ -146,11 +183,11 @@ special crits. A cut never takes a hit that would land below 1 damage.
 
 | Node | Station | Kit |
 |------|---------|-----|
-| Loaded Dice | I | +3% crit chance, and 40% chance a failed crit roll is taken again |
-| Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes half that for 2.5 s |
+| Loaded Dice | I | +1% crit chance, and 40% chance a failed crit roll is taken again |
+| Copper Coin | I | +2% damage; starts the coin: each crit flips it, 50% heads pays the crit-scaled bonus for 2.5 s and tails takes the same cut for 2.5 s |
 | Beginner's Luck | I | +5% crit damage/rank (which raises every coin payout) |
 | Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
-| House Odds | II | +2% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
+| House Odds | II | +1.5% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
 | Lucky Coin | II | +4% crit damage; the coin is 60/40 (needs Copper Coin) |
 | Roulette | II | +3% crit chance/rank |
 | Snake Eyes | III | +6% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
@@ -159,9 +196,9 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | Lucky 7 | III | every 7th crit deals +50 / +100 / +777% crit damage at ranks 1–3 |
 | Sharp Edge | IV | +1 weapon damage per rank for every 8% crit chance |
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
-| Wildcard | IV | +2% damage/rank |
+| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs a learned coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
-| Loaded Deck | IV | +3% crit chance and +3% crit damage per rank, 5 ranks |
+| Loaded Deck | IV | each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
 | Fate's Favour | V | +4% crit chance; every hit taken rolls crit and a crit halves it; a lethal crit is refused for 1 HP and 1 s ward (the shared refused-death charge) |
 | The Twenty-First | V | +6% crit damage, +3% damage/rank; one hit in every 21 is a certain crit (16 at rank 2, 11 at rank 3) |
@@ -170,23 +207,26 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
 
 ### Where the behaviours live
 
-- **The coin:** `talentCombat` keeps one window — which side is up and when it
+- **The coin:** `talentCoin` keeps one window — which side is up and when it
   ends. A crit flips it after the crit's own damage is read, and the side that
   lands replaces the other: a heads roll during tails turns the window to
   heads, a tails roll during heads turns it to tails. The window can only be
   replaced once every 0.5 s (`COIN_REFRESH_MS`), so a crit burst is one gamble
-  rather than a flip per hit.
+  rather than a flip per hit. **Wildcard** may also flip the coin when a hit
+  failed to crit, at its per-rank chance, priced from live crit stats without
+  spending a sure-crit hit.
 - **Pricing:** the payout is `crit chance × crit damage ÷ 50`, read live from
   the player's current stats and the crit that opened the window (whichever are
   higher; the flipping crit keeps its own Lucky 7 / The Twenty-First bonuses),
   so a stat that moved since the flip (All In at low health, Combustion stacks,
   a gear change) re-prices the open window instead of waiting for the next one.
-  Double or Nothing multiplies both sides, Lucky Coin and The House Always Wins
+  The cut matches the payout and neither side is capped; Double or Nothing
+  multiplies both sides, Lucky Coin and The House Always Wins
   add heads, and Jackpot banks gold in its own pot that a won night pays and a
   lost night drops.
   `damageDealtMult` multiplies the coin into every hit the player deals, so
-  weapon, spell and DoT damage all take it, and a cut never zeroes a hit that
-  would land: the tails side leaves it at 1 damage.
+  weapon, spell and DoT damage all take it, and a cut above 100% stops the hit's
+  damage: a hit that would land still deals at least 1.
 - **The House Always Wins:** while the coin is heads, `coinHeadsBuffPct` reports
   +10% attack and move speed. `DefenseFrameTick` feeds the attack speed to
   `gearSetTalentAttackSpeedPct` (the gear runtime re-applies the player's swing
@@ -199,12 +239,12 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   a normal crit, both hits add `doubleCrit.bonusPct` of the crit's damage.
 - **Sharp Edge:** `DamageSystem` adds the flat weapon damage (from the player's
   active crit chance) to melee and ranged hits before the crit multiplier.
-- **The Twenty-First:** the count of rolled crits lives in `talentCombat`;
-  the hit whose turn it is gets +100% crit chance from
-  `critChanceBonusPct`, so it goes through the same crit roll and crit-damage
-  path as everything else.
-- **Lucky 7:** the crit counter in `talentCombat` pays the node's per-rank bonus
-  on the seventh crit through `critDamageBonusPct`.
+- **The Twenty-First:** the count of rolled crits lives in
+  `talentCombatCritChance`; the hit whose turn it is gets +100% crit chance
+  from `critChanceBonusPct`, so it goes through the same crit roll and
+  crit-damage path as everything else.
+- **Lucky 7:** the crit counter in `talentCombatCritDamage` pays the node's
+  per-rank bonus on the seventh crit through `critDamageBonusPct`.
 - **Enemy crits:** every damage kit in `enemies.json` carries its own required
   `critChancePct` / `critDamagePct`: grunt melee 10/50, bruiser melee 20/50,
   reaver melee and bolt 25/50, lobber blast 40/50, and 0/0 on every other kit
@@ -242,9 +282,9 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   heads cap (~75%) is the other lever if it does not.
 - The capstone's +10% attack speed while heads is priced by the economy sim
   (`wager` strategy) as weapon haste; its +10% move speed is not priced.
-- The tails cut floors a hit at 1 damage, so Double or Nothing's ×4 cut can no
-  longer turn a build's damage off, but at high crit it does flatten every hit
-  to 1 for the window; that needs a balance pass before shipping.
+- The cut matches the payout and neither side is capped, so at high crit heads
+  pays a very large bonus and tails leaves hits at 1 damage for the window.
+  Watch whether the uncapped heads payout climbs too far.
 - The economy model prices the coin as one expected window (side shares,
   refresh gate and uptime), so a swingy Wager build reads slightly better here
   than it plays; the runtime's live re-pricing is not modelled.
@@ -275,26 +315,26 @@ from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
 
 | Station | Node | Ranks | Kit |
 |---------|------|-------|-----|
-| I | **Grave Touch** | 2 | +4% spell power per rank; allies gain +5% lifesteal per rank |
-| I | **Ossuary** | 2 | +5 armour per rank; allies gain +20% of their own armour per rank (a wraith has none of its own) |
+| I | **Grave Touch** | 2 | +4% spell power per rank; allies gain +3% lifesteal per rank |
+| I | **Ossuary** | 2 | +4 armour per rank; allies gain +15% of their own armour per rank (a wraith has none of its own) |
 | I | **Choir Initiate** | 1 | +6 max HP per ally summoned this fight, counting every summon including a re-summon |
 | I | **Grave Gift** | 1 | **Raises the zombie at night start**. Moved here from II |
 | II | **Cold Hands** | 2 | +10% frost damage per rank (up from 8%); for 5 s after you cast a frost spell, melee allies' hits slow 40% |
-| II | **Marrow Gift** | 2 | +3% spell vamp per rank (was +2% lifesteal) |
-| II | **Bone Armour** | 2 | +4 armour per rank; allies gain 1 flat damage reduction |
+| II | **Marrow Gift** | 2 | +2% spell vamp per rank (was +2% lifesteal) |
+| II | **Bone Armour** | 2 | +3 armour per rank; allies gain +0.25 flat damage reduction per rank |
 | II | **Spirit Caller** | 1 | **New.** Raises the wraith at night start |
-| III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +5% lifesteal |
+| III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +3% lifesteal |
 | III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
 | III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
-| III | **Gravecall** | 1 | +6 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
+| III | **Gravecall** | 1 | +4 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
 | IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; your frost spells also deal 50% / 100% of their damage as **shadow** *(needs Cold Hands 2/2)* |
-| IV | **Bone Wall** | 3 | Allies gain +5 armour, +5% max HP and +0.5 flat damage reduction per rank |
+| IV | **Bone Wall** | 3 | Allies gain +4 armour, +5% max HP and +0.25 flat damage reduction per rank |
 | IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
 | IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
 | IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |
 | V | **The Choir** | 1 | +10% damage, +20% frost damage, +20% attack speed, and the attack speed applies to allies too; allies deal an extra 20% of their melee damage as a separate frost hit. Pick-one against Deathless |
 | V | **Deathless** | 1 | Shadowform lasts 50 s; while it is up it grants +20% spell damage and +100% shadow spell damage, and each spell you cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest, both at the fireball's damage, ignoring terrain and line of sight. Pick-one against The Choir |
-| V | **Kindred Bones** | 3 | +2% spell vamp per rank, no armour any more; each rank cuts the zombie revive's kill requirement by 5 |
+| V | **Kindred Bones** | 3 | +1% spell vamp per rank, no armour any more; each rank cuts the zombie revive's kill requirement by 5 |
 
 Attunement stays frost/spell-power flavoured: I +4% spell power, II +6 max HP,
 III +5% frost damage.
@@ -460,8 +500,8 @@ ally as a share of player DPS, up all night) and a spell-vamp term (healing
 priced as effective HP), or those four bands drift when the kit lands. Refit
 with `sim.yml` (`strategy=all`) after implementation, not before.
 
-Pacts: Bone Guard's second rank (+1% lifesteal, +1% spell vamp) and Undying's second
-rank (up to +4% spell vamp at low health) match the tree. Burning Effigy, Grave
+Pacts: Bone Guard's second rank (+0.5% lifesteal, +0.5% spell vamp) and Undying's
+second rank (up to +3% spell vamp at low health) match the tree. Burning Effigy, Grave
 Hour, Roll the Bones and Bone Rampart keep their own shape. Bone Guard, Undying
 and Bone Rampart still push this tree at the tank role, which the ally kit now
 partly answers.
@@ -483,15 +523,15 @@ all.
 
 | # | Question | Draft |
 |---|----------|-------|
-| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 3% per rank (6% at 2/2)? | Yes to the first; 3% per rank |
-| 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 5% per rank? | Heals the ally; 5% per rank (10% at 2/2) |
+| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 2% per rank (4% at 2/2)? | Yes to the first; 2% per rank |
+| 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 3% per rank? | Heals the ally; 3% per rank (6% at 2/2) |
 | 3 | Cold Hands: is the 5 s a buff window after any frost cast, and how long does the 40% slow last? Does the wraith count as a melee ally? | 5 s window, 2 s slow, wraith counts |
-| 4 | Ossuary's ally +20/40% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |
+| 4 | Ossuary's ally +15/30% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |
 | 5 | Choir Initiate's +6 HP: do the night-start summons count, and does every re-summon stack for the rest of the night? | **Decided: yes.** +6 current and max HP per summon, revives included, stacks, resets each night |
 | 6 | Grave Pact: duration of the heal and the halving ("over rs" in the brief), does a second ally death refresh it, and do wraith deaths trigger it? | 3 s, refreshes, yes |
 | 7 | Chorus Master: 4% per rank per ally (8% per ally at 2/2), on the player only? | Yes |
 | 8 | Rite of Bones: allies +5% damage per rank, so +15% at 3/3, with no prerequisite? | Yes |
-| 9 | Kindred Bones: 2% spell vamp per rank (6% at 3/3) and the revive cost 50 → 35? | Yes |
+| 9 | Kindred Bones: 1% spell vamp per rank (3% at 3/3) and the revive cost 50 → 35? | Yes |
 | 10 | Necrotic Bloom's shadow hit: a separate number and a separate hit that can feed spell vamp, or folded into the frost hit? | Separate shadow hit, feeds spell vamp |
 | 11 | Deathless' fireball/shadow bolt: only while Shadowform is up, and do they count as spells for spell vamp? Is +100% shadow a flat stat? | Yes; the twin bolts, the +20% spell and the +100% shadow all apply only while Shadowform is up |
 | 12 | The Choir's +20% attack speed: player only or allies too? Is the frost rider a separate 20% hit? | **Decided: allies too, separate frost hit.** A zombie therefore swings at +30% (node + inherited half) and a wraith at +40%; the double benefit is intended |
@@ -517,7 +557,7 @@ all.
   player's next hit, not for the DoT's.
 
 
-## Survivor — the tank wage (shipped, rebuilt to 23 nodes)
+## Survivor — the tank wage (shipped, rebuilt to 18 nodes)
 
 **Shipped.** Every number below is a draft. The tree was rebuilt after its
 first pass: Thick Hide became Adaptive Armor, Second Wind became the first of
@@ -529,7 +569,7 @@ dealt. Survivor has no crit, no spell power and no allies; it wins by not dying
 while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
 Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
 
-**Shape: 23 nodes / 36 ranks.** All ids that already shipped are kept
+**Shape: 18 nodes / 29 ranks** after Stubborn, Steady and Tough were removed. All ids that already shipped are kept
 (`thick_hide` is still Adaptive Armor, `cheat_death` is Thunderous Rebuke,
 `regrowth` is Regenerate) so saves and chains hold; only names, text and
 effects changed. Two new ids: `sixth_wind` and `nine_lives`.
@@ -538,36 +578,30 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 
 | Station | Node | Ranks | Effect |
 |---------|------|-------|--------|
-| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3), each hit refreshing |
+| I | **Adaptive Armor** | 3 | a hit taken adds +2 armour per rank for 5 s, to 3 stacks (18 armour at 3/3), each hit refreshing |
 | I | **Endure** | 2 | +8 max HP |
 | I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** | 3 | no base reduction; each hit taken adds +0.75 per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapsing 6 s after its hit |
 | II | **Iron Stomach** | 2 | +10% healing received per rank, from any source |
-| II | **Steady** | 2 | +5% move speed |
-| II | **Tough** | 1 | +6% max HP |
 | II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
-| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +1 reduction (pick-one) |
-| III | **Unbowed** | 1 | +2 reduction, rising to +5 as health falls 50% → 0 (pick-one) |
-| III | **Bulwark Stance** | 2 | +7 armour per rank while the melee weapon deals slashing damage |
-| III | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
+| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +0.5 reduction (pick-one) |
+| III | **Bulwark Stance** | 2 | +5 armour per rank while the melee weapon deals slashing damage |
 | III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
-| IV | **Survivor's Instinct** | 2 | +4% move speed |
-| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
+| IV | **Iron Grit** | 2 | +1% lifesteal, +1 armour |
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
-| V | **Undying Will** | 1 | +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* (pick-one) |
-| V | **Hold the Line** | 3 | +3 armour, +4 max HP; +1 reduction per 0.5 s planted, one step shed per 0.25 s moving, cap +1 per rank |
+| V | **Undying Will** | 1 | +45% melee damage, rising from 60% HP to 0 (pick-one) |
+| V | **Hold the Line** | 3 | +3 armour, +4 max HP per rank |
 | V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* |
 | V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
-Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. Pick-one pairs
-stay Last Stand / Unbowed at III and Thunderous Rebuke / Undying Will at V, so
-Undying Will costs the Unbowed half of the III pair. Stations hold I 3, II 5,
-III 5, IV 5, V 5, so no row is wider than five orbs.
+Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. The pick-one
+pair stays Thunderous Rebuke / Undying Will at V. Stations hold I 3, II 3,
+III 3, IV 4, V 5, so no row is wider than five orbs.
 
-Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
+Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.
 
 ### Engine surfaces
 
@@ -606,19 +640,19 @@ Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
 ### Sim, pacts and open questions
 
 `power.ts` now prices all of it: Adaptive Armor and Bulwark Stance as live
-armour, the winds and Iron Stomach as healing, Grit / Hold the Line / Unbowed /
-Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, Stubborn
-and Shieldwall as reduced incoming damage, and Thunderous Rebuke as damage off
+armour, the winds and Iron Stomach as healing, Grit / Hold the Line /
+Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, and Shieldwall
+as reduced incoming damage, and Thunderous Rebuke as damage off
 hits taken. The stack and low-HP shares it assumes are `PowerModel` knobs with
-documented defaults, not fitted values. Pacts are untouched (Survivor's six
-pairings do not move).
+documented defaults, not fitted values. Pacts are not part of this pass;
+their shipped values are in `TALENTS.md`.
 
 | Question | Answer |
 |----------|--------|
 | Radius of Thunderous Rebuke's shockwave? | 140 WU, with 70 WU of knockback (short enough that a melee target stays in swing range) |
 | Do the winds stack, and can each fire more than once a night? | They stack; each fires once, keyed by its threshold, and a multi-threshold burst staggers them 1.2 s apart |
 | Does Nine Lives spend the refusal charge? | No — it is a separate buffer, so a ward and Nine Lives can both save the player. Every hit that would deal damage spends one; sub-1 chip ticks are left to land, so the buffer cannot become permanent immunity |
-| Does Undying Will stack with Last Stand? | Only through Unbowed: Undying Will requires it, so the III pick is forced |
+| Does Undying Will stack with Last Stand? | Yes: Undying Will has no prerequisite, so both can be learned |
 | Ranks of the rewritten fixed-effect nodes | 1 each (Shieldwall dropped from 2), one rank per wind and for Nine Lives |
 
 ## Defender — after Survivor

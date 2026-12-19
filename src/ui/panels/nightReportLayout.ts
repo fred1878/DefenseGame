@@ -2,7 +2,7 @@
  * The report screen's type scale and its pure layout, taken from the restyled
  * mockup (`mockups/night-stats`): one gold tracked label, one pixel title,
  * compact numbers and 12 px rows on the dark nine-slice plates. Every board
- * (Overview, Damage, Spells, Field) shares the Overview's frame.
+ * (Overview, Damage, Spells, Buffs, Field) shares the Overview's frame.
  */
 import { GAME } from "../../config";
 import type { NightReport } from "../../gear/nightReportView";
@@ -10,6 +10,8 @@ import type { NightReport } from "../../gear/nightReportView";
 /** Type scale of the report, matching the night-end card's own scale. */
 export const REPORT_TYPE = {
   kicker: 10,
+  /** Overview / Damage / Spells / Buffs / Field tab labels. */
+  tab: 13,
   title: 28,
   sub: 11,
   seal: 10,
@@ -165,6 +167,11 @@ export type NightReportSpellsLayout = NightReportHeaderLayout & {
   upkeep: NightReportMeterPanelLayout;
 };
 
+export type NightReportBuffsLayout = NightReportHeaderLayout & {
+  kpis: NightReportCellsPanelLayout;
+  uptime: NightReportTableLayout;
+};
+
 export type NightReportFieldLayout = NightReportHeaderLayout & {
   dealt: NightReportMeterPanelLayout;
   taken: NightReportMeterPanelLayout;
@@ -193,7 +200,7 @@ type HeaderFrame = {
 };
 
 /** Tabs the report draws: every board once the night has telemetry. */
-const TAB_COUNT = 4;
+const TAB_COUNT = 5;
 
 function headerFrame(report: NightReport): HeaderFrame {
   const cardX = 16;
@@ -253,7 +260,7 @@ function cardLayout(
   // A borrowed frame pins the footer to its bottom edge, so both boards share
   // the same button and hint; a board-sized card keeps the button after its body.
   const buttonRelY = frame ? cardH - 24 - 8 - 52 : bodyEndY + gapBeforeButton;
-  const hintRelY = buttonRelY + 52 + 8;
+  const hintRelY = buttonRelY + 52;
   return {
     off,
     header: {
@@ -488,20 +495,43 @@ function cellsPanel(y: number, gap = 6): NightReportCellsPanelLayout {
 }
 
 /** A panel of label / value rows with a foot line. */
-function rowsPanel(
-  y: number,
-  rows: number,
-  foot: boolean,
-): NightReportRowsPanelLayout {
+function rowsPanel(y: number, rows: number): NightReportRowsPanelLayout {
   const rowsY = panelContentY(y);
-  const h =
-    rowsY - y + rows * REPORT_ROW_H + (foot ? TABLE_FOOT_H : 0) + PANEL_PAD;
+  // Both row panels in this report carry a foot line; none is drawn without one.
+  const h = rowsY - y + rows * REPORT_ROW_H + TABLE_FOOT_H + PANEL_PAD;
   return {
     y,
     h,
     rowsY,
     rowH: REPORT_ROW_H,
-    footY: foot ? y + h - PANEL_PAD - 2 : null,
+    footY: y + h - PANEL_PAD - 2,
+  };
+}
+
+/**
+ * A panel holding a column head, table rows and an optional foot. An empty
+ * table still holds its empty-message line.
+ */
+function tablePanel(
+  y: number,
+  rows: number,
+  hasNote: boolean,
+): NightReportTableLayout {
+  const headY = panelContentY(y);
+  const rowsY = headY + TABLE_HEAD_H;
+  const footY = hasNote ? rowsY + Math.max(1, rows) * REPORT_ROW_H + 2 : null;
+  return {
+    y,
+    h:
+      PANEL_PAD * 2 +
+      PANEL_HEAD +
+      TABLE_HEAD_H +
+      Math.max(1, rows) * REPORT_ROW_H +
+      (footY === null ? 0 : TABLE_FOOT_H),
+    headY,
+    rowsY,
+    rowH: REPORT_ROW_H,
+    footY,
   };
 }
 
@@ -529,27 +559,11 @@ function spellsBody(report: NightReport, f: HeaderFrame): SpellsBodyLayout {
   const kpis = cellsPanel(y);
   y += kpis.h + SECTION_GAP;
 
-  const tableRows = spells?.rows.length ?? 0;
-  const tableHeadY = panelContentY(y);
-  const rowsY = tableHeadY + TABLE_HEAD_H;
-  const footY =
-    spells?.moreNote === null || spells?.moreNote === undefined
-      ? null
-      : rowsY + tableRows * REPORT_ROW_H + 2;
-  const table: NightReportTableLayout = {
+  const table = tablePanel(
     y,
-    h:
-      PANEL_PAD * 2 +
-      PANEL_HEAD +
-      TABLE_HEAD_H +
-      // An empty table still holds the "No casts" line.
-      Math.max(1, tableRows) * REPORT_ROW_H +
-      (footY === null ? 0 : TABLE_FOOT_H),
-    headY: tableHeadY,
-    rowsY,
-    rowH: REPORT_ROW_H,
-    footY,
-  };
+    spells?.rows.length ?? 0,
+    (spells?.moreNote ?? null) !== null,
+  );
   y += table.h + SECTION_GAP;
 
   const notable = cellsPanel(y);
@@ -557,7 +571,7 @@ function spellsBody(report: NightReport, f: HeaderFrame): SpellsBodyLayout {
 
   let allies: NightReportRowsPanelLayout | null = null;
   if (spells?.allies) {
-    allies = rowsPanel(y, spells.allies.lines.length, true);
+    allies = rowsPanel(y, spells.allies.lines.length);
     y += allies.h + SECTION_GAP;
   }
 
@@ -599,7 +613,8 @@ export function layoutNightReportSpells(
       ? {
           ...place(body.allies),
           rowsY: off(body.allies.rowsY),
-          footY: body.allies.footY === null ? null : off(body.allies.footY),
+          // A rows panel always reserves its foot line.
+          footY: off(body.allies.footY!),
         }
       : null,
     discipline: {
@@ -655,6 +670,39 @@ function fieldBody(report: NightReport, f: HeaderFrame): FieldBodyLayout {
   };
 
   return { dealt, taken, slain, wall, log };
+}
+
+/** Pure layout of the Buffs board (absolute canvas coordinates). */
+export function layoutNightReportBuffs(
+  report: NightReport,
+): NightReportBuffsLayout {
+  const f = headerFrame(report);
+  const buffs = report.buffs;
+  let y = f.contentY + 2;
+  const kpis = cellsPanel(y);
+  y += kpis.h + SECTION_GAP;
+  const uptime = tablePanel(
+    y,
+    buffs?.rows.length ?? 0,
+    (buffs?.moreNote ?? null) !== null,
+  );
+  const { header, off } = cardLayout(
+    f,
+    uptime.y + uptime.h,
+    8,
+    overviewCard(f, report),
+  );
+  return {
+    ...header,
+    kpis: { ...kpis, y: off(kpis.y), cellsY: off(kpis.cellsY) },
+    uptime: {
+      ...uptime,
+      y: off(uptime.y),
+      headY: off(uptime.headY),
+      rowsY: off(uptime.rowsY),
+      footY: uptime.footY === null ? null : off(uptime.footY),
+    },
+  };
 }
 
 /** Pure layout of the Field board (absolute canvas coordinates). */

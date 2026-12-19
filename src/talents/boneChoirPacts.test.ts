@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTalents } from "../core/data/normalizeTalents";
+import { talentBonus } from "./talentEffects";
 import {
   emptyAbilities,
   talentAbilities,
-  talentBonus,
   type TalentAbilities,
-} from "./talentLogic";
+} from "./talentAbilities";
 import type { TalentCatalog, TalentPactDef } from "./talentTypes";
 
 // The pact ranks this file reads, written here rather than taken from the

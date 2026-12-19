@@ -11,7 +11,7 @@ import {
 import { cancelEnemyMeleeFxTimer } from "../../combat/fx/enemyMeleeFxSchedule";
 import { enemySpriteDisplaySize } from "../../content/enemySpriteSheets";
 import { worldDisplayPx } from "../../config/worldScale";
-import { defenseHalfWidth } from "../../config/defense";
+import { defenseHalfHeight, defenseHalfWidth } from "../../config/defense";
 import { hideEliteAura, syncEliteEnemyLook } from "./EliteEnemyFx";
 import { applyEliteModifier } from "../../core/eliteModifiers";
 import {
@@ -19,6 +19,11 @@ import {
   stashEnemyNameplateForPool,
 } from "../../ui/hud/enemyNameplate";
 import { splitChildren } from "./enemySplit";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import {
+  recordEnemyChildSpawned,
+  recordEnemySpawned,
+} from "../../e2e/enemyTally";
 
 export type DefenseEnemySpawnerHooks = {
   onRemovedFromPlay: () => void;
@@ -156,6 +161,8 @@ export function spawnDefenseEnemyAt(
   defId = "grunt",
   hpOverride?: number,
   wave: number | null = null,
+  /** A splitter's child: attributed to `defId` but not counted as a body. */
+  waveBody = true,
 ): void {
   const base = def ?? enemyDefById(host.dataStore, defId);
   const spawnDef =
@@ -188,6 +195,7 @@ export function spawnDefenseEnemyAt(
           defId,
           undefined,
           wave,
+          false,
         );
       }
     }
@@ -212,9 +220,11 @@ export function spawnDefenseEnemyAt(
     enemy = spawnEnemy(host.scene, id, x, y, spawnDef, defId, onDeath, onTap);
   }
 
-  // A side wave spawns past the field edge, off camera: flag it so the enemy
+  // A road wave spawns past the field edge, off camera: flag it so the enemy
   // tick lets it walk in instead of clamping it to the edge on the first frame.
-  enemy.enteringField = Math.abs(x) > defenseHalfWidth(host.scene.registry);
+  enemy.enteringField =
+    Math.abs(x) > defenseHalfWidth(host.scene.registry) ||
+    Math.abs(y) > defenseHalfHeight(host.scene.registry);
 
   enemy.damageable.onDamaged = (amount, hit, crit) => {
     flashSpriteTint(host.scene, enemy.sprite, hit.type);
@@ -236,6 +246,10 @@ export function spawnDefenseEnemyAt(
     ),
     host.maskWorldObject,
   );
+  if (isE2EEnabled()) {
+    if (waveBody) recordEnemySpawned(defId, id);
+    else recordEnemyChildSpawned(defId, id);
+  }
   host.notifySpawned?.(defId, base.displayName, wave);
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);

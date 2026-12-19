@@ -86,6 +86,8 @@ export class TraitwrightPanel {
   private readonly itemInfo: ItemInfoOverlay;
   private state = createTraitwrightState();
   private tornDown = false;
+  /** False until the workshop art lands: it is no longer on the boot batch. */
+  private artReady = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -139,9 +141,8 @@ export class TraitwrightPanel {
         uid: null,
         info: null,
         tile: kit.tile(x, y, TILE, () => this.selectItem(cell.uid), {
-          onInfo: () => {
-            if (cell.info) this.itemInfo.open(cell.info);
-          },
+          // The badge's tap is enabled only by a refresh that set `info`.
+          onInfo: () => this.itemInfo.open(cell.info!),
         }),
       };
       this.tiles.push(cell);
@@ -170,9 +171,8 @@ export class TraitwrightPanel {
           originX: 0.5,
           originY: 0.5,
         }),
-        tap: kit.tap(x, y, CHIP_W, CHIP_H, () => {
-          if (chip.id) this.selectTrait(chip.id);
-        }),
+        // The tap is enabled only by a refresh that set `id`.
+        tap: kit.tap(x, y, CHIP_W, CHIP_H, () => this.selectTrait(chip.id!)),
       };
       this.chips.push(chip);
     }
@@ -182,11 +182,24 @@ export class TraitwrightPanel {
     );
     // The workshop fills the detail card until an item is picked: the hall's
     // own art, sized to the card's empty lower half.
+    const artKey = TOWN_PANEL_TEXTURE.traitwrightWorkshop;
+    this.artReady = scene.textures.exists(artKey);
     this.emptyArt = scene.add
-      .image(270, 706, TOWN_PANEL_TEXTURE.traitwrightWorkshop)
+      .image(270, 706, artKey)
       .setDisplaySize(476, 268)
-      .setAlpha(0.92);
+      .setAlpha(0.92)
+      .setVisible(this.artReady);
     this.root.add(this.emptyArt);
+    if (!this.artReady && typeof scene.textures.once === "function") {
+      // Loaded behind Town's first frame (docs/MENU_PERF.md), so an early open
+      // shows the card without it until the file lands.
+      scene.textures.once(`addtexture-${artKey}`, () => {
+        if (this.tornDown) return;
+        this.artReady = true;
+        this.emptyArt.setTexture(artKey).setDisplaySize(476, 268);
+        this.refresh();
+      });
+    }
     this.salvage = kit.button(16, ACTION_Y, 250, 50, "", "sell", "hammer", () =>
       this.onSalvage(),
     );
@@ -257,11 +270,11 @@ export class TraitwrightPanel {
     const next = imprintTrait(this.catalog, this.getSave(), uid, traitId);
     playPanelSfx(this.kit.scene, next ? "coinSpend" : "error");
     if (!next) return;
-    const trait = this.catalog.traits[traitId];
+    const trait = this.catalog.traits[traitId]!;
     this.onSaveChange(next);
     this.state = {
       ...this.state,
-      note: `Imprinted ${trait?.label ?? traitId} for ${before - next.gold}g.`,
+      note: `Imprinted ${trait.label} for ${before - next.gold}g.`,
     };
     this.refresh();
   }
@@ -314,8 +327,8 @@ export class TraitwrightPanel {
       chip.label.fit(c.label, CHIP_W - 10);
     });
 
-    this.detail.show(v.detail, "Pick a bag item to work on.");
-    this.emptyArt.setVisible(!v.detail.tile);
+    this.detail.show(v.detail, "");
+    this.emptyArt.setVisible(this.artReady && !v.detail.tile);
     this.setAction(this.salvage, v, "salvage");
     this.setAction(this.imprint, v, "imprint");
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
@@ -326,11 +339,7 @@ export class TraitwrightPanel {
     v: TraitwrightView,
     id: "salvage" | "imprint",
   ): void {
-    const a = v.actions.find((x) => x.id === id);
-    if (!a) {
-      btn.set({ visible: false });
-      return;
-    }
+    const a = v.actions.find((x) => x.id === id)!;
     btn.set({
       visible: true,
       label: a.label,

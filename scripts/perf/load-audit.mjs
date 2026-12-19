@@ -10,6 +10,15 @@
  *   VITE_E2E=true VITE_BUILD_ID=e2e-local VITE_BASE=/ npx vite build --outDir dist-e2e
  *   node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e
  *
+ *   node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame
+ *   (no Chromium here? run it on a runner: Actions → "Perf live origin")
+ *
+ * `--origin <url>` measures a deployed build instead of `dist/`: no static
+ * server, no shaped link (shaping lives in the server, so a remote origin is
+ * measured on its real network), and the byte/request tables come from the
+ * page's Resource Timing. The `cold` and `boot` scenarios work; `night` needs
+ * an E2E build's hooks and stays local.
+ *
  * Scenarios
  *   cold   Navigation → `defensegame:town-handoff` on a shaped link. Reports the boot mark
  *          breakdown, bytes the origin served, and a repeat (warm) visit.
@@ -61,12 +70,25 @@ const CPU_PROFILE = args.cpuprofile === "1";
 const CPU_PROFILE_ALL = args.cpuprofile === "all";
 const LABEL = args.label ?? "";
 const OUT_SUFFIX = LABEL ? `-${LABEL}` : "";
-const ORIGIN = `http://127.0.0.1:${PORT}`;
+// A remote origin (GitHub Pages) is measured as it is: nothing is served or
+// shaped locally, so `--profile` cannot apply to it. The trailing slash is
+// stripped because every navigation appends one (`${ORIGIN}/`).
+const REMOTE_ORIGIN = args.origin
+  ? String(args.origin).replace(/\/+$/, "")
+  : null;
+const ORIGIN = REMOTE_ORIGIN ?? `http://127.0.0.1:${PORT}`;
 
 const PROFILES = {
   "4g": { bytesPerSec: 1_250_000, rttMs: 60 },
   fast3g: { bytesPerSec: 200_000, rttMs: 150 },
   slow3g: { bytesPerSec: 50_000, rttMs: 400 },
+  // The live Pages link as the `--origin` runs measured it
+  // (docs/PERF_LOAD_AUDIT.md): 6-16 ms per request on a warm connection and
+  // 2.2 MB to Town in ~0.6 s. 4g charges 60 ms per request, 4-10x the live
+  // cost, so an A/B on 4g overstates what a lower request count is worth. This
+  // profile is still an upper bound: the local server is HTTP/1.1 with 6
+  // connections, not HTTP/2.
+  pages: { bytesPerSec: 3_500_000, rttMs: 12 },
 };
 
 const MIME = {
@@ -316,6 +338,15 @@ async function collect(page) {
       dur: Number(r.duration.toFixed(1)),
       transfer: r.transferSize,
       encoded: r.encodedBodySize,
+      // Per-request cost. A cross-origin origin without Timing-Allow-Origin
+      // reports 0 for these; the Pages assets are same-origin, so they land.
+      requestStart: Number(r.requestStart.toFixed(1)),
+      responseStart: Number(r.responseStart.toFixed(1)),
+      responseEnd: Number(r.responseEnd.toFixed(1)),
+      connectStart: Number(r.connectStart.toFixed(1)),
+      connectEnd: Number(r.connectEnd.toFixed(1)),
+      secure: Number(r.secureConnectionStart.toFixed(1)),
+      protocol: r.nextHopProtocol,
     }));
     return {
       now: Number(performance.now().toFixed(1)),
@@ -327,6 +358,14 @@ async function collect(page) {
             ttfb: Number(nav.responseStart.toFixed(1)),
             dcl: Number(nav.domContentLoadedEventEnd.toFixed(1)),
             load: Number(nav.loadEventEnd.toFixed(1)),
+            // The document's own connection: subresources usually reuse it.
+            connectMs: Number((nav.connectEnd - nav.connectStart).toFixed(1)),
+            tlsMs:
+              nav.secureConnectionStart > 0
+                ? Number(
+                    (nav.connectEnd - nav.secureConnectionStart).toFixed(1),
+                  )
+                : null,
           }
         : null,
       resources,
@@ -364,6 +403,75 @@ function median(values) {
   const v = values.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
   if (v.length === 0) return null;
   return v[Math.floor(v.length / 2)];
+}
+
+const round1 = (n) => (n === null ? null : Number(n.toFixed(1)));
+
+function percentile(values, p) {
+  const v = values.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  if (v.length === 0) return null;
+  return v[Math.min(v.length - 1, Math.floor(v.length * p))];
+}
+
+/**
+ * Byte and request totals from the page's Resource Timing, for `--origin`.
+ * `encodedBodySize` is what left the origin (gzip included); a service
+ * worker's own fetches cannot be told apart from the page's here.
+ */
+function pageTotals(resources) {
+  const acc = {
+    requests: 0,
+    bytes: 0,
+    pageBytes: 0,
+    workerRequests: 0,
+    workerBytes: 0,
+    byKind: {},
+  };
+  for (const r of resources) {
+    const kind = kindOf(r.url.split(/[?#]/)[0]);
+    const bytes = r.encoded || r.transfer || 0;
+    if (!acc.byKind[kind]) acc.byKind[kind] = { requests: 0, bytes: 0 };
+    acc.byKind[kind].requests++;
+    acc.byKind[kind].bytes += bytes;
+    acc.requests++;
+    acc.bytes += bytes;
+  }
+  acc.pageBytes = acc.bytes;
+  return acc;
+}
+
+/**
+ * What one request costs on the measured origin: how long it waited before the
+ * first byte, how long it took in total, and what the one-time connection
+ * setup cost. This is the "per-request overhead" a remote link adds.
+ */
+function summariseOverhead(resources, nav) {
+  const waits = resources
+    .map((r) => r.responseStart - r.requestStart)
+    .filter((n) => n > 0);
+  // A reused connection reports no connect time; a Chromium may still put a
+  // non-zero `connectStart` on it, so the setup is read from its duration.
+  const setups = resources
+    .filter((r) => r.connectEnd - r.connectStart > 0)
+    .sort((a, b) => a.start - b.start);
+  const first = setups[0];
+  return {
+    requests: resources.length,
+    protocol: resources.find((r) => r.protocol)?.protocol ?? null,
+    connectionsOpened: setups.length,
+    // A page whose subresources all reuse the document's connection reports no
+    // setup on any of them; the navigation entry has it.
+    connectMs: first
+      ? Number((first.connectEnd - first.connectStart).toFixed(1))
+      : (nav?.connectMs ?? null),
+    tlsMs:
+      first && first.secure > 0
+        ? Number((first.connectEnd - first.secure).toFixed(1))
+        : (nav?.tlsMs ?? null),
+    waitMedianMs: round1(median(waits)),
+    waitP90Ms: round1(percentile(waits, 0.9)),
+    totalMedianMs: round1(median(resources.map((r) => r.dur))),
+  };
 }
 
 /* ---------------------------------------------------------------- scenario */
@@ -412,8 +520,12 @@ async function coldRun(browser, server, { useSw, profile, label }) {
   const afterPrefetch = await collect(page);
   const sw = await swState(page);
 
-  const servedAtHandoff = server.totals(label, handoffAt);
-  const servedAtPrefetch = server.totals(label, prefetchAt);
+  const servedAtHandoff = REMOTE_ORIGIN
+    ? pageTotals(atHandoff.resources)
+    : server.totals(label, handoffAt);
+  const servedAtPrefetch = REMOTE_ORIGIN
+    ? pageTotals(afterPrefetch.resources)
+    : server.totals(label, prefetchAt);
 
   const result = {
     label,
@@ -432,6 +544,8 @@ async function coldRun(browser, server, { useSw, profile, label }) {
     longTaskTotalMs: Number(
       atHandoff.longTasks.reduce((s, t) => s + t.dur, 0).toFixed(1),
     ),
+    // Per request on this origin: queue wait, total, one-time connect + TLS.
+    requestOverhead: summariseOverhead(atHandoff.resources, atHandoff.nav),
     served: { atHandoff: servedAtHandoff, atPrefetch: servedAtPrefetch },
     requestsAtHandoff: atHandoff.resources.length,
     backgroundRequests:
@@ -468,7 +582,9 @@ async function coldRun(browser, server, { useSw, profile, label }) {
     result.repeatVisit = {
       navigationToHandoffMs: again.now,
       boot: again.measures,
-      served: server.totals(`${label}-again`),
+      served: REMOTE_ORIGIN
+        ? pageTotals(again.resources)
+        : server.totals(`${label}-again`),
       longTaskTotalMs: Number(
         again.longTasks.reduce((s, t) => s + t.dur, 0).toFixed(1),
       ),
@@ -546,7 +662,8 @@ async function bootRun(browser, server, { label, doProfile, link }) {
         start: r.start,
         dur: r.dur,
       })),
-    served: server.totals(label),
+    served: REMOTE_ORIGIN ? pageTotals(data.resources) : server.totals(label),
+    requestOverhead: summariseOverhead(data.resources, data.nav),
     profile,
   };
 }
@@ -693,6 +810,7 @@ function printColdTable(rows) {
     "run",
     "handoff ms",
     "prefetch ms",
+    "wait ms",
     "boot-assets",
     "boot-data",
     "fresh-check",
@@ -708,6 +826,7 @@ function printColdTable(rows) {
         r.label,
         r.navigationToHandoffMs,
         r.navigationToPrefetchDoneMs ?? "n/a",
+        r.requestOverhead?.waitMedianMs ?? "-",
         r.boot["defensegame:boot-assets"] ?? "-",
         r.boot["defensegame:boot-data"] ?? "-",
         r.boot["defensegame:ensure-fresh-build"] ?? "-",
@@ -743,6 +862,8 @@ function coldSummary(rows, useSw) {
       subset.map((r) => Math.round(r.served.atPrefetch.bytes / 1024)),
     ),
     requestsAtHandoff: median(subset.map((r) => r.served.atHandoff.requests)),
+    requestWaitMs: median(subset.map((r) => r.requestOverhead?.waitMedianMs)),
+    connectMs: median(subset.map((r) => r.requestOverhead?.connectMs)),
     longTaskMs: median(subset.map((r) => r.longTaskTotalMs)),
     repeatVisitMs: median(
       subset.map((r) => r.repeatVisit?.navigationToHandoffMs),
@@ -767,14 +888,19 @@ async function writeCold(server, browser) {
   );
   const out = {
     scenario: "cold",
-    dist: path.relative(root, DIST),
-    profile: PROFILE,
+    ...(REMOTE_ORIGIN
+      ? { origin: ORIGIN }
+      : { dist: path.relative(root, DIST) }),
+    profile: REMOTE_ORIGIN ? "real network" : PROFILE,
     cpuThrottle: CPU,
     link: PROFILES[PROFILE],
     summary,
     runs: rows,
   };
-  const file = path.join(OUT, `cold-${PROFILE}-cpu${CPU}.json`);
+  const file = path.join(
+    OUT,
+    `cold-${REMOTE_ORIGIN ? "origin" : PROFILE}-cpu${CPU}.json`,
+  );
   fs.writeFileSync(file, JSON.stringify(out, null, 2));
   process.stdout.write(
     `\nsummary: ${JSON.stringify(summary, null, 2)}\n-> ${file}\n`,
@@ -870,6 +996,22 @@ function printNightRows(rows) {
 }
 
 /**
+ * No local server for `--origin`: the page's own Resource Timing is the only
+ * record of what was fetched, so `totals()` is filled from the page instead.
+ */
+function remoteStats() {
+  return {
+    remote: true,
+    listen: async () => {},
+    close: async () => {},
+    setLink: () => {},
+    setTag: () => {},
+    entries: () => [],
+    totals: () => null,
+  };
+}
+
+/**
  * A production build defaults to the Pages base `/DefenseGame/`, which the
  * harness (serving DIST at the origin root) cannot resolve: every asset 404s and
  * the run hangs until the handoff timeout. Fail in a second instead.
@@ -890,12 +1032,19 @@ function assertRootBase(distDir) {
 }
 
 async function main() {
-  if (!fs.existsSync(path.join(DIST, "index.html")))
-    throw new Error(`${DIST} has no index.html — build first`);
-  assertRootBase(DIST);
+  if (REMOTE_ORIGIN && SCENARIO === "night")
+    throw new Error(
+      "--origin measures a deployed build, which has no E2E hooks: run night against --dist dist-e2e",
+    );
   fs.mkdirSync(OUT, { recursive: true });
-  const server = createStaticServer(DIST);
-  await server.listen();
+  let server = remoteStats();
+  if (!REMOTE_ORIGIN) {
+    if (!fs.existsSync(path.join(DIST, "index.html")))
+      throw new Error(`${DIST} has no index.html — build first`);
+    assertRootBase(DIST);
+    server = createStaticServer(DIST);
+    await server.listen();
+  }
   const browser = await chromium.launch();
   try {
     if (SCENARIO === "cold") await writeCold(server, browser);

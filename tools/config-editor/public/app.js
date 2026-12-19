@@ -162,7 +162,7 @@
     buildRowMaxYard3: "Build row max (yard 3)", heroClearingColMin: "Hero clearing col min",
     heroClearingColMax: "Hero clearing col max", heroClearingRowMin: "Hero clearing row min",
     heroClearingRowMax: "Hero clearing row max", refundPct: "Refund", ruinRebuildPct: "Ruin rebuild",
-    repairGoldPerHp: "Repair gold per HP", repairChargePct: "Repair charge", structureWinWearPct: "Win wear",
+    repairHpPct: "Repair HP % of invested", repairChargePct: "Repair charge", structureWinWearPct: "Win wear",
     yardUnlockNight: "Yard unlock night", maxStructuresByYardLevel: "Max structures by yard level",
     tierByYardLevel: "Tier by yard level", maxSavedLayouts: "Saved layouts", layoutNameMaxLen: "Layout name length",
     sandboxMaxStructures: "Sandbox max structures", turretBoltSpeedWu: "Turret bolt speed",
@@ -250,19 +250,135 @@
   }
   const isScalar = (v) => v === null || typeof v !== "object";
   const isGroup = (v) => v && typeof v === "object" && !Array.isArray(v);
-  function rowsOf(obj, skip = [], base = PATH) {
-    return Object.entries(obj)
-      .filter(([k, v]) => !skip.includes(k) && (isScalar(v) || Array.isArray(v)))
-      .map(([k, v]) => autoField(k, v, base))
-      .join("");
+  const onHitPlayerKitIds = () =>
+    (window.CONFIG_VALIDATE && window.CONFIG_VALIDATE.ENEMY_COMBAT_ON_HIT_KITS) || [];
+
+  function isOnHitCombatKit(base) {
+    const path = base.join(".");
+    return onHitPlayerKitIds().some((kit) => path.endsWith(`.combat.${kit}`));
   }
+
+  function onHitPlayerDebuffActions(arrayPath) {
+    return `<div class="card-actions"><button class="btn subtle small" data-act="debuff-add" data-debuff-array-path="${esc(arrayPath)}">+ Player debuff</button></div>`;
+  }
+
+  function rowsOf(obj, skip = [], base = PATH) {
+    const rows = Object.entries(obj)
+      .filter(([k, v]) => !skip.includes(k) && (isScalar(v) || Array.isArray(v)))
+      .map(([k, v]) => {
+        if (k === "onHitPlayer" && Array.isArray(v)) {
+          const arrayPath = [...base, k].join(".");
+          const drop = (i) =>
+            `<div class="card-actions"><button class="btn subtle danger small" data-act="debuff-del" data-debuff-array-path="${esc(arrayPath)}" data-debuff-index="${i}">Remove</button></div>`;
+          return objectList(v, [...base, k], "Player debuff", drop) + onHitPlayerDebuffActions(arrayPath);
+        }
+        return autoField(k, v, base);
+      })
+      .join("");
+    if (isOnHitCombatKit(base) && !Object.prototype.hasOwnProperty.call(obj, "onHitPlayer")) {
+      const arrayPath = [...base, "onHitPlayer"].join(".");
+      return `${rows}<div class="subhead">Player debuffs on hit</div><div class="k">None.</div>${onHitPlayerDebuffActions(arrayPath)}`;
+    }
+    return rows;
+  }
+  /** Smallest legal `onHitPlayer` row for a debuff kind (mirrors boot). */
+  function debuffTemplate(kind) {
+    const row = { kind, ms: 1000 };
+    if (kind === "grievous") row.healReceivedPct = 25;
+    else if (kind === "chilled" || kind === "dazed") row.slowPct = 25;
+    else if (kind === "weakened") row.damageDealtPct = 25;
+    return row;
+  }
+
+  function debuffRowsAt(arrayPath) {
+    const segs = String(arrayPath).split(".");
+    let node = dataRoot();
+    for (const seg of segs.slice(0, -1)) node = node?.[seg];
+    const key = segs[segs.length - 1];
+    if (!node || typeof node !== "object") return null;
+    if (!Array.isArray(node[key])) node[key] = [];
+    return node[key];
+  }
+
+  function addOnHitPlayerDebuff(arrayPath) {
+    const rows = debuffRowsAt(arrayPath);
+    if (!rows) return;
+    const template = debuffTemplate("grievous");
+    const last = rows[rows.length - 1];
+    if (last && typeof last === "object") rows.push(clone(last));
+    else rows.push(template);
+    structural(`${arrayPath}.${rows.length - 1}`);
+    refresh();
+    focusFirstUnder(`${arrayPath}.${rows.length - 1}`);
+    toast("Added a player debuff row — set kind and duration");
+  }
+
+  function removeOnHitPlayerDebuff(arrayPath, index) {
+    const segs = String(arrayPath).split(".");
+    let parent = dataRoot();
+    for (const seg of segs.slice(0, -1)) parent = parent?.[seg];
+    const key = segs[segs.length - 1];
+    const rows = parent?.[key];
+    if (!Array.isArray(rows) || !rows[index]) return;
+    rows.splice(index, 1);
+    if (!rows.length) delete parent[key];
+    structural(arrayPath);
+    forgetAbsentRow(state.page, arrayPath);
+    refresh();
+  }
+
+  function setDebuffKind(arrayPath, index, kind) {
+    const segs = String(arrayPath).split(".");
+    let node = dataRoot();
+    for (const seg of segs) node = node?.[seg];
+    const rows = Array.isArray(node) ? node : null;
+    const row = rows?.[index];
+    if (!row || typeof row !== "object") return;
+    const next = debuffTemplate(kind);
+    if (Number.isFinite(row.ms)) next.ms = row.ms;
+    for (const key of Object.keys(next)) {
+      if (key !== "kind" && row[key] !== undefined && key in next) next[key] = row[key];
+    }
+    if (JSON.stringify(next) === JSON.stringify(row)) return;
+    rows[index] = next;
+    structural(`${arrayPath}.${index}`);
+    refresh();
+  }
+
   /** An array of small objects (modifiers, mechanics, ranks, set thresholds): scalars editable. */
   function objectList(list, base, title, actions) {
-    return (list || []).map((entry, i) => `<div class="subblock">
+    const debuffKinds = () =>
+      (window.CONFIG_VALIDATE && window.CONFIG_VALIDATE.ON_HIT_PLAYER_DEBUFF_KINDS) || [];
+    const arrayPath = base.join(".");
+    const isDebuffList = arrayPath.endsWith(".onHitPlayer");
+    return (list || []).map((entry, i) => {
+      const rowBase = [...base, i];
+      const kinds = debuffKinds();
+      const kindRow =
+        entry && typeof entry === "object" && "kind" in entry && kinds.length
+          ? isDebuffList
+            ? `<div class="field${isMarked(pathOf("kind", rowBase)) ? " changed" : ""}">
+                <div class="field-label"><span class="name">Kind</span></div>
+                <select class="select-input" data-debuff-kind data-debuff-index="${i}" data-debuff-array-path="${esc(arrayPath)}">
+                  ${kinds.map((k) => `<option${k === entry.kind ? " selected" : ""}>${esc(k)}</option>`).join("")}
+                </select>
+                <div class="field-key">kind</div>
+              </div>`
+            : field({
+                key: "kind",
+                value: entry.kind,
+                type: "enum",
+                options: kinds,
+                path: pathOf("kind", rowBase),
+              })
+          : "";
+      return `<div class="subblock">
       <div class="subhead">${esc(title)} ${i + 1}</div>
-      ${rowsOf(entry || {}, [], [...base, i])}
+      ${kindRow}
+      ${rowsOf(entry || {}, ["kind"], rowBase)}
       ${actions ? actions(i) : ""}
-    </div>`).join("");
+    </div>`;
+    }).join("");
   }
 
   /* ---------------------------------------------------------------- editing */
@@ -1451,7 +1567,7 @@
 
     const table = `<div class="table-wrap"><table>
       <thead><tr>
-        <th>Type</th><th class="num">W × H</th>
+        <th>Type</th><th title="Shown in build UI">Label</th><th class="num">Solid</th><th class="num">W × H</th>
         <th class="num" title="Per-type cap on one layout; 0 = only the total cap applies">Max</th>
         <th class="num" title="Yard level that unlocks this type">Yard</th>
         ${ladderHead}<th class="num">Levels</th>
@@ -1460,7 +1576,9 @@
         const levels = t.levels || [];
         const base = `types.${id}`;
         return `<tr>
-          <td><span class="row-name">${esc(t.label || id)}</span><span class="id block">${id}</span></td>
+          <td><span class="id block">${id}</span></td>
+          <td><input class="cell-input" type="text" value="${esc(t.label || "")}" data-dirty-input data-path="${esc(`${base}.label`)}" aria-label="${esc(id)} label"></td>
+          <td class="num">${toggle(Boolean(t.solid), `${base}.solid`)}</td>
           <td class="num"><div class="pair">
             <input class="cell-input" type="number" min="1" step="1" value="${fmt(t.w)}" data-dirty-input data-path="${esc(`${base}.w`)}" aria-label="${esc(id)} width">
             <span class="x">×</span>
@@ -1471,7 +1589,7 @@
           ${ladderCells(id, levels)}
           <td class="num"><div class="pair">
             <button class="mini-btn" data-act="level-add" data-kind="type" data-id="${id}" title="Add a level to this ladder" aria-label="Add a level to ${esc(id)}">+</button>
-            <button class="mini-btn" data-act="level-remove" data-kind="type" data-id="${id}" title="Remove the last level" aria-label="Remove the last ${esc(id)} level"${levels.length <= 3 ? " disabled" : ""}>−</button>
+            <button class="mini-btn" data-act="level-remove" data-kind="type" data-id="${id}" title="Remove the last level" aria-label="Remove the last ${esc(id)} level"${levels.length <= 1 ? " disabled" : ""}>−</button>
           </div></td>
         </tr>`;
       }).join("")}</tbody>
@@ -1487,7 +1605,7 @@
         ${s.breach ? card("Breach", rowsOf(s.breach, [], ["breach"]), "breach") : ""}
         <div class="wide">${table}</div>
       </div>
-      ${note(`A type's ladder is its hp/cost per tier. <b>+ Yard level</b> adds a matching cap/tier row so the Yard can pass L3; the Yard's own top level is <code class="k">buildings.json → yard.maxLevel</code>.`)}`;
+      ${note(`Each type needs at least <b>1</b> ladder rung (boot). <b>− Level</b> stops at one; <b>+ Yard level</b> adds a cap/tier row (at least <b>3</b> yard rows). Yard top level is <code class="k">buildings.json → yard.maxLevel</code>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: spells */
@@ -2248,8 +2366,8 @@
       levels.push({ ...last, hp: stepValue(last.hp, prev?.hp, 0), cost: stepValue(last.cost, prev?.cost, 1) });
       return `types.${id}.levels.${levels.length - 1}.hp`;
     }
-    // The loader needs at least three tiers per type.
-    if (levels.length <= 3) return null;
+    // Boot needs at least one level per type (`normalizeStructures.ts`).
+    if (levels.length <= 1) return null;
     levels.pop();
     return `types.${id}.levels.${levels.length - 1}.cost`;
   }
@@ -3811,6 +3929,10 @@
     if (act === "require-del") return removeRequirement(Number(target.dataset.idx));
     if (act === "node-effect-add") return addNodeEffect(target.dataset.kind);
     if (act === "node-effect-del") return removeNodeEffect(target.dataset.kind, Number(target.dataset.idx));
+    if (act === "debuff-add") return addOnHitPlayerDebuff(target.dataset.debuffArrayPath);
+    if (act === "debuff-del") {
+      return removeOnHitPlayerDebuff(target.dataset.debuffArrayPath, Number(target.dataset.debuffIndex));
+    }
     if (act === "ability-flag") return toggleAbilityFlag(Number(target.dataset.idx), target.dataset.key);
     if (act === "ability-value-add") return addAbilityValue(Number(target.dataset.idx), target.dataset.key);
     if (act === "ability-value-drop") return dropAbilityValue(Number(target.dataset.idx), target.dataset.key);
@@ -4034,6 +4156,7 @@
     // The ability kind is not a plain write: `setAbilityKind` reshapes the row on
     // `change`, so committing the pick first would leave the old keys for a moment.
     if (el.dataset.abilityKind !== undefined) return undefined;
+    if (el.dataset.debuffKind !== undefined) return undefined;
     if (el.matches("input, select, textarea") && el.dataset.path) return commitInput(el);
   });
 
@@ -4042,6 +4165,13 @@
     // An ability's kind decides which fields boot reads, so the row is rebuilt.
     if (e.target.dataset.abilityKind !== undefined) {
       return setAbilityKind(Number(e.target.dataset.abilityKind), e.target.value);
+    }
+    if (e.target.dataset.debuffKind !== undefined) {
+      return setDebuffKind(
+        e.target.dataset.debuffArrayPath,
+        Number(e.target.dataset.debuffIndex),
+        e.target.value,
+      );
     }
     if (e.target.matches("[data-path]")) refresh();
   });

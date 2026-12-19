@@ -161,7 +161,7 @@ describe("Player attack mode and phases", () => {
     expect(player.canAttack()).toBe(true);
     expect(player.cycleAttackMode()).toBe("ranged");
     expect(player.mode).toBe("ranged");
-    expect(player.toggleAttackMode()).toBe("auto");
+    expect(player.cycleAttackMode()).toBe("auto");
     expect(player.strikeMode()).toBe("ranged");
     expect(player.cycleAttackMode()).toBe("melee");
     player.setAttackMode("auto");

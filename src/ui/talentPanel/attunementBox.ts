@@ -5,7 +5,7 @@ import {
   attunementTier,
   romanNumeral,
   treePointsSpent,
-} from "../../talents/talentLogic";
+} from "../../talents/talentRanks";
 import { effectLines } from "../../talents/talentText";
 import {
   ATTUNEMENT_TIERS,
@@ -170,7 +170,8 @@ export function drawAttunementBox(
       layer,
       t.x,
       top + 63,
-      `${romanNumeral(t.tier)} · ${t.need} ${t.need === 1 ? "VIGIL" : "VIGILS"}`,
+      // Tiers are drawn at the fixed threshold table (6, 12, 18).
+      `${romanNumeral(t.tier)} · ${t.need} VIGILS`,
       10,
       t.earned ? DG.goldText : t.next ? DG.goldBrightText : DG.textMuted,
       // The UI stack puts digits in DG Digits: legible at this size.

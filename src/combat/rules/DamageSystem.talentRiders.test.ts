@@ -4,7 +4,7 @@ import { createEmptyGear } from "../../gear/saveGear";
 import {
   emptyAbilities,
   type TalentAbilities,
-} from "../../talents/talentLogic";
+} from "../../talents/talentAbilities";
 import {
   resetTalentCombat,
   setTalentAbilities,

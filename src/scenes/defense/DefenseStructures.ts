@@ -1,10 +1,18 @@
 import type { MinimapStructure } from "../../ui/hud/defenseMinimap";
 import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import type Phaser from "phaser";
-import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
+  DEFENSE_RENDER_DEPTH,
+  type DefenseObstacleRect,
+  defenseHalfHeight,
+} from "../../config";
+import { propDepth } from "../../world/worldDepth";
+import { debugInfiniteStructureHp } from "../../debug/debugCombat";
+import {
+  facingFrame,
   STRUCTURE_FX,
   STRUCTURE_FX_FRAMES,
+  structureRowFrames,
   turretFacingRow,
 } from "../../content/structureAssets";
 import {
@@ -31,6 +39,7 @@ import {
 import type { SaveGame } from "../../core/save/saveTypes";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
+  isTurretType,
   levelStats,
   type PlacedStructure,
   type StructureLevelStats,
@@ -52,11 +61,9 @@ import {
   hpBucket,
   type EnemyBreachInfo,
   type NavBreachField,
+  type SapperTurretTarget,
 } from "../../structures/breach";
-import {
-  palisadeLinkMasks,
-  wallTileKey,
-} from "../../structures/wallConnections";
+import { wallLinkMasks, wallTileKey } from "../../structures/wallConnections";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -81,8 +88,20 @@ export type StructureCombatHost = {
   fireTurretShot: (uid: string, shot: TurretShot, rangePx: number) => void;
 };
 
+/** Ms one whole swing of a multi-frame attack sheet takes (cocked to rest). */
+const ATTACK_SWING_MS = 320;
+
+/** Time into a swing at which the arm is forward, the frame the bolt leaves on. */
+function forwardMs(frames: number): number {
+  return (ATTACK_SWING_MS * (frames - 1)) / frames;
+}
+
 type StructureEntry = {
   animMs: number;
+  /** Attack-sheet clock of an animated turret, 0 at rest. */
+  fireMs: number;
+  /** Facing row the turret art shows (0 S, 1 E, 2 N, 3 W). */
+  facingRow: number;
   runtime: StructureRuntime;
   art: StructureArt;
   collider: Phaser.GameObjects.Rectangle | null;
@@ -126,7 +145,7 @@ export class DefenseStructures {
   private readonly hpBuckets: number[];
   /** uid -> index into `solids` (nav order). */
   private readonly solidIndex: Map<string, number>;
-  /** Palisade link masks by tile (`wallTileKey`): which sides each wall joins. */
+  /** Wall link masks by tile (`wallTileKey`): which sides each wall joins. */
   private wallMasks = new Map<string, number>();
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
@@ -144,12 +163,12 @@ export class DefenseStructures {
     for (const runtime of this.runtimes) this.create(runtime);
   }
 
-  /** Link masks of the palisades still standing (a fallen wall does not join). */
+  /** Link masks of the walls still standing (a fallen wall does not join). */
   private computeWallMasks(): Map<string, number> {
-    return palisadeLinkMasks(this.runtimes.filter((r) => r.alive));
+    return wallLinkMasks(this.runtimes.filter((r) => r.alive));
   }
 
-  /** Sides this wall tile joins, `0` for a tile with no palisade neighbours. */
+  /** Sides this wall tile joins, `0` for a tile with no wall neighbours. */
   private wallMask(tileX: number, tileY: number): number {
     return this.wallMasks.get(wallTileKey(tileX, tileY)) ?? 0;
   }
@@ -159,12 +178,11 @@ export class DefenseStructures {
     const out: MinimapStructure[] = [];
     for (const r of this.runtimes) {
       if (!r.alive) continue;
-      const kind =
-        r.typeId === "arrow_turret" || r.typeId === "ballista"
-          ? "turret"
-          : r.solid
-            ? "wall"
-            : "trap";
+      const kind = isTurretType(r.typeId)
+        ? "turret"
+        : r.solid
+          ? "wall"
+          : "trap";
       out.push({ x: r.rect.x, y: r.rect.y, w: r.rect.w, h: r.rect.h, kind });
     }
     return out;
@@ -177,6 +195,17 @@ export class DefenseStructures {
   /** Footprints for the nav grid (`null` for fallen solids keeps `breakId` indices stable). */
   navRects(): (NavStructureRect | null)[] {
     return structureNavRects(this.solids);
+  }
+
+  /** Living arrow turrets, ballistas and catapults in nav order (for sapper goals). */
+  sapperTurretTargets(): readonly SapperTurretTarget[] {
+    const out: SapperTurretTarget[] = [];
+    this.solids.forEach((r, i) => {
+      if (r.alive && isTurretType(r.typeId)) {
+        out.push({ uid: r.uid, breakId: i + 1, rect: r.rect });
+      }
+    });
+    return out;
   }
 
   /**
@@ -250,7 +279,7 @@ export class DefenseStructures {
       } else if (r.typeId === "tar_pit") {
         tickTarPit(r, stats, targets, dtMs, sinks);
         this.refreshSpent(entry);
-      } else if (r.typeId === "arrow_turret" || r.typeId === "ballista") {
+      } else if (isTurretType(r.typeId)) {
         this.tickShooter(entry, stats, targets, dtMs, host);
       } else if (r.typeId === "powder_keg" && structureArmed(r)) {
         this.tickKeg(entry, stats, targets, host);
@@ -296,7 +325,27 @@ export class DefenseStructures {
       aim,
     );
     if (aim.angle !== null) this.faceTurret(entry, aim.angle);
-    if (shot) host.fireTurretShot(r.uid, shot, rangePx);
+    const frames = this.swingFrames(entry);
+    if (shot) {
+      if (frames > 1 && entry.fireMs <= 0) {
+        // Ready, but no wind-up ran (the first shot of a night, or a target that
+        // showed up after the reload ended). Start one now and take the shot
+        // when the arm is forward, instead of snapping the art there.
+        entry.fireMs = 1;
+        r.timerMs = forwardMs(frames);
+      } else {
+        host.fireTurretShot(r.uid, shot, rangePx);
+      }
+    } else if (
+      frames > 1 &&
+      aim.angle !== null &&
+      r.timerMs <= forwardMs(frames)
+    ) {
+      // A target is in the ring and the reload is nearly done: wind up now, so
+      // the arm reaches forward on the tick the reload ends.
+      if (entry.fireMs <= 0) entry.fireMs = 1;
+    }
+    this.animateAttack(entry, dtMs, frames);
   }
 
   private tickKeg(
@@ -315,11 +364,48 @@ export class DefenseStructures {
     this.destroyEntry(entry);
   }
 
-  /** Turn the turret art to the nearest of its four facings. */
+  /**
+   * Turn the turret art to the nearest of its four facings, by swapping to the
+   * facing row its sheet carries. The siege engines carry four drawings now
+   * (south, east, north, west), so they swap rows like the rest.
+   */
   private faceTurret(entry: StructureEntry, angleRad: number): void {
     if (!entry.runtime.alive || !("setFrame" in entry.art)) return;
     const row = turretFacingRow(angleRad);
-    if (String(entry.art.frame.name) !== String(row)) entry.art.setFrame(row);
+    entry.facingRow = row;
+    // The swing owns the frame until it finishes.
+    if (entry.fireMs > 0) return;
+    const frame = facingFrame(entry.art.texture.key, row);
+    if (Number(entry.art.frame.name) !== frame) entry.art.setFrame(frame);
+  }
+
+  /** Frames in each facing row of the turret's art (1 for a still sheet). */
+  private swingFrames(entry: StructureEntry): number {
+    return "setFrame" in entry.art
+      ? structureRowFrames(entry.art.texture.key)
+      : 1;
+  }
+
+  /**
+   * Step an attack sheet from the cocked frame to the arm-forward one and back,
+   * snapped to rest when the swing ends. Nothing runs while `fireMs` is 0, so a
+   * still turret sheet and an idle turret are no-ops.
+   */
+  private animateAttack(
+    entry: StructureEntry,
+    dtMs: number,
+    frames: number,
+  ): void {
+    if (entry.fireMs <= 0 || !("setFrame" in entry.art)) return;
+    const key = entry.art.texture.key;
+    entry.fireMs += dtMs;
+    if (entry.fireMs >= ATTACK_SWING_MS) {
+      entry.fireMs = 0;
+      entry.art.setFrame(facingFrame(key, entry.facingRow));
+      return;
+    }
+    const step = Math.floor((entry.fireMs / ATTACK_SWING_MS) * frames);
+    entry.art.setFrame(facingFrame(key, entry.facingRow, step));
   }
 
   private heroTouchesKeg(
@@ -403,6 +489,8 @@ export class DefenseStructures {
     const spent =
       entry.runtime.charges !== undefined && entry.runtime.charges <= 0;
     entry.art.setAlpha(spent ? 0.4 : 1);
+    // A spent piece is now see-through, so its band changes with its alpha.
+    this.refreshDepth(entry);
   }
 
   private spawnSparks(r: StructureRuntime): void {
@@ -493,6 +581,8 @@ export class DefenseStructures {
   damage(uid: string, amount: number): boolean {
     const entry = this.entries.get(uid);
     if (!entry) return false;
+    // Debug cheat: a building holds its HP and nothing can break it.
+    if (debugInfiniteStructureHp(this.input.scene.registry)) return false;
     const { runtime } = entry;
     const hpBefore = runtime.hp;
     const destroyed = damageStructureRuntime(runtime, amount);
@@ -520,19 +610,19 @@ export class DefenseStructures {
   private create(runtime: StructureRuntime): void {
     const { scene } = this.input;
     const { rect } = runtime;
-    const depth = runtime.solid
-      ? DEFENSE_RENDER_DEPTH.structure
-      : DEFENSE_RENDER_DEPTH.structureFloor;
+    // The depth comes from the art's own foot in `refreshDepth` below.
     const art = createStructureArt(
       scene,
       rect,
       runtime.typeId,
       runtime.level,
       this.wallMask(runtime.tileX, runtime.tileY),
-    ).setDepth(depth);
+    );
     this.input.registerWorld(art);
     const entry: StructureEntry = {
       animMs: 0,
+      fireMs: 0,
+      facingRow: 0,
       runtime,
       art,
       collider: null,
@@ -603,6 +693,26 @@ export class DefenseStructures {
       ruined: !runtime.alive,
       connections: this.wallMask(runtime.tileX, runtime.tileY),
     });
+    this.refreshDepth(entry);
+  }
+
+  /**
+   * Draw order of a structure's art. A solid structure takes its depth from the
+   * foot of its art (see `worldDepth`), so it joins the field's foot-y band with
+   * the bodies: a body south of it draws in front, a body north of it behind.
+   * Three cases leave the band: a floor structure (trap, tar pit) lies flat and
+   * stays under every body; a see-through piece (a spent trap, a displaced
+   * sprite) drops under the bodies so it cannot hide one; a ruin takes the floor
+   * layer.
+   */
+  private refreshDepth(entry: StructureEntry): void {
+    const { runtime } = entry;
+    if (!runtime.solid || !runtime.alive) {
+      entry.art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+      return;
+    }
+    const { registry } = this.input.scene;
+    entry.art.setDepth(propDepth(entry.art, defenseHalfHeight(registry)));
   }
 
   /**
@@ -632,7 +742,7 @@ export class DefenseStructures {
 
   private showRuin(entry: StructureEntry): void {
     entry.bar?.setVisible(false);
-    entry.art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+    // `refreshArt` puts a ruin on the floor layer.
     this.refreshArt(entry);
   }
 

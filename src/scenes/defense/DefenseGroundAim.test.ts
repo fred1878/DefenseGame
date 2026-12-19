@@ -9,7 +9,12 @@ import {
   type SpellDefinition,
 } from "../../content/spells";
 import {
+  INPUT_MODALITY,
+  isInputModalityActive,
+} from "../../input/inputModality";
+import {
   DefenseGroundAim,
+  syncDefenseGroundAimModality,
   type DefenseGroundAimHost,
 } from "./DefenseGroundAim";
 import { groundAimFromWorldPoint } from "./defenseGroundAimInput";
@@ -153,5 +158,98 @@ describe("DefenseGroundAim press-drag placement", () => {
     aim.onPointerMove(pointer(1, barX + 2, barY - 2));
     expect(host.groundAim).toEqual(preview);
     expect(host.groundReticle.updatePosition).not.toHaveBeenCalled();
+  });
+
+  it("blocks the stick while the press sits on the UI band", () => {
+    const host = makeHost();
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, barX, barY));
+    expect(host.stick!.setExternalBlock).toHaveBeenCalledWith(
+      expect.any(Function),
+    );
+    expect(host.groundReticle.updatePosition).not.toHaveBeenCalled();
+  });
+
+  it("blocks the stick while the pending cast is still armed", () => {
+    const host = makeHost();
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, barX, barY));
+    const setBlock = host.stick!.setExternalBlock as ReturnType<typeof vi.fn>;
+    const block = setBlock.mock.calls.at(-1)?.[0] as () => boolean;
+    expect(block()).toBe(true);
+    host.pendingGroundCast = null;
+    expect(block()).toBe(false);
+  });
+
+  it("leaves the stick alone when the scene has none", () => {
+    const host = makeHost({ stick: undefined });
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, barX, barY));
+    expect(host.beginSpellCast).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second pointer that did not arm the gesture", () => {
+    const host = makeHost();
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, fieldX, fieldY));
+    const preview = host.groundAim;
+    aim.onPointerMove(pointer(2, fieldX + dragPx, fieldY));
+    expect(host.groundAim).toEqual(preview);
+  });
+
+  it("ignores a pointer for a spell the catalog does not hold", () => {
+    const host = makeHost({ pendingGroundCast: "no_such_spell" });
+    const aim = new DefenseGroundAim(host);
+    const preview = host.groundAim;
+    aim.onPointerDown(pointer(1, fieldX, fieldY));
+    expect(host.groundAim).toEqual(preview);
+    expect(host.groundReticle.updatePosition).not.toHaveBeenCalled();
+  });
+
+  it("confirm does nothing when no ground cast is armed", () => {
+    const host = makeHost({ pendingGroundCast: null });
+    const aim = new DefenseGroundAim(host);
+    expect(aim.confirm(pointer(1, fieldX, fieldY, false))).toBe(false);
+    expect(host.beginSpellCast).not.toHaveBeenCalled();
+  });
+
+  it("ignores a press when no ground cast is armed", () => {
+    const host = makeHost({ pendingGroundCast: null });
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, fieldX, fieldY));
+    expect(host.groundReticle.updatePosition).not.toHaveBeenCalled();
+    expect(host.stick!.setExternalBlock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a move from a pointer that is already up", () => {
+    const host = makeHost();
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, fieldX, fieldY));
+    const preview = host.groundAim;
+    aim.onPointerMove(pointer(1, fieldX + dragPx, fieldY, false));
+    expect(host.groundAim).toEqual(preview);
+  });
+
+  it("keeps following once the drag threshold has been crossed", () => {
+    const host = makeHost();
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, barX, barY));
+    aim.onPointerMove(pointer(1, fieldX, fieldY));
+    aim.onPointerMove(pointer(1, fieldX + dragPx, fieldY));
+    expect(host.groundAim).toEqual(expectedAim(host, fieldX + dragPx, fieldY));
+  });
+
+  it("pushes the ground-aim modality while armed and pops it after", () => {
+    const host = makeHost();
+    syncDefenseGroundAimModality(host.scene, "meteor");
+    syncDefenseGroundAimModality(host.scene, "meteor");
+    expect(
+      isInputModalityActive(host.scene, INPUT_MODALITY.defenseGroundAim.id),
+    ).toBe(true);
+    syncDefenseGroundAimModality(host.scene, null);
+    syncDefenseGroundAimModality(host.scene, null);
+    expect(
+      isInputModalityActive(host.scene, INPUT_MODALITY.defenseGroundAim.id),
+    ).toBe(false);
   });
 });

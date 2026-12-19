@@ -237,7 +237,12 @@ describe("FortifyController", () => {
     expect(c.upgradeQuote()?.blocked).toBeNull();
     expect(c.upgradeSelected().kind).toBe("selected");
     expect(c.save.defense.structures[0]?.level).toBe(2);
-    expect(c.upgradeQuote()?.blocked).toBe("Needs Yard L3");
+    // A two-rung ladder is done at L2.
+    expect(c.upgradeQuote()).toBeNull();
+    expect(c.upgradeSelected()).toMatchObject({
+      kind: "refused",
+      message: "Already at the top tier",
+    });
   });
 });
 

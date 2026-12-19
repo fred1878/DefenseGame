@@ -184,7 +184,7 @@ export function townIsoTileFrame(
     vertexTerrain(map, c + 1, r),
     vertexTerrain(map, c + 1, r + 1),
     vertexTerrain(map, c, r + 1),
-  ].map((t) => t ?? own);
+  ] as TownIsoTerrain[];
   const kinds = [...new Set(corners)];
   if (kinds.length === 2) {
     const [x, y] = kinds as [TownIsoTerrain, TownIsoTerrain];
@@ -216,8 +216,7 @@ export function townIsoGroundTiles(
   const V = TOWN_ISO_VIEW;
   for (const k of map.keys()) {
     const [c, r] = k.split(",").map(Number) as [number, number];
-    const frame = townIsoTileFrame(map, c, r);
-    if (!frame) continue;
+    const frame = townIsoTileFrame(map, c, r)!;
     const { x, y } = isoTileCenter(c, r);
     out.push({ frame, x: x - V.tileWidth / 2, y: y - V.tileHeight / 2 });
   }

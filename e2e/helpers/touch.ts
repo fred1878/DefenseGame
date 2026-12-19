@@ -61,16 +61,24 @@ export async function tapCanvas(
   gameX: number,
   gameY: number,
 ): Promise<void> {
-  const canvas = await canvasLocator(page);
-  const pos = await gameToCanvasPosition(page, gameX, gameY);
-  const hasTouch = await page.evaluate(
-    () => "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0,
-  );
-  const opts = { position: pos, force: true as const };
+  // One in-page read gives the canvas rect and the input type. Every protocol
+  // round trip waits on the renderer, which is slow under CI's software WebGL, so
+  // this replaces the separate bounding-box and touch-support reads and the
+  // element-targeted tap (which adds its own scroll / box / dispatch round
+  // trips). A tap at a page point is what a forced canvas tap ended up sending anyway.
+  const { box, hasTouch } = await (await canvasLocator(page)).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      box: { x: r.x, y: r.y, width: r.width, height: r.height },
+      hasTouch: "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0,
+    };
+  });
+  const x = box.x + (gameX / GAME_W) * box.width;
+  const y = box.y + (gameY / GAME_H) * box.height;
   if (hasTouch) {
-    await canvas.tap(opts);
+    await page.touchscreen.tap(x, y);
   } else {
-    await canvas.click(opts);
+    await page.mouse.click(x, y);
   }
 }
 

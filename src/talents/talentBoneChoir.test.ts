@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { talentIncomingDamageMult } from "../combat/rules/talentHooks";
-import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
   noteTalentKill,
   noteTalentMovement,
@@ -158,9 +158,9 @@ describe("the choir's flat bonuses", () => {
 describe("Deathless", () => {
   const deathless = {
     durationMs: 50_000,
-    spellDamagePct: 20,
     shadowDamagePct: 100,
     boltPowerPct: 100,
+    moveSpeedPct: 8,
   };
 
   it("keeps the spell's own Shadowform length when not learned", () => {

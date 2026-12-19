@@ -1,0 +1,100 @@
+/**
+ * The modal root every gear overlay builds on: the dim backdrop and its kit.
+ */
+import type Phaser from "phaser";
+import { GAME } from "../../config";
+import {
+  INPUT_MODALITY,
+  type InputModalityToken,
+} from "../../input/inputModality";
+import {
+  openModalPanel,
+  type ModalInputLease,
+  type ModalPanel,
+} from "../../input/modalBackdrop";
+import { hexToInt } from "../theme/dgTheme";
+import type { ShopSkin } from "../theme/shopTheme";
+import { DgKit } from "./dgPanelKit";
+
+export type OverlayRoot = {
+  root: Phaser.GameObjects.Container;
+  kit: DgKit;
+  lease: ModalInputLease;
+  /** The modal shell: `suspend`/`resume` for a panel kept alive between opens. */
+  modal: ModalPanel;
+};
+
+/** Mockup `.screen` gradient stops: warm near-black, darker below the turn. */
+const BACKDROP = { top: 0x1b1511, mid: 0x0f0c0a, bottom: 0x0a0807 } as const;
+const BACKDROP_TURN = 0.45;
+
+/** Blend two 0xRRGGBB colours: `t` is 0 at `a`, 1 at `b`. */
+function mixColor(a: number, b: number, t: number): number {
+  const mix = (x: number, y: number) => Math.round(x + (y - x) * t);
+  return (
+    (mix((a >> 16) & 0xff, (b >> 16) & 0xff) << 16) |
+    (mix((a >> 8) & 0xff, (b >> 8) & 0xff) << 8) |
+    mix(a & 0xff, b & 0xff)
+  );
+}
+
+/**
+ * Paint the backdrop over rows `y0..y1`, across the full width. A shop skin
+ * paints its flat ground. The gradient turns at 45% of the screen height, so
+ * a partial cover matches the full backdrop with no seam.
+ */
+export function paintBackdrop(
+  g: Phaser.GameObjects.Graphics,
+  y0: number,
+  y1: number,
+  skin?: ShopSkin,
+): void {
+  if (skin) {
+    g.fillStyle(hexToInt(skin.ground), 1);
+    g.fillRect(0, y0, GAME.width, y1 - y0);
+    return;
+  }
+  const turn = GAME.height * BACKDROP_TURN;
+  const colorAt = (y: number): number =>
+    y <= turn
+      ? mixColor(BACKDROP.top, BACKDROP.mid, y / turn)
+      : mixColor(
+          BACKDROP.mid,
+          BACKDROP.bottom,
+          (y - turn) / (GAME.height - turn),
+        );
+  const ends = [y0, ...(y0 < turn && turn < y1 ? [turn] : []), y1];
+  for (let i = 0; i < ends.length - 1; i++) {
+    const from = ends[i]!;
+    const to = ends[i + 1]!;
+    const top = colorAt(from);
+    const bottom = colorAt(to);
+    g.fillGradientStyle(top, top, bottom, bottom, 1);
+    g.fillRect(0, from, GAME.width, to - from);
+  }
+}
+
+/**
+ * Full-screen container (depth 500) over the modal backdrop, holding the modal
+ * lease for `token` (the Town gear panel by default). A shop passes its
+ * material, which paints the ground and every plate the kit draws.
+ */
+export function createOverlayRoot(
+  scene: Phaser.Scene,
+  token: InputModalityToken = INPUT_MODALITY.townGear,
+  skin?: ShopSkin,
+): OverlayRoot {
+  const modal = openModalPanel(scene, {
+    token,
+    dimColor: 0x0c0a09,
+    dimAlpha: 1,
+    // The gradient below is opaque and full-screen.
+    occludesWorld: true,
+  });
+  const root = modal.root;
+  const lease = modal.lease;
+  const grad = scene.add.graphics();
+  paintBackdrop(grad, 0, GAME.height, skin);
+  root.add(grad);
+  return { root, kit: new DgKit(scene, root, skin), lease, modal };
+}

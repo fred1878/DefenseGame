@@ -113,7 +113,7 @@
       "mechanicType": "heal",
       "castableInDefense": true,
       "implementationPhase": 1,
-      "cooldownMs": 12000,
+      "cooldownMs": 1000,
       "channelMs": 1000,
       "healAmount": 50,
       "iconFile": "heal.png",

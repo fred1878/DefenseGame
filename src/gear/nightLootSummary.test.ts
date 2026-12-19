@@ -168,7 +168,7 @@ describe("assembleNightLootSummary", () => {
     });
     expect(summary.headline).toBe("Night 2 lost");
     expect(summary.flavor).toBe("Scouts recover what they can.");
-    expect(summary.progressNote).toContain("stays on night 2");
+    expect(summary.progressNote).toBe("");
     expect(summary.emptyLootText).toBeNull();
     expect(summary.soldNote).toBe(
       "2 items auto-sold because the bag was full (8 gold)",
@@ -228,7 +228,7 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.result.wallDamage).toBe(20 + wear);
     expect(resolved.save.night).toBe(4);
     expect(resolved.save.gold).toBe(60);
-    expect(resolved.save.townWallHp).toBe(80 - wear);
+    expect(resolved.save.townWallHp).toBe(100);
     expect(resolved.save.shops.trader).toBeNull();
     expect(resolved.save.gear.items).toHaveLength(1);
     expect(resolved.save.gear.items[0]?.baseId).toBe("cap");
@@ -346,7 +346,7 @@ describe("resolveCampaignNightEnd", () => {
       loot: loot(4),
     });
     expect(resolved.summary.headline).toContain("wall breached");
-    expect(resolved.summary.progressNote).toContain("stays on night");
+    expect(resolved.summary.progressNote).toBe("");
   });
 
   it("pays a loss quarter-reward, keeps the night, and records auto-sold loot", () => {

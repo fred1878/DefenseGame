@@ -81,8 +81,7 @@ export function attachE2EGame(game: Phaser.Game): void {
       ready,
     };
     if (key === "Defense") {
-      const defense = game.scene.getScene("Defense") as DefenseScene | null;
-      const host = defense?.scene.isActive() ? defense.e2e : null;
+      const host = (defense as DefenseScene).e2e;
       if (host?.isReady()) {
         patch.player = host.playerPosition();
         patch.flags = {

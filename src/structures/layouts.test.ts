@@ -234,8 +234,8 @@ describe("sandbox editing never reaches the base layout", () => {
     expect(ctl.tap(y, 12).kind).toBe("placed");
     ctl.armType(null);
     ctl.tap(y, 12);
+    // Every tier is open in the sandbox, so the palisade upgrades straight away.
     expect(ctl.upgradeSelected().kind).toBe("selected");
-    expect(ctl.upgradeSelected().kind).toBe("selected"); // tier 3 straight away
     let result = real;
     for (const v of changes) result = applySandboxEdit(cfg(), result, id, v);
     const layout = findLayout(result, id)!;
@@ -244,7 +244,7 @@ describe("sandbox editing never reaches the base layout", () => {
       "palisade",
     ]);
     expect(layout.structures.find((s) => s.typeId === "palisade")!.level).toBe(
-      3,
+      cfg().types.palisade.levels.length,
     );
     expect(result.defense.structures).toBe(real.defense.structures);
     expect(result.gold).toBe(real.gold);

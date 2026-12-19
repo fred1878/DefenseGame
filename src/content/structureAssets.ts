@@ -1,4 +1,5 @@
 import type { StructureTypeId } from "../structures/structureTypes";
+import { isWallTileType } from "../structures/wallConnections";
 
 /**
  * Fortify structure art under `public/assets/structures/`: Pixor CC0 sprites,
@@ -10,7 +11,7 @@ export const STRUCTURE_ASSET_ROOT = "assets/structures";
 export const STRUCTURE_IMAGE_ASSETS = [
   { key: "structure_palisade_l1", file: "palisade_l1.png" },
   { key: "structure_palisade_l2", file: "palisade_l2.png" },
-  { key: "structure_palisade_l3", file: "palisade_l3.png" },
+  { key: "structure_wall", file: "wall_low.png" },
   { key: "structure_wall_damaged", file: "wall_damaged.png" },
   { key: "structure_wall_ruin", file: "wall_ruin.png" },
   { key: "structure_debris_wood", file: "debris_wood.png" },
@@ -67,17 +68,30 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 72,
     frameHeight: 72,
   },
+  // The heavier ballista: a copy of the L1 sheet until dedicated art lands, so
+  // it keeps all four facings.
   {
     key: "structure_ballista_l2",
     file: "ballista_l2.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 72,
+    frameHeight: 72,
+  },
+  // The catapult attack sheet: four drawings (south, east, north, west), six
+  // frames each, cocked to arm forward, so a facing row's frames are
+  // `row * 6 .. row * 6 + 5`. The trebuchet sheet is the same idea with five
+  // frames per row. Both cells are taller than the Pixor cells they are cut
+  // from, because the front and back drawings put the arm over the engine.
+  {
+    key: "structure_catapult",
+    file: "catapult.png",
+    frameWidth: 96,
+    frameHeight: 96,
   },
   {
-    key: "structure_ballista_l3",
-    file: "ballista_l3.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    key: "structure_catapult_l2",
+    file: "catapult_l2.png",
+    frameWidth: 72,
+    frameHeight: 72,
   },
   {
     key: "structure_fx_explosion",
@@ -113,12 +127,51 @@ export const STRUCTURE_FX = {
   smoke: "structure_fx_smoke_puff",
 } as const;
 
+/**
+ * On-screen scale of a body sheet. A sheet is stretched to the structure's
+ * footprint, so a taller cell draws its art smaller: these put the siege
+ * engines back at the pixel scale they had in an 80 px cell. The trebuchet is
+ * also cut at 64 px against the catapult's 80, so it carries that ratio too.
+ */
+const BODY_ART_SCALE: Record<string, number> = {
+  structure_catapult: 96 / 80,
+  structure_catapult_l2: (80 / 64) * (72 / 64),
+};
+
+/** Scale a body sheet is drawn at (`structureArtScale`). */
+export function structureArtScale(textureKey: string): number {
+  return BODY_ART_SCALE[textureKey] ?? 1;
+}
+
 /** Sheet row (0 S, 1 E, 2 N, 3 W) of the facing closest to `angleRad` (0 = east, +y = south). */
 export function turretFacingRow(angleRad: number): number {
   const quarter = Math.PI / 2;
   const a = ((angleRad % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   const q = Math.round(a / quarter) % 4; // 0 E, 1 S, 2 W, 3 N
   return [1, 0, 3, 2][q]!;
+}
+
+/**
+ * Frames in each facing row of a body sheet (1 for a still piece). Only the two
+ * siege engines carry a swing: the catapult (six frames, cocked to arm forward)
+ * and the trebuchet (five frames, loaded arm to arm forward).
+ */
+const ATTACK_SWING_FRAMES: Record<string, number> = {
+  structure_catapult: 6,
+  structure_catapult_l2: 5,
+};
+
+export function structureRowFrames(textureKey: string): number {
+  return ATTACK_SWING_FRAMES[textureKey] ?? 1;
+}
+
+/**
+ * Frame of a body sheet's facing row (0 S, 1 E, 2 N, 3 W) at animation step
+ * `step` (0 = at rest). A still sheet has one frame per row, so its frame is
+ * the row itself.
+ */
+export function facingFrame(textureKey: string, row: number, step = 0): number {
+  return row * structureRowFrames(textureKey) + step;
 }
 
 /** Frames in each effect sheet. */
@@ -137,18 +190,23 @@ export const STRUCTURE_TEXTURE = {
 } as const;
 
 /**
- * Texture key of a connected palisade variant: the tier's own sprite plus a
- * 4-bit link mask (`palisadeLinkMasks`), baked at runtime by
- * `ensurePalisadeWallTexture`. Level 1 has no connection art (it is a fence row,
- * not a wall) and an isolated tile (mask 0) keeps the plain sprite.
+ * Texture key of a connected wall variant: the wall's own sprite plus a 4-bit
+ * link mask (`wallLinkMasks`), baked at runtime by `ensureWallTexture`. Only the
+ * autotiling types have one (`isWallTileType`); a palisade L1 has none (it is a
+ * fence row, not a wall) and an isolated tile (mask 0) keeps the plain sprite.
+ * The `wall` type has a single tier, so its key carries no level.
  */
-export function palisadeConnectTexture(
+export function wallConnectTexture(
+  typeId: StructureTypeId,
   level: number,
   mask: number,
 ): string | null {
-  const t = tier(level);
+  if (!isWallTileType(typeId)) return null;
   const links = Number.isFinite(mask) ? Math.trunc(mask) & 0b1111 : 0;
-  if (t === 1 || links === 0) return null;
+  if (links === 0) return null;
+  if (typeId === "wall") return `structure_wall_c${links}`;
+  const t = Math.min(ART_TIERS.palisade, tier(level));
+  if (t === 1) return null;
   return `structure_palisade_l${t}_c${links}`;
 }
 
@@ -159,10 +217,31 @@ function tier(level: number): number {
 }
 
 /**
+ * Art tiers loaded per type (one sprite per tier under `assets/structures/`).
+ * A level above the count clamps to the top sprite, so junk data can never ask
+ * for a texture that is not loaded. `structureAssets.test.ts` keeps this in
+ * step with the level ladders in `structures.json`.
+ */
+const ART_TIERS: Record<StructureTypeId, number> = {
+  palisade: 2,
+  wall: 1,
+  spike_trap: 3,
+  tar_pit: 3,
+  powder_keg: 3,
+  arrow_turret: 3,
+  ballista: 2,
+  catapult: 2,
+};
+
+/** Level of art to draw for a type: the level, clamped to that type's tiers. */
+function artTier(typeId: StructureTypeId, level: number): number {
+  return Math.min(ART_TIERS[typeId], tier(level));
+}
+
+/**
  * Body texture for a structure type at a level (1..3). Every type has its own
- * art per tier, under the type's own name: `structure_ballista`, then
- * `structure_ballista_l2` / `_l3` (a palisade carries the level on the plain
- * key). `connections` is the palisade link mask: a wall tile with neighbours is
+ * art per tier, under the type's own name: `structure_catapult`, then
+ * `structure_catapult_l2` (a palisade carries the level on the plain key). `connections` is the wall link mask: a wall tile with neighbours is
  * drawn from its connected variant instead of the bare segment.
  */
 export function structureBodyTexture(
@@ -170,16 +249,17 @@ export function structureBodyTexture(
   level: number,
   connections = 0,
 ): string {
-  const t = tier(level);
-  if (typeId === "palisade") {
-    return (
-      palisadeConnectTexture(level, connections) ?? `structure_palisade_l${t}`
-    );
-  }
-  return t === 1 ? `structure_${typeId}` : `structure_${typeId}_l${t}`;
+  const t = artTier(typeId, level);
+  const plain =
+    typeId === "palisade"
+      ? `structure_palisade_l${t}`
+      : t === 1
+        ? `structure_${typeId}`
+        : `structure_${typeId}_l${t}`;
+  return wallConnectTexture(typeId, level, connections) ?? plain;
 }
 
-/** Palisade-style bodies swap to the cracked sprite below this HP share. */
+/** Autotiling wall bodies swap to the cracked sprite below this HP share. */
 export const STRUCTURE_DAMAGED_HP_SHARE = 0.5;
 
 /** Texture for a structure as it looks right now: ruin, cracked, or its normal body. */
@@ -189,12 +269,12 @@ export function structureArtKey(s: {
   hp: number;
   hpMax: number;
   ruined: boolean;
-  /** Palisade link mask (`palisadeLinkMasks`). */
+  /** Wall link mask (`wallLinkMasks`). */
   connections?: number | undefined;
 }): string {
   if (s.ruined) return STRUCTURE_TEXTURE.ruin;
   const body = structureBodyTexture(s.typeId, s.level, s.connections ?? 0);
-  if (s.typeId === "palisade" && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
+  if (isWallTileType(s.typeId) && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
     return STRUCTURE_TEXTURE.damaged;
   }
   return body;

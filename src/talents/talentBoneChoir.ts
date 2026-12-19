@@ -58,16 +58,33 @@ export function noteAllyHit(allyId: string): void {
   requiemUntil.set(allyId, combatClockMs() + requiem.ms);
 }
 
+/** Remaining Requiem windows, after dropping lapsed ones. */
+function requiemLiveRemainingMs(): number[] {
+  const now = combatClockMs();
+  const remaining: number[] = [];
+  for (const [id, until] of requiemUntil) {
+    if (until <= now) requiemUntil.delete(id);
+    else remaining.push(until - now);
+  }
+  return remaining;
+}
+
 /** Spell vamp from Requiem's live windows, in percent. */
 export function requiemSpellVampPct(): number {
   const requiem = combatAbilities().allySpellVamp;
   if (!requiem) return 0;
-  let pct = 0;
-  for (const [id, until] of requiemUntil) {
-    if (until <= combatClockMs()) requiemUntil.delete(id);
-    else pct += requiem.pct;
-  }
-  return pct;
+  return requiemLiveRemainingMs().length * requiem.pct;
+}
+
+/** Requiem's live HUD row: ally windows and the longest one left. */
+export function requiemBuffStatus(): {
+  stacks: number;
+  remainingMs: number;
+} | null {
+  if (!combatAbilities().allySpellVamp) return null;
+  const remaining = requiemLiveRemainingMs();
+  if (remaining.length === 0) return null;
+  return { stacks: remaining.length, remainingMs: Math.max(...remaining) };
 }
 
 /** Chorus Master: attack speed the player gains per living ally. */
@@ -124,6 +141,12 @@ export function gravePactDamageTakenMult(): number {
   const pact = combatAbilities().gravePact;
   if (!pact || combatClockMs() >= gravePactUntil) return 1;
   return pact.damageTakenMult;
+}
+
+/** Grave Pact's window left in ms (0 when it is off or lapsed). */
+export function gravePactWindowRemainingMs(): number {
+  if (!combatAbilities().gravePact) return 0;
+  return Math.max(0, gravePactUntil - combatClockMs());
 }
 
 /**

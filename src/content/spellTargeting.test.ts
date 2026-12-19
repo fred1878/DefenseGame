@@ -123,7 +123,7 @@ describe("spellTargeting", () => {
     ).toBe(true);
   });
 
-  it("requires a combat target for auto-cast enemy and directional spells, but not ground AoE", () => {
+  it("requires a combat target for auto-cast enemy, directional, and caster nova spells, but not ground AoE", () => {
     expect(
       spellAutoCastRequiresCombatTarget(
         def({ id: "flamestrike", mechanicType: "blast", targetMode: "ground" }),
@@ -160,7 +160,7 @@ describe("spellTargeting", () => {
       spellAutoCastRequiresCombatTarget(
         def({ id: "fire_nova", mechanicType: "blast", centerOnCaster: true }),
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("infers target modes and tick/cast defaults from the mechanic", () => {

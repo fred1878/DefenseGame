@@ -3,11 +3,16 @@ import {
   nextPathMoveTarget,
   replanApproachPathIfDue,
 } from "./shared/pathApproach";
+import { resolveSapperWallSiegeGoal } from "./sapperWallSiegeGoal";
 import { tuning } from "../../tuning/gameTuning";
 import { DEFENSE_MAP } from "../../config";
 import { playerAggroRadiusWu } from "../../combat/rules/shadowformRuntime";
 import { worldUnit } from "../../config/worldScale";
-import { resolveEnemyTarget } from "../brainShared";
+import {
+  pathingPeerAgents,
+  resolveEnemyTarget,
+  wallPathingPlayerClearancePx,
+} from "../brainShared";
 import type { EnemyBehavior } from "./types";
 import { applyWallMeleeHold, shouldHoldAtWallMelee } from "./movement";
 
@@ -35,11 +40,33 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
     reg,
     ctx.playerAggroProbe,
     ctx.peerAllies,
+    ctx.ignorePlayerAggro,
+    ctx.wallCrowd,
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
 
-  const goal = { x: resolved.goalX, y: resolved.goalY };
   const holdAtWall = shouldHoldAtWallMelee(enemy, resolved.targetKind);
+  const peers = pathingPeerAgents(
+    ctx.peerAgents,
+    resolved.targetKind,
+    playerX,
+    playerY,
+    wallPathingPlayerClearancePx(reg),
+  );
+  const sapperGoal = resolveSapperWallSiegeGoal(
+    nav,
+    grid,
+    enemy,
+    ex,
+    ey,
+    resolved.goalX,
+    resolved.goalY,
+    resolved.targetKind,
+    holdAtWall,
+    ctx.sapperTurrets,
+    peers,
+  );
+  const goal = { x: sapperGoal.goalX, y: sapperGoal.goalY };
 
   if (!holdAtWall) {
     replanApproachPathIfDue(
@@ -51,6 +78,12 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
       resolved.targetKind,
       waypointRadius,
     );
+  }
+  if (sapperGoal.sapperTurretPick) {
+    nav.breach = {
+      uid: sapperGoal.sapperTurretPick.uid,
+      breakId: sapperGoal.sapperTurretPick.breakId,
+    };
   }
 
   if (holdAtWall) {

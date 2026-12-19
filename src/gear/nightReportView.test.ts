@@ -8,7 +8,7 @@ function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
     night: 18,
     headline: "Night 18 defended!",
     flavor: "Dawn breaks over the settlement.",
-    progressNote: "Campaign advances — next defense is night 19.",
+    progressNote: "",
     goldEarned: 180,
     goldTotal: 1240,
     goldEarnedText: "+180 gold",
@@ -85,7 +85,7 @@ describe("buildNightReport", () => {
       "Drops kept",
       "Total gold",
     ]);
-    expect(report.progressNote).toContain("next defense is night 19");
+    expect(report.progressNote).toBe("");
   });
 
   it("reads a lost night in blood: standing enemies, a downed hero, no loot", () => {

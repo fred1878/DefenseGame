@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createNewSave } from "../core/save/GameState";
 import { hasEnoughGold, spendGold } from "../core/economyPolicy";
 import { talentFixture } from "../test/talentFixture";
-import {
-  canLearn,
-  canResetTalents,
-  pointsAvailable,
-} from "../talents/talentLogic";
+import { canLearn, canResetTalents } from "../talents/talentLearning";
+import { pointsAvailable } from "../talents/talentRanks";
 import {
   debugEconomyPolicy,
   debugInfiniteGold,

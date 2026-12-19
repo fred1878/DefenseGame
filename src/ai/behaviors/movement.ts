@@ -1,7 +1,10 @@
 import { tuning } from "../../tuning/gameTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { northWallAttackY } from "../../config";
-import { defenseWallHitPoint } from "../../config/defense";
+import {
+  defenseWallFieldSign,
+  defenseWallHitPoint,
+} from "../../config/defense";
 import { setEnemyChaseVelocity } from "../../combat/rules/enemyKnockback";
 import {
   requireMeleeChaseStandoffWu,
@@ -318,13 +321,17 @@ export function shouldHoldAtWallMelee(
 export function wallMeleeStandoffY(enemy: EnemyInstance): number {
   const reg = enemy.sprite.scene.registry;
   const standoffWu = wallMeleeApproachStandoffWu(enemy.combatTuning.wall);
-  return northWallAttackY(reg) + worldUnit(standoffWu, reg);
+  return (
+    northWallAttackY(reg) + defenseWallFieldSign() * worldUnit(standoffWu, reg)
+  );
 }
 
 export function applyWallMeleeHold(enemy: EnemyInstance): void {
   setEnemyChaseVelocity(enemy, 0, 0);
   const approachY = wallMeleeStandoffY(enemy);
-  if (enemy.sprite.y < approachY + 1) {
+  // Hold on the field side of the standoff line: a body that walked past it is
+  // put back on the line.
+  if (defenseWallFieldSign() * (enemy.sprite.y - approachY) < 1) {
     enemy.sprite.y = approachY;
   }
 }

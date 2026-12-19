@@ -129,9 +129,9 @@ describe("structureEconomy", () => {
     expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 1 })).toBe(
       l[0]!.cost,
     );
-    expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 3 })).toBe(
-      l[0]!.cost + l[1]!.cost + l[2]!.cost,
-    );
+    expect(
+      structureInvestedGold(cfg(), { typeId: "palisade", level: l.length }),
+    ).toBe(l.reduce((sum, row) => sum + row.cost, 0));
   });
 
   it("moving is free, keeps hp, and re-validates the target", () => {
@@ -212,10 +212,24 @@ describe("structureEconomy", () => {
       return { ...s, defense: { ...s.defense, structures } };
     };
 
-    it("prices hp repair per missing point and charges by the missing share", () => {
+    it("scales hp repair with upgrade investment", () => {
+      const l2 = palisade({ hp: 180, level: 2 });
+      const invested = structureInvestedGold(cfg(), l2);
+      expect(invested).toBeGreaterThan(
+        structureInvestedGold(cfg(), palisade()),
+      );
+      const cost = structureRepairCost(cfg(), l2);
+      expect(cost).toBe(
+        Math.ceil(((360 - 180) / 360) * ((invested * cfg().repairHpPct) / 100)),
+      );
+    });
+
+    it("prices hp repair by missing hp share of invested gold and charges by the missing share", () => {
       expect(structureRepairCost(cfg(), palisade())).toBe(0);
-      expect(structureRepairCost(cfg(), palisade({ hp: 60 }))).toBe(
-        Math.ceil(60 * cfg().repairGoldPerHp),
+      const hurt = palisade({ hp: 60 });
+      const invested = structureInvestedGold(cfg(), hurt);
+      expect(structureRepairCost(cfg(), hurt)).toBe(
+        Math.ceil(((120 - 60) / 120) * ((invested * cfg().repairHpPct) / 100)),
       );
       const spike: PlacedStructure = {
         uid: "t",
@@ -294,11 +308,11 @@ describe("structureEconomy", () => {
     });
 
     it("refuses to repair one structure when the gold is short", () => {
-      const broke = withLayout([palisade({ hp: 60 })], 2);
+      const broke = withLayout([palisade({ hp: 60 })], 1);
       const cost = structureRepairCost(cfg(), broke.defense.structures[0]!);
       const r = repairStructure(cfg(), broke, "s1");
       expect(r.ok).toBe(false);
-      expect(r.message).toBe(`Need ${cost}g (have 2g)`);
+      expect(r.message).toBe(`Need ${cost}g (have 1g)`);
       expect(r.save).toBe(broke);
     });
 
@@ -542,7 +556,7 @@ describe("sell + rebuild is never a cheaper repair (review B1)", () => {
   it("holds for every type, level and condition", () => {
     const c = cfg();
     for (const [typeId, def] of Object.entries(c.types)) {
-      for (let level = 1; level <= 3; level++) {
+      for (let level = 1; level <= def.levels.length; level++) {
         const st = def.levels[level - 1]!;
         for (const frac of [0, 0.01, 0.25, 0.5, 0.9, 1]) {
           const s: PlacedStructure = {

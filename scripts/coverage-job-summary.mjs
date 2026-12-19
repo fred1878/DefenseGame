@@ -90,7 +90,7 @@ if (!summary?.total) {
   }
   out.push(
     "",
-    "Per-file numbers: the `vitest-coverage` artifact (`coverage/coverage-summary.json`). New modules: `npm run check:coverage`.",
+    "Per-file numbers: the `vitest-coverage` artifact (`coverage/coverage-summary.json`), uploaded only when a step failed, for 3 days. New modules: `npm run check:coverage`.",
   );
 }
 

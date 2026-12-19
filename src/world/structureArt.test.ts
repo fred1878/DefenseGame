@@ -4,7 +4,11 @@ import {
   structureBodyTexture,
   STRUCTURE_TEXTURE,
 } from "../content/structureAssets";
-import { applyStructureLook, type StructureArt } from "./structureArt";
+import {
+  applyStructureLook,
+  createStructureArt,
+  type StructureArt,
+} from "./structureArt";
 
 function fakeArt() {
   const calls = { cleared: 0, alpha: 1 };
@@ -37,6 +41,61 @@ const look = (level: number, ruined = false) => ({
   hp: ruined ? 0 : 10,
   hpMax: 10,
   ruined,
+});
+
+function fakeImage(key: string) {
+  const data = new Map<string, unknown>();
+  const img = {
+    texture: { key },
+    displayWidth: 0,
+    displayHeight: 0,
+    setTexture(k: string) {
+      this.texture.key = k;
+      return this;
+    },
+    setData(k: string, v: unknown) {
+      data.set(k, v);
+      return this;
+    },
+    getData(k: string) {
+      return data.get(k);
+    },
+    setDisplaySize(w: number, h: number) {
+      this.displayWidth = w;
+      this.displayHeight = h;
+      return this;
+    },
+  };
+  return img;
+}
+
+const imageScene = () =>
+  ({
+    textures: { exists: () => true },
+    add: { image: (_x: number, _y: number, key: string) => fakeImage(key) },
+  }) as unknown as Phaser.Scene;
+
+describe("createStructureArt", () => {
+  it("sizes the trebuchet to the catapult's pixel scale on a tier swap", () => {
+    const scene = imageScene();
+    const rect = { x: 0, y: 0, w: 120, h: 120 };
+    const art = createStructureArt(scene, rect, "catapult", 1);
+    const img = art as unknown as ReturnType<typeof fakeImage>;
+    expect(img.texture.key).toBe(structureBodyTexture("catapult", 1));
+    // The siege frames are taller than their art, so the box grows with the
+    // cell (120 x 96 / 80) and the engine keeps its pixel size.
+    expect(img.displayWidth).toBe(144);
+    applyStructureLook(scene, art, {
+      typeId: "catapult",
+      level: 2,
+      hp: 10,
+      hpMax: 10,
+      ruined: false,
+    });
+    expect(img.texture.key).toBe(structureBodyTexture("catapult", 2));
+    expect(img.displayWidth).toBe(168.75);
+    expect(img.displayHeight).toBe(168.75);
+  });
 });
 
 describe("applyStructureLook", () => {

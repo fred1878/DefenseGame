@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
-import { UI_PART_ASSETS, UI_PART_ROOT } from "../../content/uiParts";
+import { UI_PART_ATLAS_KEY, UI_PART_ROOT } from "../../content/uiParts";
+import { UI_PART_ATLAS_IMAGE } from "../../content/uiPartsAtlas";
 import {
   PARCHMENT_ASSETS,
   PARCHMENT_ASSET_ROOT,
@@ -120,6 +121,7 @@ let townReachablePromise: Promise<void> | null = null;
 let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
   null;
 let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
+let townPanelArtPromise: Promise<void> | null = null;
 
 /** First paint Town: isometric town atlases, its overlays, the UI parts its HUD uses and the UI fonts. */
 export function queueMinimalTownBootAssets(
@@ -133,12 +135,10 @@ export function queueMinimalTownBootAssets(
   for (const { key, path } of TOWN_ISO_IMAGE_ASSETS) {
     loader.image(key, path);
   }
-  for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
-    loader.image(key, path);
-  }
-  for (const { key, file } of UI_PART_ASSETS) {
-    loader.image(key, `${UI_PART_ROOT}/${file}`);
-  }
+  // One sheet for all 41 UI parts: `sliceUiPartAtlas` cuts them back out at
+  // boot, so 40 of the requests before Town are gone (see
+  // scripts/build/pack-ui-parts.py).
+  loader.image(UI_PART_ATLAS_KEY, `${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`);
   // Parchment sheets for the town spell bar: the overlay can open on the first
   // frame, so its art cannot wait for the post-boot icon batch.
   for (const { key, file } of PARCHMENT_ASSETS) {
@@ -348,6 +348,13 @@ const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
  */
 export const BATCH_TIMEOUT_MS = 45_000;
 const BATCH_TIMEOUT_MESSAGE = "Timed out loading assets";
+/**
+ * A sleeping tab can have its connections dropped: the batch stops landing
+ * files and nothing settles until the stall timer, which a frozen tab runs
+ * late. Once the page is visible again, a batch with no progress for this long
+ * is failed, so the gate shows its Retry panel instead of waiting.
+ */
+export const WAKE_STALL_GRACE_MS = 5_000;
 
 /** A batch lost the scene that queued it (a night start stops Town). */
 function isSceneStoppedError(err: unknown): boolean {
@@ -386,12 +393,66 @@ function ensureOnScene(
   });
 }
 
+/** One loader batch's outcome. */
+type BatchOutcome =
+  | { ok: true }
+  | { ok: false; error: Error; abandonLoader: boolean };
+
+/** A batch still waiting on a scene loader. */
+type PendingBatch = {
+  /** Fail this batch because a sibling dropped the loader queue it shared. */
+  fail: (error: Error) => void;
+};
+
+/**
+ * Batches sharing one scene loader. A stalled request stays in Phaser's
+ * inflight set forever (its XHR timeout is off), so `start()` ignores every
+ * new batch and `COMPLETE` never fires again. Tracking the batches lets a
+ * failed one drop the stuck queue and fail its siblings together, so Retry
+ * starts from a clean loader instead of waiting out another timeout.
+ */
+const pendingBatchesByLoader = new WeakMap<object, Set<PendingBatch>>();
+
+function trackBatch(
+  loader: Phaser.Loader.LoaderPlugin,
+  batch: PendingBatch,
+): void {
+  let batches = pendingBatchesByLoader.get(loader);
+  if (!batches) {
+    batches = new Set();
+    pendingBatchesByLoader.set(loader, batches);
+  }
+  batches.add(batch);
+}
+
+/** Remove a settled batch from its loader and return its still-waiting siblings. */
+function dropBatch(
+  loader: Phaser.Loader.LoaderPlugin,
+  batch: PendingBatch,
+): PendingBatch[] {
+  const batches = pendingBatchesByLoader.get(loader)!;
+  batches.delete(batch);
+  if (batches.size === 0) pendingBatchesByLoader.delete(loader);
+  return [...batches];
+}
+
+/**
+ * Clear the callbacks of requests the abandoned loader left in flight, so a
+ * late answer or error cannot land in the retry that follows the reset.
+ */
+function detachInflightRequests(loader: Phaser.Loader.LoaderPlugin): void {
+  const inflight = loader as unknown as {
+    inflight: Set<{ resetXHR: () => void }>;
+  };
+  for (const file of inflight.inflight) file.resetXHR();
+}
+
 /**
  * Queue `queue` onto the scene's loader and settle when it completes, fails,
  * the scene stops or it times out. A stop rejects instead of hanging on a queue
  * Phaser clears at shutdown: a night start shuts Town's loader down mid-batch,
  * and a promise stuck there would never let the prefetch retry or hand its
- * batches over.
+ * batches over. A stalled batch also resets the loader, so a retry can start.
  */
 export function runQueuedLoader(
   scene: Phaser.Scene,
@@ -403,46 +464,106 @@ export function runQueuedLoader(
       return;
     }
     const loader = scene.load;
+    queue(loader);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
-    const settle = (fn: () => void): void => {
+    // The last file that landed; a tab that slept takes this clock with it.
+    let lastProgressAt = Date.now();
+    let onVisibility: (() => void) | null = null;
+    const watchVisibility =
+      typeof document !== "undefined" &&
+      typeof document.addEventListener === "function";
+    const settle = (outcome: BatchOutcome): void => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
-      fn();
-    };
-    const complete = (): void =>
-      settle(() => {
+      clearTimeout(timer);
+      if (onVisibility)
+        document.removeEventListener("visibilitychange", onVisibility);
+      loader.off(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
+      loader.off(Phaser.Loader.Events.COMPLETE, onComplete);
+      loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+      const siblings = dropBatch(loader, batch);
+      if (!outcome.ok && outcome.abandonLoader) {
+        detachInflightRequests(loader);
+        loader.reset();
+        for (const sibling of siblings) sibling.fail(outcome.error);
+      }
+      if (outcome.ok) {
         // Every file was filtered as it landed; this sweep only closes over art
         // an earlier batch or another loader left unfiltered.
         configurePixelArtTextures(scene);
         resolve();
-      });
-    queue(loader);
+      } else {
+        reject(outcome.error);
+      }
+    };
     const armStallTimer = (): void => {
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(
-        () => settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE))),
+        () =>
+          settle({
+            ok: false,
+            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            abandonLoader: true,
+          }),
         BATCH_TIMEOUT_MS,
       );
     };
-    armStallTimer();
     // Filter each texture as its file lands: ~500 `setFilter` calls in one
     // block at the end of the field-art batch freeze the loop on a slow device.
     // Each landed file is also progress, so the stall clock starts over.
-    loader.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
-      if (!settled) armStallTimer();
+    const onFileComplete = (key: string): void => {
+      lastProgressAt = Date.now();
+      armStallTimer();
       configurePixelArtTexture(scene, key);
-    });
-    loader.once(Phaser.Loader.Events.COMPLETE, complete);
-    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) =>
-      settle(() => reject(new Error(`Failed to load asset: ${file.key}`))),
-    );
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
-      settle(() => reject(new Error(SCENE_STOPPED_MESSAGE))),
-    );
+    };
+    const onComplete = (): void => {
+      settle({ ok: true });
+    };
+    const onFileLoadError = (file: { key: string }): void => {
+      settle({
+        ok: false,
+        error: new Error(`Failed to load asset: ${file.key}`),
+        abandonLoader: false,
+      });
+    };
+    const onShutdown = (): void => {
+      settle({
+        ok: false,
+        error: new Error(SCENE_STOPPED_MESSAGE),
+        abandonLoader: false,
+      });
+    };
+    const batch: PendingBatch = {
+      fail: (error) => settle({ ok: false, error, abandonLoader: false }),
+    };
+    trackBatch(loader, batch);
+    armStallTimer();
+    // A tab that wakes with its connections gone never lands another file, and
+    // the 45 s timer only fires late (frozen tabs stop timers). Fail on wake, so
+    // the night gate reports it and its Retry button queues the files again.
+    if (watchVisibility) {
+      onVisibility = (): void => {
+        if (settled || document.hidden) return;
+        const idleFor = Date.now() - lastProgressAt;
+        if (idleFor >= WAKE_STALL_GRACE_MS) {
+          settle({
+            ok: false,
+            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            abandonLoader: true,
+          });
+          return;
+        }
+        armStallTimer();
+      };
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    loader.on(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
+    loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
+    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
     if (loader.list.size === 0) {
-      complete();
+      settle({ ok: true });
       return;
     }
     loader.start();
@@ -466,6 +587,33 @@ function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
       throw err;
     },
   );
+}
+
+/**
+ * Traitwright art, off the boot path: the workshop JPEG is 105 KB of the batch
+ * that Town's first frame waits for, and only this panel draws it (docs/MENU_PERF.md,
+ * "The atlases were the boot's tail"). Town warms it behind its own first
+ * frame; the panel asks again if a player opens it before that lands.
+ */
+export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
+  const missing = TOWN_PANEL_IMAGE_ASSETS.some(
+    ({ key }) => !scene.textures.exists(key),
+  );
+  if (!missing) return Promise.resolve();
+  if (townPanelArtPromise) return townPanelArtPromise;
+  const base = import.meta.env.BASE_URL;
+  townPanelArtPromise = runQueuedLoader(scene, (loader) => {
+    loader.setBaseURL(base);
+    for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
+      if (!scene.textures.exists(key)) loader.image(key, path);
+    }
+  })
+    .then(() => undefined)
+    .catch((err) => {
+      townPanelArtPromise = null;
+      throw err;
+    });
+  return townPanelArtPromise;
 }
 
 /** Town HUD icons — the night gate waits for these, not for the SFX decode. */
@@ -675,6 +823,7 @@ export function resetGameAssetLoaderForTests(): void {
   townReachablePromise = null;
   defenseFxLoad = null;
   townSfxLoad = null;
+  townPanelArtPromise = null;
 }
 
 /**

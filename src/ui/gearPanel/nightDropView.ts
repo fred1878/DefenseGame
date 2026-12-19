@@ -1,20 +1,29 @@
 /**
  * Pure view model for the campaign night-end panel: one row per kept drop with a
- * Better / Worse / Same / Mixed / New verdict against what is worn, and the
- * loss-screen Tips built only from real save + data state.
+ * Better / Equal / Worse verdict against what is worn, and the loss-screen Tips
+ * built only from real save + data state.
+ *
+ * The verdict is the drop's worth against the worn piece (see `gearValue`), not
+ * a count of compare rows: a piece that wins overall reads Better even when one
+ * stat falls, and Equal means the two sides came out level.
  */
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { compareGear } from "../../gear/gearCompare";
-import type { GearCatalog, SaveGear } from "../../gear/gearTypes";
+import { displayItemLevel } from "../../gear/gearText";
+import type {
+  EquipSlot,
+  GearCatalog,
+  ItemInstance,
+  SaveGear,
+} from "../../gear/gearTypes";
+import { swapValue } from "../../gear/gearValue";
+import { equipSlotsForType } from "../../gear/itemGen";
 import {
-  bagItems,
   equipItem,
   equippedSlotOf,
-  targetSlotFor,
+  equipTargetSlot,
 } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
-import { displayItemLevel } from "../../gear/gearText";
 import type { UiIconName } from "../icons/uiIcons";
 import {
   itemKeyStatParts,
@@ -27,23 +36,19 @@ import {
   type TileView,
 } from "./gearPanelView";
 
-export type DropVerdict = "better" | "worse" | "same" | "mixed" | "new";
+export type DropVerdict = "better" | "equal" | "worse";
 
 export const VERDICT_LABEL: Record<DropVerdict, string> = {
   better: "Better",
+  equal: "Equal",
   worse: "Worse",
-  same: "Same",
-  mixed: "Mixed",
-  new: "New",
 };
 
 /** `dg-v-*` sprite for each verdict (public/assets/ui/itch). */
 export const VERDICT_PART = {
   better: "dg-v-up",
+  equal: "dg-v-same",
   worse: "dg-v-down",
-  same: "dg-v-same",
-  mixed: "dg-v-mixed",
-  new: "dg-v-new",
 } as const;
 
 /** Uids of drops added to the bag by the night (new uids since `before`). */
@@ -54,23 +59,51 @@ export function keptDropUids(before: SaveGear, after: SaveGear): number[] {
     .sort((a, b) => a - b);
 }
 
+type DropValue = { verdict: DropVerdict };
+
+const EQUAL: DropValue = { verdict: "equal" };
+
+/** Verdict for equipping bag item `uid` over what the target slot holds now. */
+function dropValue(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  uid: number,
+  armourNight = 1,
+  preferred?: EquipSlot | null,
+): DropValue {
+  const item = gear.items.find((i) => i.uid === uid);
+  if (!item) return EQUAL;
+  const slot = equipTargetSlot(catalog, gear, item, preferred);
+  if (slot && gear.equipped[slot] === undefined) {
+    return { verdict: "better" };
+  }
+  const swap = swapValue(
+    catalog,
+    gear,
+    equipItem(catalog, gear, uid, slot),
+    undefined,
+    armourNight,
+  );
+  return {
+    verdict:
+      swap.verdict === "better" || swap.verdict === "worse"
+        ? swap.verdict
+        : "equal",
+  };
+}
+
 /** Verdict for equipping bag item `uid` over what the target slot holds now. */
 export function dropVerdict(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
 ): DropVerdict {
-  const item = gear.items.find((i) => i.uid === uid);
-  if (!item) return "same";
-  const slot = targetSlotFor(catalog, gear, item);
-  if (slot && gear.equipped[slot] === undefined) return "new";
-  const rows = compareGear(catalog, gear, equipItem(catalog, gear, uid));
-  if (rows.length === 0) return "same";
-  const better = rows.filter((r) => r.better).length;
-  if (better === rows.length) return "better";
-  if (better === 0) return "worse";
-  return "mixed";
+  return dropValue(catalog, gear, uid, armourNight).verdict;
 }
+
+/** One ring / trinket slot's verdict on the drop row. */
+export type DropSlotVerdict = { slot: EquipSlot; verdict: DropVerdict };
 
 export type NightDropRow = {
   uid: number;
@@ -84,6 +117,8 @@ export type NightDropRow = {
   /** Halo on the icon and name: two or more top-5% affixes. */
   glow: boolean;
   verdict: DropVerdict;
+  /** One verdict per slot for a two-slot ring / trinket; omitted otherwise. */
+  slotVerdicts?: DropSlotVerdict[];
   equipped: boolean;
 };
 
@@ -91,11 +126,21 @@ export function nightDropRow(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
 ): NightDropRow | null {
   const item = gear.items.find((i) => i.uid === uid);
   const r = item ? resolveItem(catalog, item) : null;
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
+  const value = equipped ? EQUAL : dropValue(catalog, gear, uid, armourNight);
+  const slots = equipSlotsForType(r.base.type);
+  const slotVerdicts =
+    slots.length > 1
+      ? slots.map((slot) => ({
+          slot,
+          verdict: dropValue(catalog, gear, uid, armourNight, slot).verdict,
+        }))
+      : undefined;
   return {
     uid,
     name: r.name,
@@ -106,7 +151,8 @@ export function nightDropRow(
     statParts: itemKeyStatParts(catalog, r),
     tile: itemTile(r),
     glow: perfectAffixGlow(r),
-    verdict: equipped ? "same" : dropVerdict(catalog, gear, uid),
+    verdict: value.verdict,
+    ...(slotVerdicts ? { slotVerdicts } : {}),
     equipped,
   };
 }
@@ -116,10 +162,11 @@ export function nightDropRows(
   catalog: GearCatalog,
   gear: SaveGear,
   uids: readonly number[],
+  armourNight = 1,
 ): NightDropRow[] {
   const out: NightDropRow[] = [];
   for (const uid of uids) {
-    const row = nightDropRow(catalog, gear, uid);
+    const row = nightDropRow(catalog, gear, uid, armourNight);
     if (row) out.push(row);
   }
   return out;
@@ -130,20 +177,24 @@ export function nightDropCompare(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  armourNight = 1,
+  compareSlot?: EquipSlot | null,
 ): CompareView {
-  return ownedItemCompare(catalog, gear, uid);
+  return ownedItemCompare(catalog, gear, uid, armourNight, compareSlot);
 }
 
 /**
  * Equip a drop from the win panel. Always a swap (the worn item goes back to
- * the bag), so it never needs a free bag slot.
+ * the bag), so it never needs a free bag slot. `slot` picks the ring / trinket
+ * slot the player compared against.
  */
 export function equipNightDrop(
   catalog: GearCatalog,
   save: SaveGame,
   uid: number,
+  slot?: EquipSlot,
 ): SaveGame {
-  const gear = equipItem(catalog, save.gear, uid);
+  const gear = equipItem(catalog, save.gear, uid, slot);
   return gear === save.gear ? save : { ...save, gear };
 }
 
@@ -160,64 +211,25 @@ export type NightTipsInput = {
   traderName: string;
 };
 
-function nextLevelCost(
-  buildings: Readonly<Record<string, BuildingDef>>,
-  save: SaveGame,
-  id: string,
-): number | null {
-  const def = buildings[id];
-  if (!def) return null;
-  const level = save.buildings[id] ?? 0;
-  if (level >= def.maxLevel) return null;
-  return def.costByLevel[level] ?? null;
+/** Lost-night coaching tips (intentionally empty — flavor stays on the headline). */
+export function nightLossTips(_input: NightTipsInput): NightTip[] {
+  return [];
 }
 
-/** Up to two tips for the lost-night panel, all from live save / data values. */
-export function nightLossTips(input: NightTipsInput): NightTip[] {
-  const { save, catalog, buildings } = input;
-  const tips: NightTip[] = [];
-  const wallCost = nextLevelCost(buildings, save, "wall");
-  if (wallCost !== null) {
-    const afford = save.gold >= wallCost ? "" : ` · ${wallCost}g`;
-    tips.push({
-      icon: "shield",
-      title: "Raise the wall",
-      body: `${input.wallBuildingName} · next level +${input.wallHpPerLevel} wall HP${afford}`,
-    });
-  }
-  const better = bagItems(save.gear).filter(
-    (i) => dropVerdict(catalog, save.gear, i.uid) === "better",
-  ).length;
-  if (better > 0) {
-    tips.push({
-      icon: "star",
-      title: "Wear your best gear",
-      body:
-        better === 1
-          ? "1 item in your bag beats what you wear"
-          : `${better} items in your bag beat what you wear`,
-    });
-  }
-  for (const [id, name] of [
-    ["blacksmith", input.blacksmithName],
-    ["trader", input.traderName],
-  ] as const) {
-    if (tips.length >= 2) break;
-    const cost = nextLevelCost(buildings, save, id);
-    if (cost !== null && save.gold >= cost) {
-      tips.push({
-        icon: "hammer",
-        title: `Upgrade the ${id === "blacksmith" ? "Blacksmith" : "Trader"}`,
-        body: `${name} · next level ${cost}g`,
-      });
-    }
-  }
-  if (tips.length < 2) {
-    tips.push({
+/** The lost-night tip that names the Fragile pieces the hero's death destroyed. */
+export function shatteredGearTips(
+  catalog: GearCatalog,
+  items: readonly ItemInstance[],
+): NightTip[] {
+  if (items.length === 0) return [];
+  const names = items.map(
+    (item) => resolveItem(catalog, item)?.name ?? item.baseId,
+  );
+  return [
+    {
       icon: "hammer",
-      title: "Visit the Blacksmith",
-      body: `${input.blacksmithName} · spend your ${save.gold} gold on gear`,
-    });
-  }
-  return tips.slice(0, 2);
+      title: "Fragile",
+      body: `${names.join(", ")} shattered when you fell.`,
+    },
+  ];
 }

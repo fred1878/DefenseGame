@@ -18,6 +18,7 @@ function view() {
     noteAttacker: (uid) => noted.push(uid),
     endTick: () => {},
     damage: () => false,
+    sapperTurretTargets: () => [],
   };
   return { v, noted };
 }

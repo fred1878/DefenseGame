@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyEffectivePlayerTuning,
+  applyPlayerTuning,
   basePlayerTuning,
 } from "../../config/player";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
@@ -27,7 +28,6 @@ import {
   applySpellBlastAt,
   applySpellCone,
   applySpellSwing,
-  spawnChanneledFireball,
   spawnSpellProjectile,
   strikeSpellCone,
   type SpellEnemyTarget,
@@ -713,6 +713,26 @@ describe("spawnSpellProjectile", () => {
     }
   });
 
+  it("keeps the authored travel when the base ranged range is zero", () => {
+    const base = basePlayerTuning();
+    applyPlayerTuning({ ...base, rangedMaxRangeWu: 0 });
+    try {
+      const p = spawnSpellProjectile(
+        asScene(fakeScene()),
+        0,
+        0,
+        0,
+        bolt({ projectileMaxTravelWu: 275 }),
+        1,
+        "p0",
+      );
+      expect(p.maxTravel).toBe(275);
+    } finally {
+      applyPlayerTuning(base);
+      applyEffectivePlayerTuning(base);
+    }
+  });
+
   it("maps mechanics to projectile behaviours", () => {
     const scene = asScene(fakeScene());
     expect(() =>
@@ -762,7 +782,7 @@ describe("spawnSpellProjectile", () => {
     expect(tracking.spellBehavior).toBe("tracking");
     expect(tracking.trackEnemyId).toBe("e7");
 
-    const forced = spawnChanneledFireball(scene, 0, 0, 0, bolt({}), 1, "f");
+    const forced = spawnSpellProjectile(scene, 0, 0, 0, bolt({}), 1, "f");
     expect(forced.spellBehavior).toBe("default");
     const pierced = spawnSpellProjectile(scene, 0, 0, 0, bolt({}), 1, "x", {
       pierce: true,

@@ -1,0 +1,233 @@
+/**
+ * A shop slip's verdict and compare band: what would change against the gear
+ * you wear, and whether a bag piece is worth keeping.
+ */
+import type { SaveGame } from "../../core/save/saveTypes";
+import { requestMatchesInBag, requestPayout } from "../../gear/buyRequests";
+import { swapValue } from "../../gear/gearValue";
+import { equipItem, equipTargetSlot, isItemLocked } from "../../gear/inventory";
+import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
+import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
+import { setProgressDetails } from "../../gear/setBonuses";
+import type { GearPanelContext, PanelEntry } from "./gearPanelLogic";
+import {
+  draftItemCompare,
+  ownedItemCompare,
+  type CompareView,
+} from "./gearPanelView";
+
+/** A flat tag on a card: what the item is beyond its numbers. */
+
+export type CardFlagTone = "gold" | "violet" | "blue" | "rose" | "orange";
+
+export type CardFlag = { text: string; tone: CardFlagTone };
+
+/** One change on a card's compare band ("▲8 armour"). */
+
+export type CardBandChange = { text: string; better: boolean };
+
+/**
+ * A bag slip's verdict: let the piece go, or keep it, so the Sell tab answers
+ * the question it asks.
+ */
+export type CardVerdict = {
+  action: "sell" | "keep";
+};
+
+/**
+ * The band along the foot of a card: what it is measured against and the
+ * changes that decide the purchase, so the answer is on the slip instead of
+ * behind a tap. A bag slip carries a verdict in the same row instead of the
+ * compare changes: the stock slips decide a purchase, the bag slips a sale.
+ */
+export type CardBand = {
+  lead: string;
+  changes: CardBandChange[];
+  verdict?: CardVerdict;
+};
+
+/** Magnitude of a stat delta: "▲8" → 8. Effect rows (GAINED / LOST) are filtered out before sorting. */
+function deltaSize(delta: string): number {
+  return Number.parseFloat(delta.replace(/[^\d.]/g, ""));
+}
+
+/**
+ * The band a card carries for an item: what it replaces and the two biggest
+ * changes, so the reason to buy (or not) is on the slip. The against name
+ * drops its rarity — the card's own rarity line is the one that matters.
+ *
+ * Each change carries its total as well as its delta — "48 armour ▲8", not a
+ * bare "▲8 armour": a delta says how much a piece moves a stat, the total says
+ * what the stat becomes, and a purchase is decided on where the number lands.
+ */
+function compareBand(cmp: CompareView): CardBand {
+  const against = cmp.against.replace(/\s*\([^)]*\)$/, "");
+  // A gained or lost unique effect leads the band: no stat delta can outrank
+  // gaining an aura, and "No stat change" must not hide one.
+  const effects = cmp.rows.filter((r) => r.effect);
+  const stats = cmp.rows.filter((r) => !r.effect);
+  const changes = [
+    ...effects,
+    ...stats.sort((a, b) => deltaSize(b.delta) - deltaSize(a.delta)),
+  ]
+    .slice(0, 2)
+    .map((r) => ({
+      // The card's meta line already says Melee or Ranged, so the band keeps
+      // only the fact ("48 armour ▲8") and leaves room for the lead.
+      text: r.effect
+        ? `${r.better ? "Gains" : "Loses"} ${r.label}`
+        : `${r.to} ${r.label.replace(/^(melee|ranged)\s+/i, "").toLowerCase()} ${r.delta}`,
+      better: r.better,
+    }));
+  return {
+    lead: changes.length > 0 ? `vs ${against}` : "No stat change",
+    changes,
+  };
+}
+
+/**
+ * The flat tags an item earns: an authored unique, its set progress, then its
+ * first trait — the three things that make a piece special rather than strong.
+ * Two at most, since the row has to stay one line.
+ */
+export function itemFlags(
+  catalog: GearCatalog,
+  save: SaveGame,
+  r: ResolvedItem,
+): CardFlag[] {
+  const flags: CardFlag[] = [];
+  if (r.unique) flags.push({ text: "Unique", tone: "violet" });
+  const set = setProgressDetails(
+    catalog,
+    equippedItems(catalog, save.gear),
+    r,
+  )[0];
+  const count = set?.label.match(/(\d+\/\d+)$/)?.[1];
+  if (count) flags.push({ text: `Set ${count}`, tone: "blue" });
+  const trait = r.traits[0];
+  if (trait) flags.push({ text: trait.label, tone: "gold" });
+  return flags.slice(0, 2);
+}
+
+/**
+ * Whose copy of `uniqueId` the player holds, ignoring `exceptUid` (the copy
+ * being sold): worn on the body, in the bag, or not at all.
+ */
+function uniqueOwnership(
+  gear: SaveGame["gear"],
+  uniqueId: string,
+  exceptUid?: number,
+): "equipped" | "owned" | null {
+  const copies = gear.items.filter(
+    (i) => i.uniqueId === uniqueId && i.uid !== exceptUid,
+  );
+  if (copies.length === 0) return null;
+  const worn = new Set(Object.values(gear.equipped));
+  return copies.some((i) => worn.has(i.uid)) ? "equipped" : "owned";
+}
+
+/**
+ * What the trader's requests ask out of the bag: each request's best-paying
+ * match, and what it pays for it. Empty at a shop that posts no requests.
+ */
+export function requestAsks(
+  ctx: GearPanelContext,
+  save: SaveGame,
+): { uid: number; gold: number }[] {
+  const shop = ctx.shop;
+  if (shop?.id !== "trader") return [];
+  const config = shop.ctx.shops.trader.requests;
+  const asks: { uid: number; gold: number }[] = [];
+  for (const request of save.shops.requests ?? []) {
+    // The matches come best-paying first, so the first is the one it wants.
+    const best = requestMatchesInBag(save, ctx.catalog, request)[0];
+    if (!best) continue;
+    asks.push({ uid: best.item.uid, gold: requestPayout(best, config) });
+  }
+  return asks;
+}
+
+/**
+ * A bag slip's verdict, one rule read in order: KEEP when the piece fills an
+ * empty slot, is a unique with no other copy owned, or is worth more overall
+ * than the piece worn in its slot (see `gearValue` — one higher stat does not
+ * save a piece that loses the fight, and a set completion bonus is priced into
+ * the same score), unless a trader's request asks for it. SELL otherwise. The
+ * tab shows only the word: the score is an estimate.
+ */
+export function sellVerdict(
+  ctx: GearPanelContext,
+  save: SaveGame,
+  r: ResolvedItem,
+  uid: number,
+  cmp: CompareView,
+  compareSlot?: EquipSlot | null,
+): CardVerdict {
+  // A piece with no counterpart has nothing to beat: the slot wants it.
+  if (cmp.against === "Empty slot") return { action: "keep" };
+  if (r.unique) {
+    // The first copy is worth keeping for what only it does; a spare is still
+    // worth selling.
+    const spare = uniqueOwnership(save.gear, r.unique.id, uid) !== null;
+    return { action: spare ? "sell" : "keep" };
+  }
+  const target = equipTargetSlot(ctx.catalog, save.gear, r.item, compareSlot);
+  const swap = swapValue(
+    ctx.catalog,
+    save.gear,
+    equipItem(ctx.catalog, save.gear, uid, target),
+    undefined,
+    save.night,
+  );
+  if (swap.verdict === "better") {
+    const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
+    return { action: ask ? "sell" : "keep" };
+  }
+  return { action: "sell" };
+}
+
+/**
+ * The band an item card carries: its own state when it has one, a verdict on
+ * the Sell tab, else what it would change against the gear you wear.
+ */
+export function itemBand(
+  entry: PanelEntry & { kind: "item" },
+  save: SaveGame,
+  selling: boolean,
+  ctx: GearPanelContext,
+  soldOut: boolean,
+  compareSlot?: EquipSlot | null,
+): CardBand {
+  if (soldOut) return { lead: "Sold out", changes: [] };
+  if (!selling) {
+    return compareBand(
+      draftItemCompare(
+        ctx.catalog,
+        save.gear,
+        entry.item,
+        save.night,
+        compareSlot,
+      ),
+    );
+  }
+  // A locked piece has no verdict to give: the player already said no.
+  if (isItemLocked(save.gear, entry.key)) {
+    return {
+      lead: "",
+      changes: [],
+      verdict: { action: "keep" },
+    };
+  }
+  const cmp = ownedItemCompare(
+    ctx.catalog,
+    save.gear,
+    entry.key,
+    save.night,
+    compareSlot,
+  );
+  return {
+    lead: "",
+    changes: [],
+    verdict: sellVerdict(ctx, save, entry.item, entry.key, cmp, compareSlot),
+  };
+}

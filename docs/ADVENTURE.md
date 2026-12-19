@@ -102,7 +102,7 @@ Persist on `SaveGame` for the current calendar day (present only **after the fir
 
 1. Validate `canStart(save)` (segment, duration, gates).
 2. Snapshot **`day.beforeCommit`** (segment + spent + quest segment UI state needed for rollback).
-3. If `durationSegments > 0`: add segments to `spent` and advance `segment` to the next unspent slot. If **`durationSegments === 0`**: skip spend and advance (see [zero-duration commits](#zeroduration-commits)).
+3. If `durationSegments > 0`: add segments to `spent` and advance `segment` to the next unspent slot. If **`durationSegments === 0`**: skip spend and advance (see [zero-duration commits](#zero-duration-commits)).
 4. Set `activeRun` only for `kind: adventure` with route/map; `menu` / `meta` / `shopSession` resolve in planner or shop overlay (no `AdventureScene` unless a branch starts a fight activity).
 
 Activity **success** grants rewards via `applyDayRewards`; **failure** does not refund segments. If the next segment would pass `evening`, remaining segment-locked morning/afternoon-only offers **expire** (planner grey-out).

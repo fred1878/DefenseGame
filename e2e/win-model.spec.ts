@@ -36,6 +36,8 @@ type Snapshot = {
   save: SaveGame;
   mode: "melee" | "ranged";
   strategy?: string;
+  /** Per-snapshot data overrides folder; falls back to WIN_MODEL_DATA_DIR. */
+  dataDir?: string;
 };
 
 const root = process.cwd();
@@ -82,12 +84,12 @@ function fightSeed(snap: Snapshot, rep: number): number {
   return h >>> 0;
 }
 
-/** Serve override data files (e.g. candidate waves.json) from `dataDir`. */
-async function routeDataOverrides(page: Page): Promise<void> {
-  if (!dataDir || !fs.existsSync(dataDir)) return;
-  for (const file of fs.readdirSync(dataDir)) {
+/** Serve override data files (e.g. candidate waves.json) from a data dir. */
+async function routeDataOverrides(page: Page, dir = dataDir): Promise<void> {
+  if (!dir || !fs.existsSync(dir)) return;
+  for (const file of fs.readdirSync(dir)) {
     if (!file.endsWith(".json")) continue;
-    const body = fs.readFileSync(path.join(dataDir, file), "utf8");
+    const body = fs.readFileSync(path.join(dir, file), "utf8");
     await page.route(`**/data/${file}*`, (route) =>
       route.fulfill({ body, contentType: "application/json" }),
     );
@@ -104,7 +106,9 @@ async function waitForTown(page: Page): Promise<void> {
             window.__DEFENSEGAME_E2E__?.scene === "Town" &&
             window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
         ),
-      { timeout: 60_000 },
+      // A cold 4-vCPU runner boots eight headless tabs for the first fights;
+      // 60 s timed out there and dropped rows from the sample.
+      { timeout: 120_000 },
     )
     .toBe(true);
 }
@@ -113,8 +117,9 @@ async function bootCampaignNight(
   page: Page,
   save: SaveGame,
   seed: number | null,
+  overridesDir = dataDir,
 ): Promise<void> {
-  await routeDataOverrides(page);
+  await routeDataOverrides(page, overridesDir);
   await page.goto("/?e2e=1&campaignWaves=1", { waitUntil: "networkidle" });
   await waitForTown(page);
   // Town keeps its own save copy, so persist the snapshot and reload.
@@ -126,9 +131,14 @@ async function bootCampaignNight(
     // The Defense scene appears a frame or two after startNight: the fight
     // loop below steps into it and counts frames from the fight's first
     // frame, so the wait for the scene cannot shift where a replay starts.
+    // Reset before the night starts: its first wave spawns on the first
+    // Defense frame, and a reset after the scene appears dropped that body
+    // from the per-enemy tally.
     await page.evaluate(
       ({ stepMs, seed, renderEvery }) => {
         const api = window.__DEFENSEGAME_E2E__?.api;
+        api?.resetCombatTally();
+        api?.resetEnemyTally();
         api?.startFixedStep(stepMs, seed, renderEvery);
         api?.startNight();
       },
@@ -136,7 +146,12 @@ async function bootCampaignNight(
     );
     return;
   }
-  await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.startNight());
+  await page.evaluate(() => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    api?.resetCombatTally();
+    api?.resetEnemyTally();
+    api?.startNight();
+  });
   await expect
     .poll(
       () =>
@@ -148,9 +163,6 @@ async function bootCampaignNight(
       { timeout: 30_000 },
     )
     .toBe(true);
-  await page.evaluate(() =>
-    window.__DEFENSEGAME_E2E__?.api?.resetCombatTally(),
-  );
 }
 
 /**
@@ -352,7 +364,8 @@ async function runFixedStepNight(page: Page): Promise<NightOutcome> {
       // Fight frames from the first Defense frame: bot and trace on the
       // fight's own schedule (same night/tier/repeat gives the same frames).
       const fight = async () => {
-        api.resetCombatTally();
+        // The tallies are reset before the night starts (bootCampaignNight):
+        // its first body spawns on the first Defense frame.
         sample();
         while (scene() === "Defense") {
           if (steps * stepMs > maxGameMs) {
@@ -451,24 +464,27 @@ async function readFightTallies(page: Page) {
         taken: { damage: 0, hits: 0, blocked: 0 },
       },
   );
+  const enemies = await page.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.api?.getEnemyTally() ?? {},
+  );
   const frames = await page.evaluate(
     () =>
       (window as unknown as { __winModelFrames?: number }).__winModelFrames ??
       0,
   );
-  return { after, tally, cast, frames };
+  return { after, tally, cast, enemies, frames };
 }
 
 /** One fight: boot, run the night, read the tallies, build the result row. */
 async function runFight(page: Page, snap: Snapshot, rep: number) {
   const start = Date.now();
   const seed = fixedStep ? fightSeed(snap, rep) : null;
-  await bootCampaignNight(page, snap.save, seed);
+  await bootCampaignNight(page, snap.save, seed, snap.dataDir);
   await startBot(page, snap.mode, !fixedStep);
   const outcome = fixedStep
     ? await runFixedStepNight(page)
     : await runRealtimeNight(page);
-  const { after, tally, cast, frames } = await readFightTallies(page);
+  const { after, tally, cast, enemies, frames } = await readFightTallies(page);
   const seconds = (Date.now() - start) / 1000;
   const won = (after?.night ?? 0) > snap.night;
   return {
@@ -492,6 +508,7 @@ async function runFight(page: Page, snap: Snapshot, rep: number) {
     healed: Math.round(cast.healed),
     bySource: cast.bySource,
     taken: cast.taken,
+    enemies,
     bar: snap.save.spellBar.slots.filter(Boolean),
     strategy: snap.strategy ?? "balanced",
     bot: fullCast ? "full-cast" : "default",

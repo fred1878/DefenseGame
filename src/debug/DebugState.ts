@@ -68,8 +68,7 @@ export function setShowTouchInput(
 }
 
 export function showTouchInput(registry: Phaser.Data.DataManager): boolean {
-  const flags = getDebugFlags(registry);
-  return flags.showTouchInput ?? false;
+  return getDebugFlags(registry).showTouchInput;
 }
 
 export function setShowEnemyPaths(

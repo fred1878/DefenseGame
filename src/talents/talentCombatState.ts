@@ -1,5 +1,5 @@
-import { emptyAbilities } from "./talentLogic";
-import type { TalentAbilities } from "./talentLogic";
+import { emptyAbilities } from "./talentAbilities";
+import type { TalentAbilities } from "./talentAbilities";
 
 /**
  * State the talent combat runtime shares across its modules: the learned

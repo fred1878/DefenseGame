@@ -22,6 +22,7 @@ import {
   type TownBoot,
 } from "../test/scene/townBoot";
 import {
+  findText,
   tapDefense,
   tapText,
   tapTown,
@@ -289,6 +290,31 @@ describe("TownScene flows (real Phaser)", () => {
     expect(h().game.scene.isActive("Town")).toBe(true);
   });
 
+  it("gear panel: the Uniques tab opens the codex and pages it", () => {
+    tapTown(h(), town, "town-gear");
+    h().step(2);
+    tapTown(h(), town, "inv-tab-uniques");
+    h().step(2);
+    // The chip row heads the page; the pager reads 1/6 over the uniques.
+    expect(town.e2eGetUiTapTargets()["inv-codex-group-all"]).toBeDefined();
+    expect(findText(town, "1/6")).not.toBeNull();
+    // Page 1 has no page back; the forward arrow turns the page.
+    expect(town.e2eGetUiTapTargets()["inv-codex-prev"]).toBeUndefined();
+    tapTown(h(), town, "inv-codex-next");
+    h().step(2);
+    expect(findText(town, "2/6")).not.toBeNull();
+    expect(findText(town, "1/6")).toBeNull();
+    expect(town.e2eGetUiTapTargets()["inv-codex-prev"]).toBeDefined();
+    tapTown(h(), town, "inv-codex-prev");
+    h().step(2);
+    expect(findText(town, "1/6")).not.toBeNull();
+    // Close returns the town's own buttons.
+    tapTown(h(), town, "inv-close");
+    h().step(2);
+    expect(town.e2eGetUiTapTargets()["inv-tab-uniques"]).toBeUndefined();
+    expect(town.e2eGetUiTapTargets()["town-gear"]).toBeDefined();
+  });
+
   it("endless training: start from the setup scene, respawn, leave back to Town", async () => {
     tapTown(h(), town, "town-building-town_special_haunted_well");
     const setup = await waitForScene<SetupScene>(h(), "TownEndlessSetup");
@@ -369,6 +395,6 @@ describe("TownScene flows (real Phaser)", () => {
     await restartTown();
     const texts = town.children.list.flatMap(textsUnder);
     expect(texts).toContain("Town Lv 6");
-    expect(texts.some((t) => t.includes("Max stage"))).toBe(true);
+    expect(texts.some((t) => t.includes("Max stage"))).toBe(false);
   });
 });

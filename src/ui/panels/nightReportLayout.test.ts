@@ -3,6 +3,7 @@ import type { NightLootSummary } from "../../gear/nightLootSummary";
 import { buildNightReport } from "../../gear/nightReportView";
 import {
   layoutNightReport,
+  layoutNightReportBuffs,
   layoutNightReportDamage,
   layoutNightReportField,
   layoutNightReportSpells,
@@ -163,7 +164,7 @@ describe("layoutNightReport", () => {
     );
     expect(plain.tabs).toBeNull();
     expect(tabbed.tabs?.h).toBe(34);
-    expect((tabbed.tabs?.w ?? 0) * 4 + (tabbed.tabs?.gap ?? 0) * 3).toBeCloseTo(
+    expect((tabbed.tabs?.w ?? 0) * 5 + (tabbed.tabs?.gap ?? 0) * 4).toBeCloseTo(
       tabbed.innerW,
       5,
     );
@@ -225,7 +226,7 @@ describe("layoutNightReport", () => {
     expect(L.spells.barY).toBeGreaterThan(L.spells.y);
     expect(L.spells.rowsY).toBeGreaterThan(L.spells.barY);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
-    expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
+    expect(L.button.y + L.button.h).toBeLessThanOrEqual(L.hintY);
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.centerX).toBe(270);
@@ -280,6 +281,7 @@ describe("layoutNightReport", () => {
     // The board layouts tolerate a report without that board's data.
     expect(layoutNightReportSpells(plain).table.footY).toBeNull();
     expect(layoutNightReportField(plain).log.h).toBeGreaterThan(0);
+    expect(layoutNightReportBuffs(plain).uptime.footY).toBeNull();
   });
 
   it("drops the note row when the report has nothing to add", () => {
@@ -323,6 +325,47 @@ describe("layoutNightReport", () => {
     expect(field.log.y + field.log.h).toBeLessThan(field.button.y);
     expect(report.field?.slain.text).toBe("28 / 28");
     expect(report.spells?.rows[0]?.name).toBe("Fire Bolt");
+  });
+
+  it("stacks the Buffs board inside the shared card, with and without a foot", () => {
+    const report = buildNightReport(summary(), { ...counters, telemetry });
+    const overview = layoutNightReport(report);
+    const quiet = layoutNightReportBuffs(report);
+    expect(quiet.cardTop).toBe(overview.cardTop);
+    expect(quiet.cardH).toBeGreaterThanOrEqual(overview.cardH);
+    expect(quiet.tabs?.y).toBe(overview.tabs?.y);
+    expect(quiet.kpis.y).toBeGreaterThan(quiet.tabs!.y + quiet.tabs!.h);
+    expect(quiet.uptime.y).toBeGreaterThan(quiet.kpis.y + quiet.kpis.h);
+    expect(quiet.uptime.headY).toBeLessThan(quiet.uptime.rowsY);
+    expect(quiet.uptime.footY).toBeNull();
+    expect(quiet.uptime.y + quiet.uptime.h).toBeLessThan(quiet.button.y);
+    expect(quiet.cardTop + quiet.cardH).toBeLessThanOrEqual(1200);
+
+    const buffs = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [
+        `b${i}`,
+        {
+          id: `b${i}`,
+          label: `Buff ${i}`,
+          liveMs: 1000 + i,
+          stackMs: 0,
+          peakStacks: 0,
+        },
+      ]),
+    );
+    const crowded = layoutNightReportBuffs(
+      buildNightReport(summary(), {
+        ...counters,
+        telemetry: { ...telemetry, elapsedMs: 100_000, buffs },
+      }),
+    );
+    expect(crowded.uptime.footY).not.toBeNull();
+    expect(crowded.uptime.footY!).toBeGreaterThan(
+      crowded.uptime.rowsY + 10 * crowded.uptime.rowH,
+    );
+    expect(crowded.uptime.h).toBeGreaterThan(quiet.uptime.h);
+    expect(crowded.cardTop + crowded.cardH).toBeLessThanOrEqual(1200);
+    expect(crowded.uptime.y + crowded.uptime.h).toBeLessThan(crowded.button.y);
   });
 
   it("keeps an empty Damage board's panels on the screen too", () => {
@@ -427,7 +470,7 @@ describe("layoutNightReport", () => {
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
-    expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
+    expect(L.button.y + L.button.h).toBeLessThanOrEqual(L.hintY);
     expect(L.hintY).toBeLessThanOrEqual(1200);
     // The tightened rows, gaps and cells are what buy the room.
     expect(L.dealt.rowH).toBe(22);

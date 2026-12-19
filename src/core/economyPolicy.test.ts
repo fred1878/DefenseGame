@@ -7,6 +7,19 @@ describe("economyPolicy", () => {
     expect(spendGold(12, 99, { infiniteGold: true })).toBe(12);
   });
 
+  it("a zero or negative cost changes nothing", () => {
+    expect(spendGold(12, 0)).toBe(12);
+    expect(spendGold(12, -5)).toBe(12);
+    expect(hasEnoughGold(createNewSave(), 0)).toBe(true);
+  });
+
+  it("counts a balance that meets the cost exactly as enough", () => {
+    const save = createNewSave();
+    save.gold = 50;
+    expect(hasEnoughGold(save, 50)).toBe(true);
+    expect(hasEnoughGold(save, 51)).toBe(false);
+  });
+
   it("spendGold deducts when infinite gold is off", () => {
     const save = createNewSave();
     save.gold = 50;

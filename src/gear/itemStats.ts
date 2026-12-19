@@ -37,10 +37,20 @@ import {
   type UniqueDef,
 } from "./gearTypes";
 import { isWholeBandParam, withDotSource } from "./gearTypes";
-import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
+import {
+  affixRollColor,
+  affixRollPercent,
+  isPerfectAffixRoll,
+} from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
-import { affixDisplayName, affixTierFor } from "./itemGen";
+import {
+  affixDisplayName,
+  affixPoolFor,
+  affixTierFor,
+  rerollBannedAffixes,
+} from "./itemGen";
+import { traitGenerationEffects } from "./traits";
 
 export type ResolvedItem = {
   item: ItemInstance;
@@ -51,14 +61,20 @@ export type ResolvedItem = {
   rarity: RarityDef;
   name: string;
   modifiers: StatModifier[];
+  /**
+   * The rolled affixes as they read now: a roll of a banned stat is replaced
+   * by a legal reroll of the same position (see `rerollBannedAffixes`), so the
+   * panels show what the item gives, not the saved roll it no longer does.
+   */
+  affixes: RolledAffix[];
   /** Leading `modifiers` from the base (implicit, base, unique, traits); the rest are rolled. */
   baseModifierCount: number;
   /**
-   * How many of `baseModifierCount` come from trait effects. Trait modifiers
-   * are the last rows of the base block, so `baseModifierCount -
-   * traitModifierCount` is where they start.
+   * One entry per trait modifier row at the end of the base block: the id of
+   * the trait it came from. A banned row is left out, so one trait's rows can
+   * never shift another trait's label; its length is the trait row count.
    */
-  traitModifierCount: number;
+  traitModifierSources: string[];
   /** The rolled base implicit, when the base's subtype has one. */
   implicit?: StatModifier;
   /** Trait definitions on this item, in save order. */
@@ -170,10 +186,14 @@ export function affixValueColor(
 }
 
 /** Rolled affixes of `item` in the perfect top 5% (the glow). */
-function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
+function perfectAffixCount(
+  catalog: GearCatalog,
+  itemLevel: number,
+  affixes: readonly RolledAffix[],
+): number {
   let count = 0;
-  for (const rolled of item.affixes) {
-    const range = affixRollRange(catalog, item.itemLevel, rolled);
+  for (const rolled of affixes) {
+    const range = affixRollRange(catalog, itemLevel, rolled);
     if (range && isPerfectAffixRoll(drawnValue(rolled), range.min, range.max)) {
       count += 1;
     }
@@ -410,17 +430,119 @@ function riderContribution(
   };
 }
 
+/** Quality price multiplier by roll percentile inside the saved tier range. */
+const QUALITY_PRICE_BANDS: readonly { belowPct: number; mul: number }[] = [
+  { belowPct: 20, mul: 0.85 },
+  { belowPct: 40, mul: 0.92 },
+  { belowPct: 60, mul: 1 },
+  { belowPct: 80, mul: 1.08 },
+  { belowPct: 95, mul: 1.15 },
+];
+
+/** Empty ban set: trait bans do not change the baseline affix pool. */
+const NO_BANS: ReadonlySet<string> = new Set();
+
+/** Affix price weight, defaulting to 1 for catalogs that omit it. */
+function affixPriceWeight(def: AffixDef): number {
+  return def.priceWeight ?? 1;
+}
+
+/**
+ * Price multiplier of one rolled affix from its raw draw inside the tier range:
+ * bottom 20% 0.85 up to the top 5% 1.25. A roll with no saved record, or a
+ * zero-width tier (min = max), grades at 1: there is no draw to be lucky in.
+ */
+function affixQualityPriceMul(rolled: RolledAffix): number {
+  const roll = rolled.roll;
+  if (!roll || !(roll.max > roll.min)) return 1;
+  const pct = affixRollPercent(roll.raw, roll.min, roll.max);
+  for (const band of QUALITY_PRICE_BANDS) {
+    if (pct < band.belowPct) return band.mul;
+  }
+  return 1.25;
+}
+
+/**
+ * Roll-weight-weighted mean `priceWeight` of every affix the base can roll at
+ * `itemLevel` for `rarityId`: the generation eligibility pool (type, subtype
+ * `requires`, tier and window) with the pool `weightMulByRarity`. Trait bans,
+ * pool caps and position limits do not change this baseline.
+ */
+function affixPoolAveragePriceWeight(
+  catalog: GearCatalog,
+  base: ItemBase,
+  itemLevel: number,
+  rarityId: RarityDef["id"],
+): number {
+  let totalWeight = 0;
+  let weighted = 0;
+  for (const affix of affixPoolFor(catalog, base, itemLevel, NO_BANS)) {
+    const rules = catalog.generation.pools[affix.pool];
+    const weight = affix.weight * (rules?.weightMulByRarity?.[rarityId] ?? 1);
+    if (weight <= 0) continue;
+    totalWeight += weight;
+    weighted += weight * affixPriceWeight(affix);
+  }
+  return totalWeight > 0 ? weighted / totalWeight : 1;
+}
+
+/**
+ * Gold price of an item. Uniques keep their authored price. A normal item
+ * starts from the rounded base price at its item level and multiplies by:
+ * - `rarity.priceMul`;
+ * - `countFactor`: rolled affix count / the rarity's average count
+ *   (`(minAffixes + maxAffixes) / 2`, or 1 when that average is 0); trait bonus
+ *   affixes raise it;
+ * - `typeFactor`: mean `priceWeight` of the rolled affixes / the eligible pool
+ *   average for the base type, subtype and item level at this rarity (1 when
+ *   that average is 0);
+ * - `qualityFactor`: mean roll-band multiplier (0.85–1.25) from each saved
+ *   `roll.raw` percentile; a missing roll or zero-width tier counts as 1.
+ * Unknown affix ids are ignored. Zero known affixes (common, plain legendary)
+ * keep the flat `basePrice × rarity.priceMul` price.
+ */
 export function itemPrice(
   catalog: GearCatalog,
   base: ItemBase,
   rarity: RarityDef,
   itemLevel: number,
+  affixes: readonly RolledAffix[] = [],
   unique?: UniqueDef,
 ): number {
   if (unique) return unique.price;
   const levels = Math.max(0, itemLevel - base.minItemLevel);
-  const step = 1 + (levels * catalog.itemLevelPriceStepPct) / 100;
-  return Math.max(1, Math.round(base.price * rarity.priceMul * step));
+  const basePrice = Math.round(
+    base.price * (1 + (levels * catalog.itemLevelPriceStepPct) / 100),
+  );
+  let count = 0;
+  let weightSum = 0;
+  let qualitySum = 0;
+  for (const rolled of affixes) {
+    const def = catalog.affixes[rolled.id];
+    if (!def) continue;
+    count += 1;
+    weightSum += affixPriceWeight(def);
+    qualitySum += affixQualityPriceMul(rolled);
+  }
+  if (count === 0) {
+    return Math.max(1, Math.round(basePrice * rarity.priceMul));
+  }
+  const avgCount = (rarity.minAffixes + rarity.maxAffixes) / 2;
+  const countFactor = avgCount > 0 ? count / avgCount : 1;
+  const poolAverage = affixPoolAveragePriceWeight(
+    catalog,
+    base,
+    itemLevel,
+    rarity.id,
+  );
+  const typeFactor = poolAverage > 0 ? weightSum / count / poolAverage : 1;
+  const qualityFactor = qualitySum / count;
+  return Math.max(
+    1,
+    Math.round(
+      basePrice * rarity.priceMul * countFactor * typeFactor * qualityFactor,
+    ),
+  );
 }
 
 /** Gold returned when selling an item worth `price`. */
@@ -462,14 +584,31 @@ function resolveItemUncached(
   // A unique's authored rarity wins, so old saves follow the data.
   const rarity = catalog.rarities[unique?.rarity ?? item.rarity];
   if (!rarity) return null;
-  const implicit = implicitModifier(catalog, base, item);
   const trait = traitRows(catalog, item);
+  // A trait's `banStats` strips the item's own base rows, so a Hollow piece
+  // gives no armour at all, not just no armour affixes.
+  const traitEffects = traitGenerationEffects(trait.defs);
+  const banned = traitEffects.banStats;
+  // A saved roll of a banned stat is not dropped: it is rerolled to a legal
+  // affix of the same position, so the item keeps its rarity's affix count.
+  const affixes = rerollBannedAffixes(
+    catalog,
+    item,
+    base,
+    rarity.id,
+    banned,
+    traitEffects.affixValueMul,
+  );
+  const implicitRoll = implicitModifier(catalog, base, item);
+  const implicit =
+    implicitRoll && banned.has(implicitRoll.stat) ? undefined : implicitRoll;
+  const traitModifierRows = traitRowsFor(trait.defs, banned);
   const baseModifiers = [
     ...(implicit ? [implicit] : []),
     ...base.modifiers,
     ...(unique?.modifiers ?? []),
-    ...trait.modifiers,
-  ];
+    ...traitModifierRows.modifiers,
+  ].filter((m) => !banned.has(m.stat));
   const modifiers = [...baseModifiers];
   const procs = (unique?.procs ?? []).map((p, i) =>
     withDotSource(p, `unique:${item.uid}:${i}`),
@@ -480,7 +619,8 @@ function resolveItemUncached(
   const ramps: AffixRampState[] = [];
   const { prefix, suffix } = applyAffixes(
     catalog,
-    item,
+    affixes,
+    item.uid,
     modifiers,
     procs,
     mechanics,
@@ -491,7 +631,7 @@ function resolveItemUncached(
   const name =
     unique?.name ??
     [prefix, base.name, suffix].filter((s) => s !== undefined).join(" ");
-  const perfectAffixRolls = perfectAffixCount(catalog, item);
+  const perfectAffixRolls = perfectAffixCount(catalog, item.itemLevel, affixes);
   return {
     item,
     base,
@@ -502,8 +642,9 @@ function resolveItemUncached(
     rarity,
     name,
     modifiers,
+    affixes,
     baseModifierCount: baseModifiers.length,
-    traitModifierCount: trait.modifiers.length,
+    traitModifierSources: traitModifierRows.sources,
     traits: trait.defs,
     ...(implicit ? { implicit } : {}),
     procs,
@@ -513,14 +654,15 @@ function resolveItemUncached(
     ramps,
     active: unique?.active ?? null,
     perfectAffixRolls,
-    price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
+    price: itemPrice(catalog, base, rarity, item.itemLevel, affixes, unique),
   };
 }
 
 /** Fold a rolled affix into the item, returning its prefix / suffix labels. */
 function applyAffixes(
   catalog: GearCatalog,
-  item: ItemInstance,
+  affixes: readonly RolledAffix[],
+  uid: number,
   modifiers: StatModifier[],
   procs: OnHitProc[],
   mechanics: GearMechanic[],
@@ -530,10 +672,10 @@ function applyAffixes(
 ): { prefix: string | undefined; suffix: string | undefined } {
   let prefix: string | undefined;
   let suffix: string | undefined;
-  for (const rolled of item.affixes) {
+  for (const rolled of affixes) {
     const def = catalog.affixes[rolled.id];
     if (!def) continue;
-    const c = affixContribution(def, rolled, `${item.uid}:${rolled.id}`);
+    const c = affixContribution(def, rolled, `${uid}:${rolled.id}`);
     if (c.modifier) modifiers.push(c.modifier);
     if (c.proc) procs.push(c.proc);
     if (c.mechanic) mechanics.push(c.mechanic);
@@ -558,13 +700,32 @@ function implicitModifier(
   return def ? { stat: def.stat, value: item.implicit } : undefined;
 }
 
-/** Resolved traits plus the modifiers and mechanics they contribute. */
+/**
+ * Trait modifier rows for the base block, plus the trait that owns each one.
+ * A banned row is left out, so one trait's rows never shift another's label.
+ */
+function traitRowsFor(
+  defs: readonly ItemTraitDef[],
+  banned: ReadonlySet<string>,
+): { modifiers: StatModifier[]; sources: string[] } {
+  const modifiers: StatModifier[] = [];
+  const sources: string[] = [];
+  for (const def of defs) {
+    for (const m of def.effects.modifiers ?? []) {
+      if (banned.has(m.stat)) continue;
+      modifiers.push(m);
+      sources.push(def.id);
+    }
+  }
+  return { modifiers, sources };
+}
+
+/** Resolved traits plus the mechanics they contribute. */
 function traitRows(
   catalog: GearCatalog,
   item: ItemInstance,
 ): {
   defs: ItemTraitDef[];
-  modifiers: StatModifier[];
   mechanics: GearMechanic[];
 } {
   const defs = (item.traits ?? [])
@@ -572,7 +733,6 @@ function traitRows(
     .filter((t): t is ItemTraitDef => !!t);
   return {
     defs,
-    modifiers: defs.flatMap((t) => t.effects.modifiers ?? []),
     mechanics: defs.flatMap((t) =>
       (t.effects.mechanics ?? []).map((m) =>
         withMechanicSource(m, `trait:${t.id}`),
@@ -604,21 +764,26 @@ export function emptyGearStats(): GearStats {
   };
 }
 
-function addModifier(stats: GearStats, m: StatModifier): void {
+/** Add `value` of one modifier to the stat bucket it names. */
+export function addStatModifier(
+  stats: GearStats,
+  m: StatModifier,
+  value: number,
+): void {
   if (m.stat === "elementDamagePct") {
     stats.elementDamagePct[m.element] =
-      (stats.elementDamagePct[m.element] ?? 0) + m.value;
+      (stats.elementDamagePct[m.element] ?? 0) + value;
   } else if (m.stat === "classDamagePct") {
     stats.classDamagePct[m.class] =
-      (stats.classDamagePct[m.class] ?? 0) + m.value;
+      (stats.classDamagePct[m.class] ?? 0) + value;
   } else if (m.stat === "spellCooldownPct" && "school" in m) {
     stats.spellSchoolCooldownPct[m.school] =
-      (stats.spellSchoolCooldownPct[m.school] ?? 0) + m.value;
+      (stats.spellSchoolCooldownPct[m.school] ?? 0) + value;
   } else if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     const bucket = stats[m.stat];
-    bucket[m.spell] = (bucket[m.spell] ?? 0) + m.value;
+    bucket[m.spell] = (bucket[m.spell] ?? 0) + value;
   } else {
-    stats.flat[m.stat] += m.value;
+    stats.flat[m.stat] += value;
   }
 }
 
@@ -634,7 +799,7 @@ export function sumItemStats(
   const stats = emptyGearStats();
   const rawMechanics: GearMechanic[] = [];
   for (const r of items) {
-    for (const m of r.modifiers) addModifier(stats, m);
+    for (const m of r.modifiers) addStatModifier(stats, m, m.value);
     stats.procs.push(...r.procs);
     // Tag each row with its item, so two items' flurry / momentum never pool.
     for (const m of r.mechanics) {
@@ -653,11 +818,11 @@ export function sumItemStats(
   // Families and authored sets read the equipped pieces, so their bonuses land
   // before the caps and their mechanics merge like an item's own.
   const setT = setTotals(catalog, items);
-  for (const m of setT.modifiers) addModifier(stats, m);
+  for (const m of setT.modifiers) addStatModifier(stats, m, m.value);
   for (const m of setT.mechanics) rawMechanics.push(m);
   stats.mechanics = mergeMechanics(rawMechanics);
   if (bonus) {
-    for (const m of bonus.modifiers) addModifier(stats, m);
+    for (const m of bonus.modifiers) addStatModifier(stats, m, m.value);
     stats.procs.push(...bonus.procs);
   }
   // Armour percent is a multiplier on the summed armour, so it lands before the
@@ -682,9 +847,10 @@ function capCooldown(stats: GearStats, cdCap: number | undefined): void {
   }
   for (const school of Object.keys(stats.spellSchoolCooldownPct)) {
     const key = school as SpellPoolSchool;
+    // The key comes from this map's own keys.
     stats.spellSchoolCooldownPct[key] = Math.min(
       cdCap,
-      stats.spellSchoolCooldownPct[key] ?? 0,
+      stats.spellSchoolCooldownPct[key]!,
     );
   }
 }
@@ -712,11 +878,51 @@ export function gearStatsFor(
   return sumItemStats(catalog, equippedItems(catalog, gear), bonus);
 }
 
-/** Damage reduction fraction (0..max) from armour: armour / (armour + halfReductionAt). */
-export function armourReduction(catalog: GearCatalog, armour: number): number {
+/** Campaign night index for armour DR (1 on endless / wave planner). */
+export function resolveArmourNight(
+  night: number,
+  mode?: { endless?: boolean; wavePlanner?: boolean },
+): number {
+  if (mode?.endless || mode?.wavePlanner) return 1;
+  return Math.max(1, Math.floor(night));
+}
+
+/** `halfReductionAt` after siege fatigue for this night. */
+export function armourHalfReductionAt(
+  catalog: GearCatalog,
+  night: number,
+): number {
+  const index = Math.max(1, Math.floor(night));
+  return (
+    catalog.armourHalfReductionAt +
+    catalog.armourSiegeFatiguePerNight * (index - 1)
+  );
+}
+
+/** Max armour DR percent after optional cap shrink. */
+export function armourMaxReductionPct(
+  catalog: GearCatalog,
+  night: number,
+): number {
+  const cap = catalog.armourMaxReductionPct;
+  const shrink = catalog.armourSiegeCapShrinkPerNight;
+  if (shrink <= 0) return cap;
+  const index = Math.max(1, Math.floor(night));
+  const floor =
+    catalog.armourSiegeCapFloorPct > 0 ? catalog.armourSiegeCapFloorPct : cap;
+  return Math.max(floor, cap - shrink * (index - 1));
+}
+
+/** Damage reduction fraction (0..max) from armour for one night. */
+export function armourReduction(
+  catalog: GearCatalog,
+  armour: number,
+  night = 1,
+): number {
   if (armour <= 0) return 0;
-  const raw = armour / (armour + catalog.armourHalfReductionAt);
-  return Math.min(catalog.armourMaxReductionPct / 100, raw);
+  const half = armourHalfReductionAt(catalog, night);
+  const raw = armour / (armour + half);
+  return Math.min(armourMaxReductionPct(catalog, night) / 100, raw);
 }
 
 /**

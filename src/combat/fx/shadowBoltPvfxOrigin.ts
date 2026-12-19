@@ -36,7 +36,7 @@ export function shadowBoltOriginNorm(
     return { x: PVFX_SHADOW_BOLT_ORIGIN_X, y: PVFX_SHADOW_BOLT_ORIGIN_Y };
   }
   const headX =
-    FLIGHT_HEAD_X[frameIndex] ?? FLIGHT_HEAD_X[FLIGHT_HEAD_X.length - 1] ?? 86;
+    FLIGHT_HEAD_X[frameIndex] ?? FLIGHT_HEAD_X[FLIGHT_HEAD_X.length - 1]!;
   return {
     x: headX / PVFX_SHADOW_BOLT_SOURCE_W,
     y: FLIGHT_HEAD_Y / PVFX_SHADOW_BOLT_SOURCE_H,

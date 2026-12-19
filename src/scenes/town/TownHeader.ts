@@ -318,11 +318,7 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     shownGrowth = growthKey;
     lvText.setText(`Town Lv ${growth.townLevel}`);
     const stageName = TOWN_STAGE_NAMES[growth.stage];
-    hintText.setText(
-      growth.nextStageTownLevel === null
-        ? `${stageName} · Max stage`
-        : `${stageName} · Grows at Town Lv ${growth.nextStageTownLevel}`,
-    );
+    hintText.setText(stageName);
     hintText.setX(lvText.x + lvText.width + 10);
     const w = Math.max(0, (barW - 4) * growth.progress);
     fill.setDisplaySize(Math.max(1, w), barH - 4).setVisible(w > 0);
@@ -454,9 +450,7 @@ export function townStatusView(
   store: DataStore,
 ): TownStatusView {
   const wall = save.buildings.wall ?? 0;
-  const wallDef = store.buildings.wall;
-  const wallCost =
-    wall < (wallDef?.maxLevel ?? 0) ? wallDef?.costByLevel[wall] : undefined;
+  void store;
   const embedded = getEmbeddedBuildId();
   const urlB =
     typeof window !== "undefined"
@@ -464,8 +458,8 @@ export function townStatusView(
       : null;
   const wallLine = `Wall L${wall} (HP ${save.townWallHp}/${save.townWallHpMax})`;
   return {
-    wall: wallCost !== undefined ? `${wallLine} — next` : wallLine,
-    cost: wallCost !== undefined ? `${wallCost}g` : null,
+    wall: wallLine,
+    cost: null,
     build: townBuildIdLine(embedded, urlB),
   };
 }

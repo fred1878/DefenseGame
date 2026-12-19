@@ -1,6 +1,7 @@
 import { markBoot, measureBoot } from "./core/bootPerf";
 import { cleanupLegacyPwa } from "./cleanupLegacyPwa";
 import { ensureFreshBuild } from "./ensureFreshBuild";
+import { networkDebugEnabledFromSearch } from "./debug/networkDebugFlag";
 
 /**
  * Thin entry: version check, then dynamically import the Phaser app chunk.
@@ -23,8 +24,24 @@ function checkFreshBuild(): void {
   });
 }
 
+/**
+ * `?netdebug=1`: load the network overlay before anything fetches, so the
+ * version check and the app chunks are listed too. Without the flag the
+ * overlay chunk is never requested.
+ */
+async function installNetworkDebugIfRequested(): Promise<void> {
+  if (!networkDebugEnabledFromSearch(window.location.search)) return;
+  try {
+    const { installNetworkDebug } = await import("./debug/networkDebug");
+    installNetworkDebug();
+  } catch {
+    // Debug aid only: a failed load must not stop the game booting.
+  }
+}
+
 async function boot(): Promise<void> {
   markBoot("defensegame:bootstrap-start");
+  await installNetworkDebugIfRequested();
   // Before anything else: a player still running the deleted PWA's worker
   // reloads onto this build instead of its stale precache.
   await cleanupLegacyPwa();

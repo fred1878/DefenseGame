@@ -62,7 +62,7 @@ export type TalentHooks = {
     delivery?: DamageDelivery,
   ) => void;
   /** A player-dealt hit could have crit and did not. */
-  onPlayerNonCrit: () => void;
+  onPlayerNonCrit: (targetId: string, hit: DamageHit) => void;
   /** Chance a failed crit roll is taken again (percent, Loaded Dice). */
   critRerollPct: () => number;
   /** Extra weapon damage from crit chance (Sharp Edge). */
@@ -83,7 +83,7 @@ export type TalentHooks = {
   playerWarding: () => boolean;
   /** Multiplier on the player's flat damage reduction (Still Field). */
   flatReductionMult: () => number;
-  /** Flat reduction talents add on top (Hold the Line, Grit, Unbowed, Last Stand). */
+  /** Flat reduction talents add on top (Hold the Line, Grit, All In, Last Stand). */
   flatReductionBonus: () => number;
   /** Multiplier on healing the player receives (Iron Stomach). */
   healingReceivedMult: () => number;
@@ -260,8 +260,8 @@ export function noteTalentCrit(
 }
 
 /** Report a player-dealt hit that could crit and did not. */
-export function noteTalentNonCrit(): void {
-  hooks.onPlayerNonCrit();
+export function noteTalentNonCrit(targetId: string, hit: DamageHit): void {
+  hooks.onPlayerNonCrit(targetId, hit);
 }
 
 /** Chance a failed crit roll is taken again (percent). */
@@ -323,7 +323,7 @@ export function talentFlatReductionMult(): number {
   return hooks.flatReductionMult();
 }
 
-/** Flat reduction talents add after the gear total (Hold the Line, Grit, Unbowed). */
+/** Flat reduction talents add after the gear total (Hold the Line, Grit, All In). */
 export function talentFlatReductionBonus(): number {
   return hooks.flatReductionBonus();
 }

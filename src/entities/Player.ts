@@ -128,11 +128,6 @@ export class Player {
     return this.attackMode;
   }
 
-  /** @deprecated use cycleAttackMode */
-  toggleAttackMode(): AttackMode {
-    return this.cycleAttackMode();
-  }
-
   faceToward(x: number, y: number): void {
     const dx = x - this.sprite.x;
     const dy = y - this.sprite.y;
@@ -163,8 +158,7 @@ export class Player {
     if (dx !== 0 || dy !== 0) {
       if (!lockMeleeAim) {
         this.facing = Math.atan2(dy, dx);
-        const card = cardinalFromDelta(dx, dy);
-        if (card) this.setCardinalTexture(card);
+        this.setCardinalTexture(cardinalFromDelta(dx, dy)!);
       }
     } else if (!lockMeleeAim) {
       this.setCardinalTexture("s");

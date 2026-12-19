@@ -1,0 +1,68 @@
+{
+  "version": 4,
+  "savedAt": 1764200000000,
+  "save": {
+    "night": 9,
+    "gold": 410,
+    "buildings": { "wall": 2 },
+    "townWallHp": 190,
+    "townWallHpMax": 200,
+    "player": { "hp": 95, "hpMax": 100 },
+    "gear": { "items": [], "equipped": {}, "nextUid": 1 },
+    "consumables": { "healing_potion": 1 },
+    "shops": { "trader": null, "blacksmith": null, "requests": null },
+    "talents": { "ranks": {}, "earned": 6 },
+    "spellBar": {
+      "slots": ["fire_bolt", "ice_bolt", "lightning_bolt", "", "", "", "", ""],
+      "autoCastSpellIds": []
+    },
+    "flags": [],
+    "learnedTraits": [],
+    "defense": {
+      "structures": [
+        {
+          "uid": "a1",
+          "typeId": "palisade",
+          "tileX": 1,
+          "tileY": 5,
+          "level": 1,
+          "hp": 120
+        },
+        {
+          "uid": "a2",
+          "typeId": "palisade",
+          "tileX": 3,
+          "tileY": 5,
+          "level": 2,
+          "hp": 280
+        },
+        {
+          "uid": "a3",
+          "typeId": "palisade",
+          "tileX": 5,
+          "tileY": 5,
+          "level": 3,
+          "hp": 360
+        },
+        {
+          "uid": "a4",
+          "typeId": "ballista",
+          "tileX": 7,
+          "tileY": 5,
+          "level": 2,
+          "hp": 180
+        }
+      ],
+      "layouts": [
+        {
+          "id": "l1",
+          "name": "Old stone row",
+          "structures": [
+            { "typeId": "palisade", "tileX": 1, "tileY": 6, "level": 2 },
+            { "typeId": "palisade", "tileX": 2, "tileY": 6, "level": 3 }
+          ]
+        }
+      ]
+    }
+  }
+}

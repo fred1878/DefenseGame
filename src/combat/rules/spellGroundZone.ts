@@ -171,12 +171,13 @@ function groundZoneTickDamage(z: SpellGroundZone): number {
     z.channelMaxTicks !== undefined &&
     z.channelDamageRemainder !== undefined &&
     z.channelDamageRemainder > 0 &&
-    (z.channelTicksDone ?? 0) + 1 >= z.channelMaxTicks
+    // spawnGroundZone starts the counter at 0 on every non-linger zone.
+    z.channelTicksDone! + 1 >= z.channelMaxTicks
   ) {
     tickDmg += z.channelDamageRemainder;
   }
   if (!z.lingerDotDps) {
-    z.channelTicksDone = (z.channelTicksDone ?? 0) + 1;
+    z.channelTicksDone! += 1;
   }
   return tickDmg;
 }

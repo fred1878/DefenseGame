@@ -1,5 +1,6 @@
 import { tuning } from "../../tuning/gameTuning";
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { worldUnit } from "../../config/worldScale";
 import {
   cellBlocked,
@@ -290,7 +291,7 @@ function javelineerVsWall(
   const { enemy, nav, grid, deltaMs, peerAgents } = ctx;
   const { ex, ey, reg, waypointRadius } = frame;
   const wallY = northWallAttackY(reg);
-  const distToWall = ey - wallY;
+  const distToWall = (ey - wallY) * defenseWallFieldSign();
   const minRange = worldUnit(javelineer.minRangeWu, reg);
   const maxRange = worldUnit(javelineer.maxRangeWu, reg);
   const { strafeSpeedMul, orbitFlipMs } = javelineer;

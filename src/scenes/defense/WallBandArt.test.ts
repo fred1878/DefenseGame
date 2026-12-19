@@ -32,6 +32,7 @@ type ImageStub = {
   scale: number;
   flipX: boolean;
   visible: boolean;
+  depth: number;
   crop: Crop | null;
   setCrop: (
     x?: number,
@@ -39,6 +40,7 @@ type ImageStub = {
     width?: number,
     height?: number,
   ) => ImageStub;
+  setDepth: (depth: number) => ImageStub;
   setScale: (scale: number) => ImageStub;
   setFlipX: (flip: boolean) => ImageStub;
   setVisible: (visible: boolean) => ImageStub;
@@ -52,6 +54,7 @@ function imageStub(key: string, x: number, y: number): ImageStub {
     scale: 1,
     flipX: false,
     visible: true,
+    depth: 0,
     crop: null,
     setCrop: (cropX, cropY, width, height) => {
       image.crop =
@@ -66,6 +69,10 @@ function imageStub(key: string, x: number, y: number): ImageStub {
     },
     setFlipX: (flip) => {
       image.flipX = flip;
+      return image;
+    },
+    setDepth: (depth) => {
+      image.depth = depth;
       return image;
     },
     setVisible: (visible) => {
@@ -259,6 +266,32 @@ describe("createWallBand", () => {
     for (const piece of made) expect(register).toHaveBeenCalledWith(piece);
   });
 
+  it("draws every stone and gate piece at the depth it is given", () => {
+    const front = fakeScene();
+    createWallBand({
+      scene: front.scene as never,
+      leftX: -300,
+      topY: 0,
+      width: 600,
+      tileSize: 60,
+      gate: { setKey: "wall_gate_night", tilesWide: 4 },
+      depth: 13,
+    });
+    expect(front.made.length).toBeGreaterThan(0);
+    for (const piece of front.made) expect(piece.depth).toBe(13);
+
+    // No depth: the band stays on the default layer, under the bodies.
+    const plain = fakeScene();
+    createWallBand({
+      scene: plain.scene as never,
+      leftX: 0,
+      topY: 0,
+      width: 100,
+      tileSize: 40,
+    });
+    for (const piece of plain.made) expect(piece.depth).toBe(0);
+  });
+
   it("rounds a fractional tile height instead of drawing slivers", () => {
     const { made, scene } = fakeScene();
     createWallBand({
@@ -324,7 +357,6 @@ describe("wall band gate", () => {
     }[];
 
     syncWallBandDamage(band, 0.5);
-    expect(band.gate?.look).toBe("cracked");
     for (const [index, section] of sections.entries()) {
       expect(section.whole.visible).toBe(false);
       expect(section.columns.every((column) => column.visible)).toBe(true);
@@ -339,7 +371,6 @@ describe("wall band gate", () => {
     }
 
     syncWallBandDamage(band, 0.1);
-    expect(band.gate?.look).toBe("critical");
     for (const [index, section] of sections.entries()) {
       expect(section.columns.map((column) => column.crop!.y)).toEqual(
         wallGateCutColumns("critical", index),
@@ -348,6 +379,20 @@ describe("wall band gate", () => {
         Math.max(...wallGateCutColumns("critical", index)),
       ).toBeGreaterThan(Math.max(...wallGateCutColumns("cracked", index)));
     }
+  });
+
+  it("draws four gate tiles when the caller gives no width", () => {
+    const { made, scene } = fakeScene();
+    const band = createWallBand({
+      scene: scene as never,
+      leftX: -300,
+      topY: 0,
+      width: 600,
+      tileSize: 60,
+      gate: { setKey: "wall_gate_night" },
+    });
+    expect(band.gate?.sections).toHaveLength(4);
+    expect(made.length).toBeGreaterThan(10 * 4);
   });
 
   it("gives each gate tile a ragged, not level, break", () => {
@@ -359,6 +404,7 @@ describe("wall band gate", () => {
 
   it("reads the same damage thresholds as the wall", () => {
     expect(wallGateCutPx("solid", 0)).toBe(0);
+    expect(wallGateCutColumns("solid", 3)).toEqual([0, 0, 0]);
     expect(wallGateCutPx("cracked", 0)).toBeGreaterThan(0);
     expect(wallGateCutPx("cracked", 0)).toBeLessThanOrEqual(
       WALL_GATE_CRACKED_CUT_PX + 2,

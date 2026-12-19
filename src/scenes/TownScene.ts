@@ -16,7 +16,7 @@ import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { applySaveLoadout } from "../talents/talentRuntime";
-import { pointsAvailable } from "../talents/talentLogic";
+import { pointsAvailable } from "../talents/talentRanks";
 import {
   DEBUG_MENU_CLOSE,
   resumeFromDebugMenu,
@@ -67,6 +67,7 @@ import { playUiSfx } from "../audio/uiSfx";
 import { markBoot, measureBoot } from "../core/bootPerf";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import {
+  ensureTownPanelArt,
   ensureTownReachableReady,
   isTownReachableReady,
 } from "./loading/GameAssetLoader";
@@ -293,6 +294,11 @@ export class TownScene extends Phaser.Scene {
   /** Background prefetch of everything reachable from Town; Retry panel on failure. */
   private startTownPrefetch(store: DataStore): void {
     markBoot("defensegame:town-prefetch-start");
+    // The Traitwright's workshop art is not on the boot batch (Town's first
+    // frame) and not on the night gate: warm it once the prefetch has settled.
+    void ensureTownReachableReady(this, store)
+      .then(() => ensureTownPanelArt(this))
+      .catch(() => undefined);
     void ensureTownReachableReady(this, store)
       .then(() => {
         // The prefetch outlives the scene if the player leaves (or a test tears

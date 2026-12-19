@@ -19,7 +19,7 @@ geometry bug.
 
 Usage:
   python3 scripts/perf/atlas-layout-control.py \\
-      --baseline 53e052df --out /tmp/dist-baseline/assets/town/iso
+      --baseline 435622b00 --out /tmp/dist-baseline/assets/town/iso
   python3 scripts/perf/atlas-layout-control.py --lossless-shipped --dir <atlas dir>
 
 Writes `<atlas>.json` + `<atlas>.webp` into --out (which must exist); point a

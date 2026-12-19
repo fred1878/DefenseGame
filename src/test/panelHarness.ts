@@ -26,11 +26,11 @@ export function openPanel<P extends Panel>(
   const onDismiss = vi.fn();
   const panel = make(asScene(scene), () => save, onChange, onDismiss);
   const ids = () => Object.keys(panel.e2eTapTargets()).sort();
-  /** Tap the hit zone behind an e2e id (fails loudly when missing). */
-  const tap = (id: string) => {
+  /** The hit zone behind an e2e id (fails loudly when missing). */
+  const zone = (id: string) => {
     const at = panel.e2eTapTargets()[id];
     if (!at) throw new Error(`no tap target ${id}: ${ids().join(", ")}`);
-    const zone = scene
+    const found = scene
       .made("rectangle")
       .filter(
         (z) =>
@@ -39,7 +39,18 @@ export function openPanel<P extends Panel>(
           (z.input as { enabled?: boolean } | undefined)?.enabled !== false,
       )
       .at(-1);
-    zone!.emit("pointerup");
+    if (!found) throw new Error(`no zone behind ${id}`);
+    return found;
+  };
+  /** Tap the hit zone behind an e2e id. */
+  const tap = (id: string) => zone(id).emit("pointerup");
+  /** Press and hold an e2e id: its pointerdown, then the timer it set. */
+  const hold = (id: string) => {
+    const target = zone(id);
+    const from = scene.delayed.length;
+    target.emit("pointerdown");
+    for (const d of scene.delayed.slice(from)) d.fn(...d.args);
+    target.emit("pointerup");
   };
   const texts = () =>
     scene
@@ -53,7 +64,9 @@ export function openPanel<P extends Panel>(
   return {
     scene,
     panel,
+    zone,
     tap,
+    hold,
     ids,
     texts,
     onChange,

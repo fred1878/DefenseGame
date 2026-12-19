@@ -10,6 +10,7 @@ import { isE2EEnabled } from "../../e2e/e2eMode";
 import { VirtualStick } from "../../input/VirtualStick";
 import type { Player } from "../../entities/Player";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
+import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import { CastBar } from "../../ui/hud/CastBar";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { ActiveAbilityButton } from "../../ui/hud/ActiveAbilityButton";
@@ -60,7 +61,12 @@ import {
   type TalentBuffBar,
   type TalentBuffIcon,
 } from "../../ui/hud/talentBuffBar";
-import { talentBuffWarmIcons } from "../../talents/talentCombat";
+import {
+  buffDefinitionWarmIcons,
+  buffIconKey,
+  gearStackBuffWarmIcons,
+  talentBuffWarmIcons,
+} from "../../talents/talentCombat";
 import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -226,7 +232,9 @@ function buildDefenseHudController(
   );
   registerUi(autoToggle.container);
 
-  const spellCaster = new SpellCastController();
+  const spellCaster = new SpellCastController({
+    zeroSpellCooldown: () => debugZeroSpellCooldown(scene.registry),
+  });
   const castBar = new CastBar(scene);
   const spellBar = new SpellBar(
     scene,
@@ -295,14 +303,15 @@ function buildDefenseHudController(
     DEFENSE_UI_DEPTH.hud,
     registerUi,
   );
-  const warmBuffIcons: TalentBuffIcon[] = [...talentBuffWarmIcons()];
-  if (scene.textures.exists("spell_icon_shadowform")) {
-    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_shadowform" });
+  const warmBuffIcons = new Map<string, TalentBuffIcon>();
+  for (const icon of [
+    ...talentBuffWarmIcons(),
+    ...gearStackBuffWarmIcons(),
+    ...buffDefinitionWarmIcons(),
+  ]) {
+    warmBuffIcons.set(buffIconKey(icon), icon);
   }
-  if (scene.textures.exists("spell_icon_frost_armor")) {
-    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_frost_armor" });
-  }
-  prewarmTalentBuffIcons(scene, warmBuffIcons);
+  prewarmTalentBuffIcons(scene, [...warmBuffIcons.values()]);
   const debugBtn = createTouchButton(
     scene,
     tl.debugX + tl.debugW / 2,
@@ -536,9 +545,7 @@ export function formatDefenseHudText(input: DefenseHudTextInput): string {
   const auto = input.autoAttackEnabled ? "ON" : "OFF";
   const castLine = (() => {
     if (!input.castPhase) {
-      return input.attackPhase !== "idle"
-        ? `ATK: ${input.attackPhase}`
-        : "Spells · tap enemy to focus · drag to move";
+      return input.attackPhase !== "idle" ? `ATK: ${input.attackPhase}` : "";
     }
     const verb = input.castPhase === "windup" ? "Casting" : "Channeling";
     return `${verb}… ${input.castPct}%`;
@@ -548,5 +555,7 @@ export function formatDefenseHudText(input: DefenseHudTextInput): string {
     `HP ${Math.floor(input.playerHp)}/${input.playerHpMax}${input.infiniteHp ? " · ∞" : ""}${input.invulnerable ? " (i-frames)" : ""}`,
     `Enemies ${input.livingEnemies}${focus} · ${mode} · Auto ${auto}`,
     castLine,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

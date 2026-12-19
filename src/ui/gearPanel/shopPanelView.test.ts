@@ -19,7 +19,6 @@ import {
 import {
   filterChips,
   lockedCards,
-  sellVerdict,
   shopActions,
   shopCards,
   shopDetail,
@@ -29,6 +28,7 @@ import {
 } from "./shopPanelView";
 import { createUniqueItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
+import { gearFixture } from "../../test/gearFixture";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 const smith = shopPanelCtx("blacksmith", true);
@@ -97,10 +97,12 @@ describe("shopPanelView", () => {
 
   it("shows every category chip, whatever the list holds", () => {
     const all = ["all", "weapons", "armour", "jewellery", "consumables"];
+    const gear = ["all", "weapons", "armour", "jewellery"];
     // The row is the mockup's fixed one: empty categories stay as slots, so the
-    // row does not reshuffle from one open to the next.
+    // row does not reshuffle from one open to the next. The Sell tab lists
+    // gear only, so it has no consumables chip.
     expect(filterChips(buy()).map((c) => c.id)).toEqual(all);
-    expect(filterChips(sell()).map((c) => c.id)).toEqual(all);
+    expect(filterChips(sell()).map((c) => c.id)).toEqual(gear);
     // The chosen filter is the lit one, even when its list is empty.
     expect(
       filterChips(sell({ filter: "weapons" })).find((c) => c.active)?.id,
@@ -226,19 +228,14 @@ describe("shopPanelView", () => {
     expect(idle.name).toBe(
       `${panelShops.blacksmith.title} · Level 0/${smithMax}`,
     );
-    expect(idle.info[0]).toMatch(/^Now: /);
-    expect(idle.info[1]).toMatch(/^Next \(\d+g\): /);
-    expect(idle.info[2]).toMatch(/^More stock unlocks at night \d+\.$/);
+    expect(idle.info).toEqual([]);
     const maxed = panelSave(99);
     maxed.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
-    expect(shopDetail(smith, maxed, buy()).info.slice(1)).toEqual([
-      "Fully upgraded.",
-      "Full catalogue unlocked.",
-    ]);
-    expect(shopDetail(trader, s, sell()).info.at(-1)).toBe(
+    expect(shopDetail(smith, maxed, buy()).info).toEqual([]);
+    expect(shopDetail(trader, s, sell()).info.at(-1)).not.toBe(
       "Stock changes after every night.",
     );
-    expect(shopDetail(shopPanelCtx("trader"), s, buy()).info.at(-1)).toBe(
+    expect(shopDetail(shopPanelCtx("trader"), s, buy()).info.at(-1)).not.toBe(
       "Stock changes after every night.",
     );
 
@@ -284,6 +281,133 @@ describe("shopPanelView", () => {
       label: "Gold after sale",
       better: true,
     });
+  });
+
+  it("compares a two-slot ring against the chosen slot", () => {
+    const ring1 = owned(1, "copper_ring", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "copper_ring");
+    const stock = panelSave(2, 5000, [ring1, ring2], {
+      ring1: 1,
+      ring2: 2,
+    });
+    stock.shops.trader = [
+      {
+        kind: "item",
+        item: {
+          baseId: "copper_ring",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+        qty: 1,
+      },
+    ];
+    const name2 = resolveItem(panelCatalog, ring2)!.name;
+    const bought = shopDetail(
+      trader,
+      stock,
+      buy({ selectedOffer: 0, compareSlot: "ring2" }),
+    );
+    expect(bought.against).toBe(`${name2} (Common)`);
+    expect(bought.compareSlots?.[1]).toMatchObject({
+      slot: "ring2",
+      selected: true,
+    });
+
+    const bag = panelSave(2, 0, [ring1, ring2, owned(3, "copper_ring")], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const sold = shopDetail(
+      trader,
+      bag,
+      sell({ selectedUid: 3, compareSlot: "ring2" }),
+    );
+    expect(sold.against).toBe(`${name2} (Common)`);
+    expect(sold.compareSlots?.[1]?.selected).toBe(true);
+    expect(sold.rows.at(-1)).toMatchObject({ label: "Gold after sale" });
+  });
+
+  it("makes the selected shop slip band follow the chosen compare slot", () => {
+    const base = gearFixture();
+    const ringBase = base.bases.band!;
+    const catalog: GearCatalog = {
+      ...base,
+      bases: {
+        ...base.bases,
+        moon_band: { ...ringBase, name: "Moon Band" },
+      },
+    };
+    const ctx: GearPanelContext = { ...trader, catalog };
+    const ring1 = owned(1, "band", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "moon_band", {
+      affixes: [{ id: "of_haste", value: 10 }],
+    });
+    const stock = panelSave(2, 5000, [ring1, ring2], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const offer = {
+      kind: "item" as const,
+      item: {
+        baseId: "band",
+        rarity: "common" as const,
+        itemLevel: 1,
+        affixes: [],
+      },
+      qty: 1,
+    };
+    stock.shops.trader = [offer, offer];
+    const visible = { visible: new Set([0, 1]) };
+    const name1 = resolveItem(catalog, ring1)!.name;
+    const name2 = resolveItem(catalog, ring2)!.name;
+    const chosen = buy({ selectedOffer: 1, compareSlot: "ring2" });
+    const detail = shopDetail(ctx, stock, chosen);
+    const cards = shopCards(ctx, stock, chosen, visible);
+    // The selected slip names the same slot as its detail card; the other
+    // slip keeps its own default target.
+    expect(detail.against).toBe(`${name2} (Common)`);
+    expect(cards[1]!.band?.lead).toBe(`vs ${name2}`);
+    expect(cards[0]!.band?.lead).toBe(`vs ${name1}`);
+    // Without the choice the selected slip compares against the first slot.
+    const defaults = shopCards(ctx, stock, buy({ selectedOffer: 1 }), visible);
+    expect(defaults[1]!.band?.lead).toBe(`vs ${name1}`);
+    expect(cards[1]!.band?.changes).not.toEqual(defaults[1]!.band?.changes);
+  });
+
+  it("makes the sell slip verdict follow the chosen compare slot", () => {
+    const catalog = gearFixture();
+    const ctx: GearPanelContext = { ...smith, catalog };
+    const ring1 = owned(1, "band", {
+      affixes: [
+        { id: "vital", value: 4 },
+        { id: "of_haste", value: 10 },
+      ],
+    });
+    const ring2 = owned(2, "band");
+    const bagRing = owned(3, "band", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const save = panelSave(1, 0, [ring1, ring2, bagRing], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const visible = { visible: new Set([3]) };
+    // The default target is ring 1, which holds a stronger ring.
+    const plain = shopCards(ctx, save, sell({ selectedUid: 3 }), visible);
+    expect(plain[0]!.band?.verdict).toEqual({ action: "sell" });
+    // Chosen ring 2 holds a weaker one, so the same piece is worth keeping.
+    const chosen = shopCards(
+      ctx,
+      save,
+      sell({ selectedUid: 3, compareSlot: "ring2" }),
+      visible,
+    );
+    expect(chosen[0]!.band?.verdict).toEqual({ action: "keep" });
   });
 
   it("leaves the level belt to the header and the bar to the item", () => {
@@ -372,6 +496,76 @@ describe("shopPanelView", () => {
     ).toMatchObject({ id: "sellAll", label: "Sell all", enabled: false });
   });
 
+  it("marks the pieces an armed Sell all would take", () => {
+    const bag = panelSave(1, 0, [
+      owned(2, "iron_sword"),
+      owned(3, "leather_cap"),
+    ]);
+    bag.gear.lockedUids = [3];
+    const idle = shopActions(smith, bag, sell({ selectedUid: 2 }));
+    expect(idle[2]).toMatchObject({ id: "sellAll", label: /^Sell all · / });
+    // A locked piece never sells: Sell greys, the total leaves it out.
+    expect(idle[0]!.enabled).toBe(true);
+    expect(shopActions(smith, bag, sell({ selectedUid: 3 }))[0]!.enabled).toBe(
+      false,
+    );
+    const armed = shopActions(smith, bag, sell({ sellAllArmed: true }))[2]!;
+    expect(armed.label).toMatch(/^Confirm · \d+g$/);
+    const cards = shopCards(smith, bag, sell({ sellAllArmed: true }), {
+      visible: new Set([2, 3]),
+    });
+    expect(cards.map((c) => [c.key, c.selected])).toEqual([
+      [2, true],
+      [3, false],
+    ]);
+    expect(cards[1]!.flags?.map((f) => f.text)).toContain("Locked");
+    expect(cards[1]!.tile.lock).toBe(true);
+    // A bag that is all locked has nothing to arm.
+    const allLocked = panelSave(1, 0, [owned(2, "iron_sword")]);
+    allLocked.gear.lockedUids = [2];
+    expect(shopActions(smith, allLocked, sell())[2]).toMatchObject({
+      id: "sellAll",
+      label: "Sell all",
+      enabled: false,
+    });
+  });
+
+  it("greys Buy when the bag has no room, and says why", () => {
+    // The fixture bag holds 12, so 12 free items fill it.
+    const items = Array.from({ length: panelLoot.inventoryCapacity }, (_, i) =>
+      owned(i + 1, "leather_cap"),
+    );
+    const full = panelSave(1, 5000, items);
+    const cards = shopCards(smith, full, buy());
+    const item = cards.find((c) => c.price !== "—" && c.name);
+    expect(item).toBeDefined();
+    const actions = shopActions(smith, full, buy({ selectedOffer: item!.key }));
+    expect(actions[0]).toMatchObject({ id: "buy", enabled: false });
+    // The line is about the chosen item, so it waits for one to be picked.
+    expect(shopFootnote(smith, full, buy()).text).toBe("");
+    expect(
+      shopFootnote(smith, full, buy({ selectedOffer: item!.key })).text,
+    ).toBe("Bag is full — sell something first");
+    // Locked pieces hold a cell they cannot be sold out of: the line counts them.
+    const held = { ...full, gear: { ...full.gear, lockedUids: [1, 2] } };
+    expect(
+      shopFootnote(smith, held, buy({ selectedOffer: item!.key })).text,
+    ).toBe("Bag is full — sell something first (2 locked)");
+    // A potion still stacks in the satchel, so Buy stays live for it.
+    const pot = cards.find((c) => c.band?.lead?.includes("in your bag"));
+    if (pot) {
+      expect(
+        shopActions(smith, full, buy({ selectedOffer: pot.key }))[0]?.enabled,
+      ).toBe(true);
+    }
+    // With room again, the same card is payable.
+    const roomy = panelSave(1, 5000, [owned(1, "leather_cap")]);
+    expect(
+      shopActions(smith, roomy, buy({ selectedOffer: item!.key }))[0]!.enabled,
+    ).toBe(true);
+    expect(shopFootnote(smith, roomy, buy()).text).toBe("");
+  });
+
   it("treats shop offers as affordable when debug infinite gold is on", () => {
     const broke = panelSave(1, 1);
     const ctx = withInfiniteGold(smith);
@@ -418,7 +612,7 @@ describe("shopPanelView", () => {
     expect(shopFootnote(smith, s, sell()).text).not.toMatch(/request/);
   });
 
-  it("tells each bag slip to keep or sell, and why", () => {
+  it("tells each bag slip to keep or sell", () => {
     // The iron sword hits harder than the worn rusty one: keep it.
     const worn = panelSave(1, 0, [owned(2, "iron_sword")], {
       meleeWeapon: 1,
@@ -427,8 +621,7 @@ describe("shopPanelView", () => {
     const visible = { visible: new Set([2]) };
     const cards = shopCards(smith, worn, sell({ selectedUid: 2 }), visible);
     const keep = cards[0]!.band!.verdict!;
-    expect(keep.action).toBe("keep");
-    expect(keep.reason).toMatch(/^\+[\d.]+ Melee DPS over Rusty Sword$/);
+    expect(keep).toEqual({ action: "keep" });
     // The stock cards keep their compare band: only a sale gets a verdict.
     const stock = shopCards(smith, worn, buy());
     const shown = shopCards(smith, worn, buy(), {
@@ -443,14 +636,12 @@ describe("shopPanelView", () => {
     worse.gear.items.unshift(owned(1, "steel_sword"));
     expect(shopCards(smith, worse, sell(), visible)[0]!.band!.verdict).toEqual({
       action: "sell",
-      reason: "beats nothing you wear",
     });
 
-    // An empty slot takes the piece, and the band says which slot it fills.
+    // An empty slot takes the piece.
     const empty = panelSave(1, 0, [owned(2, "leather_cap")]);
     expect(shopCards(smith, empty, sell(), visible)[0]!.band!.verdict).toEqual({
       action: "keep",
-      reason: "fills your empty helm",
     });
 
     // A unique is kept whatever its roll says.
@@ -466,50 +657,16 @@ describe("shopPanelView", () => {
     expect(
       shopCards(smith, unique, sell(), { visible: new Set([2]) })[0]!.band!
         .verdict,
-    ).toEqual({
-      action: "keep",
-      reason: "a unique — nothing else rolls like it",
-    });
+    ).toEqual({ action: "keep" });
 
-    // The piece that would finish a family keeps a slot the worn piece has.
-    const family = {
-      ...panelCatalog,
-      affixes: {
-        ...panelCatalog.affixes,
-        vital: { ...panelCatalog.affixes.vital!, family: "light" },
-      },
-      families: {
-        light: { id: "light", label: "Light", bonuses: [{ pieces: 2 }] },
-      },
-    };
-    const wornCap = owned(1, "leather_cap", {
-      affixes: [{ id: "vital", value: 4 }],
-    });
-    const bagCap = owned(2, "leather_cap", {
-      affixes: [{ id: "vital", value: 4 }],
-    });
-    const cap = resolveItem(family, bagCap)!;
-    const light = panelSave(1, 0, [wornCap, bagCap], { helm: 1 });
-    expect(
-      sellVerdict({ catalog: family, loot: panelLoot }, light, cap, 2, {
-        title: "",
-        against: "Leather Cap (Common)",
-        againstColor: panelCatalog.rarities.common.color,
-        rows: [],
-      }),
-    ).toEqual({ action: "keep", reason: "completes the Light set" });
-
-    // The trader's request beats the worn piece, so the slip names the sale.
+    // The trader's request beats the worn piece, so the slip says to sell it.
     const asked = panelSave(2, 0, [owned(2, "rusty_sword")], {
       meleeWeapon: 1,
     });
     asked.gear.items.unshift(owned(1, "steel_sword"));
     asked.shops.requests = [{ kind: "base", baseId: "rusty_sword" }];
     expect(shopCards(trader, asked, sell(), visible)[0]!.band!.verdict).toEqual(
-      {
-        action: "sell",
-        reason: "the trader asks for it · 35g",
-      },
+      { action: "sell" },
     );
   });
 
@@ -527,7 +684,7 @@ describe("shopPanelView", () => {
     expect(
       shopCards(smith, spare, sell(), { visible: new Set([2]) })[0]!.band!
         .verdict,
-    ).toEqual({ action: "sell", reason: "a spare — you already own this one" });
+    ).toEqual({ action: "sell" });
   });
 
   it("puts a gained unique effect on the shop band before any stat", () => {

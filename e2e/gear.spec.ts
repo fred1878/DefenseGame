@@ -89,6 +89,52 @@ test("gear: open from town, equip a bag item, sell one and close", async ({
   await expect.poll(() => tapTargetIds(page)).toContain("town-gear");
 });
 
+test("gear: the uniques codex narrows by chip and gives the bag back", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await gotoE2E(page);
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.setSave({
+      discoveredUniques: { emberbrand: 2 },
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "iron_sword",
+            rarity: "magic",
+            itemLevel: 2,
+            affixes: [],
+          },
+        ],
+        equipped: {},
+        nextUid: 2,
+      },
+    });
+  });
+  await waitForTapTargets(page, ["town-gear"]);
+  await tapGameButton(page, "town-gear");
+  await waitForTapTargets(page, ["inv-bag-0"]);
+  await tapGameButton(page, "inv-tab-uniques");
+  await waitForTapTargets(page, ["inv-codex-group-all", "inv-codex-0"]);
+
+  // The codex holds the bag and the slots under it.
+  await expect.poll(() => tapTargetIds(page)).not.toContain("inv-bag-0");
+  await expect
+    .poll(() => tapTargetIds(page))
+    .not.toContain("inv-slot-meleeWeapon");
+
+  // Missing drops the found card; All brings it back.
+  await tapGameButton(page, "inv-codex-group-missing");
+  await expect.poll(() => tapTargetIds(page)).not.toContain("inv-codex-0");
+  await tapGameButton(page, "inv-codex-group-all");
+  await waitForTapTargets(page, ["inv-codex-0"]);
+
+  // Back on the Gear tab the bag answers again.
+  await tapGameButton(page, "inv-tab-gear");
+  await waitForTapTargets(page, ["inv-bag-0"]);
+});
+
 test("gear: a won night drops loot into the bag", async ({ page }) => {
   await gotoE2E(page);
   await startDefense(page);

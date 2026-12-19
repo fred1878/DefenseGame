@@ -151,4 +151,30 @@ describe("spawnTownBuildingControls", () => {
     const container = controls[0]!.container as unknown as FakeGameObject;
     expect(container.last("setData")).toEqual(["testid", "start-night"]);
   });
+
+  it("opens the building panel when its name plate is tapped", () => {
+    const scene = fakeScene();
+    const onTap = vi.fn();
+    const [control] = spawnTownBuildingControls(
+      asScene(scene),
+      { market },
+      {
+        buildingDisplayScale: 1,
+        slots: [{ buildingId: "market", x: 97.2, y: 732 }],
+      },
+      { viewFor: () => view(tower, "Night Market"), onTap },
+    );
+    const plate = control!.bakeArt().plate;
+    scene.input.hitTestPointer = vi.fn(() => [plate.container]);
+    const pointer = { id: 7 } as unknown as Phaser.Input.Pointer;
+    (plate.container as unknown as FakeGameObject).emit(
+      "pointerdown",
+      pointer,
+      0,
+      0,
+      { stopPropagation: vi.fn() },
+    );
+    scene.input.emit("pointerup", pointer);
+    expect(onTap).toHaveBeenCalledWith("market", market);
+  });
 });

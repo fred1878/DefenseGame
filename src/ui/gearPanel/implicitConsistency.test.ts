@@ -11,7 +11,7 @@ import { itemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
 import type { GearPanelContext } from "./gearPanelLogic";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
-import { implicitDetailLine, itemDetailLines } from "./gearPanelView";
+import { itemDetailLines } from "./gearPanelView";
 import { traitEffectSummary } from "../../gear/gearText";
 import { inventoryView } from "./inventoryPanelView";
 import { shopCards, shopDetail } from "./shopPanelView";
@@ -38,6 +38,23 @@ const hollowTrait = {
   pricePoints: 0,
   effects: {
     affixCountBonus: 1,
+    banStats: ["moveSpeedPct" as const],
+  },
+};
+
+const wardedTrait = {
+  id: "warded",
+  label: "Warded",
+  weight: 5,
+  minRarity: "magic" as const,
+  stackable: true,
+  learnable: false,
+  pricePoints: 0,
+  effects: {
+    modifiers: [
+      { stat: "critDamagePct" as const, value: 10 },
+      { stat: "moveSpeedPct" as const, value: 5 },
+    ],
     banStats: ["moveSpeedPct" as const],
   },
 };
@@ -75,11 +92,6 @@ const buy = (state: Partial<GearPanelState> = {}): GearPanelState => ({
 
 describe("the implicit reads the same in every panel", () => {
   const r = resolveItem(catalog, withImplicit())!;
-
-  it("is one gold-tagged line built by the shared helper", () => {
-    const line = implicitDetailLine(r)!;
-    expect(line).toMatchObject({ tag: "Implicit", text: "+2 Armour" });
-  });
 
   it("joins the built-in stats as one iconless, dimmed top row", () => {
     const [inherent] = itemDetailLines(catalog, r);
@@ -127,6 +139,23 @@ describe("the implicit reads the same in every panel", () => {
     ]);
   });
 
+  it("sums the implicit with a base row of the same stat", () => {
+    const plateHelm: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        iron_helm: { ...catalog.bases.iron_helm!, subtype: "plate" },
+      },
+    };
+    const helm = resolveItem(plateHelm, {
+      ...owned(1, "iron_helm", { itemLevel: 4 }),
+      implicit: 2,
+    })!;
+    expect(itemDetailLines(plateHelm, helm)[0]!.text).toBe(
+      "+10 Armour · +5 Max HP",
+    );
+  });
+
   it("tags a trait's own stats with its name, once", () => {
     const rolled = resolveItem(catalog, withImplicit({ traits: ["keen"] }))!;
     const lines = itemDetailLines(catalog, rolled);
@@ -134,6 +163,20 @@ describe("the implicit reads the same in every panel", () => {
       expect.objectContaining({ text: "+4% Crit chance" }),
     ]);
     expect(lines.some((l) => l.text.startsWith("Trait:"))).toBe(false);
+  });
+
+  it("keeps a trait's kept rows under its own name after a ban", () => {
+    const warded: GearCatalog = {
+      ...catalog,
+      traits: { ...catalog.traits, warded: wardedTrait },
+    };
+    const rolled = resolveItem(warded, withImplicit({ traits: ["warded"] }))!;
+    const lines = itemDetailLines(warded, rolled);
+    const rows = lines.filter((l) => l.tag === "Warded");
+    // The banned move-speed row is gone; the crit row still reads as Warded.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.text).toContain("10");
+    expect(lines.some((l) => l.text.includes("Move speed"))).toBe(false);
   });
 
   it("words a trait's effects once, for both the detail line and the card", () => {

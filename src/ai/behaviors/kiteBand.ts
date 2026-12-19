@@ -1,4 +1,5 @@
 import { northWallAttackY } from "../../config";
+import { defenseWallFieldSign } from "../../config/defense";
 import { worldUnit } from "../../config/worldScale";
 import { tuning } from "../../tuning/gameTuning";
 import type { EnemyBehavior } from "./types";
@@ -51,7 +52,7 @@ export function kiteBandBehavior(kit: KiteBandKit): EnemyBehavior {
     }
     return applyKiteBand(ctx, frame, {
       ...kite,
-      dist: ey - wallY,
+      dist: (ey - wallY) * defenseWallFieldSign(),
       threatX: ex,
       threatY: wallY,
       retreatSpeedMul: move.wallRetreatSpeedMul,

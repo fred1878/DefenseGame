@@ -78,6 +78,22 @@ describe("applyEnemySupport", () => {
     expect(showFlashHealPulseFx).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the most wounded ally when a healthier one follows", () => {
+    const shaman = body(0, 0, {
+      heal: { radiusWu: 100, amount: 10, cooldownMs: 1000 },
+    });
+    const worse = body(20, 0, {}, 30, 100);
+    const better = body(30, 0, {}, 80, 100);
+
+    vi.mocked(showFlashHealPulseFx).mockClear();
+    applyEnemySupport([shaman, worse, better], scene, 16);
+
+    // The later ally is higher than the running lowest ratio, so it is skipped.
+    expect(worse.damageable.hp).toBe(40);
+    expect(better.damageable.hp).toBe(80);
+    expect(showFlashHealPulseFx).toHaveBeenCalledWith(scene, 20, 0, undefined);
+  });
+
   it("waits for the cooldown and never tops past max HP", () => {
     const shaman = body(0, 0, {
       heal: { radiusWu: 100, amount: 50, cooldownMs: 1000 },

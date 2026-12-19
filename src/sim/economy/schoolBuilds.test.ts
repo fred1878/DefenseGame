@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createNewSave, normalizeSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { SaveGear } from "../../gear/gearTypes";
-import { talentsLegal } from "../../talents/talentLogic";
+import { talentsLegal } from "../../talents/talentNormalize";
 import { defaultRawData, loadSimData } from "./simData";
 import {
   schoolGear,
@@ -345,8 +345,8 @@ describe("school builds", () => {
       "combustion",
       "cone_of_fire",
       "arc_bomb",
-      "heal",
       "flash_heal",
+      "heal",
       "fire_bolt",
     ]);
     expect(fire.spellBar.autoCastSpellIds).toEqual(fire.spellBar.slots);

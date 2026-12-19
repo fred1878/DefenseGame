@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { gearFixtureRaw } from "../../test/gearFixture";
 import { ConfigLoadError } from "./configValidation";
+import { parseHexColor } from "./normalizeItemFields";
+import { normalizeItems } from "./normalizeItems";
 import {
-  normalizeItems,
   normalizeOnHitProc,
   normalizeStatModifier,
-  parseHexColor,
-} from "./normalizeItems";
+} from "./normalizeModifiers";
 
 // biome-ignore lint/suspicious/noExplicitAny: tests patch arbitrary JSON paths
 type LooseJson = Record<string, any>;
@@ -61,6 +61,25 @@ describe("normalizeItems guard rails", () => {
       }),
     );
     expect(c.affixes.tough!.requires).toBeUndefined();
+  });
+
+  it("accepts destroy onDeath and rejects explode", () => {
+    const death = (onDeath: string) =>
+      withPatch((raw) => {
+        raw.traits = {
+          probe: {
+            label: "Probe",
+            weight: 5,
+            effects: { onDeath },
+          },
+        };
+      });
+    expect(normalizeItems(death("destroy")).traits.probe!.effects.onDeath).toBe(
+      "destroy",
+    );
+    expect(() => normalizeItems(death("explode"))).toThrow(
+      /onDeath.*expected one of destroy/,
+    );
   });
 
   it("rejects a fractional trait affix bonus but keeps a roll-time multiplier", () => {
@@ -190,10 +209,20 @@ describe("normalizeItems", () => {
     ]);
   });
 
+  it("rejects negative armour siege tuning fields", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.armour = { ...raw.armour, siegeFatiguePerNight: -1 };
+        }),
+      ),
+    ).toThrow(/items\.armour\.siegeFatiguePerNight must be at least 0/);
+  });
+
   it("parses rarities, bases, weapon profiles, affixes and uniques", () => {
     const c = normalizeItems(gearFixtureRaw());
-    expect(c.armourHalfReductionAt).toBe(60);
-    expect(c.armourMaxReductionPct).toBe(75);
+    expect(c.armourHalfReductionAt).toBe(80);
+    expect(c.armourMaxReductionPct).toBe(65);
     expect(c.statCaps.spellCooldownPct).toBe(99);
     expect(c.statCaps.critChancePct).toBe(100);
     expect(c.uniqueChanceByRarity.magic).toBe(0);

@@ -19,9 +19,9 @@ import {
 import { startNightFromTown } from "../../test/scene/sceneFlow";
 
 const MEDIA_DIR =
-  "/cursor/stores/bc-231c7aa6-7e8f-4ab4-8431-454b2117da2f/media";
-const DATE_TAG = "2026-12-10";
-const VERSION = process.env.SHADOW_BOLT_PLAYTEST_VERSION ?? "v1";
+  process.env.SHADOW_BOLT_PLAYTEST_OUT_DIR ?? "/opt/cursor/artifacts";
+const DATE_TAG = "2026-12-12";
+const VERSION = process.env.SHADOW_BOLT_PLAYTEST_VERSION ?? "v2-tracking";
 const CLIP = 220;
 const CAPTURE_FRAMES = 36;
 const FRAME_STRIDE = 3;
@@ -56,7 +56,7 @@ async function buildPlaytestSheet(clips: Buffer[]): Promise<Buffer> {
   ctx.fillStyle = "#d8cce8";
   ctx.font = "13px monospace";
   ctx.fillText(
-    `shadow_bolt cast — flight to impact on grunt (origin/main #719 head pin)`,
+    `shadow_bolt cast — homing on a grunt jogged north mid-flight`,
     pad,
     16,
   );
@@ -125,9 +125,13 @@ describe.skipIf(!process.env.SHADOW_BOLT_PLAYTEST_CAPTURE)(
 
     it("writes a contact sheet of the live cast", async () => {
       const aim = e2e.worldPointToScreen(105, 0);
+      const enemy = defense.run.enemies.find((e) => e.damageable.alive);
       e2e.castSpellSlot(0);
       const clips: Buffer[] = [];
       for (let i = 0; i < CAPTURE_FRAMES; i += 1) {
+        if (enemy?.damageable.alive) {
+          enemy.sprite.y += 2.5;
+        }
         h().step(FRAME_STRIDE);
         clips.push(await cropClip(h().renderPng(), aim.x, aim.y));
       }

@@ -53,7 +53,7 @@ export class EndlessModePanel extends RosterPanelBase {
   private infiniteHp = true;
   private infiniteHpBg!: UiRoundedRect;
   private infiniteHpCheck!: { setText(glyph: string): unknown };
-  private pumpRows: () => boolean = () => false;
+  private pumpRows: () => boolean;
   private infiniteHpRowY = 0;
   private readonly challengeRatingY: number;
   private readonly startButtonY: number;
@@ -146,8 +146,7 @@ export class EndlessModePanel extends RosterPanelBase {
       rows: ui.rows,
     });
 
-    const first = enemyIds[0];
-    if (first) this.selectOnly(first);
+    this.selectOnly(enemyIds[0]!);
     this.refreshSelection();
     this.refreshStartButton();
     this.refreshChallengeRating();

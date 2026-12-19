@@ -1,5 +1,10 @@
 import Phaser from "phaser";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import type {
+  BuffCategory,
+  BuffIcon,
+  BuffTile,
+} from "../../talents/buffDefinitions";
 import { talentIconFrame } from "../talentPanel/talentIcons";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import {
@@ -7,35 +12,23 @@ import {
   type BuffTooltipAnchor,
   type BuffTooltipInfo,
 } from "./talentBuffTooltip";
+import type { BuffTooltipDetailSegment } from "./buffTooltipDetailLayout";
 
 /**
  * Talent buffs over the play area's top-left corner: one icon per live buff on
  * a black rounded tile, the current stacks in the corner and the whole seconds
- * left underneath as a bare number. The state lives in
- * `talents/talentCombat.ts`; this module only draws what it is handed, so the
- * geometry and the text format are unit-testable.
+ * left underneath as a bare number. Tiles fill the first row and start a new
+ * row below it instead of hiding buffs behind an overflow tile. The state lives
+ * in `talents/talentCombat.ts`; this module only draws what it is handed, so
+ * the geometry and the text format are unit-testable.
  */
-export type TalentBuffIcon =
-  /** White silhouette from the talent strip (`talent-icons-48.png`), tinted. */
-  | { sheet: "talent"; name: string; tint?: number }
-  /** Spell art from `assets/spells/icons`, already coloured. */
-  | { sheet: "spell"; key: string };
+export type TalentBuffIcon = BuffIcon;
 
-export type TalentBuffEntry = {
-  /** Stable id (`armourStacks`, `grit`, `thunderousRebuke`, …). */
-  id: string;
-  label: string;
-  /** Omitted by the strip's own overflow tile, which draws its label's first
-   * character instead. */
-  icon?: TalentBuffIcon;
-  stacks?: number;
-  stacksMax?: number;
-  /** Remaining and full duration: the number under the tile. */
-  remainingMs?: number;
-  durationMs?: number;
-  counter?: { current: number; max: number };
-  /** One-line explanation shown when the tooltip is expanded. */
-  detail?: string;
+/** One tile on the strip: shared buff fields plus optional coloured detail. */
+export type TalentBuffEntry = BuffTile & {
+  /** When set, expanded detail uses coloured runs (values take `detailValueColor`). */
+  detailSegments?: readonly BuffTooltipDetailSegment[];
+  detailValueColor?: string;
 };
 
 /** Where the play area starts, in logical px. */
@@ -48,6 +41,10 @@ export type TalentBuffBarLayout = TalentBuffBarBounds & {
   tile: number;
   gap: number;
   maxCells: number;
+  /** Vertical gap between two rows of tiles. */
+  rowGap: number;
+  /** Distance from one row's top to the next row's top. */
+  rowStride: number;
   /** Tile plus the duration line under it. */
   height: number;
 };
@@ -64,6 +61,8 @@ export const BUFF_TILE_GAP = scaleUiX(6);
 const MAX_CELLS = 8;
 /** Space between the tile's bottom edge and the duration number. */
 const DURATION_GAP = scaleUiY(2);
+/** Space between one row's duration line and the next row's tile. */
+const ROW_GAP = scaleUiY(4);
 /** Inset of the stack number from the tile's bottom-right corner. */
 const STACK_INSET = scaleUiX(1);
 const STACK_FONT_PX = scaleUiX(7);
@@ -75,16 +74,36 @@ const DURATION_STROKE = "#1c1714";
 const BUFF_TILE_FILL = "#0c0a09";
 /** Forgiveness around the strip's tap band, so a near miss is not "elsewhere". */
 const STRIP_SLOP = scaleUiX(3);
+/** How long a flagged buff pulses before it lapses. */
+const PULSE_WINDOW_MS = 3000;
+const PULSE_DURATION_SHARE = 0.25;
+const PULSE_MIN_WINDOW_MS = 500;
+const PULSE_ALPHA = 0.35;
+const PULSE_TWEEN_MS = 280;
+/** Harmful tiles carry a red edge; enemy afflictions a violet one. */
+const CATEGORY_EDGE: Partial<Record<BuffCategory, number>> = {
+  debuff: 0xe05a4a,
+  affliction: 0xb894ff,
+};
+const CATEGORY_EDGE_WIDTH = scaleUiX(1);
+/** A thin ring outside the tile drains as the buff's window runs out. */
+const RING_WIDTH = scaleUiX(1.5);
+const RING_PAD = scaleUiX(2);
+const RING_TRACK_COLOR = 0x3a3029;
+const RING_COLOR = 0xf2c96b;
 
 export function talentBuffBarLayout(
   bounds: TalentBuffBarBounds,
 ): TalentBuffBarLayout {
+  const height = BUFF_TILE_PX + DURATION_GAP + DURATION_FONT_PX;
   return {
     ...bounds,
     tile: BUFF_TILE_PX,
     gap: BUFF_TILE_GAP,
     maxCells: MAX_CELLS,
-    height: BUFF_TILE_PX + DURATION_GAP + DURATION_FONT_PX,
+    rowGap: ROW_GAP,
+    rowStride: height + ROW_GAP,
+    height,
   };
 }
 
@@ -103,10 +122,18 @@ function urgency(entry: TalentBuffEntry): number {
   return Math.floor(Math.max(0, entry.remainingMs) / URGENCY_BUCKET_MS);
 }
 
+function buffPriority(entry: TalentBuffEntry): number {
+  return entry.priority ?? 0;
+}
+
 export function sortedBuffEntries(
   entries: readonly TalentBuffEntry[],
 ): TalentBuffEntry[] {
-  return entries.slice().sort((a, b) => urgency(a) - urgency(b));
+  return entries
+    .slice()
+    .sort(
+      (a, b) => buffPriority(b) - buffPriority(a) || urgency(a) - urgency(b),
+    );
 }
 
 /** Whole seconds left, rounded up so a live buff never reads as zero. */
@@ -152,38 +179,34 @@ export function buffStatusText(entry: TalentBuffEntry): string {
   return parts.join(" · ");
 }
 
-/** The tile that stands in for buffs the strip has no room for. */
-const MORE_ID = "__more";
-
-function overflowEntry(hidden: readonly TalentBuffEntry[]): TalentBuffEntry {
-  return {
-    // The tile draws the label's first character ("+") with no art behind it.
-    id: MORE_ID,
-    label: `+${hidden.length} more buffs`,
-    detail: hidden
-      .map((entry) => {
-        const status = buffStatusText(entry);
-        return status ? `${entry.label} (${status})` : entry.label;
-      })
-      .join(" · "),
-  };
+/**
+ * How much is still missing from the cap, for the expanded tooltip:
+ * "5 stacks to cap", "3 hits to cap", or "at cap".
+ */
+export function buffCapText(entry: TalentBuffEntry): string {
+  const count = entry.counter ? entry.counter.current : entry.stacks;
+  const max = entry.counter ? entry.counter.max : entry.stacksMax;
+  if (count === undefined || max === undefined || !(max > 0)) return "";
+  if (count >= max) return "at cap";
+  const left = Math.round((max - count) * 10) / 10;
+  const unit = entry.counter ? "hit" : (entry.unit ?? "stack");
+  return `${countText(left)} ${unit}${left === 1 ? "" : "s"} to cap`;
 }
 
-/**
- * The tiles the strip actually draws: the most urgent buffs, and — when more
- * are live than it holds — one last tile standing in for the rest, so a buff
- * past the strip's width is never a buff the player cannot see or tap.
- */
-export function stripEntries(
-  entries: readonly TalentBuffEntry[],
-  maxCells = MAX_CELLS,
-): TalentBuffEntry[] {
-  const sorted = sortedBuffEntries(entries);
-  if (sorted.length <= maxCells) return sorted;
-  return [
-    ...sorted.slice(0, maxCells - 1),
-    overflowEntry(sorted.slice(maxCells - 1)),
-  ];
+/** How long before the end a flagged buff starts to pulse. */
+function pulseWindowMs(durationMs?: number): number {
+  if (durationMs === undefined || !(durationMs > 0)) return PULSE_WINDOW_MS;
+  return Math.min(
+    PULSE_WINDOW_MS,
+    Math.max(PULSE_MIN_WINDOW_MS, durationMs * PULSE_DURATION_SHARE),
+  );
+}
+
+/** True when a flagged buff is in its last seconds and should pulse. */
+export function buffEndingSoon(entry: TalentBuffEntry): boolean {
+  if (!entry.pulse || entry.remainingMs === undefined) return false;
+  if (!(entry.remainingMs > 0)) return false;
+  return entry.remainingMs <= pulseWindowMs(entry.durationMs);
 }
 
 /** Cache key prefix for the rounded copies baked from the source art. */
@@ -192,7 +215,7 @@ const ROUNDED_PREFIX = "buff_round_";
 /** Texture key (+ optional frame) the buff bar draws for one entry icon. */
 export function talentBuffIconArt(
   scene: Phaser.Scene,
-  icon: TalentBuffIcon,
+  icon: BuffIcon,
 ): { key: string; frame?: string } | null {
   if (icon.sheet === "spell") {
     return scene.textures.exists(icon.key) ? { key: icon.key } : null;
@@ -209,7 +232,7 @@ export function talentBuffIconArt(
  */
 export function bakeTalentBuffRoundedIcon(
   scene: Phaser.Scene,
-  icon: TalentBuffIcon,
+  icon: BuffIcon,
 ): void {
   const art = talentBuffIconArt(scene, icon);
   if (!art) return;
@@ -222,7 +245,7 @@ export function bakeTalentBuffRoundedIcon(
  */
 export function prewarmTalentBuffIcons(
   scene: Phaser.Scene,
-  icons: readonly TalentBuffIcon[],
+  icons: readonly BuffIcon[],
 ): () => void {
   let next = 0;
   const stop = () => scene.events.off("postrender", step);
@@ -305,6 +328,10 @@ type Cell = {
   glyph: Phaser.GameObjects.Text;
   stack: Phaser.GameObjects.Text;
   duration: Phaser.GameObjects.Text;
+  /** Category edge and remaining-time ring, redrawn as the clock moves. */
+  fx: Phaser.GameObjects.Graphics;
+  /** Object whose alpha the ending-soon pulse tweens, or null. */
+  pulseTarget: Phaser.GameObjects.GameObject | null;
 };
 
 export type TalentBuffBar = {
@@ -338,10 +365,12 @@ export function createTalentBuffBar(
   };
 
   // The icon is created after these texts, so it would sit on top of them at
-  // the same depth: lift every label one step so the stacks stay readable over
-  // the art.
-  const textDepth = depth + 1;
+  // the same depth: lift the edge and labels above it so the stacks stay
+  // readable over the art.
+  const fxDepth = depth + 1;
+  const textDepth = depth + 2;
   const makeCell = (): Cell => {
+    const fx = keep(scene.add.graphics()).setDepth(fxDepth);
     const glyph = keep(
       scene.add
         .text(
@@ -388,32 +417,55 @@ export function createTalentBuffBar(
         )
         .setOrigin(0.5, 0),
     ).setDepth(textDepth);
-    return { icon: null, art: "", glyph, stack, duration };
+    return {
+      icon: null,
+      art: "",
+      glyph,
+      stack,
+      duration,
+      fx,
+      pulseTarget: null,
+    };
   };
 
-  const cells: Cell[] = Array.from({ length: MAX_CELLS }, makeCell);
+  const cells: Cell[] = Array.from({ length: L.maxCells }, makeCell);
   let visibleEntries: readonly TalentBuffEntry[] = [];
   let shown = true;
   let lastKey = "";
 
-  const tileLeft = (i: number): number => L.left + i * (L.tile + L.gap);
-  const tooltipInfo = (entry: TalentBuffEntry): BuffTooltipInfo => ({
-    name: entry.label,
-    status: buffStatusText(entry),
-    detail: entry.detail ?? "",
-  });
+  const tileLeft = (i: number): number =>
+    L.left + (i % L.maxCells) * (L.tile + L.gap);
+  const rowTop = (i: number): number =>
+    L.top + Math.floor(i / L.maxCells) * L.rowStride;
+  const tooltipInfo = (entry: TalentBuffEntry): BuffTooltipInfo => {
+    const detail = [entry.detail, buffCapText(entry)]
+      .filter(Boolean)
+      .join(" · ");
+    const base: BuffTooltipInfo = {
+      name: entry.label,
+      status: buffStatusText(entry),
+      detail,
+    };
+    if (entry.detailSegments) {
+      base.detailSegments = entry.detailSegments;
+      if (entry.detailValueColor)
+        base.detailValueColor = entry.detailValueColor;
+    }
+    return base;
+  };
   const tooltipAnchor = (i: number): BuffTooltipAnchor => ({
     left: tileLeft(i),
-    top: L.top,
+    top: rowTop(i),
     height: L.height,
   });
 
-  // One tap target per tile, placed once and shown only while the slot holds a
-  // buff: tapping a tile opens its tooltip, and tapping another switches it.
-  const zones = Array.from({ length: MAX_CELLS }, (_, i) => {
+  // One tap target per tile, created as rows need them: tapping a tile opens
+  // its tooltip, and tapping another switches it.
+  const zones: Array<{ setVisible: (visible: boolean) => unknown }> = [];
+  const addZone = (i: number): void => {
     const zone = keep(
       scene.add
-        .zone(tileLeft(i), L.top, L.tile, L.tile)
+        .zone(tileLeft(i), rowTop(i), L.tile, L.tile)
         .setOrigin(0, 0)
         .setVisible(false)
         .setInteractive({ useHandCursor: true }),
@@ -422,10 +474,19 @@ export function createTalentBuffBar(
       const entry = visibleEntries[i];
       if (entry) tooltip.open(entry.id, tooltipInfo(entry), tooltipAnchor(i));
     });
-    return zone;
-  });
+    zones.push(zone);
+  };
+  for (let i = 0; i < L.maxCells; i++) addZone(i);
 
   const tooltip = createTalentBuffTooltip(scene, depth + 2, registerUi);
+
+  const ensureCells = (count: number): void => {
+    while (cells.length < count) {
+      const i = cells.length;
+      cells.push(makeCell());
+      addZone(i);
+    }
+  };
 
   const syncZones = (): void => {
     for (let i = 0; i < zones.length; i++) {
@@ -433,12 +494,14 @@ export function createTalentBuffBar(
     }
   };
 
-  /** The strip's own tap band, so a buff tap never counts as "elsewhere". */
+  /** The strip's own tap band across every row, so a buff tap is not "elsewhere". */
   const insideStrip = (x: number, y: number): boolean => {
-    if (y < L.top - STRIP_SLOP || y > L.top + L.height + STRIP_SLOP) {
-      return false;
-    }
-    const right = tileLeft(Math.max(1, visibleEntries.length) - 1) + L.tile;
+    const count = Math.max(1, visibleEntries.length);
+    const rows = Math.ceil(count / L.maxCells);
+    const lastCol = Math.min(count, L.maxCells) - 1;
+    const right = tileLeft(lastCol) + L.tile;
+    const bottom = L.top + (rows - 1) * L.rowStride + L.height;
+    if (y < L.top - STRIP_SLOP || y > bottom + STRIP_SLOP) return false;
     return x >= L.left - STRIP_SLOP && x <= right + STRIP_SLOP;
   };
 
@@ -487,12 +550,82 @@ export function createTalentBuffBar(
     cell.icon.setTint(tint ?? 0xffffff).setVisible(true);
   };
 
+  const setAlpha = (go: Phaser.GameObjects.GameObject, alpha: number): void => {
+    (go as unknown as { setAlpha?: (a: number) => unknown }).setAlpha?.(alpha);
+  };
+
+  const stopPulse = (cell: Cell): void => {
+    if (!cell.pulseTarget) return;
+    scene.tweens.killTweensOf(cell.pulseTarget);
+    setAlpha(cell.pulseTarget, 1);
+    cell.pulseTarget = null;
+  };
+
+  const startPulse = (
+    cell: Cell,
+    target: Phaser.GameObjects.GameObject,
+  ): void => {
+    if (cell.pulseTarget === target) return;
+    stopPulse(cell);
+    cell.pulseTarget = target;
+    scene.tweens.add({
+      targets: target,
+      alpha: PULSE_ALPHA,
+      duration: PULSE_TWEEN_MS,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  };
+
   const hideCell = (cell: Cell) => {
+    stopPulse(cell);
     cell.art = "";
     cell.icon?.setVisible(false);
     cell.glyph.setVisible(false);
     cell.stack.setVisible(false);
     cell.duration.setVisible(false);
+    cell.fx.clear();
+  };
+
+  /** Draw the category edge and the remaining-time ring for one live tile. */
+  const drawCellFx = (cell: Cell, entry: TalentBuffEntry, i: number) => {
+    cell.fx.clear();
+    const left = tileLeft(i);
+    const top = rowTop(i);
+    const centerX = left + L.tile / 2;
+    const centerY = top + L.tile / 2;
+    const edge = entry.category ? CATEGORY_EDGE[entry.category] : undefined;
+    if (edge) {
+      cell.fx.lineStyle(CATEGORY_EDGE_WIDTH, edge, 1);
+      cell.fx.strokeRoundedRect(left, top, L.tile, L.tile, BUFF_TILE_RADIUS);
+    }
+    if (
+      entry.remainingMs !== undefined &&
+      entry.durationMs !== undefined &&
+      entry.durationMs > 0
+    ) {
+      const ratio = Math.max(
+        0,
+        Math.min(1, entry.remainingMs / entry.durationMs),
+      );
+      const radius = L.tile / 2 + RING_PAD;
+      cell.fx.lineStyle(RING_WIDTH, RING_TRACK_COLOR, 0.8);
+      cell.fx.strokeCircle(centerX, centerY, radius);
+      if (ratio > 0) {
+        cell.fx.lineStyle(RING_WIDTH, RING_COLOR, 1);
+        cell.fx.beginPath();
+        cell.fx.arc(
+          centerX,
+          centerY,
+          radius,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ratio,
+          false,
+        );
+        cell.fx.strokePath();
+      }
+    }
   };
 
   /** The art an entry draws, as one comparable string. */
@@ -508,7 +641,7 @@ export function createTalentBuffBar(
     entries
       .map(
         (e) =>
-          `${e.id}|${artKey(e)}|${buffStackText(e)}|${buffDurationText(e)}`,
+          `${e.id}|${artKey(e)}|${buffStackText(e)}|${buffDurationText(e)}|${buffEndingSoon(e) ? "pulse" : ""}`,
       )
       .join("~");
 
@@ -518,27 +651,32 @@ export function createTalentBuffBar(
 
   const placeCell = (cell: Cell, entry: TalentBuffEntry, i: number) => {
     const left = tileLeft(i);
+    const top = rowTop(i);
     const centerX = left + L.tile / 2;
     setIcon(cell, entry);
-    cell.icon?.setPosition(centerX, L.top + L.tile / 2);
-    cell.glyph.setPosition(centerX, L.top + L.tile / 2);
+    cell.icon?.setPosition(centerX, top + L.tile / 2);
+    cell.glyph.setPosition(centerX, top + L.tile / 2);
     const stack = buffStackText(entry);
     cell.stack
-      .setPosition(left + L.tile - STACK_INSET, L.top + L.tile - STACK_INSET)
+      .setPosition(left + L.tile - STACK_INSET, top + L.tile - STACK_INSET)
       .setText(stack)
       .setVisible(shown && stack.length > 0);
     const duration = buffDurationText(entry);
     cell.duration
-      .setPosition(centerX, L.top + L.tile + DURATION_GAP)
+      .setPosition(centerX, top + L.tile + DURATION_GAP)
       .setText(duration)
       .setVisible(shown && duration.length > 0);
+    const target = cell.icon ?? cell.glyph;
+    if (buffEndingSoon(entry)) startPulse(cell, target);
+    else stopPulse(cell);
   };
 
   const update = (entries: readonly TalentBuffEntry[]) => {
-    // Persistent buffs first, then the ones closest to lapsing; anything past
-    // the strip's width rides on a last tile instead of going unseen.
-    const visible = stripEntries(entries, L.maxCells);
+    // Persistent buffs first, then the ones closest to lapsing; tiles wrap to
+    // the next row when one row is full so no buff is hidden.
+    const visible = sortedBuffEntries(entries);
     visibleEntries = visible;
+    ensureCells(visible.length);
     // The plate follows its buff: it moves with the strip's ordering, re-reads
     // a label that changed in place (the coin's heads/tails) and closes when
     // the buff lapses.
@@ -559,6 +697,12 @@ export function createTalentBuffBar(
       }
       syncZones();
     }
+    // The ring drains every frame, even while the whole-second label holds.
+    if (shown) {
+      for (let i = 0; i < visible.length; i++) {
+        drawCellFx(cells[i]!, visible[i]!, i);
+      }
+    }
   };
 
   return {
@@ -569,7 +713,10 @@ export function createTalentBuffBar(
     update,
     setVisible: (next: boolean) => {
       shown = next;
-      if (!next) tooltip.close();
+      if (!next) {
+        tooltip.close();
+        for (const cell of cells) stopPulse(cell);
+      }
       for (const root of roots) {
         (root as unknown as Phaser.GameObjects.Components.Visible).setVisible?.(
           next,

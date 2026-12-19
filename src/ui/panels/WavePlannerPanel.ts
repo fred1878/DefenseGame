@@ -36,7 +36,7 @@ export class WavePlannerPanel extends RosterPanelBase {
   private readonly layoutPicker: LayoutPicker;
   private readonly mapPicker: MapPicker;
   private readonly scroll: WavePlannerPanelScroll;
-  private pumpRows: () => boolean = () => false;
+  private pumpRows: () => boolean;
 
   constructor(
     scene: Phaser.Scene,
@@ -111,8 +111,7 @@ export class WavePlannerPanel extends RosterPanelBase {
       rows: ui.rows,
     });
 
-    const first = enemyIds[0];
-    if (first) this.selectOnly(first);
+    this.selectOnly(enemyIds[0]!);
     this.refreshSelection();
     this.refreshStartButton();
     this.refreshChallengeRating();

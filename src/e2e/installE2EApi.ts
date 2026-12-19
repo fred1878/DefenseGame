@@ -5,7 +5,13 @@ import { setE2EMeleeKnockbackWu } from "./meleeKnockbackOverride";
 import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
 import type { SaveGame } from "../core/save/saveTypes";
 import { spellIconTextureKey } from "../content/assets";
+import {
+  debugZeroSpellCooldown,
+  setDebugZeroSpellCooldown,
+} from "../debug/debugCombat";
+import { E2E_FLAME_RING_VERTICAL_STRETCH_KEY } from "../combat/fx/FireNovaRingFx";
 import { setShowHitboxes, setShowTouchInput } from "../debug/DebugState";
+import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
   mergePlayerWithoutLegacyMoveSpeed,
   type LegacySavePlayer,
@@ -26,6 +32,7 @@ import { activeTownUiHost, activeEndlessSetupScene } from "./townUiHost";
 import { getE2EState, publishE2E, type DefenseGameE2EApi } from "./e2eGlobal";
 import { E2E_WALL_HP_OVERRIDE_KEY } from "./wallHpOverride";
 import { castTally, combatTally, resetCombatTally } from "./combatTally";
+import { enemyTally, resetEnemyTally } from "./enemyTally";
 import { startFixedStep, stepGame, stopFixedStep } from "./fixedStep";
 import { peekDataStore, peekSave, setSave } from "../core/registryKeys";
 
@@ -105,6 +112,13 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     setGodMode(on: boolean) {
       game.registry.set("e2eGodMode", on);
       getE2EState().flags.godMode = on;
+    },
+    setZeroSpellCooldown(on: boolean) {
+      setDebugZeroSpellCooldown(game.registry, on);
+      commitLiveDebugSettings(game.registry);
+    },
+    isZeroSpellCooldown() {
+      return debugZeroSpellCooldown(game.registry);
     },
     damagePlayer(amount: number) {
       activeDefenseE2e(game)?.damagePlayer(amount);
@@ -190,6 +204,21 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getProjectileCount() {
       return activeDefenseE2e(game)?.projectileCount() ?? 0;
     },
+    getPlayerSpellProjectiles() {
+      return activeDefenseE2e(game)?.playerSpellProjectiles() ?? [];
+    },
+    getLivingEnemies() {
+      return activeDefenseE2e(game)?.livingEnemies() ?? [];
+    },
+    offsetEnemyById(enemyId: string, dx: number, dy: number) {
+      return activeDefenseE2e(game)?.offsetEnemyById(enemyId, dx, dy) ?? false;
+    },
+    setFocusEnemyId(enemyId: string | null) {
+      activeDefenseE2e(game)?.setFocusEnemyId(enemyId);
+    },
+    primeDeathlessShadowform() {
+      activeDefenseE2e(game)?.primeDeathlessShadowform();
+    },
     getAttackMode() {
       return activeDefenseE2e(game)?.attackMode() ?? null;
     },
@@ -207,6 +236,12 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getCastTally() {
       return castTally();
+    },
+    getEnemyTally() {
+      return enemyTally();
+    },
+    resetEnemyTally() {
+      resetEnemyTally();
     },
     getSpellCastState() {
       return (
@@ -383,6 +418,15 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       const scene = activeDefense(game);
       if (!scene) return;
       setShowHitboxes(scene.registry, on);
+    },
+    setFlameRingVerticalStretch(stretch: number | null) {
+      const scene = activeDefense(game);
+      if (!scene) return;
+      if (stretch === null || stretch === undefined) {
+        scene.registry.remove(E2E_FLAME_RING_VERTICAL_STRETCH_KEY);
+        return;
+      }
+      scene.registry.set(E2E_FLAME_RING_VERTICAL_STRETCH_KEY, stretch);
     },
     setShowTouchInput(on: boolean) {
       setShowTouchInput(game.registry, on);

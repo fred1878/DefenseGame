@@ -1,15 +1,33 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scaleUiX } from "../../config/uiScale";
 import {
   consumableBadgeCount,
   DEFENSE_CONSUMABLE_BUTTON,
   defenseActionRowPosition,
   defenseReviveButtonX,
+  publishHudDebug,
 } from "./DefenseHudButtons";
 
 const scene = { scale: { width: 540, height: 1200 } } as never;
 const safe = { top: 0, right: 0, bottom: 0, left: 0 };
 const HALF_BUTTON = scaleUiX(88) / 2;
+
+describe("publishHudDebug", () => {
+  it("merges a probe into the object an earlier frame left", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", {});
+    try {
+      publishHudDebug({ a: 1 }, true);
+      publishHudDebug({ b: 2 });
+      expect(
+        (window as unknown as { __HUD_DEBUG__: unknown }).__HUD_DEBUG__,
+      ).toEqual({ a: 1, b: 2 });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("DefenseHudButtons", () => {
   it("shows only the charge count in the round button badge", () => {

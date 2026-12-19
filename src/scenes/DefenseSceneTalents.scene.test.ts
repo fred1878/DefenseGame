@@ -23,9 +23,18 @@ import {
   noteTalentCrit,
   noteTalentHitIgnored,
   noteTalentWeaponHitTalent,
+  talentIgnoreEnemyCrit,
 } from "../combat/rules/talentHooks";
-import { emptyAbilities, type TalentAbilities } from "../talents/talentLogic";
-import { setTalentAbilities } from "../talents/talentCombat";
+import {
+  emptyAbilities,
+  type TalentAbilities,
+} from "../talents/talentAbilities";
+import {
+  drainTalentHudEvents,
+  noteTalentPlayerHitTaken,
+  noteTalentSpellCast,
+  setTalentAbilities,
+} from "../talents/talentCombat";
 import {
   bootToTown,
   seedMathRandom,
@@ -90,15 +99,18 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
-  it("a crit drops a powder keg that blows after its fuse", () => {
+  it("a spell crit drops a powder keg that blows after its fuse", () => {
     quietField();
     install({ powderKeg: { damage: 500, fuseMs: 150, radiusWu: 80 } });
     const enemy = spawnTank(60, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
     noteTalentCrit(enemy.id, "weapon");
+    h().step(2);
+    expect(enemy.damageable.hp).toBe(hp0);
+    noteTalentCrit(enemy.id, "spell");
     // An id that isn't on the field leaves no keg.
-    noteTalentCrit("nobody", "weapon");
+    noteTalentCrit("nobody", "spell");
     h().step(2);
     expect(enemy.damageable.hp).toBe(hp0);
     h().step(30);
@@ -117,16 +129,22 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     expect(enemy.damageable.hp).toBe(hp0);
   });
 
-  it("a spell crit ignites the target until it dies", () => {
+  it("a spell crit ignites the target and keeps it burning until it dies", () => {
     quietField();
-    install({ spellCritBurn: { dps: 200 } });
+    install({ spellCritBurn: { pctPerSec: 200 } });
     const enemy = spawnTank(80, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
-    noteTalentCrit("nobody", "spell");
-    noteTalentCrit(enemy.id, "spell");
+    noteTalentCrit("nobody", "spell", 10, 50, 100);
+    noteTalentCrit(enemy.id, "spell", 10, 50, 100);
     h().step(60);
     expect(enemy.damageable.hp).toBeLessThan(hp0);
+    // The burn has no timer: it is still running well past any old window.
+    expect(defense.run.enemySpellStatus.isBurning(enemy.id)).toBe(true);
+    const hp1 = enemy.damageable.hp;
+    h().step(300);
+    expect(defense.run.enemySpellStatus.isBurning(enemy.id)).toBe(true);
+    expect(enemy.damageable.hp).toBeLessThan(hp1);
   });
 
   it("an ignored hit is thrown back as magic damage and stuns the attacker", () => {
@@ -208,7 +226,7 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
   it("Fury of Flames reads the burn and reach hooks on a live enemy", () => {
     quietField();
     install({
-      spellCritBurn: { dps: 200 },
+      spellCritBurn: { pctPerSec: 200 },
       meleeDamageVsBurningPct: 10,
       spellDamageInMeleeRangePct: 25,
       spellPhysicalRider: { rangeWu: 30 },
@@ -218,7 +236,7 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     h().step(1);
     const bleed = vi.spyOn(defense.run.enemySpellStatus, "applyBleed");
     // A spell crit leaves the enemy burning, which is what rank 1 pays on.
-    noteTalentCrit(enemy.id, "spell");
+    noteTalentCrit(enemy.id, "spell", 10, 50, 100);
     const hp0 = enemy.damageable.hp;
     applyDamage(enemy.damageable, playerWeaponHit(100, "slashing", "melee"));
     expect(hp0 - enemy.damageable.hp).toBeGreaterThan(100);
@@ -363,6 +381,80 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     // Standing still again: the dots expire on their own.
     stick.mockReturnValue({ x: 0, y: 0 } as never);
     h().step(30);
+    install({});
+    h().step(2);
+  });
+
+  it("drains every kind of talent HUD event", () => {
+    quietField();
+    const enemy = spawnTank(30, 0);
+    h().step(1);
+
+    // Bone Guard asks how many enemies stand in reach.
+    expect(defense.talentEnemiesInRange(1000)).toBe(1);
+    expect(defense.talentEnemiesInRange(1)).toBe(0);
+    // A tap-to-use ability only fires while the player can act.
+    defense.run.nightEnded = true;
+    defense.useActiveAbility("rally");
+    defense.run.nightEnded = false;
+    defense.useActiveAbility("rally");
+
+    install({
+      thunderousRebuke: {
+        hits: 1,
+        weaponDamagePct: 10,
+        maxHpPct: 1,
+        knockbackWu: 0,
+        radiusWu: 10,
+      },
+      nineLives: { hits: 2 },
+      stillness: {
+        rampMs: 1,
+        maxSpellDamagePct: 10,
+        lightningKnockbackPct: 0,
+      },
+      windHeals: [{ hpPct: 90, healPct: 5, ms: 100 }],
+      critIgnore: { chancePct: 100 },
+    });
+
+    // A hit taken queues the rebuke shockwave.
+    noteTalentPlayerHitTaken();
+    // A lethal hit on an unarmed Nine Lives is saved.
+    const player = defense.run.player.damageable;
+    player.hp = player.maxHp * 0.4;
+    applyDamage(player, worldHit(999_999, "impact", "instant"));
+    expect(player.alive).toBe(true);
+    // An enemy crit is turned aside.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    expect(talentIgnoreEnemyCrit()).toBe(true);
+    random.mockRestore();
+    // Below the wind's threshold, the next upkeep fires it.
+    h().step(2);
+    // At a full Static Charge, the next spell cast surges.
+    noteTalentSpellCast();
+    h().step(1);
+
+    // The scene played every queued event: nothing is left to drain.
+    expect(drainTalentHudEvents()).toEqual([]);
+    expect(enemy.damageable.alive).toBe(true);
+    install({});
+    h().step(2);
+  });
+
+  it("Stopped Clock freezes a shot already in the air", () => {
+    quietField();
+    const p = defense.run.player.sprite;
+    defense.spawnEnemyAt(p.x + 240, p.y, undefined, "lobber", 100_000);
+    // A short clock so the stop lands again while a lob is in flight.
+    install({ timeStop: { cooldownMs: 50, radiusWu: 120, stunMs: 5000 } });
+    let frozen = false;
+    for (let i = 0; i < 600 && !frozen; i++) {
+      h().step(1);
+      frozen = defense.run.enemyProjectiles.some(
+        (shot) => (shot.frozenUntilMs ?? 0) > 0,
+      );
+    }
+    expect(frozen).toBe(true);
     install({});
     h().step(2);
   });

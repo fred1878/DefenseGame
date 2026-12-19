@@ -28,6 +28,16 @@ import { SAVE_VERSION, type SaveDebug } from "../core/save/saveTypes";
 import { saveSlotStorageKey, saveStorageKey } from "../core/save/storageKeys";
 import { readStored, writeStoredJson } from "../core/save/storageWrite";
 import {
+  DEBUG_DISABLE_PLAYER_AGGRO_KEY,
+  DEBUG_INFINITE_STRUCTURE_HP_KEY,
+  DEBUG_INFINITE_WALL_HP_KEY,
+  DEBUG_ZERO_SPELL_COOLDOWN_KEY,
+  debugDisablePlayerAggro,
+  debugInfiniteStructureHp,
+  debugInfiniteWallHp,
+  debugZeroSpellCooldown,
+} from "./debugCombat";
+import {
   DEBUG_INFINITE_GOLD_KEY,
   DEBUG_INFINITE_TALENT_POINTS_KEY,
   debugInfiniteGold,
@@ -47,6 +57,10 @@ export function readLiveDebugSettings(
     sfxVolumePercent: getSfxVolumePercent(),
     infiniteGold: debugInfiniteGold(registry),
     infiniteTalentPoints: debugInfiniteTalentPoints(registry),
+    zeroSpellCooldown: debugZeroSpellCooldown(registry),
+    disablePlayerAggro: debugDisablePlayerAggro(registry),
+    infiniteWallHp: debugInfiniteWallHp(registry),
+    infiniteStructureHp: debugInfiniteStructureHp(registry),
   });
 }
 
@@ -67,6 +81,10 @@ export function applySaveDebugSettings(
   registry.set(WORLD_PIXEL_SCALE_REGISTRY_KEY, debug.worldPixelScale);
   registry.set(DEBUG_INFINITE_GOLD_KEY, debug.infiniteGold);
   registry.set(DEBUG_INFINITE_TALENT_POINTS_KEY, debug.infiniteTalentPoints);
+  registry.set(DEBUG_ZERO_SPELL_COOLDOWN_KEY, debug.zeroSpellCooldown);
+  registry.set(DEBUG_DISABLE_PLAYER_AGGRO_KEY, debug.disablePlayerAggro);
+  registry.set(DEBUG_INFINITE_WALL_HP_KEY, debug.infiniteWallHp);
+  registry.set(DEBUG_INFINITE_STRUCTURE_HP_KEY, debug.infiniteStructureHp);
   setSfxVolumePercent(debug.sfxVolumePercent);
   applyPixelRenderDebugSettings(game);
   return debug;

@@ -52,6 +52,38 @@ describe("collectEndlessModeTouchDebugScreenRects leftover branches", () => {
     rect.mockRestore();
   });
 
+  it("skips a hidden row and drops a cap rect that clips away", () => {
+    const rect = vi
+      .spyOn(touchButton, "interactiveObjectScreenRect")
+      .mockReturnValue(null);
+    const hidden = {
+      enemyId: "hidden",
+      visible: false,
+      bg: { y: 25 },
+    } as EnemyRow;
+    const visible = { enemyId: "grunt", bg: { y: 25 } } as EnemyRow;
+    // A cap center far outside the viewport clips to nothing.
+    const scroll = {
+      scrollY: 0,
+      capControlCenter: () => ({ x: -5000, y: -5000 }),
+    } as unknown as EndlessModePanelScroll;
+    const out = collectEndlessModeTouchDebugScreenRects({
+      layout,
+      scroll,
+      rows: [hidden, visible],
+      listViewport: {} as never,
+      scrollTrack: {} as never,
+      scrollThumb: {} as never,
+      infiniteHpBg: {} as never,
+      startBtn: null,
+      closeBtn: null,
+    });
+    // Viewport fallback, then the visible row's name and cap cells only.
+    expect(out).toHaveLength(3);
+    expect(out.some((r) => r.x < 0)).toBe(false);
+    rect.mockRestore();
+  });
+
   it("clips a row that hangs out of the viewport", () => {
     const rect = vi
       .spyOn(touchButton, "interactiveObjectScreenRect")

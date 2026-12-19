@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   coinHeadsBuffPct: vi.fn(() => ({ attackSpeedPct: 0, moveSpeedPct: 0 })),
   meleeHastePct: vi.fn(() => ({ attackSpeedPct: 0, moveSpeedPct: 0 })),
   critMoveSpeedPct: vi.fn(() => ({ meleePct: 0, spellPct: 0 })),
+  critHastePct: vi.fn(() => ({ attackSpeedPct: 0, moveSpeedPct: 0 })),
+  deathlessShadowformMoveSpeedPct: vi.fn(() => 0),
   meleeHitMultiplier: vi.fn(() => 1),
   crushingBlowKnockbackMul: vi.fn(() => 1),
   movingSpeedMult: vi.fn(() => 1),
@@ -73,7 +75,9 @@ vi.mock("../../talents/talentCoin", () => ({
 }));
 vi.mock("../../talents/talentCombat", () => ({
   critMoveSpeedPct: mocks.critMoveSpeedPct,
+  critHastePct: mocks.critHastePct,
   crushingBlowKnockbackMul: mocks.crushingBlowKnockbackMul,
+  deathlessShadowformMoveSpeedPct: mocks.deathlessShadowformMoveSpeedPct,
   meleeHastePct: mocks.meleeHastePct,
   meleeHitMultiplier: mocks.meleeHitMultiplier,
   movingSpeedMult: mocks.movingSpeedMult,
@@ -123,6 +127,7 @@ function makeRun(over: Run = {}): Run {
         setTint: vi.fn(),
         clearTint: vi.fn(),
         setAlpha: vi.fn(),
+        setDepth: vi.fn(),
       },
       showSpellCast: vi.fn(),
       syncAnimation: vi.fn(),
@@ -227,6 +232,8 @@ function callOf<T extends unknown[]>(mock: unknown, index = 0): T {
 describe("tickDefensePlayer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.critHastePct.mockReturnValue({ attackSpeedPct: 0, moveSpeedPct: 0 });
+    mocks.deathlessShadowformMoveSpeedPct.mockReturnValue(0);
   });
 
   it("cancels a channel when the night settles and lets an active FX finish", () => {
@@ -317,6 +324,24 @@ describe("tickDefensePlayer", () => {
     expect(host.onMeleeSwingLanded).toHaveBeenCalledTimes(1);
     expect(host.combat.fireProjectile).toHaveBeenCalledTimes(1);
   });
+
+  it("adds Card Sharp haste and Deathless Shadowform speed to movement", () => {
+    mocks.critHastePct.mockReturnValue({ attackSpeedPct: 5, moveSpeedPct: 10 });
+    mocks.deathlessShadowformMoveSpeedPct.mockReturnValue(20);
+    const run = makeRun({ shadowformEndsAt: 9_999_999 });
+    const host = makeHost(run);
+
+    tickDefensePlayer(host, 16);
+
+    expect(mocks.gearSetTalentAttackSpeedPct).toHaveBeenCalledWith(5);
+    const player = run.player as { setVelocityFromStick: Mock };
+    expect(player.setVelocityFromStick).toHaveBeenCalledWith(
+      1,
+      0,
+      expect.closeTo(100 * 0.6 * 1.2 * 1.1, 4),
+      expect.anything(),
+    );
+  });
 });
 
 describe("tickDefenseWorld", () => {
@@ -344,7 +369,7 @@ describe("tickDefenseWorld", () => {
         alive: true,
         team: "enemy",
       },
-      sprite: { x: 3, y: 4 },
+      sprite: { x: 3, y: 4, setDepth: vi.fn() },
     };
     const run = makeRun({
       lightningShieldEndsAt: 0,
@@ -376,6 +401,10 @@ describe("tickDefenseWorld", () => {
     expect(enemySpellStatus.applyStun).toHaveBeenCalledWith("e1", 300);
     expect(struck.damageable.hp).toBeLessThan(40);
     expect(mocks.lightningFx).toHaveBeenCalledTimes(1);
+    const fxArgs = mocks.lightningFx.mock.calls[0] as unknown[];
+    const drawFx = fxArgs[4] as (go: unknown) => void;
+    drawFx({});
+    expect(host.registerWorldDraw).toHaveBeenCalledWith({});
 
     // An id the run no longer knows spends the charge but draws nothing.
     run.lightningShieldCharges = 2;
@@ -387,7 +416,7 @@ describe("tickDefenseWorld", () => {
   it("steps projectiles, spell zones and allies, then applies the wall pin", () => {
     const ally = {
       id: "a1",
-      sprite: { x: 5, y: 6 },
+      sprite: { x: 5, y: 6, setDepth: vi.fn() },
       damageable: { id: "a1", hp: 20, maxHp: 20, alive: true, team: "ally" },
     };
     const allies = {
@@ -405,7 +434,7 @@ describe("tickDefenseWorld", () => {
         alive: true,
         team: "enemy",
       },
-      sprite: { x: 3, y: 4 },
+      sprite: { x: 3, y: 4, setDepth: vi.fn() },
     };
     const run = makeRun({
       allies,
@@ -471,6 +500,37 @@ describe("tickDefenseWorld", () => {
     expect(crush.wu(5)).toBe(5);
     // A run with no starting wall HP reports the band as full.
     expect(run.wallHp).toBe(10);
+  });
+
+  it("applies enemy debuffs and reports rescued bodies through the callbacks", () => {
+    const status = {
+      isSilenced: vi.fn(() => false),
+      applyDebuffs: vi.fn(),
+    };
+    const run = makeRun({ playerStatus: status });
+    const host = makeHost(run);
+    tickDefenseWorld(host, 16, 10, 20);
+
+    const projHost = callOf<
+      [{ onPlayerProjectileDebuffs: (debuffs: unknown[]) => void }]
+    >(mocks.tickProjectiles)[0];
+    const debuffs = [{ id: "slow" }];
+    projHost.onPlayerProjectileDebuffs(debuffs);
+    expect(status.applyDebuffs).toHaveBeenCalledWith(debuffs);
+
+    const enemyHost = callOf<
+      [
+        {
+          onPlayerDebuffs: (debuffs: unknown[]) => void;
+          onBodyRescue: () => void;
+        },
+      ]
+    >(mocks.tickEnemies)[0];
+    enemyHost.onPlayerDebuffs(debuffs);
+    expect(status.applyDebuffs).toHaveBeenCalledTimes(2);
+    enemyHost.onBodyRescue();
+    const telemetry = run.telemetry as { recordBodyRescue: Mock };
+    expect(telemetry.recordBodyRescue).toHaveBeenCalledTimes(1);
   });
 
   it("counts a missing ally roster as no damage", () => {

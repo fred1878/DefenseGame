@@ -87,6 +87,7 @@ import {
   type DefenseRunModeStrategy,
 } from "./DefenseRunModes";
 import { resetDefenseRun } from "./DefenseRunReset";
+import { resolveArmourNight } from "../../gear/itemStats";
 import {
   ensureDefenseSaveSpellBar,
   resolveDefenseRunSetup,
@@ -188,7 +189,21 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   applyPixelRenderDebugSettings(scene.game);
   scene.run.save = { ...getSave(scene.registry) };
   ensureDefenseSaveSpellBar(scene.run.save);
-  applySaveLoadout(scene.run.save);
+  const store = getDataStore(scene.registry);
+  const setup = resolveDefenseRunSetup(
+    scene.registry,
+    store,
+    scene.run.save.night,
+  );
+  applySaveLoadout(
+    scene.run.save,
+    undefined,
+    undefined,
+    resolveArmourNight(scene.run.save.night, {
+      endless: setup.endless,
+      wavePlanner: setup.wavePlanner,
+    }),
+  );
   resetDefenseRun(scene.run, {
     combat: scene.combat,
     groundAim: scene.groundAimCtl,
@@ -201,12 +216,6 @@ function prepareNight(scene: DefenseScene): NightPreparation {
     scene.run.wallHp = Math.max(scene.run.wallHp, e2eWallHp);
     scene.run.wallHpStart = scene.run.wallHp;
   }
-  const store = getDataStore(scene.registry);
-  const setup = resolveDefenseRunSetup(
-    scene.registry,
-    store,
-    scene.run.save.night,
-  );
   scene.run.endlessSelections = setup.endlessSelections;
   scene.run.endlessInfiniteHp = setup.endlessInfiniteHp;
   scene.run.wavePlannerMode = setup.wavePlanner;
@@ -276,7 +285,7 @@ function installTalentHooks(scene: DefenseScene): void {
       slowed: scene.run.enemySpellStatus.isSlowed(id),
     }),
     spawnKeg: (targetId) => scene.spawnPowderKeg(targetId),
-    applyBurn: (targetId, dps) => scene.applyIgnite(targetId, dps),
+    applyBurn: (targetId, dps, ms) => scene.applyIgnite(targetId, dps, ms),
     applyBleed: (targetId, totalDamage, ms) =>
       scene.applyBleed(targetId, totalDamage, ms),
     isBurning: (enemyId) => scene.run.enemySpellStatus.isBurning(enemyId),

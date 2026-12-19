@@ -29,6 +29,9 @@ export type DefenseGameE2EApi = {
   spawnTestEnemy(x?: number, y?: number): void;
   spawnTestEnemyByDef(defId: string, offX?: number, offY?: number): void;
   setGodMode(on: boolean): void;
+  /** Per-save debug cheat: spells ignore cooldown (persists via commitLiveDebugSettings). */
+  setZeroSpellCooldown(on: boolean): void;
+  isZeroSpellCooldown(): boolean;
   damagePlayer(amount: number): void;
   /** Melee swing on the player (attacker id set — shell / thorns path). */
   meleeHitPlayer(amount: number, attackerId?: string): void;
@@ -64,6 +67,21 @@ export type DefenseGameE2EApi = {
   /** Melee swings started since the run began (monotone; a slow frame cannot hide one). */
   getMeleeSwingCount(): number;
   getProjectileCount(): number;
+  getPlayerSpellProjectiles(): Array<{
+    spellId: string | null;
+    trackEnemyId: string | null;
+    talentHitSourceId: string | null;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  }>;
+  getLivingEnemies(): Array<{ id: string; x: number; y: number }>;
+  /** World-space delta for a living enemy (E2E moving-target probes). */
+  offsetEnemyById(enemyId: string, dx: number, dy: number): boolean;
+  setFocusEnemyId(enemyId: string | null): void;
+  /** Deathless Shadowform + talent bolt procs for the rest of the defense run. */
+  primeDeathlessShadowform(): void;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
   /** HP of each living enemy in the active Defense scene. */
@@ -74,6 +92,9 @@ export type DefenseGameE2EApi = {
   getLivingEnemyPositions(): Array<{ x: number; y: number; hp: number }>;
   /** Damage dealt to enemies by damage type since the last reset (real-fight harness). */
   getCombatTally(): import("./combatTally").CombatTally;
+  /** Per-enemy real-fight telemetry (`npm run sim:fights`). */
+  getEnemyTally(): import("./enemyTally").EnemyTally;
+  resetEnemyTally(): void;
   /** Spell casts started and HP healed since the last reset (real-fight harness). */
   getCastTally(): import("./combatTally").CastTally;
   /** Active windup / channel spell and ready auto-cast windup spells (win-model bot). */
@@ -176,6 +197,8 @@ export type DefenseGameE2EApi = {
   >;
   setShowEnemyPaths(on: boolean): void;
   setShowHitboxes(on: boolean): void;
+  /** E2E A/B for fire nova plume Y scale; omit arg to clear override. */
+  setFlameRingVerticalStretch(stretch: number | null): void;
   setShowTouchInput(on: boolean): void;
   getTownBuildingDebugRectCount(): number;
   getTownTouchDebugRectCount(): number;

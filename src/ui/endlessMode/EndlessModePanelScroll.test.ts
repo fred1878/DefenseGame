@@ -264,6 +264,60 @@ describe("EndlessModePanelScroll leftover branches", () => {
     expect(nameHit(area, 400, 0, rows[0]!.bg as never)).toBe(false);
   });
 
+  it("maps a viewport local point through its camera", () => {
+    const { scroll } = setup();
+    const viewport = {
+      x: 100,
+      y: 100,
+      scaleX: 1,
+      scaleY: 1,
+      displayOriginX: 0,
+      displayOriginY: 0,
+      input: { hitArea: new Phaser.Geom.Rectangle(-10, -10, 20, 20) },
+      scene: {
+        cameras: {
+          main: {
+            x: 0,
+            y: 0,
+            width: 540,
+            height: 1200,
+            originX: 0.5,
+            originY: 0.5,
+            scrollX: 0,
+            scrollY: 0,
+            zoomX: 1,
+            zoomY: 1,
+            rotation: 0,
+          },
+        },
+      },
+    };
+    expect(scroll.listViewportPointerToScreen(viewport as never, 0, 0)).toEqual(
+      { screenX: expect.any(Number), screenY: expect.any(Number) },
+    );
+    // No scene on the object: there is no camera to map through.
+    expect(scroll.listViewportPointerToScreen({} as never, 0, 0)).toBeNull();
+  });
+
+  it("ignores a hidden row in name hits and centers", () => {
+    const { scroll, rows } = setup();
+    (rows[0] as { visible?: boolean }).visible = false;
+    const area = new Phaser.Geom.Rectangle(-150, -25, 300, 50);
+    expect(
+      scroll.rowNameHitTest(rows[0]!)(area, 0, 0, rows[0]!.bg as never),
+    ).toBe(false);
+    expect(scroll.rowScreenCenter(rows[0]!)).toBeNull();
+    expect(scroll.capControlCenter(rows[0]!, "minus")).toBeNull();
+  });
+
+  it("places the minus cap control of a visible row", () => {
+    const { scroll, rows } = setup();
+    expect(scroll.capControlCenter(rows[0]!, "minus")).toEqual({
+      x: 390,
+      y: 225,
+    });
+  });
+
   it("rejects a name hit when the row has no visible y-band", () => {
     const { scroll, rows } = setup();
     const nameHit = scroll.rowNameHitTest(rows[0]!);

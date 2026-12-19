@@ -1,12 +1,12 @@
 name: Test quality
 
 # Slow checks that are useful to track but too expensive for every pull
-# request. Run by hand (Actions -> Test quality -> Run workflow) or weekly.
+# request. Run by hand (Actions -> Test quality -> Run workflow) or twice a day.
 on:
   workflow_dispatch:
   schedule:
-    # Mondays 04:00 UTC.
-    - cron: "0 4 * * 1"
+    # 04:00 and 16:00 UTC.
+    - cron: "0 4,16 * * *"
 
 permissions:
   contents: read
@@ -28,14 +28,33 @@ jobs:
       - run: npm ci --include=dev
       - name: E2E adapter coverage (floors in scripts/data/e2e-adapter-coverage.json)
         run: npm run check:adapters
+      # The gate reads `coverage/adapters/coverage-summary.json` (three files,
+      # four metrics each); the HTML beside it is ~4 MiB and nobody opens it
+      # from an artifact. Reproduce it with `npm run check:adapters`.
       - name: Upload the adapter coverage report
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: e2e-adapter-coverage
-          path: coverage/adapters/
+          path: coverage/adapters/coverage-summary.json
           if-no-files-found: ignore
-          retention-days: 30
+          # Twice a day, so seven days is fourteen runs of history.
+          retention-days: 7
+
+  isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Shuffled shared-suite isolation check (fixed + rotating seeds)
+        run: npm run test:isolation
+      - name: Repeat stateful key files in one worker
+        run: npm run test:isolation:repeat
 
   mutation:
     runs-on: ubuntu-24.04
@@ -51,6 +70,8 @@ jobs:
         # The floors live in scripts/mutation-test.mjs, at the measured level.
         # Raise one when its module's tests get stronger; never lower it.
         run: npm run test:mutation
+      # Already one JSON file, about 100 KB: every mutant, its line and whether
+      # a test killed it. No folder to narrow.
       - name: Upload the mutation report
         if: always()
         uses: actions/upload-artifact@v6
@@ -58,4 +79,4 @@ jobs:
           name: mutation-report
           path: mutation-report.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 7

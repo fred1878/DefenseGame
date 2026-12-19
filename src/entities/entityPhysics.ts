@@ -3,6 +3,9 @@ import type Phaser from "phaser";
 import {
   defenseHalfHeight,
   defenseHalfWidth,
+  defenseWallFaceActive,
+  defenseWallFieldSign,
+  defenseWallFootY,
   northWallAttackY,
 } from "../config/defense";
 import { worldUnit } from "../config/worldScale";
@@ -150,13 +153,17 @@ export function enforceEnemyDefenseBounds(
 ): boolean {
   const registry = enemy.sprite.scene?.registry;
   const bounds = defensePlayBoundsInset(bodyRadiusPx, registry);
-  // The wall band is drawn inside the field, not on its edge: a body crowded
-  // north of the wall face would stand in the masonry and slide along it. Stop
-  // it at the face instead, so it joins the crowd in front of the wall.
-  bounds.minY = Math.max(
-    bounds.minY,
-    northWallBodyMinY(bodyRadiusPx, registry),
-  );
+  // The band is drawn inside the field, not on its edge: a body crowded past
+  // the wall face would stand in the masonry. Hold it on the field side. An
+  // endless run draws no band, so its wall strip stays open.
+  if (defenseWallFaceActive(registry)) {
+    const limit = wallBodyLimitY(bodyRadiusPx, registry);
+    if (defenseWallFieldSign() > 0) {
+      bounds.minY = Math.max(bounds.minY, limit);
+    } else {
+      bounds.maxY = Math.min(bounds.maxY, limit);
+    }
+  }
   const clamped = clampToDefensePlayBounds(
     enemy.sprite.x,
     enemy.sprite.y,
@@ -171,28 +178,46 @@ export function enforceEnemyDefenseBounds(
 }
 
 /**
- * Lowest y a body's center may take at the north wall: the face plus its own
- * radius. The band is drawn inside the field, so the physics floor alone would
- * let a body into the strip behind the wall.
+ * y limit that keeps a body of `bodyRadiusPx` out of the wall masonry: the face
+ * plus its own radius, measured into the field. The band is drawn inside the
+ * field, so the physics floor alone would let a body into the strip behind it.
  */
-export function northWallBodyMinY(
+export function wallBodyLimitY(
   bodyRadiusPx: number,
   registry?: Phaser.Data.DataManager,
 ): number {
-  return northWallAttackY(registry) + bodyRadiusPx;
+  return northWallAttackY(registry) + defenseWallFieldSign() * bodyRadiusPx;
 }
 
-/** Holds the hero south of the wall face after a walk or knockback into it. */
-export function clampPlayerSouthOfWall(
+/**
+ * `y` moved to the field side of a wall stop line when it lies past it. A blink
+ * or a knockback skips the physics step, so it clamps its own landing here.
+ */
+export function clampYOffWall(y: number, limitY: number): number {
+  return defenseWallFieldSign() > 0 ? Math.max(y, limitY) : Math.min(y, limitY);
+}
+
+/**
+ * Hero center y at the wall: its circle stands just clear of the band's foot,
+ * so the hero stops in front of the masonry instead of inside it.
+ */
+export function heroWallStopY(registry: Phaser.Data.DataManager): number {
+  return (
+    defenseWallFootY(registry) +
+    defenseWallFieldSign() * worldUnit(playerBodyRadiusPx(), registry)
+  );
+}
+
+/** Holds the hero on the field side of the wall after a walk or knockback into it. */
+export function clampPlayerOffWall(
   sprite: Phaser.Physics.Arcade.Sprite,
   registry: Phaser.Data.DataManager,
 ): void {
-  const minY = northWallBodyMinY(
-    worldUnit(playerBodyRadiusPx(), registry),
-    registry,
-  );
-  if (sprite.y >= minY) return;
-  sprite.setY(minY);
+  // No band on this run (endless): the wall strip is open ground, not a wall.
+  if (!defenseWallFaceActive(registry)) return;
+  const stopY = clampYOffWall(sprite.y, heroWallStopY(registry));
+  if (stopY === sprite.y) return;
+  sprite.setY(stopY);
   (sprite.body as Phaser.Physics.Arcade.Body | undefined)?.setVelocityY(0);
 }
 

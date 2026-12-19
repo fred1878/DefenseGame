@@ -14,16 +14,17 @@
  * WebGL runs on Chromium's software GL (SwiftShader), like CI. "canvas" forces
  * Phaser's Canvas fallback by refusing WebGL contexts in the page.
  */
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import {
+  bootGamePage,
+  keepNightAlive,
+  root,
+  startPreviewServer,
+  waitFor,
+} from "./nightPage.mjs";
 
-const root = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../..",
-);
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => {
     if (a.startsWith("--"))
@@ -46,10 +47,6 @@ const MODES =
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const OUT = path.resolve(root, args.out ?? "perf-results");
 const BASE = `http://127.0.0.1:${PORT}`;
-const probe = fs.readFileSync(
-  path.join(root, "scripts/perf/renderProbe.js"),
-  "utf8",
-);
 
 const GAME_W = 540;
 const GAME_H = 1200;
@@ -57,9 +54,6 @@ const CLINIC = "town-building-town_special_plague_clinic";
 const BLACKSMITH = "town-building-town_special_moon_brazier";
 const STALL = "town-building-town_market_stall_daylit";
 
-async function waitFor(page, fn, arg, timeout = 45_000) {
-  await page.waitForFunction(fn, arg, { timeout, polling: 100 });
-}
 async function canvasBox(page) {
   const box = await page.locator("#game canvas").boundingBox();
   if (!box) throw new Error("no canvas");
@@ -105,27 +99,6 @@ async function startDefense(page, extra) {
   );
   if (extra) await extra();
 }
-/** Busy nights: keep the wall and hero up so the night never ends mid-recording. */
-async function keepNightAlive(page) {
-  await api(page, () => {
-    const a = window.__DEFENSEGAME_E2E__.api;
-    a.setGodMode(true);
-    a.setManualReturnToTown(true);
-    const d = window.__DEFENSEGAME_GAME__.scene.getScene("Defense");
-    const tick = () => {
-      if (!d.run) return;
-      d.run.wallHp = 1e9;
-      d.run.spawnPlanComplete = false;
-      // The E2E god-mode flag is not read by combat; keep the hero up directly
-      // so the defeat modal never covers the recording.
-      const dmg = d.run.player?.damageable;
-      if (dmg) dmg.hp = dmg.maxHp;
-    };
-    tick();
-    d.events.on("preupdate", tick);
-  });
-}
-
 /** Each scenario: optional query, setup (before recording), optional `during` (runs while recording). */
 const SCENARIOS = [
   { id: "town-idle", setup: async (p) => waitTargets(p, [CLINIC]) },
@@ -446,77 +419,14 @@ function summarize(frames) {
 }
 
 async function runScenario(browser, mode, sc) {
-  const ctx = await browser.newContext({
-    viewport: { width: 540, height: 1200 },
-    deviceScaleFactor: 1,
-  });
-  const page = await ctx.newPage();
-  await page.addInitScript(() => {
-    localStorage.removeItem("defensegame-e2e-save");
-    for (let i = 0; i < 5; i++)
-      localStorage.removeItem(`defensegame-e2e-save-slot-${i}`);
-  });
-  await page.addInitScript(
-    `window.__PERF_FORCE_CANVAS__ = ${mode === "canvas"}; window.__PERF_SYNC__ = ${!!args.sync};`,
-  );
-  await page.addInitScript(probe);
-  if (args.throttle) {
-    // Approximate a mid-range phone CPU (DevTools CPU throttling).
-    const cdp = await ctx.newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", {
-      rate: Number(args.throttle),
-    });
-  }
-  await page.addInitScript(() => {
-    // Seeded Math.random so spawns / tiles repeat run to run.
-    let a = 1234;
-    Math.random = () => {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  });
-  await page.goto(`${BASE}/?e2e=1${sc.query ?? ""}`, {
-    waitUntil: "networkidle",
-  });
-  await waitFor(
-    page,
-    () =>
-      window.__DEFENSEGAME_E2E__?.ready === true &&
-      window.__DEFENSEGAME_E2E__?.scene === "Town" &&
-      !!window.__DEFENSEGAME_GAME__,
-  );
-  await page.evaluate(() =>
-    window.__PERF__.attach(window.__DEFENSEGAME_GAME__),
-  );
-  await waitFor(
-    page,
-    () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
-    null,
-    60_000,
-  ).catch(() => {});
-  const renderer = await page.evaluate(() => {
-    const g = window.__DEFENSEGAME_GAME__;
-    return {
-      canvas: `${g.canvas.width}x${g.canvas.height}`,
-      type:
-        g.renderer.type === 2
-          ? "WEBGL"
-          : g.renderer.type === 1
-            ? "CANVAS"
-            : String(g.renderer.type),
-      gl: (() => {
-        try {
-          const gl = g.renderer.gl;
-          const ext = gl?.getExtension("WEBGL_debug_renderer_info");
-          return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
-        } catch {
-          return null;
-        }
-      })(),
-    };
+  // Boot is shared with the other perf drivers (`nightPage.mjs`). `--throttle`
+  // approximates a mid-range phone CPU with DevTools CPU throttling.
+  const { ctx, page, renderer } = await bootGamePage(browser, {
+    base: BASE,
+    query: sc.query ?? "",
+    mode,
+    sync: !!args.sync,
+    throttle: Number(args.throttle ?? 0),
   });
   await sc.setup(page);
   // What-if experiments: `--inject file.js` runs after setup (e.g. hide a layer to price
@@ -593,7 +503,7 @@ async function runScenario(browser, mode, sc) {
     mode,
     inject: args.inject ?? null,
     sync: !!args.sync,
-    throttle: Number(args.throttle ?? 1),
+    throttle: Number(args.throttle ?? 0),
     renderer,
     wallMs,
     profileTop,
@@ -631,41 +541,6 @@ function topSelfTime(profile) {
       .slice(0, 25)
       .map(([k, v]) => [k, Math.round(v * 10) / 10]),
   };
-}
-
-function startServer() {
-  const child = spawn(
-    "npx",
-    [
-      "vite",
-      "preview",
-      "--port",
-      String(PORT),
-      "--strictPort",
-      "--host",
-      "127.0.0.1",
-      ...(args.dist ? ["--outDir", args.dist] : []),
-    ],
-    {
-      cwd: root,
-      env: { ...process.env, VITE_BASE: "/" },
-      stdio: ["ignore", "pipe", "pipe"],
-      detached: true,
-    },
-  );
-  return new Promise((resolve, reject) => {
-    const to = setTimeout(
-      () => reject(new Error("preview did not start")),
-      30_000,
-    );
-    child.stdout.on("data", (d) => {
-      if (String(d).includes(String(PORT))) {
-        clearTimeout(to);
-        resolve(child);
-      }
-    });
-    child.on("exit", (c) => reject(new Error(`preview exited ${c}`)));
-  });
 }
 
 /**
@@ -767,7 +642,7 @@ async function baseline(browser, quads) {
   return { quads, ...out };
 }
 
-const server = await startServer();
+const server = await startPreviewServer({ port: PORT, dist: args.dist });
 const results = [];
 fs.mkdirSync(OUT, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");

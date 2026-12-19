@@ -60,10 +60,11 @@ test.describe("UI pass captures", () => {
     // Build a base: walls, traps, a keg, both turrets.
     await openFortify(page, 3);
     await shot(page, "02-fortify-empty-palette");
+    // The rock at 4,8 reserves 3-5 x 7-9, so the wall row starts at 0.
     const plan: Array<[string, number, number]> = [
+      ["palisade", 0, 8],
       ["palisade", 1, 8],
       ["palisade", 2, 8],
-      ["palisade", 3, 8],
       ["palisade", 6, 8],
       ["palisade", 7, 8],
       ["spike_trap", 0, 11],
@@ -72,12 +73,23 @@ test.describe("UI pass captures", () => {
       ["arrow_turret", 2, 11],
       ["ballista", 6, 12],
     ];
-    for (const [type, x, y] of plan) {
+    const count = async () =>
+      (await api<number | undefined>(
+        page,
+        "api.getSave()?.defense.structures.length",
+      )) ?? 0;
+    for (const [index, [type, x, y]] of plan.entries()) {
       await api(page, "api.fortifyArm(arg)", type);
       await api(page, "api.fortifyTapTile(arg[0], arg[1])", [x, y]);
+      // A refused tap would leave the screenshots below short of the plan.
+      expect(await count(), `tap ${type} ${x},${y}`).toBe(index + 1);
     }
+    // Hero clearing: the armed turret still previews its range, but the tap
+    // is refused and adds nothing.
+    const beforeBlocked = await count();
     await api(page, "api.fortifyArm(arg)", "arrow_turret");
     await api(page, "api.fortifyTapTile(arg[0], arg[1])", [4, 10]);
+    expect(await count()).toBe(beforeBlocked);
     await shot(page, "03-fortify-armed-turret-range-preview");
     await api(page, "api.fortifyArm(arg)", null);
     await api(page, "api.fortifyTapTile(arg[0], arg[1])", [1, 8]);
@@ -194,6 +206,13 @@ test.describe("UI pass captures", () => {
     await openFortify(page, 1);
     await api(page, "api.fortifyArm(arg)", "palisade");
     await api(page, "api.fortifyTapTile(arg[0], arg[1])", [3, 6]);
+    expect(
+      await api<number | undefined>(
+        page,
+        "api.getSave()?.defense.structures.length",
+      ),
+      "palisade at 3,6 must land",
+    ).toBe(1);
     await api(page, "api.fortifyArm(arg)", null);
     await api(page, "api.fortifyTapTile(arg[0], arg[1])", [3, 6]);
     await tapGameButton(page, "upgrade");

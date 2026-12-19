@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { playerTuning } from "../../config/player";
 import { playPlayerMeleeSlashSfx } from "../../audio/playerMeleeSlashSfx";
 import { showPlayerMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
@@ -75,6 +75,29 @@ function harness(): {
 const showSwipe = vi.mocked(showPlayerMeleeSwipe);
 const playSfx = vi.mocked(playPlayerMeleeSlashSfx);
 
+/**
+ * The `manualAttack` host: a real Player in a mode, a stubbed list of enemies,
+ * and the two host services the method reads. The melee-FX harness builds the
+ * player and the scene, so the rest of the host is filled in here.
+ */
+function manualAttackHarness(
+  mode: "melee" | "ranged" | "auto",
+  target: { x: number; y: number } | null,
+) {
+  const { combat, player } = harness();
+  const host = (combat as unknown as { host: Record<string, unknown> }).host;
+  const facingTarget = vi.fn(() => target);
+  host.spellCaster = { isChanneling: () => false };
+  host.spellInputQueue = { enqueueManualAttack: vi.fn() };
+  host.enemies = [];
+  host.wu = (n: number) => n;
+  host.targeting = { facingTarget };
+  player.setAttackMode(mode);
+  const start = vi.spyOn(player, "tryStartAttack");
+  const face = vi.spyOn(player, "faceToward");
+  return { combat, player, facingTarget, start, face };
+}
+
 describe("DefensePlayerCombat melee swipe FX", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -135,5 +158,42 @@ describe("DefensePlayerCombat melee swipe FX", () => {
     combat.resetForNewRun();
     combat.syncMeleeSwipeFx();
     expect(scheduled).toHaveLength(0);
+  });
+});
+
+describe("DefensePlayerCombat manual attack", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("lets auto mode pick the strike and faces the target", () => {
+    const { combat, facingTarget, start, face } = manualAttackHarness("auto", {
+      x: 40,
+      y: 5,
+    });
+    combat.manualAttack();
+    // No enemy is near, so auto mode falls back to the ranged strike.
+    expect(facingTarget).toHaveBeenCalledWith("ranged", true);
+    expect(face).toHaveBeenCalledWith(40, 5);
+    expect(start).toHaveBeenCalledWith("ranged");
+  });
+
+  it("keeps ranged mode's own strike and swings with no target", () => {
+    const { combat, facingTarget, start, face } = manualAttackHarness(
+      "ranged",
+      null,
+    );
+    combat.manualAttack();
+    expect(facingTarget).toHaveBeenCalledWith("ranged", true);
+    expect(face).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledWith(undefined);
+  });
+
+  it("swings melee with no strike override", () => {
+    const { combat, facingTarget, start } = manualAttackHarness("melee", {
+      x: 0,
+      y: 30,
+    });
+    combat.manualAttack();
+    expect(facingTarget).toHaveBeenCalledWith("melee", true);
+    expect(start).toHaveBeenCalledWith(undefined);
   });
 });

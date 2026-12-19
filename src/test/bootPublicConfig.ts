@@ -5,6 +5,7 @@ import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
 import { resetGearRuntime } from "../gear/gearRuntime";
 import { resetCombatTally } from "../e2e/combatTally";
+import { resetEnemyTally } from "../e2e/enemyTally";
 import { setGearCatalog } from "../gear/gearCatalog";
 import { setLootConfig } from "../gear/loot";
 import { setConsumablesConfig } from "../gear/consumables";
@@ -12,7 +13,15 @@ import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
+import { resetTalentCombat } from "../talents/talentCombat";
+import { emptyAbilities } from "../talents/talentAbilities";
+import {
+  noteCombatClock,
+  setCombatAbilities,
+} from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
+import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
@@ -45,6 +54,7 @@ import { setSpellCatalog } from "../content/spells";
 import { normalizeSpellCatalog } from "../core/data/normalizeSpells";
 import { normalizeSpellInput } from "../core/data/normalizeSpellInput";
 import { normalizePlayerConfig } from "../core/data/normalizePlayer";
+import { assertNoSharedGlobals } from "./sharedStateGuard";
 const dataDir = path.join(process.cwd(), "public/data");
 
 function readPublicJson<T>(name: string): T {
@@ -100,8 +110,13 @@ function resetSharedModuleState(): void {
   resetShadowformRuntimeMults();
   resetFrostArmorRuntime();
   resetCombatTally();
+  resetEnemyTally();
+  resetNetworkDebugForTests();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
+  // A panel writes the chip and sort its tab was left on; the next file must
+  // not inherit them.
+  forgetTabChoices();
   // Catalogs a test may have swapped; the game itself sets these at Boot.
   setGearCatalog(normalizeItems(readPublicJson("items.json")));
   setLootConfig(normalizeLoot(readPublicJson("loot.json")));
@@ -111,11 +126,27 @@ function resetSharedModuleState(): void {
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
+  // Talent runtimes (crit, defence, movement, spells, winds, armour, coin,
+  // HUD callouts) start each file at night start.
+  resetTalentCombat();
+  // The last night's learned abilities and clock outlive their file: a buff
+  // duration read from them made a spell test order-dependent.
+  setCombatAbilities(emptyAbilities());
+  noteCombatClock(0);
 }
 
+/** Drop timers, spies and stubs a previous file may have left behind. */
+function resetVitestState(): void {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+}
+
+resetVitestState();
+assertNoSharedGlobals();
 resetSharedModuleState();
 bootPublicConfigFixtures();
 afterAll(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
+  resetVitestState();
 });

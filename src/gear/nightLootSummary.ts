@@ -4,7 +4,6 @@ import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
 import {
   campaignNightEndFlavor,
   campaignNightEndHeadline,
-  campaignNightProgressNote,
 } from "../systems/nightEndMessaging";
 import type { PlacedStructure } from "../structures/structureTypes";
 import { applyNightResultDetailed } from "../core/save/GameState";
@@ -143,7 +142,7 @@ export function assembleNightLootSummary(
       input.lossReason,
     ),
     flavor: campaignNightEndFlavor(input.won, input.lossReason),
-    progressNote: campaignNightProgressNote(input.won, input.night),
+    progressNote: "",
     goldEarned: input.goldEarned,
     goldTotal: input.goldTotal,
     goldEarnedText: `+${input.goldEarned} gold`,
@@ -227,7 +226,10 @@ export function resolveCampaignNightEnd(
     input.catalog,
     loot,
   );
-  const next: SaveGame = { ...applied.save, townWallHp: finalWallHp };
+  const next: SaveGame = {
+    ...applied.save,
+    townWallHp: applied.save.townWallHpMax,
+  };
   // A won night pays a vigil into the talent purse.
   const vigilsEarned = Math.max(
     0,

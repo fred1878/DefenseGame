@@ -6,6 +6,7 @@ import {
   DEFENSE_FX_READY_KEY,
   TOWN_FLUFF_READY_KEY,
   TOWN_SFX_READY_KEY,
+  WAKE_STALL_GRACE_MS,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
   ensureNightExtras,
@@ -29,6 +30,10 @@ import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
 import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
 import { SFX_ASSETS } from "../../content/audioAssets";
 
+// The loader memos (in-flight promises) outlive a test, so a case that leaves
+// one set would hand its load to the next case in this file.
+beforeEach(resetGameAssetLoaderForTests);
+
 function fakeLoader(listSize = 0) {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
   const loader = {
@@ -49,6 +54,16 @@ function fakeLoader(listSize = 0) {
       list.push(fn);
       listeners.set(event, list);
     }),
+    off: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+      const list = listeners.get(event);
+      if (!list) return;
+      listeners.set(
+        event,
+        list.filter((entry) => entry !== fn),
+      );
+    }),
+    reset: vi.fn(),
+    inflight: new Set<{ resetXHR: () => void }>(),
     list: { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
@@ -129,6 +144,19 @@ function shutdownHandlers(scene: Phaser.Scene): Array<() => void> {
     .map(([, handler]) => handler);
 }
 
+/** Set the build revision for one call, deleting it again when it was absent. */
+function withBuildId(value: string, run: () => void): void {
+  const env = import.meta.env as unknown as Record<string, unknown>;
+  const prev = env.VITE_BUILD_ID;
+  env.VITE_BUILD_ID = value;
+  try {
+    run();
+  } finally {
+    if (prev === undefined) delete env.VITE_BUILD_ID;
+    else env.VITE_BUILD_ID = prev;
+  }
+}
+
 describe("GameAssetLoader queues", () => {
   it("queues town boot, town fluff, and defense assets onto the loader", () => {
     const loader = fakeLoader();
@@ -149,17 +177,15 @@ describe("GameAssetLoader queues", () => {
     expect(fluff.image.mock.calls.length).toBeGreaterThan(0);
     expect(fluff.audio.mock.calls.length).toBeGreaterThan(0);
 
-    const env = import.meta.env as unknown as Record<string, unknown>;
-    const prev = env.VITE_BUILD_ID;
-    env.VITE_BUILD_ID = "rev123";
-    const fluffRev = fakeLoader();
-    queueTownIconAssets(fluffRev as never, "/");
-    expect(
-      fluffRev.image.mock.calls.some((call) =>
-        String(call[1]).includes("v=rev123"),
-      ),
-    ).toBe(true);
-    env.VITE_BUILD_ID = prev;
+    withBuildId("rev123", () => {
+      const fluffRev = fakeLoader();
+      queueTownIconAssets(fluffRev as never, "/");
+      expect(
+        fluffRev.image.mock.calls.some((call) =>
+          String(call[1]).includes("v=rev123"),
+        ),
+      ).toBe(true);
+    });
 
     const defense = fakeLoader();
     queueDefenseBootAssets(defense as never, "/");
@@ -173,6 +199,16 @@ describe("GameAssetLoader queues", () => {
       ...PLAYER_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
     ]);
+
+    withBuildId("rev456", () => {
+      const defenseRev = fakeLoader();
+      queueDefenseBootAssets(defenseRev as never, "/");
+      expect(
+        defenseRev.font.mock.calls.some((call) =>
+          String((call[0] as { url?: unknown }).url).includes("v=rev456"),
+        ),
+      ).toBe(true);
+    });
 
     const fx = fakeLoader();
     queueDefenseFxAssets(
@@ -198,6 +234,76 @@ describe("GameAssetLoader queues", () => {
 });
 
 describe("runQueuedLoader", () => {
+  it("drops a stalled loader queue so a retry starts fresh", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader);
+      const stale = { resetXHR: vi.fn() };
+      loader.inflight.add(stale);
+      const pending = runQueuedLoader(scene, () => undefined);
+      const rejection = expect(pending).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await rejection;
+      // Phaser's loader would ignore every later start() while the dead
+      // request stayed in its inflight set.
+      expect(loader.reset).toHaveBeenCalledOnce();
+      // The dead request cannot report into the batch that follows.
+      expect(stale.resetXHR).toHaveBeenCalledOnce();
+      expect(loader.start).toHaveBeenCalledOnce();
+
+      const retry = runQueuedLoader(scene, () => undefined);
+      expect(loader.start).toHaveBeenCalledTimes(2);
+      loader.emit(Phaser.Loader.Events.COMPLETE);
+      await retry;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails every batch sharing the stalled loader once and drops their listeners", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader);
+      const first = runQueuedLoader(scene, () => undefined);
+      const second = runQueuedLoader(scene, () => undefined);
+      const firstReject = expect(first).rejects.toThrow("Timed out");
+      const secondReject = expect(second).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await Promise.all([firstReject, secondReject]);
+      expect(loader.reset).toHaveBeenCalledOnce();
+      // No old listener reacts to a later batch's events.
+      const retry = runQueuedLoader(scene, () => undefined);
+      loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "new" });
+      await expect(retry).rejects.toThrow("Failed to load asset: new");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the loader running after one file fails", async () => {
+    const loader = fakeLoader(1);
+    const scene = fakeScene(loader);
+    const stale = { resetXHR: vi.fn() };
+    loader.inflight.add(stale);
+    const pending = runQueuedLoader(scene, () => undefined);
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "player_s" });
+    await expect(pending).rejects.toThrow("Failed to load asset: player_s");
+    // The remaining files still land; a retry reuses what is already cached.
+    expect(loader.reset).not.toHaveBeenCalled();
+    expect(stale.resetXHR).not.toHaveBeenCalled();
+  });
+
+  it("leaves a stopped scene's loader alone", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const pending = runQueuedLoader(scene, () => undefined);
+    shutdownHandlers(scene).at(-1)?.();
+    await expect(pending).rejects.toThrow("Scene stopped");
+    expect(loader.reset).not.toHaveBeenCalled();
+  });
+
   it("resolves immediately when the queue is empty", async () => {
     const loader = fakeLoader(0);
     const scene = fakeScene(loader);
@@ -244,10 +350,6 @@ describe("runQueuedLoader", () => {
 });
 
 describe("ensure asset loaders", () => {
-  afterEach(() => {
-    vi.resetModules();
-  });
-
   it("returns immediately when registry flags are already set", async () => {
     const loader = fakeLoader(0);
     const scene = fakeScene(loader, {
@@ -371,7 +473,8 @@ describe("ensure asset loaders", () => {
     expect(fluffScene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
 
     const loader = fakeLoader(2);
-    const scene = fakeScene(loader);
+    // The field art is already in, so only the deferred FX sheets queue here.
+    const scene = fakeScene(loader, { [DEFENSE_ASSETS_READY_KEY]: true });
     const fx = ensureDefenseFxLoaded(scene);
     expect(loader.spritesheet).not.toHaveBeenCalled();
     loader.emit(Phaser.Loader.Events.COMPLETE);
@@ -475,6 +578,46 @@ describe("ensure asset loaders", () => {
     }
   });
 
+  it("fails a batch that stopped landing files while the page slept", async () => {
+    vi.useFakeTimers();
+    // A page whose visibility can be toggled (this file runs in node).
+    const visibilityListeners = new Set<() => void>();
+    vi.stubGlobal("document", {
+      hidden: false,
+      addEventListener: (_event: string, fn: () => void) =>
+        visibilityListeners.add(fn),
+      removeEventListener: (_event: string, fn: () => void) =>
+        visibilityListeners.delete(fn),
+    });
+    const wake = (): void => {
+      for (const fn of [...visibilityListeners]) fn();
+    };
+    try {
+      const loader = fakeLoader(2);
+      const pending = runQueuedLoader(fakeScene(loader), () => undefined);
+      let outcome: "pending" | "rejected" = "pending";
+      pending.catch(() => {
+        outcome = "rejected";
+      });
+      loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "a", "image");
+      // A quick tab switch with progress behind it is not a stall.
+      wake();
+      await Promise.resolve();
+      expect(outcome).toBe("pending");
+      // The tab slept: no file lands, and the player comes back to it.
+      await vi.advanceTimersByTimeAsync(WAKE_STALL_GRACE_MS);
+      wake();
+      await expect(pending).rejects.toThrow("Timed out");
+      // The stuck queue is dropped so Retry can start the files again.
+      expect(loader.reset).toHaveBeenCalledOnce();
+      // The batch dropped its listener with the promise it settled.
+      expect(visibilityListeners.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
   it("clears a failed gate batch so Retry queues it again", async () => {
     resetGameAssetLoaderForTests();
     const fluffLoader = fakeLoader(2);
@@ -499,10 +642,6 @@ describe("ensure asset loaders", () => {
 });
 
 describe("a night that interrupts the town prefetch", () => {
-  beforeEach(() => {
-    resetGameAssetLoaderForTests();
-  });
-
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

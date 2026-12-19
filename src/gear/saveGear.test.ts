@@ -82,6 +82,38 @@ describe("normalizeSaveGear", () => {
     expect(g.nextUid).toBe(6);
   });
 
+  it("keeps the locks of carried items only", () => {
+    const raw = {
+      items: [
+        {
+          uid: 1,
+          baseId: "cap",
+          rarity: "common" as const,
+          itemLevel: 1,
+          affixes: [],
+        },
+        {
+          uid: 2,
+          baseId: "band",
+          rarity: "common" as const,
+          itemLevel: 1,
+          affixes: [],
+        },
+      ],
+      equipped: {},
+      nextUid: 3,
+      lockedUids: [2, 2, 9, "x" as never],
+    };
+    expect(normalizeSaveGear(raw, catalog).lockedUids).toEqual([2]);
+    // No usable lock leaves the field off the save entirely.
+    expect(normalizeSaveGear({ ...raw, lockedUids: [8] }, catalog)).toEqual(
+      normalizeSaveGear({ ...raw, lockedUids: [] }, catalog),
+    );
+    expect(
+      normalizeSaveGear({ ...raw, lockedUids: [8] }, catalog).lockedUids,
+    ).toBeUndefined();
+  });
+
   it("keeps a valid nextUid", () => {
     expect(
       normalizeSaveGear({ items: [], equipped: {}, nextUid: 40 }, catalog)

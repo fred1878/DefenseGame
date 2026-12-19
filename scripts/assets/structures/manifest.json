@@ -11,7 +11,7 @@
   },
   {
     "id": "palisade_l2",
-    "pixor": "fence-stone",
+    "pixor": "castle-wall",
     "cell": 64,
     "frames": 1,
     "rows": 1,
@@ -20,14 +20,14 @@
     "file": "palisade_l2.png"
   },
   {
-    "id": "palisade_l3",
-    "pixor": "castle-wall",
+    "id": "wall_low",
+    "pixor": "fence-stone",
     "cell": 64,
     "frames": 1,
     "rows": 1,
     "mode": "material",
     "over": {},
-    "file": "palisade_l3.png"
+    "file": "wall_low.png"
   },
   {
     "id": "wall_damaged",
@@ -210,8 +210,8 @@
   },
   {
     "id": "ballista_l2",
-    "pixor": "catapult",
-    "cell": 64,
+    "pixor": "ballista",
+    "cell": 72,
     "frames": 1,
     "rows": 4,
     "mode": "material",
@@ -222,17 +222,30 @@
     "file": "ballista_l2.png"
   },
   {
-    "id": "ballista_l3",
-    "pixor": "trebuchet",
-    "cell": 64,
-    "frames": 1,
+    "id": "catapult",
+    "pixor": "catapult",
+    "cell": 80,
+    "frames": 6,
     "rows": 4,
     "mode": "material",
     "over": {
       "l_gain": 1.12,
       "chroma_warm": 0.9
     },
-    "file": "ballista_l3.png"
+    "file": "catapult.png"
+  },
+  {
+    "id": "catapult_l2",
+    "pixor": "trebuchet",
+    "cell": 64,
+    "frames": 5,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "catapult_l2.png"
   },
   {
     "id": "fx_explosion",

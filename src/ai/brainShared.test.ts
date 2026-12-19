@@ -26,6 +26,8 @@ import {
   pickEnemyTarget,
   replanEnemyPath,
   resolveEnemyTarget,
+  sapperTurretGoalIfShorterPath,
+  sapperTurretPathBeatsBest,
   wallCombatPoint,
   wallPathingPlayerClearancePx,
   wallSpotSpacingPx,
@@ -33,6 +35,27 @@ import {
   wallTargetPoint,
 } from "./brainShared";
 import { useDefenseMap } from "../test/defenseMapFixture";
+import { createNavBreach, resolveEnemyBreachInfo } from "../structures/breach";
+import type { BreachConfig } from "../structures/structureTypes";
+import { mockEnemyInstance } from "../test/testEnemyInstance";
+
+const SAPPER_BREACH_CFG: BreachConfig = {
+  defaultDetourCells: 30,
+  detourScale: 1,
+  referenceHp: 120,
+  hysteresis: 0.75,
+  committedDiscount: 0.5,
+  maxDetourCells: 200,
+  structureDmgMul: 3,
+  stallBreachMs: 1500,
+  sapperTurretPathMarginCells: 4,
+};
+
+const sapperBreachInfo = () =>
+  resolveEnemyBreachInfo(
+    { detourCells: 4, wallDamage: 10, cycleMs: 1000 },
+    SAPPER_BREACH_CFG,
+  );
 
 useDefenseMap();
 
@@ -125,6 +148,36 @@ describe("pickEnemyTarget", () => {
     expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThanOrEqual(40);
   });
 
+  it("ignores the player when ignorePlayerAggro is set", () => {
+    const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "defendWall",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "huntPlayer",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+  });
+
   it("targets wall when rock blocks LOS even if close", () => {
     const rock = defenseObstacles()[0]!;
     const ex = rock.x - 30;
@@ -206,6 +259,76 @@ describe("resolveEnemyTarget", () => {
     expect(r.targetKind).toBe("wall");
     expect(nav.chaseMemoryMs).toBe(0);
     expect(nav.wallTransitionMs).toBe(tuning("enemyAi").wallVelocityBlendMs);
+  });
+});
+
+describe("ignorePlayerAggro (debug cheat)", () => {
+  const grid = buildNavGrid(
+    defenseObstacles(),
+    16,
+    maxNavObstacleClearancePx(),
+  );
+  const aggroRadius = tuning("enemyAi").playerAggroRadiusWu;
+
+  it("drops chase memory and sieges the wall while the player is in aggro range", () => {
+    const nav = createEnemyNav();
+    nav.targetKind = "player";
+    nav.lastKnownPlayerX = 12;
+    nav.lastKnownPlayerY = 8;
+    nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
+
+    const r = resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      aggroRadius,
+      "defendWall",
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(r.targetKind).toBe("wall");
+    expect(nav.chaseMemoryMs).toBe(0);
+    expect(nav.targetKind).toBe("wall");
+    expect(
+      pickEnemyTarget(
+        grid,
+        40,
+        0,
+        0,
+        0,
+        aggroRadius,
+        "defendWall",
+        undefined,
+        true,
+      ),
+    ).toBe("wall");
+  });
+
+  it("does not hunt the player when the wave objective is huntPlayer", () => {
+    const nav = createEnemyNav();
+    const r = resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      aggroRadius,
+      "huntPlayer",
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(r.targetKind).toBe("wall");
+    expect(nav.chaseMemoryMs).toBe(0);
   });
 });
 
@@ -361,6 +484,15 @@ describe("wall standing spots", () => {
       gateOnlyWallDamage: true,
     });
   };
+  /** Gate standing spots, the same line `wallStandGoal` walks. */
+  const wallSpotXsForTest = (spacing: number): number[] => {
+    const gate = defenseGateSpan();
+    const xs: number[] = [];
+    for (let x = gate.leftX + spacing / 2; x < gate.rightX; x += spacing) {
+      xs.push(x);
+    }
+    return xs;
+  };
   const useOpenWall = (): void => {
     applyDefenseMapLayout({ cols: 15, rows: 18 }, [], { layers: [] }, {});
   };
@@ -402,6 +534,32 @@ describe("wall standing spots", () => {
       atWall(100),
     ]);
     expect(goal.x).toBe(100 - spacing);
+  });
+
+  it("frees a spot when its holder turns on the player or dies", () => {
+    useGateMap();
+    // A body that left the wall for the hero holds nothing, and a dead body
+    // never reaches this list, so both free the spot its column wanted.
+    const chasing = [{ ...atWall(0), wallBound: false }];
+    expect(wallStandGoal(createEnemyNav(), 0, 200, undefined, chasing)).toEqual(
+      atWall(0),
+    );
+  });
+
+  it("joins the lightest column when every spot is taken", () => {
+    useGateMap();
+    const spacing = wallSpotSpacingPx();
+    // Three bodies queue on the enemy's own column, one stands on each spot.
+    const crowd = [
+      ...Array.from({ length: 3 }, () => atWall(0)),
+      ...wallSpotXsForTest(spacing).map((x) => atWall(x)),
+    ];
+    const nav = createEnemyNav();
+    const goal = wallStandGoal(nav, 0, 200, undefined, crowd);
+    // The two columns next to its own read as crowded by the queue, so it
+    // joins the nearest light column instead of adding a fourth body here.
+    expect(goal.x).toBe(-spacing * 1.5);
+    expect(nav.wallSlotX).toBe(goal.x);
   });
 
   it("keeps the spot it picked while it stays free", () => {
@@ -488,5 +646,82 @@ describe("nextBreachTarget (B3)", () => {
     expect(
       nextBreachTarget({ uid: "a", breakId: 1 }, grid(["a"]), undefined),
     ).toBeNull();
+  });
+});
+
+describe("sapperTurretGoalIfShorterPath", () => {
+  it("keeps the wall goal when a rock makes the turret path longer", () => {
+    const rock = { x: 80, y: 0, w: 64, h: 160 };
+    const turretRect = { x: 200, y: 0, w: 32, h: 32 };
+    const grid = buildNavGrid([rock], 16, 18, undefined, [turretRect]);
+    grid.breach = createNavBreach({
+      cfg: SAPPER_BREACH_CFG,
+      structures: [
+        {
+          uid: "t",
+          alive: true,
+          hp: 90,
+          hpMax: 90,
+          typeId: "arrow_turret",
+        },
+      ],
+      attackersDps: () => [0],
+      infoFor: sapperBreachInfo,
+    });
+    const nav = createEnemyNav();
+    const enemy = mockEnemyInstance({
+      defId: "fast_sapper",
+      behavior: "wallSiege",
+    });
+    enemy.sprite.x = 0;
+    enemy.sprite.y = 0;
+    expect(
+      sapperTurretGoalIfShorterPath(nav, grid, enemy, 0, 0, 0, -160, [
+        { uid: "t", breakId: 1, rect: turretRect },
+      ]),
+    ).toBeNull();
+  });
+
+  it("redirects to a turret when its path cost beats the wall on open ground", () => {
+    const turretRect = { x: 0, y: 50, w: 32, h: 32 };
+    const grid = buildNavGrid([], 16, 18, undefined, [turretRect]);
+    grid.breach = createNavBreach({
+      cfg: SAPPER_BREACH_CFG,
+      structures: [
+        {
+          uid: "t",
+          alive: true,
+          hp: 90,
+          hpMax: 90,
+          typeId: "arrow_turret",
+        },
+      ],
+      attackersDps: () => [0],
+      infoFor: sapperBreachInfo,
+    });
+    const nav = createEnemyNav();
+    const enemy = mockEnemyInstance({
+      defId: "fast_sapper",
+      behavior: "wallSiege",
+    });
+    enemy.sprite.x = 0;
+    enemy.sprite.y = 200;
+    const pick = sapperTurretGoalIfShorterPath(
+      nav,
+      grid,
+      enemy,
+      0,
+      200,
+      0,
+      -500,
+      [{ uid: "t", breakId: 1, rect: turretRect }],
+    );
+    expect(pick?.uid).toBe("t");
+  });
+
+  it("sapperTurretPathBeatsBest applies the path margin", () => {
+    expect(sapperTurretPathBeatsBest(95, 100, 10)).toBe(false);
+    expect(sapperTurretPathBeatsBest(89, 100, 10)).toBe(true);
+    expect(sapperTurretPathBeatsBest(100, 106, 0)).toBe(true);
   });
 });

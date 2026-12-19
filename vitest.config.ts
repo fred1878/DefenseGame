@@ -98,6 +98,11 @@ export default defineConfig({
       provider: "v8",
       // `json` feeds scripts/coverage-gaps.mjs (uncovered branches per file).
       reporter: ["text", "json-summary", "json", "html"],
+      // A failing test otherwise ends the run before any report is written, so
+      // the CI step that uploads `coverage/coverage-summary.json` found no file
+      // (proof run 49025216477, 12 Dec 2026). Write the report anyway: it is
+      // the only per-file evidence a red `verify` has, and it is 190 KB.
+      reportOnFailure: true,
       include: ["src/**/*.ts"],
       exclude: [
         "src/**/*.test.ts",
@@ -119,58 +124,72 @@ export default defineConfig({
       // Scene files are covered by the real-Phaser `scenes` project, including
       // the E2E hooks that drive them.
       // Floors only ratchet up: add tests, never lower them.
-      // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
-      // talent / defense spell code under-tested; functions are back at 97.5 and
-      // lines at 98 (1 Dec 2026), and branches / statements still ratchet
-      // toward 93 / 98.
+      // Measured 15 Dec 2026 at 100 in all four metrics: coverage is complete.
       thresholds: {
-        lines: 98,
-        functions: 97.5,
-        branches: 92,
-        statements: 97,
+        lines: 100,
+        functions: 100,
+        branches: 100,
+        statements: 100,
         // The global number is an average: a save or economy module can be far
         // weaker than it and still leave the total above the floor. These hold
         // the paths where a wrong branch costs a player their save or gold at
-        // their own measured level (1 Dec 2026).
+        // their own measured level (15 Dec 2026).
         "src/core/save/**": {
-          lines: 99,
-          functions: 98,
-          branches: 93,
-          statements: 98,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/core/economyPolicy.ts": {
-          lines: 99,
-          functions: 99,
-          branches: 85,
-          statements: 85,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
+        // Measured 15 Dec 2026 at 100 in all four metrics.
         "src/combat/rules/**": {
-          lines: 97.5,
-          functions: 96.5,
-          branches: 95,
-          statements: 97,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
+        // Measured 15 Dec 2026 at 100 in all four metrics.
         "src/gear/**": {
-          lines: 97,
-          functions: 97,
-          branches: 92,
-          statements: 96,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        // The talent runtime is the one area that already slipped once (the
+        // Nov 2026 talent rework), and a wrong branch here silently changes
+        // what a node does. Measured 14 Dec 2026 at 100 in all four, so every
+        // floor is 100.
+        "src/talents/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/core/data/DataStore.ts": {
-          lines: 96,
-          functions: 88,
-          branches: 85,
-          statements: 94,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
-        // The two largest areas sit below the global branch average, so the
-        // average hides them: defense scenes were 87.3% and UI 91.4% on
-        // 11 Dec 2026. The floors leave half a point below the measured
-        // level, so normal run-to-run movement cannot turn CI red.
+        // The two largest areas used to sit below the global branch average,
+        // and the average hid them: defense scenes were 87.3% and UI 91.4% on
+        // 11 Dec 2026. Both reached 100% in all four metrics on 15 Dec 2026.
         "src/scenes/defense/**": {
-          branches: 86.5,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/ui/**": {
-          branches: 90.5,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
       },
     },

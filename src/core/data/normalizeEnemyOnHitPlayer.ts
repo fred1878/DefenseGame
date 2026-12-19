@@ -55,8 +55,6 @@ export function parseOnHitPlayerDebuffs(
       case "silence":
         out.push({ kind, ms });
         break;
-      default:
-        break;
     }
   }
   return out.length > 0 ? out : undefined;

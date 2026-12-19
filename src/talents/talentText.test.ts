@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
-import { findTalent, type TalentLocation } from "./talentLogic";
+import { findTalent, type TalentLocation } from "./talentRanks";
 import type { SaveTalents, TalentAbility } from "./talentTypes";
 import {
   abilityLine,

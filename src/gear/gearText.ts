@@ -460,14 +460,24 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
   return [
     ...(e.modifiers ?? []).map(modifierLabel),
     ...(e.mechanics ?? []).map(mechanicLabel),
-    ...(e.affixCountBonus ? [`+${e.affixCountBonus} affix`] : []),
+    ...(e.affixCountBonus
+      ? [
+          `+${e.affixCountBonus} ${e.affixCountBonus === 1 ? "affix" : "affixes"}`,
+        ]
+      : []),
     ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
     ...(e.banStats?.length
       ? [
-          `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
+          `no ${[
+            ...new Set(
+              e.banStats.map((stat) =>
+                FLAT_STAT_LABELS[stat].label.toLowerCase(),
+              ),
+            ),
+          ].join(" / ")}`,
         ]
       : []),
-    ...(e.onDeath ? [e.onDeath] : []),
+    ...(e.onDeath ? ["shatters on death"] : []),
   ].join(" · ");
 }
 
@@ -546,9 +556,12 @@ export function gearSummaryLines(
   catalog: GearCatalog,
   stats: GearStats,
   tuning: PlayerTuning,
+  armourNight = 1,
 ): string[] {
   const f = stats.flat;
-  const reduction = round2(armourReduction(catalog, f.armour) * 100);
+  const reduction = round2(
+    armourReduction(catalog, f.armour, armourNight) * 100,
+  );
   const lines = [
     `HP ${Math.round(tuning.maxHp)} · Armour ${f.armour} (−${reduction}% dmg) · Speed ${signed(f.moveSpeedPct)}%`,
     `Melee ${round2(tuning.meleeDamage)} · Ranged ${round2(tuning.rangedDamage)} · Atk speed ${signed(f.attackSpeedPct)}%`,
@@ -759,7 +772,7 @@ export function diffGear(
       sb.spellSchoolCooldownPct,
       sa.spellSchoolCooldownPct,
       (k) =>
-        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL] ?? k} cooldown`,
+        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL]} cooldown`,
       true,
     ),
     ...splitDiffs(sb.splits, sa.splits),
