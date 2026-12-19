@@ -1,6 +1,15 @@
 /** The compare tooltip of `NightLootSummaryPanel`: stat rows and buttons. */
 import { GAME } from "../../config";
-import type { CompareView } from "../gearPanel/gearPanelView";
+import type { EquipSlot } from "../../gear/gearTypes";
+import {
+  CMP_SLOT_GAP_X,
+  CMP_SLOT_H,
+  CMP_SLOT_W,
+} from "../gearPanel/detailCardPlan";
+import type {
+  CompareSlotOption,
+  CompareView,
+} from "../gearPanel/gearPanelView";
 import {
   type DgKit,
   fitText,
@@ -18,6 +27,8 @@ type CompareTipHooks = {
   onClose(): void;
   /** Equip this drop from the tooltip's own Equip button. */
   onEquip(): void;
+  /** Compare against the other ring / trinket slot. */
+  onCompareSlot(slot: EquipSlot): void;
 };
 
 export type CompareTipResult = {
@@ -51,12 +62,14 @@ export function paintCompareTip(
     });
   }
   const shown = cmp.rows.slice(0, 10);
+  const slots = cmp.slots ?? [];
+  const slotRow = slots.length > 0 ? 34 : 0;
   const w = 508;
   const x = 16;
   // Pinning adds the action buttons (70 px). Decide the side with that full
   // height even for a hover preview: a preview that fits below must not flip
   // above the row when the tap pins the taller panel.
-  const bodyH = 124 + Math.max(1, shown.length) * 24;
+  const bodyH = 124 + slotRow + Math.max(1, shown.length) * 24;
   const pinnedH = bodyH + 70;
   const h = pinned ? pinnedH : bodyH;
   const below = view.box.y + view.box.h + 8;
@@ -114,7 +127,19 @@ export function paintCompareTip(
     color: DG_THEME.textMuted,
     originX: 0.5,
   });
-  let y = top + 76;
+  if (slots.length > 0) {
+    paintSlotChips({
+      kit,
+      slots,
+      x,
+      y: top + 68,
+      w,
+      pinned,
+      onCompareSlot: hooks.onCompareSlot,
+      buttons,
+    });
+  }
+  let y = top + 76 + slotRow;
   const col = {
     label: x + 24,
     now: x + 300,
@@ -195,4 +220,49 @@ export function paintCompareTip(
     buttons.push({ id: "defense-drop-tip-equip", tap: equip.tap });
   }
   return { buttons, box };
+}
+
+/** One chip per fitting ring / trinket slot; the pinned tip lets a tap switch. */
+function paintSlotChips(opts: {
+  kit: DgKit;
+  slots: readonly CompareSlotOption[];
+  x: number;
+  y: number;
+  w: number;
+  pinned: boolean;
+  onCompareSlot: (slot: EquipSlot) => void;
+  buttons: { id: string; tap: Tap }[];
+}): void {
+  const { kit, slots, x, y, w, pinned, onCompareSlot, buttons } = opts;
+  const total = slots.length * CMP_SLOT_W + (slots.length - 1) * CMP_SLOT_GAP_X;
+  let sx = x + (w - total) / 2;
+  for (const option of slots) {
+    kit.box(sx, y, CMP_SLOT_W, CMP_SLOT_H, {
+      fill: option.selected ? DG_THEME.bgSelected : DG_THEME.bgSlot,
+      stroke: option.selected ? DG_THEME.accentGold : DG_THEME.borderSteel,
+      strokeWidth: 1,
+      radius: 4,
+    });
+    const text = option.label.toUpperCase();
+    kit
+      .label(sx + CMP_SLOT_W / 2, y + CMP_SLOT_H / 2, text, {
+        size: 11,
+        bold: true,
+        color: option.selected
+          ? DG_THEME.accentGoldBright
+          : DG_THEME.textSecondary,
+        originX: 0.5,
+        originY: 0.5,
+      })
+      .fit(text, CMP_SLOT_W - 8);
+    if (pinned) {
+      const slot = option.slot;
+      const tap = kit.tap(sx, y, CMP_SLOT_W, CMP_SLOT_H, (event?: TapEvent) => {
+        event?.stopPropagation?.();
+        onCompareSlot(slot);
+      });
+      buttons.push({ id: `defense-drop-tip-slot-${slot}`, tap });
+    }
+    sx += CMP_SLOT_W + CMP_SLOT_GAP_X;
+  }
 }

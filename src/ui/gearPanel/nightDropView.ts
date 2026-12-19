@@ -10,9 +10,19 @@
 import type { BuildingDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { displayItemLevel } from "../../gear/gearText";
-import type { GearCatalog, ItemInstance, SaveGear } from "../../gear/gearTypes";
+import type {
+  EquipSlot,
+  GearCatalog,
+  ItemInstance,
+  SaveGear,
+} from "../../gear/gearTypes";
 import { swapValue } from "../../gear/gearValue";
-import { equipItem, equippedSlotOf, targetSlotFor } from "../../gear/inventory";
+import { equipSlotsForType } from "../../gear/itemGen";
+import {
+  equipItem,
+  equippedSlotOf,
+  equipTargetSlot,
+} from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import type { UiIconName } from "../icons/uiIcons";
 import {
@@ -59,17 +69,18 @@ function dropValue(
   gear: SaveGear,
   uid: number,
   armourNight = 1,
+  preferred?: EquipSlot | null,
 ): DropValue {
   const item = gear.items.find((i) => i.uid === uid);
   if (!item) return EQUAL;
-  const slot = targetSlotFor(catalog, gear, item);
+  const slot = equipTargetSlot(catalog, gear, item, preferred);
   if (slot && gear.equipped[slot] === undefined) {
     return { verdict: "better" };
   }
   const swap = swapValue(
     catalog,
     gear,
-    equipItem(catalog, gear, uid),
+    equipItem(catalog, gear, uid, slot),
     undefined,
     armourNight,
   );
@@ -91,6 +102,9 @@ export function dropVerdict(
   return dropValue(catalog, gear, uid, armourNight).verdict;
 }
 
+/** One ring / trinket slot's verdict on the drop row. */
+export type DropSlotVerdict = { slot: EquipSlot; verdict: DropVerdict };
+
 export type NightDropRow = {
   uid: number;
   name: string;
@@ -103,6 +117,8 @@ export type NightDropRow = {
   /** Halo on the icon and name: two or more top-5% affixes. */
   glow: boolean;
   verdict: DropVerdict;
+  /** One verdict per slot for a two-slot ring / trinket; omitted otherwise. */
+  slotVerdicts?: DropSlotVerdict[];
   equipped: boolean;
 };
 
@@ -117,6 +133,14 @@ export function nightDropRow(
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
   const value = equipped ? EQUAL : dropValue(catalog, gear, uid, armourNight);
+  const slots = equipSlotsForType(r.base.type);
+  const slotVerdicts =
+    slots.length > 1
+      ? slots.map((slot) => ({
+          slot,
+          verdict: dropValue(catalog, gear, uid, armourNight, slot).verdict,
+        }))
+      : undefined;
   return {
     uid,
     name: r.name,
@@ -128,6 +152,7 @@ export function nightDropRow(
     tile: itemTile(r),
     glow: perfectAffixGlow(r),
     verdict: value.verdict,
+    ...(slotVerdicts ? { slotVerdicts } : {}),
     equipped,
   };
 }
@@ -153,20 +178,23 @@ export function nightDropCompare(
   gear: SaveGear,
   uid: number,
   armourNight = 1,
+  compareSlot?: EquipSlot | null,
 ): CompareView {
-  return ownedItemCompare(catalog, gear, uid, armourNight);
+  return ownedItemCompare(catalog, gear, uid, armourNight, compareSlot);
 }
 
 /**
  * Equip a drop from the win panel. Always a swap (the worn item goes back to
- * the bag), so it never needs a free bag slot.
+ * the bag), so it never needs a free bag slot. `slot` picks the ring / trinket
+ * slot the player compared against.
  */
 export function equipNightDrop(
   catalog: GearCatalog,
   save: SaveGame,
   uid: number,
+  slot?: EquipSlot,
 ): SaveGame {
-  const gear = equipItem(catalog, save.gear, uid);
+  const gear = equipItem(catalog, save.gear, uid, slot);
   return gear === save.gear ? save : { ...save, gear };
 }
 
