@@ -750,4 +750,34 @@ describe("swapValue", () => {
     expect(swap.changePct).toBe(0);
     expect(swap.verdict).toBe("same");
   });
+
+  it("prices a set completion bonus into the swap", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        vital: { ...catalog.affixes.vital!, family: "light" },
+      },
+      families: {
+        light: {
+          id: "light",
+          label: "Light",
+          bonuses: [
+            {
+              pieces: 2,
+              label: "+10 max HP",
+              modifiers: [{ stat: "maxHp", value: 10 }],
+            },
+          ],
+        },
+      },
+    };
+    const worn = gear([item(1, "cap", vital)], { helm: 1 });
+    worn.items.push(item(2, "band", vital));
+    const swap = swapValue(cat, worn, equipItem(cat, worn, 2));
+    // Cap 5 + Vital 4 max HP before; after adds the Band's Vital 4 and the
+    // 2-piece bonus 10, so max HP is 109 → 123 with the same 10 armour.
+    expect(swap.after.defence / swap.before.defence).toBeCloseTo(123 / 109, 5);
+    expect(swap.verdict).toBe("better");
+  });
 });

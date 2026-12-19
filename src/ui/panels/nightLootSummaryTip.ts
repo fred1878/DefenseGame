@@ -1,4 +1,4 @@
-/** The compare tooltip of `NightLootSummaryPanel`: stat rows, verdict, buttons. */
+/** The compare tooltip of `NightLootSummaryPanel`: stat rows and buttons. */
 import { GAME } from "../../config";
 import type { CompareView } from "../gearPanel/gearPanelView";
 import {
@@ -8,9 +8,9 @@ import {
   type Tap,
   type TapEvent,
 } from "../gearPanel/dgPanelKit";
-import { type NightDropRow, VERDICT_LABEL } from "../gearPanel/nightDropView";
+import type { NightDropRow } from "../gearPanel/nightDropView";
 import { DG_THEME } from "../theme/dgTheme";
-import { type DropRowView, VERDICT_COLOR } from "./nightLootSummaryDraw";
+import type { DropRowView } from "./nightLootSummaryDraw";
 
 /** What the tooltip's own taps report back to the panel. */
 type CompareTipHooks = {
@@ -20,11 +20,17 @@ type CompareTipHooks = {
   onEquip(): void;
 };
 
+export type CompareTipResult = {
+  buttons: { id: string; tap: Tap }[];
+  /** The card's screen rectangle, so the panel knows what it covers. */
+  box: { x: number; y: number; w: number; h: number };
+};
+
 /**
  * Draw the compare tooltip on `kit`'s layer, over `view`'s row. A pinned
  * tooltip takes the taps itself: a full-screen backdrop closes it, and its own
  * card body swallows a tap so nothing reaches the row buttons underneath.
- * Returns the pinned tooltip's buttons (none while hovering).
+ * Returns the pinned tooltip's buttons (none while hovering) and its box.
  */
 export function paintCompareTip(
   kit: DgKit,
@@ -35,7 +41,7 @@ export function paintCompareTip(
     pinned: boolean;
   },
   hooks: CompareTipHooks,
-): { id: string; tap: Tap }[] {
+): CompareTipResult {
   const { view, row, cmp, pinned } = opts;
   const buttons: { id: string; tap: Tap }[] = [];
   if (pinned) {
@@ -50,7 +56,7 @@ export function paintCompareTip(
   // Pinning adds the action buttons (70 px). Decide the side with that full
   // height even for a hover preview: a preview that fits below must not flip
   // above the row when the tap pins the taller panel.
-  const bodyH = 150 + Math.max(1, shown.length) * 24;
+  const bodyH = 124 + Math.max(1, shown.length) * 24;
   const pinnedH = bodyH + 70;
   const h = pinned ? pinnedH : bodyH;
   const below = view.box.y + view.box.h + 8;
@@ -145,15 +151,8 @@ export function paintCompareTip(
     kit.label(col.change, y, r.delta, { size: 13, color: c, originX: 1 });
     y += 24;
   }
-  y += 8;
-  const verdict = row.equipped ? null : row.verdict;
-  if (verdict) {
-    kit.text(col.label, y, VERDICT_LABEL[verdict], {
-      size: 13,
-      color: VERDICT_COLOR[verdict],
-    });
-  }
-  if (!pinned) return buttons;
+  const box = { x, y: top, w, h };
+  if (!pinned) return { buttons, box };
   const by = top + h - 62;
   const bw = (w - 48 - 12) / 2;
   if (row.equipped) {
@@ -195,5 +194,5 @@ export function paintCompareTip(
     );
     buttons.push({ id: "defense-drop-tip-equip", tap: equip.tap });
   }
-  return buttons;
+  return { buttons, box };
 }

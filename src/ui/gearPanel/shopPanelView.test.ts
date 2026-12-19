@@ -19,7 +19,6 @@ import {
 import {
   filterChips,
   lockedCards,
-  sellVerdict,
   shopActions,
   shopCards,
   shopDetail,
@@ -658,34 +657,6 @@ describe("shopPanelView", () => {
     expect(
       shopCards(smith, unique, sell(), { visible: new Set([2]) })[0]!.band!
         .verdict,
-    ).toEqual({ action: "keep" });
-
-    // The piece that would finish a family keeps a slot the worn piece has.
-    const family = {
-      ...panelCatalog,
-      affixes: {
-        ...panelCatalog.affixes,
-        vital: { ...panelCatalog.affixes.vital!, family: "light" },
-      },
-      families: {
-        light: { id: "light", label: "Light", bonuses: [{ pieces: 2 }] },
-      },
-    };
-    const wornCap = owned(1, "leather_cap", {
-      affixes: [{ id: "vital", value: 4 }],
-    });
-    const bagCap = owned(2, "leather_cap", {
-      affixes: [{ id: "vital", value: 4 }],
-    });
-    const cap = resolveItem(family, bagCap)!;
-    const light = panelSave(1, 0, [wornCap, bagCap], { helm: 1 });
-    expect(
-      sellVerdict({ catalog: family, loot: panelLoot }, light, cap, 2, {
-        title: "",
-        against: "Leather Cap (Common)",
-        againstColor: panelCatalog.rarities.common.color,
-        rows: [],
-      }),
     ).toEqual({ action: "keep" });
 
     // The trader's request beats the worn piece, so the slip says to sell it.
