@@ -832,4 +832,12 @@ describe("traitEffectSummary", () => {
       ),
     ).toBe("+1 affix · cannot be unequipped");
   });
+
+  it("lists bound generation rules together", () => {
+    expect(
+      traitEffectSummary(
+        traitWith({ affixValueMulPct: 30, cannotUnequip: true }),
+      ),
+    ).toBe("affix values +30% · cannot be unequipped");
+  });
 });
