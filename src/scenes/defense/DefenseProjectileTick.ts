@@ -1,4 +1,3 @@
-import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
@@ -461,8 +460,6 @@ function stepEnemyProjectile(
     p,
     ctx.delta,
     shotBodies,
-    host.wu(playerTuning().rangedKnockbackWu) *
-      tuning("gameplay").combat.enemyProjectileKnockbackMul,
     playerIncomingDamageMult(),
     ctx.playerInvulnerable,
     {

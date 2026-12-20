@@ -20,7 +20,6 @@ export const GAMEPLAY_SECTION_KEYS = {
     "minSlowSpeedMul",
     "enemyKnockbackDecayMs",
     "knockbackWeightBaseline",
-    "enemyProjectileKnockbackMul",
     "enemyProjectileHitSlackPx",
     "playerProjectileHitSlackPx",
     "lobOvershootPx",
