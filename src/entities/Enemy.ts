@@ -133,9 +133,9 @@ export type EnemyInstance = {
   /** Per-frame herald aura speed buff (1 = none, refreshed each tick). */
   auraSpeedMul: number;
   /** Per-frame terrain slow from Scorched Ground, in percent (refreshed each tick). */
-  terrainSlowPct?: number;
+  terrainSlowPct: number;
   /** Wave-group elite flag (boss-like body for wall-defense resistance). */
-  elite?: boolean;
+  elite: boolean;
   /** Residual slide from player hits; merged into velocity after AI intent. */
   knockbackVx: number;
   knockbackVy: number;

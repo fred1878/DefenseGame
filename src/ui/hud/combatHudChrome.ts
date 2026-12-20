@@ -67,7 +67,7 @@ export function createCombatHudChrome(
         .setDepth(depth),
     );
   const topFramed = topH > 1 && canAddUiFrame(scene, "ornate");
-  const bottomFramed = bottomH > 1 && canAddUiFrame(scene, "dark");
+  const bottomFramed = canAddUiFrame(scene, "dark");
   const panels = [
     ...fill({ x: 0, y: 0, w, h: topH }, topFramed),
     ...fill({ x: 0, y: bottomY, w, h: bottomH }, bottomFramed),
@@ -81,9 +81,7 @@ export function createCombatHudChrome(
   if (topH > 1) {
     border.strokeRect(0.5, 0.5, w - 1, topH - 1);
   }
-  if (bottomH > 1) {
-    border.strokeRect(0.5, bottomY + 0.5, w - 1, bottomH - 1);
-  }
+  border.strokeRect(0.5, bottomY + 0.5, w - 1, bottomH - 1);
   if (bottomY > 0) {
     border.beginPath();
     border.moveTo(0, bottomY + 0.5);
@@ -93,10 +91,8 @@ export function createCombatHudChrome(
 
   const roots: Phaser.GameObjects.GameObject[] = [...panels, border];
   // Dark Ages frames over the vector bands (no-op without the textures, e.g. unit tests).
-  const frames = [
-    topH > 1 ? addUiFrame(scene, "ornate", 0, 0, w, topH) : null,
-    bottomH > 1 ? addUiFrame(scene, "dark", 0, bottomY, w, bottomH) : null,
-  ];
+  const frames = [topH > 1 ? addUiFrame(scene, "ornate", 0, 0, w, topH) : null];
+  frames.push(addUiFrame(scene, "dark", 0, bottomY, w, bottomH));
   for (const f of frames) {
     if (!f) continue;
     f.setScrollFactor(0).setDepth(depth + 1);

@@ -141,9 +141,8 @@ export class TraitwrightPanel {
         uid: null,
         info: null,
         tile: kit.tile(x, y, TILE, () => this.selectItem(cell.uid), {
-          onInfo: () => {
-            if (cell.info) this.itemInfo.open(cell.info);
-          },
+          // The badge's tap is enabled only by a refresh that set `info`.
+          onInfo: () => this.itemInfo.open(cell.info!),
         }),
       };
       this.tiles.push(cell);
@@ -172,9 +171,8 @@ export class TraitwrightPanel {
           originX: 0.5,
           originY: 0.5,
         }),
-        tap: kit.tap(x, y, CHIP_W, CHIP_H, () => {
-          if (chip.id) this.selectTrait(chip.id);
-        }),
+        // The tap is enabled only by a refresh that set `id`.
+        tap: kit.tap(x, y, CHIP_W, CHIP_H, () => this.selectTrait(chip.id!)),
       };
       this.chips.push(chip);
     }
@@ -272,11 +270,11 @@ export class TraitwrightPanel {
     const next = imprintTrait(this.catalog, this.getSave(), uid, traitId);
     playPanelSfx(this.kit.scene, next ? "coinSpend" : "error");
     if (!next) return;
-    const trait = this.catalog.traits[traitId];
+    const trait = this.catalog.traits[traitId]!;
     this.onSaveChange(next);
     this.state = {
       ...this.state,
-      note: `Imprinted ${trait?.label ?? traitId} for ${before - next.gold}g.`,
+      note: `Imprinted ${trait.label} for ${before - next.gold}g.`,
     };
     this.refresh();
   }
@@ -323,10 +321,11 @@ export class TraitwrightPanel {
               radius: 12,
             },
       );
+      const chipText = c.summary ? `${c.label}\n${c.summary}` : c.label;
       chip.label
-        .setText(c.label)
+        .setText(chipText)
         .setColor(c.selected ? DG_THEME.bgPanel : DG_THEME.textPrimary);
-      chip.label.fit(c.label, CHIP_W - 10);
+      chip.label.fit(chipText, CHIP_W - 10);
     });
 
     this.detail.show(v.detail, "");
@@ -341,11 +340,7 @@ export class TraitwrightPanel {
     v: TraitwrightView,
     id: "salvage" | "imprint",
   ): void {
-    const a = v.actions.find((x) => x.id === id);
-    if (!a) {
-      btn.set({ visible: false });
-      return;
-    }
+    const a = v.actions.find((x) => x.id === id)!;
     btn.set({
       visible: true,
       label: a.label,

@@ -23,6 +23,7 @@ function snapshotScene(image: unknown): DefenseSceneE2eDelegate {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("defenseSceneE2eSampleHudBandPixelsAsync", () => {
@@ -70,5 +71,36 @@ describe("defenseSceneE2eSampleHudBandPixelsAsync", () => {
     expect(out.topBand).toEqual(red);
     expect(out.bottomBand).toEqual(red);
     expect(out.playArea).toEqual(red);
+  });
+
+  it("returns zero pixels when the 2D context is unavailable", async () => {
+    vi.stubGlobal("HTMLImageElement", HTMLCanvasElement);
+    const canvas = document.createElement("canvas");
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const out = await defenseSceneE2eSampleHudBandPixelsAsync(
+      snapshotScene(canvas),
+    );
+    const zero = { r: 0, g: 0, b: 0, a: 0, luminance: 0 };
+    expect(out.topBand).toEqual(zero);
+    expect(out.bottomBand).toEqual(zero);
+    expect(out.playArea).toEqual(zero);
+  });
+
+  it("falls back to zeros for missing pixel bytes", async () => {
+    vi.stubGlobal("HTMLImageElement", HTMLCanvasElement);
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 2;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+      getImageData: () => ({ data: [] }),
+    } as unknown as CanvasRenderingContext2D);
+    const out = await defenseSceneE2eSampleHudBandPixelsAsync(
+      snapshotScene(canvas),
+    );
+    const zero = { r: 0, g: 0, b: 0, a: 0, luminance: 0 };
+    expect(out.topBand).toEqual(zero);
+    expect(out.bottomBand).toEqual(zero);
+    expect(out.playArea).toEqual(zero);
   });
 });

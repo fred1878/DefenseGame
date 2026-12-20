@@ -1,5 +1,5 @@
 {
-  "note": "Every src/** module that already existed. A module missing here is new and must reach 90% lines so it lands with tests; refresh with `node scripts/check-coverage-baseline.mjs --update-baseline` after adding (or deliberately accepting) a module.",
+  "note": "Every src/** module that already existed. A module missing here is new and must reach 100% lines so it lands with tests; refresh with `node scripts/check-coverage-baseline.mjs --update-baseline` after adding (or deliberately accepting) a module.",
   "files": [
     "src/ai/EnemyBrain.ts",
     "src/ai/behaviors/arrowRainArcher.ts",
@@ -86,7 +86,6 @@
     "src/combat/nightTelemetry.ts",
     "src/combat/rules/DamageSystem.ts",
     "src/combat/rules/Hitbox.ts",
-    "src/combat/rules/Knockback.ts",
     "src/combat/rules/SpellCastController.ts",
     "src/combat/rules/SpellEffects.ts",
     "src/combat/rules/allyAggro.ts",

@@ -445,7 +445,7 @@ export class EnemySpellStatusMap {
     const s = this.byEnemyId.get(enemyId);
     if (!s) return;
     for (const dot of s.dots.values()) {
-      if (dot.dps <= 0 || dot.remainingMs <= 0) continue;
+      // applyDot rejects a zero dps or timer, and the tick drops lapsed dots.
       applyDamage(
         damageable,
         dotDamageHit(

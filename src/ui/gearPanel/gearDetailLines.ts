@@ -36,7 +36,7 @@ import { secs } from "./gearNumberText";
 export type DetailSegment = { text: string; value?: boolean };
 
 export type DetailLine = {
-  /** Gutter icon; the implicit summary leaves it out and reads iconless. */
+  /** Gutter icon; the built-in stats row leaves it out and reads iconless. */
   icon?: UiIconName;
   text: string;
   /** Icon tint: element colour for elemental stats and procs, else body text. */
@@ -51,7 +51,7 @@ export type DetailLine = {
   valueColor?: string;
   /** Affix name ("Fiery", "of Haste") or "" for base stats. */
   tag: string;
-  /** Tag ink for a tag that names a kind of thing (unique, active, implicit). */
+  /** Tag ink for a tag that names a kind of thing (unique, active, trait). */
   tagColor?: string;
 };
 
@@ -125,28 +125,49 @@ export function traitModifierStart(r: ResolvedItem): number {
   return r.baseModifierCount - r.traitModifierSources.length;
 }
 
-/** A trait with no plain stats (generation rules or a mechanic), as one line. */
-function traitEffectLine(trait: ItemTraitDef): DetailLine {
+type TraitDetailLook = {
+  icon: UiIconName;
+  iconColor: string;
+  tagColor: string;
+};
+
+/** Gutter icon and tag ink so curse-family traits read differently on the card. */
+export function traitDetailPresentation(trait: ItemTraitDef): TraitDetailLook {
+  if (trait.effects.cannotUnequip) {
+    return {
+      icon: "lock",
+      iconColor: DG_THEME.rarityEpic,
+      tagColor: DG_THEME.rarityEpic,
+    };
+  }
+  if (trait.effects.onDeath === "destroy") {
+    return {
+      icon: "star",
+      iconColor: DG_THEME.accentCrimson,
+      tagColor: DG_THEME.accentCrimson,
+    };
+  }
+  if (trait.exclusiveGroup === "curse") {
+    return {
+      icon: "heart",
+      iconColor: DG_THEME.accentCrimson,
+      tagColor: DG_THEME.accentCrimson,
+    };
+  }
   return {
     icon: "sparkles",
-    text: traitEffectSummary(trait) || trait.label,
     iconColor: DG_THEME.accentGold,
-    tag: trait.label,
     tagColor: DG_THEME.accentGold,
   };
 }
 
-/**
- * The rolled base implicit as its own line, tagged `Implicit` and tinted gold.
- * Bag, shop and inventory all read it through here so it never drifts between
- * panels (and the info card lists the same stat under its own heading).
- */
-export function implicitDetailLine(r: ResolvedItem): DetailLine | null {
-  if (!r.implicit) return null;
+/** A trait with no plain stats (generation rules or a mechanic), as one line. */
+function traitEffectLine(trait: ItemTraitDef): DetailLine {
+  const look = traitDetailPresentation(trait);
   return {
-    ...modifierLine(r.implicit, "Implicit"),
-    iconColor: DG_THEME.accentGold,
-    tagColor: DG_THEME.accentGold,
+    ...look,
+    text: traitEffectSummary(trait) || trait.label,
+    tag: trait.label,
   };
 }
 
@@ -213,7 +234,7 @@ function procDetailLine(
     ...line,
     valueColor,
     segments: [
-      ...(parts.before ? [{ text: parts.before }] : []),
+      { text: parts.before },
       { text: parts.value, value: true },
       ...(parts.after ? [{ text: parts.after }] : []),
     ],
@@ -322,16 +343,37 @@ export function setProgressDetailLines(
 }
 
 /**
- * The item's built-in stats — its rolled implicit and its base modifiers — as
- * one iconless, dimmed row at the top of the card. They read as a subtitle:
- * the affixes, procs and traits below are what the roll actually gave you.
+ * Identity of a built-in stat row, so rows that add the same stat merge. A
+ * school cooldown and a spell cooldown keep separate keys even when their ids
+ * match (`school:heal` vs `spell:heal`).
+ */
+function statIdentity(m: StatModifier): string {
+  if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
+  if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
+  if (m.stat === "spellCooldownPct" && "school" in m) {
+    return `${m.stat}:school:${m.school}`;
+  }
+  if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
+    return `${m.stat}:spell:${m.spell}`;
+  }
+  return m.stat;
+}
+
+/**
+ * The item's built-in stats — its rolled implicit, base modifiers and unique
+ * modifiers — as one iconless, dimmed row at the top of the card. Rows that
+ * add the same stat (for example base + unique armour) are summed so each stat
+ * reads once. They read as a subtitle: the affixes, procs and traits below are
+ * what the roll actually gave you.
  */
 export function inherentDetailLine(r: ResolvedItem): DetailLine | null {
-  const implicit = implicitDetailLine(r);
-  const base = r.modifiers
-    .slice(r.implicit ? 1 : 0, traitModifierStart(r))
-    .map((m) => modifierLabel(m));
-  const parts = [...(implicit ? [implicit.text] : []), ...base];
+  const summed = new Map<string, StatModifier>();
+  for (const m of r.modifiers.slice(0, traitModifierStart(r))) {
+    const key = statIdentity(m);
+    const prev = summed.get(key);
+    summed.set(key, prev ? { ...prev, value: prev.value + m.value } : m);
+  }
+  const parts = [...summed.values()].map((m) => modifierLabel(m));
   if (parts.length === 0) return null;
   return {
     text: parts.join(" · "),
@@ -373,10 +415,12 @@ export function traitDetailLines(r: ResolvedItem): DetailLine[] {
     while (r.traitModifierSources[at] === trait.id) {
       const m = r.modifiers[next];
       if (m) {
+        const look = traitDetailPresentation(trait);
         lines.push({
           ...modifierLine(m, trait.label),
-          iconColor: DG_THEME.accentGold,
-          tagColor: DG_THEME.accentGold,
+          icon: look.icon,
+          iconColor: look.iconColor,
+          tagColor: look.tagColor,
         });
       }
       next += 1;

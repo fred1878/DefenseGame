@@ -20,7 +20,6 @@ function tokenize(segments: readonly BuffTooltipDetailSegment[]): Token[] {
 }
 
 function measureWidth(t: Phaser.GameObjects.Text, str: string): number {
-  if (!str) return 0;
   const prev = t.text;
   t.setText(str);
   const w = t.width;

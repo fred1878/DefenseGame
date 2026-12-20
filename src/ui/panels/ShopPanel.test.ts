@@ -130,6 +130,17 @@ describe("ShopPanel", () => {
     h.panel.destroy();
   });
 
+  it("shows a codex toast when a purchase records a new unique", () => {
+    const s = panelSave(1, 5000);
+    s.shops.trader = [emberbrand];
+    const h = open("trader", s);
+    h.tap("shop-card-0");
+    h.tap("shop-buy");
+    expect(h.save().discoveredUniques.emberbrand).toBe(1);
+    expect(h.texts()).toContain("New codex entry: Emberbrand");
+    h.panel.destroy();
+  });
+
   it("keeps the rest of the stock beside a hidden unique", () => {
     // Hiding a repeated unique leaves its neighbours on the grid.
     const s = panelSave(1, 5000);
@@ -225,6 +236,59 @@ describe("ShopPanel", () => {
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("compares and buys a ring into the other ring slot", () => {
+    const save = panelSave(
+      1,
+      5000,
+      [
+        owned(1, "copper_ring", {
+          affixes: [{ id: "vital", value: 4 }],
+        }),
+        owned(2, "copper_ring"),
+      ],
+      { ring1: 1, ring2: 2 },
+    );
+    save.shops.trader = [
+      {
+        kind: "item",
+        item: {
+          baseId: "copper_ring",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+        qty: null,
+      },
+    ];
+    const h = open("trader", save);
+    h.tap("shop-card-0");
+    const chips = h.scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(chips).toHaveLength(2);
+    // The slip band follows the chosen slot too: before the swap it differs
+    // from ring 1, after it the band and the detail card both say no change.
+    const noChange = () =>
+      h.texts().filter((t) => t === "No stat change").length;
+    expect(noChange()).toBe(0);
+    chips[1]!.emit("pointerup");
+    expect(noChange()).toBe(2);
+    h.tap("shop-buyEquip");
+    expect(h.save().gear.equipped).toEqual({ ring1: 1, ring2: 500 });
+  });
+
+  it("opens the selected item's info card from the detail box", () => {
+    const h = open("blacksmith");
+    h.tap("shop-card-0");
+    h.tap("shop-item-info");
+    const cards = h.scene
+      .made("container")
+      .filter((c) => Number(c.last("setDepth")?.[0]) === 560);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.last("setVisible")).toEqual([true]);
+    h.panel.destroy();
+  });
+
   it("equips straight from the sell tab and pages a full bag", () => {
     const items = Array.from({ length: 14 }, (_, i) =>
       owned(i + 1, "leather_cap"),
@@ -248,7 +312,7 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).toMatch(/Press again/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
-    expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 13 items for \d+g/);
   });
 
   it("sells only the filtered bag items from the sell tab", () => {
@@ -263,7 +327,7 @@ describe("ShopPanel", () => {
     h.tap("shop-sellAll");
     // The sword stays: the "armour" chip was active.
     expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
-    expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 1 item for \d+g/);
   });
 
   it("locks a held bag slip on the Sell tab", () => {
@@ -403,16 +467,16 @@ describe("ShopPanel", () => {
     const h = open("blacksmith", panelSave(1, 0, [owned(2, "leather_cap")]));
     h.tap("shop-tab-sell");
     const t = h.texts().join("\n");
-    // An empty helm slot takes the cap, and the band says which slot it fills:
-    // a sale is the tab's one question, so the slip answers it.
+    // An empty helm slot takes the cap: a sale is the tab's one question, so
+    // the slip answers it with the single word.
     expect(t).toContain("KEEP");
-    expect(t).toContain("fills your empty helm");
-    expect(t).toMatch(/1 item · worth \d+g/);
+    expect(t).not.toContain("fills your empty helm");
+    expect(t).not.toMatch(/worth \d+g/);
     h.tap("shop-tab-buy");
-    expect(h.texts().join("\n")).not.toContain("fills your empty helm");
+    expect(h.texts().join("\n")).not.toContain("KEEP");
   });
 
-  it("tells a slip to sell when nothing beats the worn piece", () => {
+  it("tells a slip to sell when the worn piece is worth more overall", () => {
     const h = open(
       "blacksmith",
       panelSave(1, 0, [owned(1, "steel_sword"), owned(2, "rusty_sword")], {
@@ -421,10 +485,10 @@ describe("ShopPanel", () => {
     );
     h.tap("shop-tab-sell");
     const t = h.texts().join("\n");
-    // The worn steel sword is better in every measure, so the band lets the
-    // rusty one go and says exactly that.
+    // The worn steel sword is worth more overall, so the band lets the rusty
+    // one go with no percent or explanation.
     expect(t).toContain("SELL");
-    expect(t).toContain("beats nothing you wear");
+    expect(t).not.toMatch(/overall/);
   });
 
   it("opens without building the detail card's slots", () => {

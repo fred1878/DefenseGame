@@ -72,6 +72,15 @@ describe("wallUpgradeView", () => {
     ]);
   });
 
+  it("summarizes the base Wall Scorpion without root or AoE", () => {
+    const view = wallUpgradeView(saveWith(200, 2), WALL_10)!;
+    expect(view.rows).toContainEqual({
+      label: "New: Wall Scorpion",
+      now: "—",
+      next: "14dmg/2.8s pierce2 kb48",
+    });
+  });
+
   it("shows the sentry upgrade at L4 and L8", () => {
     expect(wallUpgradeView(saveWith(200, 3), WALL_10)!.rows).toEqual([
       { label: "Wall HP", now: "250 HP", next: "300 HP" },
@@ -156,6 +165,19 @@ describe("wallUpgradeView", () => {
       now: "150 HP",
       next: "200 HP",
     });
+  });
+
+  it("treats a save with no wall level as level 0", () => {
+    const save = saveWith(200);
+    delete save.buildings.wall;
+    expect(wallUpgradeView(save, WALL)!.level).toBe(0);
+  });
+
+  it("reports a bought level with no price in the table as 0 gold", () => {
+    const view = wallUpgradeView(saveWith(0, 3), WALL, undefined, {
+      bought: 4,
+    })!;
+    expect(view.bought?.gold).toBe(0);
   });
 
   it("has no sheet without wall levels or prices", () => {

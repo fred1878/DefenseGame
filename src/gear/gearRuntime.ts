@@ -15,7 +15,7 @@ import {
 } from "./affixRamps";
 import { applyActiveRiders } from "./affixRiders";
 import { planAffixSplits } from "./affixSplits";
-import type { StackBuffDef } from "../combat/rules/stackBuffs";
+import type { LiveStackBuff, StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { frostArmorMitigateMelee } from "../combat/rules/frostArmorRuntime";
 import { playerStatusWeaponDamageMult } from "../combat/rules/playerStatusRuntime";
@@ -30,9 +30,12 @@ import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
 import {
   applyThorns,
+  type GearHudWindows,
   type RallyResult,
   SPELL_ECHO_CHANCE_CAP,
 } from "./gearMechanics";
+
+export type { GearHudWindows } from "./gearMechanics";
 import {
   emptyRuntime,
   gearRuntime,
@@ -221,16 +224,17 @@ function installCombatHooks(): void {
     const melee = Boolean(meleeAttackerId);
     let mitigated = amount;
     if (melee) mitigated = frostArmorMitigateMelee(mitigated);
+    // A negative gear total (Nimble) is a penalty: it adds damage taken.
+    // Still Field only boosts positive flat reduction, never a penalty.
+    const flatCut =
+      defence.flatReduction > 0
+        ? defence.flatReduction * talentFlatReductionMult()
+        : defence.flatReduction;
     return {
       // Grave Pact halves what is left after armour and flat reduction, and
       // the Survivor talents add flat reduction on top of the gear total.
       damage:
-        Math.max(
-          0,
-          mitigated -
-            defence.flatReduction * talentFlatReductionMult() -
-            talentFlatReductionBonus(),
-        ) *
+        Math.max(0, mitigated - flatCut - talentFlatReductionBonus()) *
         talentIncomingDamageMult() *
         (melee ? 1 : talentRangedHitMult()),
       blocked: false,
@@ -283,6 +287,7 @@ export function applyGearLoadout(
   gear: SaveGear,
   catalog: GearCatalog = getGearCatalog(),
   bonus?: StatBonus,
+  armourNight = 1,
 ): GearStats {
   const stats = gearStatsFor(catalog, gear, bonus);
   const effectHost = gearRuntime.mechanics.effectHost;
@@ -290,12 +295,16 @@ export function applyGearLoadout(
   replaceGearRuntime({
     ...emptyRuntime(),
     stats,
+    armourNight: Math.max(1, Math.floor(armourNight)),
     armourAllMail: armourAllMail(gear, catalog),
     cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 99,
     attackSpeedCapPct:
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: gearRuntime.enemyLookup,
     playerLookup: gearRuntime.playerLookup,
+    // Talents install their stack defs before this call; keep them across the
+    // fresh runtime so `configure` below sees them.
+    talentStackBuffs: gearRuntime.talentStackBuffs,
   });
   gearRuntime.liveMaxHpApplied = hadLiveMaxHp;
   gearRuntime.mechanics.setEffectHost(effectHost);
@@ -339,6 +348,21 @@ export function setGearPlayerLookup(
  */
 export function setGearEffectHost(host: GearEffectHost | null): void {
   gearRuntime.mechanics.setEffectHost(host);
+}
+
+/** Every live gear/talent stack buff (flurry, momentum, rally) for the HUD. */
+export function liveGearStackBuffs(now: number): LiveStackBuff[] {
+  return gearRuntime.mechanics.liveStackBuffs(now);
+}
+
+/** Configured stack-buff defs, so the HUD can draw and warm them from data. */
+export function gearStackBuffDefs(): StackBuffDef[] {
+  return gearRuntime.mechanics.stackBuffDefs();
+}
+
+/** Live aegis, riposte and thermal-shock state for the HUD strip. */
+export function liveGearHudWindows(now: number): GearHudWindows {
+  return gearRuntime.mechanics.hudWindows(now);
 }
 
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */

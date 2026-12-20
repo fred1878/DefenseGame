@@ -145,6 +145,24 @@ describe("cone of fire fan", () => {
     for (const end of ends) expect(end.x).toBeGreaterThan(0);
   });
 
+  it("fades a flame in, holds it, then fades it out", () => {
+    const scene = fireScene();
+    spawnFireConeFan(asScene(scene), 0, 0, 0, CONE_RANGE_PX, CONE_ARC_DEG);
+    const cfg = scene.tweenConfigs[0]!;
+    const progress = cfg.targets as { value: number };
+    progress.value = 0.075;
+    cfg.onUpdate?.();
+    expect(flamesOf(scene)[0]!.alpha).toBeCloseTo(0.5, 6);
+
+    progress.value = 0.5;
+    cfg.onUpdate?.();
+    expect(flamesOf(scene)[0]!.alpha).toBe(1);
+
+    progress.value = 0.9;
+    cfg.onUpdate?.();
+    expect(flamesOf(scene)[0]!.alpha).toBeCloseTo(0.5, 6);
+  });
+
   it("throws when the ground-flame texture is missing", () => {
     const scene = fakeScene({ textures: [], anims: [] });
     expect(() =>

@@ -168,7 +168,7 @@ describe("TalentPanel", () => {
     p.ui.selectNode("a2x");
     expect(p.panel.selectedTalentId()).toBe("a2x");
     p.tap(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("2 vigils to open this station");
+    expect(textOf(p.ui.statusText)).toBe("Station II needed");
     expect(p.onChange).not.toHaveBeenCalled();
   });
 
@@ -322,10 +322,20 @@ describe("TalentPanel", () => {
 
   it("re-renders Pixelify titles after the font loads; close dismisses", async () => {
     const load = vi.fn(async () => []);
+    const refresh = vi.spyOn(
+      TalentPanel.prototype as unknown as { refresh: () => void },
+      "refresh",
+    );
     const p = openPanel({}, { fonts: { load } });
     expect(load).toHaveBeenCalled();
+    for (const t of p.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const atOpen = refresh.mock.calls.length;
     await Promise.resolve();
     await Promise.resolve();
+    expect(refresh.mock.calls.length).toBe(atOpen + 1);
+    refresh.mockRestore();
     p.tap(p.ui.closeBtn.container);
     expect(p.onDismiss).toHaveBeenCalledOnce();
     // Close keeps the panel: the art listener stays until destroy.
@@ -518,6 +528,13 @@ describe("TalentPanel edges", () => {
 });
 
 describe("TalentPanel lifecycle", () => {
+  it("cancels an in-flight pointer gesture when the input cancels", () => {
+    const p = openPanel();
+    p.scene.input.emit("pointerdown", fakePointer(4, 4, 1));
+    p.scene.input.emit("pointercancel", fakePointer(4, 4, 1));
+    expect(p.panel.isOpen).toBe(true);
+  });
+
   it("closes once, reopens while closed, and destroys once", () => {
     const p = openPanel();
     // Already open: a reopen changes nothing.

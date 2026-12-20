@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { AssetLoadError } from "../../core/loading/loadFailure";
 import { FatalErrorPanel, reportFatal } from "./FatalErrorPanel";
 
 type Internals = { buttons: Array<{ container: FakeGameObject }> };
@@ -72,9 +73,63 @@ describe("FatalErrorPanel", () => {
       onRetry: () => {},
     });
     expect(log).toHaveBeenCalledWith("Oops", err);
+    expect(log).toHaveBeenLastCalledWith("Load failure", {
+      title: "Oops",
+      assetKey: null,
+      scene: "FakeScene",
+      reason: "boom",
+      message: "boom",
+      optional: false,
+    });
     expect(panel.isOpen).toBe(true);
     panel.destroy();
     panel.destroy();
     expect(panel.isOpen).toBe(false);
+  });
+
+  it("logs the asset key, scene and reason for a load failure", () => {
+    const scene = fakeScene();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const panel = reportFatal(asScene(scene), {
+      title: "Could not load defense",
+      error: new AssetLoadError(
+        "Failed to load asset: enemy_grunt",
+        "enemy_grunt",
+        "Town",
+        "load-error",
+      ),
+      onRetry: () => {},
+    });
+    expect(log).toHaveBeenLastCalledWith("Load failure", {
+      title: "Could not load defense",
+      assetKey: "enemy_grunt",
+      scene: "Town",
+      reason: "load-error",
+      message: "Failed to load asset: enemy_grunt",
+      optional: false,
+    });
+    panel.destroy();
+  });
+
+  it("replaces an open panel on the same scene instead of stacking two", () => {
+    const scene = fakeScene();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = reportFatal(asScene(scene), {
+      title: "Could not load town assets",
+      onRetry: () => {},
+    });
+    const second = reportFatal(asScene(scene), {
+      title: "Could not load defense",
+      onRetry: () => {},
+    });
+
+    const rootOf = (panel: FatalErrorPanel): FakeGameObject =>
+      (panel as unknown as { modal: { root: FakeGameObject } }).modal.root;
+    expect(first.isOpen).toBe(false);
+    expect(second.isOpen).toBe(true);
+    // Only the newer panel's root is still alive.
+    expect(rootOf(first).destroyed).toBe(true);
+    expect(rootOf(second).destroyed).toBe(false);
+    second.destroy();
   });
 });

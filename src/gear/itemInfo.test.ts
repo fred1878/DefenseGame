@@ -54,7 +54,8 @@ describe("itemInfoView", () => {
     expect(field(view, "Rarity data", "unique chance").value).toBe("0%");
     expect(field(view, "Base data", "base.price").value).toBe("10g");
     expect(field(view, "Base data", "base.minItemLevel").value).toBe("1");
-    expect(field(view, "Value", "sell (30%)").value).toBe("3g");
+    // One 25% roll prices the item at 9g (10 × 0.92 quality), sell 30% = 2g.
+    expect(field(view, "Value", "sell (30%)").value).toBe("2g");
   });
 
   it("shows a resolved split in the gameplay numbers", () => {
@@ -95,6 +96,40 @@ describe("itemInfoView", () => {
     expect(fieldRow.value).toBe(
       "20% · 20% of physical damage added as fire on weapon hits · splash 50% within 150 wu",
     );
+  });
+
+  it("lists a ramp in the gameplay numbers", () => {
+    const ramp: AffixDef = {
+      id: "ramp_haste",
+      label: "Ramp Haste",
+      position: "suffix",
+      types: ["helm"],
+      weight: 1,
+      pool: "stat",
+      trigger: "hit",
+      effect: {
+        stat: "attackSpeedPct",
+        ramp: {
+          source: "consecutiveHit",
+          perStack: { min: 2, max: 2 },
+          maxStacks: { min: 3, max: 3 },
+          decayMs: { min: 1500, max: 1500 },
+        },
+      },
+      tiers: [{ minItemLevel: 1, min: 5, max: 5 }],
+    };
+    const cat = {
+      ...catalog,
+      affixes: { ...catalog.affixes, ramp_haste: ramp },
+    };
+    const r = resolveItem(
+      cat,
+      inst(1, "cap", { affixes: [{ id: "ramp_haste", value: 5 }] }),
+    )!;
+    const view = itemInfoView(cat, r);
+    expect(
+      field(view, "Gameplay numbers", "ramp:consecutiveHit").value,
+    ).toContain("Attack speed");
   });
 
   it("derives groups, tags and elements at runtime", () => {

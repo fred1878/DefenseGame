@@ -108,6 +108,20 @@ describe("PitchSpoutSprites", () => {
     ]);
   });
 
+  it("restarts the spray after it ends when sprayed again mid-clip", () => {
+    const { scene, sprites } = makeSprites();
+    const left = scene.made("sprite")[0]!;
+    sprites.playSpray();
+    sprites.tick(84);
+    // A second spray lands while the first clip is still playing: it waits.
+    sprites.playSpray();
+    for (let i = 0; i < 5; i++) sprites.tick(84);
+    expect(left.last("setTexture")).toEqual([
+      pitchSpoutsTextureKey("south", "spray"),
+      0,
+    ]);
+  });
+
   it("creates the sprites even when the textures are missing", () => {
     const scene = fakeScene();
     const register = vi.fn();

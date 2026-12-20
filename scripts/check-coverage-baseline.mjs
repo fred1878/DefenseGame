@@ -11,11 +11,11 @@
  *     `scripts/data/coverage-baseline.json`
  *   - a module that is NOT listed is new, and must reach NEW_FILE_FLOOR lines
  *
- * The floor is 90 because that is where real new modules land: of the 146
- * modules added since the baseline was last refreshed, 145 reach at least 92%
- * lines and 120 reach 100%. The one exception, `detailCardParts.ts` at 87%, was
- * recorded deliberately. An 80% floor let a module land with a fifth of its
- * lines untested and still pass.
+ * The floor is 100 because the global line floor is 100: a new module should
+ * ship fully covered, not with a fifth or a tenth of its lines untested. The
+ * check still enforces the floor only on modules not yet in the baseline;
+ * existing modules stay listed as-is. A deliberately under-tested new module
+ * can be recorded with `--update-baseline`, which names it in the review.
  *
  * The baseline is therefore just the list of modules that already existed, so
  * the check needs no git history (CI checks out with `fetch-depth: 1`) and no
@@ -39,7 +39,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SUMMARY_PATH = path.join(ROOT, "coverage/coverage-summary.json");
 const BASELINE_PATH = path.join(ROOT, "scripts/data/coverage-baseline.json");
 /** Minimum lines % for a module that is not in the baseline yet. */
-const NEW_FILE_FLOOR = 90;
+const NEW_FILE_FLOOR = 100;
 
 function fail(message) {
   console.error(message);

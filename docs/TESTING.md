@@ -6,22 +6,25 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 ## Layers
 
-**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts`, `check:shared-state`, `test:coverage`, `test:isolation -- --seed 4242` and the build; `npm run verify` runs everything except `knip`, coverage and isolation. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
-| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → Vitest |
+| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → `check:shared-state` → Vitest |
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
 | `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI; the PR job measures only the files it changed (`--changed=<base sha>`) |
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
-| `npm run check:artifacts` | Actions artifact policy on `.github/workflows/*`: every upload declares `retention-days`, no workflow repeats a name (a second upload fails with 409 Conflict), and every name kept 3 days is on `cleanup-artifacts.yml`'s PRUNE list. Static file read, no network. Part of `verify` and CI |
-| `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **90%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
+| `npm run check:artifacts` | Actions artifact policy on `.github/workflows/*`: every upload declares a numeric `retention-days`, its name or `${{ ... }}` template is in the explicit allowlist in `scripts/check-artifact-retention.mjs` and stays within that type's retention ceiling, no workflow repeats a name or template (a second upload fails with 409 Conflict), and `cleanup-artifacts.yml`'s PRUNE list matches every 3-day artifact with no stale entry. Static file read, no network. Part of `verify` and CI |
+| `npm run check:shared-state` | Module-level state audit: every `src/**` module with top-level mutable state (`let`/`var`, empty maps/sets/objects/arrays) must be imported and used in `src/test/bootPublicConfig.ts` (directly or through a `reset*`/`clear*` helper it calls) or listed with a reason in `scripts/data/shared-state-allowlist.json` (stale entries fail). Part of `verify` and CI |
+| `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **100%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
-| `npm run test:mutation` | Focused mutation run on eight high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
+| `npm run test:mutation` | Focused mutation run on nine high-value modules. Changes one comparison or boolean at a time and checks that the module's tests fail. Twice a day and by hand in `.github/workflows/quality.yml`, never a PR gate |
 | `npm run check:adapters` | Coverage floor for the three E2E-only defense adapters, measured by their own run (`vitest.adapters.config.ts`). Twice a day and by hand in the same workflow |
+| `npm run test:isolation` | Shared suite with files and tests shuffled in one worker across fixed seeds 4242, 1 and 2 plus a rotating seed, catching module state left behind between test files. `-- --seed N` runs one seed. PR `verify` runs seed 4242; the full set runs twice a day and by hand in `.github/workflows/quality.yml` |
+| `npm run test:isolation:repeat` | The stateful key files in one worker with every test repeated (`--repeats 1`), so state that survives a second run in the same process fails. Twice a day and by hand in the same workflow |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -37,7 +40,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `check:shared-state`, `test:coverage`, `check:coverage`, `test:isolation -- --seed 4242`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -165,7 +168,15 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 
 **Graphics method patching.** `DgKit.box` in `src/ui/gearPanel/dgPanelKit.ts` is today the only production code that replaces `setVisible`, `setAlpha`, or `destroy` on a `Graphics` object so a paired nine-slice stays in sync. `fakeGameObject` normally implements those methods on the proxy; when the **target** has its own property (the panel's replacement), the proxy must call that function instead — see `src/test/fakeScene.ts` and `src/test/fakeScene.test.ts` ("method replacement"). `src/ui/gearPanel/dgPanelKit.test.ts` exercises the DgKit path; if you add another frame-sync wrapper, extend the fake the same way or add a focused test.
 
-`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, and it calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent.
+`src/test/bootPublicConfig.ts` runs `resetSharedModuleState()` before **every test file** (via `vitest.config.ts` `setupFiles`). That reapplies shipped `public/data` tuning and clears shared runtime catalogs, calls `resetCombatTally()` / `resetEnemyTally()`, calls `resetTalentCombat()` so talent runtimes (crit, defence, movement, spells, winds, armour, coin, HUD callouts) start clean, and calls `forgetTabChoices()` so gear tab filter/sort does not leak across files. Suites that mutate tab memory mid-test should still call `resetGearPanelMemory` in `beforeEach` / `afterEach` so cases in the same file stay independent. The same setup resets Vitest leftovers before each file and in `afterAll` (`vi.useRealTimers()`, `vi.restoreAllMocks()`, `vi.unstubAllGlobals()`, `vi.unstubAllEnvs()`), so fake timers and spies cannot bleed into the next file.
+
+**Global and env leak guard.** `src/test/sharedStateGuard.ts` records the string keys of `globalThis` and `process.env` in the first test file of a worker. Before every later file `assertNoSharedGlobals()` compares the current keys with that baseline, removes any extras and fails the file with the leaked names (`globalThis.x`, `process.env.X`). A test that leaves a fetch patch or env var behind therefore fails on the next file, with no shuffle needed. The guard's first run caught `src/scenes/loading/GameAssetLoader.test.ts` and `branchCloseG6.test.ts` writing `import.meta.env.VITE_BUILD_ID = undefined` when the key was absent, which left `process.env.VITE_BUILD_ID` set to the string `undefined`; they now delete the key when it was absent.
+
+**Module-state audit (`npm run check:shared-state`).** `scripts/check-shared-state.mjs` scans `src/**` (excluding tests, `src/test/**`, `src/sim/**` and the production entries) for top-level mutable declarations: `let`/`var`, empty `new Map/Set/WeakMap/WeakSet`, empty `{}` and `[]`. Each module that has one must be imported and used in `src/test/bootPublicConfig.ts`, or cleared by a `reset*`/`clear*` helper reachable from those imports (re-exports and nested helpers followed, e.g. `resetTalentCombat()` covers the talent combat state modules), or named with a reason in `scripts/data/shared-state-allowlist.json` (per-object WeakMap caches and state reset by a suite's own helper). A new cache or flag module without either fails the audit; stale exemptions also fail. Part of `verify` and CI.
+
+**Isolation check (`npm run test:isolation`).** `scripts/check-test-isolation.mjs` runs the `shared` project in one worker (`--no-file-parallelism --maxWorkers=1`) with files and tests shuffled (`--sequence.shuffle`). `npm run test:isolation` uses fixed seeds 4242, 1 and 2 plus one rotating seed derived from `GITHUB_RUN_ID` (or `ISOLATION_SEED` / the clock locally). `npm run test:isolation -- --seed 4242` runs only that seed, which PR `verify` runs so a new leak fails before merge; the full set runs twice a day and by hand in `.github/workflows/quality.yml`. A file that leaves module state behind fails when another seed puts it before the file that reads that state. On failure the script prints the failing tests, the file order for that seed (through the last failing file) and the command to reproduce it: `npx vitest run --project shared --no-file-parallelism --maxWorkers=1 --sequence.shuffle --sequence.seed=<seed>`. Seed 4242 exposed the stale E2E enemy tally: `DefenseEnemySpawner.pool.test.ts` left a `grunt` row that `installE2EApi.test.ts` then read; `resetEnemyTally()` in `resetSharedModuleState()` and the per-file reset fixed it. Seed 2 exposed the network-debug install flag left true by `branchCloseG6.test.ts` (which resets modules and dynamically imports it) before `networkDebug.test.ts` ran; `resetNetworkDebugForTests()` now clears it each test file.
+
+**Repeat key files (`npm run test:isolation:repeat`).** The same script runs the stateful key files listed in `KEY_FILES` (tally, catalog, RNG, E2E, gear-panel, placement and combat-state suites) in one worker with `--repeats 1`: every test runs a second time in the same process, so state that survives the first run fails even when a file is the only one in the worker. It also runs in `.github/workflows/quality.yml`.
 
 **Other module-level state (audit).** Besides `gearPanelState.remembered`, few production modules keep cross-test globals:
 
@@ -173,10 +184,12 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 |----------|----------------|--------------|
 | `src/ui/gearPanel/gearPanelState.ts` | Tab filter/sort per inventory / shop tab | Shared-worker flakes (reset above) |
 | `src/e2e/e2eMode.ts` | Cached `location.href` / query params | E2E and scene tests only |
+| `src/e2e/enemyTally.ts`, `src/e2e/combatTally.ts` | E2E enemy and combat/cast tallies | Cleared each test **file** via `bootPublicConfig.ts` |
+| `src/debug/networkDebug.ts` | One-shot `installed` flag; fetch/XHR patch and overlay mount | Cleared each test **file** via `bootPublicConfig.ts` |
 | `src/ui/gearPanel/labelAtlas/labelPaint.ts` | Per-`Text` style cache (`rememberFreshPaint`) | Per object, not cross-file |
-| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes, catalogs, `forgetTabChoices` | Cleared each test **file** |
+| `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes (`resetGearRuntime`, `resetTalentCombat`), catalogs, E2E tallies, `forgetTabChoices` | Cleared each test **file** |
 
-When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or document + reset in the suites that touch it.
+When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or add it to `scripts/data/shared-state-allowlist.json` with a reason and reset it in the suites that touch it. `npm run check:shared-state` fails until one of those is done.
 
 ## Vitest suites (representative)
 
@@ -353,18 +366,18 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 <!-- coverage-floors:start -->
 | Scope | Lines | Statements | Functions | Branches |
 |:--|---:|---:|---:|---:|
-| all `src/**` | 98% | 97% | 97.5% | 94% |
-| `src/combat/rules/**` | 97.5% | 97% | 96.5% | 95% |
-| `src/core/data/DataStore.ts` | 96% | 94% | 88% | 85% |
-| `src/core/economyPolicy.ts` | 99% | 85% | 99% | 95% |
-| `src/core/save/**` | 99% | 98% | 98% | 93% |
-| `src/gear/**` | 97% | 96% | 97% | 93.5% |
-| `src/scenes/defense/**` | - | - | - | 93% |
-| `src/talents/**` | 99.5% | 99.5% | 99.5% | 98% |
-| `src/ui/**` | - | - | - | 93.5% |
+| all `src/**` | 100% | 100% | 100% | 100% |
+| `src/combat/rules/**` | 100% | 100% | 100% | 100% |
+| `src/core/data/DataStore.ts` | 100% | 100% | 100% | 100% |
+| `src/core/economyPolicy.ts` | 100% | 100% | 100% | 100% |
+| `src/core/save/**` | 100% | 100% | 100% | 100% |
+| `src/gear/**` | 100% | 100% | 100% | 100% |
+| `src/scenes/defense/**` | 100% | 100% | 100% | 100% |
+| `src/talents/**` | 100% | 100% | 100% | 100% |
+| `src/ui/**` | 100% | 100% | 100% | 100% |
 <!-- coverage-floors:end -->
 
-The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. The per-path floors sit under the global four, where a wrong branch costs a player their save, their gold or a night. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, held their own branch floor while they sat below the global branch average; both were lifted above it on 14 Dec 2026 and keep the floor.
+The table is generated from `vitest.config.ts` and checked by `src/build/coverageFloorsDoc.test.ts`; change a floor and update the block in the same pull request. On 15 Dec 2026 every line, statement, function and branch in the gated run was covered, so the global floors and every area floor were raised to 100%. The two largest areas, `src/scenes/defense/**` and `src/ui/**`, used to sit below the global branch average; both now meet all four thresholds too.
 
 **Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), test scaffolding (`src/test/**`), and the E2E-only defense adapters (`DefenseSceneE2ECombat.ts`, `DefenseSceneE2EHud.ts`, `DefenseSceneE2EObstacles.ts`), which have their own coverage job (see below). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 
@@ -372,7 +385,7 @@ CI's `verify` job writes those four numbers, their floors and any breach into th
 
 ### New-module floor (`npm run check:coverage`)
 
-Global floors are a budget, so a module added with almost no tests used to surface only as a small, unattributable dip in the totals. `scripts/check-coverage-baseline.mjs` fails on the file instead: every `src/**` module in `coverage/coverage-summary.json` must be listed in `scripts/data/coverage-baseline.json`, and a module that is missing from that list is new, so it must reach **90% lines**. The baseline is only the list of modules that already existed — it deliberately stores no percentages, because per-file coverage moves between runs on its own (files share workers with `isolate: false`, so a module's lines are attributed differently depending on which test file touched it first: the same file measured 100%, 94.3% and 98.1% in three consecutive local runs). A deliberately under-tested module is recorded rather than hidden — and `--update-baseline` prints every module it newly records below the floor (`newly recorded below the 90% floor (justify in review): …`), so a bypass is named in the baseline diff instead of entering quietly:
+Global floors are a budget, so a module added with almost no tests used to surface only as a small, unattributable dip in the totals. `scripts/check-coverage-baseline.mjs` fails on the file instead: every `src/**` module in `coverage/coverage-summary.json` must be listed in `scripts/data/coverage-baseline.json`, and a module that is missing from that list is new, so it must reach **100% lines**. The baseline is only the list of modules that already existed — it deliberately stores no percentages, because per-file coverage moves between runs on its own (files share workers with `isolate: false`, so a module's lines are attributed differently depending on which test file touched it first: the same file measured 100%, 94.3% and 98.1% in three consecutive local runs). A deliberately under-tested module is recorded rather than hidden — and `--update-baseline` prints every module it newly records below the floor (`newly recorded below the 100% floor (justify in review): …`), so a bypass is named in the baseline diff instead of entering quietly:
 
 ```bash
 npm run test:coverage                             # writes coverage/coverage-summary.json
@@ -384,40 +397,41 @@ Local and CI agree on the rule but not always on the numbers (a lean tree skips 
 
 ### Mutation tests (`npm run test:mutation`)
 
-Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in eight modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
+Coverage shows that a line ran. It does not show that a test would fail if the line were wrong. `scripts/mutation-test.mjs` changes one comparison or boolean at a time in nine modules, runs that module's test files, and counts a mutant as killed when the tests fail. It uses the TypeScript compiler that the repo already ships, so it needs no new dependency.
 
 A boolean inside a **type** (`empty: false` in a view type) is not a mutant: swapping it changes no behaviour, so no test could ever kill it. The runner skips those positions, which is why the scores below are higher than the same run before 14 Dec 2026.
 
 | Target | Why | Floor |
 |--------|-----|------:|
 | `src/core/save/migrations.ts` | a wrong migration loses a save | 100% |
-| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 90% |
-| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 80% |
-| `src/core/economyPolicy.ts` | gold and talent spending | 30% |
-| `src/systems/nightEndRules.ts` | win/loss and carried HP | 90% |
-| `src/combat/rules/DamageSystem.ts` | every hit and kill | 85% |
-| `src/gear/loot.ts` | every drop and its rarity band | 90% |
-| `src/gear/gearRuntime.ts` | every gear proc and active | 90% |
+| `src/core/save/autoSave.ts` | the autosave and the slot it mirrors | 100% |
+| `src/core/save/saveSlots.ts` | the save menu's slots, and what a write reports | 100% |
+| `src/core/economyPolicy.ts` | gold and talent spending | 100% |
+| `src/systems/nightEndRules.ts` | win/loss and carried HP | 100% |
+| `src/combat/rules/DamageSystem.ts` | every hit and kill | 100% |
+| `src/gear/loot.ts` | every drop and its rarity band | 100% |
+| `src/gear/gearRuntime.ts` | every gear proc and active | 100% |
+| `src/gear/gearMechanics.ts` | every gear mechanic merge, proc and timer | 100% |
 
-The floors are a ratchet at or just below the measured scores, not targets: they stop a regression while the tests get stronger. Raise a floor when its score rises; never lower one. The three `src/core/save/**` and `src/gear/loot.ts` entries were recorded on 14 Dec 2026.
+The floors are all 100% and only ratchet up. On 15 Dec 2026 the last five floors (`saveSlots`, `economyPolicy`, `DamageSystem`, `gearRuntime` and `gearMechanics`) moved from their measured ceilings to 100%: their remaining survivors are equivalent mutants, and the runner now pins them explicitly instead of leaving the floor below 100%.
 
-**`DamageSystem.ts` has 153 mutation points, the most of any target, so it samples 40** (a target sets `maxMutants` for this; the others use 10). Its 40 mutants read 87.5% on 14 Dec 2026, and 87.5% is the ceiling: five of them are equivalent mutants that no test can kill. The enemy-crit team test (`rollEnemyCrit`'s result is only read for the player), the zero-chance crit guard (a 0% roll always misses), the `scaled < 1` floor (both sides return 1 at exactly 1), the rider's zero-share guard and the zero-width conversion slice (both produce a 0-damage hit that `applyDamage` drops) cannot change a result. The floor is 85%, one real regression below the ceiling.
+An equivalent mutant cannot change behaviour for every value the types allow, so no test can kill it. Each target's `equivalent` list in `scripts/mutation-test.mjs` holds the exact mutation key and a reason; a missing reason or a key that no longer exists fails the run instead of silently hiding a moved line. The runner filters equivalent keys after sampling, so the hash-slot sample stays the same; `--plan` omits them and reports how many it skipped, and the report JSON records `equivalentSkipped`. On 15 Dec 2026 the full run read 100% on all nine targets: save-migrations 10/10, save-autosave 4/4, save-slots 9/9 with 1 equivalent skipped, economy-policy 4/4 with 2 skipped, night-end-rules 10/10, damage-system 35/35 with 5 skipped, loot-tables 8/8, gear-runtime 10/10 with its equivalent pinned (not in the current sample), and gear-mechanics 9/9 with 1 skipped.
 
-**`gearRuntime` read 60% against its 90% floor (14 Dec 2026).** Four of its ten sampled mutants survived: the all-mail armour test (`armourAllMail`), the splash guard `host && origin`, the zero-damage detonation skip, and the `chancePct <= 0` check. Tests now cover the first three boundaries, so every mutant in its sample is killed. The fourth is an equivalent mutant (a chance of 0 exits either way); it can enter a later sample, so the floor stays at 90%, not 100%.
+The pinned equivalents are the survivors that used to cap those targets. `saveSlots`: the `&&` → `||` swap in `isNewerVersionSlot`; the slot union only gives `newerVersion` to the newer-version view, where it is `true`, so both operators answer the same for every allowed slot. `economyPolicy`: when `cost` is 0, `hasEnoughGold`'s `<=` → `<` still ends at `gold >= 0`, and `spendGold`'s `<=` → `<` returns `balance - 0`, the same balance; every spend path checks `hasEnoughGold` before subtracting, so neither swap changes a result. `DamageSystem.ts` has 154 mutation points and samples 40; five of its 40 are equivalent (the enemy-crit team test, the zero-chance crit guard, the `scaled < 1` floor at exactly 1, the rider's zero-share guard and the zero-width conversion slice, which both land a 0-damage hit that `applyDamage` drops). `gearRuntime`: when `chancePct` is 0, `<=` → `<` still falls through to `rng() * 100 >= 0`, which is always true. `gearMechanics`: the `nearWall = false` field initializer becoming `true` cannot be observed because `configure` resets every runtime field before any mechanic reads it.
 
 The run is twice a day (04:00 and 16:00 UTC) and by hand in `.github/workflows/quality.yml`, never a pull-request gate. `npm run test:mutation -- --list`, `--plan`, `--target <id>`, `--max-mutants <n>` and `--threshold <pct>` narrow a local run. A survivor prints its line; a test that covers that boundary is the next test to write.
 
 ### E2E adapter coverage (`npm run check:adapters`)
 
-The three files that implement the DefenseScene E2E hooks behind `window.__DEFENSEGAME_E2E__.api` have their own coverage run. They are excluded from the main totals because their Playwright-only paths would dilute the game-code numbers, but leaving them unmeasured hid a blind spot: the scene tests alone covered 37% of `DefenseSceneE2ECombat.ts`, 0% of `DefenseSceneE2EHud.ts` and 19% of `DefenseSceneE2EObstacles.ts`; the adapter tests added here lift them to 49%, 97% and 100%. `vitest.adapters.config.ts` runs the full suite with `coverage.include` set to those three files, and `scripts/check-e2e-adapter-coverage.mjs` checks each metric against `scripts/data/e2e-adapter-coverage.json`.
+The three files that implement the DefenseScene E2E hooks behind `window.__DEFENSEGAME_E2E__.api` have their own coverage run. They are excluded from the main totals because their Playwright-only paths would dilute the game-code numbers, but leaving them unmeasured hid a blind spot: the scene tests alone covered 37% of `DefenseSceneE2ECombat.ts`, 0% of `DefenseSceneE2EHud.ts` and 19% of `DefenseSceneE2EObstacles.ts`; the adapter tests added here lift them to 100% in all four metrics (15 Dec 2026). `vitest.adapters.config.ts` runs the full suite with `coverage.include` set to those three files, and `scripts/check-e2e-adapter-coverage.mjs` checks each metric against `scripts/data/e2e-adapter-coverage.json`.
 
 | File | Lines | Statements | Functions | Branches |
 |------|------:|-----------:|----------:|---------:|
-| `DefenseSceneE2ECombat.ts` | 48% | 47% | 55% | 30% |
-| `DefenseSceneE2EHud.ts` | 96% | 96% | 99% | 56% |
-| `DefenseSceneE2EObstacles.ts` | 99% | 97% | 99% | 93% |
+| `DefenseSceneE2ECombat.ts` | 100% | 100% | 100% | 100% |
+| `DefenseSceneE2EHud.ts` | 100% | 100% | 100% | 100% |
+| `DefenseSceneE2EObstacles.ts` | 100% | 100% | 100% | 100% |
 
-The floors are the measured level (11 Dec 2026), rounded down; raise them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests. `--report-only` reuses the last report without running the suite. The job runs twice a day in `.github/workflows/quality.yml`, never as a pull-request gate.
+The floors are the measured 100% (15 Dec 2026); re-measure them with `node scripts/check-e2e-adapter-coverage.mjs --update` after adding tests, and the check fails on any drop. `--report-only` reuses the last report without running the suite. The job runs twice a day in `.github/workflows/quality.yml`, never as a pull-request gate.
 
 ## Defense enemy-loop safety net
 

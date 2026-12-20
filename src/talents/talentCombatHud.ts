@@ -8,12 +8,13 @@ import { windowBuffViews } from "./talentCombatHudWindows";
 /**
  * What the HUD strip draws from the talent and gear-ramp state, in modules:
  *
+ * - `buffDefinitions` — the shared tile definition for every buff source.
  * - `talentCombatHudTypes` — the tile, icon and snapshot shapes.
  * - `talentCombatHudEvents` — the callout queue, the layer's only state.
  * - `talentCombatHudIcons` — the icon art, and the icons to bake at load.
  * - `talentCombatHudStacks` — the tiles that report a climbing count.
  * - `talentCombatHudWindows` — the tiles that report a countdown.
- * - `talentCombatHudRamps` — the gear ramp rows.
+ * - `talentCombatHudRamps` — the gear ramp, shared stack-buff and gear window rows.
  *
  * This file stays the path every caller imports: it re-exports the modules a
  * caller needs and owns the strip's stable tile order. Nothing here writes
@@ -28,7 +29,12 @@ export {
   drainTalentHudEvents,
 } from "./talentCombatHudEvents";
 export { warmIconsFor } from "./talentCombatHudIcons";
-export { gearRampBuffViews } from "./talentCombatHudRamps";
+export {
+  gearMechanicBuffViews,
+  gearRampBuffViews,
+  gearStackBuffViews,
+  gearStackBuffWarmIcons,
+} from "./talentCombatHudRamps";
 
 /**
  * Every buff the HUD strip shows right now, in a stable order: the counts that

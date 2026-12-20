@@ -26,20 +26,24 @@ Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machine
 
 ```bash
 npm run dev              # Vite, http://127.0.0.1:5173
-npm run verify           # typecheck + lint + check:arch + check:complexity + check:data + check:artifacts + vitest (default agent check)
+npm run verify           # typecheck + lint + check:arch + check:complexity + check:data + check:artifacts + check:shared-state + vitest (default agent check)
 npm run typecheck        # tsc: src + configs (e2e too on a full install)
 npm run lint             # Biome check: lint + formatting; warnings fail too (CI gate)
 npm run knip             # unused files/exports/deps (CI only — never run this in an agent session)
 npm run check:arch       # import cycles + layer rules vs scripts/data/architecture-baseline.json (CI gate)
 npm run check:complexity # complexity ratchet: functions at/above 20 per file may not grow (CI gate; improvements reported; -- --changed limits to this branch)
 npm run check:data       # public/data refs + shop/building level drift, via config-editor validate.js (CI gate)
-npm run check:artifacts  # Actions uploads: each declares a retention, no repeated name, 3-day names on the cleanup list (CI gate)
+npm run check:assets     # every asset queued by the loader exists under public/assets (CI gate)
+npm run check:artifacts  # Actions uploads: allowlisted names, retention ceilings, unique names per workflow, 3-day names match PRUNE (CI gate)
+npm run check:shared-state # module-level state audit: reset in bootPublicConfig.ts (directly or via reset/clear helpers it calls) or exempted with a reason in scripts/data/shared-state-allowlist.json (CI gate)
 npm run docs:sync        # rewrite the config-derived doc rows that docParity.test.ts checks
 npm run docs:check       # every doc test file: parity, links + heading anchors, DATA_FIELDS, coverage claims
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
 npm run test             # Vitest only (the economy-sim suite is NOT included)
 npm run test:sim         # economy-sim suite: opt-in only, never gates, sim.yml dispatch only
 npm run test:coverage    # Vitest + coverage thresholds
+npm run test:isolation   # shuffled shared suite in one worker across fixed + rotating seeds (PR verify runs --seed 4242; quality.yml runs all)
+npm run test:isolation:repeat # stateful key files repeated in one worker (quality.yml)
 npm run build            # tsc -b + production bundle → dist/ (plain tsc, so full install; lean: build:app)
 npm run build:e2e        # production build with E2E hooks
 npm run test:e2e         # Playwright (run build:e2e first; not part of verify)
@@ -126,10 +130,10 @@ The band of stone is drawn inside the field (`defenseWallBandLayout`), on the ed
 - **Input:** one owner at a time via `src/input/inputModality.ts`. Modals use `acquireModalInput` + `bindModalDimBackdrop`; host scenes react to `INPUT_MODALITY_CHANGED`.
 - **Save safety:** extend `SaveGame` only with backward-compatible defaults in `createNewSave()` (`core/save/GameState.ts`).
 - **Debug settings:** pixel-render toggles, world scale, SFX volume and cheats are stored on `SaveGame.debug` and applied when that save is loaded, so two slots can differ. Draw overlays (hitboxes, ranges, touch input, enemy paths, FPS, and the minimap toggle, which is off by default) stay on the session and are not written to the save. Fullscreen stays a device gesture. World scale still restarts an active Defense run (`core/render/worldPixelScale.ts`) and scales the defense footprint; HUD stays unscaled (`worldUnit` / `worldDisplayPx` in `config/worldScale.ts`). **Defense combat cheats** (`src/debug/debugCombat.ts`): *Ignore player aggro* stops player chase, chase memory, and melee swings on the player (enemies still siege the wall and damage fortifications). *Infinite wall HP* skips `subtractWallHp` on enemy wall hits (impact FX still play); fortified **structures** and breach damage are unchanged. *Sandbox night* (`applySandboxNightCheats` in `debugPresets.ts`) turns on infinite gold, zero spell cooldown, both of those combat cheats, and 100% SFX in one tap. Injection into AI lives in `DefenseEnemyTick` — `src/ai/` must not import `debug/`.
-- **CI:** typecheck, Biome lint, knip (CI only — agents don't run it), `check:arch`, `check:data` (`public/data` references and level counts), `check:artifacts` (Actions artifact retention, names and cleanup list), unit tests (`test:coverage` floors are in `vitest.config.ts` and only ever go up), build and Chromium Playwright must stay green. Scene tests (`src/**/*.scene.test.ts`) boot real Phaser under jsdom + `@napi-rs/canvas`; see [TESTING.md](./TESTING.md). Delete dead code rather than adding knip ignores. Merges to main publish Pages.
+- **CI:** typecheck, Biome lint, knip (CI only — agents don't run it), `check:arch`, `check:data` (`public/data` references and level counts), `check:artifacts` (Actions artifact allowlist, retention ceilings, names and cleanup list), unit tests (`test:coverage` floors are in `vitest.config.ts` and only ever go up), build and Chromium Playwright must stay green. Scene tests (`src/**/*.scene.test.ts`) boot real Phaser under jsdom + `@napi-rs/canvas`; see [TESTING.md](./TESTING.md). Delete dead code rather than adding knip ignores. Merges to main publish Pages.
 - **Balance:** prefer `npm run sim:economy` when changing `waves.json`, `loot.json`, shop prices, or affix power — [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 - **Defense pooling:** projectile sprites via `src/entities/projectilePool.ts` (`releaseProjectileSprite` on despawn); enemy shells via `DefenseEnemySpawner` + `reconfigureEnemyInstance`. Death only **retires** a shell (`retireDefenseEnemy`: timers, telegraphs, body, sprite, nameplate); it is **pooled** by `poolDefenseEnemy` when `DefenseRunState.filterDeadEnemies()` drops it from `run.enemies`, so a shell is never reused while still listed. Scene shutdown calls `destroyProjectilePool` / `destroyDefenseEnemyPool`.
 
 ## Related docs
 
-[PERF_AUDIT.md](./PERF_AUDIT.md) · [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md) · [WALL_DEFENSES.md](./WALL_DEFENSES.md) · [ENEMY_AI_PATH_DISTANCE.md](./ENEMY_AI_PATH_DISTANCE.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [TALENT_FLAVOUR.md](./TALENT_FLAVOUR.md) (which tree owns which idea) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [TOWN_ART.md](./TOWN_ART.md) (isometric town atlases) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)
+[PERF_AUDIT.md](./PERF_AUDIT.md) · [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [ADVENTURE.md](./ADVENTURE.md) (daytime loop plan; parallel work: claim WPs in [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md)) · [STRUCTURES.md](./STRUCTURES.md) · [WALL_DEFENSES.md](./WALL_DEFENSES.md) · [ENEMY_AI_PATH_DISTANCE.md](./ENEMY_AI_PATH_DISTANCE.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [TALENT_FLAVOUR.md](./TALENT_FLAVOUR.md) (which tree owns which idea) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [TOWN_ART.md](./TOWN_ART.md) (isometric town atlases) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)

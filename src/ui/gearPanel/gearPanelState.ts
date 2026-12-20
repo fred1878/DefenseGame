@@ -37,6 +37,14 @@ export const GEAR_FILTERS = [
 
 export type GearFilter = (typeof GEAR_FILTERS)[number];
 
+/** Inventory Gear tab and shop Sell tab: gear categories only. */
+export const INVENTORY_FILTERS = [
+  "all",
+  "weapons",
+  "armour",
+  "jewellery",
+] as const satisfies readonly GearFilter[];
+
 export type GearPanelState = {
   tab: GearPanelTab;
   view: GearPanelView;
@@ -50,8 +58,12 @@ export type GearPanelState = {
   page: number;
   /** Uniques tab: the group chips (all / one rarity / missing). */
   codexGroup: CodexGroup;
+  /** Last codex page, kept while the panel visits another tab. */
+  codexPage: number;
   /** Selected owned item (bag or equipped). */
   selectedUid: number | null;
+  /** Ring / trinket slot chosen in the compare card, or null for the default. */
+  compareSlot: EquipSlot | null;
   /** Selected consumable id (inventory Consumables tab). */
   selectedConsumable: string | null;
   /** True while "Sell all" shows what it would sell and waits for a confirm. */
@@ -62,6 +74,7 @@ export type GearPanelState = {
 export type GearPanelCommand =
   | { type: "select"; uid: number | null }
   | { type: "selectSlot"; slot: EquipSlot }
+  | { type: "compareSlot"; slot: EquipSlot }
   | { type: "selectConsumable"; id: string | null }
   | { type: "page"; delta: number }
   | { type: "sort" }
@@ -160,7 +173,9 @@ export function createGearPanelState(
     sort: remembered.sort[tab],
     page: 0,
     codexGroup: "all",
+    codexPage: 0,
     selectedUid: null,
+    compareSlot: null,
     selectedConsumable: null,
     sellAllArmed: false,
     status: "",

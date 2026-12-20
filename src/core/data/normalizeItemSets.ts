@@ -109,9 +109,15 @@ function normalizeTraitEffects(raw: unknown, path: string): TraitEffects {
   if (row.onDeath !== undefined) {
     out.onDeath = requireOneOf(
       row.onDeath,
-      ["destroy", "explode"] as const,
+      ["destroy"] as const,
       `${path}.onDeath`,
     );
+  }
+  if (row.cannotUnequip !== undefined) {
+    if (row.cannotUnequip !== true) {
+      throw new ConfigLoadError(`${path}.cannotUnequip must be true`);
+    }
+    out.cannotUnequip = true;
   }
   return out;
 }

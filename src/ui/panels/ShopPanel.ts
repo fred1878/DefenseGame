@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
+import { ACTION_BAND } from "../gearPanel/actionBand";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import type { DgKit, Tap } from "../gearPanel/dgPanelKit";
 import {
@@ -28,6 +29,11 @@ import {
   type ItemInfoOverlay,
 } from "../gearPanel/itemInfoOverlay";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
+import { createCodexToast } from "../gearPanel/codexToast";
+import {
+  codexDiscoverNotice,
+  newlyDiscoveredUniqueIds,
+} from "../../gear/uniqueCodex";
 import {
   requestActions,
   requestCards,
@@ -57,10 +63,6 @@ import { ShopFilterChips } from "./shopFilterChips";
 import { ShopLevelBelt } from "./shopLevelBelt";
 
 const DETAIL_TOP = 760;
-// The card, the action bar and the footnote stack inside the 1200 px canvas,
-// like the inventory's: the footnote used to sit on the bar's bottom edge.
-const DETAIL_BOTTOM = 1124;
-const ACTION_Y = 1136;
 
 /**
  * Tabs and section headings: larger than the shared DG panels' 9 px macrotabs,
@@ -97,6 +99,7 @@ export class ShopPanel {
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: CardLabel;
+  private readonly codexToast: ReturnType<typeof createCodexToast>;
   private readonly itemInfo: ItemInfoOverlay;
   /** The mockup's upgrade sheet: the belt's Upgrade opens it instead of buying. */
   private readonly upgradeSheet: ShopUpgradeSheet;
@@ -177,22 +180,29 @@ export class ShopPanel {
     this.detail = createDetailBox(
       kit,
       DETAIL_TOP,
-      DETAIL_BOTTOM,
+      ACTION_BAND.detailBottom,
       (view) => this.itemInfo.open(view),
       skin,
+      (slot) => this.dispatch({ type: "compareSlot", slot }),
     );
     this.actionBar = createActionBar(
       kit,
-      ACTION_Y,
-      48,
+      ACTION_BAND.actionY,
+      ACTION_BAND.actionH,
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.label(270, 1192, "", {
+    this.footnote = kit.label(270, ACTION_BAND.footnoteY, "", {
       size: 13,
       color: skin.inkSoft,
       originX: 0.5,
       originY: 0.5,
+    });
+    this.codexToast = createCodexToast(kit, {
+      x: 70,
+      y: 1076,
+      w: 400,
+      h: 40,
     });
     this.itemInfo = createItemInfoOverlay(scene, this.modal.root);
     // Built on its first open: a shop that never upgrades never pays for it.
@@ -281,9 +291,10 @@ export class ShopPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
+    const before = this.getSave();
     dispatchGearPanelCommand({
       ctx: this.ctx,
-      save: this.getSave(),
+      save: before,
       state: this.state,
       cmd,
       perPage: this.perPage,
@@ -293,7 +304,13 @@ export class ShopPanel {
       },
       playSfx: (type, changed) =>
         playPanelSfx(this.kit.scene, gearCommandSfx(type, changed)),
-      onSaveChange: this.onSaveChange,
+      onSaveChange: (save) => {
+        this.onSaveChange(save);
+        const fresh = newlyDiscoveredUniqueIds(before, save);
+        if (fresh.length > 0) {
+          this.codexToast.show(codexDiscoverNotice(this.ctx.catalog, fresh));
+        }
+      },
       refresh: () => this.refresh(),
     });
   }
@@ -322,6 +339,7 @@ export class ShopPanel {
       page: st.page,
       offer: st.selectedOffer,
       uid: st.selectedUid,
+      compareSlot: st.compareSlot,
       consumable: st.selectedConsumable,
       status: st.status,
     });
@@ -347,9 +365,9 @@ export class ShopPanel {
     // screen pay for walking the equipped gear (or the bag, on a request).
     this.perPage = pageSize(ctx);
     const entries = wants ? null : listEntries(ctx, save, st);
-    const total = wants
-      ? traderRequests(ctx, save).length
-      : (entries?.length ?? 0);
+    // A wants page has no entry list; the length read below is the buy page's.
+    const entryCount = entries?.length ?? 0;
+    const total = wants ? traderRequests(ctx, save).length : entryCount;
     const pages = pageCount(total, this.perPage);
     const page = Math.min(st.page, pages - 1);
     // A request's row is its index: there is no entry list behind it, so the
@@ -470,6 +488,7 @@ export class ShopPanel {
     const wasOpen = !this.closed;
     this.tornDown = true;
     this.itemInfo.destroy();
+    this.codexToast.destroy();
     this.upgradeSheet.destroy();
     this.modal.close();
     if (wasOpen) this.onDismiss?.();
@@ -496,7 +515,7 @@ export class ShopPanel {
       add(`shop-chip-${chip.id}`, chip.tap);
     for (const card of this.grid.taps())
       add(`shop-card-${card.index}`, card.tap);
-    if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
+    add("shop-item-info", this.detail.infoTap!);
     const sheet = this.upgradeSheet.taps();
     if (sheet) {
       add("shop-upgrade-close", sheet.close);

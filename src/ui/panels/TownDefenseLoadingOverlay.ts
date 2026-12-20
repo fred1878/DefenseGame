@@ -14,6 +14,10 @@ const BOOT_BG = 0x0f1014;
 export class TownDefenseLoadingOverlay {
   private readonly root: Phaser.GameObjects.Container;
   private readonly modal: ModalPanel;
+  private readonly statusText: Phaser.GameObjects.Text;
+  /** Cycles the ellipsis so a long wait never looks frozen. */
+  private readonly dotsTimer: Phaser.Time.TimerEvent;
+  private dotCount = 0;
 
   constructor(scene: Phaser.Scene) {
     const modal = openModalPanel(scene, {
@@ -38,21 +42,30 @@ export class TownDefenseLoadingOverlay {
       .setOrigin(0.5);
     this.root.add(title);
 
-    const statusText = scene.add
+    this.statusText = scene.add
       .text(
         GAME.width / 2,
         GAME.height / 2 + scaleUiY(28),
-        "Loading…",
+        "Loading",
         uiTextStyle(scene, {
           fontSize: `${scaleUiX(16)}px`,
           color: PALETTE_CSS.zinc400,
         }),
       )
       .setOrigin(0.5);
-    this.root.add(statusText);
+    this.root.add(this.statusText);
+    this.dotsTimer = scene.time.addEvent({
+      delay: 320,
+      loop: true,
+      callback: () => {
+        this.dotCount = (this.dotCount + 1) % 4;
+        this.statusText.setText(`Loading${".".repeat(this.dotCount)}`);
+      },
+    });
   }
 
   destroy(): void {
+    this.dotsTimer.remove(false);
     this.modal.close();
   }
 }

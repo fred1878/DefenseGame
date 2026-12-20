@@ -85,7 +85,8 @@ export class SpellBar {
     const safe = readSafeInsets();
 
     for (let i = 0; i < DEFENSE_SPELL_BAR.slotCount; i++) {
-      const spellId = this.slots[i] ?? "";
+      // `slots` is padded to `slotCount` in the constructor.
+      const spellId = this.slots[i]!;
       const iconKey = spellId ? spellIconTextureKey(spellId) : "";
       const hasIcon = Boolean(iconKey && scene.textures.exists(iconKey));
       const label = spellId && !hasIcon ? "" : spellId ? "" : "—";
@@ -98,16 +99,23 @@ export class SpellBar {
         DEFENSE_SPELL_BAR.rowGapPx,
       );
 
-      const btn = createTouchButton(scene, x, y, label, () => {}, {
-        width: DEFENSE_SPELL_BAR.slotSizePx,
-        height: DEFENSE_SPELL_BAR.slotSizePx,
-        depth,
-        fontSize: DEFENSE_SPELL_BAR.fontSize,
-        fillColor: SLOT_FILL,
-        strokeColor: 0x3a2f24,
-        tapPadding: DEFENSE_SPELL_BAR.tapPaddingPx,
-        skipPressBinding: true,
-      });
+      const btn = createTouchButton(
+        scene,
+        x,
+        y,
+        label,
+        this.onGroundCastCancel,
+        {
+          width: DEFENSE_SPELL_BAR.slotSizePx,
+          height: DEFENSE_SPELL_BAR.slotSizePx,
+          depth,
+          fontSize: DEFENSE_SPELL_BAR.fontSize,
+          fillColor: SLOT_FILL,
+          strokeColor: 0x3a2f24,
+          tapPadding: DEFENSE_SPELL_BAR.tapPaddingPx,
+          skipPressBinding: true,
+        },
+      );
       const slotPx = DEFENSE_SPELL_BAR.slotSizePx;
       frameTouchButton(scene, btn.container, "slot", slotPx + 6, slotPx + 6);
       if (hasIcon) {
@@ -176,7 +184,7 @@ export class SpellBar {
         .setFillStyle(PALETTE.black, 0)
         .setScrollFactor(0)
         .setDepth(depth + 2)
-        .setVisible(autoFlags[i] ?? false);
+        .setVisible(autoFlags[i]!);
       const half = DEFENSE_SPELL_BAR.slotSizePx / 2;
       const autoTag = scene.add
         .text(
@@ -192,7 +200,7 @@ export class SpellBar {
         )
         .setScrollFactor(0)
         .setDepth(depth + 3)
-        .setVisible(autoFlags[i] ?? false);
+        .setVisible(autoFlags[i]!);
 
       const overlay = scene.add
         .rectangle(

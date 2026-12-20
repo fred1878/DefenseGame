@@ -21,7 +21,7 @@ export function townGrowthScore(buildings: Levels): number {
 function tierFor(value: number, mins: readonly number[]): number {
   let tier = 0;
   for (let i = 0; i < mins.length; i++) {
-    if (value >= (mins[i] ?? Number.POSITIVE_INFINITY)) tier = i;
+    if (value >= mins[i]!) tier = i;
   }
   return tier;
 }
@@ -43,7 +43,7 @@ export function townGrowthView(buildings: Levels): TownGrowthView {
   const levelIdx = tierFor(score, mins);
   const townLevel = levelIdx + 1;
   const stage = tierFor(townLevel, G.stageMinTownLevel) as TownStageIndex;
-  const lo = mins[levelIdx] ?? 0;
+  const lo = mins[levelIdx]!;
   const hi = mins[levelIdx + 1];
   const progress =
     hi === undefined ? 1 : Math.min(1, Math.max(0, (score - lo) / (hi - lo)));

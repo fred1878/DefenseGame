@@ -1,9 +1,8 @@
-export {
-  type CardBand,
-  type CardBandChange,
-  type CardFlag,
-  type CardVerdict,
-  sellVerdict,
+export type {
+  CardBand,
+  CardBandChange,
+  CardFlag,
+  CardVerdict,
 } from "./shopCardVerdict";
 export {
   type ShopCardView,

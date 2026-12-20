@@ -69,6 +69,21 @@ describe("normalizeWallDefenses", () => {
     expect(() => normalizeWallDefenses(unknown)).toThrow(/Unknown field/);
   });
 
+  it("rejects a tier that omits one of its numbers", () => {
+    const missing = structuredClone(raw);
+    const def = missing.wall_sentry as { tiers: Record<string, unknown>[] };
+    delete def.tiers[0]!.damage;
+    expect(() => normalizeWallDefenses(missing)).toThrow(
+      /Missing number at wall_defenses\.wall_sentry\.tiers\[0\]\.damage/,
+    );
+  });
+
+  it("defaults count to 1 when a defense omits it", () => {
+    const noCount = structuredClone(raw);
+    delete (noCount.ward_stones as Record<string, unknown>).count;
+    expect(normalizeWallDefenses(noCount).ward_stones.count).toBe(1);
+  });
+
   it("rejects empty tiers and non-increasing levels", () => {
     const empty = structuredClone(raw);
     (empty.wall_sentry as { tiers: unknown[] }).tiers = [];

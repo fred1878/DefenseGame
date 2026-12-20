@@ -100,7 +100,8 @@ export function rowUnlocked(
  */
 export function attunementThreshold(tier: number): number {
   if (tier <= 0) return 0;
-  return ATTUNEMENT_THRESHOLDS[Math.min(tier, ATTUNEMENT_TIERS) - 1] ?? 0;
+  // The index is clamped to 1..ATTUNEMENT_TIERS, the table's length.
+  return ATTUNEMENT_THRESHOLDS[Math.min(tier, ATTUNEMENT_TIERS) - 1]!;
 }
 
 /** Vigils per tree id in one pass over the trees (pacts and attunement read it). */
@@ -176,11 +177,26 @@ export function talentParents(
 }
 
 /**
+ * Rank fraction for one prerequisite: progress (`1/2`) when only part of the
+ * parent is needed, or the full gate (`2/2`) when every rank is required.
+ */
+export function requirementRankFraction(
+  parent: TalentNodeDef,
+  minRank: number,
+  currentRank: number,
+): string {
+  if (minRank >= parent.maxRank) {
+    return `${minRank}/${minRank}`;
+  }
+  return `${Math.min(currentRank, minRank)}/${minRank}`;
+}
+
+/**
  * One parent line for a locked node: "Needs Cleave 1/2" — the ranks held
  * against the ranks needed, the same figure the orb badge shows.
  */
 export function requirementLabel(parent: TalentParent, rank: number): string {
-  return `Needs ${parent.node.name} ${Math.min(rank, parent.minRank)}/${parent.minRank}`;
+  return `Needs ${parent.node.name} ${requirementRankFraction(parent.node, parent.minRank, rank)}`;
 }
 
 /**
@@ -205,7 +221,12 @@ export function lockReason(
   const { node } = loc;
   if (talentRank(talents, node.id) >= node.maxRank) return "Maxed";
   if (!rowUnlocked(catalog, talents, node.station)) {
-    return `${rowGate(catalog, node.station)} vigils to open this station`;
+    const stationLine = `Station ${romanNumeral(node.station)} needed`;
+    const gate = nodeAttunementGate(catalog, node);
+    if (gate > 0 && attunementTier(catalog, talents, loc.tree) < gate) {
+      return `${stationLine} · Attunement ${romanNumeral(gate)} needed`;
+    }
+    return stationLine;
   }
   if (choiceTakenElsewhere(talents, loc)) return "Pick one";
   const unmet = talentParents(catalog, node).find(

@@ -99,15 +99,18 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
-  it("a crit drops a powder keg that blows after its fuse", () => {
+  it("a spell crit drops a powder keg that blows after its fuse", () => {
     quietField();
     install({ powderKeg: { damage: 500, fuseMs: 150, radiusWu: 80 } });
     const enemy = spawnTank(60, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
     noteTalentCrit(enemy.id, "weapon");
+    h().step(2);
+    expect(enemy.damageable.hp).toBe(hp0);
+    noteTalentCrit(enemy.id, "spell");
     // An id that isn't on the field leaves no keg.
-    noteTalentCrit("nobody", "weapon");
+    noteTalentCrit("nobody", "spell");
     h().step(2);
     expect(enemy.damageable.hp).toBe(hp0);
     h().step(30);
@@ -126,16 +129,22 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     expect(enemy.damageable.hp).toBe(hp0);
   });
 
-  it("a spell crit ignites the target until it dies", () => {
+  it("a spell crit ignites the target and keeps it burning until it dies", () => {
     quietField();
-    install({ spellCritBurn: { dps: 200 } });
+    install({ spellCritBurn: { pctPerSec: 200 } });
     const enemy = spawnTank(80, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
-    noteTalentCrit("nobody", "spell");
-    noteTalentCrit(enemy.id, "spell");
+    noteTalentCrit("nobody", "spell", 10, 50, 100);
+    noteTalentCrit(enemy.id, "spell", 10, 50, 100);
     h().step(60);
     expect(enemy.damageable.hp).toBeLessThan(hp0);
+    // The burn has no timer: it is still running well past any old window.
+    expect(defense.run.enemySpellStatus.isBurning(enemy.id)).toBe(true);
+    const hp1 = enemy.damageable.hp;
+    h().step(300);
+    expect(defense.run.enemySpellStatus.isBurning(enemy.id)).toBe(true);
+    expect(enemy.damageable.hp).toBeLessThan(hp1);
   });
 
   it("an ignored hit is thrown back as magic damage and stuns the attacker", () => {
@@ -217,7 +226,7 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
   it("Fury of Flames reads the burn and reach hooks on a live enemy", () => {
     quietField();
     install({
-      spellCritBurn: { dps: 200 },
+      spellCritBurn: { pctPerSec: 200 },
       meleeDamageVsBurningPct: 10,
       spellDamageInMeleeRangePct: 25,
       spellPhysicalRider: { rangeWu: 30 },
@@ -227,7 +236,7 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     h().step(1);
     const bleed = vi.spyOn(defense.run.enemySpellStatus, "applyBleed");
     // A spell crit leaves the enemy burning, which is what rank 1 pays on.
-    noteTalentCrit(enemy.id, "spell");
+    noteTalentCrit(enemy.id, "spell", 10, 50, 100);
     const hp0 = enemy.damageable.hp;
     applyDamage(enemy.damageable, playerWeaponHit(100, "slashing", "melee"));
     expect(hp0 - enemy.damageable.hp).toBeGreaterThan(100);

@@ -1,6 +1,7 @@
 import type { DamageHit } from "../combat/rules/DamageSystem";
 import { gameplayRandom } from "../core/rng";
 import { bankReviveKill } from "./talentBoneChoir";
+import { noteLoadedDeckKill } from "./talentCombatCritChance";
 import { noteMeleeCritKill, noteSpellCritKill } from "./talentCombatCritDamage";
 import {
   isMeleeWeaponHit,
@@ -29,6 +30,8 @@ let riposteCooldownUntil = 0;
 let meleeHasteUntil = 0;
 /** Bone Guard: ally kills banked this fight, each worth weapon damage. */
 let allyKillStacks = 0;
+/** Bloodthirsty: kills that added max HP this fight. */
+let bloodthirstKills = 0;
 
 function pruneStacks(now: number): void {
   const wide = combatAbilities().wideArc;
@@ -139,6 +142,16 @@ export function weaponDamageMult(): number {
   return stack ? 1 + (allyKillStacks * stack.pctPerKill) / 100 : 1;
 }
 
+/** Bone Guard: ally kills banked this fight (for the HUD). */
+export function allyKillStacksNow(): number {
+  return allyKillStacks;
+}
+
+/** Bloodthirsty: kills that added max HP this fight (for the HUD). */
+export function bloodthirstKillsNow(): number {
+  return bloodthirstKills;
+}
+
 /**
  * An enemy died: Bloodthirsty adds current and max HP to the player for the
  * rest of the fight (the scene hands back a fresh player every night). Momentum
@@ -150,6 +163,8 @@ export function noteTalentKill(now: number, hit?: DamageHit): void {
   noteCombatClock(now);
   // Reckless Spellweaving: every kill of the night adds spell crit damage.
   noteSpellCritKill();
+  // Loaded Deck: every kill loads one more card for the night.
+  noteLoadedDeckKill();
   // Gambler's Edge: a melee kill banks a crit damage stack, capped and timed.
   if (hit !== undefined && isMeleeWeaponHit(hit)) noteMeleeCritKill(now);
   // Every death banks toward Gravecall's revive; an ally's killing blow adds
@@ -167,6 +182,7 @@ export function noteTalentKill(now: number, hit?: DamageHit): void {
   const thirst = abilities.bloodthirst;
   const player = talentPlayer();
   if (!thirst || !player?.alive) return;
+  bloodthirstKills += 1;
   player.maxHp += thirst.hpPerKill;
   player.hp = Math.min(player.maxHp, player.hp + thirst.hpPerKill);
   player.onHealed?.(thirst.hpPerKill);
@@ -180,4 +196,5 @@ export function resetStrike(): void {
   riposteCooldownUntil = 0;
   meleeHasteUntil = 0;
   allyKillStacks = 0;
+  bloodthirstKills = 0;
 }

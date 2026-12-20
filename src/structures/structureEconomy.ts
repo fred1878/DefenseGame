@@ -24,6 +24,10 @@ export type StructureEconomyResult =
   | { ok: true; save: SaveGame; message: string; uid?: string }
   | { ok: false; save: SaveGame; message: string };
 
+type PlaceStructureResult =
+  | { ok: true; save: SaveGame; message: string; uid: string }
+  | { ok: false; save: SaveGame; message: string };
+
 /** Yard level in the save (0 = not built). */
 export function yardLevel(save: SaveGame): number {
   return Math.max(0, Math.floor(save.buildings[YARD_BUILDING_ID] ?? 0));
@@ -106,7 +110,10 @@ export function nextStructureUid(existing: readonly { uid: string }[]): string {
   );
 }
 
-function fail(save: SaveGame, message: string): StructureEconomyResult {
+function fail(
+  save: SaveGame,
+  message: string,
+): { ok: false; save: SaveGame; message: string } {
   return { ok: false, save, message };
 }
 
@@ -126,7 +133,7 @@ export function placeStructure(
   tileY: number,
   policy?: EconomyPolicy,
   rules: PlacementRules = baseRules(save),
-): StructureEconomyResult {
+): PlaceStructureResult {
   if (!rules.sandbox && !isFortifyOpen(save)) {
     return fail(save, "Build the Yard first");
   }
@@ -237,15 +244,16 @@ export function structureRepairCost(
   if (s.ruined === true) return 0;
   const def = cfg.types[s.typeId];
   const stats = levelStats(def, s.level);
+  const invested = structureInvestedGold(cfg, s);
   let gold = 0;
   if (def.solid && stats.hp > 0) {
-    gold += Math.max(0, stats.hp - s.hp) * cfg.repairGoldPerHp;
+    const missing = Math.max(0, stats.hp - s.hp);
+    gold += (missing / stats.hp) * ((invested * cfg.repairHpPct) / 100);
   }
   if (stats.charges !== undefined && stats.charges > 0) {
     const missing = Math.max(0, stats.charges - (s.charges ?? stats.charges));
     gold +=
-      (missing / stats.charges) *
-      ((structureInvestedGold(cfg, s) * cfg.repairChargePct) / 100);
+      (missing / stats.charges) * ((invested * cfg.repairChargePct) / 100);
   }
   const raw = Math.max(0, Math.ceil(gold - 1e-9));
   const cap = structureInvestedGold(cfg, s) - structureSellRefund(cfg, s);

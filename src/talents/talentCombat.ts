@@ -1,7 +1,14 @@
 import type { TalentAbilities } from "./talentAbilities";
 import { combatAbilities } from "./talentCombatState";
 
-export { drainTalentHudEvents, gearRampBuffViews } from "./talentCombatHud";
+export {
+  drainTalentHudEvents,
+  gearMechanicBuffViews,
+  gearRampBuffViews,
+  gearStackBuffViews,
+  gearStackBuffWarmIcons,
+} from "./talentCombatHud";
+export { buffDefinitionWarmIcons, buffIconKey } from "./buffDefinitions";
 export type {
   TalentControlStatus,
   TalentSceneHooks,
@@ -70,12 +77,17 @@ export {
 } from "./talentCombatMovement";
 export { talentNightTick, windName } from "./talentCombatNight";
 export {
+  deathlessShadowformMoveSpeedPct,
   noteTalentShadowform,
   noteTalentSpellCast,
 } from "./talentCombatSpells";
 export { noteTalentCastPhase } from "./talentCombatDefence";
 export { nineLivesState } from "./talentCombatRefusal";
-export { critMoveSpeedPct, wagerCoinPct } from "./talentCombatCrit";
+export {
+  critHastePct,
+  critMoveSpeedPct,
+  wagerCoinPct,
+} from "./talentCombatCrit";
 export {
   wideArcStacks,
   meleeHitMultiplier,

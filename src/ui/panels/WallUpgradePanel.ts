@@ -58,7 +58,7 @@ export class WallUpgradePanel {
     this.sheet.open(view);
   }
 
-  private sheetView(opts: { bought?: number } = {}) {
+  private sheetView(opts: { bought?: number | undefined } = {}) {
     return wallUpgradeView(
       this.hooks.getSave(),
       this.hooks.buildings.wall,
@@ -68,7 +68,7 @@ export class WallUpgradePanel {
   }
 
   /** Repaint the sheet, or close it when the wall data has gone. */
-  private show(opts: { bought?: number } = {}): void {
+  private show(opts: { bought?: number | undefined } = {}): void {
     const view = this.sheetView(opts);
     if (view) this.sheet.open(view);
     else this.destroy();
@@ -87,7 +87,7 @@ export class WallUpgradePanel {
       return;
     }
     this.hooks.onSaveChange(r.save, r.result.message);
-    this.show({ bought: r.save.buildings.wall ?? 0 });
+    this.show({ bought: r.save.buildings.wall });
   }
 
   /** Close and tear the sheet down; safe to call twice (teardown + close tap). */

@@ -79,7 +79,6 @@ export class HitboxDebugDraw {
     if (!this.spellHits.length) return;
     for (const hit of this.spellHits) {
       const fade = 1 - hit.ageMs / SPELL_HIT_FADE_MS;
-      if (fade <= 0) continue;
       const style = {
         fill: SPELL_HIT_FILL,
         fillAlpha: SPELL_HIT_FILL_ALPHA * fade,

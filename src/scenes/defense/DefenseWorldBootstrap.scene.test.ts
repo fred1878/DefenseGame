@@ -9,6 +9,11 @@ import {
 } from "vitest";
 import { castTally, resetCombatTally } from "../../e2e/combatTally";
 import {
+  enemyTally,
+  recordEnemySpawned,
+  resetEnemyTally,
+} from "../../e2e/enemyTally";
+import {
   bootToTown,
   seedMathRandom,
   type TownBoot,
@@ -51,6 +56,23 @@ describe("DefenseWorldBootstrap blocked hits (real Phaser)", () => {
     player.onBlocked?.("impact");
 
     expect(castTally().taken).toEqual({ damage: 0, hits: 0, blocked: 1 });
+  });
+
+  it("records a heal in the e2e tally", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    const player = defense.run.player.damageable;
+    resetCombatTally();
+    player.onHealed?.(7);
+    expect(castTally().healed).toBe(7);
+  });
+
+  it("attributes a player hit to the enemy that dealt it", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    const player = defense.run.player.damageable;
+    resetEnemyTally();
+    recordEnemySpawned("grunt", "e1");
+    player.onDamaged?.(5, { type: "impact", sourceEnemyId: "e1" } as never);
+    expect(enemyTally().grunt?.playerDamage).toBe(5);
   });
 
   it("leaves the tally alone outside e2e", () => {

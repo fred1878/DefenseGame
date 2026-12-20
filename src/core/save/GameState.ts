@@ -238,7 +238,7 @@ export function syncPlayerHpMax(save: SaveGame): SaveGame {
   return { ...save, player: { ...save.player, hp, hpMax } };
 }
 
-/** Ensures save values allow starting a new defense night after a loss (wall or player at 0). */
+/** Prepare a save for the next defense night (full wall HP; player healed if down). */
 export function prepareDefenseNight(save: SaveGame): SaveGame {
   const next: SaveGame = {
     ...save,

@@ -3,6 +3,8 @@ import { setSpellCatalog, type SpellId } from "../../content/spells";
 import { createEmptyGear } from "../../gear/saveGear";
 import type { SaveGear } from "../../gear/gearTypes";
 import {
+  calibrationOffset,
+  combinedPressureRatio,
   crowdTargets,
   DEFAULT_POWER_MODEL,
   gearMechanicPower,
@@ -64,10 +66,12 @@ const night: NightDifficulty = {
 describe("power", () => {
   it("rates the bare player from the fixture player rows", () => {
     const p = playerPower(data.catalog, createEmptyGear());
-    // 15 dmg / (120+120+260 ms) = 30 DPS melee; 12 / 530 ms ranged.
-    expect(p.meleeDps).toBeCloseTo(30);
-    expect(p.rangedDps).toBeCloseTo(12 / 0.53);
-    expect(p.weaponDps).toBeCloseTo(30);
+    const dmg = DEFAULT_POWER_MODEL.damageCalibration;
+    // 15 dmg / (120+120+260 ms) = 30 DPS melee; 12 / 530 ms ranged, then
+    // scaled by the measured damage calibration.
+    expect(p.meleeDps).toBeCloseTo(30 * dmg);
+    expect(p.rangedDps).toBeCloseTo((12 / 0.53) * dmg);
+    expect(p.weaponDps).toBeCloseTo(30 * dmg);
     expect(p.procDps).toBe(0);
     expect(p.spellMult).toBe(1);
     expect(p.spells.length).toBeGreaterThan(0);
@@ -84,7 +88,7 @@ describe("power", () => {
             p.castMovingShare,
           ),
         0,
-      ),
+      ) * dmg,
     );
     // Every damaging spell on the bar is priced, not one filler; placed
     // objects (the totem) still stay out.
@@ -662,7 +666,9 @@ describe("power", () => {
     expect(nightPressure(cutOnly, night, 100).effectiveDps).toBeLessThan(
       plainNight.effectiveDps,
     );
-    // Wildcard flips the coin on failed crits, so coin uptime rises.
+    // Wildcard flips the coin on failed crits, so coin uptime rises. A fair
+    // coin with equal payout and cut has no expected bonus; bias the coin so
+    // more uptime pays.
     const coinBuild = {
       ...emptyAbilities(),
       coin: {
@@ -670,6 +676,7 @@ describe("power", () => {
         payoutMs: 400,
         penaltyMs: 400,
       },
+      coinBiasPct: 25,
     };
     const coinOnly = withAbilities(coinBuild);
     const coinWildcard = withAbilities({
@@ -770,17 +777,19 @@ describe("power", () => {
         undefined,
         abilities,
       );
-    // Combustion stacks between crits: more chance and more damage.
+    // Combustion stacks between spell crits only: weapon crit unchanged.
     const combustion = withAbilities({
       ...emptyAbilities(),
       combustion: { critChancePct: 5, critDamagePct: 10 },
     });
+    expect(combustion.weaponCritMult).toBeCloseTo(base.weaponCritMult);
+    expect(combustion.spellCritMult).toBeGreaterThan(base.spellCritMult);
     expect(combustion.critChancePct).toBeGreaterThan(base.critChancePct);
     expect(combustion.critDamagePct).toBeGreaterThan(base.critDamagePct);
     // Ignite and Powder Keg leave damage behind a crit.
     const ignite = withAbilities({
       ...emptyAbilities(),
-      spellCritBurn: { dps: 8 },
+      spellCritBurn: { pctPerSec: 20 },
     });
     expect(ignite.bonusDps.length).toBe(1);
     const keg = withAbilities({
@@ -948,10 +957,51 @@ describe("power", () => {
     );
   });
 
-  it("maps ratio 1 to a coin flip", () => {
+  it("maps ratio 1 to a coin flip and adds calibration offsets in log odds", () => {
     expect(winChance(1, 3)).toBe(0.5);
     expect(winChance(0, 3)).toBe(0);
     expect(winChance(2, 3)).toBeCloseTo(8 / 9);
+    // An offset multiplies the odds by exp(offset).
+    const base = winChance(0.5, 1);
+    const shifted = winChance(0.5, 1, Math.log(3));
+    expect(shifted / (1 - shifted)).toBeCloseTo((base / (1 - base)) * 3, 10);
+    expect(winChance(1, 1, 0)).toBe(0.5);
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: { "7": 0.5 },
+      strategyOffsets: { balanced: 0.25, ranged: -0.75 },
+    };
+    expect(calibrationOffset(model, 7, "balanced")).toBeCloseTo(0.75);
+    expect(calibrationOffset(model, 7, "ranged")).toBeCloseTo(-0.25);
+    // A bar or school suffix falls back to its base strategy.
+    expect(calibrationOffset(model, 7, "ranged/frost")).toBeCloseTo(-0.25);
+    // An unmeasured strategy has only the night offset.
+    expect(calibrationOffset(model, 7, "unknown")).toBeCloseTo(0.5);
+    expect(calibrationOffset(model, 8, "unknown")).toBe(0);
+  });
+
+  it("caps a defence surplus when the wall is in deficit", () => {
+    const m = {
+      ...DEFAULT_POWER_MODEL,
+      offenceWeight: 1,
+      defenceWeight: 1,
+      wallWeight: 0.5,
+    };
+    // Defence 100 against wall 0.25: the defence term is capped at 1, so the
+    // ratio is the wall term 0.25^0.5 = 0.5, not the 50 a product would give.
+    expect(combinedPressureRatio(1, 100, 0.25, m)).toBeCloseTo(0.5);
+    expect(combinedPressureRatio(1, 100, 0.5, m)).toBeCloseTo(Math.sqrt(0.5));
+    // Offence still counts against a wall deficit: fast kills cut exposure.
+    expect(combinedPressureRatio(4, 100, 0.25, m)).toBeCloseTo(2);
+    // When defence is the weaker side its deficit still multiplies.
+    expect(combinedPressureRatio(0.5, 1, 0.25, m)).toBeCloseTo(0.25);
+    expect(combinedPressureRatio(1, 0.25, 0.25, m)).toBeCloseTo(0.125);
+    // A wall above parity does not cap a winning fight.
+    expect(combinedPressureRatio(2, 3, 2, m)).toBeCloseTo(6 * Math.sqrt(2));
+    // With no wall weight the gate is off.
+    expect(combinedPressureRatio(1, 100, 0.25, { ...m, wallWeight: 0 })).toBe(
+      100,
+    );
   });
 });
 

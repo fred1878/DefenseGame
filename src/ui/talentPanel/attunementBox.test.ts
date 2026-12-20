@@ -15,11 +15,11 @@ describe("attunementBoxView", () => {
       { ranks: { a1: 30 }, earned: 30 },
       tree,
     );
-    expect(view.fullTier).toBe(18);
+    expect(view.fullTier).toBe(15);
     expect(view.tier).toBe(3);
-    expect(view.label).toBe("18 / 18 TO ATTUNE");
+    expect(view.label).toBe("15 / 15 TO ATTUNE");
     expect(view.bar.fillW).toBe(view.bar.w);
-    expect(view.tiers.map((t) => t.need)).toEqual([6, 12, 18]);
+    expect(view.tiers.map((t) => t.need)).toEqual([5, 10, 15]);
     expect(view.tiers.every((t) => t.earned)).toBe(true);
     expect(view.tiers.some((t) => t.next)).toBe(false);
   });
@@ -30,7 +30,7 @@ describe("attunementBoxView", () => {
       { ranks: { a1: 12 }, earned: 12 },
       tree,
     );
-    expect(view.label).toBe("12 / 18 TO ATTUNE");
+    expect(view.label).toBe("12 / 15 TO ATTUNE");
     expect(view.tiers.map((t) => t.earned)).toEqual([true, true, false]);
     expect(view.tiers.map((t) => t.next)).toEqual([false, false, true]);
     // One notch per tier boundary before the last.
@@ -48,12 +48,26 @@ describe("attunementBoxView", () => {
   it("fills only as far as the spend has reached", () => {
     const view = attunementBoxView(
       catalog,
-      { ranks: { a1: 6 }, earned: 6 },
+      { ranks: { a1: 5 }, earned: 5 },
       tree,
     );
     expect(view.tier).toBe(1);
-    // The bar spans 0–18, so the first tier fills a third of it.
+    // The bar spans 0–15, so the first tier fills a third of it.
     expect(view.bar.fillW).toBeCloseTo(view.bar.w / 3);
-    expect(view.label).toBe("6 / 18 TO ATTUNE");
+    expect(view.label).toBe("5 / 15 TO ATTUNE");
+  });
+
+  it("leaves the payoff line off a tier the tree has no entry for", () => {
+    // A shipped tree can describe fewer tiers than the box draws: the empty
+    // tiers still get a chevron and a cost, but no payoff text.
+    const short = talentFixture();
+    short.trees[0]!.attunement = [short.trees[0]!.attunement[0]!];
+    const view = attunementBoxView(
+      short,
+      { ranks: {}, earned: 0 },
+      short.trees[0]!,
+    );
+    expect(view.tiers[0]!.bonus.length).toBeGreaterThan(0);
+    expect(view.tiers.slice(1).every((t) => t.bonus === "")).toBe(true);
   });
 });

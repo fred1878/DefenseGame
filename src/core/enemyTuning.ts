@@ -431,6 +431,8 @@ export type EnemyChargerCombat = EnemyCritStats & {
   dashSpeedMul: number;
   dashCooldownMs: number;
   dashOvershootRangeWu: number;
+  /** Extra WU added to body+player touch range when a dash hit is checked. */
+  chargeHitSlackWu: number;
 };
 
 export type EnemyLobberCombat = EnemyCritStats & {
@@ -698,8 +700,7 @@ export function resolveEnemyCombat(
     );
   }
   for (const section of behaviorCombatKitSections(behavior)) {
-    const read = KIT_RESOLVERS[section];
-    if (read) Object.assign(resolved, read(combat, root));
+    Object.assign(resolved, KIT_RESOLVERS[section]!(combat, root));
   }
   return resolved;
 }

@@ -47,7 +47,9 @@ import {
   setTalentPlayer,
   setTalentSceneHooks,
   aoeRadiusMult,
+  gearMechanicBuffViews,
   gearRampBuffViews,
+  gearStackBuffViews,
   talentBuffViews,
   stillnessRamp,
   talentCombatAbilities,
@@ -378,7 +380,6 @@ export class DefenseScene extends Phaser.Scene {
         playerRangePx: this.wu(playerTuning().meleeStrikeRangeWu),
         status: this.run.enemySpellStatus,
         nowMs: this.time.now,
-        wu: (atDefault2x) => this.wu(atDefault2x),
         grantInvuln: (ms) => {
           this.run.playerInvulnMs = Math.max(this.run.playerInvulnMs, ms);
         },
@@ -524,15 +525,11 @@ export class DefenseScene extends Phaser.Scene {
     gearFlushDeferredHits();
 
     syncDefenseEnemyNameplates(this.run.enemies, this.registry);
-    if (this.run.allies) {
-      this.allyNameplates.sync({
-        scene: this,
-        allies: this.run.allies,
-        maskWorldObject: (go) => this.registerWorldDraw(go),
-      });
-    } else {
-      this.allyNameplates.clear();
-    }
+    this.allyNameplates.sync({
+      scene: this,
+      allies: this.run.allies,
+      maskWorldObject: (go) => this.registerWorldDraw(go),
+    });
     this.damageNumbers.update();
     this.updateTalentFeedback();
 
@@ -625,14 +622,22 @@ export class DefenseScene extends Phaser.Scene {
       focusId && this.run.targeting.getEnemyById(focusId)?.damageable.alive
         ? enemySpellStatusBuffEntries(focusId, this.run.enemySpellStatus)
         : [];
-    this.talentBuffBar?.update([
+    const entries = [
       ...playerDebuffBuffEntries(this.run.playerStatus),
       ...focusAfflictions,
       ...talentBuffViews(),
+      ...gearStackBuffViews(now),
       ...(shadowformBuff ? [shadowformBuff] : []),
       ...(frostArmorBuff ? [frostArmorBuff] : []),
+      ...gearMechanicBuffViews(now),
       ...gearRampBuffViews(now),
-    ]);
+    ];
+    this.talentBuffBar?.update(entries);
+    // Uptime covers the player's buffs, not debuffs or enemy afflictions.
+    this.run.telemetry.sampleBuffs(
+      now,
+      entries.filter((entry) => entry.category === "buff"),
+    );
   }
 
   /**
@@ -682,7 +687,7 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   /** @internal Surface read by `DefenseSceneSetup`. */
-  /** Powder Keg: a crit leaves a keg that blows after its fuse. */
+  /** Powder Keg: a spell crit leaves a keg that blows after its fuse. */
   spawnPowderKeg(targetId: string): void {
     const keg = talentCombatAbilities().powderKeg;
     if (!keg) return;
@@ -1121,14 +1126,14 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   /** @internal Surface read by `DefenseSceneSetup`. */
-  /** Ignite: a spell crit burns until the target dies. */
-  applyIgnite(targetId: string, dps: number): void {
+  /** Ignite: a spell crit burns for a share of the hit every second until it dies. */
+  applyIgnite(targetId: string, dps: number, ms: number): void {
     const status = this.run.enemySpellStatus;
     if (!this.run.enemies.some((e) => e.id === targetId)) return;
     status.applyDot(
       targetId,
       dps * dotDamageMult(),
-      Number.MAX_SAFE_INTEGER,
+      ms,
       "fire",
       "ignite",
       "talent",

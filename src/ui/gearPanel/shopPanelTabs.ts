@@ -7,6 +7,7 @@ import { nextBlacksmithUnlock, shopLevel, shopTitle } from "../../gear/shops";
 import {
   entryMatches,
   GEAR_FILTERS,
+  INVENTORY_FILTERS,
   bagEntries,
   filteredBagEntries,
   shopEntries,
@@ -36,13 +37,16 @@ export function tabEntries(
 }
 
 /**
- * Chips for the active tab: every category, always, the way the mockup's
- * `.chips` row draws them. A fixed set holds each chip in the same slot from
- * one open to the next, whatever the night's stock (or the bag) happens to
- * carry; a category with nothing in it filters to the panel's own empty note.
+ * Chips for the active tab: the Buy tab shows every category (stock can hold
+ * consumables); the Sell tab and Inventory Gear tab show gear categories only,
+ * since their lists hold gear. A fixed set holds each chip in the same slot
+ * from one open to the next, whatever the night's stock (or the bag) happens
+ * to carry; a category with nothing in it filters to the panel's own empty
+ * note.
  */
 export function filterChips(state: GearPanelState): ChipView[] {
-  return GEAR_FILTERS.map((id) => ({
+  const filters = state.tab === "shop" ? GEAR_FILTERS : INVENTORY_FILTERS;
+  return filters.map((id) => ({
     id,
     label: FILTER_LABELS[id],
     active: id === state.filter,
@@ -73,10 +77,12 @@ export function shopHeader(
   state: GearPanelState,
 ): ShopHeaderView {
   const shop = ctx.shop!;
-  const info = shopUpgradeInfo(ctx, save);
+  // A shop panel always has its shop, and `shopUpgradeInfo` only answers null
+  // without one.
+  const info = shopUpgradeInfo(ctx, save)!;
   // The belt replaces the old night/level line, so it is the one place that
   // says what the next level costs and whether the gold in hand reaches it.
-  const reroll = info?.rerollCost ?? 0;
+  const reroll = info.rerollCost;
   // A chip filters the tab it was tapped on, and each tab comes back with the
   // chip it was left on. So each badge counts its own tab's list: the live one
   // for the tab on screen, and the remembered filter for the other.
@@ -85,9 +91,9 @@ export function shopHeader(
   return {
     title: shopTitle(shop.ctx, shop.id),
     level: {
-      level: info?.level ?? 0,
-      maxLevel: info?.maxLevel ?? 0,
-      cost: info?.nextCost ?? null,
+      level: info.level,
+      maxLevel: info.maxLevel,
+      cost: info.nextCost,
       reroll,
       canReroll:
         reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx)),
@@ -120,10 +126,7 @@ export function shopSections(
   const uniqueNote = uniques > 0 ? ` · ${plural(uniques, "unique")}` : "";
   if (state.tab === "bag") {
     return {
-      stock: {
-        left: "Your bag",
-        right: `${items} · sell for ${ctx.loot.sellBackPct}%`,
-      },
+      stock: { left: "Your bag", right: items },
       soon: { left: "", right: "" },
     };
   }

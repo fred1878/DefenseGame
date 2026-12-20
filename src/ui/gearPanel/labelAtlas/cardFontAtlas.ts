@@ -109,7 +109,8 @@ function unquoteFamily(family: string): string {
 
 /** The named families of a CSS font shorthand (`700 26px "DG Digits", …`). */
 function webFamilies(font: string): string[] {
-  const after = /\d+(?:\.\d+)?px\s+(.+)$/.exec(font)?.[1] ?? "";
+  // `cssFont` always writes "<px>px <family>", so the regex cannot miss.
+  const after = /\d+(?:\.\d+)?px\s+(.+)$/.exec(font)![1]!;
   return after
     .split(",")
     .map(unquoteFamily)
@@ -159,7 +160,8 @@ function facesReady(fonts: FontFaceSet, font: string): boolean {
  * and the bake waits for it; a failed load is retried on the next build.
  */
 function atlasFaceReady(font: string): boolean {
-  const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+  // `ensureCardLabelFont` returns before calling this when there is no document.
+  const fonts = document.fonts;
   if (!fonts?.check || !fonts?.load) return true;
   if (facesReady(fonts, font)) return true;
   if (!loadingFaces.has(font)) {
@@ -336,9 +338,7 @@ export function ensureCardLabelFont(
   const texture = s.textures.addCanvas(key, canvas);
   if (!texture) return null;
   for (const g of layout.glyphs) {
-    if (g.w > 0) {
-      texture.add?.(String.fromCharCode(g.code), 0, g.x, g.y, g.w, g.h);
-    }
+    texture.add?.(String.fromCharCode(g.code), 0, g.x, g.y, g.w, g.h);
   }
   // The parser's shape is `chars: Record<number, unknown>`: widen it once here,
   // where the glyph records are known to carry `xAdvance` and `kerning`.

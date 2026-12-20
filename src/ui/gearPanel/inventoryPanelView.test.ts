@@ -47,6 +47,19 @@ describe("inventoryView", () => {
     // The sell-back rate is not repeated here; the Sell button labels carry
     // the real sale value.
     expect(v.footnote.text).toBe("");
+    expect(v.chips.map((chip) => chip.id)).toEqual([
+      "all",
+      "weapons",
+      "armour",
+      "jewellery",
+    ]);
+    expect(v.chips.find((chip) => chip.active)?.id).toBe("all");
+    const filtered = inventoryView(
+      ctx,
+      panelSave(3, 77),
+      st({ filter: "weapons" }),
+    );
+    expect(filtered.chips.find((chip) => chip.active)?.id).toBe("weapons");
   });
 
   it("selects bag items with equip + real sell value", () => {
@@ -66,6 +79,29 @@ describe("inventoryView", () => {
     expect(v.actions[0]).toMatchObject({ id: "equip", enabled: true });
     expect(v.detail?.compareTitle).toBe("Compared with equipped");
     expect(v.detail?.info).toEqual([]);
+  });
+
+  it("lets a selected ring compare against either ring slot", () => {
+    const ring1 = owned(1, "copper_ring", {
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const ring2 = owned(2, "copper_ring");
+    const bagRing = owned(3, "copper_ring");
+    const s = panelSave(2, 0, [ring1, ring2, bagRing], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const name2 = resolveItem(panelCatalog, ring2)!.name;
+    const view = inventoryView(
+      ctx,
+      s,
+      st({ selectedUid: 3, compareSlot: "ring2" }),
+    );
+    expect(view.detail?.against).toBe(`${name2} (Common)`);
+    expect(view.detail?.compareSlots).toEqual([
+      { slot: "ring1", label: "Ring 1", selected: false },
+      { slot: "ring2", label: "Ring 2", selected: true },
+    ]);
   });
 
   it("shows equipped items in slots with unequip", () => {
@@ -96,6 +132,36 @@ describe("inventoryView", () => {
     expect(v.detail?.compareTitle).toBe("If unequipped");
     expect(v.gearCount).toBe("0");
     expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
+  });
+
+  it("disables unequip for cursed gear", () => {
+    const catalog = {
+      ...panelCatalog,
+      traits: {
+        ...panelCatalog.traits,
+        cursed: {
+          id: "cursed",
+          label: "Cursed",
+          weight: 1,
+          minRarity: "common" as const,
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { cannotUnequip: true as const },
+        },
+      },
+    };
+    const cursedCtx = { ...ctx, catalog };
+    const s = panelSave(
+      1,
+      0,
+      [owned(1, "leather_cap", { traits: ["cursed"] })],
+      {
+        helm: 1,
+      },
+    );
+    const v = inventoryView(cursedCtx, s, st({ selectedUid: 1 }));
+    expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: false });
   });
 
   it("locks a held item against selling", () => {
@@ -136,6 +202,7 @@ describe("inventoryView", () => {
     expect(none.actions).toEqual([]);
     expect(none.detail).toBeNull();
     expect(none.footnote.text).toBe("");
+    expect(none.chips).toEqual([]);
     const v = inventoryView(
       ctx,
       s,
@@ -149,5 +216,21 @@ describe("inventoryView", () => {
       text: "Sold",
       color: DG_THEME.accentGoldBright,
     });
+  });
+
+  it("hides post-sale gold recap in the footnote", () => {
+    const s = panelSave(1);
+    s.consumables = { minor_healing_potion: 1 };
+    expect(
+      inventoryView(
+        ctx,
+        s,
+        st({ view: "consumables", status: "Sold Cap for 3g" }),
+      ).footnote.text,
+    ).toBe("");
+    expect(
+      inventoryView(ctx, s, st({ status: "Sell 2 items for 12g? Press again" }))
+        .footnote.text,
+    ).toBe("Sell 2 items for 12g? Press again");
   });
 });

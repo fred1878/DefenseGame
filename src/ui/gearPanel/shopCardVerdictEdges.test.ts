@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { GearCatalog, SetBonus } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import {
   owned,
@@ -108,18 +108,14 @@ describe("sellVerdict, unique copies", () => {
       owned(2, "steel_sword", { uniqueId: "emberbrand" }),
     ]);
 
-  it("calls a spare owned when no copy is worn", () => {
+  it("sells a spare when no copy is worn", () => {
     const save = twoCopies();
     const r = resolveItem(panelCatalog, save.gear.items[1]!)!;
-    expect(sellVerdict(smith, save, r, 2, noRows)).toEqual({
-      action: "sell",
-      reason: "a spare — you already own this one",
-    });
+    expect(sellVerdict(smith, save, r, 2, noRows)).toEqual({ action: "sell" });
   });
 
-  it("names the trader's ask for a spare", () => {
-    // One copy worn, one in the bag: the bag copy is the only match, so the
-    // ask names the piece being sold.
+  it("sells a spare the trader asks for", () => {
+    // One copy worn, one in the bag: the bag copy is the only match.
     const save = panelSave(
       1,
       0,
@@ -131,14 +127,26 @@ describe("sellVerdict, unique copies", () => {
     );
     save.shops.requests = [{ kind: "unique", uniqueId: "emberbrand" }];
     const r = resolveItem(panelCatalog, save.gear.items[1]!)!;
-    const verdict = sellVerdict(trader, save, r, 2, noRows);
-    expect(verdict.action).toBe("sell");
-    expect(verdict.reason).toMatch(/^the trader asks for it · \d+g$/);
+    expect(sellVerdict(trader, save, r, 2, noRows)).toEqual({ action: "sell" });
+  });
+});
+
+describe("sellVerdict, trader asks", () => {
+  it("sells a better piece when the trader asks for it", () => {
+    const save = panelSave(
+      2,
+      0,
+      [owned(1, "steel_sword"), owned(2, "rusty_sword")],
+      { meleeWeapon: 2 },
+    );
+    save.shops.requests = [{ kind: "base", baseId: "steel_sword" }];
+    const r = resolveItem(panelCatalog, save.gear.items[0]!)!;
+    expect(sellVerdict(trader, save, r, 1, noRows)).toEqual({ action: "sell" });
   });
 });
 
 describe("sellVerdict, sets", () => {
-  function family(bonuses: { pieces: number }[]): GearCatalog {
+  function family(bonuses: SetBonus[]): GearCatalog {
     return {
       ...panelCatalog,
       affixes: {
@@ -149,44 +157,53 @@ describe("sellVerdict, sets", () => {
     };
   }
 
-  it("keeps a piece that finishes a set the worn gear was short of", () => {
-    const catalog = family([{ pieces: 1 }]);
-    const save = panelSave(1, 0, [
-      owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+  it("keeps a weaker piece whose set completion bonus makes it worth more", () => {
+    const catalog = family([
+      {
+        pieces: 2,
+        label: "+30 max HP",
+        modifiers: [{ stat: "maxHp", value: 30 }],
+      },
     ]);
-    const r = resolveItem(catalog, save.gear.items[0]!)!;
-    expect(
-      sellVerdict({ catalog, loot: panelLoot }, save, r, 2, noRows),
-    ).toEqual({ action: "keep", reason: "completes the Light set" });
-  });
-
-  it("does not call a set complete when the worn gear already finished it", () => {
-    const catalog = family([{ pieces: 2 }]);
     const save = panelSave(
       1,
       0,
       [
-        owned(1, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
-        owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+        owned(1, "iron_helm"),
+        owned(2, "copper_ring", { affixes: [{ id: "vital", value: 4 }] }),
         owned(3, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
       ],
-      { helm: 1, chest: 2 },
+      { helm: 1, ring1: 2 },
     );
     const r = resolveItem(catalog, save.gear.items[2]!)!;
+    // The cap loses armour against the Iron Helm, but the 2-piece bonus more
+    // than pays for it, so the combined value says keep.
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 3, noRows),
-    ).toEqual({ action: "sell", reason: "beats nothing you wear" });
+    ).toEqual({ action: "keep" });
   });
 
-  it("ignores a set with no bonuses", () => {
-    const catalog = family([]);
-    const save = panelSave(1, 0, [
-      owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+  it("sells a much weaker piece even when it finishes a set", () => {
+    const catalog = family([
+      {
+        pieces: 1,
+        label: "attackers take 4 damage",
+        mechanics: [{ kind: "thorns", flat: 4 }],
+      },
     ]);
-    const r = resolveItem(catalog, save.gear.items[0]!)!;
+    const save = panelSave(
+      1,
+      0,
+      [
+        owned(1, "iron_helm"),
+        owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+      ],
+      { helm: 1 },
+    );
+    const r = resolveItem(catalog, save.gear.items[1]!)!;
     expect(
       sellVerdict({ catalog, loot: panelLoot }, save, r, 2, noRows),
-    ).toEqual({ action: "sell", reason: "beats nothing you wear" });
+    ).toEqual({ action: "sell" });
   });
 });
 

@@ -19,6 +19,11 @@ import {
   stashEnemyNameplateForPool,
 } from "../../ui/hud/enemyNameplate";
 import { splitChildren } from "./enemySplit";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import {
+  recordEnemyChildSpawned,
+  recordEnemySpawned,
+} from "../../e2e/enemyTally";
 
 export type DefenseEnemySpawnerHooks = {
   onRemovedFromPlay: () => void;
@@ -156,6 +161,8 @@ export function spawnDefenseEnemyAt(
   defId = "grunt",
   hpOverride?: number,
   wave: number | null = null,
+  /** A splitter's child: attributed to `defId` but not counted as a body. */
+  waveBody = true,
 ): void {
   const base = def ?? enemyDefById(host.dataStore, defId);
   const spawnDef =
@@ -188,6 +195,7 @@ export function spawnDefenseEnemyAt(
           defId,
           undefined,
           wave,
+          false,
         );
       }
     }
@@ -238,6 +246,10 @@ export function spawnDefenseEnemyAt(
     ),
     host.maskWorldObject,
   );
+  if (isE2EEnabled()) {
+    if (waveBody) recordEnemySpawned(defId, id);
+    else recordEnemyChildSpawned(defId, id);
+  }
   host.notifySpawned?.(defId, base.displayName, wave);
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);

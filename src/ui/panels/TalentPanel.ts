@@ -667,9 +667,9 @@ export class TalentPanel {
       this.refresh();
       return;
     }
-    const next = resetTalents(save.talents);
+    const next = resetTalents(save.talents)!;
     this.resetArmed = false;
-    if (next) this.onSaveChange({ ...save, talents: next });
+    this.onSaveChange({ ...save, talents: next });
     this.statusText.setText("");
     this.refresh();
   }

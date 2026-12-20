@@ -61,11 +61,11 @@ describe("compareGear", () => {
       delta: "▲10",
       better: true,
     });
-    // armour / (armour + 60) with the fixture's half-reduction point.
+    // armour / (armour + 80) with the fixture's half-reduction point.
     expect(byLabel["Damage reduction"]).toMatchObject({
       from: "0%",
-      to: "14.29%",
-      delta: "▲14.29%",
+      to: "11.11%",
+      delta: "▲11.11%",
     });
     expect(byLabel["Max HP"]?.delta).toBe("▲5");
     expect(compareGear(catalog, g, g)).toEqual([]);
@@ -344,6 +344,28 @@ describe("compareGear", () => {
       delta: "LOST",
       label: "Unique · 4 dmg back",
     });
+  });
+
+  it("shows keyed class damage and spell cooldown rows", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        spark_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [
+            { stat: "classDamagePct", class: "magic", value: 10 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 12 },
+          ],
+        },
+      },
+    };
+    const band = item(1, "band", { rarity: "magic", uniqueId: "spark_band" });
+    const g = gear([band]);
+    const rows = compareGear(cat, g, equipItem(cat, g, 1));
+    const labels = rows.map((r) => r.label);
+    expect(labels).toContain("Magic damage");
+    expect(labels).toContain("Fire Bolt cooldown");
   });
 
   it("builds gold-after rows", () => {

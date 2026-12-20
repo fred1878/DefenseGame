@@ -175,7 +175,6 @@ describe("talent board layout", () => {
       ["crushing_blow", "heavy_swing"],
       ["sweeping_strikes", "wide_arc"],
       ["counterguard", "riposte"],
-      ["ironclad", "iron_hide"],
     ];
     // One column normally; a full station row can push a chain one further.
     const xs = [...new Set(lay.nodes.map((n) => n.x))].sort((a, b) => a - b);

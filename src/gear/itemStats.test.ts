@@ -13,8 +13,10 @@ import type {
 } from "./gearTypes";
 import {
   affixValueColor,
+  armourMaxReductionPct,
   armourReduction,
   effectivePlayerTuning,
+  resolveArmourNight,
   emptyGearStats,
   equippedItems,
   gearStatsFor,
@@ -169,8 +171,9 @@ describe("resolveItem", () => {
       spell: "fire_bolt",
       value: 15,
     });
-    // base 10 × rare 3 × (1 + 2 levels × 10%)
-    expect(r.price).toBe(36);
+    // basePrice 12 × rare 3 × count 3/2.5; fixture affixes are all weight 1
+    // with no roll records (type 1, quality 1) → 43.2 rounded.
+    expect(r.price).toBe(43);
   });
 
   it("turns proc affixes into procs and uses unique names and prices", () => {
@@ -274,6 +277,295 @@ describe("prices", () => {
     ).toBe(1);
     expect(sellValue(55, 50)).toBe(27);
     expect(sellValue(-5, 50)).toBe(0);
+  });
+
+  it("scales by affix count, type weight and roll quality", () => {
+    const hot = { ...catalog.affixes.hot! };
+    delete hot.priceWeight;
+    const weighted: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        tough: { ...catalog.affixes.tough!, priceWeight: 1.3 },
+        vital: { ...catalog.affixes.vital!, priceWeight: 1.3 },
+        hot,
+      },
+    };
+    const r = resolveItem(
+      weighted,
+      item({
+        uid: 21,
+        baseId: "cap",
+        rarity: "rare",
+        affixes: [
+          {
+            id: "tough",
+            value: 1.5,
+            roll: { raw: 1.5, min: 1, max: 2, tier: 1 },
+          },
+          { id: "vital", value: 4, roll: { raw: 4, min: 4, max: 4, tier: 1 } },
+          { id: "hot", value: 3, roll: { raw: 3, min: 1, max: 3, tier: 1 } },
+        ],
+      }),
+    )!;
+    // 10 × 3 × (3/2.5) × (1.2 / 1.1286) × ((1 + 1 + 1.25)/3) = 41.47
+    expect(r.price).toBe(41);
+  });
+
+  it("grades roll quality at the band boundaries", () => {
+    const priceFor = (raw: number): number =>
+      resolveItem(
+        catalog,
+        item({
+          uid: 22,
+          baseId: "cap",
+          rarity: "magic",
+          affixes: [
+            { id: "hot", value: 3, roll: { raw, min: 0, max: 100, tier: 1 } },
+          ],
+        }),
+      )!.price;
+    // basePrice 10 × magic 2; type factor 1 (fixture weights are all 1).
+    expect([19, 20, 39, 40, 59, 60, 79, 80, 94, 95].map(priceFor)).toEqual([
+      17, 18, 18, 20, 20, 22, 22, 23, 23, 25,
+    ]);
+  });
+
+  it("uses quality 1 for a missing roll or a zero-width tier", () => {
+    const legacy = resolveItem(
+      catalog,
+      item({
+        uid: 23,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [{ id: "hot", value: 3 }],
+      }),
+    )!;
+    const flat = resolveItem(
+      catalog,
+      item({
+        uid: 24,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [
+          { id: "hot", value: 3, roll: { raw: 3, min: 3, max: 3, tier: 1 } },
+        ],
+      }),
+    )!;
+    expect(legacy.price).toBe(20);
+    expect(flat.price).toBe(20);
+  });
+
+  it("ignores unknown affixes and keeps flat prices with no affix count", () => {
+    const cap = catalog.bases.cap!;
+    const unknown = resolveItem(
+      catalog,
+      item({
+        uid: 25,
+        baseId: "cap",
+        rarity: "rare",
+        itemLevel: 3,
+        affixes: [{ id: "gone", value: 1 }],
+      }),
+    )!;
+    // basePrice 12 × rare 3, no known affixes.
+    expect(unknown.price).toBe(36);
+    expect(itemPrice(catalog, cap, catalog.rarities.common, 1)).toBe(10);
+    // A rarity with zero-average affix count keeps countFactor 1.
+    const legendary = resolveItem(
+      catalog,
+      item({
+        uid: 26,
+        baseId: "cap",
+        rarity: "legendary",
+        affixes: [{ id: "hot", value: 3 }],
+      }),
+    )!;
+    expect(legendary.price).toBe(10);
+  });
+
+  it("uses pool eligibility from type, subtype and item level", () => {
+    const gated: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        bow_only: {
+          ...catalog.affixes.hot!,
+          id: "bow_only",
+          weight: 1000,
+          priceWeight: 5,
+          requires: { subtypes: ["bow"] },
+        },
+        type_only: {
+          ...catalog.affixes.hot!,
+          id: "type_only",
+          types: ["boots"],
+          weight: 1000,
+          priceWeight: 5,
+        },
+        future: {
+          ...catalog.affixes.hot!,
+          id: "future",
+          weight: 1000,
+          priceWeight: 5,
+          tiers: [{ minItemLevel: 9, min: 1, max: 2 }],
+        },
+        retired: {
+          ...catalog.affixes.hot!,
+          id: "retired",
+          weight: 1000,
+          priceWeight: 5,
+          maxItemLevel: 2,
+        },
+        weightless: {
+          ...catalog.affixes.hot!,
+          id: "weightless",
+          weight: 0,
+          priceWeight: 5,
+        },
+      },
+    };
+    const r = resolveItem(
+      gated,
+      item({
+        uid: 27,
+        baseId: "cap",
+        rarity: "magic",
+        itemLevel: 3,
+        affixes: [{ id: "hot", value: 3 }],
+      }),
+    )!;
+    // A wrong-type, wrong-subtype, unrolled-tier, retired or zero-weight
+    // affix does not lift the cap's pool average.
+    const basePrice = Math.round(10 * 1.2);
+    expect(r.price).toBe(Math.round(basePrice * 2));
+  });
+
+  it("weights the pool average by each pool's rarity multiplier", () => {
+    const pooled: GearCatalog = {
+      ...catalog,
+      generation: {
+        ...catalog.generation,
+        pools: { mechanic: { weightMulByRarity: { magic: 0.5 } } },
+      },
+      affixes: {
+        plain: { ...catalog.affixes.hot!, id: "plain", weight: 10 },
+        heavy: {
+          ...catalog.affixes.hot!,
+          id: "heavy",
+          weight: 10,
+          priceWeight: 5,
+          pool: "mechanic",
+        },
+      },
+    };
+    const r = resolveItem(
+      pooled,
+      item({
+        uid: 29,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [{ id: "plain", value: 3 }],
+      }),
+    )!;
+    // 10 × 2 × count 1/1; pool avg (10×1 + 10×0.5×5) / 15 = 7/3;
+    // typeFactor 3/7 → 8.57 rounded to 9.
+    expect(r.price).toBe(9);
+  });
+
+  it("prices a banned affix as its rerolled replacement", () => {
+    const withHollow: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        tough: { ...catalog.affixes.tough!, priceWeight: 5 },
+      },
+      traits: {
+        hollow: {
+          id: "hollow",
+          label: "Hollow",
+          weight: 10,
+          minRarity: "magic",
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { banStats: ["armour"] },
+        },
+      },
+    };
+    const r = resolveItem(
+      withHollow,
+      item({
+        uid: 30,
+        baseId: "cap",
+        rarity: "rare",
+        traits: ["hollow"],
+        affixes: [
+          { id: "tough", value: 2, roll: { raw: 1, min: 1, max: 2, tier: 1 } },
+        ],
+      }),
+    )!;
+    expect(r.affixes).toHaveLength(1);
+    expect(r.affixes[0]!.id).not.toBe("tough");
+    // The rerolled affix has weight 1 and no saved roll. The banned +Armour's
+    // priceWeight 5 still sits in the pool average (bans do not move it).
+    // 10 × 3 × count 1/2.5 × type 1/(75/35) = 5.6 → 6.
+    expect(r.price).toBe(6);
+  });
+
+  it("counts trait bonus affixes in the count factor", () => {
+    const withHollow: GearCatalog = {
+      ...catalog,
+      traits: {
+        hollow: {
+          id: "hollow",
+          label: "Hollow",
+          weight: 10,
+          minRarity: "magic",
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { affixCountBonus: 2 },
+        },
+      },
+    };
+    const r = resolveItem(
+      withHollow,
+      item({
+        uid: 31,
+        baseId: "cap",
+        rarity: "rare",
+        itemLevel: 3,
+        traits: ["hollow"],
+        affixes: [
+          { id: "hot", value: 3 },
+          { id: "vital", value: 4 },
+          { id: "of_haste", value: 10 },
+          { id: "of_mastery", value: 15 },
+        ],
+      }),
+    )!;
+    // basePrice 12 × rare 3 × count 4/2.5; all weights 1, no roll records.
+    expect(r.price).toBe(58);
+  });
+
+  it("falls back to type factor 1 when the pool average is zero", () => {
+    const zeroed: GearCatalog = {
+      ...catalog,
+      affixes: {
+        hot: { ...catalog.affixes.hot!, priceWeight: 0 },
+      },
+    };
+    const r = resolveItem(
+      zeroed,
+      item({
+        uid: 28,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [{ id: "hot", value: 3 }],
+      }),
+    )!;
+    expect(r.price).toBe(20);
   });
 });
 
@@ -385,8 +677,52 @@ describe("gear stats", () => {
 
   it("computes armour reduction with a cap", () => {
     expect(armourReduction(catalog, 0)).toBe(0);
-    expect(armourReduction(catalog, 60)).toBeCloseTo(0.5);
-    expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.75);
+    expect(armourReduction(catalog, 80)).toBeCloseTo(0.5);
+    expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.65);
+  });
+
+  it("raises halfReductionAt with campaign night when siege fatigue is set", () => {
+    const fatigued: GearCatalog = {
+      ...catalog,
+      armourSiegeFatiguePerNight: 3,
+      armourSiegeCapShrinkPerNight: 0,
+      armourSiegeCapFloorPct: 0,
+    };
+    expect(armourReduction(fatigued, 90, 1)).toBeCloseTo(90 / (90 + 80));
+    expect(armourReduction(fatigued, 90, 20)).toBeCloseTo(
+      90 / (90 + 80 + 3 * 19),
+    );
+  });
+
+  it("pins armour night to 1 for endless and wave planner", () => {
+    expect(resolveArmourNight(12)).toBe(12);
+    expect(resolveArmourNight(0)).toBe(1);
+    expect(resolveArmourNight(12, { endless: true })).toBe(1);
+    expect(resolveArmourNight(12, { wavePlanner: true })).toBe(1);
+  });
+
+  it("shrinks max armour DR per night down to the configured floor", () => {
+    const shrinking: GearCatalog = {
+      ...catalog,
+      armourMaxReductionPct: 75,
+      armourSiegeFatiguePerNight: 0,
+      armourSiegeCapShrinkPerNight: 5,
+      armourSiegeCapFloorPct: 60,
+    };
+    expect(armourMaxReductionPct(shrinking, 1)).toBe(75);
+    expect(armourMaxReductionPct(shrinking, 4)).toBe(60);
+    expect(armourReduction(shrinking, 10_000, 4)).toBeCloseTo(0.6);
+  });
+
+  it("does not shrink below the cap when no siege cap floor is configured", () => {
+    const shrinking: GearCatalog = {
+      ...catalog,
+      armourMaxReductionPct: 75,
+      armourSiegeFatiguePerNight: 0,
+      armourSiegeCapShrinkPerNight: 5,
+      armourSiegeCapFloorPct: 0,
+    };
+    expect(armourMaxReductionPct(shrinking, 4)).toBe(75);
   });
 });
 

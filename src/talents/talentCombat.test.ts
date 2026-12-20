@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyDamage,
   enemyHit,
+  playerSpellHit,
   playerWeaponHit,
   type Damageable,
 } from "../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import {
+  noteTalentCrit,
   noteTalentDeathRefused,
+  noteTalentNonCrit,
   noteTalentWeaponHitTalent,
   talentFlatReductionMult,
   talentPlayerWarding,
@@ -57,6 +60,11 @@ import {
   windName,
 } from "./talentCombat";
 import { adaptiveArmourBonus } from "./talentArmour";
+import {
+  noteAllyDeath,
+  noteAllyHit,
+  resetAllyTalentState,
+} from "./talentBoneChoir";
 
 function install(patch: Partial<TalentAbilities>): void {
   setTalentAbilities({ ...emptyAbilities(), ...patch });
@@ -70,6 +78,7 @@ const never = () => 1;
 afterEach(() => {
   vi.restoreAllMocks();
   resetTalentCombat();
+  resetAllyTalentState();
   configureRamps([]);
 });
 
@@ -134,6 +143,11 @@ describe("stack buff defs", () => {
         maxStacks: 5,
         durationMs: 4000,
         trigger: "meleeHit",
+        look: {
+          label: "Flurry",
+          iconName: "sword-spin",
+          effectLabel: "attack speed",
+        },
       },
       {
         id: "momentum@talent",
@@ -141,6 +155,11 @@ describe("stack buff defs", () => {
         maxStacks: 5,
         durationMs: 6000,
         trigger: "kill",
+        look: {
+          label: "Momentum",
+          iconName: "bloody-sword",
+          effectLabel: "attack speed",
+        },
       },
     ]);
   });
@@ -320,7 +339,7 @@ describe("survivor kit", () => {
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
-  it("scales Unbowed's reduction as health falls", () => {
+  it("scales the low-HP reduction as health falls", () => {
     install({ lowHpReduction: { maxBonus: 3, fromHpPct: 50 } });
     const player = makePlayer(25, 100);
     setTalentPlayer(player);
@@ -470,6 +489,46 @@ describe("talentBuffWarmIcons", () => {
     // Without the node the kill stacks are cleared, not kept for a later night.
     install({});
     expect(talentCritDamageBonusPct()).toBe(0);
+  });
+
+  it("warms the icons for the other HUD talents", () => {
+    install({
+      loadedDeck: {
+        chancePct: 1,
+        damagePct: 1,
+        maxStacks: 52,
+        fullDeckCritChancePct: 100,
+      },
+      combustion: { critChancePct: 5, critDamagePct: 10 },
+      wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 },
+      sureCrit: { hits: 21 },
+      movingSpeed: { rampMs: 4000, minPct: 1, maxPct: 10 },
+      critHaste: { attackSpeedPct: 4, moveSpeedPct: 4, ms: 2000 },
+      critMoveSpeed: { meleePct: 10, spellPct: 10, ms: 4000 },
+      spellCritDamagePerKillPct: 1,
+      allyKillWeaponDamage: { pctPerKill: 3 },
+      bloodthirst: { hpPerKill: 3 },
+      allySpellVamp: { pct: 5, ms: 2000 },
+      gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
+    });
+    expect(
+      talentBuffWarmIcons().map((icon) =>
+        icon.sheet === "talent" ? icon.name : icon.key,
+      ),
+    ).toEqual([
+      "card-draw",
+      "fireball",
+      "dervish-swords",
+      "spade-skull",
+      "sands-of-time",
+      "card-play",
+      "hourglass",
+      "magic-swirl",
+      "skull-shield",
+      "blood",
+      "candles",
+      "evil-hand",
+    ]);
   });
 });
 
@@ -714,6 +773,11 @@ describe("still field", () => {
     noteTalentMovement(1700, false);
     expect(talentFlatReductionMult()).toBe(2);
   });
+
+  it("leaves flat reduction alone when Still Field is not learned", () => {
+    install({});
+    expect(talentFlatReductionMult()).toBe(1);
+  });
 });
 
 describe("runtime reset", () => {
@@ -899,6 +963,7 @@ describe("hud state", () => {
       remainingMs: 1000,
       durationMs: 1000,
     });
+    expect(byId.get("meleeHaste")?.pulse).toBeUndefined();
     expect(byId.get("critDamageOnMeleeKill")).toMatchObject({
       label: "Gambler's Edge",
       stacks: 1,
@@ -915,6 +980,133 @@ describe("hud state", () => {
     expect(talentBuffViews().map((view) => view.id)).not.toContain(
       "critDamageOnMeleeKill",
     );
+  });
+
+  it("shows the stacking talent buffs in the HUD", () => {
+    install({
+      loadedDeck: {
+        chancePct: 1,
+        damagePct: 1,
+        maxStacks: 52,
+        fullDeckCritChancePct: 100,
+      },
+      combustion: { critChancePct: 5, critDamagePct: 10 },
+      wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 },
+      bloodthirst: { hpPerKill: 3 },
+      allyKillWeaponDamage: { pctPerKill: 3 },
+      spellCritDamagePerKillPct: 1,
+      sureCrit: { hits: 21 },
+      movingSpeed: { rampMs: 4000, minPct: 1, maxPct: 10 },
+    });
+    setTalentPlayer(makePlayer(100, 100));
+    noteTalentMovement(1000, false);
+    noteTalentNonCrit("e1", playerSpellHit(10, "fire", "projectile"));
+    noteTalentNonCrit("e1", playerSpellHit(10, "fire", "projectile"));
+    noteTalentKill(1000);
+    noteTalentKill(1000, {
+      ...playerWeaponHit(10, "slashing", "melee"),
+      origin: "ally",
+    });
+    noteMeleeHit(1000);
+    noteTalentMovement(2000, true);
+    noteTalentMovement(3000, true);
+    const byId = new Map(talentBuffViews().map((view) => [view.id, view]));
+    expect(byId.get("loadedDeck")).toMatchObject({
+      label: "Loaded Deck",
+      stacks: 2,
+      stacksMax: 52,
+    });
+    expect(byId.get("combustion")).toMatchObject({
+      label: "Combustion",
+      stacks: 2,
+    });
+    expect(byId.get("wideArc")).toMatchObject({
+      label: "Wide Arc",
+      stacks: 1,
+      stacksMax: 4,
+    });
+    expect(byId.get("twentyFirst")).toMatchObject({
+      label: "The Twenty-First",
+      counter: { current: 0, max: 21 },
+    });
+    expect(byId.get("sandsOfTime")).toMatchObject({
+      label: "Sands of Time",
+      stacks: 3,
+      stacksMax: 10,
+    });
+    expect(byId.get("recklessSpellweaving")).toMatchObject({
+      label: "Reckless Spellweaving",
+      stacks: 2,
+    });
+    expect(byId.get("boneGuard")).toMatchObject({
+      label: "Bone Guard",
+      stacks: 1,
+    });
+    expect(byId.get("bloodthirsty")).toMatchObject({
+      label: "Bloodthirsty",
+      stacks: 2,
+    });
+    setTalentPlayer(null);
+  });
+
+  it("shows the timed talent buffs in the HUD", () => {
+    install({
+      critHaste: { attackSpeedPct: 4, moveSpeedPct: 4, ms: 2000 },
+      critMoveSpeed: { meleePct: 10, spellPct: 10, ms: 4000 },
+      allySpellVamp: { pct: 5, ms: 2000 },
+      gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
+    });
+    noteTalentMovement(1000, false);
+    expect(talentBuffViews().some((view) => view.id === "requiem")).toBe(false);
+    noteTalentCrit("e1", "weapon", 10, 50, 10, "melee");
+    noteTalentCrit("e1", "spell", 10, 50, 10, "projectile");
+    noteAllyHit("a1");
+    noteAllyHit("a2");
+    noteAllyDeath(100);
+    const byId = new Map(talentBuffViews().map((view) => [view.id, view]));
+    expect(byId.get("critHaste")).toMatchObject({
+      label: "Card Sharp",
+      remainingMs: 2000,
+      durationMs: 2000,
+      pulse: true,
+    });
+    expect(byId.get("fatesClockMelee")).toMatchObject({
+      label: "Fate's Clock: melee",
+      remainingMs: 4000,
+      durationMs: 4000,
+      pulse: true,
+    });
+    expect(byId.get("fatesClockSpell")).toMatchObject({
+      label: "Fate's Clock: spell",
+      remainingMs: 4000,
+      durationMs: 4000,
+      pulse: true,
+    });
+    expect(byId.get("requiem")).toMatchObject({
+      label: "Requiem",
+      stacks: 2,
+      remainingMs: 2000,
+      durationMs: 2000,
+      pulse: true,
+    });
+    expect(byId.get("gravePact")).toMatchObject({
+      label: "Grave Pact",
+      remainingMs: 4000,
+      durationMs: 4000,
+      pulse: true,
+    });
+    // Each timed row drops out when its own window lapses.
+    noteTalentMovement(5000, false);
+    const liveIds = talentBuffViews().map((view) => view.id);
+    for (const id of [
+      "critHaste",
+      "fatesClockMelee",
+      "fatesClockSpell",
+      "requiem",
+      "gravePact",
+    ]) {
+      expect(liveIds).not.toContain(id);
+    }
   });
 
   it("reports a gear ramp's stacks and decay clock", () => {
@@ -939,11 +1131,19 @@ describe("hud state", () => {
     });
     // The HUD shows the current count only; the cap stays in the tooltip.
     expect(view.stacksMax).toBeUndefined();
+    expect(view.detail).toContain("Now +2% Attack speed");
+    expect(view.detail).toContain("Next stack +4% Attack speed");
     expect(view.detail).toContain("up to 4 stacks");
     expect(view.detail).toContain("1.5s without a hit");
+    noteRampEvent("consecutiveHit", 1300);
+    noteRampEvent("consecutiveHit", 1400);
+    noteRampEvent("consecutiveHit", 1500);
+    const capped = gearRampBuffViews(1600)[0]!;
+    expect(capped.stacks).toBe(4);
+    expect(capped.detail).toContain("Now +8% Attack speed · at cap");
 
-    rampTick(2500);
-    expect(gearRampBuffViews(2500)).toEqual([]);
+    rampTick(3000);
+    expect(gearRampBuffViews(3000)).toEqual([]);
   });
 
   it("titles each ramp by the stat it raises", () => {
@@ -1007,6 +1207,8 @@ describe("hud state", () => {
     expect(holdTheLineRing()).toBeCloseTo(0.5, 6);
     noteTalentMovement(1625, true);
     expect(holdTheLineRing()).toBeCloseTo(0.25, 6);
+    noteTalentMovement(3000, false);
+    expect(holdTheLineRing()).toBe(1);
   });
 
   it("queues the callouts the HUD shows", () => {

@@ -151,15 +151,17 @@ type InputNode = Phaser.GameObjects.GameObject & {
   list?: Phaser.GameObjects.GameObject[];
 };
 
+type LiveInputNode = InputNode & { input: { enabled: boolean } };
+
 /** Turn off every enabled hit target under `root`. Returns the ones to restore. */
 function disableLiveInput(
   root: Phaser.GameObjects.GameObject,
-): Phaser.GameObjects.GameObject[] {
-  const held: Phaser.GameObjects.GameObject[] = [];
+): LiveInputNode[] {
+  const held: LiveInputNode[] = [];
   const visit = (go: InputNode): void => {
     if (go.input?.enabled) {
       go.input.enabled = false;
-      held.push(go);
+      held.push(go as LiveInputNode);
     }
     for (const child of go.list ?? []) visit(child as InputNode);
   };
@@ -167,13 +169,8 @@ function disableLiveInput(
   return held;
 }
 
-function restoreLiveInput(
-  held: readonly Phaser.GameObjects.GameObject[],
-): void {
-  for (const go of held) {
-    const input = (go as InputNode).input;
-    if (input) input.enabled = true;
-  }
+function restoreLiveInput(held: readonly LiveInputNode[]): void {
+  for (const go of held) go.input.enabled = true;
 }
 
 /**

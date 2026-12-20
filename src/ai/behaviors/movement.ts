@@ -451,7 +451,7 @@ export function applyChaseVelocity(
 function enemySpeedMultiplier(enemy: EnemyInstance): number {
   const combined = combinedSlowSpeedMultiplier(
     enemy.statusSpeedMul ?? 1,
-    enemy.terrainSlowPct ?? 0,
+    enemy.terrainSlowPct,
     tuning("gameplay").combat.minSlowSpeedMul,
   );
   return combined * (enemy.auraSpeedMul ?? 1);

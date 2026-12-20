@@ -21,6 +21,7 @@ import {
   spellLabel,
   splitCardParts,
   splitDetailLabel,
+  traitEffectSummary,
   weaponLine,
 } from "./gearText";
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
@@ -33,6 +34,7 @@ import type {
   GearCatalog,
   GearMechanic,
   ItemInstance,
+  ItemTraitDef,
   RiderCondition,
   SaveGear,
 } from "./gearTypes";
@@ -258,7 +260,7 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−14.29% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−11.11% dmg)");
     expect(lines[2]).toBe(
       "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );
@@ -533,6 +535,30 @@ describe("gear diffs", () => {
     expect(removeAll.find((d) => d.label === "Swing time")?.better).toBe(false);
   });
 
+  it("lists keyed class damage and spell cooldown changes", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        spark_band: {
+          ...catalog.uniques.spark_band!,
+          modifiers: [
+            { stat: "classDamagePct", class: "magic", value: 10 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 12 },
+          ],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [inst(1, "band", { rarity: "magic", uniqueId: "spark_band" })],
+      equipped: {},
+      nextUid: 2,
+    };
+    const labels = equipDiff(cat, gear, 1).map((d) => d.label);
+    expect(labels).toContain("Magic damage");
+    expect(labels).toContain("Fire Bolt cooldown");
+  });
+
   it("lists melee arc and flat spell cooldown rows", () => {
     const wide: GearCatalog = {
       ...catalog,
@@ -587,6 +613,47 @@ describe("gear diffs", () => {
       Object.fromEntries(equipDiff(impact, gear, 1).map((d) => [d.label, d]))
         .Knockback,
     ).toMatchObject({ text: "+10% Knockback", better: true });
+  });
+
+  it("lists class damage and named spell cooldown rows", () => {
+    const scoped: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        magic_band: {
+          ...catalog.uniques.spark_band!,
+          baseId: "band",
+          modifiers: [{ stat: "classDamagePct", class: "magic", value: 15 }],
+        },
+        quick_band: {
+          ...catalog.uniques.spark_band!,
+          baseId: "band",
+          modifiers: [{ stat: "spellCooldownPct", spell: "meteor", value: 20 }],
+        },
+      },
+    };
+    const gear: SaveGear = {
+      items: [
+        inst(1, "band", { rarity: "magic", uniqueId: "magic_band" }),
+        inst(2, "band", { rarity: "magic", uniqueId: "quick_band" }),
+      ],
+      equipped: {},
+      nextUid: 3,
+    };
+    expect(equipDiff(scoped, gear, 1)).toContainEqual(
+      expect.objectContaining({
+        label: "Magic damage",
+        text: "+15% Magic damage",
+        better: true,
+      }),
+    );
+    expect(equipDiff(scoped, gear, 2)).toContainEqual(
+      expect.objectContaining({
+        label: "Meteor cooldown",
+        text: "−20% Meteor cooldown",
+        better: true,
+      }),
+    );
   });
 
   it("formats ranged shot time in whole tenths", () => {
@@ -728,5 +795,49 @@ describe("conditionLabel", () => {
     );
     expect(conditionLabel({ kind: "nearWall" })).toBe("while near the wall");
     expect(conditionLabel({ kind: "awayFromWall" })).toBe("away from the wall");
+  });
+});
+
+describe("traitEffectSummary", () => {
+  const traitWith = (effects: ItemTraitDef["effects"]): ItemTraitDef => ({
+    id: "trait",
+    label: "Trait",
+    weight: 1,
+    minRarity: "magic",
+    stackable: true,
+    learnable: false,
+    pricePoints: 1,
+    effects,
+  });
+
+  it("counts a trait's extra affixes in the plural", () => {
+    expect(traitEffectSummary(traitWith({ affixCountBonus: 2 }))).toBe(
+      "+2 affixes",
+    );
+    expect(traitEffectSummary(traitWith({ affixCountBonus: 1 }))).toBe(
+      "+1 affix",
+    );
+  });
+
+  it("says what the item does on death", () => {
+    expect(traitEffectSummary(traitWith({ onDeath: "destroy" }))).toBe(
+      "shatters on death",
+    );
+  });
+
+  it("says when a trait binds the item to its slot", () => {
+    expect(
+      traitEffectSummary(
+        traitWith({ affixCountBonus: 1, cannotUnequip: true }),
+      ),
+    ).toBe("+1 affix · cannot be unequipped");
+  });
+
+  it("lists bound generation rules together", () => {
+    expect(
+      traitEffectSummary(
+        traitWith({ affixValueMulPct: 30, cannotUnequip: true }),
+      ),
+    ).toBe("affix values +30% · cannot be unequipped");
   });
 });

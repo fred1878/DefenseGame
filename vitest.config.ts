@@ -124,70 +124,72 @@ export default defineConfig({
       // Scene files are covered by the real-Phaser `scenes` project, including
       // the E2E hooks that drive them.
       // Floors only ratchet up: add tests, never lower them.
-      // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
-      // talent / defense spell code under-tested; functions are back at 97.5 and
-      // lines at 98 (1 Dec 2026), and branches / statements still ratchet
-      // toward 93 / 98.
+      // Measured 15 Dec 2026 at 100 in all four metrics: coverage is complete.
       thresholds: {
-        lines: 98,
-        functions: 97.5,
-        branches: 94,
-        statements: 97,
+        lines: 100,
+        functions: 100,
+        branches: 100,
+        statements: 100,
         // The global number is an average: a save or economy module can be far
         // weaker than it and still leave the total above the floor. These hold
         // the paths where a wrong branch costs a player their save or gold at
-        // their own measured level (1 Dec 2026).
+        // their own measured level (15 Dec 2026).
         "src/core/save/**": {
-          lines: 99,
-          functions: 98,
-          branches: 93,
-          statements: 98,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/core/economyPolicy.ts": {
-          lines: 99,
-          functions: 99,
-          branches: 95,
-          statements: 85,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
+        // Measured 15 Dec 2026 at 100 in all four metrics.
         "src/combat/rules/**": {
-          lines: 97.5,
-          functions: 96.5,
-          branches: 95,
-          statements: 97,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
+        // Measured 15 Dec 2026 at 100 in all four metrics.
         "src/gear/**": {
-          lines: 97,
-          functions: 97,
-          branches: 93.5,
-          statements: 96,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         // The talent runtime is the one area that already slipped once (the
         // Nov 2026 talent rework), and a wrong branch here silently changes
-        // what a node does. Measured 14 Dec 2026 at 100 / 100 / 98.5 / 99.9;
-        // the floors sit half a point below, so run-to-run movement in a
-        // shared worker cannot turn CI red.
+        // what a node does. Measured 14 Dec 2026 at 100 in all four, so every
+        // floor is 100.
         "src/talents/**": {
-          lines: 99.5,
-          functions: 99.5,
-          branches: 98,
-          statements: 99.5,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/core/data/DataStore.ts": {
-          lines: 96,
-          functions: 88,
-          branches: 85,
-          statements: 94,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         // The two largest areas used to sit below the global branch average,
         // and the average hid them: defense scenes were 87.3% and UI 91.4% on
-        // 11 Dec 2026. Both were lifted above it on 14 Dec 2026 (93.95% and
-        // 94.34%). The floors leave about a point below the measured level, so
-        // normal run-to-run movement cannot turn CI red.
+        // 11 Dec 2026. Both reached 100% in all four metrics on 15 Dec 2026.
         "src/scenes/defense/**": {
-          branches: 93,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
         "src/ui/**": {
-          branches: 93.5,
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
         },
       },
     },

@@ -164,6 +164,65 @@ describe("gearPanelView", () => {
     expect(idolLines[0]!.text).toBe("+20% Fire damage");
   });
 
+  it("sums shared built-in stats into one row", () => {
+    const prism = r(
+      owned(7, "cap", { rarity: "epic", itemLevel: 5, uniqueId: "prism_cap" }),
+    );
+    expect(itemDetailLines(catalog, prism)[0]!.text).toBe(
+      "+10 Armour · +17 Max HP",
+    );
+  });
+
+  it("sums each built-in stat type and keeps separate keys apart", () => {
+    const mergedCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        cap: {
+          ...catalog.bases.cap!,
+          modifiers: [
+            { stat: "elementDamagePct", element: "fire", value: 5 },
+            { stat: "elementDamagePct", element: "frost", value: 2 },
+            { stat: "classDamagePct", class: "physical", value: 4 },
+            { stat: "spellDamagePct", spell: "fire_bolt", value: 10 },
+            { stat: "spellCooldownPct", school: "fire", value: 5 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 6 },
+            { stat: "spellCooldownPct", school: "heal", value: 10 },
+            { stat: "spellCooldownPct", spell: "heal", value: 4 },
+            { stat: "maxHp", value: 10 },
+            { stat: "maxHpPct", value: 5 },
+            { stat: "cooldownPct", value: 8 },
+            { stat: "attackSpeedPct", value: 5 },
+          ],
+        },
+      },
+      uniques: {
+        ...catalog.uniques,
+        prism_cap: {
+          ...catalog.uniques.prism_cap!,
+          modifiers: [
+            { stat: "elementDamagePct", element: "fire", value: 3 },
+            { stat: "classDamagePct", class: "physical", value: 2 },
+            { stat: "spellDamagePct", spell: "fire_bolt", value: 5 },
+            { stat: "spellCooldownPct", school: "fire", value: 4 },
+            { stat: "spellCooldownPct", spell: "fire_bolt", value: 3 },
+            { stat: "maxHp", value: 5 },
+            { stat: "maxHpPct", value: 5 },
+            { stat: "cooldownPct", value: 2 },
+            { stat: "attackSpeedPct", value: 5 },
+          ],
+        },
+      },
+    };
+    const prism = resolveItem(
+      mergedCatalog,
+      owned(7, "cap", { rarity: "epic", itemLevel: 5, uniqueId: "prism_cap" }),
+    )!;
+    expect(itemDetailLines(mergedCatalog, prism)[0]!.text).toBe(
+      "+8% Fire damage · +2% Frost damage · +6% Physical damage · +15% Fire Bolt damage · −9% Fire cooldown · −9% Fire Bolt cooldown · −10% Healing cooldown · −4% Heal cooldown · +15 Max HP · +10% Max HP · −10% Spell cooldowns · +10% Attack speed",
+    );
+  });
+
   it("marks rolled card stats apart from base stats", () => {
     const ring = r(
       owned(2, "band", {
@@ -263,6 +322,61 @@ describe("gearPanelView", () => {
     const draft = draftItemCompare(catalog, gear, r(owned(0, "blade")));
     expect(draft.against).toBe("Empty slot");
     expect(draft.rows.length).toBeGreaterThan(0);
+  });
+
+  it("lets rings and trinkets compare against either of their two slots", () => {
+    const ringA = owned(1, "band", { affixes: [{ id: "tough", value: 2 }] });
+    const ringB = owned(2, "band", { affixes: [{ id: "vital", value: 4 }] });
+    const ringC = owned(3, "band", {
+      affixes: [{ id: "of_haste", value: 10 }],
+    });
+    const gear = {
+      items: [ringA, ringB, ringC],
+      equipped: { ring1: 1, ring2: 2 },
+      nextUid: 10,
+    };
+    const nameA = r(ringA).name;
+    const nameB = r(ringB).name;
+    const first = ownedItemCompare(catalog, gear, 3);
+    expect(first.against).toBe(`${nameA} (Common)`);
+    expect(first.slots).toEqual([
+      { slot: "ring1", label: "Ring 1", selected: true },
+      { slot: "ring2", label: "Ring 2", selected: false },
+    ]);
+
+    const second = ownedItemCompare(catalog, gear, 3, 1, "ring2");
+    expect(second.against).toBe(`${nameB} (Common)`);
+    expect(second.slots).toEqual([
+      { slot: "ring1", label: "Ring 1", selected: false },
+      { slot: "ring2", label: "Ring 2", selected: true },
+    ]);
+    expect(second.rows).not.toEqual(first.rows);
+
+    // A slot that does not fit falls back to the default target.
+    const wrongSlot = ownedItemCompare(catalog, gear, 3, 1, "trinket2");
+    expect(wrongSlot.against).toBe(`${nameA} (Common)`);
+    expect(wrongSlot.slots?.[0]?.selected).toBe(true);
+    // A worn ring is compared with taking it off, so it has no slot toggle.
+    expect(ownedItemCompare(catalog, gear, 1).slots).toBeUndefined();
+
+    const draftItem = r(
+      owned(0, "band", { affixes: [{ id: "vital", value: 4 }] }),
+    );
+    const draft = draftItemCompare(catalog, gear, draftItem, 1, "ring2");
+    expect(draft.against).toBe(`${nameB} (Common)`);
+    expect(draft.slots?.[1]?.selected).toBe(true);
+
+    const idolGear = {
+      items: [owned(4, "idol"), owned(5, "idol"), owned(6, "idol")],
+      equipped: { trinket1: 4, trinket2: 5 },
+      nextUid: 10,
+    };
+    const trinket = ownedItemCompare(catalog, idolGear, 6, 1, "trinket2");
+    expect(trinket.slots?.map((option) => option.label)).toEqual([
+      "Trinket 1",
+      "Trinket 2",
+    ]);
+    expect(trinket.slots?.[1]?.selected).toBe(true);
   });
 
   it("describes consumables and tiles", () => {
@@ -556,13 +670,14 @@ describe("gearPanelView", () => {
     };
     const rows = totalStatRows(catalog, gear, 20);
     const by = Object.fromEntries(rows.map((x) => [x.label, x.value]));
-    expect(by.Armour).toBe("10 · 14.29% DR");
+    expect(by.Armour).toBe("10 · 11.11% DR");
     expect(by["Attack speed"]).toBe("+10%");
     expect(by["Fire damage"]).toBe("+20%");
     expect(by["Spell power"]).toBe("+10%");
     expect(by.Lifesteal).toMatch(/%$/);
     expect(by["On-hit effects"]).toBe("1");
-    expect(totalStatRows(catalog, gear)).toHaveLength(8);
+    expect(totalStatRows(catalog, gear)).toHaveLength(rows.length);
+    expect(rows.length).toBeGreaterThan(8);
     const fast = {
       items: [owned(1, "cap"), owned(2, "boots")],
       equipped: { helm: 1 },

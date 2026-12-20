@@ -137,8 +137,7 @@ export class EnemyIceStunFxController {
     pos: { x: number; y: number } | undefined,
     registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
   ): void {
-    const entry = this.entries.get(enemyId);
-    if (!entry) return;
+    const entry = this.entries.get(enemyId)!;
     const { x, y } = pos ?? { x: entry.sprite.x, y: entry.sprite.y };
     entry.sprite.destroy();
     if (!(this.scene.anims?.exists(PVFX_ANIM.iceShatterRelease) ?? false)) {

@@ -52,7 +52,8 @@ function bagActions(
   const sellable = filteredBagEntries(ctx, save, state.filter).filter(
     (e) => !isItemLocked(save.gear, e.key),
   );
-  const total = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
+  // Bag entries carry a sell value: `bagEntries` skips a row it cannot resolve.
+  const total = sellable.reduce((n, e) => n + e.price!, 0);
   return [
     {
       id: "sell",
@@ -113,7 +114,7 @@ export function shopActions(
   return [
     {
       id: "buy",
-      label: entry.price !== null ? `Buy · ${entry.price}g` : "Buy",
+      label: `Buy · ${entry.price}g`,
       icon: "coins",
       style: "buy",
       enabled: affordable && roomy,
@@ -154,7 +155,7 @@ function upgradesInReach(ctx: GearPanelContext, save: SaveGame): number {
  */
 export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   const entries = bagEntries(ctx, save);
-  const worth = entries.reduce((n, e) => n + (e.price ?? 0), 0);
+  const worth = entries.reduce((n, e) => n + e.price!, 0);
   const parts = [plural(entries.length, "item"), `worth ${worth}g`];
   const locked = entries.filter((e) => isItemLocked(save.gear, e.key)).length;
   if (locked > 0) parts.push(`${locked} locked`);
@@ -168,22 +169,32 @@ export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   return parts.join(" · ");
 }
 
+const SOLD_FOR_GOLD_STATUS = /^Sold .+ for \d+g$/;
+
+/** Post-sale gold recap: hidden under footnotes when slips already show prices. */
+export function footnoteStatusText(status: string): string {
+  return SOLD_FOR_GOLD_STATUS.test(status) ? "" : status;
+}
+
 /**
- * Line under the action bar: the last status message, else a hint. The buy tab
- * keeps the bar bare (a card already carries its price and state); the Sell tab
- * spends it on the bag's money, which is the one thing a sale panel owes the
- * player and the grid itself never says.
+ * Line under the action bar: the last status message, else a hint. Buy and Sell
+ * skip the purse and post-sale gold recap; slips and the bar already carry
+ * prices, and other Sell statuses (confirm, lock) still land here.
  */
 export function shopFootnote(
   ctx: GearPanelContext,
   save: SaveGame,
   state: GearPanelState,
 ): { text: string; color: string } {
+  if (state.tab === "bag") {
+    const text = state.status ? footnoteStatusText(state.status) : "";
+    return {
+      text,
+      color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+    };
+  }
   if (state.status)
     return { text: state.status, color: DG_THEME.accentGoldBright };
-  if (state.tab === "bag") {
-    return { text: bagPurseLine(ctx, save), color: DG_THEME.textSecondary };
-  }
   // A full bag greys Buy for the chosen item before the tap: the line says
   // why, since the card's own price is still payable in gold.
   if (state.tab === "shop" && ctx.shop) {

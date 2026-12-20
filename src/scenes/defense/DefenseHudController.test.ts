@@ -3,6 +3,7 @@ import { createNewSave } from "../../core/save/GameState";
 import { setShowMinimap } from "../../debug/DebugState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
+import { SpellBar } from "../../ui/hud/SpellBar";
 import { createDefenseHudController } from "./DefenseHudController";
 
 /** The gear abilities the HUD build sees; one entry means a single button. */
@@ -26,16 +27,18 @@ const ability = (id: string, name: string): ActiveAbilityDef =>
     },
   }) as ActiveAbilityDef;
 
-const buildWithScene = (
+const build = (
   actives: ActiveAbilityDef[],
-  beforeBuild?: (scene: ReturnType<typeof fakeScene>) => void,
+  opts: {
+    scene?: ReturnType<typeof fakeScene>;
+    onUseActive?: (abilityId: string) => void;
+  } = {},
 ) => {
   gear.actives = actives;
-  const scene = fakeScene();
+  const scene = opts.scene ?? fakeScene();
   // The aim edge tint asks for a canvas texture; the fake has no canvas.
   Object.assign(scene.textures, { createCanvas: () => null });
-  beforeBuild?.(scene);
-  const hud = createDefenseHudController({
+  return createDefenseHudController({
     scene: asScene(scene),
     save: { ...createNewSave(), spellBar: { slots: [], autoCastSpellIds: [] } },
     player: {
@@ -55,14 +58,32 @@ const buildWithScene = (
     onLeaveEndless: () => undefined,
     onUsePotion: () => undefined,
     onUseBomb: () => undefined,
-    onUseActive: () => undefined,
+    onUseActive: opts.onUseActive ?? (() => undefined),
     getAutoAttackEnabled: () => true,
     setAutoAttackEnabled: () => undefined,
   });
-  return { hud, scene };
 };
 
-const build = (actives: ActiveAbilityDef[]) => buildWithScene(actives).hud;
+describe("createDefenseHudController E2E spell slot probe", () => {
+  it("publishes a null slot Y when the spell bar has no tap centres", () => {
+    vi.stubEnv("VITE_E2E", "true");
+    vi.stubGlobal("window", { __HUD_DEBUG__: {} });
+    const spy = vi
+      .spyOn(SpellBar.prototype, "e2eSlotTapCenters")
+      .mockReturnValue([]);
+    try {
+      build([]);
+      expect(
+        (window as unknown as { __HUD_DEBUG__: Record<string, unknown> })
+          .__HUD_DEBUG__.spellSlot0CanvasY,
+      ).toBeNull();
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 type MinimapGraphics = { g: FakeGameObject };
 
@@ -97,6 +118,28 @@ describe("createDefenseHudController active ability buttons", () => {
       "defense-active-ability-bombard",
     ]);
   });
+
+  it("fires the active callback and hides its button with the chrome", () => {
+    const scene = fakeScene();
+    const onUseActive = vi.fn();
+    const hud = build([ability("rally", "Rally")], { scene, onUseActive });
+    const container = hud.activeAbilityBtns[0]!
+      .container as unknown as FakeGameObject;
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    hud.stick.destroy(asScene(scene));
+    scene.input.hitTestPointer.mockReturnValue([container]);
+
+    container.emit("pointerdown", pointer, 0, 0, {
+      stopPropagation: () => undefined,
+    });
+    scene.input.emit("pointerup", pointer);
+    expect(onUseActive).toHaveBeenCalledWith("rally");
+
+    hud.setHudChromeVisible(false);
+    expect(container.visible).toBe(false);
+    hud.setHudChromeVisible(true);
+    expect(container.visible).toBe(true);
+  });
 });
 
 describe("createDefenseHudController minimap visibility", () => {
@@ -111,8 +154,9 @@ describe("createDefenseHudController minimap visibility", () => {
   };
 
   it("hides the minimap by default and blocks touches only while shown", () => {
-    const { hud, scene } = buildWithScene([]);
+    const scene = fakeScene();
     const registry = asScene(scene).registry;
+    const hud = build([], { scene });
     expect(graphics(hud).visible).toBe(false);
     expect(mapBlocksStick(hud)).toBe(false);
 
@@ -137,9 +181,9 @@ describe("createDefenseHudController minimap visibility", () => {
   });
 
   it("starts visible and blocks touches when already on before HUD build", () => {
-    const { hud } = buildWithScene([], (scene) =>
-      setShowMinimap(asScene(scene).registry, true),
-    );
+    const scene = fakeScene();
+    setShowMinimap(asScene(scene).registry, true);
+    const hud = build([], { scene });
     expect(graphics(hud).visible).toBe(true);
     expect(mapBlocksStick(hud)).toBe(true);
   });

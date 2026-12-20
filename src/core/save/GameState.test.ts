@@ -147,7 +147,7 @@ describe("GameState", () => {
     expect(next.player.hp).toBe(45);
   });
 
-  it("fills the wall full when retrying after player death", () => {
+  it("restores full wall hp when starting the next defense night", () => {
     const save = createNewSave();
     save.townWallHp = 72;
     save.player.hp = 1;

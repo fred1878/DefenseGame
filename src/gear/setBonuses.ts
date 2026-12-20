@@ -222,8 +222,9 @@ export function setTotals(
     if (set) add("set", id, set.name, set, pieces);
   }
   for (const [id, pieces] of counts.subtypes) {
-    const set = catalog.subtypeSets[id];
-    if (set) add("subtype", id, set.label, set, pieces);
+    // The ids came from `catalog.subtypeSets`, so every one has a def.
+    const set = catalog.subtypeSets[id]!;
+    add("subtype", id, set.label, set, pieces);
   }
   return out;
 }

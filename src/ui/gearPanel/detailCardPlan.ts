@@ -58,6 +58,24 @@ function compareBlock(rows: number): number {
 
 export const DETAIL_RIGHT = 508;
 
+/** Corner buttons (info / minimise): box size, gap between them, right inset, tap size. */
+
+export const DETAIL_BUTTON = 44;
+
+export const DETAIL_BUTTON_GAP = 8;
+
+export const DETAIL_BUTTON_INSET = 12;
+
+export const DETAIL_BUTTON_TAP = 52;
+
+/** How far the tap zone reaches past its button box on every side. */
+
+export const DETAIL_BUTTON_TAP_PAD = (DETAIL_BUTTON_TAP - DETAIL_BUTTON) / 2;
+
+/** Title-row width one corner button takes: its box plus the gap to the next one. */
+
+export const DETAIL_BUTTON_FOOTPRINT = DETAIL_BUTTON + DETAIL_BUTTON_GAP;
+
 /**
  * Left edge of the card's content column. Stat-line text starts here, in line
  * with the tile, the compare rows and the info paragraph; the stat icon sits
@@ -89,8 +107,14 @@ const CMP_DELTA_INSET = 68;
 
 const CMP_FROM_INSET = 136;
 /** Air between the compare title and the "against" name on its line. */
-
 export const CMP_TITLE_AIR = 8;
+
+/** Width and height of one ring / trinket compare-slot chip, in px. */
+export const CMP_SLOT_W = 68;
+export const CMP_SLOT_H = 20;
+/** Air between the compare title and the chips, and between the two chips. */
+export const CMP_SLOT_GAP = 10;
+export const CMP_SLOT_GAP_X = 4;
 
 export type DetailLineFit = {
   /** Vertical step between lines, in px. */

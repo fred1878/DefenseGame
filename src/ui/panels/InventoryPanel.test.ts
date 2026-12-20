@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
+import type { GearCatalog } from "../../gear/gearTypes";
 import {
   inventoryPanelCtx,
   owned,
+  panelCatalog,
   panelLoot,
   panelSave,
   resetGearPanelMemory,
@@ -11,6 +13,7 @@ import { restoreFontLoading, stubFontLoading } from "../../test/fontLoading";
 import { openPanel } from "../../test/panelHarness";
 import { CodexGrid } from "./codexGrid";
 import { GEAR_CARD, InventoryPanel } from "./InventoryPanel";
+import { InventoryFilterChips } from "./inventoryFilterChips";
 
 function open(save = panelSave(1, 100), textures?: string[]) {
   return openPanel(
@@ -19,6 +22,27 @@ function open(save = panelSave(1, 100), textures?: string[]) {
       new InventoryPanel(scene, get, change, dismiss, inventoryPanelCtx),
     textures,
   );
+}
+
+/** A ring with enough extra stats to fill two hero stat pages. */
+function richCatalog(): GearCatalog {
+  return {
+    ...panelCatalog,
+    bases: {
+      ...panelCatalog.bases,
+      rich_ring: {
+        ...panelCatalog.bases.copper_ring!,
+        id: "rich_ring",
+        name: "Rich Ring",
+        modifiers: [
+          { stat: "elementDamagePct", element: "fire", value: 5 },
+          { stat: "moveSpeedPct", value: 5 },
+          { stat: "spellPowerPct", value: 5 },
+          { stat: "lifestealPct", value: 2 },
+        ],
+      },
+    },
+  };
 }
 
 /** The expanded item card's root: the one container above the panel's depth. */
@@ -177,6 +201,54 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("keeps hidden gear controls disabled when the codex refreshes", () => {
+    const items = [
+      owned(1, "rich_ring"),
+      ...Array.from({ length: 22 }, (_, i) => owned(i + 2, "leather_cap")),
+    ];
+    const save = panelSave(1, 0, items, { ring1: 1 });
+    const h = openPanel(
+      save,
+      (scene, get, change, dismiss) =>
+        new InventoryPanel(scene, get, change, dismiss, {
+          ...inventoryPanelCtx,
+          catalog: richCatalog(),
+        }),
+    );
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "inv-stats-next",
+        "inv-slot-info-ring1",
+        "inv-bag-info-0",
+        "inv-next",
+      ]),
+    );
+    h.tap("inv-tab-uniques");
+    // A group tap refreshes the panel while the codex still covers the body.
+    h.tap("inv-codex-group-missing");
+    const under = h.ids();
+    for (const id of [
+      "inv-stats-next",
+      "inv-slot-info-ring1",
+      "inv-bag-info-0",
+      "inv-prev",
+      "inv-next",
+      "inv-sort",
+    ]) {
+      expect(under).not.toContain(id);
+    }
+    h.tap("inv-tab-gear");
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "inv-stats-next",
+        "inv-slot-info-ring1",
+        "inv-bag-info-0",
+        "inv-next",
+      ]),
+    );
+    h.panel.destroy();
+  });
+
   it("hides the gear card under the codex and shows it on the Gear tab", () => {
     const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
     const card = gearCardBox(h);
@@ -246,10 +318,43 @@ describe("InventoryPanel", () => {
     h.panel.destroy();
   });
 
+  it("compares and equips a ring into the other ring slot", () => {
+    const h = open(
+      panelSave(
+        2,
+        0,
+        [
+          owned(1, "copper_ring"),
+          owned(2, "copper_ring"),
+          owned(3, "copper_ring"),
+        ],
+        { ring1: 1, ring2: 2 },
+      ),
+    );
+    h.tap("inv-bag-0");
+    const chips = h.scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 68 && r.args[3] === 20);
+    expect(chips).toHaveLength(2);
+    chips[1]!.emit("pointerup");
+    h.tap("inv-equip");
+    expect(h.save().gear.equipped).toEqual({ ring1: 1, ring2: 3 });
+  });
+
   it("opens a bag item's card from its info badge", () => {
     const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
     expect(itemCard(h)).toHaveLength(0);
     h.tap("inv-bag-info-0");
+    expect(itemCard(h)).toHaveLength(1);
+    expect(itemCard(h)[0]!.last("setVisible")).toEqual([true]);
+    h.panel.destroy();
+  });
+
+  it("opens an item's card from the detail box info button", () => {
+    const h = open(panelSave(2, 0, [owned(1, "leather_cap")]));
+    h.tap("inv-bag-0");
+    expect(itemCard(h)).toHaveLength(0);
+    h.tap("inv-item-info");
     expect(itemCard(h)).toHaveLength(1);
     expect(itemCard(h)[0]!.last("setVisible")).toEqual([true]);
     h.panel.destroy();
@@ -310,6 +415,110 @@ describe("InventoryPanel", () => {
     expect(relayout.mock.calls.length).toBe(before + 1);
     expect(live.ids()).toContain("inv-codex-group-all");
     live.panel.destroy();
+  });
+
+  it("lays the gear filter chips out again when the title font arrives", async () => {
+    // The cold row measured its chips in the fallback face; the face's arrival
+    // must repaint the pills, not only the text.
+    const { settle } = stubFontLoading();
+    const relayout = vi.spyOn(InventoryFilterChips.prototype, "relayout");
+    const live = open(
+      panelSave(2, 0, [owned(1, "leather_cap"), owned(2, "iron_sword")]),
+    );
+    // The hook re-renders each live Text through `style.update` first.
+    for (const t of live.scene.made("text")) {
+      t.style = { update: () => undefined };
+    }
+    const labels = live.scene
+      .made("text")
+      .filter((t) =>
+        ["ALL", "WEAPONS", "ARMOUR", "JEWELLERY"].includes(
+          String(t.last("setText")?.[0]),
+        ),
+      );
+    expect(labels).toHaveLength(4);
+    // The cold labels measured zero wide in this fake scene; the real face
+    // gives every chip a wider box.
+    const before = Number(live.zone("inv-chip-all").width);
+    for (const label of labels) label.width = 30;
+    await settle();
+    expect(relayout).toHaveBeenCalled();
+    expect(Number(live.zone("inv-chip-all").width)).toBeGreaterThan(before);
+    live.panel.destroy();
+  });
+
+  it("filters the bag with the gear chips and hides them on other tabs", () => {
+    const save = panelSave(2, 0, [
+      owned(1, "leather_cap"),
+      owned(2, "iron_sword"),
+    ]);
+    save.consumables = { minor_healing_potion: 1 };
+    const h = open(save);
+    const bagCount = () =>
+      h.ids().filter((id) => /^inv-bag-\d+$/.test(id)).length;
+    expect(h.ids()).toEqual(
+      expect.arrayContaining([
+        "inv-chip-all",
+        "inv-chip-weapons",
+        "inv-chip-armour",
+        "inv-chip-jewellery",
+      ]),
+    );
+    // Consumables have their own tab, so the gear row has no dead chip.
+    expect(h.ids()).not.toContain("inv-chip-consumables");
+    expect(bagCount()).toBe(2);
+    h.tap("inv-chip-weapons");
+    expect(bagCount()).toBe(1);
+    h.tap("inv-chip-armour");
+    expect(bagCount()).toBe(1);
+    h.tap("inv-chip-all");
+    expect(bagCount()).toBe(2);
+    h.tap("inv-tab-uniques");
+    expect(h.ids().filter((id) => id.startsWith("inv-chip-"))).toEqual([]);
+    h.tap("inv-tab-consumables");
+    expect(h.ids().filter((id) => id.startsWith("inv-chip-"))).toEqual([]);
+    h.tap("inv-tab-gear");
+    expect(h.ids()).toContain("inv-chip-all");
+    h.panel.destroy();
+  });
+
+  it("pages more than eight hero stat rows with the stat pager", () => {
+    const save = panelSave(1, 0, [owned(1, "rich_ring")], { ring1: 1 });
+    const h = openPanel(
+      save,
+      (scene, get, change, dismiss) =>
+        new InventoryPanel(scene, get, change, dismiss, {
+          ...inventoryPanelCtx,
+          catalog: richCatalog(),
+        }),
+    );
+    expect(h.zone("inv-stats-next").x).toBe(304);
+    expect(h.texts()).toContain("1/2");
+    expect(h.texts()).toContain("Max HP");
+    expect(h.texts()).not.toContain("Lifesteal");
+    h.tap("inv-stats-next");
+    expect(h.zone("inv-stats-prev").x).toBe(236);
+    expect(h.texts()).toContain("2/2");
+    expect(h.texts()).toContain("Lifesteal");
+    h.tap("inv-stats-prev");
+    expect(h.texts()).toContain("1/2");
+    expect(h.texts()).not.toContain("Lifesteal");
+    h.panel.destroy();
+  });
+
+  it("opens a found set piece's info card and names its ownership", () => {
+    const s = panelSave(3, 0);
+    s.discoveredUniques = { emberbrand: 2 };
+    const h = open(s);
+    h.tap("inv-tab-uniques");
+    h.tap("inv-codex-group-sets");
+    expect(h.texts().join("\n")).toContain("Emberbrand · Not owned");
+    expect(h.ids().filter((id) => id.startsWith("inv-codex-piece-"))).toEqual([
+      "inv-codex-piece-embers-emberbrand",
+    ]);
+    h.tap("inv-codex-piece-embers-emberbrand");
+    expect(h.texts().join("\n")).toContain("uid");
+    h.panel.destroy();
   });
 
   it("pages a full bag and lists consumables, without icon textures", () => {

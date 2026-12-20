@@ -4,14 +4,15 @@
  * row. A found card opens the item info card; a locked card stays a dim "???"
  * row with its item-level gate, so a name is the reward.
  *
- * The chips own no plate: they spread across the panel's width with even gaps
- * and are centred, so the panel starts under them. Nothing shows behind them:
- * the panel hides the gear card while the codex is open, and each label is
- * centred in its own box so a long count keeps equal room on both sides.
+ * The chips and the cards sit straight on the screen backdrop, with no frame
+ * around the grid: the chips spread across the panel's width with even gaps
+ * and are centred, and a cover in the backdrop's own gradient hides the gear
+ * body while the codex is open. Each chip label is centred in its own box so a
+ * long count keeps equal room on both sides.
  *
- * The chip row and the pager are shared with the Sets view (`CodexSets`), which
- * draws set rows in the cards' place: on that page the grid gives up its cards
- * and its pager, but keeps the chips.
+ * The chip row is shared with the Inventory Gear tab (`ChipRow`), and the pager
+ * with the Sets view (`CodexSets`), which draws set rows in the cards' place:
+ * on that page the grid gives up its cards and its pager, but keeps the chips.
  *
  * Everything is drawn from the shared label atlas (a wrapped run included), and
  * a page that did not change repaints nothing: the panel refreshes on every
@@ -22,20 +23,26 @@ import { CODEX_GROUPS, type CodexGroup } from "../../gear/uniqueCodex";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   codexPagerText,
+  OWNERSHIP_LABELS,
   type CodexCardView,
-  type CodexGroupChip,
   type CodexPageView,
 } from "../gearPanel/codexView";
+import { paintBackdrop } from "../gearPanel/chromeOverlayRoot";
 import type { Box, DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
 import { DG_THEME } from "../theme/dgTheme";
+import { ChipRow } from "./chipRow";
 
-/** Panel edge and inner width, for the chip row and the backing plate. */
+/** Panel edge and inner width, for the chip row and the card columns. */
 const PANEL_X = 16;
 const PANEL_W = 508;
 const COLS_X = [PANEL_X, 188, 360] as const;
-/** The plate starts under the chips; the cards start 10 px inside its top. */
-const PANEL_TOP = 190;
-const PLATE_H = 1108 - PANEL_TOP;
+/**
+ * The backdrop cover hides the gear body from the tabs' foot (150) to the
+ * detail card's foot (1124). It starts at the frame's foot, not above it, so
+ * the cover never clips the tab frame's bottom border.
+ */
+const COVER_TOP = 150;
+const COVER_BOTTOM = 1124;
 const GRID_TOP = 200;
 const CARD_W = 164;
 const CARD_H = 140;
@@ -45,6 +52,9 @@ const TEXT_X = 8 + TILE + 8;
 const TEXT_W = CARD_W - TEXT_X - 8;
 /** Mechanic lines a card may draw before the info card holds the rest. */
 const LINE_LINES = 4;
+/** "NEW" badge on the tile's top edge, for a find from this night. */
+const NEW_W = 32;
+const NEW_H = 13;
 /** Clear space between the set block and the card's bottom edge. */
 const SETS_MARGIN = 10;
 /** Card text rows, in card-local pixels. */
@@ -58,20 +68,14 @@ const NAME_LINES = 2;
 const MECH_LINE_H = 12;
 
 /** Group chips: one centred row across the panel, spaced by its own free room. */
-const CHIP_Y = 164;
-const CHIP_H = 22;
+const CHIP_Y = 161;
+const CHIP_H = 26;
 const CHIP_GAP_MIN = 3;
 const CHIP_GAP_MAX = 14;
-const CHIP_PAD = 8;
 /**
- * Room for the last glyph's ink, which spills past its advance. Measured
- * advances size the box; without this the final character sits on the border.
- * The reserve is split across both sides, so the ink is centred too.
- */
-export const CHIP_INK = 3;
-/**
- * The chip touch band: just under the tabs' foot (146), down to the plate's top
- * (190). A chip is then a 42 px high target, taller than the 36 px pager.
+ * The chip touch band: just under the tabs' foot (146) and 10 px clear of the
+ * first card row (200). A chip is then a 42 px high target, taller than the
+ * 36 px pager.
  */
 const CHIP_TAP_TOP = 148;
 const CHIP_TAP_H = 42;
@@ -90,16 +94,11 @@ type Slot = {
   night: CardLabel;
   line: CardLabel;
   sets: CardLabel;
+  newBox: Box;
+  newLabel: CardLabel;
   tap: Tap;
   /** What the tap was last armed for, so a repaint does not re-arm it. */
   tapOn: boolean;
-};
-
-type Chip = {
-  id: CodexGroup | null;
-  box: Box;
-  label: CardLabel;
-  tap: Tap;
 };
 
 export type CodexGridHandlers = {
@@ -109,10 +108,10 @@ export type CodexGridHandlers = {
 };
 
 export class CodexGrid {
-  /** The backdrop, heading, pager, chips; the cards paint themselves in `show`. */
+  /** The cover and pager; the chips and cards paint themselves in `show`. */
   private readonly shown: { setVisible(on: boolean): unknown }[] = [];
   private readonly slots: Slot[] = [];
-  private readonly chips: Chip[] = [];
+  private readonly chipRow: ChipRow<CodexGroup>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   /** "2/6" between the arrows; hidden for a one-page codex. */
   private readonly pageLabel: CardLabel;
@@ -122,15 +121,12 @@ export class CodexGrid {
   private hidden = true;
 
   constructor(kit: DgKit, handlers: CodexGridHandlers) {
-    // The backing panel hides the gear card and the bag underneath. It starts
-    // under the chips, which need no plate of their own.
-    this.shown.push(
-      kit.box(PANEL_X, PANEL_TOP, PANEL_W, PLATE_H, {
-        fill: DG_THEME.bgPanel,
-        stroke: DG_THEME.borderIron,
-        radius: 14,
-      }).g,
-    );
+    // Hide the gear body under a cover in the backdrop's own gradient: the
+    // cards and set rows then sit straight on the dark ground, with no frame.
+    const cover = kit.scene.add.graphics({ x: 0, y: 0 });
+    kit.root.add(cover);
+    paintBackdrop(cover, COVER_TOP, COVER_BOTTOM, kit.skin);
+    this.shown.push(cover);
     this.pager = kit.pager(PAGER_PREV_X, PAGER_NEXT_X, PAGER_Y, handlers.page);
     this.pageLabel = kit.label(PAGER_LABEL_X, PAGER_Y, "", {
       size: 9,
@@ -144,28 +140,17 @@ export class CodexGrid {
       this.pager.next.zone,
     );
 
-    for (let i = 0; i < CODEX_GROUPS.length; i++) {
-      const box = kit.box(COLS_X[0], CHIP_Y, 0, CHIP_H, {
-        fill: DG_THEME.bgPanel,
-        stroke: DG_THEME.borderIron,
-        radius: 6,
-      });
-      const label = kit.label(COLS_X[0], CHIP_Y + CHIP_H / 2, "", {
-        size: 10,
-        color: DG_THEME.textSecondary,
-        originY: 0.5,
-      });
-      const chip: Chip = {
-        id: null,
-        box,
-        label,
-        tap: kit.tap(COLS_X[0], CHIP_TAP_TOP, 0, CHIP_TAP_H, () => {
-          if (chip.id) handlers.group(chip.id);
-        }),
-      };
-      this.chips.push(chip);
-      this.shown.push(box.g, label.obj, chip.tap.zone);
-    }
+    this.chipRow = new ChipRow<CodexGroup>(kit, CODEX_GROUPS.length, {
+      x: PANEL_X,
+      width: PANEL_W,
+      y: CHIP_Y,
+      height: CHIP_H,
+      gapMin: CHIP_GAP_MIN,
+      gapMax: CHIP_GAP_MAX,
+      tapTop: CHIP_TAP_TOP,
+      tapH: CHIP_TAP_H,
+      onTap: handlers.group,
+    });
 
     for (let i = 0; i < COLS_X.length * 6; i++) {
       const x = COLS_X[i % COLS_X.length]!;
@@ -199,6 +184,20 @@ export class CodexGrid {
         size: 9,
         color: DG_THEME.textMuted,
       });
+      // The gold NEW badge sits on the tile's top edge, clear of the text.
+      const newBox = kit.box(x + 6, y + 4, NEW_W, NEW_H, {
+        fill: DG_THEME.accentGold,
+        radius: 4,
+      });
+      const newLabel = kit.label(x + 6 + NEW_W / 2, y + 4 + NEW_H / 2, "NEW", {
+        size: 9,
+        bold: true,
+        color: DG_THEME.bgPanel,
+        originX: 0.5,
+        originY: 0.5,
+      });
+      newBox.g.setVisible(false);
+      newLabel.obj.setVisible(false);
       const slot: Slot = {
         card: null,
         box,
@@ -208,11 +207,15 @@ export class CodexGrid {
         night,
         line,
         sets,
-        tap: kit.tap(x, y, CARD_W, CARD_H, () => {
-          if (slot.card?.info) handlers.info(slot.card.info);
-        }),
-        tapOn: true,
+        newBox,
+        newLabel,
+        // Armed only by a paint for a card that has an info card.
+        tap: kit.tap(x, y, CARD_W, CARD_H, () =>
+          handlers.info(slot.card!.info!),
+        ),
+        tapOn: false,
       };
+      slot.tap.setEnabled(false);
       this.slots.push(slot);
     }
   }
@@ -232,7 +235,13 @@ export class CodexGrid {
     this.pageLabel
       .setText(setsView ? "" : codexPagerText(page))
       .setVisible(!setsView && page.pages > 1);
-    this.paintChips(page.chips);
+    this.chipRow.show(
+      page.chips.map((chip) => ({
+        id: chip.id,
+        label: `${chip.label.toUpperCase()} ${chip.count}`,
+        active: chip.active,
+      })),
+    );
     this.slots.forEach((slot, i) => {
       this.paint(slot, setsView ? null : (page.cards[i] ?? null));
     });
@@ -244,6 +253,7 @@ export class CodexGrid {
    */
   relayout(): void {
     this.paintKey = "";
+    this.chipRow.relayout();
   }
 
   /** Leave the tab: hide the grid without destroying it. */
@@ -252,10 +262,7 @@ export class CodexGrid {
     this.hidden = true;
     this.paintKey = "";
     for (const part of this.shown) part.setVisible(false);
-    for (const chip of this.chips) {
-      chip.id = null;
-      chip.label.setText("");
-    }
+    this.chipRow.hide();
     for (const slot of this.slots) this.paint(slot, null);
     // `pager.set` owns the arrow boxes and glyphs, so hiding the grid must
     // park it on one page: the arrows would otherwise stay over the gear card.
@@ -269,78 +276,12 @@ export class CodexGrid {
     const cards = page.cards
       .map(
         (card) =>
-          `${card.id}:${card.found ? 1 : 0}:${card.night}:${card.line}:${card.sets.join("+")}`,
+          `${card.id}:${card.found ? 1 : 0}:${card.night}:${card.isNew ? 1 : 0}:${card.ownership ?? ""}:${card.line}:${card.sets.join("+")}`,
       )
       .join(",");
     // The Sets page draws its own rows, so its chrome repaints on the switch.
     const view = page.sets ? "sets" : "cards";
     return `${view}|${page.page}/${page.pages}|${chips}|${cards}`;
-  }
-
-  /**
-   * Lay the chips out as one centred row across the panel. Each chip keeps
-   * the width its label measures, so a count like `98/98` is never trimmed;
-   * its label is centred in that width, so the ink has the same room on both
-   * sides. Labels stay normal weight: a 10 px bold chip is drawn from the
-   * 18 px bold atlas, scaled down, and looks thick and soft. The active chip
-   * is told apart by gold text and the selected fill. The spare room goes
-   * evenly into the gaps, and the row is centred whatever the counts leave. The
-   * page always carries one view per group, so a chip and its view share an
-   * index.
-   */
-  private paintChips(chips: readonly CodexGroupChip[]): void {
-    const widths = this.chips.map((chip, i) => {
-      const view = chips[i]!;
-      chip.id = view.id;
-      chip.label.setText(`${view.label.toUpperCase()} ${view.count}`);
-      return chip.label.width();
-    });
-    const gaps = this.chips.length - 1;
-    const rowWidth = (pad: number) =>
-      widths.reduce(
-        (w, width) => w + Math.round(width) + pad * 2 + CHIP_INK,
-        0,
-      );
-    // Padding gives way before the gaps do, so a full codex (`ALL 98/98`)
-    // still reads as one row.
-    let pad = CHIP_PAD;
-    while (pad > 4 && rowWidth(pad) + CHIP_GAP_MIN * gaps > PANEL_W) pad -= 1;
-    const gap =
-      gaps === 0
-        ? 0
-        : Math.min(
-            CHIP_GAP_MAX,
-            Math.max(
-              CHIP_GAP_MIN,
-              Math.floor((PANEL_W - rowWidth(pad)) / gaps),
-            ),
-          );
-    // Centred: the spare room is split between the gaps and the two ends.
-    const used = rowWidth(pad) + gap * gaps;
-    let cx = PANEL_X + Math.max(0, Math.round((PANEL_W - used) / 2));
-    for (const [i, chip] of this.chips.entries()) {
-      const view = chips[i]!;
-      const w = Math.round(widths[i]!) + pad * 2 + CHIP_INK;
-      chip.label
-        .setColor(
-          view.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-        )
-        // Centred by a whole-pixel offset, not an origin: a half-pixel start
-        // blurs the atlas glyphs. The ink reserve is split between the two
-        // sides, so the last glyph has the same room as the first.
-        .setPosition(
-          cx + Math.round((w - widths[i]!) / 2) - Math.round(CHIP_INK / 2),
-          CHIP_Y + CHIP_H / 2,
-        );
-      chip.box.move(cx, CHIP_Y, w, CHIP_H);
-      chip.box.paint({
-        fill: view.active ? DG_THEME.bgSelected : DG_THEME.bgPanel,
-        stroke: view.active ? DG_THEME.accentGold : DG_THEME.borderIron,
-        radius: 6,
-      });
-      chip.tap.move(cx, CHIP_TAP_TOP, w, CHIP_TAP_H);
-      cx += w + gap;
-    }
   }
 
   private paint(slot: Slot, card: CodexCardView | null): void {
@@ -353,6 +294,9 @@ export class CodexGrid {
     slot.night.obj.setVisible(on);
     slot.line.obj.setVisible(on);
     slot.sets.obj.setVisible(on);
+    const newOn = on && !!card?.isNew;
+    slot.newBox.g.setVisible(newOn);
+    slot.newLabel.obj.setVisible(newOn);
     const tapOn = on && !!card?.info;
     if (slot.tapOn !== tapOn) {
       slot.tapOn = tapOn;
@@ -378,9 +322,13 @@ export class CodexGrid {
       .setPosition(slot.box.x + TEXT_X, slot.box.y + META_Y + drop)
       .setText(card.meta)
       .fit(card.meta, TEXT_W);
+    const night = card.ownership
+      ? `${card.night} · ${OWNERSHIP_LABELS[card.ownership]}`
+      : card.night;
     slot.night
       .setPosition(slot.box.x + TEXT_X, slot.box.y + NIGHT_Y + drop)
-      .setText(card.night);
+      .setText(night)
+      .fit(night, TEXT_W);
     // One set per line, the block sat above the card's bottom edge by its own
     // drawn height: a two-set card gets two lines, and neither crosses the frame.
     const setText = card.sets.join("\n");
@@ -413,9 +361,7 @@ export class CodexGrid {
 
   /** The group chips' taps, one per drawn chip. */
   groupTaps(): Array<{ id: CodexGroup; tap: Tap }> {
-    return this.chips.flatMap((chip) =>
-      chip.id ? [{ id: chip.id, tap: chip.tap }] : [],
-    );
+    return this.chipRow.taps();
   }
 
   /** The found cards on the page, with the slot index each answers to. */

@@ -516,6 +516,12 @@ export type AffixDef = {
   /** Extra subtype gate: when set, the affix only rolls on these subtypes. */
   requires?: { subtypes?: SubtypeId[] };
   weight: number;
+  /**
+   * Relative price value of the affix's effect (1 = baseline). The item price
+   * compares the mean of its rolled affixes against the eligible pool average
+   * (see `itemPrice` in `itemStats.ts`). Defaults to 1 when omitted.
+   */
+  priceWeight?: number;
   /** Roll pool; defaults to `stat` when omitted. */
   pool: AffixPool;
   /** What fires the effect; defaults to `hit` when omitted. */
@@ -604,8 +610,10 @@ export type TraitEffects = {
   banStats?: FlatStatId[];
   /** Only rolls on bases whose subtype carries one of these tags. */
   requiresSubtypeTags?: string[];
-  /** What happens to the item when the player dies (`destroy` / `explode`). */
-  onDeath?: "destroy" | "explode";
+  /** What happens to the item when the player dies (`destroy`). */
+  onDeath?: "destroy";
+  /** While equipped, the player cannot unequip this item or swap it out. */
+  cannotUnequip?: true;
 };
 
 export type ItemTraitDef = {
@@ -863,6 +871,12 @@ export type AffixPoolRules = {
 export type GearCatalog = {
   armourHalfReductionAt: number;
   armourMaxReductionPct: number;
+  /** Raises the armour curve's knee each campaign night (`items.armour`). */
+  armourSiegeFatiguePerNight: number;
+  /** Lowers the armour DR cap each night (0 = cap fixed). */
+  armourSiegeCapShrinkPerNight: number;
+  /** Lowest allowed `maxReductionPct` after siege shrink. */
+  armourSiegeCapFloorPct: number;
   itemLevelPriceStepPct: number;
   statCaps: Partial<Record<FlatStatId | "spellCooldownPct", number>>;
   /**

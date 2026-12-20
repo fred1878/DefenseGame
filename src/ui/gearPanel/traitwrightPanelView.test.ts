@@ -85,7 +85,18 @@ describe("Traitwright view", () => {
       label: "Salvage · learn Keen",
       enabled: true,
     });
-    expect(v.footnote.text).toBe("");
+    expect(v.footnote.text).toMatch(/Crit/i);
+  });
+
+  it("shows trait summaries on known-trait chips and when a chip is selected", () => {
+    const save = learned(panelSave(1, 100, [withTrait(1)]), "keen");
+    const chip = view(save, { selectedTrait: "keen" }).chips.find(
+      (c) => c.id === "keen",
+    );
+    expect(chip?.summary).toMatch(/Crit/i);
+    expect(view(save, { selectedTrait: "keen" }).footnote.text).toMatch(
+      /Crit/i,
+    );
   });
 
   it("turns salvage off on a locked piece and still imprints it", () => {

@@ -110,6 +110,15 @@ describe("openFortifyScene", () => {
         onClose: expect.any(Function),
       }),
     );
+
+    vi.mocked(ensureFortifyScene).mockRejectedValueOnce(
+      new Error("chunk 404 again"),
+    );
+    const opts = vi.mocked(reportFatal).mock.calls[0]![1] as unknown as {
+      onRetry: () => void;
+    };
+    opts.onRetry();
+    await vi.waitFor(() => expect(reportFatal).toHaveBeenCalledTimes(2));
   });
 
   it("stays quiet when the Town is gone by the time the fetch fails", async () => {

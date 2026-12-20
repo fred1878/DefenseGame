@@ -450,7 +450,7 @@ export function profileBarSlots(
 
 /**
  * Score for the tank profiles: the night's defence ratio, which counts flat
- * mitigation (Grit, Hold the Line, Unbowed, Last Stand) as well as effective
+ * mitigation (Grit, Hold the Line, Last Stand) as well as effective
  * HP. Scoring on `ehp` alone left those nodes invisible — flat reduction never
  * enters `ehp` — so a Survivor node that only adds mitigation scored as a tie
  * and talent points were spent on whatever came first.
@@ -1089,7 +1089,7 @@ class Run {
    *  gear thousands of times per night (every candidate purchase). */
   private readonly powerCache = new WeakMap<
     SaveGear,
-    { talents: SaveTalents; power: PlayerPower }
+    { talents: SaveTalents; night: number; power: PlayerPower }
   >();
   private readonly scoreCache = new WeakMap<
     SaveGear,
@@ -1148,6 +1148,8 @@ class Run {
       this.difficulty(),
       this.save.townWallHpMax,
       opts.model,
+      undefined,
+      opts.strategy,
     );
     this.focusBase = Math.max(
       1e-6,
@@ -1170,8 +1172,9 @@ class Run {
     gear: SaveGear = this.save.gear,
     talents: SaveTalents = this.save.talents,
   ): PlayerPower {
+    const night = this.save.night;
     const hit = this.powerCache.get(gear);
-    if (hit && hit.talents === talents) return hit.power;
+    if (hit && hit.talents === talents && hit.night === night) return hit.power;
     const power = playerPower(
       this.data.catalog,
       gear,
@@ -1179,8 +1182,9 @@ class Run {
       this.talentEffects(talents).bonus,
       this.talentEffects(talents).abilities,
       this.bar,
+      night,
     );
-    this.powerCache.set(gear, { talents, power });
+    this.powerCache.set(gear, { talents, night, power });
     return power;
   }
 
@@ -1241,6 +1245,7 @@ class Run {
         wallHpMax,
         this.opts.model,
         boost,
+        this.opts.strategy,
       );
     const here = pressureAt(0);
     let ratio = here.powerRatio;
@@ -1484,7 +1489,6 @@ class Run {
 
   buyGear(o: GearOffer): void {
     const r = buyOffer(this.save, this.shopCtx, o.shop, o.index);
-    /* v8 ignore next -- offers are pre-filtered by gold and bag space */
     if (!r.ok) return;
     const uid = r.save.gear.nextUid - 1;
     this.origin.set(uid, o.shop);
@@ -1557,7 +1561,6 @@ class Run {
       if (!pick) return;
       const p: { shop: ShopId; index: number; price: number } = pick;
       const r = buyOffer(this.save, this.shopCtx, p.shop, p.index);
-      /* v8 ignore next -- offers are pre-filtered by gold and stack */
       if (!r.ok) return;
       this.save = r.save;
       this.spent.consumables += p.price;
@@ -1585,7 +1588,7 @@ class Run {
     const next = this.nextShopUpgrade(only);
     if (!next) return false;
     const r = upgradeShop(this.data.buildings, this.save, next.shop);
-    /* v8 ignore next -- nextShopUpgrade already checked level, cost and gold */
+    // nextShopUpgrade checked level, cost and gold; this keeps the loop finite.
     if (r.result.kind !== "upgraded") return false;
     this.save = ensureShopStock(r.save, this.shopCtx, this.streams.shops);
     this.spent.shops += next.cost;
@@ -1604,7 +1607,6 @@ class Run {
       const cost = traderAt(this.shopCtx, this.level("trader")).rerollCost;
       if (cost <= 0 || this.save.gold < cost * 2) return;
       const r = rerollTrader(this.save, this.shopCtx, this.streams.rerolls);
-      /* v8 ignore next -- cost and gold checked above */
       if (!r.ok) return;
       this.save = r.save;
       this.spent.rerolls += cost;
@@ -1722,6 +1724,7 @@ class Run {
         structureDamage: b.damage,
         structureWallHp: b.wallHp,
       },
+      this.opts.strategy,
     ).powerRatio;
   }
 
@@ -1818,7 +1821,6 @@ function rarityOf(drafts: readonly { rarity: RarityId }[]): RarityCounts {
 }
 
 function wallLevel(save: SaveGame): number {
-  /* v8 ignore next -- createNewSave always sets buildings.wall */
   return save.buildings.wall ?? 0;
 }
 
@@ -1857,6 +1859,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
     run.save.townWallHpMax,
     opts.model,
     fort,
+    opts.strategy,
   );
   opts.onNightStart?.(run.save, pressure);
   let consumablesUsed = 0;
@@ -1874,6 +1877,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
       run.save.townWallHpMax,
       opts.model,
       boost,
+      opts.strategy,
     );
   }
   // The power model resolves the night spawn group by spawn group; the fixed
@@ -1889,6 +1893,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
           boost,
           streams.win,
           pressure,
+          opts.strategy,
         );
   const won = outcome ? outcome.won : streams.win() < opts.winRate;
   const drops: ItemDraft[] = rollNightDrops(

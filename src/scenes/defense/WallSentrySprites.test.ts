@@ -189,6 +189,15 @@ describe("WallSentrySprites", () => {
     );
   });
 
+  it("ignores a zero-time tick and a shot for a missing sentry", () => {
+    const { scene, sprites } = makeSprites();
+    const left = scene.made("sprite")[0]!;
+    const before = left.callsTo("setTexture").length;
+    sprites.tick(0);
+    sprites.playFire(5, 150, 0);
+    expect(left.callsTo("setTexture")).toHaveLength(before);
+  });
+
   it("stays inactive when the textures are not loaded", () => {
     const scene = fakeScene();
     const register = vi.fn();

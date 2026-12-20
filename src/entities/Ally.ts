@@ -135,7 +135,7 @@ export function allyKindDisplayName(kind: AllyKind): string {
 export function faceAlly(ally: AllyInstance, dx: number, dy: number): void {
   if (dx === 0 && dy === 0) return;
   ally.facing = Math.atan2(dy, dx);
-  const card = cardinalFromDelta(dx, dy) ?? ally.cardinal;
+  const card = cardinalFromDelta(dx, dy)!;
   if (card !== ally.cardinal) {
     ally.cardinal = card;
     ally.sprite.setTexture(allyTextureKey(ally.kind, card));

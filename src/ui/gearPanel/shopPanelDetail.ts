@@ -19,6 +19,7 @@ import {
   itemTile,
   perfectAffixGlow,
   ownedItemCompare,
+  type CompareSlotOption,
   type DetailLine,
   type TileView,
 } from "./gearPanelView";
@@ -40,6 +41,8 @@ export type DetailView = {
   against: string;
   againstColor: string;
   rows: CompareRow[];
+  /** Ring / trinket slot choices for the compare card. */
+  compareSlots?: CompareSlotOption[] | undefined;
   /** Plain text lines (idle shop info). */
   info: string[];
   /** Expanded info card for the selected item, or null. */
@@ -72,14 +75,12 @@ function idleDetail(
 ): DetailView {
   const shop = ctx.shop!;
   const d = emptyDetail();
-  const info = shopUpgradeInfo(ctx, save);
+  const info = shopUpgradeInfo(ctx, save)!;
   d.idle = true;
   d.name = shopTitle(shop.ctx, shop.id);
   void state;
   d.subline = "";
-  if (info) {
-    d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
-  }
+  d.name = `${d.name} · Level ${info.level}/${info.maxLevel}`;
   return d;
 }
 
@@ -122,12 +123,25 @@ export function shopDetail(
     ...setProgressDetailLines(ctx.catalog, save.gear, r),
   ];
   const cmp = selling
-    ? ownedItemCompare(ctx.catalog, save.gear, entry.key)
-    : draftItemCompare(ctx.catalog, save.gear, r);
+    ? ownedItemCompare(
+        ctx.catalog,
+        save.gear,
+        entry.key,
+        save.night,
+        state.compareSlot,
+      )
+    : draftItemCompare(
+        ctx.catalog,
+        save.gear,
+        r,
+        save.night,
+        state.compareSlot,
+      );
   d.compareTitle = cmp.title;
   d.against = cmp.against;
   d.againstColor = cmp.againstColor;
   d.rows = [...cmp.rows];
+  d.compareSlots = cmp.slots;
   // Buying adds no gold row: the card's price already says what it costs, and
   // the compare table is for the item's stats. Selling still shows the sale.
   if (selling && entry.price !== null) {

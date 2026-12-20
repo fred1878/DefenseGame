@@ -33,7 +33,7 @@ allowed, and how strong affix values are. It also raises the price.
    epic 6, legendary 8.
 3. **Unique chance.** `uniqueChanceByRarity` gives each rarity a percent chance
    to be an authored unique *of that rarity* instead of a base plus affixes:
-   magic 20, rare 30, epic 45, legendary 100. Common never rolls a unique.
+   magic 20, rare 25, epic 35, legendary 100. Common never rolls a unique.
    A unique fits when its `itemLevel` ≤ the ilvl and its base matches the rolled
    type; its item level is the rolled one (never below the unique's own level),
    and it keeps its authored stats and price. When the roll hits but no unique
@@ -45,7 +45,7 @@ allowed, and how strong affix values are. It also raises the price.
    multiplicative percent modifier applied to the rarity's chance after the
    roll is drawn: night drops are unchanged (0), trader stock rolls at +30% (a
    20% magic roll becomes 26%) and blacksmith masterworks at −50% (20% becomes
-   10%, rare 30% becomes 15%, epic 45% becomes 22.5%). The result is clamped to
+   10%, rare 25% becomes 12.5%, epic 35% becomes 17.5%). The result is clamped to
    0–100, and the trader's plain catalogue rows are commons, so the bonus only
    shows on its rolled stock and rerolls. The modifier changes only how often a
    rarity turns into a unique, never which rarity the item ends up as: the
@@ -90,8 +90,15 @@ older save still shows them. The Gear panel's **Uniques** tab lists every
 authored unique: found first, then the higher rarity, then name. Its chip row
 groups that list — All, one chip per rarity, and Missing — and each chip carries
 its own count, so a player can see which tier is short and jump straight to what
-is left. A locked row keeps its rarity, slot and item-level gate: it says where
-the unique starts to roll, but never its name.
+is left. A locked row keeps its rarity, slot and night band: it names the nights
+where the unique starts and stops rolling (`Nights 4–9`) and, while the current
+night is in that band, says it can roll now, but never its name. Missing is a
+target list ordered by the earliest gate. A found row and a found set piece say
+where the unique is now (`Worn`, `In bag`, `Not owned`), a find from the
+current night or the night just won carries a `NEW` badge, and a found set piece
+opens its info card. A new codex entry shows a short toast on purchase and on
+the night-end card. The Inventory Gear tab has its own filter chips above the
+bag, and the hero stat sheet pages every row eight at a time.
 
 **Sets pay once per run.** A codex set is a list of unique ids, and one unique
 can sit in more than one set: Emberwake and Primal Reactions share two members.
@@ -246,6 +253,9 @@ this pass.
 | Epic | 3–5 | 3.2 |
 | Unique (any of the four tiers) | fixed authored stats | fixed authored price |
 
+The `Price ×` column is `rarity.priceMul`; random affixes also scale the final
+price with the count, type and roll quality factors in §6.
+
 - At most 3 prefixes and 3 suffixes, no duplicate affix, chosen by affix
   `weight` among affixes allowed on the slot.
 - **Pools.** Every affix belongs to a roll pool (`stat` by default, or
@@ -325,15 +335,15 @@ this pass.
 
 A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
 item of that subtype then gets one value in that range, at 2 decimal places
-like an affix value, never removable, and it reads the same everywhere: the
-first line of the detail box in the shop, the
-bag and the inventory, tagged `Implicit` in gold, and an `Implicit` heading of
-its own in the item info card (stat, roll, range). One helper,
-`implicitDetailLine`, builds that line for all three panels. It is not an affix: it does not count
-toward the rarity's affix count or the prefix/suffix caps, and it is stored as
-its own `implicit` number on the item, so a save without one simply has no
-implicit. Authored uniques and blacksmith base stock carry none. The range lives
-in `subtypes`, so a weapon class can be retuned in one edit.
+like an affix value, never removable, and it reads the same everywhere: in the
+iconless, dimmed built-in stats row at the top of the detail box in the shop,
+the bag and the inventory (summed with any base or unique row of the same
+stat), and under an `Implicit` heading of its own in the item info card (stat,
+roll, range). It is not an affix: it does not count toward the rarity's affix
+count or the prefix/suffix caps, and it is stored as its own `implicit` number
+on the item, so a save without one simply has no implicit. Authored uniques and
+blacksmith base stock carry none. The range lives in `subtypes`, so a weapon
+class can be retuned in one edit.
 
 ### Traits
 
@@ -351,12 +361,23 @@ so it never changes. The ban also reaches the item's own set: a family, authored
 set or subtype set never gives back a stat a piece's trait bans, and the set row
 it would have earned is not shown. A unique never takes a trait that bans one of
 its own rows, so an authored effect is never stripped. The rest (`modifiers`,
-`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
-Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
-and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
-only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
-so Ancient and Bound — which only shape the roll — are not. `learnedTraits` lives
-on the save (v3).
+`mechanics`) apply while equipped, sourced `trait:<id>`. `onDeath` acts when the
+hero falls: on a campaign night lost by the player's death, a worn piece
+whose trait says `destroy` (Fragile) is torn out of the save and its slot is
+emptied, and the lost-night card names it in a Tip. Endless and custom-wave
+exits are training runs and keep the piece. **`cannotUnequip` (Bound, Cursed)**
+blocks unequip and swap in the bag panel while the piece is worn; status text
+names the trait. Salvage refuses equipped items (and bag items the player
+locked). A campaign death removes only pieces with `onDeath: destroy` (Fragile);
+slot-locked gear stays unless it is also Fragile. Shipped: Ancient, Bound (+30%
+affix values and cannot be unequipped while worn), Keen, Swift, Wallforged,
+Nimble, Hollow, Overgrown, Hungry (curse group: vampiric trade, shown in red),
+Cursed (+1 affix, slot lock, shown with a lock icon), Twin, Runed and Fragile.
+`learnable` marks the ones the Traitwright may teach and imprint;
+only a trait with a runtime effect (`modifiers`, `mechanics`, or
+`cannotUnequip`) can be learnable; roll-time-only traits such as Ancient are not.
+Known-trait chips and the footnote show `traitEffectSummary` so slot locks and
+roll rules read before imprint. `learnedTraits` lives on the save (v3).
 
 ### The Traitwright
 
@@ -444,7 +465,26 @@ timings after attack speed, and `knockbackPct` / `projectileSpeedPct` scale
 those weapon numbers. Attack timings are divided
 by the raw attack-speed multiplier (`1 + attackSpeedPct/100`) and move speed is
 `moveSpeedWu × (1 + moveSpeedPct/100)`; neither is floored. Armour gives
-`armour / (armour + 60)` damage reduction, capped at 75%.
+`armour / (armour + halfReductionAt(night))` damage reduction, capped at
+`maxReductionPct(night)`. Shipped tuning uses `halfReductionAt` **80** and a **65%**
+cap on night 1; each later campaign night adds **3** to that knee
+(`siegeFatiguePerNight`). Field reference: [`DATA_FIELDS.md`](./DATA_FIELDS.md)
+(`items.armour`).
+
+**Siege fatigue (what players see).** Item cards still read `Armour N · X% DR`
+and compare panels still say **Damage reduction**; only the **X%** moves with
+your **save night**. Town, shop compare and night loot use the night on the save;
+when you start a campaign defense, that night is **pinned for the run** so DR
+does not change mid-fight. **Flat damage reduction** does not fatigue. **Endless**
+and **wave planner** runs always use night **1** (no siege fatigue).
+
+Design intent: nights 13–25 stay threatening even for a build that “solved”
+armour early. The **armour stat on a piece is unchanged**—only how much % DR
+that total armour buys softens unless you keep upgrading or stacking armour.
+Example with shipped knees: **80** armour is about **50% DR** on night 1
+(`80 / (80 + 80)`), about **43%** on night 10 (`80 / (80 + 107)`), and about
+**37%** on night 20 (`80 / (80 + 137)`). The **65% cap** is fixed today
+(`siegeCapShrinkPerNight` is 0).
 
 Crit chance and crit damage add to the player's authored base (`player.json`
 10% / +50% today). Everything the player deals to an enemy rolls, including
@@ -454,7 +494,8 @@ untagged damage never crit, and nothing the enemies do to the player crits.
 ## 6. Price
 
 ```
-price = round(basePrice × rarity.priceMul × (1 + itemLevelPriceStepPct/100 × (ilvl − base.minItemLevel)))   (min 1)
+basePrice = round(base.price × (1 + itemLevelPriceStepPct/100 × (ilvl − base.minItemLevel)))
+price = round(basePrice × rarity.priceMul × countFactor × typeFactor × qualityFactor)   (min 1)
 unique price = round5(((rarityBase + points) × goldPerPoint[rarity] + extras) × jitter)   (min 1)
   round5 = nearest multiple of 5, jitter = fixed 0.93–1.07 per unique
 shop price = round(price × shop.priceMulPct / 100)   (min 1)
@@ -463,6 +504,30 @@ sell value = floor(price × loot.sellBackPct / 100)     (30%)
 
 `itemLevelPriceStepPct` is 8, so each level above the base's minimum adds 8%
 of the base price.
+
+**Random affixes change the price.** A magic, rare or epic item is worth more
+when it has more affixes, stronger affix types, or higher rolls. Common items
+(no affixes) keep `basePrice × rarity.priceMul`, and a plain legendary with no
+affixes uses the same flat price. Uniques keep their authored price.
+
+| Factor | Value |
+|--------|-------|
+| `countFactor` | Rolled affix count ÷ the rarity's average count `(minAffixes + maxAffixes) / 2` (magic 2, rare 3, epic 4). Trait bonus affixes count, so a Hollow rare with 6 affixes has `countFactor` 2. A rarity with average 0 (legendary) keeps `countFactor` 1. |
+| `typeFactor` | Mean `priceWeight` of the rolled affixes ÷ the roll-weight-weighted mean `priceWeight` of every affix the base can roll at its item level and rarity (same type, subtype `requires` and `affixRollableAt` gates as generation, with `generation.pools.*.weightMulByRarity`). Affixes with zero roll weight are left out; pool caps, position limits and trait bans do not change the average. When the pool average is 0, `typeFactor` is 1. |
+| `qualityFactor` | Mean roll-band multiplier from each saved `roll.raw` percentile inside its tier range: below 20% ×0.85, 20–40% ×0.92, 40–60% ×1.00, 60–80% ×1.08, 80–95% ×1.15, 95% and up ×1.25. A roll with no saved record, or a zero-width tier (min = max), counts as ×1. |
+
+`priceWeight` per affix (data in `items.json`, default 1, must be 0 or more):
+
+| Weight | Affixes |
+|--------|---------|
+| 1.4 | crit chance (`Precise`, `Deadeye`), lifesteal (`of Leeching`) |
+| 1.3 | armour (`Sturdy`), max HP (`Vital`), melee damage (`Sharp`), ranged damage (`Keen`), damage % (`Brutal`), spell power (`Arcane`), armour % (`Plated`) |
+| 1.0 | all other affixes: attack speed, element damage and splits, named spell damage / cooldown, crit damage, windup, recovery, move speed, procs, mechanics |
+| 0.6 | melee reach (`Reach`), melee arc (`Cleaving`), knockback (`of Impact`), projectile speed (`of Loosing`), conditional damage (`Desperate`, `of the Last Gate`, `Opportunist`), scaling damage (`of Reprisal`, `of Requital`, `of the Avenger`) |
+
+The factors are multiplied unrounded and the result rounds once at the end.
+A banned affix rerolled at resolve counts as the rerolled affix. Unknown affix
+ids are ignored; an item with no known affix uses `basePrice × rarity.priceMul`.
 
 Uniques ignore that step and price from their **stat budget** instead, so a
 legendary with three weak lines does not cost more than an epic with four
@@ -573,7 +638,7 @@ No change to `requests.payoutPct` (155%) warranted. Preset for the old trader:
 ## 8. Trader buy requests
 
 Every night the trader also posts **buy requests** (`shops.trader.requestCount`:
-3, 4 at trader L3). Each request pays `requests.payoutPct` (**150%**) of a
+3, 4 at trader L3). Each request pays `requests.payoutPct` (**155%**) of a
 matching item's value, far more than the 30% normal sell price. A request is
 one of (`requests.kindWeights`):
 
@@ -603,6 +668,108 @@ Sell all and of the trader's requests (so a request matches the next best piece
 instead). Locks live in `save.gear.lockedUids` and are dropped with the item.
 The Sell tab's **Sell all** takes two presses: the first marks every piece it
 would sell and shows the gold, the second sells them.
+
+### Item worth and verdicts
+
+The panels never decide a piece on a single stat. `src/gear/gearValue.ts`
+values a loadout on the two axes a night turns on: DPS and effective HP (max HP
+against the armour curve). The score is their product, so a percent of damage
+and a percent of effective HP count the same.
+
+**Both weapon modes count.** The player holds a melee weapon and a ranged one,
+and fights in one mode at a time. DPS therefore takes the better mode in full
+and the other at half (`SECOND_MODE_WEIGHT`): a bow upgrade is never worth
+nothing to a sword build, and neither mode can cancel the other. The half is a
+fallback, not an equal: the player still swings one weapon at a time.
+
+Every other stat multiplies the score at its own weight per point
+(`UTILITY_POINT_WEIGHT`), because they are not worth the same. Each point is
+measured against one hit from the exchange, using the shipped numbers: a median
+weapon hit is 37 (64 DPS on a 570 ms cycle), and enemy hits run 4-48 (median
+15, worst 48).
+
+| Stat | Weight per point | What one point is worth |
+|---|---|---|
+| Move speed | 0.005 | 0.5% fewer hits. The sim prices +100% speed as half the hits avoided, so 1% is 0.5%. |
+| Flat damage reduction | 0.02 | One point off a late-night hit of 48 is 2.1%. Priced at the worst hit, so the end of a night is not overvalued. |
+| Lifesteal | 0.008 | 1% of a 37 hit is 0.37 HP, which is 0.8% of a 48 hit. It pays back on every hit and grows with the player's damage, but a heal at full HP is wasted. |
+| Melee reach | 0.002 | A swing covers arc × reach², so a point adds 2% of area, paid at a tenth. |
+| Melee arc | 0.001 | A point adds 1% of area, paid at a tenth: only an enemy at the edge of the swing turns into damage. |
+| Ranged range | 0.001 | A point of arc: a longer firing line adds no shot. No affix rolls it, only base implicits do. |
+| Knockback | 0.001 | A point of arc: it buys spacing, but pushes the next swing out of reach. |
+| Projectile speed | 0.0005 | Half a point of arc: the shot already lands, it only lands sooner. |
+
+A max-tier roll of these affixes therefore reads: move speed +10.5-12% (21-24),
+lifesteal +9.6-11.2% (12-14), melee reach +5.8-6.6% (29-33), melee arc
++5.2-5.9% (52-59), projectile speed +3-3.5% (60-70), knockback +6-7% (60-70),
+and flat reduction +4% for the 2 points a unique carries. Each one sits under a
+main stat roll (damage, attack speed, max HP, armour) and over a single proc.
+One proc, mechanic or active is a flat 2%, so a unique with no stats is never
+worth nothing.
+
+**Weapon hits use the game's hit formula.** Offence reads each weapon's own
+damage type (the subtype type, `impact` when unarmed) through the same
+multiplier the game applies: the element bonus of that type, the general
+physical bonus on physical hits only, and the class bonus on weapon hits. A
+gain split copies its share of the *base* hit as an element, scaled by that
+element's bonus and taking the swing's crit, so +fire gear lifts a fire weapon
+hit. A gen-3 splash lands on one other enemy within the affix's radius, not on
+the target the swing is valued on, so the single-target score leaves it out. A
+convert split moves a slice to an element and leaves the total unchanged (the
+moved slice takes no element bonus in the game), so the score gives it no
+extra damage. Checked against the runtime in `gearValue.test.ts`: on a
+20-damage blade a 20% fire gain deals 24, 26 with +20% fire and 28 with +50%
+magic class bonus.
+
+**Riders and ramps count only where the game applies them.** The live rider
+pass reads only damage stats on hits (element, class, physical) and the
+defensive stats (armour, armour percent, flat damage reduction, max HP, max HP
+percent); `riderDamageMult` and `gearDefenceStats` ignore every other stat. The
+live ramp pass reads only attack speed, element / class / physical damage,
+named spell damage, global cooldown and school cooldown; any other ramped stat
+has no effect there. A rider or ramp on a stat outside those lists therefore
+adds nothing to the score.
+
+A rider also needs a condition its live pass can see. The damage pass reads
+only the wearer's and target's HP (below or above HP, target below or above
+HP); the defence pass reads the wearer's HP, motion and last-hit time (below
+or above HP, stationary, moving, recently hit). Any other condition never holds
+in the game, so it pays nothing. The HP / target conditions use the sim's
+measured bands (`CONDITION_UPTIME`: 0.15 below low HP, 0.55 above high HP, 0.2
+with the target below its threshold; `vsAboveHpPct` has no band and uses the
+default); the motion and recent-hit conditions use the sim's blunt half
+(`DEFAULT_RIDER_UPTIME`: the same half as its near-wall, hold-the-line and
+kill-gated ramp shares). The rolled threshold or window is ignored. A ramp
+adds its per-stack bonus times its stack cap times 0.5 (`RAMP_STACK_SHARE`,
+the sim's own `talentStackShare`: a ramp that needs events is not worth its cap
+on average). No shipped affix carries a rider yet; ramps ship on the gen-2/3
+pools (attack speed, spell damage, spell cooldown, damage on hit taken), and
+all four are stats the ramp pass reads. Both fold into the same stats the rest
+of the score reads, so a ramping attack speed, weapon damage or spell bonus
+lands where it applies.
+
+**Spell stats use fixed weights.** The score does not read the player's spell
+bar. Weights fall with how many spells a stat reaches: general spell stats
+(spell power, global cooldown, blast, damage over time, spell vamp and magic
+damage) count 0.5% a point; element damage and school cooldown count 0.3% a
+point; one named spell's damage or cooldown counts 0.15% a point. An element
+bonus can also lift a matching weapon hit through offence. The same piece
+therefore gets the same utility value whatever spells the player carries.
+Named-spell damage and school cooldown totals add up every entry on the item,
+without checking whether a spell is on the bar.
+
+A swap is **Better** when the score rises more than 2%, **Worse** when it falls
+more than 2%, and **Equal** inside that band — unless every compare row moves
+the same way. A piece that gives nothing up is a clean gain the player can feel
+even at +1%, so the band calls it Better (and Worse when no row rises). Equal
+is left for a real trade or no change. A drop with one lower stat reads Better
+when it wins overall. The night-end row and tooltip show only the verdict word
+(Better, Equal or Worse) with no percent or explanation, since the score is an
+estimate. A bag slip on the Sell tab shows only **KEEP** or **SELL**. The
+request and unique rules come first, so gold and the things only one copy can do
+still decide the slip. A set completion bonus is priced into the same score as
+every other stat and effect, so a piece that finishes a set keeps its place
+only when the bonus makes it worth more overall.
 
 ## 9. Gear mechanics and active abilities
 

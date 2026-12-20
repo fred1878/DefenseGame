@@ -7,6 +7,7 @@ import {
   pactRank,
   pointsSpent,
   romanNumeral,
+  requirementRankFraction,
   rowGate,
   talentRank,
   treePointsSpent,
@@ -86,7 +87,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "sweepingStrikes":
       return `${round1(ability.chancePct)}% chance to also strike an enemy in reach`;
     case "riposte":
-      return `A hit taken opens ${seconds(ability.windowMs)} to answer with a ${seconds(ability.stunMs)} stun · ${seconds(ability.cooldownMs)} cooldown`;
+      return `A hit taken opens ${seconds(ability.windowMs)} to answer with a ${seconds(ability.stunMs)} stun${ability.damagePct ? ` and ${round1(ability.damagePct)}% weapon damage` : ""} · ${seconds(ability.cooldownMs)} cooldown`;
     case "riposteWard":
       return `${seconds(ability.invulnMs)} invulnerable when the answer lands`;
     case "hangOn":
@@ -106,11 +107,11 @@ export function abilityLine(ability: TalentAbility): string {
     case "stillness":
       return `Standing still builds up to +${round1(ability.maxSpellDamagePct)}% spell damage over ${seconds(ability.rampMs)} and up to +${round1(ability.lightningKnockbackPct)}% lightning knockback`;
     case "combustion":
-      return `Each hit that fails to crit adds +${round1(ability.critChancePct)}% crit chance and +${round1(ability.critDamagePct)}% crit damage · resets on a crit`;
+      return `Each spell hit that fails to crit adds +${round1(ability.critChancePct)}% spell crit chance and +${round1(ability.critDamagePct)}% spell crit damage · resets on a spell crit`;
     case "spellCritBurn":
-      return `Spell crits burn for ${round1(ability.dps)} damage a second until the target dies`;
+      return `Spell crits burn for ${round1(ability.pctPerSec)}% of the hit a second until the target dies`;
     case "powderKeg":
-      return `A crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
+      return `A spell crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
     case "damageVsControlPct":
       return `+${round1(ability.pct)}% damage to rooted, stunned or slowed enemies`;
     case "critVsControlPct":
@@ -151,6 +152,10 @@ export function abilityLine(ability: TalentAbility): string {
       return `Control effects last ${round1(ability.pct)}% longer`;
     case "critMoveSpeed":
       return `A melee crit grants ${round1(ability.meleePct)}% move speed for ${seconds(ability.ms)}, and a direct hit spell crit does the same on its own window; the two stack`;
+    case "critHaste":
+      return `A critical hit grants +${round1(ability.attackSpeedPct)}% attack speed and +${round1(ability.moveSpeedPct)}% move speed for ${seconds(ability.ms)}`;
+    case "loadedDeck":
+      return `Each kill loads a card: +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage for the night, up to ${ability.maxStacks} cards · a full deck adds +${round1(ability.fullDeckCritChancePct)}% crit chance`;
     case "frostCritDamage":
       return `Crit damage equal to ${round1(ability.pctOfFrost)}% of your frost damage bonus`;
     case "controlCrit":
@@ -240,7 +245,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "wildcard":
       return `+${round1(ability.chancePct)}% chance a failed crit still flips the coin`;
     case "coinFlip":
-      return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and half that on a loss`;
+      return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and cuts the same on a loss`;
     case "coinBias":
       return `The coin lands heads ${round1(ability.chancePct)}% more often`;
     case "coinDouble":
@@ -282,7 +287,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "gravePact":
       return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
     case "deathlessShadowform":
-      return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.spellDamagePct)}% spell damage and +${round1(ability.shadowDamagePct)}% shadow damage · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
+      return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.shadowDamagePct)}% shadow damage and +${round1(ability.moveSpeedPct)}% move speed · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
     case "allyDamageHeal":
       return `You heal for ${round1(ability.healPct)}% of the damage your wraiths deal`;
     case "allySlowAura":
@@ -376,13 +381,21 @@ export function requirementLine(
   talents: SaveTalents,
   loc: TalentLocation,
 ): string {
-  const reqs = loc.node.requires ?? [];
+  const reqs = loc.node.requires;
   if (reqs.length === 0) return "";
   const nodes = catalog.trees.flatMap((tree) => tree.nodes);
   const parts = reqs.map((req) => {
     const node = nodes.find((n) => n.id === req.node);
-    const rank = Math.min(talentRank(talents, req.node), req.minRank);
-    return `${node?.name ?? req.node} ${rank}/${req.minRank}`;
+    const name = node?.name ?? req.node;
+    const fraction =
+      node === undefined
+        ? `${Math.min(talentRank(talents, req.node), req.minRank)}/${req.minRank}`
+        : requirementRankFraction(
+            node,
+            req.minRank,
+            talentRank(talents, req.node),
+          );
+    return `${name} ${fraction}`;
   });
   const unmet = reqs.some((req) => talentRank(talents, req.node) < req.minRank);
   return unmet ? `Needs ${parts.join(" · ")}` : "";

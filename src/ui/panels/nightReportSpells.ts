@@ -57,15 +57,13 @@ export function paintSpells(
       allies.text,
     );
     reportRows(kit, L, alliesPanel.y, allies.lines);
-    if (alliesPanel.footY !== null) {
-      kit
-        .label(L.innerL + 12, alliesPanel.footY, allies.foot, {
-          size: T.foot,
-          color: DG_THEME.textMuted,
-          originY: 0.5,
-        })
-        .fit(allies.foot, L.innerW - 24);
-    }
+    kit
+      .label(L.innerL + 12, alliesPanel.footY!, allies.foot, {
+        size: T.foot,
+        color: DG_THEME.textMuted,
+        originY: 0.5,
+      })
+      .fit(allies.foot, L.innerW - 24);
   }
   reportMeterBlock(kit, L, L.discipline, "Cast discipline", spells.discipline);
   reportMeterBlock(kit, L, L.upkeep, "Utility & upkeep", spells.upkeep);

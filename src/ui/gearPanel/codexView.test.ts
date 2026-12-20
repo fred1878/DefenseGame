@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
+import { addItem } from "../../gear/inventory";
+import { createUniqueItem } from "../../gear/itemGen";
+import { createEmptyGear } from "../../gear/saveGear";
 import { gearFixture } from "../../test/gearFixture";
 import { panelCatalog } from "../../test/gearPanelFixture";
 import { UNIQUE_SETS } from "../../gear/uniqueSets";
@@ -23,8 +26,8 @@ describe("codexPageView", () => {
     expect(locked.name).toBe("???");
     expect(locked.info).toBeNull();
     expect(locked.line).toContain("Not yet found");
-    // A locked row names the item level where the unique starts to roll.
-    expect(locked.night).toMatch(/^Rolls at ilvl \d+\+$/);
+    // A locked row names the nights where the unique starts and stops rolling.
+    expect(locked.night).toMatch(/^Nights \d+–\d+$/);
   });
 
   it("groups the rows by rarity and by what is still missing", () => {
@@ -37,6 +40,12 @@ describe("codexPageView", () => {
     const missing = codexPageView(catalog, save, 0, "missing");
     expect(missing.cards).toHaveLength(3);
     expect(missing.cards.every((card) => !card.found)).toBe(true);
+    // Missing is a target list: the earliest night gate comes first.
+    expect(missing.cards.map((card) => card.id)).toEqual([
+      "warden_idol",
+      "prism_cap",
+      "flamebrand",
+    ]);
     // The chips count their own group, over the whole codex.
     expect(missing.chips.find((chip) => chip.id === "missing")?.count).toBe(
       "3",
@@ -83,6 +92,64 @@ describe("codexPageView", () => {
   it("clamps a page past the end", () => {
     expect(codexPageView(catalog, saveWith({}), 9).page).toBe(0);
   });
+
+  it("says when a missing unique rolls on the current night", () => {
+    const save = { ...saveWith({ spark_band: 2 }), night: 5 };
+    const page = codexPageView(catalog, save, 0);
+    const warden = page.cards.find((card) => card.id === "warden_idol")!;
+    expect(warden.night).toBe("Nights 4–9");
+    expect(warden.line).toBe("Not yet found. Rollable now.");
+    const flame = page.cards.find((card) => card.id === "flamebrand")!;
+    expect(flame.line).toBe("Not yet found.");
+  });
+
+  it("marks a new find from this night or the night just won", () => {
+    const base = { ...createNewSave(), discoveredUniques: { spark_band: 3 } };
+    const find = (night: number) =>
+      codexPageView(catalog, { ...base, night }, 0).cards.find(
+        (card) => card.id === "spark_band",
+      )!;
+    expect(find(3).isNew).toBe(true);
+    expect(find(4).isNew).toBe(true);
+    expect(find(5).isNew).toBe(false);
+  });
+
+  it("carries where each found unique is now, and Found without a record", () => {
+    let gear = createEmptyGear();
+    gear = addItem(gear, createUniqueItem(catalog, "spark_band")).gear;
+    gear = addItem(gear, createUniqueItem(catalog, "warden_idol")).gear;
+    gear = addItem(gear, createUniqueItem(catalog, "flamebrand")).gear;
+    const [spark] = gear.items;
+    const save = {
+      ...createNewSave(),
+      night: 3,
+      gear: { ...gear, equipped: { ring1: spark!.uid } },
+      discoveredUniques: { spark_band: 2, warden_idol: 3, prism_cap: 4 },
+    };
+    const cards = codexPageView(catalog, save, 0).cards;
+    const byId = (id: string) => cards.find((card) => card.id === id)!;
+    expect(byId("spark_band")).toMatchObject({
+      night: "Night 2",
+      ownership: "worn",
+      isNew: true,
+    });
+    expect(byId("warden_idol").ownership).toBe("bag");
+    expect(byId("flamebrand")).toMatchObject({
+      night: "Found",
+      ownership: "bag",
+      isNew: false,
+    });
+    expect(byId("prism_cap")).toMatchObject({
+      night: "Night 4",
+      ownership: "gone",
+      isNew: false,
+    });
+    expect(
+      codexPageView(catalog, { ...save, night: 5 }, 0).cards.find(
+        (card) => card.id === "warden_idol",
+      )?.isNew,
+    ).toBe(false);
+  });
 });
 
 describe("codexPageView sets view", () => {
@@ -103,6 +170,8 @@ describe("codexPageView sets view", () => {
       found: false,
       label: "??? · Legendary Melee",
       color: "",
+      ownership: null,
+      info: null,
     });
   });
 
@@ -115,12 +184,14 @@ describe("codexPageView sets view", () => {
     );
     const embers = page.sets!.find((set) => set.id === "embers")!;
     expect(embers.found).toBe(1);
-    expect(embers.pieces[0]).toEqual({
+    expect(embers.pieces[0]).toMatchObject({
       id: "emberbrand",
       found: true,
       label: "Emberbrand",
       color: panelCatalog.rarities.legendary.color,
+      ownership: "gone",
     });
+    expect(embers.pieces[0]?.info?.title).toContain("Emberbrand");
     const chip = page.chips.find((row) => row.id === "sets")!;
     expect(chip.count).toBe("0/4");
     expect(chip.active).toBe(true);
@@ -141,6 +212,24 @@ describe("codexPageView sets view", () => {
     expect(row.complete).toBe(true);
     expect(row.claimed).toBe(true);
     expect(page.chips.find((chip) => chip.id === "sets")?.count).toBe("1/4");
+  });
+
+  it("names a found set piece's ownership and info card", () => {
+    let gear = createEmptyGear();
+    gear = addItem(gear, createUniqueItem(panelCatalog, "emberbrand")).gear;
+    const save = {
+      ...saveWith({}),
+      gear: { ...gear, equipped: { meleeWeapon: gear.items[0]!.uid } },
+      discoveredUniques: { emberbrand: 2 },
+    };
+    const page = codexPageView(panelCatalog, save, 0, "sets");
+    const embers = page.sets!.find((set) => set.id === "embers")!;
+    expect(embers.pieces[0]).toMatchObject({
+      id: "emberbrand",
+      found: true,
+      ownership: "worn",
+    });
+    expect(embers.pieces[0]?.info?.title).toContain("Emberbrand");
   });
 });
 

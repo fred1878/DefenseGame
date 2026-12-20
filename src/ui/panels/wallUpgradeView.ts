@@ -47,7 +47,7 @@ function wallDefenseTierSummary(
   id: WallDefenseId,
   tier: WallDefenseTier,
 ): string {
-  const n = (key: string) => tier.values[key] ?? 0;
+  const n = (key: string) => tier.values[key]!;
   switch (id) {
     case "wall_sentry": {
       let out = `${n("damage")}dmg/${secs(n("cooldownMs"))}`;
@@ -112,7 +112,7 @@ export function wallUpgradeView(
   save: SaveGame,
   def: BuildingDef | undefined,
   policy?: EconomyPolicy,
-  opts: { bought?: number } = {},
+  opts: { bought?: number | undefined } = {},
 ): UpgradeSheetView | null {
   if (!def || def.maxLevel <= 0) return null;
   const level = save.buildings.wall ?? 0;
@@ -142,7 +142,7 @@ export function wallUpgradeView(
         })),
       ]
     : [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
-  const short = Math.max(0, (cost ?? 0) - save.gold);
+  const short = cost === null ? 0 : Math.max(0, cost - save.gold);
   return {
     title: "Wall",
     level,
@@ -153,8 +153,8 @@ export function wallUpgradeView(
     rows,
     roast: maxed
       ? VOICE.capped
-      : affordable
-        ? VOICE.ready(cost ?? 0, wallHpAtLevel(level + 1))
+      : cost !== null && affordable
+        ? VOICE.ready(cost, wallHpAtLevel(level + 1))
         : VOICE.short(short),
     ...(bought ? { bought } : {}),
   };

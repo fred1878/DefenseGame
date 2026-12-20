@@ -20,6 +20,7 @@ import {
   addPaperRule,
   addParchment,
   addParchmentDeskSheet,
+  ageSheetEdge,
 } from "./spellBarParchment";
 
 /** The helpers return Phaser objects; the fakes record what was drawn. */
@@ -388,6 +389,64 @@ describe("addParchmentDeskSheet", () => {
     const parts = fakes(addParchmentDeskSheet(scene, 24, 24));
     expect(parts.some((part) => part.kind === "nineslice")).toBe(false);
     expect(parts[0]!.args[4]).toBe(PARCHMENT.desk);
+  });
+});
+
+describe("parchment edges that close up", () => {
+  it("washes nothing when the edge leaves no band", () => {
+    const { scene } = paperScene();
+    const art = addParchment(scene, PARCHMENT_TEXTURE.paper, 0, 0, 100, 50)!;
+    const wash = ageSheetEdge(scene, art, 0, 0, 100, 50, 0);
+    // edge 0: rim 0, band 0, so no strip is drawn at all.
+    const gfx = wash as unknown as { callsTo: (m: string) => unknown[] };
+    expect(gfx.callsTo("fillRect")).toHaveLength(0);
+  });
+
+  it("draws only the top and bottom strips when the sides close up", () => {
+    const { scene } = paperScene();
+    const art = addParchment(scene, PARCHMENT_TEXTURE.paper, 0, 0, 100, 20)!;
+    // edge 10 leaves a 5 px rim and band, and the inner height is just the two
+    // bands: the side strips would have no height, so they are skipped.
+    const wash = ageSheetEdge(scene, art, 0, 0, 100, 20, 10);
+    const gfx = wash as unknown as { callsTo: (m: string) => unknown[] };
+    expect(gfx.callsTo("fillRect")).toHaveLength(2);
+  });
+
+  it("drops the tone fill when the box is narrower than its edge", () => {
+    const { scene } = paperScene();
+    const parts = fakes(
+      addPaperBox(scene, 0, 0, 4, 4, PARCHMENT_TEXTURE.paper),
+    );
+    // Backing, art and wash only: the inner rect would have no area.
+    expect(parts.filter((part) => part.kind === "rectangle")).toHaveLength(1);
+  });
+
+  it("stops at the size check when the grain art has no measured size", () => {
+    const drawImage = vi.fn();
+    const scene = {
+      children: { list: [] as unknown[] },
+      textures: {
+        // Never cached: only the tile art itself is "there".
+        exists: (key: string) => !key.startsWith("ui_parch_grain_"),
+        get: () => ({ getSourceImage: () => ({}) }),
+        createCanvas: () => ({ getContext: () => ({ drawImage }) }),
+      },
+    };
+    expect(addPaperGrain(asScene(scene as never), 0, 0, 100, 50)).toBeNull();
+    expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it("reads a child whose list is not an array as unused when evicting", () => {
+    const { scene, remove } = paperScene();
+    for (let i = 1; i <= PARCHMENT_GRAIN_CACHE_LIMIT; i++) {
+      addPaperGrain(scene, 0, 0, 100, 50 + i);
+    }
+    (scene as unknown as { children: { list: unknown[] } }).children.list.push({
+      texture: { key: "other" },
+      list: 5,
+    });
+    addPaperGrain(scene, 0, 0, 100, 50 + PARCHMENT_GRAIN_CACHE_LIMIT + 1);
+    expect(remove).toHaveBeenCalledWith("ui_parch_grain_paper_100x51_0_0");
   });
 });
 

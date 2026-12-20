@@ -109,5 +109,5 @@ function stableKey(value: unknown): string {
     const keys = Object.keys(row).sort();
     return `{${keys.map((k) => `${JSON.stringify(k)}:${stableKey(row[k])}`).join(",")}}`;
   }
-  return JSON.stringify(value) ?? "null";
+  return JSON.stringify(value)!;
 }

@@ -317,9 +317,10 @@ function rollBandValue(rng: Rng, min: number, max: number): number {
  * Every affix `base` may roll at `itemLevel`: the type fits, the tier is
  * unlocked, the window is open and no trait bans its stat. `requires.subtypes`
  * is a second gate on top of `types`: a spear can never roll a bow-only affix,
- * even though both are weapons.
+ * even though both are weapons. Item pricing calls it with an empty ban set so
+ * the price uses the same eligible pool as generation.
  */
-function affixPoolFor(
+export function affixPoolFor(
   catalog: GearCatalog,
   base: ItemBase,
   itemLevel: number,

@@ -389,10 +389,22 @@ describe("TownScene flows (real Phaser)", () => {
     ).toBeDefined();
   });
 
+  it("a building that cannot be built yet flashes its reason", () => {
+    // The yard unlocks at night 3; at night 1 its tap only reports that.
+    tapTown(h(), town, "town-building-town_special_gravewright_yard");
+    h().step(2);
+    const status = (
+      town as unknown as { hud: { statusText: Phaser.GameObjects.Text } }
+    ).hud.statusText;
+    expect(status.text).toContain("unlocks at night");
+    expect(town.e2eGetUiTapTargets()["fortify-close"]).toBeUndefined();
+  });
+
   it("e2eStartNight goes straight to the Defense scene", async () => {
     town.e2eStartNight();
     await waitForDefense(h());
   });
+
   it("a fully upgraded town reads as the max growth stage", async () => {
     const save = getSave(town.registry);
     save.buildings = {

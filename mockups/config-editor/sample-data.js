@@ -5434,7 +5434,6 @@ window.CONFIG_MOCK = {
         "minSlowSpeedMul": 0.1,
         "enemyKnockbackDecayMs": 260,
         "knockbackWeightBaseline": 100,
-        "enemyProjectileKnockbackMul": 0.65,
         "enemyProjectileHitSlackPx": 6,
         "playerProjectileHitSlackPx": 6,
         "lobOvershootPx": 14,
@@ -5552,7 +5551,8 @@ window.CONFIG_MOCK = {
           "learnable": false,
           "pricePoints": 15,
           "effects": {
-            "affixValueMulPct": 30
+            "affixValueMulPct": 30,
+            "cannotUnequip": true
           }
         },
         "keen": {
@@ -6201,8 +6201,8 @@ window.CONFIG_MOCK = {
       },
       "uniqueChanceByRarity": {
         "magic": 20,
-        "rare": 30,
-        "epic": 45,
+        "rare": 25,
+        "epic": 35,
         "legendary": 100
       },
       "uniqueChanceBySource": {
@@ -18029,7 +18029,7 @@ window.CONFIG_MOCK = {
       "heroClearingRowMax": 11,
       "refundPct": 70,
       "ruinRebuildPct": 50,
-      "repairGoldPerHp": 0.12,
+      "repairHpPct": 50,
       "repairChargePct": 30,
       "structureWinWearPct": 8,
       "yardUnlockNight": 3,
@@ -18287,12 +18287,12 @@ window.CONFIG_MOCK = {
         "startingPoints": 2,
         "rowGates": [
           0,
-          5,
-          10,
-          15,
-          20
+          6,
+          12,
+          18,
+          24
         ],
-        "capstoneAttunement": 2,
+        "capstoneAttunement": 3,
         "pactGates": [
           4,
           8,
@@ -20652,22 +20652,6 @@ window.CONFIG_MOCK = {
             },
             {
               "station": 2,
-              "id": "tough",
-              "name": "Tough",
-              "icon": "bracers",
-              "maxRank": 1,
-              "description": "Stubborn flesh.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "maxHpPct",
-                    "value": 6
-                  }
-                ]
-              }
-            },
-            {
-              "station": 2,
               "id": "iron_stomach",
               "name": "Iron Stomach",
               "icon": "meat",
@@ -20678,22 +20662,6 @@ window.CONFIG_MOCK = {
                   {
                     "kind": "healingReceived",
                     "pct": 10
-                  }
-                ]
-              }
-            },
-            {
-              "station": 2,
-              "id": "steady",
-              "name": "Steady",
-              "icon": "steeltoe-boots",
-              "maxRank": 2,
-              "description": "Wounded feet still move.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 5
                   }
                 ]
               }
@@ -20807,22 +20775,6 @@ window.CONFIG_MOCK = {
             },
             {
               "station": 3,
-              "id": "stubborn",
-              "name": "Stubborn",
-              "icon": "rock",
-              "maxRank": 1,
-              "description": "Still here.",
-              "perRank": {
-                "abilities": [
-                  {
-                    "kind": "critIgnore",
-                    "chancePct": 25
-                  }
-                ]
-              }
-            },
-            {
-              "station": 3,
               "id": "fourth_wind",
               "name": "Fourth Wind",
               "icon": "chained-heart",
@@ -20887,28 +20839,6 @@ window.CONFIG_MOCK = {
                 {
                   "node": "bulwark_stance",
                   "minRank": 1
-                }
-              ]
-            },
-            {
-              "station": 4,
-              "id": "survivors_instinct",
-              "name": "Survivor's Instinct",
-              "icon": "all-seeing-eye",
-              "maxRank": 2,
-              "description": "You see the blow before it lands.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "moveSpeedPct",
-                    "value": 4
-                  }
-                ]
-              },
-              "requires": [
-                {
-                  "node": "steady",
-                  "minRank": 2
                 }
               ]
             },

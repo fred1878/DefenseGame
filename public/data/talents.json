@@ -5,12 +5,12 @@
     "startingPoints": 2,
     "rowGates": [
       0,
-      5,
-      10,
-      15,
-      20
+      6,
+      12,
+      18,
+      24
     ],
-    "capstoneAttunement": 2,
+    "capstoneAttunement": 3,
     "pactGates": [
       4,
       8,
@@ -28,7 +28,7 @@
           "modifiers": [
             {
               "stat": "armour",
-              "value": 4
+              "value": 3
             }
           ]
         },
@@ -97,7 +97,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 4
+                "value": 3
               }
             ]
           }
@@ -130,7 +130,7 @@
             "modifiers": [
               {
                 "stat": "lifestealPct",
-                "value": 2
+                "value": 1
               }
             ]
           }
@@ -206,7 +206,8 @@
                 "ms": 4000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "riposte",
@@ -220,7 +221,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 8
+                "value": 5
               }
             ],
             "abilities": [
@@ -228,10 +229,12 @@
                 "kind": "riposte",
                 "windowMs": 500,
                 "cooldownMs": 2000,
-                "stunMs": 500
+                "stunMs": 500,
+                "damagePct": 100
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "weapon_mastery",
@@ -245,26 +248,6 @@
               {
                 "stat": "meleeRangePct",
                 "value": 2
-              }
-            ]
-          }
-        },
-        {
-          "id": "iron_hide",
-          "name": "Iron Hide",
-          "icon": "barbute",
-          "station": 4,
-          "maxRank": 2,
-          "description": "Tougher skin: armour and max HP.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 6
-              },
-              {
-                "stat": "maxHp",
-                "value": 8
               }
             ]
           }
@@ -340,7 +323,7 @@
           "name": "Bloodthirsty",
           "icon": "blood",
           "station": 4,
-          "maxRank": 1,
+          "maxRank": 3,
           "requires": [
             {
               "node": "bloodletting",
@@ -352,7 +335,7 @@
             "abilities": [
               {
                 "kind": "bloodthirst",
-                "hpPerKill": 3
+                "hpPerKill": 1
               }
             ]
           }
@@ -392,11 +375,11 @@
             "modifiers": [
               {
                 "stat": "lifestealPct",
-                "value": 5
+                "value": 3
               },
               {
                 "stat": "armour",
-                "value": 10
+                "value": 7
               }
             ],
             "abilities": [
@@ -414,17 +397,15 @@
           "station": 5,
           "attunement": 0,
           "maxRank": 3,
-          "requires": [
-            {
-              "node": "iron_hide",
-              "minRank": 2
-            }
-          ],
           "description": "Plate, not padding.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "armour",
+                "value": 2
+              },
+              {
+                "stat": "damagePct",
                 "value": 3
               }
             ]
@@ -457,7 +438,7 @@
           "modifiers": [
             {
               "stat": "blastDamagePct",
-              "value": 10
+              "value": 8
             }
           ]
         }
@@ -498,7 +479,7 @@
               },
               {
                 "stat": "bombRadiusPct",
-                "value": 10
+                "value": 6
               }
             ]
           }
@@ -514,7 +495,7 @@
             "modifiers": [
               {
                 "stat": "blastDamagePct",
-                "value": 10
+                "value": 8
               }
             ]
           }
@@ -530,7 +511,7 @@
             "abilities": [
               {
                 "kind": "stillness",
-                "rampMs": 2500,
+                "rampMs": 5000,
                 "maxSpellDamagePct": 100,
                 "lightningKnockbackPct": 150
               }
@@ -567,6 +548,14 @@
                 "value": 8,
                 "element": "frost"
               }
+            ],
+            "procs": [
+              {
+                "kind": "slow",
+                "chancePct": 15,
+                "slowPct": 30,
+                "ms": 1500
+              }
             ]
           }
         },
@@ -590,7 +579,6 @@
             ]
           }
         },
-
         {
           "id": "hair_trigger",
           "name": "Hair Trigger",
@@ -633,10 +621,11 @@
             "abilities": [
               {
                 "kind": "spellCritBurn",
-                "dps": 8
+                "pctPerSec": 20
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "combustion",
@@ -654,7 +643,8 @@
                 "critDamagePct": 10
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "fuse_cutter",
@@ -682,7 +672,6 @@
             ]
           }
         },
-
         {
           "id": "chain_reaction",
           "name": "Chain Reaction",
@@ -729,7 +718,8 @@
               }
             ]
           }
-        },        {
+        },
+        {
           "id": "shatterpoint",
           "name": "Shatterpoint",
           "icon": "shatter",
@@ -757,7 +747,8 @@
               }
             ]
           }
-        },        {
+        },
+        {
           "id": "deep_shatter",
           "name": "Deep Shatter",
           "icon": "implosion",
@@ -847,10 +838,6 @@
                 "value": 4
               },
               {
-                "stat": "critChancePct",
-                "value": 3
-              },
-              {
                 "stat": "critDamagePct",
                 "value": 5
               },
@@ -910,7 +897,7 @@
               },
               {
                 "stat": "allyLifeStealPct",
-                "value": 5
+                "value": 3
               }
             ]
           },
@@ -927,11 +914,11 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 5
+                "value": 4
               },
               {
                 "stat": "allyArmourPct",
-                "value": 20
+                "value": 15
               }
             ]
           },
@@ -1010,7 +997,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 3
+                "value": 2
               }
             ]
           },
@@ -1027,11 +1014,11 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 4
+                "value": 3
               },
               {
                 "stat": "allyFlatReduction",
-                "value": 0.5
+                "value": 0.25
               }
             ]
           },
@@ -1055,7 +1042,6 @@
           },
           "requires": []
         },
-
         {
           "id": "gravecall",
           "name": "Gravecall",
@@ -1067,7 +1053,7 @@
             "modifiers": [
               {
                 "stat": "armour",
-                "value": 6
+                "value": 4
               }
             ],
             "abilities": [
@@ -1109,12 +1095,13 @@
               },
               {
                 "stat": "allyLifeStealPct",
-                "value": 5
+                "value": 3
               }
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "requiem",
@@ -1134,7 +1121,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "chorus_master",
@@ -1153,7 +1141,8 @@
             ]
           },
           "requires": []
-        },        {
+        },
+        {
           "id": "necrotic_bloom",
           "name": "Necrotic Bloom",
           "icon": "lotus-flower",
@@ -1193,11 +1182,11 @@
             "modifiers": [
               {
                 "stat": "allyFlatReduction",
-                "value": 0.5
+                "value": 0.25
               },
               {
                 "stat": "allyArmour",
-                "value": 5
+                "value": 4
               },
               {
                 "stat": "allyMaxHpPct",
@@ -1328,9 +1317,9 @@
               {
                 "kind": "deathlessShadowform",
                 "durationMs": 50000,
-                "spellDamagePct": 20,
                 "shadowDamagePct": 100,
-                "boltPowerPct": 100
+                "boltPowerPct": 100,
+                "moveSpeedPct": 8
               }
             ]
           },
@@ -1348,7 +1337,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 2
+                "value": 1
               }
             ],
             "abilities": [
@@ -1550,7 +1539,8 @@
                 "cooldownMs": 12000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "drift",
@@ -1572,7 +1562,8 @@
                 "kind": "enemyPhase"
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "long_second",
@@ -1602,8 +1593,8 @@
             "abilities": [
               {
                 "kind": "slowStrength",
-                "pctPerRank": 3,
-                "aoeRadiusPct": 30
+                "pctPerRank": 2,
+                "aoeRadiusPct": 15
               }
             ]
           }
@@ -1794,7 +1785,7 @@
             "modifiers": [
               {
                 "stat": "flatDamageReduction",
-                "value": 1
+                "value": 0.5
               }
             ],
             "abilities": [
@@ -2028,7 +2019,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "jackpot",
@@ -2041,7 +2033,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 4
+                "value": 1
               }
             ],
             "abilities": [
@@ -2052,7 +2044,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "lucky_seven",
@@ -2075,7 +2068,8 @@
             ]
           },
           "requires": []
-        },        {
+        },
+        {
           "id": "roulette",
           "name": "Roulette",
           "icon": "bullseye",
@@ -2092,7 +2086,6 @@
           },
           "requires": []
         },
-
         {
           "id": "card_sharp",
           "name": "Card Sharp",
@@ -2101,14 +2094,12 @@
           "maxRank": 2,
           "description": "Fast hands, faster feet.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "attackSpeedPct",
-                "value": 4
-              },
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
+                "kind": "critHaste",
+                "attackSpeedPct": 4,
+                "moveSpeedPct": 4,
+                "ms": 2000
               }
             ]
           },
@@ -2189,14 +2180,13 @@
           "maxRank": 5,
           "description": "Every card a winner.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "critChancePct",
-                "value": 3
-              },
-              {
-                "stat": "critDamagePct",
-                "value": 3
+                "kind": "loadedDeck",
+                "chancePct": 0.2,
+                "damagePct": 0.2,
+                "maxStacks": 52,
+                "fullDeckCritChancePct": 100
               }
             ]
           },
@@ -2288,7 +2278,7 @@
           "modifiers": [
             {
               "stat": "armour",
-              "value": 4
+              "value": 3
             }
           ]
         },
@@ -2321,7 +2311,7 @@
             "abilities": [
               {
                 "kind": "armourStacks",
-                "armourPerRank": 3,
+                "armourPerRank": 2,
                 "maxStacks": 3,
                 "ms": 5000
               }
@@ -2370,22 +2360,6 @@
         },
         {
           "station": 2,
-          "id": "tough",
-          "name": "Tough",
-          "icon": "bracers",
-          "maxRank": 1,
-          "description": "Stubborn flesh.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "maxHpPct",
-                "value": 6
-              }
-            ]
-          }
-        },
-        {
-          "station": 2,
           "id": "iron_stomach",
           "name": "Iron Stomach",
           "icon": "meat",
@@ -2396,22 +2370,6 @@
               {
                 "kind": "healingReceived",
                 "pct": 10
-              }
-            ]
-          }
-        },
-        {
-          "station": 2,
-          "id": "steady",
-          "name": "Steady",
-          "icon": "steeltoe-boots",
-          "maxRank": 2,
-          "description": "Wounded feet still move.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "moveSpeedPct",
-                "value": 5
               }
             ]
           }
@@ -2477,35 +2435,10 @@
                 "kind": "cornered",
                 "hpPct": 35,
                 "damagePct": 10,
-                "flatReduction": 1
+                "flatReduction": 0.5
               }
             ]
-          },
-          "group": "survivor_3"
-        },
-        {
-          "station": 3,
-          "id": "unbowed",
-          "name": "Unbowed",
-          "icon": "templar-shield",
-          "maxRank": 1,
-          "description": "Cornered is a fortress.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 2
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "lowHpReduction",
-                "maxBonus": 3,
-                "fromHpPct": 50
-              }
-            ]
-          },
-          "group": "survivor_3"
+          }
         },
         {
           "station": 3,
@@ -2518,23 +2451,7 @@
             "abilities": [
               {
                 "kind": "slashingArmour",
-                "armour": 7
-              }
-            ]
-          }
-        },
-        {
-          "station": 3,
-          "id": "stubborn",
-          "name": "Stubborn",
-          "icon": "rock",
-          "maxRank": 1,
-          "description": "Still here.",
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "critIgnore",
-                "chancePct": 25
+                "armour": 5
               }
             ]
           }
@@ -2610,28 +2527,6 @@
         },
         {
           "station": 4,
-          "id": "survivors_instinct",
-          "name": "Survivor's Instinct",
-          "icon": "all-seeing-eye",
-          "maxRank": 2,
-          "description": "You see the blow before it lands.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "steady",
-              "minRank": 2
-            }
-          ]
-        },
-        {
-          "station": 4,
           "id": "iron_grit",
           "name": "Iron Grit",
           "icon": "mailed-fist",
@@ -2645,7 +2540,7 @@
               },
               {
                 "stat": "armour",
-                "value": 2
+                "value": 1
               }
             ]
           },
@@ -2712,17 +2607,11 @@
             "abilities": [
               {
                 "kind": "lowHpMeleeDamage",
-                "maxBonusPct": 30,
-                "fromHpPct": 50
+                "maxBonusPct": 45,
+                "fromHpPct": 60
               }
             ]
           },
-          "requires": [
-            {
-              "node": "unbowed",
-              "minRank": 1
-            }
-          ],
           "group": "survivor_5"
         },
         {
@@ -2741,14 +2630,6 @@
               {
                 "stat": "maxHp",
                 "value": 4
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "holdTheLine",
-                "stepMs": 500,
-                "decayMs": 250,
-                "maxSteps": 1
               }
             ]
           },
@@ -2918,7 +2799,8 @@
                 "ms": 1500
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "piercing_shot",
@@ -2944,7 +2826,8 @@
                 "ms": 2000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "deadeye",
@@ -3087,7 +2970,7 @@
           "abilities": [
             {
               "kind": "armourPerEnemyInRange",
-              "armour": 5,
+              "armour": 3,
               "rangeWu": 120
             }
           ]
@@ -3096,17 +2979,17 @@
           "modifiers": [
             {
               "stat": "lifestealPct",
-              "value": 1
+              "value": 0.5
             },
             {
               "stat": "spellVampPct",
-              "value": 1
+              "value": 0.5
             }
           ],
           "abilities": [
             {
               "kind": "armourPerEnemyInRange",
-              "armour": 5,
+              "armour": 3,
               "rangeWu": 120
             }
           ]
@@ -3115,17 +2998,17 @@
           "modifiers": [
             {
               "stat": "lifestealPct",
-              "value": 1
+              "value": 0.5
             },
             {
               "stat": "spellVampPct",
-              "value": 1
+              "value": 0.5
             }
           ],
           "abilities": [
             {
               "kind": "armourPerEnemyInRange",
-              "armour": 5,
+              "armour": 3,
               "rangeWu": 120
             },
             {
@@ -3272,7 +3155,7 @@
           "abilities": [
             {
               "kind": "armourFromMaxHp",
-              "pct": 10
+              "pct": 7
             }
           ]
         },
@@ -3286,11 +3169,11 @@
           "abilities": [
             {
               "kind": "armourFromMaxHp",
-              "pct": 10
+              "pct": 7
             },
             {
               "kind": "lifestealFromMaxHp",
-              "pct": 1
+              "pct": 0.5
             }
           ]
         }
@@ -3384,7 +3267,7 @@
             },
             {
               "stat": "spellVampPct",
-              "value": 2
+              "value": 1
             }
           ]
         },
@@ -3402,7 +3285,7 @@
             },
             {
               "stat": "spellVampPct",
-              "value": 2
+              "value": 1
             }
           ],
           "abilities": [
@@ -3724,7 +3607,7 @@
             },
             {
               "stat": "spellVampPct",
-              "value": 3
+              "value": 2
             }
           ],
           "abilities": [
@@ -3782,7 +3665,7 @@
           "abilities": [
             {
               "kind": "coinHeadsSpellVamp",
-              "pct": 4
+              "pct": 2
             }
           ]
         },
@@ -3805,7 +3688,7 @@
           "abilities": [
             {
               "kind": "coinHeadsSpellVamp",
-              "pct": 4
+              "pct": 2
             },
             {
               "kind": "allyCrit",
@@ -3843,7 +3726,7 @@
           "abilities": [
             {
               "kind": "lowHpSpellVamp",
-              "maxPct": 4,
+              "maxPct": 3,
               "fromHpPct": 50
             }
           ]
@@ -3858,7 +3741,7 @@
           "abilities": [
             {
               "kind": "lowHpSpellVamp",
-              "maxPct": 4,
+              "maxPct": 3,
               "fromHpPct": 50
             },
             {
@@ -4021,7 +3904,7 @@
             },
             {
               "stat": "flatDamageReduction",
-              "value": 5
+              "value": 2
             }
           ],
           "abilities": [
@@ -4153,7 +4036,7 @@
           "abilities": [
             {
               "kind": "lowHpReduction",
-              "maxBonus": 2,
+              "maxBonus": 1,
               "fromHpPct": 50
             },
             {

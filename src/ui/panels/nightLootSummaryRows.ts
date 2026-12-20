@@ -7,7 +7,11 @@ import { statLine } from "../gearPanel/dgPanelKit";
 import { type NightDropRow, VERDICT_PART } from "../gearPanel/nightDropView";
 import { hasUiPart } from "../layout/uiFrame";
 import { DG_THEME, hexToInt } from "../theme/dgTheme";
-import { type DropRowView, paintDropRow } from "./nightLootSummaryDraw";
+import {
+  type DropRowView,
+  type DropSlotMark,
+  paintDropRow,
+} from "./nightLootSummaryDraw";
 import { ROW_TEXT_RIGHT } from "./nightLootSummaryLayout";
 
 /** What a row's zones report back to the panel. */
@@ -68,9 +72,12 @@ export function paintDropRowView(
   // line ends in "…".
   const stats = statLine(kit, 12, sub.obj);
   const vx = x + 296;
-  const verdict = hasUiPart(scene, VERDICT_PART.better)
-    ? scene.add.image(vx, y + 26, uiPartKey(VERDICT_PART.better))
-    : null;
+  const slotVerdicts = row.slotVerdicts ?? [];
+  const hasVerdictArt = hasUiPart(scene, VERDICT_PART.better);
+  const verdict =
+    slotVerdicts.length === 0 && hasVerdictArt
+      ? scene.add.image(vx, y + 26, uiPartKey(VERDICT_PART.better))
+      : null;
   if (verdict) kit.root.add(verdict);
   const verdictLabel: CardLabel = kit.label(vx, y + 53, "", {
     size: 10,
@@ -78,6 +85,23 @@ export function paintDropRowView(
     originX: 0.5,
     originY: 0.5,
     letterSpacing: 1,
+  });
+  // Two-slot rings / trinkets show one verdict mark per slot instead of the
+  // single overall icon.
+  const slotVerdictMarks: DropSlotMark[] = slotVerdicts.map((sv, i) => {
+    const cx = x + 274 + i * 36;
+    const image = hasVerdictArt
+      ? scene.add.image(cx, y + 24, uiPartKey(VERDICT_PART.better))
+      : null;
+    if (image) kit.root.add(image);
+    const label: CardLabel = kit.label(cx, y + 49, "", {
+      size: 10,
+      bold: true,
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 1,
+    });
+    return { slot: sv.slot, image, label };
   });
   // "i" compare button: dark disc, gold ring, pixel "i".
   const ix = x + 344;
@@ -130,6 +154,7 @@ export function paintDropRowView(
     },
     verdict,
     verdictLabel,
+    slotVerdicts: slotVerdictMarks,
     info,
     equip,
   };

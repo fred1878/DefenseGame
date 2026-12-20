@@ -140,8 +140,9 @@ function lineupStation(
       }
     }
   }
-  if (!best) return;
-  for (const [id, column] of best) placed.set(id, { column, station });
+  // A row seats at most one talent per column, so `columnGroups` always offers
+  // one group and the first ordering sets `best`.
+  for (const [id, column] of best!) placed.set(id, { column, station });
 }
 
 /** A talent's seat: its station row and the column it stands in. */
@@ -178,9 +179,8 @@ function steppedAround(
   parentId: string,
   childId: string,
 ): boolean {
-  const parent = seats.get(parentId);
-  const child = seats.get(childId);
-  if (!parent || !child) return false;
+  const parent = seats.get(parentId)!;
+  const child = seats.get(childId)!;
   return tree.nodes.some((other) => {
     if (other.id === childId || other.id === parentId) return false;
     const at = seats.get(other.id);
@@ -284,19 +284,16 @@ function stack(
   column: number,
   gates: ReadonlySet<string>,
 ): boolean {
-  const at = seats.get(id);
-  if (!at) return false;
-  if (at.column !== column) {
-    const holder = [...seats.entries()].find(
-      ([other, seat]) =>
-        other !== id && seat.station === at.station && seat.column === column,
-    );
-    if (holder) {
-      if (gates.has(holder[0])) return false;
-      seats.set(holder[0], { column: at.column, station: at.station });
-    }
-    seats.set(id, { column, station: at.station });
+  const at = seats.get(id)!;
+  const holder = [...seats.entries()].find(
+    ([other, seat]) =>
+      other !== id && seat.station === at.station && seat.column === column,
+  );
+  if (holder) {
+    if (gates.has(holder[0])) return false;
+    seats.set(holder[0], { column: at.column, station: at.station });
   }
+  seats.set(id, { column, station: at.station });
   return tree.nodes
     .filter((n) => n.requires.some((r) => r.node === id))
     .every((child) => stack(tree, seats, child.id, column, gates));
@@ -330,8 +327,7 @@ function blockerStep(
   gates: ReadonlySet<string>,
   now: SeatScore,
 ): Seats | null {
-  const at = seats.get(blocker);
-  if (!at) return null;
+  const at = seats.get(blocker)!;
   for (const column of byDistance(at.column, columns)) {
     if (column === at.column || !openSeat(seats, at, column)) continue;
     const candidate = new Map(seats);

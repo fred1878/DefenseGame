@@ -171,7 +171,7 @@ describe("school builds", () => {
         sharpened_edge: 3,
         heavy_swing: 2,
         bloodletting: 1,
-        iron_hide: 3,
+        ironclad: 3,
         // A station-III rank: the save-first preset can re-place it. Its
         // deeper station-V nodes need the row gate and capstone attunement
         // II, which a 20-vigil rebuild cannot hold.
@@ -345,8 +345,8 @@ describe("school builds", () => {
       "combustion",
       "cone_of_fire",
       "arc_bomb",
-      "heal",
       "flash_heal",
+      "heal",
       "fire_bolt",
     ]);
     expect(fire.spellBar.autoCastSpellIds).toEqual(fire.spellBar.slots);

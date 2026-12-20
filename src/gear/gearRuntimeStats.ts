@@ -77,7 +77,7 @@ export function gearSpellVampPct(): number {
 
 /** Damage share armour removes at `armour` on the shared curve. */
 export function gearArmourReduction(armour: number): number {
-  return armourReduction(getGearCatalog(), armour);
+  return armourReduction(getGearCatalog(), armour, gearRuntime.armourNight);
 }
 
 /**
@@ -88,7 +88,7 @@ export function gearArmourReduction(armour: number): number {
 export type GearDefence = {
   /** Multiplier after armour (1 = no reduction). */
   damageTakenMult: number;
-  /** Flat damage removed after armour. */
+  /** Flat damage removed after armour. A negative value adds damage taken. */
   flatReduction: number;
   /** Extra max HP from active riders, before the live pool is synced. */
   maxHpBonus: number;
@@ -166,8 +166,9 @@ export function gearDefenceStats(
     ),
   );
   return {
-    damageTakenMult: 1 - armourReduction(getGearCatalog(), armour),
-    flatReduction: Math.max(0, flatReduction),
+    damageTakenMult:
+      1 - armourReduction(getGearCatalog(), armour, gearRuntime.armourNight),
+    flatReduction,
     maxHpBonus: liveMaxHp - playerTuning().maxHp,
   };
 }

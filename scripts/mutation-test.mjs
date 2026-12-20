@@ -28,6 +28,12 @@ const VITEST = path.join(ROOT, "node_modules", ".bin", "vitest");
 /**
  * One entry per module. `tests` is the smallest set that should notice a
  * behaviour change; a mutant that survives them is a real gap in that set.
+ *
+ * `equivalent` pins mutants that cannot change behaviour for every value the
+ * types allow, so no test can kill them. Each key is the exact `mutationPoints`
+ * key with a reason; stale keys fail the run instead of silently excluding a
+ * moved line. Equivalent points are removed after sampling, so the sample stays
+ * the same set of hash slots as before.
  */
 const TARGETS = [
   {
@@ -40,25 +46,45 @@ const TARGETS = [
     id: "save-autosave",
     source: "src/core/save/autoSave.ts",
     tests: ["src/core/save/autoSave.test.ts"],
-    floor: 90,
+    // 4 points: the sample covers the whole file, so it can hold 100%.
+    floor: 100,
   },
   {
     id: "save-slots",
     source: "src/core/save/saveSlots.ts",
     tests: ["src/core/save/saveSlots.test.ts"],
-    floor: 80,
+    equivalent: [
+      {
+        key: 'operator|return "newerVersion" in slot && slot.newerVersion === true;#0',
+        why: "Only NewerVersionSaveSlotView carries newerVersion, and it is always true there, so && and || agree.",
+      },
+    ],
+    floor: 100,
   },
   {
     id: "economy-policy",
     source: "src/core/economyPolicy.ts",
     tests: ["src/core/economyPolicy.test.ts"],
-    floor: 30,
+    // 6 points: the sample covers the whole file. Two survivors are equivalent
+    // (a zero cost falls through to a check that is still true / balance - 0).
+    equivalent: [
+      {
+        key: "operator|if (cost <= 0) return true;#0",
+        why: "A zero cost falls through to save.gold >= 0, which is true for every normalized save.",
+      },
+      {
+        key: "operator|if (cost <= 0 || policy?.infiniteGold) return balance;#1",
+        why: "A zero cost falls through to balance - 0, the same balance.",
+      },
+    ],
+    floor: 100,
   },
   {
     id: "night-end-rules",
     source: "src/systems/nightEndRules.ts",
     tests: ["src/systems/nightEndRules.test.ts"],
-    floor: 90,
+    // All 13 points are killed, so any sample reads 100%.
+    floor: 100,
   },
   {
     id: "damage-system",
@@ -68,15 +94,42 @@ const TARGETS = [
       "src/combat/rules/DamageSystem.talentRiders.test.ts",
       "src/combat/rules/DamageSystem.structure.test.ts",
     ],
-    // 153 points is the most of any target; 10 of them was too thin a measure.
+    // 154 points is the most of any target; 10 of them was too thin a measure.
     maxMutants: 40,
-    floor: 85,
+    // Five sampled mutants cannot change the outcome: the enemy-crit roll is
+    // only read for player targets, a 0% crit chance always misses, both sides
+    // of the scaled < 1 floor return 1 at exactly 1, and a zero rider share or
+    // zero-width conversion slice lands a 0-damage hit that applyDamage drops.
+    equivalent: [
+      {
+        key: 'boolean|if (target.team !== "player") return false;#0',
+        why: "rollEnemyCrit's result is only read inside the target.team === player branch.",
+      },
+      {
+        key: "operator|if (!attackerCrit || attackerCrit.critChancePct <= 0) return false;#1",
+        why: "At 0% the mutated guard falls through to gameplayRandom() * 100 >= 0, which is always true.",
+      },
+      {
+        key: "operator|return dealt > 0 && scaled < 1 ? 1 : scaled;#2",
+        why: "At scaled === 1 both sides of the conditional return 1.",
+      },
+      {
+        key: "operator|if (pct <= 0 || dealt <= 0 || !target.alive) return;#0",
+        why: "The zero-share guard then lands a 0-damage hit that applyDamage drops.",
+      },
+      {
+        key: "operator|if (slice <= 0) continue;#0",
+        why: "A zero-width conversion slice lands a 0-damage hit that applyDamage drops.",
+      },
+    ],
+    floor: 100,
   },
   {
     id: "loot-tables",
     source: "src/gear/loot.ts",
     tests: ["src/gear/loot.test.ts"],
-    floor: 90,
+    // 8 points: the sample covers the whole file, so it can hold 100%.
+    floor: 100,
   },
   {
     id: "gear-runtime",
@@ -85,7 +138,28 @@ const TARGETS = [
       "src/gear/gearRuntime.test.ts",
       "src/gear/talentArmourConditions.test.ts",
     ],
-    floor: 90,
+    equivalent: [
+      {
+        key: "operator|if (chancePct <= 0 || rng() * 100 >= chancePct) return null;#1",
+        why: "A zero chance falls through to rng() * 100 >= 0, which is always true because rng() is non-negative.",
+      },
+    ],
+    floor: 100,
+  },
+  {
+    id: "gear-mechanics",
+    source: "src/gear/gearMechanics.ts",
+    tests: [
+      "src/gear/gearMechanics.test.ts",
+      "src/gear/gearMechanicsCoverage.test.ts",
+    ],
+    equivalent: [
+      {
+        key: "boolean|private nearWall = false;#0",
+        why: "configure resets nearWall before any mechanic can read it, so the initializer value is never observable.",
+      },
+    ],
+    floor: 100,
   },
 ];
 
@@ -169,11 +243,16 @@ if (process.argv.includes("--plan")) {
       ts.ScriptKind.TS,
     );
     const points = mutationPoints(source);
+    const equivalent = equivalentPoints(target, points);
     const limit = sampleSize(target);
+    const sampled = pickPoints(points, limit);
+    const runnable = sampled.filter((point) => !equivalent.has(point.key));
+    const skipped = sampled.length - runnable.length;
     process.stdout.write(
-      `\n${target.id}: ${points.length} points, ${Math.min(points.length, limit)} sampled\n`,
+      `\n${target.id}: ${points.length} points, ${sampled.length} sampled` +
+        `${skipped > 0 ? ` (${runnable.length} runnable, ${skipped} equivalent skipped)` : ""}\n`,
     );
-    for (const point of pickPoints(points, limit)) {
+    for (const point of runnable) {
       process.stdout.write(`  L${point.line}\t${point.key}\n`);
     }
   }
@@ -260,6 +339,31 @@ function hashKey(key) {
     hash = Math.imul(hash, 0x01000193);
   }
   return hash >>> 0;
+}
+
+/**
+ * Exact keys a target declares equivalent, after checking each still exists
+ * in the source and carries a reason. A stale or vague entry fails the run so
+ * a renamed line cannot silently leave a real mutant excluded.
+ */
+function equivalentPoints(target, allPoints) {
+  const keys = new Set();
+  for (const entry of target.equivalent ?? []) {
+    if (!entry.why?.trim()) {
+      console.error(
+        `mutation-test: ${target.id} equivalent mutant ${entry.key} has no reason`,
+      );
+      process.exit(2);
+    }
+    if (!allPoints.some((point) => point.key === entry.key)) {
+      console.error(
+        `mutation-test: ${target.id} equivalent key not found in ${target.source}: ${entry.key}`,
+      );
+      process.exit(2);
+    }
+    keys.add(entry.key);
+  }
+  return keys;
 }
 
 /**
@@ -364,7 +468,10 @@ for (const target of selected) {
     ts.ScriptKind.TS,
   );
   const allPoints = mutationPoints(sourceFile);
-  const points = pickPoints(allPoints, sampleSize(target));
+  const equivalent = equivalentPoints(target, allPoints);
+  const sampled = pickPoints(allPoints, sampleSize(target));
+  const points = sampled.filter((point) => !equivalent.has(point.key));
+  const equivalentSkipped = sampled.length - points.length;
   const counts = { killed: 0, survived: 0, errored: 0 };
   const survivors = [];
 
@@ -408,6 +515,7 @@ for (const target of selected) {
     tests: target.tests,
     points: allPoints.length,
     mutants: points.length,
+    equivalentSkipped,
     ...counts,
     score,
     floor,

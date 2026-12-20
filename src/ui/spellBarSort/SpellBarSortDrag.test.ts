@@ -93,6 +93,15 @@ describe("SpellBarSortDrag leftover branches", () => {
     expect(onDropOnSlot).not.toHaveBeenCalled();
   });
 
+  it("drops a slot drag back on its own slot without a swap", () => {
+    const { drag, onSwapSlots, onDropOnSlot } = slotDrag();
+    drag.onSlotPointerDown(0, selectable.id, fakePointer(40, 40) as never);
+    drag.onPointerMove(fakePointer(140, 40) as never);
+    drag.onPointerUp(fakePointer(40, 40) as never);
+    expect(onSwapSlots).not.toHaveBeenCalled();
+    expect(onDropOnSlot).not.toHaveBeenCalled();
+  });
+
   it("cancels a slot drag released away from the bar", () => {
     const { drag, onSwapSlots } = slotDrag();
     drag.onSlotPointerDown(0, selectable.id, fakePointer(40, 40) as never);

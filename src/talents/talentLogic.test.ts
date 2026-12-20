@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
+import { getTalentCatalog } from "./talentCatalog";
+import { requirementLine } from "./talentText";
 import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
 import {
   awardNightTalentPoints,
@@ -42,7 +44,7 @@ const learnAll = (t: SaveTalents, ids: string[]) =>
 const alpha = cat.trees[0]!;
 /**
  * The fixture with both trees' station-I nodes deepened to 18 ranks, so a save
- * can reach the fixed 6 / 12 / 18 attunement tiers.
+ * can reach the fixed 5 / 10 / 15 attunement tiers.
  */
 const deepCat = () => {
   const c = structuredClone(talentFixture());
@@ -72,6 +74,17 @@ describe("talents", () => {
     expect(
       abilityAtRank({ kind: "luckySeven", every: 7, pctByRank: [] }, 2),
     ).toEqual({ kind: "luckySeven", every: 7, pctByRank: [0] });
+  });
+
+  it("scales Bloodthirsty HP per kill with rank", () => {
+    const shipped = getTalentCatalog();
+    for (const rank of [1, 2, 3] as const) {
+      const thirst = talentAbilities(shipped, {
+        ranks: { bloodthirsty: rank, bloodletting: 2 },
+        earned: 99,
+      }).bloodthirst;
+      expect(thirst).toEqual({ hpPerKill: rank });
+    }
   });
 
   it("earns no pact rank from spend in trees that do not exist", () => {
@@ -136,9 +149,7 @@ describe("talents", () => {
     const oneTree: SaveTalents = { ranks: { a1: 1 }, earned: 9 };
     expect(rowUnlocked(cat, oneTree, 2)).toBe(false);
     expect(nodeState(cat, oneTree, loc("a2x"))).toBe("rowLocked");
-    expect(lockReason(cat, oneTree, loc("a2x"))).toBe(
-      "2 vigils to open this station",
-    );
+    expect(lockReason(cat, oneTree, loc("a2x"))).toBe("Station II needed");
     // A vigil in another tree opens the row for everyone.
     const spread: SaveTalents = { ranks: { a1: 1, b1: 1 }, earned: 9 };
     expect(rowUnlocked(cat, spread, 2)).toBe(true);
@@ -161,6 +172,39 @@ describe("talents", () => {
     );
   });
 
+  it("labels every max-rank prerequisite as N/N, not progress", () => {
+    const shipped = getTalentCatalog();
+    for (const tree of shipped.trees) {
+      for (const node of tree.nodes) {
+        for (const req of node.requires ?? []) {
+          const parentLoc = findTalent(shipped, req.node);
+          const childLoc = findTalent(shipped, node.id);
+          if (!parentLoc || !childLoc || req.minRank < parentLoc.node.maxRank) {
+            continue;
+          }
+          const talents: SaveTalents = {
+            ranks: { [req.node]: req.minRank - 1 },
+            earned: 99,
+          };
+          expect(requirementLine(shipped, talents, childLoc)).toBe(
+            `Needs ${parentLoc.node.name} ${req.minRank}/${req.minRank}`,
+          );
+        }
+      }
+    }
+  });
+
+  it("reads a full-parent gate as 2/2, not progress 1/2", () => {
+    const shipped = getTalentCatalog();
+    const thirsty = findTalent(shipped, "bloodthirsty")!;
+    const bleedParent = talentParents(shipped, thirsty.node)[0]!;
+    expect(requirementLabel(bleedParent, 0)).toBe("Needs Bloodletting 2/2");
+    expect(requirementLabel(bleedParent, 1)).toBe("Needs Bloodletting 2/2");
+    const bloodFury = findTalent(shipped, "blood_fury")!;
+    const furyParent = talentParents(shipped, bloodFury.node)[0]!;
+    expect(requirementLabel(furyParent, 1)).toBe("Needs Bloodletting 1/1");
+  });
+
   it("locks the other side of a pick-one group", () => {
     let t = learnAll({ ranks: {}, earned: 9 }, ["a1", "b1", "a2x"]);
     expect(t.ranks.a2x).toBe(1);
@@ -179,34 +223,45 @@ describe("talents", () => {
     expect(romanNumeral(9)).toBe("9");
   });
 
-  it("derives attunement from fixed 6 / 12 / 18 vigils in one tree", () => {
+  it("derives attunement from fixed 5 / 10 / 15 vigils in one tree", () => {
     const deep = deepCat();
     const [deepAlpha, deepBeta] = deep.trees;
     expect(attunementThreshold(0)).toBe(0);
-    expect(attunementThreshold(1)).toBe(6);
-    expect(attunementThreshold(2)).toBe(12);
-    expect(attunementThreshold(3)).toBe(18);
+    expect(attunementThreshold(1)).toBe(5);
+    expect(attunementThreshold(2)).toBe(10);
+    expect(attunementThreshold(3)).toBe(15);
     const at = (spent: number): SaveTalents => ({
       ranks: { a1: spent },
       earned: 20,
     });
-    expect(attunementTier(deep, at(5), deepAlpha!)).toBe(0);
-    expect(attunementTier(deep, at(6), deepAlpha!)).toBe(1);
-    expect(attunementTier(deep, at(12), deepAlpha!)).toBe(2);
-    expect(attunementTier(deep, at(18), deepAlpha!)).toBe(3);
-    expect(attunementTier(deep, at(18), deepBeta!)).toBe(0);
+    expect(attunementTier(deep, at(4), deepAlpha!)).toBe(0);
+    expect(attunementTier(deep, at(5), deepAlpha!)).toBe(1);
+    expect(attunementTier(deep, at(10), deepAlpha!)).toBe(2);
+    expect(attunementTier(deep, at(15), deepAlpha!)).toBe(3);
+    expect(attunementTier(deep, at(15), deepBeta!)).toBe(0);
     expect(
-      attunementOf(deep, { ranks: { a1: 12, b1: 6 }, earned: 20 }),
+      attunementOf(deep, { ranks: { a1: 10, b1: 5 }, earned: 20 }),
     ).toEqual([
       { treeId: "a", tier: 2, maxTier: 3 },
       { treeId: "b", tier: 1, maxTier: 3 },
     ]);
   });
 
+  it("lists station and attunement when a capstone is row- and attunement-locked", () => {
+    const deep = deepCat();
+    deep.config.rowGates = [0, 2, 4];
+    deep.config.capstoneAttunement = 3;
+    const cap = findTalent(deep, "a3")!;
+    const empty: SaveTalents = { ranks: {}, earned: 0 };
+    expect(lockReason(deep, empty, cap)).toBe(
+      "Station III needed · Attunement III needed",
+    );
+  });
+
   it("gates a capstone on attunement II", () => {
     const deep = deepCat();
     const a3 = findTalent(deep, "a3")!;
-    const attuned: SaveTalents = { ranks: { a1: 12 }, earned: 20 };
+    const attuned: SaveTalents = { ranks: { a1: 10 }, earned: 20 };
     expect(nodeState(deep, attuned, a3)).toBe("available");
     const wide: SaveTalents = { ranks: { a1: 1, b1: 2, b2: 1 }, earned: 9 };
     expect(nodeState(deep, wide, a3)).toBe("prereqLocked");

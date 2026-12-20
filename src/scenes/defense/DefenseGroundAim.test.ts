@@ -170,6 +170,17 @@ describe("DefenseGroundAim press-drag placement", () => {
     expect(host.groundReticle.updatePosition).not.toHaveBeenCalled();
   });
 
+  it("blocks the stick while the pending cast is still armed", () => {
+    const host = makeHost();
+    const aim = new DefenseGroundAim(host);
+    aim.onPointerDown(pointer(1, barX, barY));
+    const setBlock = host.stick!.setExternalBlock as ReturnType<typeof vi.fn>;
+    const block = setBlock.mock.calls.at(-1)?.[0] as () => boolean;
+    expect(block()).toBe(true);
+    host.pendingGroundCast = null;
+    expect(block()).toBe(false);
+  });
+
   it("leaves the stick alone when the scene has none", () => {
     const host = makeHost({ stick: undefined });
     const aim = new DefenseGroundAim(host);

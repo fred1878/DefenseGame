@@ -235,7 +235,8 @@ function pickTraderSlotType(
 ): ItemType {
   if (category === "armour") {
     const types = ITEM_TYPES_BY_SHOP_CATEGORY.armour;
-    return pickWeighted(rng, types, () => 1) ?? types[0]!;
+    // A constant weight over a non-empty list always picks.
+    return pickWeighted(rng, types, () => 1)!;
   }
   if (category === "weapons") {
     const types = ITEM_TYPES_BY_SHOP_CATEGORY.weapons;
@@ -711,7 +712,8 @@ function takeItemOffer(
     next: uniqueId
       ? recordUniqueDiscovery({ ...save, gear }, uniqueId, save.night)
       : { ...save, gear },
-    name: resolveItem(ctx.catalog, { ...offer.item, uid: 0 })?.name ?? "item",
+    // `offerPrice` already refused an item that cannot resolve.
+    name: resolveItem(ctx.catalog, { ...offer.item, uid: 0 })!.name,
   };
 }
 

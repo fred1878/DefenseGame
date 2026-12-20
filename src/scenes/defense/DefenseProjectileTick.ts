@@ -1,4 +1,3 @@
-import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
@@ -362,7 +361,7 @@ function detonateStructureShot(
     applyDamage(
       t.damageable,
       structureHit(p.damage, p.damageType, "blast", {
-        sourceId: p.sourceStructureId ?? "structure",
+        sourceId: p.sourceStructureId!,
       }),
     );
   }
@@ -461,8 +460,6 @@ function stepEnemyProjectile(
     p,
     ctx.delta,
     shotBodies,
-    host.wu(playerTuning().rangedKnockbackWu) *
-      tuning("gameplay").combat.enemyProjectileKnockbackMul,
     playerIncomingDamageMult(),
     ctx.playerInvulnerable,
     {
@@ -507,6 +504,7 @@ function resolveEnemyDetonation(
       det.damage * scale * playerIncomingDamageMult(),
       det.damageType,
       det.attackerCrit,
+      p.sourceEnemyId,
     );
     host.onPlayerHit?.();
     playerInvulnMs = playerTuning().playerHitInvulnMs;

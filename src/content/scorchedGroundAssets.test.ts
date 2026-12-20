@@ -32,6 +32,30 @@ async function pngPixels(file: string): Promise<Uint8ClampedArray> {
   return ctx.getImageData(0, 0, img.width, img.height).data;
 }
 
+/** A base tile covers its whole cell: every alpha byte is 255. */
+function expectOpaque(pixels: Uint8ClampedArray, name: string): void {
+  for (let i = 3; i < pixels.length; i += 4) {
+    expect(pixels[i], name).toBe(255);
+  }
+}
+
+/** An edge tile has hard alpha, a clear top row and an opaque bottom row. */
+function expectEdgeFringe(edge: Uint8ClampedArray, id: string): void {
+  const size = SCORCHED_GROUND_TILE_SIZE;
+  let hardAlpha = true;
+  let topRowOpaque = 0;
+  for (let i = 3; i < edge.length; i += 4) {
+    const a = edge[i]!;
+    if (a !== 0 && a !== 255) hardAlpha = false;
+  }
+  for (let x = 0; x < size; x++) {
+    if (edge[x * 4 + 3] !== 0) topRowOpaque++;
+    expect(edge[((size - 1) * size + x) * 4 + 3], `${id}_edge.png`).toBe(255);
+  }
+  expect(hardAlpha, `${id}_edge.png`).toBe(true);
+  expect(topRowOpaque, `${id}_edge.png top row`).toBe(0);
+}
+
 describe("scorched ground assets", () => {
   it("ships four tiles, four edge tiles and a 4-frame 64×64 ember strip", () => {
     expect(SCORCHED_GROUND_TILE_ASSETS).toHaveLength(8);
@@ -55,27 +79,9 @@ describe("scorched ground assets", () => {
   });
 
   it("ships opaque base tiles and hard-alpha edge tiles with a clear top fringe", async () => {
-    const size = SCORCHED_GROUND_TILE_SIZE;
     for (const id of SCORCHED_GROUND_TILE_IDS) {
-      const base = await pngPixels(`${id}.png`);
-      for (let i = 3; i < base.length; i += 4) {
-        expect(base[i], `${id}.png`).toBe(255);
-      }
-      const edge = await pngPixels(`${id}_edge.png`);
-      let hardAlpha = true;
-      let topRowOpaque = 0;
-      for (let i = 3; i < edge.length; i += 4) {
-        const a = edge[i]!;
-        if (a !== 0 && a !== 255) hardAlpha = false;
-      }
-      for (let x = 0; x < size; x++) {
-        if (edge[x * 4 + 3] !== 0) topRowOpaque++;
-        expect(edge[((size - 1) * size + x) * 4 + 3], `${id}_edge.png`).toBe(
-          255,
-        );
-      }
-      expect(hardAlpha, `${id}_edge.png`).toBe(true);
-      expect(topRowOpaque, `${id}_edge.png top row`).toBe(0);
+      expectOpaque(await pngPixels(`${id}.png`), `${id}.png`);
+      expectEdgeFringe(await pngPixels(`${id}_edge.png`), id);
     }
   });
 
@@ -131,6 +137,21 @@ describe("scorched ground assets", () => {
         );
       }
     }
+  });
+
+  it("leaves a road cell under half covered by a strip as floor", () => {
+    const layers: DefenseMapArtLayer[] = [
+      {
+        kind: "strip",
+        axis: "h",
+        x: 0,
+        y: 0,
+        widthTiles: 0.4,
+        lengthTiles: 3,
+        textureKeys: ["ground_night_road"] as GroundTextureKey[],
+      },
+    ];
+    expect(scorchedGroundRoadCells(4, 2, layers).size).toBe(0);
   });
 
   it("treats a scatter-only field as all grass", () => {

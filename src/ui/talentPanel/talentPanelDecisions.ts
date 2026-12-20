@@ -60,7 +60,7 @@ export function learnRefusalText(
 ): string {
   if (freePoints < 1) return "";
   const loc = findTalent(catalog, nodeId);
-  return loc ? (lockLine(catalog, talents, loc) ?? "") : "";
+  return loc ? lockLine(catalog, talents, loc) : "";
 }
 
 /** Everything a repaint draws, so an unchanged screen can keep its paint. */

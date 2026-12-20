@@ -13,6 +13,8 @@ import {
 } from "../../config/defense";
 import { applyDefenseMaps } from "../../core/data/applyDefenseMaps";
 import type { DefenseMapsFileInput } from "../../core/data/normalizeDefenseMaps";
+import { normalizeWallDefenses } from "../../core/data/normalizeWallDefenses";
+import { setWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -31,6 +33,16 @@ const mapsFile = JSON.parse(
     "utf8",
   ),
 ) as DefenseMapsFileInput;
+type WallDefensesRaw = Record<
+  string,
+  { count?: number; tiers: Record<string, unknown>[] }
+>;
+const wallDefensesRaw = JSON.parse(
+  readFileSync(
+    path.join(process.cwd(), "public/data/wall_defenses.json"),
+    "utf8",
+  ),
+) as WallDefensesRaw;
 const FIRE_CLIP_FRAMES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 function makeEnemy(
@@ -63,7 +75,7 @@ function withWallRanges(
 }
 
 function harness(
-  level: number,
+  level: number | undefined,
   enemies: EnemyInstance[],
   opts: {
     sentryArt?: boolean;
@@ -120,6 +132,7 @@ function expectSentryClips(scene: ReturnType<typeof fakeScene>, clips: number) {
 afterEach(() => {
   vi.restoreAllMocks();
   applyDefenseMaps(mapsFile);
+  setWallDefensesConfig(normalizeWallDefenses(wallDefensesRaw));
 });
 afterAll(() => applyDefenseMaps(mapsFile));
 
@@ -131,10 +144,15 @@ describe("DefenseWallDefenses", () => {
     const face = northWallAttackY(registry);
     const enemy = makeEnemy("e1", gate.centerX, face + 24);
     const enemies = [enemy];
-    const { defenses } = harness(1, enemies);
+    const { defenses, scene: s } = harness(1, enemies);
     defenses.tick(0);
     // Both sentries pick the same target.
     expect(enemy.damageable.hp).toBe(490);
+    // Each shot line is torn down when its short timer runs out.
+    const lines = s.made("line");
+    expect(lines).toHaveLength(2);
+    for (const timer of s.delayed) timer.fn(...timer.args);
+    expect(lines.every((line) => line.destroyed)).toBe(true);
   });
 
   it("L2 Pitch Spouts slow enemies in the wall band and hit them", () => {
@@ -942,6 +960,76 @@ describe("DefenseWallDefenses", () => {
     const beforeVolley = enemy.damageable.hp;
     defenses.tick(700);
     expect(enemy.damageable.hp).toBeLessThan(beforeVolley);
+  });
+
+  it("treats a save with no wall level as level 0", () => {
+    const { defenses, scene } = harness(undefined, []);
+    defenses.tick(0);
+    expect(scene.made("sprite")).toHaveLength(0);
+    expect(defenses.isRallyActive()).toBe(false);
+  });
+
+  it("fires a scorpion bolt at a target standing on its emitter", () => {
+    const scene = fakeScene();
+    const registry = scene.registry as unknown as Phaser.Data.DataManager;
+    const gate = defenseGateSpan(registry);
+    const face = northWallAttackY(registry);
+    const step = defenseGroundTileStep(registry);
+    const enemy = makeEnemy(
+      "point",
+      gate.leftX - step * 0.5,
+      face - step * 0.25,
+    );
+    const { defenses } = harness(3, [enemy]);
+    defenses.tick(0);
+    expect(enemy.damageable.hp).toBeLessThan(500);
+  });
+
+  it("skips burn ticks on an enemy that is already dead", () => {
+    const scene = fakeScene();
+    const registry = scene.registry as unknown as Phaser.Data.DataManager;
+    const face = northWallAttackY(registry);
+    const enemy = makeEnemy("burned", 0, face + 24);
+    const { defenses } = harness(6, [enemy]);
+    defenses.tick(0);
+    enemy.damageable.alive = false;
+    const hp = enemy.damageable.hp;
+    defenses.tick(250);
+    expect(enemy.damageable.hp).toBe(hp);
+  });
+
+  it("guards zero rows, zero damage, zero burn and zero knockback", () => {
+    const raw = structuredClone(wallDefensesRaw);
+    raw.scorched_ground!.tiers[0]!.rows = 0;
+    raw.pitch_spouts!.tiers[1]!.damage = 0;
+    raw.pitch_spouts!.tiers[1]!.burnTickDamage = 0;
+    raw.pitch_spouts!.tiers[1]!.burnMs = 1000;
+    raw.witchfire_braziers!.tiers[0]!.burnDps = 0;
+    raw.ward_stones!.tiers[0]!.knockbackWu = 0;
+    raw.ward_stones!.tiers[0]!.bossKnockbackWu = 0;
+    setWallDefensesConfig(normalizeWallDefenses(raw));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const scene = fakeScene();
+    const registry = scene.registry as unknown as Phaser.Data.DataManager;
+    const face = northWallAttackY(registry);
+    const enemy = makeEnemy("guarded", 0, face + 24);
+    const { defenses, scene: s } = harness(8, [enemy]);
+    // No scorched rows means no scorched tile images are drawn.
+    const tiles = s
+      .made("image")
+      .filter((image) =>
+        String(image.last("setName")?.[0]).startsWith("scorchedGroundTile_"),
+      );
+    expect(tiles).toHaveLength(0);
+    // Zero-damage pitch pulse, zero burn tick damage and a zero-DPS burn.
+    defenses.tick(0);
+    defenses.tick(500);
+    // A melee wall hit with zero knockback does not shove the attacker.
+    enemy.knockbackVx = 0;
+    enemy.knockbackVy = 0;
+    defenses.onWallHit(enemy, { x: 0, y: face });
+    expect(Math.hypot(enemy.knockbackVx, enemy.knockbackVy)).toBe(0);
+    expect(enemy.damageable.alive).toBe(true);
   });
 
   it("Ward Stones use reduced boss stun and knockback only for elites", () => {

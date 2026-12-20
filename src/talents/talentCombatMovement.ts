@@ -105,16 +105,21 @@ export function stillnessLightningKnockbackPct(): number {
   return still ? stillnessRamp() * still.lightningKnockbackPct : 0;
 }
 
-/** Move speed multiplier from Sands of Time: ramps while the player moves. */
-export function movingSpeedMult(): number {
+/** Sands of Time: live move-speed percent while moving (0 = off or still). */
+export function movingSpeedPctNow(): number {
   const speed = combatAbilities().movingSpeed;
-  if (!speed || movingSince < 0 || speed.rampMs <= 0) return 1;
+  if (!speed || movingSince < 0 || speed.rampMs <= 0) return 0;
   const ramp = Math.min(
     1,
     Math.max(0, (combatClockMs() - movingSince) / speed.rampMs),
   );
-  const pct = speed.minPct + (speed.maxPct - speed.minPct) * ramp;
-  return 1 + pct / 100;
+  return speed.minPct + (speed.maxPct - speed.minPct) * ramp;
+}
+
+/** Move speed multiplier from Sands of Time: ramps while the player moves. */
+export function movingSpeedMult(): number {
+  const pct = movingSpeedPctNow();
+  return pct > 0 ? 1 + pct / 100 : 1;
 }
 
 /** Still Field: flat reduction once the player has stood still long enough. */

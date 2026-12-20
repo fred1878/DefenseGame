@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   asScene,
   fakeScene,
@@ -91,6 +91,8 @@ function row(id: string, found: number, pieces: number): CodexSetRow {
       found: i < found,
       label: i < found ? `Piece ${i}` : "??? · Magic Ring",
       color: i < found ? "#93c5fd" : "",
+      ownership: null,
+      info: null,
     })),
   };
 }
@@ -98,7 +100,7 @@ function row(id: string, found: number, pieces: number): CodexSetRow {
 describe("CodexSets", () => {
   it("stacks one row per set with a gap and none overlapping", () => {
     const { scene, kit } = makeKit();
-    new CodexSets(kit).show([
+    new CodexSets(kit, { info: vi.fn() }).show([
       row("a", 2, 5),
       row("b", 1, 4),
       row("c", 0, 4),
@@ -138,7 +140,7 @@ describe("CodexSets", () => {
 
   it("hides the rows a shorter set list no longer draws", () => {
     const { scene, kit } = makeKit();
-    const sets = new CodexSets(kit);
+    const sets = new CodexSets(kit, { info: vi.fn() });
     sets.show([row("a", 2, 5), row("b", 1, 4), row("c", 0, 4), row("d", 4, 4)]);
     expect(rowBoxes(scene).filter((box) => box.visible)).toHaveLength(4);
 
@@ -164,7 +166,7 @@ describe("CodexSets", () => {
     const paid = { ...row("a", 5, 5), claimed: true };
     // Every piece found, yet no claim recorded: the gold is due, not paid.
     const earned = { ...row("b", 4, 4), claimed: false };
-    new CodexSets(kit).show([paid, earned]);
+    new CodexSets(kit, { info: vi.fn() }).show([paid, earned]);
     const texts = shownTexts(scene).map((t) => t.text);
     expect(texts).toContain("Reward 105g · paid");
     expect(texts).toContain("Reward 104g");
@@ -173,7 +175,7 @@ describe("CodexSets", () => {
 
   it("hides rows and skips work when already hidden", () => {
     const { scene, kit } = makeKit();
-    const sets = new CodexSets(kit);
+    const sets = new CodexSets(kit, { info: vi.fn() });
     sets.hide();
     expect(rowBoxes(scene)).toHaveLength(0);
     sets.show([row("a", 0, 3)]);
@@ -187,7 +189,7 @@ describe("CodexSets", () => {
 
   it("hides the progress fill when no pieces are found yet", () => {
     const { scene, kit } = makeKit();
-    new CodexSets(kit).show([row("a", 0, 4)]);
+    new CodexSets(kit, { info: vi.fn() }).show([row("a", 0, 4)]);
     const fillBars = scene.made("graphics").filter((g) => {
       const w = (g.last("fillRoundedRect") as number[] | undefined)?.[2];
       return w !== undefined && w > 0 && w < 100;
@@ -196,9 +198,28 @@ describe("CodexSets", () => {
     expect(shownTexts(scene).some((t) => t.text === "0/4")).toBe(true);
   });
 
+  it("hides leftover piece labels when a set has fewer pieces", () => {
+    const { kit } = makeKit();
+    const sets = new CodexSets(kit, { info: vi.fn() });
+    sets.show([row("a", 2, 5)]);
+    sets.show([row("a", 2, 3)]);
+    const rows = (
+      sets as unknown as {
+        rows: Array<{ pieces: Array<{ label: { obj: FakeGameObject } }> }>;
+      }
+    ).rows;
+    expect(rows[0]!.pieces).toHaveLength(5);
+    expect(rows[0]!.pieces.slice(0, 3).every((p) => p.label.obj.visible)).toBe(
+      true,
+    );
+    expect(rows[0]!.pieces.slice(3).every((p) => !p.label.obj.visible)).toBe(
+      true,
+    );
+  });
+
   it("draws nothing when the same sets are shown again", () => {
     const { scene, kit } = makeKit();
-    const sets = new CodexSets(kit);
+    const sets = new CodexSets(kit, { info: vi.fn() });
     sets.show([row("a", 2, 5), row("b", 1, 4)]);
     const before = writes(scene);
 
@@ -210,5 +231,52 @@ describe("CodexSets", () => {
     sets.show([row("a", 3, 5), row("b", 1, 4)]);
     expect(writes(scene).faces).toBeGreaterThan(before.faces);
     expect(writes(scene).texts).toBeGreaterThan(before.texts);
+  });
+
+  it("names ownership on found pieces and opens their info card", () => {
+    const { scene, kit } = makeKit();
+    const info = vi.fn();
+    const set = row("a", 2, 3);
+    set.pieces[0] = {
+      ...set.pieces[0]!,
+      ownership: "worn",
+      info: { title: "Piece 0" } as never,
+    };
+    set.pieces[1] = {
+      ...set.pieces[1]!,
+      ownership: "bag",
+      info: { title: "Piece 1" } as never,
+    };
+    const sets = new CodexSets(kit, { info });
+    sets.show([set]);
+    const texts = shownTexts(scene).map((t) => t.text);
+    expect(texts).toContain("Piece 0 · Worn");
+    expect(texts).toContain("Piece 1 · In bag");
+    // A missing piece has neither ownership text nor a tap target.
+    expect(texts).toContain("??? · Magic Ring");
+    const taps = sets.pieceTaps();
+    expect(taps.map((entry) => [entry.setId, entry.id])).toEqual([
+      ["a", "a-0"],
+      ["a", "a-1"],
+    ]);
+    taps[0]!.tap.zone.emit("pointerup");
+    expect(info).toHaveBeenCalledWith({ title: "Piece 0" });
+
+    // Ownership is part of the paint key: a move repaints the row.
+    const moved = {
+      ...set,
+      pieces: set.pieces.map((piece) => ({
+        ...piece,
+        ownership: piece.found ? ("gone" as const) : null,
+      })),
+    };
+    sets.show([moved]);
+    expect(shownTexts(scene).map((t) => t.text)).toContain(
+      "Piece 0 · Not owned",
+    );
+
+    // Hiding the rows drops their piece taps.
+    sets.hide();
+    expect(sets.pieceTaps()).toEqual([]);
   });
 });

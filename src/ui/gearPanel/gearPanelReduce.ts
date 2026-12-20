@@ -8,6 +8,7 @@ import {
   bagItems,
   equipItem,
   equippedSlotOf,
+  equipTargetSlot,
   findItem,
   isItemLocked,
   nextSortMode,
@@ -15,7 +16,14 @@ import {
   toggleItemLock,
   unequipSlot,
 } from "../../gear/inventory";
+import type { EquipSlot } from "../../gear/gearTypes";
 import { resolveItem, sellValue } from "../../gear/itemStats";
+import {
+  buyEquipSlotBlockedSuffix,
+  itemUnequipBlockedMessage,
+  slotEquipBlockedMessage,
+} from "../../gear/gearText";
+import { itemCannotUnequip, unequipLockTrait } from "../../gear/traits";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   buyOffer,
@@ -36,7 +44,6 @@ import type {
 const cleared = (state: GearPanelState): GearPanelState => ({
   ...state,
   page: 0,
-  codexGroup: "all",
   selectedOffer: null,
   selectedUid: null,
   selectedConsumable: null,
@@ -59,6 +66,7 @@ type NavCommand = Extract<
     type:
       | "select"
       | "selectSlot"
+      | "compareSlot"
       | "selectConsumable"
       | "page"
       | "sort"
@@ -107,6 +115,11 @@ function reduceGearPanelNav(
         },
       };
     }
+    case "compareSlot":
+      return {
+        save,
+        state: { ...state, compareSlot: cmd.slot, status: "" },
+      };
     case "selectConsumable":
       return {
         save,
@@ -117,11 +130,14 @@ function reduceGearPanelNav(
           status: "",
         },
       };
-    case "page":
+    case "page": {
+      const next = clamp(save, { ...state, page: state.page + cmd.delta });
       return {
         save,
-        state: clamp(save, { ...state, page: state.page + cmd.delta }),
+        state:
+          state.view === "uniques" ? { ...next, codexPage: next.page } : next,
       };
+    }
     case "sort": {
       const sort = nextSortMode(state.sort);
       return {
@@ -146,10 +162,26 @@ function reduceGearPanelNav(
     case "codexGroup":
       return {
         save,
-        state: { ...state, codexGroup: cmd.group, page: 0, status: "" },
+        state: {
+          ...state,
+          codexGroup: cmd.group,
+          page: 0,
+          codexPage: 0,
+          status: "",
+        },
       };
-    case "view":
-      return { save, state: { ...cleared(state), view: cmd.view } };
+    case "view": {
+      const next = clamp(save, {
+        ...cleared(state),
+        view: cmd.view,
+        page: cmd.view === "uniques" ? state.codexPage : 0,
+      });
+      return {
+        save,
+        state:
+          cmd.view === "uniques" ? { ...next, codexPage: next.page } : next,
+      };
+    }
     case "tab":
       // A chip narrows the tab it was tapped on, and each tab comes back the
       // way it was left: Buy keeps its own filter and sort, Sell its own.
@@ -203,7 +235,7 @@ function reduceSellAll(
       },
     };
   }
-  const gold = sellable.reduce((n, e) => n + (e.price ?? 0), 0);
+  const gold = sellable.reduce((n, e) => n + e.price!, 0);
   const count = sellable.length;
   const many = `${count} item${count === 1 ? "" : "s"}`;
   if (!state.sellAllArmed) {
@@ -237,48 +269,105 @@ function reduceSellAll(
   };
 }
 
+export function equipBlockedStatus(
+  ctx: GearPanelContext,
+  gear: SaveGame["gear"],
+  target: EquipSlot | undefined,
+): string {
+  const worn = target ? findItem(gear, gear.equipped[target]!) : undefined;
+  const lock = worn ? unequipLockTrait(ctx.catalog, worn) : undefined;
+  if (worn && lock) {
+    const name = resolveItem(ctx.catalog, worn)?.name ?? "That piece";
+    return slotEquipBlockedMessage(name, lock.label);
+  }
+  return "Cannot equip there";
+}
+
+function reduceBagEquip({
+  ctx,
+  save,
+  state,
+  sel,
+  clamp,
+}: GearPanelReduceFrame): GearPanelReduceResult {
+  if (!sel)
+    return { save, state: { ...state, status: "Pick a bag item first" } };
+  if (equippedSlotOf(save.gear, sel.item.uid))
+    return {
+      save,
+      state: { ...state, status: `${sel.name} is already worn` },
+    };
+  const item = findItem(save.gear, sel.item.uid)!;
+  const target = equipTargetSlot(
+    ctx.catalog,
+    save.gear,
+    item,
+    state.compareSlot,
+  );
+  const gear = equipItem(ctx.catalog, save.gear, sel.item.uid, target);
+  if (gear === save.gear) {
+    return {
+      save,
+      state: {
+        ...state,
+        status: equipBlockedStatus(ctx, save.gear, target),
+      },
+    };
+  }
+  const next = { ...save, gear };
+  return {
+    save: next,
+    state: clamp(next, { ...state, status: `Equipped ${sel.name}` }),
+  };
+}
+
+function reduceBagUnequip({
+  ctx,
+  save,
+  state,
+  sel,
+}: GearPanelReduceFrame): GearPanelReduceResult {
+  if (!sel) return { save, state: { ...state, status: "Pick an item first" } };
+  const slot = equippedSlotOf(save.gear, sel.item.uid);
+  if (!slot)
+    return {
+      save,
+      state: { ...state, status: "Only a worn item comes off" },
+    };
+  const lock = unequipLockTrait(ctx.catalog, sel.item);
+  if (lock) {
+    return {
+      save,
+      state: {
+        ...state,
+        status: itemUnequipBlockedMessage(sel.name, lock.label),
+      },
+    };
+  }
+  if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
+    return {
+      save,
+      state: { ...state, status: "Bag is full — sell something first" },
+    };
+  }
+  const next = { ...save, gear: unequipSlot(save.gear, slot) };
+  return {
+    save: next,
+    state: { ...state, status: `Unequipped ${sel.name}` },
+  };
+}
+
 /** Equip, unequip and sell the selected item. */
 function reduceGearPanelBag(
-  { ctx, save, state, sel, clamp }: GearPanelReduceFrame,
+  frame: GearPanelReduceFrame,
   cmd: BagCommand,
 ): GearPanelReduceResult {
+  const { ctx, save, state, sel, clamp } = frame;
   switch (cmd.type) {
-    case "equip": {
-      if (!sel)
-        return { save, state: { ...state, status: "Pick a bag item first" } };
-      if (equippedSlotOf(save.gear, sel.item.uid))
-        return {
-          save,
-          state: { ...state, status: `${sel.name} is already worn` },
-        };
-      const gear = equipItem(ctx.catalog, save.gear, sel.item.uid);
-      const next = { ...save, gear };
-      return {
-        save: next,
-        state: clamp(next, { ...state, status: `Equipped ${sel.name}` }),
-      };
-    }
-    case "unequip": {
-      if (!sel)
-        return { save, state: { ...state, status: "Pick an item first" } };
-      const slot = equippedSlotOf(save.gear, sel.item.uid);
-      if (!slot)
-        return {
-          save,
-          state: { ...state, status: "Only a worn item comes off" },
-        };
-      if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
-        return {
-          save,
-          state: { ...state, status: "Bag is full — sell something first" },
-        };
-      }
-      const next = { ...save, gear: unequipSlot(save.gear, slot) };
-      return {
-        save: next,
-        state: { ...state, status: `Unequipped ${sel.name}` },
-      };
-    }
+    case "equip":
+      return reduceBagEquip(frame);
+    case "unequip":
+      return reduceBagUnequip(frame);
     case "sell": {
       if (!sel)
         return { save, state: { ...state, status: "Pick a bag item first" } };
@@ -320,6 +409,19 @@ function reduceGearPanelBag(
   }
 }
 
+/** True when a just-bought item could not auto-equip because the slot is cursed. */
+export function buyEquipBlockedByCurse(
+  ctx: GearPanelContext,
+  gear: SaveGame["gear"],
+  target: EquipSlot | undefined,
+): boolean {
+  if (!target) return false;
+  const uid = gear.equipped[target];
+  if (uid === undefined) return false;
+  const occupant = findItem(gear, uid);
+  return occupant !== undefined && itemCannotUnequip(ctx.catalog, occupant);
+}
+
 /** Buy the selected offer, optionally equipping a bought item. */
 function reduceGearPanelBuy(
   { ctx, save, state, clamp }: GearPanelReduceFrame,
@@ -344,8 +446,22 @@ function reduceGearPanelBuy(
   if (r.ok && equipAfter && offer?.kind === "item") {
     // addItem gives the new item the save's nextUid.
     const uid = save.gear.nextUid;
-    next = { ...next, gear: equipItem(ctx.catalog, next.gear, uid) };
-    status = `${r.message} and equipped it`;
+    const bought = findItem(next.gear, uid)!;
+    const target = equipTargetSlot(
+      ctx.catalog,
+      next.gear,
+      bought,
+      state.compareSlot,
+    );
+    const gearAfter = equipItem(ctx.catalog, next.gear, uid, target);
+    if (gearAfter !== next.gear) {
+      next = { ...next, gear: gearAfter };
+      status = `${r.message} and equipped it`;
+    } else if (buyEquipBlockedByCurse(ctx, next.gear, target)) {
+      const worn = findItem(next.gear, next.gear.equipped[target!]!)!;
+      const label = unequipLockTrait(ctx.catalog, worn)!.label;
+      status = `${r.message} — ${buyEquipSlotBlockedSuffix(label)}`;
+    }
   }
   const offers = shopOffers(next, ctx.shop.ctx, ctx.shop.id);
   // A limited row bought out is spliced from the list: drop the selection.
@@ -448,7 +564,6 @@ function reduceGearPanelLock(
   const r = item ? resolveItem(ctx.catalog, item) : null;
   if (!r) return { save, state: { ...state, status: "That item is gone" } };
   const gear = toggleItemLock(save.gear, uid);
-  if (gear === save.gear) return { save, state };
   return {
     save: { ...save, gear },
     state: {
@@ -469,9 +584,17 @@ export function reduceGearPanel(
   perPage?: number,
 ): GearPanelReduceResult {
   // Anything but a "Sell all" press takes the confirm back, so a second press
-  // only sells when the player pressed the same button twice.
-  const base =
-    cmd.type === "sellAll" ? state : { ...state, sellAllArmed: false };
+  // only sells when the player pressed the same button twice. A compare-slot
+  // choice survives only its own tap and the equip it directs.
+  const keepCompare =
+    cmd.type === "compareSlot" ||
+    cmd.type === "equip" ||
+    cmd.type === "buyEquip";
+  const base = {
+    ...state,
+    sellAllArmed: cmd.type === "sellAll" ? state.sellAllArmed : false,
+    ...(keepCompare ? {} : { compareSlot: null }),
+  };
   const frame: GearPanelReduceFrame = {
     ctx,
     save,

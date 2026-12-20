@@ -43,6 +43,13 @@ export const GEAR_ROLL_SOURCES = [
 
 /** Documented (optional) `items.json` key: per-source unique chance modifiers. */
 export const ITEMS_UNIQUE_SOURCE_DOC_KEYS = ["uniqueChanceBySource"] as const;
+
+/** Documented (optional) `items.json` `armour` siege-fatigue fields. */
+export const ITEMS_ARMOUR_SIEGE_DOC_KEYS = [
+  "siegeFatiguePerNight",
+  "siegeCapShrinkPerNight",
+  "siegeCapFloorPct",
+] as const;
 /**
  * Fields documented for `uniques.*.mechanics[]` rows in DATA_FIELDS.md. Not boot
  * keys (the list is optional), but the doc-parity test still wants them listed.
@@ -149,6 +156,9 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "family",
 ] as const;
 
+/** Documented `items.json` affix pricing field. */
+export const ITEMS_AFFIX_PRICING_DOC_KEYS = ["priceWeight"] as const;
+
 /** Documented (optional) `items.json` affix window / tier-name fields. */
 export const ITEMS_AFFIX_WINDOW_DOC_KEYS = [
   "maxItemLevel",
@@ -195,6 +205,7 @@ export const ITEMS_TRAIT_DOC_KEYS = [
   "banStats",
   "requiresSubtypeTags",
   "onDeath",
+  "cannotUnequip",
   "traitChanceByRarity",
 ] as const;
 

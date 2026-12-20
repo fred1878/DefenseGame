@@ -114,36 +114,42 @@ export class WallSentrySprites {
   tick(deltaMs: number): void {
     const dt = Math.max(0, deltaMs);
     if (dt === 0) return;
-    for (const state of this.states) {
-      state.elapsedMs += dt;
-      let changed = false;
-      for (;;) {
-        const total = this.frameCount(state);
-        const hold =
-          state.clip === "fire"
-            ? FIRE_FRAME_MS
-            : WALL_SENTRY_IDLE_LOOP_MS / total;
-        if (state.elapsedMs < hold) break;
-        state.elapsedMs -= hold;
-        state.frame += 1;
-        if (state.frame >= total) {
-          if (state.clip === "fire") {
-            if (state.pendingDirection !== null) {
-              state.direction = state.pendingDirection;
-              state.pendingDirection = null;
-              state.frame = 0;
-            } else {
-              state.clip = "idle";
-              state.frame = 0;
-            }
-          } else {
-            state.frame = 0;
-          }
-        }
-        changed = true;
-      }
-      if (changed) this.applyFrame(state);
+    for (const state of this.states) this.advance(state, dt);
+  }
+
+  /** Advance one sentry by `dt` ms and repaint it when a frame changed. */
+  private advance(state: SentryState, dt: number): void {
+    state.elapsedMs += dt;
+    let changed = false;
+    for (;;) {
+      const total = this.frameCount(state);
+      const hold =
+        state.clip === "fire"
+          ? FIRE_FRAME_MS
+          : WALL_SENTRY_IDLE_LOOP_MS / total;
+      if (state.elapsedMs < hold) break;
+      state.elapsedMs -= hold;
+      state.frame += 1;
+      if (state.frame >= total) this.wrapFrame(state);
+      changed = true;
     }
+    if (changed) this.applyFrame(state);
+  }
+
+  /** Loop an idle clip, or finish fire on the queued shot or back to idle. */
+  private wrapFrame(state: SentryState): void {
+    if (state.clip !== "fire") {
+      state.frame = 0;
+      return;
+    }
+    if (state.pendingDirection === null) {
+      state.clip = "idle";
+      state.frame = 0;
+      return;
+    }
+    state.direction = state.pendingDirection;
+    state.pendingDirection = null;
+    state.frame = 0;
   }
 
   private frameCount(state: SentryState): number {

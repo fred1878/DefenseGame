@@ -3,8 +3,8 @@
     "pointsPerNightWon": 2,
     "pointsPerNightLost": 0,
     "startingPoints": 2,
-    "rowGates": [0, 5, 10, 15, 20],
-    "capstoneAttunement": 2,
+    "rowGates": [0, 6, 12, 18, 24],
+    "capstoneAttunement": 3,
     "pactGates": [4, 8, 12],
     "freeResetAfterLoss": true
   },
@@ -120,15 +120,6 @@
           "perRank": {}
         },
         {
-          "id": "iron_hide",
-          "name": "Iron Hide",
-          "icon": "barbute",
-          "station": 4,
-          "maxRank": 2,
-          "description": ".",
-          "perRank": {}
-        },
-        {
           "id": "crushing_blow",
           "name": "Crushing Blow",
           "icon": "hammer-drop",
@@ -178,7 +169,7 @@
           "name": "Bloodthirsty",
           "icon": "blood",
           "station": 4,
-          "maxRank": 1,
+          "maxRank": 3,
           "requires": [
             {
               "node": "bloodletting",
@@ -215,12 +206,6 @@
           "station": 5,
           "attunement": 0,
           "maxRank": 3,
-          "requires": [
-            {
-              "node": "iron_hide",
-              "minRank": 2
-            }
-          ],
           "description": ".",
           "perRank": {}
         }
@@ -1292,21 +1277,6 @@
             {
               "node": "bulwark_stance",
               "minRank": 1
-            }
-          ]
-        },
-        {
-          "station": 4,
-          "id": "survivors_instinct",
-          "name": "Survivor's Instinct",
-          "icon": "all-seeing-eye",
-          "maxRank": 2,
-          "description": ".",
-          "perRank": {},
-          "requires": [
-            {
-              "node": "steady",
-              "minRank": 2
             }
           ]
         },

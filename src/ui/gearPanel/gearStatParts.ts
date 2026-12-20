@@ -65,7 +65,7 @@ function partsRun(
   color: string | undefined,
 ): StatEntry {
   return [
-    ...(parts.before ? [{ text: parts.before }] : []),
+    { text: parts.before },
     { text: parts.value, bold: !!color, ...(color ? { color } : {}) },
     ...(parts.after ? [{ text: parts.after }] : []),
   ];

@@ -1,7 +1,13 @@
 import type Phaser from "phaser";
+import type { EquipSlot } from "../../gear/gearTypes";
 import { DG_THEME } from "../theme/dgTheme";
 import type { ShopSkin } from "../theme/shopTheme";
 import {
+  DETAIL_BUTTON,
+  DETAIL_BUTTON_GAP,
+  DETAIL_BUTTON_INSET,
+  DETAIL_BUTTON_TAP,
+  DETAIL_BUTTON_TAP_PAD,
   DETAIL_RIGHT,
   HEADER_PLAIN,
   HEADER_TILE,
@@ -46,6 +52,7 @@ export function createDetailBox(
   bottom: number,
   onInfo: ((view: ItemInfoView) => void) | null = null,
   skin?: ShopSkin,
+  onCompareSlot: ((slot: EquipSlot) => void) | null = null,
 ): DetailBox {
   const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, detailPlate(skin));
   // The card may grow over the panel's grid, so its own area swallows taps: a
@@ -83,11 +90,20 @@ export function createDetailBox(
     color: skin?.inkSoft ?? DG_THEME.textSecondary,
   });
   let currentInfo: ItemInfoView | null = null;
+  const infoX = DETAIL_RIGHT - DETAIL_BUTTON_INSET - DETAIL_BUTTON;
+  const shrinkX = infoX - DETAIL_BUTTON_GAP - DETAIL_BUTTON;
   const infoTap = onInfo
-    ? kit.tap(DETAIL_RIGHT - 36, top + 12, 26, 26, (event) => {
-        event?.stopPropagation?.();
-        if (currentInfo) onInfo(currentInfo);
-      })
+    ? kit.tap(
+        infoX - DETAIL_BUTTON_TAP_PAD,
+        top + 14 - DETAIL_BUTTON_TAP_PAD,
+        DETAIL_BUTTON_TAP,
+        DETAIL_BUTTON_TAP,
+        (event) => {
+          event?.stopPropagation?.();
+          // Armed only while a view has set `currentInfo`.
+          onInfo(currentInfo!);
+        },
+      )
     : null;
   infoTap?.setEnabled(false);
   let shrunk = false;
@@ -110,6 +126,9 @@ export function createDetailBox(
     shrinkGlyph: null,
     shrinkTap: null,
     content: null,
+    compareSlots: [],
+    compareSlotTargets: [],
+    onCompareSlot,
   };
   // Expanded-info and minimise buttons in the card's top-right corner. Their
   // frames and glyphs are built when an item first earns them: an idle card
@@ -118,38 +137,55 @@ export function createDetailBox(
   // `card`, so `setCardTop` moves them with the rest of the card.
   const ensureInfoButton = (atTop: number): void => {
     if (card.infoGlyph) return;
-    card.infoBox = kit.box(DETAIL_RIGHT - 34, atTop + 14, 22, 22, {
+    card.infoBox = kit.box(infoX, atTop + 14, DETAIL_BUTTON, DETAIL_BUTTON, {
       fill: DG_THEME.bgSlot,
       stroke: DG_THEME.borderSteel,
       strokeWidth: 1,
-      radius: 11,
+      radius: DETAIL_BUTTON / 2,
     });
-    card.infoGlyph = kit.label(DETAIL_RIGHT - 23, atTop + 25, "i", {
-      size: 12,
-      title: true,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originX: 0.5,
-      originY: 0.5,
-    });
+    card.infoGlyph = kit.label(
+      infoX + DETAIL_BUTTON / 2,
+      atTop + 14 + DETAIL_BUTTON / 2,
+      "i",
+      {
+        size: 24,
+        title: true,
+        bold: true,
+        color: DG_THEME.accentGold,
+        originX: 0.5,
+        originY: 0.5,
+      },
+    );
   };
   // Minimise button: the card may cover the panel's content to show a whole
   // table, and this is how a player gets at that content again.
   const ensureShrinkButton = (atTop: number): void => {
     if (card.shrinkGlyph) return;
-    card.shrinkBox = kit.box(DETAIL_RIGHT - 64, atTop + 14, 22, 22, {
-      fill: DG_THEME.bgSlot,
-      stroke: DG_THEME.borderSteel,
-      strokeWidth: 1,
-      radius: 11,
-    });
-    card.shrinkGlyph = kit.label(DETAIL_RIGHT - 53, atTop + 25, "–", {
-      size: 13,
-      bold: true,
-      color: DG_THEME.accentGoldBright,
-      originX: 0.5,
-      originY: 0.5,
-    });
+    card.shrinkBox = kit.box(
+      shrinkX,
+      atTop + 14,
+      DETAIL_BUTTON,
+      DETAIL_BUTTON,
+      {
+        fill: DG_THEME.bgSlot,
+        stroke: DG_THEME.borderSteel,
+        strokeWidth: 1,
+        radius: DETAIL_BUTTON / 2,
+      },
+    );
+    card.shrinkGlyph = kit.label(
+      shrinkX + DETAIL_BUTTON / 2,
+      atTop + 14 + DETAIL_BUTTON / 2,
+      "–",
+      {
+        size: 26,
+        title: true,
+        bold: true,
+        color: DG_THEME.accentGoldBright,
+        originX: 0.5,
+        originY: 0.5,
+      },
+    );
   };
   /** The card's plan for this view; `atBaseTop` asks for the un-grown height. */
   const planFor = (d: DetailView | null, atBaseTop: boolean) =>
@@ -199,11 +235,17 @@ export function createDetailBox(
       d && plan ? paintCard(card, d, showInfo, canShrink, plan, skin) : false;
     paintCorners(card.top, showInfo, canShrink, trimmed);
   };
-  const shrinkTap = kit.tap(DETAIL_RIGHT - 66, top + 12, 26, 26, (event) => {
-    event?.stopPropagation?.();
-    shrunk = !shrunk;
-    repaint();
-  });
+  const shrinkTap = kit.tap(
+    shrinkX - DETAIL_BUTTON_TAP_PAD,
+    top + 14 - DETAIL_BUTTON_TAP_PAD,
+    DETAIL_BUTTON_TAP,
+    DETAIL_BUTTON_TAP,
+    (event) => {
+      event?.stopPropagation?.();
+      shrunk = !shrunk;
+      repaint();
+    },
+  );
   shrinkTap.setEnabled(false);
   card.shrinkTap = shrinkTap;
 
@@ -225,12 +267,25 @@ function setCardTop(card: DetailParts, top: number): void {
   card.panel.move(16, top, DETAIL_RIGHT, card.bottom - top);
   card.blockTap.move(16, top, DETAIL_RIGHT, card.bottom - top);
   card.tile.move(TEXT_X, top + 16);
-  card.infoBox?.move(DETAIL_RIGHT - 34, top + 14, 22, 22);
-  card.infoGlyph?.setPosition(DETAIL_RIGHT - 23, top + 25);
-  card.infoTap?.move(DETAIL_RIGHT - 36, top + 12, 26, 26);
-  card.shrinkBox?.move(DETAIL_RIGHT - 64, top + 14, 22, 22);
-  card.shrinkGlyph?.setPosition(DETAIL_RIGHT - 53, top + 25);
-  card.shrinkTap?.move(DETAIL_RIGHT - 66, top + 12, 26, 26);
+  const infoX = DETAIL_RIGHT - DETAIL_BUTTON_INSET - DETAIL_BUTTON;
+  const shrinkX = infoX - DETAIL_BUTTON_GAP - DETAIL_BUTTON;
+  const half = DETAIL_BUTTON / 2;
+  card.infoBox?.move(infoX, top + 14, DETAIL_BUTTON, DETAIL_BUTTON);
+  card.infoGlyph?.setPosition(infoX + half, top + 14 + half);
+  card.infoTap?.move(
+    infoX - DETAIL_BUTTON_TAP_PAD,
+    top + 14 - DETAIL_BUTTON_TAP_PAD,
+    DETAIL_BUTTON_TAP,
+    DETAIL_BUTTON_TAP,
+  );
+  card.shrinkBox?.move(shrinkX, top + 14, DETAIL_BUTTON, DETAIL_BUTTON);
+  card.shrinkGlyph?.setPosition(shrinkX + half, top + 14 + half);
+  card.shrinkTap?.move(
+    shrinkX - DETAIL_BUTTON_TAP_PAD,
+    top + 14 - DETAIL_BUTTON_TAP_PAD,
+    DETAIL_BUTTON_TAP,
+    DETAIL_BUTTON_TAP,
+  );
 }
 
 /** Build the card's slots once, the first time there is an item to show. */

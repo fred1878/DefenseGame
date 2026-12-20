@@ -95,43 +95,76 @@ export const scorchedCellKey = (col: number, row: number): string =>
  * with at least half of the cell covered. Scatter layers and grass-textured
  * strips or place tiles are not road.
  */
+type StripLayer = Extract<ScorchedGroundArtLayer, { kind: "strip" }>;
+type PlaceLayer = Extract<ScorchedGroundArtLayer, { kind: "place" }>;
+
+/** Add the cells overlapping a rect, weighted by the covered area. */
+function addRoadRect(
+  coverage: Map<string, number>,
+  cols: number,
+  rows: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): void {
+  const minCol = Math.max(0, Math.floor(x0));
+  const maxCol = Math.min(cols - 1, Math.ceil(x1) - 1);
+  const minRow = Math.max(0, Math.floor(y0));
+  const maxRow = Math.min(rows - 1, Math.ceil(y1) - 1);
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      const overlapX = Math.max(0, Math.min(x1, col + 1) - Math.max(x0, col));
+      const overlapY = Math.max(0, Math.min(y1, row + 1) - Math.max(y0, row));
+      const key = scorchedCellKey(col, row);
+      coverage.set(key, (coverage.get(key) ?? 0) + overlapX * overlapY);
+    }
+  }
+}
+
+/** Road-textured strips cover their footprint; grass strips do not. */
+function addStripCoverage(
+  coverage: Map<string, number>,
+  cols: number,
+  rows: number,
+  layer: StripLayer,
+): void {
+  if (!layer.textureKeys.some(isRoadKey)) return;
+  const vertical = layer.axis === "v";
+  addRoadRect(
+    coverage,
+    cols,
+    rows,
+    layer.x,
+    layer.y,
+    layer.x + (vertical ? layer.widthTiles : layer.lengthTiles),
+    layer.y + (vertical ? layer.lengthTiles : layer.widthTiles),
+  );
+}
+
+/** Road-textured place tiles cover one cell each. */
+function addPlaceCoverage(
+  coverage: Map<string, number>,
+  cols: number,
+  rows: number,
+  layer: PlaceLayer,
+): void {
+  for (const tile of layer.tiles) {
+    if (!isRoadKey(tile.textureKey)) continue;
+    addRoadRect(coverage, cols, rows, tile.x, tile.y, tile.x + 1, tile.y + 1);
+  }
+}
+
 export function scorchedGroundRoadCells(
   cols: number,
   rows: number,
   layers: readonly ScorchedGroundArtLayer[],
 ): Set<string> {
   const coverage = new Map<string, number>();
-  const addRect = (x0: number, y0: number, x1: number, y1: number): void => {
-    const minCol = Math.max(0, Math.floor(x0));
-    const maxCol = Math.min(cols - 1, Math.ceil(x1) - 1);
-    const minRow = Math.max(0, Math.floor(y0));
-    const maxRow = Math.min(rows - 1, Math.ceil(y1) - 1);
-    for (let row = minRow; row <= maxRow; row++) {
-      for (let col = minCol; col <= maxCol; col++) {
-        const overlapX = Math.max(0, Math.min(x1, col + 1) - Math.max(x0, col));
-        const overlapY = Math.max(0, Math.min(y1, row + 1) - Math.max(y0, row));
-        if (overlapX <= 0 || overlapY <= 0) continue;
-        const key = scorchedCellKey(col, row);
-        coverage.set(key, (coverage.get(key) ?? 0) + overlapX * overlapY);
-      }
-    }
-  };
   for (const layer of layers) {
-    if (layer.kind === "strip") {
-      if (!layer.textureKeys.some(isRoadKey)) continue;
-      const vertical = layer.axis === "v";
-      addRect(
-        layer.x,
-        layer.y,
-        layer.x + (vertical ? layer.widthTiles : layer.lengthTiles),
-        layer.y + (vertical ? layer.lengthTiles : layer.widthTiles),
-      );
-    } else if (layer.kind === "place") {
-      for (const tile of layer.tiles) {
-        if (!isRoadKey(tile.textureKey)) continue;
-        addRect(tile.x, tile.y, tile.x + 1, tile.y + 1);
-      }
-    }
+    if (layer.kind === "strip") addStripCoverage(coverage, cols, rows, layer);
+    else if (layer.kind === "place")
+      addPlaceCoverage(coverage, cols, rows, layer);
   }
   const road = new Set<string>();
   for (const [key, area] of coverage) {

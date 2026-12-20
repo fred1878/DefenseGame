@@ -61,8 +61,8 @@ describe("Town when a roster chunk fails (real Phaser)", {
     // The modal covers the whole town: base input is off while it is up.
     expect(blocksBaseLayerInput(town)).toBe(true);
 
-    // ...and Close gives it all back, even though the chunk stays missing.
-    tapText(h(), town, "Close");
+    // Retry closes the modal and starts the prefetch again.
+    tapText(h(), town, "Retry");
     h().step(3);
     expect(blocksBaseLayerInput(town)).toBe(false);
   });

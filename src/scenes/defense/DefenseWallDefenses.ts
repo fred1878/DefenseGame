@@ -68,7 +68,8 @@ export type DefenseWallDefensesInput = {
   registry: Phaser.Data.DataManager;
   enemies: () => EnemyInstance[];
   enemySpellStatus: EnemySpellStatusMap;
-  wallLevel: number;
+  /** Wall level from the save (undefined counts as level 0). */
+  wallLevel: number | undefined;
   wallHp: () => number;
   wallHpStart: number;
   wu: (n: number) => number;
@@ -82,7 +83,16 @@ type Emitter = { x: number; y: number };
  * yet, and heavy normal units (siege, artillery, ward, bruiser) are not bosses.
  */
 function isBossLike(enemy: EnemyInstance): boolean {
-  return enemy.elite === true;
+  return enemy.elite;
+}
+
+/** One wing-pair sprite player, or null when the defense is locked or has no anchors. */
+function createWingSprites<T>(
+  tier: WallDefenseTier | null,
+  anchors: readonly Emitter[],
+  make: (anchors: readonly Emitter[]) => T,
+): T | null {
+  return tier && anchors.length > 0 ? make(anchors) : null;
 }
 
 /** Ranged hybrids shoot the wall unless they are currently in melee mode. */
@@ -140,8 +150,9 @@ export class DefenseWallDefenses {
   constructor(input: DefenseWallDefensesInput) {
     this.input = input;
     this.scene = input.scene;
+    const wallLevel = input.wallLevel ?? 0;
     const active = activeWallDefensesAtLevel(
-      input.wallLevel,
+      wallLevel,
       getWallDefensesConfig(),
     );
     const tierById = new Map(active.map((d) => [d.id, d.tier]));
@@ -188,7 +199,7 @@ export class DefenseWallDefenses {
       sentries = new WallSentrySprites({
         scene: this.scene,
         anchors: sentryAnchors,
-        tier: wallSentryTierForWallLevel(input.wallLevel),
+        tier: wallSentryTierForWallLevel(wallLevel),
         southWall: this.sign < 0,
         depth,
         scale: band.tileSize / 32,
@@ -206,31 +217,31 @@ export class DefenseWallDefenses {
     };
     const wingAnchors = (kind: WallDefenseMarkerKind) =>
       placements.filter((p) => p.kind === kind);
-    const scorpionAnchors = wingAnchors("scorpion");
-    this.scorpions =
-      this.scorpion && scorpionAnchors.length > 0
-        ? new WallScorpionSprites({ ...wingBase, anchors: scorpionAnchors })
-        : null;
-    const pitchAnchors = wingAnchors("pitch");
-    this.pitchSpouts =
-      this.pitch && pitchAnchors.length > 0
-        ? new PitchSpoutSprites({ ...wingBase, anchors: pitchAnchors })
-        : null;
-    const wardAnchors = wingAnchors("ward");
-    this.wardStones =
-      this.ward && wardAnchors.length > 0
-        ? new WardStoneSprites({ ...wingBase, anchors: wardAnchors })
-        : null;
-    const brazierAnchors = wingAnchors("brazier");
-    this.braziers =
-      this.brazier && brazierAnchors.length > 0
-        ? new WitchfireBrazierSprites({ ...wingBase, anchors: brazierAnchors })
-        : null;
-    const rallyAnchors = placements.filter((p) => p.kind === "rally");
-    this.rallySprites =
-      this.rally && rallyAnchors.length > 0
-        ? new RallyingCrySprites({ ...wingBase, anchors: rallyAnchors })
-        : null;
+    this.scorpions = createWingSprites(
+      this.scorpion,
+      wingAnchors("scorpion"),
+      (anchors) => new WallScorpionSprites({ ...wingBase, anchors }),
+    );
+    this.pitchSpouts = createWingSprites(
+      this.pitch,
+      wingAnchors("pitch"),
+      (anchors) => new PitchSpoutSprites({ ...wingBase, anchors }),
+    );
+    this.wardStones = createWingSprites(
+      this.ward,
+      wingAnchors("ward"),
+      (anchors) => new WardStoneSprites({ ...wingBase, anchors }),
+    );
+    this.braziers = createWingSprites(
+      this.brazier,
+      wingAnchors("brazier"),
+      (anchors) => new WitchfireBrazierSprites({ ...wingBase, anchors }),
+    );
+    this.rallySprites = createWingSprites(
+      this.rally,
+      placements.filter((p) => p.kind === "rally"),
+      (anchors) => new RallyingCrySprites({ ...wingBase, anchors }),
+    );
     const skipKinds = new Set<WallDefenseMarkerKind>();
     if (sentries) skipKinds.add("sentry");
     if (this.scorpion) skipKinds.add("scorpion");
@@ -314,7 +325,6 @@ export class DefenseWallDefenses {
     start = Math.max(0, start);
     end = Math.min(field.rows - 1, end);
     for (let row = start; row <= end; row++) this.scorchRows.add(row);
-    if (this.scorchRows.size === 0) return null;
     const mapArt = defenseMapArt();
     return new ScorchedGroundSprites({
       scene: this.scene,

@@ -245,10 +245,12 @@ export function shopUpgradeView(
   if (!info || info.maxLevel <= 0) return null;
   const shop = ctx.shop!;
   const maxed = info.level >= info.maxLevel;
-  const costs = shop.buildings?.[shop.id]?.costByLevel ?? [];
+  // A building with levels to buy is in `buildings` (that is where maxLevel
+  // comes from).
+  const costs = shop.buildings![shop.id]!.costByLevel;
+  const nextCost = info.nextCost;
   const affordable =
-    info.nextCost !== null &&
-    hasEnoughGold(save, info.nextCost, shopEconomyPolicy(ctx));
+    nextCost !== null && hasEnoughGold(save, nextCost, shopEconomyPolicy(ctx));
   const voice = ROASTS[shop.id];
   const bought =
     opts.bought !== undefined && opts.bought > 0
@@ -259,19 +261,19 @@ export function shopUpgradeView(
           roast: voice.bought(opts.bought),
         }
       : undefined;
-  const short = Math.max(0, (info.nextCost ?? 0) - save.gold);
+  const short = Math.max(0, (nextCost ?? 0) - save.gold);
   return {
     title: shopTitle(shop.ctx, shop.id),
     level: info.level,
     maxLevel: info.maxLevel,
-    cost: info.nextCost,
+    cost: nextCost,
     maxed,
     affordable,
     rows: rowsBetween(ctx, shop, info.level, maxed ? null : info.level + 1),
     roast: maxed
       ? voice.capped
-      : affordable
-        ? voice.ready(info.nextCost ?? 0)
+      : affordable && nextCost !== null
+        ? voice.ready(nextCost)
         : voice.short(short),
     ...(bought ? { bought } : {}),
   };

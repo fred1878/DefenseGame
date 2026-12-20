@@ -148,7 +148,10 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
 structure images (0.29 Mpix, so it is per-texture overhead, not bytes). Cutting it
 further needs the art packs (the atlases' sources are not in the repo, so the
 sheets cannot be regenerated) or merging those 55 small textures into one sheet —
-which means aliasing Phaser texture keys, and is not worth doing blind.
+which means aliasing Phaser texture keys, and is not worth doing blind. The parts
+have since been merged as *downloads* only (41 files → one sheet) and measured on
+the live link: the requests and bytes fall, the time does not move. See
+[Merging the UI parts into one sheet](#merging-the-ui-parts-into-one-sheet-14-dec-2026).
 
 **What the fixes cost.** WebP decoding is not free: `_processTexture` rose from
 0.90 s to 1.65 s at 4× CPU (≈+0.19 s at 1×). A controlled check — the new dist
@@ -449,6 +452,100 @@ The Town handoff is longer on the runner than in the hand run (1.2–1.4 s again
 with software WebGL, and that cost is on the main thread. The link is not the
 difference — the per-request waits above are within a few ms of each other.
 
+### Merging the UI parts into one sheet (14 Dec 2026)
+
+The 41 small PNGs in `public/assets/ui/itch` were 33 % of the requests before
+Town on the live link. They are now one lossless WebP sheet: 41 files and
+27.1 KB become 1 file and 5.8 KB (`npm run build:ui-atlas`, the packer
+`scripts/build/pack-ui-parts.py`). `sliceUiPartAtlas` cuts the parts back out at
+boot, so every caller keeps its `uipart_<name>` texture key and no draw code
+changed. The packer compares each part with its PNG after encoding and fails if
+a visible pixel changed; the source PNGs stay in the tree as its input and are
+no longer requested.
+
+Same job (3 cold runs plus a warm repeat visit, `--origin`, CPU 1), run once on
+the build before the change and twice after it:
+
+| | 41 PNGs, build `622a0913` | one sheet, build `040f3a1f` |
+|---|---:|---:|
+| requests before Town | 147 / 148 / 148 | 107–108 (one run 86, cache) |
+| image requests | 97 | 56–57 |
+| transfer before Town | 2,201–2,202 KB | 2,179–2,181 KB |
+| image bytes | 1,350.5–1,351.8 KB | 1,327.8–1,329.2 KB |
+| first byte, median (warm / cold) | 12.9–13.4 ms / 109.1 ms | 7.0–11.9 ms / 76.7–83.0 ms |
+| Town handoff | 947.5 / 1,063.6 / 1,542.3 ms | 914.6–1,582.9 ms (median 1,038) |
+| warm repeat visit | 826 / 843 / 908 ms | 781–1,252 ms (median 993) |
+
+**What it saves is exact, and small.** Every run drops 40 image requests and
+~22 KB. Nothing else changes: JS, JSON and font requests are identical in both
+builds. Run `49401079579` also shows 86 requests and 1,964 KB on one run, because
+that run found the JS and fonts in the warm HTTP cache — the same spread the
+earlier runs above show, not a second cut.
+
+**The boot time does not move.** The handoff ranges overlap (948–1,542 ms before,
+915–1,583 ms after) and so do the medians. The warm repeat visit settles it: it
+makes no network request at all, yet it moved from 826–908 ms to 781–1,252 ms
+between the two jobs of the *same* build, so the job-to-job spread is larger than
+anything 40 requests can buy. The per-request wait is unchanged. Boot assets, the
+step that now also cuts the 41 parts out, measured 398 ms before and 351 / 457 ms
+in the two after jobs — inside the same spread.
+
+The interleaved A/B below puts a number and a test on that: 40 fewer requests
+are worth tens of ms when a request costs 12 ms, not hundreds.
+
+Why the requests do not show up as time: HTTP/2 carried the 41 tiny images
+alongside the JS chunks and the town atlases, so the boot was never waiting on a
+wave of its own for them. The merge is worth keeping for the payload (22 KB and
+40 requests, and 26 % of the image requests), not for the clock. Word the result
+that way: **the UI-part sheet shortens the request list, not the live boot.**
+
+On the live page one request for `ui-parts.webp` replaced 41 for parts, and every
+frame still draws: Town with its plates, header bar and menu buttons,
+`docs/perf-results/2026-12-14-ui-parts-atlas/live-town.png`, Chrome 158 against
+build `040f3a1f`.
+
+### The interleaved A/B (14 Dec 2026)
+
+The two live jobs above cannot show a difference of 60 ms: one build differs
+from itself by more than that between jobs. So the same change ran again as a
+paired test. `Perf UI parts A/B`
+(`.github/workflows/perf-ui-parts-ab.yml`) builds the parent commit
+(`4a36bce9`, 41 PNG parts) and the sheet commit (`040f3a1f`) side by side, then
+runs them pair by pair and swaps the order inside each pair (A, B, then B, A), so
+drift hits both variants equally. `scripts/perf/compare-boot-ab.mjs` prints the
+median paired difference and an exact sign test: with 10 pairs, 10/0 is
+p = 0.002 and 7/3 is p = 0.34.
+
+Both dispatches used CPU 1× and 10 pairs. The link is shaped on the runner, not
+the live one, so the profile is the input that matters: `pages` charges the
+live link's measured 12 ms per request at 3.5 MB/s, `4g` charges 60 ms per
+request.
+
+| median | `pages` (live-like) | `4g` (slow phone) |
+|---|---:|---:|
+| handoff, 41 PNGs | 1,868 ms | 2,696 ms |
+| handoff, one sheet | 1,864 ms | 2,451 ms |
+| paired Δ (better / worse) | −58 ms (7/3, p 0.34) | −242 ms (10/0, p 0.002) |
+| boot-assets, PNGs → sheet | 587 → 504 ms (10/0) | 768 → 558 ms (10/0) |
+| requests | 187.5 → 146.5 (−40, 10/0) | 188 → 143 (−42, 10/0) |
+| image requests | 129 → 89 (−40, 10/0) | 131 → 85 (−40, 10/0) |
+| image KB | 1,415 → 1,393 (−21) | 1,489 → 1,313 (−22) |
+| `_processTexture` | 320 → 318 ms (6/4) | 311 → 317 ms (3/7) |
+
+**The request and byte cuts are exact; the clock depends on the link.** Every
+pair loses 40 image requests in both profiles, and the image bytes fall by the
+22 KB the sheet saves. `boot-assets`, the step that loads the parts, falls in
+every pair. The total handoff moves only when a request costs 60 ms: at the live
+link's 12 ms the paired difference is −58 ms with 7 of 10 pairs better, which is
+no effect. So the live jobs above and this paired test say the same thing: at
+6–16 ms per request, 40 fewer requests buy tens of ms, and the run-to-run spread
+is larger.
+
+`_processTexture` does not move because the build still uploads 41 textures: the
+sheet is cut back into 41 canvas textures at boot, so only the downloads merged.
+
+Runs: `49420858809` (`pages`), `49420858746` (`4g`), both 10 pairs.
+
 ## Reproduce
 
 ```bash
@@ -458,6 +555,12 @@ node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw 
 node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
 node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
 node scripts/perf/load-audit.mjs --scenario cold --origin https://fred1878.github.io/DefenseGame/ --runs 3
+
+# paired A/B of the UI-part sheet: dispatch "Perf UI parts A/B" twice,
+# profile pages (the live link's shape) and profile 4g (the pessimistic bound)
+
+# repack the UI parts into one sheet (needs no art packs) and rewrite their rects
+npm run build:ui-atlas
 
 # repack + encode the town atlases (needs no art packs)
 npm run build:atlas-pack

@@ -82,6 +82,13 @@ const PROFILES = {
   "4g": { bytesPerSec: 1_250_000, rttMs: 60 },
   fast3g: { bytesPerSec: 200_000, rttMs: 150 },
   slow3g: { bytesPerSec: 50_000, rttMs: 400 },
+  // The live Pages link as the `--origin` runs measured it
+  // (docs/PERF_LOAD_AUDIT.md): 6-16 ms per request on a warm connection and
+  // 2.2 MB to Town in ~0.6 s. 4g charges 60 ms per request, 4-10x the live
+  // cost, so an A/B on 4g overstates what a lower request count is worth. This
+  // profile is still an upper bound: the local server is HTTP/1.1 with 6
+  // connections, not HTTP/2.
+  pages: { bytesPerSec: 3_500_000, rttMs: 12 },
 };
 
 const MIME = {

@@ -1,6 +1,9 @@
 import type { DamageCause } from "../combat/rules/DamageSystem";
 import { gearElementDamagePct } from "../gear/gearRuntime";
-import { combustionStacks } from "./talentCombatCritChance";
+import {
+  combustionStacks,
+  loadedDeckCritDamagePct,
+} from "./talentCombatCritChance";
 import { talentPlayer } from "./talentCombatScene";
 import { combatAbilities, combatClockMs } from "./talentCombatState";
 
@@ -45,11 +48,10 @@ export function newestMeleeKillAt(): number | undefined {
   return meleeKillAt[meleeKillAt.length - 1];
 }
 
-/** Combat crit damage from talent state alone (Combustion, All In, kills). */
+/** Combat crit damage from talent state alone (All In, melee-kill stacks, loaded cards). */
 export function stackedCritDamagePct(): number {
   const abilities = combatAbilities();
-  const comb = abilities.combustion;
-  let bonus = comb ? combustionStacks() * comb.critDamagePct : 0;
+  let bonus = loadedDeckCritDamagePct();
   const killStack = abilities.critDamageOnMeleeKill;
   if (killStack) bonus += meleeKillStacks() * killStack.pctPerStack;
   // All In: nothing at half health, the full cap on the last hit point.
@@ -68,8 +70,10 @@ export function critDamageBonus(cause?: DamageCause): number {
   let bonus = stackedCritDamagePct();
   // Fate's Clock rank 2: a share of the frost damage bonus is crit damage.
   bonus += frostCritDamageBonus();
-  // Reckless Spellweaving: spell crits pay its flat row plus one per kill.
+  // Reckless Spellweaving and Combustion stacks apply to spell crits only.
   if (cause === "spell") {
+    const comb = abilities.combustion;
+    if (comb) bonus += combustionStacks() * comb.critDamagePct;
     bonus +=
       abilities.spellCritDamagePct +
       nightKills * abilities.spellCritDamagePerKillPct;
@@ -78,6 +82,11 @@ export function critDamageBonus(cause?: DamageCause): number {
   const seven = abilities.luckySeven;
   if (seven && (critCount + 1) % seven.every === 0) bonus += seven.pct;
   return bonus;
+}
+
+/** Reckless Spellweaving: kills banked this night toward spell crit damage. */
+export function spellCritKills(): number {
+  return nightKills;
 }
 
 /** Reckless Spellweaving: bank one kill toward the night's spell crit damage. */

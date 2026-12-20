@@ -92,6 +92,9 @@ export type DefenseGameE2EApi = {
   getLivingEnemyPositions(): Array<{ x: number; y: number; hp: number }>;
   /** Damage dealt to enemies by damage type since the last reset (real-fight harness). */
   getCombatTally(): import("./combatTally").CombatTally;
+  /** Per-enemy real-fight telemetry (`npm run sim:fights`). */
+  getEnemyTally(): import("./enemyTally").EnemyTally;
+  resetEnemyTally(): void;
   /** Spell casts started and HP healed since the last reset (real-fight harness). */
   getCastTally(): import("./combatTally").CastTally;
   /** Active windup / channel spell and ready auto-cast windup spells (win-model bot). */

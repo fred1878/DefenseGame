@@ -11,6 +11,7 @@ import {
 } from "./talentCoin";
 import {
   hitCritChanceBonus,
+  loadedDeckCritChancePct,
   stackedCritChancePct,
 } from "./talentCombatCritChance";
 import {
@@ -37,7 +38,9 @@ export function coinBasis(): CoinCritBasis {
   const window = coinWindowCrit();
   return {
     chancePct: Math.max(
-      playerTuning().critChancePct + stackedCritChancePct(),
+      playerTuning().critChancePct +
+        stackedCritChancePct() +
+        loadedDeckCritChancePct(),
       window.chancePct,
     ),
     damagePct: Math.max(

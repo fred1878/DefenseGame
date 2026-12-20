@@ -224,8 +224,9 @@ function trackGrainBake(scene: Phaser.Scene, key: string): void {
   bakes.push(key);
   grainBakesByScene.set(scene, bakes);
   while (bakes.length > PARCHMENT_GRAIN_CACHE_LIMIT) {
-    const oldest = bakes.shift();
-    if (!oldest) return;
+    // The loop only runs while the list is over its cap, so a shift returns
+    // a key.
+    const oldest = bakes.shift()!;
     if (isTextureInUse(scene, oldest)) {
       // Still on screen: keep it, and leave the next bake to try again.
       bakes.push(oldest);

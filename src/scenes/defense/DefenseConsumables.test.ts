@@ -6,7 +6,12 @@ import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import { emptyAbilities } from "../../talents/talentAbilities";
 import { setTalentAbilities } from "../../talents/talentCombat";
 import { consumablesFixture } from "../../test/consumablesFixture";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeScene,
+  finishTween,
+  type FakeGameObject,
+} from "../../test/fakeScene";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { createNewSave } from "../../core/save/GameState";
 import {
@@ -194,8 +199,11 @@ describe("DefenseConsumables HUD", () => {
 
     hud.use("heal");
 
+    const toast = h.texts()[0]!;
     expect(h.texts().map((t) => t.args[2])).toContain("Already at full HP");
     expect(h.save.consumables.minor_healing_potion).toBe(1);
+    finishTween(h.scene.tweenConfigs.at(-1)!);
+    expect(toast.destroyed).toBe(true);
     hud.destroy();
   });
 

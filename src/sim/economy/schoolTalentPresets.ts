@@ -49,7 +49,7 @@ const BLADE_OVERFLOW = [
   "steady_aim",
   "long_draw",
   "bloodletting",
-  "iron_hide",
+  "ironclad",
   "executioner",
   "crushing_blow",
 ] as const;
@@ -57,14 +57,11 @@ const BLADE_OVERFLOW = [
 const SURVIVOR_OVERFLOW = [
   "thick_hide",
   "endure",
-  "tough",
   "iron_stomach",
-  "steady",
   "grit",
   "second_wind",
   "third_wind",
   "last_stand",
-  "unbowed",
   "bulwark_stance",
   "regrowth",
   "nine_lives",
