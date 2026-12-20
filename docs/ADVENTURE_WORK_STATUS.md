@@ -38,7 +38,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP4 | DayPlanner UI shell | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | overlay, segment strip, tabs, Start night, close |
 | WP5 | Activity list + commit | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | `day_activities.json` starter rows, commit + rewards |
 | WP6 | adventureEndRules + rewards | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-20 | `adventureEndRules`; loot reward lines + auto-sell |
-| WP7 | AdventureScene kernel | not_started | | | |
+| WP7 | AdventureScene kernel | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-20 | `AdventureScene` bootstrap, map load, return to Town; `src/combat/` extract started |
 | WP8 | Encounter runner | not_started | | | |
 | WP9 | Route runner | not_started | | | |
 | WP10 | Content mist + loot | not_started | | | |

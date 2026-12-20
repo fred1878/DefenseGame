@@ -86,9 +86,12 @@ function locationLine(def: DayActivityDef): string {
  * an unspent matching segment.
  */
 function activityListed(save: SaveGame, def: DayActivityDef): boolean {
+  const day = save.day;
+  // A committed run stays on the planner after a won night pushes the
+  // calendar past its night window, so the player can still resume it.
+  if (day?.activeRun?.activityId === def.id) return true;
   if (save.night < def.nightMin) return false;
   if (def.nightMax !== undefined && save.night > def.nightMax) return false;
-  const day = save.day;
   if (!day || !def.exclusive) return true;
   return def.segments.includes(day.segment) && !day.spent.includes(day.segment);
 }

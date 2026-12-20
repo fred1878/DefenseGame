@@ -78,7 +78,7 @@ src/
   entities/       # Player, Enemy, projectiles
   ai/             # EnemyBrain (entry) + brainShared (helpers) + behaviors/
   pathfinding/    # Nav grid, A*, LOS
-  scenes/         # Boot, Town, Defense, Fortify, EndlessModeSetup, WavePlannerSetup, DebugMenu
+  scenes/         # Boot, Town, Defense, Adventure, Fortify, EndlessModeSetup, WavePlannerSetup, DebugMenu
   scenes/defense/ # DefenseScene helpers (HUD, ticks, spells, e2e, night end)
   scenes/fortify/ # Fortify (structure build) helpers
   scenes/loading/ # Asset loading and chunk-failure screens

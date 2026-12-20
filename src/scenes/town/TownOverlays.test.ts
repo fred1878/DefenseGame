@@ -192,6 +192,7 @@ function makeHost(save: SaveGame) {
     onFortifyClosed: vi.fn(),
     onDayChanged: vi.fn(),
     onStartNight: vi.fn(),
+    onStartAdventure: vi.fn(),
   };
   return { host: host as unknown as TownOverlaysHost, spies: host };
 }
@@ -432,19 +433,31 @@ describe("TownOverlays panels", () => {
     overlays.openDayPlannerPanel();
     expect(state.created.map((c) => c.kind)).toEqual(["dayPlanner"]);
     const panel = lastPanel("dayPlanner");
-    const [, getSave, onSaveChange, onDismiss, onStartNight] =
-      panel.args as unknown as [
-        unknown,
-        () => SaveGame,
-        (save: SaveGame) => void,
-        () => void,
-        () => void,
-      ];
+    const [
+      ,
+      getSave,
+      onSaveChange,
+      onDismiss,
+      onStartNight,
+      onResume,
+      onStartAdventure,
+    ] = panel.args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame) => void,
+      () => void,
+      () => void,
+      (id: string) => void,
+      (id: string) => void,
+    ];
     expect(getSave()).toBe(SAVE);
     onSaveChange(SAVE);
     expect(spies.onDayChanged).toHaveBeenCalledWith(SAVE);
     onStartNight();
     expect(spies.onStartNight).toHaveBeenCalledTimes(1);
+    onResume("hunt");
+    onStartAdventure("hunt");
+    expect(spies.onStartAdventure).toHaveBeenCalledTimes(2);
     expect(overlays.dayPlanner).toBe(panel as never);
 
     const out: Record<string, { x: number; y: number }> = {};

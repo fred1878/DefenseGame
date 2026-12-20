@@ -5,7 +5,7 @@ import { publishE2E } from "../../e2e/e2eGlobal";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import type { DefenseTopHud } from "../../ui/hud/defenseTopHud";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
-import type { DamageNumberFx } from "./DamageNumberFx";
+import type { DamageNumberFx } from "../../combat/fx/DamageNumberFx";
 import type { DefenseEnemySpawnerHost } from "./DefenseEnemySpawner";
 import type { DefenseNightEndShared } from "./DefenseNightEnd";
 import type { DefenseRunState } from "./DefenseRunState";

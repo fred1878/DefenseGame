@@ -63,6 +63,8 @@ export type TownOverlaysHost = {
   onDayChanged(save: SaveGame): void;
   /** Start the night from the planner's Start night button. */
   onStartNight(): void;
+  /** Commit or resume an outing: load and start AdventureScene. */
+  onStartAdventure(): void;
 };
 
 /**
@@ -266,6 +268,7 @@ export class TownOverlays {
   /** Day planner, opened from Gallows Square on a calendar day. */
   openDayPlannerPanel(): void {
     if (this.dayPlanner) return;
+    const startAdventure = (): void => this.host.onStartAdventure();
     this.dayPlanner = new DayPlannerOverlay(
       this.scene,
       () => this.host.getSave(),
@@ -274,6 +277,8 @@ export class TownOverlays {
         this.dayPlanner = null;
       },
       () => this.host.onStartNight(),
+      startAdventure,
+      startAdventure,
     );
   }
 

@@ -111,6 +111,9 @@ export class DayPlannerOverlay {
     private readonly onDismiss: (() => void) | undefined,
     private readonly onStartNight: () => void,
     private readonly onResume?: ((activityId: string) => void) | undefined,
+    private readonly onStartAdventure?:
+      | ((activityId: string) => void)
+      | undefined,
   ) {
     const o = createOverlayRoot(scene, INPUT_MODALITY.townDayPlanner);
     playUiSfx(scene, "panelOpen");
@@ -367,6 +370,7 @@ export class DayPlannerOverlay {
     const activeRunId = save.day?.activeRun?.activityId;
     if (this.onResume && activeRunId === id) {
       playPanelSfx(this.kit.scene, "click");
+      this.destroy();
       this.onResume(id);
       return;
     }
@@ -379,6 +383,11 @@ export class DayPlannerOverlay {
     }
     playPanelSfx(this.kit.scene, "equip");
     this.onSaveChange(result.save);
+    if (result.def.kind === "adventure") {
+      this.destroy();
+      this.onStartAdventure?.(id);
+      return;
+    }
     this.noteText = result.message;
     this.confirming = false;
     this.refresh();

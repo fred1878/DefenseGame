@@ -22,7 +22,7 @@ import type { DamageHit } from "../../combat/rules/DamageSystem";
 import { flashSpriteTint } from "../../combat/fx/HitFlash";
 import { playBlockedHitSfx } from "../../audio/blockedHitSfx";
 import { Player } from "../../entities/Player";
-import { DamageNumberFx } from "./DamageNumberFx";
+import { DamageNumberFx } from "../../combat/fx/DamageNumberFx";
 import {
   correctPlayerObstacleBlockerOverlap,
   createDefenseObstacleCollider,

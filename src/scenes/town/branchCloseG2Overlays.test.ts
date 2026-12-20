@@ -47,6 +47,7 @@ function host(): TownOverlaysHost {
     onFortifyClosed: vi.fn(),
     onDayChanged: vi.fn(),
     onStartNight: vi.fn(),
+    onStartAdventure: vi.fn(),
   };
 }
 

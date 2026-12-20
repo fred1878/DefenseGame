@@ -136,7 +136,7 @@ import {
 } from "./defense/DefenseNightEnd";
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
 
-import type { DamageNumberFx } from "./defense/DamageNumberFx";
+import type { DamageNumberFx } from "../combat/fx/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
 import { spawnEnemySpawnFx } from "../combat/fx/ImpactDebrisFx";
 import type { DefenseSpellDirector } from "./defense/DefenseSpellDirector";

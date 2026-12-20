@@ -231,6 +231,42 @@ describe("dayPlannerView", () => {
     });
   });
 
+  it("keeps the committed exclusive card listed so it can be resumed", () => {
+    const v = dayPlannerView(
+      withDay({
+        segment: "afternoon",
+        spent: ["morning"],
+        activeRun: { activityId: "menu_town" },
+      }),
+      CFG,
+      "activities",
+    );
+    expect(v.activeRunId).toBe("menu_town");
+    expect(v.cards.find((c) => c.id === "menu_town")).toMatchObject({
+      detail: "Only in the morning.",
+      ready: false,
+    });
+  });
+
+  it("keeps an active run listed after the night window ends", () => {
+    const v = dayPlannerView(
+      withDay(
+        {
+          segment: "morning",
+          spent: ["morning"],
+          activeRun: { activityId: "adv_map" },
+        },
+        { night: 6 },
+      ),
+      CFG,
+      "activities",
+    );
+    expect(v.cards.find((c) => c.id === "adv_map")).toMatchObject({
+      detail: "Ended after night 5.",
+      ready: false,
+    });
+  });
+
   it("applies the night window and cooldown states", () => {
     const night6 = dayPlannerView(withDay({}, { night: 6 }), CFG, "activities");
     const byId6 = new Map(night6.cards.map((c) => [c.id, c]));

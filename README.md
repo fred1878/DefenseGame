@@ -31,7 +31,7 @@ Verified against the current codebase (not a wish list):
 
 | Area | Detail |
 |------|--------|
-| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
+| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `AdventureScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
 | **Save** | `GameState` persist/restore (autosave); five manual slots from the daylit Market Stall; town reset (tap twice on Town) |
 | **Enemies** | **18 enemy families** (90 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
 | **Waves** | **25 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |

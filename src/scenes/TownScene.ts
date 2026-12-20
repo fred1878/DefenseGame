@@ -78,6 +78,7 @@ import {
   type TownHud,
 } from "./town/TownHeader";
 import { TownOverlays } from "./town/TownOverlays";
+import { launchAdventureScene } from "./town/adventureLaunch";
 import { GAME } from "../config";
 import {
   readSafeInsets,
@@ -132,6 +133,7 @@ export class TownScene extends Phaser.Scene {
     onDayChanged: (save) => this.applyDayChange(save),
     onStartNight: () =>
       this.overlays.transitionToDefense(() => this.beginDefenseNight()),
+    onStartAdventure: () => launchAdventureScene(this),
   });
   private readonly onInputModalityChanged = (): void =>
     this.syncTownBaseInput();

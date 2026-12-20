@@ -122,6 +122,7 @@ function withDay(
 
 type OpenOpts = {
   onResume?: (id: string) => void;
+  onStartAdventure?: (id: string) => void;
   /** `null` passes no `onDismiss` callback (optional-chain branch). */
   onDismiss?: (() => void) | null;
 };
@@ -146,6 +147,7 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
     dismiss,
     onStartNight,
     opts.onResume,
+    opts.onStartAdventure,
   );
   const setSave = (next: SaveGame) => {
     save = next;
@@ -365,6 +367,28 @@ describe("DayPlannerOverlay resume and active run", () => {
     tap("day-activity-commit-hunt");
     expect(onResume).toHaveBeenCalledWith("hunt");
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("commits an adventure card, closes, and starts the outing when the host wires it", () => {
+    const onStartAdventure = vi.fn();
+    const { tap, onChange, onDismiss, texts } = open(withDay({}), HUNT_CFG, {
+      onStartAdventure,
+    });
+    tap("day-activity-commit-hunt");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const next = onChange.mock.calls[0]![0] as SaveGame;
+    expect(next.day?.activeRun).toEqual({ activityId: "hunt" });
+    expect(next.day?.spent).toEqual(["morning"]);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onStartAdventure).toHaveBeenCalledWith("hunt");
+    expect(texts()).not.toContain("Mist Hunt — Time spent.");
+  });
+
+  it("commits an adventure card without a launcher callback", () => {
+    const { tap, onChange, onDismiss } = open(withDay({}), HUNT_CFG);
+    tap("day-activity-commit-hunt");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it("commits as usual when an active run does not match the card", () => {
