@@ -5435,7 +5435,6 @@ window.CONFIG_MOCK = {
         "minSlowSpeedMul": 0.1,
         "enemyKnockbackDecayMs": 260,
         "knockbackWeightBaseline": 100,
-        "enemyProjectileKnockbackMul": 0.65,
         "enemyProjectileHitSlackPx": 6,
         "playerProjectileHitSlackPx": 6,
         "lobOvershootPx": 14,

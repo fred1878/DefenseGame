@@ -150,15 +150,10 @@ describe("projectile branch closure", () => {
       spellBehavior: "default",
     });
 
-    const alive = updateEnemyProjectile(
-      shot,
-      16,
-      [
-        { x: 10, y: 0, radius: 4, damageable: near, sprite: nearSprite },
-        { x: 30, y: 0, radius: 4, damageable: far, sprite: farSprite },
-      ],
-      10,
-    );
+    const alive = updateEnemyProjectile(shot, 16, [
+      { x: 10, y: 0, radius: 4, damageable: near, sprite: nearSprite },
+      { x: 30, y: 0, radius: 4, damageable: far, sprite: farSprite },
+    ]);
 
     expect(alive).toBe(false);
     expect(near.hp).toBe(5);
