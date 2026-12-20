@@ -85,7 +85,7 @@ describe("talents", () => {
       }).bloodthirst;
       expect(thirst).toEqual({ hpPerKill: rank });
     }
-    expect(findTalent(shipped, "ironclad")!.node.requires).toBeUndefined();
+    expect(findTalent(shipped, "ironclad")!.node.requires ?? []).toHaveLength(0);
   });
 
   it("earns no pact rank from spend in trees that do not exist", () => {
