@@ -463,7 +463,7 @@ describe("gearPanelLogic reducer", () => {
       [owned(1, "leather_cap", { traits: ["cursed"] })],
       { helm: 1 },
     );
-    let state = reduceGearPanel(
+    const state = reduceGearPanel(
       cursedSmith,
       save,
       createGearPanelState("shop"),
@@ -505,9 +505,14 @@ describe("gearPanelLogic reducer", () => {
     expect(
       reduceGearPanel(cursedCtx, save, state, { type: "unequip" }).state.status,
     ).toMatch(/cursed/i);
-    const swap = reduceGearPanel(cursedCtx, save, { ...state, selectedUid: 2 }, {
-      type: "equip",
-    });
+    const swap = reduceGearPanel(
+      cursedCtx,
+      save,
+      { ...state, selectedUid: 2 },
+      {
+        type: "equip",
+      },
+    );
     expect(swap.save).toBe(save);
     expect(swap.state.status).toMatch(/slot locked/);
   });

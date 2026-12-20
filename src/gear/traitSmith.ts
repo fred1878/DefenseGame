@@ -50,16 +50,6 @@ export function traitHasRuntimeEffect(trait: ItemTraitDef): boolean {
   );
 }
 
-/** True when the item may not leave its equip slot (swap or unequip). */
-export function itemCannotUnequip(
-  catalog: GearCatalog,
-  item: ItemInstance,
-): boolean {
-  return itemTraits(catalog, item).some(
-    (t) => t.effects.cannotUnequip === true,
-  );
-}
-
 /** Traits the item carries as definitions, in save order. */
 export function itemTraits(
   catalog: GearCatalog,

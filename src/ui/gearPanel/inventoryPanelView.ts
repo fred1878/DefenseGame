@@ -11,7 +11,7 @@ import {
   type ItemSortMode,
 } from "../../gear/inventory";
 import { resolveItem, sellValue } from "../../gear/itemStats";
-import { itemCannotUnequip } from "../../gear/traitSmith";
+import { itemCannotUnequip } from "../../gear/traits";
 import { uniqueCodexProgress } from "../../gear/uniqueCodex";
 import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";

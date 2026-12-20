@@ -3,10 +3,7 @@ import * as inventory from "../../gear/inventory";
 import { normalizeItems } from "../../core/data/normalizeItems";
 import { createEmptyGear } from "../../gear/saveGear";
 import type { SaveGear } from "../../gear/gearTypes";
-import {
-  buyEquipBlockedByCurse,
-  equipBlockedStatus,
-} from "./gearPanelReduce";
+import { buyEquipBlockedByCurse, equipBlockedStatus } from "./gearPanelReduce";
 import {
   inventoryPanelCtx,
   owned,
@@ -95,7 +92,7 @@ describe("reduceGearPanelBuy auto-equip edge cases", () => {
   it("keeps the buy message when auto-equip fails for a non-curse reason", () => {
     const smith = shopPanelCtx("blacksmith");
     const save = panelSave(1, 5000);
-    let state = reduceGearPanel(smith, save, createGearPanelState("shop"), {
+    const state = reduceGearPanel(smith, save, createGearPanelState("shop"), {
       type: "selectOffer",
       index: 0,
     }).state;

@@ -1,6 +1,6 @@
 import { equipSlotsForType, type ItemDraft } from "./itemGen";
 import { resolveItem, type ResolvedItem } from "./itemStats";
-import { itemCannotUnequip } from "./traitSmith";
+import { itemCannotUnequip } from "./traits";
 import {
   EQUIP_SLOTS,
   RARITY_IDS,

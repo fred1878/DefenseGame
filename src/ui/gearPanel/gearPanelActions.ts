@@ -1,5 +1,5 @@
 import { equippedSlotOf, isItemLocked } from "../../gear/inventory";
-import { itemCannotUnequip } from "../../gear/traitSmith";
+import { itemCannotUnequip } from "../../gear/traits";
 import { sellValue } from "../../gear/itemStats";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {

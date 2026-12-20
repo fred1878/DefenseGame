@@ -18,7 +18,7 @@ import {
 } from "../../gear/inventory";
 import type { EquipSlot } from "../../gear/gearTypes";
 import { resolveItem, sellValue } from "../../gear/itemStats";
-import { itemCannotUnequip } from "../../gear/traitSmith";
+import { itemCannotUnequip } from "../../gear/traits";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   buyOffer,
