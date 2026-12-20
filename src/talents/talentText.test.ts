@@ -240,7 +240,7 @@ describe("talentText", () => {
 
   it("explains a lock with the reason only", () => {
     expect(lockLine(cat, empty, loc("a2x"))).toBe(
-      "2 vigils to open this station",
+      "Station II needed",
     );
     expect(
       lockLine(cat, { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 }, loc("a2x")),

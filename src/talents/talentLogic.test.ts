@@ -150,7 +150,7 @@ describe("talents", () => {
     expect(rowUnlocked(cat, oneTree, 2)).toBe(false);
     expect(nodeState(cat, oneTree, loc("a2x"))).toBe("rowLocked");
     expect(lockReason(cat, oneTree, loc("a2x"))).toBe(
-      "2 vigils to open this station",
+      "Station II needed",
     );
     // A vigil in another tree opens the row for everyone.
     const spread: SaveTalents = { ranks: { a1: 1, b1: 1 }, earned: 9 };
@@ -256,7 +256,7 @@ describe("talents", () => {
     const cap = findTalent(deep, "a3")!;
     const empty: SaveTalents = { ranks: {}, earned: 0 };
     expect(lockReason(deep, empty, cap)).toBe(
-      "4 vigils to open this station · Attunement III needed",
+      "Station III needed · Attunement III needed",
     );
   });
 
