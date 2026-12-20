@@ -9,6 +9,7 @@ import {
 } from "./configValidation";
 import {
   normalizeRows,
+  normalizeStringList,
   optionalPositive,
   optionalPositiveInt,
   optionalString,
@@ -26,6 +27,10 @@ export const ADVENTURE_ENCOUNTER_ROW_BOOT_KEYS = [
 export const ADVENTURE_ENCOUNTER_OBJECTIVE_BOOT_KEYS = [
   "kind",
   "bossEnemyId",
+  "exitZone",
+  "interactables",
+  "durationSec",
+  "escortHp",
 ] as const;
 export const ADVENTURE_ENCOUNTER_GROUP_BOOT_KEYS = [
   "atSec",
@@ -62,6 +67,10 @@ export type EncounterObjectiveKind = (typeof ENCOUNTER_OBJECTIVE_KINDS)[number];
 export type EncounterObjective = {
   kind: EncounterObjectiveKind;
   bossEnemyId?: string;
+  exitZone?: string;
+  interactables?: string[];
+  durationSec?: number;
+  escortHp?: number;
 };
 
 export type EncounterSpawn = {
@@ -119,14 +128,52 @@ function normalizeObjective(raw: unknown, path: string): EncounterObjective {
     objective.bossEnemyId,
     `${path}.bossEnemyId`,
   );
+  const exitZone = optionalString(objective.exitZone, `${path}.exitZone`);
+  const interactables =
+    objective.interactables === undefined
+      ? undefined
+      : normalizeStringList(objective.interactables, `${path}.interactables`);
+  const durationSec = optionalPositiveInt(
+    objective.durationSec,
+    `${path}.durationSec`,
+  );
+  const escortHp = optionalPositiveInt(objective.escortHp, `${path}.escortHp`);
   if (kind === "boss" && bossEnemyId === undefined) {
     throw new ConfigLoadError(
       `A boss objective needs bossEnemyId at ${path}.bossEnemyId`,
     );
   }
+  if (kind === "reachExit" && exitZone === undefined) {
+    throw new ConfigLoadError(
+      `A reachExit objective needs exitZone at ${path}.exitZone`,
+    );
+  }
+  if (kind === "escortHp" && escortHp === undefined) {
+    throw new ConfigLoadError(
+      `An escortHp objective needs escortHp at ${path}.escortHp`,
+    );
+  }
+  if (
+    kind === "escortHp" &&
+    exitZone === undefined &&
+    durationSec === undefined
+  ) {
+    throw new ConfigLoadError(
+      `An escortHp objective needs exitZone or durationSec at ${path}`,
+    );
+  }
+  if (kind === "surviveSec" && durationSec === undefined) {
+    throw new ConfigLoadError(
+      `A surviveSec objective needs durationSec at ${path}.durationSec`,
+    );
+  }
   return {
     kind,
     ...(bossEnemyId !== undefined ? { bossEnemyId } : {}),
+    ...(exitZone !== undefined ? { exitZone } : {}),
+    ...(interactables !== undefined ? { interactables } : {}),
+    ...(durationSec !== undefined ? { durationSec } : {}),
+    ...(escortHp !== undefined ? { escortHp } : {}),
   };
 }
 

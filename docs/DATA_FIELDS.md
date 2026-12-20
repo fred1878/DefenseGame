@@ -1685,6 +1685,10 @@ Per-map encounter rows (`docs/ADVENTURE.md`). Enemy ids are authored keys from `
 | `objective` | Objective object with `kind` and kind-specific parameters. |
 | `kind` | Objective kind: `clearGroups`, `reachExit`, `interact`, `escortHp`, `surviveSec`, or `boss`. |
 | `bossEnemyId` | Enemy id from `enemies.json` defeated to win a `boss` objective. |
+| `exitZone` | Map zone id the player must reach for `reachExit` or `escortHp`; required for `reachExit`. |
+| `interactables` | Array of interactable id strings that must be triggered for `interact`; chest ids fill in when omitted. |
+| `durationSec` | Seconds the player or escort must survive; required for `surviveSec`, optional timer for `escortHp`. |
+| `escortHp` | Escort max HP for `escortHp`; required for that objective kind. |
 | `groups` | Array of spawn group rows for the encounter. |
 | `atSec` | Seconds after encounter start when the group spawns. |
 | `enemyId` | Authored enemy id from `enemies.json`; no runtime tier retargeting. |
@@ -1697,7 +1701,7 @@ Per-map encounter rows (`docs/ADVENTURE.md`). Enemy ids are authored keys from `
 | `affix` | Elite affix id applied to the group. |
 | `chests` | Array of interactable chest rows with id, loot and trigger. |
 | `loot` | Loot bundle object with `tableId`, `rolls` and `level`. |
-| `tableId` | Loot table key from `loot.json`; adventure tables land with content work. |
+| `tableId` | Loot table key from `loot.json`; `check:data` checks it against `tables`. |
 | `rolls` | Number of loot rolls from the table. |
 | `level` | Fixed loot roll level for the bundle. |
 | `lootOnComplete` | Loot bundle granted when the encounter objective completes. |
@@ -1734,7 +1738,7 @@ Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsP
 | `rewards` | Array of reward lines granted by the band. |
 | `kind` | Reward line kind, e.g. `gold`, `loot`, `nightBuff`, `permanentUpgrade`, `unlockShop`. |
 | `amountNightScale` | Gold multiplier per campaign night (`save.night` times this value). |
-| `tableId` | Loot table key from `loot.json`; adventure tables land with content work. |
+| `tableId` | Loot table key from `loot.json`; `check:data` checks it against `tables`. |
 | `rolls` | Number of loot rolls from the table. |
 | `shopId` | Day shop id from `day_shops.json` unlocked by an `unlockShop` line. |
 | `chance` | Optional probability in the 0 to 1 range for the reward line. |

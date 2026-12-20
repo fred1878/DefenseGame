@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
-import { worldUnit } from "../../config/worldScale";
-import type { EnemyDef } from "../../core/data/DataStore";
-import type { EnemySplitCombat } from "../../core/enemyTuning";
+import { worldUnit } from "../config/worldScale";
+import type { EnemyDef } from "../core/data/DataStore";
+import type { EnemySplitCombat } from "../core/enemyTuning";
 
 /** One body that breaks off a splitter: where it lands and what it spawns as. */
 export type SplitChild = {

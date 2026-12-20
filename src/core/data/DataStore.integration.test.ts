@@ -6,7 +6,15 @@ import { SPELL_ICON_ASSETS, spellIconTextureKey } from "../../content/assets";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
 import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
 import { PRESENTATION_FAMILIES } from "../../combat/rules/damageTypes";
+import { rollEncounterLootLine } from "../../systems/adventureEncounterLoot";
+import { createRng } from "../rng";
 import { DataStore, JSON_FETCH_STALL_MS } from "./DataStore";
+import { normalizeAdventureEncounters } from "./normalizeAdventureEncounters";
+import { normalizeDayActivities } from "./normalizeDayActivities";
+import { normalizeDayRewardProfiles } from "./normalizeDayRewardProfiles";
+import { normalizeItems } from "./normalizeItems";
+import { normalizeLoot } from "./normalizeLoot";
+import { normalizeQuests } from "./normalizeQuests";
 
 const dataDir = path.join(process.cwd(), "public/data");
 
@@ -17,6 +25,16 @@ function readJson(name: string): unknown {
 function expectFiniteNumber(value: unknown, label: string): void {
   expect(typeof value, label).toBe("number");
   expect(Number.isFinite(value as number), label).toBe(true);
+}
+
+function rewardLootTableIds(
+  rewards: readonly { kind: string; tableId?: unknown }[],
+): string[] {
+  return rewards.flatMap((reward) =>
+    reward.kind === "loot" && typeof reward.tableId === "string"
+      ? [reward.tableId]
+      : [],
+  );
 }
 
 describe("public data fixtures", () => {
@@ -356,6 +374,51 @@ describe("public data fixtures", () => {
     expect(Array.isArray(wall!.costByLevel)).toBe(true);
     expect(wall!.costByLevel.length).toBeGreaterThan(0);
     expectFiniteNumber(wall!.costByLevel[0], "wall.costByLevel[0]");
+  });
+
+  it("ships every loot table referenced by encounter and reward data", () => {
+    const loot = normalizeLoot(readJson("loot.json"));
+    const catalog = normalizeItems(readJson("items.json"));
+    const encounters = normalizeAdventureEncounters(
+      readJson("adventure_encounters.json"),
+    );
+    const activities = normalizeDayActivities(readJson("day_activities.json"));
+    const profiles = normalizeDayRewardProfiles(
+      readJson("day_reward_profiles.json"),
+    );
+    const quests = normalizeQuests(readJson("quests.json"));
+    const encounterLines = encounters.encounters.flatMap((encounter) => [
+      ...(encounter.chests ?? []).map((chest) => chest.loot),
+      ...(encounter.lootOnComplete ? [encounter.lootOnComplete] : []),
+    ]);
+    const tableIds = new Set([
+      ...encounterLines.map((line) => line.tableId),
+      ...activities.activities.flatMap((activity) =>
+        rewardLootTableIds(activity.rewards),
+      ),
+      ...profiles.profiles.flatMap((profile) =>
+        profile.bands.flatMap((band) => rewardLootTableIds(band.rewards)),
+      ),
+      ...quests.quests.flatMap((quest) =>
+        quest.steps.flatMap((step) => rewardLootTableIds(step.rewards)),
+      ),
+    ]);
+    expect(tableIds.size).toBeGreaterThan(0);
+    for (const tableId of tableIds) {
+      const result = rollEncounterLootLine(
+        { tableId, rolls: 1, level: 8 },
+        { catalog, loot, rng: createRng(1) },
+      );
+      expect(result.drops.length, tableId).toBeGreaterThan(0);
+    }
+    for (const line of encounterLines) {
+      const result = rollEncounterLootLine(line, {
+        catalog,
+        loot,
+        rng: createRng(1),
+      });
+      expect(result.drops.length, line.tableId).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -18,7 +18,7 @@ import {
   destroyEnemyNameplate,
   stashEnemyNameplateForPool,
 } from "../../ui/hud/enemyNameplate";
-import { splitChildren } from "./enemySplit";
+import { splitChildren } from "../../combat/enemySplit";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import {
   recordEnemyChildSpawned,

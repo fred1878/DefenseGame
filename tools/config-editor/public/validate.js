@@ -1244,6 +1244,7 @@ window.CONFIG_VALIDATE = (() => {
     const add = (file, path, message) => out.push({ file, path, message });
     const keysOf = (file, key) => new Set(Object.keys(docs[file]?.[key] || {}));
     const listOf = (file, key) => (Array.isArray(docs[file]?.[key]) ? docs[file][key] : []);
+    const lootTables = new Set(Object.keys(docs["loot.json"]?.tables || {}));
 
     const enemies = new Set(Object.keys(docs["enemies.json"] || {}));
     for (const [night, wave] of Object.entries(docs["waves.json"] || {})) {
@@ -1344,6 +1345,16 @@ window.CONFIG_VALIDATE = (() => {
         add(file, path, `unknown ${label} "${value}"`);
       }
     };
+    const requireLootTable = (file, path, loot) => {
+      if (!loot || typeof loot !== "object") return;
+      if (typeof loot.tableId !== "string" || !loot.tableId) {
+        add(file, path, "needs a loot table id");
+        return;
+      }
+      if (!lootTables.has(loot.tableId)) {
+        add(file, path, `unknown loot table "${loot.tableId}"`);
+      }
+    };
     const routeIds = refSet("adventure_routes.json", "routes");
     const profileIds = refSet("day_reward_profiles.json", "profiles");
     const buffIds = refSet("night_buffs.json", "buffs");
@@ -1361,6 +1372,7 @@ window.CONFIG_VALIDATE = (() => {
         else if (kind === "unlockShop") requireRef(file, `${at}.shopId`, reward.shopId, dayShopIds, "day shop");
         else if (kind === "allyContract" || kind === "allyUnlock") requireRef(file, `${at}.allyId`, reward.allyId, allyIds, "ally");
         else if (kind === "permanentUpgrade") requireRef(file, `${at}.upgradeId`, reward.upgradeId, permanentIds, "permanent");
+        else if (kind === "loot") requireLootTable(file, `${at}.tableId`, reward);
       });
     };
     const DAY_FLAG_PREFIXES = ["quest_", "activity_", "scout_", "shop_", "rumour_"];
@@ -1401,6 +1413,10 @@ window.CONFIG_VALIDATE = (() => {
         }
       });
       if (encounter?.objective?.bossEnemyId) requireRef("adventure_encounters.json", `${at}.objective.bossEnemyId`, encounter.objective.bossEnemyId, enemies, "enemy");
+      (Array.isArray(encounter?.chests) ? encounter.chests : []).forEach((chest, ci) => {
+        requireLootTable("adventure_encounters.json", `${at}.chests.${ci}.loot.tableId`, chest?.loot);
+      });
+      requireLootTable("adventure_encounters.json", `${at}.lootOnComplete.tableId`, encounter?.lootOnComplete);
     });
 
     listOf("day_reward_profiles.json", "profiles").forEach((profile, pi) => {

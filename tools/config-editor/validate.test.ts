@@ -919,6 +919,7 @@ type DayRewardRow = {
   materialId?: string;
   allyId?: string;
   upgradeId?: string;
+  tableId?: string;
 };
 type DayActivityRow = {
   id?: string;
@@ -937,6 +938,8 @@ type DayEncounterRow = {
   adventureMapId?: string;
   objective?: { kind?: string; bossEnemyId?: string };
   groups?: Array<{ enemyId?: string; spawn?: { zone?: string } }>;
+  chests?: Array<{ id?: string; loot?: { tableId?: string } }>;
+  lootOnComplete?: { tableId?: string };
 };
 type DayProfileRow = {
   id?: string;
@@ -976,6 +979,7 @@ type DayDocs = {
   "allies.json": { allies: Array<{ id?: string }> };
   "day_shops.json": { shops: Array<{ id?: string }> };
   "permanents.json": { permanents: Array<{ id?: string }> };
+  "loot.json": { tables: Record<string, unknown> };
 };
 
 /** Minimal daytime documents that satisfy every cross-reference rule. */
@@ -990,7 +994,10 @@ function dayDocs(): DayDocs {
           adventureMapId: "adv-mist-grove",
           rewardsProfile: "morning_hunt_standard",
           setsFlagOnComplete: "scout_intel",
-          rewards: [{ kind: "nightBuff", buffId: "wall_repair_boost" }],
+          rewards: [
+            { kind: "nightBuff", buffId: "wall_repair_boost" },
+            { kind: "loot", tableId: "adventure_test" },
+          ],
         },
       ],
     },
@@ -1023,6 +1030,8 @@ function dayDocs(): DayDocs {
           groups: [
             { enemyId: "skirmisher", spawn: { zone: "north_thicket" } },
           ],
+          chests: [{ id: "cache", loot: { tableId: "adventure_test" } }],
+          lootOnComplete: { tableId: "adventure_test" },
         },
       ],
     },
@@ -1035,7 +1044,10 @@ function dayDocs(): DayDocs {
           id: "morning_hunt_standard",
           bands: [
             {
-              rewards: [{ kind: "nightBuff", buffId: "wall_repair_boost" }],
+              rewards: [
+                { kind: "nightBuff", buffId: "wall_repair_boost" },
+                { kind: "loot", tableId: "adventure_test" },
+              ],
             },
           ],
         },
@@ -1054,7 +1066,10 @@ function dayDocs(): DayDocs {
             {
               kind: "completeActivity",
               activityId: "mist_hunt",
-              rewards: [{ kind: "unlockShop", shopId: "shop-itinerant" }],
+              rewards: [
+                { kind: "unlockShop", shopId: "shop-itinerant" },
+                { kind: "loot", tableId: "adventure_test" },
+              ],
             },
           ],
         },
@@ -1065,6 +1080,17 @@ function dayDocs(): DayDocs {
     "allies.json": { allies: [{ id: "militia-captain" }] },
     "day_shops.json": { shops: [{ id: "shop-itinerant" }] },
     "permanents.json": { permanents: [{ id: "bag_row_5" }] },
+    "loot.json": {
+      tables: {
+        adventure_test: {
+          minRolls: 1,
+          maxRolls: 1,
+          minItemLevelOffset: 0,
+          maxItemLevelOffset: 0,
+          rarityByLevel: [{ fromLevel: 1, weights: { common: 1 } }],
+        },
+      },
+    },
   };
 }
 
@@ -1181,6 +1207,45 @@ describe("Daytime data cross-reference validation", () => {
       "quests.0.steps.0.rewards.0.shopId",
     ]);
     expect(issues[0]?.message).toMatch(/expiresAfterNights/);
+  });
+
+  it("reports unknown or missing encounter loot tables", () => {
+    const docs = dayDocs();
+    const encounter = docs["adventure_encounters.json"].encounters[0]!;
+    encounter.chests![0]!.loot!.tableId = "missing_cache_table";
+    delete encounter.lootOnComplete!.tableId;
+    const issues = issuesForFile(docs, "adventure_encounters.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "encounters.0.chests.0.loot.tableId",
+      "encounters.0.lootOnComplete.tableId",
+    ]);
+    expect(issues[0]?.message).toMatch(/unknown loot table/);
+    expect(issues[1]?.message).toMatch(/needs a loot table id/);
+  });
+
+  it("reports unknown loot tables in activity, profile and quest rewards", () => {
+    const docs = dayDocs();
+    const activity = docs["day_activities.json"].activities[0]!;
+    activity.rewards!.find((reward) => reward.kind === "loot")!.tableId =
+      "missing_activity_table";
+    const profile = docs["day_reward_profiles.json"].profiles[0]!;
+    profile.bands![0]!.rewards!.find(
+      (reward) => reward.kind === "loot",
+    )!.tableId = "missing_profile_table";
+    const quest = docs["quests.json"].quests[0]!;
+    quest.steps![0]!.rewards!.find((reward) => reward.kind === "loot")!.tableId =
+      "missing_quest_table";
+    expect(
+      issuesForFile(docs, "day_activities.json").map((issue) => issue.path),
+    ).toEqual(["activities.0.rewards.1.tableId"]);
+    expect(
+      issuesForFile(docs, "day_reward_profiles.json").map(
+        (issue) => issue.path,
+      ),
+    ).toEqual(["profiles.0.bands.0.rewards.1.tableId"]);
+    expect(
+      issuesForFile(docs, "quests.json").map((issue) => issue.path),
+    ).toEqual(["quests.0.steps.0.rewards.1.tableId"]);
   });
 
   it("finds no dangling refs in the shipped daytime data", () => {

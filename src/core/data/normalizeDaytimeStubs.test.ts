@@ -193,6 +193,18 @@ describe("normalizeAdventureEncounters", () => {
           groups: [],
           lootOnComplete: { tableId: "t2", rolls: 2, level: 3 },
         },
+        {
+          id: "enc_route",
+          adventureMapId: "adv-a",
+          objective: {
+            kind: "escortHp",
+            escortHp: 40,
+            exitZone: "gate",
+            durationSec: 90,
+            interactables: ["lever", "lever"],
+          },
+          groups: [],
+        },
       ],
     });
     expect(cfg.encounters[0]!.groups[0]).toEqual({
@@ -215,21 +227,40 @@ describe("normalizeAdventureEncounters", () => {
       groups: [],
       lootOnComplete: { tableId: "t2", rolls: 2, level: 3 },
     });
+    expect(cfg.encounters[2]!.objective).toEqual({
+      kind: "escortHp",
+      escortHp: 40,
+      exitZone: "gate",
+      durationSec: 90,
+      interactables: ["lever"],
+    });
   });
 
-  it("rejects a boss objective without bossEnemyId", () => {
-    expect(() =>
+  it("rejects objectives missing their required parameters", () => {
+    const run = (objective: Record<string, unknown>) => () =>
       normalizeAdventureEncounters({
         encounters: [
           {
-            id: "enc_boss",
+            id: "enc_test",
             adventureMapId: "adv-a",
-            objective: { kind: "boss" },
+            objective,
             groups: [],
           },
         ],
-      }),
-    ).toThrow(/A boss objective needs bossEnemyId/);
+      });
+    expect(run({ kind: "boss" })).toThrow(/A boss objective needs bossEnemyId/);
+    expect(run({ kind: "reachExit" })).toThrow(
+      /A reachExit objective needs exitZone/,
+    );
+    expect(run({ kind: "escortHp", exitZone: "gate" })).toThrow(
+      /An escortHp objective needs escortHp/,
+    );
+    expect(run({ kind: "escortHp", escortHp: 10 })).toThrow(
+      /An escortHp objective needs exitZone or durationSec/,
+    );
+    expect(run({ kind: "surviveSec" })).toThrow(
+      /A surviveSec objective needs durationSec/,
+    );
   });
 });
 
