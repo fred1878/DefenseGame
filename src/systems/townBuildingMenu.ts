@@ -24,6 +24,7 @@ function upgradeEffectLabel(effect: string): string {
 /** Short action on a building's name plate (what a tap does). */
 function townBuildingAction(def: TownBuildingDef): string {
   if (def.opensFortify) return "Fortify";
+  if (def.opensDayPlanner) return "Plan day";
   if (def.startsNight) return "Start night";
   if (def.opensSpellBar) return "Spells";
   if (def.opensEndlessMode) return "Endless";
@@ -85,6 +86,7 @@ export type TownBuildingTapResult =
   | { kind: "upgraded"; message: string }
   | { kind: "blocked"; message: string }
   | { kind: "startNight"; message: string }
+  | { kind: "openDayPlanner"; message: string }
   | { kind: "openSpellBar"; message: string }
   | { kind: "openEndlessMode"; message: string }
   | { kind: "openWavePlanner"; message: string }
@@ -100,6 +102,13 @@ export function handleTownBuildingTap(
   def: TownBuildingDef,
   policy?: EconomyPolicy,
 ): { save: SaveGame; result: TownBuildingTapResult } {
+  if (def.opensDayPlanner) {
+    // Night 1 has no calendar day yet: the same tap starts the watch.
+    if (!save.day) {
+      return { save, result: { kind: "startNight", message: "" } };
+    }
+    return { save, result: { kind: "openDayPlanner", message: "" } };
+  }
   if (def.startsNight) {
     return { save, result: { kind: "startNight", message: "" } };
   }

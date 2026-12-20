@@ -129,6 +129,9 @@ export class TownScene extends Phaser.Scene {
     onShopStockChanged: (save) => this.applyShopStockChange(save),
     onFortifyChanged: (save) => this.applyFortifyChange(save),
     onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
+    onDayChanged: (save) => this.applyDayChange(save),
+    onStartNight: () =>
+      this.overlays.transitionToDefense(() => this.beginDefenseNight()),
   });
   private readonly onInputModalityChanged = (): void =>
     this.syncTownBaseInput();
@@ -383,6 +386,14 @@ export class TownScene extends Phaser.Scene {
     setSave(this.registry, this.save);
   }
 
+  /** Planner commit (gold, flags, materials, time spent): persist and refresh the header. */
+  private applyDayChange(save: SaveGame): void {
+    this.save = save;
+    saveProgress(this.save);
+    setSave(this.registry, this.save);
+    this.refreshStatus(getDataStore(this.registry));
+  }
+
   /** Make the slot the live run (autosaves now go there) and restart Town. */
   private applyLoadedSave(save: SaveGame, slotIndex: number): void {
     const next = normalizeSave(save);
@@ -494,6 +505,10 @@ export class TownScene extends Phaser.Scene {
     );
     if (result.kind === "startNight") {
       this.overlays.transitionToDefense(() => this.beginDefenseNight());
+      return;
+    }
+    if (result.kind === "openDayPlanner") {
+      this.overlays.openDayPlannerPanel();
       return;
     }
     if (result.kind === "openSpellBar") {

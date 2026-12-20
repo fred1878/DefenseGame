@@ -170,6 +170,24 @@ describe("townBuildingMenu", () => {
     expect(result.kind).toBe("openSpellBar");
   });
 
+  it("Gallows opens the day planner on a calendar day and starts night on night 1", () => {
+    const def: TownBuildingDef = {
+      label: "Gallows Square",
+      width: 96,
+      height: 56,
+      opensDayPlanner: true,
+    };
+    const fresh = createNewSave();
+    expect("day" in fresh).toBe(false);
+    expect(townBuildingPlateInfo(store, fresh, def).action).toBe("Plan day");
+    expect(handleTownBuildingTap(store, fresh, def).result.kind).toBe(
+      "startNight",
+    );
+    const day = { ...fresh, day: { segment: "morning" as const, spent: [] } };
+    const { result } = handleTownBuildingTap(store, day, def);
+    expect(result.kind).toBe("openDayPlanner");
+  });
+
   it("start night building returns startNight tap result", () => {
     const def: TownBuildingDef = {
       label: "Gallows Square",

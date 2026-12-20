@@ -12,6 +12,8 @@ import { setConsumablesConfig } from "../gear/consumables";
 import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
+import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { resetTalentCombat } from "../talents/talentCombat";
 import { emptyAbilities } from "../talents/talentAbilities";
@@ -125,6 +127,9 @@ function resetSharedModuleState(): void {
   );
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
+  setDayActivitiesConfig(
+    normalizeDayActivities(readPublicJson("day_activities.json")),
+  );
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
   // Talent runtimes (crit, defence, movement, spells, winds, armour, coin,
   // HUD callouts) start each file at night start.

@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { createNewSave } from "../core/save/GameState";
+import type { SaveGame } from "../core/save/saveTypes";
+import { applyDayRewards } from "./dayRewards";
+
+const base = (): SaveGame => {
+  const save = createNewSave();
+  save.night = 5;
+  save.gold = 100;
+  return save;
+};
+
+describe("applyDayRewards", () => {
+  it("adds flat gold and night-scaled gold", () => {
+    const flat = applyDayRewards(base(), [{ kind: "gold", amount: 25.4 }]);
+    expect(flat.gold).toBe(125);
+    const scaled = applyDayRewards(base(), [
+      { kind: "gold", amountNightScale: 2.6 },
+    ]);
+    expect(scaled.gold).toBe(113);
+  });
+
+  it("ignores gold lines with no usable amount", () => {
+    const save = base();
+    expect(applyDayRewards(save, [{ kind: "gold" }])).toBe(save);
+    expect(
+      applyDayRewards(save, [
+        { kind: "gold", amount: 0, amountNightScale: -1 },
+      ]),
+    ).toBe(save);
+    expect(
+      applyDayRewards(save, [{ kind: "gold", amountNightScale: "x" }]),
+    ).toBe(save);
+  });
+
+  it("adds a night buff with default and explicit duration, and extends an existing one", () => {
+    const first = applyDayRewards(base(), [
+      { kind: "nightBuff", buffId: "wall_repair_boost" },
+    ]);
+    expect(first.nightBuffs).toEqual([
+      { buffId: "wall_repair_boost", nightsLeft: 1 },
+    ]);
+    const second = applyDayRewards(first, [
+      { kind: "nightBuff", buffId: "wall_repair_boost", durationNights: 3 },
+      { kind: "nightBuff", buffId: "wall_hp_boost", durationNights: 2.9 },
+    ]);
+    expect(second.nightBuffs).toEqual([
+      { buffId: "wall_repair_boost", nightsLeft: 3 },
+      { buffId: "wall_hp_boost", nightsLeft: 2 },
+    ]);
+    // A shorter duration never lowers the remaining nights.
+    const shorter = applyDayRewards(second, [
+      { kind: "nightBuff", buffId: "wall_repair_boost", durationNights: 1 },
+    ]);
+    expect(shorter.nightBuffs?.[0]?.nightsLeft).toBe(3);
+  });
+
+  it("ignores a night buff with an empty or missing id", () => {
+    const save = base();
+    expect(applyDayRewards(save, [{ kind: "nightBuff" }])).toBe(save);
+    expect(applyDayRewards(save, [{ kind: "nightBuff", buffId: "" }])).toBe(
+      save,
+    );
+  });
+
+  it("sets flags once", () => {
+    const flagged = applyDayRewards(base(), [
+      { kind: "flag", flagId: "scout_intel" },
+    ]);
+    expect(flagged.flags).toContain("scout_intel");
+    const again = applyDayRewards(flagged, [
+      { kind: "flag", flagId: "scout_intel" },
+    ]);
+    expect(again).toBe(flagged);
+    expect(applyDayRewards(base(), [{ kind: "flag" }]).flags).not.toContain("");
+  });
+
+  it("adds town materials to a new or existing bag", () => {
+    const first = applyDayRewards(base(), [
+      { kind: "townMaterial", materialId: "iron", qty: 3.8 },
+    ]);
+    expect(first.materials).toEqual({ iron: 3 });
+    const second = applyDayRewards(first, [
+      { kind: "townMaterial", materialId: "iron", qty: 2 },
+      { kind: "townMaterial", materialId: "pine", qty: 1 },
+    ]);
+    expect(second.materials).toEqual({ iron: 5, pine: 1 });
+    // Missing/zero material lines are ignored.
+    const save = base();
+    expect(applyDayRewards(save, [{ kind: "townMaterial" }])).toBe(save);
+    expect(
+      applyDayRewards(save, [
+        { kind: "townMaterial", materialId: "iron", qty: 0 },
+      ]),
+    ).toBe(save);
+  });
+
+  it("adds permanent upgrades once", () => {
+    const first = applyDayRewards(base(), [
+      { kind: "permanentUpgrade", upgradeId: "well_ladle" },
+    ]);
+    expect(first.permanents).toEqual(["well_ladle"]);
+    const again = applyDayRewards(first, [
+      { kind: "permanentUpgrade", upgradeId: "well_ladle" },
+    ]);
+    expect(again).toBe(first);
+    expect(
+      applyDayRewards(base(), [{ kind: "permanentUpgrade" }]).permanents,
+    ).toBeUndefined();
+  });
+
+  it("unlocks adventure areas once and keeps existing ids", () => {
+    const save: SaveGame = {
+      ...base(),
+      adventure: { unlockedAreaIds: ["mist_meadow"] },
+    };
+    const added = applyDayRewards(save, [
+      { kind: "unlockArea", areaId: "salt_ell_road" },
+    ]);
+    expect(added.adventure?.unlockedAreaIds).toEqual([
+      "mist_meadow",
+      "salt_ell_road",
+    ]);
+    const again = applyDayRewards(added, [
+      { kind: "unlockArea", areaId: "salt_ell_road" },
+    ]);
+    expect(again).toBe(added);
+    const fresh = applyDayRewards(base(), [
+      { kind: "unlockArea", areaId: "salt_ell_road" },
+    ]);
+    expect(fresh.adventure?.unlockedAreaIds).toEqual(["salt_ell_road"]);
+    const untouched = base();
+    expect(applyDayRewards(untouched, [{ kind: "unlockArea" }])).toBe(
+      untouched,
+    );
+  });
+
+  it("applies several lines in order and ignores kinds not handled yet", () => {
+    const save = base();
+    const next = applyDayRewards(save, [
+      { kind: "gold", amount: 10 },
+      { kind: "loot", tableId: "t1" },
+      { kind: "talentPoint", amount: 1 },
+      { kind: "gold", amount: 5 },
+    ]);
+    expect(next.gold).toBe(115);
+    expect(next.flags).toEqual(save.flags);
+    expect(next.nightBuffs).toBeUndefined();
+  });
+});

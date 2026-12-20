@@ -436,3 +436,191 @@ describe("discovered uniques", () => {
     }
   });
 });
+
+describe("GameState daytime calendar", () => {
+  it("keeps day absent on a new save and on malformed day data", () => {
+    const save = createNewSave();
+    expect("day" in save).toBe(false);
+    expect("day" in normalizeSave(save)).toBe(false);
+    const bad = normalizeSave({
+      ...save,
+      day: "tomorrow",
+    } as unknown as SaveGame);
+    expect("day" in bad).toBe(false);
+  });
+
+  it("normalizes a full calendar day and drops junk entries", () => {
+    const next = normalizeSave({
+      ...createNewSave(),
+      night: 3,
+      day: {
+        segment: "evening",
+        spent: ["morning", "morning", "afternoon", "evening", "night", 3],
+        beforeCommit: {
+          segment: "morning",
+          spent: ["morning", "morning", "dusk"],
+        },
+        activeRun: {
+          activityId: "hunt",
+          routeLeg: 2.9,
+          adventureState: { leg: 1 },
+        },
+        lastMenuChoices: {
+          "": "x",
+          good: "pick",
+          badNum: 3,
+          badEmpty: "",
+        },
+        activityCooldownAnchor: {
+          "": 3,
+          zero: 0,
+          hunt: 4.8,
+          bad: "x",
+          nan: Number.NaN,
+        },
+      },
+    } as unknown as SaveGame);
+    expect(next.day).toEqual({
+      segment: "evening",
+      spent: ["morning", "afternoon", "evening"],
+      beforeCommit: { segment: "morning", spent: ["morning"] },
+      activeRun: {
+        activityId: "hunt",
+        routeLeg: 2,
+        adventureState: { leg: 1 },
+      },
+      lastMenuChoices: { good: "pick" },
+      activityCooldownAnchor: { zero: 1, hunt: 4 },
+    });
+  });
+
+  it("defaults bad fields and omits empty optional day maps", () => {
+    const base = createNewSave();
+    const one = normalizeSave({
+      ...base,
+      day: {
+        segment: "night",
+        spent: "x",
+        beforeCommit: { segment: "night", spent: [] },
+        activeRun: { activityId: "" },
+        lastMenuChoices: { "": "x" },
+        activityCooldownAnchor: { "": 1 },
+      },
+    } as unknown as SaveGame);
+    expect(one.day).toEqual({ segment: "morning", spent: [] });
+
+    const two = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: ["morning"],
+        beforeCommit: [],
+        activeRun: "x",
+        lastMenuChoices: [],
+        activityCooldownAnchor: [],
+      },
+    } as unknown as SaveGame);
+    expect(two.day).toEqual({ segment: "morning", spent: ["morning"] });
+
+    const three = normalizeSave({
+      ...base,
+      day: {
+        segment: "afternoon",
+        spent: ["afternoon"],
+        beforeCommit: "x",
+        activeRun: [],
+        lastMenuChoices: "x",
+        activityCooldownAnchor: "x",
+      },
+    } as unknown as SaveGame);
+    expect(three.day).toEqual({
+      segment: "afternoon",
+      spent: ["afternoon"],
+    });
+
+    const four = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: [],
+        activeRun: { activityId: "hunt", routeLeg: -2 },
+      },
+    } as unknown as SaveGame);
+    expect(four.day?.activeRun).toEqual({ activityId: "hunt", routeLeg: 0 });
+
+    const five = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: [],
+        activeRun: { activityId: "hunt", routeLeg: Number.NaN },
+      },
+    } as unknown as SaveGame);
+    expect(five.day?.activeRun).toEqual({ activityId: "hunt" });
+  });
+
+  it("a won night starts a fresh morning and keeps activeRun and cooldown anchors", () => {
+    const save = {
+      ...createNewSave(),
+      night: 2,
+      day: {
+        segment: "afternoon",
+        spent: ["morning"],
+        beforeCommit: { segment: "morning", spent: [] },
+        activeRun: { activityId: "hunt", routeLeg: 1 },
+        lastMenuChoices: { a: "b" },
+        activityCooldownAnchor: { hunt: 2 },
+      },
+    } as SaveGame;
+    const won = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(won.day).toEqual({
+      segment: "morning",
+      spent: [],
+      activeRun: { activityId: "hunt", routeLeg: 1 },
+      activityCooldownAnchor: { hunt: 2 },
+    });
+    expect(won.day).not.toBe(save.day);
+    expect(won.day?.activityCooldownAnchor).not.toBe(
+      save.day?.activityCooldownAnchor,
+    );
+
+    const plain = {
+      ...createNewSave(),
+      night: 2,
+      day: { segment: "evening", spent: ["morning"] },
+    } as SaveGame;
+    const reset = applyNightResult(plain, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(reset.day).toEqual({ segment: "morning", spent: [] });
+  });
+
+  it("a lost night leaves the calendar day unchanged", () => {
+    const save = {
+      ...createNewSave(),
+      night: 2,
+      day: {
+        segment: "afternoon",
+        spent: ["morning"],
+        beforeCommit: { segment: "morning", spent: [] },
+        activeRun: { activityId: "hunt" },
+        activityCooldownAnchor: { hunt: 2 },
+      },
+    } as SaveGame;
+    const lost = applyNightResult(save, {
+      won: false,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(lost.day).toBe(save.day);
+  });
+});

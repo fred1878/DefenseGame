@@ -1,9 +1,69 @@
 import {
+  DAY_ACTIVITIES_FILE_BOOT_KEYS,
+  DAY_ACTIVITY_ROW_BOOT_KEYS,
+} from "./normalizeDayActivities";
+import {
   BUILDINGS_DOC_KEYS,
   TOWN_BUILDINGS_DOC_KEYS,
   TOWN_LAYOUT_DOC_KEYS,
   WAVES_DOC_KEYS,
 } from "./dataFieldsDocKeys";
+import {
+  ADVENTURE_MAP_ROW_BOOT_KEYS,
+  ADVENTURE_MAPS_FILE_BOOT_KEYS,
+} from "./normalizeAdventureMaps";
+import {
+  ADVENTURE_ROUTE_LEG_BOOT_KEYS,
+  ADVENTURE_ROUTES_FILE_BOOT_KEYS,
+  ADVENTURE_ROUTE_ROW_BOOT_KEYS,
+} from "./normalizeAdventureRoutes";
+import {
+  ADVENTURE_ENCOUNTER_CHEST_BOOT_KEYS,
+  ADVENTURE_ENCOUNTER_ELITE_BOOT_KEYS,
+  ADVENTURE_ENCOUNTER_GROUP_BOOT_KEYS,
+  ADVENTURE_ENCOUNTER_LOOT_BOOT_KEYS,
+  ADVENTURE_ENCOUNTER_OBJECTIVE_BOOT_KEYS,
+  ADVENTURE_ENCOUNTER_ROW_BOOT_KEYS,
+  ADVENTURE_ENCOUNTER_SPAWN_BOOT_KEYS,
+  ADVENTURE_ENCOUNTERS_FILE_BOOT_KEYS,
+} from "./normalizeAdventureEncounters";
+import {
+  ADVENTURE_RANDOM_EVENT_ROW_BOOT_KEYS,
+  ADVENTURE_RANDOM_EVENTS_FILE_BOOT_KEYS,
+} from "./normalizeAdventureRandomEvents";
+import {
+  DAY_REWARD_LINE_BOOT_KEYS,
+  DAY_REWARD_PROFILE_BAND_BOOT_KEYS,
+  DAY_REWARD_PROFILE_ROW_BOOT_KEYS,
+  DAY_REWARD_PROFILES_FILE_BOOT_KEYS,
+} from "./normalizeDayRewardProfiles";
+import {
+  QUEST_REWARD_BOOT_KEYS,
+  QUEST_ROW_BOOT_KEYS,
+  QUEST_STEP_ROW_BOOT_KEYS,
+  QUESTS_FILE_BOOT_KEYS,
+} from "./normalizeQuests";
+import {
+  NIGHT_BUFF_ROW_BOOT_KEYS,
+  NIGHT_BUFFS_FILE_BOOT_KEYS,
+} from "./normalizeNightBuffs";
+import {
+  TOWN_MATERIAL_ROW_BOOT_KEYS,
+  TOWN_MATERIALS_FILE_BOOT_KEYS,
+} from "./normalizeTownMaterials";
+import {
+  ALLIES_FILE_BOOT_KEYS,
+  ALLY_DEFENSE_SPAWN_BOOT_KEYS,
+  ALLY_ROW_BOOT_KEYS,
+} from "./normalizeAllies";
+import {
+  DAY_SHOP_ROW_BOOT_KEYS,
+  DAY_SHOPS_FILE_BOOT_KEYS,
+} from "./normalizeDayShops";
+import {
+  PERMANENT_ROW_BOOT_KEYS,
+  PERMANENTS_FILE_BOOT_KEYS,
+} from "./normalizePermanents";
 import { LOOT_FILE_BOOT_KEYS, LOOT_TABLE_BOOT_KEYS } from "./normalizeLoot";
 import {
   CONSUMABLES_BOMB_BOOT_KEYS,
@@ -216,6 +276,66 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...SPELL_OPTIONAL_RIDER_BOOT_FIELDS,
     ...SPELL_GROUND_RANGE_BOOT_FIELDS,
     ...SPELL_KNOCKBACK_BOOT_FIELDS,
+  ]),
+  "day_activities.json": uniqueSorted([
+    ...DAY_ACTIVITIES_FILE_BOOT_KEYS,
+    ...DAY_ACTIVITY_ROW_BOOT_KEYS,
+  ]),
+  "adventure-maps.json": uniqueSorted([
+    ...ADVENTURE_MAPS_FILE_BOOT_KEYS,
+    ...ADVENTURE_MAP_ROW_BOOT_KEYS,
+  ]),
+  "adventure_routes.json": uniqueSorted([
+    ...ADVENTURE_ROUTES_FILE_BOOT_KEYS,
+    ...ADVENTURE_ROUTE_ROW_BOOT_KEYS,
+    ...ADVENTURE_ROUTE_LEG_BOOT_KEYS,
+  ]),
+  "adventure_encounters.json": uniqueSorted([
+    ...ADVENTURE_ENCOUNTERS_FILE_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_ROW_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_OBJECTIVE_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_GROUP_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_SPAWN_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_ELITE_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_CHEST_BOOT_KEYS,
+    ...ADVENTURE_ENCOUNTER_LOOT_BOOT_KEYS,
+  ]),
+  "adventure_random_events.json": uniqueSorted([
+    ...ADVENTURE_RANDOM_EVENTS_FILE_BOOT_KEYS,
+    ...ADVENTURE_RANDOM_EVENT_ROW_BOOT_KEYS,
+  ]),
+  "day_reward_profiles.json": uniqueSorted([
+    ...DAY_REWARD_PROFILES_FILE_BOOT_KEYS,
+    ...DAY_REWARD_PROFILE_ROW_BOOT_KEYS,
+    ...DAY_REWARD_PROFILE_BAND_BOOT_KEYS,
+    ...DAY_REWARD_LINE_BOOT_KEYS,
+  ]),
+  "quests.json": uniqueSorted([
+    ...QUESTS_FILE_BOOT_KEYS,
+    ...QUEST_ROW_BOOT_KEYS,
+    ...QUEST_STEP_ROW_BOOT_KEYS,
+    ...QUEST_REWARD_BOOT_KEYS,
+  ]),
+  "night_buffs.json": uniqueSorted([
+    ...NIGHT_BUFFS_FILE_BOOT_KEYS,
+    ...NIGHT_BUFF_ROW_BOOT_KEYS,
+  ]),
+  "town_materials.json": uniqueSorted([
+    ...TOWN_MATERIALS_FILE_BOOT_KEYS,
+    ...TOWN_MATERIAL_ROW_BOOT_KEYS,
+  ]),
+  "allies.json": uniqueSorted([
+    ...ALLIES_FILE_BOOT_KEYS,
+    ...ALLY_ROW_BOOT_KEYS,
+    ...ALLY_DEFENSE_SPAWN_BOOT_KEYS,
+  ]),
+  "day_shops.json": uniqueSorted([
+    ...DAY_SHOPS_FILE_BOOT_KEYS,
+    ...DAY_SHOP_ROW_BOOT_KEYS,
+  ]),
+  "permanents.json": uniqueSorted([
+    ...PERMANENTS_FILE_BOOT_KEYS,
+    ...PERMANENT_ROW_BOOT_KEYS,
   ]),
   "waves.json": [...WAVES_DOC_KEYS],
   "gameplay.json": GAMEPLAY_DOC_KEYS,

@@ -1,0 +1,6 @@
+{
+  "events": [
+    { "id": "ambush", "activityId": "mist_hunt" },
+    { "id": "shrine_choice", "activityId": "mist_hunt" }
+  ]
+}

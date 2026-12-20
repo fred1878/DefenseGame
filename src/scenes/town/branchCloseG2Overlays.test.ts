@@ -45,6 +45,8 @@ function host(): TownOverlaysHost {
     onShopStockChanged: vi.fn(),
     onFortifyChanged: vi.fn(),
     onFortifyClosed: vi.fn(),
+    onDayChanged: vi.fn(),
+    onStartNight: vi.fn(),
   };
 }
 

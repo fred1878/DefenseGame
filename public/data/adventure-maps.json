@@ -1,0 +1,27 @@
+{
+  "maps": [
+    { "id": "adv-mist-grove", "locationLabel": "Morrow Copse", "spawnZones": ["north_thicket"] },
+    { "id": "adv-pine-edge", "locationLabel": "Lantern Pine Ridge", "spawnZones": [] },
+    { "id": "adv-churchyard", "locationLabel": "Saint Vey's Outer Yard", "spawnZones": [] },
+    { "id": "adv-west-path", "locationLabel": "West Debt Road", "spawnZones": [] },
+    { "id": "adv-shanty-culvert", "locationLabel": "Shanty Culvert", "spawnZones": [] },
+    { "id": "adv-trade-road-02", "locationLabel": "Salt Ell Road (west bend)", "spawnZones": [] },
+    { "id": "adv-copper-ford", "locationLabel": "Copper Ford", "spawnZones": [] },
+    { "id": "adv-quarry-pit", "locationLabel": "Broken Tooth Quarry", "spawnZones": [] },
+    { "id": "adv-pit-circle", "locationLabel": "Back Pit", "spawnZones": [] },
+    { "id": "adv-smuggler-cellars", "locationLabel": "Market Undercellars", "spawnZones": [] },
+    { "id": "adv-smuggler-tunnels", "locationLabel": "Undercroft Slip", "spawnZones": [] },
+    { "id": "adv-smuggler-jetty", "locationLabel": "Blackwater Jetty", "spawnZones": [] },
+    { "id": "adv-witching-crypt", "locationLabel": "Widow's Walk Crypt", "spawnZones": [] },
+    { "id": "adv-barrow-approach", "locationLabel": "Kings' Sleeve", "spawnZones": [] },
+    { "id": "adv-barrow-deep", "locationLabel": "Barrow Deep", "spawnZones": [] },
+    { "id": "adv-hive-rim", "locationLabel": "Resin Hive Rim", "spawnZones": [] },
+    { "id": "adv-hive-hollow", "locationLabel": "Brood Hollow", "spawnZones": [] },
+    { "id": "adv-hamlet-gate", "locationLabel": "Cinderford Gate", "spawnZones": [] },
+    { "id": "adv-lost-hamlet", "locationLabel": "Cinderford Forum", "spawnZones": [] },
+    { "id": "adv-hamlet-reliquary", "locationLabel": "Cinderford Reliquary", "spawnZones": [] },
+    { "id": "adv-rehearsal-field", "locationLabel": "Mustermead", "spawnZones": [] },
+    { "id": "adv-waystone-heath", "locationLabel": "Waystone Heath", "spawnZones": [] },
+    { "id": "adv-sunken-chapel", "locationLabel": "Sunken Chapel of Kairos", "spawnZones": [] }
+  ]
+}

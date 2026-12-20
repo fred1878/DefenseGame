@@ -149,6 +149,9 @@ vi.mock("../../ui/panels/TalentPanel", () => ({
 vi.mock("../../ui/panels/TraitwrightPanel", () => ({
   TraitwrightPanel: panelClass("traitwright"),
 }));
+vi.mock("../../ui/panels/DayPlannerOverlay", () => ({
+  DayPlannerOverlay: panelClass("dayPlanner"),
+}));
 vi.mock("../../ui/panels/TownDefenseLoadingOverlay", () => ({
   TownDefenseLoadingOverlay: panelClass("loadingOverlay"),
 }));
@@ -187,6 +190,8 @@ function makeHost(save: SaveGame) {
     onShopStockChanged: vi.fn(),
     onFortifyChanged: vi.fn(),
     onFortifyClosed: vi.fn(),
+    onDayChanged: vi.fn(),
+    onStartNight: vi.fn(),
   };
   return { host: host as unknown as TownOverlaysHost, spies: host };
 }
@@ -421,6 +426,39 @@ describe("TownOverlays panels", () => {
     expect(overlays.gearPanel).toBe(panel as never);
   });
 
+  it("opens the day planner once, wires its callbacks and merges its targets", () => {
+    const { overlays, spies } = setUp();
+    overlays.openDayPlannerPanel();
+    overlays.openDayPlannerPanel();
+    expect(state.created.map((c) => c.kind)).toEqual(["dayPlanner"]);
+    const panel = lastPanel("dayPlanner");
+    const [, getSave, onSaveChange, onDismiss, onStartNight] =
+      panel.args as unknown as [
+        unknown,
+        () => SaveGame,
+        (save: SaveGame) => void,
+        () => void,
+        () => void,
+      ];
+    expect(getSave()).toBe(SAVE);
+    onSaveChange(SAVE);
+    expect(spies.onDayChanged).toHaveBeenCalledWith(SAVE);
+    onStartNight();
+    expect(spies.onStartNight).toHaveBeenCalledTimes(1);
+    expect(overlays.dayPlanner).toBe(panel as never);
+
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["dayPlanner-close"]).toEqual({ x: 1, y: 2 });
+
+    onDismiss();
+    expect(overlays.dayPlanner).toBeNull();
+    overlays.openDayPlannerPanel();
+    expect(state.created.filter((c) => c.kind === "dayPlanner")).toHaveLength(
+      2,
+    );
+  });
+
   it("builds the talent tree and the Traitwright's Hall once each", () => {
     const { overlays, spies } = setUp();
     overlays.openTalentPanel();
@@ -592,6 +630,7 @@ describe("TownOverlays teardown and e2e targets", () => {
     overlays.openGearPanel("blacksmith");
     overlays.openTalentPanel();
     overlays.openTraitwrightPanel();
+    overlays.openDayPlannerPanel();
 
     overlays.teardown();
 
@@ -604,12 +643,14 @@ describe("TownOverlays teardown and e2e targets", () => {
       "shop",
       "talent",
       "traitwright",
+      "dayPlanner",
     ]) {
       expect(state.destroyed).toContain(kind);
     }
     expect(overlays.gearPanel).toBeNull();
     expect(overlays.talentPanel).toBeNull();
     expect(overlays.traitwrightPanel).toBeNull();
+    expect(overlays.dayPlanner).toBeNull();
     expect(overlays.saveMenuPanel).toBeNull();
     expect(overlays.spellSortPanel).toBeNull();
   });

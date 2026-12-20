@@ -374,6 +374,18 @@ describe("DataStore.loadTownBoot", () => {
     await store.loadTownBoot("https://example.test/");
     expect(store.buildings.wall).toBeDefined();
     expect(store.townBuildings).toBeTruthy();
+    // G0 proof: every daytime stub file parses during Boot.
+    expect(store.adventureMaps.maps).not.toHaveLength(0);
+    expect(store.adventureRoutes.routes).not.toHaveLength(0);
+    expect(store.adventureEncounters.encounters).not.toHaveLength(0);
+    expect(store.adventureRandomEvents.events).not.toHaveLength(0);
+    expect(store.dayRewardProfiles.profiles).not.toHaveLength(0);
+    expect(store.quests.quests).not.toHaveLength(0);
+    expect(store.nightBuffs.buffs).not.toHaveLength(0);
+    expect(store.townMaterials.materials).not.toHaveLength(0);
+    expect(store.allies.allies).not.toHaveLength(0);
+    expect(store.dayShops.shops).not.toHaveLength(0);
+    expect(store.permanents.permanents).not.toHaveLength(0);
     expect(store.talents.trees.map((t) => t.id)).toEqual([
       "blade",
       "destruction",
@@ -385,6 +397,26 @@ describe("DataStore.loadTownBoot", () => {
     ]);
     expect(store.defenseDataReady).toBe(false);
     expect(Object.keys(store.enemies)).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects a malformed daytime stub file at Boot", async () => {
+    const store = new DataStore();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request) => {
+        const href = typeof url === "string" ? url : url.toString();
+        const name = href.split("/").pop() ?? "";
+        const body =
+          name === "adventure-maps.json"
+            ? JSON.stringify({ maps: "bad" })
+            : readFileSync(path.join(dataDir, name), "utf8");
+        return new Response(body, { status: 200 });
+      }),
+    );
+    await expect(store.loadTownBoot("https://example.test/")).rejects.toThrow(
+      /Missing or invalid array at adventure_maps\.maps/,
+    );
     vi.unstubAllGlobals();
   });
 });

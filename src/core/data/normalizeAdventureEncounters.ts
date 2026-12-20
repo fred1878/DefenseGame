@@ -1,0 +1,232 @@
+import {
+  ConfigLoadError,
+  requireArray,
+  requireNonNegative,
+  requireOneOf,
+  requirePositiveInt,
+  requireRecord,
+  requireString,
+} from "./configValidation";
+import {
+  normalizeRows,
+  optionalPositive,
+  optionalPositiveInt,
+  optionalString,
+} from "./normalizeDaytimeRows";
+
+export const ADVENTURE_ENCOUNTERS_FILE_BOOT_KEYS = ["encounters"] as const;
+export const ADVENTURE_ENCOUNTER_ROW_BOOT_KEYS = [
+  "id",
+  "adventureMapId",
+  "objective",
+  "groups",
+  "chests",
+  "lootOnComplete",
+] as const;
+export const ADVENTURE_ENCOUNTER_OBJECTIVE_BOOT_KEYS = [
+  "kind",
+  "bossEnemyId",
+] as const;
+export const ADVENTURE_ENCOUNTER_GROUP_BOOT_KEYS = [
+  "atSec",
+  "enemyId",
+  "count",
+  "spawn",
+  "trigger",
+  "elite",
+] as const;
+export const ADVENTURE_ENCOUNTER_SPAWN_BOOT_KEYS = ["zone"] as const;
+export const ADVENTURE_ENCOUNTER_ELITE_BOOT_KEYS = ["hpMul", "affix"] as const;
+export const ADVENTURE_ENCOUNTER_CHEST_BOOT_KEYS = [
+  "id",
+  "loot",
+  "trigger",
+] as const;
+export const ADVENTURE_ENCOUNTER_LOOT_BOOT_KEYS = [
+  "tableId",
+  "rolls",
+  "level",
+  "trigger",
+] as const;
+
+export const ENCOUNTER_OBJECTIVE_KINDS = [
+  "clearGroups",
+  "reachExit",
+  "interact",
+  "escortHp",
+  "surviveSec",
+  "boss",
+] as const;
+export type EncounterObjectiveKind = (typeof ENCOUNTER_OBJECTIVE_KINDS)[number];
+
+export type EncounterObjective = {
+  kind: EncounterObjectiveKind;
+  bossEnemyId?: string;
+};
+
+export type EncounterSpawn = {
+  zone: string;
+};
+
+export type EncounterElite = {
+  hpMul?: number;
+  affix?: string;
+};
+
+export type EncounterLoot = {
+  tableId: string;
+  rolls: number;
+  level: number;
+  trigger?: string;
+};
+
+export type EncounterGroup = {
+  atSec: number;
+  enemyId: string;
+  count?: number;
+  spawn?: EncounterSpawn;
+  trigger?: string;
+  elite?: EncounterElite;
+};
+
+export type EncounterChest = {
+  id: string;
+  loot: EncounterLoot;
+  trigger?: string;
+};
+
+export type EncounterDef = {
+  id: string;
+  adventureMapId: string;
+  objective: EncounterObjective;
+  groups: EncounterGroup[];
+  chests?: EncounterChest[];
+  lootOnComplete?: EncounterLoot;
+};
+
+export type AdventureEncountersConfig = {
+  encounters: EncounterDef[];
+};
+
+function normalizeObjective(raw: unknown, path: string): EncounterObjective {
+  const objective = requireRecord(raw, path);
+  const kind = requireOneOf(
+    objective.kind,
+    ENCOUNTER_OBJECTIVE_KINDS,
+    `${path}.kind`,
+  );
+  const bossEnemyId = optionalString(
+    objective.bossEnemyId,
+    `${path}.bossEnemyId`,
+  );
+  if (kind === "boss" && bossEnemyId === undefined) {
+    throw new ConfigLoadError(
+      `A boss objective needs bossEnemyId at ${path}.bossEnemyId`,
+    );
+  }
+  return {
+    kind,
+    ...(bossEnemyId !== undefined ? { bossEnemyId } : {}),
+  };
+}
+
+function normalizeLoot(raw: unknown, path: string): EncounterLoot {
+  const loot = requireRecord(raw, path);
+  const trigger = optionalString(loot.trigger, `${path}.trigger`);
+  return {
+    tableId: requireString(loot.tableId, `${path}.tableId`),
+    rolls: requirePositiveInt(loot.rolls, `${path}.rolls`),
+    level: requirePositiveInt(loot.level, `${path}.level`),
+    ...(trigger !== undefined ? { trigger } : {}),
+  };
+}
+
+function normalizeSpawn(raw: unknown, path: string): EncounterSpawn {
+  const spawn = requireRecord(raw, path);
+  return { zone: requireString(spawn.zone, `${path}.zone`) };
+}
+
+function normalizeElite(raw: unknown, path: string): EncounterElite {
+  const elite = requireRecord(raw, path);
+  const hpMul = optionalPositive(elite.hpMul, `${path}.hpMul`);
+  const affix = optionalString(elite.affix, `${path}.affix`);
+  return {
+    ...(hpMul !== undefined ? { hpMul } : {}),
+    ...(affix !== undefined ? { affix } : {}),
+  };
+}
+
+function normalizeGroup(raw: unknown, path: string): EncounterGroup {
+  const group = requireRecord(raw, path);
+  const count = optionalPositiveInt(group.count, `${path}.count`);
+  const trigger = optionalString(group.trigger, `${path}.trigger`);
+  const spawn =
+    group.spawn === undefined
+      ? undefined
+      : normalizeSpawn(group.spawn, `${path}.spawn`);
+  const elite =
+    group.elite === undefined
+      ? undefined
+      : normalizeElite(group.elite, `${path}.elite`);
+
+  return {
+    atSec: requireNonNegative(group.atSec, `${path}.atSec`),
+    enemyId: requireString(group.enemyId, `${path}.enemyId`),
+    ...(count !== undefined ? { count } : {}),
+    ...(spawn !== undefined ? { spawn } : {}),
+    ...(trigger !== undefined ? { trigger } : {}),
+    ...(elite !== undefined ? { elite } : {}),
+  };
+}
+
+function normalizeChests(raw: unknown, path: string): EncounterChest[] {
+  return requireArray(raw, path).map((entry, index) => {
+    const chestPath = `${path}[${index}]`;
+    const chest = requireRecord(entry, chestPath);
+    const trigger = optionalString(chest.trigger, `${chestPath}.trigger`);
+    return {
+      id: requireString(chest.id, `${chestPath}.id`),
+      loot: normalizeLoot(chest.loot, `${chestPath}.loot`),
+      ...(trigger !== undefined ? { trigger } : {}),
+    };
+  });
+}
+
+function normalizeEncounter(
+  row: Record<string, unknown>,
+  path: string,
+): EncounterDef {
+  const groups = requireArray(row.groups, `${path}.groups`).map(
+    (entry, index) => normalizeGroup(entry, `${path}.groups[${index}]`),
+  );
+  const chests =
+    row.chests === undefined
+      ? undefined
+      : normalizeChests(row.chests, `${path}.chests`);
+  const lootOnComplete =
+    row.lootOnComplete === undefined
+      ? undefined
+      : normalizeLoot(row.lootOnComplete, `${path}.lootOnComplete`);
+  return {
+    id: requireString(row.id, `${path}.id`),
+    adventureMapId: requireString(row.adventureMapId, `${path}.adventureMapId`),
+    objective: normalizeObjective(row.objective, `${path}.objective`),
+    groups,
+    ...(chests !== undefined ? { chests } : {}),
+    ...(lootOnComplete !== undefined ? { lootOnComplete } : {}),
+  };
+}
+
+/** Validate `public/data/adventure_encounters.json`. */
+export function normalizeAdventureEncounters(
+  raw: unknown,
+): AdventureEncountersConfig {
+  const root = requireRecord(raw, "adventure_encounters");
+  return {
+    encounters: normalizeRows(
+      root.encounters,
+      "adventure_encounters.encounters",
+      normalizeEncounter,
+    ),
+  };
+}

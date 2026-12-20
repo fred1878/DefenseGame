@@ -62,6 +62,43 @@ import { normalizeConsumables } from "./normalizeConsumables";
 import { normalizeShops } from "./normalizeShops";
 import { normalizeStructures } from "./normalizeStructures";
 import { setStructuresConfig } from "../../structures/structuresConfig";
+import { normalizeDayActivities } from "./normalizeDayActivities";
+import {
+  normalizeAdventureMaps,
+  type AdventureMapsConfig,
+} from "./normalizeAdventureMaps";
+import {
+  normalizeAdventureRoutes,
+  type AdventureRoutesConfig,
+} from "./normalizeAdventureRoutes";
+import {
+  normalizeAdventureEncounters,
+  type AdventureEncountersConfig,
+} from "./normalizeAdventureEncounters";
+import {
+  normalizeAdventureRandomEvents,
+  type AdventureRandomEventsConfig,
+} from "./normalizeAdventureRandomEvents";
+import {
+  normalizeDayRewardProfiles,
+  type DayRewardProfilesConfig,
+} from "./normalizeDayRewardProfiles";
+import { normalizeQuests, type QuestsConfig } from "./normalizeQuests";
+import {
+  normalizeNightBuffs,
+  type NightBuffsConfig,
+} from "./normalizeNightBuffs";
+import {
+  normalizeTownMaterials,
+  type TownMaterialsConfig,
+} from "./normalizeTownMaterials";
+import { normalizeAllies, type AlliesConfig } from "./normalizeAllies";
+import { normalizeDayShops, type DayShopsConfig } from "./normalizeDayShops";
+import {
+  normalizePermanents,
+  type PermanentsConfig,
+} from "./normalizePermanents";
+import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 export type EnemyDef = {
@@ -131,6 +168,17 @@ export class DataStore {
   items!: GearCatalog;
   loot!: LootConfig;
   talents!: TalentCatalog;
+  adventureMaps!: AdventureMapsConfig;
+  adventureRoutes!: AdventureRoutesConfig;
+  adventureEncounters!: AdventureEncountersConfig;
+  adventureRandomEvents!: AdventureRandomEventsConfig;
+  dayRewardProfiles!: DayRewardProfilesConfig;
+  quests!: QuestsConfig;
+  nightBuffs!: NightBuffsConfig;
+  townMaterials!: TownMaterialsConfig;
+  allies!: AlliesConfig;
+  dayShops!: DayShopsConfig;
+  permanents!: PermanentsConfig;
 
   defenseDataReady = false;
   private defenseDataPromise: Promise<void> | null = null;
@@ -151,6 +199,18 @@ export class DataStore {
       shopsFile,
       gameplayFile,
       structuresFile,
+      dayActivitiesFile,
+      adventureMapsFile,
+      adventureRoutesFile,
+      adventureEncountersFile,
+      adventureRandomEventsFile,
+      dayRewardProfilesFile,
+      questsFile,
+      nightBuffsFile,
+      townMaterialsFile,
+      alliesFile,
+      dayShopsFile,
+      permanentsFile,
     ] = await Promise.all([
       fetchJson<Record<string, BuildingDef>>(`${prefix}data/buildings.json`),
       fetchJson<Record<string, TownBuildingDef>>(
@@ -164,6 +224,18 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/shops.json`),
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
       fetchJson<unknown>(`${prefix}data/structures.json`),
+      fetchJson<unknown>(`${prefix}data/day_activities.json`),
+      fetchJson<unknown>(`${prefix}data/adventure-maps.json`),
+      fetchJson<unknown>(`${prefix}data/adventure_routes.json`),
+      fetchJson<unknown>(`${prefix}data/adventure_encounters.json`),
+      fetchJson<unknown>(`${prefix}data/adventure_random_events.json`),
+      fetchJson<unknown>(`${prefix}data/day_reward_profiles.json`),
+      fetchJson<unknown>(`${prefix}data/quests.json`),
+      fetchJson<unknown>(`${prefix}data/night_buffs.json`),
+      fetchJson<unknown>(`${prefix}data/town_materials.json`),
+      fetchJson<unknown>(`${prefix}data/allies.json`),
+      fetchJson<unknown>(`${prefix}data/day_shops.json`),
+      fetchJson<unknown>(`${prefix}data/permanents.json`),
     ]);
     applyGameplay(normalizeGameplay(gameplayFile));
     this.buildings = buildings;
@@ -179,6 +251,22 @@ export class DataStore {
     setConsumablesConfig(normalizeConsumables(consumablesFile));
     setShopsConfig(normalizeShops(shopsFile));
     setStructuresConfig(normalizeStructures(structuresFile));
+    setDayActivitiesConfig(normalizeDayActivities(dayActivitiesFile));
+    this.adventureMaps = normalizeAdventureMaps(adventureMapsFile);
+    this.adventureRoutes = normalizeAdventureRoutes(adventureRoutesFile);
+    this.adventureEncounters = normalizeAdventureEncounters(
+      adventureEncountersFile,
+    );
+    this.adventureRandomEvents = normalizeAdventureRandomEvents(
+      adventureRandomEventsFile,
+    );
+    this.dayRewardProfiles = normalizeDayRewardProfiles(dayRewardProfilesFile);
+    this.quests = normalizeQuests(questsFile);
+    this.nightBuffs = normalizeNightBuffs(nightBuffsFile);
+    this.townMaterials = normalizeTownMaterials(townMaterialsFile);
+    this.allies = normalizeAllies(alliesFile);
+    this.dayShops = normalizeDayShops(dayShopsFile);
+    this.permanents = normalizePermanents(permanentsFile);
     this.talents = normalizeTalents(await talentsFile);
     setTalentCatalog(this.talents);
   }

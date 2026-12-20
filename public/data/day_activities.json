@@ -1,0 +1,45 @@
+{
+  "activities": [
+    {
+      "id": "well_blessing",
+      "kind": "menu",
+      "label": "Well Blessing",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "scout_report",
+      "kind": "meta",
+      "label": "Scout Report",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 0,
+      "nightMin": 6,
+      "mapSize": "none",
+      "setsFlagOnComplete": "scout_intel"
+    },
+    {
+      "id": "mist_hunt",
+      "kind": "adventure",
+      "label": "Mist hunt",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 10,
+      "mapSize": "small",
+      "adventureMapId": "adv-mist-grove",
+      "rewardsProfile": "morning_hunt_standard",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 25 },
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "level": 6, "rolls": 1 }
+      ]
+    }
+  ]
+}

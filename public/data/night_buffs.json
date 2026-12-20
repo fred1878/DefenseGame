@@ -1,0 +1,28 @@
+{
+  "buffs": [
+    {
+      "id": "wall_repair_boost",
+      "label": "Warden's grease",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "replace",
+      "handler": "structureRepairDiscount25"
+    },
+    {
+      "id": "wall_hp_cap_-5pct",
+      "label": "Reckless oath",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "replace",
+      "handler": "townWallHpMaxMul095"
+    },
+    {
+      "id": "spell_power",
+      "label": "Witching focus",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "max",
+      "handler": "spellDamagePct15"
+    }
+  ]
+}

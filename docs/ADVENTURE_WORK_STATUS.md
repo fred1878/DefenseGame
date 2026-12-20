@@ -19,7 +19,7 @@ Status values: `not_started` | `in_progress` | `done`
 
 | Gate | Status | Owner | Updated | Notes |
 |------|--------|-------|---------|-------|
-| G0 Foundation | not_started | | | WP0, WP1 |
+| G0 Foundation | done | | 2026-12-19 | WP0, WP1; `check:data` green; stubs parse at Boot |
 | G1 Planner playable | not_started | | | WP2–WP5, WP18 |
 | G2 First adventure | not_started | | | WP5, WP6–WP8, WP10, WP19 |
 | G3 Routes + evening | not_started | | | WP9, WP11, WP12, WP21 |
@@ -31,12 +31,12 @@ Status values: `not_started` | `in_progress` | `done`
 
 | WP | Name | Status | Owner | Updated | Notes |
 |----|------|--------|-------|---------|-------|
-| WP0 | Data stubs | not_started | | | |
-| WP1 | DATA_FIELDS + check:data | not_started | | | |
-| WP2 | Save + day pure rules | not_started | | | |
-| WP3 | Gallows routing | not_started | | | |
-| WP4 | DayPlanner UI shell | not_started | | | |
-| WP5 | Activity list + commit | not_started | | | |
+| WP0 | Data stubs | done | | 2026-12-19 | stub JSON files + ids from ADVENTURE.md; courier-only quest row |
+| WP1 | DATA_FIELDS + check:data | done | | 2026-12-19 | stub file docs + cross-ref checks; `mist_hunt` row added to fix quest link |
+| WP2 | Save + day pure rules | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | save v6 `day`, win resets / loss keeps, dayRules + dayRewards |
+| WP3 | Gallows routing | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | `opensDayPlanner`; night 1 starts directly, calendar day opens planner |
+| WP4 | DayPlanner UI shell | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | overlay, segment strip, tabs, Start night, close |
+| WP5 | Activity list + commit | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | `day_activities.json` starter rows, commit + rewards |
 | WP6 | adventureEndRules + rewards | not_started | | | |
 | WP7 | AdventureScene kernel | not_started | | | |
 | WP8 | Encounter runner | not_started | | | |
@@ -49,7 +49,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP15 | Quest courier content | not_started | | | |
 | WP16 | Allies in Defense | not_started | | | post-MVP |
 | WP17 | Whole-day barrow | not_started | | | stretch |
-| WP18 | E2E day-planner-start-night | not_started | | | |
+| WP18 | E2E day-planner-start-night | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | helper startDefense retarget + spec |
 | WP19 | E2E adventure-mist-hunt | not_started | | | |
 | WP20 | E2E quest-courier-lost | not_started | | | |
 | WP21 | Material caps + spend UI | not_started | | | G3 required |

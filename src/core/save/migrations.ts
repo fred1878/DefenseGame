@@ -72,6 +72,11 @@ export const SAVE_MIGRATIONS: Readonly<
       }
       return item;
     }),
+  /**
+   * v5 → v6: daytime planner save version. Older campaign saves get no daytime
+   * fields (docs/ADVENTURE.md: daytime saves are not migrated).
+   */
+  5: (raw) => ({ ...raw }),
 };
 
 /**

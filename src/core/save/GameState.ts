@@ -18,7 +18,15 @@ import {
   normalizeSaveDefense,
 } from "../../structures/saveDefense";
 import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
-import type { NightResult, SaveGame, SaveSpellBar } from "./saveTypes";
+import type {
+  DaySegment,
+  NightResult,
+  SaveDay,
+  SaveDayActiveRun,
+  SaveDaySnapshot,
+  SaveGame,
+  SaveSpellBar,
+} from "./saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { awardNightTalentPoints } from "../../talents/talentLearning";
 import { normalizeSaveTalents } from "../../talents/talentNormalize";
@@ -118,9 +126,12 @@ function migrateSave(
 ): SaveGame {
   const base = createNewSave();
   const spellBar = normalizeSpellBar(save.spellBar);
+  const { day: rawDay, ...rest } = save;
+  const day = normalizeSaveDay(rawDay);
   return syncPlayerHpMax({
     ...base,
-    ...save,
+    ...rest,
+    ...(day ? { day } : {}),
     player: mergePlayerWithoutLegacyMoveSpeed(base.player, save.player),
     runSeed: normalizeRunSeed(save.runSeed),
     gear: normalizeSaveGear(save.gear, getGearCatalog()),
@@ -201,6 +212,109 @@ function normalizeClaimedUniqueSets(raw: unknown): string[] {
     if (typeof id === "string" && known.has(id)) out.add(id);
   }
   return [...out];
+}
+
+function isDaySegment(value: unknown): value is DaySegment {
+  return value === "morning" || value === "afternoon" || value === "evening";
+}
+
+function normalizeDaySegments(raw: unknown): DaySegment[] {
+  if (!Array.isArray(raw)) return [];
+  const out: DaySegment[] = [];
+  for (const value of raw) {
+    if (isDaySegment(value) && !out.includes(value)) out.push(value);
+  }
+  return out;
+}
+
+function normalizeDaySnapshot(raw: unknown): SaveDaySnapshot | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
+  if (!isDaySegment(row.segment)) return undefined;
+  return { segment: row.segment, spent: normalizeDaySegments(row.spent) };
+}
+
+function normalizeActiveRun(raw: unknown): SaveDayActiveRun | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.activityId !== "string" || row.activityId.length === 0) {
+    return undefined;
+  }
+  const routeLeg =
+    typeof row.routeLeg === "number" && Number.isFinite(row.routeLeg)
+      ? Math.max(0, Math.floor(row.routeLeg))
+      : undefined;
+  return {
+    activityId: row.activityId,
+    ...(routeLeg !== undefined ? { routeLeg } : {}),
+    ...(row.adventureState !== undefined
+      ? { adventureState: row.adventureState }
+      : {}),
+  };
+}
+
+function normalizeStringChoices(
+  raw: unknown,
+): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.length > 0 && typeof value === "string" && value.length > 0) {
+      out[key] = value;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function normalizeNightAnchors(
+  raw: unknown,
+): Record<string, number> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.length > 0 && typeof value === "number" && Number.isFinite(value)) {
+      out[key] = Math.max(1, Math.floor(value));
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Missing or malformed `day` stays absent: older saves have no calendar day. */
+function normalizeSaveDay(raw: unknown): SaveDay | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
+  const segment = isDaySegment(row.segment) ? row.segment : "morning";
+  const spent = normalizeDaySegments(row.spent);
+  const beforeCommit = normalizeDaySnapshot(row.beforeCommit);
+  const activeRun = normalizeActiveRun(row.activeRun);
+  const lastMenuChoices = normalizeStringChoices(row.lastMenuChoices);
+  const activityCooldownAnchor = normalizeNightAnchors(
+    row.activityCooldownAnchor,
+  );
+  return {
+    segment,
+    spent,
+    ...(beforeCommit ? { beforeCommit } : {}),
+    ...(activeRun ? { activeRun } : {}),
+    ...(lastMenuChoices ? { lastMenuChoices } : {}),
+    ...(activityCooldownAnchor ? { activityCooldownAnchor } : {}),
+  };
+}
+
+/**
+ * New calendar day after a won night: back to morning, time unspent, rollback
+ * and menu picks cleared. A committed outing (`activeRun`) survives the night,
+ * and cooldown clocks keep running.
+ */
+function dayAfterWonNight(day: SaveDay | undefined): SaveDay {
+  return {
+    segment: "morning",
+    spent: [],
+    ...(day?.activeRun ? { activeRun: day.activeRun } : {}),
+    ...(day?.activityCooldownAnchor
+      ? { activityCooldownAnchor: { ...day.activityCooldownAnchor } }
+      : {}),
+  };
 }
 
 function normalizeSaveConsumables(raw: unknown): Record<string, number> {
@@ -294,8 +408,9 @@ export function applyNightResultDetailed(
   catalog: GearCatalog = getGearCatalog(),
   loot?: LootConfig,
 ): NightResultApplication {
-  // New day in town: both shops restock on the next visit.
-  const next = {
+  // New day in town: both shops restock on the next visit. A won night starts
+  // a fresh morning; a lost night leaves the calendar day exactly as it was.
+  const next: SaveGame = {
     ...save,
     night: save.night + (result.won ? 1 : 0),
     shops: { trader: null, blacksmith: null, requests: null },
@@ -304,6 +419,7 @@ export function applyNightResultDetailed(
       save.talents,
       result.won,
     ),
+    ...(result.won ? { day: dayAfterWonNight(save.day) } : {}),
   };
   next.gold = save.gold + result.goldEarned;
   next.townWallHp = Math.max(0, save.townWallHp - result.wallDamage);

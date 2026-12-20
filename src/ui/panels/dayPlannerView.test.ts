@@ -1,0 +1,307 @@
+import { describe, expect, it } from "vitest";
+import { normalizeDayActivities } from "../../core/data/normalizeDayActivities";
+import { createNewSave } from "../../core/save/GameState";
+import type { SaveDay, SaveGame } from "../../core/save/saveTypes";
+import { dayPlannerView } from "./dayPlannerView";
+
+const CFG = normalizeDayActivities({
+  activities: [
+    {
+      id: "early",
+      kind: "meta",
+      label: "Early",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+    },
+    {
+      id: "menu_town",
+      kind: "menu",
+      label: "Well Blessing",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 2,
+      mapSize: "none",
+      rewards: [
+        { kind: "gold", amount: 5 },
+        { kind: "nightBuff", buffId: "x" },
+        { kind: "townMaterial", materialId: "iron" },
+        { kind: "unlockShop", shopId: "trader" },
+        { kind: "allyContract", allyId: "a" },
+        { kind: "permanentUpgrade", upgradeId: "u" },
+        { kind: "talentPoint", amount: 1 },
+        { kind: "flag", flagId: "f" },
+        { kind: "unlockArea", areaId: "area" },
+        { kind: "loot", tableId: "t" },
+        { kind: "mystery_reward-x" },
+      ],
+    },
+    {
+      id: "adv_map",
+      kind: "adventure",
+      label: "Mist Hunt",
+      segments: ["morning", "afternoon"],
+      exclusive: false,
+      durationSegments: 2,
+      nightMin: 2,
+      nightMax: 5,
+      mapSize: "small",
+      adventureMapId: "adv-mist-grove",
+    },
+    {
+      id: "route_row",
+      kind: "adventure",
+      label: "Road Escort",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 3,
+      nightMin: 2,
+      mapSize: "large",
+      routeId: "salt-road",
+    },
+    {
+      id: "cooldown_row",
+      kind: "meta",
+      label: "Cooldown",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 2,
+      mapSize: "none",
+      cooldownNights: 2,
+    },
+    {
+      id: "instant",
+      kind: "meta",
+      label: "Instant",
+      segments: ["evening"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 2,
+      mapSize: "none",
+    },
+    {
+      id: "late_row",
+      kind: "meta",
+      label: "Late",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 1,
+      nightMin: 6,
+      nightMax: 7,
+      mapSize: "none",
+    },
+    {
+      id: "two",
+      kind: "meta",
+      label: "Two",
+      segments: ["morning", "afternoon"],
+      exclusive: false,
+      durationSegments: 2,
+      nightMin: 2,
+      mapSize: "none",
+    },
+  ],
+});
+
+const EMPTY = normalizeDayActivities({ activities: [] });
+
+function withDay(
+  day: Partial<SaveDay>,
+  over: Partial<SaveGame> = {},
+): SaveGame {
+  return {
+    ...createNewSave(),
+    night: 3,
+    gold: 42,
+    ...over,
+    day: { segment: "morning", spent: [], ...day },
+  };
+}
+
+describe("dayPlannerView", () => {
+  it("lists the morning activities with meta, chips and blocked messages", () => {
+    const v = dayPlannerView(withDay({}), CFG, "activities");
+    expect(v.night).toBe(3);
+    expect(v.goldLabel).toBe("42g");
+    expect(v.activeRunId).toBeNull();
+    expect(v.segments).toEqual([
+      { id: "morning", label: "Morning", spent: false, current: true },
+      { id: "afternoon", label: "Afternoon", spent: false, current: false },
+      { id: "evening", label: "Evening", spent: false, current: false },
+    ]);
+    expect(v.emptyText).toBe("");
+    expect(v.cards.map((c) => c.id)).toEqual([
+      "early",
+      "menu_town",
+      "adv_map",
+      "route_row",
+      "cooldown_row",
+      "instant",
+      "two",
+    ]);
+    expect(v.cards[0]).toEqual({
+      id: "early",
+      label: "Early",
+      meta: "Town · Morning · Instant",
+      chips: "",
+      detail: "",
+      ready: true,
+    });
+    expect(v.cards[1]).toEqual({
+      id: "menu_town",
+      label: "Well Blessing",
+      meta: "Town · Morning · 1 segment",
+      chips:
+        "Gold · Night buff · Material · Shop unlock · Ally · Permanent · Talent point · Unlock · New area · Loot · Mystery reward x",
+      detail: "",
+      ready: true,
+    });
+    expect(v.cards[2]).toEqual({
+      id: "adv_map",
+      label: "Mist Hunt",
+      meta: "Adv mist grove · Morning / Afternoon · 2 segments",
+      chips: "",
+      detail: "",
+      ready: true,
+    });
+    expect(v.cards[3]).toEqual({
+      id: "route_row",
+      label: "Road Escort",
+      meta: "Salt road · Morning · Whole day",
+      chips: "",
+      detail: "",
+      ready: true,
+    });
+    expect(v.cards[5]).toMatchObject({
+      id: "instant",
+      meta: "Town · Evening · Instant",
+      detail: "Only in the evening.",
+      ready: false,
+    });
+  });
+
+  it("hides exclusive rows outside their segment and shows spent pills", () => {
+    const v = dayPlannerView(
+      withDay(
+        {
+          segment: "evening",
+          spent: ["morning", "afternoon"],
+          activeRun: { activityId: "adv_map" },
+        },
+        { night: 4 },
+      ),
+      CFG,
+      "activities",
+    );
+    expect(v.activeRunId).toBe("adv_map");
+    expect(v.segments).toEqual([
+      { id: "morning", label: "Morning", spent: true, current: false },
+      { id: "afternoon", label: "Afternoon", spent: true, current: false },
+      { id: "evening", label: "Evening", spent: false, current: true },
+    ]);
+    const byId = new Map(v.cards.map((c) => [c.id, c]));
+    expect(byId.has("menu_town")).toBe(false);
+    expect(byId.has("cooldown_row")).toBe(false);
+    expect(byId.get("adv_map")).toMatchObject({
+      detail: "Only in the morning or afternoon.",
+      ready: false,
+    });
+    expect(byId.get("route_row")).toMatchObject({
+      detail: "Only in the morning.",
+      ready: false,
+    });
+    expect(byId.get("instant")).toMatchObject({ ready: true, detail: "" });
+  });
+
+  it("hides an exclusive row once its segment is spent", () => {
+    const v = dayPlannerView(
+      withDay({ segment: "morning", spent: ["morning"] }, { night: 3 }),
+      CFG,
+      "activities",
+    );
+    expect(v.cards.map((c) => c.id)).not.toContain("menu_town");
+    expect(v.cards[0]).toMatchObject({
+      id: "early",
+      detail: "That time is spent.",
+      ready: false,
+    });
+  });
+
+  it("applies the night window and cooldown states", () => {
+    const night6 = dayPlannerView(withDay({}, { night: 6 }), CFG, "activities");
+    const byId6 = new Map(night6.cards.map((c) => [c.id, c]));
+    expect(byId6.has("adv_map")).toBe(false);
+    expect(byId6.get("late_row")).toMatchObject({ ready: true });
+
+    const night8 = dayPlannerView(withDay({}, { night: 8 }), CFG, "activities");
+    expect(night8.cards.map((c) => c.id)).not.toContain("late_row");
+
+    const cooling = dayPlannerView(
+      withDay({ activityCooldownAnchor: { cooldown_row: 3 } }, { night: 4 }),
+      CFG,
+      "activities",
+    );
+    expect(cooling.cards.find((c) => c.id === "cooldown_row")).toMatchObject({
+      detail: "Available in 1 night.",
+      ready: false,
+    });
+    const ready = dayPlannerView(
+      withDay({ activityCooldownAnchor: { cooldown_row: 2 } }, { night: 4 }),
+      CFG,
+      "activities",
+    );
+    expect(ready.cards.find((c) => c.id === "cooldown_row")).toMatchObject({
+      detail: "",
+      ready: true,
+    });
+  });
+
+  it("shows the evening-only card blocked in the morning", () => {
+    const v = dayPlannerView(
+      withDay({ segment: "evening" }, { night: 3 }),
+      CFG,
+      "activities",
+    );
+    expect(v.cards.find((c) => c.id === "adv_map")).toMatchObject({
+      detail: "Only in the morning or afternoon.",
+    });
+    expect(v.cards.find((c) => c.id === "instant")).toMatchObject({
+      ready: true,
+    });
+  });
+
+  it("keeps the header view on the quests tab with an empty message", () => {
+    const v = dayPlannerView(withDay({}), CFG, "quests");
+    expect(v.cards).toEqual([]);
+    expect(v.emptyText).toBe("No quests yet.");
+    expect(v.segments[0]?.current).toBe(true);
+    expect(v.goldLabel).toBe("42g");
+  });
+
+  it("has an empty message when no activity is listed", () => {
+    const v = dayPlannerView(withDay({}), EMPTY, "activities");
+    expect(v.cards).toEqual([]);
+    expect(v.emptyText).toBe("Nothing to do this segment.");
+  });
+
+  it("works on a save with no calendar day yet", () => {
+    const save = createNewSave();
+    save.night = 1;
+    const v = dayPlannerView(save, CFG, "activities");
+    expect(v.activeRunId).toBeNull();
+    expect(v.segments.every((s) => !s.spent && !s.current)).toBe(true);
+    expect(v.cards.map((c) => c.id)).toEqual(["early"]);
+    expect(v.cards[0]).toEqual({
+      id: "early",
+      label: "Early",
+      meta: "Town · Morning · Instant",
+      chips: "",
+      detail: "The day planner opens after your first won night.",
+      ready: false,
+    });
+  });
+});
