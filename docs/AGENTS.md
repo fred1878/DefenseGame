@@ -33,6 +33,7 @@ npm run knip             # unused files/exports/deps (CI only — never run this
 npm run check:arch       # import cycles + layer rules vs scripts/data/architecture-baseline.json (CI gate)
 npm run check:complexity # complexity ratchet: functions at/above 20 per file may not grow (CI gate; improvements reported; -- --changed limits to this branch)
 npm run check:data       # public/data refs + shop/building level drift, via config-editor validate.js (CI gate)
+npm run check:assets     # every asset queued by the loader exists under public/assets (CI gate)
 npm run check:artifacts  # Actions uploads: allowlisted names, retention ceilings, unique names per workflow, 3-day names match PRUNE (CI gate)
 npm run check:shared-state # module-level state audit: reset in bootPublicConfig.ts (directly or via reset/clear helpers it calls) or exempted with a reason in scripts/data/shared-state-allowlist.json (CI gate)
 npm run docs:sync        # rewrite the config-derived doc rows that docParity.test.ts checks

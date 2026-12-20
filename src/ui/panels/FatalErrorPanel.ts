@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { loadFailureDetails, sceneKeyOf } from "../../core/loading/loadFailure";
+import { clearDeferredAssetFailures } from "../../scenes/loading/GameAssetLoader";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -133,6 +135,8 @@ export class FatalErrorPanel {
   private finish(then: () => void): void {
     if (this.closed) return;
     this.destroy();
+    // An explicit Retry (or Close) clears the session's failed optional keys.
+    clearDeferredAssetFailures();
     then();
   }
 
@@ -159,6 +163,10 @@ export function reportFatal(
   opts: FatalErrorOptions,
 ): FatalErrorPanel {
   console.error(opts.title, opts.error);
+  console.error("Load failure", {
+    title: opts.title,
+    ...loadFailureDetails(opts.error, sceneKeyOf(scene)),
+  });
   openFatalPanels.get(scene)?.destroy();
   const panel = new FatalErrorPanel(scene, opts);
   openFatalPanels.set(scene, panel);

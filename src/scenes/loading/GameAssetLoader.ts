@@ -98,6 +98,12 @@ import {
   DIGIT_FONT_PATH,
   queueDigitFont,
 } from "../../config/damageNumbers";
+import {
+  AssetLoadError,
+  loadFailureDetails,
+  sceneKeyOf,
+} from "../../core/loading/loadFailure";
+import { showAssetLoadToast } from "../../ui/panels/AssetLoadToast";
 
 const ASSET_ROOT = "assets";
 /** Field art a night start needs (sprites, sheets, terrain, fonts). */
@@ -122,6 +128,34 @@ let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
   null;
 let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
 let townPanelArtPromise: Promise<void> | null = null;
+/**
+ * Deferred files that failed in this session. The prefetch, the night gate and
+ * Defense all queue the same optional tail; remembering a 404 stops them from
+ * asking for it again until an explicit Retry clears the set.
+ */
+const failedDeferredKeys = new Set<string>();
+
+type OptionalAssetKind = "sound" | "effect";
+type QueuedLoaderOptions = { optionalKind?: OptionalAssetKind };
+
+function rememberOptionalFailure(
+  scene: Phaser.Scene,
+  kind: OptionalAssetKind,
+  key: string,
+  error: AssetLoadError,
+): void {
+  failedDeferredKeys.add(key);
+  console.warn(
+    "Optional asset load failed",
+    loadFailureDetails(error, sceneKeyOf(scene)),
+  );
+  showAssetLoadToast(
+    scene,
+    kind === "sound"
+      ? "Some sounds could not load."
+      : "Some effects could not load.",
+  );
+}
 
 /** First paint Town: isometric town atlases, its overlays, the UI parts its HUD uses and the UI fonts. */
 export function queueMinimalTownBootAssets(
@@ -197,10 +231,17 @@ export function queueSfxAssets(
   baseUrl: string,
   loaded: (key: string) => boolean = () => false,
 ): void {
-  loader.setBaseURL(baseUrl);
-  for (const { key, file } of SFX_ASSETS) {
-    if (loaded(key)) continue;
-    loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
+  // SFX are optional: a failed clip must fail once, not three times.
+  const previousMaxRetries = loader.maxRetries;
+  loader.maxRetries = 0;
+  try {
+    loader.setBaseURL(baseUrl);
+    for (const { key, file } of SFX_ASSETS) {
+      if (loaded(key)) continue;
+      loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
+    }
+  } finally {
+    loader.maxRetries = previousMaxRetries;
   }
 }
 
@@ -286,40 +327,47 @@ export function queueDefenseFxAssets(
   baseUrl: string,
   loaded: (key: string) => boolean = () => false,
 ): void {
-  loader.setBaseURL(baseUrl);
-  const sheet = (
-    entry: {
-      key: string;
-      file: string;
-      frameWidth: number;
-      frameHeight: number;
-    },
-    root: string,
-  ): void => {
-    if (loaded(entry.key)) return;
-    loader.spritesheet(entry.key, `${root}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  };
-  for (const entry of HOLY_FX_ASSETS) sheet(entry, HOLY_FX_ROOT);
-  for (const entry of ICE_FX_ASSETS) sheet(entry, ICE_FX_ROOT);
-  for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
-  for (const entry of KAIROS_TRAIL_FX_ASSETS)
-    sheet(entry, KAIROS_TRAIL_FX_ROOT);
-  for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
-  for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
-  for (const entry of BURN_STATUS_FX_ASSETS) {
-    if (loaded(entry.key)) continue;
-    const path = `${entry.root}/${entry.file}`;
-    if (entry.load === "spritesheet") {
-      loader.spritesheet(entry.key, path, {
+  // Deferred effect sheets are optional: a failed file must fail once.
+  const previousMaxRetries = loader.maxRetries;
+  loader.maxRetries = 0;
+  try {
+    loader.setBaseURL(baseUrl);
+    const sheet = (
+      entry: {
+        key: string;
+        file: string;
+        frameWidth: number;
+        frameHeight: number;
+      },
+      root: string,
+    ): void => {
+      if (loaded(entry.key)) return;
+      loader.spritesheet(entry.key, `${root}/${entry.file}`, {
         frameWidth: entry.frameWidth,
         frameHeight: entry.frameHeight,
       });
-    } else {
-      loader.image(entry.key, path);
+    };
+    for (const entry of HOLY_FX_ASSETS) sheet(entry, HOLY_FX_ROOT);
+    for (const entry of ICE_FX_ASSETS) sheet(entry, ICE_FX_ROOT);
+    for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
+    for (const entry of KAIROS_TRAIL_FX_ASSETS)
+      sheet(entry, KAIROS_TRAIL_FX_ROOT);
+    for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
+    for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
+    for (const entry of BURN_STATUS_FX_ASSETS) {
+      if (loaded(entry.key)) continue;
+      const path = `${entry.root}/${entry.file}`;
+      if (entry.load === "spritesheet") {
+        loader.spritesheet(entry.key, path, {
+          frameWidth: entry.frameWidth,
+          frameHeight: entry.frameHeight,
+        });
+      } else {
+        loader.image(entry.key, path);
+      }
     }
+  } finally {
+    loader.maxRetries = previousMaxRetries;
   }
 }
 
@@ -483,8 +531,21 @@ function queueOwnFiles(
   return own;
 }
 
-/**
- * Queue `queue` onto the scene's loader and settle when its own files finish
+function queueOwnFilesWithRetryCut(
+  loader: Phaser.Loader.LoaderPlugin,
+  queue: (loader: Phaser.Loader.LoaderPlugin) => void,
+  optional: boolean,
+): Map<string, number> | null {
+  const previousMaxRetries = loader.maxRetries;
+  if (optional) loader.maxRetries = 0;
+  try {
+    return queueOwnFiles(loader, queue);
+  } finally {
+    if (optional) loader.maxRetries = previousMaxRetries;
+  }
+}
+
+/** and settle when its own files finish
  * (or the whole loader completes), one of its own files fails, the scene stops
  * or it times out. A stop rejects instead of hanging on a queue Phaser clears
  * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
@@ -494,14 +555,28 @@ function queueOwnFiles(
 export function runQueuedLoader(
   scene: Phaser.Scene,
   queue: (loader: Phaser.Loader.LoaderPlugin) => void,
+  options: QueuedLoaderOptions = {},
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (hasStopped(scene)) {
-      reject(new Error(SCENE_STOPPED_MESSAGE));
+      reject(
+        new AssetLoadError(
+          SCENE_STOPPED_MESSAGE,
+          null,
+          sceneKeyOf(scene),
+          "scene-stopped",
+        ),
+      );
       return;
     }
     const loader = scene.load;
-    const own = queueOwnFiles(loader, queue);
+    // Optional sound and effect files get no retries: a 404 must fail once
+    // instead of being requested three times (Phaser's default maxRetries is 2).
+    const own = queueOwnFilesWithRetryCut(
+      loader,
+      queue,
+      options.optionalKind !== undefined,
+    );
     let ownRemaining = 0;
     if (own) {
       for (const count of own.values()) ownRemaining += count;
@@ -544,7 +619,12 @@ export function runQueuedLoader(
         () =>
           settle({
             ok: false,
-            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            error: new AssetLoadError(
+              BATCH_TIMEOUT_MESSAGE,
+              null,
+              sceneKeyOf(scene),
+              "timeout",
+            ),
             abandonLoader: true,
           }),
         BATCH_TIMEOUT_MS,
@@ -575,16 +655,31 @@ export function runQueuedLoader(
     // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
       if (own && !own.has(file.key)) return;
+      const error = new AssetLoadError(
+        `Failed to load asset: ${file.key}`,
+        file.key,
+        sceneKeyOf(scene),
+        "load-error",
+        options.optionalKind !== undefined,
+      );
+      if (options.optionalKind) {
+        rememberOptionalFailure(scene, options.optionalKind, file.key, error);
+      }
       settle({
         ok: false,
-        error: new Error(`Failed to load asset: ${file.key}`),
+        error,
         abandonLoader: false,
       });
     };
     const onShutdown = (): void => {
       settle({
         ok: false,
-        error: new Error(SCENE_STOPPED_MESSAGE),
+        error: new AssetLoadError(
+          SCENE_STOPPED_MESSAGE,
+          null,
+          sceneKeyOf(scene),
+          "scene-stopped",
+        ),
         abandonLoader: false,
       });
     };
@@ -603,7 +698,12 @@ export function runQueuedLoader(
         if (idleFor >= WAKE_STALL_GRACE_MS) {
           settle({
             ok: false,
-            error: new Error(BATCH_TIMEOUT_MESSAGE),
+            error: new AssetLoadError(
+              BATCH_TIMEOUT_MESSAGE,
+              null,
+              sceneKeyOf(scene),
+              "timeout",
+            ),
             abandonLoader: true,
           });
           return;
@@ -705,8 +805,16 @@ export function ensureTownSfxLoaded(scene: Phaser.Scene): Promise<void> {
   const base = import.meta.env.BASE_URL;
   const promise = ensureOnScene(scene, ensureTownFluffLoaded)
     .then(() =>
-      runQueuedLoader(scene, (loader) =>
-        queueSfxAssets(loader, base, (key) => scene.cache.audio.exists(key)),
+      runQueuedLoader(
+        scene,
+        (loader) =>
+          queueSfxAssets(
+            loader,
+            base,
+            (key) =>
+              scene.cache.audio.exists(key) || failedDeferredKeys.has(key),
+          ),
+        { optionalKind: "sound" },
       ),
     )
     .then(() => {
@@ -750,8 +858,15 @@ export function ensureDefenseFxLoaded(scene: Phaser.Scene): Promise<void> {
   const base = import.meta.env.BASE_URL;
   const promise = ensureOnScene(scene, ensureDefenseAssetsLoaded)
     .then(() =>
-      runQueuedLoader(scene, (loader) =>
-        queueDefenseFxAssets(loader, base, (key) => scene.textures.exists(key)),
+      runQueuedLoader(
+        scene,
+        (loader) =>
+          queueDefenseFxAssets(
+            loader,
+            base,
+            (key) => scene.textures.exists(key) || failedDeferredKeys.has(key),
+          ),
+        { optionalKind: "effect" },
       ),
     )
     .then(() => {
@@ -899,6 +1014,11 @@ export function ensureTownReachableReady(
   return townReachablePromise;
 }
 
+/** Drop failed optional keys so an explicit Retry queues them again. */
+export function clearDeferredAssetFailures(): void {
+  failedDeferredKeys.clear();
+}
+
 /** Drop the memoised loads (tests boot several games in one process). */
 export function resetGameAssetLoaderForTests(): void {
   defenseLoadPromise = null;
@@ -907,6 +1027,7 @@ export function resetGameAssetLoaderForTests(): void {
   defenseFxLoad = null;
   townSfxLoad = null;
   townPanelArtPromise = null;
+  failedDeferredKeys.clear();
 }
 
 /**
