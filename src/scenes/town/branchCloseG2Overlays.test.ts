@@ -12,7 +12,8 @@ const state = vi.hoisted(() => ({
 vi.mock("../loading/GameAssetLoader", () => ({
   isTownReachableReady: () => state.ready,
   ensureTownReachableReady: () => Promise.resolve(),
-  ensureNightReady: () =>
+  isNightLaunchReady: () => state.ready,
+  ensureNightLaunchReady: () =>
     new Promise<void>((resolve, reject) => {
       state.nights.push({ resolve, reject });
     }),

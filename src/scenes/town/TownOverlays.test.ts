@@ -98,7 +98,8 @@ vi.mock("../loading/GameAssetLoader", () => ({
       state.reachable.push(() => resolve());
       state.reachableFails.push((err) => reject(err));
     }),
-  ensureNightReady: () =>
+  isNightLaunchReady: () => state.ready,
+  ensureNightLaunchReady: () =>
     new Promise<void>((resolve, reject) => {
       state.night = { resolve, reject };
     }),

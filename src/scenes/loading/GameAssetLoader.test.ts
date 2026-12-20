@@ -9,6 +9,7 @@ import {
   WAKE_STALL_GRACE_MS,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
+  ensureFortifyReady,
   ensureNightExtras,
   ensureRosterDataReady,
   ensureTownFluffLoaded,
@@ -34,15 +35,20 @@ import { SFX_ASSETS } from "../../content/audioAssets";
 // one set would hand its load to the next case in this file.
 beforeEach(resetGameAssetLoaderForTests);
 
-function fakeLoader(listSize = 0) {
+function fakeLoader(listSize = 0, opts: { iterable?: boolean } = {}) {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
+  // Iterable mode mirrors Phaser's loader.list (a Set of queued File objects).
+  const files = new Set<{ key: string }>();
+  const track = (key: unknown, _second?: unknown, _third?: unknown): void => {
+    if (opts.iterable && typeof key === "string") files.add({ key });
+  };
   const loader = {
     setBaseURL: vi.fn(),
-    image: vi.fn(),
-    audio: vi.fn(),
-    font: vi.fn(),
-    spritesheet: vi.fn(),
-    multiatlas: vi.fn(),
+    image: vi.fn(track),
+    audio: vi.fn(track),
+    font: vi.fn(track),
+    spritesheet: vi.fn(track),
+    multiatlas: vi.fn(track),
     once: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
       const list = listeners.get(event) ?? [];
       list.push(fn);
@@ -64,7 +70,7 @@ function fakeLoader(listSize = 0) {
     }),
     reset: vi.fn(),
     inflight: new Set<{ resetXHR: () => void }>(),
-    list: { size: listSize },
+    list: opts.iterable ? files : { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
       for (const fn of listeners.get(event) ?? []) fn(...args);
@@ -760,5 +766,118 @@ describe("a night that interrupts the town prefetch", () => {
       await expect(ensureTownFluffLoaded(scene)).resolves.toBeUndefined();
       expect(scene.game.registry.get(TOWN_FLUFF_READY_KEY)).toBe(true);
     }
+  });
+
+  it("settles a batch on its own files without waiting for a sibling batch", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    const fieldArt = runQueuedLoader(scene, (l) => {
+      l.image("player_s", "player_s.png");
+      l.image("player_e", "player_e.png");
+    });
+    const sfx = runQueuedLoader(scene, (l) => {
+      l.audio("sfx_hit", "sfx_hit.mp3");
+    });
+    let fieldDone = false;
+    let sfxDone = false;
+    void fieldArt.then(() => {
+      fieldDone = true;
+    });
+    void sfx.then(() => {
+      sfxDone = true;
+    });
+
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    await Promise.resolve();
+    expect(fieldDone).toBe(false);
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_e", "image");
+    await fieldArt;
+    expect(fieldDone).toBe(true);
+    // The SFX queued beside it is still loading; the field art does not wait.
+    expect(sfxDone).toBe(false);
+
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "sfx_hit", "audio");
+    await sfx;
+    expect(sfxDone).toBe(true);
+  });
+
+  it("resolves an empty batch at once even while a sibling batch is loading", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    const first = runQueuedLoader(scene, (l) => {
+      l.image("player_s", "player_s.png");
+    });
+    expect(loader.start).toHaveBeenCalledTimes(1);
+
+    await expect(
+      runQueuedLoader(scene, () => undefined),
+    ).resolves.toBeUndefined();
+    expect(loader.start).toHaveBeenCalledTimes(1);
+
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    await first;
+  });
+
+  it("ignores queued entries that have no string key and counts repeated keys", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    let done = false;
+    const batch = runQueuedLoader(scene, (l) => {
+      (l.list as unknown as Set<unknown>).add({ noKey: true });
+      l.image("player_s", "a.png");
+      l.image("player_s", "b.png");
+    }).then(() => {
+      done = true;
+    });
+
+    // The first file with this key leaves the second still to land.
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    await Promise.resolve();
+    expect(done).toBe(false);
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    await batch;
+    expect(done).toBe(true);
+  });
+
+  it("keeps a newer scene's in-flight FX batch when an older one fails", async () => {
+    const loaderA = fakeLoader(2);
+    const loaderB = fakeLoader(2);
+    const sceneA = fakeScene(loaderA, { [DEFENSE_ASSETS_READY_KEY]: true });
+    const sceneB = fakeScene(loaderB, { [DEFENSE_ASSETS_READY_KEY]: true });
+    const a = ensureDefenseFxLoaded(sceneA);
+    const b = ensureDefenseFxLoaded(sceneB);
+    // Let both batches finish queueing onto their own loaders.
+    await new Promise((r) => setTimeout(r, 0));
+    const aReject = expect(a).rejects.toThrow("Failed to load asset: a");
+    const bReject = expect(b).rejects.toThrow("Failed to load asset: b");
+
+    loaderA.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "a" });
+    await aReject;
+    // A's failure must not clear B's memo: B's own load is still in flight.
+    expect(ensureDefenseFxLoaded(sceneB)).toBe(b);
+
+    loaderB.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "b" });
+    await bReject;
+  });
+
+  it("gates Fortify on icons, field art and data only, not the SFX/FX tail", async () => {
+    const loader = fakeLoader(0);
+    const scene = fakeScene(loader);
+    const store = {
+      defenseDataReady: false,
+      ensureDefenseDataLoaded: vi.fn(async () => {
+        store.defenseDataReady = true;
+      }),
+    };
+
+    await expect(
+      ensureFortifyReady(scene, store as unknown as DataStore),
+    ).resolves.toBeUndefined();
+
+    expect(scene.game.registry.get(TOWN_FLUFF_READY_KEY)).toBe(true);
+    expect(scene.game.registry.get(DEFENSE_ASSETS_READY_KEY)).toBe(true);
+    expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBeUndefined();
+    expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBeUndefined();
+    expect(loader.audio).not.toHaveBeenCalled();
   });
 });

@@ -4,8 +4,9 @@ import type { WaveGroup } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
-  ensureNightReady,
+  ensureNightLaunchReady,
   ensureTownReachableReady,
+  isNightLaunchReady,
   isTownReachableReady,
 } from "../loading/GameAssetLoader";
 import { launchDebugMenuFromHost } from "../../debug/debugMenuLifecycle";
@@ -331,14 +332,14 @@ export class TownOverlays {
   /** Run `run` once night assets are ready, showing a loading overlay meanwhile. */
   transitionToDefense(run: () => void): void {
     const store = getDataStore(this.scene.registry);
-    if (isTownReachableReady(this.scene.game, store)) {
+    if (isNightLaunchReady(this.scene.game, store)) {
       run();
       return;
     }
     if (!this.defenseLoadingOverlay) {
       this.defenseLoadingOverlay = new TownDefenseLoadingOverlay(this.scene);
     }
-    void ensureNightReady(this.scene, store)
+    void ensureNightLaunchReady(this.scene, store)
       .then(() => {
         this.defenseLoadingOverlay?.destroy();
         this.defenseLoadingOverlay = null;
