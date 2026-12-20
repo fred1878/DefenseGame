@@ -22,7 +22,6 @@ import {
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
-import { resetFatalErrorPanels } from "../ui/panels/FatalErrorPanel";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
@@ -118,8 +117,6 @@ function resetSharedModuleState(): void {
   // A panel writes the chip and sort its tab was left on; the next file must
   // not inherit them.
   forgetTabChoices();
-  // Fatal error panels are tracked per scene; clear the tracking between files.
-  resetFatalErrorPanels();
   // Catalogs a test may have swapped; the game itself sets these at Boot.
   setGearCatalog(normalizeItems(readPublicJson("items.json")));
   setLootConfig(normalizeLoot(readPublicJson("loot.json")));
