@@ -126,12 +126,11 @@ describe("trait rolls", () => {
       traits: ["cursed", "unknown"],
     };
     expect(itemCannotUnequip(catalog, bound)).toBe(true);
-    expect(
-      itemCannotUnequip(catalog, { ...bound, traits: ["keen"] }),
-    ).toBe(false);
-    expect(itemCannotUnequip(catalog, { ...bound, traits: undefined })).toBe(
+    expect(itemCannotUnequip(catalog, { ...bound, traits: ["keen"] })).toBe(
       false,
     );
+    const { traits: _traits, ...noTraitList } = bound;
+    expect(itemCannotUnequip(catalog, noTraitList)).toBe(false);
   });
 
   it("filters by minRarity and subtype tags", () => {
