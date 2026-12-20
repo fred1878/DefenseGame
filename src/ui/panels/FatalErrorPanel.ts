@@ -28,7 +28,12 @@ export type FatalErrorOptions = {
 const FATAL_ERROR_DEPTH = 950;
 
 /** One error panel at a time per scene: a second failure replaces the first. */
-const openFatalPanels = new WeakMap<Phaser.Scene, FatalErrorPanel>();
+let openFatalPanels = new WeakMap<Phaser.Scene, FatalErrorPanel>();
+
+/** Clear the per-scene panel tracking between tests. */
+export function resetFatalErrorPanels(): void {
+  openFatalPanels = new WeakMap<Phaser.Scene, FatalErrorPanel>();
+}
 
 /**
  * Blocking error panel with Retry (and optionally Close). Use for load and
