@@ -668,6 +668,7 @@ Trait rows (`traits.<id>`):
 | `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool, and any row of those stats in the item's base block (base, implicit, unique, trait) is dropped at resolve time. A saved roll of one is rerolled to a legal affix of the same position at resolve time, seeded from the item uid so it stays stable. A set row of a banned stat is dropped for the pieces that ban it, and a unique refuses the trait when one of its own rows would be lost. |
 | `requiresSubtypeTags` | (Inside `effects`.) Only rolls on bases whose subtype carries one of these tags. |
 | `onDeath` | (Inside `effects`.) Only `destroy` is supported: on a campaign night lost by the player's death, every equipped piece with the trait is removed from the save (slot emptied), and the lost-night card names it in a Tip. Endless and custom-wave exits do not destroy gear. `explode` is rejected. |
+| `cannotUnequip` | (Inside `effects`.) Only `true` is supported: while worn, the item cannot be unequipped to the bag and another item cannot be equipped into its slot. |
 | `modifiers` / `mechanics` | (Inside `effects`.) Stats and mechanics applied while the item is equipped. |
 
 Family and set threshold rows (`bonuses`, shared by both blocks):
@@ -989,8 +990,8 @@ Top level:
 | `pointsPerNightWon` | Vigils earned for each campaign night won (integer ≥ 0). |
 | `pointsPerNightLost` | Vigils earned for each campaign night lost (integer ≥ 0). |
 | `startingPoints` | Vigils a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
-| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 5 / 10 / 15 / 20). Rows are global: spend anywhere counts. |
-| `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (2 = attunement II). |
+| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 6 / 12 / 18 / 24). Rows are global: spend anywhere counts. |
+| `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (3 = attunement III). |
 | `pactGates` | Ascending array of vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. |
 | `freeResetAfterLoss` | Boolean: a lost night also refunds every vigil. Reset is free either way. |
 
@@ -1002,14 +1003,14 @@ Each tree:
 | `name` | Display name of the tree. |
 | `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, eye, snowflake, arrowUp, sparkles, flame, zap, refresh, link. |
 | `nodes` | Flat array of talent nodes; station numbers order the board, nothing else groups them. |
-| `attunement` | Exactly three free passives, gained at 6, 12 and 18 vigils spent in this tree. Same effect shape as a node's `perRank`. |
+| `attunement` | Exactly three free passives, gained at 5, 10 and 15 vigils spent in this tree. Same effect shape as a node's `perRank`. |
 
 Each node:
 
 | Field | Meaning |
 |-------|---------|
 | `station` | Station I–V, 1-based; must match an entry in `config.rowGates`, and a pick-one group must not span two stations. |
-| `attunement` | Optional attunement tier this node needs in its tree (whole number ≥ 0). Omitted = the capstone rule: a station V node needs `capstoneAttunement`, every other station 0. `0` opts a station V node out (Ironclad). |
+| `attunement` | Optional attunement tier this node needs in its tree (whole number ≥ 0). Omitted = the capstone rule: a station V node needs `capstoneAttunement`, every other station 0. Station III pick-one nodes set `2` (attunement II). `0` opts a station V node out (Ironclad). |
 | `maxRank` | Highest rank (integer ≥ 1); each rank costs one vigil. |
 | `requires` | Optional array of parent objects; every parent must be learned at its `minRank`. Parents live in the same tree, on the child's station or a lower one; a dependency loop is rejected at load. |
 | `description` | Short sentence shown under the node's name on the card. |
@@ -1435,7 +1436,6 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 | `minSlowSpeedMul` | dimensionless | Floor on an enemy's speed multiplier while slowed, however large `slowPct` is. |
 | `enemyKnockbackDecayMs` | ms | Exponential decay constant for an enemy's knockback slide. |
 | `knockbackWeightBaseline` | dimensionless | Enemy `weight` at which knockback is unscaled; impulse is `strength × baseline / weight`. |
-| `enemyProjectileKnockbackMul` | dimensionless | Enemy projectile knockback on the player as a fraction of `player.json` `rangedKnockbackWu`. |
 | `enemyProjectileHitSlackPx` | px | Extra radius added to the player hurtbox for enemy projectile hits. |
 | `playerProjectileHitSlackPx` | px | Extra radius added to enemy hurtboxes for player projectile hits. |
 | `lobOvershootPx` | px | Extra travel past the aim point for lobbed enemy projectiles. |

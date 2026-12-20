@@ -170,7 +170,7 @@ export function drawAttunementBox(
       layer,
       t.x,
       top + 63,
-      // Tiers are drawn at the fixed threshold table (6, 12, 18).
+      // Tiers are drawn at the fixed threshold table (5, 10, 15).
       `${romanNumeral(t.tier)} · ${t.need} VIGILS`,
       10,
       t.earned ? DG.goldText : t.next ? DG.goldBrightText : DG.textMuted,

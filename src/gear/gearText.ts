@@ -478,6 +478,7 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
         ]
       : []),
     ...(e.onDeath ? ["shatters on death"] : []),
+    ...(e.cannotUnequip ? ["cannot be unequipped"] : []),
   ].join(" · ");
 }
 

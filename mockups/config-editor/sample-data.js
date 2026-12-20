@@ -5435,7 +5435,6 @@ window.CONFIG_MOCK = {
         "minSlowSpeedMul": 0.1,
         "enemyKnockbackDecayMs": 260,
         "knockbackWeightBaseline": 100,
-        "enemyProjectileKnockbackMul": 0.65,
         "enemyProjectileHitSlackPx": 6,
         "playerProjectileHitSlackPx": 6,
         "lobOvershootPx": 14,
@@ -5553,7 +5552,8 @@ window.CONFIG_MOCK = {
           "learnable": false,
           "pricePoints": 15,
           "effects": {
-            "affixValueMulPct": 30
+            "affixValueMulPct": 30,
+            "cannotUnequip": true
           }
         },
         "keen": {
@@ -18288,12 +18288,12 @@ window.CONFIG_MOCK = {
         "startingPoints": 2,
         "rowGates": [
           0,
-          5,
-          10,
-          15,
-          20
+          6,
+          12,
+          18,
+          24
         ],
-        "capstoneAttunement": 2,
+        "capstoneAttunement": 3,
         "pactGates": [
           4,
           8,

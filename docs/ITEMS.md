@@ -365,11 +365,13 @@ its own rows, so an authored effect is never stripped. The rest (`modifiers`,
 hero falls: on a campaign night lost by the player's death, a worn piece
 whose trait says `destroy` (Fragile) is torn out of the save and its slot is
 emptied, and the lost-night card names it in a Tip. Endless and custom-wave
-exits are training runs and keep the piece. Shipped: Ancient, Bound,
-Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
-and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
+exits are training runs and keep the piece. Shipped: Ancient, Bound (+30%
+affix values and cannot be unequipped while worn), Keen, Swift, Wallforged,
+Nimble, Hollow, Overgrown, Hungry (curse group: vampiric trade, shown in red),
+Cursed (+1 affix, slot lock, shown with a lock icon), Twin, Runed and Fragile.
+`learnable` marks the ones the Traitwright may teach and imprint;
 only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
-so Ancient and Bound — which only shape the roll — are not. `learnedTraits` lives
+so Ancient — which only scales rolls at generation — is not. `learnedTraits` lives
 on the save (v3).
 
 ### The Traitwright

@@ -45,7 +45,8 @@ export function traitSlots(rarity: RarityId): number {
 export function traitHasRuntimeEffect(trait: ItemTraitDef): boolean {
   return (
     (trait.effects.modifiers?.length ?? 0) > 0 ||
-    (trait.effects.mechanics?.length ?? 0) > 0
+    (trait.effects.mechanics?.length ?? 0) > 0 ||
+    trait.effects.cannotUnequip === true
   );
 }
 

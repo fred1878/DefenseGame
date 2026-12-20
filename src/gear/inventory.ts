@@ -1,5 +1,6 @@
 import { equipSlotsForType, type ItemDraft } from "./itemGen";
 import { resolveItem, type ResolvedItem } from "./itemStats";
+import { itemCannotUnequip } from "./traits";
 import {
   EQUIP_SLOTS,
   RARITY_IDS,
@@ -132,6 +133,11 @@ export function equipItem(
   if (!base) return gear;
   const target = slot ?? targetSlotFor(catalog, gear, item);
   if (!target || !equipSlotsForType(base.type).includes(target)) return gear;
+  const occupant = gear.equipped[target];
+  if (occupant !== undefined && occupant !== uid) {
+    const worn = findItem(gear, occupant);
+    if (worn && itemCannotUnequip(catalog, worn)) return gear;
+  }
   const equipped = { ...gear.equipped };
   const from = equippedSlotOf(gear, uid);
   if (from) delete equipped[from];

@@ -11,6 +11,7 @@ import {
   type ItemSortMode,
 } from "../../gear/inventory";
 import { resolveItem, sellValue } from "../../gear/itemStats";
+import { itemCannotUnequip } from "../../gear/traits";
 import { uniqueCodexProgress } from "../../gear/uniqueCodex";
 import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";
@@ -193,6 +194,7 @@ function actions(
   const equipped = r
     ? equippedSlotOf(save.gear, r.item.uid) !== undefined
     : false;
+  const bound = r ? itemCannotUnequip(ctx.catalog, r.item) : false;
   // Only bag items sell: a worn item has to come off first, and a locked one
   // has to be unlocked.
   const sellable = !!r && !equipped && !isItemLocked(save.gear, r.item.uid);
@@ -204,7 +206,7 @@ function actions(
           label: "Unequip",
           icon: "arrowUp",
           style: "neutral",
-          enabled: true,
+          enabled: !bound,
         }
       : {
           id: "equip",

@@ -27,7 +27,8 @@
       "learnable": false,
       "pricePoints": 15,
       "effects": {
-        "affixValueMulPct": 30
+        "affixValueMulPct": 30,
+        "cannotUnequip": true
       }
     },
     "keen": {
@@ -167,7 +168,8 @@
       "learnable": false,
       "pricePoints": 6,
       "effects": {
-        "affixCountBonus": 1
+        "affixCountBonus": 1,
+        "cannotUnequip": true
       }
     },
     "twin": {

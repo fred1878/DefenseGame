@@ -5,12 +5,12 @@
     "startingPoints": 2,
     "rowGates": [
       0,
-      5,
-      10,
-      15,
-      20
+      6,
+      12,
+      18,
+      24
     ],
-    "capstoneAttunement": 2,
+    "capstoneAttunement": 3,
     "pactGates": [
       4,
       8,
@@ -206,7 +206,8 @@
                 "ms": 4000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "riposte",
@@ -232,7 +233,8 @@
                 "damagePct": 100
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "weapon_mastery",
@@ -622,7 +624,8 @@
                 "pctPerSec": 20
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "combustion",
@@ -640,7 +643,8 @@
                 "critDamagePct": 10
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "fuse_cutter",
@@ -1096,7 +1100,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "requiem",
@@ -1116,7 +1121,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "chorus_master",
@@ -1533,7 +1539,8 @@
                 "cooldownMs": 12000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "drift",
@@ -1555,7 +1562,8 @@
                 "kind": "enemyPhase"
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "long_second",
@@ -2011,7 +2019,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "jackpot",
@@ -2035,7 +2044,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "lucky_seven",
@@ -2789,7 +2799,8 @@
                 "ms": 1500
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "piercing_shot",
@@ -2815,7 +2826,8 @@
                 "ms": 2000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "deadeye",

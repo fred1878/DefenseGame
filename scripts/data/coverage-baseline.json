@@ -86,7 +86,6 @@
     "src/combat/nightTelemetry.ts",
     "src/combat/rules/DamageSystem.ts",
     "src/combat/rules/Hitbox.ts",
-    "src/combat/rules/Knockback.ts",
     "src/combat/rules/SpellCastController.ts",
     "src/combat/rules/SpellEffects.ts",
     "src/combat/rules/allyAggro.ts",
