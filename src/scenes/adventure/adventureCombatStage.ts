@@ -30,7 +30,6 @@ import {
   type EnemyProjectile,
 } from "../../entities/Projectile";
 import { VirtualStick } from "../../input/VirtualStick";
-import { tuning } from "../../tuning/gameTuning";
 import {
   destroyEnemyNameplate,
   updateEnemyNameplate,
@@ -248,12 +247,9 @@ export class AdventureCombatStage {
       damageable: this.player.damageable,
       sprite: this.player.sprite,
     };
-    const knockback =
-      worldUnit(playerTuning().rangedKnockbackWu, reg) *
-      tuning("gameplay").combat.enemyProjectileKnockbackMul;
     const alive: EnemyProjectile[] = [];
     for (const projectile of this.enemyProjectiles) {
-      if (updateEnemyProjectile(projectile, delta, [body], knockback)) {
+      if (updateEnemyProjectile(projectile, delta, [body])) {
         alive.push(projectile);
       }
     }
