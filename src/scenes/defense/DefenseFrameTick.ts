@@ -286,6 +286,7 @@ export function tickDefenseWorld(
 ): void {
   const { run } = h;
   run.structures?.tickEffects(delta);
+  run.wallDefenses?.tick(delta);
   // Risen allies swing before the enemies do, so a killing blow this frame is
   // already applied when the enemy loop reads the living list.
   run.allies?.tick(delta);
@@ -415,6 +416,8 @@ export function tickDefenseWorld(
       onWallImpact: (x, y, material) =>
         spawnWallImpactFx(h.scene, x, y, material, h.registerWorldDraw),
       onWallDamaged: (amount) => run.telemetry.recordLanded("wall", amount),
+      onWallDefenseWallHit: (enemy, impactAt) =>
+        run.wallDefenses?.onWallHit(enemy, impactAt),
       onBodyRescue: () => run.telemetry.recordBodyRescue(),
     },
     delta,

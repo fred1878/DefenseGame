@@ -44,6 +44,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `town_layout.json` | yes (`normalizeTownLayout`) |
 | `waves.json` | yes (no schema validator) |
 | `gameplay.json` | yes (`normalizeGameplay`) |
+| `wall_defenses.json` | yes (`normalizeWallDefenses`) |
 | `damage-numbers.json` | yes (`normalizeDamageNumbers`) |
 
 ### TypeScript types
@@ -69,6 +70,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `waves.json` | — | [WaveDef](../src/core/data/DataStore.ts), [WaveGroup](../src/core/data/DataStore.ts) | [DataStore.ts](../src/core/data/DataStore.ts) |
 | `damage-numbers.json` | — | [DamageNumbersTuning](../src/config/damageNumbers.ts) | [normalizeDamageNumbers.ts](../src/core/data/normalizeDamageNumbers.ts), [damageNumbers.ts](../src/config/damageNumbers.ts) |
 | `gameplay.json` | — | [GameplayTuning](../src/core/data/normalizeGameplay.ts) | [normalizeGameplay.ts](../src/core/data/normalizeGameplay.ts), [gameplay.ts](../src/config/gameplay.ts) |
+| `wall_defenses.json` | — | [WallDefensesConfig](../src/wallDefenses/wallDefenseTypes.ts), [WallDefenseDef](../src/wallDefenses/wallDefenseTypes.ts), [WallDefenseTier](../src/wallDefenses/wallDefenseTypes.ts) | [normalizeWallDefenses.ts](../src/core/data/normalizeWallDefenses.ts), [wallDefenseTypes.ts](../src/wallDefenses/wallDefenseTypes.ts), [wallDefenses.ts](../src/systems/wallDefenses.ts) |
 
 **Removed (do not re-add):** `enemy-combat-defaults.json`, `spell-mechanics.json` — combat is fully per row in `enemies.json`; Shadowform tuning lives on the `shadowform` spell row.
 
@@ -1397,7 +1399,6 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 |-------|------|---------|
 | `baseHp` | dimensionless | Town wall max HP on a new save and at wall level 0. |
 | `hpPerLevel` | dimensionless | Extra wall max HP per `wall` building level. |
-| `campaignWinWear` | dimensionless | Wall HP lost at the end of a won campaign night. |
 
 ### `nightEnd`
 
@@ -1462,6 +1463,55 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 | `consumableToastFadeMs` | ms | Fade-out duration of that message. |
 | `consumableToastRisePx` | px | How far that message rises while fading. |
 | `townStatusMs` | ms | How long a town status message shows before the normal status returns. |
+
+---
+
+## wall_defenses.json
+
+**TypeScript:** [WallDefensesConfig](../src/wallDefenses/wallDefenseTypes.ts), [WallDefenseDef](../src/wallDefenses/wallDefenseTypes.ts), [WallDefenseTier](../src/wallDefenses/wallDefenseTypes.ts) — [wallDefenseTypes.ts](../src/wallDefenses/wallDefenseTypes.ts), [wallDefensesConfig.ts](../src/wallDefenses/wallDefensesConfig.ts), [normalizeWallDefenses.ts](../src/core/data/normalizeWallDefenses.ts), [wallDefenses.ts](../src/systems/wallDefenses.ts).
+
+Top-level object: **defense id** → defense. Ids are `wall_sentry`, `pitch_spouts`, `wall_scorpion`, `ward_stones`, `witchfire_braziers`, `rallying_cry`, `scorched_ground` and `beacon_flare`. Every defense is granted automatically by `save.buildings.wall`; there are no per-defense save fields.
+
+### Defense entry
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `label` | string | Human-readable defense name shown on the wall upgrade sheet. |
+| `count` | dimensionless | Optional emitter count (default 1); sentries and scorpions use 2, one on each side of the gate. |
+| `tiers` | array | Ordered tiers; each tier's `level` is the wall level that grants it and levels must strictly increase. |
+
+### Tier fields
+
+Each tier stores its numbers flat on the tier object (normalized into `values` at Boot). Distances are authored WU and scale with `wu()`; cooldowns and durations are ms.
+
+| Field | Unit | Meaning |
+|-------|------|---------|
+| `level` | dimensionless | Wall level (positive whole number) that grants this tier. |
+| `name` | string | Tier name shown on the wall upgrade sheet. |
+| `damage` | damage | Base damage of one sentry bolt, pitch pulse, scorpion bolt or brazier pulse. |
+| `cooldownMs` | ms | Delay between shots or pulses of this defense. |
+| `rangeWu` | WU | Sentry or scorpion targeting reach from its emitter. |
+| `reachWu` | WU | Depth band in front of the wall that pitch spouts and braziers hit. |
+| `slowPct` | percent | Speed slow applied by a sentry, pitch or Scorched Ground effect. |
+| `slowMs` | ms | Duration of the slow and of the pitch damage mark. |
+| `aoeRadiusWu` | WU | Blast radius of a scattered sentry bolt, scorpion burst or shatter burst; 0 disables it. |
+| `burnTickDamage` | damage | Damage per tick of the pitch burn band; 0 disables the burn. |
+| `burnMs` | ms | Duration of the pitch burn band or brazier burn on each enemy. |
+| `burnIntervalMs` | ms | Interval between pitch burn band damage ticks. |
+| `markBonusPct` | percent | Extra damage Sentry and Scorpion deal to targets marked by pitch. |
+| `pierce` | dimensionless | Most enemies one scorpion bolt can hit along its line. |
+| `knockbackWu` | WU | Knockback distance for normal enemies (scorpion, ward stones, beacon flare). |
+| `bossKnockbackWu` | WU | Reduced knockback distance used against wave elites (the boss-like bodies). |
+| `rootMs` | ms | Root duration on enemies hit by a scorpion bolt; 0 disables it. |
+| `procChancePct` | percent | Chance on each wall hit for Ward Stones to answer (melee shove or ranged stun). |
+| `stunMs` | ms | Stun duration applied to shooters by Ward Stones or to wall-face enemies by Beacon Flare. |
+| `bossStunMs` | ms | Reduced stun duration used against wave elites (the boss-like bodies). |
+| `burnDps` | damage/s | Damage per second of the brazier burn after its pulse. |
+| `triggerEnemies` | dimensionless | Number of enemies at the wall face that triggers Rallying Cry. |
+| `buffPct` | percent | Cooldown reduction Rallying Cry gives while its window holds. |
+| `buffMs` | ms | Duration of the Rallying Cry cooldown window (once per night). |
+| `rows` | dimensionless | Number of ground tile rows in front of the wall painted Scorched Ground. |
+| `triggerPct` | percent | Wall HP percent below which Beacon Flare fires (once per night). |
 
 ---
 

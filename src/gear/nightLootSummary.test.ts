@@ -1,4 +1,3 @@
-import { tuning } from "../tuning/gameTuning";
 import { describe, expect, it } from "vitest";
 import { getLootConfig } from "./loot";
 import { createNewSave } from "../core/save/GameState";
@@ -44,12 +43,11 @@ describe("campaign night gold and wall", () => {
     expect(campaignNightGoldEarned(false, 41, 25)).toBe(10);
   });
 
-  it("applies the win wear penalty and floors at zero", () => {
-    const wear = tuning("gameplay").wall.campaignWinWear;
-    expect(campaignNightFinalWallHp(true, 80)).toBe(Math.max(0, 80 - wear));
-    expect(campaignNightFinalWallHp(false, 80)).toBe(80);
-    expect(campaignNightFinalWallHp(true, 1)).toBe(0);
-    expect(campaignNightFinalWallHp(false, -3)).toBe(0);
+  it("keeps the remaining wall HP with no wear penalty, floored at zero", () => {
+    expect(campaignNightFinalWallHp(80)).toBe(80);
+    expect(campaignNightFinalWallHp(1)).toBe(1);
+    expect(campaignNightFinalWallHp(-3)).toBe(0);
+    expect(campaignNightFinalWallHp(79.9)).toBe(79);
   });
 });
 
@@ -206,8 +204,7 @@ describe("assembleNightLootSummary", () => {
 });
 
 describe("resolveCampaignNightEnd", () => {
-  it("applies a win: gold, night advance, wall wear, and bag drops", () => {
-    const wear = tuning("gameplay").wall.campaignWinWear;
+  it("applies a win: gold, night advance, full wall reset, and bag drops", () => {
     const save = createNewSave();
     save.gold = 20;
     save.night = 3;
@@ -225,17 +222,17 @@ describe("resolveCampaignNightEnd", () => {
     });
     expect(resolved.result.goldEarned).toBe(40);
     expect(resolved.result.night).toBe(3);
-    expect(resolved.result.wallDamage).toBe(20 + wear);
+    expect(resolved.result.wallDamage).toBe(20);
     expect(resolved.save.night).toBe(4);
     expect(resolved.save.gold).toBe(60);
-    expect(resolved.save.townWallHp).toBe(80 - wear);
+    expect(resolved.save.townWallHp).toBe(save.townWallHpMax);
     expect(resolved.save.shops.trader).toBeNull();
     expect(resolved.save.gear.items).toHaveLength(1);
     expect(resolved.save.gear.items[0]?.baseId).toBe("cap");
     expect(resolved.soldCount).toBe(0);
     expect(resolved.summary.headline).toBe("Night 3 defended!");
     expect(resolved.summary.goldTotalText).toBe("60 gold");
-    expect(resolved.summary.wallText).toBe(`${80 - wear} / 100 HP`);
+    expect(resolved.summary.wallText).toBe("80 / 100 HP");
     expect(resolved.summary.items[0]?.name).toBe("Cap");
     expect(resolved.summary.items[0]?.sold).toBe(false);
   });
@@ -371,6 +368,7 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.soldGold).toBeGreaterThan(0);
     expect(resolved.save.gold).toBe(4 + 10 + resolved.soldGold);
     expect(resolved.save.gear.items).toEqual([]);
+    expect(resolved.save.townWallHp).toBe(150);
     expect(resolved.summary.headline).toBe("Night 2 lost");
     expect(resolved.summary.soldNote).toContain("2 items auto-sold");
     expect(resolved.summary.soldNote).toContain(`${resolved.soldGold} gold`);

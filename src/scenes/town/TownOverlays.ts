@@ -35,6 +35,8 @@ import {
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
+import { debugEconomyPolicy } from "../../debug/debugEconomy";
+import { WallUpgradePanel } from "../../ui/panels/WallUpgradePanel";
 
 /** Scene callbacks the Town overlays need (save access + run launch). */
 export type TownOverlaysHost = {
@@ -54,6 +56,8 @@ export type TownOverlaysHost = {
    * from `onGearChanged` so Town can skip the loadout and town re-bake.
    */
   onShopStockChanged(save: SaveGame): void;
+  /** Persist a confirmed wall level and play its purchase feedback. */
+  onWallUpgraded(save: SaveGame, message: string): void;
   /** Persist a Fortify change (layout, gold, Yard level). */
   onFortifyChanged(save: SaveGame): void;
   /** Fortify closed: refresh Town from the (possibly changed) save. */
@@ -78,6 +82,8 @@ export class TownOverlays {
   /** Closed talent tree, kept built so the next open is a refresh. */
   private keptTalent: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
+  /** The Witchlight Beacon's wall upgrade confirmation sheet. */
+  wallUpgradePanel: WallUpgradePanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
 
   constructor(
@@ -257,6 +263,25 @@ export class TownOverlays {
     );
   }
 
+  /** Witchlight Beacon: confirm the next wall level on its upgrade sheet. */
+  openWallUpgrade(): void {
+    if (this.wallUpgradePanel) return;
+    const store = getDataStore(this.scene.registry);
+    this.wallUpgradePanel = new WallUpgradePanel(
+      this.scene,
+      {
+        getSave: () => this.host.getSave(),
+        buildings: store.buildings,
+        onSaveChange: (save, message) =>
+          this.host.onWallUpgraded(save, message),
+        onDismiss: () => {
+          this.wallUpgradePanel = null;
+        },
+      },
+      debugEconomyPolicy(this.scene.registry),
+    );
+  }
+
   openEndlessPanel(): void {
     if (isEndlessModeSetupActive(this.scene.game)) return;
     openEndlessModeSetupScene(this.scene, {
@@ -321,6 +346,8 @@ export class TownOverlays {
     this.talentPanel = null;
     this.traitwrightPanel?.destroy();
     this.traitwrightPanel = null;
+    this.wallUpgradePanel?.destroy();
+    this.wallUpgradePanel = null;
     this.clearSaveMenu();
     this.spellSortPanel?.destroy();
     this.spellSortPanel = null;
@@ -374,6 +401,9 @@ export class TownOverlays {
     }
     if (this.traitwrightPanel) {
       Object.assign(out, this.traitwrightPanel.e2eTapTargets());
+    }
+    if (this.wallUpgradePanel) {
+      Object.assign(out, this.wallUpgradePanel.e2eTapTargets());
     }
   }
 }

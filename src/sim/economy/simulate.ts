@@ -1,8 +1,6 @@
-import type { DataStore } from "../../core/data/DataStore";
 import { YARD_BUILDING_ID } from "../../structures/structureEconomy";
 import { createNewSave, prepareDefenseNight } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
-import type { TownBuildingDef } from "../../core/data/townBuildingTypes";
 import { consumableCount } from "../../gear/consumables";
 import type { ConsumableKind } from "../../gear/consumableTypes";
 import {
@@ -44,10 +42,7 @@ import {
   type ShopContext,
   type ShopId,
 } from "../../gear/shops";
-import {
-  handleTownBuildingTap,
-  upgradeShop,
-} from "../../systems/townBuildingMenu";
+import { upgradeShop, upgradeWall } from "../../systems/townBuildingMenu";
 import {
   consumableBoost,
   DEFAULT_POWER_MODEL,
@@ -1055,13 +1050,6 @@ export function emptyRarityCounts(): RarityCounts {
   return Object.fromEntries(RARITY_IDS.map((r) => [r, 0])) as RarityCounts;
 }
 
-const WALL_BUILDING: TownBuildingDef = {
-  label: "Wall",
-  width: 0,
-  height: 0,
-  upgradeId: "wall",
-};
-
 /** A gear row in a shop, priced for the shop's current level. */
 export type GearOffer = {
   shop: ShopId;
@@ -1086,7 +1074,6 @@ class Run {
   save: SaveGame;
   readonly origin = new Map<number, "drop" | ShopId>();
   readonly shopCtx: ShopContext;
-  private readonly store: DataStore;
   readonly profile: Profile;
   /** The profile's bar with heals, as written to the save (undefined = default). */
   readonly bar: SpellId[] | undefined;
@@ -1138,7 +1125,6 @@ class Run {
       shops: data.shops,
       loot: data.loot,
     };
-    this.store = { buildings: data.buildings } as unknown as DataStore;
     this.profile = PROFILES[opts.strategy];
     // The save carries the profile's bar, so the real-fight harness replays
     // the same spells the power model priced.
@@ -1411,11 +1397,11 @@ class Run {
     return def.costByLevel[level] ?? null;
   }
 
-  /** Buy one wall level through the game's own building tap handler. */
+  /** Buy one wall level through the game's own wall upgrade rule. */
   buyWall(): boolean {
     const cost = this.wallCost();
     if (cost === null || cost > this.save.gold) return false;
-    const r = handleTownBuildingTap(this.store, this.save, WALL_BUILDING);
+    const r = upgradeWall(this.data.buildings, this.save);
     /* v8 ignore next -- wallCost already checked level, cost and gold */
     if (r.result.kind !== "upgraded") return false;
     this.save = r.save;
@@ -1430,7 +1416,7 @@ class Run {
     // Probe with enough gold so the counterfactual sees unaffordable levels too.
     const probe =
       cost > this.save.gold ? { ...this.save, gold: cost } : this.save;
-    const r = handleTownBuildingTap(this.store, probe, WALL_BUILDING);
+    const r = upgradeWall(this.data.buildings, probe);
     /* v8 ignore next -- wallCost already checked level and cost */
     if (r.result.kind !== "upgraded") return null;
     const gain =

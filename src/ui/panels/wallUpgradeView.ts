@@ -1,0 +1,161 @@
+import type { BuildingDef } from "../../core/data/DataStore";
+import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
+import { wallHpBonusFromBuildings } from "../../core/save/GameState";
+import type { SaveGame } from "../../core/save/saveTypes";
+import { tuning } from "../../tuning/gameTuning";
+import {
+  activeWallDefensesAtLevel,
+  wallDefenseChangesAtLevel,
+} from "../../systems/wallDefenses";
+import type {
+  WallDefenseId,
+  WallDefenseTier,
+} from "../../wallDefenses/wallDefenseTypes";
+import type {
+  UpgradeBought,
+  UpgradeRow,
+  UpgradeSheetView,
+} from "../gearPanel/upgradeSheetTypes";
+
+/** Wall HP cap at `level`: the gameplay base plus its per-level bonus. */
+function wallHpAtLevel(level: number): number {
+  return (
+    tuning("gameplay").wall.baseHp +
+    wallHpBonusFromBuildings({ wall: Math.max(0, level) })
+  );
+}
+
+const hpText = (level: number) => `${wallHpAtLevel(level)} HP`;
+
+/** The benefit line the wall gains between `from` and `to` (null = top level). */
+function wallRow(from: number, to: number | null): UpgradeRow {
+  return {
+    label: "Wall HP",
+    now: hpText(from),
+    next: to === null ? "" : hpText(to),
+  };
+}
+
+/** Seconds with one decimal ("0.9s"). */
+function secs(ms: number): string {
+  const s = ms / 1000;
+  return `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
+}
+
+/** A short summary of one defense tier for the sheet's value columns. */
+function wallDefenseTierSummary(
+  id: WallDefenseId,
+  tier: WallDefenseTier,
+): string {
+  const n = (key: string) => tier.values[key] ?? 0;
+  switch (id) {
+    case "wall_sentry": {
+      let out = `${n("damage")}dmg/${secs(n("cooldownMs"))}`;
+      if (n("slowPct") > 0) out += ` slow${n("slowPct")}%/${secs(n("slowMs"))}`;
+      if (n("aoeRadiusWu") > 0) out += ` AoE${n("aoeRadiusWu")}`;
+      return out;
+    }
+    case "pitch_spouts": {
+      let out = `${n("damage")}dmg/${secs(n("cooldownMs"))} slow${n("slowPct")}%/${secs(n("slowMs"))}`;
+      if (n("burnMs") > 0)
+        out += ` burn${n("burnTickDamage")}/${secs(n("burnMs"))}`;
+      if (n("markBonusPct") > 0) out += ` +${n("markBonusPct")}%`;
+      return out;
+    }
+    case "wall_scorpion": {
+      let out = `${n("damage")}dmg/${secs(n("cooldownMs"))} pierce${n("pierce")} kb${n("knockbackWu")}`;
+      if (n("rootMs") > 0) out += ` root${secs(n("rootMs"))}`;
+      if (n("aoeRadiusWu") > 0) out += ` AoE${n("aoeRadiusWu")}`;
+      return out;
+    }
+    case "ward_stones":
+      return `${n("procChancePct")}% · kb${n("knockbackWu")}/stun${secs(n("stunMs"))}`;
+    case "witchfire_braziers":
+      return `${n("damage")}dmg/${secs(n("cooldownMs"))} · burn${n("burnDps")}/s ${secs(n("burnMs"))}`;
+    case "rallying_cry":
+      return `${n("triggerEnemies")} foes · cd −${n("buffPct")}% ${secs(n("buffMs"))}`;
+    case "scorched_ground":
+      return `${n("rows")} rows · slow ${n("slowPct")}%`;
+    case "beacon_flare":
+      return `<${n("triggerPct")}% HP · stun${secs(n("stunMs"))} kb${n("knockbackWu")}`;
+  }
+}
+
+/** The sheet's rows for all wall changes at `level` (defense unlock / upgrade rows). */
+function defenseRowsAtLevel(level: number): UpgradeRow[] {
+  return wallDefenseChangesAtLevel(level).map((change) => ({
+    label: change.unlocked ? `New: ${change.label}` : `${change.tier.name}`,
+    now: change.unlocked
+      ? "—"
+      : wallDefenseTierSummary(change.id, change.previous!),
+    next: wallDefenseTierSummary(change.id, change.tier),
+  }));
+}
+
+/** The mason's line under the sheet's rows. */
+const VOICE = {
+  short: (gold: number) => `Short ${gold}g. The mason wants coin up front.`,
+  ready: (cost: number, nextHp: number) =>
+    `${cost}g and the wall grows to ${nextHp} HP.`,
+  capped: "The wall is as thick as it gets. It will hold.",
+  bought: (level: number, hp: number) =>
+    `Level ${level}. Another course of stone laid — ${hp} HP.`,
+};
+
+/**
+ * The wall's upgrade sheet view: the wall's level, the next level's price and
+ * HP, the defense it unlocks or upgrades, and whether the purse reaches it.
+ * `opts.bought` reports a level just paid for (what it changed and cost).
+ * Null when the wall has no levels to buy.
+ */
+export function wallUpgradeView(
+  save: SaveGame,
+  def: BuildingDef | undefined,
+  policy?: EconomyPolicy,
+  opts: { bought?: number } = {},
+): UpgradeSheetView | null {
+  if (!def || def.maxLevel <= 0) return null;
+  const level = save.buildings.wall ?? 0;
+  const maxed = level >= def.maxLevel;
+  const costs = def.costByLevel;
+  const cost = maxed ? null : (costs[level] ?? null);
+  const affordable = cost !== null && hasEnoughGold(save, cost, policy);
+  const bought: UpgradeBought | undefined =
+    opts.bought !== undefined && opts.bought > 0
+      ? {
+          level: opts.bought,
+          gold: costs[opts.bought - 1] ?? 0,
+          rows: [
+            wallRow(opts.bought - 1, opts.bought),
+            ...defenseRowsAtLevel(opts.bought),
+          ],
+          roast: VOICE.bought(opts.bought, wallHpAtLevel(opts.bought)),
+        }
+      : undefined;
+  const rows: UpgradeRow[] = maxed
+    ? [
+        wallRow(level, null),
+        ...activeWallDefensesAtLevel(level).map((d) => ({
+          label: d.tier.name,
+          now: wallDefenseTierSummary(d.id, d.tier),
+          next: "",
+        })),
+      ]
+    : [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
+  const short = Math.max(0, (cost ?? 0) - save.gold);
+  return {
+    title: "Wall",
+    level,
+    maxLevel: def.maxLevel,
+    cost,
+    maxed,
+    affordable,
+    rows,
+    roast: maxed
+      ? VOICE.capped
+      : affordable
+        ? VOICE.ready(cost ?? 0, wallHpAtLevel(level + 1))
+        : VOICE.short(short),
+    ...(bought ? { bought } : {}),
+  };
+}

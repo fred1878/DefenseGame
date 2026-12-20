@@ -15,6 +15,7 @@ import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { RARITY_IDS, type RarityId } from "../../gear/gearTypes";
 import type { GearCatalog } from "../../gear/gearTypes";
 import type { GearPanelContext } from "./gearPanelLogic";
+import type { UpgradeRow, UpgradeSheetView } from "./upgradeSheetTypes";
 
 /** The shop's economy policy override, when debug settings set one. */
 export function shopEconomyPolicy(
@@ -102,40 +103,8 @@ export function shopUpgradeInfo(
   };
 }
 
-/** One benefit line of the upgrade sheet: its value today and at the next level. */
-export type UpgradeRow = { label: string; now: string; next: string };
-
-/** A level bought, as the sheet reports it back: what it changed, and for how much. */
-export type ShopUpgradeBought = {
-  level: number;
-  /** Gold that level cost. */
-  gold: number;
-  /** What the level changed, the level before against the one bought. */
-  rows: UpgradeRow[];
-  roast: string;
-};
-
-/**
- * What the upgrade sheet shows: the shop's rank, what the next level costs and
- * whether the purse reaches it, one row per benefit the level changes and the
- * shopkeeper's own line. At the top level every benefit is listed with the value
- * it is in force at, and `next` is empty.
- */
-export type ShopUpgradeView = {
-  title: string;
-  level: number;
-  maxLevel: number;
-  /** Gold for the next level, or null at the cap. */
-  cost: number | null;
-  maxed: boolean;
-  /** The gold in hand covers that cost, under the shop's own policy. */
-  affordable: boolean;
-  rows: UpgradeRow[];
-  /** The shopkeeper's line for this visit (see `ROASTS`). */
-  roast: string;
-  /** Set while the sheet is reporting a level the player just paid for. */
-  bought?: ShopUpgradeBought;
-};
+/** The upgrade sheet's view for a shop (see `UpgradeSheetView`). */
+export type ShopUpgradeView = UpgradeSheetView;
 
 /**
  * The shopkeeper's voice under the sheet's rows. It is the only thing in the

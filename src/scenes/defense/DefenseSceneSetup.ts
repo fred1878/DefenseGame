@@ -96,6 +96,7 @@ import { publishDefenseE2eState } from "./DefenseSceneHosts";
 import { startDefenseSpawnPlanWhenReady } from "./DefenseSpawnPlan";
 import { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { createRunStructures } from "./DefenseStructures";
+import { DefenseWallDefenses } from "./DefenseWallDefenses";
 import { DefenseTargeting } from "./DefenseTargeting";
 import { fireTurretShot } from "./DefenseTurretShots";
 import {
@@ -193,7 +194,9 @@ function prepareNight(scene: DefenseScene): NightPreparation {
     combat: scene.combat,
     groundAim: scene.groundAimCtl,
   });
-  scene.run.wallHp = Math.max(0, scene.run.save.townWallHp);
+  // Every night starts at full max wall HP (no wall wear or carry-over).
+  scene.run.wallHp = scene.run.save.townWallHpMax;
+  scene.run.save.townWallHp = scene.run.wallHp;
   scene.run.wallHpStart = scene.run.wallHp;
   // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
   const e2eWallHp = e2eWallHpOverride(scene.registry);
@@ -356,6 +359,19 @@ function placeNightStructures(
     },
   });
   scene.run.structures = runStructures;
+  scene.run.wallDefenses = setup.endless
+    ? null
+    : new DefenseWallDefenses({
+        scene,
+        registry: scene.registry,
+        enemies: () => scene.run.enemies,
+        enemySpellStatus: scene.run.enemySpellStatus,
+        wallLevel: scene.run.save.buildings.wall ?? 0,
+        wallHp: () => scene.run.wallHp,
+        wallHpStart: scene.run.wallHpStart,
+        wu: (n) => scene.wu(n),
+        registerWorldDraw: world.registerWorldDraw,
+      });
   if (runStructures) {
     // The report names a structure's kind from the uid its hits carry.
     const structureCfg = getStructuresConfig();

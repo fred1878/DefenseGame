@@ -1,5 +1,6 @@
 import { tuning } from "../../tuning/gameTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
+import { combinedSlowSpeedMultiplier } from "../../systems/wallDefenses";
 import { northWallAttackY } from "../../config";
 import {
   defenseWallFieldSign,
@@ -446,9 +447,14 @@ export function applyChaseVelocity(
   setEnemyChaseVelocity(enemy, desiredVx, desiredVy);
 }
 
-/** Spell slow × herald aura, applied to every chase and direct velocity. */
+/** Spell slow + terrain slow, then herald aura, on every chase and direct velocity. */
 function enemySpeedMultiplier(enemy: EnemyInstance): number {
-  return (enemy.statusSpeedMul ?? 1) * (enemy.auraSpeedMul ?? 1);
+  const combined = combinedSlowSpeedMultiplier(
+    enemy.statusSpeedMul ?? 1,
+    enemy.terrainSlowPct ?? 0,
+    tuning("gameplay").combat.minSlowSpeedMul,
+  );
+  return combined * (enemy.auraSpeedMul ?? 1);
 }
 
 export type DirectVelocityOptions = {

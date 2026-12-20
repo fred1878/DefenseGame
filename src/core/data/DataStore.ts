@@ -62,6 +62,8 @@ import { normalizeConsumables } from "./normalizeConsumables";
 import { normalizeShops } from "./normalizeShops";
 import { normalizeStructures } from "./normalizeStructures";
 import { setStructuresConfig } from "../../structures/structuresConfig";
+import { normalizeWallDefenses } from "./normalizeWallDefenses";
+import { setWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 export type EnemyDef = {
@@ -151,6 +153,7 @@ export class DataStore {
       shopsFile,
       gameplayFile,
       structuresFile,
+      wallDefensesFile,
     ] = await Promise.all([
       fetchJson<Record<string, BuildingDef>>(`${prefix}data/buildings.json`),
       fetchJson<Record<string, TownBuildingDef>>(
@@ -164,6 +167,7 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/shops.json`),
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
       fetchJson<unknown>(`${prefix}data/structures.json`),
+      fetchJson<unknown>(`${prefix}data/wall_defenses.json`),
     ]);
     applyGameplay(normalizeGameplay(gameplayFile));
     this.buildings = buildings;
@@ -179,6 +183,7 @@ export class DataStore {
     setConsumablesConfig(normalizeConsumables(consumablesFile));
     setShopsConfig(normalizeShops(shopsFile));
     setStructuresConfig(normalizeStructures(structuresFile));
+    setWallDefensesConfig(normalizeWallDefenses(wallDefensesFile));
     this.talents = normalizeTalents(await talentsFile);
     setTalentCatalog(this.talents);
   }

@@ -64,5 +64,6 @@ export const SHIPPED_DATA_JSON_FILES = [
   "town_layout.json",
   "waves.json",
   "gameplay.json",
+  "wall_defenses.json",
   "damage-numbers.json",
 ] as const;

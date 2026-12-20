@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
+import { setShowMinimap } from "../../debug/DebugState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
 import { createDefenseHudController } from "./DefenseHudController";
@@ -25,12 +26,16 @@ const ability = (id: string, name: string): ActiveAbilityDef =>
     },
   }) as ActiveAbilityDef;
 
-const build = (actives: ActiveAbilityDef[]) => {
+const buildWithScene = (
+  actives: ActiveAbilityDef[],
+  beforeBuild?: (scene: ReturnType<typeof fakeScene>) => void,
+) => {
   gear.actives = actives;
   const scene = fakeScene();
   // The aim edge tint asks for a canvas texture; the fake has no canvas.
   Object.assign(scene.textures, { createCanvas: () => null });
-  return createDefenseHudController({
+  beforeBuild?.(scene);
+  const hud = createDefenseHudController({
     scene: asScene(scene),
     save: { ...createNewSave(), spellBar: { slots: [], autoCastSpellIds: [] } },
     player: {
@@ -54,7 +59,12 @@ const build = (actives: ActiveAbilityDef[]) => {
     getAutoAttackEnabled: () => true,
     setAutoAttackEnabled: () => undefined,
   });
+  return { hud, scene };
 };
+
+const build = (actives: ActiveAbilityDef[]) => buildWithScene(actives).hud;
+
+type MinimapGraphics = { g: FakeGameObject };
 
 describe("createDefenseHudController active ability buttons", () => {
   it("gives a lone gear active the plain test id", () => {
@@ -86,5 +96,51 @@ describe("createDefenseHudController active ability buttons", () => {
       "defense-active-ability-rally",
       "defense-active-ability-bombard",
     ]);
+  });
+});
+
+describe("createDefenseHudController minimap visibility", () => {
+  const graphics = (hud: ReturnType<typeof build>) =>
+    (hud.minimap as unknown as MinimapGraphics).g;
+  const mapBlocksStick = (hud: ReturnType<typeof build>) => {
+    const layout = hud.minimapLayout;
+    return hud.stick.wouldBlockPointer({
+      x: layout.x + layout.width / 2,
+      y: layout.y + layout.height / 2,
+    } as unknown as Phaser.Input.Pointer);
+  };
+
+  it("hides the minimap by default and blocks touches only while shown", () => {
+    const { hud, scene } = buildWithScene([]);
+    const registry = asScene(scene).registry;
+    expect(graphics(hud).visible).toBe(false);
+    expect(mapBlocksStick(hud)).toBe(false);
+
+    setShowMinimap(registry, true);
+    hud.setHudChromeVisible(true);
+    expect(graphics(hud).visible).toBe(true);
+    expect(mapBlocksStick(hud)).toBe(true);
+
+    // Hidden chrome (debug menu open) also drops the minimap touch block.
+    hud.setHudChromeVisible(false);
+    expect(graphics(hud).visible).toBe(false);
+    expect(mapBlocksStick(hud)).toBe(false);
+
+    hud.setHudChromeVisible(true);
+    expect(graphics(hud).visible).toBe(true);
+    expect(mapBlocksStick(hud)).toBe(true);
+
+    setShowMinimap(registry, false);
+    hud.setHudChromeVisible(true);
+    expect(graphics(hud).visible).toBe(false);
+    expect(mapBlocksStick(hud)).toBe(false);
+  });
+
+  it("starts visible and blocks touches when already on before HUD build", () => {
+    const { hud } = buildWithScene([], (scene) =>
+      setShowMinimap(asScene(scene).registry, true),
+    );
+    expect(graphics(hud).visible).toBe(true);
+    expect(mapBlocksStick(hud)).toBe(true);
   });
 });

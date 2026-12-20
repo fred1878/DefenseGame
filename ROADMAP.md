@@ -104,7 +104,7 @@ Deepen the existing day phase so the town itself is the long-term progression su
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Upgradeable walls | M | Partial | Wall HP upgrades exist; more tiers, visuals, and gates for later wall-defense slots |
+| Upgradeable walls | M | Partial | Wall HP upgrades exist (with an upgrade confirmation panel); eight built-in wall defenses are wired ([WALL_DEFENSES.md](./docs/WALL_DEFENSES.md)); Wall Sentry has 8-direction sprites, the other seven use markers, and more tiers/visuals remain |
 | Economic buildings (income) | L | No | Buildings that generate gold (or materials) between nights; upgrade their yield |
 | Market stalls | M | Wired | Night stall is the Trader (3 upgrade levels: stock, rarities, prices, reroll), daylit stall holds saves; more stall types |
 | Blacksmith | M | Shop | Moon Brazier sells a catalogue unlocking by night, with 3 upgrade levels (discount, masterwork stock, earlier unlocks); add crafting, reforging affixes or upgrading item level |
@@ -149,6 +149,7 @@ The player builds and expands defences in the night area over time, shaping how 
 | Siege rage | S | Stalled enemies bash after `stallBreachMs` only | Optional extra structure damage the longer a seal holds a wave |
 | Per-tier art for traps, turrets and the keg | S | One body sprite per type; palisade has three tiers | Distinct L2 / L3 sprites |
 | Witchfire brazier (a fire tower) | M | Not built | Optional later structure |
+| Built-in wall defenses | L | Wired: 8 defenses unlocked by wall level, Wall Sentry 8-direction sprites, upgrade sheet rows and tests ([WALL_DEFENSES.md](./docs/WALL_DEFENSES.md)) | Final sprite art and FX for Beacon Flare, and a sim/power-model pass |
 
 ---
 

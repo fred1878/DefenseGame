@@ -130,6 +130,8 @@ export function mockEnemyInstance(
     nav: createEnemyNav(),
     statusSpeedMul: 1,
     auraSpeedMul: 1,
+    terrainSlowPct: 0,
+    elite: false,
     knockbackVx: 0,
     knockbackVy: 0,
     behaviorExtra: {

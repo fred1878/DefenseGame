@@ -3,7 +3,7 @@
 A headless Monte Carlo sim of the night → town → night campaign, used to tune
 prices, rewards, drop rates and wave difficulty. It imports the real game code
 (`src/gear/*` item generation, loot, shops, pricing and stats; wall upgrades
-via `handleTownBuildingTap`; `createNewSave`; the night-end path
+via `upgradeWall`; `createNewSave`; the night-end path
 `resolveCampaignNightEnd`) and the bundled JSON in `public/data/`, so formulas are not
 duplicated. Code: `src/sim/economy/`.
 
@@ -205,13 +205,13 @@ Per night attempt:
    `rewardGold` and advances; a loss pays `loot.lostNightGoldPct` (15%) and repeats the night (capped at
    nights × 4 attempts, then the run is "unfinished"). Drops come from
    `rollNightDrops` (won / lost table) into the bag; full bag ⇒ auto-sold.
-   A win wears the wall by 2 HP; a loss knocks it down (rebuilt next night).
+   The wall takes no wear: every night starts at its full max HP.
    The sim plays the 25 authored nights (`waves.json`); the campaign itself continues past them in the game.
 3. **Town.** Shops restock (`ensureShopStock`: trader stock and blacksmith
    masterworks at the bought shop level), blacksmith catalogue unlocks by
    night. The strategy equips upgrades, sells surplus at `sellBackPct`, and
    first sells any bag item that matches a trader **buy request** (best
-   payout first, 150% of the item's value), then spends gold: wall levels (`handleTownBuildingTap`), gear, potions, shop
+   payout first, 150% of the item's value), then spends gold: wall levels (`upgradeWall`), gear, potions, shop
    levels (`upgradeShop`, which restocks that shop) and trader rerolls
    (`rerollTrader`) — all through the game's own functions.
 

@@ -52,7 +52,6 @@ function nightEnd() {
 describe("defenseNightEndContext", () => {
   it("marks the night ended, clears endless and forwards draws / return", () => {
     const t = nightEnd();
-    expect(t.ctx.wallHp).toBe(5);
     t.ctx.markNightEnded();
     expect(t.run.nightEnded).toBe(true);
     expect(t.topHud.setVisible).toHaveBeenCalledWith(false);
