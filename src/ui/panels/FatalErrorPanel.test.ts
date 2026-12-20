@@ -77,4 +77,26 @@ describe("FatalErrorPanel", () => {
     panel.destroy();
     expect(panel.isOpen).toBe(false);
   });
+
+  it("replaces an open panel on the same scene instead of stacking two", () => {
+    const scene = fakeScene();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = reportFatal(asScene(scene), {
+      title: "Could not load town assets",
+      onRetry: () => {},
+    });
+    const second = reportFatal(asScene(scene), {
+      title: "Could not load defense",
+      onRetry: () => {},
+    });
+
+    const rootOf = (panel: FatalErrorPanel): FakeGameObject =>
+      (panel as unknown as { modal: { root: FakeGameObject } }).modal.root;
+    expect(first.isOpen).toBe(false);
+    expect(second.isOpen).toBe(true);
+    // Only the newer panel's root is still alive.
+    expect(rootOf(first).destroyed).toBe(true);
+    expect(rootOf(second).destroyed).toBe(false);
+    second.destroy();
+  });
 });

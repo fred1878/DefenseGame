@@ -448,11 +448,48 @@ function detachInflightRequests(loader: Phaser.Loader.LoaderPlugin): void {
 }
 
 /**
- * Queue `queue` onto the scene's loader and settle when it completes, fails,
- * the scene stops or it times out. A stop rejects instead of hanging on a queue
- * Phaser clears at shutdown: a night start shuts Town's loader down mid-batch,
- * and a promise stuck there would never let the prefetch retry or hand its
- * batches over. A stalled batch also resets the loader, so a retry can start.
+ * Queue a batch onto the scene loader and return how many of each file key it
+ * added, or null when the loader has no iterable file list (the unit-test
+ * fakes, which keep the legacy loader-wide COMPLETE settlement).
+ *
+ * Phaser's COMPLETE fires only when the whole loader is empty. Several batches
+ * share a scene loader (icons, field art, effect sheets, SFX), so waiting on
+ * COMPLETE makes one batch wait for every file another batch queued beside it —
+ * a night start sat behind the SFX decode this way. Counting the files this
+ * batch queued lets it settle on its own files alone.
+ */
+function queueOwnFiles(
+  loader: Phaser.Loader.LoaderPlugin,
+  queue: (loader: Phaser.Loader.LoaderPlugin) => void,
+): Map<string, number> | null {
+  const list = loader.list as unknown;
+  if (
+    !list ||
+    typeof (list as { [Symbol.iterator]?: unknown })[Symbol.iterator] !==
+      "function"
+  ) {
+    queue(loader);
+    return null;
+  }
+  const before = new Set<unknown>();
+  for (const file of list as Iterable<unknown>) before.add(file);
+  queue(loader);
+  const own = new Map<string, number>();
+  for (const file of loader.list as unknown as Iterable<{ key?: unknown }>) {
+    if (before.has(file)) continue;
+    if (typeof file?.key !== "string") continue;
+    own.set(file.key, (own.get(file.key) ?? 0) + 1);
+  }
+  return own;
+}
+
+/**
+ * Queue `queue` onto the scene's loader and settle when its own files finish
+ * (or the whole loader completes), one of its own files fails, the scene stops
+ * or it times out. A stop rejects instead of hanging on a queue Phaser clears
+ * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
+ * stuck there would never let the prefetch retry or hand its batches over. A
+ * stalled batch also resets the loader, so a retry can start.
  */
 export function runQueuedLoader(
   scene: Phaser.Scene,
@@ -464,7 +501,11 @@ export function runQueuedLoader(
       return;
     }
     const loader = scene.load;
-    queue(loader);
+    const own = queueOwnFiles(loader, queue);
+    let ownRemaining = 0;
+    if (own) {
+      for (const count of own.values()) ownRemaining += count;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
     // The last file that landed; a tab that slept takes this clock with it.
@@ -511,16 +552,29 @@ export function runQueuedLoader(
     };
     // Filter each texture as its file lands: ~500 `setFilter` calls in one
     // block at the end of the field-art batch freeze the loop on a slow device.
-    // Each landed file is also progress, so the stall clock starts over.
+    // Each landed file is also progress, so the stall clock starts over. A
+    // batch settles as soon as its own files have landed, without waiting for
+    // files a sibling batch queued on the same loader.
     const onFileComplete = (key: string): void => {
       lastProgressAt = Date.now();
       armStallTimer();
       configurePixelArtTexture(scene, key);
+      if (!own) return;
+      const left = own.get(key);
+      if (left === undefined) return;
+      if (left <= 1) own.delete(key);
+      else own.set(key, left - 1);
+      ownRemaining -= 1;
+      if (ownRemaining === 0) settle({ ok: true });
     };
     const onComplete = (): void => {
       settle({ ok: true });
     };
+    // Several batches share one loader, and every listener gets a sibling's
+    // error. Only the batch that queued the failed file fails; a failed sound
+    // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
+      if (own && !own.has(file.key)) return;
       settle({
         ok: false,
         error: new Error(`Failed to load asset: ${file.key}`),
@@ -560,9 +614,11 @@ export function runQueuedLoader(
     }
     loader.on(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
     loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
-    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+    // Kept until this batch settles: `once` would stop listening after the
+    // first sibling error it has to ignore.
+    loader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
-    if (loader.list.size === 0) {
+    if (own ? ownRemaining === 0 : loader.list.size === 0) {
       settle({ ok: true });
       return;
     }
@@ -571,10 +627,12 @@ export function runQueuedLoader(
 }
 
 /**
- * The two deferred batches a Town prefetch finishes last. A night start shuts
- * Town's loader down mid-batch, and that is a hand-off rather than a failure:
- * Defense re-queues what is missing on create (ensureNightExtras) and reports
- * the batches once they land, so the prefetch must not fail Town for it.
+ * The two deferred batches a Town prefetch and the night launch gate finish
+ * last. They are cosmetic: a night start shuts Town's loader down mid-batch
+ * (Defense re-queues what is missing on create, ensureNightExtras), and a
+ * failed sound or effect file leaves that asset out instead of failing the
+ * caller or opening an error panel. Both failures clear their own memo, so a
+ * later prefetch or night start can try the missing files again.
  */
 function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
   return Promise.all([
@@ -582,10 +640,7 @@ function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
     ensureTownSfxLoaded(scene),
   ]).then(
     () => undefined,
-    (err: unknown) => {
-      if (isSceneStoppedError(err)) return;
-      throw err;
-    },
+    () => undefined,
   );
 }
 
@@ -761,6 +816,34 @@ export function ensureRosterDataReady(store: DataStore): Promise<void> {
 }
 
 /**
+ * What Fortify (the Yard) draws: the Town HUD icons, the night field art and
+ * the defense data. The deferred effect sheets, the SFX decode, the Defense
+ * chunk and the DebugMenu are none of its business — waiting for them kept the
+ * Yard shut (and the paused Town's loader stopped) while sounds loaded.
+ */
+export function isFortifyReady(game: Phaser.Game, store: DataStore): boolean {
+  return (
+    !!game.registry.get(TOWN_FLUFF_READY_KEY) &&
+    !!game.registry.get(DEFENSE_ASSETS_READY_KEY) &&
+    store.defenseDataReady
+  );
+}
+
+/** Fortify's gate: waits for the art and data it draws, not the SFX/FX tail. */
+export function ensureFortifyReady(
+  scene: Phaser.Scene,
+  store: DataStore,
+): Promise<void> {
+  if (isFortifyReady(scene.game, store)) return Promise.resolve();
+  const base = import.meta.env.BASE_URL;
+  return Promise.all([
+    ensureTownFluffLoaded(scene),
+    ensureDefenseAssetsLoaded(scene),
+    store.ensureDefenseDataLoaded(base),
+  ]).then(() => undefined);
+}
+
+/**
  * Everything launchable from Town is loaded: the night gate plus the deferred
  * FX and SFX, the data, and the Defense + DebugMenu chunks.
  */
@@ -842,5 +925,40 @@ export function ensureNightReady(
     ensureDefenseAssetsLoaded(scene),
     store.ensureDefenseDataLoaded(base),
     ensureDefenseScene(scene.game),
+  ]).then(() => undefined);
+}
+
+/**
+ * Everything a night start draws and plays: the night gate plus the deferred
+ * effect sheets and SFX. Town's loading overlay waits for this, so a night
+ * started while only the deferred tail is still loading keeps the overlay up
+ * (it used to be created and torn down in the same tick, before it painted).
+ */
+export function isNightLaunchReady(
+  game: Phaser.Game,
+  store: DataStore,
+): boolean {
+  return (
+    isNightReady(game, store) &&
+    !!game.registry.get(TOWN_SFX_READY_KEY) &&
+    !!game.registry.get(DEFENSE_FX_READY_KEY)
+  );
+}
+
+/**
+ * Night start gate: the night assets plus the deferred effect sheets and SFX.
+ * The deferred tail is optional: a failed sound or effect file is left out and
+ * the night still starts, so the loading overlay always finishes. Only the
+ * night assets themselves (field art, HUD icons, data, Defense chunk) can fail
+ * the start.
+ */
+export function ensureNightLaunchReady(
+  scene: Phaser.Scene,
+  store: DataStore,
+): Promise<void> {
+  if (isNightLaunchReady(scene.game, store)) return Promise.resolve();
+  return Promise.all([
+    ensureNightReady(scene, store),
+    loadDeferredNightBatches(scene),
   ]).then(() => undefined);
 }

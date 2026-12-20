@@ -64,13 +64,11 @@ import {
 import { buildFortifyWorld } from "./fortify/fortifyWorldSetup";
 import {
   closeTownSetupScene,
+  pumpPausedTownPrefetch,
   TOWN_FORTIFY_SCENE_KEY,
   type FortifyLaunchData,
 } from "./town/townSetupSceneLifecycle";
-import {
-  ensureTownReachableReady,
-  isTownReachableReady,
-} from "./loading/GameAssetLoader";
+import { ensureFortifyReady, isFortifyReady } from "./loading/GameAssetLoader";
 
 /** Which UI owns input: the Fortify screen, the layouts manager, or the rename box on top of it. */
 type InputLayer = "main" | "layouts" | "rename";
@@ -112,6 +110,8 @@ export class FortifyScene extends Phaser.Scene {
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private structureDrag: StructureGrab | null = null;
   private dragging = false;
+  /** The Town under Fortify (paused): its loader still needs pumping. */
+  private town: Phaser.Scene | null = null;
 
   constructor() {
     super({ key: TOWN_FORTIFY_SCENE_KEY });
@@ -127,17 +127,22 @@ export class FortifyScene extends Phaser.Scene {
     this.hint = "";
     this.downLayer = "main";
     this.layouts = null;
+    this.town = null;
   }
 
   create(): void {
     configureSceneInput(this);
     const store = getDataStore(this.registry);
+    this.town = this.scene.get("Town") ?? null;
+    this.events.once("shutdown", () => {
+      this.town = null;
+    });
     const open = (): void => this.build();
-    if (isTownReachableReady(this.game, store)) {
+    if (isFortifyReady(this.game, store)) {
       open();
       return;
     }
-    void ensureTownReachableReady(this, store)
+    void ensureFortifyReady(this, store)
       .then(() => {
         // A night can take the prefetch over mid-flight; Fortify is stopped by
         // the time it settles, so there is nothing left to build into.
@@ -153,6 +158,15 @@ export class FortifyScene extends Phaser.Scene {
           onClose: () => this.close(),
         });
       });
+  }
+
+  /**
+   * Keep the paused Town's loader moving while Fortify is up (or waiting for
+   * its own art). A paused scene emits no UPDATE, so the loader would stop
+   * after the files already in flight and the prefetch would stall.
+   */
+  override update(): void {
+    if (this.town) pumpPausedTownPrefetch(this.town);
   }
 
   private build(): void {

@@ -388,6 +388,7 @@ export function fakeScene(
         delayed.push({ delay, fn, args });
         return fakeGameObject("timer");
       }),
+      addEvent: vi.fn(() => fakeGameObject("timer")),
       now: 0,
     },
     textures: {
