@@ -43,6 +43,35 @@ function fakeLoader(listSize = 0, opts: { iterable?: boolean } = {}) {
   const track = (key: unknown, _second?: unknown, _third?: unknown): void => {
     if (opts.iterable && typeof key === "string") files.add({ key });
   };
+  const matches = (
+    entry: (...args: unknown[]) => void,
+    fn: (...args: unknown[]) => void,
+  ): boolean =>
+    entry === fn || (entry as { fn?: (...args: unknown[]) => void }).fn === fn;
+  const remove = (event: string, fn: (...args: unknown[]) => void): void => {
+    const list = listeners.get(event);
+    if (!list) return;
+    listeners.set(
+      event,
+      list.filter((entry) => !matches(entry, fn)),
+    );
+  };
+  const add =
+    (once: boolean) =>
+    (event: string, fn: (...args: unknown[]) => void): void => {
+      let entry = fn;
+      if (once) {
+        // Like Phaser's emitter: once removes itself before it runs.
+        entry = (...args: unknown[]) => {
+          remove(event, fn);
+          fn(...args);
+        };
+        (entry as { fn?: unknown }).fn = fn;
+      }
+      const list = listeners.get(event) ?? [];
+      list.push(entry);
+      listeners.set(event, list);
+    };
   const loader = {
     setBaseURL: vi.fn(),
     image: vi.fn(track),
@@ -50,31 +79,16 @@ function fakeLoader(listSize = 0, opts: { iterable?: boolean } = {}) {
     font: vi.fn(track),
     spritesheet: vi.fn(track),
     multiatlas: vi.fn(track),
-    once: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
-      const list = listeners.get(event) ?? [];
-      list.push(fn);
-      listeners.set(event, list);
-    }),
+    once: vi.fn(add(true)),
     // The batch also listens for every file, so it can filter the art as it lands.
-    on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
-      const list = listeners.get(event) ?? [];
-      list.push(fn);
-      listeners.set(event, list);
-    }),
-    off: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
-      const list = listeners.get(event);
-      if (!list) return;
-      listeners.set(
-        event,
-        list.filter((entry) => entry !== fn),
-      );
-    }),
+    on: vi.fn(add(false)),
+    off: vi.fn(remove),
     reset: vi.fn(),
     inflight: new Set<{ resetXHR: () => void }>(),
     list: opts.iterable ? files : { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
-      for (const fn of listeners.get(event) ?? []) fn(...args);
+      for (const fn of [...(listeners.get(event) ?? [])]) fn(...args);
     },
   };
   return loader;
@@ -804,6 +818,57 @@ describe("a night that interrupts the town prefetch", () => {
     expect(sfxDone).toBe(true);
   });
 
+  it("ignores a failed file that belongs to a sibling batch", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    const fieldArt = runQueuedLoader(scene, (l) => {
+      l.image("player_s", "player_s.png");
+    });
+    const sfx = runQueuedLoader(scene, (l) => {
+      l.audio("sfx_hit", "sfx_hit.mp3");
+    });
+    let fieldDone = false;
+    let fieldFailed = false;
+    void fieldArt.then(
+      () => {
+        fieldDone = true;
+      },
+      () => {
+        fieldFailed = true;
+      },
+    );
+
+    const sfxReject = expect(sfx).rejects.toThrow(
+      "Failed to load asset: sfx_hit",
+    );
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "sfx_hit" });
+    await sfxReject;
+    await Promise.resolve();
+    // The failed sound does not fail the field art that shares the loader.
+    expect(fieldFailed).toBe(false);
+    expect(fieldDone).toBe(false);
+
+    loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image");
+    await fieldArt;
+    expect(fieldDone).toBe(true);
+  });
+
+  it("still fails its own file after a sibling batch failed", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader);
+    const fieldArt = runQueuedLoader(scene, (l) => {
+      l.image("player_s", "player_s.png");
+    });
+    void runQueuedLoader(scene, (l) => {
+      l.audio("sfx_hit", "sfx_hit.mp3");
+    }).catch(() => undefined);
+
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "sfx_hit" });
+    await Promise.resolve();
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "player_s" });
+    await expect(fieldArt).rejects.toThrow("Failed to load asset: player_s");
+  });
+
   it("resolves an empty batch at once even while a sibling batch is loading", async () => {
     const loader = fakeLoader(0, { iterable: true });
     const scene = fakeScene(loader);
@@ -907,6 +972,53 @@ describe("a night that interrupts the town prefetch", () => {
     await expect(gate).resolves.toBeUndefined();
     expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBeUndefined();
     expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBeUndefined();
+  });
+
+  it("keeps the night start alive when a sound fails beside pending field art", async () => {
+    const loader = fakeLoader(0, { iterable: true });
+    const scene = fakeScene(loader, {
+      [TOWN_FLUFF_READY_KEY]: true,
+      "scene:Defense": true,
+    });
+    const store = {
+      defenseDataReady: true,
+      ensureDefenseDataLoaded: async () => undefined,
+    } as unknown as DataStore;
+    const gate = ensureNightLaunchReady(scene, store);
+    await new Promise((r) => setTimeout(r, 0));
+
+    // The sound batch fails while the field art is still in flight.
+    const failed = SFX_ASSETS[0].key;
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: failed });
+    let settled = false;
+    void gate.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    // The field art lands; the effect batch queued behind it completes. The
+    // failed clip never lands again, like Phaser after a load error.
+    const keysOf = (): string[] =>
+      [...(loader.list as unknown as Iterable<{ key: string }>)]
+        .map((file) => file.key)
+        .filter((key) => key !== failed);
+    for (const key of keysOf()) {
+      loader.emit(Phaser.Loader.Events.FILE_COMPLETE, key, "image");
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    for (const key of keysOf()) {
+      loader.emit(Phaser.Loader.Events.FILE_COMPLETE, key, "image");
+    }
+
+    await expect(gate).resolves.toBeUndefined();
+    expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBeUndefined();
+    expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBe(true);
   });
 
   it("still fails the night start when the night field art fails", async () => {

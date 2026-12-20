@@ -485,11 +485,11 @@ function queueOwnFiles(
 
 /**
  * Queue `queue` onto the scene's loader and settle when its own files finish
- * (or the whole loader completes), fails, the scene stops or it times out. A
- * stop rejects instead of hanging on a queue Phaser clears at shutdown: a
- * night start shuts Town's loader down mid-batch, and a promise stuck there
- * would never let the prefetch retry or hand its batches over. A stalled batch
- * also resets the loader, so a retry can start.
+ * (or the whole loader completes), one of its own files fails, the scene stops
+ * or it times out. A stop rejects instead of hanging on a queue Phaser clears
+ * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
+ * stuck there would never let the prefetch retry or hand its batches over. A
+ * stalled batch also resets the loader, so a retry can start.
  */
 export function runQueuedLoader(
   scene: Phaser.Scene,
@@ -570,7 +570,11 @@ export function runQueuedLoader(
     const onComplete = (): void => {
       settle({ ok: true });
     };
+    // Several batches share one loader, and every listener gets a sibling's
+    // error. Only the batch that queued the failed file fails; a failed sound
+    // or effect must not fail the field art loading beside it.
     const onFileLoadError = (file: { key: string }): void => {
+      if (own && !own.has(file.key)) return;
       settle({
         ok: false,
         error: new Error(`Failed to load asset: ${file.key}`),
@@ -610,7 +614,9 @@ export function runQueuedLoader(
     }
     loader.on(Phaser.Loader.Events.FILE_COMPLETE, onFileComplete);
     loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
-    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
+    // Kept until this batch settles: `once` would stop listening after the
+    // first sibling error it has to ignore.
+    loader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileLoadError);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
     if (own ? ownRemaining === 0 : loader.list.size === 0) {
       settle({ ok: true });
@@ -621,12 +627,12 @@ export function runQueuedLoader(
 }
 
 /**
- * The two deferred batches a Town prefetch finishes last. They are cosmetic:
- * a night start shuts Town's loader down mid-batch (Defense re-queues what is
- * missing on create, ensureNightExtras), and a failed sound or effect file
- * leaves that asset out instead of failing the prefetch or opening an error
- * panel over Town. Both failures clear their own memo, so a later prefetch
- * or night start can try the missing files again.
+ * The two deferred batches a Town prefetch and the night launch gate finish
+ * last. They are cosmetic: a night start shuts Town's loader down mid-batch
+ * (Defense re-queues what is missing on create, ensureNightExtras), and a
+ * failed sound or effect file leaves that asset out instead of failing the
+ * caller or opening an error panel. Both failures clear their own memo, so a
+ * later prefetch or night start can try the missing files again.
  */
 function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
   return Promise.all([
@@ -953,7 +959,6 @@ export function ensureNightLaunchReady(
   if (isNightLaunchReady(scene.game, store)) return Promise.resolve();
   return Promise.all([
     ensureNightReady(scene, store),
-    ensureDefenseFxLoaded(scene).catch(() => undefined),
-    ensureTownSfxLoaded(scene).catch(() => undefined),
+    loadDeferredNightBatches(scene),
   ]).then(() => undefined);
 }
