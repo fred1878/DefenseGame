@@ -134,6 +134,36 @@ describe("inventoryView", () => {
     expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
   });
 
+  it("disables unequip for cursed gear", () => {
+    const catalog = {
+      ...panelCatalog,
+      traits: {
+        ...panelCatalog.traits,
+        cursed: {
+          id: "cursed",
+          label: "Cursed",
+          weight: 1,
+          minRarity: "common" as const,
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { cannotUnequip: true as const },
+        },
+      },
+    };
+    const cursedCtx = { ...ctx, catalog };
+    const s = panelSave(
+      1,
+      0,
+      [owned(1, "leather_cap", { traits: ["cursed"] })],
+      {
+        helm: 1,
+      },
+    );
+    const v = inventoryView(cursedCtx, s, st({ selectedUid: 1 }));
+    expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: false });
+  });
+
   it("locks a held item against selling", () => {
     const s = panelSave(1, 0, [owned(2, "leather_cap")]);
     s.gear.lockedUids = [2];
