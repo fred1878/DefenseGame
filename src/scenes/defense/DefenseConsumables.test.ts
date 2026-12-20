@@ -70,7 +70,7 @@ function makeHarness(
   opts: { textures?: string[] } = {},
 ): Harness {
   setConsumablesConfig(consumablesFixture());
-  const scene = fakeScene({ textures: opts.textures });
+  const scene = fakeScene(opts.textures ? { textures: opts.textures } : {});
   const save = { ...createNewSave(), consumables: { ...charges } };
   const enemy = mockEnemyInstance({ behavior: "meleeChaser", id: "grunt" });
   enemy.sprite.x = 10;
