@@ -324,30 +324,28 @@ describe("updateEnemyProjectile", () => {
     };
   }
 
-  it("damages (with the incoming multiplier) and knocks back the player on contact", () => {
+  it("damages (with the incoming multiplier) and does not push the player on contact", () => {
     const p = spawn(fakeScene());
     const pl = player(30);
     moveTo(p, 25, 0);
-    expect(updateEnemyProjectile(p, 16, [pl], 100, 1.5)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl], 1.5)).toBe(false);
     expect(pl.damageable.hp).toBe(85);
-    expect((pl.sprite as unknown as FakeSprite).body).toMatchObject({
-      velocity: { x: expect.any(Number) },
-    });
     expect(
       ((pl.sprite as unknown as FakeSprite).body as { velocity: { x: number } })
         .velocity.x,
-    ).toBeGreaterThan(0);
+    ).toBe(0);
   });
 
-  it("knocks the player back from the impact point when the step overshoots", () => {
+  it("does not push the player when the hit step overshoots", () => {
     const p = spawn(fakeScene());
     const pl = player(30);
     moveTo(p, 80, 0);
-    expect(updateEnemyProjectile(p, 16, [pl], 100)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl])).toBe(false);
+    expect(pl.damageable.hp).toBe(90);
     expect(
       ((pl.sprite as unknown as FakeSprite).body as { velocity: { x: number } })
         .velocity.x,
-    ).toBeGreaterThan(0);
+    ).toBe(0);
   });
 
   it("lets a risen body in the flight path intercept the shot", () => {
@@ -362,7 +360,7 @@ describe("updateEnemyProjectile", () => {
       team: "ally",
     };
     moveTo(p, 25, 0);
-    expect(updateEnemyProjectile(p, 16, [pl, wraith], 100)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl, wraith])).toBe(false);
     expect(wraith.damageable.hp).toBeLessThan(40);
     expect(pl.damageable.hp).toBe(100);
   });
@@ -373,7 +371,7 @@ describe("updateEnemyProjectile", () => {
     p.blastRadiusWu = 20;
     const pl = player(30);
     moveTo(p, 40, 0);
-    expect(updateEnemyProjectile(p, 16, [pl], 100)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl])).toBe(false);
     expect(pl.damageable.hp).toBe(100);
     expect(p.pendingDetonation).toMatchObject({ x: 40, radiusWu: 20 });
   });
@@ -384,12 +382,12 @@ describe("updateEnemyProjectile", () => {
     p.blastRadiusWu = 20;
     const pl = player(500);
     moveTo(p, 10, 0);
-    expect(updateEnemyProjectile(p, 10, [pl], 0)).toBe(true);
+    expect(updateEnemyProjectile(p, 10, [pl])).toBe(true);
     moveTo(p, 90, 0);
-    expect(updateEnemyProjectile(p, 100, [pl], 0)).toBe(false);
+    expect(updateEnemyProjectile(p, 100, [pl])).toBe(false);
     expect(p.pendingDetonation).toMatchObject({ x: 90 });
     (p.sprite as unknown as unknown as FakeSprite).active = false;
-    expect(updateEnemyProjectile(p, 16, [pl], 0)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl])).toBe(false);
   });
 });
 
@@ -466,7 +464,7 @@ describe("projectile leftover branches", () => {
       ) as unknown as Phaser.Physics.Arcade.Sprite,
     };
     moveTo(p, 200, 0);
-    expect(updateEnemyProjectile(p, 200, [pl], 0)).toBe(false);
+    expect(updateEnemyProjectile(p, 200, [pl])).toBe(false);
     expect(p.pendingDetonation).toBeUndefined();
   });
 });

@@ -420,6 +420,8 @@ export function abilityAtRank(
     case "flurryStacks":
     case "momentumStacks":
       return { ...ability, pctPerStack: ability.pctPerStack * rank };
+    case "bloodthirst":
+      return { ...ability, hpPerKill: ability.hpPerKill * rank };
     case "damageVsControlPct":
     case "critVsControlPct":
       return { ...ability, pct: ability.pct * rank };

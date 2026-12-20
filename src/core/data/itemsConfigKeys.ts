@@ -205,6 +205,7 @@ export const ITEMS_TRAIT_DOC_KEYS = [
   "banStats",
   "requiresSubtypeTags",
   "onDeath",
+  "cannotUnequip",
   "traitChanceByRarity",
 ] as const;
 

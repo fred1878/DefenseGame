@@ -372,6 +372,10 @@ describe("abilityAtRank", () => {
       chancePct: 30,
       multiplier: 1.5,
     });
+    expect(abilityAtRank(byKind("bloodthirst"), 3)).toEqual({
+      kind: "bloodthirst",
+      hpPerKill: 6,
+    });
     expect(abilityAtRank(byKind("damageVsControlPct"), 2)).toEqual({
       kind: "damageVsControlPct",
       pct: 16,
@@ -968,7 +972,7 @@ const RANK_RULES: Record<TalentAbility["kind"], "scales" | "fixed" | "table"> =
     armourFromMaxHp: "fixed",
     armourPerEnemyInRange: "fixed",
     armourStacks: "scales",
-    bloodthirst: "fixed",
+    bloodthirst: "scales",
     castGuard: "scales",
     channelGuard: "fixed",
     chorusSpeed: "scales",

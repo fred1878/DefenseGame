@@ -15,7 +15,6 @@ import {
 import type { EnemyOnHitPlayerDebuff } from "../combat/rules/playerDebuffs";
 import type { EnemyCritStats } from "../core/enemyTuning";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
-import { applyKnockbackFrom } from "../combat/rules/Knockback";
 import {
   applyEnemyKnockbackFrom,
   type EnemyKnockbackCarrier,
@@ -513,7 +512,6 @@ export function projectileArcadeRadiusPx(
   return worldDisplayPx(4, registry) / 2;
 }
 
-/** Segment-vs-player hit test uses player body radius + this slack. */
 /** Extra px on the player hurt radius for enemy projectiles (`gameplay.json` combat). */
 function enemyProjectilePlayerHitSlackPx(): number {
   return tuning("gameplay").combat.enemyProjectileHitSlackPx;
@@ -548,8 +546,9 @@ function firstBodyHit(
   x1: number,
   y1: number,
   invulnerable: boolean,
-): { body: EnemyProjectileBody; t: number } | null {
-  let hit: { body: EnemyProjectileBody; t: number } | null = null;
+): EnemyProjectileBody | null {
+  let hit: EnemyProjectileBody | null = null;
+  let bestT = Number.POSITIVE_INFINITY;
   const slack = enemyProjectilePlayerHitSlackPx();
   for (const body of bodies) {
     if (!body.damageable.alive) continue;
@@ -564,7 +563,10 @@ function firstBodyHit(
       body.radius + slack,
     );
     if (t === null) continue;
-    if (!hit || t < hit.t) hit = { body, t };
+    if (t < bestT) {
+      hit = body;
+      bestT = t;
+    }
   }
   return hit;
 }
@@ -579,7 +581,6 @@ export function updateEnemyProjectile(
   projectile: EnemyProjectile,
   deltaMs: number,
   bodies: readonly EnemyProjectileBody[],
-  knockback: number,
   incomingDamageMult = 1,
   /** The player cannot be hurt (win-screen hold): shots fly straight past. */
   invulnerable = false,
@@ -597,10 +598,8 @@ export function updateEnemyProjectile(
     projectile.sprite.texture.key,
   );
 
-  const hit = firstBodyHit(bodies, x0, y0, x1, y1, invulnerable);
-  if (hit) {
-    const hitBody = hit.body;
-    const hitT = hit.t;
+  const hitBody = firstBodyHit(bodies, x0, y0, x1, y1, invulnerable);
+  if (hitBody) {
     const isPlayer = hitBody.damageable.team === "player";
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
       projectile.pendingDetonation = enemyBlastDetonation(
@@ -623,15 +622,9 @@ export function updateEnemyProjectile(
           },
         ),
       );
-      // Push away from the impact point on this step's path (see enemy hits).
-      // A risen body is moved by its controller, so only the player is pushed.
+      // A risen body is moved by its controller, so only the player triggers
+      // on-hit player hooks.
       if (isPlayer) {
-        applyKnockbackFrom(
-          hitBody.sprite,
-          x0 + (x1 - x0) * hitT,
-          y0 + (y1 - y0) * hitT,
-          knockback,
-        );
         hooks?.onPlayerDirectHit?.(projectile.onHitPlayerDebuffs);
       }
     }

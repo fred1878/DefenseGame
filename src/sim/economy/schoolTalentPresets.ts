@@ -49,7 +49,7 @@ const BLADE_OVERFLOW = [
   "steady_aim",
   "long_draw",
   "bloodletting",
-  "iron_hide",
+  "ironclad",
   "executioner",
   "crushing_blow",
 ] as const;
