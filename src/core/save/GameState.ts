@@ -19,6 +19,7 @@ import {
 } from "../../structures/saveDefense";
 import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
 import type {
+  AdventureResult,
   DaySegment,
   NightResult,
   SaveDay,
@@ -400,6 +401,47 @@ export type NightResultApplication = {
   soldGold: number;
   soldCount: number;
 };
+
+export type AdventureResultApplication = {
+  save: SaveGame;
+  soldGold: number;
+  soldCount: number;
+};
+
+/**
+ * Persist the end of an adventure run: triggered drops enter the bag (overflow
+ * auto-sells like a night drop), and the run stops being active. A won route
+ * leg that continues keeps `activeRun` with the next leg.
+ */
+export function applyAdventureResultDetailed(
+  save: SaveGame,
+  result: AdventureResult,
+  catalog: GearCatalog = getGearCatalog(),
+  loot?: LootConfig,
+): AdventureResultApplication {
+  const added = result.drops?.length
+    ? addLootToSave(save, result.drops, catalog, loot, save.night)
+    : { save, soldGold: 0, soldCount: 0 };
+  const day = added.save.day;
+  if (!day) return added;
+  const nextLeg = result.won ? result.nextRouteLeg : undefined;
+  const activeRun =
+    nextLeg === undefined
+      ? undefined
+      : { activityId: result.activityId, routeLeg: nextLeg };
+  const { beforeCommit, activeRun: _activeRun, ...rest } = day;
+  return {
+    ...added,
+    save: {
+      ...added.save,
+      day: {
+        ...rest,
+        ...(nextLeg !== undefined && beforeCommit ? { beforeCommit } : {}),
+        ...(activeRun ? { activeRun } : {}),
+      },
+    },
+  };
+}
 
 /** Apply gold, wall damage, night advance and bag drops; keep overflow-sale totals. */
 export function applyNightResultDetailed(

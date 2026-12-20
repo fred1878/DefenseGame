@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { createRng } from "../core/rng";
 import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
-import { applyDayRewards } from "./dayRewards";
+import type { LootConfig } from "../gear/loot";
+import { gearFixture } from "../test/gearFixture";
+import { applyDayRewards, applyDayRewardsDetailed } from "./dayRewards";
 
 const base = (): SaveGame => {
   const save = createNewSave();
@@ -146,5 +149,101 @@ describe("applyDayRewards", () => {
     expect(next.gold).toBe(115);
     expect(next.flags).toEqual(save.flags);
     expect(next.nightBuffs).toBeUndefined();
+  });
+});
+
+const catalog = gearFixture();
+const loot: LootConfig = {
+  inventoryCapacity: 1,
+  sellBackPct: 50,
+  lostNightGoldPct: 40,
+  tables: {
+    hunt: {
+      minRolls: 1,
+      maxRolls: 1,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 0,
+      rarityByLevel: [{ fromLevel: 1, weights: { common: 100 } }],
+    },
+    empty: {
+      minRolls: 0,
+      maxRolls: 0,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 0,
+      rarityByLevel: [{ fromLevel: 1, weights: { common: 100 } }],
+    },
+  },
+};
+
+describe("applyDayRewards loot lines", () => {
+  it("rolls a loot table at the reward level and adds the item to the bag", () => {
+    const result = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", tableId: "hunt", level: 2, rolls: 1 }],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(result.save.gear.items).toHaveLength(1);
+    expect(result.save.gear.items[0]?.itemLevel).toBe(2);
+    expect(result.soldGold).toBe(0);
+    expect(result.soldCount).toBe(0);
+  });
+
+  it("defaults the loot level to save.night and rolls to one", () => {
+    const result = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", tableId: "hunt" }],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(result.save.gear.items[0]?.itemLevel).toBe(5);
+  });
+
+  it("uses the option level when the reward line sets none", () => {
+    const result = applyDayRewardsDetailed(
+      base(),
+      [{ kind: "loot", tableId: "hunt" }],
+      { catalog, loot, rng: createRng(1), level: 7 },
+    );
+    expect(result.save.gear.items[0]?.itemLevel).toBe(7);
+  });
+
+  it("rolls the table once per rolls value and auto-sells overflow", () => {
+    const save = base();
+    const rewards = [{ kind: "loot", tableId: "hunt", level: 2, rolls: 2 }];
+    const options = { catalog, loot, rng: createRng(1) };
+    const result = applyDayRewardsDetailed(save, rewards, options);
+    expect(result.save.gear.items).toHaveLength(1);
+    expect(result.soldCount).toBe(1);
+    expect(result.soldGold).toBeGreaterThan(0);
+    expect(result.save.gold).toBe(100 + result.soldGold);
+    expect(
+      applyDayRewards(save, rewards, { ...options, rng: createRng(1) }),
+    ).toEqual(result.save);
+  });
+
+  it("ignores loot lines with a bad table id, an unknown table, or an empty roll count", () => {
+    const save = base();
+    const result = applyDayRewardsDetailed(
+      save,
+      [
+        { kind: "loot" },
+        { kind: "loot", tableId: 42 },
+        { kind: "loot", tableId: "" },
+        { kind: "loot", tableId: "missing" },
+        { kind: "loot", tableId: "empty" },
+      ],
+      { catalog, loot, rng: createRng(1) },
+    );
+    expect(result.save.gear.items).toHaveLength(0);
+    expect(result.save.gold).toBe(100);
+    expect(result.soldGold).toBe(0);
+    expect(result.soldCount).toBe(0);
+  });
+
+  it("falls back to the loaded catalog, loot config and gameplay rng", () => {
+    const save = base();
+    expect(applyDayRewardsDetailed(save, [{ kind: "loot" }]).save).toBe(save);
+    expect(
+      applyDayRewards(save, [{ kind: "gold", amount: 5 }], createRng(1)).gold,
+    ).toBe(105);
   });
 });

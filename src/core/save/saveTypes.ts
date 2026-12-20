@@ -164,6 +164,18 @@ export type SaveQuestProgress = {
   startedNight?: number;
 };
 
+/** End state of a committed adventure run (`systems/adventureEndRules.ts`). */
+export type AdventureResult = {
+  /** `day_activities.json` id of the committed run. */
+  activityId: string;
+  /** True when the run met its objective; a wipe or Flee is false. */
+  won: boolean;
+  /** Drops from triggers that already fired during the run (kept on a loss too). */
+  drops?: ItemDraft[];
+  /** On a won route leg: next leg index; omit on a single map or final leg. */
+  nextRouteLeg?: number;
+};
+
 export type NightResult = {
   won: boolean;
   goldEarned: number;
