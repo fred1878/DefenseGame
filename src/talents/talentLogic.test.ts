@@ -76,6 +76,17 @@ describe("talents", () => {
     ).toEqual({ kind: "luckySeven", every: 7, pctByRank: [0] });
   });
 
+  it("scales Bloodthirsty HP per kill with rank", () => {
+    const shipped = getTalentCatalog();
+    for (const rank of [1, 2, 3] as const) {
+      const thirst = talentAbilities(shipped, {
+        ranks: { bloodthirsty: rank, bloodletting: 2 },
+        earned: 99,
+      }).bloodthirst;
+      expect(thirst).toEqual({ hpPerKill: rank });
+    }
+  });
+
   it("earns no pact rank from spend in trees that do not exist", () => {
     const ghost = {
       ...cat.pacts[0]!,
