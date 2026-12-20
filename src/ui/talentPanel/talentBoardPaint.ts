@@ -25,6 +25,7 @@ import {
   type NodeSlot,
   TALENT_LAYOUT as L,
 } from "./talentPanelLayout";
+import { strokeExclusivePickOneRing } from "./talentPickOneRing";
 import { DG, PIXEL_FONT } from "./talentPanelTheme";
 
 type TalentNode = TalentCatalog["trees"][number]["nodes"][number];
@@ -242,7 +243,7 @@ function drawNode(
   const state = nodeState(view.catalog, view.talents, { tree, node });
   const selected = node.id === view.selectedNodeId;
   const g = ctx.scene.add.graphics();
-  paintNodeRing(g, slot, STATE_RING[state], selected);
+  paintNodeRing(g, slot, STATE_RING[state], selected, node.group !== undefined);
   ctx.add(view.layer, g);
   drawNodeIcon(ctx, view, node, slot, state);
   drawRankPill(
@@ -266,6 +267,7 @@ function paintNodeRing(
   slot: NodeSlot,
   ring: (typeof STATE_RING)[TalentNodeState],
   selected: boolean,
+  pickOne: boolean,
 ): void {
   if (ring.glow) {
     g.fillStyle(DG.goldBright, 0.16).fillCircle(slot.x, slot.y, L.orbR + 7);
@@ -275,6 +277,10 @@ function paintNodeRing(
   g.strokeCircle(slot.x, slot.y, L.orbR);
   if (selected) {
     g.lineStyle(2, DG.arcane, 1).strokeCircle(slot.x, slot.y, L.orbR + 7);
+  }
+  // Outside the selection ring so choosing a pick-one node still shows exclusivity.
+  if (pickOne) {
+    strokeExclusivePickOneRing(g, slot.x, slot.y, L.orbR + 10, ring.stroke, 2);
   }
 }
 
