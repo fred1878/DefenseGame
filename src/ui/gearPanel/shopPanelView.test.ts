@@ -219,7 +219,7 @@ describe("shopPanelView", () => {
     );
     expect(shopSections(trader, s, sell(), 2).stock).toEqual({
       left: "Your bag",
-      right: `2 items · sell for ${panelLoot.sellBackPct}%`,
+      right: "2 items",
     });
   });
 
