@@ -157,6 +157,46 @@ function refusalText(
   return null;
 }
 
+function traitwrightFootnoteHint(
+  state: TraitwrightState,
+  refusal: string | null,
+  selectedTrait: ItemTraitDef | null,
+  lesson: ItemTraitDef | undefined,
+): string {
+  if (state.note || refusal) return "";
+  if (selectedTrait) return traitEffectSummary(selectedTrait);
+  if (lesson) return traitEffectSummary(lesson);
+  return "";
+}
+
+function traitwrightActions(
+  lesson: ItemTraitDef | undefined,
+  locked: boolean,
+  selectedTrait: ItemTraitDef | null,
+  imprint: ImprintCheck | null,
+): TraitwrightAction[] {
+  return [
+    {
+      id: "salvage",
+      label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
+      style: "sell",
+      icon: "hammer",
+      enabled: !!lesson && !locked,
+    },
+    {
+      id: "imprint",
+      label: !selectedTrait
+        ? "Imprint"
+        : imprint?.ok
+          ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
+          : `Imprint ${selectedTrait.label}`,
+      style: "equip",
+      icon: "sparkles",
+      enabled: !!imprint?.ok,
+    },
+  ];
+}
+
 /** Bag tiles in display order: highest level first, or bag order. */
 function bagOrder(save: SaveGame, sort: TraitwrightSort): ItemInstance[] {
   const items = bagItems(save.gear);
@@ -239,12 +279,12 @@ export function traitwrightView(
     selectedTrait,
   );
 
-  const traitHint =
-    !state.note && !refusal && selectedTrait
-      ? traitEffectSummary(selectedTrait)
-      : lesson && !state.note && !refusal
-        ? traitEffectSummary(lesson)
-        : "";
+  const traitHint = traitwrightFootnoteHint(
+    state,
+    refusal,
+    selectedTrait,
+    lesson,
+  );
 
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
@@ -259,26 +299,7 @@ export function traitwrightView(
     traitPages,
     chips,
     detail,
-    actions: [
-      {
-        id: "salvage",
-        label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
-        style: "sell",
-        icon: "hammer",
-        enabled: !!lesson && !locked,
-      },
-      {
-        id: "imprint",
-        label: !selectedTrait
-          ? "Imprint"
-          : imprint?.ok
-            ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
-            : `Imprint ${selectedTrait.label}`,
-        style: "equip",
-        icon: "sparkles",
-        enabled: !!imprint?.ok,
-      },
-    ],
+    actions: traitwrightActions(lesson, locked, selectedTrait, imprint),
     footnote: {
       text: state.note ?? refusal ?? traitHint,
       color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
