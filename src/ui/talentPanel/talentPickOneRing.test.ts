@@ -5,10 +5,15 @@ import { strokeExclusivePickOneRing } from "./talentPickOneRing";
 
 describe("strokeExclusivePickOneRing", () => {
   it("draws a dashed outer ring in twelve segments", () => {
-    const g = fakeGameObject(
-      "graphics",
-    ) as unknown as Phaser.GameObjects.Graphics;
-    strokeExclusivePickOneRing(g, 100, 200, 35, 0xffaa00, 2);
+    const g = fakeGameObject("graphics");
+    strokeExclusivePickOneRing(
+      g as unknown as Phaser.GameObjects.Graphics,
+      100,
+      200,
+      35,
+      0xffaa00,
+      2,
+    );
     const strokes = g.callsTo("strokePath");
     expect(strokes).toHaveLength(12);
     const arcs = g.callsTo("arc");
