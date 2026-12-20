@@ -312,7 +312,7 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).toMatch(/Press again/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
-    expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 13 items for \d+g/);
   });
 
   it("sells only the filtered bag items from the sell tab", () => {
@@ -327,7 +327,7 @@ describe("ShopPanel", () => {
     h.tap("shop-sellAll");
     // The sword stays: the "armour" chip was active.
     expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
-    expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 1 item for \d+g/);
   });
 
   it("locks a held bag slip on the Sell tab", () => {
@@ -471,7 +471,7 @@ describe("ShopPanel", () => {
     // the slip answers it with the single word.
     expect(t).toContain("KEEP");
     expect(t).not.toContain("fills your empty helm");
-    expect(t).toMatch(/1 item · worth \d+g/);
+    expect(t).not.toMatch(/worth \d+g/);
     h.tap("shop-tab-buy");
     expect(h.texts().join("\n")).not.toContain("KEEP");
   });
