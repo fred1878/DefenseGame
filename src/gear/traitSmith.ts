@@ -45,7 +45,18 @@ export function traitSlots(rarity: RarityId): number {
 export function traitHasRuntimeEffect(trait: ItemTraitDef): boolean {
   return (
     (trait.effects.modifiers?.length ?? 0) > 0 ||
-    (trait.effects.mechanics?.length ?? 0) > 0
+    (trait.effects.mechanics?.length ?? 0) > 0 ||
+    trait.effects.cannotUnequip === true
+  );
+}
+
+/** True when the item may not leave its equip slot (swap or unequip). */
+export function itemCannotUnequip(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): boolean {
+  return itemTraits(catalog, item).some(
+    (t) => t.effects.cannotUnequip === true,
   );
 }
 

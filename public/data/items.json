@@ -167,7 +167,8 @@
       "learnable": false,
       "pricePoints": 6,
       "effects": {
-        "affixCountBonus": 1
+        "affixCountBonus": 1,
+        "cannotUnequip": true
       }
     },
     "twin": {

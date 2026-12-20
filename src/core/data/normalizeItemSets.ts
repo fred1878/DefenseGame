@@ -113,6 +113,12 @@ function normalizeTraitEffects(raw: unknown, path: string): TraitEffects {
       `${path}.onDeath`,
     );
   }
+  if (row.cannotUnequip !== undefined) {
+    if (row.cannotUnequip !== true) {
+      throw new ConfigLoadError(`${path}.cannotUnequip must be true`);
+    }
+    out.cannotUnequip = true;
+  }
   return out;
 }
 
