@@ -612,6 +612,8 @@ export type TraitEffects = {
   requiresSubtypeTags?: string[];
   /** What happens to the item when the player dies (`destroy`). */
   onDeath?: "destroy";
+  /** While equipped, the player cannot unequip this item or swap it out. */
+  cannotUnequip?: true;
 };
 
 export type ItemTraitDef = {

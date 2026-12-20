@@ -824,4 +824,12 @@ describe("traitEffectSummary", () => {
       "shatters on death",
     );
   });
+
+  it("says when a trait binds the item to its slot", () => {
+    expect(
+      traitEffectSummary(
+        traitWith({ affixCountBonus: 1, cannotUnequip: true }),
+      ),
+    ).toBe("+1 affix · cannot be unequipped");
+  });
 });

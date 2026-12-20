@@ -6,6 +6,7 @@ import { rollItem } from "./itemGen";
 import { resolveItem, sumItemStats } from "./itemStats";
 import {
   canAddTrait,
+  itemCannotUnequip,
   rollTrait,
   traitChance,
   traitGenerationEffects,
@@ -107,6 +108,29 @@ describe("trait rolls", () => {
     const r = resolveItem(catalog, { uid: 1, ...item })!;
     expect(r.traits.map((t) => t.id)).toEqual(["keen"]);
     expect(r.modifiers).toContainEqual({ stat: "critChancePct", value: 4 });
+  });
+
+  it("detects cannotUnequip on carried traits", () => {
+    const catalog = withTraits({
+      cursed: trait("cursed", { effects: { cannotUnequip: true } }),
+      keen: trait("keen", {
+        effects: { modifiers: [{ stat: "critChancePct", value: 4 }] },
+      }),
+    });
+    const bound = {
+      uid: 1,
+      baseId: "cap",
+      rarity: "common" as const,
+      itemLevel: 1,
+      affixes: [],
+      traits: ["cursed", "unknown"],
+    };
+    expect(itemCannotUnequip(catalog, bound)).toBe(true);
+    expect(itemCannotUnequip(catalog, { ...bound, traits: ["keen"] })).toBe(
+      false,
+    );
+    const { traits: _traits, ...noTraitList } = bound;
+    expect(itemCannotUnequip(catalog, noTraitList)).toBe(false);
   });
 
   it("filters by minRarity and subtype tags", () => {
