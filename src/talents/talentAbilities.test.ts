@@ -331,11 +331,11 @@ describe("talentAbilities", () => {
         node("a1", 1, { abilities: [{ kind: "riposteWard", invulnMs: 300 }] }),
       ]),
     );
-    let talents: SaveTalents = { ranks: {}, earned: 6 };
-    for (let i = 0; i < 6; i++) talents = learnTalent(catalog, talents, "a1");
+    let talents: SaveTalents = { ranks: {}, earned: 5 };
+    for (let i = 0; i < 5; i++) talents = learnTalent(catalog, talents, "a1");
     const abilities = talentAbilities(catalog, talents);
     expect(abilities.riposteWardMs).toBe(300);
-    // Attunement I costs a fixed 6 vigils in one tree.
+    // Attunement I costs a fixed 5 vigils in one tree.
     expect(abilities.hangOn).toEqual({ maxMultiplier: 1.5 });
   });
 

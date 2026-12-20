@@ -28,11 +28,12 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   the row gate and the chain must pass.
 - **Pick one of two.** Nodes sharing a `group` on one station are exclusive:
   learning one locks the other. Stations III and V use this in every tree.
-- **Attunement** is free and derived: at 6, 12 and 18 vigils spent in one tree
+- **Attunement** is free and derived: at 5, 10 and 15 vigils spent in one tree
   the tree grants its next passive.
-  A station V capstone additionally needs `capstoneAttunement` (attunement II)
+  A station V capstone additionally needs `capstoneAttunement` (attunement III)
   in its own tree, unless the node sets its own `attunement` (`0` opts out, as
-  Ironclad does).
+  Ironclad does). Station III pick-one nodes need attunement II (`attunement: 2`
+  on each `*_3` group node).
 - **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
   / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees.
   Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
@@ -435,7 +436,7 @@ not cut — and only adds its flavour description when there is room left.
 
 The attunement box says what the strip's `ATTUNED n/3` means: the bar is
 labelled `spent / last tier TO ATTUNE` and runs from nothing to the last
-tier's cost (18 vigils), so it fills only when the tree is
+tier's cost (15 vigils), so it fills only when the tree is
 fully attuned, with a steel tick standing proud of the bar at each earlier
 tier boundary (visible while that tier is still empty). Each tier gets a
 column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
@@ -470,8 +471,8 @@ no reminder line), and the town's Talents button badges any unspent vigils.
 | `pointsPerNightWon` | 1 | About 13 vigils by night 12 (21 by night 20): one tree nearly full plus a second started |
 | `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
 | `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
-| `rowGates` | 0 / 5 / 10 / 15 / 20 | The station ladder: total vigils spent, wherever they went |
-| `capstoneAttunement` | 2 | A capstone needs attunement II in its own tree, not just the row |
+| `rowGates` | 0 / 6 / 12 / 18 / 24 | The station ladder: total vigils spent, wherever they went |
+| `capstoneAttunement` | 3 | A capstone needs attunement III in its own tree, not just the row |
 | `pactGates` | 4 / 8 / 12 | Vigils needed in each tree of a previewed pact pair |
 | Effect values, rank counts, descriptions | see the tables | Tuned so a full build adds roughly 15–20% power |
 
