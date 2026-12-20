@@ -7,6 +7,7 @@ import {
   TOWN_FLUFF_READY_KEY,
   TOWN_SFX_READY_KEY,
   WAKE_STALL_GRACE_MS,
+  clearDeferredAssetFailures,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
   ensureFortifyReady,
@@ -124,9 +125,22 @@ function fakeScene(
     },
     textures: { exists: () => true },
   };
+  const toast = {
+    setOrigin: vi.fn(() => toast),
+    setScrollFactor: vi.fn(() => toast),
+    setDepth: vi.fn(() => toast),
+    destroy: vi.fn(),
+  };
   const scene = {
     load: loader,
     game,
+    add: { text: vi.fn(() => toast) },
+    time: {
+      delayedCall: vi.fn((_ms: number, fn: () => void) => {
+        fn();
+        return {};
+      }),
+    },
     sys: { settings: { status: SCENE_STATUS.RUNNING } },
     events: { once: vi.fn() },
     cache: { audio: { exists: () => false } },
@@ -150,6 +164,7 @@ function fakeScene(
   return scene as unknown as Phaser.Scene & {
     load: ReturnType<typeof fakeLoader>;
     game: typeof game;
+    add: { text: ReturnType<typeof vi.fn> };
     texturesMap: typeof textures;
   };
 }
@@ -367,6 +382,37 @@ describe("runQueuedLoader", () => {
     loader.emit(Phaser.Loader.Events.COMPLETE);
     await pending;
     expect(filter?.setFilter).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a late file after a timed-out batch and lets a retry succeed", async () => {
+    vi.useFakeTimers();
+    try {
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader);
+      const first = runQueuedLoader(scene, () => undefined);
+      const rejection = expect(first).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await rejection;
+      expect(() =>
+        loader.emit(Phaser.Loader.Events.FILE_COMPLETE, "player_s", "image"),
+      ).not.toThrow();
+      const retry = runQueuedLoader(scene, () => undefined);
+      loader.emit(Phaser.Loader.Events.COMPLETE);
+      await expect(retry).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets a later attempt succeed after a flaky request failed", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const first = runQueuedLoader(scene, () => undefined);
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "player_s" });
+    await expect(first).rejects.toThrow("Failed to load asset: player_s");
+    const second = runQueuedLoader(scene, () => undefined);
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await expect(second).resolves.toBeUndefined();
   });
 });
 
@@ -660,6 +706,96 @@ describe("ensure asset loaders", () => {
       ensureDefenseAssetsLoaded(fakeScene(fakeLoader(0))),
     ).resolves.toBeUndefined();
   });
+
+  it("remembers a failed optional sound and skips it until Retry clears it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const failedKey = SFX_ASSETS[0].key;
+      const firstLoader = fakeLoader(2);
+      const firstScene = fakeScene(firstLoader, {
+        [TOWN_FLUFF_READY_KEY]: true,
+      });
+      const first = ensureTownSfxLoaded(firstScene);
+      await new Promise((r) => setTimeout(r, 0));
+      firstLoader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+        key: failedKey,
+      });
+      await expect(first).rejects.toThrow(`Failed to load asset: ${failedKey}`);
+      expect(warn).toHaveBeenCalledWith(
+        "Optional asset load failed",
+        expect.objectContaining({
+          assetKey: failedKey,
+          optional: true,
+          reason: "load-error",
+        }),
+      );
+      expect(firstScene.add.text).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.any(Number),
+        "Some sounds could not load.",
+        expect.anything(),
+      );
+
+      // A later batch skips the remembered 404 instead of asking again.
+      const secondLoader = fakeLoader(2);
+      const secondScene = fakeScene(secondLoader, {
+        [TOWN_FLUFF_READY_KEY]: true,
+      });
+      const second = ensureTownSfxLoaded(secondScene);
+      await new Promise((r) => setTimeout(r, 0));
+      const queuedSecond = secondLoader.audio.mock.calls.map((c) => c[0]);
+      expect(queuedSecond).not.toContain(failedKey);
+      expect(queuedSecond).toHaveLength(SFX_ASSETS.length - 1);
+      secondLoader.emit(Phaser.Loader.Events.COMPLETE);
+      await second;
+
+      // An explicit Retry clears the memory and queues the missing file again.
+      clearDeferredAssetFailures();
+      const retryLoader = fakeLoader(2);
+      const retryScene = fakeScene(retryLoader, {
+        [TOWN_FLUFF_READY_KEY]: true,
+      });
+      const retry = ensureTownSfxLoaded(retryScene);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(retryLoader.audio.mock.calls.map((c) => c[0])).toContain(
+        failedKey,
+      );
+      retryLoader.emit(Phaser.Loader.Events.COMPLETE);
+      await retry;
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("shows a non-blocking notice for a failed optional effect", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader, { [DEFENSE_ASSETS_READY_KEY]: true });
+      const fx = ensureDefenseFxLoaded(scene);
+      await new Promise((r) => setTimeout(r, 0));
+      loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+        key: "fx_melee_grunt",
+      });
+      await expect(fx).rejects.toThrow("Failed to load asset: fx_melee_grunt");
+      expect(scene.add.text).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.any(Number),
+        "Some effects could not load.",
+        expect.anything(),
+      );
+      expect(warn).toHaveBeenCalledWith(
+        "Optional asset load failed",
+        expect.objectContaining({
+          assetKey: "fx_melee_grunt",
+          optional: true,
+          reason: "load-error",
+        }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });
 
 describe("a night that interrupts the town prefetch", () => {
@@ -923,6 +1059,26 @@ describe("a night that interrupts the town prefetch", () => {
     await aReject;
     // A's failure must not clear B's memo: B's own load is still in flight.
     expect(ensureDefenseFxLoaded(sceneB)).toBe(b);
+
+    loaderB.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "b" });
+    await bReject;
+  });
+
+  it("keeps a newer scene's in-flight SFX batch when an older one fails", async () => {
+    const loaderA = fakeLoader(2);
+    const loaderB = fakeLoader(2);
+    const sceneA = fakeScene(loaderA, { [TOWN_FLUFF_READY_KEY]: true });
+    const sceneB = fakeScene(loaderB, { [TOWN_FLUFF_READY_KEY]: true });
+    const a = ensureTownSfxLoaded(sceneA);
+    const b = ensureTownSfxLoaded(sceneB);
+    await new Promise((r) => setTimeout(r, 0));
+    const aReject = expect(a).rejects.toThrow("Failed to load asset: a");
+    const bReject = expect(b).rejects.toThrow("Failed to load asset: b");
+
+    loaderA.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "a" });
+    await aReject;
+    // A's failure must not clear B's memo: B's own load is still in flight.
+    expect(ensureTownSfxLoaded(sceneB)).toBe(b);
 
     loaderB.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "b" });
     await bReject;

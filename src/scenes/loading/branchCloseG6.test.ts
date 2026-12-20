@@ -102,9 +102,22 @@ function fakeScene(
     },
     textures: { exists: () => true },
   };
+  const toast = {
+    setOrigin: vi.fn(() => toast),
+    setScrollFactor: vi.fn(() => toast),
+    setDepth: vi.fn(() => toast),
+    destroy: vi.fn(),
+  };
   const scene = {
     load: loader,
     game,
+    add: { text: vi.fn(() => toast) },
+    time: {
+      delayedCall: vi.fn((_ms: number, fn: () => void) => {
+        fn();
+        return {};
+      }),
+    },
     sys: { settings: { status: 5 } },
     events: { once: vi.fn() },
     cache: { audio: { exists: () => false } },
