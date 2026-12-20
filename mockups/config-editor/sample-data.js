@@ -5552,7 +5552,8 @@ window.CONFIG_MOCK = {
           "learnable": false,
           "pricePoints": 15,
           "effects": {
-            "affixValueMulPct": 30
+            "affixValueMulPct": 30,
+            "cannotUnequip": true
           }
         },
         "keen": {

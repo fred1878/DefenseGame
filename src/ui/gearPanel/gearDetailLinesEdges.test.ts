@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { AffixDef, GearCatalog, RolledAffix } from "../../gear/gearTypes";
+import type {
+  AffixDef,
+  GearCatalog,
+  ItemTraitDef,
+  RolledAffix,
+} from "../../gear/gearTypes";
 import type { ResolvedItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
 import { DG_THEME } from "../theme/dgTheme";
-import { itemRolledLines, traitDetailLines } from "./gearDetailLines";
+import {
+  itemRolledLines,
+  traitDetailLines,
+  traitDetailPresentation,
+} from "./gearDetailLines";
 
 const base = gearFixture();
 
@@ -155,6 +164,38 @@ describe("gearDetailLines, traits", () => {
       baseModifierCount: 0,
     } as unknown as ResolvedItem;
     expect(traitDetailLines(item)[0]?.text).toBe("Plain");
+  });
+
+  it("styles curse traits by kind on the detail card", () => {
+    expect(
+      traitDetailPresentation({
+        id: "cursed",
+        label: "Cursed",
+        effects: { affixCountBonus: 1, cannotUnequip: true },
+      } as ItemTraitDef),
+    ).toMatchObject({ icon: "lock", tagColor: DG_THEME.rarityEpic });
+    expect(
+      traitDetailPresentation({
+        id: "fragile",
+        label: "Fragile",
+        effects: { onDeath: "destroy" },
+      } as ItemTraitDef),
+    ).toMatchObject({ icon: "star", tagColor: DG_THEME.accentCrimson });
+    expect(
+      traitDetailPresentation({
+        id: "hungry",
+        label: "Hungry",
+        exclusiveGroup: "curse",
+        effects: { modifiers: [{ stat: "maxHp", value: -20 }] },
+      } as ItemTraitDef),
+    ).toMatchObject({ icon: "heart", tagColor: DG_THEME.accentCrimson });
+    expect(
+      traitDetailPresentation({
+        id: "keen",
+        label: "Keen",
+        effects: { modifiers: [{ stat: "critChancePct", value: 4 }] },
+      } as ItemTraitDef),
+    ).toMatchObject({ icon: "sparkles", tagColor: DG_THEME.accentGold });
   });
 
   it("skips a trait row the item no longer carries", () => {
