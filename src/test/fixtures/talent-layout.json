@@ -120,15 +120,6 @@
           "perRank": {}
         },
         {
-          "id": "iron_hide",
-          "name": "Iron Hide",
-          "icon": "barbute",
-          "station": 4,
-          "maxRank": 2,
-          "description": ".",
-          "perRank": {}
-        },
-        {
           "id": "crushing_blow",
           "name": "Crushing Blow",
           "icon": "hammer-drop",
@@ -178,7 +169,7 @@
           "name": "Bloodthirsty",
           "icon": "blood",
           "station": 4,
-          "maxRank": 1,
+          "maxRank": 3,
           "requires": [
             {
               "node": "bloodletting",
@@ -215,12 +206,6 @@
           "station": 5,
           "attunement": 0,
           "maxRank": 3,
-          "requires": [
-            {
-              "node": "iron_hide",
-              "minRank": 2
-            }
-          ],
           "description": ".",
           "perRank": {}
         }

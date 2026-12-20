@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { basePlayerTuning } from "../../config/player";
 import { getTalentCatalog } from "../../talents/talentCatalog";
-import {
-  applyNightResult,
-  createNewSave,
-  normalizeSave,
-  syncPlayerHpMax,
-} from "./GameState";
+import { saveTalentBonus } from "../../talents/talentRuntime";
+import { applyNightResult, createNewSave, normalizeSave } from "./GameState";
 import type { SaveGame } from "./saveTypes";
 
 const tree = getTalentCatalog();
@@ -64,18 +59,13 @@ describe("GameState talents", () => {
     );
   });
 
-  it("adds Iron Hide max HP to the player", () => {
-    const base = createNewSave();
-    const hide = tree.trees
-      .flatMap((t) => t.nodes)
-      .find((n) => n.id === "iron_hide")!;
-    const hpPerRank = hide.perRank.modifiers
-      .filter((m) => m.stat === "maxHp")
+  it("adds Ironclad armour through the talent bonus", () => {
+    const save = {
+      talents: { ranks: { ironclad: 2 }, earned: 99 },
+    };
+    const armour = saveTalentBonus(save)
+      .modifiers.filter((m) => m.stat === "armour")
       .reduce((a, m) => a + m.value, 0);
-    const save = syncPlayerHpMax({
-      ...base,
-      talents: { ranks: { iron_hide: 2 }, earned: 99 },
-    });
-    expect(save.player.hpMax).toBe(basePlayerTuning().maxHp + 2 * hpPerRank);
+    expect(armour).toBe(4);
   });
 });
