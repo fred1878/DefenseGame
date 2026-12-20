@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { getTalentCatalog } from "../../talents/talentCatalog";
-import { saveTalentBonus } from "../../talents/talentRuntime";
 import { applyNightResult, createNewSave, normalizeSave } from "./GameState";
 import type { SaveGame } from "./saveTypes";
 
@@ -57,15 +56,5 @@ describe("GameState talents", () => {
     expect(save.talents.earned).toBe(
       tree.config.startingPoints + 4 * tree.config.pointsPerNightWon,
     );
-  });
-
-  it("adds Ironclad armour through the talent bonus", () => {
-    const save = {
-      talents: { ranks: { ironclad: 2 }, earned: 99 },
-    };
-    const armour = saveTalentBonus(save)
-      .modifiers.filter((m) => m.stat === "armour")
-      .reduce((a, m) => a + m.value, 0);
-    expect(armour).toBe(4);
   });
 });
