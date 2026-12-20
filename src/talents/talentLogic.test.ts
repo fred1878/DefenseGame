@@ -149,9 +149,7 @@ describe("talents", () => {
     const oneTree: SaveTalents = { ranks: { a1: 1 }, earned: 9 };
     expect(rowUnlocked(cat, oneTree, 2)).toBe(false);
     expect(nodeState(cat, oneTree, loc("a2x"))).toBe("rowLocked");
-    expect(lockReason(cat, oneTree, loc("a2x"))).toBe(
-      "Station II needed",
-    );
+    expect(lockReason(cat, oneTree, loc("a2x"))).toBe("Station II needed");
     // A vigil in another tree opens the row for everyone.
     const spread: SaveTalents = { ranks: { a1: 1, b1: 1 }, earned: 9 };
     expect(rowUnlocked(cat, spread, 2)).toBe(true);
