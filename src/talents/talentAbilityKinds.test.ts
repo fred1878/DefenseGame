@@ -1118,8 +1118,8 @@ function tierCatalog(tier: TalentAbility | null) {
             name: "filler",
             icon: "sword",
             station: 1,
-            // Six vigils in one tree is attunement I (`ATTUNEMENT_THRESHOLDS`).
-            maxRank: 6,
+            // Five vigils in one tree is attunement I (`ATTUNEMENT_THRESHOLDS`).
+            maxRank: 5,
             description: "Test.",
             perRank: { modifiers: [{ stat: "rangedDamage", value: 1 }] },
           },
@@ -1132,16 +1132,16 @@ function tierCatalog(tier: TalentAbility | null) {
 
 describe("attunement (every kind): a tier grants it on its own", () => {
   it("turns every kind into its runtime shape from one tier", () => {
-    const ranks = { filler: 6 };
+    const ranks = { filler: 5 };
     // The tier is the only source, so an empty tier must read as nothing.
-    expect(talentAbilities(tierCatalog(null), { ranks, earned: 6 })).toEqual(
+    expect(talentAbilities(tierCatalog(null), { ranks, earned: 5 })).toEqual(
       emptyAbilities(),
     );
     const broken: TalentAbility["kind"][] = [];
     for (const learned of SAMPLES) {
       const readings = talentAbilities(tierCatalog(learned), {
         ranks,
-        earned: 6,
+        earned: 5,
       });
       if (JSON.stringify(readings) === JSON.stringify(emptyAbilities())) {
         broken.push(learned.kind);

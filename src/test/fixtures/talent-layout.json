@@ -3,8 +3,8 @@
     "pointsPerNightWon": 2,
     "pointsPerNightLost": 0,
     "startingPoints": 2,
-    "rowGates": [0, 5, 10, 15, 20],
-    "capstoneAttunement": 2,
+    "rowGates": [0, 6, 12, 18, 24],
+    "capstoneAttunement": 3,
     "pactGates": [4, 8, 12],
     "freeResetAfterLoss": true
   },

@@ -221,7 +221,12 @@ export function lockReason(
   const { node } = loc;
   if (talentRank(talents, node.id) >= node.maxRank) return "Maxed";
   if (!rowUnlocked(catalog, talents, node.station)) {
-    return `${rowGate(catalog, node.station)} vigils to open this station`;
+    const stationLine = `${rowGate(catalog, node.station)} vigils to open this station`;
+    const gate = nodeAttunementGate(catalog, node);
+    if (gate > 0 && attunementTier(catalog, talents, loc.tree) < gate) {
+      return `${stationLine} · Attunement ${romanNumeral(gate)} needed`;
+    }
+    return stationLine;
   }
   if (choiceTakenElsewhere(talents, loc)) return "Pick one";
   const unmet = talentParents(catalog, node).find(
