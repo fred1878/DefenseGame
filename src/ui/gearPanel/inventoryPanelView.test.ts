@@ -217,4 +217,20 @@ describe("inventoryView", () => {
       color: DG_THEME.accentGoldBright,
     });
   });
+
+  it("hides post-sale gold recap in the footnote", () => {
+    const s = panelSave(1);
+    s.consumables = { minor_healing_potion: 1 };
+    expect(
+      inventoryView(
+        ctx,
+        s,
+        st({ view: "consumables", status: "Sold Cap for 3g" }),
+      ).footnote.text,
+    ).toBe("");
+    expect(
+      inventoryView(ctx, s, st({ status: "Sell 2 items for 12g? Press again" }))
+        .footnote.text,
+    ).toBe("Sell 2 items for 12g? Press again");
+  });
 });

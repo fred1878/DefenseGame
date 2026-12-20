@@ -126,10 +126,7 @@ export function shopSections(
   const uniqueNote = uniques > 0 ? ` · ${plural(uniques, "unique")}` : "";
   if (state.tab === "bag") {
     return {
-      stock: {
-        left: "Your bag",
-        right: `${items} · sell for ${ctx.loot.sellBackPct}%`,
-      },
+      stock: { left: "Your bag", right: items },
       soon: { left: "", right: "" },
     };
   }
