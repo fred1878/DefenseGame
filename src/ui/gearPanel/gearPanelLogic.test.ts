@@ -473,7 +473,7 @@ describe("gearPanelLogic reducer", () => {
       },
     ).state;
     const r = reduceGearPanel(cursedSmith, save, state, { type: "buyEquip" });
-    expect(r.state.status).toMatch(/cursed piece blocks that slot/);
+    expect(r.state.status).toMatch(/Cursed piece blocks that slot/);
     expect(r.save.gear.equipped).toEqual({ helm: 1 });
   });
 
@@ -504,7 +504,7 @@ describe("gearPanelLogic reducer", () => {
     expect(gearPanelActions(cursedCtx, save, state).canUnequip).toBe(false);
     expect(
       reduceGearPanel(cursedCtx, save, state, { type: "unequip" }).state.status,
-    ).toMatch(/cursed/i);
+    ).toMatch(/Cursed — cannot be unequipped/);
     const swap = reduceGearPanel(
       cursedCtx,
       save,

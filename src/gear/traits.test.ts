@@ -7,6 +7,7 @@ import { resolveItem, sumItemStats } from "./itemStats";
 import {
   canAddTrait,
   itemCannotUnequip,
+  unequipLockTrait,
   rollTrait,
   traitChance,
   traitGenerationEffects,
@@ -125,6 +126,7 @@ describe("trait rolls", () => {
       affixes: [],
       traits: ["cursed", "unknown"],
     };
+    expect(unequipLockTrait(catalog, bound)?.id).toBe("cursed");
     expect(itemCannotUnequip(catalog, bound)).toBe(true);
     expect(itemCannotUnequip(catalog, { ...bound, traits: ["keen"] })).toBe(
       false,
