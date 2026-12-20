@@ -593,6 +593,13 @@ night start now gates on `isNightLaunchReady` / `ensureNightLaunchReady` (the
 night gate plus the deferred FX and SFX), so the overlay stays up and animates
 until the whole night is ready. `ensureNightReady` itself is unchanged.
 
+The deferred FX and SFX are optional in that gate: a failed sound or effect
+file is left out and the night still starts, so the overlay always finishes and
+no "Could not load defense" panel appears for it. The Town prefetch also treats
+those batches as best-effort, so the same failure cannot open a second panel.
+`reportFatal` keeps one panel per scene and replaces an older panel instead of
+stacking.
+
 ### A night start no longer hangs after the tab sleeps (14 Dec 2026)
 
 A sleeping tab can lose its connections with no error: the request stays pending

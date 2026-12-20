@@ -27,6 +27,9 @@ export type FatalErrorOptions = {
 /** Above every other overlay, including the loading gates (900). */
 const FATAL_ERROR_DEPTH = 950;
 
+/** One error panel at a time per scene: a second failure replaces the first. */
+const openFatalPanels = new WeakMap<Phaser.Scene, FatalErrorPanel>();
+
 /**
  * Blocking error panel with Retry (and optionally Close). Use for load and
  * readiness failures the player can recover from by trying again.
@@ -36,7 +39,10 @@ export class FatalErrorPanel {
   private readonly buttons: TouchButtonHandle[] = [];
   private closed = false;
 
-  constructor(scene: Phaser.Scene, opts: FatalErrorOptions) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    opts: FatalErrorOptions,
+  ) {
     this.modal = openModalPanel(scene, {
       token: INPUT_MODALITY.fatalError,
       depth: FATAL_ERROR_DEPTH,
@@ -133,6 +139,9 @@ export class FatalErrorPanel {
   destroy(): void {
     if (this.closed) return;
     this.closed = true;
+    if (openFatalPanels.get(this.scene) === this) {
+      openFatalPanels.delete(this.scene);
+    }
     for (const b of this.buttons) {
       if (b.container.active !== false) b.container.destroy();
     }
@@ -140,11 +149,18 @@ export class FatalErrorPanel {
   }
 }
 
-/** Log a recoverable load failure and show the Retry panel. */
+/**
+ * Log a recoverable load failure and show the Retry panel. An already-open
+ * panel on the same scene is closed first, so two failures (for example the
+ * Town prefetch and the night gate failing on the same file) never stack.
+ */
 export function reportFatal(
   scene: Phaser.Scene,
   opts: FatalErrorOptions,
 ): FatalErrorPanel {
   console.error(opts.title, opts.error);
-  return new FatalErrorPanel(scene, opts);
+  openFatalPanels.get(scene)?.destroy();
+  const panel = new FatalErrorPanel(scene, opts);
+  openFatalPanels.set(scene, panel);
+  return panel;
 }

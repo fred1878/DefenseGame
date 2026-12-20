@@ -621,10 +621,12 @@ export function runQueuedLoader(
 }
 
 /**
- * The two deferred batches a Town prefetch finishes last. A night start shuts
- * Town's loader down mid-batch, and that is a hand-off rather than a failure:
- * Defense re-queues what is missing on create (ensureNightExtras) and reports
- * the batches once they land, so the prefetch must not fail Town for it.
+ * The two deferred batches a Town prefetch finishes last. They are cosmetic:
+ * a night start shuts Town's loader down mid-batch (Defense re-queues what is
+ * missing on create, ensureNightExtras), and a failed sound or effect file
+ * leaves that asset out instead of failing the prefetch or opening an error
+ * panel over Town. Both failures clear their own memo, so a later prefetch
+ * or night start can try the missing files again.
  */
 function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
   return Promise.all([
@@ -632,10 +634,7 @@ function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
     ensureTownSfxLoaded(scene),
   ]).then(
     () => undefined,
-    (err: unknown) => {
-      if (isSceneStoppedError(err)) return;
-      throw err;
-    },
+    () => undefined,
   );
 }
 
@@ -940,7 +939,13 @@ export function isNightLaunchReady(
   );
 }
 
-/** Night start gate: the night assets plus the deferred effect sheets and SFX. */
+/**
+ * Night start gate: the night assets plus the deferred effect sheets and SFX.
+ * The deferred tail is optional: a failed sound or effect file is left out and
+ * the night still starts, so the loading overlay always finishes. Only the
+ * night assets themselves (field art, HUD icons, data, Defense chunk) can fail
+ * the start.
+ */
 export function ensureNightLaunchReady(
   scene: Phaser.Scene,
   store: DataStore,
@@ -948,7 +953,7 @@ export function ensureNightLaunchReady(
   if (isNightLaunchReady(scene.game, store)) return Promise.resolve();
   return Promise.all([
     ensureNightReady(scene, store),
-    ensureDefenseFxLoaded(scene),
-    ensureTownSfxLoaded(scene),
+    ensureDefenseFxLoaded(scene).catch(() => undefined),
+    ensureTownSfxLoaded(scene).catch(() => undefined),
   ]).then(() => undefined);
 }

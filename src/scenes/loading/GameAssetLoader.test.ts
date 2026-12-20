@@ -11,6 +11,7 @@ import {
   ensureDefenseFxLoaded,
   ensureFortifyReady,
   ensureNightExtras,
+  ensureNightLaunchReady,
   ensureRosterDataReady,
   ensureTownFluffLoaded,
   ensureTownReachableReady,
@@ -690,8 +691,8 @@ describe("a night that interrupts the town prefetch", () => {
     expect(registry[TOWN_SFX_READY_KEY]).toBeUndefined();
   });
 
-  it("still fails the prefetch when a deferred batch fails on its own", async () => {
-    const { loader, scene, store } = midPrefetch();
+  it("does not fail the prefetch when a deferred batch fails on its own", async () => {
+    const { loader, registry, scene, store } = midPrefetch();
 
     const prefetch = ensureTownReachableReady(scene, store);
     loader.emit(Phaser.Loader.Events.COMPLETE);
@@ -700,9 +701,11 @@ describe("a night that interrupts the town prefetch", () => {
       key: "fx_melee_grunt",
     });
 
-    await expect(prefetch).rejects.toThrow(
-      "Failed to load asset: fx_melee_grunt",
-    );
+    // A failed sound or effect is left out; it must not fail Town or stack a
+    // second error panel over a night start.
+    await expect(prefetch).resolves.toBeUndefined();
+    expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
+    expect(registry[TOWN_SFX_READY_KEY]).toBeUndefined();
   });
 
   it("reports the E2E assetsLoaded flag with the sheets, not the audio decode", async () => {
@@ -879,5 +882,45 @@ describe("a night that interrupts the town prefetch", () => {
     expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBeUndefined();
     expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBeUndefined();
     expect(loader.audio).not.toHaveBeenCalled();
+  });
+
+  it("starts the night without a failed sound or effect file", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader, {
+      [TOWN_FLUFF_READY_KEY]: true,
+      [DEFENSE_ASSETS_READY_KEY]: true,
+      "scene:Defense": true,
+    });
+    const store = {
+      defenseDataReady: true,
+      ensureDefenseDataLoaded: async () => undefined,
+    } as unknown as DataStore;
+    const gate = ensureNightLaunchReady(scene, store);
+    // Let the deferred FX and SFX batches queue onto the loader.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loader.audio).toHaveBeenCalled();
+
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "sfx_hit" });
+
+    // The gate still finishes, so the loading overlay closes and the night runs
+    // without the failed asset.
+    await expect(gate).resolves.toBeUndefined();
+    expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBeUndefined();
+    expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBeUndefined();
+  });
+
+  it("still fails the night start when the night field art fails", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader, { "scene:Defense": true });
+    const store = {
+      defenseDataReady: true,
+      ensureDefenseDataLoaded: async () => undefined,
+    } as unknown as DataStore;
+    const gate = ensureNightLaunchReady(scene, store);
+    await new Promise((r) => setTimeout(r, 0));
+
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "ui_coins" });
+
+    await expect(gate).rejects.toThrow("Failed to load asset: ui_coins");
   });
 });
