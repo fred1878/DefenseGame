@@ -17,6 +17,7 @@ import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { iconForSlot, type UiIconName } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
+import { footnoteStatusText } from "./shopPanelActions";
 import {
   BAG_TILES_PER_PAGE,
   carriedConsumables,
@@ -297,9 +298,13 @@ export function inventoryView(
         ? consumableDetail(ctx, save, state)
         : itemDetail(ctx, save, state),
     actions: uniques ? [] : actions(ctx, save, state),
-    footnote: state.status
-      ? { text: state.status, color: DG_THEME.accentGoldBright }
-      : { text: "", color: DG_THEME.textSecondary },
+    footnote: (() => {
+      const text = state.status ? footnoteStatusText(state.status) : "";
+      return {
+        text,
+        color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+      };
+    })(),
     codexBadge: `${codexProgress.found}/${codexProgress.total}`,
     codex: uniques
       ? codexPageView(
