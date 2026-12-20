@@ -12,6 +12,8 @@ import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   inventoryPanelCtx,
   owned,
+  panelBuildings,
+  panelSave,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { DgKit } from "./dgPanelKit";
@@ -76,6 +78,13 @@ describe("consumable entries", () => {
     const ctx = shopPanelCtx("blacksmith");
     const line = bagPurseLine(ctx, saveWithPotion());
     expect(line).not.toContain("waiting");
+  });
+
+  it("counts shop upgrades the purse can afford", () => {
+    const ctx = shopPanelCtx("trader", true);
+    const [first, second] = panelBuildings.trader.costByLevel;
+    const save = panelSave(1, first! + second!, []);
+    expect(bagPurseLine(ctx, save)).toContain("2 upgrades waiting");
   });
 
   it("selects nothing when the bag has lost the chosen item", () => {
