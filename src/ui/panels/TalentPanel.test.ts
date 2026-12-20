@@ -168,7 +168,7 @@ describe("TalentPanel", () => {
     p.ui.selectNode("a2x");
     expect(p.panel.selectedTalentId()).toBe("a2x");
     p.tap(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("2 vigils to open this station");
+    expect(textOf(p.ui.statusText)).toBe("Station II needed");
     expect(p.onChange).not.toHaveBeenCalled();
   });
 

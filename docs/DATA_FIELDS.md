@@ -990,8 +990,8 @@ Top level:
 | `pointsPerNightWon` | Vigils earned for each campaign night won (integer ≥ 0). |
 | `pointsPerNightLost` | Vigils earned for each campaign night lost (integer ≥ 0). |
 | `startingPoints` | Vigils a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
-| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 5 / 10 / 15 / 20). Rows are global: spend anywhere counts. |
-| `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (2 = attunement II). |
+| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 6 / 12 / 18 / 24). Rows are global: spend anywhere counts. |
+| `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (3 = attunement III). |
 | `pactGates` | Ascending array of vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. |
 | `freeResetAfterLoss` | Boolean: a lost night also refunds every vigil. Reset is free either way. |
 
@@ -1003,14 +1003,14 @@ Each tree:
 | `name` | Display name of the tree. |
 | `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, eye, snowflake, arrowUp, sparkles, flame, zap, refresh, link. |
 | `nodes` | Flat array of talent nodes; station numbers order the board, nothing else groups them. |
-| `attunement` | Exactly three free passives, gained at 6, 12 and 18 vigils spent in this tree. Same effect shape as a node's `perRank`. |
+| `attunement` | Exactly three free passives, gained at 5, 10 and 15 vigils spent in this tree. Same effect shape as a node's `perRank`. |
 
 Each node:
 
 | Field | Meaning |
 |-------|---------|
 | `station` | Station I–V, 1-based; must match an entry in `config.rowGates`, and a pick-one group must not span two stations. |
-| `attunement` | Optional attunement tier this node needs in its tree (whole number ≥ 0). Omitted = the capstone rule: a station V node needs `capstoneAttunement`, every other station 0. `0` opts a station V node out (Ironclad). |
+| `attunement` | Optional attunement tier this node needs in its tree (whole number ≥ 0). Omitted = the capstone rule: a station V node needs `capstoneAttunement`, every other station 0. Station III pick-one nodes set `2` (attunement II). `0` opts a station V node out (Ironclad). |
 | `maxRank` | Highest rank (integer ≥ 1); each rank costs one vigil. |
 | `requires` | Optional array of parent objects; every parent must be learned at its `minRank`. Parents live in the same tree, on the child's station or a lower one; a dependency loop is rejected at load. |
 | `description` | Short sentence shown under the node's name on the card. |

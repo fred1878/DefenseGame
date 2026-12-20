@@ -350,7 +350,7 @@ describe("TalentPanel views", () => {
   });
 
   it("a capstone with an unmet attunement gate names the tier it needs", () => {
-    // Tiers cost 6 / 12 / 18 in a tree; two ranks open station III but reach
+    // Tiers cost 5 / 10 / 15 in a tree; two ranks open station III but reach
     // no tier, so the capstone asks for attunement II.
     const catalog = structuredClone(talentFixture());
     catalog.config.rowGates = [0, 2, 2];
@@ -364,13 +364,13 @@ describe("TalentPanel views", () => {
 
   it("the attunement box lists every tier's cost and its bonus", () => {
     const p = openPanel({ talents: { ranks: {}, earned: 4 } });
-    // Tiers cost a fixed 6, 12 and 18 vigils, and the bar ends at the last one.
-    expect(p.texts()).toContain("0 / 18 TO ATTUNE");
+    // Tiers cost a fixed 5, 10 and 15 vigils, and the bar ends at the last one.
+    expect(p.texts()).toContain("0 / 15 TO ATTUNE");
     expect(p.texts()).toEqual(
       expect.arrayContaining([
-        "I · 6 VIGILS",
-        "II · 12 VIGILS",
-        "III · 18 VIGILS",
+        "I · 5 VIGILS",
+        "II · 10 VIGILS",
+        "III · 15 VIGILS",
       ]),
     );
     // Each tier's bonus sits under its chevron, so nothing needs opening.
