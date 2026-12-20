@@ -447,7 +447,9 @@ blocks the selected node.
 Node states are the three locks: **row-locked** (silhouette, no ring — the total
 spend is short), **prerequisite-locked** (dull steel ring, dim icon and label),
 then **available** (gold-bright ring and glow), **partial** (gold ring, rank
-pill) and **maxed**. Selecting a chained node pulses the card line naming the
+pill) and **maxed**. Nodes in a pick-one `group` also wear a **dashed outer
+ring** on the orb so the pair reads as exclusive before either is chosen.
+Selecting a chained node pulses the card line naming the
 parent it needs, with its rank. The learn button stays `MAXED` on a finished
 node.
 
