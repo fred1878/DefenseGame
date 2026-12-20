@@ -18,7 +18,12 @@ import {
 } from "../../gear/inventory";
 import type { EquipSlot } from "../../gear/gearTypes";
 import { resolveItem, sellValue } from "../../gear/itemStats";
-import { itemCannotUnequip } from "../../gear/traits";
+import {
+  buyEquipSlotBlockedSuffix,
+  itemUnequipBlockedMessage,
+  slotEquipBlockedMessage,
+} from "../../gear/gearText";
+import { itemCannotUnequip, unequipLockTrait } from "../../gear/traits";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   buyOffer,
@@ -270,8 +275,10 @@ export function equipBlockedStatus(
   target: EquipSlot | undefined,
 ): string {
   const worn = target ? findItem(gear, gear.equipped[target]!) : undefined;
-  if (worn && itemCannotUnequip(ctx.catalog, worn)) {
-    return `${resolveItem(ctx.catalog, worn)?.name ?? "That piece"} is cursed — slot locked`;
+  const lock = worn ? unequipLockTrait(ctx.catalog, worn) : undefined;
+  if (worn && lock) {
+    const name = resolveItem(ctx.catalog, worn)?.name ?? "That piece";
+    return slotEquipBlockedMessage(name, lock.label);
   }
   return "Cannot equip there";
 }
@@ -327,12 +334,13 @@ function reduceBagUnequip({
       save,
       state: { ...state, status: "Only a worn item comes off" },
     };
-  if (itemCannotUnequip(ctx.catalog, sel.item)) {
+  const lock = unequipLockTrait(ctx.catalog, sel.item);
+  if (lock) {
     return {
       save,
       state: {
         ...state,
-        status: `${sel.name} is cursed — cannot be unequipped`,
+        status: itemUnequipBlockedMessage(sel.name, lock.label),
       },
     };
   }
@@ -450,7 +458,9 @@ function reduceGearPanelBuy(
       next = { ...next, gear: gearAfter };
       status = `${r.message} and equipped it`;
     } else if (buyEquipBlockedByCurse(ctx, next.gear, target)) {
-      status = `${r.message} — cursed piece blocks that slot`;
+      const worn = findItem(next.gear, next.gear.equipped[target!]!)!;
+      const label = unequipLockTrait(ctx.catalog, worn)!.label;
+      status = `${r.message} — ${buyEquipSlotBlockedSuffix(label)}`;
     }
   }
   const offers = shopOffers(next, ctx.shop.ctx, ctx.shop.id);

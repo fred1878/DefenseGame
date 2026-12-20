@@ -321,10 +321,11 @@ export class TraitwrightPanel {
               radius: 12,
             },
       );
+      const chipText = c.summary ? `${c.label}\n${c.summary}` : c.label;
       chip.label
-        .setText(c.label)
+        .setText(chipText)
         .setColor(c.selected ? DG_THEME.bgPanel : DG_THEME.textPrimary);
-      chip.label.fit(c.label, CHIP_W - 10);
+      chip.label.fit(chipText, CHIP_W - 10);
     });
 
     this.detail.show(v.detail, "");

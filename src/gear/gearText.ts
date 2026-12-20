@@ -482,6 +482,24 @@ export function traitEffectSummary(trait: ItemTraitDef): string {
   ].join(" · ");
 }
 
+export function itemUnequipBlockedMessage(
+  itemName: string,
+  traitLabel: string,
+): string {
+  return `${itemName} is ${traitLabel} — cannot be unequipped`;
+}
+
+export function slotEquipBlockedMessage(
+  pieceName: string,
+  traitLabel: string,
+): string {
+  return `${pieceName} is ${traitLabel} — slot locked`;
+}
+
+export function buyEquipSlotBlockedSuffix(traitLabel: string): string {
+  return `${traitLabel} piece blocks that slot`;
+}
+
 /** How a condition reads on an item line ("while below 30% HP"). */
 export function conditionLabel(c: AffixCondition): string {
   switch (c.kind) {

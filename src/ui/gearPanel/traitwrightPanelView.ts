@@ -4,6 +4,7 @@
  * so the rules read the same in tests as on screen.
  */
 import type { SaveGame } from "../../core/save/saveTypes";
+import { traitEffectSummary } from "../../gear/gearText";
 import { bagItems, isItemLocked } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
@@ -66,6 +67,8 @@ export function createTraitwrightState(): TraitwrightState {
 export type TraitwrightChipView = {
   id: string;
   label: string;
+  /** Generation and runtime rules, for the chip and footnote. */
+  summary: string;
   selected: boolean;
   /** The imprint would pass for the selected item right now. */
   ready: boolean;
@@ -202,6 +205,7 @@ export function traitwrightView(
     .map((trait) => ({
       id: trait.id,
       label: trait.label,
+      summary: traitEffectSummary(trait),
       selected: trait.id === selectedTrait?.id,
       ready: selected
         ? checkImprint(catalog, save, selected, trait.id).ok
@@ -234,6 +238,13 @@ export function traitwrightView(
     imprint,
     selectedTrait,
   );
+
+  const traitHint =
+    !state.note && !refusal && selectedTrait
+      ? traitEffectSummary(selectedTrait)
+      : lesson && !state.note && !refusal
+        ? traitEffectSummary(lesson)
+        : "";
 
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
@@ -269,7 +280,7 @@ export function traitwrightView(
       },
     ],
     footnote: {
-      text: state.note ?? refusal ?? "",
+      text: state.note ?? refusal ?? traitHint,
       color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
     },
   };

@@ -5,9 +5,9 @@
  * Both operations keep the item as the single source of truth: a learned trait
  * lives in `save.learnedTraits`, an imprinted one is appended to
  * `ItemInstance.traits` and resolves through the normal trait modifier path.
- * Only traits with a runtime effect can be taught or imprinted — Ancient and
- * Bound only scale rolls at generation, so they are refused instead of taking
- * the player's gold for nothing.
+ * Only traits with a runtime effect can be taught or imprinted — Ancient only
+ * scales rolls at generation, so it is refused instead of taking the player's
+ * gold for nothing.
  */
 import type { SaveGame } from "../core/save/saveTypes";
 import type {
