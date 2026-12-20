@@ -18287,12 +18287,12 @@ window.CONFIG_MOCK = {
         "startingPoints": 2,
         "rowGates": [
           0,
-          5,
-          10,
-          15,
-          20
+          6,
+          12,
+          18,
+          24
         ],
-        "capstoneAttunement": 2,
+        "capstoneAttunement": 3,
         "pactGates": [
           4,
           8,
