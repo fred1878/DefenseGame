@@ -94,7 +94,9 @@ describe("Traitwright view", () => {
       (c) => c.id === "keen",
     );
     expect(chip?.summary).toMatch(/Crit/i);
-    expect(view(save, { selectedTrait: "keen" }).footnote.text).toMatch(/Crit/i);
+    expect(view(save, { selectedTrait: "keen" }).footnote.text).toMatch(
+      /Crit/i,
+    );
   });
 
   it("turns salvage off on a locked piece and still imprints it", () => {
