@@ -6,7 +6,7 @@
       "objective": { "kind": "clearGroups" },
       "groups": [
         { "atSec": 0, "enemyId": "skirmisher", "count": 4, "spawn": { "zone": "north_thicket" } },
-        { "atSec": 20, "enemyId": "grunt_t2", "count": 3, "trigger": "lanternPostsLit", "elite": { "hpMul": 1.4, "affix": "thorn" } }
+        { "atSec": 20, "enemyId": "grunt_t2", "count": 3, "spawn": { "zone": "north_thicket" }, "trigger": "lanternPostsLit", "elite": { "hpMul": 1.4, "affix": "thorn" } }
       ],
       "chests": [
         { "id": "grove_cache", "loot": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8 }, "trigger": "interact" }
