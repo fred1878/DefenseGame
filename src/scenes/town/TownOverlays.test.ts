@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asScene, fakeScene } from "../../test/fakeScene";
+import { normalizeQuests } from "../../core/data/normalizeQuests";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { TownOverlays, type TownOverlaysHost } from "./TownOverlays";
 
@@ -27,6 +28,7 @@ const state = vi.hoisted(() => ({
     fatal: 0,
   },
   lifecycle: [] as string[],
+  quests: { quests: [] as unknown[] },
 }));
 
 type Panel = {
@@ -121,7 +123,7 @@ vi.mock("../../core/registryKeys", () => ({
   getDataStore: () => ({
     buildings: { wall: 1 },
     enemies: {},
-    quests: { quests: [] },
+    quests: state.quests,
   }),
 }));
 
@@ -222,6 +224,7 @@ beforeEach(() => {
   state.open.debugLaunches = 0;
   state.open.fatal = 0;
   state.lifecycle.length = 0;
+  state.quests = { quests: [] };
 });
 
 function setUp() {
@@ -478,6 +481,65 @@ describe("TownOverlays panels", () => {
     overlays.openDayPlannerPanel();
     expect(state.created.filter((c) => c.kind === "dayPlanner")).toHaveLength(
       2,
+    );
+  });
+
+  it("turns in an evening quest through the planner callback", () => {
+    state.quests = normalizeQuests({
+      quests: [
+        {
+          id: "q_turnin",
+          label: "Turn In",
+          giver: "giver",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "s1",
+              kind: "eveningTurnIn",
+              segments: ["evening"],
+              rewards: [{ kind: "gold", amount: 10 }],
+            },
+          ],
+        },
+      ],
+    });
+    const save = {
+      ...SAVE,
+      night: 2,
+      gold: 100,
+      flags: [],
+      day: { segment: "evening", spent: [] },
+      quests: {
+        progress: {
+          q_turnin: { status: "active", stepIndex: 0, startedNight: 2 },
+        },
+      },
+    } as unknown as SaveGame;
+    const { host, spies } = makeHost(save);
+    const scene = fakeScene();
+    const overlays = new TownOverlays(asScene(scene), host);
+    overlays.openDayPlannerPanel();
+    const plannerOpts = lastPanel("dayPlanner").args[7] as {
+      onQuestTurnIn?: (questId: string) => void;
+    };
+    plannerOpts.onQuestTurnIn?.("q_turnin");
+    expect(spies.onDayChanged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gold: 110,
+        quests: {
+          progress: {
+            q_turnin: {
+              status: "completed",
+              stepIndex: 1,
+              startedNight: 2,
+            },
+          },
+        },
+      }),
     );
   });
 

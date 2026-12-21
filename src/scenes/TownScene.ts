@@ -16,6 +16,7 @@ import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { applySaveLoadout } from "../talents/talentRuntime";
+import { activateStoryQuests } from "../systems/questRules";
 import { pointsAvailable } from "../talents/talentRanks";
 import {
   DEBUG_MENU_CLOSE,
@@ -155,6 +156,12 @@ export class TownScene extends Phaser.Scene {
     }
     const store = getDataStore(this.registry);
     this.applyCampaignDefenseMap(store);
+    const storySave = activateStoryQuests(this.save, store.quests);
+    if (storySave !== this.save) {
+      this.save = storySave;
+      saveProgress(this.save);
+      setSave(this.registry, this.save);
+    }
     applySaveLoadout(this.save);
 
     this.hud = createTownHeader(this);

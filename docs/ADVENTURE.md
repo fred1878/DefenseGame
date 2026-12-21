@@ -594,7 +594,7 @@ Quests are **optional** story and economy threads that stitch together **day seg
 |--------|---------------|-----------------|---------------|
 | `completeActivity` | Run a `day_activities.json` id (adventure or menu) | per activity | Activity succeeds (fail = time only, no advance) |
 | `eveningTurnIn` | Open evening quest board / giver | evening | Player confirms turn-in (**free** — does not consume a segment) |
-| `deliverItem` | Hand in gear from bag (tag or id) | evening | Item removed + validate |
+| `deliverItem` | Hand in gear from bag (`itemId` matches base, unique or trait id) | evening | Item removed + validate |
 | `deliverMaterial` | Spend `save.materials` stacks | afternoon, evening | Qty satisfied |
 | `traderWant` | Complete existing buy-request line | any (Wants tab) | Request fulfilled |
 | `winNight` | Finish defense | — | Next day after won night (optional `minWallHpPct`) |

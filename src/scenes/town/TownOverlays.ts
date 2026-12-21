@@ -36,6 +36,7 @@ import {
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
+import { turnInEveningQuest } from "../../systems/questRules";
 
 /** Scene callbacks the Town overlays need (save access + run launch). */
 export type TownOverlaysHost = {
@@ -283,6 +284,11 @@ export class TownOverlays {
       {
         quests: store.quests,
         onTalentLecture: () => this.openTalentPanel(),
+        onQuestTurnIn: (questId) => {
+          const save = this.host.getSave();
+          const next = turnInEveningQuest(save, questId, store.quests);
+          this.host.onDayChanged(next);
+        },
       },
     );
   }

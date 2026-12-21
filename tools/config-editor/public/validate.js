@@ -1257,6 +1257,11 @@ window.CONFIG_VALIDATE = (() => {
 
     const items = docs["items.json"] || {};
     const bases = new Set(Object.keys(items.bases || {}));
+    const gearIds = new Set([
+      ...bases,
+      ...Object.keys(items.uniques || {}),
+      ...Object.keys(items.traits || {}),
+    ]);
     for (const [id, unique] of Object.entries(items.uniques || {})) {
       if (unique?.baseId && !bases.has(unique.baseId)) {
         add("items.json", `uniques.${id}.baseId`, `unknown base "${unique.baseId}"`);
@@ -1451,6 +1456,10 @@ window.CONFIG_VALIDATE = (() => {
       (Array.isArray(quest?.steps) ? quest.steps : []).forEach((step, si) => {
         const sat = `${at}.steps.${si}`;
         if (step?.activityId) requireRef("quests.json", `${sat}.activityId`, step.activityId, dayActivityIds, "day activity");
+        if (step?.kind === "deliverItem") {
+          if (!step.itemId) add("quests.json", `${sat}.itemId`, "deliverItem step needs itemId");
+          else if (!gearIds.has(step.itemId)) add("quests.json", `${sat}.itemId`, `unknown gear id "${step.itemId}"`);
+        }
         checkDayRewards("quests.json", `${sat}.rewards`, step?.rewards);
       });
     });

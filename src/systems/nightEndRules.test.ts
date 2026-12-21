@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeQuests } from "../core/data/normalizeQuests";
 import { createNewSave } from "../core/save/GameState";
 import type { LootConfig } from "../gear/loot";
 import { gearFixture } from "../test/gearFixture";
@@ -117,6 +118,92 @@ describe("night-end save rules", () => {
     expect(next.townWallHp).toBe(0);
     expect(next.player.hp).toBe(20);
     expect(next).not.toBe(save);
+  });
+
+  const QUESTS = normalizeQuests({
+    quests: [
+      {
+        id: "quest_win",
+        label: "Win",
+        giver: "giver",
+        nightMin: 1,
+        expiresAtNight: 10,
+        prerequisiteQuestIds: [],
+        requiresFlags: [],
+        activate: "side",
+        steps: [
+          {
+            id: "s1",
+            kind: "winNight",
+            rewards: [{ kind: "gold", amount: 5 }],
+          },
+        ],
+      },
+      {
+        id: "quest_expire",
+        label: "Expire",
+        giver: "giver",
+        nightMin: 1,
+        expiresAtNight: 4,
+        prerequisiteQuestIds: [],
+        requiresFlags: [],
+        activate: "side",
+        steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+      },
+    ],
+  });
+
+  it("runs won-night quest hooks only on a win with a quest config", () => {
+    const base = () => {
+      const save = createNewSave();
+      save.night = 4;
+      save.day = { segment: "morning", spent: [] };
+      save.quests = {
+        progress: {
+          quest_win: { status: "active", stepIndex: 0, startedNight: 4 },
+          quest_expire: { status: "active", stepIndex: 0, startedNight: 4 },
+        },
+      };
+      return {
+        wallHp: 50,
+        wallHpStart: 60,
+        rewardGold: 10,
+        save,
+        drops: [],
+        catalog: gearFixture(),
+        loot,
+        quests: QUESTS,
+      };
+    };
+    const won = resolveCampaignNightEndSave({
+      ...base(),
+      won: true,
+      playerHp: 10,
+    });
+    expect(won.save.gold).toBe(15);
+    expect(won.save.quests?.progress.quest_win).toMatchObject({
+      status: "completed",
+      stepIndex: 1,
+    });
+    expect(won.save.quests?.progress.quest_expire?.status).toBe("expired");
+
+    const lost = resolveCampaignNightEndSave({
+      ...base(),
+      won: false,
+      lossReason: "player",
+      playerHp: 0,
+    });
+    expect(lost.save.gold).toBe(lost.result.goldEarned);
+    expect(lost.save.quests?.progress.quest_win?.status).toBe("active");
+    expect(lost.save.quests?.progress.quest_expire?.status).toBe("active");
+
+    const noQuests = resolveCampaignNightEndSave({
+      ...base(),
+      quests: undefined,
+      won: true,
+      playerHp: 10,
+    });
+    expect(noQuests.save.quests?.progress.quest_win?.status).toBe("active");
   });
 
   it("resolveCampaignNightEndSave keeps at least 1 HP and caps at max", () => {

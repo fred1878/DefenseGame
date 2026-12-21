@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
+import { normalizeQuests } from "../core/data/normalizeQuests";
 import { createRng } from "../core/rng";
 import {
   applyAdventureResultDetailed,
@@ -40,6 +41,30 @@ const CFG = normalizeDayActivities({
       mapSize: "small",
       adventureMapId: "adv-plain",
       rewards: [{ kind: "gold", amount: 5 }],
+    },
+  ],
+});
+
+const QUESTS = normalizeQuests({
+  quests: [
+    {
+      id: "quest_hunt",
+      label: "Hunt Quest",
+      giver: "giver",
+      nightMin: 1,
+      expiresAtNight: 10,
+      prerequisiteQuestIds: [],
+      requiresFlags: [],
+      activate: "side",
+      setsFlagOnComplete: "quest_hunt_done",
+      steps: [
+        {
+          id: "s1",
+          kind: "completeActivity",
+          activityId: "hunt",
+          rewards: [{ kind: "gold", amount: 7 }],
+        },
+      ],
     },
   ],
 });
@@ -174,6 +199,53 @@ describe("resolveAdventureEndSave", () => {
       res.save.flags.filter((f) => f === "activity_hunt_done"),
     ).toHaveLength(1);
     expect(res.save.gold).toBe(130 + res.soldGold);
+  });
+
+  it("advances an active activity quest on a won single-map run only", () => {
+    const activeQuest = {
+      quests: {
+        progress: {
+          quest_hunt: {
+            status: "active" as const,
+            stepIndex: 0,
+            startedNight: 5,
+          },
+        },
+      },
+    };
+    const won = resolveAdventureEndSave({
+      save: withDay({}, activeQuest),
+      result: { activityId: "hunt", won: true },
+      quests: QUESTS,
+      ...opts,
+    });
+    expect(won.save.gold).toBe(137);
+    expect(won.save.flags).toContain("quest_hunt_done");
+    expect(won.save.quests?.progress.quest_hunt).toEqual({
+      status: "completed",
+      stepIndex: 1,
+      startedNight: 5,
+    });
+
+    const lost = resolveAdventureEndSave({
+      save: withDay({}, activeQuest),
+      result: { activityId: "hunt", won: false },
+      quests: QUESTS,
+      ...opts,
+    });
+    expect(lost.save.quests?.progress.quest_hunt).toEqual(
+      activeQuest.quests.progress.quest_hunt,
+    );
+
+    const leg = resolveAdventureEndSave({
+      save: withDay({}, activeQuest),
+      result: { activityId: "hunt", won: true, nextRouteLeg: 1 },
+      quests: QUESTS,
+      ...opts,
+    });
+    expect(leg.save.quests?.progress.quest_hunt).toEqual(
+      activeQuest.quests.progress.quest_hunt,
+    );
   });
 
   it("pays an activity with no completion flag and ignores an unknown activity", () => {

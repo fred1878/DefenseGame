@@ -1,3 +1,4 @@
+import type { QuestsConfig } from "../core/data/normalizeQuests";
 import { applyEndlessRunExit } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import {
@@ -6,6 +7,7 @@ import {
   resolveCampaignNightEnd,
 } from "../gear/nightLootSummary";
 import type { CampaignNightLossReason } from "./nightEndMessaging";
+import { applyWonNightQuestHooks } from "./questRules";
 
 export type NightEndOutcome =
   | { won: true }
@@ -74,19 +76,24 @@ export function resolveRunExitSave(
  * persists `resolution.save` and shows `resolution.summary`.
  */
 export function resolveCampaignNightEndSave(
-  input: ResolveCampaignNightEndInput & { playerHp: number },
+  input: ResolveCampaignNightEndInput & {
+    playerHp: number;
+    quests?: QuestsConfig | undefined;
+  },
 ): CampaignNightEndResolution {
-  const { playerHp, ...rest } = input;
+  const { playerHp, quests, ...rest } = input;
   const resolved = resolveCampaignNightEnd(rest);
   const hp = survivedPlayerHp(playerHp);
   const next = resolved.save;
+  const quested =
+    input.won && quests ? applyWonNightQuestHooks(next, quests) : next;
   return {
     ...resolved,
     save: {
-      ...next,
+      ...quested,
       player: {
-        ...next.player,
-        hp: Math.min(next.player.hpMax, Math.max(1, hp)),
+        ...quested.player,
+        hp: Math.min(quested.player.hpMax, Math.max(1, hp)),
       },
     },
   };

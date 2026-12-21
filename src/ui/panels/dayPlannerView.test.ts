@@ -532,6 +532,7 @@ describe("dayPlannerView", () => {
       meta: "Available · Evening board",
       objective: "Hunt the mist",
       detail: "Accept this quest first.",
+      canAccept: true,
       canTurnIn: false,
     });
     expect(byId.get("quest_active_turnin")).toEqual({
@@ -540,6 +541,7 @@ describe("dayPlannerView", () => {
       meta: "Active · Evening turn in",
       objective: "Report to the board",
       detail: "Free. No time spent.",
+      canAccept: false,
       canTurnIn: true,
     });
     expect(byId.get("quest_active_activity")).toMatchObject({

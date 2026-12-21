@@ -388,6 +388,7 @@ describe("DayPlannerOverlay overview, tabs and commit", () => {
     expect(evening.texts()).toContain("Free. No time spent.");
     expect(evening.targets()["day-quest-quest_available"]).toBeDefined();
     expect(evening.targets()["day-quest-quest_turn_in"]).toBeDefined();
+    expect(evening.targets()["day-quest-accept-quest_available"]).toBeDefined();
     expect(evening.targets()["day-activity-commit-menu"]).toBeUndefined();
     expect(evening.targets()["evening-board-turn-in"]).toBeDefined();
     evening.tap("evening-board-turn-in");
@@ -416,6 +417,42 @@ describe("DayPlannerOverlay overview, tabs and commit", () => {
     morning.tap("day-tab-quests");
     expect(morning.texts()).toContain("Only in the evening.");
     expect(morning.targets()["evening-board-turn-in"]).toBeUndefined();
+  });
+
+  it("accepts an available quest from the Quests tab and rejects a stale one", () => {
+    const accepted = open(withDay({ segment: "morning" }), BASIC_CFG, {
+      quests: QUESTS_CFG,
+    });
+    accepted.tap("day-tab-quests");
+    expect(accepted.texts()).toContain("Accept");
+    accepted.tap("day-quest-accept-quest_available");
+    expect(accepted.onChange).toHaveBeenCalledTimes(1);
+    const next = accepted.onChange.mock.calls[0]![0] as SaveGame;
+    expect(next.quests?.progress.quest_available).toEqual({
+      status: "active",
+      stepIndex: 0,
+      startedNight: 2,
+    });
+    expect(accepted.texts()).toContain("Active · Complete activity");
+    expect(
+      accepted.targets()["day-quest-accept-quest_available"],
+    ).toBeUndefined();
+
+    const stale = open(withDay({ segment: "morning" }), BASIC_CFG, {
+      quests: QUESTS_CFG,
+    });
+    stale.tap("day-tab-quests");
+    stale.setSave({
+      ...stale.save(),
+      quests: {
+        progress: {
+          quest_available: { status: "completed", stepIndex: 1 },
+        },
+      },
+    });
+    stale.tap("day-quest-accept-quest_available");
+    expect(stale.onChange).not.toHaveBeenCalled();
+    expect(stale.texts()).toContain("This quest cannot be accepted.");
   });
 
   it("commits talent_lecture and opens the talent panel when wired", () => {

@@ -1774,6 +1774,7 @@ Quest chains and step rows (`docs/ADVENTURE.md`). `check:data` requires an expir
 | `steps` | Linear array of quest step rows. |
 | `kind` | Step kind such as `completeActivity`, `eveningTurnIn` or `deliverItem`. |
 | `activityId` | Day activity id required by a `completeActivity` step. |
+| `itemId` | Gear base, unique or trait id required by a `deliverItem` step. |
 | `objective` | Player-facing objective text for the step. |
 | `segments` | Segments where the step can be turned in. |
 | `rewards` | Array of reward lines granted when the step advances. |

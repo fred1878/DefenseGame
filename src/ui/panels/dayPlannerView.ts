@@ -3,13 +3,18 @@ import type {
   DayActivityDef,
   DayReward,
 } from "../../core/data/normalizeDayActivities";
-import type { QuestDef, QuestsConfig } from "../../core/data/normalizeQuests";
+import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import {
   DAY_SEGMENT_ORDER,
   areaUnlocked,
   canStartActivity,
 } from "../../systems/dayRules";
+import {
+  canTurnInEveningQuest,
+  questBoard,
+  type QuestBoardEntry,
+} from "../../systems/questRules";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -42,6 +47,8 @@ export type DayPlannerQuestCard = {
   objective: string;
   /** What the player can do with the step now. */
   detail: string;
+  /** True when the quest is available to accept. */
+  canAccept: boolean;
   /** True when the evening turn-in can run now. */
   canTurnIn: boolean;
 };
@@ -148,43 +155,30 @@ function cardFor(
   };
 }
 
-function questListed(save: SaveGame, quest: QuestDef): boolean {
-  const status = save.quests?.progress?.[quest.id]?.status ?? "available";
-  if (status === "completed" || status === "expired") return false;
-  if (save.night < quest.nightMin) return false;
-  if (quest.nightMax !== undefined && save.night > quest.nightMax) return false;
-  if (quest.requiresFlags.some((flag) => !save.flags.includes(flag))) {
-    return false;
-  }
-  return !quest.prerequisiteQuestIds.some(
-    (id) => save.quests?.progress?.[id]?.status !== "completed",
-  );
-}
-
 function questCardFor(
   save: SaveGame,
-  quest: QuestDef,
+  entry: QuestBoardEntry,
   cfg: DayActivitiesConfig,
+  questsCfg: QuestsConfig,
 ): DayPlannerQuestCard {
-  const progress = save.quests?.progress?.[quest.id];
-  const active = progress?.status === "active";
-  const index = Math.min(progress?.stepIndex ?? 0, quest.steps.length - 1);
-  const step = quest.steps[index]!;
+  const quest = entry.quest;
+  const step = entry.step;
   const objective = step.objective ?? stepKindLabel(step.kind);
-  if (!active) {
+  if (entry.status === "available") {
     return {
       id: quest.id,
       label: quest.label,
       meta: `Available · ${humanize(quest.giver)}`,
       objective,
       detail: "Accept this quest first.",
+      canAccept: true,
       canTurnIn: false,
     };
   }
   let detail = "Complete this step on the board.";
   let canTurnIn = false;
   if (step.kind === "eveningTurnIn") {
-    canTurnIn = save.day?.segment === "evening";
+    canTurnIn = canTurnInEveningQuest(save, quest.id, questsCfg);
     detail = canTurnIn ? "Free. No time spent." : "Only in the evening.";
   } else if (step.kind === "completeActivity") {
     const id = step.activityId!;
@@ -197,6 +191,7 @@ function questCardFor(
     meta: `Active · ${stepKindLabel(step.kind)}`,
     objective,
     detail,
+    canAccept: false,
     canTurnIn,
   };
 }
@@ -224,9 +219,9 @@ export function dayPlannerView(
     emptyText: "",
   };
   if (tab === "quests") {
-    view.quests = questsCfg.quests
-      .filter((quest) => questListed(save, quest))
-      .map((quest) => questCardFor(save, quest, cfg));
+    view.quests = questBoard(save, save.night, questsCfg).map((entry) =>
+      questCardFor(save, entry, cfg, questsCfg),
+    );
     if (view.quests.length === 0) view.emptyText = "No quests yet.";
     return view;
   }

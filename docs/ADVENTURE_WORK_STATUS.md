@@ -44,7 +44,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP10 | Content mist + loot | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | content complete: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `adventure-hunt-t1`, mist random-event rows; second mist group uses `north_thicket` |
 | WP11 | Content refugee route | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | content complete: refugee maps, route, encounters + `adventure-escort-t2`, `refugee_column`; ally contract handler, `requiresAreaId` planner filter, `debt_road_patrol` follow-up card, and refugee route scene test |
 | WP12 | Evening tab + board | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | Quests tab + evening board UI (Turn in shows when a handler is wired), `talent_lecture` town row (opens talent panel), `memorial_rite` evening row |
-| WP13 | questRules | not_started | | | |
+| WP13 | questRules | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `questRules` pure rules, step requirements (`deliverItem`, `chooseMenu`, evening), adventure/night hooks, planner accept + evening turn-in wiring, data validator `itemId` check |
 | WP14 | Night buffs in Defense | not_started | | | |
 | WP15 | Quest courier content | not_started | | | |
 | WP16 | Allies in Defense | not_started | | | post-MVP |

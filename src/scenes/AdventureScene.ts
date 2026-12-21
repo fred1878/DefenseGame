@@ -245,6 +245,7 @@ export class AdventureScene extends Phaser.Scene {
         : undefined;
     const resolved = resolveAdventureEndSave({
       save: getSave(this.registry),
+      quests: this.store.quests,
       result: {
         activityId: this.boot.activityId,
         won,

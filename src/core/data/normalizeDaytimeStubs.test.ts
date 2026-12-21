@@ -370,6 +370,45 @@ describe("normalizeQuests", () => {
         },
       ]),
     ).toThrow(/A completeActivity step needs activityId/);
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "deliverItem", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A deliverItem step needs itemId/);
+  });
+
+  it("keeps itemId on deliverItem steps", () => {
+    const cfg = normalizeQuests({
+      quests: [
+        {
+          id: "quest_test",
+          label: "Test",
+          giver: "evening_board",
+          nightMin: 2,
+          expiresAtNight: 5,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "s1",
+              kind: "deliverItem",
+              itemId: "unique_barrow_relic",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    expect(cfg.quests[0]?.steps[0]).toEqual({
+      id: "s1",
+      kind: "deliverItem",
+      itemId: "unique_barrow_relic",
+      rewards: [],
+    });
   });
 });
 

@@ -946,8 +946,10 @@ type DayProfileRow = {
   bands?: Array<{ rewards?: DayRewardRow[] }>;
 };
 type DayStepRow = {
+  id?: string;
   kind?: string;
   activityId?: string;
+  itemId?: string;
   rewards?: DayRewardRow[];
 };
 type DayQuestRow = {
@@ -980,6 +982,11 @@ type DayDocs = {
   "day_shops.json": { shops: Array<{ id?: string }> };
   "permanents.json": { permanents: Array<{ id?: string }> };
   "loot.json": { tables: Record<string, unknown> };
+  "items.json"?: {
+    bases?: Record<string, unknown>;
+    uniques?: Record<string, unknown>;
+    traits?: Record<string, unknown>;
+  };
 };
 
 /** Minimal daytime documents that satisfy every cross-reference rule. */
@@ -1207,6 +1214,30 @@ describe("Daytime data cross-reference validation", () => {
       "quests.0.steps.0.rewards.0.shopId",
     ]);
     expect(issues[0]?.message).toMatch(/expiresAfterNights/);
+  });
+
+  it("requires and checks gear itemId on deliverItem steps", () => {
+    const docs = dayDocs();
+    docs["items.json"] = {
+      bases: { blade: {} },
+      uniques: { unique_relic: { baseId: "blade" } },
+      traits: { relic_tag: {} },
+    };
+    const quest = docs["quests.json"].quests[0]!;
+    quest.steps = [
+      { id: "s1", kind: "deliverItem", rewards: [] },
+      { id: "s2", kind: "deliverItem", itemId: "missing_id", rewards: [] },
+      { id: "s3", kind: "deliverItem", itemId: "unique_relic", rewards: [] },
+      { id: "s4", kind: "deliverItem", itemId: "blade", rewards: [] },
+      { id: "s5", kind: "deliverItem", itemId: "relic_tag", rewards: [] },
+    ];
+    const issues = issuesForFile(docs, "quests.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "quests.0.steps.0.itemId",
+      "quests.0.steps.1.itemId",
+    ]);
+    expect(issues[0]?.message).toMatch(/needs itemId/);
+    expect(issues[1]?.message).toMatch(/unknown gear id/);
   });
 
   it("reports unknown or missing encounter loot tables", () => {

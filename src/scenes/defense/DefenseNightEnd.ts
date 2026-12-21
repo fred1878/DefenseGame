@@ -249,6 +249,7 @@ export function runDefenseCampaignNightEnd(
   const structures = settleCampaignStructures(input);
   const resolved = resolveCampaignNightEndSave({
     playerHp,
+    quests: peekDataStore(ctx.registry)?.quests,
     won: input.won,
     ...(input.lossReason !== undefined ? { lossReason: input.lossReason } : {}),
     wallHp: input.wallHp,
