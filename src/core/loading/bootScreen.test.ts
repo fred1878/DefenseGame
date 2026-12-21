@@ -82,6 +82,9 @@ describe("bootScreen", () => {
 
     fireWindowError(new Error("ResizeObserver loop limit exceeded"));
     fireWindowError("Script error.");
+    const rejection = new Event("unhandledrejection");
+    Object.defineProperty(rejection, "reason", { value: "Script error." });
+    window.dispatchEvent(rejection);
 
     expect(log).not.toHaveBeenCalled();
     expect(splash.textContent).toBe("Loading…");
