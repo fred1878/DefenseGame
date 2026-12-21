@@ -421,9 +421,9 @@ export type TalentNodeDef = {
   /** Nodes sharing a group at the same station are pick-one. */
   group?: string;
   /**
-   * Attunement tier this node needs in its tree. Omitted = the capstone rule
-   * (a station V node needs `capstoneAttunement`, everything else 0), so a
-   * node can opt out with `attunement: 0` or ask for more.
+   * Attunement tier this node needs in its tree. Omitted = pick-one station V
+   * nodes need `capstoneAttunement`; all other nodes need 0 unless they set a
+   * tier here (station III pick-one use `2`).
    */
   attunement?: number;
   maxRank: number;

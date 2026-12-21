@@ -200,8 +200,10 @@ export function requirementLabel(parent: TalentParent, rank: number): string {
 }
 
 /**
- * Attunement tier a node needs: its own `attunement` when set, otherwise the
- * capstone rule (station V needs `capstoneAttunement`, every other station 0).
+ * Attunement tier a node needs: its own `attunement` when set; otherwise station
+ * V pick-one nodes (`group` at the top station) need `capstoneAttunement`, and
+ * everything else needs 0. Station III pick-one gates are explicit on each node
+ * (`attunement: 2`).
  */
 export function nodeAttunementGate(
   catalog: TalentCatalog,
@@ -209,7 +211,10 @@ export function nodeAttunementGate(
 ): number {
   if (node.attunement !== undefined) return node.attunement;
   const topStation = catalog.config.rowGates.length;
-  return node.station === topStation ? catalog.config.capstoneAttunement : 0;
+  if (node.station === topStation && node.group) {
+    return catalog.config.capstoneAttunement;
+  }
+  return 0;
 }
 
 /** Why the next rank cannot be learned (ignoring points), or null when open. */

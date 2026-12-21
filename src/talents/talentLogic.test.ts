@@ -282,6 +282,42 @@ describe("talents", () => {
     expect(lockReason(cat, wide, { tree: a3.tree, node: optedOut })).toBeNull();
   });
 
+  it("Kairos Due Time opts out of capstone attunement; Rewind keeps attunement III", () => {
+    const live = getTalentCatalog();
+    const kairos = live.trees.find((t) => t.id === "kairos");
+    expect(kairos).toBeDefined();
+    const dueTime = kairos!.nodes.find((n) => n.id === "due_time");
+    const rewind = kairos!.nodes.find((n) => n.id === "rewind");
+    const stillField = kairos!.nodes.find((n) => n.id === "still_field");
+    expect(dueTime).toBeDefined();
+    expect(rewind).toBeDefined();
+    expect(stillField).toBeDefined();
+    expect(nodeAttunementGate(live, dueTime!)).toBe(0);
+    expect(nodeAttunementGate(live, stillField!)).toBe(0);
+    expect(nodeAttunementGate(live, rewind!)).toBe(3);
+  });
+
+  it("only station-V pick-one nodes need capstone attunement in shipped trees", () => {
+    const live = getTalentCatalog();
+    const top = live.config.rowGates.length;
+    const cap = live.config.capstoneAttunement;
+    for (const tree of live.trees) {
+      for (const node of tree.nodes) {
+        const gate = nodeAttunementGate(live, node);
+        if (node.attunement !== undefined) {
+          expect(gate, `${tree.id}/${node.id}`).toBe(node.attunement);
+        } else if (node.station === top && node.group) {
+          expect(gate, `${tree.id}/${node.id}`).toBe(cap);
+        } else {
+          expect(gate, `${tree.id}/${node.id}`).toBe(0);
+        }
+        if (node.station === 3 && node.group) {
+          expect(node.attunement, `${tree.id}/${node.id}`).toBe(2);
+        }
+      }
+    }
+  });
+
   it("earns pact ranks from spend in both trees, for free", () => {
     expect(pactRank(cat, { ranks: {}, earned: 9 }, cat.pacts[0]!)).toBe(0);
     const one = { ranks: { a1: 1, b1: 1 }, earned: 9 };

@@ -19116,6 +19116,7 @@ window.CONFIG_MOCK = {
               "name": "Master Artificer",
               "icon": "gear-hammer",
               "station": 5,
+              "attunement": 0,
               "maxRank": 3,
               "description": "The work is never finished.",
               "perRank": {
@@ -19990,6 +19991,7 @@ window.CONFIG_MOCK = {
               "station": 5,
               "group": "kairos_5",
               "maxRank": 1,
+              "attunement": 3,
               "description": "The night gives the last three seconds back.",
               "perRank": {
                 "modifiers": [
@@ -20049,6 +20051,7 @@ window.CONFIG_MOCK = {
               "icon": "duration",
               "station": 5,
               "maxRank": 3,
+              "attunement": 0,
               "description": "Everything you owe comes due at once.",
               "perRank": {
                 "modifiers": [
@@ -20070,6 +20073,7 @@ window.CONFIG_MOCK = {
               "name": "Still Field",
               "icon": "temporary-shield",
               "station": 5,
+              "attunement": 0,
               "maxRank": 2,
               "description": "The field takes the edge off every blow.",
               "perRank": {
@@ -20971,6 +20975,7 @@ window.CONFIG_MOCK = {
               "id": "sixth_wind",
               "name": "Sixth Wind",
               "icon": "life-in-the-balance",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Still here. Still standing.",
               "perRank": {
@@ -20995,6 +21000,7 @@ window.CONFIG_MOCK = {
               "id": "nine_lives",
               "name": "Nine Lives",
               "icon": "life-support",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Nine times the night tries.",
               "perRank": {
