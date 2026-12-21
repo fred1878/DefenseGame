@@ -232,4 +232,45 @@ describe("night-end save rules", () => {
     expect(won.save.player.hp).toBe(won.save.player.hpMax);
     expect(won.result.goldEarned).toBe(10);
   });
+
+  it("ticks night buff durations on a win and keeps them on a loss", () => {
+    const base = () => {
+      const save = createNewSave();
+      save.nightBuffs = [
+        { buffId: "wall_repair_boost", nightsLeft: 1 },
+        { buffId: "spell_power", nightsLeft: 2 },
+      ];
+      return {
+        won: true,
+        wallHp: 50,
+        wallHpStart: 60,
+        rewardGold: 10,
+        save,
+        drops: [],
+        catalog: gearFixture(),
+        loot,
+      };
+    };
+
+    const won = resolveCampaignNightEndSave({ ...base(), playerHp: 10 });
+    expect(won.save.nightBuffs).toEqual([
+      { buffId: "spell_power", nightsLeft: 1 },
+    ]);
+
+    const lost = resolveCampaignNightEndSave({
+      ...base(),
+      won: false,
+      lossReason: "wall" as const,
+      playerHp: 10,
+    });
+    expect(lost.save.nightBuffs).toEqual([
+      { buffId: "wall_repair_boost", nightsLeft: 1 },
+      { buffId: "spell_power", nightsLeft: 2 },
+    ]);
+
+    const short = base();
+    short.save.nightBuffs = [{ buffId: "wall_repair_boost", nightsLeft: 1 }];
+    const expired = resolveCampaignNightEndSave({ ...short, playerHp: 10 });
+    expect("nightBuffs" in expired.save).toBe(false);
+  });
 });

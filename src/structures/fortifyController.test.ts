@@ -244,6 +244,44 @@ describe("FortifyController", () => {
       message: "Already at the top tier",
     });
   });
+
+  it("applies the wall repair night buff discount to repair costs", () => {
+    const base = saveWith(1, 300);
+    const [a] = freeTiles(6, 1) as [number];
+    const save: SaveGame = {
+      ...base,
+      nightBuffs: [{ buffId: "wall_repair_boost", nightsLeft: 1 }],
+      defense: {
+        ...base.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "palisade",
+            tileX: a,
+            tileY: 6,
+            level: 1,
+            hp: 40,
+          },
+        ],
+      },
+    };
+    const { nightBuffs: _buffs, ...plainSave } = save;
+    const plain = new FortifyController(cfg(), plainSave, () => {});
+    const discounted = new FortifyController(cfg(), save, () => {});
+    const plainCost = plain.repairCost();
+    const expected = Math.ceil((plainCost * 75) / 100);
+    expect(discounted.repairCost()).toBe(expected);
+
+    discounted.select("s1");
+    expect(discounted.selectedRepairCost()).toBe(expected);
+    const gold = discounted.save.gold;
+    expect(discounted.repairSelected().kind).toBe("selected");
+    expect(discounted.save.gold).toBe(gold - expected);
+
+    const all = new FortifyController(cfg(), save, () => {});
+    expect(all.repairAll().kind).toBe("deselected");
+    expect(all.save.gold).toBe(300 - expected);
+  });
 });
 
 describe("FortifyController refusals and idle getters", () => {

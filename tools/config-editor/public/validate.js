@@ -1363,6 +1363,21 @@ window.CONFIG_VALIDATE = (() => {
     const routeIds = refSet("adventure_routes.json", "routes");
     const profileIds = refSet("day_reward_profiles.json", "profiles");
     const buffIds = refSet("night_buffs.json", "buffs");
+    // Mirrors NIGHT_BUFF_HANDLERS in src/systems/applyNightBuffMods.ts.
+    const NIGHT_BUFF_HANDLER_IDS = new Set([
+      "structureRepairDiscount25",
+      "townWallHpMaxMul095",
+      "spellDamagePct15",
+      "memorialCourage",
+    ]);
+    listOf("night_buffs.json", "buffs").forEach((buff, i) => {
+      const at = `buffs.${i}.handler`;
+      if (typeof buff?.handler !== "string" || !buff.handler) {
+        add("night_buffs.json", at, "needs a handler id");
+      } else if (!NIGHT_BUFF_HANDLER_IDS.has(buff.handler)) {
+        add("night_buffs.json", at, `unknown night buff handler "${buff.handler}"`);
+      }
+    });
     const materialIds = refSet("town_materials.json", "materials");
     const allyIds = refSet("allies.json", "allies");
     const permanentIds = refSet("permanents.json", "permanents");

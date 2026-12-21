@@ -293,6 +293,24 @@ describe("structureEconomy", () => {
       );
     });
 
+    it("applies a repair discount percent to costs and payments", () => {
+      const save = withLayout([palisade({ uid: "a", hp: 60 })]);
+      const full = repairAllFullCost(cfg(), save.defense.structures);
+      const discounted = repairAllFullCost(cfg(), save.defense.structures, 25);
+      expect(discounted).toBe(Math.ceil((full * 75) / 100));
+      expect(structureRepairCost(cfg(), save.defense.structures[0]!, 25)).toBe(
+        discounted,
+      );
+
+      const all = repairAllStructures(cfg(), save, undefined, 25);
+      expect(all.ok).toBe(true);
+      expect(all.save.gold).toBe(500 - discounted);
+
+      const one = repairStructure(cfg(), save, "a", undefined, 25);
+      expect(one.ok).toBe(true);
+      expect(one.save.gold).toBe(500 - discounted);
+    });
+
     it("refuses to repair a ruin, a missing uid, or an undamaged structure", () => {
       const save = withLayout([palisade({ hp: 0, ruined: true })]);
       expect(repairStructure(cfg(), save, "s1").message).toBe(

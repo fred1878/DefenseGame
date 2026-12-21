@@ -8,6 +8,7 @@ const nightEnd = vi.hoisted(() => ({
 vi.mock("./DefenseNightEnd", () => nightEnd);
 
 import type { DataStore } from "../../core/data/DataStore";
+import { NEUTRAL_NIGHT_MODS } from "../../systems/applyNightBuffMods";
 import {
   type DefenseRunModeContext,
   defenseRunModeStrategy,
@@ -24,7 +25,8 @@ function ctx(): DefenseRunModeContext {
     mitigation: { incoming: 0, landed: 0, dodged: 0, healed: 0, lifesteal: 0 },
   };
   const run = {
-    save: { night: 4 },
+    save: { night: 4, townWallHpMax: 100 },
+    nightMods: { ...NEUTRAL_NIGHT_MODS, wallHpMaxMul: 1.1 },
     wallHp: 30,
     wallHpStart: 50,
     rewardGold: 70,
@@ -68,6 +70,7 @@ describe("defenseRunModeStrategy", () => {
         lossReason: "wall",
         wallHp: 30,
         wallHpStart: 50,
+        wallHpMax: 110,
         rewardGold: 70,
         jackpotGold: 3,
         save: c.run.save,

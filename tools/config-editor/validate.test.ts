@@ -976,7 +976,7 @@ type DayDocs = {
   };
   "day_reward_profiles.json": { profiles: DayProfileRow[] };
   "quests.json": { quests: DayQuestRow[] };
-  "night_buffs.json": { buffs: Array<{ id?: string }> };
+  "night_buffs.json": { buffs: Array<{ id?: string; handler?: string }> };
   "town_materials.json": { materials: Array<{ id?: string }> };
   "allies.json": { allies: Array<{ id?: string }> };
   "day_shops.json": { shops: Array<{ id?: string }> };
@@ -1082,7 +1082,11 @@ function dayDocs(): DayDocs {
         },
       ],
     },
-    "night_buffs.json": { buffs: [{ id: "wall_repair_boost" }] },
+    "night_buffs.json": {
+      buffs: [
+        { id: "wall_repair_boost", handler: "structureRepairDiscount25" },
+      ],
+    },
     "town_materials.json": { materials: [{ id: "heartwood" }] },
     "allies.json": { allies: [{ id: "militia-captain" }] },
     "day_shops.json": { shops: [{ id: "shop-itinerant" }] },
@@ -1238,6 +1242,22 @@ describe("Daytime data cross-reference validation", () => {
     ]);
     expect(issues[0]?.message).toMatch(/needs itemId/);
     expect(issues[1]?.message).toMatch(/unknown gear id/);
+  });
+
+  it("requires a registered handler on every night buff", () => {
+    const docs = dayDocs();
+    docs["night_buffs.json"].buffs = [
+      { id: "wall_repair_boost", handler: "structureRepairDiscount25" },
+      { id: "spell_power", handler: "no_handler" },
+      { id: "morale_break" },
+    ];
+    const issues = issuesForFile(docs, "night_buffs.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "buffs.1.handler",
+      "buffs.2.handler",
+    ]);
+    expect(issues[0]?.message).toMatch(/unknown night buff handler/);
+    expect(issues[1]?.message).toMatch(/needs a handler id/);
   });
 
   it("reports unknown or missing encounter loot tables", () => {

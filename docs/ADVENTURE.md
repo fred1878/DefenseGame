@@ -344,7 +344,7 @@ Design rules:
 |-----------|---------------|--------------|----------------|----------------------------|
 | **Currency & gear** | `gold`, `loot` | Immediate spend / equip | Any activity | `gold`, `rollLoot` → bag ([ITEMS.md](./ITEMS.md)) |
 | **Special shop access** | `unlockShop` | Opens or upgrades a **vendor** not on the default town plate (segment-limited stock, better odds, unique catalogue) | Quest chain, evening exclusive, delve boss | `save.flags`, `save.shops` extension (`unlockedShopIds`, `activeVendorSessions`); town building or planner entry with `opensShop` + `requiresFlag` |
-| **Temporary buffs** | `nightBuff` | Strong boost for **the next defense night only** (or “remaining day” where relevant) | Shrine, caravan, risky delve | `save.nightBuffs[]` with `{ id, stacks?, expiresAfterNight: true }`; consumed in `prepareDefenseNight` / Defense tick (damage, wall repair, spawn debuff, etc.) — data in `public/data/night_buffs.json` |
+| **Temporary buffs** | `nightBuff` | Strong boost for **the next defense night only** (or “remaining day” where relevant) | Shrine, caravan, risky delve | `save.nightBuffs[]` with `{ buffId, nightsLeft }`; duplicate entries stack only under a `sum` rule; consumed in `applyNightBuffMods` at Defense start / ticked on won nights — data in `public/data/night_buffs.json` |
 | **Support characters** | `allyUnlock` / `allyContract` | NPC **ally** for next night and/or next adventure (tank, healer, trapper, quartermaster) | Escort quests, rescue nodes | `save.allies` — roster id, contract nights remaining, loadout hooks; Defense spawns ally shell reusing enemy/player entity patterns |
 | **Cap materials** | `townMaterial` | Stackable **materials** spent in town to raise **building level caps** or Yard/Fortify limits beyond vanilla `buildings.json` | Morning gather, mine delve | `save.materials: Record<materialId, number>`; spend at Witchlight / Yard / future town centre; raises per-building `maxLevel` or `maxStructuresByYardLevel` ceiling stored on save |
 | **Permanent upgrades** | `permanentUpgrade` | One-time account-on-save unlock (new spell slot page, +bag row, trader request slot, structure type, talent point, damage vs elite) | Whole-day dungeon, storyline quest | `save.permanents: string[]` or typed map; checked by shop/talent/structure validators |
@@ -813,7 +813,7 @@ shops?: /* extends SaveShops */ {
 };
 ```
 
-On **won** night → `prepareDefenseNight`: reset `day.segment` / `day.spent` (new morning), **retain** `day.activeRun` if set, tick quest expirations, decrement `nightBuffs` / ally `nightsLeft`. On **lost** night → **do not** mutate `day`, `activeRun`, or quest progress.
+On **won** night → `prepareDefenseNight`: reset `day.segment` / `day.spent` (new morning), **retain** `day.activeRun` if set, tick quest expirations, decrement `nightBuffs` (in `applyNightResultDetailed`) / ally `nightsLeft`. On **lost** night → **do not** mutate `day`, `activeRun`, or quest progress.
 
 ---
 
@@ -892,11 +892,13 @@ MVP uses **one handler function per buff id** — no open-ended `mods` object. D
 | Field | Rule |
 |-------|------|
 | `scope` | `defense` (MVP) \| `adventure` \| `both` — handler must support scope |
-| `durationNights` | Decrement on `prepareDefenseNight`; remove at 0 |
-| `stackRule` | `replace` \| `max` \| `sum` (applied before invoking handler when stacking) |
+| `durationNights` | Decrement on a won night (`applyNightResultDetailed`); remove at 0 |
+| `stackRule` | `replace` \| `max` \| `sum` — `replace` and `max` keep one active instance (duplicates never stack); `sum` runs the handler once per active duplicate entry |
 | `handler` | Registered id → `(save, buffInstance) => SaveGame` or Defense-side modifier attachment |
 
 **Order on night start:** `normalizeSave` → `applyNightBuffMods` (dispatch handlers for active `save.nightBuffs`) → enter Defense. New buff = **new handler** + JSON row (no generic mod keys in v1).
+
+Shipped handlers: `structureRepairDiscount25` (25% off structure repair costs), `townWallHpMaxMul095` (-5% wall HP max for the night), `spellDamagePct15` (+15% spell damage in Defense), `memorialCourage` (+10% wall HP max for the night; the earlier enemy-morale-break idea has no morale system yet, so the rite steadies the wall instead). The night-end summary shows the night's wall HP max after these modifiers.
 
 ### `town_materials.json` + cap spends
 

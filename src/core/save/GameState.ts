@@ -26,6 +26,7 @@ import type {
   SaveDayActiveRun,
   SaveDaySnapshot,
   SaveGame,
+  SaveNightBuff,
   SaveSpellBar,
 } from "./saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
@@ -443,6 +444,13 @@ export function applyAdventureResultDetailed(
   };
 }
 
+/** Won-night tick: every night buff loses one night and expired ones drop. */
+function tickNightBuffDurations(list: SaveNightBuff[]): SaveNightBuff[] {
+  return list
+    .map((buff) => ({ ...buff, nightsLeft: buff.nightsLeft - 1 }))
+    .filter((buff) => buff.nightsLeft > 0);
+}
+
 /** Apply gold, wall damage, night advance and bag drops; keep overflow-sale totals. */
 export function applyNightResultDetailed(
   save: SaveGame,
@@ -463,6 +471,11 @@ export function applyNightResultDetailed(
     ),
     ...(result.won ? { day: dayAfterWonNight(save.day) } : {}),
   };
+  if (result.won && save.nightBuffs?.length) {
+    const nightBuffs = tickNightBuffDurations(save.nightBuffs);
+    if (nightBuffs.length > 0) next.nightBuffs = nightBuffs;
+    else delete next.nightBuffs;
+  }
   next.gold = save.gold + result.goldEarned;
   next.townWallHp = Math.max(0, save.townWallHp - result.wallDamage);
   if (result.structures) {

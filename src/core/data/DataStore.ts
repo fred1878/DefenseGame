@@ -99,6 +99,7 @@ import {
   type PermanentsConfig,
 } from "./normalizePermanents";
 import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
+import { setNightBuffsConfig } from "../../content/nightBuffsConfig";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 export type EnemyDef = {
@@ -263,6 +264,7 @@ export class DataStore {
     this.dayRewardProfiles = normalizeDayRewardProfiles(dayRewardProfilesFile);
     this.quests = normalizeQuests(questsFile);
     this.nightBuffs = normalizeNightBuffs(nightBuffsFile);
+    setNightBuffsConfig(this.nightBuffs);
     this.townMaterials = normalizeTownMaterials(townMaterialsFile);
     this.allies = normalizeAllies(alliesFile);
     this.dayShops = normalizeDayShops(dayShopsFile);

@@ -378,6 +378,26 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.summary.wallText).toBe("0 / 150 HP");
   });
 
+  it("shows the night's wall HP max from night buffs in the summary", () => {
+    const save = createNewSave();
+    save.townWallHpMax = 100;
+    const resolved = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 100,
+      wallHpStart: 110,
+      wallHpMax: 110,
+      rewardGold: 10,
+      save,
+      drops: [],
+      catalog,
+      loot: loot(8),
+    });
+    expect(resolved.summary.wallHpMax).toBe(110);
+    const wear = tuning("gameplay").wall.campaignWinWear;
+    expect(resolved.summary.wallText).toBe(`${100 - wear} / 110 HP`);
+    expect(resolved.save.townWallHpMax).toBe(100);
+  });
+
   it("keeps the first drop when one bag slot is free and sells the rest", () => {
     const save = createNewSave();
     const resolved = resolveCampaignNightEnd({

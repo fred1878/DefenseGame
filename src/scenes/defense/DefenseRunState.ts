@@ -22,6 +22,10 @@ import type { DefenseStructures } from "./DefenseStructures";
 import type { WallBand } from "./WallBandArt";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
+import {
+  NEUTRAL_NIGHT_MODS,
+  type NightBuffMods,
+} from "../../systems/applyNightBuffMods";
 import type { FocusTapFlash } from "../../debug/TouchInputDebugDraw";
 import type { VirtualStick } from "../../input/VirtualStick";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -93,6 +97,8 @@ export class DefenseRunState
 {
   // Scene handles, assigned in DefenseScene.create().
   save!: SaveGame;
+  /** Modifiers from active `save.nightBuffs` for this defense night. */
+  nightMods: NightBuffMods = { ...NEUTRAL_NIGHT_MODS };
   player!: Player;
   stick!: VirtualStick;
   safe!: SafeInsets;

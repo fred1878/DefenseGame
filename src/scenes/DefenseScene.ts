@@ -135,6 +135,7 @@ import {
   transitionDefenseToTown,
 } from "./defense/DefenseNightEnd";
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
+import { effectiveWallHpMax } from "../systems/applyNightBuffMods";
 
 import type { DamageNumberFx } from "../combat/fx/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
@@ -591,7 +592,10 @@ export class DefenseScene extends Phaser.Scene {
           : subtitle,
       livingEnemies: living,
       wallHp: this.run.wallHp,
-      wallHpMax: Math.max(this.run.save.townWallHpMax, this.run.wallHp),
+      wallHpMax: Math.max(
+        effectiveWallHpMax(this.run.save.townWallHpMax, this.run.nightMods),
+        this.run.wallHp,
+      ),
       playerHp: this.run.player.damageable.hp,
       playerHpMax: this.run.player.damageable.maxHp,
       heroTag: this.run.endlessInfiniteHp ? " ∞" : "",

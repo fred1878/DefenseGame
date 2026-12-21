@@ -381,6 +381,7 @@ describe("runDefenseCampaignNightEnd", () => {
     won,
     wallHp: 40,
     wallHpStart: 50,
+    wallHpMax: 50,
     rewardGold: 10,
     jackpotGold: 0,
     save,
@@ -529,6 +530,39 @@ describe("runDefenseCampaignNightEnd", () => {
     // A refused payment reports 0 and leaves the save alone.
     mocks.repairAllStructures.mockReturnValueOnce({ ok: false });
     expect(options.repair?.run()).toBe(0);
+  });
+
+  it("passes the wall repair buff discount to the repair card", () => {
+    mocks.repairAllFullCost.mockClear();
+    mocks.repairAllStructures.mockClear();
+    mocks.settle.mockClear();
+    const t = nightRun();
+    t.save.nightBuffs = [{ buffId: "wall_repair_boost", nightsLeft: 1 }];
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, true));
+    expect(mocks.settle).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      true,
+      25,
+    );
+    expect(mocks.repairAllFullCost).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      25,
+    );
+    const options = mocks.panels.at(-1)!.options;
+    mocks.repairAllStructures.mockReturnValueOnce({
+      ok: true,
+      save: t.save,
+    });
+    options.repair?.run();
+    expect(mocks.repairAllStructures).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      undefined,
+      25,
+    );
   });
 
   it("equips a kept drop through the card's save closure", () => {

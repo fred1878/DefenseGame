@@ -21,6 +21,7 @@ import {
   survivedPlayerHp,
 } from "../../systems/nightEndRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { nightRepairDiscountPct } from "../../systems/applyNightBuffMods";
 import { destroyFragileOnDeath } from "../../gear/deathEffects";
 import { ownedUniqueIds } from "../../gear/inventory";
 import {
@@ -210,6 +211,8 @@ export type DefenseCampaignNightEndInput = {
   lossReason?: CampaignNightLossReason;
   wallHp: number;
   wallHpStart: number;
+  /** Wall HP max for the night after night buffs (the night-end card shows it). */
+  wallHpMax: number;
   rewardGold: number;
   /** Jackpot gold banked by won coin flips; paid only on a won night. */
   jackpotGold: number;
@@ -225,6 +228,7 @@ export type DefenseCampaignNightEndInput = {
 /** Wear and ruins for the base layout (null: nothing to persist). */
 function settleCampaignStructures(
   input: DefenseCampaignNightEndInput,
+  discountPct: number,
 ): { settled: PlacedStructure[]; note: string | null } | null {
   if (!input.structureEnds) return null;
   const cfg = getStructuresConfig();
@@ -233,6 +237,7 @@ function settleCampaignStructures(
     input.save.defense.structures,
     input.structureEnds,
     input.won,
+    discountPct,
   );
   return { settled: structures, note: structureSummaryText(cfg, summary) };
 }
@@ -246,7 +251,8 @@ export function runDefenseCampaignNightEnd(
 
   const catalog = getGearCatalog();
   const playerHp = ctx.player.damageable.hp;
-  const structures = settleCampaignStructures(input);
+  const repairDiscountPct = nightRepairDiscountPct(input.save);
+  const structures = settleCampaignStructures(input, repairDiscountPct);
   const resolved = resolveCampaignNightEndSave({
     playerHp,
     quests: peekDataStore(ctx.registry)?.quests,
@@ -254,6 +260,7 @@ export function runDefenseCampaignNightEnd(
     ...(input.lossReason !== undefined ? { lossReason: input.lossReason } : {}),
     wallHp: input.wallHp,
     wallHpStart: input.wallHpStart,
+    wallHpMax: input.wallHpMax,
     rewardGold: input.rewardGold,
     jackpotGold: input.jackpotGold,
     save: input.save,
@@ -297,10 +304,19 @@ export function runDefenseCampaignNightEnd(
   const cfg = getStructuresConfig();
   const repair = structures
     ? {
-        cost: repairAllFullCost(cfg, current.defense.structures),
+        cost: repairAllFullCost(
+          cfg,
+          current.defense.structures,
+          repairDiscountPct,
+        ),
         run: () => {
           const before = current.gold;
-          const result = repairAllStructures(cfg, current);
+          const result = repairAllStructures(
+            cfg,
+            current,
+            undefined,
+            repairDiscountPct,
+          );
           if (!result.ok) return 0;
           current = result.save;
           saveProgress(current);

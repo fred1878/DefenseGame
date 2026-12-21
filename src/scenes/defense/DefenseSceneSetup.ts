@@ -46,6 +46,10 @@ import { INPUT_MODALITY_CHANGED } from "../../input/inputModality";
 import { configureSceneInput } from "../../input/inputTuning";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
+  applyNightBuffMods,
+  nightStartWallHp,
+} from "../../systems/applyNightBuffMods";
+import {
   setTalentPlayer,
   setTalentSceneHooks,
   talentCombatAbilities,
@@ -190,6 +194,7 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.save = { ...getSave(scene.registry) };
   ensureDefenseSaveSpellBar(scene.run.save);
   const store = getDataStore(scene.registry);
+  scene.run.nightMods = applyNightBuffMods(scene.run.save, store.nightBuffs);
   const setup = resolveDefenseRunSetup(
     scene.registry,
     store,
@@ -208,7 +213,7 @@ function prepareNight(scene: DefenseScene): NightPreparation {
     combat: scene.combat,
     groundAim: scene.groundAimCtl,
   });
-  scene.run.wallHp = Math.max(0, scene.run.save.townWallHp);
+  scene.run.wallHp = nightStartWallHp(scene.run.save, scene.run.nightMods);
   scene.run.wallHpStart = scene.run.wallHp;
   // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
   const e2eWallHp = e2eWallHpOverride(scene.registry);

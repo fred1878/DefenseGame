@@ -240,6 +240,7 @@ export function structureRebuildCost(
 export function structureRepairCost(
   cfg: StructuresConfig,
   s: PlacedStructure,
+  discountPct = 0,
 ): number {
   if (s.ruined === true) return 0;
   const def = cfg.types[s.typeId];
@@ -257,7 +258,14 @@ export function structureRepairCost(
   }
   const raw = Math.max(0, Math.ceil(gold - 1e-9));
   const cap = structureInvestedGold(cfg, s) - structureSellRefund(cfg, s);
-  return Math.min(raw, Math.max(0, cap));
+  return discountedRepairCost(Math.min(raw, Math.max(0, cap)), discountPct);
+}
+
+/** Apply a repair discount percent (`night_buffs.json`) to a gold cost. */
+function discountedRepairCost(cost: number, discountPct: number): number {
+  if (discountPct <= 0) return cost;
+  const pct = Math.min(100, discountPct);
+  return Math.ceil((cost * (100 - pct)) / 100);
 }
 
 /** Total gold of "Repair all" over the whole base layout. */
@@ -275,8 +283,9 @@ export function repairAllCost(
 export function repairAllFullCost(
   cfg: StructuresConfig,
   structures: readonly PlacedStructure[],
+  discountPct = 0,
 ): number {
-  return structures.reduce(
+  const total = structures.reduce(
     (sum, s) =>
       sum +
       (s.ruined === true
@@ -284,6 +293,7 @@ export function repairAllFullCost(
         : structureRepairCost(cfg, s)),
     0,
   );
+  return discountedRepairCost(total, discountPct);
 }
 
 /** Pay for and apply full repair of every standing structure and ruin. */
@@ -291,8 +301,9 @@ export function repairAllStructures(
   cfg: StructuresConfig,
   save: SaveGame,
   policy?: EconomyPolicy,
+  discountPct = 0,
 ): StructureEconomyResult {
-  const cost = repairAllFullCost(cfg, save.defense.structures);
+  const cost = repairAllFullCost(cfg, save.defense.structures, discountPct);
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
@@ -320,11 +331,12 @@ export function repairStructure(
   save: SaveGame,
   uid: string,
   policy?: EconomyPolicy,
+  discountPct = 0,
 ): StructureEconomyResult {
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined === true) return fail(save, "Rebuild it instead");
-  const cost = structureRepairCost(cfg, target);
+  const cost = structureRepairCost(cfg, target, discountPct);
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);

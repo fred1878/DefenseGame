@@ -1,5 +1,6 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
+import { nightRepairDiscountPct } from "../systems/applyNightBuffMods";
 import {
   buildBand,
   isTypeUnlocked,
@@ -191,7 +192,11 @@ export class FortifyController {
 
   /** Gold "Repair all" costs right now (0: nothing to repair or rebuild). */
   repairCost(): number {
-    return repairAllFullCost(this.cfg, this.save.defense.structures);
+    return repairAllFullCost(
+      this.cfg,
+      this.save.defense.structures,
+      nightRepairDiscountPct(this.save),
+    );
   }
 
   /** Gold to rebuild the selected ruin, or null when the selection is not a ruin. */
@@ -227,7 +232,9 @@ export class FortifyController {
   /** Gold repairing just the selected structure costs right now (0: none, a ruin, or undamaged). */
   selectedRepairCost(): number {
     const s = this.selected();
-    return s ? structureRepairCost(this.cfg, s) : 0;
+    return s
+      ? structureRepairCost(this.cfg, s, nightRepairDiscountPct(this.save))
+      : 0;
   }
 
   /** Repair the selected structure only (HP and charges), leaving the rest alone. */
@@ -240,6 +247,7 @@ export class FortifyController {
       this.save,
       this.selectedUid,
       this.policy,
+      nightRepairDiscountPct(this.save),
     );
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
@@ -247,7 +255,12 @@ export class FortifyController {
   }
 
   repairAll(): FortifyTapOutcome {
-    const r = repairAllStructures(this.cfg, this.save, this.policy);
+    const r = repairAllStructures(
+      this.cfg,
+      this.save,
+      this.policy,
+      nightRepairDiscountPct(this.save),
+    );
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
     return { kind: "deselected", message: r.message };
