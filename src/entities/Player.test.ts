@@ -249,6 +249,20 @@ describe("Player animation clips", () => {
     expect(lastPlay(player)).toBe("player_idle_se");
   });
 
+  it("resizes the hero without a physics body when the facing changes", () => {
+    const player = mockPlayer();
+    const setDisplaySize = player.sprite.setDisplaySize as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const calls = setDisplaySize.mock.calls.length;
+    (player.sprite as unknown as { body: null }).body = null;
+
+    player.faceToward(100, 0);
+
+    expect(lastPlay(player)).toBe("player_idle_e");
+    expect(setDisplaySize.mock.calls.length).toBe(calls + 1);
+  });
+
   it("shows diagonal hero rows for diagonal movement and aim", () => {
     const player = mockPlayer();
 

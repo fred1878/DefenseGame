@@ -18,6 +18,7 @@ import {
   type PlayerAnimClip,
 } from "../content/playerSpriteSheets";
 import {
+  applyArcadeCircleCollider,
   enemyCollisionBodyRadius,
   playerBodyRadiusPx,
   tuneArcadeDynamicBody,
@@ -52,6 +53,9 @@ export class Player {
   constructor(scene: Phaser.Scene, x: number, y: number, hpMax: number) {
     this.sprite = scene.physics.add.sprite(x, y, PLAYER_TEXTURE.s);
     const reg = scene.registry;
+    // Play the idle hero frame first so the body circle is sized against the
+    // idle cell, not the 64 px fallback texture.
+    playPlayerAnim(this.sprite, "idle", "s", false);
     // The hero sheets have their own per-clip cell sizes, so the display size
     // is set on its own: `PLAYER_SPRITE_DISPLAY` keeps the height and foot
     // line the old warrior art had.
@@ -62,7 +66,6 @@ export class Player {
       worldBounds: true,
     });
     this.sprite.setDepth(DEFENSE_RENDER_DEPTH.player);
-    playPlayerAnim(this.sprite, "idle", "s", false);
 
     this.damageable = {
       id: "player",
@@ -198,6 +201,26 @@ export class Player {
       : t.meleeWindupMs + t.meleeActiveMs + t.meleeRecoveryMs;
   }
 
+  /** Size the hero for the clip's cell and keep its circle body on the sprite centre. */
+  private applyClipDisplaySize(clip: PlayerAnimClip): void {
+    const reg = this.sprite.scene?.registry;
+    if (!reg) return;
+    const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY_BY_CLIP[clip], reg);
+    this.sprite.setDisplaySize(side, side);
+    const body = this.sprite.body as
+      | Phaser.Physics.Arcade.Body
+      | null
+      | undefined;
+    if (!body) return;
+    applyArcadeCircleCollider(
+      this.sprite,
+      worldUnit(playerBodyRadiusPx(), reg),
+    );
+    if (typeof body.updateFromGameObject === "function") {
+      body.updateFromGameObject();
+    }
+  }
+
   /**
    * Play the clip the FSM calls for. A swing or spell windup keeps the row it
    * started on and its `timeScale` spans that window, so the blow or the release
@@ -227,11 +250,7 @@ export class Player {
     ) {
       return;
     }
-    const reg = this.sprite.scene?.registry;
-    if (reg) {
-      const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY_BY_CLIP[clip], reg);
-      this.sprite.setDisplaySize(side, side);
-    }
+    this.applyClipDisplaySize(clip);
     const anims = this.sprite.anims;
     if (!anims) return;
     anims.timeScale = 1;
