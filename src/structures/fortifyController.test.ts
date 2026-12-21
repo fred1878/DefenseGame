@@ -245,6 +245,33 @@ describe("FortifyController", () => {
     });
   });
 
+  it("spends stone and mortar to raise the Yard and Fortify caps", () => {
+    const onChange = vi.fn();
+    const save: SaveGame = {
+      ...saveWith(1),
+      materials: { stone: 1, mortar: 1 },
+    };
+    const c = new FortifyController(cfg(), save, onChange);
+    const baseCap = cfg().maxStructuresByYardLevel[0]!;
+    const baseBand = cfg().buildRowMax;
+    expect(c.raiseStoneCap()).toMatchObject({ kind: "capRaised" });
+    expect(c.save.materials?.stone).toBe(0);
+    expect(c.capacity().cap).toBe(baseCap + 1);
+    expect(c.raiseMortarCap()).toMatchObject({ kind: "capRaised" });
+    expect(c.save.materials?.mortar).toBe(0);
+    expect(c.band().rowMax).toBe(baseBand + 1);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(c.raiseStoneCap()).toMatchObject({
+      kind: "refused",
+      message: "Need 1 stone (have 0)",
+    });
+    expect(c.raiseMortarCap()).toMatchObject({
+      kind: "refused",
+      message: "Need 1 mortar (have 0)",
+    });
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
   it("applies the wall repair night buff discount to repair costs", () => {
     const base = saveWith(1, 300);
     const [a] = freeTiles(6, 1) as [number];

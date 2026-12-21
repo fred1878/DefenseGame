@@ -49,6 +49,10 @@ export type FortifyUiHandlers = {
   onCopyBase(): void;
   /** Remove every structure from the sandbox layout. */
   onClearLayout(): void;
+  /** Spend one stone to raise the Yard structure slot cap. */
+  onSpendStone?: () => void;
+  /** Spend one mortar to add a Fortify build-band row. */
+  onSpendMortar?: () => void;
 };
 
 /** What the footer shows for the current selection. */
@@ -60,6 +64,10 @@ export type FortifyUiView = {
   yardUpgradeCost: number | null;
   used: number;
   cap: number;
+  /** Stone stacks carried (spend one to raise the Yard slot cap). */
+  stone?: number;
+  /** Mortar stacks carried (spend one to add a build-band row). */
+  mortar?: number;
   palette: Array<{ typeId: StructureTypeId; cost: number; armed: boolean }>;
   /** Selected structure card, or null. */
   card: {
@@ -112,6 +120,8 @@ export class FortifyUi {
   private readonly capLabel: ReturnType<DgKit["section"]>;
   private readonly hintText: Phaser.GameObjects.Text;
   private readonly yardBtn: Button;
+  private readonly stoneCapBtn: Button;
+  private readonly mortarCapBtn: Button;
   private readonly paletteLayer: Phaser.GameObjects.Container;
   private paletteKit: DgKit;
   private paletteCards: PaletteCard[] = [];
@@ -181,6 +191,28 @@ export class FortifyUi {
       "arrowUp",
       () => handlers.onUpgradeYard(),
       { size: 14 },
+    );
+    this.stoneCapBtn = kit.button(
+      120,
+      fy + 12,
+      104,
+      36,
+      "",
+      "neutral",
+      null,
+      () => handlers.onSpendStone?.(),
+      { size: 11 },
+    );
+    this.mortarCapBtn = kit.button(
+      230,
+      fy + 12,
+      100,
+      36,
+      "",
+      "neutral",
+      null,
+      () => handlers.onSpendMortar?.(),
+      { size: 11 },
     );
     // Canvas: a wrapped, centre-aligned hint line (no wrap or align on a BitmapText).
     this.hintText = kit.text(GAME.width / 2, fy + 66, "", {
@@ -336,6 +368,8 @@ export class FortifyUi {
     };
     out.close = this.head.close.center();
     add("yard", this.yardBtn);
+    add("stone", this.stoneCapBtn);
+    add("mortar", this.mortarCapBtn);
     add("sell", this.sellBtn);
     add("done", this.doneBtn);
     add("rebuild", this.rebuildBtn);
@@ -377,10 +411,30 @@ export class FortifyUi {
         ? `Yard L${view.yardLevel + 1} · ${view.yardUpgradeCost}g`
         : "",
     });
+    const stone = view.stone ?? 0;
+    const mortar = view.mortar ?? 0;
+    this.fitCapButton(
+      this.stoneCapBtn,
+      !sandbox && stone > 0,
+      `Stone ${stone} · Yard +1 slot`,
+    );
+    this.fitCapButton(
+      this.mortarCapBtn,
+      !sandbox && mortar > 0,
+      `Mortar ${mortar} · Band +1`,
+    );
     this.hintText.setText(view.hint);
     this.rebuildPalette(view);
     this.updateCard(view);
     this.updateBottomRow(view);
+  }
+
+  /** Show a cap-spend button and fit its label inside the button. */
+  private fitCapButton(btn: Button, visible: boolean, label: string): void {
+    btn.set({ visible, label: visible ? label : "" });
+    if (!visible) return;
+    btn.label.shrink(label, btn.box.w - 14, 9);
+    btn.set({});
   }
 
   private updateBottomRow(view: FortifyUiView): void {

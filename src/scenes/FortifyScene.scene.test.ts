@@ -41,6 +41,7 @@ describe("FortifyScene (real Phaser)", () => {
         ...s,
         night,
         gold: 200,
+        materials: { stone: 1, mortar: 1 },
         buildings: { ...s.buildings, yard: 0 },
       }),
     });
@@ -602,6 +603,26 @@ describe("FortifyScene (real Phaser)", () => {
       value: false,
       configurable: true,
     });
+  });
+
+  it("spends stone and mortar to raise the Yard and Fortify caps", () => {
+    const targets = fortify.e2eGetUiTapTargets();
+    expect(targets.stone).toBeDefined();
+    expect(targets.mortar).toBeDefined();
+    h().tap(targets.stone!.x, targets.stone!.y);
+    expect(peekSave(town.registry)?.materials?.stone).toBe(0);
+    expect(peekSave(town.registry)?.caps?.structureSlots).toBe(1);
+    expect(fortify.e2eState().hint).toContain("stone");
+    const afterStone = fortify.e2eGetUiTapTargets();
+    expect(afterStone.stone).toBeUndefined();
+    h().tap(afterStone.mortar!.x, afterStone.mortar!.y);
+    expect(peekSave(town.registry)?.materials?.mortar).toBe(0);
+    expect(peekSave(town.registry)?.caps?.buildBandRows).toBe(1);
+    expect(fortify.e2eGetUiTapTargets().mortar).toBeUndefined();
+    // A direct call with an empty stack refuses without changing the save.
+    const inner = fortify as unknown as { raiseStoneCap(): void };
+    inner.raiseStoneCap();
+    expect(fortify.e2eState().hint).toContain("Need 1 stone");
   });
 
   it("Close returns to an interactive Town", async () => {

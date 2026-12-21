@@ -207,6 +207,8 @@ export class FortifyScene extends Phaser.Scene {
         onLayouts: this.guard("main", () => this.openLayouts()),
         onCopyBase: this.guard("main", () => this.copyBase()),
         onClearLayout: this.guard("main", () => this.clearLayout()),
+        onSpendStone: this.guard("main", () => this.raiseStoneCap()),
+        onSpendMortar: this.guard("main", () => this.raiseMortarCap()),
       },
       (go) => this.hideFromWorld(go),
     );
@@ -586,6 +588,16 @@ export class FortifyScene extends Phaser.Scene {
     );
     if (result.kind === "upgraded") this.ctl.replaceSave(save);
     this.hint = result.message;
+    this.refresh();
+  }
+
+  private raiseStoneCap(): void {
+    this.hint = this.ctl.raiseStoneCap().message;
+    this.refresh();
+  }
+
+  private raiseMortarCap(): void {
+    this.hint = this.ctl.raiseMortarCap().message;
     this.refresh();
   }
 

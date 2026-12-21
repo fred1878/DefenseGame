@@ -624,3 +624,34 @@ describe("GameState daytime calendar", () => {
     expect(lost.day).toBe(save.day);
   });
 });
+
+describe("normalizeSave caps", () => {
+  it("normalizes cap values and drops junk", () => {
+    const save = createNewSave();
+    const next = normalizeSave({
+      ...save,
+      caps: {
+        heartwood: 2.5,
+        trapChargeDiscount: true,
+        buildings: { wall: 1.2, bad: -1 },
+        foo: "x",
+        bar: null,
+      },
+    } as unknown as SaveGame);
+    expect(next.caps).toEqual({
+      heartwood: 2,
+      trapChargeDiscount: true,
+      buildings: { wall: 1 },
+    });
+    const missing = normalizeSave({
+      ...save,
+      caps: "x",
+    } as unknown as SaveGame);
+    expect(missing.caps).toBeUndefined();
+    const empty = normalizeSave({
+      ...save,
+      caps: {},
+    } as unknown as SaveGame);
+    expect(empty.caps).toBeUndefined();
+  });
+});

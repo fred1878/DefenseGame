@@ -25,6 +25,7 @@ import type {
   SaveDay,
   SaveDayActiveRun,
   SaveDaySnapshot,
+  SaveCaps,
   SaveGame,
   SaveNightBuff,
   SaveSpellBar,
@@ -128,12 +129,14 @@ function migrateSave(
 ): SaveGame {
   const base = createNewSave();
   const spellBar = normalizeSpellBar(save.spellBar);
-  const { day: rawDay, ...rest } = save;
+  const { day: rawDay, caps: rawCaps, ...rest } = save;
   const day = normalizeSaveDay(rawDay);
+  const caps = normalizeSaveCaps(rawCaps);
   return syncPlayerHpMax({
     ...base,
     ...rest,
     ...(day ? { day } : {}),
+    ...(caps ? { caps } : {}),
     player: mergePlayerWithoutLegacyMoveSpeed(base.player, save.player),
     runSeed: normalizeRunSeed(save.runSeed),
     gear: normalizeSaveGear(save.gear, getGearCatalog()),
@@ -317,6 +320,32 @@ function dayAfterWonNight(day: SaveDay | undefined): SaveDay {
       ? { activityCooldownAnchor: { ...day.activityCooldownAnchor } }
       : {}),
   };
+}
+
+function normalizeSaveCaps(raw: unknown): SaveCaps | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: SaveCaps = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "boolean") out[key] = value;
+    else if (typeof value === "number" && Number.isFinite(value)) {
+      out[key] = Math.max(0, Math.floor(value));
+    } else if (
+      key === "buildings" &&
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value)
+    ) {
+      const buildings: Record<string, number> = {};
+      for (const [id, n] of Object.entries(value as Record<string, unknown>)) {
+        if (typeof n === "number" && Number.isFinite(n) && n >= 0) {
+          buildings[id] = Math.floor(n);
+        }
+      }
+      out.buildings = buildings;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function normalizeSaveConsumables(raw: unknown): Record<string, number> {

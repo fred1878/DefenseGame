@@ -551,7 +551,7 @@ export class TownScene extends Phaser.Scene {
       this.overlays.openGearPanel(result.shop);
       return;
     }
-    if (result.kind === "upgraded") {
+    if (result.kind === "upgraded" || result.kind === "capRaised") {
       this.save = save;
       playCoinDeltaSfx(this, goldBefore, save.gold);
       playUiSfx(this, "upgrade");

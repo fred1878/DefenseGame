@@ -397,4 +397,24 @@ describe("TownScene flows (real Phaser)", () => {
     expect(texts).toContain("Town Lv 6");
     expect(texts.some((t) => t.includes("Max stage"))).toBe(false);
   });
+
+  it("Witchlight Beacon spends heartwood to raise the wall cap, then gold to use it", async () => {
+    const save = getSave(town.registry);
+    save.buildings = { ...save.buildings, wall: 10 };
+    save.materials = { ...save.materials, heartwood: 1 };
+    save.gold = 1000;
+    delete save.caps;
+    await restartTown();
+    tapTown(h(), town, "town-building-town_special_witchlight_beacon");
+    h().step(2);
+    const raised = getSave(town.registry);
+    expect(raised.buildings.wall).toBe(10);
+    expect(raised.materials?.heartwood).toBe(0);
+    expect(raised.caps?.buildings?.wall).toBe(1);
+    tapTown(h(), town, "town-building-town_special_witchlight_beacon");
+    h().step(2);
+    const bought = getSave(town.registry);
+    expect(bought.buildings.wall).toBe(11);
+    expect(bought.gold).toBe(320);
+  });
 });

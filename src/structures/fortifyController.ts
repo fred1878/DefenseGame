@@ -2,6 +2,11 @@ import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
 import { nightRepairDiscountPct } from "../systems/applyNightBuffMods";
 import {
+  type MaterialSpendResult,
+  spendMortar,
+  spendStone,
+} from "../systems/materialCaps";
+import {
   buildBand,
   isTypeUnlocked,
   type PlacementError,
@@ -43,6 +48,7 @@ export type FortifyTapOutcome =
   | { kind: "moved"; uid: string; message: string }
   | { kind: "selected"; uid: string; message: string }
   | { kind: "deselected"; message: string }
+  | { kind: "capRaised"; message: string }
   | { kind: "refused"; message: string };
 
 /**
@@ -227,6 +233,29 @@ export class FortifyController {
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
     return { kind: "selected", uid: this.selectedUid, message: r.message };
+  }
+
+  /** Spend one stone to raise the structure slot cap for the current Yard level. */
+  raiseStoneCap(): FortifyTapOutcome {
+    return this.spendCap(spendStone);
+  }
+
+  /** Spend one mortar to add one build-band row. */
+  raiseMortarCap(): FortifyTapOutcome {
+    return this.spendCap(spendMortar);
+  }
+
+  private spendCap(
+    spend: (
+      save: SaveGame,
+      qty: number,
+      policy?: EconomyPolicy,
+    ) => MaterialSpendResult,
+  ): FortifyTapOutcome {
+    const r = spend(this.save, 1, this.policy);
+    if (!r.ok) return { kind: "refused", message: r.message };
+    this.commit(r.save);
+    return { kind: "capRaised", message: r.message };
   }
 
   /** Gold repairing just the selected structure costs right now (0: none, a ruin, or undamaged). */

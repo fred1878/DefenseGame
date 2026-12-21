@@ -85,6 +85,8 @@ export type SaveGame = {
   adventure?: { unlockedAreaIds: string[] };
   /** Cap-raise material stacks (`town_materials.json`). */
   materials?: Record<string, number>;
+  /** Raised town/Fortify caps bought with cap materials (`save.caps`). */
+  caps?: SaveCaps;
   /** Next-night buffs from day content (`night_buffs.json`). */
   nightBuffs?: SaveNightBuff[];
   /** Support ally contracts (`allies.json`). */
@@ -154,6 +156,22 @@ export type SaveDay = {
 export type SaveNightBuff = {
   buffId: string;
   nightsLeft: number;
+};
+
+/**
+ * Raised town / Fortify caps bought with cap materials (`town_materials.json`).
+ * Stored as a flat record so a save can carry both material-id keys and the
+ * semantic cap keys a scene reads; values are raise counts (or 1/0 for flags).
+ */
+export type SaveCaps = Record<string, number | boolean> & {
+  /** Raised max upgrade level per town building id (e.g. `wall`). */
+  buildings?: Record<string, number>;
+  /** Raised structure-slot cap. */
+  structureSlots?: number;
+  /** Raised Fortify build-band row cap. */
+  buildBandRows?: number;
+  /** Trap charge discount flag from resin. */
+  trapChargeDiscount?: boolean;
 };
 
 export type SaveQuestProgress = {

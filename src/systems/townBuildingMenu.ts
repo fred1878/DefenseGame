@@ -13,6 +13,11 @@ import {
 import type { TownPlateInfo } from "../ui/hud/townBuildingPlate";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import { YARD_BUILDING_ID } from "../structures/structureEconomy";
+import {
+  effectiveBuildingMaxLevel,
+  hasMaterial,
+  spendHeartwood,
+} from "./materialCaps";
 
 function upgradeEffectLabel(effect: string): string {
   if (effect === "wallHpMax") return "Wall HP";
@@ -42,6 +47,26 @@ function townBuildingAction(def: TownBuildingDef): string {
  * Name plate for a town building: name, level / max for buildings with an upgrade or shop
  * level (`buildings.json`), the tap action, and whether the next level is affordable.
  */
+/**
+ * Gold for the next upgrade level. Above the authored cost table (a cap raised
+ * with materials), each level adds the last step in the table.
+ */
+export function buildingUpgradeCost(
+  costByLevel: readonly number[],
+  level: number,
+  baseMaxLevel: number = costByLevel.length,
+): number | undefined {
+  const listed = costByLevel[level];
+  if (listed !== undefined) return listed;
+  // A missing price under the authored cap is unavailable, not extrapolated.
+  if (level < baseMaxLevel) return undefined;
+  const last = costByLevel[costByLevel.length - 1];
+  if (last === undefined) return undefined;
+  const prev = costByLevel[costByLevel.length - 2];
+  const step = Math.max(last - (prev ?? last), 1);
+  return last + step * (level - costByLevel.length + 1);
+}
+
 export function townBuildingPlateInfo(
   store: DataStore,
   save: SaveGame,
@@ -56,7 +81,7 @@ export function townBuildingPlateInfo(
   const up = id ? store.buildings[id] : undefined;
   if (!id || !up) return info;
   const level = save.buildings[id] ?? 0;
-  const cost = up.costByLevel[level];
+  const cost = buildingUpgradeCost(up.costByLevel, level, up.maxLevel);
   if (def.opensFortify && level === 0) {
     // Empty plot: a locked plate until the unlock night, then "Build" on the
     // normal plate (still no upgrade badge until level 1 exists).
@@ -70,20 +95,26 @@ export function townBuildingPlateInfo(
       upgradeReady: false,
     };
   }
+  const maxLevel = effectiveBuildingMaxLevel(save, id, up.maxLevel);
+  const canRaiseCap =
+    id === "wall" && level >= maxLevel && hasMaterial(save, "heartwood", 1);
   return {
     ...info,
+    action: canRaiseCap ? "Raise cap" : info.action,
     level,
-    maxLevel: up.maxLevel,
+    maxLevel,
     upgradeReady:
-      level < up.maxLevel &&
-      cost !== undefined &&
-      hasEnoughGold(save, cost, policy),
+      canRaiseCap ||
+      (level < maxLevel &&
+        cost !== undefined &&
+        hasEnoughGold(save, cost, policy)),
   };
 }
 
 export type TownBuildingTapResult =
   | { kind: "noop"; message: string }
   | { kind: "upgraded"; message: string }
+  | { kind: "capRaised"; message: string }
   | { kind: "blocked"; message: string }
   | { kind: "startNight"; message: string }
   | { kind: "openDayPlanner"; message: string }
@@ -251,7 +282,15 @@ function tryApplyBuildingUpgrade(
   policy?: EconomyPolicy,
 ): { save: SaveGame; result: TownBuildingTapResult } {
   const level = save.buildings[id] ?? 0;
-  if (level >= def.maxLevel) {
+  const maxLevel = effectiveBuildingMaxLevel(save, id, def.maxLevel);
+  if (level >= maxLevel) {
+    if (id === "wall" && hasMaterial(save, "heartwood", 1)) {
+      const spent = spendHeartwood(save, 1, policy);
+      return {
+        save: spent.save,
+        result: { kind: "capRaised", message: spent.message },
+      };
+    }
     return {
       save,
       result: {
@@ -260,7 +299,7 @@ function tryApplyBuildingUpgrade(
       },
     };
   }
-  const cost = def.costByLevel[level];
+  const cost = buildingUpgradeCost(def.costByLevel, level, def.maxLevel);
   if (cost === undefined) {
     return {
       save,

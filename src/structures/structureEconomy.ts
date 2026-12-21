@@ -1,6 +1,7 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import { hasEnoughGold, spendGold } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
+import { buildBandBonus, structureCapBonus } from "../systems/materialCaps";
 import {
   maxTier,
   type PlacementRules,
@@ -35,7 +36,12 @@ export function yardLevel(save: SaveGame): number {
 
 /** Placement rules for the persistent base layout (never the sandbox). */
 export function baseRules(save: SaveGame): PlacementRules {
-  return { yardLevel: Math.max(1, yardLevel(save)), sandbox: false };
+  return {
+    yardLevel: Math.max(1, yardLevel(save)),
+    sandbox: false,
+    capBonus: structureCapBonus(save),
+    buildBandBonus: buildBandBonus(save),
+  };
 }
 
 /** Whether Fortify is available: the Yard is built. */
