@@ -1,6 +1,7 @@
 import { createNewSave, normalizeSave } from "./GameState";
 import { migrateRawSave, type RawSave } from "./migrations";
 import { SAVE_VERSION, type SaveGame } from "./saveTypes";
+import { noteSaveReadFailure } from "./saveRecovery";
 import { saveStorageKey } from "./storageKeys";
 import { readStored, writeStoredJson, writeStoredRaw } from "./storageWrite";
 
@@ -90,6 +91,7 @@ export function loadSave(): SaveGame {
   const read = parseStoredSave(raw);
   if (read.ok) return read.save;
   if (!keepUnreadableSave(read.reason)) keepUnreadableAutosave(raw);
+  noteSaveReadFailure({ source: "autosave", reason: read.reason, raw });
   return createNewSave();
 }
 

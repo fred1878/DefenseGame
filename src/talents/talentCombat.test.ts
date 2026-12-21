@@ -871,7 +871,7 @@ describe("time well and winds of change", () => {
     expect(talentStunDurationMs(500)).toBe(1000);
   });
 
-  it("strengthens slow and widens every area", () => {
+  it("strengthens slow and widens frost spell areas", () => {
     install({ slowStrength: { pct: 9, aoeRadiusPct: 30 } });
     expect(talentSlowStrengthMult()).toBeCloseTo(1.09);
     expect(talentAoeRadiusMult()).toBeCloseTo(1.3);
