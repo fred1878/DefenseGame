@@ -1,7 +1,7 @@
 import { playerTuning } from "../config/player";
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type AttackMode } from "../config";
-import { PLAYER_TEXTURE, type PlayerCardinal } from "../content/assets";
+import { PLAYER_TEXTURE, type PlayerDirection } from "../content/assets";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import { arcHitboxHitsTarget } from "../combat/rules/Hitbox";
 import type { Damageable } from "../combat/rules/DamageSystem";
@@ -9,10 +9,11 @@ import { applyDamage, playerWeaponHit } from "../combat/rules/DamageSystem";
 import { gearNoteWeaponMiss, gearWeaponDamageType } from "../gear/gearRuntime";
 import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
 import type { EnemyInstance } from "./Enemy";
-import { cardinalFromAngle, cardinalFromDelta } from "./playerFacing";
+import { directionFromAngle, directionFromDelta } from "./playerFacing";
 import {
   playPlayerAnim,
   PLAYER_SPRITE_DISPLAY,
+  PLAYER_SPRITE_DISPLAY_BY_CLIP,
   playerAnimDurationMs,
   type PlayerAnimClip,
 } from "../content/playerSpriteSheets";
@@ -32,7 +33,7 @@ export class Player {
   private meleeSwingFacingRad = 0;
   /** Melee swings started this run: melee FX starts on a change of this. */
   private meleeSwingsStarted = 0;
-  private cardinalFacing: PlayerCardinal = "s";
+  private facingDirection: PlayerDirection = "s";
   private attackPhase: AttackPhase = "idle";
   private phaseElapsed = 0;
   private hitEnemyIds = new Set<string>();
@@ -42,7 +43,7 @@ export class Player {
   private rangedShotPending = false;
   /** Clip currently on the sprite, and the row it was started for. */
   private animClip: PlayerAnimClip = "idle";
-  private animCardinal: PlayerCardinal = "s";
+  private animDirection: PlayerDirection = "s";
   /** Spell windup / channel in progress: the hero is rooted and shows `cast`. */
   private spellCastPhase: "windup" | "channeling" | null = null;
   /** Length of that phase, so a windup pose spans the whole cast bar. */
@@ -51,9 +52,9 @@ export class Player {
   constructor(scene: Phaser.Scene, x: number, y: number, hpMax: number) {
     this.sprite = scene.physics.add.sprite(x, y, PLAYER_TEXTURE.s);
     const reg = scene.registry;
-    // The sheets are the pack's native 64 px art, so the display size is set on
-    // its own: `PLAYER_SPRITE_DISPLAY` keeps the height and foot line the old
-    // warrior art had.
+    // The hero sheets have their own per-clip cell sizes, so the display size
+    // is set on its own: `PLAYER_SPRITE_DISPLAY` keeps the height and foot
+    // line the old warrior art had.
     const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY, reg);
     this.sprite.setDisplaySize(side, side);
     tuneArcadeDynamicBody(this.sprite, worldUnit(playerBodyRadiusPx(), reg), {
@@ -132,8 +133,8 @@ export class Player {
     const dx = x - this.sprite.x;
     const dy = y - this.sprite.y;
     this.facing = Math.atan2(dy, dx);
-    const card = cardinalFromDelta(dx, dy) ?? cardinalFromAngle(this.facing);
-    this.setCardinalTexture(card);
+    const dir = directionFromDelta(dx, dy) ?? directionFromAngle(this.facing);
+    this.setFacingDirection(dir);
   }
 
   setVelocityFromStick(
@@ -158,18 +159,16 @@ export class Player {
     if (dx !== 0 || dy !== 0) {
       if (!lockMeleeAim) {
         this.facing = Math.atan2(dy, dx);
-        this.setCardinalTexture(cardinalFromDelta(dx, dy)!);
+        this.setFacingDirection(directionFromDelta(dx, dy)!);
       }
-    } else if (!lockMeleeAim) {
-      this.setCardinalTexture("s");
     }
     body.setVelocity(dx * speed, dy * speed);
     this.refreshAnim();
   }
 
-  private setCardinalTexture(card: PlayerCardinal): void {
-    if (card === this.cardinalFacing) return;
-    this.cardinalFacing = card;
+  private setFacingDirection(dir: PlayerDirection): void {
+    if (dir === this.facingDirection) return;
+    this.facingDirection = dir;
     this.refreshAnim();
   }
 
@@ -213,20 +212,25 @@ export class Player {
     if (
       !force &&
       clip === this.animClip &&
-      this.cardinalFacing === this.animCardinal
+      this.facingDirection === this.animDirection
     ) {
       return;
     }
     this.animClip = clip;
-    this.animCardinal = this.cardinalFacing;
+    this.animDirection = this.facingDirection;
     // A channel repeats the cast pose; a windup and a strike play it once.
     const looping = clip === "cast" && this.spellCastPhase === "channeling";
     if (
-      !playPlayerAnim(this.sprite, clip, this.cardinalFacing, !looping, {
+      !playPlayerAnim(this.sprite, clip, this.facingDirection, !looping, {
         loop: looping,
       })
     ) {
       return;
+    }
+    const reg = this.sprite.scene?.registry;
+    if (reg) {
+      const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY_BY_CLIP[clip], reg);
+      this.sprite.setDisplaySize(side, side);
     }
     const anims = this.sprite.anims;
     if (!anims) return;

@@ -1,22 +1,15 @@
 import type Phaser from "phaser";
-import type { PlayerCardinal } from "./assets";
+import type { PlayerDirection } from "./assets";
 
 /**
- * Animated player art, in the same packed-sheet shape as the enemies: one file
- * per clip whose rows are `n, e, s, w` (see
- * `scripts/assets/pack-player-sheets.py`), so a facing is a row index and the
- * FSM picks the clip.
+ * Animated player art, taken from the 8-direction hero sheets under
+ * `public/assets/sprites/hero/`. Each sheet has 8 rows (one per direction, in
+ * this order: south, south-east, east, north-east, north, north-west, west,
+ * south-west), and every row is registered so the hero shows diagonal art.
  *
- * The art is wulax's LPC pack ("[LPC] Medieval fantasy character sprites"
- * plus expansion 0.04, OGA-BY 3.0) over the LPC base assets by Stephen
- * Challener (Redshrike): the male base body in full plate armour, composited
- * from LPC's per-body-part transparent layers at their native 64 px. `walk` is
- * the 9-frame walkcycle, `cast` the 7-frame spellcast (hands out, no weapon)
- * and `attack` the 6-frame slash with the expansion's longsword in hand. LPC
- * has no idle clip, so `idle` holds the stand pose that opens the walk sheet.
- * Frame counts and rates below are what the FSM plays. Clip names match the
- * player FSM: `idle` / `walk` from movement, `attack` for a melee swing and
- * `cast` for a ranged one.
+ * Clip names match the player FSM: `idle` / `walk` from movement, `attack` for a
+ * melee swing and `cast` for a ranged one. `attack` reuses the sword-swing sheet;
+ * `cast` reuses the idle sheet (the hero has no cast clip).
  */
 
 /** Clip names, in registration order. */
@@ -24,38 +17,50 @@ export const PLAYER_ANIM_CLIPS = ["idle", "walk", "attack", "cast"] as const;
 
 export type PlayerAnimClip = (typeof PLAYER_ANIM_CLIPS)[number];
 
-/** Square cell size in source art px: the pack's native 64 px frames. */
-export const PLAYER_SHEET_CELL = 64;
+/** Square cell size per clip (source art px). */
+export const PLAYER_SHEET_CELL_BY_CLIP: Record<PlayerAnimClip, number> = {
+  idle: 96,
+  walk: 92,
+  attack: 128,
+  cast: 96,
+};
 
-/**
- * On-screen size of that cell, in `worldDisplayPx` units. LPC's art stands
- * 51 px tall inside its 64 px cell, so 77 displays the hero at the ~61 wu the
- * old 64 px warrior art had (35 px at 112); the packer's centring then keeps
- * his feet ~30 wu below the body centre, where the field's other sprites
- * stand.
- */
-export const PLAYER_SPRITE_DISPLAY = 77;
+/** On-screen size per clip, in `worldDisplayPx` units, so the hero body reads at ~61 wu. */
+export const PLAYER_SPRITE_DISPLAY_BY_CLIP: Record<PlayerAnimClip, number> = {
+  idle: 92,
+  walk: 88,
+  attack: 122,
+  cast: 92,
+};
+
+export const PLAYER_SPRITE_DISPLAY = PLAYER_SPRITE_DISPLAY_BY_CLIP.idle;
 
 /** World units from `player.sprite` centre (origin 0.5) down to the foot line. */
 export const PLAYER_FEET_BELOW_CENTER_WU = 30;
 
-/** Packed row order, top to bottom: the index is the sheet row. */
-const PLAYER_ANIM_ROWS = ["n", "e", "s", "w"] as const;
+/** Packed sheet row order, top to bottom; the index is the row in each sheet. */
+const PLAYER_DIRECTIONS: readonly PlayerDirection[] = [
+  "s",
+  "se",
+  "e",
+  "ne",
+  "n",
+  "nw",
+  "w",
+  "sw",
+];
 
 type PlayerClipSpec = {
-  /** Frames in the packed sheet (a clip's columns). */
   frames: number;
-  /** Authored playback rate; `Player` rescales a swing or cast to its window. */
   frameRate: number;
-  /** Movement clips loop; a strike or cast plays once. */
   loop: boolean;
 };
 
 export const PLAYER_ANIM_SPEC: Record<PlayerAnimClip, PlayerClipSpec> = {
-  idle: { frames: 1, frameRate: 6, loop: true },
-  walk: { frames: 9, frameRate: 9, loop: true },
-  attack: { frames: 6, frameRate: 12, loop: false },
-  cast: { frames: 7, frameRate: 10, loop: false },
+  idle: { frames: 3, frameRate: 1000 / 500, loop: true },
+  walk: { frames: 8, frameRate: 1000 / 130, loop: true },
+  attack: { frames: 8, frameRate: 1000 / 100, loop: false },
+  cast: { frames: 3, frameRate: 1000 / 500, loop: false },
 };
 
 export const playerClipTexture = (clip: PlayerAnimClip): string =>
@@ -63,16 +68,25 @@ export const playerClipTexture = (clip: PlayerAnimClip): string =>
 
 export const playerAnimKey = (
   clip: PlayerAnimClip,
-  card: PlayerCardinal,
-): string => `${playerClipTexture(clip)}_${card}`;
+  dir: PlayerDirection,
+): string => `${playerClipTexture(clip)}_${dir}`;
 
 /** One spritesheet per clip, queued by the loader and filtered nearest. */
-export const PLAYER_SPRITE_SHEET_ASSETS = PLAYER_ANIM_CLIPS.map((clip) => ({
-  key: playerClipTexture(clip),
-  file: `sprites/player/${clip}.png`,
-  frameWidth: PLAYER_SHEET_CELL,
-  frameHeight: PLAYER_SHEET_CELL,
-}));
+export const PLAYER_SPRITE_SHEET_ASSETS = PLAYER_ANIM_CLIPS.map((clip) => {
+  const file =
+    clip === "attack"
+      ? "sprites/hero/hero-sword-swing_8dir.png"
+      : clip === "walk"
+        ? "sprites/hero/hero-walk_8dir.png"
+        : "sprites/hero/hero-idle_8dir.png";
+  const cell = PLAYER_SHEET_CELL_BY_CLIP[clip];
+  return {
+    key: playerClipTexture(clip),
+    file,
+    frameWidth: cell,
+    frameHeight: cell,
+  };
+});
 
 /** Clip length at its authored frame rate, in ms. */
 export function playerAnimDurationMs(clip: PlayerAnimClip): number {
@@ -80,22 +94,14 @@ export function playerAnimDurationMs(clip: PlayerAnimClip): number {
   return (spec.frames / spec.frameRate) * 1000;
 }
 
-/**
- * Play a clip for a facing, resetting the playback speed a swing may have
- * scaled. `opts.loop` keeps a normally once-through clip going (a spell channel
- * holds the cast pose); it restarts playback, so the registered repeat is
- * replaced. Returns false when the sheet never loaded, so callers can leave the
- * static frame in place.
- */
 export function playPlayerAnim(
   sprite: Phaser.GameObjects.Sprite,
   clip: PlayerAnimClip,
-  card: PlayerCardinal,
+  dir: PlayerDirection,
   ignoreIfPlaying = true,
   opts?: { loop?: boolean },
 ): boolean {
-  const key = playerAnimKey(clip, card);
-  // A pooled or destroyed sprite has no scene; nothing to play on.
+  const key = playerAnimKey(clip, dir);
   if (!sprite.scene?.anims?.exists(key)) return false;
   if (opts?.loop) sprite.play({ key, repeat: -1 }, ignoreIfPlaying);
   else sprite.play(key, ignoreIfPlaying);
@@ -103,7 +109,6 @@ export function playPlayerAnim(
   return true;
 }
 
-/** Frames in a loaded clip sheet; 0 when the texture never loaded. */
 function clipFrameCount(
   scene: Phaser.Scene,
   texture: string,
@@ -114,17 +119,28 @@ function clipFrameCount(
   return Math.floor(image.width / cell);
 }
 
-/** Register `<clip>_<cardinal>` once per scene; skips unloaded sheets. */
+/** Frames in a given direction row of a hero sheet. */
+function directionFrameCount(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+  columns: number,
+): number {
+  if (clip === "attack" && dir === "w") return 7;
+  return columns;
+}
+
 export function registerPlayerSpriteSheetAnimations(scene: Phaser.Scene): void {
   for (const clip of PLAYER_ANIM_CLIPS) {
     const texture = playerClipTexture(clip);
-    const frames = clipFrameCount(scene, texture, PLAYER_SHEET_CELL);
-    if (frames === 0) continue;
+    const cell = PLAYER_SHEET_CELL_BY_CLIP[clip];
+    const columns = clipFrameCount(scene, texture, cell);
+    if (columns === 0) continue;
     const spec = PLAYER_ANIM_SPEC[clip];
-    for (const [row, card] of PLAYER_ANIM_ROWS.entries()) {
-      const key = playerAnimKey(clip, card);
+    for (const [rowIndex, dir] of PLAYER_DIRECTIONS.entries()) {
+      const key = playerAnimKey(clip, dir);
       if (scene.anims.exists(key)) continue;
-      const start = row * frames;
+      const frames = directionFrameCount(clip, dir, columns);
+      const start = rowIndex * columns;
       scene.anims.create({
         key,
         frames: scene.anims.generateFrameNumbers(texture, {

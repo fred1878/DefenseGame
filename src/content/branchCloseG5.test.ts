@@ -27,7 +27,7 @@ import {
 import {
   PLAYER_ANIM_CLIPS,
   PLAYER_ANIM_SPEC,
-  PLAYER_SHEET_CELL,
+  PLAYER_SHEET_CELL_BY_CLIP,
   playPlayerAnim,
   playerClipTexture,
   registerPlayerSpriteSheetAnimations,
@@ -99,7 +99,7 @@ describe("playerSpriteSheets branch closure", () => {
     const widths = Object.fromEntries(
       PLAYER_ANIM_CLIPS.map((clip) => [
         playerClipTexture(clip),
-        PLAYER_SHEET_CELL * PLAYER_ANIM_SPEC[clip].frames,
+        PLAYER_SHEET_CELL_BY_CLIP[clip] * PLAYER_ANIM_SPEC[clip].frames,
       ]),
     );
     const created: string[] = [];
@@ -123,7 +123,7 @@ describe("playerSpriteSheets branch closure", () => {
     const firstPass = created.length;
     registerPlayerSpriteSheetAnimations(scene);
 
-    expect(firstPass).toBe(PLAYER_ANIM_CLIPS.length * 4);
+    expect(firstPass).toBe(PLAYER_ANIM_CLIPS.length * 8);
     expect(created).toHaveLength(firstPass);
   });
 });

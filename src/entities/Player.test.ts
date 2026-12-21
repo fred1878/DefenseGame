@@ -179,10 +179,13 @@ describe("Player attack mode and phases", () => {
     expect(sprite.setVelocity).toHaveBeenCalledWith(0, 0);
   });
 
-  it("resets facing texture when the stick is released", () => {
+  it("keeps facing when the stick is released", () => {
     const player = mockPlayer();
+    player.faceToward(0, -100);
+    expect(lastPlay(player)).toBe("player_idle_n");
     player.setVelocityFromStick(0, 0, 0);
-    expect(player.getFacingAngle()).toBeTypeOf("number");
+    expect(player.getFacingAngle()).toBeCloseTo(-Math.PI / 2);
+    expect(lastPlay(player)).toBe("player_idle_n");
   });
 
   it("walks windup/active/recovery and consumes a ranged shot once", () => {
@@ -225,7 +228,7 @@ function lastPlay(player: Player): string | undefined {
 }
 
 describe("Player animation clips", () => {
-  it("starts on idle, walks while the body moves, idles when it stops", () => {
+  it("starts on idle, walks while the body moves, idles facing its last direction", () => {
     const player = mockPlayer();
     expect(lastPlay(player)).toBe("player_idle_s");
 
@@ -233,7 +236,37 @@ describe("Player animation clips", () => {
     expect(lastPlay(player)).toBe("player_walk_e");
 
     player.setVelocityFromStick(0, 0, 0);
-    expect(lastPlay(player)).toBe("player_idle_s");
+    expect(lastPlay(player)).toBe("player_idle_e");
+  });
+
+  it("keeps a diagonal facing into idle after movement stops", () => {
+    const player = mockPlayer();
+
+    player.setVelocityFromStick(1, 1, 200);
+    expect(lastPlay(player)).toBe("player_walk_se");
+
+    player.setVelocityFromStick(0, 0, 0);
+    expect(lastPlay(player)).toBe("player_idle_se");
+  });
+
+  it("shows diagonal hero rows for diagonal movement and aim", () => {
+    const player = mockPlayer();
+
+    player.setVelocityFromStick(1, 1, 200);
+    expect(lastPlay(player)).toBe("player_walk_se");
+
+    player.setVelocityFromStick(-1, 1, 200);
+    expect(lastPlay(player)).toBe("player_walk_sw");
+
+    player.setVelocityFromStick(1, -1, 200);
+    expect(lastPlay(player)).toBe("player_walk_ne");
+
+    player.setVelocityFromStick(-1, -1, 200);
+    expect(lastPlay(player)).toBe("player_walk_nw");
+
+    player.faceToward(-100, 100);
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_attack_sw");
   });
 
   it("plays attack for a melee swing and cast for a ranged strike", () => {
@@ -259,7 +292,7 @@ describe("Player animation clips", () => {
       playerTuning().meleeWindupMs +
       playerTuning().meleeActiveMs +
       playerTuning().meleeRecoveryMs;
-    expect(anims.timeScale).toBeCloseTo(((6 / 12) * 1000) / total);
+    expect(anims.timeScale).toBeCloseTo(((8 / (1000 / 100)) * 1000) / total);
 
     player.setVelocityFromStick(1, 0, 200);
     expect(lastPlay(player)).toBe("player_attack_s");
@@ -284,7 +317,7 @@ describe("Player spell cast animation", () => {
 
     expect(lastPlay(player)).toBe("player_cast_s");
     const anims = player.sprite.anims as { timeScale: number };
-    expect(anims.timeScale).toBeCloseTo(((7 / 10) * 1000) / 750);
+    expect(anims.timeScale).toBeCloseTo(((3 / (1000 / 500)) * 1000) / 750);
 
     player.showSpellCast(null);
     expect(lastPlay(player)).toBe("player_idle_s");
