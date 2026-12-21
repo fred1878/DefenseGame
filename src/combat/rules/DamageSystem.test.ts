@@ -22,7 +22,6 @@ import { setPlayerDamagedEnemySink } from "./allyAggro";
 import { clearLifeStealSink, setLifeStealSink } from "./lifeSteal";
 import { clearSpellVampSink, setSpellVampSink } from "./spellVamp";
 import { setTalentHooks } from "./talentHooks";
-import { setTalentSceneHooks } from "../../talents/talentCombatScene";
 
 function makeTarget(hp = 30): Damageable {
   return {
@@ -644,17 +643,14 @@ describe("spell hit report", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     setTalentHooks(null);
-    setTalentSceneHooks(null);
     applyPlayerTuning(BASE_TUNING);
   });
 
   it("rolls spell-direct procs on a direct spell hit", () => {
-    const applySpellDirectHitProcs = vi.fn();
-    setTalentSceneHooks({
-      applySpellDirectHitProcs,
-    } as unknown as NonNullable<Parameters<typeof setTalentSceneHooks>[0]>);
+    const onSpellDirectHitProcs = vi.fn();
+    setTalentHooks({ onSpellDirectHitProcs });
     applyDamage(makeTarget(100), playerSpellHit(10, "fire", "instant"));
-    expect(applySpellDirectHitProcs).toHaveBeenCalledWith("t");
+    expect(onSpellDirectHitProcs).toHaveBeenCalledWith("t");
   });
 
   it("reports a direct player spell, and nothing else", () => {

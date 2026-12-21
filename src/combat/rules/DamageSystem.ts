@@ -31,7 +31,7 @@ import {
 import { applyLifeStealFromHit } from "./lifeSteal";
 import { applySpellVampFromHit } from "./spellVamp";
 import { notePlayerDamagedEnemy } from "./allyAggro";
-import { noteSpellDirectHitProcs } from "../../talents/talentCombatScene";
+import { noteSpellDirectHitProcs } from "./talentHooks";
 import {
   damageClass,
   type DamageCause,

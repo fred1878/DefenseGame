@@ -90,11 +90,6 @@ export function setTalentSceneHooks(next: TalentSceneHooks | null): void {
   hooks = next;
 }
 
-/** Roll Kairos (and any other) spell-direct on-hit procs for one enemy. */
-export function noteSpellDirectHitProcs(enemyId: string): void {
-  hooks?.applySpellDirectHitProcs?.(enemyId);
-}
-
 /** The hooks of the current night (null before/after a night). */
 export function talentSceneHooks(): TalentSceneHooks | null {
   return hooks;
