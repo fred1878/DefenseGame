@@ -264,9 +264,7 @@ const seconds = (ms: number) => `${round2(ms / 1000)}s`;
  * quality colour while the rest of the line stays plain.
  */
 function procHitScopePrefix(p: OnHitProc): string {
-  return p.hitScope === "weaponAndSpellDirect"
-    ? "weapon or spell hit"
-    : "hit";
+  return p.hitScope === "weaponAndSpellDirect" ? "weapon or spell hit" : "hit";
 }
 
 export function procLabelParts(p: OnHitProc): {
