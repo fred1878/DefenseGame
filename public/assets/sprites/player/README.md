@@ -1,4 +1,8 @@
-# Player animation sheets
+# Player animation sheets (legacy)
+
+These four `idle`, `walk`, `attack` and `cast` sheets are the previous 4-direction
+LPC art. The game no longer loads them: it uses the 8-direction hero sheets in
+`public/assets/sprites/hero/` (see `/CREDITS.md`).
 
 `idle.png`, `walk.png`, `attack.png` and `cast.png` are composited from the
 **LPC base assets** by **Stephen Challener (Redshrike)**

@@ -31,6 +31,7 @@ dist-profile/
 # downloaded pack is never committed. The player packer's `--src` defaults to
 # artifacts/lpc.
 artifacts/anim/
+artifacts/hero-8dir/
 artifacts/lpc/
 artifacts/top-down-heroes-v2.1.zip
 artifacts/warrior/
