@@ -284,7 +284,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "chorusSpeed":
       return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
     case "frostShadowRider":
-      return `Your frost spells also deal ${round1(ability.pct)}% of their damage as shadow`;
+      return "Frost spells deal 50/100% additional shadow damage";
     case "gravePact":
       return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
     case "deathlessShadowform":

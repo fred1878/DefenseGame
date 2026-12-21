@@ -31,7 +31,6 @@ export type SchoolTalentPreset = {
 const CHOIR_OVERFLOW = [
   "grave_gift",
   "marrow_gift",
-  "bone_armour",
   "spirit_caller",
   "chorus_master",
   "gravecall",
