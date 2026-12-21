@@ -113,9 +113,9 @@ No number in the kit has been agreed.
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
 | Time Well | IV | 10% chance per rank that any stun the player applies lasts ×2; gates Still Field |
-| Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
+| Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night; needs Attunement III (`attunement: 3`) |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
-| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
+| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`); no attunement gate (`attunement: 0`) |
 | Still Field | V | +0.5 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.

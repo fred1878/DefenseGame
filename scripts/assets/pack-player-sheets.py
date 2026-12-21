@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Cut the player's four-direction clip sheets from wulax's LPC character.
+"""Cut the legacy four-direction player clip sheets from wulax's LPC character.
 
-The defense scene animates one sheet per clip (`player_idle`, `player_walk`,
-`player_attack`, `player_cast`), whose rows are `n, e, s, w`; see
-`src/content/playerSpriteSheets.ts`. This script builds those PNGs from
+The game now loads the 8-direction hero sheets under
+`public/assets/sprites/hero/`; see `src/content/playerSpriteSheets.ts`. This
+script only rebuilds the old LPC sheets (`idle`, `walk`, `attack`, `cast`) whose
+rows are `n, e, s, w`. It builds those PNGs from
 "[LPC] Medieval fantasy character sprites" (entry pack) plus expansion pack
 0.04 by wulax (OGA-BY 3.0), over the LPC base assets by Stephen Challener:
 

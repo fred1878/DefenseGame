@@ -30,10 +30,11 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   learning one locks the other. Stations III and V use this in every tree.
 - **Attunement** is free and derived: at 5, 10 and 15 vigils spent in one tree
   the tree grants its next passive.
-  A station V capstone additionally needs `capstoneAttunement` (attunement III)
-  in its own tree, unless the node sets its own `attunement` (`0` opts out, as
-  Ironclad does). Station III pick-one nodes need attunement II (`attunement: 2`
-  on each `*_3` group node).
+  Station V **pick-one** nodes (`group` at station V) need `capstoneAttunement`
+  (attunement III) in their tree. Other station V nodes have no attunement gate
+  unless they set `attunement` (Ironclad and Still Field use `0` for clarity in
+  data). Station III pick-one nodes need attunement II (`attunement: 2` on each
+  `*_3` group node); station III lines have no extra attunement gate.
 - **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
   / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees.
   Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
@@ -240,7 +241,7 @@ it.
 | II | **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* · **Winds of Change** 3: +2% slow strength and +15% frost spell range and radius per rank |
 | III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Long Second** 2: 10% chance to stun 1.2 s *(gates Kairos' Due)* |
 | IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* · **Time Well** 3: 10% chance a stun lasts twice as long *(gates Still Field)* |
-| V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup · **Still Field** 2: +0.5 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* |
+| V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes; pick-one, Attunement III)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup *(no attunement gate)* · **Still Field** 2: +0.5 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3; no attunement gate)* |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
@@ -474,7 +475,7 @@ no reminder line), and the town's Talents button badges any unspent vigils.
 | `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
 | `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
 | `rowGates` | 0 / 6 / 12 / 18 / 24 | The station ladder: total vigils spent, wherever they went |
-| `capstoneAttunement` | 3 | A capstone needs attunement III in its own tree, not just the row |
+| `capstoneAttunement` | 3 | Station V pick-one nodes need attunement III in their tree, not just the row gate |
 | `pactGates` | 4 / 8 / 12 | Vigils needed in each tree of a previewed pact pair |
 | Effect values, rank counts, descriptions | see the tables | Tuned so a full build adds roughly 15–20% power |
 
