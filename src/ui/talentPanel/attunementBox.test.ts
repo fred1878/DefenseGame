@@ -63,7 +63,7 @@ describe("attunementBoxView", () => {
     const kairos = catalog.trees.find((t) => t.id === "kairos");
     if (!kairos) throw new Error("kairos tree missing");
     const view = attunementBoxView(catalog, { ranks: {}, earned: 0 }, kairos);
-    expect(view.tiers[2]!.bonus).toContain("weapon or direct spell hit");
+    expect(view.tiers[2]!.bonus).toContain("weapon or spell hit");
   });
 
   it("leaves the payoff line off a tier the tree has no entry for", () => {

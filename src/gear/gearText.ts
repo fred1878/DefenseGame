@@ -265,7 +265,7 @@ const seconds = (ms: number) => `${round2(ms / 1000)}s`;
  */
 function procHitScopePrefix(p: OnHitProc): string {
   return p.hitScope === "weaponAndSpellDirect"
-    ? "weapon or direct spell hit"
+    ? "weapon or spell hit"
     : "hit";
 }
 

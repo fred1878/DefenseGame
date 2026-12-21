@@ -205,7 +205,7 @@ describe("gearText labels", () => {
         ms: 800,
         hitScope: "weaponAndSpellDirect",
       }),
-    ).toBe("30% on weapon or direct spell hit: Slow 20% for 0.8s");
+    ).toBe("30% on weapon or spell hit: Slow 20% for 0.8s");
     // Cards use the compact wording so the rolled number stays visible.
     expect(
       procCardParts({
