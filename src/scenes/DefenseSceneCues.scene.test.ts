@@ -141,6 +141,24 @@ describe("DefenseScene talent cues and guards (real Phaser)", () => {
     expect(enemy.damageable.hp).toBe(100_000);
   });
 
+  it("a talent keg still detonates when consumables are not wired", () => {
+    quietField();
+    install({ powderKeg: { damage: 50, fuseMs: 100, radiusWu: 40 } });
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const scene = defense as unknown as {
+      consumables: DefenseConsumables | null;
+    };
+    const savedConsumables = scene.consumables;
+    scene.consumables = null;
+    const blast = vi.spyOn(SpellEffects, "applySpellBlastAt");
+    defense.spawnPowderKeg(enemy.id);
+    h().step(20);
+    scene.consumables = savedConsumables;
+    expect(blast).toHaveBeenCalled();
+    expect(enemy.damageable.hp).toBeLessThan(100_000);
+  });
+
   it("a talent keg spends Detonate through the consumables HUD", () => {
     quietField();
     install({
