@@ -794,7 +794,7 @@ describe("power", () => {
     expect(ignite.bonusDps.length).toBe(1);
     const keg = withAbilities({
       ...emptyAbilities(),
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
     });
     expect(keg.bonusDps[0]!.dps).toBeGreaterThan(0);
     expect(keg.bonusDps[0]!.areaWu2).toBeGreaterThan(0);
