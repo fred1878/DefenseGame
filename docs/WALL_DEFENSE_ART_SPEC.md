@@ -136,18 +136,17 @@ side of the gate. Both wings draw from the same generated 8-direction sprites
 ### Tier art
 
 - **Tier 1 (wall L1–L3):** hooded archer with a smooth rounded hood, from the
-  v6 set in `outputs/wall-sentry-v6/`. Base rotations live in
-  `outputs/wall-sentry-final/tier1/rotations/`.
-- **Tier 2+ (wall L4–L10):** horned-helmet archer from the v5 set in
-  `outputs/wall-sentry-v5/`. Base rotations live in
-  `outputs/wall-sentry-final/tier2plus/rotations/`.
+  v6 PixelLab set. The base rotations were quantized to 32×32 stills per
+  direction.
+- **Tier 2+ (wall L4–L10):** horned-helmet archer from the v5 PixelLab set.
+  The base rotations were quantized the same way.
 - Both sets have raw PixelLab 6-frame idle and 8-frame fire clips per
   direction. The raw clips are unchanged. The 32 runtime strips (2 tiers × 8
-  directions × idle/fire) are copied by
-  `outputs/wall-sentry-fix/apply-diag-fix.mjs` to
+  directions × idle/fire) are
   `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire}.png`.
   Earlier single-direction strips are superseded and are not loaded at
-  runtime.
+  runtime. The art scripts and intermediates stayed in the offline art
+  workspace and are not committed.
 
 ## Wall Sentry PixelLab prompts
 
@@ -161,7 +160,7 @@ large shapes, not small details: the model makes small details worse.
 Use the pipeline CLI (`/create-image-pixen`):
 
 ```bash
-npm run generate -- --prompt "<IDLE STILL PROMPT>" --size 32x32 --no-background --name wall_sentry_base --out outputs
+npm run generate -- --prompt "<IDLE STILL PROMPT>" --size 32x32 --no-background --name wall_sentry_base --out <scratch-dir>
 ```
 
 **Idle still prompt:**
@@ -225,54 +224,50 @@ each frame added many extra colors (25–56 opaque colors per frame).
 ### 4. Eight directions
 
 The approved base stills were rotated with `POST /generate-8-rotations-v3`
-(`outputs/wall-sentry-fix/rotations.mjs`). Send `first_frame` as the base PNG,
+using an offline script. Send `first_frame` as the base PNG,
 `no_background: true`, and a short `description` of the sentry. The 8 returned
 frames run clockwise: south, south-east, east, north-east, north, north-west,
 west, south-west. South is the base facing down into the field.
 
-The labeled preview sheets are
-`outputs/wall-sentry-final/preview/tier1_rotations_labeled.png` and
-`tier2plus_rotations_labeled.png`.
+Labeled preview sheets were generated for review, but they are not in the
+repo.
 
-The raw rotation frames are kept in `<tier>/rotations-raw/` and processed by
-`outputs/wall-sentry-fix/quantize-rotations.mjs`. Each frame is alpha-thresholded
-to hard edges, scaled down only when its silhouette is larger than 24×24 px,
-centered in the 32×32 canvas, and mapped to a shared 12-color palette per tier.
-The script rebuilds the rotation strips, the labeled preview sheets, and the
-per-frame color and bounding-box stats in `rotations-manifest.json`.
+The raw rotation frames were processed by an offline script. Each frame is
+alpha-thresholded to hard edges, scaled down only when its silhouette is
+larger than 24×24 px, centered in the 32×32 canvas, and mapped to a shared
+12-color palette per tier. The script also builds the rotation strips, the
+labeled preview sheets, and the per-frame color and bounding-box stats.
+Those scripts and intermediates stayed in the offline art workspace and
+are not committed.
 
 #### 8-direction animation clips
 
 Idle and fire clips are generated for all 8 directions and both tiers from the
-approved rotation stills (`outputs/wall-sentry-fix/gen-8dir-anims.mjs`). Each
+approved rotation stills by an offline script. Each
 clip sends the quantized `rotations/XX_<dir>.png` still as `first_frame` to
 `POST /animate-with-text-v3` with the single-direction prompts adjusted for the
 facing direction, `frame_count` 6 for idle and 8 for fire,
 `no_background: true`, `enhance_prompt: false`, and `seed: 3`. The 32 raw clips
-and their job IDs live in `outputs/wall-sentry-8dir-raw/<tier>/<direction>/`.
+and their job IDs were recorded in a local run manifest that is not
+committed.
 
 The first fire pass let the generator turn several facing poses sideways, so
 it shot east or west. South, north and all four diagonal fire clips were then
-regenerated with a direction-locked prompt
-(`outputs/wall-sentry-fix/gen-8dir-fire-retry.mjs`): the prompt names the
+regenerated with a direction-locked prompt: the prompt names the
 facing direction, the bolt-tip/flash location and forbids turning sideways or
 aiming east/west. Diagonal fire clips were then re-rolled with extra seeds and
-45-degree diagonal prompts (`outputs/wall-sentry-fix/gen-8dir-fire-diag.mjs`,
-`outputs/wall-sentry-fix/gen-8dir-fire-extra.mjs`). Those scripts quantize
+45-degree diagonal prompts. Those offline scripts quantize
 candidate frames to the tier palette, score where the new highlight/flash
 pixels appear relative to the body, and keep the best candidate only if it
 points better along the facing diagonal.
 
 The generator still flattened some diagonals toward east or west and turned
 the crossbow into a longbow in later frames. Earlier synthetic clips
-(`outputs/wall-sentry-fix/gen-8dir-fire-synthetic.mjs`, planted-feet lean with
-a directional flash) are no longer used.
+(planted-feet lean with a directional flash) are no longer used.
 
 **Diagonal repair.** The four diagonal fire clips were re-rolled as fresh
-PixelLab rounds into `outputs/wall-sentry-8dir-raw/rounds/` (`ne-test`,
-`se-test`, `nw-test`, `sw-test` for tier 2+; `t1-ne`, `t1-se`, `t1-nw`,
-`t1-sw` for tier 1) and repaired by `outputs/wall-sentry-fix/fix-diag-round.mjs`
-while keeping PixelLab body motion:
+PixelLab rounds (four for tier 2+ and four for tier 1) and repaired by an
+offline script while keeping PixelLab body motion:
 
 - The upper body (rows 0–23) is aligned back to the rest still by a measured
   offset; the feet rows stay raw.
@@ -280,8 +275,7 @@ while keeping PixelLab body motion:
   rest-pose crossbow so the aim stays diagonal.
 - For tier 2+ south-east and south-west, the back shoulder/arm zone is also
   restored from rest. This removes the raw bow-arm bulge that read as a brown
-  lump during recoil. Those two clips use the newer repair folders
-  `rounds/se-test-fix-v2/` and `rounds/sw-test-fix-v2/`.
+  lump during recoil. Those two clips use a second repair pass.
 - Raw bright flash pixels with no rest highlight nearby are removed, detached
   specks under 8 px are dropped, and the tier 2+ helmet plume is restored from
   rest.
@@ -291,9 +285,8 @@ while keeping PixelLab body motion:
 
 **East and west repair.** The first-generation east and west raw clips also
 turned into a curved longbow in their middle frames, with white arrow flashes,
-then snapped back to the crossbow pose. `outputs/wall-sentry-fix/fix-ew-round.mjs`
-repairs both tiers into new folders
-`outputs/wall-sentry-fix/rounds/ew-<tier>-<east|west>-fix/`:
+then snapped back to the crossbow pose. An offline repair script fixes both
+tiers into new clips:
 
 - Align the upper body (rows 0–23) to the rest still; feet rows stay raw.
 - Replace the longbow side with the rest-pose crossbow pixels (east replaces
@@ -308,22 +301,22 @@ repairs both tiers into new folders
 Both repair scripts refuse to overwrite an existing output folder. Raw
 PixelLab rounds are never changed.
 
-**Build and apply.** `outputs/wall-sentry-fix/apply-diag-fix.mjs` handles the
-six repaired directions (SE, NE, NW, SW, E, W) for both tiers:
+**Build and apply.** An offline apply script handles the six repaired
+directions (SE, NE, NW, SW, E, W) for both tiers:
 
 - Reads the repaired frames, quantizes each to the tier palette (≤ 12 opaque
   colors), verifies hard alpha and a silhouette ≤ 24×24 px.
 - Writes 10-frame fire clips (rest, repaired 1–8, rest), strips and per-frame
-  files under `outputs/wall-sentry-final/<tier>/dirs/<direction>/`.
+  files in the local art workspace.
 - Updates `8dir-anim-manifest.json` (`fireSource: "pixellab-repaired"`,
   frame steps, colors, bbox and raw job IDs).
 - Rebuilds the 16 repaired fire preview GIFs and updates
-  `outputs/wall-sentry-fix/8dir-gif-manifest.json`.
+  its local GIF manifest.
 - Copies all 32 runtime strips (idle + fire for all 8 directions, both tiers)
   to `public/assets/sprites/wall_sentry/`.
 
 For the directions it does not repair (south and north fire, and all idle
-clips), `outputs/wall-sentry-fix/build-8dir.mjs` processes the raw frames:
+clips), the offline build script processes the raw frames:
 
 - Drops detached specks under 8 px, thresholds alpha to hard edges, and maps
   every frame to the tier palette (12 opaque colors or fewer).
@@ -336,15 +329,9 @@ clips), `outputs/wall-sentry-fix/build-8dir.mjs` processes the raw frames:
 - Fire: rest, raw 1–8, rest (10 frames at 12 fps). No blended or interpolated
   frames.
 
-Processed frames live in
-`outputs/wall-sentry-final/<tier>/dirs/<direction>/frames/{idle,fire}/`, with
-`wall_sentry_idle_strip.png` and `wall_sentry_fire_strip.png` per direction.
-`outputs/wall-sentry-fix/gifs-8dir.mjs` builds 32 preview GIFs
-(`8dir_<tier>_<direction>_{idle,fire}.gif`) and
-`outputs/wall-sentry-fix/8dir-gif-manifest.json`. Preview sheets are
-`outputs/wall-sentry-final/preview/tier{1,2plus}_8dir_{idle,fire}_sheet.png`,
-and per-direction stats live in
-`outputs/wall-sentry-final/8dir-anim-manifest.json`.
+Processed frames, strips, 32 preview GIFs, preview sheets, the GIF manifest
+and the per-direction `8dir-anim-manifest.json` were built in the local art
+workspace. None of them are committed.
 
 ## 2. Pitch Spouts (L2) — wired
 
@@ -366,8 +353,8 @@ wings use the same generated strips (they are not separate left/right art).
   and `north` (faces up into the field, south-wall view) are generated.
 - **Files:** runtime strips are
   `public/assets/sprites/pitch_spouts/{south,north}_{idle,spray}.png`.
-  Processed frames, preview sheet/GIFs, raw PixelLab frames and the manifest
-  live under `outputs/pitch-spouts/`.
+  The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
+  and the manifest stayed in the offline art workspace and are not committed.
 - **Playback:** `PitchSpoutSprites` creates one sprite per wing at the slot 1
   anchors. `pitchSpoutsDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above); the
@@ -408,8 +395,8 @@ avoids animal words.
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/wall_scorpion/{south,north}_{idle,fire}.png`.
-  Processed frames, preview sheet/GIFs, raw PixelLab frames and the manifest
-  live under `outputs/wall-scorpion/`.
+  The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
+  and the manifest stayed in the offline art workspace and are not committed.
 - **Playback:** `WallScorpionSprites` creates one sprite per wing at the slot
   0 anchors. `wallScorpionDirectionForWall` picks the `south` strips on a
   north wall (field below) and the `north` strips on a south wall (field
@@ -451,8 +438,8 @@ generated strips.
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/ward_stones/{south,north}_{idle,proc}.png`.
-  Processed frames, preview sheet/GIFs, raw PixelLab frames and the manifest
-  live under `outputs/ward-stones/`.
+  The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
+  and the manifest stayed in the offline art workspace and are not committed.
 - **Playback:** `WardStoneSprites` creates one sprite per wing at the slot 2
   anchors. `wardStonesDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above); the
@@ -496,8 +483,8 @@ use the same generated strips.
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/witchfire_braziers/{south,north}_{idle,burst}.png`.
-  Processed frames, preview sheet/GIFs, raw PixelLab frames and the manifest
-  live under `outputs/witchfire-braziers/`.
+  The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
+  and the manifest stayed in the offline art workspace and are not committed.
 - **Playback:** `WitchfireBrazierSprites` creates one sprite per wing at the
   slot 3 anchors. `witchfireBraziersDirectionForWall` picks the `south` strips
   on a north wall (field below) and the `north` strips on a south wall (field
@@ -536,8 +523,8 @@ center (no left/right copy).
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/rallying_cry/{south,north}_{idle,rally}.png`.
-  Processed frames, preview sheet/GIFs, raw PixelLab frames and the manifest
-  live under `outputs/rallying-cry/`.
+  The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
+  and the manifest stayed in the offline art workspace and are not committed.
 - **Playback:** `RallyingCrySprites` creates one sprite at the gate center
   anchor. `rallyingCryDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above); the
@@ -600,8 +587,8 @@ pathfinding do not change.
   `public/assets/sprites/scorched_ground/tile_00..03.png` and
   `tile_00..03_edge.png`, and the overlay strip is
   `public/assets/sprites/scorched_ground/ember.png` (256×64, 4 frames). Raw
-  tiles, processed frames, previews and the manifest live under
-  `outputs/scorched-ground/`.
+  tiles, processed frames, previews and the manifest stayed in the offline art
+  workspace and are not committed.
 - **Placement:** on the field side of the wall foot, across the full field
   width: the first four tile rows below the wall on north walls, and the
   first four tile rows above the wall on south walls. Drawn above the ground
@@ -624,7 +611,7 @@ pathfinding do not change.
   edge, about 27% transparent) and maps almost every pixel to the char/ash ramp and keeps
   only the strongest 40 hot pixels per tile as ember colors, dropping hot blobs
   larger than 6 px, so the scorch stays dark and readable. The ember
-  overlay is drawn locally in `outputs/scorched-ground/build.mjs`: PixelLab
+  overlay is drawn locally by an offline build script: PixelLab
   filled the overlay request with a solid emblem instead of sparse transparent
   embers.
 

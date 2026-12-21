@@ -151,7 +151,7 @@ that line, nearest first. Every enemy hit is knocked back from the wall.
 | 2 | L6 | Stake Bolt | 20 | 2500 ms | 260 wu | 3 | Knockback stays. All enemies hit are also rooted for 2 s. |
 | 3 | L10 | Shatter Bolt | 28 | 2200 ms | 280 wu | 4 | Knockback and 2 s root stay. The shot also bursts at the last enemy hit for 50% damage in a 48 wu radius, knocking back and rooting all enemies in the radius for 2 s. |
 
-Visuals: the south and north idle (6 frames at 6 fps) and fire (5 frames at 12 fps) strips are in `public/assets/sprites/wall_scorpion/` (source and previews under `outputs/wall-scorpion/`). They show a wall-mounted ballista: a wooden crossbow bow with bronze spring drums, a timber bed, an iron winch wheel and a loaded bolt on a squat stone pedestal. `WallScorpionSprites` draws one sprite per wing at the slot 0 low-row anchors, loops the idle clip at 6 fps, plays the fire clip on both wings at 12 fps when the defense shoots, and has no marker fallback.
+Visuals: the south and north idle (6 frames at 6 fps) and fire (5 frames at 12 fps) strips are in `public/assets/sprites/wall_scorpion/`. They show a wall-mounted ballista: a wooden crossbow bow with bronze spring drums, a timber bed, an iron winch wheel and a loaded bolt on a squat stone pedestal. `WallScorpionSprites` draws one sprite per wing at the slot 0 low-row anchors, loops the idle clip at 6 fps, plays the fire clip on both wings at 12 fps when the defense shoots, and has no marker fallback.
 
 ### One-tier defenses
 
@@ -163,11 +163,11 @@ Visuals: the south and north idle (6 frames at 6 fps) and fire (5 frames at 12 f
 | **Scorched Ground** | L8 | The 4 tile rows in front of the wall foot, across the full field width, are scorched. Enemies standing on those rows get a 20% terrain slow. This slow stacks with movement slows from other sources by adding the percentages (`statusSpeedMul` slow + 20%), then clamping at `gameplay.combat.minSlowSpeedMul`; the result is multiplied by herald aura speed. It ignores hero slow-strength talents and gear. At night start the rows draw scorched tiles matching the ground under them (floor tiles on grass, road tiles on road) plus a 4 fps ember loop (`ScorchedGroundSprites`). The overlay is visual only: placement and pathfinding do not change. |
 | **Beacon Flare** | L10 | Once per night, when wall HP is above 0 and below 25% of max: stun every enemy at the wall face for 2 s (elites 0.8 s) and knock non-elites back 40 wu. Elites take no knockback. |
 
-Visuals: Ward Stones' south and north idle (4 frames at 3 fps) and proc (5 frames at 14 fps) strips are in `public/assets/sprites/ward_stones/` (source and previews under `outputs/ward-stones/`). They show a carved slate standing stone with a glowing cyan rune on a squat base. `WardStoneSprites` draws one sprite per wing at the slot 2 middle-row anchors, with no marker fallback.
+Visuals: Ward Stones' south and north idle (4 frames at 3 fps) and proc (5 frames at 14 fps) strips are in `public/assets/sprites/ward_stones/`. They show a carved slate standing stone with a glowing cyan rune on a squat base. `WardStoneSprites` draws one sprite per wing at the slot 2 middle-row anchors, with no marker fallback.
 
-Visuals: Witchfire Braziers' south and north idle (6 frames at 8 fps) and burst (6 frames at 12 fps) strips are in `public/assets/sprites/witchfire_braziers/` (source and previews under `outputs/witchfire-braziers/`). They show a squat dark iron fire bowl on a tripod stand with a green witchfire flame. `WitchfireBrazierSprites` draws one sprite per wing at the slot 3 middle-row anchors, plays the burst clip on both wings on each defense pulse, and has no marker fallback.
+Visuals: Witchfire Braziers' south and north idle (6 frames at 8 fps) and burst (6 frames at 12 fps) strips are in `public/assets/sprites/witchfire_braziers/`. They show a squat dark iron fire bowl on a tripod stand with a green witchfire flame. `WitchfireBrazierSprites` draws one sprite per wing at the slot 3 middle-row anchors, plays the burst clip on both wings on each defense pulse, and has no marker fallback.
 
-Visuals: Rallying Cry's south and north idle (6 frames at 6 fps) and rally (8 frames at 10 fps) strips are in `public/assets/sprites/rallying_cry/` (source and previews under `outputs/rallying-cry/`). They show a tall red rally banner with gold edge trim and a gold emblem on a dark pole. `RallyingCrySprites` draws one sprite at the gate center upper-row anchor, loops the idle clip at 6 fps, plays the rally clip at 10 fps when the defense triggers, and has no marker fallback.
+Visuals: Rallying Cry's south and north idle (6 frames at 6 fps) and rally (8 frames at 10 fps) strips are in `public/assets/sprites/rallying_cry/`. They show a tall red rally banner with gold edge trim and a gold emblem on a dark pole. `RallyingCrySprites` draws one sprite at the gate center upper-row anchor, loops the idle clip at 6 fps, plays the rally clip at 10 fps when the defense triggers, and has no marker fallback.
 
 ### Wall face and boss-like bodies
 
@@ -309,8 +309,8 @@ Track rules:
     for the other defenses at their wall-band slots and accepts `skipKinds`
     (used for `sentry` once the sprites are active).
   - Runtime strips are `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire}.png`.
-    The source clips, repair rounds, manifests and preview GIFs live under
-    `outputs/wall-sentry-final/` and `outputs/wall-sentry-fix/`.
+    The art scripts, raw clips, repair rounds, manifests and preview GIFs
+    stayed in the offline art workspace and are not committed.
 - **Pitch Spouts art:**
   - `src/content/pitchSpoutsAssets.ts` holds the south/north directions,
     idle/spray frame counts, texture keys, sheet entries and
@@ -321,8 +321,8 @@ Track rules:
     both wings when `playSpray` is called. `DefenseWallDefenses` always skips
     the drawn pitch marker while the defense is unlocked.
   - Runtime strips are `public/assets/sprites/pitch_spouts/{south,north}_{idle,spray}.png`.
-    Raw clips, processed frames, previews and the manifest live under
-    `outputs/pitch-spouts/`.
+    The art scripts, raw clips, processed frames, previews and the manifest
+    stayed in the offline art workspace and are not committed.
 - **Wall Scorpion art:**
   - `src/content/wallScorpionAssets.ts` holds the south/north directions,
     idle/fire frame counts, texture keys, sheet entries and
@@ -335,8 +335,8 @@ Track rules:
     `playFire` when the defense shoots.
   - Runtime strips are
     `public/assets/sprites/wall_scorpion/{south,north}_{idle,fire}.png`.
-    Raw clips, processed frames, previews and the manifest live under
-    `outputs/wall-scorpion/`.
+    The art scripts, raw clips, processed frames, previews and the manifest
+    stayed in the offline art workspace and are not committed.
 - **Ward Stones art:**
   - `src/content/wardStonesAssets.ts` holds the south/north directions,
     idle/proc frame counts, texture keys, sheet entries and
@@ -348,8 +348,8 @@ Track rules:
     the drawn ward marker while the defense is unlocked, and calls `playProc`
     when a wall hit procs the defense.
   - Runtime strips are `public/assets/sprites/ward_stones/{south,north}_{idle,proc}.png`.
-    Raw clips, processed frames, previews and the manifest live under
-    `outputs/ward-stones/`.
+    The art scripts, raw clips, processed frames, previews and the manifest
+    stayed in the offline art workspace and are not committed.
 - **Witchfire Braziers art:**
   - `src/content/witchfireBraziersAssets.ts` holds the south/north directions,
     idle/burst frame counts, texture keys, sheet entries and
@@ -362,8 +362,8 @@ Track rules:
     calls `playBurst` on each defense pulse.
   - Runtime strips are
     `public/assets/sprites/witchfire_braziers/{south,north}_{idle,burst}.png`.
-    Raw clips, processed frames, previews and the manifest live under
-    `outputs/witchfire-braziers/`.
+    The art scripts, raw clips, processed frames, previews and the manifest
+    stayed in the offline art workspace and are not committed.
 - **Rallying Cry art:**
   - `src/content/rallyingCryAssets.ts` holds the south/north directions,
     idle/rally frame counts, texture keys, sheet entries and
@@ -376,8 +376,8 @@ Track rules:
     when Rallying Cry triggers.
   - Runtime strips are
     `public/assets/sprites/rallying_cry/{south,north}_{idle,rally}.png`.
-    Raw clips, processed frames, previews and the manifest live under
-    `outputs/rallying-cry/`.
+    The art scripts, raw clips, processed frames, previews and the manifest
+    stayed in the offline art workspace and are not committed.
 - **Tests:** `src/systems/wallDefenses.test.ts`,
   `src/core/data/normalizeWallDefenses.test.ts`,
   `src/scenes/defense/DefenseWallDefenses.test.ts`,
@@ -403,25 +403,21 @@ Track rules:
 
 - **Only Wall Sentry, Pitch Spouts, Wall Scorpion, Ward Stones, Witchfire
   Braziers, Rallying Cry and Scorched Ground are wired with final art.** Pitch
-  Spouts strips are in `public/assets/sprites/pitch_spouts/` (source and
-  preview under `outputs/pitch-spouts/`), Wall Scorpion strips are in
-  `public/assets/sprites/wall_scorpion/` (source and preview under
-  `outputs/wall-scorpion/`), Ward Stones strips are in
-  `public/assets/sprites/ward_stones/` (source and preview under
-  `outputs/ward-stones/`), Witchfire Braziers strips are in
-  `public/assets/sprites/witchfire_braziers/` (source and preview under
-  `outputs/witchfire-braziers/`), and Rallying Cry strips are in
-  `public/assets/sprites/rallying_cry/` (source and preview under
-  `outputs/rallying-cry/`), and Scorched Ground tiles and ember overlay are in
-  `public/assets/sprites/scorched_ground/` (source and preview under
-  `outputs/scorched-ground/`). Beacon Flare still uses a drawn wall-band
-  marker. There is no beacon-flash FX yet beyond the sentry/scorpion line FX
-  and the Pitch Spouts spray, Wall Scorpion fire, Ward Stones proc, Witchfire
+  Spouts strips are in `public/assets/sprites/pitch_spouts/`, Wall Scorpion
+  strips are in `public/assets/sprites/wall_scorpion/`, Ward Stones strips
+  are in `public/assets/sprites/ward_stones/`, Witchfire Braziers strips
+  are in `public/assets/sprites/witchfire_braziers/`, Rallying Cry strips
+  are in `public/assets/sprites/rallying_cry/`, and Scorched Ground tiles
+  and ember overlay are in `public/assets/sprites/scorched_ground/`. The
+  art scripts and intermediates stayed in the offline art workspace and
+  are not committed. Beacon Flare still uses a drawn wall-band marker. There
+  is no beacon-flash FX yet beyond the sentry/scorpion line FX and the Pitch
+  Spouts spray, Wall Scorpion fire, Ward Stones proc, Witchfire
   Braziers burst and Rallying Cry rally sprites.
 - **Wall Sentry fire art repair:** all four diagonals and east/west clips,
   for both tiers, are repaired from PixelLab rounds and marked
-  `pixellab-repaired` in `8dir-anim-manifest.json`. South and north keep the
-  first-generation processed PixelLab frames. The runtime strips are checked
+  `pixellab-repaired` in the offline animation manifest. South and north
+  keep the first-generation processed PixelLab frames. The runtime strips are checked
   against the frame-count table by the asset test.
 - **Scorched Ground tiles are wired.** `ScorchedGroundSprites` draws the four
   rows with the 64×64 tiles at depth -7: floor tiles on grass, road tiles on
