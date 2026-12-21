@@ -22,6 +22,7 @@ import {
   UI_ASSET_ROOT,
   UI_ASSETS,
 } from "../../content/assets";
+import { BEACON_FLARE_SHEET_ASSETS } from "../../content/beaconFlareAssets";
 import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
 import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
 import {
@@ -329,6 +330,18 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameHeight,
   } of RALLYING_CRY_SHEET_ASSETS) {
     loader.spritesheet(key, `${ASSET_ROOT}/sprites/rallying_cry/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  // Beacon Flare: south and north idle/flare strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of BEACON_FLARE_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/beacon_flare/${file}`, {
       frameWidth,
       frameHeight,
     });

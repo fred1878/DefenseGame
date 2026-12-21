@@ -1,0 +1,17 @@
+{
+  "direction": "south",
+  "prompt": "Pixel-art game object seen from above at a steep three-quarter angle: a tall red rally banner on a short dark iron pole, facing south (facing down toward the bottom edge, into the field). A dark pole with a gold top rail holds a red cloth banner with a bright gold edge trim and one gold diamond emblem. The banner cloth drapes down toward the bottom edge. It is an object, not a person: no head, no body, no limbs, no figure, no animal. Blocky shapes, few details. The whole banner fits inside the central 24x24 pixels of a 32x32 canvas, with at least 4 transparent pixels of empty space on every side. Use only dark iron and stone, deep red, bright red, and gold. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no shadow, no glow, no text, no UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACpUlEQVR4nO1X30sUURT+7vzacdtcCza1VjdRU3Gx2ECyaCGqlyB8CKI/IupR7SGql6JeKgh6rafwqYjSosBixUKR2ARBdxUtRUzxx6LuujNz496pxR9cMpydCvrgcO6cc+Z+H/deztwB/uNvxdAl0DeHCd0Yp0sPKcvlXYA1UESXnhL6rEHhZK/DYcqMxToidswJKKJE5JQGIIBPU9OEEbNYcjID84aMVcMpekASJdrPT6Pz+jRo5gFlxP1jafSRLCdvjhsk7wIYAo1+dEUvYsoEViSCoKHCaSiiRDKmYLx7EbKwIs8r0Da5G1dmymBu2O/+sQp3BDAosoIslbEWkdAoXBOQT+JfCvB6fQgUFUJXTRRYFHXNBveFBaY7AtYiuzzGvVdJbDoTeROgqSr8hT4+9nlDKK6XYBpVzrLjN85A7538tH9JlDh6sAb1VeXQPRS6SjA8WsW9031BESVevv/AffSA/azLFtKmhB0+6t4WNIZrIas2+U8Rhj10RwCDrxTQVZqzzLJj36GtH0Jdojmbn9jvjoAz0SM4GW1CbWsRNNlaZx3FumMHgYgSh0r2UM2j83HX7a+ItQXX5ZvuTWLn2e3fCyQROWvFTeFqaJoGudSzqabn8l68CIVosnV790MiEsA8WwEmgOFd+ze8PefP1WRN+9VVU0LaIgjVjCB4HEi+IjjxkW55ZYiIvKZ8HyINdeiPD2JiLoXYcIKwi2pqYBGxljJOzMDI01l7GtYnqisSubkqTlNU3hJvM4OwETFSxAfxZWYhF5PC83wya2CBznXPo/MasGpUcmIuIEvxeagSmR/1fUPAwpMR6r9gCUUQbBOp5wodvGugp9eHFVqyKd8yfgxk1yNnm4cI41ftn5mbngC32fsu/MCIMPv4D5LjX8J3eWb2DUHb/NQAAAAASUVORK5CYII=",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

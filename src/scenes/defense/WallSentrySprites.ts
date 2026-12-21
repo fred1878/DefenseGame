@@ -41,8 +41,8 @@ type SentryState = {
 /**
  * The two wall-top sentry sprites. They idle-loop toward their last aim and
  * play the one-shot fire clip toward the target when the defense fires.
- * When the art textures are missing the class leaves `active` false and the
- * caller keeps the drawn sentry marker as the fallback.
+ * There is no drawn marker fallback: the sprites are created whenever the
+ * defense is unlocked, even if textures are missing.
  */
 export class WallSentrySprites {
   private readonly tier: WallSentryTier;
@@ -57,7 +57,6 @@ export class WallSentrySprites {
       WALL_SENTRY_DIRECTIONS[0]!,
       "idle",
     );
-    if (!input.scene.textures.exists(defaultKey)) return;
     for (const anchor of input.anchors) {
       const index = this.states.length;
       const sprite = input.scene.add.sprite(anchor.x, anchor.y, defaultKey, 0);
@@ -78,11 +77,6 @@ export class WallSentrySprites {
         pendingDirection: null,
       });
     }
-  }
-
-  /** True when the sprites were created (the textures are loaded). */
-  get active(): boolean {
-    return this.states.length > 0;
   }
 
   /**

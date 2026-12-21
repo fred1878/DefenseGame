@@ -26,12 +26,13 @@ import { getWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
 import { activeWallDefensesAtLevel } from "../../systems/wallDefenses";
 import { scorchedGroundRoadCells } from "../../content/scorchedGroundAssets";
 import { wallSentryTierForWallLevel } from "../../content/wallSentryAssets";
+import { playWallDefenseSfx } from "../../audio/wallDefenseSfx";
 import {
-  drawWallDefenseMarkers,
-  wallDefenseMarkerDepth,
-  wallDefenseMarkerPlacements,
-  type WallDefenseMarkerKind,
-} from "./WallDefenseMarkers";
+  wallDefenseSlotDepth,
+  wallDefenseSlotPlacements,
+  type WallDefenseSlotKind,
+} from "./WallDefenseSlots";
+import { BeaconFlareSprites } from "./BeaconFlareSprites";
 import { PitchSpoutSprites } from "./PitchSpoutSprites";
 import { RallyingCrySprites } from "./RallyingCrySprites";
 import { ScorchedGroundSprites } from "./ScorchedGroundSprites";
@@ -122,6 +123,7 @@ export class DefenseWallDefenses {
   private readonly wardStones: WardStoneSprites | null = null;
   private readonly braziers: WitchfireBrazierSprites | null = null;
   private readonly rallySprites: RallyingCrySprites | null = null;
+  private readonly beaconSprites: BeaconFlareSprites | null = null;
   private readonly scorchedGround: ScorchedGroundSprites | null = null;
 
   private readonly sentry: WallDefenseTier | null;
@@ -180,8 +182,8 @@ export class DefenseWallDefenses {
     ];
     const band = defenseWallBandLayout(registry);
     const activeIds = new Set(active.map((d) => d.id));
-    const depth = wallDefenseMarkerDepth(this.sign < 0);
-    const placements = wallDefenseMarkerPlacements(
+    const depth = wallDefenseSlotDepth(this.sign < 0);
+    const placements = wallDefenseSlotPlacements(
       {
         leftX: band.leftX,
         topY: band.topY,
@@ -193,21 +195,20 @@ export class DefenseWallDefenses {
       },
       activeIds,
     );
-    const sentryAnchors = placements.filter((p) => p.kind === "sentry");
-    let sentries: WallSentrySprites | null = null;
-    if (this.sentry && sentryAnchors.length > 0) {
-      sentries = new WallSentrySprites({
-        scene: this.scene,
-        anchors: sentryAnchors,
-        tier: wallSentryTierForWallLevel(wallLevel),
-        southWall: this.sign < 0,
-        depth,
-        scale: band.tileSize / 32,
-        registerWorldDraw: input.registerWorldDraw,
-      });
-      if (!sentries.active) sentries = null;
-    }
-    this.sentries = sentries;
+    this.sentries = createWingSprites(
+      this.sentry,
+      placements.filter((p) => p.kind === "sentry"),
+      (anchors) =>
+        new WallSentrySprites({
+          scene: this.scene,
+          anchors,
+          tier: wallSentryTierForWallLevel(wallLevel),
+          southWall: this.sign < 0,
+          depth,
+          scale: band.tileSize / 32,
+          registerWorldDraw: input.registerWorldDraw,
+        }),
+    );
     const wingBase = {
       scene: this.scene,
       southWall: this.sign < 0,
@@ -215,7 +216,7 @@ export class DefenseWallDefenses {
       scale: band.tileSize / 32,
       registerWorldDraw: input.registerWorldDraw,
     };
-    const wingAnchors = (kind: WallDefenseMarkerKind) =>
+    const wingAnchors = (kind: WallDefenseSlotKind) =>
       placements.filter((p) => p.kind === kind);
     this.scorpions = createWingSprites(
       this.scorpion,
@@ -242,27 +243,11 @@ export class DefenseWallDefenses {
       placements.filter((p) => p.kind === "rally"),
       (anchors) => new RallyingCrySprites({ ...wingBase, anchors }),
     );
-    const skipKinds = new Set<WallDefenseMarkerKind>();
-    if (sentries) skipKinds.add("sentry");
-    if (this.scorpion) skipKinds.add("scorpion");
-    if (this.pitch) skipKinds.add("pitch");
-    if (this.ward) skipKinds.add("ward");
-    if (this.brazier) skipKinds.add("brazier");
-    if (this.rally) skipKinds.add("rally");
-    drawWallDefenseMarkers({
-      scene: this.scene,
-      leftX: band.leftX,
-      topY: band.topY,
-      width: band.width,
-      tileSize: band.tileSize,
-      gateLeftX: gate.leftX,
-      gateRightX: gate.rightX,
-      gateCenterX: gate.centerX,
-      active: activeIds,
-      depth,
-      ...(skipKinds.size > 0 ? { skipKinds } : {}),
-      registerWorldDraw: input.registerWorldDraw,
-    });
+    this.beaconSprites = createWingSprites(
+      this.beacon,
+      placements.filter((p) => p.kind === "beacon"),
+      (anchors) => new BeaconFlareSprites({ ...wingBase, anchors }),
+    );
     this.scorchedGround = this.setupScorchedGround();
   }
 
@@ -414,6 +399,7 @@ export class DefenseWallDefenses {
     this.wardStones?.tick(dt);
     this.braziers?.tick(dt);
     this.rallySprites?.tick(dt);
+    this.beaconSprites?.tick(dt);
     this.scorchedGround?.tick(dt);
     const enemies = this.liveEnemies();
 
@@ -448,6 +434,7 @@ export class DefenseWallDefenses {
       this.rallyUsed = true;
       this.rallyUntil = this.elapsedMs + this.tierValue(this.rally, "buffMs");
       this.rallySprites?.playRally();
+      playWallDefenseSfx(this.scene, "rallying_cry");
     }
   }
 
@@ -559,6 +546,7 @@ export class DefenseWallDefenses {
         this.applySlow(e, slowPct, slowMs);
       }
     }
+    if (fired) playWallDefenseSfx(this.scene, "wall_sentry");
     this.sentryTimer = fired ? cooldown : 0;
   }
 
@@ -575,6 +563,7 @@ export class DefenseWallDefenses {
     const cooldown = this.tierValue(this.pitch, "cooldownMs");
     const slowMs = this.tierValue(this.pitch, "slowMs");
     this.pitchSpouts?.playSpray();
+    playWallDefenseSfx(this.scene, "pitch_spouts");
     for (const e of victims) {
       this.applyHit(
         e,
@@ -648,7 +637,10 @@ export class DefenseWallDefenses {
         }
       }
     }
-    if (fired) this.scorpions?.playFire();
+    if (fired) {
+      this.scorpions?.playFire();
+      playWallDefenseSfx(this.scene, "wall_scorpion");
+    }
     this.scorpionTimer = fired ? cooldown : 0;
   }
 
@@ -679,6 +671,7 @@ export class DefenseWallDefenses {
       return;
     }
     this.braziers?.playBurst();
+    playWallDefenseSfx(this.scene, "witchfire_braziers");
     const damage = this.tierValue(this.brazier, "damage");
     const burnDps = this.tierValue(this.brazier, "burnDps");
     const burnMs = this.tierValue(this.brazier, "burnMs");
@@ -695,6 +688,8 @@ export class DefenseWallDefenses {
     const pct = this.tierValue(this.beacon, "triggerPct");
     if (hp <= 0 || hp >= this.input.wallHpStart * (pct / 100)) return;
     this.beaconTriggered = true;
+    this.beaconSprites?.playFlare();
+    playWallDefenseSfx(this.scene, "beacon_flare");
     const stunMs = this.tierValue(this.beacon, "stunMs");
     const bossStunMs = this.tierValue(this.beacon, "bossStunMs");
     const knock = this.tierValue(this.beacon, "knockbackWu");
@@ -713,6 +708,7 @@ export class DefenseWallDefenses {
     const chance = this.tierValue(this.ward, "procChancePct");
     if (gameplayRandom() * 100 >= chance) return;
     this.wardStones?.playProc();
+    playWallDefenseSfx(this.scene, "ward_stones");
     const boss = isBossLike(enemy);
     if (isRangedWallHit(enemy)) {
       this.input.enemySpellStatus.applyStun(

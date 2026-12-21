@@ -1,0 +1,17 @@
+{
+  "direction": "south",
+  "prompt": "Top-down three-quarter pixel-art wall defense: two round pitch spout holes set side by side in a short dark iron and stone mount, facing south (down toward the bottom edge, into the field). Each spout is a deep pitch-black opening with a thick warm bronze rim, filled with bubbling amber pitch. A small amber drip hangs below the two spout holes. Simple blocky shapes, few details. Center the two holes on a 32x32 canvas with an empty transparent border; keep the silhouette about 24x24. Use only pitch black, dark iron, warm bronze rim, amber, and pale amber highlights. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no platform, no shadow, no glow, no text or UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEfklEQVR4nO1WW0xcVRRd584FQYYaGMGaMsC0jZoUH6U2tTFSjDrapL5KbKQmNiEmPn70gw+/6iOR+IHGL2NMJOmHgdROE1MjZRJjAY2YWiuB1orIAENHU2EKZaYPy8wxe889l3Pn0bntr67k5J597t5rP86ePRf4r0O4UarwemVGWUBCQkhAioycDX5v6SUTiaL8prsoBZ5tfznn/PiP32Prtgfz2hzu/cQNNYxiCl5vpcznvBh2t79iV+5aEPkc6vKNOCekUyv8/PLgZ9e8FqELFHFTcyseDe6yzybOjOKOu+4t6Ch08ADa9uxzFdRAfwhnRkeQSCyLvD0gINj56MkR+2zy99+QvHiR94YQSMvVApEspWT97HOS6cnVsPaP72zDr6M/OIISevbP7HkJS0uLttFQ+LBDmUq4I9hWMMOpyQlEp8bsZBRagrvt/ebm7fjo/U77Kgzl/I03u20lcj4YDmGqZxvOn+7iRfu3WmowOHCoYADkvOuRWkR6HnDYEZeqBoF8qV4T+bL/duAQDjxfh77vLuc4ee6hcnT0RnMqQYH17K3HF8OXcmw+fncjAh0jto1eBVMpGR6T75uy6Gn3o2/4Evrn5u1Sqk7GsA+dzdXoDodsQsqwc4uPnR+dW3DqA3htP5izozeE7a1POq7ItMs3O83OOXPLObTGIn0iJQebaqvsO9fJ2Eaps6nkiclBDfuYe1/fEZSWlrocREL7lUprBEMiGrnKR3X1jbw4gchVR+ORXr49O9V4zYLOpTU8lK41//OqWg6kTNuBC2HkOM4H096UlDhevFBdyc/P48u27LEivyJViZ140bcGKSkRXkri71Ta5iDEiwWwfCHjaGyCho6B4OYUy3dOZ0gaGjPyN7+Y8AdKIOOrEVCl6OzPyD947L4VBEUZZqY9/K6+YQVCCPRNKG4nDHvjMVAXaEL3z3Fsqk3j65MmnthxPxPQoj1NPR3RmQgvVXpVIWVHQe9s3cpcxEnc/vV351ZAaM1DQXxwYhzvbPCi/9hxJlCIzZZwiYmoTiOiPdnsrfZidsZ02B0d/An+QHmOc9Ufpi5U31qL+Pw5rFvfhP1/jKFLrGEChRXp4Z5o2vKwI4vF8/Nsc2QxDu+FBZizpQ677hML8G+4J+PYqqJK2tCJ0imriwGsCzStRisl3/2Hyz5H5tmovKUKX3k3Os5eH6tlG+K4qaycnzTwFIzsTEiB1troKaxYe2oiQkWFl+VU6govHSozZafOnkqt9v/NFV74am5Dla/GGYDQekA5I7QGy1jObr5sZL8nO51LJUXXSytvD8Tnz9lEsenTWOsBjoUvo6ExQ0TNdzYyzkMmpg2l7A9T3Y6rJSVikVOsTw1OZ3TVzv8CKXF2ajzzpSuBRDIhhuh8BrJNqGEikUwmi37l6nZ0FZ9G/7Jt5iLjkhzHprMqkCxAPLSUEE/LzIelTlQ0CM1OR77PdKMY2eSia783ZGe4UaKp9mr97cX/WTTQ3buxM9yQtewK4HpBY9mNneEmk7ffm+Pn9UDZ/Q8Uwb8NUFCoqtLpgQAAAABJRU5ErkJggg==",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

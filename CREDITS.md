@@ -101,6 +101,7 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 - **artisticdude** ([opengameart.org/content/rpg-sound-pack](https://opengameart.org/content/rpg-sound-pack)), RPG Sound Pack, CC0: light armour (`ui_equip_armour_01`).
 - **vishwajai** ([opengameart.org/content/blacksmiths-hammer](https://opengameart.org/content/blacksmiths-hammer)), Blacksmith's Hammer, CC0: anvil strike (`ui_upgrade_01`).
 - Combat, coin spend / gain and spell clips: Zapsplat (Standard Licence).
+- Wall-defense cues in `public/assets/audio/sfx/` (`wall_sentry_shot_01`, `pitch_spray_01`, `wall_scorpion_fire_01`, `ward_proc_01`, `brazier_burst_01`, `rally_cry_01`, `beacon_flare_01`): synthesized locally for this project by `tools/wall-defense-art/audio-sfx/generate_sfx.py`, CC0 1.0 (public domain). No third-party samples.
 
 ## Fonts
 

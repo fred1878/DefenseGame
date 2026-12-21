@@ -46,3 +46,4 @@ mutation-report.json
 
 # Impact-direction capture frames and videos (scripts/capture/impact-directions-video.mjs)
 captures/
+outputs/
