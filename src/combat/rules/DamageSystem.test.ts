@@ -652,7 +652,7 @@ describe("spell hit report", () => {
     const applySpellDirectHitProcs = vi.fn();
     setTalentSceneHooks({
       applySpellDirectHitProcs,
-    } as Parameters<typeof setTalentSceneHooks>[0]);
+    } as unknown as NonNullable<Parameters<typeof setTalentSceneHooks>[0]>);
     applyDamage(makeTarget(100), playerSpellHit(10, "fire", "instant"));
     expect(applySpellDirectHitProcs).toHaveBeenCalledWith("t");
   });

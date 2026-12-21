@@ -204,8 +204,18 @@ export type StatModifier =
       value: number;
     };
 
+/** Optional scope beyond the default weapon hit (Kairos slow/stun talents). */
+export type OnHitProcHitScope = "weaponAndSpellDirect";
+
 /** On-hit effect from weapon hits (melee swing or ranged shot). */
-export type OnHitProc =
+export type OnHitProc = {
+  /**
+   * Weapon hits by default. Kairos slow/stun talents set `weaponAndSpellDirect`
+   * so the proc also rolls on a spell's direct damage hit, not on DoT or
+   * channel ticks.
+   */
+  hitScope?: OnHitProcHitScope;
+} & (
   | {
       kind: "dot";
       damageType: DamageType;
@@ -224,18 +234,13 @@ export type OnHitProc =
       chancePct: number;
       slowPct: number;
       ms: number;
-      /**
-       * Weapon hits by default. Kairos slow/stun talents also roll on a spell's
-       * direct damage hit (blast, bolt, cone, …), not on DoT or channel ticks.
-       */
-      hitScope?: "weaponAndSpellDirect";
     }
   | {
       kind: "stun";
       chancePct: number;
       ms: number;
-      hitScope?: "weaponAndSpellDirect";
-    };
+    }
+);
 
 /**
  * Tag a gear or talent DoT with its own channel id, so two sources' burns tick
