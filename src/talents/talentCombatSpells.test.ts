@@ -266,7 +266,7 @@ describe("combustion and crit hooks", () => {
   });
 
   it("drops a powder keg on a spell crit only", () => {
-    install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
+    install({ powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
@@ -298,7 +298,7 @@ describe("combustion and crit hooks", () => {
 
   it("crits safely with no scene hooks installed", () => {
     install({
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
       spellCritBurn: { pctPerSec: 20 },
     });
     expect(() => noteTalentCrit("e1", "spell", 10, 50, 100)).not.toThrow();

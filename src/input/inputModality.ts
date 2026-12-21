@@ -88,6 +88,7 @@ export const INPUT_MODALITY = {
   townWallUpgrade: { id: "town:wall-upgrade", layer: "modal" as const },
   townTalents: { id: "town:talents", layer: "modal" as const },
   townDefenseLoading: { id: "town:defense-loading", layer: "modal" as const },
+  saveRecovery: { id: "save-recovery", layer: "modal" as const },
   debugMenu: { id: "debug-menu", layer: "modal" as const },
   fatalError: { id: "fatal-error", layer: "modal" as const },
   defenseGroundAim: { id: "defense:ground-aim", layer: "transient" as const },

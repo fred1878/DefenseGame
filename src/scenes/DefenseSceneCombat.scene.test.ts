@@ -91,13 +91,13 @@ describe("DefenseScene combat (real Phaser)", () => {
     const sprite = defense.run.player.sprite;
     const clip = () => sprite.anims.currentAnim?.key ?? "";
 
-    // fire_bolt's windup is shorter than the 700 ms cast clip, which spans it.
+    // fire_bolt's windup is shorter than the 450 ms cast clip, which spans it.
     defense.onSpellCastRequest("fire_bolt");
     h().step(6);
     expect(defense.run.spellCaster.getCastPhase()).toBe("windup");
     expect(clip().startsWith("player_cast_")).toBe(true);
     const windupMs = spellById("fire_bolt")?.castMs ?? 0;
-    expect(sprite.anims.timeScale).toBeCloseTo(700 / windupMs);
+    expect(sprite.anims.timeScale).toBeCloseTo(450 / windupMs);
 
     h().step(30);
     expect(defense.run.spellCaster.isChanneling()).toBe(false);

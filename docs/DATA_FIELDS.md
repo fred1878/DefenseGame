@@ -1095,7 +1095,7 @@ Each ability entry (`abilities[]`):
 | `lifeMs` | `slowTrail`: how long each dot stays on the ground. |
 | `slowPct` | `slowTrail`: movement slow applied to enemies standing in a dot, before slow strength. |
 | `pctPerRank` | `slowStrength`: extra slow percent per rank; every slow the player applies is multiplied by 1 + this / 100. `castGuard`: mitigation percent per rank while a spell's cast windup runs. |
-| `aoeRadiusPct` | `slowStrength`: extra radius on the player's slowing areas per rank (20 = 20% wider at rank 1, 40% at rank 2, 60% at rank 3). |
+| `aoeRadiusPct` | `slowStrength` (Winds of Change): extra blast radius and cone reach on **frost** spells per rank (15 = 15% wider at rank 1, 30% at rank 2, 45% at rank 3). |
 | `widthWu` | `lineStun`: full width of the line behind the stunned target. |
 | `lengthWu` | `lineStun`: how far behind the stunned target the line reaches. |
 | `stepMs` | `holdTheLine`: how long the player stays planted for each extra step of flat reduction. |

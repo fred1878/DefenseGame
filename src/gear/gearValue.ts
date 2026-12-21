@@ -1,17 +1,17 @@
 /**
  * What a loadout is worth in a fight: one number to compare items by.
  *
- * A night is won on two things: the damage the player deals and the effective
- * HP the player keeps. Both read the game's own formulas
+ * A night is won on two things: the damage the player deals and the HP the
+ * player keeps, weighted as `HP_WEIGHT` sets. Both read the game's own formulas
  * (`effectivePlayerTuning`, `weaponHitDamage`, `armourReduction`), so a swap is
  * valued on what it does in a fight, not on how many rows of the compare table
  * turn green. One lower stat cannot make a stronger piece look weaker, and one
  * higher stat cannot save a weaker one.
  *
  * The score is the product of the two axes, so a percent of damage and a
- * percent of effective HP are worth the same share of it: a swap that gains 10%
- * of one and loses 10% of the other is a sidegrade, while a big gain on one side
- * beats a small loss on the other.
+ * percent of defence are worth the same share of it, with one exception: max HP
+ * counts at `HP_WEIGHT`, less than its percent gain (see there), so a bigger
+ * pool does not outvote the damage or the armour it is weighed against.
  *
  * Both weapon modes count. The player holds a melee weapon and a ranged one and
  * fights in one mode at a time, so the better mode leads and the other counts at
@@ -50,9 +50,11 @@
  * The same piece therefore gets the same value whatever spells the player
  * carries.
  *
- * The stats neither axis reads (lifesteal, speed, reach, procs) multiply the
- * score at a small weight. None of them wins a fight alone, so they break close
- * calls instead of outvoting the two axes.
+ * The stats neither axis reads (lifesteal, speed, reach, arc, procs) multiply the
+ * score at a small weight. Reach and arc read the effective profile, so a
+ * weapon's own base reach and arc count beside the flat percent affixes; base
+ * weapon knockback is left out. None of them wins a fight alone, so they break
+ * close calls instead of outvoting the two axes.
  *
  * A change inside `VALUE_BAND_PCT` is a sidegrade, with one exception: a piece
  * that moves every compare row the same way has no trade-off to weigh, so the
@@ -79,7 +81,7 @@ import {
 export type GearValue = {
   /** Damage per second: the better weapon mode, crits included. */
   offence: number;
-  /** Effective HP: max HP kept, against the armour curve. */
+  /** Survivability: max HP at `HP_WEIGHT`, against the armour curve. */
   defence: number;
   /** Multiplier for the stats the two axes do not read. */
   utility: number;
@@ -96,6 +98,14 @@ const VALUE_BAND_PCT = 2;
  * (a pack at range, a boss up close), so it is worth half, not nothing.
  */
 const SECOND_MODE_WEIGHT = 0.5;
+
+/**
+ * Share of a max HP gain the score counts. A bigger pool is worth less than its
+ * percent gain: healing from potions, lifesteal and kill heals does not grow
+ * with the pool, and death only happens at zero HP. Max HP enters defence as
+ * `maxHp ** HP_WEIGHT`, so +15% max HP is worth +11.8%.
+ */
+const HP_WEIGHT = 0.8;
 
 /**
  * Share of a ramp's stack cap counted at an average moment in a fight. It is
@@ -207,10 +217,13 @@ const NAMED_SPELL_STAT_WEIGHT = 0.0015;
  * - Melee reach 0.002, melee arc 0.001: a swing covers arc × reach², so a point
  *   of reach adds 2% of area and a point of arc 1%. Both are paid at a tenth of
  *   that, because only an enemy at the edge of the swing turns into damage.
+ *   Read from the effective profile (weapon base × percent bonus) against the
+ *   bare-handed base, so a weapon's own reach and arc count too.
  * - Ranged range 0.001: a point of arc. A longer firing line adds no shot (no
  *   affix rolls it, only base implicits do).
  * - Knockback 0.001: a point of arc. It buys spacing, but pushes the next
- *   swing out of reach.
+ *   swing out of reach. Only the flat percent affix counts; a weapon's own base
+ *   knockback is left out.
  * - Projectile speed 0.0005: half a point of arc. The shot already lands, it
  *   only lands sooner.
  */
@@ -323,8 +336,18 @@ function weaponHitTotal(
  * cooldown less again. Each other stat takes its own weight from
  * `UTILITY_POINT_WEIGHT`, and one proc, mechanic or active is a flat 2%. A
  * unique with no stats at all is therefore never valued at nothing.
+ *
+ * Reach and arc are read from the effective tuning against the
+ * bare-handed `base`: a weapon whose reach is 10% above the base profile is
+ * worth the same as a +10% melee reach affix, and its flat percent bonus is
+ * already inside the effective value. Knockback counts only its flat percent
+ * affix.
  */
-function utilityMult(stats: GearStats): number {
+function utilityMult(
+  stats: GearStats,
+  t: PlayerTuning,
+  base: PlayerTuning,
+): number {
   const f = stats.flat;
   const generalSpellPct =
     f.spellPowerPct +
@@ -340,8 +363,10 @@ function utilityMult(stats: GearStats): number {
   const w = UTILITY_POINT_WEIGHT;
   const offAxis =
     f.moveSpeedPct * w.moveSpeedPct +
-    f.meleeRangePct * w.meleeRangePct +
-    f.meleeArcPct * w.meleeArcPct +
+    (t.meleeStrikeRangeWu / base.meleeStrikeRangeWu - 1) *
+      100 *
+      w.meleeRangePct +
+    (t.meleeArcDeg / base.meleeArcDeg - 1) * 100 * w.meleeArcPct +
     f.rangedRangePct * w.rangedRangePct +
     f.projectileSpeedPct * w.projectileSpeedPct +
     f.knockbackPct * w.knockbackPct +
@@ -384,8 +409,9 @@ export function gearValue(
       SECOND_MODE_WEIGHT * Math.min(meleeDps, rangedDps)) *
     crit;
   const defence =
-    t.maxHp / (1 - armourReduction(catalog, stats.flat.armour, armourNight));
-  const utility = utilityMult(stats);
+    t.maxHp ** HP_WEIGHT /
+    (1 - armourReduction(catalog, stats.flat.armour, armourNight));
+  const utility = utilityMult(stats, t, base);
   return {
     offence,
     defence,
