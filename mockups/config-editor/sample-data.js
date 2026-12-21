@@ -19116,6 +19116,7 @@ window.CONFIG_MOCK = {
               "name": "Master Artificer",
               "icon": "gear-hammer",
               "station": 5,
+              "attunement": 0,
               "maxRank": 3,
               "description": "The work is never finished.",
               "perRank": {
@@ -20072,6 +20073,7 @@ window.CONFIG_MOCK = {
               "name": "Still Field",
               "icon": "temporary-shield",
               "station": 5,
+              "attunement": 0,
               "maxRank": 2,
               "description": "The field takes the edge off every blow.",
               "perRank": {
@@ -20973,6 +20975,7 @@ window.CONFIG_MOCK = {
               "id": "sixth_wind",
               "name": "Sixth Wind",
               "icon": "life-in-the-balance",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Still here. Still standing.",
               "perRank": {
@@ -20997,6 +21000,7 @@ window.CONFIG_MOCK = {
               "id": "nine_lives",
               "name": "Nine Lives",
               "icon": "life-support",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Nine times the night tries.",
               "perRank": {
