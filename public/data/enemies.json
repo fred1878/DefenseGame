@@ -1453,7 +1453,7 @@
       }
     },
     "weight": 300,
-    "challengeRating": 11,
+    "challengeRating": 15,
     "bodyRadiusWu": 25
   },
   "slow_siege_t2": {
@@ -2270,7 +2270,7 @@
       }
     },
     "weight": 120,
-    "challengeRating": 20,
+    "challengeRating": 26,
     "bodyRadiusWu": 15
   },
   "lobber_t3": {
@@ -2314,7 +2314,7 @@
       }
     },
     "weight": 135,
-    "challengeRating": 28,
+    "challengeRating": 41,
     "bodyRadiusWu": 17
   },
   "lobber_t4": {
@@ -2358,7 +2358,7 @@
       }
     },
     "weight": 150,
-    "challengeRating": 40,
+    "challengeRating": 58,
     "bodyRadiusWu": 18
   },
   "lobber_t5": {
@@ -2525,7 +2525,7 @@
       }
     },
     "weight": 95,
-    "challengeRating": 39,
+    "challengeRating": 57,
     "bodyRadiusWu": 22
   },
   "caster_t4": {
@@ -2703,7 +2703,7 @@
       }
     },
     "weight": 450,
-    "challengeRating": 30,
+    "challengeRating": 41,
     "bodyRadiusWu": 27
   },
   "artillery_t3": {
@@ -2847,7 +2847,7 @@
       }
     },
     "weight": 630,
-    "challengeRating": 65,
+    "challengeRating": 91,
     "bodyRadiusWu": 32
   },
   "reaver": {
@@ -3455,7 +3455,7 @@
       }
     },
     "weight": 380,
-    "challengeRating": 25,
+    "challengeRating": 33,
     "bodyRadiusWu": 30
   },
   "ward_t4": {
@@ -4041,7 +4041,7 @@
       }
     },
     "weight": 110,
-    "challengeRating": 27,
+    "challengeRating": 40,
     "bodyRadiusWu": 22
   },
   "herald_t4": {
@@ -4089,7 +4089,7 @@
       }
     },
     "weight": 140,
-    "challengeRating": 42,
+    "challengeRating": 65,
     "bodyRadiusWu": 28
   },
   "splitter_t4": {
@@ -4529,7 +4529,7 @@
       }
     },
     "weight": 105,
-    "challengeRating": 50,
+    "challengeRating": 100,
     "bodyRadiusWu": 24
   },
   "rime_caster_t5": {
