@@ -62,7 +62,7 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **`relic_slot` UX** | New **Relic** row on gear panel (separate from rings/amulet). |
 | **Mist random** | **~25%** per `mist_hunt` run — one weighted roll from pool, else no event. |
 | **`talent_lecture`** | Planner **Commit** (`durationSegments: 1`) → talents **single-node respec** sub-panel. |
-| **`unlockArea` UX** | Newly unlocked activity rows only (existing night/flag gates); no cutscene/toast required in MVP. |
+| **`unlockArea` UX** | Rows with `requiresAreaId` appear only after `save.adventure.unlockedAreaIds` contains that id; no cutscene/toast required in MVP. |
 | **Evening turn-in UI** | **Quests** tab: pin active step + **Turn in** (`evening-board-turn-in`). |
 | **Adventure spells** | Same spell bar, loadout, and **cooldown rules** as Defense. |
 | **Resume `activeRun`** | **Planner banner** + **Resume** on activity card after deferred night (no auto-enter scene). |
@@ -1378,6 +1378,7 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 | `caravan_escort` | 6–16 | adventure | afternoon | 2 | yes | medium | `route_caravan_escort` (Salt Ell → Copper Ford) | `gold` (night×40); `unlockShop` `shop-caravan` | Two maps + travel |
 | `quarry_run` | 5–14 | adventure | afternoon | 2 | yes | medium | `adv-quarry-pit` | `townMaterial` `stone`×4–6 | Overlaps heartwood band |
 | `bandit_toll` | 4–12 | menu | afternoon | 1 | yes | none | — | Pay: `gold` −80; Fight: `loot` `adventure-bandit`; Intimidate: `flag` `toll_intimidated` | Branch rewards |
+| `debt_road_patrol` | 5–15 | menu | afternoon | 1 | yes | none | — | `gold` (night×20) | Requires `west_debt_road`; opens after `refugee_column` |
 | `plague_clinic_trial` | 7–20 | menu | afternoon | 1 | yes | none | — | `nightBuff` pick: `resist_curse` / `resist_slow` | `flags` Plague Clinic built |
 | `yard_rush` | 4–16 | town | afternoon | 1 | yes | none | — | `flag` `fortify_repair_discount_50` (tonight quote) | `nightMin` aligns Yard unlock |
 | `duelling_pit` | 10–22 | adventure | afternoon | 1 | yes | tiny | `adv-pit-circle` | `loot`×1 `adventure-weapons-bias` | Late mid / late band |

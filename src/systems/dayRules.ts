@@ -110,7 +110,7 @@ function segmentsNeeded(duration: number): number {
   return duration === 3 ? 2 : duration;
 }
 
-/** Whether `id` can be committed right now (night window, flags, time, cooldown). */
+/** Whether `id` can be committed right now (night window, flags, area, time, cooldown). */
 export function canStartActivity(
   save: SaveGame,
   id: string,

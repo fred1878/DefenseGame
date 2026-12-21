@@ -86,8 +86,8 @@ function locationLine(def: DayActivityDef): string {
 }
 
 /**
- * Rows the planner lists: inside the night window, and exclusive rows only in
- * an unspent matching segment.
+ * Rows the planner lists: unlocked area, inside the night window, and
+ * exclusive rows only in an unspent matching segment.
  */
 function activityListed(save: SaveGame, def: DayActivityDef): boolean {
   const day = save.day;

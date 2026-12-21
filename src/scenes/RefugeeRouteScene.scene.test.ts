@@ -69,6 +69,9 @@ describe("Refugee route content (real Phaser)", { timeout: 60_000 }, () => {
         undefined,
       { maxFrames: 600 },
     );
+    expect(
+      town.e2eGetUiTapTargets()["day-activity-commit-debt_road_patrol"],
+    ).toBeUndefined();
     tapTown(h(), town, "day-activity-commit-refugee_column");
 
     const adv = await waitForScene<AdventureScene>(h(), "Adventure");
@@ -125,5 +128,16 @@ describe("Refugee route content (real Phaser)", { timeout: 60_000 }, () => {
       { allyId: "militia-captain", nightsLeft: 1 },
     ]);
     expect(after.gear.items.length).toBeGreaterThan(before.gear.items.length);
+
+    tapTown(h(), town, "town-building-town_special_gallows_square");
+    await h().stepUntil(
+      () =>
+        town.e2eGetUiTapTargets()["day-activity-commit-debt_road_patrol"] !==
+        undefined,
+      { maxFrames: 600 },
+    );
+    expect(
+      town.e2eGetUiTapTargets()["day-activity-commit-debt_road_patrol"],
+    ).toBeDefined();
   });
 });
