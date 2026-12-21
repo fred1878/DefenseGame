@@ -93,6 +93,7 @@ import { collectTownTouchDebugUiRects } from "./town/TownTouchDebug";
 import { isPointerOverInteractive } from "../input/pointerOverInteractive";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
+import { attachSaveRecovery } from "../ui/panels/SaveRecoveryPanel";
 
 export class TownScene extends Phaser.Scene {
   private save!: SaveGame;
@@ -203,6 +204,7 @@ export class TownScene extends Phaser.Scene {
     this.fpsOverlay = new FpsDebugOverlay(this);
     const saveNotice = createSaveFailureNotice(this);
     this.events.once("shutdown", () => saveNotice.destroy());
+    attachSaveRecovery(this);
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     this.events.on("shutdown", () => {
