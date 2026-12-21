@@ -104,11 +104,21 @@ describe("TownScene flows (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
-  it("upgrading the wall spends gold, relabels the building and flashes status", () => {
+  it("the wall upgrade panel confirms before gold moves, then relabels the building", () => {
     const gold0 = getSave(town.registry).gold;
     tapTown(h(), town, "town-building-town_special_witchlight_beacon");
     h().step(2);
+    // Tapping the beacon only opens the sheet; the confirm pays for the level.
+    expect(getSave(town.registry).gold).toBe(gold0);
+    expect(getSave(town.registry).buildings.wall ?? 0).toBe(0);
+    expect(town.e2eGetUiTapTargets()["wall-upgrade-confirm"]).toBeDefined();
+    tapTown(h(), town, "wall-upgrade-confirm");
+    h().step(2);
     expect(getSave(town.registry).gold).toBeLessThan(gold0);
+    expect(getSave(town.registry).buildings.wall).toBe(1);
+    tapTown(h(), town, "wall-upgrade-done");
+    h().step(2);
+    expect(town.e2eGetUiTapTargets()["wall-upgrade-confirm"]).toBeUndefined();
     const status = (
       town as unknown as { hud: { statusText: Phaser.GameObjects.Text } }
     ).hud.statusText;
@@ -379,10 +389,22 @@ describe("TownScene flows (real Phaser)", () => {
     ).toBeDefined();
   });
 
+  it("a building that cannot be built yet flashes its reason", () => {
+    // The yard unlocks at night 3; at night 1 its tap only reports that.
+    tapTown(h(), town, "town-building-town_special_gravewright_yard");
+    h().step(2);
+    const status = (
+      town as unknown as { hud: { statusText: Phaser.GameObjects.Text } }
+    ).hud.statusText;
+    expect(status.text).toContain("unlocks at night");
+    expect(town.e2eGetUiTapTargets()["fortify-close"]).toBeUndefined();
+  });
+
   it("e2eStartNight goes straight to the Defense scene", async () => {
     town.e2eStartNight();
     await waitForDefense(h());
   });
+
   it("a fully upgraded town reads as the max growth stage", async () => {
     const save = getSave(town.registry);
     save.buildings = {

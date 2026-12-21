@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
+import { setShowMinimap } from "../../debug/DebugState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
 import { SpellBar } from "../../ui/hud/SpellBar";
@@ -84,6 +85,8 @@ describe("createDefenseHudController E2E spell slot probe", () => {
   });
 });
 
+type MinimapGraphics = { g: FakeGameObject };
+
 describe("createDefenseHudController active ability buttons", () => {
   it("gives a lone gear active the plain test id", () => {
     const hud = build([ability("rally", "Rally")]);
@@ -136,5 +139,52 @@ describe("createDefenseHudController active ability buttons", () => {
     expect(container.visible).toBe(false);
     hud.setHudChromeVisible(true);
     expect(container.visible).toBe(true);
+  });
+});
+
+describe("createDefenseHudController minimap visibility", () => {
+  const graphics = (hud: ReturnType<typeof build>) =>
+    (hud.minimap as unknown as MinimapGraphics).g;
+  const mapBlocksStick = (hud: ReturnType<typeof build>) => {
+    const layout = hud.minimapLayout;
+    return hud.stick.wouldBlockPointer({
+      x: layout.x + layout.width / 2,
+      y: layout.y + layout.height / 2,
+    } as unknown as Phaser.Input.Pointer);
+  };
+
+  it("hides the minimap by default and blocks touches only while shown", () => {
+    const scene = fakeScene();
+    const registry = asScene(scene).registry;
+    const hud = build([], { scene });
+    expect(graphics(hud).visible).toBe(false);
+    expect(mapBlocksStick(hud)).toBe(false);
+
+    setShowMinimap(registry, true);
+    hud.setHudChromeVisible(true);
+    expect(graphics(hud).visible).toBe(true);
+    expect(mapBlocksStick(hud)).toBe(true);
+
+    // Hidden chrome (debug menu open) also drops the minimap touch block.
+    hud.setHudChromeVisible(false);
+    expect(graphics(hud).visible).toBe(false);
+    expect(mapBlocksStick(hud)).toBe(false);
+
+    hud.setHudChromeVisible(true);
+    expect(graphics(hud).visible).toBe(true);
+    expect(mapBlocksStick(hud)).toBe(true);
+
+    setShowMinimap(registry, false);
+    hud.setHudChromeVisible(true);
+    expect(graphics(hud).visible).toBe(false);
+    expect(mapBlocksStick(hud)).toBe(false);
+  });
+
+  it("starts visible and blocks touches when already on before HUD build", () => {
+    const scene = fakeScene();
+    setShowMinimap(asScene(scene).registry, true);
+    const hud = build([], { scene });
+    expect(graphics(hud).visible).toBe(true);
+    expect(mapBlocksStick(hud)).toBe(true);
   });
 });

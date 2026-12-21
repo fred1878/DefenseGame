@@ -6,11 +6,13 @@ import {
   setShowEnemyPaths,
   setShowFpsCounter,
   setShowHitboxes,
+  setShowMinimap,
   setShowTouchInput,
   showCombatRanges,
   showEnemyPaths,
   showFpsCounter,
   showHitboxes,
+  showMinimap,
   showTouchInput,
 } from "./DebugState";
 
@@ -26,7 +28,7 @@ function fakeRegistry(
 }
 
 describe("DebugState", () => {
-  it("defaults touch input debug off", () => {
+  it("defaults every debug flag off", () => {
     const reg = fakeRegistry();
     expect(getDebugFlags(reg)).toEqual({
       showHitboxes: false,
@@ -34,13 +36,15 @@ describe("DebugState", () => {
       showTouchInput: false,
       showEnemyPaths: false,
       showFpsCounter: false,
+      showMinimap: false,
     });
   });
 
-  it("merges legacy flags missing showTouchInput", () => {
+  it("merges legacy flags missing showTouchInput and showMinimap", () => {
     const reg = fakeRegistry({ debugFlags: { showHitboxes: true } });
     expect(getDebugFlags(reg).showTouchInput).toBe(false);
     expect(showTouchInput(reg)).toBe(false);
+    expect(showMinimap(reg)).toBe(false);
   });
 
   it("persists showTouchInput toggle", () => {
@@ -55,6 +59,13 @@ describe("DebugState", () => {
     getDebugFlags(reg);
     setShowCombatRanges(reg, true);
     expect(showCombatRanges(reg)).toBe(true);
+  });
+
+  it("defaults the minimap off and persists its toggle", () => {
+    const reg = fakeRegistry();
+    expect(showMinimap(reg)).toBe(false);
+    setShowMinimap(reg, true);
+    expect(showMinimap(reg)).toBe(true);
   });
 });
 

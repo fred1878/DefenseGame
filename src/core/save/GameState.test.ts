@@ -108,7 +108,7 @@ describe("GameState", () => {
     expect(save.learnedTraits).toEqual([known]);
   });
 
-  it("applies a won night", () => {
+  it("applies a won night and leaves the wall full for the next night", () => {
     const save = createNewSave();
     const result = {
       won: true,
@@ -119,7 +119,7 @@ describe("GameState", () => {
     const next = applyNightResult(save, result);
     expect(next.gold).toBe(40);
     expect(next.night).toBe(2);
-    expect(next.townWallHp).toBe(save.townWallHp - 5);
+    expect(next.townWallHp).toBe(save.townWallHpMax);
   });
 
   it("scales building modifiers", () => {
@@ -136,14 +136,14 @@ describe("GameState", () => {
     expect(ready.night).toBe(1);
   });
 
-  it("applyEndlessRunExit updates hp without gold or night", () => {
+  it("applyEndlessRunExit resets the wall full without gold or night change", () => {
     const save = createNewSave();
     save.gold = 12;
     save.night = 3;
-    const next = applyEndlessRunExit(save, 88, 45);
+    const next = applyEndlessRunExit(save, 45);
     expect(next.gold).toBe(12);
     expect(next.night).toBe(3);
-    expect(next.townWallHp).toBe(88);
+    expect(next.townWallHp).toBe(save.townWallHpMax);
     expect(next.player.hp).toBe(45);
   });
 
@@ -362,12 +362,12 @@ describe("GameState leftover branches", () => {
   it("keeps current player hp when an endless exit reports no hp", () => {
     const save = createNewSave();
     save.player.hp = 40;
-    const next = applyEndlessRunExit(save, 10, 0);
+    const next = applyEndlessRunExit(save, 0);
     expect(next.player.hp).toBe(40);
-    expect(next.townWallHp).toBe(10);
+    expect(next.townWallHp).toBe(save.townWallHpMax);
   });
 
-  it("does not advance the night or heal when a night is lost", () => {
+  it("does not advance the night or heal when a night is lost, but resets the wall", () => {
     const save = createNewSave();
     save.player.hp = 20;
     const next = applyNightResult(save, {
@@ -378,7 +378,7 @@ describe("GameState leftover branches", () => {
     });
     expect(next.night).toBe(1);
     expect(next.gold).toBe(5);
-    expect(next.townWallHp).toBe(save.townWallHp - 8);
+    expect(next.townWallHp).toBe(save.townWallHpMax);
     expect(next.player.hp).toBe(20);
   });
 

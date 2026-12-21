@@ -22,6 +22,16 @@ import {
   UI_ASSET_ROOT,
   UI_ASSETS,
 } from "../../content/assets";
+import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
+import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
+import {
+  SCORCHED_GROUND_EMBER_ASSET,
+  SCORCHED_GROUND_TILE_ASSETS,
+} from "../../content/scorchedGroundAssets";
+import { WALL_SCORPION_SHEET_ASSETS } from "../../content/wallScorpionAssets";
+import { WALL_SENTRY_SHEET_ASSETS } from "../../content/wallSentryAssets";
+import { WARD_STONES_SHEET_ASSETS } from "../../content/wardStonesAssets";
+import { WITCHFIRE_BRAZIERS_SHEET_ASSETS } from "../../content/witchfireBraziersAssets";
 import {
   TOWN_ISO_ATLAS_FILES,
   TOWN_ISO_IMAGE_ASSETS,
@@ -245,6 +255,98 @@ export function queueSfxAssets(
   }
 }
 
+/** Wall defense sprites: sentry, scorpion, pitch, ward, brazier, rally and scorched ground. */
+function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
+  // Wall Sentry: one strip per tier, direction and clip (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WALL_SENTRY_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/wall_sentry/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  // Wall Scorpion: south and north idle/fire strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WALL_SCORPION_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/wall_scorpion/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  // Pitch Spouts: south and north idle/spray strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of PITCH_SPOUTS_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/pitch_spouts/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  // Ward Stones: south and north idle/proc strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WARD_STONES_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/ward_stones/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  // Witchfire Braziers: south and north idle/burst strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of WITCHFIRE_BRAZIERS_SHEET_ASSETS) {
+    loader.spritesheet(
+      key,
+      `${ASSET_ROOT}/sprites/witchfire_braziers/${file}`,
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
+  }
+  // Rallying Cry: south and north idle/rally strips (32x32 px cells).
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of RALLYING_CRY_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/rallying_cry/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
+  // Scorched Ground: four 64x64 tiles, four fringed edge tiles and a 4-frame 64x64 ember strip.
+  for (const { key, file } of SCORCHED_GROUND_TILE_ASSETS) {
+    loader.image(key, `${ASSET_ROOT}/sprites/scorched_ground/${file}`);
+  }
+  loader.spritesheet(
+    SCORCHED_GROUND_EMBER_ASSET.key,
+    `${ASSET_ROOT}/sprites/scorched_ground/${SCORCHED_GROUND_EMBER_ASSET.file}`,
+    {
+      frameWidth: SCORCHED_GROUND_EMBER_ASSET.frameWidth,
+      frameHeight: SCORCHED_GROUND_EMBER_ASSET.frameHeight,
+    },
+  );
+}
+
 /** Combat field textures (prefetch / night start). */
 export function queueDefenseBootAssets(
   loader: Phaser.Loader.LoaderPlugin,
@@ -295,6 +397,7 @@ export function queueDefenseBootAssets(
   for (const { key, file } of WALL_GATE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/structures/${file}`);
   }
+  queueWallDefenseAssets(loader);
   for (const { key, file } of GROUND_DECOR_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/tilesets/ground/decor/${file}`);
   }

@@ -127,6 +127,7 @@ export class TownScene extends Phaser.Scene {
     onStartNewSaveSlot: (slotIndex) => this.startNewSave(slotIndex),
     onGearChanged: (save) => this.applyGearChange(save),
     onShopStockChanged: (save) => this.applyShopStockChange(save),
+    onWallUpgraded: (save, message) => this.applyWallUpgrade(save, message),
     onFortifyChanged: (save) => this.applyFortifyChange(save),
     onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
   });
@@ -353,7 +354,19 @@ export class TownScene extends Phaser.Scene {
     setContainerInputEnabled(this.fullscreenButton.container, enabled);
   }
 
-  /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
+  /** A confirmed wall level: persist it, play the purchase and flash its HP. */
+  private applyWallUpgrade(save: SaveGame, message: string): void {
+    const goldBefore = this.save.gold;
+    this.save = save;
+    playCoinDeltaSfx(this, goldBefore, save.gold);
+    playUiSfx(this, "upgrade");
+    saveProgress(this.save);
+    setSave(this.registry, this.save);
+    const store = getDataStore(this.registry);
+    this.refreshStatus(store);
+    this.flashTransientStatus(message, store);
+  }
+
   /** Fortify spent / refunded gold or changed the layout: persist without re-baking Town. */
   private applyFortifyChange(save: SaveGame): void {
     this.save = save;
@@ -361,6 +374,7 @@ export class TownScene extends Phaser.Scene {
     setSave(this.registry, this.save);
   }
 
+  /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
   private applyGearChange(save: SaveGame): void {
     this.save = syncPlayerHpMax(save);
     saveProgress(this.save);
@@ -520,6 +534,11 @@ export class TownScene extends Phaser.Scene {
     if (result.kind === "openTraitwright") {
       this.syncSaveFromRegistry();
       this.overlays.openTraitwrightPanel();
+      return;
+    }
+    if (result.kind === "openWallUpgrade") {
+      this.syncSaveFromRegistry();
+      this.overlays.openWallUpgrade();
       return;
     }
     if (result.kind === "openShop") {

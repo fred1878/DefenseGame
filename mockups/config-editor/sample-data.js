@@ -5416,8 +5416,7 @@ window.CONFIG_MOCK = {
     "gameplay": {
       "wall": {
         "baseHp": 100,
-        "hpPerLevel": 50,
-        "campaignWinWear": 2
+        "hpPerLevel": 50
       },
       "nightEnd": {
         "winHealHp": 10

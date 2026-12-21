@@ -46,8 +46,8 @@ Verified against the current codebase (not a wish list):
 | **Performance** | Enemy and projectile pooling in Defense |
 | **Combat** | Melee arcs, ranged shots, enemy melee/ranged/lob/arrow-rain behaviors, A* pathing, knockback, focus target |
 | **Spells** | **28 spells** in `spells.json`; **8 equipped slots** (4×2); channeling, ground targeting, auto-cast (long-press); cooldown UI |
-| **HUD** | Combat chrome, spell bar, cast bar under player, minimap, mode/auto toggles, wall/night status text |
-| **Debug** | Hitboxes, touch overlay, enemy paths (session-only); world pixel scale and cheats (stored in the save) |
+| **HUD** | Combat chrome, spell bar, cast bar under player, minimap (debug toggle, off by default), mode/auto toggles, wall/night status text |
+| **Debug** | Hitboxes, touch overlay, enemy paths, minimap toggle (session-only); world pixel scale and cheats (stored in the save) |
 | **Deploy** | Versioned bundles + `version.json` cache bust on Pages |
 
 **Not implemented yet:** title/settings/pause menus, tutorial, music (SFX are partial), walk-cycle animation, **campaign nights past 25** (25 is the content limit, not the end; the night-25 wave repeats until 26+ are authored), spell combos, full upgradeable-town economy, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
@@ -166,6 +166,7 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | `entity-physics.json` | Nav clearance margins + `knockbackVelocityCapMult` |
 | `enemy-ai.json` | Global chase/aggro (`playerAggroRadiusWu`, `playerChaseMemoryMs`, `wallVelocityBlendMs`, `northWallMeleeStandoffWu`), pathing and per-behaviour movement |
 | `gameplay.json` | Global rules: wall HP, wave spawn band, elite label threshold, shared combat timings, feel |
+| `wall_defenses.json` | Wall defenses granted by wall level (sentries, pitch, scorpions, ward, braziers, rally, scorched ground, beacon) |
 | `damage-numbers.json` | Damage popup typography, colours, pooling and combining |
 | `hit-flash.json` | Hit-flash timing and colours |
 | `spell_input.json` | Virtual stick thresholds for spell interrupt vs movement, aiming defaults |

@@ -104,22 +104,17 @@ export type DefenseNightEndShared = DefenseNightEndUi & {
   registry: Phaser.Data.DataManager;
   save: SaveGame;
   player: Player;
-  wallHp: number;
   markNightEnded: () => void;
   setEndlessSelectionsNull: () => void;
   hideLeaveEndlessBtn: () => void;
 };
 
-/** Endless / wave-planner exit: wall + HP carry over, no gold or night advance. */
+/** Endless / wave-planner exit: the wall resets full, player HP carries over. */
 function persistRunExit(ctx: DefenseNightEndShared): SaveGame {
   ctx.markNightEnded();
   ctx.hideLeaveEndlessBtn();
 
-  const next = resolveRunExitSave(
-    ctx.save,
-    ctx.wallHp,
-    ctx.player.damageable.hp,
-  );
+  const next = resolveRunExitSave(ctx.save, ctx.player.damageable.hp);
   ctx.save.player.hp = next.player.hp;
   saveProgress(next);
   setSave(ctx.registry, next);

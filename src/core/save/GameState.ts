@@ -260,6 +260,7 @@ export function prepareDefenseNight(save: SaveGame): SaveGame {
     },
     flags: [...save.flags],
   };
+  // Every night starts with the wall at full max HP (no wall wear or repair).
   next.townWallHp = next.townWallHpMax;
   if (next.player.hp <= 0) {
     next.player.hp = next.player.hpMax;
@@ -267,16 +268,15 @@ export function prepareDefenseNight(save: SaveGame): SaveGame {
   return next;
 }
 
-/** Persist wall/player HP after endless training without meta rewards. */
+/** Persist player HP after endless training without meta rewards; the wall resets full. */
 export function applyEndlessRunExit(
   save: SaveGame,
-  wallHp: number,
   playerHp: number,
 ): SaveGame {
   const hp = Math.min(save.player.hpMax, Math.max(0, Math.floor(playerHp)));
   return {
     ...save,
-    townWallHp: Math.max(0, Math.floor(wallHp)),
+    townWallHp: save.townWallHpMax,
     player: { ...save.player, hp: hp > 0 ? hp : save.player.hp },
   };
 }
@@ -306,7 +306,8 @@ export function applyNightResultDetailed(
     ),
   };
   next.gold = save.gold + result.goldEarned;
-  next.townWallHp = Math.max(0, save.townWallHp - result.wallDamage);
+  // Wall damage matters during the night; the next night starts at full HP.
+  next.townWallHp = save.townWallHpMax;
   if (result.structures) {
     next.defense = { ...save.defense, structures: result.structures };
   }

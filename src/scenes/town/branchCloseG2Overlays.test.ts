@@ -44,6 +44,7 @@ function host(): TownOverlaysHost {
     onStartNewSaveSlot: vi.fn(),
     onGearChanged: vi.fn(),
     onShopStockChanged: vi.fn(),
+    onWallUpgraded: vi.fn(),
     onFortifyChanged: vi.fn(),
     onFortifyClosed: vi.fn(),
   };

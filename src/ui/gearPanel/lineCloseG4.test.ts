@@ -66,26 +66,26 @@ describe("shop upgrade sheet taps", () => {
     const { sheet, hooks, zones } = setupSheet();
     sheet.open(VIEW);
     const tapZones = zones();
-    expect(tapZones).toHaveLength(7);
+    expect(tapZones).toHaveLength(6);
 
-    tapZones[0]!.emit("pointerup");
+    // A tap around the sheet closes it; a tap on its face does not.
+    tapZones[0]!.emit("pointerup", { x: 10, y: 10 });
+    expect(hooks.close).toHaveBeenCalledTimes(1);
+    tapZones[0]!.emit("pointerup", { x: 270, y: 500 });
     expect(hooks.close).toHaveBeenCalledTimes(1);
 
     tapZones[1]!.emit("pointerup");
-    expect(hooks.close).toHaveBeenCalledTimes(1);
-
     tapZones[2]!.emit("pointerup");
-    tapZones[3]!.emit("pointerup");
     expect(hooks.confirm).not.toHaveBeenCalled();
     expect(hooks.close).toHaveBeenCalledTimes(1);
 
-    tapZones[4]!.emit("pointerup");
+    tapZones[3]!.emit("pointerup");
     expect(hooks.confirm).toHaveBeenCalledTimes(1);
 
-    tapZones[5]!.emit("pointerup");
+    tapZones[4]!.emit("pointerup");
     expect(hooks.close).toHaveBeenCalledTimes(2);
 
-    tapZones[6]!.emit("pointerup");
+    tapZones[5]!.emit("pointerup");
     expect(hooks.close).toHaveBeenCalledTimes(3);
     sheet.destroy();
   });
@@ -104,10 +104,10 @@ describe("shop upgrade sheet taps", () => {
       },
     });
     const tapZones = zones();
-    expect(tapZones).toHaveLength(5);
-    tapZones[2]!.emit("pointerup");
+    expect(tapZones).toHaveLength(4);
+    tapZones[1]!.emit("pointerup");
     expect(hooks.close).not.toHaveBeenCalled();
-    tapZones[3]!.emit("pointerup");
+    tapZones[2]!.emit("pointerup");
     expect(hooks.close).toHaveBeenCalledTimes(1);
     sheet.destroy();
   });

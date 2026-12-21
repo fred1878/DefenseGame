@@ -30,6 +30,16 @@ import {
 import type { DataStore } from "../../core/data/DataStore";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
 import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
+import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
+import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
+import {
+  SCORCHED_GROUND_EMBER_ASSET,
+  SCORCHED_GROUND_TILE_ASSETS,
+} from "../../content/scorchedGroundAssets";
+import { WALL_SCORPION_SHEET_ASSETS } from "../../content/wallScorpionAssets";
+import { WALL_SENTRY_SHEET_ASSETS } from "../../content/wallSentryAssets";
+import { WARD_STONES_SHEET_ASSETS } from "../../content/wardStonesAssets";
+import { WITCHFIRE_BRAZIERS_SHEET_ASSETS } from "../../content/witchfireBraziersAssets";
 import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
 import { SFX_ASSETS } from "../../content/audioAssets";
 
@@ -230,10 +240,21 @@ describe("GameAssetLoader queues", () => {
     const bootImageKeys = defense.image.mock.calls.map((c) => c[0]);
     // A night start needs the flat strike/projectile frames...
     expect(bootImageKeys).toContain("fx_player_melee");
+    // ...and the Scorched Ground tiles...
+    for (const asset of SCORCHED_GROUND_TILE_ASSETS) {
+      expect(bootImageKeys).toContain(asset.key);
+    }
     // ...and the field sheets, but none of the deferred effect sheets.
     expect(defense.spritesheet.mock.calls.map((c) => c[0])).toEqual([
       ...PLAYER_SPRITE_SHEET_ASSETS.map((s) => s.key),
       ...ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
+      ...WALL_SENTRY_SHEET_ASSETS.map((s) => s.key),
+      ...WALL_SCORPION_SHEET_ASSETS.map((s) => s.key),
+      ...PITCH_SPOUTS_SHEET_ASSETS.map((s) => s.key),
+      ...WARD_STONES_SHEET_ASSETS.map((s) => s.key),
+      ...WITCHFIRE_BRAZIERS_SHEET_ASSETS.map((s) => s.key),
+      ...RALLYING_CRY_SHEET_ASSETS.map((s) => s.key),
+      SCORCHED_GROUND_EMBER_ASSET.key,
     ]);
 
     withBuildId("rev456", () => {

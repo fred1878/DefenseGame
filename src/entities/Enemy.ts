@@ -132,6 +132,10 @@ export type EnemyInstance = {
   statusSpeedMul: number;
   /** Per-frame herald aura speed buff (1 = none, refreshed each tick). */
   auraSpeedMul: number;
+  /** Per-frame terrain slow from Scorched Ground, in percent (refreshed each tick). */
+  terrainSlowPct: number;
+  /** Wave-group elite flag (boss-like body for wall-defense resistance). */
+  elite: boolean;
   /** Residual slide from player hits; merged into velocity after AI intent. */
   knockbackVx: number;
   knockbackVy: number;
@@ -255,6 +259,8 @@ export function reconfigureEnemyInstance(
   enemy.nav = createEnemyNav();
   enemy.statusSpeedMul = 1;
   enemy.auraSpeedMul = 1;
+  enemy.terrainSlowPct = 0;
+  enemy.elite = def.elite === true;
   enemy.knockbackVx = 0;
   enemy.knockbackVy = 0;
   enemy.behaviorExtra = defaultBehaviorExtra(combatTuning);
@@ -363,6 +369,8 @@ export function spawnEnemy(
     nameplate,
     statusSpeedMul: 1,
     auraSpeedMul: 1,
+    terrainSlowPct: 0,
+    elite: def.elite === true,
     knockbackVx: 0,
     knockbackVy: 0,
     behaviorExtra: defaultBehaviorExtra(combatTuning),
