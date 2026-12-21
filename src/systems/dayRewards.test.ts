@@ -138,6 +138,29 @@ describe("applyDayRewards", () => {
     );
   });
 
+  it("adds ally contracts and keeps the longer remaining nights", () => {
+    const first = applyDayRewards(base(), [
+      { kind: "allyContract", allyId: "militia-captain", nights: 1 },
+    ]);
+    expect(first.allies).toEqual([
+      { allyId: "militia-captain", nightsLeft: 1 },
+    ]);
+    const second = applyDayRewards(first, [
+      { kind: "allyContract", allyId: "militia-captain", nights: 3.9 },
+      { kind: "allyContract", allyId: "militia-escort" },
+    ]);
+    expect(second.allies).toEqual([
+      { allyId: "militia-captain", nightsLeft: 3 },
+      { allyId: "militia-escort", nightsLeft: 1 },
+    ]);
+    const shorter = applyDayRewards(second, [
+      { kind: "allyContract", allyId: "militia-captain", nights: 1 },
+    ]);
+    expect(shorter.allies?.[0]?.nightsLeft).toBe(3);
+    const save = base();
+    expect(applyDayRewards(save, [{ kind: "allyContract" }])).toBe(save);
+  });
+
   it("applies several lines in order and ignores kinds not handled yet", () => {
     const save = base();
     const next = applyDayRewards(save, [

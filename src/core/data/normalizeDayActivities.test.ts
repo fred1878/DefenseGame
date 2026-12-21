@@ -34,6 +34,7 @@ describe("normalizeDayActivities", () => {
         mapSize: "small",
         adventureMapId: "adv-mist-grove",
         routeId: "route_road",
+        requiresAreaId: "west_debt_road",
         rewardsProfile: "weapons",
         rewards: [
           { kind: "gold", amount: 20 },
@@ -57,6 +58,7 @@ describe("normalizeDayActivities", () => {
         mapSize: "small",
         adventureMapId: "adv-mist-grove",
         routeId: "route_road",
+        requiresAreaId: "west_debt_road",
         rewardsProfile: "weapons",
         rewards: [
           { kind: "gold", amount: 20 },
@@ -93,6 +95,7 @@ describe("normalizeDayActivities", () => {
       rewards: [],
     });
     expect("nightMax" in cfg.activities[0]!).toBe(false);
+    expect("requiresAreaId" in cfg.activities[0]!).toBe(false);
     expect("flags" in cfg.activities[0]!).toBe(false);
   });
 
@@ -206,6 +209,10 @@ describe("normalizeDayActivities", () => {
       /Missing or invalid string at .*\.adventureMapId/,
     );
     bad([row({ routeId: "" })], /Missing or invalid string at .*\.routeId/);
+    bad(
+      [row({ requiresAreaId: "" })],
+      /Missing or invalid string at .*\.requiresAreaId/,
+    );
     bad(
       [row({ rewardsProfile: 2 })],
       /Missing or invalid string at .*\.rewardsProfile/,

@@ -40,6 +40,23 @@
         { "kind": "gold", "amountNightScale": 25 },
         { "kind": "loot", "tableId": "adventure-hunt-t1", "level": 6, "rolls": 1 }
       ]
+    },
+    {
+      "id": "refugee_column",
+      "kind": "adventure",
+      "label": "Refugee column",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 5,
+      "nightMax": 15,
+      "mapSize": "medium",
+      "routeId": "route_refugee_column",
+      "rewards": [
+        { "kind": "allyContract", "allyId": "militia-captain", "nights": 1 },
+        { "kind": "flag", "flagId": "activity_refugees_admitted" },
+        { "kind": "unlockArea", "areaId": "west_debt_road" }
+      ]
     }
   ]
 }

@@ -42,7 +42,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP8 | Encounter runner | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-20 | runner + controller for all objective kinds and mist random; enemyCombatModules + enemySplit moved to combat; AdventureScene real Player/Enemy combat, interactions, loot, win/fail wired |
 | WP9 | Route runner | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | route runner + travel card + `activeRun.routeLeg` handoff; AdventureScene restarts next map leg |
 | WP10 | Content mist + loot | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | content complete: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `adventure-hunt-t1`, mist random-event rows; second mist group uses `north_thicket` |
-| WP11 | Content refugee route | not_started | | | |
+| WP11 | Content refugee route | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | content complete: refugee maps, route, encounters + `adventure-escort-t2`, `refugee_column`; ally contract handler, `requiresAreaId` planner filter, and refugee route scene test |
 | WP12 | Evening tab + board | not_started | | | |
 | WP13 | questRules | not_started | | | |
 | WP14 | Night buffs in Defense | not_started | | | |

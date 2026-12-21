@@ -31,7 +31,8 @@ export type DayStartBlockReason =
   | "segment-spent"
   | "not-enough-time"
   | "cooldown"
-  | "flags";
+  | "flags"
+  | "area";
 
 export type DayStartCheck =
   | { ok: true; def: DayActivityDef }
@@ -63,6 +64,14 @@ function flagsSatisfied(save: SaveGame, def: DayActivityDef): boolean {
     return false;
   }
   return true;
+}
+
+/** Whether the save has unlocked the area required by an activity row. */
+export function areaUnlocked(save: SaveGame, def: DayActivityDef): boolean {
+  const required = def.requiresAreaId;
+  if (!required) return true;
+  const unlocked = save.adventure?.unlockedAreaIds;
+  return unlocked?.includes(required) ?? false;
 }
 
 function block(
@@ -125,6 +134,9 @@ export function canStartActivity(
   }
   if (!flagsSatisfied(save, def)) {
     return block("flags", def, "Locked for now.");
+  }
+  if (!areaUnlocked(save, def)) {
+    return block("area", def, "Explore this area first.");
   }
   if (!def.segments.includes(day.segment)) {
     const when = def.segments.join(" or ");

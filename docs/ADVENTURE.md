@@ -2,7 +2,7 @@
 
 **Town by day, wall by night.** This document is the design and implementation plan for the **daytime gameplay loop**: optional, high-reward activities on a **segmented calendar day**, separate **adventure maps** (larger than defense fields), and routing **Gallows Square** through a **day / adventure menu** instead of instant night start.
 
-Status: **in progress** — WP0–WP10 are implemented on feature branches; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Execution order: [ROADMAP.md](../ROADMAP.md) step **8** (after remaining campaign polish and other milestones as listed there).
+Status: **in progress** — WP0–WP11 are implemented on feature branches; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Execution order: [ROADMAP.md](../ROADMAP.md) step **8** (after remaining campaign polish and other milestones as listed there).
 
 Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEMS.md) / `rollLoot` (adventure loot tables), [DATA_FIELDS.md](./DATA_FIELDS.md) (new save + JSON fields), [STRUCTURES.md](./STRUCTURES.md) (Fortify as a day activity).
 
@@ -219,6 +219,7 @@ Activities are data-driven rows (`public/data/day_activities.json` or split file
 | `mapSize` | `none` \| `tiny` \| `small` \| `medium` \| `large` \| `xlarge` — see [Map size classes](#map-size-classes). Required when `kind === "adventure"`. |
 | `adventureMapId` | Single map in `adventure-maps.json`. Omit when `routeId` is set or `mapSize === "none"`. |
 | `routeId` | Multi-map journey in `adventure_routes.json` ([Multi-map adventures](#multi-map-adventures-travel-between-maps)). |
+| `requiresAreaId` | Optional unlocked area id (`save.adventure.unlockedAreaIds`); the planner hides the row until unlocked. |
 | `rewards` | Array of reward objects ([Reward archetypes](#reward-archetypes)); may reference `rewardsProfile` instead. |
 | `rewardsProfile` | Named bundle in `public/data/day_reward_profiles.json` (optional). May scale **gold** tiers by `night`; does **not** scale encounter difficulty. |
 | `cooldownNights` | Optional. Clock starts on **Commit** (`save.day.activityCooldownAnchor[activityId] = save.night` or timestamp night); hide until enough **won-night** advances; UI “Available in N nights”. **Abandon rollback** removes anchor for that activity. Omit = no cooldown. |
@@ -1364,7 +1365,7 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
 | `mist_hunt` | 4–10 | adventure | morning | 1 | yes | small | `adv-mist-grove` | `gold` (night×25); `loot`×1 `adventure-hunt-t1` | Intro combat roam |
 | `heartwood_cutting` | 3–14 | adventure | morning | 1 | yes | small | `adv-pine-edge` | `townMaterial` `heartwood`×2–4 | Tapers when quarry opens |
-| `refugee_column` | 5–15 | adventure | morning | 1 | yes | medium | `route_refugee_column` (West Debt → Shanty Culvert) | `allyContract` `militia-escort` 1n; `flag` `refugees_admitted` | Two maps + travel |
+| `refugee_column` | 5–15 | adventure | morning | 1 | yes | medium | `route_refugee_column` (West Debt → Shanty Culvert) | `allyContract` `militia-captain` 1n; `flag` `activity_refugees_admitted`; `unlockArea` `west_debt_road` | Two maps + travel |
 | `dawn_auction` | 8–18 | menu | morning | 1 | yes | none | — | Win: `loot`×1 auction pool; Lose: `gold` −bid | No combat |
 | `well_blessing` | 2+ | menu | morning | 1 | yes | none | — | Choice `nightBuff`: `wall_repair_boost` **or** `adventure_regen` | Staple; no `nightMax` |
 | `scout_report` | 6+ | meta | morning | 0 | yes | none | — | `flag` `scout_intel_n{N}` (UI wave hint) | Requires prior win streak optional |

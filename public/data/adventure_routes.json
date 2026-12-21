@@ -21,9 +21,9 @@
     {
       "id": "route_refugee_column",
       "legs": [
-        { "adventureMapId": "adv-west-path", "locationLabel": "West Debt Road" },
-        { "travel": { "kind": "cutscene" } },
-        { "adventureMapId": "adv-shanty-culvert", "locationLabel": "Shanty Culvert" }
+        { "adventureMapId": "adv-west-path", "locationLabel": "West Debt Road", "objective": "Clear the West Debt Road ambush" },
+        { "travel": { "label": "Move the column to Shanty Culvert", "kind": "cutscene" } },
+        { "adventureMapId": "adv-shanty-culvert", "locationLabel": "Shanty Culvert", "objective": "Break the Shanty Culvert ambush" }
       ]
     },
     {

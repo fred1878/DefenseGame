@@ -95,6 +95,17 @@ const CFG = normalizeDayActivities({
       mapSize: "none",
     },
     {
+      id: "area_row",
+      kind: "meta",
+      label: "West Debt",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 2,
+      mapSize: "none",
+      requiresAreaId: "west_debt_road",
+    },
+    {
       id: "two",
       kind: "meta",
       label: "Two",
@@ -308,6 +319,23 @@ describe("dayPlannerView", () => {
     expect(v.cards.find((c) => c.id === "instant")).toMatchObject({
       ready: true,
     });
+  });
+
+  it("hides area-gated cards until their area unlocks", () => {
+    const locked = dayPlannerView(withDay({}), CFG, "activities");
+    expect(locked.cards.map((c) => c.id)).not.toContain("area_row");
+    const wrongArea = dayPlannerView(
+      withDay({}, { adventure: { unlockedAreaIds: ["mist_meadow"] } }),
+      CFG,
+      "activities",
+    );
+    expect(wrongArea.cards.map((c) => c.id)).not.toContain("area_row");
+    const unlocked = dayPlannerView(
+      withDay({}, { adventure: { unlockedAreaIds: ["west_debt_road"] } }),
+      CFG,
+      "activities",
+    );
+    expect(unlocked.cards.map((c) => c.id)).toContain("area_row");
   });
 
   it("keeps the header view on the quests tab with an empty message", () => {

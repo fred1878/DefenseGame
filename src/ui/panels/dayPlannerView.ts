@@ -4,7 +4,11 @@ import type {
   DayReward,
 } from "../../core/data/normalizeDayActivities";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
-import { DAY_SEGMENT_ORDER, canStartActivity } from "../../systems/dayRules";
+import {
+  DAY_SEGMENT_ORDER,
+  areaUnlocked,
+  canStartActivity,
+} from "../../systems/dayRules";
 
 /** Tabs of the day planner (`docs/ADVENTURE.md`). */
 export type DayPlannerTab = "activities" | "quests";
@@ -90,6 +94,7 @@ function activityListed(save: SaveGame, def: DayActivityDef): boolean {
   // A committed run stays on the planner after a won night pushes the
   // calendar past its night window, so the player can still resume it.
   if (day?.activeRun?.activityId === def.id) return true;
+  if (!areaUnlocked(save, def)) return false;
   if (save.night < def.nightMin) return false;
   if (def.nightMax !== undefined && save.night > def.nightMax) return false;
   if (!day || !def.exclusive) return true;

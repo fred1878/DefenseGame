@@ -1583,6 +1583,7 @@ Each activity row:
 | `mapSize` | Map size: `none` (town/menu) or `tiny` through `xlarge` (adventure maps). |
 | `adventureMapId` | Optional adventure map id for adventure rows. |
 | `routeId` | Optional route id from the route catalog. |
+| `requiresAreaId` | Optional area id from `save.adventure.unlockedAreaIds`; the planner hides the row until that area is unlocked. |
 | `rewardsProfile` | Optional named reward profile reference for designers. |
 | `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`) plus kind-specific keys. |
 | `cooldownNights` | Optional cooldown in nights after a commit; the anchor night is stored on the save day. |

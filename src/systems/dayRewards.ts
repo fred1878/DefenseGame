@@ -110,6 +110,22 @@ function applyPermanentUpgrade(save: SaveGame, reward: DayReward): SaveGame {
   return { ...save, permanents: [...list, id] };
 }
 
+function applyAllyContract(save: SaveGame, reward: DayReward): SaveGame {
+  const allyId = nonEmpty(reward.allyId);
+  if (!allyId) return save;
+  const nights = positiveFloor(reward.nights) ?? 1;
+  const list = save.allies ?? [];
+  const existing = list.find((ally) => ally.allyId === allyId);
+  const allies = existing
+    ? list.map((ally) =>
+        ally.allyId === allyId
+          ? { ...ally, nightsLeft: Math.max(ally.nightsLeft, nights) }
+          : ally,
+      )
+    : [...list, { allyId, nightsLeft: nights }];
+  return { ...save, allies };
+}
+
 function applyAreaUnlock(save: SaveGame, reward: DayReward): SaveGame {
   const id = nonEmpty(reward.areaId);
   if (!id) return save;
@@ -124,6 +140,7 @@ const REWARD_HANDLERS: Record<string, RewardHandler> = {
   flag: applyFlag,
   townMaterial: applyTownMaterial,
   permanentUpgrade: applyPermanentUpgrade,
+  allyContract: applyAllyContract,
   unlockArea: applyAreaUnlock,
 };
 

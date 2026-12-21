@@ -35,8 +35,8 @@
       "adventureMapId": "adv-west-path",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "skirmisher" },
-        { "atSec": 0, "enemyId": "grunt" }
+        { "atSec": 0, "enemyId": "skirmisher", "count": 2, "spawn": { "zone": "west_road_ambush" } },
+        { "atSec": 0, "enemyId": "grunt", "count": 2, "spawn": { "zone": "west_road_ambush" } }
       ]
     },
     {
@@ -44,9 +44,10 @@
       "adventureMapId": "adv-shanty-culvert",
       "objective": { "kind": "clearGroups" },
       "groups": [
-        { "atSec": 0, "enemyId": "grunt_t2" },
-        { "atSec": 0, "enemyId": "bruiser", "count": 1 }
-      ]
+        { "atSec": 0, "enemyId": "grunt_t2", "count": 2, "spawn": { "zone": "culvert_ambush" } },
+        { "atSec": 0, "enemyId": "bruiser", "count": 1, "spawn": { "zone": "culvert_ambush" } }
+      ],
+      "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 8, "trigger": "objectiveComplete" }
     },
     {
       "id": "enc_salt_ell",

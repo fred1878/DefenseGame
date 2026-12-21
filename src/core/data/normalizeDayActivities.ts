@@ -68,6 +68,7 @@ export type DayActivityDef = {
   mapSize: DayActivityMapSize;
   adventureMapId?: string;
   routeId?: string;
+  requiresAreaId?: string;
   rewardsProfile?: string;
   rewards: DayReward[];
   cooldownNights?: number;
@@ -95,6 +96,7 @@ export const DAY_ACTIVITY_ROW_BOOT_KEYS = [
   "mapSize",
   "adventureMapId",
   "routeId",
+  "requiresAreaId",
   "rewardsProfile",
   "rewards",
   "cooldownNights",
@@ -228,6 +230,10 @@ function normalizeActivity(
     `${path}.adventureMapId`,
   );
   const routeId = optionalString(row.routeId, `${path}.routeId`);
+  const requiresAreaId = optionalString(
+    row.requiresAreaId,
+    `${path}.requiresAreaId`,
+  );
   const rewardsProfile = optionalString(
     row.rewardsProfile,
     `${path}.rewardsProfile`,
@@ -267,6 +273,7 @@ function normalizeActivity(
     ...(nightMax !== undefined ? { nightMax } : {}),
     ...(adventureMapId !== undefined ? { adventureMapId } : {}),
     ...(routeId !== undefined ? { routeId } : {}),
+    ...(requiresAreaId !== undefined ? { requiresAreaId } : {}),
     ...(rewardsProfile !== undefined ? { rewardsProfile } : {}),
     ...(cooldownNights !== undefined ? { cooldownNights } : {}),
     ...(setsFlagOnComplete !== undefined ? { setsFlagOnComplete } : {}),

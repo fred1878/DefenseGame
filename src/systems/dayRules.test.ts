@@ -72,6 +72,17 @@ const CFG = normalizeDayActivities({
       flags: { requiresAny: [] },
     },
     {
+      id: "area_gated",
+      kind: "meta",
+      label: "Area Gated",
+      segments: ["morning"],
+      exclusive: false,
+      durationSegments: 0,
+      nightMin: 1,
+      mapSize: "none",
+      requiresAreaId: "west_debt_road",
+    },
+    {
       id: "two",
       kind: "meta",
       label: "Two",
@@ -213,6 +224,28 @@ describe("canStartActivity", () => {
     ).toBe(true);
     expect(
       canStartActivity(withDay({}, { flags: [] }), "empty_any", CFG).ok,
+    ).toBe(true);
+  });
+
+  it("checks area gates against unlocked area ids", () => {
+    expect(canStartActivity(withDay({}), "area_gated", CFG)).toMatchObject({
+      ok: false,
+      reason: "area",
+      message: "Explore this area first.",
+    });
+    expect(
+      canStartActivity(
+        withDay({}, { adventure: { unlockedAreaIds: ["mist_meadow"] } }),
+        "area_gated",
+        CFG,
+      ),
+    ).toMatchObject({ ok: false, reason: "area" });
+    expect(
+      canStartActivity(
+        withDay({}, { adventure: { unlockedAreaIds: ["west_debt_road"] } }),
+        "area_gated",
+        CFG,
+      ).ok,
     ).toBe(true);
   });
 

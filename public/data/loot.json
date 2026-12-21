@@ -173,6 +173,40 @@
         }
       ]
     },
+    "adventure-escort-t2": {
+      "minRolls": 1,
+      "maxRolls": 2,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 25,
+            "magic": 50,
+            "rare": 25
+          }
+        },
+        {
+          "fromLevel": 6,
+          "weights": {
+            "common": 20,
+            "magic": 45,
+            "rare": 30,
+            "epic": 5
+          }
+        },
+        {
+          "fromLevel": 10,
+          "weights": {
+            "common": 15,
+            "magic": 40,
+            "rare": 35,
+            "epic": 10
+          }
+        }
+      ]
+    },
     "adventure-hunt-t2": {
       "minRolls": 2,
       "maxRolls": 3,
