@@ -24,6 +24,8 @@ import {
   type TownBoot,
 } from "../test/scene/townBoot";
 import { startNightFromTown } from "../test/scene/sceneFlow";
+import * as SpellEffects from "../combat/rules/SpellEffects";
+import type { DefenseConsumables } from "./defense/DefenseConsumables";
 
 /**
  * The talent cue surfaces and their guards: the coin label, the powder keg,
@@ -137,6 +139,32 @@ describe("DefenseScene talent cues and guards (real Phaser)", () => {
     defense.run.nightEnded = true;
     h().step(20);
     expect(enemy.damageable.hp).toBe(100_000);
+  });
+
+  it("a talent keg spends Detonate through the consumables HUD", () => {
+    quietField();
+    install({
+      powderKeg: { damage: 50, fuseMs: 100, radiusWu: 40 },
+      empoweredBomb: { cooldownMs: 1000, multiplier: 4 },
+    });
+    const consumables = (
+      defense as unknown as { consumables: DefenseConsumables | null }
+    ).consumables;
+    expect(consumables).toBeTruthy();
+    consumables!.update(0);
+    consumables!.update(1000);
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const blast = vi.spyOn(SpellEffects, "applySpellBlastAt");
+    defense.spawnPowderKeg(enemy.id);
+    h().step(20);
+    expect(blast).toHaveBeenCalled();
+    const empoweredMult = blast.mock.calls[0]![5] as number;
+    blast.mockClear();
+    defense.spawnPowderKeg(enemy.id);
+    h().step(20);
+    const plainMult = blast.mock.calls[0]![5] as number;
+    expect(empoweredMult).toBeCloseTo(plainMult * 4);
   });
 
   it("free casts refuse an unknown spell and a settled night", () => {
