@@ -219,8 +219,23 @@ export type OnHitProc =
        */
       source?: string;
     }
-  | { kind: "slow"; chancePct: number; slowPct: number; ms: number }
-  | { kind: "stun"; chancePct: number; ms: number };
+  | {
+      kind: "slow";
+      chancePct: number;
+      slowPct: number;
+      ms: number;
+      /**
+       * Weapon hits by default. Kairos slow/stun talents also roll on a spell's
+       * direct damage hit (blast, bolt, cone, …), not on DoT or channel ticks.
+       */
+      hitScope?: "weaponAndSpellDirect";
+    }
+  | {
+      kind: "stun";
+      chancePct: number;
+      ms: number;
+      hitScope?: "weaponAndSpellDirect";
+    };
 
 /**
  * Tag a gear or talent DoT with its own channel id, so two sources' burns tick

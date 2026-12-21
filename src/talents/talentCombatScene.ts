@@ -47,6 +47,8 @@ export type TalentSceneHooks = {
   healAllies?: (pctOfMaxHp: number) => void;
   /** Burn for `totalDamage` over `ms` as fire (Burning Effigy). */
   applySpellBurn?: (targetId: string, totalDamage: number, ms: number) => void;
+  /** Kairos slow/stun procs on a spell direct hit. */
+  applySpellDirectHitProcs?: (enemyId: string) => void;
   /** The burn's death blast: `damage` in `radiusWu` around the target. */
   detonateBurn?: (targetId: string, damage: number, radiusWu: number) => void;
   /**
@@ -86,6 +88,11 @@ export function talentPlayer(): Damageable | null {
 /** Install the scene hooks for one night (null on teardown). */
 export function setTalentSceneHooks(next: TalentSceneHooks | null): void {
   hooks = next;
+}
+
+/** Roll Kairos (and any other) spell-direct on-hit procs for one enemy. */
+export function noteSpellDirectHitProcs(enemyId: string): void {
+  hooks?.applySpellDirectHitProcs?.(enemyId);
 }
 
 /** The hooks of the current night (null before/after a night). */

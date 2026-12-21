@@ -1,6 +1,7 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
+import { kairosSlowStunHitScope } from "./talentEffects";
 import { nodeEffectAt } from "./talentLogic";
 import {
   lockReason,
@@ -317,7 +318,9 @@ export function effectLines(effect: TalentEffect): string[] {
  * Rank 0 (not learned yet) reads as one rank.
  */
 export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
-  return effectLines(nodeEffectAt(loc.node, rank));
+  const effect = nodeEffectAt(loc.node, rank);
+  const procs = effect.procs.map((p) => kairosSlowStunHitScope(loc.tree.id, p));
+  return effectLines({ ...effect, procs });
 }
 
 /** "RANK 2 / 3". */

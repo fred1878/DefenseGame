@@ -36,6 +36,16 @@ export function scaleProc(
   return withDotSource({ ...p, chancePct: p.chancePct * rank }, source);
 }
 
+/** Kairos slow and stun procs roll on weapon hits and spell direct hits alike. */
+export function kairosSlowStunHitScope(
+  treeId: string,
+  proc: OnHitProc,
+): OnHitProc {
+  if (treeId !== "kairos") return proc;
+  if (proc.kind !== "slow" && proc.kind !== "stun") return proc;
+  return { ...proc, hitScope: "weaponAndSpellDirect" };
+}
+
 /** DoT channel id of one talent node's `index`-th proc, unique across trees. */
 export function nodeSource(node: TalentNodeDef, index: number): string {
   return `node:${node.id}:${index}`;
@@ -78,7 +88,12 @@ function attunementTotal(tree: TalentTreeDef, tier: number): TalentEffect {
     out.modifiers.push(...effect.modifiers);
     // Each tier's proc owns its DoT, so tiers stack instead of refreshing one.
     effect.procs.forEach((p, i) => {
-      out.procs.push(withDotSource(p, `attunement:${tree.id}:${t}:${i}`));
+      out.procs.push(
+        kairosSlowStunHitScope(
+          tree.id,
+          withDotSource(p, `attunement:${tree.id}:${t}:${i}`),
+        ),
+      );
     });
   }
   return out;
@@ -121,7 +136,12 @@ export function talentBonus(
         modifiers.push(scaleModifier(m, rank));
       }
       node.perRank.procs.forEach((p, i) => {
-        procs.push(scaleProc(p, rank, nodeSource(node, i)));
+        procs.push(
+          kairosSlowStunHitScope(
+            tree.id,
+            scaleProc(p, rank, nodeSource(node, i)),
+          ),
+        );
       });
     }
     addEffect(

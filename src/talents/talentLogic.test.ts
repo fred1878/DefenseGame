@@ -392,6 +392,21 @@ describe("talents", () => {
     expect(bonus.procs).toEqual([]);
   });
 
+  it("tags Kairos slow and stun procs for spell direct hits", () => {
+    const catalog = getTalentCatalog();
+    const bonus = talentBonus(catalog, {
+      ranks: { slowglass: 2, long_second: 1 },
+      earned: 20,
+    });
+    const slow = bonus.procs.find((p) => p.kind === "slow");
+    const stun = bonus.procs.find((p) => p.kind === "stun");
+    expect(slow).toMatchObject({
+      hitScope: "weaponAndSpellDirect",
+      chancePct: 60,
+    });
+    expect(stun).toMatchObject({ hitScope: "weaponAndSpellDirect" });
+  });
+
   it("gives each talent proc its own DoT source, so two burns stack", () => {
     const c = structuredClone(talentFixture());
     const burn = (dps: number) => ({

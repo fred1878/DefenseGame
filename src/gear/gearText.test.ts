@@ -197,6 +197,15 @@ describe("gearText labels", () => {
     expect(procLabel({ kind: "stun", chancePct: 10, ms: 400 })).toBe(
       "10% on hit: Stun 0.4s",
     );
+    expect(
+      procLabel({
+        kind: "slow",
+        chancePct: 30,
+        slowPct: 20,
+        ms: 800,
+        hitScope: "weaponAndSpellDirect",
+      }),
+    ).toBe("30% on weapon or direct spell hit: Slow 20% for 0.8s");
     // Cards use the compact wording so the rolled number stays visible.
     expect(
       procCardParts({

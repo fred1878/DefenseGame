@@ -31,6 +31,7 @@ import {
 import { applyLifeStealFromHit } from "./lifeSteal";
 import { applySpellVampFromHit } from "./spellVamp";
 import { notePlayerDamagedEnemy } from "./allyAggro";
+import { noteSpellDirectHitProcs } from "../../talents/talentCombatScene";
 import {
   damageClass,
   type DamageCause,
@@ -597,6 +598,7 @@ function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
     hit.delivery !== "lingerTick"
   ) {
     noteTalentSpellHit(target.id, dealt, hit.type);
+    noteSpellDirectHitProcs(target.id);
   }
 }
 
