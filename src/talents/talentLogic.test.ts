@@ -282,6 +282,18 @@ describe("talents", () => {
     expect(lockReason(cat, wide, { tree: a3.tree, node: optedOut })).toBeNull();
   });
 
+  it("Kairos Due Time opts out of capstone attunement; Rewind keeps attunement III", () => {
+    const live = getTalentCatalog();
+    const kairos = live.trees.find((t) => t.id === "kairos");
+    expect(kairos).toBeDefined();
+    const dueTime = kairos!.nodes.find((n) => n.id === "due_time");
+    const rewind = kairos!.nodes.find((n) => n.id === "rewind");
+    expect(dueTime).toBeDefined();
+    expect(rewind).toBeDefined();
+    expect(nodeAttunementGate(live, dueTime!)).toBe(0);
+    expect(nodeAttunementGate(live, rewind!)).toBe(3);
+  });
+
   it("earns pact ranks from spend in both trees, for free", () => {
     expect(pactRank(cat, { ranks: {}, earned: 9 }, cat.pacts[0]!)).toBe(0);
     const one = { ranks: { a1: 1, b1: 1 }, earned: 9 };

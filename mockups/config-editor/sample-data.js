@@ -19990,6 +19990,7 @@ window.CONFIG_MOCK = {
               "station": 5,
               "group": "kairos_5",
               "maxRank": 1,
+              "attunement": 3,
               "description": "The night gives the last three seconds back.",
               "perRank": {
                 "modifiers": [
@@ -20049,6 +20050,7 @@ window.CONFIG_MOCK = {
               "icon": "duration",
               "station": 5,
               "maxRank": 3,
+              "attunement": 0,
               "description": "Everything you owe comes due at once.",
               "perRank": {
                 "modifiers": [
