@@ -57,6 +57,30 @@
       ]
     },
     {
+      "id": "talent_lecture",
+      "kind": "town",
+      "label": "Talent lecture",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 6,
+      "nightMax": 22,
+      "mapSize": "none"
+    },
+    {
+      "id": "memorial_rite",
+      "kind": "menu",
+      "label": "Memorial rite",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 3,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 }
+      ]
+    },
+    {
       "id": "refugee_column",
       "kind": "adventure",
       "label": "Refugee column",

@@ -61,7 +61,7 @@ Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEM
 | **Combat code** | **Incremental extract** to `src/combat/` during WP7–WP8; `AdventureScene` imports shared modules (no big-bang pre-scene). |
 | **`relic_slot` UX** | New **Relic** row on gear panel (separate from rings/amulet). |
 | **Mist random** | **~25%** per `mist_hunt` run — one weighted roll from pool, else no event. |
-| **`talent_lecture`** | Planner **Commit** (`durationSegments: 1`) → talents **single-node respec** sub-panel. |
+| **`talent_lecture`** | Planner **Commit** (`durationSegments: 1`) → opens the talent panel. |
 | **`unlockArea` UX** | Rows with `requiresAreaId` appear only after `save.adventure.unlockedAreaIds` contains that id; no cutscene/toast required in MVP. |
 | **Evening turn-in UI** | **Quests** tab: pin active step + **Turn in** (`evening-board-turn-in`). |
 | **Adventure spells** | Same spell bar, loadout, and **cooldown rules** as Defense. |
@@ -1390,7 +1390,7 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
 | `twilight_peddler` | 9+ | shopSession | evening | 1 | yes | none | — | Opens `shop-twilight` this segment; buy `nightBuff` scroll consumables | `unlockShop` prerequisite flag |
 | `town_council` | 8–18 | menu | evening | 1 | yes | none | — | Pick 1: `flag` trader_discount_10 / `townMaterial` quota +2 / `nightBuff` `wall_hp_tomorrow` | Civic boon |
-| `memorial_rite` | 3+ | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break` OR cost `gold` 50 + stronger stack | Staple buff source |
+| `memorial_rite` | 3+ | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break` | Shipped evening activity |
 | `witching_hour_delve` | 10–18 | adventure | evening | 1 | yes | small | `adv-witching-crypt` | `loot` `adventure-spell-risk`; `nightBuff` `spell_power` | Spell-build window |
 | `buy_request_deadline` | 6+ | meta | evening | 0 | no | none | — | `gold` +15% on fulfilled Wants turn-in | Hooks trader UI |
 | `night_watch_briefing` | 8–20 | menu | evening | 0 | yes | none | — | Sets `allyContract` spawn lane `north` \| `south` | Requires active ally |
@@ -1466,7 +1466,7 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 | `id` | Nights | `kind` | Start | Dur | `mapSize` | `rewards` | Notes |
 |------|--------|--------|-------|-----|-----------|-----------|-------|
 | `fortify_inspector` | 4+ | meta | any | 0 | none | — (UI hint only) | Yard era |
-| `talent_lecture` | 6–22 | town | afternoon | 1 | none | One free single-node respec | **Commit** → talent respec sub-panel (G3 ship) |
+| `talent_lecture` | 6–22 | town | afternoon | 1 | none | Opens the talent panel | **Commit** → talent panel (G3 ship) |
 | `blacksmith_rush_order` | 8+ | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Gold sink in blacksmith UI |
 | `rumour_at_stall` | 5+ | meta | evening | 1 | none | `flag` `activity_{id}_unlocked` tomorrow | Reveals one row in planner |
 | `wall_mourning` | 2+ | menu | evening | 1 | none | `nightBuff` `comeback_morale` | `flags` lost previous night |

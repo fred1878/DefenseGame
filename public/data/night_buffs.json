@@ -23,6 +23,14 @@
       "durationNights": 1,
       "stackRule": "max",
       "handler": "spellDamagePct15"
+    },
+    {
+      "id": "morale_break",
+      "label": "Memorial courage",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "max",
+      "handler": "memorialCourage"
     }
   ]
 }

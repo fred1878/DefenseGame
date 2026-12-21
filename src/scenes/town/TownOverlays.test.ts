@@ -118,7 +118,11 @@ vi.mock("../../ui/panels/FatalErrorPanel", () => ({
 }));
 
 vi.mock("../../core/registryKeys", () => ({
-  getDataStore: () => ({ buildings: { wall: 1 }, enemies: {} }),
+  getDataStore: () => ({
+    buildings: { wall: 1 },
+    enemies: {},
+    quests: { quests: [] },
+  }),
 }));
 
 vi.mock("../../gear/gearCatalog", () => ({
@@ -441,6 +445,7 @@ describe("TownOverlays panels", () => {
       onStartNight,
       onResume,
       onStartAdventure,
+      plannerOpts,
     ] = panel.args as unknown as [
       unknown,
       () => SaveGame,
@@ -449,6 +454,7 @@ describe("TownOverlays panels", () => {
       () => void,
       (id: string) => void,
       (id: string) => void,
+      { quests?: unknown; onTalentLecture?: () => void },
     ];
     expect(getSave()).toBe(SAVE);
     onSaveChange(SAVE);
@@ -458,6 +464,9 @@ describe("TownOverlays panels", () => {
     onResume("hunt");
     onStartAdventure("hunt");
     expect(spies.onStartAdventure).toHaveBeenCalledTimes(2);
+    expect(plannerOpts.quests).toEqual({ quests: [] });
+    plannerOpts.onTalentLecture?.();
+    expect(state.created.map((c) => c.kind)).toContain("talent");
     expect(overlays.dayPlanner).toBe(panel as never);
 
     const out: Record<string, { x: number; y: number }> = {};

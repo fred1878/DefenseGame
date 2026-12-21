@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
+import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { INPUT_MODALITY } from "../../input/inputModality";
@@ -13,6 +14,7 @@ import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   dayPlannerView,
   type DayPlannerCard,
+  type DayPlannerQuestCard,
   type DayPlannerTab,
   type DayPlannerView,
 } from "./dayPlannerView";
@@ -59,16 +61,33 @@ type TabCell = {
   tap: Tap;
 };
 
+export type DayPlannerOverlayOptions = {
+  /** Quest catalog for the Quests tab. */
+  quests?: QuestsConfig | undefined;
+  /** Opens the talent panel after `talent_lecture` commits. */
+  onTalentLecture?: (() => void) | undefined;
+  /** Runs a ready evening turn-in; the Turn in button hides without it. */
+  onQuestTurnIn?: ((questId: string) => void) | undefined;
+};
+
+type CellCard = DayPlannerCard | DayPlannerQuestCard;
+
+function isQuestCard(card: CellCard): card is DayPlannerQuestCard {
+  return "canTurnIn" in card;
+}
+
 type CardCell = {
   /** Card id, or empty string when the slot is empty. */
   id: string;
+  /** True when the slot shows a quest instead of an activity. */
+  quest: boolean;
   box: Box;
   title: CardLabel;
   meta: Phaser.GameObjects.Text;
   chips: Phaser.GameObjects.Text;
   detail: Phaser.GameObjects.Text;
   button: Button;
-  /** Presence marker for the `day-activity-{id}` test id. */
+  /** Presence marker for the `day-activity-{id}` or `day-quest-{id}` test id. */
   marker: { x: number; y: number };
 };
 
@@ -96,7 +115,7 @@ export class DayPlannerOverlay {
   private readonly stayButton: Button;
   private readonly startButton: Button;
   private readonly note: Phaser.GameObjects.Text;
-  private readonly visibleCards: (DayPlannerCard | null)[] = [];
+  private readonly visibleCards: (CellCard | null)[] = [];
   private readonly visibleActiveResume: boolean[] = [];
   private tab: DayPlannerTab = "activities";
   private page = 0;
@@ -114,6 +133,7 @@ export class DayPlannerOverlay {
     private readonly onStartAdventure?:
       | ((activityId: string) => void)
       | undefined,
+    private readonly options: DayPlannerOverlayOptions = {},
   ) {
     const o = createOverlayRoot(scene, INPUT_MODALITY.townDayPlanner);
     playUiSfx(scene, "panelOpen");
@@ -236,6 +256,7 @@ export class DayPlannerOverlay {
       const y = CARDS_TOP + i * (CARD_H + CARD_GAP);
       const cell: CardCell = {
         id: "",
+        quest: false,
         box: kit.box(ROW_X, y, ROW_W, CARD_H, {
           fill: DG_THEME.bgRaised,
           stroke: DG_THEME.borderIron,
@@ -275,7 +296,7 @@ export class DayPlannerOverlay {
           "Commit",
           "equip",
           null,
-          () => this.onCardTap(cell.id),
+          () => this.onCellTap(cell),
           { size: 13 },
         ),
         marker: { x: ROW_X + 60, y: y + 22 },
@@ -365,6 +386,14 @@ export class DayPlannerOverlay {
     this.refresh();
   }
 
+  private onCellTap(cell: CardCell): void {
+    if (cell.quest) {
+      this.options.onQuestTurnIn?.(cell.id);
+      return;
+    }
+    this.onCardTap(cell.id);
+  }
+
   private onCardTap(id: string): void {
     const save = this.getSave();
     const activeRunId = save.day?.activeRun?.activityId;
@@ -388,6 +417,11 @@ export class DayPlannerOverlay {
       this.onStartAdventure?.(id);
       return;
     }
+    if (result.def.id === "talent_lecture") {
+      this.destroy();
+      this.options.onTalentLecture?.();
+      return;
+    }
     this.noteText = result.message;
     this.confirming = false;
     this.refresh();
@@ -409,6 +443,7 @@ export class DayPlannerOverlay {
       this.getSave(),
       getDayActivitiesConfig(),
       this.tab,
+      this.options.quests,
     );
     this.paintChrome(v);
     this.paintCards(v);
@@ -451,10 +486,11 @@ export class DayPlannerOverlay {
   }
 
   private paintCards(v: DayPlannerView): void {
-    const pages = Math.max(1, Math.ceil(v.cards.length / MAX_CARDS));
+    const cards: CellCard[] = this.tab === "activities" ? v.cards : v.quests;
+    const pages = Math.max(1, Math.ceil(cards.length / MAX_CARDS));
     if (this.page >= pages) this.page = pages - 1;
-    const paged = v.cards.length > MAX_CARDS;
-    const shown = v.cards.slice(
+    const paged = cards.length > MAX_CARDS;
+    const shown = cards.slice(
       this.page * MAX_CARDS,
       (this.page + 1) * MAX_CARDS,
     );
@@ -473,12 +509,16 @@ export class DayPlannerOverlay {
   private paintCell(
     cell: CardCell,
     index: number,
-    card: DayPlannerCard | null,
+    card: CellCard | null,
     activeRunId: string | null,
   ): void {
     const resume =
-      card !== null && this.onResume !== undefined && card.id === activeRunId;
+      card !== null &&
+      !isQuestCard(card) &&
+      this.onResume !== undefined &&
+      card.id === activeRunId;
     cell.id = card?.id ?? "";
+    cell.quest = card !== null && isQuestCard(card);
     this.visibleCards[index] = card;
     this.visibleActiveResume[index] = resume;
     const on = card !== null;
@@ -493,6 +533,21 @@ export class DayPlannerOverlay {
     }
     cell.title.setText(card.label);
     cell.meta.setText(card.meta);
+    if (isQuestCard(card)) {
+      // Do not show a turn-in button until a handler is wired.
+      const canTurnIn =
+        card.canTurnIn && this.options.onQuestTurnIn !== undefined;
+      cell.chips.setText(card.objective);
+      cell.detail.setText(card.detail);
+      cell.button.set({
+        visible: canTurnIn,
+        label: "Turn in",
+        style: "equip",
+        icon: null,
+        enabled: canTurnIn,
+      });
+      return;
+    }
     cell.chips.setText(card.chips);
     cell.detail.setText(resume ? "On the outing." : card.detail);
     cell.button.set({
@@ -536,6 +591,13 @@ export class DayPlannerOverlay {
     this.cells.forEach((cell, i) => {
       const card = this.visibleCards[i] ?? null;
       if (!card) return;
+      if (isQuestCard(card)) {
+        out[`day-quest-${card.id}`] = cell.marker;
+        if (cell.button.enabled) {
+          addTapTarget(out, "evening-board-turn-in", cell.button.tap);
+        }
+        return;
+      }
       out[`day-activity-${card.id}`] = cell.marker;
       if (cell.button.enabled) {
         addTapTarget(out, `day-activity-commit-${card.id}`, cell.button.tap);

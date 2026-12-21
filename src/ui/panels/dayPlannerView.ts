@@ -3,6 +3,7 @@ import type {
   DayActivityDef,
   DayReward,
 } from "../../core/data/normalizeDayActivities";
+import type { QuestDef, QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
 import {
   DAY_SEGMENT_ORDER,
@@ -32,12 +33,26 @@ export type DayPlannerCard = {
   ready: boolean;
 };
 
+export type DayPlannerQuestCard = {
+  id: string;
+  label: string;
+  /** Status · giver or current step kind. */
+  meta: string;
+  /** Current step objective. */
+  objective: string;
+  /** What the player can do with the step now. */
+  detail: string;
+  /** True when the evening turn-in can run now. */
+  canTurnIn: boolean;
+};
+
 export type DayPlannerView = {
   night: number;
   goldLabel: string;
   segments: DaySegmentPill[];
   activeRunId: string | null;
   cards: DayPlannerCard[];
+  quests: DayPlannerQuestCard[];
   emptyText: string;
 };
 
@@ -71,8 +86,20 @@ function durationLabel(duration: number): string {
 }
 
 function humanize(value: string): string {
-  const spaced = value.replace(/[_-]+/g, " ").trim();
+  const spaced = value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const STEP_KIND_LABEL: Record<string, string> = {
+  completeActivity: "Complete activity",
+  eveningTurnIn: "Evening turn in",
+};
+
+function stepKindLabel(kind: string): string {
+  return STEP_KIND_LABEL[kind] ?? humanize(kind);
 }
 
 function rewardChip(reward: DayReward): string {
@@ -121,11 +148,65 @@ function cardFor(
   };
 }
 
+function questListed(save: SaveGame, quest: QuestDef): boolean {
+  const status = save.quests?.progress?.[quest.id]?.status ?? "available";
+  if (status === "completed" || status === "expired") return false;
+  if (save.night < quest.nightMin) return false;
+  if (quest.nightMax !== undefined && save.night > quest.nightMax) return false;
+  if (quest.requiresFlags.some((flag) => !save.flags.includes(flag))) {
+    return false;
+  }
+  return !quest.prerequisiteQuestIds.some(
+    (id) => save.quests?.progress?.[id]?.status !== "completed",
+  );
+}
+
+function questCardFor(
+  save: SaveGame,
+  quest: QuestDef,
+  cfg: DayActivitiesConfig,
+): DayPlannerQuestCard {
+  const progress = save.quests?.progress?.[quest.id];
+  const active = progress?.status === "active";
+  const index = Math.min(progress?.stepIndex ?? 0, quest.steps.length - 1);
+  const step = quest.steps[index]!;
+  const objective = step.objective ?? stepKindLabel(step.kind);
+  if (!active) {
+    return {
+      id: quest.id,
+      label: quest.label,
+      meta: `Available · ${humanize(quest.giver)}`,
+      objective,
+      detail: "Accept this quest first.",
+      canTurnIn: false,
+    };
+  }
+  let detail = "Complete this step on the board.";
+  let canTurnIn = false;
+  if (step.kind === "eveningTurnIn") {
+    canTurnIn = save.day?.segment === "evening";
+    detail = canTurnIn ? "Free. No time spent." : "Only in the evening.";
+  } else if (step.kind === "completeActivity") {
+    const id = step.activityId!;
+    const check = canStartActivity(save, id, cfg);
+    detail = check.ok ? `Ready: ${check.def.label}.` : check.message;
+  }
+  return {
+    id: quest.id,
+    label: quest.label,
+    meta: `Active · ${stepKindLabel(step.kind)}`,
+    objective,
+    detail,
+    canTurnIn,
+  };
+}
+
 /** Pure view of the day planner for the current save and tab. */
 export function dayPlannerView(
   save: SaveGame,
   cfg: DayActivitiesConfig,
   tab: DayPlannerTab,
+  questsCfg: QuestsConfig = { quests: [] },
 ): DayPlannerView {
   const day = save.day;
   const view: DayPlannerView = {
@@ -139,10 +220,14 @@ export function dayPlannerView(
     })),
     activeRunId: day?.activeRun?.activityId ?? null,
     cards: [],
+    quests: [],
     emptyText: "",
   };
   if (tab === "quests") {
-    view.emptyText = "No quests yet.";
+    view.quests = questsCfg.quests
+      .filter((quest) => questListed(save, quest))
+      .map((quest) => questCardFor(save, quest, cfg));
+    if (view.quests.length === 0) view.emptyText = "No quests yet.";
     return view;
   }
   view.cards = cfg.activities

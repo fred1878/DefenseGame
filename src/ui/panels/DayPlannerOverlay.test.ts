@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeDayActivities } from "../../core/data/normalizeDayActivities";
+import { normalizeQuests } from "../../core/data/normalizeQuests";
 import { createNewSave } from "../../core/save/GameState";
 import type { SaveDay, SaveGame } from "../../core/save/saveTypes";
 import {
@@ -105,6 +106,65 @@ const PAGED_CFG = normalizeDayActivities({
   ],
 });
 
+const TALENT_CFG = normalizeDayActivities({
+  activities: [
+    {
+      id: "talent_lecture",
+      kind: "town",
+      label: "Talent Lecture",
+      segments: ["afternoon"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 2,
+      mapSize: "none",
+    },
+  ],
+});
+
+const QUESTS_CFG = normalizeQuests({
+  quests: [
+    {
+      id: "quest_available",
+      label: "Available Quest",
+      giver: "evening_board",
+      nightMin: 2,
+      expiresAtNight: 10,
+      prerequisiteQuestIds: [],
+      requiresFlags: [],
+      activate: "side",
+      steps: [
+        {
+          id: "s1",
+          kind: "completeActivity",
+          activityId: "menu",
+          objective: "Run the blessing",
+          segments: ["morning"],
+          rewards: [],
+        },
+      ],
+    },
+    {
+      id: "quest_turn_in",
+      label: "Turn In Quest",
+      giver: "evening_board",
+      nightMin: 2,
+      expiresAtNight: 10,
+      prerequisiteQuestIds: [],
+      requiresFlags: [],
+      activate: "side",
+      steps: [
+        {
+          id: "s1",
+          kind: "eveningTurnIn",
+          objective: "Report to the board",
+          segments: ["evening"],
+          rewards: [],
+        },
+      ],
+    },
+  ],
+});
+
 const EMPTY_CFG = normalizeDayActivities({ activities: [] });
 
 function withDay(
@@ -125,6 +185,9 @@ type OpenOpts = {
   onStartAdventure?: (id: string) => void;
   /** `null` passes no `onDismiss` callback (optional-chain branch). */
   onDismiss?: (() => void) | null;
+  quests?: typeof QUESTS_CFG;
+  onTalentLecture?: () => void;
+  onQuestTurnIn?: (questId: string) => void;
 };
 
 function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
@@ -140,6 +203,16 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
     opts.onDismiss === null ? undefined : (opts.onDismiss ?? vi.fn());
   const onDismiss = vi.fn(dismiss);
   const onStartNight = vi.fn();
+  const extra =
+    opts.quests !== undefined ||
+    opts.onTalentLecture !== undefined ||
+    opts.onQuestTurnIn !== undefined
+      ? {
+          quests: opts.quests,
+          onTalentLecture: opts.onTalentLecture,
+          onQuestTurnIn: opts.onQuestTurnIn,
+        }
+      : undefined;
   const panel = new DayPlannerOverlay(
     asScene(scene),
     () => save,
@@ -148,6 +221,7 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
     onStartNight,
     opts.onResume,
     opts.onStartAdventure,
+    extra,
   );
   const setSave = (next: SaveGame) => {
     save = next;
@@ -295,6 +369,69 @@ describe("DayPlannerOverlay overview, tabs and commit", () => {
     tap("day-activity-commit-menu");
     expect(onChange).not.toHaveBeenCalled();
     expect(texts()).toContain("That time is spent.");
+  });
+
+  it("lists quests and calls onQuestTurnIn for a ready evening turn-in", () => {
+    const onQuestTurnIn = vi.fn();
+    const progress = {
+      quest_turn_in: { status: "active" as const, stepIndex: 0 },
+    };
+    const evening = open(
+      withDay({ segment: "evening" }, { quests: { progress } }),
+      BASIC_CFG,
+      { quests: QUESTS_CFG, onQuestTurnIn },
+    );
+    evening.tap("day-tab-quests");
+    expect(evening.texts()).toContain("Available Quest");
+    expect(evening.texts()).toContain("Turn In Quest");
+    expect(evening.texts()).toContain("Report to the board");
+    expect(evening.texts()).toContain("Free. No time spent.");
+    expect(evening.targets()["day-quest-quest_available"]).toBeDefined();
+    expect(evening.targets()["day-quest-quest_turn_in"]).toBeDefined();
+    expect(evening.targets()["day-activity-commit-menu"]).toBeUndefined();
+    expect(evening.targets()["evening-board-turn-in"]).toBeDefined();
+    evening.tap("evening-board-turn-in");
+    expect(onQuestTurnIn).toHaveBeenCalledWith("quest_turn_in");
+
+    const noHandler = open(
+      withDay({ segment: "evening" }, { quests: { progress } }),
+      BASIC_CFG,
+      { quests: QUESTS_CFG },
+    );
+    noHandler.tap("day-tab-quests");
+    expect(noHandler.targets()["evening-board-turn-in"]).toBeUndefined();
+    // A tap on a card without a wired handler is a safe no-op.
+    (
+      noHandler.panel as unknown as {
+        onCellTap(cell: { quest: boolean; id: string }): void;
+      }
+    ).onCellTap({ quest: true, id: "quest_turn_in" });
+    expect(noHandler.onChange).not.toHaveBeenCalled();
+
+    const morning = open(
+      withDay({ segment: "morning" }, { quests: { progress } }),
+      BASIC_CFG,
+      { quests: QUESTS_CFG },
+    );
+    morning.tap("day-tab-quests");
+    expect(morning.texts()).toContain("Only in the evening.");
+    expect(morning.targets()["evening-board-turn-in"]).toBeUndefined();
+  });
+
+  it("commits talent_lecture and opens the talent panel when wired", () => {
+    const onTalentLecture = vi.fn();
+    const wired = open(withDay({ segment: "afternoon" }), TALENT_CFG, {
+      onTalentLecture,
+    });
+    wired.tap("day-activity-commit-talent_lecture");
+    expect(wired.onChange).toHaveBeenCalledTimes(1);
+    expect(wired.onDismiss).toHaveBeenCalledTimes(1);
+    expect(onTalentLecture).toHaveBeenCalledTimes(1);
+
+    const plain = open(withDay({ segment: "afternoon" }), TALENT_CFG);
+    plain.tap("day-activity-commit-talent_lecture");
+    expect(plain.onChange).toHaveBeenCalledTimes(1);
+    expect(plain.onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it("starts the night straight from the pinned button when no outing waits", () => {

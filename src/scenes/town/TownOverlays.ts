@@ -269,6 +269,7 @@ export class TownOverlays {
   openDayPlannerPanel(): void {
     if (this.dayPlanner) return;
     const startAdventure = (): void => this.host.onStartAdventure();
+    const store = getDataStore(this.scene.registry);
     this.dayPlanner = new DayPlannerOverlay(
       this.scene,
       () => this.host.getSave(),
@@ -279,6 +280,10 @@ export class TownOverlays {
       () => this.host.onStartNight(),
       startAdventure,
       startAdventure,
+      {
+        quests: store.quests,
+        onTalentLecture: () => this.openTalentPanel(),
+      },
     );
   }
 
