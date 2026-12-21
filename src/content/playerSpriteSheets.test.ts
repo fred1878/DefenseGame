@@ -2,14 +2,30 @@ import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import {
   PLAYER_ANIM_CLIPS,
+  PLAYER_FEET_BELOW_CENTER_WU,
   PLAYER_SHEET_CELL_BY_CLIP,
   PLAYER_SPRITE_SHEET_ASSETS,
   playPlayerAnim,
   playerAnimDurationMs,
+  playerAnimFrameCount,
   playerAnimKey,
+  playerAttackPlaybackTimeScale,
+  playerClipPlacement,
   playerClipTexture,
   registerPlayerSpriteSheetAnimations,
 } from "./playerSpriteSheets";
+import type { PlayerDirection } from "./assets";
+
+const ALL_DIRECTIONS: PlayerDirection[] = [
+  "s",
+  "se",
+  "e",
+  "ne",
+  "n",
+  "nw",
+  "w",
+  "sw",
+];
 
 function sceneWith(widths: Record<string, number>) {
   const created: {
@@ -58,9 +74,13 @@ describe("player sprite sheet catalog", () => {
       "player_attack",
       "player_cast",
     ]);
+    expect(
+      PLAYER_SPRITE_SHEET_ASSETS.find((asset) => asset.key === "player_cast")
+        ?.file,
+    ).toBe("sprites/hero/hero-cast_8dir.png");
     for (const asset of PLAYER_SPRITE_SHEET_ASSETS) {
       expect(asset.file).toMatch(
-        /^sprites\/hero\/hero-(idle|walk|sword-swing)_8dir\.png$/,
+        /^sprites\/hero\/hero-(idle|walk|sword-swing|cast)_8dir\.png$/,
       );
       expect(asset.frameWidth).toBe(
         PLAYER_SHEET_CELL_BY_CLIP[
@@ -83,6 +103,51 @@ describe("player sprite sheet catalog", () => {
     expect(playerAnimDurationMs("attack")).toBeCloseTo(
       (8 / (1000 / 100)) * 1000,
     );
+    expect(playerAnimDurationMs("attack", "w")).toBeCloseTo(
+      (7 / (1000 / 100)) * 1000,
+    );
+    expect(playerAnimDurationMs("cast")).toBeCloseTo((3 / (1000 / 150)) * 1000);
+    expect(playerAnimFrameCount("attack", "w")).toBe(7);
+    expect(playerAnimFrameCount("attack", "s")).toBe(8);
+  });
+
+  it("places every clip and facing on one foot line", () => {
+    for (const clip of PLAYER_ANIM_CLIPS) {
+      for (const dir of ALL_DIRECTIONS) {
+        const { displayPx, originY, footFraction } = playerClipPlacement(
+          clip,
+          dir,
+        );
+        expect(displayPx).toBeGreaterThan(0);
+        expect((footFraction - originY) * displayPx).toBeCloseTo(
+          PLAYER_FEET_BELOW_CENTER_WU,
+          10,
+        );
+      }
+    }
+  });
+
+  it("retimes melee frames so contact opens the active window", () => {
+    const timings = { windupMs: 120, activeMs: 120, recoveryMs: 260 };
+    expect(playerAttackPlaybackTimeScale("s", "windup", timings)).toBeCloseTo(
+      (4 * 100) / 120,
+    );
+    expect(playerAttackPlaybackTimeScale("s", "strike", timings)).toBeCloseTo(
+      (4 * 100) / 380,
+    );
+    expect(playerAttackPlaybackTimeScale("w", "windup", timings)).toBeCloseTo(
+      (2 * 100) / 120,
+    );
+    expect(playerAttackPlaybackTimeScale("w", "strike", timings)).toBeCloseTo(
+      (5 * 100) / 380,
+    );
+    expect(
+      playerAttackPlaybackTimeScale("s", "strike", {
+        windupMs: 0,
+        activeMs: 0,
+        recoveryMs: 0,
+      }),
+    ).toBe(1);
   });
 });
 
@@ -125,7 +190,7 @@ describe("registerPlayerSpriteSheetAnimations", () => {
       created.find((entry) => entry.key === "player_cast_ne"),
     ).toMatchObject({
       frames: { texture: "player_cast", start: 9, end: 11 },
-      frameRate: 1000 / 500,
+      frameRate: 1000 / 150,
       repeat: 0,
     });
   });

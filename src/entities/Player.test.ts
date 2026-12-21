@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureRamps, noteRampEvent, rampStacks } from "../gear/affixRamps";
 import type { AffixRampState } from "../gear/gearTypes";
 import type { EnemyInstance } from "./Enemy";
+import { worldDisplayPx } from "../config/worldScale";
+import { playerClipPlacement } from "../content/playerSpriteSheets";
 import { Player } from "./Player";
 
 function mockPlayer(hpMax = 100): Player {
@@ -26,6 +28,9 @@ function mockPlayer(hpMax = 100): Player {
       body.velocity.y = y;
     }),
     setDisplaySize: vi.fn(),
+    setOrigin: vi.fn(),
+    displayOriginX: 0,
+    displayOriginY: 0,
     setDepth: vi.fn(),
     setCircle: vi.fn(),
     setBounce: vi.fn(),
@@ -298,18 +303,79 @@ describe("Player animation clips", () => {
     expect(lastPlay(player)).toBe("player_cast_s");
   });
 
-  it("spans the swing over the FSM window and holds its row mid-swing", () => {
+  it("retimes the swing so contact opens the active window", () => {
     const player = mockPlayer();
     player.tryStartAttack("melee");
     const anims = player.sprite.anims as { timeScale: number };
-    const total =
-      playerTuning().meleeWindupMs +
-      playerTuning().meleeActiveMs +
-      playerTuning().meleeRecoveryMs;
-    expect(anims.timeScale).toBeCloseTo(((8 / (1000 / 100)) * 1000) / total);
+    const t = playerTuning();
+    expect(anims.timeScale).toBeCloseTo((4 * 100) / t.meleeWindupMs);
+
+    player.updateAttack(t.meleeWindupMs);
+    expect(anims.timeScale).toBeCloseTo(
+      (4 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
+    );
 
     player.setVelocityFromStick(1, 0, 200);
     expect(lastPlay(player)).toBe("player_attack_s");
+  });
+
+  it("uses the 7-frame west attack row for timing", () => {
+    const player = mockPlayer();
+    player.faceToward(-100, 0);
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_attack_w");
+    const anims = player.sprite.anims as { timeScale: number };
+    const t = playerTuning();
+    expect(anims.timeScale).toBeCloseTo((2 * 100) / t.meleeWindupMs);
+    player.updateAttack(t.meleeWindupMs);
+    expect(anims.timeScale).toBeCloseTo(
+      (5 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
+    );
+  });
+
+  it("re-sizes and re-anchors the hero per clip and facing", () => {
+    const player = mockPlayer();
+    const setDisplaySize = player.sprite.setDisplaySize as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const setOrigin = player.sprite.setOrigin as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const reg = (
+      player.sprite as unknown as {
+        scene: { registry: Phaser.Data.DataManager };
+      }
+    ).scene.registry;
+    const expected = (clip: "idle" | "walk", dir: "s" | "e" | "n") => {
+      const placement = playerClipPlacement(clip, dir);
+      const side = worldDisplayPx(placement.displayPx, reg);
+      return { side, originY: placement.originY };
+    };
+    const idleS = expected("idle", "s");
+    expect(setOrigin.mock.calls[0]).toEqual([0.5, idleS.originY]);
+    expect(setDisplaySize.mock.calls[0]).toEqual([idleS.side, idleS.side]);
+
+    player.faceToward(100, 0);
+    const idleE = expected("idle", "e");
+    expect(setOrigin.mock.calls.at(-1)).toEqual([0.5, idleE.originY]);
+    expect(setDisplaySize.mock.calls.at(-1)).toEqual([idleE.side, idleE.side]);
+
+    player.setVelocityFromStick(0, -1, 200);
+    const walkN = expected("walk", "n");
+    expect(setOrigin.mock.calls.at(-1)).toEqual([0.5, walkN.originY]);
+    expect(setDisplaySize.mock.calls.at(-1)).toEqual([walkN.side, walkN.side]);
+  });
+
+  it("keeps facing across a sector border until the angle clears hysteresis", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+
+    player.faceToward(Math.cos(rad(25)) * 100, Math.sin(rad(25)) * 100);
+    expect(lastPlay(player)).toBe("player_idle_e");
+
+    player.faceToward(Math.cos(rad(31)) * 100, Math.sin(rad(31)) * 100);
+    expect(lastPlay(player)).toBe("player_idle_se");
   });
 
   it("re-reads movement after a caller stops the body", () => {
@@ -331,7 +397,7 @@ describe("Player spell cast animation", () => {
 
     expect(lastPlay(player)).toBe("player_cast_s");
     const anims = player.sprite.anims as { timeScale: number };
-    expect(anims.timeScale).toBeCloseTo(((3 / (1000 / 500)) * 1000) / 750);
+    expect(anims.timeScale).toBeCloseTo(((3 / (1000 / 150)) * 1000) / 750);
 
     player.showSpellCast(null);
     expect(lastPlay(player)).toBe("player_idle_s");
