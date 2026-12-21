@@ -18947,7 +18947,7 @@ window.CONFIG_MOCK = {
               "requires": [
                 {
                   "node": "short_fuse",
-                  "minRank": 1
+                  "minRank": 2
                 }
               ],
               "perRank": {
