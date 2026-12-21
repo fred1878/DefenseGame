@@ -64,7 +64,11 @@ const STORE: AdventureStoreSlice = {
       {
         id: "route-a",
         legs: [
-          { adventureMapId: "adv-a" },
+          {
+            adventureMapId: "adv-a",
+            locationLabel: "Map A Stop",
+            objective: "Clear the road",
+          },
           { travel: { kind: "cutscene" } },
           { adventureMapId: "adv-b" },
         ],
@@ -122,7 +126,6 @@ describe("resolveAdventureBootstrap", () => {
     expect(boot).toMatchObject({
       ok: true,
       activityId: "hunt",
-      routeLeg: undefined,
       playerHp: 20,
       playerHpMax: 20,
     });
@@ -130,6 +133,7 @@ describe("resolveAdventureBootstrap", () => {
     expect(boot.activity.label).toBe("Mist Hunt");
     expect(boot.map.id).toBe("adv-a");
     expect(boot.encounter?.id).toBe("enc-a");
+    expect("route" in boot).toBe(false);
   });
 
   it("resolves route legs, defaulting to the first map leg", () => {
@@ -144,7 +148,11 @@ describe("resolveAdventureBootstrap", () => {
     );
     expect(first).toMatchObject({
       ok: true,
-      routeLeg: 0,
+      route: {
+        def: { id: "route-a" },
+        legIndex: 0,
+        objective: "Clear the road",
+      },
       map: { id: "adv-a" },
     });
 
@@ -159,10 +167,11 @@ describe("resolveAdventureBootstrap", () => {
     );
     expect(second).toMatchObject({
       ok: true,
-      routeLeg: 1,
+      route: { def: { id: "route-a" }, legIndex: 1 },
       map: { id: "adv-b" },
     });
     if (!second.ok) throw new Error("expected ok");
+    expect(second.route && "objective" in second.route).toBe(false);
     expect(second.encounter).toBeUndefined();
   });
 

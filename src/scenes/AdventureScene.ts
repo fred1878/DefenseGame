@@ -8,6 +8,13 @@ import { foundUniqueIds } from "../gear/uniqueCodex";
 import { configureSceneInput } from "../input/inputTuning";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
 import type { AdventureBootstrapOk } from "../systems/adventureBootstrap";
+import {
+  advanceRouteRunner,
+  createRouteRunner,
+  routeTravelLocation,
+  travelBeatLabel,
+  type AdventureRouteRunnerState,
+} from "../systems/adventureRouteRunner";
 import { uiTextStyle } from "../ui/layout/uiTextStyle";
 import { PALETTE, PALETTE_CSS } from "../ui/theme/uiPalette";
 import { createTouchButton } from "../ui/touch/touchButton";
@@ -21,18 +28,22 @@ import {
   adventureInteractionPosition,
 } from "./adventure/adventureLayout";
 import { drawAdventureMap } from "./adventure/adventureMapView";
+import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
+import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 
 /**
  * Daytime adventure scene (`docs/ADVENTURE.md` WP7/WP8): receives the resolved
  * map payload from `launchAdventureScene`, draws the map stage, runs the
  * encounter with real Player/Enemy combat entities, and returns to Town on win,
- * wipe, escort loss or Flee. WP9 adds route travel.
+ * wipe, escort loss or Flee. Route wins persist `activeRun.routeLeg`, show a
+ * travel beat, then restart on the next map leg.
  */
 export class AdventureScene extends Phaser.Scene {
   private boot!: AdventureBootstrapOk;
   private store!: DataStore;
   private encounter!: AdventureEncounterController;
   private stage!: AdventureCombatStage;
+  private routeRunner: AdventureRouteRunnerState | null = null;
   private objectiveText!: Phaser.GameObjects.Text;
   private lootText!: Phaser.GameObjects.Text;
   private playerHpText!: Phaser.GameObjects.Text;
@@ -50,6 +61,9 @@ export class AdventureScene extends Phaser.Scene {
     configureSceneInput(this);
     const mapView = drawAdventureMap(this, this.boot);
     this.store = getDataStore(this.registry);
+    this.routeRunner = this.boot.route
+      ? createRouteRunner(this.boot.route.def, this.boot.route.legIndex)
+      : null;
     const save = getSave(this.registry);
     this.encounter = new AdventureEncounterController({
       encounter: this.boot.encounter,
@@ -224,16 +238,41 @@ export class AdventureScene extends Phaser.Scene {
     if (this.encounter.status === "running") return;
     if (this.finished) return;
     this.finished = true;
+    const won = this.encounter.status === "won";
+    const travel =
+      won && this.routeRunner
+        ? advanceRouteRunner(this.routeRunner)
+        : undefined;
     const resolved = resolveAdventureEndSave({
       save: getSave(this.registry),
       result: {
         activityId: this.boot.activityId,
-        won: this.encounter.status === "won",
+        won,
         drops: this.encounter.drops,
+        ...(travel !== undefined ? { nextRouteLeg: travel.nextRouteLeg } : {}),
       },
     });
     saveProgress(resolved.save);
     setSave(this.registry, resolved.save);
+    if (travel) {
+      this.showTravelBeat(travel);
+      return;
+    }
     this.scene.start("Town");
+  }
+
+  private showTravelBeat(
+    travel: NonNullable<ReturnType<typeof advanceRouteRunner>>,
+  ): void {
+    const nextMap = this.store.adventureMaps.maps.find(
+      (map) => map.id === travel.nextMapLeg.adventureMapId,
+    );
+    const nextLocation = routeTravelLocation(travel.nextMapLeg, nextMap);
+    showAdventureTravelCard(this, {
+      caption: travelBeatLabel(travel.travel, nextLocation),
+      nextLocation,
+      legLabel: `Leg ${travel.nextRouteLeg + 1} of ${travel.legCount}`,
+      onContinue: () => continueAdventureRoute(this, this.store),
+    });
   }
 }

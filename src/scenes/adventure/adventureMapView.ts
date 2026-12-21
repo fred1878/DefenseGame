@@ -49,10 +49,11 @@ export function drawAdventureMap(
   });
 
   const centerX = GAME.width / 2;
+  const routeObjective = boot.route?.objective;
   scene.add
     .text(
       centerX,
-      66,
+      routeObjective ? 56 : 66,
       boot.map.locationLabel,
       uiTextStyle(scene, {
         fontSize: "28px",
@@ -64,7 +65,7 @@ export function drawAdventureMap(
   scene.add
     .text(
       centerX,
-      106,
+      routeObjective ? 86 : 106,
       boot.activity.label,
       uiTextStyle(scene, {
         fontSize: "18px",
@@ -73,6 +74,20 @@ export function drawAdventureMap(
       }),
     )
     .setOrigin(0.5);
+  if (routeObjective) {
+    scene.add
+      .text(
+        centerX,
+        108,
+        routeObjective,
+        uiTextStyle(scene, {
+          fontSize: "13px",
+          color: PALETTE_CSS.amber200,
+          align: "center",
+        }),
+      )
+      .setOrigin(0.5);
+  }
   const playerHpText = scene.add
     .text(
       centerX,

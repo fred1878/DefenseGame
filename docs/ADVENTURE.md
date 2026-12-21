@@ -2,7 +2,7 @@
 
 **Town by day, wall by night.** This document is the design and implementation plan for the **daytime gameplay loop**: optional, high-reward activities on a **segmented calendar day**, separate **adventure maps** (larger than defense fields), and routing **Gallows Square** through a **day / adventure menu** instead of instant night start.
 
-Status: **plan only** — not implemented. Execution order: [ROADMAP.md](../ROADMAP.md) step **8** (after remaining campaign polish and other milestones as listed there).
+Status: **in progress** — WP0–WP9 are implemented on feature branches; see [ADVENTURE_WORK_STATUS.md](./ADVENTURE_WORK_STATUS.md). Execution order: [ROADMAP.md](../ROADMAP.md) step **8** (after remaining campaign polish and other milestones as listed there).
 
 Cross-links: [docs/AGENTS.md](./AGENTS.md) (scene invariants), [ITEMS.md](./ITEMS.md) / `rollLoot` (adventure loot tables), [DATA_FIELDS.md](./DATA_FIELDS.md) (new save + JSON fields), [STRUCTURES.md](./STRUCTURES.md) (Fortify as a day activity).
 
@@ -507,6 +507,7 @@ Single-map activities (`mist_hunt`, `quarry_run`, …) keep one `adventureMapId`
 - **Spawning** from **`adventure_encounters.json`** only — authored enemy ids, positions, `atSec` timings, elite modifiers, optional `level` on loot tables — **not** `waves.json` and **not** `tierForNight(save.night)` substitution.
 - **Availability** uses `nightMin` / `nightMax` on activities; encounter stats stay as authored (design targets a night band but is not clamped to current night).
 - **Loot** via `rollLoot` when a trigger fires; archetypes via `applyDayRewards` on activity success.
+- **Route handoff (WP9):** `systems/adventureRouteRunner.ts` maps `activeRun.routeLeg` to the current map leg and the travel beat after it. A leg win persists drops and the next `routeLeg`, shows the travel card, then restarts `AdventureScene` on the next map. The final leg pays the activity bundle.
 
 ### End of adventure (invariant)
 

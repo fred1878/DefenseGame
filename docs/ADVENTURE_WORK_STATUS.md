@@ -40,7 +40,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP6 | adventureEndRules + rewards | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-20 | `adventureEndRules`; loot reward lines + auto-sell |
 | WP7 | AdventureScene kernel | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-20 | `AdventureScene` bootstrap, map load, return to Town; `src/combat/` extract started |
 | WP8 | Encounter runner | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-20 | runner + controller for all objective kinds and mist random; enemyCombatModules + enemySplit moved to combat; AdventureScene real Player/Enemy combat, interactions, loot, win/fail wired |
-| WP9 | Route runner | not_started | | | |
+| WP9 | Route runner | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | route runner + travel card + `activeRun.routeLeg` handoff; AdventureScene restarts next map leg |
 | WP10 | Content mist + loot | not_started | | | |
 | WP11 | Content refugee route | not_started | | | |
 | WP12 | Evening tab + board | not_started | | | |

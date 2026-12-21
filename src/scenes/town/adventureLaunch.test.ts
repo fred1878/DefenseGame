@@ -26,7 +26,6 @@ const BOOT: AdventureBootstrapOk = {
   },
   map: { id: "adv-a", locationLabel: "Map A", spawnZones: [] },
   encounter: undefined,
-  routeLeg: undefined,
   playerHp: 20,
   playerHpMax: 20,
 };
