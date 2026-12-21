@@ -23,6 +23,8 @@ import {
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { resetBootScreenForTests } from "../core/loading/bootScreen";
+import { resetSaveRecoveryForTests } from "../core/save/saveRecovery";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
@@ -114,6 +116,8 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
+  resetBootScreenForTests();
+  resetSaveRecoveryForTests();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must
