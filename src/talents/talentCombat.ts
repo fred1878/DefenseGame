@@ -61,7 +61,6 @@ export {
 } from "./talentCombatBuffRows";
 
 // The rule families, re-exported on the old path so no caller changes.
-export { aoeRadiusMult } from "./talentCombatDamage";
 export {
   setTalentPlayer,
   setTalentSceneHooks,

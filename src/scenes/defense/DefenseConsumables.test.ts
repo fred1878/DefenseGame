@@ -259,6 +259,20 @@ describe("DefenseConsumables HUD", () => {
     hud.destroy();
   });
 
+  it("spendDetonateEmpower returns 1 until charged, then the multiplier once", () => {
+    setTalentAbilities({
+      ...emptyAbilities(),
+      empoweredBomb: { cooldownMs: 1000, multiplier: 4 },
+    });
+    const h = makeHarness();
+    const hud = new DefenseConsumables(h.host);
+    hud.update(0);
+    expect(hud.spendDetonateEmpower(500)).toBe(1);
+    expect(hud.spendDetonateEmpower(1000)).toBe(4);
+    expect(hud.spendDetonateEmpower(1001)).toBe(1);
+    hud.destroy();
+  });
+
   it("charges Detonate, shows the aura and multiplies the next bomb", () => {
     setTalentAbilities({
       ...emptyAbilities(),

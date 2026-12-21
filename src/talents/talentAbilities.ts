@@ -480,7 +480,7 @@ export function abilityAtRank(
         slowPct: ability.slowPct * rank,
       };
     case "slowStrength":
-      // Winds of Change: the slow deepens and the area widens at every rank.
+      // Winds of Change: the slow deepens and frost spell reach widens at every rank.
       return {
         ...ability,
         pctPerRank: ability.pctPerRank * rank,

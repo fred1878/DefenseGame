@@ -103,6 +103,18 @@ export class DefenseConsumables {
   }
 
   /**
+   * Detonate (Empowered Bomb): multiplier for the next bomb-like blast
+   * (consumable bomb or Powder Keg talent). Spends the charge when ready.
+   */
+  spendDetonateEmpower(now: number): number {
+    const ability = talentCombatAbilities().empoweredBomb;
+    if (!ability || !this.detonateReady(now)) return 1;
+    this.empoweredReadyAt = now + ability.cooldownMs;
+    this.aura?.setVisible(false);
+    return ability.multiplier;
+  }
+
+  /**
    * Per-frame Detonate charge and aura. The first learned frame starts the
    * countdown; spending the charge starts the next one.
    */
@@ -153,9 +165,7 @@ export class DefenseConsumables {
     } else {
       const spell = bombBlastSpellDef(def)!;
       const bomb = def.bomb!;
-      const ability = talentCombatAbilities().empoweredBomb;
-      const empowered = ability !== null && this.detonateReady(now);
-      const empoweredMul = empowered && ability ? ability.multiplier : 1;
+      const empoweredMul = this.spendDetonateEmpower(now);
       const radiusWu = bomb.radiusWu * gearBombRadiusMult();
       const blast = {
         ...spell,
@@ -188,10 +198,6 @@ export class DefenseConsumables {
           blastTextureKey: bomb.blast,
         });
       });
-      if (empowered && ability) {
-        this.empoweredReadyAt = now + ability.cooldownMs;
-        this.aura?.setVisible(false);
-      }
     }
     const spent = spendConsumable(h.save, def.id);
     if (spent) h.save.consumables = spent.consumables;

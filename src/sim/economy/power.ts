@@ -842,12 +842,13 @@ function spellBarPower(
     const dot = ((hit?.dotDps ?? 0) * (hit?.dotMs ?? 0)) / 1000;
     const dmg = spellCastDamage(def) + dot * (dotMult - 1);
     if (dmg <= 0) continue;
-    const controls = Boolean(hit?.slowMs || hit?.stunMs || hit?.rootMs);
+    const frostAreaMult =
+      def.damageType === "frost" ? controlRadiusMult ** 2 : 1;
     spells.push({
       id: def.id,
       stillDps: dmg * (still.get(id) ?? 0),
       movingDps: dmg * (move.get(id) ?? 0),
-      areaWu2: spellAreaWu2(def) * (controls ? controlRadiusMult ** 2 : 1),
+      areaWu2: spellAreaWu2(def) * frostAreaMult,
       mult: spellHitMult(def),
     });
   }

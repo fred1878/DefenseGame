@@ -113,7 +113,10 @@ import {
   loadFailureDetails,
   sceneKeyOf,
 } from "../../core/loading/loadFailure";
-import { showAssetLoadToast } from "../../ui/panels/AssetLoadToast";
+import {
+  type AssetLoadToastKind,
+  showAssetLoadToast,
+} from "../../ui/panels/AssetLoadToast";
 
 const ASSET_ROOT = "assets";
 /** Field art a night start needs (sprites, sheets, terrain, fonts). */
@@ -144,13 +147,17 @@ let townPanelArtPromise: Promise<void> | null = null;
  * asking for it again until an explicit Retry clears the set.
  */
 const failedDeferredKeys = new Set<string>();
+/** The scene that owns the optional failures, so they can be retried on it. */
+let failedOptionalScene: Phaser.Scene | null = null;
+let optionalRetryTimer: ReturnType<typeof setTimeout> | undefined;
+let optionalRetryAttempts = 0;
+let optionalRetryListenersOn = false;
 
-type OptionalAssetKind = "sound" | "effect";
-type QueuedLoaderOptions = { optionalKind?: OptionalAssetKind };
+type QueuedLoaderOptions = { optionalKind?: AssetLoadToastKind };
 
 function rememberOptionalFailure(
   scene: Phaser.Scene,
-  kind: OptionalAssetKind,
+  kind: AssetLoadToastKind,
   key: string,
   error: AssetLoadError,
 ): void {
@@ -159,12 +166,9 @@ function rememberOptionalFailure(
     "Optional asset load failed",
     loadFailureDetails(error, sceneKeyOf(scene)),
   );
-  showAssetLoadToast(
-    scene,
-    kind === "sound"
-      ? "Some sounds could not load."
-      : "Some effects could not load.",
-  );
+  showAssetLoadToast(scene, kind);
+  failedOptionalScene = scene;
+  scheduleOptionalRetry();
 }
 
 /** First paint Town: isometric town atlases, its overlays, the UI parts its HUD uses and the UI fonts. */
@@ -520,6 +524,8 @@ function isSceneStoppedError(err: unknown): boolean {
  * prefetch while it is still creating, and keeps pumping it while a setup panel
  * pauses the scene.
  */
+const SCENE_STATUS_CREATING = 4;
+const SCENE_STATUS_RUNNING = 5;
 const SCENE_STATUS_SHUTDOWN = 8;
 const SCENE_STATUS_DESTROYED = 9;
 
@@ -1117,9 +1123,105 @@ export function ensureTownReachableReady(
   return townReachablePromise;
 }
 
+/**
+ * Wait before the automatic retry of failed optional assets. A network drop or
+ * a short server fault gets a second chance without a new error panel; the
+ * `online` event and a visible tab retry sooner. After three delayed attempts
+ * only those events try again.
+ */
+export const OPTIONAL_ASSET_RETRY_MS = 60_000;
+const OPTIONAL_ASSET_RETRY_LIMIT = 3;
+
 /** Drop failed optional keys so an explicit Retry queues them again. */
 export function clearDeferredAssetFailures(): void {
+  forgetFailedOptionalAssets();
+  failedOptionalScene = null;
+  optionalRetryAttempts = 0;
+}
+
+/** Failed optional asset keys for this session, sorted for a bug report. */
+export function failedDeferredAssetKeys(): string[] {
+  return [...failedDeferredKeys].sort();
+}
+
+function forgetFailedOptionalAssets(): void {
   failedDeferredKeys.clear();
+  cancelOptionalRetryTimer();
+  removeOptionalRetryListeners();
+}
+
+function cancelOptionalRetryTimer(): void {
+  if (optionalRetryTimer === undefined) return;
+  clearTimeout(optionalRetryTimer);
+  optionalRetryTimer = undefined;
+}
+
+function sceneCanLoad(scene: Phaser.Scene): boolean {
+  const status = scene.sys.settings.status;
+  return status === SCENE_STATUS_CREATING || status === SCENE_STATUS_RUNNING;
+}
+
+function onOptionalAssetsOnline(): void {
+  retryFailedOptionalAssets();
+}
+
+function onOptionalAssetsVisible(): void {
+  if (!document.hidden) retryFailedOptionalAssets();
+}
+
+function installOptionalRetryListeners(): void {
+  if (optionalRetryListenersOn) return;
+  optionalRetryListenersOn = true;
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", onOptionalAssetsOnline);
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onOptionalAssetsVisible);
+  }
+}
+
+function removeOptionalRetryListeners(): void {
+  if (!optionalRetryListenersOn) return;
+  optionalRetryListenersOn = false;
+  if (typeof window !== "undefined") {
+    window.removeEventListener("online", onOptionalAssetsOnline);
+  }
+  if (typeof document !== "undefined") {
+    document.removeEventListener("visibilitychange", onOptionalAssetsVisible);
+  }
+}
+
+function scheduleOptionalRetry(): void {
+  installOptionalRetryListeners();
+  if (optionalRetryTimer !== undefined) return;
+  if (optionalRetryAttempts >= OPTIONAL_ASSET_RETRY_LIMIT) return;
+  optionalRetryTimer = setTimeout(() => {
+    optionalRetryTimer = undefined;
+    optionalRetryAttempts += 1;
+    retryFailedOptionalAssets();
+  }, OPTIONAL_ASSET_RETRY_MS);
+}
+
+/**
+ * Queue the optional sound and effect batches again for the scene whose files
+ * failed, unless that scene stopped or is not active now. Runs on `online`, on
+ * tab wake and after the delayed retry. A successful retry resets the delay
+ * count, so a later failure gets its full set of attempts again.
+ */
+export function retryFailedOptionalAssets(): void {
+  const scene = failedOptionalScene;
+  if (!scene || failedDeferredKeys.size === 0) return;
+  if (hasStopped(scene) || !sceneCanLoad(scene)) return;
+  forgetFailedOptionalAssets();
+  void Promise.all([
+    ensureDefenseFxLoaded(scene).catch(() => undefined),
+    ensureTownSfxLoaded(scene).catch(() => undefined),
+  ]).then(() => {
+    if (failedDeferredKeys.size === 0) {
+      failedOptionalScene = null;
+      optionalRetryAttempts = 0;
+    }
+  });
 }
 
 /** Drop the memoised loads (tests boot several games in one process). */
@@ -1130,7 +1232,7 @@ export function resetGameAssetLoaderForTests(): void {
   defenseFxLoad = null;
   townSfxLoad = null;
   townPanelArtPromise = null;
-  failedDeferredKeys.clear();
+  clearDeferredAssetFailures();
 }
 
 /**
