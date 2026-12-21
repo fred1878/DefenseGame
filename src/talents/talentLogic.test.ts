@@ -3,7 +3,12 @@ import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
 import { getTalentCatalog } from "./talentCatalog";
 import { requirementLine } from "./talentText";
-import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
+import {
+  attunementEffect,
+  kairosSlowStunHitScope,
+  talentBonus,
+  talentEffectAt,
+} from "./talentEffects";
 import {
   awardNightTalentPoints,
   canLearn,
@@ -390,6 +395,33 @@ describe("talents", () => {
       { stat: "attackSpeedPct", value: 4 },
     ]);
     expect(bonus.procs).toEqual([]);
+  });
+
+  it("tags only Kairos slow and stun procs", () => {
+    expect(
+      kairosSlowStunHitScope("blade", {
+        kind: "stun",
+        chancePct: 10,
+        ms: 500,
+      }),
+    ).toEqual({ kind: "stun", chancePct: 10, ms: 500 });
+    expect(
+      kairosSlowStunHitScope("kairos", {
+        kind: "dot",
+        damageType: "fire",
+        chancePct: 5,
+        dps: 2,
+        ms: 1000,
+      }).hitScope,
+    ).toBeUndefined();
+    expect(
+      kairosSlowStunHitScope("kairos", {
+        kind: "slow",
+        chancePct: 12,
+        slowPct: 20,
+        ms: 1000,
+      }),
+    ).toMatchObject({ hitScope: "weaponAndSpellDirect" });
   });
 
   it("tags Kairos slow and stun procs for spell direct hits", () => {
