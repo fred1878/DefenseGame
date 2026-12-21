@@ -1,8 +1,14 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { formatErrorReport } from "../../core/loading/errorReport";
 import { loadFailureDetails, sceneKeyOf } from "../../core/loading/loadFailure";
-import { clearDeferredAssetFailures } from "../../scenes/loading/GameAssetLoader";
+import { peekSave } from "../../core/registryKeys";
+import {
+  clearDeferredAssetFailures,
+  failedDeferredAssetKeys,
+} from "../../scenes/loading/GameAssetLoader";
+import { copyTextToClipboard } from "../clipboard";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -39,6 +45,8 @@ const openFatalPanels = new WeakMap<Phaser.Scene, FatalErrorPanel>();
 export class FatalErrorPanel {
   private readonly modal: ModalPanel;
   private readonly buttons: TouchButtonHandle[] = [];
+  private readonly report: string;
+  private readonly copyFeedback: Phaser.GameObjects.Text;
   private closed = false;
 
   constructor(
@@ -87,6 +95,17 @@ export class FatalErrorPanel {
       );
     }
 
+    const save = peekSave(scene.registry);
+    this.report = formatErrorReport({
+      title: opts.title,
+      message: opts.message,
+      error: opts.error,
+      scene: sceneKeyOf(scene),
+      buildId: import.meta.env.VITE_BUILD_ID || "unknown",
+      runSeed: save?.runSeed ?? null,
+      failedOptionalAssets: failedDeferredAssetKeys(),
+    });
+
     const btn = {
       width: scaleUiX(200),
       height: scaleUiY(52),
@@ -107,12 +126,41 @@ export class FatalErrorPanel {
     );
     retry.container.setData("testid", "fatal-error-retry");
     this.buttons.push(retry);
+    const copy = createTouchButton(
+      scene,
+      cx,
+      cy + scaleUiY(106),
+      "Copy report",
+      () => this.copyReport(),
+      {
+        ...btn,
+        fontSize: `${scaleUiX(16)}px`,
+        fillColor: PALETTE.zinc700,
+        strokeColor: PALETTE.zinc400,
+      },
+    );
+    copy.container.setData("testid", "fatal-error-copy");
+    this.buttons.push(copy);
+    this.copyFeedback = scene.add
+      .text(
+        cx,
+        cy + scaleUiY(232),
+        "",
+        uiTextStyle(scene, {
+          fontSize: `${scaleUiX(13)}px`,
+          color: PALETTE_CSS.zinc400,
+          align: "center",
+        }),
+      )
+      .setOrigin(0.5)
+      .setVisible(false);
+    this.modal.root.add(this.copyFeedback);
     const onClose = opts.onClose;
     if (onClose) {
       const close = createTouchButton(
         scene,
         cx,
-        cy + scaleUiY(110),
+        cy + scaleUiY(172),
         opts.closeLabel ?? "Close",
         () => this.finish(onClose),
         {
@@ -126,6 +174,15 @@ export class FatalErrorPanel {
       this.buttons.push(close);
     }
     scene.events.once("shutdown", () => this.destroy());
+  }
+
+  private copyReport(): void {
+    void copyTextToClipboard(this.report).then((ok) => {
+      if (this.closed) return;
+      this.copyFeedback
+        .setText(ok ? "Report copied." : "Could not copy the report.")
+        .setVisible(true);
+    });
   }
 
   get isOpen(): boolean {
