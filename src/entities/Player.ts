@@ -12,9 +12,9 @@ import type { EnemyInstance } from "./Enemy";
 import { directionFromAngle, directionFromDelta } from "./playerFacing";
 import {
   playPlayerAnim,
-  PLAYER_SPRITE_DISPLAY,
-  PLAYER_SPRITE_DISPLAY_BY_CLIP,
   playerAnimDurationMs,
+  playerAttackPlaybackTimeScale,
+  playerClipPlacement,
   type PlayerAnimClip,
 } from "../content/playerSpriteSheets";
 import {
@@ -56,11 +56,13 @@ export class Player {
     // Play the idle hero frame first so the body circle is sized against the
     // idle cell, not the 64 px fallback texture.
     playPlayerAnim(this.sprite, "idle", "s", false);
-    // The hero sheets have their own per-clip cell sizes, so the display size
-    // is set on its own: `PLAYER_SPRITE_DISPLAY` keeps the height and foot
-    // line the old warrior art had.
-    const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY, reg);
+    // The hero sheets have their own per-clip cells and drawn sizes, so the
+    // display size and vertical origin come from the art metrics: every clip
+    // keeps the same body height and foot line.
+    const placement = playerClipPlacement("idle", "s");
+    const side = worldDisplayPx(placement.displayPx, reg);
     this.sprite.setDisplaySize(side, side);
+    this.sprite.setOrigin(0.5, placement.originY);
     tuneArcadeDynamicBody(this.sprite, worldUnit(playerBodyRadiusPx(), reg), {
       pushable: false,
       worldBounds: true,
@@ -136,7 +138,9 @@ export class Player {
     const dx = x - this.sprite.x;
     const dy = y - this.sprite.y;
     this.facing = Math.atan2(dy, dx);
-    const dir = directionFromDelta(dx, dy) ?? directionFromAngle(this.facing);
+    const dir =
+      directionFromDelta(dx, dy, this.facingDirection) ??
+      directionFromAngle(this.facing, this.facingDirection);
     this.setFacingDirection(dir);
   }
 
@@ -162,7 +166,9 @@ export class Player {
     if (dx !== 0 || dy !== 0) {
       if (!lockMeleeAim) {
         this.facing = Math.atan2(dy, dx);
-        this.setFacingDirection(directionFromDelta(dx, dy)!);
+        this.setFacingDirection(
+          directionFromDelta(dx, dy, this.facingDirection)!,
+        );
       }
     }
     body.setVelocity(dx * speed, dy * speed);
@@ -193,20 +199,33 @@ export class Player {
     return this.isMoving() ? "walk" : "idle";
   }
 
-  /** Windup + active + recovery of the strike in progress. */
-  private strikeTotalMs(isRanged: boolean): number {
+  /** Windup + active + recovery of a ranged strike. */
+  private rangedStrikeTotalMs(): number {
     const t = playerTuning();
-    return isRanged
-      ? t.rangedWindupMs + t.rangedActiveMs + t.rangedRecoveryMs
-      : t.meleeWindupMs + t.meleeActiveMs + t.meleeRecoveryMs;
+    return t.rangedWindupMs + t.rangedActiveMs + t.rangedRecoveryMs;
   }
 
-  /** Size the hero for the clip's cell and keep its circle body on the sprite centre. */
-  private applyClipDisplaySize(clip: PlayerAnimClip): void {
+  /** Melee swing playback speed for the current phase (contact-aligned). */
+  private attackTimeScale(phase: "windup" | "strike"): number {
+    const t = playerTuning();
+    return playerAttackPlaybackTimeScale(this.animDirection, phase, {
+      windupMs: t.meleeWindupMs,
+      activeMs: t.meleeActiveMs,
+      recoveryMs: t.meleeRecoveryMs,
+    });
+  }
+
+  /**
+   * Size and origin the hero for the clip and facing, then keep its circle body
+   * on the sprite anchor. Feet stay on the shared foot line across clips.
+   */
+  private applyClipPlacement(clip: PlayerAnimClip, dir: PlayerDirection): void {
     const reg = this.sprite.scene?.registry;
     if (!reg) return;
-    const side = worldDisplayPx(PLAYER_SPRITE_DISPLAY_BY_CLIP[clip], reg);
+    const placement = playerClipPlacement(clip, dir);
+    const side = worldDisplayPx(placement.displayPx, reg);
     this.sprite.setDisplaySize(side, side);
+    this.sprite.setOrigin(0.5, placement.originY);
     const body = this.sprite.body as
       | Phaser.Physics.Arcade.Body
       | null
@@ -223,8 +242,8 @@ export class Player {
 
   /**
    * Play the clip the FSM calls for. A swing or spell windup keeps the row it
-   * started on and its `timeScale` spans that window, so the blow or the release
-   * lands at the end of it without retiming the tuning; loops always run at 1x.
+   * started on. A melee swing retimes its windup so the contact frame opens the
+   * active window; a cast spans its windup or strike window; loops run at 1x.
    */
   private refreshAnim(force = false): void {
     const clip = this.desiredClip();
@@ -250,18 +269,20 @@ export class Player {
     ) {
       return;
     }
-    this.applyClipDisplaySize(clip);
+    this.applyClipPlacement(clip, this.facingDirection);
     const anims = this.sprite.anims;
     if (!anims) return;
     anims.timeScale = 1;
     if (looping) return;
-    if (clip === "attack" || clip === "cast") {
+    if (clip === "attack") {
+      anims.timeScale = this.attackTimeScale("windup");
+    } else if (clip === "cast") {
       const total =
         this.spellCastPhase === "windup"
           ? this.spellCastMs
-          : this.strikeTotalMs(clip === "cast");
-      const duration = playerAnimDurationMs(clip);
-      if (total > 0 && duration > 0) anims.timeScale = duration / total;
+          : this.rangedStrikeTotalMs();
+      const duration = playerAnimDurationMs("cast", this.animDirection);
+      if (total > 0) anims.timeScale = duration / total;
     }
   }
 
@@ -272,9 +293,8 @@ export class Player {
 
   /**
    * The hero is rooted for a spell. A windup stretches `cast` over the cast time
-   * so its thrust lands with the release (a long windup would otherwise freeze
-   * on the last frame); a channel repeats it, because the release already
-   * happened and the pack has no channel art. `null` — the spell finished, was
+   * so its release pose lands with the cast; a channel repeats the cast clip
+   * while the cast bar is held. `null` — the spell finished, was
    * interrupted, or the hero stopped casting — returns to movement. Idempotent
    * per phase, so the frame tick can call it every frame.
    */
@@ -325,6 +345,7 @@ export class Player {
       this.attackPhase = "active";
       this.phaseElapsed = 0;
       if (isRanged) this.rangedShotPending = true;
+      else this.sprite.anims.timeScale = this.attackTimeScale("strike");
     } else if (this.attackPhase === "active" && this.phaseElapsed >= active) {
       // A melee swing that never touched an enemy breaks the consecutive-hit
       // chain. Ranged shots report their own miss when the projectile expires.

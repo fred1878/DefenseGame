@@ -46,4 +46,19 @@ describe("playerFacing", () => {
     expect(directionFromAngle(-Math.PI / 4)).toBe("ne");
     expect(directionFromAngle(2 * Math.PI)).toBe("e");
   });
+
+  it("keeps the previous facing inside the hysteresis band across a border", () => {
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+    expect(directionFromAngle(rad(25), "e")).toBe("e");
+    expect(directionFromAngle(rad(31), "e")).toBe("se");
+    expect(directionFromAngle(rad(-25), "e")).toBe("e");
+    expect(directionFromAngle(rad(-31), "e")).toBe("ne");
+    expect(directionFromDelta(Math.cos(rad(25)), Math.sin(rad(25)), "e")).toBe(
+      "e",
+    );
+    expect(directionFromDelta(Math.cos(rad(31)), Math.sin(rad(31)), "e")).toBe(
+      "se",
+    );
+    expect(directionFromDelta(0, 0, "e")).toBeNull();
+  });
 });

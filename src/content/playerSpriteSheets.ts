@@ -8,8 +8,8 @@ import type { PlayerDirection } from "./assets";
  * south-west), and every row is registered so the hero shows diagonal art.
  *
  * Clip names match the player FSM: `idle` / `walk` from movement, `attack` for a
- * melee swing and `cast` for a ranged one. `attack` reuses the sword-swing sheet;
- * `cast` reuses the idle sheet (the hero has no cast clip).
+ * melee swing and `cast` for a spell or ranged strike. Every clip has its own
+ * sheet, including the 3-frame cast clip.
  */
 
 /** Clip names, in registration order. */
@@ -25,19 +25,6 @@ export const PLAYER_SHEET_CELL_BY_CLIP: Record<PlayerAnimClip, number> = {
   cast: 96,
 };
 
-/** On-screen size per clip, in `worldDisplayPx` units, so the hero body reads at ~61 wu. */
-export const PLAYER_SPRITE_DISPLAY_BY_CLIP: Record<PlayerAnimClip, number> = {
-  idle: 92,
-  walk: 88,
-  attack: 122,
-  cast: 92,
-};
-
-export const PLAYER_SPRITE_DISPLAY = PLAYER_SPRITE_DISPLAY_BY_CLIP.idle;
-
-/** World units from `player.sprite` centre (origin 0.5) down to the foot line. */
-export const PLAYER_FEET_BELOW_CENTER_WU = 30;
-
 /** Packed sheet row order, top to bottom; the index is the row in each sheet. */
 const PLAYER_DIRECTIONS: readonly PlayerDirection[] = [
   "s",
@@ -50,6 +37,120 @@ const PLAYER_DIRECTIONS: readonly PlayerDirection[] = [
   "sw",
 ];
 
+/**
+ * Foot line and head-to-foot height as fractions of the source cell, measured
+ * per clip and direction from the packed sheets (opaque bounds for the
+ * full-body clips; the largest eroded body component for the sword swing, so a
+ * raised blade does not inflate the hero height).
+ */
+const PLAYER_CLIP_FOOT_FRACTION: Record<
+  PlayerAnimClip,
+  Record<PlayerDirection, number>
+> = {
+  idle: {
+    s: 79 / 96,
+    se: 80 / 96,
+    e: 79 / 96,
+    ne: 79 / 96,
+    n: 78 / 96,
+    nw: 79 / 96,
+    w: 81 / 96,
+    sw: 81 / 96,
+  },
+  walk: {
+    s: 78 / 92,
+    se: 77.5 / 92,
+    e: 78 / 92,
+    ne: 76 / 92,
+    n: 76.5 / 92,
+    nw: 74.5 / 92,
+    w: 77 / 92,
+    sw: 76.5 / 92,
+  },
+  attack: {
+    s: 99 / 128,
+    se: 109 / 128,
+    e: 108 / 128,
+    ne: 102 / 128,
+    n: 97 / 128,
+    nw: 95 / 128,
+    w: 106 / 128,
+    sw: 106 / 128,
+  },
+  cast: {
+    s: 79 / 96,
+    se: 80 / 96,
+    e: 79 / 96,
+    ne: 79 / 96,
+    n: 78 / 96,
+    nw: 79 / 96,
+    w: 79 / 96,
+    sw: 80 / 96,
+  },
+};
+
+const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
+  PlayerAnimClip,
+  Record<PlayerDirection, number>
+> = {
+  idle: {
+    s: 59 / 96,
+    se: 60 / 96,
+    e: 61 / 96,
+    ne: 63 / 96,
+    n: 62 / 96,
+    nw: 62 / 96,
+    w: 63 / 96,
+    sw: 62 / 96,
+  },
+  walk: {
+    s: 64 / 92,
+    se: 61.5 / 92,
+    e: 63.5 / 92,
+    ne: 62.5 / 92,
+    n: 63.5 / 92,
+    nw: 60.5 / 92,
+    w: 61.5 / 92,
+    sw: 63 / 92,
+  },
+  attack: {
+    s: 67.5 / 128,
+    se: 77 / 128,
+    e: 78 / 128,
+    ne: 70 / 128,
+    n: 68.5 / 128,
+    nw: 61 / 128,
+    w: 75 / 128,
+    sw: 76.5 / 128,
+  },
+  cast: {
+    s: 63 / 96,
+    se: 64 / 96,
+    e: 62 / 96,
+    ne: 62 / 96,
+    n: 63 / 96,
+    nw: 62 / 96,
+    w: 62 / 96,
+    sw: 64 / 96,
+  },
+};
+
+/** Shared head-to-foot display height per facing (baseline art px). */
+const PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION: Record<PlayerDirection, number> =
+  {
+    s: 58.9,
+    se: 58.2,
+    e: 59.6,
+    ne: 60.1,
+    n: 60.1,
+    nw: 58.6,
+    w: 59.6,
+    sw: 59.8,
+  };
+
+/** World units from the sprite anchor down to the foot line. */
+export const PLAYER_FEET_BELOW_CENTER_WU = 30;
+
 type PlayerClipSpec = {
   frames: number;
   frameRate: number;
@@ -60,7 +161,26 @@ export const PLAYER_ANIM_SPEC: Record<PlayerAnimClip, PlayerClipSpec> = {
   idle: { frames: 3, frameRate: 1000 / 500, loop: true },
   walk: { frames: 8, frameRate: 1000 / 130, loop: true },
   attack: { frames: 8, frameRate: 1000 / 100, loop: false },
-  cast: { frames: 3, frameRate: 1000 / 500, loop: false },
+  cast: { frames: 3, frameRate: 1000 / 150, loop: false },
+};
+
+/**
+ * First attack frame where the blade reaches the strike. The windup plays the
+ * frames before it and the hit window starts on this frame, so the visible
+ * contact lines up with the active hitbox.
+ */
+export const PLAYER_MELEE_CONTACT_FRAME_BY_DIRECTION: Record<
+  PlayerDirection,
+  number
+> = {
+  s: 4,
+  se: 3,
+  e: 4,
+  ne: 3,
+  n: 4,
+  nw: 2,
+  w: 2,
+  sw: 4,
 };
 
 export const playerClipTexture = (clip: PlayerAnimClip): string =>
@@ -78,7 +198,9 @@ export const PLAYER_SPRITE_SHEET_ASSETS = PLAYER_ANIM_CLIPS.map((clip) => {
       ? "sprites/hero/hero-sword-swing_8dir.png"
       : clip === "walk"
         ? "sprites/hero/hero-walk_8dir.png"
-        : "sprites/hero/hero-idle_8dir.png";
+        : clip === "cast"
+          ? "sprites/hero/hero-cast_8dir.png"
+          : "sprites/hero/hero-idle_8dir.png";
   const cell = PLAYER_SHEET_CELL_BY_CLIP[clip];
   return {
     key: playerClipTexture(clip),
@@ -88,10 +210,60 @@ export const PLAYER_SPRITE_SHEET_ASSETS = PLAYER_ANIM_CLIPS.map((clip) => {
   };
 });
 
+/** Frames in one direction row of a clip (the west attack row has 7). */
+export function playerAnimFrameCount(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+): number {
+  if (clip === "attack" && dir === "w") return 7;
+  return PLAYER_ANIM_SPEC[clip].frames;
+}
+
 /** Clip length at its authored frame rate, in ms. */
-export function playerAnimDurationMs(clip: PlayerAnimClip): number {
+export function playerAnimDurationMs(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection = "s",
+): number {
   const spec = PLAYER_ANIM_SPEC[clip];
-  return (spec.frames / spec.frameRate) * 1000;
+  return (playerAnimFrameCount(clip, dir) / spec.frameRate) * 1000;
+}
+
+/**
+ * Per-clip display size and vertical origin that put the feet on the shared
+ * foot line and keep the hero body the same height across clips and facings.
+ */
+export function playerClipPlacement(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+): { displayPx: number; originY: number; footFraction: number } {
+  const displayPx =
+    PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION[dir] /
+    PLAYER_CLIP_BODY_HEIGHT_FRACTION[clip][dir];
+  const footFraction = PLAYER_CLIP_FOOT_FRACTION[clip][dir];
+  const originY = footFraction - PLAYER_FEET_BELOW_CENTER_WU / displayPx;
+  return { displayPx, originY, footFraction };
+}
+
+/**
+ * Playback speed for a melee swing. During windup the frames before contact
+ * span the windup; from the active phase on, contact and the remaining frames
+ * span the active and recovery windows. `timeScale` 1 when a window is empty.
+ */
+export function playerAttackPlaybackTimeScale(
+  dir: PlayerDirection,
+  phase: "windup" | "strike",
+  timings: { windupMs: number; activeMs: number; recoveryMs: number },
+): number {
+  const frameMs = 1000 / PLAYER_ANIM_SPEC.attack.frameRate;
+  const frames = playerAnimFrameCount("attack", dir);
+  const contact = PLAYER_MELEE_CONTACT_FRAME_BY_DIRECTION[dir];
+  const windowMs =
+    phase === "windup"
+      ? timings.windupMs
+      : timings.activeMs + timings.recoveryMs;
+  const clipMs = (phase === "windup" ? contact : frames - contact) * frameMs;
+  if (windowMs <= 0) return 1;
+  return clipMs / windowMs;
 }
 
 export function playPlayerAnim(
