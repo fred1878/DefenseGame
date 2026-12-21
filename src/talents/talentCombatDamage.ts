@@ -68,7 +68,7 @@ export function slowStrength(): number {
   return abilities.slowStrength ? 1 + abilities.slowStrength.pct / 100 : 1;
 }
 
-/** Radius multiplier for every area the player casts, and Echo Step's trail. */
+/** Radius multiplier for frost spell areas (Winds of Change). */
 export function aoeRadiusMult(): number {
   const abilities = combatAbilities();
   return abilities.slowStrength

@@ -237,7 +237,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "slowTrail":
       return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.lifeMs)}`;
     case "slowStrength":
-      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% area radius`;
+      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% frost spell range and radius`;
     case "lineStun":
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":

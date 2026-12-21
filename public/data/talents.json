@@ -712,7 +712,7 @@
             "abilities": [
               {
                 "kind": "powderKeg",
-                "damage": 30,
+                "damage": 20,
                 "fuseMs": 1500,
                 "radiusWu": 60
               }
@@ -1589,7 +1589,7 @@
           "icon": "windy-stripes",
           "station": 2,
           "maxRank": 3,
-          "description": "Everything that slows now slows a little more.",
+          "description": "Slows bite harder; frost spells reach farther.",
           "perRank": {
             "abilities": [
               {
