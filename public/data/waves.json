@@ -198,25 +198,19 @@
       {
         "atMs": 2400,
         "enemyId": "fast_sapper_t2",
-        "count": 1,
+        "count": 2,
         "intervalMs": 4800
       },
       {
         "atMs": 0,
         "enemyId": "slow_siege_t2",
-        "count": 2,
+        "count": 3,
         "intervalMs": 0
       },
       {
         "atMs": 3040,
         "enemyId": "lobber_t2",
         "count": 1,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 3200,
-        "enemyId": "lobber_t2",
-        "count": 2,
         "intervalMs": 0
       },
       {
@@ -228,7 +222,7 @@
       {
         "atMs": 0,
         "enemyId": "arrow_rain_archer_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 6300
       },
       {
@@ -260,12 +254,6 @@
         "enemyId": "fast_sapper",
         "count": 3,
         "intervalMs": 0
-      },
-      {
-        "atMs": 0,
-        "enemyId": "sentry_archer_t2",
-        "count": 1,
-        "intervalMs": 0
       }
     ]
   },
@@ -275,13 +263,19 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
-        "count": 4,
+        "count": 2,
         "intervalMs": 2400
       },
       {
         "atMs": 7200,
         "enemyId": "grunt",
         "count": 12,
+        "intervalMs": 2000
+      },
+      {
+        "atMs": 14000,
+        "enemyId": "grunt",
+        "count": 8,
         "intervalMs": 2000
       },
       {
@@ -293,13 +287,13 @@
       {
         "atMs": 0,
         "enemyId": "slow_siege_t2",
-        "count": 1,
+        "count": 2,
         "intervalMs": 0
       },
       {
         "atMs": 2560,
         "enemyId": "charger_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 0
       },
       {
@@ -311,32 +305,20 @@
       {
         "atMs": 2720,
         "enemyId": "lobber_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 0
       },
       {
         "atMs": 2880,
         "enemyId": "ward_t2",
-        "count": 2,
+        "count": 3,
         "intervalMs": 0
       },
       {
         "atMs": 2880,
         "enemyId": "arrow_rain_archer_t2",
-        "count": 2,
-        "intervalMs": 4800
-      },
-      {
-        "atMs": 13200,
-        "enemyId": "javelineer_t2",
         "count": 1,
         "intervalMs": 4800
-      },
-      {
-        "atMs": 6800,
-        "enemyId": "grunt_t2",
-        "count": 1,
-        "intervalMs": 640
       },
       {
         "atMs": 19200,
@@ -349,18 +331,6 @@
         "enemyId": "splitter_t2",
         "count": 1,
         "intervalMs": 0
-      },
-      {
-        "atMs": 24000,
-        "enemyId": "caster_t2",
-        "count": 1,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 2880,
-        "enemyId": "sentry_archer_t2",
-        "count": 1,
-        "intervalMs": 0
       }
     ]
   },
@@ -369,14 +339,8 @@
     "groups": [
       {
         "atMs": 0,
-        "enemyId": "grunt_t2",
-        "count": 4,
-        "intervalMs": 1440
-      },
-      {
-        "atMs": 0,
         "enemyId": "grunt",
-        "count": 6,
+        "count": 13,
         "intervalMs": 1440
       },
       {
@@ -394,78 +358,42 @@
       {
         "atMs": 1300,
         "enemyId": "slow_siege_t2",
-        "count": 1,
+        "count": 2,
         "intervalMs": 880
       },
       {
         "atMs": 20100,
         "enemyId": "bruiser_t2",
-        "count": 2,
+        "count": 3,
         "intervalMs": 800
       },
       {
         "atMs": 2400,
         "enemyId": "lobber_t2",
-        "count": 2,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 0,
-        "enemyId": "lobber_t2",
         "count": 1,
-        "intervalMs": 23200
+        "intervalMs": 0
       },
       {
         "atMs": 17600,
         "enemyId": "ward_t2",
-        "count": 1,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 17600,
-        "enemyId": "arrow_rain_archer_t2",
         "count": 2,
-        "intervalMs": 1600
+        "intervalMs": 0
       },
       {
         "atMs": 3840,
         "enemyId": "javelineer_t2",
-        "count": 3,
-        "intervalMs": 5600
-      },
-      {
-        "atMs": 3840,
-        "enemyId": "javelineer",
-        "count": 2,
+        "count": 1,
         "intervalMs": 5600
       },
       {
         "atMs": 19200,
         "enemyId": "herald_t2",
-        "count": 2,
+        "count": 3,
         "intervalMs": 0
       },
       {
         "atMs": 16000,
         "enemyId": "splitter_t2",
-        "count": 1,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 12800,
-        "enemyId": "shaman_t2",
-        "count": 1,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 24000,
-        "enemyId": "caster_t2",
-        "count": 1,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 17600,
-        "enemyId": "sentry_archer_t2",
         "count": 1,
         "intervalMs": 0
       }
@@ -1540,19 +1468,13 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t3",
-        "count": 13,
+        "count": 16,
         "intervalMs": 640
       },
       {
         "atMs": 1600,
         "enemyId": "arrow_rain_archer_t3",
-        "count": 2,
-        "intervalMs": 1280
-      },
-      {
-        "atMs": 1600,
-        "enemyId": "arrow_rain_archer_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 1280
       },
       {
@@ -1570,25 +1492,19 @@
       {
         "atMs": 8000,
         "enemyId": "charger_t3",
-        "count": 3,
+        "count": 2,
         "intervalMs": 1440
       },
       {
         "atMs": 8000,
         "enemyId": "charger_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 1440
       },
       {
         "atMs": 11200,
         "enemyId": "lobber_t3",
-        "count": 2,
-        "intervalMs": 1440
-      },
-      {
-        "atMs": 11200,
-        "enemyId": "lobber_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 1440
       },
       {
@@ -1618,31 +1534,25 @@
       {
         "atMs": 18400,
         "enemyId": "bruiser_t3",
-        "count": 6,
+        "count": 10,
         "intervalMs": 1440
       },
       {
         "atMs": 24000,
         "enemyId": "javelineer_t3",
-        "count": 6,
-        "intervalMs": 1200
-      },
-      {
-        "atMs": 24000,
-        "enemyId": "javelineer_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 1200
       },
       {
         "atMs": 27200,
         "enemyId": "reaver_t3",
-        "count": 2,
+        "count": 1,
         "intervalMs": 2000
       },
       {
         "atMs": 27200,
         "enemyId": "reaver_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 2000
       },
       {
@@ -1688,12 +1598,6 @@
         "intervalMs": 800
       },
       {
-        "atMs": 24000,
-        "enemyId": "caster_t3",
-        "count": 2,
-        "intervalMs": 2560
-      },
-      {
         "atMs": 26000,
         "enemyId": "artillery_t3",
         "count": 1,
@@ -1714,7 +1618,7 @@
       {
         "atMs": 16000,
         "enemyId": "shaman_t3",
-        "count": 2,
+        "count": 1,
         "intervalMs": 800
       },
       {
@@ -1722,18 +1626,6 @@
         "enemyId": "bruiser_t2",
         "count": 1,
         "intervalMs": 1600
-      },
-      {
-        "atMs": 1600,
-        "enemyId": "sentry_archer_t3",
-        "count": 2,
-        "intervalMs": 0
-      },
-      {
-        "atMs": 24000,
-        "enemyId": "rime_caster_t2",
-        "count": 1,
-        "intervalMs": 0
       }
     ]
   },
@@ -2644,7 +2536,7 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t4",
-        "count": 20,
+        "count": 16,
         "intervalMs": 560
       },
       {
@@ -2680,7 +2572,7 @@
       {
         "atMs": 8800,
         "enemyId": "lobber_t4",
-        "count": 5,
+        "count": 19,
         "intervalMs": 1440
       },
       {
@@ -2692,19 +2584,19 @@
       {
         "atMs": 7700,
         "enemyId": "slow_siege_t4",
-        "count": 5,
+        "count": 2,
         "intervalMs": 1440
       },
       {
         "atMs": 13600,
         "enemyId": "ward_t4",
-        "count": 5,
+        "count": 2,
         "intervalMs": 1600
       },
       {
         "atMs": 16000,
         "enemyId": "bruiser_t4",
-        "count": 9,
+        "count": 4,
         "intervalMs": 1280
       },
       {
@@ -2716,7 +2608,7 @@
       {
         "atMs": 20000,
         "enemyId": "javelineer_t5",
-        "count": 2,
+        "count": 6,
         "intervalMs": 1440
       },
       {
@@ -2752,7 +2644,7 @@
       {
         "atMs": 26900,
         "enemyId": "grunt_t5",
-        "count": 3,
+        "count": 6,
         "intervalMs": 720
       },
       {
@@ -2770,7 +2662,7 @@
       {
         "atMs": 28400,
         "enemyId": "bruiser_t5",
-        "count": 3,
+        "count": 5,
         "intervalMs": 1440
       },
       {
@@ -2818,7 +2710,7 @@
       {
         "atMs": 4000,
         "enemyId": "sentry_archer_t4",
-        "count": 2,
+        "count": 8,
         "intervalMs": 0
       }
     ]
@@ -3044,7 +2936,7 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t4",
-        "count": 19,
+        "count": 3,
         "intervalMs": 480
       },
       {
@@ -3098,7 +2990,7 @@
       {
         "atMs": 8800,
         "enemyId": "lobber_t4",
-        "count": 4,
+        "count": 22,
         "intervalMs": 1280
       },
       {
@@ -3110,7 +3002,7 @@
       {
         "atMs": 9000,
         "enemyId": "slow_siege_t4",
-        "count": 5,
+        "count": 2,
         "intervalMs": 1280
       },
       {
@@ -3122,7 +3014,7 @@
       {
         "atMs": 13600,
         "enemyId": "ward_t4",
-        "count": 4,
+        "count": 2,
         "intervalMs": 1440
       },
       {
@@ -3146,7 +3038,7 @@
       {
         "atMs": 20000,
         "enemyId": "javelineer_t5",
-        "count": 2,
+        "count": 6,
         "intervalMs": 1280
       },
       {
@@ -3218,7 +3110,7 @@
       {
         "atMs": 27800,
         "enemyId": "grunt_t5",
-        "count": 10,
+        "count": 18,
         "intervalMs": 640
       },
       {
@@ -3254,7 +3146,7 @@
       {
         "atMs": 4000,
         "enemyId": "sentry_archer_t4",
-        "count": 1,
+        "count": 11,
         "intervalMs": 0
       },
       {
