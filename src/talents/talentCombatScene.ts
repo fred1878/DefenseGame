@@ -1,4 +1,8 @@
-import type { DamageHit, Damageable } from "../combat/rules/DamageSystem";
+import type {
+  DamageHit,
+  DamageType,
+  Damageable,
+} from "../combat/rules/DamageSystem";
 import { liveArmour } from "./talentArmour";
 
 /**
