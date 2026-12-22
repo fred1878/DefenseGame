@@ -698,6 +698,22 @@ weapon hit is 37 (64 DPS on a 570 ms cycle), and enemy hits run 4-48 (median
 | Ranged range | 0.001 | A point of arc: a longer firing line adds no shot. No affix rolls it, only base implicits do. |
 | Knockback | 0.001 | A point of arc: it buys spacing, but pushes the next swing out of reach. |
 | Projectile speed | 0.0005 | Half a point of arc: the shot already lands, it only lands sooner. |
+| Ally damage | 0.0025 | 1% ally damage. Risen allies are assumed to add a quarter of the player's offence when present (`ALLY_OFFENCE_SHARE`). |
+| Ally attack speed | 0.0019 | 0.76% ally damage, because speed shortens only windup and recovery, then the ally share. |
+| Ally frost rider | 0.0025 | 1% of an ally's hit as extra frost damage, at the ally share. |
+| Ally lifesteal | 0.002 | 1% of ally damage healed, at the ally share. |
+| Ally max HP | 0.001 | 1% ally effective HP, at the assumed tenth of defence (`ALLY_DEFENCE_SHARE`). |
+| Ally armour | 0.001 | About 1% ally effective HP per point near 20 armour, at the ally defence share. |
+| Ally armour % | 0.0002 | 1% of ally armour, a twentieth of the ally armour weight. |
+| Ally flat reduction | 0.002 | One point off every ally hit, at the ally defence share of the 48-hit weight. |
+| Bomb damage | 0.001 | 1% bomb damage at `BOMB_SHARE` (a tenth of a fight's damage). |
+| Bomb radius | 0.0002 | 2% blast area per point, paid at a tenth and the bomb share. |
+| Bomb range | 0.0001 | A point of range scaled by the bomb share. |
+| Bomb knockback | 0.0001 | A point of knockback scaled by the bomb share. |
+
+Risen-ally stats are fixed weights because the score does not read the talent
+tree: the same piece gets the same value whatever allies the player can raise.
+Bomb stats are fixed in the same way, without reading the bomb bag.
 
 A max-tier roll of these affixes therefore reads: move speed +10.5-12% (21-24),
 lifesteal +9.6-11.2% (12-14), melee reach +5.8-6.6% (29-33), melee arc
@@ -713,13 +729,23 @@ multiplier the game applies: the element bonus of that type, the general
 physical bonus on physical hits only, and the class bonus on weapon hits. A
 gain split copies its share of the *base* hit as an element, scaled by that
 element's bonus and taking the swing's crit, so +fire gear lifts a fire weapon
-hit. A gen-3 splash lands on one other enemy within the affix's radius, not on
-the target the swing is valued on, so the single-target score leaves it out. A
-convert split moves a slice to an element and leaves the total unchanged (the
-moved slice takes no element bonus in the game), so the score gives it no
-extra damage. Checked against the runtime in `gearValue.test.ts`: on a
-20-damage blade a 20% fire gain deals 24, 26 with +20% fire and 28 with +50%
-magic class bonus.
+hit. A gen-3 splash lands on one other enemy within the affix's radius and is
+counted at half weight (`SPLASH_TARGET_WEIGHT`), since a second enemy is in
+reach about half the time; it lands as a proc hit, so after the gain's weapon
+bonus it takes the proc type bonus (element and physical, not the weapon class
+bonus). A convert split moves a slice to an element and leaves the total
+unchanged (the moved slice takes no element bonus in the game), so the score
+gives it no extra damage. Checked against the runtime in `gearValue.test.ts`:
+on a 20-damage blade a 20% fire gain deals 24, 26 with +20% fire and 28 with
++50% magic class bonus.
+
+**Damage-over-time procs count in offence.** A weapon hit's dot proc is priced
+by its expected DPS: `dps × dotDamagePct × proc type bonus × uptime`, where the
+uptime is the chance that at least one hit in the proc's `ms` window procs,
+because a repeat hit refreshes the same channel instead of stacking. It takes
+the proc type bonus (element and physical, not the weapon class), and the
+offence crit factor, as its ticks do in the game. Slow and stun procs deal no
+damage and stay in utility at the flat 2% effect weight.
 
 **Riders and ramps count only where the game applies them.** The live rider
 pass reads only damage stats on hits (element, class, physical) and the
