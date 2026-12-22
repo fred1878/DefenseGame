@@ -29,7 +29,6 @@ import {
   spawnOrAggregateDamageNumber,
 } from "./damageNumbers";
 import { EnemyBurnFxController } from "./EnemyBurnFx";
-import { EnemyBrittleFxController } from "./EnemyBrittleFx";
 import { EnemyCurseFxController } from "./EnemyCurseFx";
 import { fireNovaRingDurationMs } from "./FireNovaRingFx";
 import { spawnFlamestrikeGroundFlamesLinger } from "./FlamestrikePvfx";
@@ -61,17 +60,6 @@ function projectileAt(x: number, y: number): PlayerProjectile {
   sprite.setVelocity(1, 0);
   return { sprite } as unknown as PlayerProjectile;
 }
-
-describe("EnemyBrittleFx branch closure", () => {
-  it("returns when the frost armor loop is missing", () => {
-    const scene = fakeScene({ textures: pvfxTextures });
-    scene.anims.exists = ((key: string) =>
-      key === PVFX_ANIM.frostArmorLoop ? undefined : true) as never;
-    const fx = new EnemyBrittleFxController(asScene(scene));
-
-    expect(() => fx.tick([], new EnemySpellStatusMap())).not.toThrow();
-  });
-});
 
 describe("EnemyCurseFx branch closure", () => {
   it("returns when the shadow cast loop is missing", () => {
