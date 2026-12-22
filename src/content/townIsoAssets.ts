@@ -14,9 +14,21 @@ export const TOWN_ISO_ATLAS = {
 } as const;
 
 export const TOWN_ISO_ATLAS_FILES = [
-  { key: TOWN_ISO_ATLAS.lit, json: "town-iso-lit.json" },
-  { key: TOWN_ISO_ATLAS.dim, json: "town-iso-dim.json" },
-  { key: TOWN_ISO_ATLAS.ground, json: "town-iso-ground.json" },
+  {
+    key: TOWN_ISO_ATLAS.lit,
+    json: "town-iso-lit.json",
+    image: "town-iso-lit.webp",
+  },
+  {
+    key: TOWN_ISO_ATLAS.dim,
+    json: "town-iso-dim.json",
+    image: "town-iso-dim.webp",
+  },
+  {
+    key: TOWN_ISO_ATLAS.ground,
+    json: "town-iso-ground.json",
+    image: "town-iso-ground.png",
+  },
 ] as const;
 
 export const TOWN_ISO_TEXTURE = {

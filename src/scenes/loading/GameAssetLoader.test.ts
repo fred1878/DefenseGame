@@ -94,7 +94,7 @@ function fakeLoader(listSize = 0, opts: { iterable?: boolean } = {}) {
     audio: vi.fn(track),
     font: vi.fn(track),
     spritesheet: vi.fn(track),
-    multiatlas: vi.fn(track),
+    atlas: vi.fn(track),
     once: vi.fn(add(true)),
     // The batch also listens for every file, so it can filter the art as it lands.
     on: vi.fn(add(false)),
@@ -214,7 +214,7 @@ describe("GameAssetLoader queues", () => {
     queueMinimalTownBootAssets(loader as never, "/");
     expect(loader.setBaseURL).toHaveBeenCalledWith("/");
     expect(loader.image.mock.calls.length).toBeGreaterThan(0);
-    expect(loader.multiatlas.mock.calls.map((c) => c[0])).toEqual([
+    expect(loader.atlas.mock.calls.map((c) => c[0])).toEqual([
       "town_iso_lit",
       "town_iso_dim",
       "town_iso_ground",

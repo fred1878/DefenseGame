@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   queueDefenseBootAssets,
   queueDefenseFxAssets,
@@ -8,7 +8,11 @@ import {
   queueSfxAssets,
   queueTownIconAssets,
 } from "../scenes/loading/GameAssetLoader";
-import { TOWN_PANEL_IMAGE_ASSETS } from "./townIsoAssets";
+import {
+  TOWN_ISO_ATLAS_FILES,
+  TOWN_ISO_ROOT,
+  TOWN_PANEL_IMAGE_ASSETS,
+} from "./townIsoAssets";
 
 type QueuedAsset = { key: string; path: string; atlas: boolean };
 
@@ -23,7 +27,10 @@ function recordingLoader() {
     image: (key: unknown, file: unknown) => record(key, file),
     audio: (key: unknown, file: unknown) => record(key, file),
     spritesheet: (key: unknown, file: unknown) => record(key, file),
-    multiatlas: (key: unknown, json: unknown) => record(key, json, true),
+    atlas: (key: unknown, texture: unknown, json: unknown) => {
+      record(key, texture);
+      record(`${String(key)}:json`, json, true);
+    },
     font: (config: { key?: unknown; url?: unknown }) =>
       record(config.key ?? "font", config.url),
   };
@@ -91,11 +98,44 @@ function missingPanelImages(): string[] {
 }
 
 describe("asset manifest", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("queues only files that exist under public/assets", () => {
     const entries = collectQueuedAssets();
     expect(entries.length).toBeGreaterThan(0);
     expect([...missingAssetPaths(entries), ...missingPanelImages()]).toEqual(
       [],
     );
+  });
+
+  it("adds the build id to every queued asset URL", () => {
+    vi.stubEnv("VITE_BUILD_ID", "build123");
+    const entries = collectQueuedAssets();
+    expect(entries.length).toBeGreaterThan(0);
+    const withoutBuildId = entries
+      .filter((entry) => !entry.path.endsWith("?v=build123"))
+      .map((entry) => `${entry.key}: ${entry.path}`);
+    expect(withoutBuildId).toEqual([]);
+  });
+
+  it("loads one image per town atlas and queues it beside the JSON", () => {
+    const entries = collectQueuedAssets();
+    for (const { key, json, image } of TOWN_ISO_ATLAS_FILES) {
+      const file = path.join(process.cwd(), "public", TOWN_ISO_ROOT, json);
+      const atlas = JSON.parse(readFileSync(file, "utf8")) as {
+        textures?: Array<{ image?: string }>;
+      };
+      // `load.atlas` cuts frames from the first texture only.
+      expect(atlas.textures?.map((texture) => texture.image)).toEqual([image]);
+      const atlasEntries = entries.filter(
+        (entry) => entry.key === key || entry.key === `${key}:json`,
+      );
+      expect(atlasEntries.map((entry) => entry.path)).toEqual([
+        `${TOWN_ISO_ROOT}/${image}`,
+        `${TOWN_ISO_ROOT}/${json}`,
+      ]);
+    }
   });
 });

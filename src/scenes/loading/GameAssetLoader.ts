@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { bustAssetUrl } from "../../buildId";
 import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
 import { UI_PART_ATLAS_KEY, UI_PART_ROOT } from "../../content/uiParts";
 import { UI_PART_ATLAS_IMAGE } from "../../content/uiPartsAtlas";
@@ -178,43 +179,54 @@ export function queueMinimalTownBootAssets(
   baseUrl: string,
 ): void {
   loader.setBaseURL(baseUrl);
-  for (const { key, json } of TOWN_ISO_ATLAS_FILES) {
-    loader.multiatlas(key, `${TOWN_ISO_ROOT}/${json}`, TOWN_ISO_ROOT);
+  // One image per atlas JSON: `load.atlas` loads both files with the build
+  // revision. `load.multiatlas` would fetch the image with no query string.
+  for (const { key, json, image } of TOWN_ISO_ATLAS_FILES) {
+    loader.atlas(
+      key,
+      bustAssetUrl(`${TOWN_ISO_ROOT}/${image}`),
+      bustAssetUrl(`${TOWN_ISO_ROOT}/${json}`),
+    );
   }
   for (const { key, path } of TOWN_ISO_IMAGE_ASSETS) {
-    loader.image(key, path);
+    loader.image(key, bustAssetUrl(path));
   }
   // One sheet for all 41 UI parts: `sliceUiPartAtlas` cuts them back out at
   // boot, so 40 of the requests before Town are gone (see
   // scripts/build/pack-ui-parts.py).
-  loader.image(UI_PART_ATLAS_KEY, `${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`);
+  loader.image(
+    UI_PART_ATLAS_KEY,
+    bustAssetUrl(`${UI_PART_ROOT}/${UI_PART_ATLAS_IMAGE}`),
+  );
   // Parchment sheets for the town spell bar: the overlay can open on the first
   // frame, so its art cannot wait for the post-boot icon batch.
   for (const { key, file } of PARCHMENT_ASSETS) {
-    loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${PARCHMENT_ASSET_ROOT}/${file}`));
   }
   // Grain tiles for the paper surfaces: drawn at a whole-pixel scale, so they
   // have to be there with the sheets the overlay can open on.
   for (const { key, file } of PARCHMENT_GRAIN_ASSETS) {
-    loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${PARCHMENT_ASSET_ROOT}/${file}`));
   }
   // Panel line icons: the town HUD draws the `coins` frame in its purse, status
   // cost and plate cost, so the strip has to exist before those bake.
   queueUiIcons(loader);
   // Pixelify Sans + Departure Mono digits before the Town HUD and name plates rasterise.
   for (const { key, file } of STRUCTURE_IMAGE_ASSETS) {
-    loader.image(key, `${STRUCTURE_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${STRUCTURE_ASSET_ROOT}/${file}`));
   }
   for (const sheet of STRUCTURE_SHEET_ASSETS) {
-    loader.spritesheet(sheet.key, `${STRUCTURE_ASSET_ROOT}/${sheet.file}`, {
-      frameWidth: sheet.frameWidth,
-      frameHeight: sheet.frameHeight,
-    });
+    loader.spritesheet(
+      sheet.key,
+      bustAssetUrl(`${STRUCTURE_ASSET_ROOT}/${sheet.file}`),
+      {
+        frameWidth: sheet.frameWidth,
+        frameHeight: sheet.frameHeight,
+      },
+    );
   }
-  const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
-  const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
-  queueDamageNumberFont(loader, `${DAMAGE_NUMBER_FONT_PATH}${fontQ}`);
-  queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
+  queueDamageNumberFont(loader, bustAssetUrl(DAMAGE_NUMBER_FONT_PATH));
+  queueDigitFont(loader, bustAssetUrl(DIGIT_FONT_PATH));
 }
 
 /** Post–Town-ready icons: HUD art, spell icons, talent icons. */
@@ -223,13 +235,11 @@ export function queueTownIconAssets(
   baseUrl: string,
 ): void {
   loader.setBaseURL(baseUrl);
-  const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
   for (const { key, file } of SPELL_ICON_ASSETS) {
-    const q = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
-    loader.image(key, `${SPELL_ICON_ROOT}/${file}${q}`);
+    loader.image(key, bustAssetUrl(`${SPELL_ICON_ROOT}/${file}`));
   }
   for (const { key, file } of UI_ASSETS) {
-    loader.image(key, `${UI_ASSET_ROOT}/${file}`);
+    loader.image(key, bustAssetUrl(`${UI_ASSET_ROOT}/${file}`));
   }
   // Talent tree: its own silhouettes, chosen per talent.
   queueTalentIcons(loader);
@@ -253,7 +263,7 @@ export function queueSfxAssets(
     loader.setBaseURL(baseUrl);
     for (const { key, file } of SFX_ASSETS) {
       if (loaded(key)) continue;
-      loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
+      loader.audio(key, bustAssetUrl(`${SFX_ASSET_ROOT}/${file}`));
     }
   } finally {
     loader.maxRetries = previousMaxRetries;
@@ -269,10 +279,14 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameWidth,
     frameHeight,
   } of WALL_SENTRY_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/wall_sentry/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/wall_sentry/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   // Wall Scorpion: south and north idle/fire strips (32x32 px cells).
   for (const {
@@ -281,10 +295,14 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameWidth,
     frameHeight,
   } of WALL_SCORPION_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/wall_scorpion/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/wall_scorpion/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   // Pitch Spouts: south and north idle/spray strips (32x32 px cells).
   for (const {
@@ -293,10 +311,14 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameWidth,
     frameHeight,
   } of PITCH_SPOUTS_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/pitch_spouts/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/pitch_spouts/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   // Ward Stones: south and north idle/proc strips (32x32 px cells).
   for (const {
@@ -305,10 +327,14 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameWidth,
     frameHeight,
   } of WARD_STONES_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/ward_stones/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/ward_stones/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   // Witchfire Braziers: south and north idle/burst strips (32x32 px cells).
   for (const {
@@ -319,7 +345,7 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
   } of WITCHFIRE_BRAZIERS_SHEET_ASSETS) {
     loader.spritesheet(
       key,
-      `${ASSET_ROOT}/sprites/witchfire_braziers/${file}`,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/witchfire_braziers/${file}`),
       {
         frameWidth,
         frameHeight,
@@ -333,10 +359,14 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameWidth,
     frameHeight,
   } of RALLYING_CRY_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/rallying_cry/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/rallying_cry/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   // Beacon Flare: south and north idle/flare strips (32x32 px cells).
   for (const {
@@ -345,18 +375,27 @@ function queueWallDefenseAssets(loader: Phaser.Loader.LoaderPlugin): void {
     frameWidth,
     frameHeight,
   } of BEACON_FLARE_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/beacon_flare/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/beacon_flare/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   // Scorched Ground: four 64x64 tiles, four fringed edge tiles and a 4-frame 64x64 ember strip.
   for (const { key, file } of SCORCHED_GROUND_TILE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/scorched_ground/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/scorched_ground/${file}`),
+    );
   }
   loader.spritesheet(
     SCORCHED_GROUND_EMBER_ASSET.key,
-    `${ASSET_ROOT}/sprites/scorched_ground/${SCORCHED_GROUND_EMBER_ASSET.file}`,
+    bustAssetUrl(
+      `${ASSET_ROOT}/sprites/scorched_ground/${SCORCHED_GROUND_EMBER_ASSET.file}`,
+    ),
     {
       frameWidth: SCORCHED_GROUND_EMBER_ASSET.frameWidth,
       frameHeight: SCORCHED_GROUND_EMBER_ASSET.frameHeight,
@@ -370,26 +409,32 @@ export function queueDefenseBootAssets(
   baseUrl: string,
 ): void {
   loader.setBaseURL(baseUrl);
-  loader.image("player_s", `${ASSET_ROOT}/sprites/player_s.png`);
-  loader.image("player_e", `${ASSET_ROOT}/sprites/player_e.png`);
-  loader.image("player_n", `${ASSET_ROOT}/sprites/player_n.png`);
-  loader.image("player_w", `${ASSET_ROOT}/sprites/player_w.png`);
+  loader.image("player_s", bustAssetUrl(`${ASSET_ROOT}/sprites/player_s.png`));
+  loader.image("player_e", bustAssetUrl(`${ASSET_ROOT}/sprites/player_e.png`));
+  loader.image("player_n", bustAssetUrl(`${ASSET_ROOT}/sprites/player_n.png`));
+  loader.image("player_w", bustAssetUrl(`${ASSET_ROOT}/sprites/player_w.png`));
   for (const {
     key,
     file,
     frameWidth,
     frameHeight,
   } of PLAYER_SPRITE_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/${file}`, {
+    loader.spritesheet(key, bustAssetUrl(`${ASSET_ROOT}/${file}`), {
       frameWidth,
       frameHeight,
     });
   }
   for (const { key, file, enemyId } of ENEMY_SPRITE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/enemies/${enemyId}/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/enemies/${enemyId}/${file}`),
+    );
   }
   for (const { key, file, kind } of ALLY_SPRITE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/allies/${kind}/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/allies/${kind}/${file}`),
+    );
   }
   for (const {
     key,
@@ -397,26 +442,33 @@ export function queueDefenseBootAssets(
     frameWidth,
     frameHeight,
   } of ENEMY_SPRITE_SHEET_ASSETS) {
-    loader.spritesheet(key, `${ASSET_ROOT}/sprites/enemies/${file}`, {
-      frameWidth,
-      frameHeight,
-    });
+    loader.spritesheet(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/sprites/enemies/${file}`),
+      {
+        frameWidth,
+        frameHeight,
+      },
+    );
   }
   for (const { key, file } of DEFENSE_OBSTACLE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/sprites/obstacles/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/sprites/obstacles/${file}`));
   }
   for (const { key, file } of GROUND_TILE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/tilesets/ground/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/tilesets/ground/${file}`));
   }
   for (const { key, file } of WALL_BAND_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/structures/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/structures/${file}`));
   }
   for (const { key, file } of WALL_GATE_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/structures/${file}`);
+    loader.image(key, bustAssetUrl(`${ASSET_ROOT}/structures/${file}`));
   }
   queueWallDefenseAssets(loader);
   for (const { key, file } of GROUND_DECOR_ASSETS) {
-    loader.image(key, `${ASSET_ROOT}/tilesets/ground/decor/${file}`);
+    loader.image(
+      key,
+      bustAssetUrl(`${ASSET_ROOT}/tilesets/ground/decor/${file}`),
+    );
   }
   // The flat projectile/melee/slash frames stay here: the player's first
   // strikes and the enemy that walks in use them within seconds of the start.
@@ -424,16 +476,17 @@ export function queueDefenseBootAssets(
   // they are queued after this batch (queueDefenseFxAssets) and the night gate
   // does not wait for them.
   for (const entry of COMBAT_FX_ASSETS) {
-    loader.image(entry.key, `${ASSET_ROOT}/combat/fx/${entry.file}`);
+    loader.image(
+      entry.key,
+      bustAssetUrl(`${ASSET_ROOT}/combat/fx/${entry.file}`),
+    );
   }
   for (const entry of SPELL_FX_ASSETS) {
     const root = entry.root ?? "assets/spells/fx";
-    loader.image(entry.key, `${root}/${entry.file}`);
+    loader.image(entry.key, bustAssetUrl(`${root}/${entry.file}`));
   }
-  const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
-  const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
-  queueDamageNumberFont(loader, `${DAMAGE_NUMBER_FONT_PATH}${fontQ}`);
-  queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
+  queueDamageNumberFont(loader, bustAssetUrl(DAMAGE_NUMBER_FONT_PATH));
+  queueDigitFont(loader, bustAssetUrl(DIGIT_FONT_PATH));
 }
 
 /**
@@ -462,7 +515,7 @@ export function queueDefenseFxAssets(
       root: string,
     ): void => {
       if (loaded(entry.key)) return;
-      loader.spritesheet(entry.key, `${root}/${entry.file}`, {
+      loader.spritesheet(entry.key, bustAssetUrl(`${root}/${entry.file}`), {
         frameWidth: entry.frameWidth,
         frameHeight: entry.frameHeight,
       });
@@ -476,7 +529,7 @@ export function queueDefenseFxAssets(
     for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
     for (const entry of BURN_STATUS_FX_ASSETS) {
       if (loaded(entry.key)) continue;
-      const path = `${entry.root}/${entry.file}`;
+      const path = bustAssetUrl(`${entry.root}/${entry.file}`);
       if (entry.load === "spritesheet") {
         loader.spritesheet(entry.key, path, {
           frameWidth: entry.frameWidth,
@@ -882,7 +935,7 @@ export function ensureTownPanelArt(scene: Phaser.Scene): Promise<void> {
   townPanelArtPromise = runQueuedLoader(scene, (loader) => {
     loader.setBaseURL(base);
     for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
-      if (!scene.textures.exists(key)) loader.image(key, path);
+      if (!scene.textures.exists(key)) loader.image(key, bustAssetUrl(path));
     }
   })
     .then(() => undefined)
