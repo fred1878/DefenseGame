@@ -1,7 +1,11 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import { hasEnoughGold, spendGold } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
-import { buildBandBonus, structureCapBonus } from "../systems/materialCaps";
+import {
+  buildBandBonus,
+  structureCapBonus,
+  trapChargeRepairDiscountPct,
+} from "../systems/materialCaps";
 import {
   maxTier,
   type PlacementRules,
@@ -247,6 +251,7 @@ export function structureRepairCost(
   cfg: StructuresConfig,
   s: PlacedStructure,
   discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): number {
   if (s.ruined === true) return 0;
   const def = cfg.types[s.typeId];
@@ -259,8 +264,9 @@ export function structureRepairCost(
   }
   if (stats.charges !== undefined && stats.charges > 0) {
     const missing = Math.max(0, stats.charges - (s.charges ?? stats.charges));
-    gold +=
+    const chargeCost =
       (missing / stats.charges) * ((invested * cfg.repairChargePct) / 100);
+    gold += discountedRepairCost(chargeCost, trapChargeDiscountPct);
   }
   const raw = Math.max(0, Math.ceil(gold - 1e-9));
   const cap = structureInvestedGold(cfg, s) - structureSellRefund(cfg, s);
@@ -290,13 +296,14 @@ export function repairAllFullCost(
   cfg: StructuresConfig,
   structures: readonly PlacedStructure[],
   discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): number {
   const total = structures.reduce(
     (sum, s) =>
       sum +
       (s.ruined === true
         ? structureRebuildCost(cfg, s)
-        : structureRepairCost(cfg, s)),
+        : structureRepairCost(cfg, s, 0, trapChargeDiscountPct)),
     0,
   );
   return discountedRepairCost(total, discountPct);
@@ -309,7 +316,12 @@ export function repairAllStructures(
   policy?: EconomyPolicy,
   discountPct = 0,
 ): StructureEconomyResult {
-  const cost = repairAllFullCost(cfg, save.defense.structures, discountPct);
+  const cost = repairAllFullCost(
+    cfg,
+    save.defense.structures,
+    discountPct,
+    trapChargeRepairDiscountPct(save),
+  );
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
@@ -342,7 +354,12 @@ export function repairStructure(
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined === true) return fail(save, "Rebuild it instead");
-  const cost = structureRepairCost(cfg, target, discountPct);
+  const cost = structureRepairCost(
+    cfg,
+    target,
+    discountPct,
+    trapChargeRepairDiscountPct(save),
+  );
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);

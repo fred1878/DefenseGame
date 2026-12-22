@@ -100,12 +100,19 @@ export function wonNightWearCost(
   cfg: StructuresConfig,
   structures: readonly PlacedStructure[],
   discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): number {
-  const now = repairAllFullCost(cfg, structures, discountPct);
+  const now = repairAllFullCost(
+    cfg,
+    structures,
+    discountPct,
+    trapChargeDiscountPct,
+  );
   const worn = repairAllFullCost(
     cfg,
     wearForWonNight(cfg, structures),
     discountPct,
+    trapChargeDiscountPct,
   );
   return Math.max(0, worn - now);
 }
@@ -116,6 +123,7 @@ export function summarizeStructureNight(
   before: readonly PlacedStructure[],
   after: readonly PlacedStructure[],
   discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): StructureNightSummary {
   const wasRuin = new Set(
     before.filter((s) => s.ruined === true).map((s) => s.uid),
@@ -131,10 +139,16 @@ export function summarizeStructureNight(
       }
       continue;
     }
-    if (structureRepairCost(cfg, s) > 0) damagedCount++;
+    if (structureRepairCost(cfg, s, 0, trapChargeDiscountPct) > 0)
+      damagedCount++;
   }
   // The bill is what Repair all takes: standing repairs plus every ruin's rebuild.
-  const repairGold = repairAllFullCost(cfg, after, discountPct);
+  const repairGold = repairAllFullCost(
+    cfg,
+    after,
+    discountPct,
+    trapChargeDiscountPct,
+  );
   // `wearGold` is filled by the caller, which is the only place that knows wear.
   return { lost, lostCount, damagedCount, repairGold, wearGold: 0 };
 }
@@ -146,11 +160,23 @@ export function settleStructuresAtNightEnd(
   ends: readonly StructureEndState[],
   won: boolean,
   discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): { structures: PlacedStructure[]; summary: StructureNightSummary } {
   const ended = applyEndStates(before, ends);
-  const goldBeforeWear = repairAllFullCost(cfg, ended, discountPct);
+  const goldBeforeWear = repairAllFullCost(
+    cfg,
+    ended,
+    discountPct,
+    trapChargeDiscountPct,
+  );
   const structures = won ? wearForWonNight(cfg, ended) : ended;
-  const summary = summarizeStructureNight(cfg, before, structures, discountPct);
+  const summary = summarizeStructureNight(
+    cfg,
+    before,
+    structures,
+    discountPct,
+    trapChargeDiscountPct,
+  );
   // What the wear alone adds to the bill, so the night end can name it.
   summary.wearGold = Math.max(0, summary.repairGold - goldBeforeWear);
   return { structures, summary };

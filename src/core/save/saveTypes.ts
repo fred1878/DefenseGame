@@ -169,7 +169,7 @@ export type SaveCaps = {
   structureSlots?: number;
   /** Raised Fortify build-band row cap. */
   buildBandRows?: number;
-  /** Trap charge discount flag from resin. */
+  /** Trap charge refill discount flag from resin. */
   trapChargeDiscount?: boolean;
 };
 

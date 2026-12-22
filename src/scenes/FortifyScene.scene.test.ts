@@ -41,7 +41,7 @@ describe("FortifyScene (real Phaser)", () => {
         ...s,
         night,
         gold: 200,
-        materials: { stone: 1, mortar: 1 },
+        materials: { stone: 1, mortar: 1, resin: 1 },
         buildings: { ...s.buildings, yard: 0 },
       }),
     });
@@ -605,10 +605,11 @@ describe("FortifyScene (real Phaser)", () => {
     });
   });
 
-  it("spends stone and mortar to raise the Yard and Fortify caps", () => {
+  it("spends stone, mortar and resin to raise caps and set the trap discount", () => {
     const targets = fortify.e2eGetUiTapTargets();
     expect(targets.stone).toBeDefined();
     expect(targets.mortar).toBeDefined();
+    expect(targets.resin).toBeDefined();
     h().tap(targets.stone!.x, targets.stone!.y);
     expect(peekSave(town.registry)?.materials?.stone).toBe(0);
     expect(peekSave(town.registry)?.caps?.structureSlots).toBe(1);
@@ -618,11 +619,22 @@ describe("FortifyScene (real Phaser)", () => {
     h().tap(afterStone.mortar!.x, afterStone.mortar!.y);
     expect(peekSave(town.registry)?.materials?.mortar).toBe(0);
     expect(peekSave(town.registry)?.caps?.buildBandRows).toBe(1);
-    expect(fortify.e2eGetUiTapTargets().mortar).toBeUndefined();
+    const afterMortar = fortify.e2eGetUiTapTargets();
+    expect(afterMortar.mortar).toBeUndefined();
+    h().tap(afterMortar.resin!.x, afterMortar.resin!.y);
+    expect(peekSave(town.registry)?.materials?.resin).toBe(0);
+    expect(peekSave(town.registry)?.caps?.trapChargeDiscount).toBe(true);
+    expect(fortify.e2eState().hint).toContain("discount");
+    expect(fortify.e2eGetUiTapTargets().resin).toBeUndefined();
     // A direct call with an empty stack refuses without changing the save.
-    const inner = fortify as unknown as { raiseStoneCap(): void };
+    const inner = fortify as unknown as {
+      raiseStoneCap(): void;
+      spendResin(): void;
+    };
     inner.raiseStoneCap();
     expect(fortify.e2eState().hint).toContain("Need 1 stone");
+    inner.spendResin();
+    expect(fortify.e2eState().hint).toContain("Need 1 resin");
   });
 
   it("Close returns to an interactive Town", async () => {

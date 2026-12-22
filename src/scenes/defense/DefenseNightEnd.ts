@@ -22,6 +22,7 @@ import {
 } from "../../systems/nightEndRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { nightRepairDiscountPct } from "../../systems/applyNightBuffMods";
+import { trapChargeRepairDiscountPct } from "../../systems/materialCaps";
 import { destroyFragileOnDeath } from "../../gear/deathEffects";
 import { ownedUniqueIds } from "../../gear/inventory";
 import {
@@ -224,6 +225,7 @@ export type DefenseCampaignNightEndInput = {
 function settleCampaignStructures(
   input: DefenseCampaignNightEndInput,
   discountPct: number,
+  trapChargeDiscountPct: number,
 ): { settled: PlacedStructure[]; note: string | null } | null {
   if (!input.structureEnds) return null;
   const cfg = getStructuresConfig();
@@ -233,6 +235,7 @@ function settleCampaignStructures(
     input.structureEnds,
     input.won,
     discountPct,
+    trapChargeDiscountPct,
   );
   return { settled: structures, note: structureSummaryText(cfg, summary) };
 }
@@ -247,7 +250,12 @@ export function runDefenseCampaignNightEnd(
   const catalog = getGearCatalog();
   const playerHp = ctx.player.damageable.hp;
   const repairDiscountPct = nightRepairDiscountPct(input.save);
-  const structures = settleCampaignStructures(input, repairDiscountPct);
+  const trapChargeDiscountPct = trapChargeRepairDiscountPct(input.save);
+  const structures = settleCampaignStructures(
+    input,
+    repairDiscountPct,
+    trapChargeDiscountPct,
+  );
   const resolved = resolveCampaignNightEndSave({
     playerHp,
     quests: peekDataStore(ctx.registry)?.quests,
@@ -303,6 +311,7 @@ export function runDefenseCampaignNightEnd(
           cfg,
           current.defense.structures,
           repairDiscountPct,
+          trapChargeDiscountPct,
         ),
         run: () => {
           const before = current.gold;

@@ -9,7 +9,11 @@ import {
   yardLevel,
 } from "../../structures/structureEconomy";
 import { nightRepairDiscountPct } from "../../systems/applyNightBuffMods";
-import { materialCount } from "../../systems/materialCaps";
+import {
+  materialCount,
+  trapChargeDiscount,
+  trapChargeRepairDiscountPct,
+} from "../../systems/materialCaps";
 import { wonNightWearCost } from "../../structures/structureNightEnd";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
@@ -49,6 +53,8 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
     cap: cap.cap,
     stone: materialCount(save, "stone"),
     mortar: materialCount(save, "mortar"),
+    resin: materialCount(save, "resin"),
+    trapChargeDiscount: trapChargeDiscount(save),
     palette: p.ctl.paletteTypes().map((typeId) => ({
       typeId,
       cost: structureBuildCost(cfg, typeId),
@@ -62,6 +68,7 @@ export function fortifyUiView(p: FortifyViewInput): FortifyUiView {
             cfg,
             save.defense.structures,
             nightRepairDiscountPct(save),
+            trapChargeRepairDiscountPct(save),
           )
         : 0,
     sandbox: p.sandbox,

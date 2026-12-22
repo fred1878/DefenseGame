@@ -39,6 +39,8 @@ function uiView(): FortifyUiView {
     cap: 8,
     stone: 0,
     mortar: 0,
+    resin: 0,
+    trapChargeDiscount: false,
     palette: [],
     card: null,
     repairCost: 0,
@@ -65,6 +67,7 @@ function uiHandlers(): FortifyUiHandlers {
     onClearLayout: vi.fn(),
     onSpendStone: vi.fn(),
     onSpendMortar: vi.fn(),
+    onSpendResin: vi.fn(),
   };
 }
 

@@ -309,7 +309,7 @@ function tryApplyBuildingUpgrade(
   const maxLevel = effectiveBuildingMaxLevel(save, id, def.maxLevel);
   if (level >= maxLevel) {
     if (id === "wall" && hasMaterial(save, "heartwood", 1)) {
-      const spent = spendHeartwood(save, 1, policy);
+      const spent = spendHeartwood(save, 1);
       return {
         save: spent.save,
         result: { kind: "capRaised", message: spent.message },

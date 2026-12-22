@@ -4,7 +4,9 @@ import { nightRepairDiscountPct } from "../systems/applyNightBuffMods";
 import {
   type MaterialSpendResult,
   spendMortar,
+  spendResin,
   spendStone,
+  trapChargeRepairDiscountPct,
 } from "../systems/materialCaps";
 import {
   buildBand,
@@ -49,6 +51,7 @@ export type FortifyTapOutcome =
   | { kind: "selected"; uid: string; message: string }
   | { kind: "deselected"; message: string }
   | { kind: "capRaised"; message: string }
+  | { kind: "discountSet"; message: string }
   | { kind: "refused"; message: string };
 
 /**
@@ -202,6 +205,7 @@ export class FortifyController {
       this.cfg,
       this.save.defense.structures,
       nightRepairDiscountPct(this.save),
+      trapChargeRepairDiscountPct(this.save),
     );
   }
 
@@ -237,32 +241,39 @@ export class FortifyController {
 
   /** Spend one stone to raise the structure slot cap for the current Yard level. */
   raiseStoneCap(): FortifyTapOutcome {
-    return this.spendCap(spendStone);
+    return this.spendCap(spendStone, "capRaised");
   }
 
   /** Spend one mortar to add one build-band row. */
   raiseMortarCap(): FortifyTapOutcome {
-    return this.spendCap(spendMortar);
+    return this.spendCap(spendMortar, "capRaised");
+  }
+
+  /** Spend one resin to set the trap charge discount flag. */
+  spendResin(): FortifyTapOutcome {
+    return this.spendCap(spendResin, "discountSet");
   }
 
   private spendCap(
-    spend: (
-      save: SaveGame,
-      qty: number,
-      policy?: EconomyPolicy,
-    ) => MaterialSpendResult,
+    spend: (save: SaveGame, qty?: number) => MaterialSpendResult,
+    kind: "capRaised" | "discountSet",
   ): FortifyTapOutcome {
-    const r = spend(this.save, 1, this.policy);
+    const r = spend(this.save, 1);
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
-    return { kind: "capRaised", message: r.message };
+    return { kind, message: r.message };
   }
 
   /** Gold repairing just the selected structure costs right now (0: none, a ruin, or undamaged). */
   selectedRepairCost(): number {
     const s = this.selected();
     return s
-      ? structureRepairCost(this.cfg, s, nightRepairDiscountPct(this.save))
+      ? structureRepairCost(
+          this.cfg,
+          s,
+          nightRepairDiscountPct(this.save),
+          trapChargeRepairDiscountPct(this.save),
+        )
       : 0;
   }
 

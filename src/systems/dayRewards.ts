@@ -135,13 +135,13 @@ function applyAreaUnlock(save: SaveGame, reward: DayReward): SaveGame {
 }
 
 function applyUnlockShop(save: SaveGame, reward: DayReward): SaveGame {
-  const shopId = nonEmpty(reward.shopId);
-  if (!shopId) return save;
+  const id = nonEmpty(reward.shopId);
+  if (!id) return save;
   const list = save.shops.unlockedShopIds ?? [];
-  if (list.includes(shopId)) return save;
+  if (list.includes(id)) return save;
   return {
     ...save,
-    shops: { ...save.shops, unlockedShopIds: [...list, shopId] },
+    shops: { ...save.shops, unlockedShopIds: [...list, id] },
   };
 }
 

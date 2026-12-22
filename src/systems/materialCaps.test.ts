@@ -78,12 +78,22 @@ describe("materialCaps", () => {
   });
 
   it("spends resin and sets only the trap charge discount flag", () => {
-    const save = saveWithMaterials({ resin: 1 });
+    const save = saveWithMaterials({ resin: 2 });
     const result = mc.spendResin(save, 1);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.save.caps).toEqual({ trapChargeDiscount: true });
+      expect(result.message).toBe("Trap charge discount active");
       expect(mc.trapChargeDiscount(result.save)).toBe(true);
+      expect(mc.trapChargeRepairDiscountPct(result.save)).toBe(
+        mc.TRAP_CHARGE_DISCOUNT_PCT,
+      );
+      const again = mc.spendResin(result.save, 1);
+      expect(again.ok).toBe(false);
+      if (!again.ok) {
+        expect(again.save).toBe(result.save);
+        expect(again.message).toBe("Trap charge discount is already active");
+      }
     }
   });
 
@@ -114,6 +124,7 @@ describe("materialCaps", () => {
     expect(mc.structureCapBonus(empty)).toBe(0);
     expect(mc.buildBandBonus(empty)).toBe(0);
     expect(mc.trapChargeDiscount(empty)).toBe(false);
+    expect(mc.trapChargeRepairDiscountPct(empty)).toBe(0);
     expect(mc.hasMaterial(empty, "heartwood", 1)).toBe(false);
     expect(mc.materialCount(empty, "heartwood")).toBe(0);
     expect(

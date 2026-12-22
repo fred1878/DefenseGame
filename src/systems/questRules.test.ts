@@ -47,7 +47,10 @@ const CFG = normalizeQuests({
           id: "s2",
           kind: "eveningTurnIn",
           segments: ["evening"],
-          rewards: [{ kind: "gold", amount: 5 }],
+          rewards: [
+            { kind: "gold", amount: 5 },
+            { kind: "unlockShop", shopId: "shop-itinerant" },
+          ],
         },
       ],
     },
@@ -602,6 +605,7 @@ describe("questRules accept and advance", () => {
 
     const turnedIn = turnInEveningQuest(active, "q_side", CFG);
     expect(turnedIn.gold).toBe(105);
+    expect(turnedIn.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
     expect(turnedIn.quests?.progress.q_side?.status).toBe("completed");
     expect(turnedIn.flags).toContain("quest_side_done");
     const unchanged = turnInEveningQuest(

@@ -538,6 +538,7 @@ describe("runDefenseCampaignNightEnd", () => {
     mocks.settle.mockClear();
     const t = nightRun();
     t.save.nightBuffs = [{ buffId: "wall_repair_boost", nightsLeft: 1 }];
+    t.save.caps = { trapChargeDiscount: true };
     runDefenseCampaignNightEnd(t.ctx, campaign(t.save, true));
     expect(mocks.settle).toHaveBeenCalledWith(
       expect.anything(),
@@ -545,10 +546,12 @@ describe("runDefenseCampaignNightEnd", () => {
       expect.anything(),
       true,
       25,
+      25,
     );
     expect(mocks.repairAllFullCost).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
+      25,
       25,
     );
     const options = mocks.panels.at(-1)!.options;

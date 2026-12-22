@@ -327,7 +327,7 @@ function normalizeCapCount(raw: unknown): number | undefined {
   return Math.max(0, Math.floor(raw));
 }
 
-/** Keep only the canonical cap fields; drop junk and unknown keys. */
+/** Keep only the canonical cap fields; drop malformed values and unknown cap keys. */
 function normalizeSaveCaps(raw: unknown): SaveCaps | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const row = raw as Record<string, unknown>;
@@ -496,12 +496,13 @@ export function applyNightResultDetailed(
   catalog: GearCatalog = getGearCatalog(),
   loot?: LootConfig,
 ): NightResultApplication {
-  // New day in town: both shops restock on the next visit. A won night starts
-  // a fresh morning; a lost night leaves the calendar day exactly as it was.
+  // New day in town: both shops restock on the next visit; unlocked segment
+  // vendors stay unlocked. A won night starts a fresh morning; a lost night
+  // leaves the calendar day exactly as it was.
   const next: SaveGame = {
     ...save,
     night: save.night + (result.won ? 1 : 0),
-    shops: { trader: null, blacksmith: null, requests: null },
+    shops: { ...save.shops, trader: null, blacksmith: null, requests: null },
     talents: awardNightTalentPoints(
       getTalentCatalog(),
       save.talents,
