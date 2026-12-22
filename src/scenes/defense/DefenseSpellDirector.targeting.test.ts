@@ -126,6 +126,7 @@ function makeHost(
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },
+    enemyBrittleFx: { tick: vi.fn(), reset: vi.fn() },
     enemyCurseFx: { tick: vi.fn(), reset: vi.fn() },
     spellInputQueue: new SpellInputQueue(),
     spellCaster: new SpellCastController(),

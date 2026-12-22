@@ -31,6 +31,7 @@ import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIn
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
+import type { EnemyBrittleFxController } from "../../combat/fx/EnemyBrittleFx";
 import type { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
 import type { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
 import type { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
@@ -132,6 +133,7 @@ export type DefenseSpellDirectorHost = {
   enemyIceRootFx: EnemyIceRootFxController;
   enemyIceStunFx: EnemyIceStunFxController;
   enemyBurnFx: EnemyBurnFxController;
+  enemyBrittleFx: EnemyBrittleFxController;
   enemyCurseFx: EnemyCurseFxController;
   channelAreaStarted: boolean;
   shadowformEndsAt: number;

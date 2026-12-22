@@ -10,6 +10,9 @@ vi.mock("../../combat/fx/EnemyIceStunFx", () => ({
 vi.mock("../../combat/fx/EnemyBurnFx", () => ({
   EnemyBurnFxController: class {},
 }));
+vi.mock("../../combat/fx/EnemyBrittleFx", () => ({
+  EnemyBrittleFxController: class {},
+}));
 vi.mock("../../combat/fx/EnemyCurseFx", () => ({
   EnemyCurseFxController: class {},
 }));
