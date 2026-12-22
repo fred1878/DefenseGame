@@ -245,11 +245,11 @@ describe("FortifyController", () => {
     });
   });
 
-  it("spends stone and mortar to raise the Yard and Fortify caps", () => {
+  it("spends stone, mortar and resin to raise caps and set the trap discount", () => {
     const onChange = vi.fn();
     const save: SaveGame = {
       ...saveWith(1),
-      materials: { stone: 1, mortar: 1 },
+      materials: { stone: 1, mortar: 1, resin: 1 },
     };
     const c = new FortifyController(cfg(), save, onChange);
     const baseCap = cfg().maxStructuresByYardLevel[0]!;
@@ -260,7 +260,13 @@ describe("FortifyController", () => {
     expect(c.raiseMortarCap()).toMatchObject({ kind: "capRaised" });
     expect(c.save.materials?.mortar).toBe(0);
     expect(c.band().rowMax).toBe(baseBand + 1);
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(c.spendResin()).toMatchObject({
+      kind: "discountSet",
+      message: "Trap charge discount active",
+    });
+    expect(c.save.materials?.resin).toBe(0);
+    expect(c.save.caps?.trapChargeDiscount).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(3);
     expect(c.raiseStoneCap()).toMatchObject({
       kind: "refused",
       message: "Need 1 stone (have 0)",
@@ -269,7 +275,11 @@ describe("FortifyController", () => {
       kind: "refused",
       message: "Need 1 mortar (have 0)",
     });
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(c.spendResin()).toMatchObject({
+      kind: "refused",
+      message: "Need 1 resin (have 0)",
+    });
+    expect(onChange).toHaveBeenCalledTimes(3);
   });
 
   it("applies the wall repair night buff discount to repair costs", () => {
@@ -308,6 +318,43 @@ describe("FortifyController", () => {
     const all = new FortifyController(cfg(), save, () => {});
     expect(all.repairAll().kind).toBe("deselected");
     expect(all.save.gold).toBe(300 - expected);
+  });
+
+  it("applies the resin trap charge discount to trap repair costs", () => {
+    const base = saveWith(1, 300);
+    const [a] = freeTiles(6, 1) as [number];
+    const trap: SaveGame["defense"]["structures"][number] = {
+      uid: "t1",
+      typeId: "spike_trap",
+      tileX: a,
+      tileY: 6,
+      level: 2,
+      hp: 0,
+      charges: 0,
+    };
+    const defense = { ...base.defense, structures: [trap] };
+    const plain = new FortifyController(cfg(), { ...base, defense }, () => {});
+    const discounted = new FortifyController(
+      cfg(),
+      { ...base, defense, caps: { trapChargeDiscount: true } },
+      () => {},
+    );
+    const plainCost = plain.repairCost();
+    const cutCost = discounted.repairCost();
+    expect(plainCost).toBeGreaterThan(0);
+    expect(cutCost).toBeLessThan(plainCost);
+    discounted.select("t1");
+    expect(discounted.selectedRepairCost()).toBe(cutCost);
+    const gold = discounted.save.gold;
+    expect(discounted.repairSelected().kind).toBe("selected");
+    expect(discounted.save.gold).toBe(gold - cutCost);
+    const all = new FortifyController(
+      cfg(),
+      { ...base, defense, caps: { trapChargeDiscount: true } },
+      () => {},
+    );
+    expect(all.repairAll().kind).toBe("deselected");
+    expect(all.save.gold).toBe(300 - cutCost);
   });
 });
 

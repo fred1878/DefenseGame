@@ -311,6 +311,30 @@ describe("structureEconomy", () => {
       expect(one.save.gold).toBe(500 - discounted);
     });
 
+    it("applies the resin trap charge discount to trap charge refills", () => {
+      const spike: PlacedStructure = {
+        uid: "t",
+        typeId: "spike_trap",
+        tileX: 1,
+        tileY: 6,
+        level: 2,
+        hp: 0,
+        charges: 0,
+      };
+      const save = withLayout([spike]);
+      const full = repairAllFullCost(cfg(), save.defense.structures);
+      const cut = repairAllFullCost(cfg(), save.defense.structures, 0, 25);
+      expect(cut).toBeLessThan(full);
+      expect(structureRepairCost(cfg(), spike, 0, 25)).toBe(cut);
+      const resin = { ...save, caps: { trapChargeDiscount: true } };
+      const all = repairAllStructures(cfg(), resin);
+      expect(all.ok).toBe(true);
+      expect(all.save.gold).toBe(500 - cut);
+      const one = repairStructure(cfg(), resin, "t");
+      expect(one.ok).toBe(true);
+      expect(one.save.gold).toBe(500 - cut);
+    });
+
     it("refuses to repair a ruin, a missing uid, or an undamaged structure", () => {
       const save = withLayout([palisade({ hp: 0, ruined: true })]);
       expect(repairStructure(cfg(), save, "s1").message).toBe(

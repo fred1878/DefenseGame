@@ -327,7 +327,7 @@ function normalizeCapCount(raw: unknown): number | undefined {
   return Math.max(0, Math.floor(raw));
 }
 
-/** Keep only the canonical cap fields; drop junk and unknown keys. */
+/** Keep only the canonical cap fields; drop malformed values and unknown cap keys. */
 function normalizeSaveCaps(raw: unknown): SaveCaps | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const row = raw as Record<string, unknown>;

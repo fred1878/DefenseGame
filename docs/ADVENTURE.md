@@ -902,14 +902,14 @@ Shipped handlers: `structureRepairDiscount25` (25% off structure repair costs), 
 
 ### `town_materials.json` + cap spends
 
-| Material `id` | Sources (examples) | Spend at (when implemented) | Effect on spend |
+| Material `id` | Sources (examples) | Spend at | Effect on spend |
 |---------------|-------------------|----------|-----------------|
 | `heartwood` | Lantern Pine, quests | Witchlight Beacon panel | +1 wall upgrade cap tier (campaign cap on save) |
-| `stone` | Broken Tooth, quarry quest | Gravewright's Yard | +1 max structure slot at current Yard level |
-| `mortar` | Saint Vey's Yard | Fortify header | +1 build-band row (cap, stacked slowly) |
-| `resin` | Hive burn | Plague Clinic / Yard | Temporary trap charge discount flag |
+| `stone` | Broken Tooth, quarry quest | Fortify footer | +1 max structure slot at current Yard level |
+| `mortar` | Saint Vey's Yard | Fortify footer | +1 build-band row (cap, stacked slowly) |
+| `resin` | Hive burn | Fortify footer | Trap charge refills cost 25% less |
 
-From **P3** content, `applyDayRewards` grants `townMaterial` into `save.materials`. **WP21** (required for **G3**) adds `save.caps`, spend actions at Witchlight / Yard / Fortify (per `town_materials.json`), and UI to raise caps — **G3 proof:** Vitest scene/unit test only (no new Playwright).
+From **P3** content, `applyDayRewards` grants `townMaterial` into `save.materials`. **WP21** (required for **G3**) adds canonical `save.caps`, spend actions at Witchlight / Fortify (per `town_materials.json`), and UI to raise caps or set the resin trap-charge discount (25% off charge refills) — **G3 proof:** Vitest scene/unit test only (no new Playwright).
 
 Spend is a **free town UI** action (not a planner segment).
 
@@ -1101,7 +1101,7 @@ flowchart TD
 | **WP10** | Content: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `loot.json` hunt-t1 | WP0 | G2 (with WP5+WP8) | WP11, WP14, WP1 |
 | **WP11** | Content: refugee maps, route, encounters, `refugee_column`; **`unlockArea` reward** | WP9, WP0 | G3 | WP12, WP15 |
 | **WP12** | Quests tab, evening board UI; **one `kind: town` row** (`talent_lecture`) + one evening activity | WP4 | WP15, G3 | WP11, WP13, WP14 |
-| **WP21** | `save.caps`, material spend UI (Yard / Witchlight / Fortify per data) | WP2, WP6 | G3 | WP11, WP12 |
+| **WP21** | `save.caps`, material spend UI (Witchlight / Fortify per data) | WP2, WP6 | G3 | WP11, WP12 |
 | **WP13** | `questRules.ts`, hooks on adventure end / turn-in | WP6, WP5 | WP15 | WP14, WP11 |
 | **WP14** | `night_buffs.json`, per-handler `applyNightBuffMods` in Defense | WP2 | G4 | WP13, WP12, WP11 |
 | **WP15** | `quest_courier_lost` data + evening turn-in + shop flag | WP13, WP12, WP10 | G4 | WP14 |
@@ -1176,7 +1176,7 @@ After **G3**, **WP13** and **WP15** serial (rules before quest content); **WP14*
 
 **WP12** — `memorial_rite` or `witching_hour_delve` (evening exclusive).
 
-**WP21** — `save.caps` + spend at Yard or Witchlight; **`*.scene.test.ts` or `dayRules`/materials unit test** (G3 proof — no Playwright).
+**WP21** — `save.caps` + spend at Fortify or Witchlight; **`*.scene.test.ts` or `dayRules`/materials unit test** (G3 proof — no Playwright).
 
 **TownScene** — on enter after won night, call `questRules.activateStoryQuests(save)` before UI.
 

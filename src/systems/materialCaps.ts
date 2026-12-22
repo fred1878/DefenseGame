@@ -1,4 +1,3 @@
-import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveCaps, SaveGame } from "../core/save/saveTypes";
 
 export type MaterialSpendResult =
@@ -6,6 +5,9 @@ export type MaterialSpendResult =
   | { ok: false; save: SaveGame; message: string };
 
 export type CapMaterialId = "heartwood" | "stone" | "mortar" | "resin";
+
+/** Percent off trap charge refills once resin sets `trapChargeDiscount`. */
+export const TRAP_CHARGE_DISCOUNT_PCT = 25;
 
 const CAP_MATERIAL_IDS: readonly string[] = [
   "heartwood",
@@ -56,7 +58,6 @@ export function spendMaterial(
   save: SaveGame,
   materialId: string,
   qty = 1,
-  _policy?: EconomyPolicy,
 ): MaterialSpendResult {
   if (!isCapMaterial(materialId)) {
     return fail(save, `Unknown material ${materialId}`);
@@ -65,6 +66,9 @@ export function spendMaterial(
   const have = materialCount(save, materialId);
   if (have < amount) {
     return fail(save, `Need ${amount} ${materialId} (have ${have})`);
+  }
+  if (materialId === "resin" && trapChargeDiscount(save)) {
+    return fail(save, "Trap charge discount is already active");
   }
   const nextMaterials = { ...save.materials };
   nextMaterials[materialId] = have - amount;
@@ -75,40 +79,27 @@ export function spendMaterial(
   return {
     ok: true,
     save: nextSave,
-    message: `Raised cap with ${amount} ${materialId}`,
+    message:
+      materialId === "resin"
+        ? "Trap charge discount active"
+        : `Raised cap with ${amount} ${materialId}`,
   };
 }
 
-export function spendHeartwood(
-  save: SaveGame,
-  qty = 1,
-  policy?: EconomyPolicy,
-): MaterialSpendResult {
-  return spendMaterial(save, "heartwood", qty, policy);
+export function spendHeartwood(save: SaveGame, qty = 1): MaterialSpendResult {
+  return spendMaterial(save, "heartwood", qty);
 }
 
-export function spendStone(
-  save: SaveGame,
-  qty = 1,
-  policy?: EconomyPolicy,
-): MaterialSpendResult {
-  return spendMaterial(save, "stone", qty, policy);
+export function spendStone(save: SaveGame, qty = 1): MaterialSpendResult {
+  return spendMaterial(save, "stone", qty);
 }
 
-export function spendMortar(
-  save: SaveGame,
-  qty = 1,
-  policy?: EconomyPolicy,
-): MaterialSpendResult {
-  return spendMaterial(save, "mortar", qty, policy);
+export function spendMortar(save: SaveGame, qty = 1): MaterialSpendResult {
+  return spendMaterial(save, "mortar", qty);
 }
 
-export function spendResin(
-  save: SaveGame,
-  qty = 1,
-  policy?: EconomyPolicy,
-): MaterialSpendResult {
-  return spendMaterial(save, "resin", qty, policy);
+export function spendResin(save: SaveGame, qty = 1): MaterialSpendResult {
+  return spendMaterial(save, "resin", qty);
 }
 
 /** Read helpers used by town/Fortify code. */
@@ -134,6 +125,11 @@ export function buildBandBonus(save: SaveGame): number {
 
 export function trapChargeDiscount(save: SaveGame): boolean {
   return save.caps?.trapChargeDiscount === true;
+}
+
+/** Percent off trap charge refills; 0 until resin sets the flag. */
+export function trapChargeRepairDiscountPct(save: SaveGame): number {
+  return trapChargeDiscount(save) ? TRAP_CHARGE_DISCOUNT_PCT : 0;
 }
 
 export function hasMaterial(

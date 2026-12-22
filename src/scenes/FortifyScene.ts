@@ -209,6 +209,7 @@ export class FortifyScene extends Phaser.Scene {
         onClearLayout: this.guard("main", () => this.clearLayout()),
         onSpendStone: this.guard("main", () => this.raiseStoneCap()),
         onSpendMortar: this.guard("main", () => this.raiseMortarCap()),
+        onSpendResin: this.guard("main", () => this.spendResin()),
       },
       (go) => this.hideFromWorld(go),
     );
@@ -598,6 +599,11 @@ export class FortifyScene extends Phaser.Scene {
 
   private raiseMortarCap(): void {
     this.hint = this.ctl.raiseMortarCap().message;
+    this.refresh();
+  }
+
+  private spendResin(): void {
+    this.hint = this.ctl.spendResin().message;
     this.refresh();
   }
 
