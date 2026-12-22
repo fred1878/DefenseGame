@@ -23,7 +23,7 @@ Status values: `not_started` | `in_progress` | `done`
 | G1 Planner playable | not_started | | | WP2–WP5, WP18 |
 | G2 First adventure | not_started | | | WP5, WP6–WP8, WP10, WP19 |
 | G3 Routes + evening | not_started | | | WP9, WP11, WP12, WP21 |
-| G4 Quest loop | done | | 2026-12-22 | WP13, WP14, WP15, WP20; quest + night buff Vitest/scene tests green; `quest-courier-lost` E2E spec on PR CI |
+| G4 Quest loop | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP13, WP14, WP15, WP20 done. Strict gate: keep in_progress until PR #969 `e2e` check is green and the branch is merged to main. `a16e6cee` was red: `verify` failed on knip (unused `DAY_SEGMENTS` re-export) and e2e failed because the Adventure scene never published `scene: "Adventure"`. Both fixed, PR still open |
 
 ---
 

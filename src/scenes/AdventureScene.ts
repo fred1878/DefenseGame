@@ -31,6 +31,8 @@ import { drawAdventureMap } from "./adventure/adventureMapView";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
+import { isE2EEnabled } from "../e2e/e2eMode";
+import { publishE2E } from "../e2e/e2eGlobal";
 
 /**
  * Daytime adventure scene (`docs/ADVENTURE.md` WP7/WP8): receives the resolved
@@ -92,6 +94,11 @@ export class AdventureScene extends Phaser.Scene {
     this.events.once("shutdown", () => this.stage.destroy());
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
+    // E2E: `installE2E` only sees Town, Defense and Boot here; an adventure run
+    // must publish itself so specs can poll `scene === "Adventure"`.
+    if (isE2EEnabled()) {
+      publishE2E({ scene: "Adventure", ready: true });
+    }
 
     const centerX = GAME.width / 2;
     const hudY = ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h;

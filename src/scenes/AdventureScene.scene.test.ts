@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AdventureScene } from "./AdventureScene";
 import type { TownScene } from "./TownScene";
 import type { EncounterDef } from "../core/data/normalizeAdventureEncounters";
 import { getDataStore, getSave, peekSave, setSave } from "../core/registryKeys";
+import { getE2EState } from "../e2e/e2eGlobal";
 import {
   bootToTown,
   seedMathRandom,
@@ -341,5 +342,25 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         });
       },
     );
+  });
+
+  it("publishes the Adventure scene to the E2E hook", async () => {
+    vi.stubEnv("VITE_E2E", "true");
+    const current = getSave(town.registry);
+    setSave(town.registry, {
+      ...current,
+      night: 6,
+      day: { segment: "morning", spent: [] },
+    });
+    try {
+      const adv = await enterMistHunt();
+      expect(getE2EState().scene).toBe("Adventure");
+      tapText(h(), adv, "Flee");
+      await h().stepUntil(() => h().game.scene.isActive("Town"), {
+        maxFrames: 600,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
