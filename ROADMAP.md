@@ -17,7 +17,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 | Crowd-aware sim win model + real-fight harness | `npm run sim:fights` replays sim saves in headless Chromium and fits the model (auto-cast rotation, weapon uptime, crowd, exposure); nights 13–20 retuned and checked in real fights ([ECONOMY_SIM.md](docs/ECONOMY_SIM.md)) |
 | **Phaser 4.2.1** | Custom trimmed vendor chunk; Vite 8 / Vitest 5 |
 | **Strict TypeScript** | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `allowImportingTsExtensions` |
-| **Nights 13–20, buy requests** | Campaign nights through 20 (`hpMul` / `damageMul` / elite groups), item tables to ilvl ~19, worse night drops, cheaper shop upgrades and rerolls, 8 wall levels, trader buy requests (Wants tab, 150% payout), win model re-weighted from real-combat runs (`e2e/win-model.spec.ts`) — see `docs/ECONOMY_SIM.md`, `docs/ITEMS.md`, `docs/WAVES.md` |
+| **Nights 13–20, buy requests** | Campaign nights through 20 (`hpMul` / `damageMul` / elite groups), item tables to ilvl ~19, worse night drops, cheaper shop upgrades and rerolls, 8 wall levels, trader buy requests (Wants tab, 155% payout), win model re-weighted from real-combat runs (`e2e/win-model.spec.ts`) — see `docs/ECONOMY_SIM.md`, `docs/ITEMS.md`, `docs/WAVES.md` |
 | **Test coverage** | Floors live in `vitest.config.ts` and only ever go up (see [TESTING.md](docs/TESTING.md)); real-Phaser scene tests run under jsdom + `@napi-rs/canvas` |
 | **Combat targeting fixes** | [#340](https://github.com/fred1878/DefenseGame/pull/340) — chain-lightning first hop, nearest-enemy fallback skips dead enemies, projectile knockback at the impact point |
 | **Damage numbers** | Pixelify Sans popups styled by damage type, pooled and combined per target |
@@ -104,7 +104,7 @@ Deepen the existing day phase so the town itself is the long-term progression su
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Upgradeable walls | M | Partial | Wall HP upgrades exist; more tiers, visuals, and gates for later wall-defense slots |
+| Upgradeable walls | M | Partial | Wall HP upgrades exist (with an upgrade confirmation panel); eight built-in wall defenses are wired ([WALL_DEFENSES.md](./docs/WALL_DEFENSES.md)); Wall Sentry has 8-direction sprites, the other seven use markers, and more tiers/visuals remain |
 | Economic buildings (income) | L | No | Buildings that generate gold (or materials) between nights; upgrade their yield |
 | Market stalls | M | Wired | Night stall is the Trader (3 upgrade levels: stock, rarities, prices, reroll), daylit stall holds saves; more stall types |
 | Blacksmith | M | Shop | Moon Brazier sells a catalogue unlocking by night, with 3 upgrade levels (discount, masterwork stock, earlier unlocks); add crafting, reforging affixes or upgrading item level |
@@ -149,18 +149,22 @@ The player builds and expands defences in the night area over time, shaping how 
 | Siege rage | S | Stalled enemies bash after `stallBreachMs` only | Optional extra structure damage the longer a seal holds a wave |
 | Per-tier art for traps, turrets and the keg | S | One body sprite per type; palisade has three tiers | Distinct L2 / L3 sprites |
 | Witchfire brazier (a fire tower) | M | Not built | Optional later structure |
+| Built-in wall defenses | L | Wired: 8 defenses unlocked by wall level, Wall Sentry 8-direction sprites, upgrade sheet rows and tests ([WALL_DEFENSES.md](./docs/WALL_DEFENSES.md)) | Final sprite art and FX for Beacon Flare, and a sim/power-model pass |
 
 ---
 
 ## Milestone K — Daytime adventuring
 
-Leave town during the day, then bring the proceeds back for the night's defense.
+Leave town during the day, then bring the proceeds back for the night's defense. **Full plan:** [docs/ADVENTURE.md](./docs/ADVENTURE.md).
+
+**Design locked in that doc:** all daytime content is **optional but well rewarded** with **varied reward archetypes** (special shops, next-night buffs, support allies, cap-raise materials, permanent unlocks, plus loot/gold); each calendar day has **morning / afternoon / evening** with **segment-exclusive** activities; activities cost **1–3 segments** (a long adventure can use the **whole day**); adventure **failure = wasted time only** (v1); **new adventure maps** (small through much larger than the 9×22 defense field); **Gallows Square** opens the **day / adventure menu** during the day — **Start night** moves there, not an instant tap on the square.
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Leave town and explore | XL | Town and defense only | A daytime map or route you can walk; encounters, risk, and a return to town |
-| Daytime quests | L | No | Pick up and complete quests during the day |
-| Money and loot for the night | M | Night gold only | Spend adventure gold and loot at shops, on town upgrades, gear, and wall defences |
+| Day planner + segments | L | Gallows starts night directly | Segment state on save; menu from Gallows; explicit night start |
+| Leave town and explore | XL | Town and defense only | `AdventureScene` + `adventure-maps.json` (larger than defense); duration 1–3 segments |
+| Daytime quests | L | No | Quests tied to segment-exclusive boards (e.g. evening) |
+| Money and loot for the night | M | Night gold only | Reward bundles: loot/gold plus buffs, materials, shops, allies, permanents ([ADVENTURE.md](./docs/ADVENTURE.md#reward-archetypes)) |
 
 ---
 

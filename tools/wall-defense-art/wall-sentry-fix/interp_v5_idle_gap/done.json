@@ -1,0 +1,17 @@
+{
+  "startFile": "outputs/wall-sentry-v5/raw/idle/frame_06.png",
+  "endFile": "outputs/wall-sentry-v5/raw/idle/frame_00.png",
+  "action": "archer stands planted holding a crossbow, small idle sway returning to the rest pose",
+  "frames": 14,
+  "usage": {
+    "type": "generations",
+    "generations": 10
+  },
+  "jobKeys": [
+    "usage",
+    "id",
+    "status",
+    "created_at",
+    "last_response"
+  ]
+}

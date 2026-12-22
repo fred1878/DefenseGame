@@ -53,19 +53,11 @@ export function survivedPlayerHp(playerHp: number): number {
 }
 
 /**
- * Endless / wave-planner exit: wall + HP carry over, no gold or night
- * advance. Pure: returns the save to persist.
+ * Endless / wave-planner exit: the wall resets full and player HP carries
+ * over, with no gold or night advance. Pure: returns the save to persist.
  */
-export function resolveRunExitSave(
-  save: SaveGame,
-  wallHp: number,
-  playerHp: number,
-): SaveGame {
-  return applyEndlessRunExit(
-    save,
-    Math.max(0, wallHp),
-    survivedPlayerHp(playerHp),
-  );
+export function resolveRunExitSave(save: SaveGame, playerHp: number): SaveGame {
+  return applyEndlessRunExit(save, survivedPlayerHp(playerHp));
 }
 
 /**

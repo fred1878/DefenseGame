@@ -11,6 +11,7 @@ import { VirtualStick } from "../../input/VirtualStick";
 import type { Player } from "../../entities/Player";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { debugZeroSpellCooldown } from "../../debug/debugCombat";
+import { showMinimap } from "../../debug/DebugState";
 import { CastBar } from "../../ui/hud/CastBar";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { ActiveAbilityButton } from "../../ui/hud/ActiveAbilityButton";
@@ -61,7 +62,12 @@ import {
   type TalentBuffBar,
   type TalentBuffIcon,
 } from "../../ui/hud/talentBuffBar";
-import { talentBuffWarmIcons } from "../../talents/talentCombat";
+import {
+  buffDefinitionWarmIcons,
+  buffIconKey,
+  gearStackBuffWarmIcons,
+  talentBuffWarmIcons,
+} from "../../talents/talentCombat";
 import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -298,14 +304,15 @@ function buildDefenseHudController(
     DEFENSE_UI_DEPTH.hud,
     registerUi,
   );
-  const warmBuffIcons: TalentBuffIcon[] = [...talentBuffWarmIcons()];
-  if (scene.textures.exists("spell_icon_shadowform")) {
-    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_shadowform" });
+  const warmBuffIcons = new Map<string, TalentBuffIcon>();
+  for (const icon of [
+    ...talentBuffWarmIcons(),
+    ...gearStackBuffWarmIcons(),
+    ...buffDefinitionWarmIcons(),
+  ]) {
+    warmBuffIcons.set(buffIconKey(icon), icon);
   }
-  if (scene.textures.exists("spell_icon_frost_armor")) {
-    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_frost_armor" });
-  }
-  prewarmTalentBuffIcons(scene, warmBuffIcons);
+  prewarmTalentBuffIcons(scene, [...warmBuffIcons.values()]);
   const debugBtn = createTouchButton(
     scene,
     tl.debugX + tl.debugW / 2,
@@ -425,11 +432,18 @@ function buildDefenseHudController(
       { x: 0, y: 0, width: w, height: playArea.y },
       { x: 0, y: playBelowY, width: w, height: Math.max(0, h - playBelowY) },
     ],
-    uiScreenRects: [...uiMask, minimapRect],
     dragThresholdPx: chrome.stickDragThreshold,
     radius: chrome.stickRadius,
     registerUiDraw: registerUi,
   });
+
+  // Minimap visibility and its stick-blocking rect follow chrome and the toggle.
+  const syncMinimap = (chromeVisible: boolean) => {
+    const showMap = chromeVisible && showMinimap(scene.registry);
+    minimap.setVisible(showMap);
+    stick.setUiScreenRects(showMap ? [...uiMask, minimapRect] : [...uiMask]);
+  };
+  syncMinimap(true);
 
   refreshModeToggle = (mode: AttackMode) => {
     modeToggle.setLabel(attackModeValue(mode));
@@ -455,7 +469,7 @@ function buildDefenseHudController(
       spellBar.setAimedSpell(null);
     }
     hudChrome?.setVisible(visible);
-    minimap?.setVisible(visible);
+    syncMinimap(visible);
     castBar.setVisible(visible);
     attackButton.setVisible(visible);
     modeToggle.container.setVisible(visible);

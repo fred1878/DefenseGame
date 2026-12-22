@@ -98,7 +98,8 @@ vi.mock("../loading/GameAssetLoader", () => ({
       state.reachable.push(() => resolve());
       state.reachableFails.push((err) => reject(err));
     }),
-  ensureNightReady: () =>
+  isNightLaunchReady: () => state.ready,
+  ensureNightLaunchReady: () =>
     new Promise<void>((resolve, reject) => {
       state.night = { resolve, reject };
     }),
@@ -151,6 +152,9 @@ vi.mock("../../ui/panels/TraitwrightPanel", () => ({
 }));
 vi.mock("../../ui/panels/TownDefenseLoadingOverlay", () => ({
   TownDefenseLoadingOverlay: panelClass("loadingOverlay"),
+}));
+vi.mock("../../ui/panels/WallUpgradePanel", () => ({
+  WallUpgradePanel: panelClass("wallUpgrade"),
 }));
 
 const lastPanel = (kind: string): Panel => {
@@ -632,6 +636,24 @@ describe("TownOverlays teardown and e2e targets", () => {
     overlays.openTraitwrightPanel();
     overlays.collectE2eTapTargets(out);
     expect(out["traitwright-close"]).toEqual({ x: 1, y: 2 });
+  });
+
+  it("opens only one wall upgrade sheet at a time", () => {
+    const { overlays } = setUp();
+    overlays.openWallUpgrade();
+    overlays.openWallUpgrade();
+    const built = state.created.filter((c) => c.kind === "wallUpgrade");
+    expect(built).toHaveLength(1);
+    const panel = lastPanel("wallUpgrade");
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["wallUpgrade-close"]).toEqual({ x: 1, y: 2 });
+    // A dismissed sheet clears itself, so the next tap builds a fresh one.
+    (panel.args[1] as { onDismiss: () => void }).onDismiss();
+    overlays.openWallUpgrade();
+    expect(state.created.filter((c) => c.kind === "wallUpgrade")).toHaveLength(
+      2,
+    );
   });
 
   it("has no touch-debug rects of its own", () => {

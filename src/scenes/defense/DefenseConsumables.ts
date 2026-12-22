@@ -103,6 +103,18 @@ export class DefenseConsumables {
   }
 
   /**
+   * Detonate (Empowered Bomb): multiplier for the next bomb-like blast
+   * (consumable bomb or Powder Keg talent). Spends the charge when ready.
+   */
+  spendDetonateEmpower(now: number): number {
+    const ability = talentCombatAbilities().empoweredBomb;
+    if (!ability || !this.detonateReady(now)) return 1;
+    this.empoweredReadyAt = now + ability.cooldownMs;
+    this.aura?.setVisible(false);
+    return ability.multiplier;
+  }
+
+  /**
    * Per-frame Detonate charge and aura. The first learned frame starts the
    * countdown; spending the charge starts the next one.
    */
@@ -153,9 +165,7 @@ export class DefenseConsumables {
     } else {
       const spell = bombBlastSpellDef(def)!;
       const bomb = def.bomb!;
-      const ability = talentCombatAbilities().empoweredBomb;
-      const empowered = ability !== null && this.detonateReady(now);
-      const empoweredMul = empowered && ability ? ability.multiplier : 1;
+      const empoweredMul = this.spendDetonateEmpower(now);
       const radiusWu = bomb.radiusWu * gearBombRadiusMult();
       const blast = {
         ...spell,
@@ -174,24 +184,21 @@ export class DefenseConsumables {
         this.toast("No enemy in range");
         return;
       }
-      this.throwBomb(from, target, bomb, () => {
+      const landing = { x: target.x, y: target.y };
+      this.throwBomb(from, landing, bomb, () => {
         applySpellBlastAt(
           h.scene,
-          target.x,
-          target.y,
+          landing.x,
+          landing.y,
           blast,
           h.enemyTargets(),
           gearSpellDamageMult(blast) * gearBombDamageMult() * empoweredMul,
           h.enemySpellStatus(),
         );
-        h.flashNova(target.x, target.y, h.wu(radiusWu), {
+        h.flashNova(landing.x, landing.y, h.wu(radiusWu), {
           blastTextureKey: bomb.blast,
         });
       });
-      if (empowered && ability) {
-        this.empoweredReadyAt = now + ability.cooldownMs;
-        this.aura?.setVisible(false);
-      }
     }
     const spent = spendConsumable(h.save, def.id);
     if (spent) h.save.consumables = spent.consumables;
@@ -219,10 +226,10 @@ export class DefenseConsumables {
       y: to.y,
       angle: 360,
       duration: bomb.throwMs,
-      onComplete: () => {
-        sprite.destroy();
-        onLand();
-      },
+    });
+    scene.time.delayedCall(bomb.throwMs, () => {
+      sprite.destroy();
+      onLand();
     });
   }
 

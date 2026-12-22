@@ -19,6 +19,7 @@ import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import type { SpellEnemyTarget } from "../../combat/rules/SpellEffects";
 import type { DefenseObstacleRect } from "../../config/defense";
 import type { DefenseStructures } from "./DefenseStructures";
+import type { DefenseWallDefenses } from "./DefenseWallDefenses";
 import type { WallBand } from "./WallBandArt";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
@@ -105,6 +106,8 @@ export class DefenseRunState
   obstacleBlockers: DefenseObstacleRect[] = [];
   /** Fortify structures for this run (null when the layout is empty). */
   structures: DefenseStructures | null = null;
+  /** Built-in wall defenses for this night (null in endless). */
+  wallDefenses: DefenseWallDefenses | null = null;
 
   // Combat entities.
   enemies: EnemyInstance[] = [];

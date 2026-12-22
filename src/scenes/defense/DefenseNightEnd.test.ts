@@ -7,7 +7,7 @@ import {
   REGISTRY_DATA_STORE_KEY,
   REGISTRY_SAVE_KEY,
 } from "../../core/registryKeys";
-import type { ItemInstance } from "../../gear/gearTypes";
+import type { EquipSlot, ItemInstance } from "../../gear/gearTypes";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   type DefenseNightEndShared,
@@ -53,11 +53,12 @@ type PanelOptions = {
   drops: {
     uids: number[];
     getSave: () => SaveGame;
-    equip: (uid: number) => SaveGame;
+    equip: (uid: number, slot?: EquipSlot) => SaveGame;
   };
   tips: unknown[];
   repair?: { cost: number; run: () => number };
   report: unknown;
+  codexNotice?: string;
 };
 
 type PanelStub = {
@@ -541,9 +542,36 @@ describe("runDefenseCampaignNightEnd", () => {
     const swapped = { ...current, gold: 77 } as SaveGame;
     mocks.equip.mockReturnValueOnce(swapped);
     expect(options.drops.equip(2)).toBe(swapped);
-    expect(mocks.equip).toHaveBeenCalledWith(expect.anything(), current, 2);
+    expect(mocks.equip).toHaveBeenCalledWith(
+      expect.anything(),
+      current,
+      2,
+      undefined,
+    );
     expect(mocks.saveProgress).toHaveBeenCalledWith(swapped);
     expect(t.ctx.registry.get(REGISTRY_SAVE_KEY)).toBe(swapped);
+
+    const slotted = { ...swapped, gold: 79 } as SaveGame;
+    mocks.equip.mockReturnValueOnce(slotted);
+    expect(options.drops.equip(2, "ring2")).toBe(slotted);
+    expect(mocks.equip).toHaveBeenLastCalledWith(
+      expect.anything(),
+      swapped,
+      2,
+      "ring2",
+    );
+  });
+
+  it("passes a codex toast notice for a unique found this night", () => {
+    const t = nightRun();
+    mocks.destroyFragile.mockReturnValueOnce({
+      save: { ...t.save, discoveredUniques: { spark_band: 3 } },
+      destroyed: [],
+    });
+    runDefenseCampaignNightEnd(t.ctx, campaign(t.save, false));
+    expect(mocks.panels.at(-1)!.options.codexNotice).toBe(
+      "New codex entry: Spark Band",
+    );
   });
 
   it("goes straight back to town under e2e, with no summary card", () => {

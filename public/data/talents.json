@@ -5,12 +5,12 @@
     "startingPoints": 2,
     "rowGates": [
       0,
-      5,
-      10,
-      15,
-      20
+      6,
+      12,
+      18,
+      24
     ],
-    "capstoneAttunement": 2,
+    "capstoneAttunement": 3,
     "pactGates": [
       4,
       8,
@@ -206,7 +206,8 @@
                 "ms": 4000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "riposte",
@@ -228,10 +229,12 @@
                 "kind": "riposte",
                 "windowMs": 500,
                 "cooldownMs": 2000,
-                "stunMs": 500
+                "stunMs": 500,
+                "damagePct": 100
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "weapon_mastery",
@@ -245,26 +248,6 @@
               {
                 "stat": "meleeRangePct",
                 "value": 2
-              }
-            ]
-          }
-        },
-        {
-          "id": "iron_hide",
-          "name": "Iron Hide",
-          "icon": "barbute",
-          "station": 4,
-          "maxRank": 2,
-          "description": "Tougher skin: armour and max HP.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 4
-              },
-              {
-                "stat": "maxHp",
-                "value": 8
               }
             ]
           }
@@ -340,7 +323,7 @@
           "name": "Bloodthirsty",
           "icon": "blood",
           "station": 4,
-          "maxRank": 1,
+          "maxRank": 3,
           "requires": [
             {
               "node": "bloodletting",
@@ -352,7 +335,7 @@
             "abilities": [
               {
                 "kind": "bloodthirst",
-                "hpPerKill": 3
+                "hpPerKill": 1
               }
             ]
           }
@@ -414,18 +397,16 @@
           "station": 5,
           "attunement": 0,
           "maxRank": 3,
-          "requires": [
-            {
-              "node": "iron_hide",
-              "minRank": 2
-            }
-          ],
           "description": "Plate, not padding.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "armour",
                 "value": 2
+              },
+              {
+                "stat": "damagePct",
+                "value": 3
               }
             ]
           }
@@ -530,7 +511,7 @@
             "abilities": [
               {
                 "kind": "stillness",
-                "rampMs": 2500,
+                "rampMs": 5000,
                 "maxSpellDamagePct": 100,
                 "lightningKnockbackPct": 150
               }
@@ -566,6 +547,14 @@
                 "stat": "elementDamagePct",
                 "value": 8,
                 "element": "frost"
+              }
+            ],
+            "procs": [
+              {
+                "kind": "slow",
+                "chancePct": 15,
+                "slowPct": 30,
+                "ms": 1500
               }
             ]
           }
@@ -632,10 +621,11 @@
             "abilities": [
               {
                 "kind": "spellCritBurn",
-                "dps": 8
+                "pctPerSec": 20
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "combustion",
@@ -653,7 +643,8 @@
                 "critDamagePct": 10
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "fuse_cutter",
@@ -665,7 +656,7 @@
           "requires": [
             {
               "node": "short_fuse",
-              "minRank": 1
+              "minRank": 2
             }
           ],
           "perRank": {
@@ -721,7 +712,7 @@
             "abilities": [
               {
                 "kind": "powderKeg",
-                "damage": 30,
+                "damage": 20,
                 "fuseMs": 1500,
                 "radiusWu": 60
               }
@@ -834,6 +825,7 @@
           "name": "Master Artificer",
           "icon": "gear-hammer",
           "station": 5,
+          "attunement": 0,
           "maxRank": 3,
           "description": "The work is never finished.",
           "perRank": {
@@ -845,10 +837,6 @@
               {
                 "stat": "cooldownPct",
                 "value": 4
-              },
-              {
-                "stat": "critChancePct",
-                "value": 3
               },
               {
                 "stat": "critDamagePct",
@@ -1010,28 +998,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 2
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
-          "id": "bone_armour",
-          "name": "Bone Armour",
-          "icon": "skull-shield",
-          "station": 2,
-          "maxRank": 2,
-          "description": "Ribs over ribs.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 3
-              },
-              {
-                "stat": "allyFlatReduction",
-                "value": 0.25
+                "value": 1
               }
             ]
           },
@@ -1063,12 +1030,7 @@
           "maxRank": 1,
           "description": "The ground answers when you call.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 4
-              }
-            ],
+            "modifiers": [],
             "abilities": [
               {
                 "kind": "risenZombie",
@@ -1113,7 +1075,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "requiem",
@@ -1133,7 +1096,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "chorus_master",
@@ -1187,17 +1151,17 @@
           "name": "Bone Wall",
           "icon": "ribcage",
           "station": 4,
-          "maxRank": 3,
+          "maxRank": 5,
           "description": "A rampart of the fallen.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "allyFlatReduction",
-                "value": 0.25
+                "value": 1
               },
               {
                 "stat": "allyArmour",
-                "value": 4
+                "value": 5
               },
               {
                 "stat": "allyMaxHpPct",
@@ -1328,9 +1292,9 @@
               {
                 "kind": "deathlessShadowform",
                 "durationMs": 50000,
-                "spellDamagePct": 20,
                 "shadowDamagePct": 100,
-                "boltPowerPct": 100
+                "boltPowerPct": 100,
+                "moveSpeedPct": 8
               }
             ]
           },
@@ -1550,7 +1514,8 @@
                 "cooldownMs": 12000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "drift",
@@ -1572,7 +1537,8 @@
                 "kind": "enemyPhase"
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "long_second",
@@ -1597,7 +1563,7 @@
           "icon": "windy-stripes",
           "station": 2,
           "maxRank": 3,
-          "description": "Everything that slows now slows a little more.",
+          "description": "Slows bite harder; frost spells reach farther.",
           "perRank": {
             "abilities": [
               {
@@ -1708,6 +1674,7 @@
           "station": 5,
           "group": "kairos_5",
           "maxRank": 1,
+          "attunement": 3,
           "description": "The night gives the last three seconds back.",
           "perRank": {
             "modifiers": [
@@ -1767,6 +1734,7 @@
           "icon": "duration",
           "station": 5,
           "maxRank": 3,
+          "attunement": 0,
           "description": "Everything you owe comes due at once.",
           "perRank": {
             "modifiers": [
@@ -1788,6 +1756,7 @@
           "name": "Still Field",
           "icon": "temporary-shield",
           "station": 5,
+          "attunement": 0,
           "maxRank": 2,
           "description": "The field takes the edge off every blow.",
           "perRank": {
@@ -2028,7 +1997,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "jackpot",
@@ -2041,7 +2011,7 @@
             "modifiers": [
               {
                 "stat": "critChancePct",
-                "value": 4
+                "value": 1
               }
             ],
             "abilities": [
@@ -2052,7 +2022,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "lucky_seven",
@@ -2101,14 +2072,12 @@
           "maxRank": 2,
           "description": "Fast hands, faster feet.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "attackSpeedPct",
-                "value": 4
-              },
-              {
-                "stat": "moveSpeedPct",
-                "value": 4
+                "kind": "critHaste",
+                "attackSpeedPct": 4,
+                "moveSpeedPct": 4,
+                "ms": 2000
               }
             ]
           },
@@ -2189,14 +2158,13 @@
           "maxRank": 5,
           "description": "Every card a winner.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "critChancePct",
-                "value": 3
-              },
-              {
-                "stat": "critDamagePct",
-                "value": 3
+                "kind": "loadedDeck",
+                "chancePct": 0.2,
+                "damagePct": 0.2,
+                "maxStacks": 52,
+                "fullDeckCritChancePct": 100
               }
             ]
           },
@@ -2370,22 +2338,6 @@
         },
         {
           "station": 2,
-          "id": "tough",
-          "name": "Tough",
-          "icon": "bracers",
-          "maxRank": 1,
-          "description": "Stubborn flesh.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "maxHpPct",
-                "value": 6
-              }
-            ]
-          }
-        },
-        {
-          "station": 2,
           "id": "iron_stomach",
           "name": "Iron Stomach",
           "icon": "meat",
@@ -2396,22 +2348,6 @@
               {
                 "kind": "healingReceived",
                 "pct": 10
-              }
-            ]
-          }
-        },
-        {
-          "station": 2,
-          "id": "steady",
-          "name": "Steady",
-          "icon": "steeltoe-boots",
-          "maxRank": 2,
-          "description": "Wounded feet still move.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "moveSpeedPct",
-                "value": 5
               }
             ]
           }
@@ -2480,32 +2416,7 @@
                 "flatReduction": 0.5
               }
             ]
-          },
-          "group": "survivor_3"
-        },
-        {
-          "station": 3,
-          "id": "unbowed",
-          "name": "Unbowed",
-          "icon": "templar-shield",
-          "maxRank": 1,
-          "description": "Cornered is a fortress.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 1
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "lowHpReduction",
-                "maxBonus": 2,
-                "fromHpPct": 50
-              }
-            ]
-          },
-          "group": "survivor_3"
+          }
         },
         {
           "station": 3,
@@ -2519,22 +2430,6 @@
               {
                 "kind": "slashingArmour",
                 "armour": 5
-              }
-            ]
-          }
-        },
-        {
-          "station": 3,
-          "id": "stubborn",
-          "name": "Stubborn",
-          "icon": "rock",
-          "maxRank": 1,
-          "description": "Still here.",
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "critIgnore",
-                "chancePct": 25
               }
             ]
           }
@@ -2690,17 +2585,11 @@
             "abilities": [
               {
                 "kind": "lowHpMeleeDamage",
-                "maxBonusPct": 30,
-                "fromHpPct": 50
+                "maxBonusPct": 45,
+                "fromHpPct": 60
               }
             ]
           },
-          "requires": [
-            {
-              "node": "unbowed",
-              "minRank": 1
-            }
-          ],
           "group": "survivor_5"
         },
         {
@@ -2720,14 +2609,6 @@
                 "stat": "maxHp",
                 "value": 4
               }
-            ],
-            "abilities": [
-              {
-                "kind": "holdTheLine",
-                "stepMs": 500,
-                "decayMs": 250,
-                "maxSteps": 1
-              }
             ]
           },
           "attunement": 0
@@ -2737,6 +2618,7 @@
           "id": "sixth_wind",
           "name": "Sixth Wind",
           "icon": "life-in-the-balance",
+          "attunement": 0,
           "maxRank": 1,
           "description": "Still here. Still standing.",
           "perRank": {
@@ -2761,6 +2643,7 @@
           "id": "nine_lives",
           "name": "Nine Lives",
           "icon": "life-support",
+          "attunement": 0,
           "maxRank": 1,
           "description": "Nine times the night tries.",
           "perRank": {
@@ -2896,7 +2779,8 @@
                 "ms": 1500
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "piercing_shot",
@@ -2922,7 +2806,8 @@
                 "ms": 2000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "deadeye",

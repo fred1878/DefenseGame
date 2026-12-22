@@ -63,6 +63,44 @@ describe("normalizeItems guard rails", () => {
     expect(c.affixes.tough!.requires).toBeUndefined();
   });
 
+  it("accepts cannotUnequip and rejects other values", () => {
+    const bound = (cannotUnequip: unknown) =>
+      withPatch((raw) => {
+        raw.traits = {
+          probe: {
+            label: "Probe",
+            weight: 5,
+            effects: { cannotUnequip },
+          },
+        };
+      });
+    expect(
+      normalizeItems(bound(true)).traits.probe!.effects.cannotUnequip,
+    ).toBe(true);
+    expect(() => normalizeItems(bound(false))).toThrow(
+      /cannotUnequip must be true/,
+    );
+  });
+
+  it("accepts destroy onDeath and rejects explode", () => {
+    const death = (onDeath: string) =>
+      withPatch((raw) => {
+        raw.traits = {
+          probe: {
+            label: "Probe",
+            weight: 5,
+            effects: { onDeath },
+          },
+        };
+      });
+    expect(normalizeItems(death("destroy")).traits.probe!.effects.onDeath).toBe(
+      "destroy",
+    );
+    expect(() => normalizeItems(death("explode"))).toThrow(
+      /onDeath.*expected one of destroy/,
+    );
+  });
+
   it("rejects a fractional trait affix bonus but keeps a roll-time multiplier", () => {
     expect(() =>
       normalizeItems(

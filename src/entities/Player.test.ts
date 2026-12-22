@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureRamps, noteRampEvent, rampStacks } from "../gear/affixRamps";
 import type { AffixRampState } from "../gear/gearTypes";
 import type { EnemyInstance } from "./Enemy";
+import { worldDisplayPx } from "../config/worldScale";
+import {
+  playerAnimDurationMs,
+  playerClipPlacement,
+} from "../content/playerSpriteSheets";
 import { Player } from "./Player";
 
 function mockPlayer(hpMax = 100): Player {
@@ -26,6 +31,9 @@ function mockPlayer(hpMax = 100): Player {
       body.velocity.y = y;
     }),
     setDisplaySize: vi.fn(),
+    setOrigin: vi.fn(),
+    displayOriginX: 0,
+    displayOriginY: 0,
     setDepth: vi.fn(),
     setCircle: vi.fn(),
     setBounce: vi.fn(),
@@ -179,10 +187,13 @@ describe("Player attack mode and phases", () => {
     expect(sprite.setVelocity).toHaveBeenCalledWith(0, 0);
   });
 
-  it("resets facing texture when the stick is released", () => {
+  it("keeps facing when the stick is released", () => {
     const player = mockPlayer();
+    player.faceToward(0, -100);
+    expect(lastPlay(player)).toBe("player_idle_n");
     player.setVelocityFromStick(0, 0, 0);
-    expect(player.getFacingAngle()).toBeTypeOf("number");
+    expect(player.getFacingAngle()).toBeCloseTo(-Math.PI / 2);
+    expect(lastPlay(player)).toBe("player_idle_n");
   });
 
   it("walks windup/active/recovery and consumes a ranged shot once", () => {
@@ -225,15 +236,59 @@ function lastPlay(player: Player): string | undefined {
 }
 
 describe("Player animation clips", () => {
-  it("starts on idle, walks while the body moves, idles when it stops", () => {
+  it("starts on idle, walks while the body moves, idles facing its last direction", () => {
     const player = mockPlayer();
     expect(lastPlay(player)).toBe("player_idle_s");
 
     player.setVelocityFromStick(1, 0, 200);
-    expect(lastPlay(player)).toBe("player_walk_e");
+    expect(lastPlay(player)).toBe("player_run_e");
 
     player.setVelocityFromStick(0, 0, 0);
-    expect(lastPlay(player)).toBe("player_idle_s");
+    expect(lastPlay(player)).toBe("player_idle_e");
+  });
+
+  it("keeps a diagonal facing into idle after movement stops", () => {
+    const player = mockPlayer();
+
+    player.setVelocityFromStick(1, 1, 200);
+    expect(lastPlay(player)).toBe("player_run_se");
+
+    player.setVelocityFromStick(0, 0, 0);
+    expect(lastPlay(player)).toBe("player_idle_se");
+  });
+
+  it("resizes the hero without a physics body when the facing changes", () => {
+    const player = mockPlayer();
+    const setDisplaySize = player.sprite.setDisplaySize as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const calls = setDisplaySize.mock.calls.length;
+    (player.sprite as unknown as { body: null }).body = null;
+
+    player.faceToward(100, 0);
+
+    expect(lastPlay(player)).toBe("player_idle_e");
+    expect(setDisplaySize.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("shows diagonal hero rows for diagonal movement and aim", () => {
+    const player = mockPlayer();
+
+    player.setVelocityFromStick(1, 1, 200);
+    expect(lastPlay(player)).toBe("player_run_se");
+
+    player.setVelocityFromStick(-1, 1, 200);
+    expect(lastPlay(player)).toBe("player_run_sw");
+
+    player.setVelocityFromStick(1, -1, 200);
+    expect(lastPlay(player)).toBe("player_run_ne");
+
+    player.setVelocityFromStick(-1, -1, 200);
+    expect(lastPlay(player)).toBe("player_run_nw");
+
+    player.faceToward(-100, 100);
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_runAttack_sw");
   });
 
   it("plays attack for a melee swing and cast for a ranged strike", () => {
@@ -251,24 +306,117 @@ describe("Player animation clips", () => {
     expect(lastPlay(player)).toBe("player_cast_s");
   });
 
-  it("spans the swing over the FSM window and holds its row mid-swing", () => {
+  it("retimes the swing so contact opens the active window", () => {
     const player = mockPlayer();
     player.tryStartAttack("melee");
     const anims = player.sprite.anims as { timeScale: number };
-    const total =
-      playerTuning().meleeWindupMs +
-      playerTuning().meleeActiveMs +
-      playerTuning().meleeRecoveryMs;
-    expect(anims.timeScale).toBeCloseTo(((6 / 12) * 1000) / total);
+    const t = playerTuning();
+    expect(anims.timeScale).toBeCloseTo((4 * 100) / t.meleeWindupMs);
+
+    player.updateAttack(t.meleeWindupMs);
+    expect(anims.timeScale).toBeCloseTo(
+      (4 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
+    );
 
     player.setVelocityFromStick(1, 0, 200);
     expect(lastPlay(player)).toBe("player_attack_s");
   });
 
+  it("uses the 7-frame west attack row for timing", () => {
+    const player = mockPlayer();
+    player.faceToward(-100, 0);
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_attack_w");
+    const anims = player.sprite.anims as { timeScale: number };
+    const t = playerTuning();
+    expect(anims.timeScale).toBeCloseTo((2 * 100) / t.meleeWindupMs);
+    player.updateAttack(t.meleeWindupMs);
+    expect(anims.timeScale).toBeCloseTo(
+      (5 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
+    );
+  });
+
+  it("plays runAttack for a melee swing started while moving", () => {
+    const player = mockPlayer();
+    const anims = player.sprite.anims as { timeScale: number };
+    const t = playerTuning();
+
+    player.setVelocityFromStick(1, 1, 200);
+    expect(lastPlay(player)).toBe("player_run_se");
+
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_runAttack_se");
+    expect(anims.timeScale).toBeCloseTo((3 * 100) / t.meleeWindupMs);
+
+    // The swing keeps its runAttack clip even when the stick is released.
+    player.setVelocityFromStick(0, 0, 0);
+    expect(lastPlay(player)).toBe("player_runAttack_se");
+    player.updateAttack(t.meleeWindupMs);
+    expect(anims.timeScale).toBeCloseTo(
+      (5 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
+    );
+    player.updateAttack(t.meleeActiveMs);
+    player.updateAttack(t.meleeRecoveryMs);
+    expect(lastPlay(player)).toBe("player_idle_se");
+  });
+
+  it("keeps a standing melee swing on attack when the hero stops", () => {
+    const player = mockPlayer();
+    player.tryStartAttack("melee");
+    expect(lastPlay(player)).toBe("player_attack_s");
+    player.setVelocityFromStick(1, 0, 200);
+    expect(lastPlay(player)).toBe("player_attack_s");
+  });
+
+  it("re-sizes and re-anchors the hero per clip and facing", () => {
+    const player = mockPlayer();
+    const setDisplaySize = player.sprite.setDisplaySize as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const setOrigin = player.sprite.setOrigin as unknown as {
+      mock: { calls: unknown[][] };
+    };
+    const reg = (
+      player.sprite as unknown as {
+        scene: { registry: Phaser.Data.DataManager };
+      }
+    ).scene.registry;
+    const expected = (clip: "idle" | "run", dir: "s" | "e" | "n") => {
+      const placement = playerClipPlacement(clip, dir);
+      const side = worldDisplayPx(placement.displayPx, reg);
+      return { side, originY: placement.originY };
+    };
+    const idleS = expected("idle", "s");
+    expect(setOrigin.mock.calls[0]).toEqual([0.5, idleS.originY]);
+    expect(setDisplaySize.mock.calls[0]).toEqual([idleS.side, idleS.side]);
+
+    player.faceToward(100, 0);
+    const idleE = expected("idle", "e");
+    expect(setOrigin.mock.calls.at(-1)).toEqual([0.5, idleE.originY]);
+    expect(setDisplaySize.mock.calls.at(-1)).toEqual([idleE.side, idleE.side]);
+
+    player.setVelocityFromStick(0, -1, 200);
+    const runN = expected("run", "n");
+    expect(setOrigin.mock.calls.at(-1)).toEqual([0.5, runN.originY]);
+    expect(setDisplaySize.mock.calls.at(-1)).toEqual([runN.side, runN.side]);
+  });
+
+  it("keeps facing across a sector border until the angle clears hysteresis", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+
+    player.faceToward(Math.cos(rad(25)) * 100, Math.sin(rad(25)) * 100);
+    expect(lastPlay(player)).toBe("player_idle_e");
+
+    player.faceToward(Math.cos(rad(31)) * 100, Math.sin(rad(31)) * 100);
+    expect(lastPlay(player)).toBe("player_idle_se");
+  });
+
   it("re-reads movement after a caller stops the body", () => {
     const player = mockPlayer();
     player.setVelocityFromStick(0, 1, 200);
-    expect(lastPlay(player)).toBe("player_walk_s");
+    expect(lastPlay(player)).toBe("player_run_s");
 
     player.sprite.setVelocity(0, 0);
     player.syncAnimation();
@@ -284,7 +432,7 @@ describe("Player spell cast animation", () => {
 
     expect(lastPlay(player)).toBe("player_cast_s");
     const anims = player.sprite.anims as { timeScale: number };
-    expect(anims.timeScale).toBeCloseTo(((7 / 10) * 1000) / 750);
+    expect(anims.timeScale).toBeCloseTo(((3 / (1000 / 150)) * 1000) / 750);
 
     player.showSpellCast(null);
     expect(lastPlay(player)).toBe("player_idle_s");
@@ -313,6 +461,43 @@ describe("Player spell cast animation", () => {
     player.setVelocityFromStick(1, 0, 200);
 
     expect(lastPlay(player)).toBe("player_cast_e");
+  });
+});
+
+describe("Player instant cast animation", () => {
+  it("plays the instant-cast clip once while moving, then returns to run", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+
+    player.showInstantCast();
+    expect(lastPlay(player)).toBe("player_castInstant_e");
+    expect((player.sprite.anims as { timeScale: number }).timeScale).toBe(1);
+
+    // The pose does not root the hero: the stick still moves the body.
+    player.setVelocityFromStick(1, 0, 200);
+    expect(lastPlay(player)).toBe("player_castInstant_e");
+    player.updateAttack(100);
+    expect(lastPlay(player)).toBe("player_castInstant_e");
+
+    player.updateAttack(playerAnimDurationMs("castInstant", "e"));
+    expect(lastPlay(player)).toBe("player_run_e");
+  });
+
+  it("returns to idle after an instant cast while standing", () => {
+    const player = mockPlayer();
+
+    player.showInstantCast();
+    expect(lastPlay(player)).toBe("player_castInstant_s");
+    player.updateAttack(playerAnimDurationMs("castInstant", "s"));
+    expect(lastPlay(player)).toBe("player_idle_s");
+  });
+
+  it("keeps a melee swing clip when an instant cast resolves during it", () => {
+    const player = mockPlayer();
+
+    player.tryStartAttack("melee");
+    player.showInstantCast();
+    expect(lastPlay(player)).toBe("player_attack_s");
   });
 });
 

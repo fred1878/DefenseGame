@@ -93,6 +93,9 @@ export type Tap = {
 /** Pointer-event data handed to a tap handler (`stopPropagation` when present). */
 export type TapEvent = { stopPropagation?: () => void };
 
+/** Pointer x/y in game coordinates handed to a tap handler. */
+export type TapPointer = { x: number; y: number };
+
 export type Button = {
   box: Box;
   label: CardLabel;
@@ -171,6 +174,6 @@ export type KitPaint = {
     y: number,
     w: number,
     h: number,
-    onTap: (event?: TapEvent) => void,
+    onTap: (event?: TapEvent, pointer?: TapPointer) => void,
   ): Tap;
 };

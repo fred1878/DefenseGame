@@ -3,7 +3,7 @@
 A headless Monte Carlo sim of the night → town → night campaign, used to tune
 prices, rewards, drop rates and wave difficulty. It imports the real game code
 (`src/gear/*` item generation, loot, shops, pricing and stats; wall upgrades
-via `handleTownBuildingTap`; `createNewSave`; the night-end path
+via `upgradeWall`; `createNewSave`; the night-end path
 `resolveCampaignNightEnd`) and the bundled JSON in `public/data/`, so formulas are not
 duplicated. Code: `src/sim/economy/`.
 
@@ -123,8 +123,8 @@ edges marked, and the paired interval of the improvement on the fights it was
 fitted on — the "what changed" paragraph without the transcription.
 `task: regimes` fits one model on either side of the regime shift the report
 detects and commits `docs/sim-baselines/power-model-regimes.json` and `.md`;
-`sweep_min_night` and `fit_min_night` move the train / held-out split, which
-the two tasks used to pin at night 13.
+`min_night` moves the train / held-out split for both tasks, which used to be
+pinned at night 13.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
@@ -213,13 +213,13 @@ Per night attempt:
    `rewardGold` and advances; a loss pays `loot.lostNightGoldPct` (15%) and repeats the night (capped at
    nights × 4 attempts, then the run is "unfinished"). Drops come from
    `rollNightDrops` (won / lost table) into the bag; full bag ⇒ auto-sold.
-   A win wears the wall by 2 HP; a loss knocks it down (rebuilt next night).
+   The wall takes no wear: every night starts at its full max HP.
    The sim plays the 25 authored nights (`waves.json`); the campaign itself continues past them in the game.
 3. **Town.** Shops restock (`ensureShopStock`: trader stock and blacksmith
    masterworks at the bought shop level), blacksmith catalogue unlocks by
    night. The strategy equips upgrades, sells surplus at `sellBackPct`, and
    first sells any bag item that matches a trader **buy request** (best
-   payout first, 150% of the item's value), then spends gold: wall levels (`handleTownBuildingTap`), gear, potions, shop
+   payout first, 155% of the item's value), then spends gold: wall levels (`upgradeWall`), gear, potions, shop
    levels (`upgradeShop`, which restocks that shop) and trader rerolls
    (`rerollTrader`) — all through the game's own functions.
 
@@ -277,7 +277,7 @@ Mixed / deeper agents:
 - **adaptive** – balanced, but its gear focus flips between effective HP and
   offence DPS depending on which ratio is currently behind.
 - **request-flipper** – balanced, then buys shop items that match an
-  outstanding trader buy request when the payout beats the price (150% of
+  outstanding trader buy request when the payout beats the price (155% of
   value), and sells them to the request.
 - **kairos** – balanced spending, every talent point in Kairos. The bar
   opens on Shadowform, then a frost bar (slows, roots, stuns) so the tree's
@@ -292,7 +292,7 @@ Mixed / deeper agents:
 - **survivor** – balanced spending, every talent point in Survivor (armour,
   HP, flat mitigation), gear and talents scored by the night's **defence
   ratio** rather than effective HP, so flat reduction (Grit, Hold the Line,
-  Unbowed, Last Stand) counts instead of scoring as a tie.
+  Last Stand) counts instead of scoring as a tie.
 - **survivor-gear**, **survivor-walls** – the same tank on gear-first and
   walls-first spending: a defence build that pours gold into armour versus one
   that pours it into walls, which is what separates defence from wall weight
@@ -502,9 +502,9 @@ refresh cap. The refresh gate allows at most two a second, one window is up
 at a time, and the window's damage is the heads share times its payout (plus
 The House Always Wins' attack speed) blended with the tails share times its
 cut, weighted by the share of the fight a window is up. Its payout is
-`crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
-Double or Nothing — so the coin reads as damage and cost from the build's own
-crit. `--strategy wager` spends in that tree.
+`crit chance × crit damage ÷ 50` and the cut is the same, both doubled by
+Double or Nothing and uncapped — so the coin reads as damage and cost from the
+build's own crit, and a tails cut of 100% or more leaves a hit at 1 damage. `--strategy wager` spends in that tree.
 
 `--strategy wager-survivor` is the pact build. A pact rank needs spend in both
 of its trees, and a roster profile spends in one, so this profile keeps Wager
@@ -845,6 +845,26 @@ correction: the bootstrap's interval would be zero-width at 0, which would
 read as "this body is worth nothing" instead of "this sample did not price
 it".
 
+`--grid singles` automates the strength read over one run's saves: each enemy
+body is scaled on its most expensive selected night and replayed only on that
+night's saves. The report sorts the bodies by measured power ÷ authored CR.
+`--grid pairs --roster id,id,...` also scales every roster pair together on
+up to `--pair-nights` shared nights (the default 4) and scales each roster
+body alone on the same nights. Its synergy column is the two single-body win
+log-odds changes minus the pair change: positive means the pair hurts more
+together than separately, negative means their effects overlap, and `–` means
+no save flipped so the sample cannot price it. In `sim.yml`, use mode
+`fight-model`, task `enemy-grid`, and `fight_corpus` set to an earlier run id
+to replay its saves; `enemy_grid` is `singles`, `pairs`, or
+`pairs=<comma-separated ids>` (counts scale ×2 and pairs use up to four shared
+nights). Each form takes an optional repeat suffix `*N` (for example
+`singles*8` or `pairs=grunt_t4,bruiser_t4*5`), passed to `--repeats`: every
+save is replayed N times with fixed-step seeds 1..N and paired by save and
+repeat, so repeats widen the pair count instead of overwriting earlier rows.
+The paired intervals resample whole source saves (all their repeats together),
+because repeats of one save are not independent samples. Results stay in the
+run's `fight-model-enemy-grid-results` artifact.
+
 ### Per-enemy telemetry
 
 Every replayed fight records, per enemy id, the wave bodies spawned (a
@@ -864,6 +884,24 @@ per bar above (gear and talents stay the save's own, labelled
 run's saves instead of playing the sim again, so a rerun uses the very same
 saves. `--resume` keeps the out folder's results and plays only the
 fights still missing one (use it with `--saves` so the snapshots match).
+
+Every finished fight also prints one log line `FIGHT_RESULT ` followed by
+its JSON result row without the per-second `trace`. The script flushes new
+rows when it receives `SIGINT` or `SIGTERM`, so a cancellation keeps the
+fights completed since its last poll. If a run is canceled or stopped before
+its results artifact uploads, download the job log and rebuild
+`results.jsonl` with:
+
+```bash
+npm run sim:fights -- recover path/to/job.log --out path/to/results.jsonl
+```
+
+`recover` accepts one or more log files, finds the `FIGHT_RESULT` lines even
+with timestamps or Playwright dots on the same line, keeps the last row for a
+repeated `id` and `rep`, and writes one JSON row per fight. The recovered
+rows have no `trace` field, so the fight report's mean `alive` value is not
+available. Put the file next to the run's `snapshots.json` to run `report` or
+`perturb` again; `--out` defaults to `results.jsonl` in the current folder.
 
 `perturb` replays one run's saves with exactly one input changed: wall HP
 (`--wall 1.25,0.8`), every item's armour (`--armour`, served to the game as
@@ -1018,6 +1056,33 @@ landed on 0.5 and 1, so the fitted value read the search path, not the
 fights. `fit` keeps the start model's steepness (1 by default), and the three
 weights it searches are the log-odds coefficients.
 
+After the ratio knobs, `fit` adds a **per-night and per-strategy log-odds
+calibration layer** (`nightOffsets` and `strategyOffsets`): one additive
+constant per night and one per strategy on top of the power ratios, fitted by
+coordinate descent on the same fights with an L2 ridge penalty. A night offset
+carries what the whole night's fights shared (for example early nights the
+power ratios under-read); a strategy offset carries what one build shared
+across nights. Both are shrunk toward zero so a noisy group does not get an
+extreme offset: `--night-lambda` (default 4) and `--strategy-lambda` (default
+1) set the penalties, and `--calibrate-only` skips the knob search and fits
+only the calibration on the start model. Interior nights between observed
+nights are linearly interpolated; nights with no fights and strategies not in
+the fit use 0. A bar or school suffix (`balanced/frost`) reads its base
+strategy's offset unless the full label was fitted itself. `fit` reports the
+base log loss, the calibrated train log loss and the held-out score; held-out
+nights that were not in the fit get no night offset, while strategy offsets
+carry over. The `model` field written to `--out` includes both maps.
+
+`fit --night-cv` runs the leave-one-night-out ridge check inside the fit path.
+It holds each night out in turn, fits the offsets on the other nights and
+scores the held-out night, adding a strategy-only row with no night offsets.
+The default grid is `0.5,1,2,4,10,25,50,100` (`--night-lambdas` changes it).
+The check prints a table of held-out log loss and change against the
+uncalibrated base; the JSON output also keeps the per-night scores.
+`--night-lambda auto` uses the lowest held-out log loss from that check, with
+ties within 1e-4 log loss picking the heavier ridge (more shrinkage). A fixed
+`--night-lambda` still fits and prints the check when `--night-cv` is present.
+
 `fit --per-regime` splits the fights at that regime shift instead: it fits
 one model on the nights before it and one from the shift on, so the early
 nights get coefficients for surviving the wall and the late nights for
@@ -1136,6 +1201,43 @@ sample). The table scores the shipped model (weights above, `crowdControl`
 | Log loss, all 980 fights (84% predicted, 90% real) | 0.312 |
 | Brier, all 980 fights | 0.091 |
 | Validation, 13 fights (88% predicted, 77% real) | log loss 0.552, Brier 0.186 |
+
+### Night and strategy calibration (16 December 2026)
+
+The second layer of the model adds one log-odds offset per night and one per
+strategy (`nightOffsets`, `strategyOffsets`) to the same three ratio weights.
+It was refitted on 16 December 2026 on the current content
+(`waves@8638d7b0 enemies@e990c7b1 items@0bb891ad`) after the 15 percent enemy
+HP raise, siege fatigue and late-night balance changes. The earlier refit (15
+December, night ridge 4 on the pre-balance 980 fights) no longer matched the
+new fights: the run 130 report overpredicted 85% against 78% real, log loss
+0.430. The new sample is run 130's 560 fights: 8 diverse builds (destruction,
+gear-first, kairos, no-spend, ranged, survivor, tank, walls-first) on nights
+7–20, five power tiers a night, 600 campaigns, seed 1. It was fitted with
+`fit --calibrate-only` (night ridge 1, strategy ridge 1) and the shipped
+`crowdControl` 0.3. The night ridge was chosen by leave-one-night-out: holding
+each of the 14 nights out, fitting on the other 13 and predicting the held-out
+night through the interpolated night offset plus strategy offsets gives log
+loss 0.360 with strategy offsets only, 0.349 at night ridge 0.5 or 1, 0.350 at
+2, 0.351 at 4, and 0.359 at 100. Ridge 1 is the pick. Reproduce the check and
+the fit with:
+
+```bash
+node scripts/sim-fights.mjs fit sim-output/fights/sweep \
+  --min-night 6 --calibrate-only --night-lambda auto --night-cv \
+  --strategy-lambda 1 --out /tmp/calibrated-model.json
+```
+
+`--night-cv` prints the ridge table; `--night-lambda auto` selects 1 from it.
+On all 560 fights the fitted model lowers log loss from 0.473 to 0.316 (95% CI
+of the change −0.192 to −0.121), predicts 78% against 78% real, scores Brier
+0.096, and has mean absolute residuals of 1 point per night and 2 points per
+strategy (largest night residual: night 7 at −3 points; largest strategy
+residual: kairos and survivor at −3 points). The shipped table holds the
+fitted values for nights 7–20 and the eight corpus builds; nights outside 7–20
+and strategies without a fit offset stay at 0. All 14 nights 7–20 had fights,
+so no interior night gaps are interpolated. The 13-fight validation sample is
+still validation only and was not used for the offsets.
 
 The calibration split is a progression curve, not a train / test difference.
 Pooled by night, the ratio of recorded damage to the uncalibrated paper
@@ -1900,16 +2002,17 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on **15 December 2026** on the 15 December win model (wall gate,
-`damageCalibration` 0.91, weights 1.3 / 0.2 / 0.5), with the commands above
-(seed **1**, 60 runs, 25 nights, 8 jobs, reseeds 2–20); tolerances were refit
-from reseeds **2–20** on the same command. Headline shifts against the
-14 December 2026 bands: the median final power ratio falls from 458,264 to
-119 (the 0.9 / 1.5 / 0.6 weights made the ratio much larger), mean nights
-played rises 26.2 → 28.8, mean losses 1.2 → 3.8, mean deficit 15.8% → 18.5%,
-mean earned gold 23,813 → 24,299, and mean easy nights 24.4 → 23.4; mean hard
-nights stays 0.07 and every strategy still finishes 100% of runs. The
-14 December 2026 fit had matched the 10 December stamp with trader **L4**,
+Last fitted on **16 December 2026** on the recalibrated win model (per-night
+ridge 1, per-strategy ridge 1, wall gate, `damageCalibration` 0.91, weights
+1.3 / 0.2 / 0.5), with the commands above (seed **1**, 60 runs, 25 nights,
+reseeds 2–20); tolerances were refit from reseeds **2–20** on the same
+command. Headline shifts against the previous 15 December bands: the median
+final power ratio falls 90 → 65, mean nights played rises 28.0 → 32.5, mean
+losses 2.97 → 7.47, mean deficit 17.8% → 22.1%, mean earned gold
+24,257 → 24,848, mean easy nights 23.2 → 22.1 and mean hard nights 0 → 0.4;
+mean finished pct is 99.6% because no-spend finishes 87% of runs (median 62
+nights, 37 losses) while every other strategy still finishes 100%. The earlier
+15 December fit had matched the 10 December stamp with trader **L4**,
 structure re-price, and talent-candidate fixes. Older paragraphs below
 describe the 9–10 December fits before this tolerance pass.
 

@@ -88,6 +88,7 @@ function spellDirectorTestHost(
     sprite: { x: 0, y: 0, setVelocity: vi.fn() },
     getFacingAngle: () => 0,
     faceToward: vi.fn(),
+    showInstantCast: vi.fn(),
   };
   const save = {
     buildings: {},
@@ -362,6 +363,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
         sprite: { x: 0, y: 0, setVelocity: vi.fn() },
         getFacingAngle: () => 0,
         faceToward,
+        showInstantCast: vi.fn(),
       } as unknown as DefenseSpellDirectorHost["player"],
       targeting: {
         focusEnemyId: null,
@@ -432,6 +434,7 @@ describe("DefenseSpellDirector auto-cast target guard", () => {
           sprite: { x: 0, y: 0, setVelocity: vi.fn() },
           getFacingAngle: () => 0,
           faceToward,
+          showInstantCast: vi.fn(),
         } as unknown as DefenseSpellDirectorHost["player"],
       }),
     );

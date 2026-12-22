@@ -19,7 +19,7 @@ export type TalentControlStatus = {
 export type TalentSceneHooks = {
   controlStatus: (enemyId: string) => TalentControlStatus;
   spawnKeg: (targetId: string) => void;
-  applyBurn: (targetId: string, dps: number) => void;
+  applyBurn: (targetId: string, dps: number, ms: number) => void;
   /** A melee crit bleeds the target for `totalDamage` over `ms` (Gambler's Edge). */
   applyBleed: (targetId: string, totalDamage: number, ms: number) => void;
   /** The enemy is burning with a fire DoT (Fury of Flames). */
@@ -47,6 +47,8 @@ export type TalentSceneHooks = {
   healAllies?: (pctOfMaxHp: number) => void;
   /** Burn for `totalDamage` over `ms` as fire (Burning Effigy). */
   applySpellBurn?: (targetId: string, totalDamage: number, ms: number) => void;
+  /** Kairos slow/stun procs on a spell direct hit. */
+  applySpellDirectHitProcs?: (enemyId: string) => void;
   /** The burn's death blast: `damage` in `radiusWu` around the target. */
   detonateBurn?: (targetId: string, damage: number, radiusWu: number) => void;
   /**

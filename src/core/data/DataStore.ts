@@ -62,6 +62,8 @@ import { normalizeConsumables } from "./normalizeConsumables";
 import { normalizeShops } from "./normalizeShops";
 import { normalizeStructures } from "./normalizeStructures";
 import { setStructuresConfig } from "../../structures/structuresConfig";
+import { normalizeWallDefenses } from "./normalizeWallDefenses";
+import { setWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 export type EnemyDef = {
@@ -151,6 +153,7 @@ export class DataStore {
       shopsFile,
       gameplayFile,
       structuresFile,
+      wallDefensesFile,
     ] = await Promise.all([
       fetchJson<Record<string, BuildingDef>>(`${prefix}data/buildings.json`),
       fetchJson<Record<string, TownBuildingDef>>(
@@ -164,6 +167,7 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/shops.json`),
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
       fetchJson<unknown>(`${prefix}data/structures.json`),
+      fetchJson<unknown>(`${prefix}data/wall_defenses.json`),
     ]);
     applyGameplay(normalizeGameplay(gameplayFile));
     this.buildings = buildings;
@@ -179,6 +183,7 @@ export class DataStore {
     setConsumablesConfig(normalizeConsumables(consumablesFile));
     setShopsConfig(normalizeShops(shopsFile));
     setStructuresConfig(normalizeStructures(structuresFile));
+    setWallDefensesConfig(normalizeWallDefenses(wallDefensesFile));
     this.talents = normalizeTalents(await talentsFile);
     setTalentCatalog(this.talents);
   }
@@ -288,6 +293,10 @@ function requestedDefenseMapId(): string | undefined {
 /** A dropped request, a 429 or an edge 5xx gets two more tries before Boot gives up. */
 const JSON_FETCH_ATTEMPTS = 3;
 const JSON_FETCH_RETRY_MS = 250;
+/** Random spread added to the fallback wait so many clients do not retry together. */
+const JSON_FETCH_RETRY_JITTER_MS = 150;
+/** Longest Retry-After wait; a header asking for minutes must not hold Boot. */
+const JSON_FETCH_MAX_RETRY_AFTER_MS = 10_000;
 /**
  * A request that never answers must not hang the load for the session. A tab
  * that went to sleep can keep its request pending with no error, and a night
@@ -304,17 +313,53 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** The Retry-After header value, or null when the response has no headers. */
+function retryAfterHeader(res: Response): string | null {
+  const headers = res.headers as Headers | undefined;
+  return headers ? headers.get("retry-after") : null;
+}
+
+/** Parse a Retry-After value (delay-seconds or HTTP-date) into milliseconds. */
+function parseRetryAfterMs(value: string | null, now: number): number | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const at = Date.parse(trimmed);
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, at - now);
+}
+
+/**
+ * Wait before the next attempt: the server's Retry-After when it sends one
+ * (capped), else a growing backoff with random jitter.
+ */
+function retryDelayMs(attempt: number, res?: Response): number {
+  if (res) {
+    const retryAfter = parseRetryAfterMs(retryAfterHeader(res), Date.now());
+    if (retryAfter !== null) {
+      return Math.min(retryAfter, JSON_FETCH_MAX_RETRY_AFTER_MS);
+    }
+  }
+  return (
+    JSON_FETCH_RETRY_MS * attempt +
+    Math.floor(Math.random() * JSON_FETCH_RETRY_JITTER_MS)
+  );
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   let failure = new Error(`Failed to load ${url}`);
+  let delayMs = 0;
   for (let attempt = 1; attempt <= JSON_FETCH_ATTEMPTS; attempt += 1) {
-    if (attempt > 1) await wait(JSON_FETCH_RETRY_MS * (attempt - 1));
+    if (attempt > 1) await wait(delayMs);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), JSON_FETCH_STALL_MS);
+    let retryable = false;
     try {
       const res = await fetch(url, { signal: controller.signal });
       if (res.ok) return (await res.json()) as T;
       failure = new Error(`Failed to load ${url}: ${res.status}`);
-      if (!isRetryableStatus(res.status)) break;
+      retryable = isRetryableStatus(res.status);
+      if (retryable) delayMs = retryDelayMs(attempt, res);
     } catch (err) {
       // Network drop, CORS, a truncated body or a request that never answered:
       // worth one more try.
@@ -323,9 +368,12 @@ async function fetchJson<T>(url: string): Promise<T> {
         : err instanceof Error
           ? err
           : new Error(`Failed to load ${url}`);
+      retryable = true;
+      delayMs = retryDelayMs(attempt);
     } finally {
       clearTimeout(timer);
     }
+    if (!retryable) break;
   }
   throw failure;
 }

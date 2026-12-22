@@ -1,0 +1,8 @@
+{
+  "direction": "north",
+  "clip": "idle",
+  "frameCount": 6,
+  "jobId": "c0529cb2-cb95-49a0-acf0-9e3ec685992a",
+  "frames": 7,
+  "action": "Six-frame looping idle animation of the red rally banner on its dark pole facing north (facing up toward the top edge, into the field). The pole, base and gold top rail stay planted. Only the red cloth ripples gently: frames 1 to 3 the cloth sways a little to one side, frames 4 to 6 it sways back to the start. A tiny gold glint moves along the gold edge. Keep the exact canvas size, position, shape, and colors. No drift, no camera move, no snapping, no flash, no new parts, no extra glow, no person, no figure, no limbs, no animal, no wall, no ground, no platform. Frame 6 returns close to frame 1 for a seamless loop."
+}

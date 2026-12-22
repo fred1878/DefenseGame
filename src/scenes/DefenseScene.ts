@@ -46,8 +46,9 @@ import {
   nineLivesState,
   setTalentPlayer,
   setTalentSceneHooks,
-  aoeRadiusMult,
+  gearMechanicBuffViews,
   gearRampBuffViews,
+  gearStackBuffViews,
   talentBuffViews,
   stillnessRamp,
   talentCombatAbilities,
@@ -620,14 +621,22 @@ export class DefenseScene extends Phaser.Scene {
       focusId && this.run.targeting.getEnemyById(focusId)?.damageable.alive
         ? enemySpellStatusBuffEntries(focusId, this.run.enemySpellStatus)
         : [];
-    this.talentBuffBar?.update([
+    const entries = [
       ...playerDebuffBuffEntries(this.run.playerStatus),
       ...focusAfflictions,
       ...talentBuffViews(),
+      ...gearStackBuffViews(now),
       ...(shadowformBuff ? [shadowformBuff] : []),
       ...(frostArmorBuff ? [frostArmorBuff] : []),
+      ...gearMechanicBuffViews(now),
       ...gearRampBuffViews(now),
-    ]);
+    ];
+    this.talentBuffBar?.update(entries);
+    // Uptime covers the player's buffs, not debuffs or enemy afflictions.
+    this.run.telemetry.sampleBuffs(
+      now,
+      entries.filter((entry) => entry.category === "buff"),
+    );
   }
 
   /**
@@ -720,13 +729,15 @@ export class DefenseScene extends Phaser.Scene {
     this.time.delayedCall(keg.fuseMs, () => {
       sprite?.destroy();
       if (this.run.nightEnded) return;
+      const empoweredMul =
+        this.consumables?.spendDetonateEmpower(this.time.now) ?? 1;
       applySpellBlastAt(
         this,
         x,
         y,
         def,
         this.enemyTargets(),
-        gearSpellDamageMult(def) * gearBombDamageMult(),
+        gearSpellDamageMult(def) * gearBombDamageMult() * empoweredMul,
         this.run.enemySpellStatus,
       );
       showArcBombDetonationFx(
@@ -862,7 +873,7 @@ export class DefenseScene extends Phaser.Scene {
     const py = this.run.player.sprite.y;
     const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
     const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
-    const radius = this.wu(trail.radiusWu) * aoeRadiusMult();
+    const radius = this.wu(trail.radiusWu);
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
       const sprite = this.slowTrailMarker(px, py, radius);
@@ -1116,14 +1127,14 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   /** @internal Surface read by `DefenseSceneSetup`. */
-  /** Ignite: a spell crit burns until the target dies. */
-  applyIgnite(targetId: string, dps: number): void {
+  /** Ignite: a spell crit burns for a share of the hit every second until it dies. */
+  applyIgnite(targetId: string, dps: number, ms: number): void {
     const status = this.run.enemySpellStatus;
     if (!this.run.enemies.some((e) => e.id === targetId)) return;
     status.applyDot(
       targetId,
       dps * dotDamageMult(),
-      Number.MAX_SAFE_INTEGER,
+      ms,
       "fire",
       "ignite",
       "talent",

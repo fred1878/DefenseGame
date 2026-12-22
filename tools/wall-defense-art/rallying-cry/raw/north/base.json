@@ -1,0 +1,17 @@
+{
+  "direction": "north",
+  "prompt": "Pixel-art game object seen from above at a steep three-quarter angle: a tall red rally banner on a short dark iron pole, facing north (facing up toward the top edge, into the field). A dark pole with a gold top rail holds a red cloth banner with a bright gold edge trim and one gold diamond emblem. The banner cloth drapes up toward the top edge. It is an object, not a person: no head, no body, no limbs, no figure, no animal. Blocky shapes, few details. The whole banner fits inside the central 24x24 pixels of a 32x32 canvas, with at least 4 transparent pixels of empty space on every side. Use only dark iron and stone, deep red, bright red, and gold. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no shadow, no glow, no text, no UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC6ElEQVR4nGNgGOmAEZ/ktkjR/17LX+NVAwIW+g7/2bk5wOyvrz8ynLl9nKAeGGDBJfFtu+z/Lw9+Maz+LvZfQvgvw+EthmDxqpd7MAwXEhNB4ZswWP4n1hEsuCRenf/BcOAwC0NYHgsDyCEv930Bi7eJu/wH0e///GXofruf0d7KA8wnFzDhkqhfyMaw/x5E+lCXIlxcjesLGAuyMIMd8/r2Q4Z3r97A5X9+/UGSA1hwSSy8+RQchClrhP+f/MQJFjPn+47iEBBYGvyGIXohA/VDABmAfAsCIIeA8K1vPGC+Xdl9hotXWRjKTD4wfHr2Eoxf3LvJYMb+mIGqDkAHoPgHOeTMoX/waOpxecNwZtEXhmurWBgcVX4xZOnI/Ke6AwShIYHOBjni6iNWMPvAoh8M3unsYEfEq0v/JzsNoANkC7GllXgG6f+rJv1hEBNgYOio/8/w8CMrXI4qDiDkkIPP/jEcfAZisTDYS/0nynIQIBgFsspM8KxHLCDWcqIcgAxSGi4jOH+vMLz6gAhALg4BMCYVMBFScHMbF5j2XqfIwGvhxGDrc55kSyhyAJ/AXzB9Zsouhpfb9zComyB8nbD9OSNNHXA4WRiejV7uU4UXy6D0oMoOqf1o6gB1ExaGp1dl4Pwzs5XhbPeJv2nvAF4LJ5xyLNxMtHfA69MPsYqDEiSX52N4/JuoWqKUeFqimkRX0Sz4JD9efMnAwCBK0JBvHz4wcAlAsiAXgwCYT3EIfNsu+//mNlEGr2lPwRgZ/L57CKdD3rx4QLTleB0AAv/17zFsnfkTRQzkmCNrfzFQC7Dgyn4gi0M3vALH82oGsf/e0FCAiBNuqFIdfNsu+391gBjWxAVKdKCECKIVeCXBNLHmMhGr8Oyab/AQQbccm3qQQ6jqANu5b3EGu7iMBJytqKIBzhHEVkyMDBQAmO+//fgAthBEi0gowLMhiP/gM/76gokSB1x7fZ0Rnv8FBFAsQ+ePgkELAEbWGSi2d4HxAAAAAElFTkSuQmCC",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

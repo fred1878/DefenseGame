@@ -27,6 +27,7 @@ export function debugMenuItems(): DebugMenuItem[] {
     { kind: "row", id: "touch" },
     { kind: "row", id: "paths" },
     { kind: "row", id: "fps" },
+    { kind: "row", id: "minimap" },
     { kind: "section", label: "GRAPHICS" },
     { kind: "row", id: "filter" },
     { kind: "row", id: "cam" },

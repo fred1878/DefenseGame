@@ -12,6 +12,8 @@ import { setConsumablesConfig } from "../gear/consumables";
 import { setShopsConfig } from "../gear/shops";
 import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
+import { normalizeWallDefenses } from "../core/data/normalizeWallDefenses";
+import { setWallDefensesConfig } from "../wallDefenses/wallDefensesConfig";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { resetTalentCombat } from "../talents/talentCombat";
 import { emptyAbilities } from "../talents/talentAbilities";
@@ -21,6 +23,8 @@ import {
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { resetBootScreenForTests } from "../core/loading/bootScreen";
+import { resetSaveRecoveryForTests } from "../core/save/saveRecovery";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
@@ -112,6 +116,8 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
+  resetBootScreenForTests();
+  resetSaveRecoveryForTests();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must
@@ -125,6 +131,9 @@ function resetSharedModuleState(): void {
   );
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
   setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
+  setWallDefensesConfig(
+    normalizeWallDefenses(readPublicJson("wall_defenses.json")),
+  );
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
   // Talent runtimes (crit, defence, movement, spells, winds, armour, coin,
   // HUD callouts) start each file at night start.

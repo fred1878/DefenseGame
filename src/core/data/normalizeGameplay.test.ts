@@ -17,10 +17,10 @@ function gameplayFixture(): LooseJson {
 describe("normalizeGameplay", () => {
   it("returns the authored numbers for every section", () => {
     const raw = gameplayFixture();
-    raw.wall = { baseHp: 3, hpPerLevel: 2, campaignWinWear: 1 };
+    raw.wall = { baseHp: 3, hpPerLevel: 2 };
     raw.feel = { ...raw.feel, townStatusMs: 900 };
     const out = normalizeGameplay(raw);
-    expect(out.wall).toEqual({ baseHp: 3, hpPerLevel: 2, campaignWinWear: 1 });
+    expect(out.wall).toEqual({ baseHp: 3, hpPerLevel: 2 });
     expect(out.feel.townStatusMs).toBe(900);
     expect(out.combat.dotTickMs).toBe(1);
   });

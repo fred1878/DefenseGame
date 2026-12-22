@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { GearCatalog, SetBonus } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import {
   owned,
@@ -146,7 +146,7 @@ describe("sellVerdict, trader asks", () => {
 });
 
 describe("sellVerdict, sets", () => {
-  function family(bonuses: { pieces: number }[]): GearCatalog {
+  function family(bonuses: SetBonus[]): GearCatalog {
     return {
       ...panelCatalog,
       affixes: {
@@ -157,43 +157,45 @@ describe("sellVerdict, sets", () => {
     };
   }
 
-  it("keeps a piece that finishes a set the worn gear was short of", () => {
-    const catalog = family([{ pieces: 1 }]);
-    const save = panelSave(1, 0, [
-      owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+  it("keeps a weaker piece whose set completion bonus makes it worth more", () => {
+    const catalog = family([
+      {
+        pieces: 2,
+        label: "+30 max HP",
+        modifiers: [{ stat: "maxHp", value: 30 }],
+      },
     ]);
-    const r = resolveItem(catalog, save.gear.items[0]!)!;
+    const save = panelSave(
+      1,
+      0,
+      [
+        owned(1, "iron_helm"),
+        owned(2, "copper_ring", { affixes: [{ id: "vital", value: 4 }] }),
+        owned(3, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+      ],
+      { helm: 1, ring1: 2 },
+    );
+    const r = resolveItem(catalog, save.gear.items[2]!)!;
+    // The cap loses armour against the Iron Helm, but the 2-piece bonus more
+    // than pays for it, so the combined value says keep.
     expect(
-      sellVerdict({ catalog, loot: panelLoot }, save, r, 2, noRows),
+      sellVerdict({ catalog, loot: panelLoot }, save, r, 3, noRows),
     ).toEqual({ action: "keep" });
   });
 
-  it("does not call a set complete when the worn gear already finished it", () => {
-    const catalog = family([{ pieces: 2 }]);
+  it("sells a much weaker piece even when it finishes a set", () => {
+    const catalog = family([
+      {
+        pieces: 1,
+        label: "attackers take 4 damage",
+        mechanics: [{ kind: "thorns", flat: 4 }],
+      },
+    ]);
     const save = panelSave(
       1,
       0,
       [
-        owned(1, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
-        owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
-        owned(3, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
-      ],
-      { helm: 1, chest: 2 },
-    );
-    const r = resolveItem(catalog, save.gear.items[2]!)!;
-    // Same roll as the worn cap: the two are level, so nothing beats it.
-    expect(
-      sellVerdict({ catalog, loot: panelLoot }, save, r, 3, noRows),
-    ).toEqual({ action: "sell" });
-  });
-
-  it("ignores a set with no bonuses", () => {
-    const catalog = family([]);
-    const save = panelSave(
-      1,
-      0,
-      [
-        owned(1, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
+        owned(1, "iron_helm"),
         owned(2, "leather_cap", { affixes: [{ id: "vital", value: 4 }] }),
       ],
       { helm: 1 },

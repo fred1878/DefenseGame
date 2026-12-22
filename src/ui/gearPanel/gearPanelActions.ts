@@ -1,4 +1,5 @@
 import { equippedSlotOf, isItemLocked } from "../../gear/inventory";
+import { itemCannotUnequip } from "../../gear/traits";
 import { sellValue } from "../../gear/itemStats";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
@@ -28,9 +29,10 @@ export function gearPanelActions(
     return { canEquip: false, canUnequip: false, canSell: false, sellPrice: 0 };
   }
   const equipped = equippedSlotOf(save.gear, sel.item.uid) !== undefined;
+  const bound = itemCannotUnequip(ctx.catalog, sel.item);
   return {
     canEquip: !equipped,
-    canUnequip: equipped,
+    canUnequip: equipped && !bound,
     // Only bag items sell: a worn one has to come off first, and a locked
     // one has to be unlocked.
     canSell: !equipped && !isItemLocked(save.gear, sel.item.uid),

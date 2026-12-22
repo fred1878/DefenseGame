@@ -1,22 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { createNewSave } from "../../core/save/GameState";
 import {
+  baselineWinsByFight,
   bootstrapInterval,
   brierInterval,
   brierScore,
   carriedBoost,
+  clusterBootstrapInterval,
   enemyPowerMarkdown,
   type FightOutcome,
   FIT_GRID,
+  fightPairKey,
   fightQuality,
   fightSample,
   fightSummaryMarkdown,
   type FitSample,
   findRegimeShift,
+  fitCalibrationOffsets,
   fitDeltaMarkdown,
   fitPowerModel,
   fitPowerModelPerRegime,
   invalidReason,
+  leaveOneNightOutCalibration,
   logLoss,
   logLossInterval,
   logitCoefficients,
@@ -33,6 +38,8 @@ import {
   sweepKnob,
   sweepPredictionSpread,
   validFights,
+  variantPairs,
+  variantWinsByFight,
   WEIGHT_GRID,
 } from "./fights";
 import { createEmptyGear } from "../../gear/saveGear";
@@ -507,6 +514,90 @@ describe("fights", () => {
     ).toEqual({ agree: 7, total: 8 });
   });
 
+  it("pairs repeated fights by save and repeat, not by the last row", () => {
+    // One save played twice: the baseline wins repeat 1 and loses repeat 2;
+    // the variant flips both. Keyed by source alone the last row overwrote
+    // the first, so the two repeats would pair against the wrong fight.
+    const row = (
+      rep: number,
+      won: boolean,
+      variant = "baseline",
+    ): FightOutcome => ({
+      night: 10,
+      strategy: "balanced",
+      tier: "p50",
+      predicted: 0.5,
+      won,
+      variant,
+      source: "s1",
+      rep,
+    });
+    const rows: FightOutcome[] = [
+      row(1, true),
+      row(2, false),
+      row(1, false, "enemy grunt@10×2"),
+      row(2, true, "enemy grunt@10×2"),
+    ];
+    expect(fightPairKey("s1", 1)).toBe("s1#1");
+    expect(fightPairKey("s1", 2)).toBe("s1#2");
+    expect(fightPairKey("s1")).toBe("s1#1");
+    const baseline = baselineWinsByFight(rows);
+    expect([...baseline.entries()].sort()).toEqual([
+      ["s1#1", true],
+      ["s1#2", false],
+    ]);
+    expect(variantPairs(rows, "enemy grunt@10×2", baseline)).toEqual([
+      { base: true, variant: false, source: "s1" },
+      { base: false, variant: true, source: "s1" },
+    ]);
+    const wins = variantWinsByFight(rows);
+    expect(wins.get("enemy grunt@10×2")?.get("s1#1")).toBe(false);
+    expect(wins.get("enemy grunt@10×2")?.get("s1#2")).toBe(true);
+    // The summary pairs each repeat with its own baseline fight: one win and
+    // one loss flipped, so the paired slope is 0. The source run has one
+    // result per save, so only repeat 1 is checked as its reproduction.
+    const source: FightOutcome[] = [
+      {
+        night: 10,
+        strategy: "balanced",
+        tier: "p50",
+        predicted: 0.5,
+        won: true,
+      },
+    ];
+    const s = summarizePerturbations(rows, "baseline", source)!;
+    expect(s.reproduced).toEqual({ agree: 1, total: 1 });
+    expect(s.variants[0]!.paired).toMatchObject({
+      pairs: 2,
+      won: 1,
+      lost: 1,
+      slope: 0,
+    });
+  });
+
+  it("resamples whole source saves so repeats do not narrow the interval", () => {
+    // Cluster A has nine rows at 0, cluster B has one row at 1. Resampling
+    // rows keeps the mean near 0.1; resampling the two clusters can draw B
+    // twice, so the interval has to reach 1.
+    type Row = { cluster: string; y: number };
+    const rows: Row[] = [
+      ...Array.from({ length: 9 }, () => ({ cluster: "a", y: 0 })),
+      { cluster: "b", y: 1 },
+    ];
+    const mean = (sample: readonly Row[]) =>
+      sample.reduce((sum, r) => sum + r.y, 0) / sample.length;
+    const row = bootstrapInterval(rows, mean, { resamples: 2000, seed: 1 });
+    const cluster = clusterBootstrapInterval(rows, (r) => r.cluster, mean, {
+      resamples: 2000,
+      seed: 1,
+    });
+    expect(row).not.toBeNull();
+    expect(cluster).not.toBeNull();
+    expect(row!.hi).toBeLessThan(0.5);
+    expect(cluster!.hi).toBe(1);
+    expect(clusterBootstrapInterval<Row>([], () => "a", mean)).toBeNull();
+  });
+
   it("drops telemetry that says the fight did not happen", () => {
     const rows: FightOutcome[] = [
       { night: 7, strategy: "a", tier: "p50", predicted: 0.5, won: true },
@@ -638,6 +729,103 @@ describe("fights", () => {
       (v) => typeof v === "number",
     ).length;
     expect(knobs).toBe(numeric);
+  });
+
+  it("fits a shrunk log-odds offset per night and strategy", () => {
+    const base = fightSample(data, createNewSave());
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: {},
+      strategyOffsets: {},
+    };
+    const samples: FitSample[] = [1, 3].flatMap((night) => {
+      const def = { ...base.night, night };
+      return [0, 1, 2].flatMap((reps) => [
+        {
+          ...base,
+          night: def,
+          strategy: "alpha",
+          won: reps < 3,
+        },
+        {
+          ...base,
+          night: def,
+          strategy: "beta",
+          won: reps >= 3,
+        },
+      ]);
+    });
+    const fit = fitCalibrationOffsets(samples, model, {
+      nightLambda: 4,
+      strategyLambda: 2,
+    });
+    expect(fit.logLoss).toBeLessThan(fit.startLogLoss);
+    expect(fit.strategies.alpha!).toBeGreaterThan(fit.strategies.beta!);
+    // Night 2 was not played: it interpolates between nights 1 and 3.
+    expect(fit.nights["2"]).toBeCloseTo(
+      (fit.nights["1"]! + fit.nights["3"]!) / 2,
+      10,
+    );
+    // A stronger ridge shrinks the same offsets toward zero.
+    const shrunk = fitCalibrationOffsets(samples, model, {
+      nightLambda: 400,
+      strategyLambda: 400,
+    });
+    expect(Math.abs(shrunk.strategies.alpha!)).toBeLessThan(
+      Math.abs(fit.strategies.alpha!),
+    );
+    // No samples: nothing to fit, no offsets.
+    expect(fitCalibrationOffsets([], model)).toMatchObject({
+      nights: {},
+      strategies: {},
+      logLoss: 0,
+    });
+  });
+
+  it("checks the night ridge on held-out nights", () => {
+    const base = fightSample(data, createNewSave());
+    const model = {
+      ...DEFAULT_POWER_MODEL,
+      nightOffsets: {},
+      strategyOffsets: {},
+    };
+    const samples: FitSample[] = [1, 2, 3].flatMap((night) => {
+      const def = { ...base.night, night };
+      return [0, 1, 2, 3].flatMap((reps) => [
+        {
+          ...base,
+          night: def,
+          strategy: "alpha",
+          won: reps === 0,
+        },
+        {
+          ...base,
+          night: def,
+          strategy: "beta",
+          won: reps > 0,
+        },
+      ]);
+    });
+    const cv = leaveOneNightOutCalibration(samples, model, {
+      nightLambdas: [null, 1, 4],
+      strategyLambda: 2,
+    });
+    expect(cv.folds).toBe(3);
+    expect(cv.rows).toHaveLength(3);
+    expect(cv.rows[0]!.nightLambda).toBeNull();
+    for (const row of cv.rows) {
+      expect(row.nights).toHaveLength(3);
+      expect(row.logLoss).toBeGreaterThanOrEqual(0);
+      expect(row.baseLogLoss).toBeGreaterThan(0);
+      expect(Number.isFinite(row.logLoss)).toBe(true);
+    }
+    expect(cv.rows.some((row) => row.nightLambda === cv.bestNightLambda)).toBe(
+      true,
+    );
+    // A strategy-only fit leaves the night map empty.
+    expect(
+      fitCalibrationOffsets(samples, model, { skipNights: true }).nights,
+    ).toEqual({});
   });
 
   it("scores one fight sample the way the report does", () => {

@@ -83,7 +83,7 @@ export type TalentHooks = {
   playerWarding: () => boolean;
   /** Multiplier on the player's flat damage reduction (Still Field). */
   flatReductionMult: () => number;
-  /** Flat reduction talents add on top (Hold the Line, Grit, Unbowed, Last Stand). */
+  /** Flat reduction talents add on top (Hold the Line, Grit, All In, Last Stand). */
   flatReductionBonus: () => number;
   /** Multiplier on healing the player receives (Iron Stomach). */
   healingReceivedMult: () => number;
@@ -123,6 +123,8 @@ export type TalentHooks = {
   onPlayerHitIgnored: (amount: number, attackerId?: string) => void;
   /** A weapon hit landed; roll talent hit reactions (Kairos' Due). */
   onWeaponHitTalent: (targetId: string) => void;
+  /** A spell direct hit landed; roll scoped on-hit procs (Kairos slow/stun). */
+  onSpellDirectHitProcs: (targetId: string) => void;
 };
 
 const NO_HOOKS: TalentHooks = {
@@ -169,6 +171,7 @@ const NO_HOOKS: TalentHooks = {
   dodgePlayerHit: () => false,
   onPlayerHitIgnored: () => undefined,
   onWeaponHitTalent: () => undefined,
+  onSpellDirectHitProcs: () => undefined,
 };
 
 let hooks: TalentHooks = NO_HOOKS;
@@ -323,7 +326,7 @@ export function talentFlatReductionMult(): number {
   return hooks.flatReductionMult();
 }
 
-/** Flat reduction talents add after the gear total (Hold the Line, Grit, Unbowed). */
+/** Flat reduction talents add after the gear total (Hold the Line, Grit, All In). */
 export function talentFlatReductionBonus(): number {
   return hooks.flatReductionBonus();
 }
@@ -424,4 +427,9 @@ export function noteTalentHitIgnored(
 /** Report a weapon hit for talent on-hit reactions. */
 export function noteTalentWeaponHitTalent(targetId: string): void {
   hooks.onWeaponHitTalent(targetId);
+}
+
+/** Report a spell direct hit for scoped on-hit procs. */
+export function noteSpellDirectHitProcs(targetId: string): void {
+  hooks.onSpellDirectHitProcs(targetId);
 }

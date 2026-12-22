@@ -43,6 +43,8 @@
     "src/ui/gearPanel/labelAtlas/cardFontAtlas.ts": "WeakMap metrics keyed by font data; loadingFaces tracks in-flight font loads",
     "src/ui/gearPanel/labelAtlas/labelFit.ts": "WeakMap memo keyed by per-test text objects",
     "src/ui/gearPanel/labelAtlas/labelPaint.ts": "WeakMap style cache keyed by per-test Text objects",
+    "src/ui/panels/AssetLoadToast.ts": "WeakMap of the active optional-asset toast per scene; keyed by per-test scene objects",
+    "src/ui/panels/FatalErrorPanel.ts": "WeakMap tracking open fatal panels per scene; entries keyed by per-test scene objects",
     "src/ui/panels/rosterLabels.ts": "WeakMaps keyed by per-test panel and text objects",
     "src/ui/panels/scrollListInput.ts": "WeakSet of per-test input objects",
     "src/ui/spellBarSort/spellBarParchment.ts": "WeakMap bake cache keyed by per-test scene objects"

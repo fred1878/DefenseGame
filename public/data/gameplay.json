@@ -1,8 +1,7 @@
 {
   "wall": {
     "baseHp": 100,
-    "hpPerLevel": 50,
-    "campaignWinWear": 2
+    "hpPerLevel": 50
   },
   "nightEnd": {
     "winHealHp": 10
@@ -20,7 +19,6 @@
     "minSlowSpeedMul": 0.1,
     "enemyKnockbackDecayMs": 260,
     "knockbackWeightBaseline": 100,
-    "enemyProjectileKnockbackMul": 0.65,
     "enemyProjectileHitSlackPx": 6,
     "playerProjectileHitSlackPx": 6,
     "lobOvershootPx": 14,
@@ -41,6 +39,13 @@
     "playerMeleeSlashVolume": 0.52,
     "enemyMeleeSlashVolume": 0.48,
     "fireWhooshVolume": 0.55,
+    "wallSentryVolume": 0.42,
+    "pitchSpoutsVolume": 0.45,
+    "wallScorpionVolume": 0.5,
+    "wardStonesVolume": 0.5,
+    "witchfireBraziersVolume": 0.5,
+    "rallyingCryVolume": 0.55,
+    "beaconFlareVolume": 0.55,
     "coinSpendVolume": 0.58,
     "coinGainVolume": 0.62,
     "uiPanelVolume": 0.5,

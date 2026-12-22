@@ -11,11 +11,13 @@ import {
   type ItemSortMode,
 } from "../../gear/inventory";
 import { resolveItem, sellValue } from "../../gear/itemStats";
+import { itemCannotUnequip } from "../../gear/traits";
 import { uniqueCodexProgress } from "../../gear/uniqueCodex";
 import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { iconForSlot, type UiIconName } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
+import { footnoteStatusText } from "./shopPanelActions";
 import {
   BAG_TILES_PER_PAGE,
   carriedConsumables,
@@ -41,7 +43,8 @@ import {
   type StatRow,
   type TileView,
 } from "./gearPanelView";
-import type { ActionView, DetailView } from "./shopPanelView";
+import type { ActionView, ChipView, DetailView } from "./shopPanelView";
+import { filterChips } from "./shopPanelTabs";
 
 export type SlotView = {
   slot: EquipSlot;
@@ -80,6 +83,8 @@ export type InventoryView = {
   detail: DetailView | null;
   actions: ActionView[];
   footnote: { text: string; color: string };
+  /** Gear tab's category filter chips; empty on the other tabs. */
+  chips: ChipView[];
   /** Uniques tab badge: found / total over every authored unique. */
   codexBadge: string;
   /** The page of the codex to draw; null on the other tabs. */
@@ -190,6 +195,7 @@ function actions(
   const equipped = r
     ? equippedSlotOf(save.gear, r.item.uid) !== undefined
     : false;
+  const bound = r ? itemCannotUnequip(ctx.catalog, r.item) : false;
   // Only bag items sell: a worn item has to come off first, and a locked one
   // has to be unlocked.
   const sellable = !!r && !equipped && !isItemLocked(save.gear, r.item.uid);
@@ -201,7 +207,7 @@ function actions(
           label: "Unequip",
           icon: "arrowUp",
           style: "neutral",
-          enabled: true,
+          enabled: !bound,
         }
       : {
           id: "equip",
@@ -272,10 +278,11 @@ export function inventoryView(
     stats: totalStatRows(
       ctx.catalog,
       save.gear,
-      8,
+      undefined,
       saveTalentBonus(save),
       save.night,
     ),
+    chips: state.view === "gear" ? filterChips(state) : [],
     bagLabel: uniques
       ? ""
       : consumables
@@ -291,9 +298,13 @@ export function inventoryView(
         ? consumableDetail(ctx, save, state)
         : itemDetail(ctx, save, state),
     actions: uniques ? [] : actions(ctx, save, state),
-    footnote: state.status
-      ? { text: state.status, color: DG_THEME.accentGoldBright }
-      : { text: "", color: DG_THEME.textSecondary },
+    footnote: (() => {
+      const text = state.status ? footnoteStatusText(state.status) : "";
+      return {
+        text,
+        color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+      };
+    })(),
     codexBadge: `${codexProgress.found}/${codexProgress.total}`,
     codex: uniques
       ? codexPageView(

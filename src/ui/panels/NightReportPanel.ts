@@ -6,7 +6,7 @@
  * returns to town).
  *
  * The drawing lives in the `nightReport*` modules: this class only holds the
- * report, the four board layers and the keys.
+ * report, the board layers and the keys.
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
@@ -17,10 +17,12 @@ import {
   type ReportPaintCtx,
   type ReportTab,
 } from "./nightReportColors";
+import { paintBuffs } from "./nightReportBuffs";
 import { paintDamage } from "./nightReportDamage";
 import { paintField } from "./nightReportField";
 import {
   layoutNightReport,
+  layoutNightReportBuffs,
   layoutNightReportDamage,
   layoutNightReportField,
   layoutNightReportSpells,
@@ -45,6 +47,7 @@ export class NightReportPanel {
   private overviewLayer: Phaser.GameObjects.Container | null = null;
   private damageLayer: Phaser.GameObjects.Container | null = null;
   private spellsLayer: Phaser.GameObjects.Container | null = null;
+  private buffsLayer: Phaser.GameObjects.Container | null = null;
   private fieldLayer: Phaser.GameObjects.Container | null = null;
   private activeTab: ReportTab = "overview";
 
@@ -157,6 +160,8 @@ export class NightReportPanel {
         return this.report.spells
           ? layoutNightReportSpells(this.report)
           : layoutNightReport(this.report);
+      case "buffs":
+        return layoutNightReportBuffs(this.report);
       case "field":
         return this.report.field
           ? layoutNightReportField(this.report)
@@ -217,6 +222,20 @@ export class NightReportPanel {
       }
       return this.spellsLayer;
     }
+    if (tab === "buffs") {
+      const buffs = this.report.buffs;
+      if (!buffs) return null;
+      if (!this.buffsLayer) {
+        this.buffsLayer = paintBuffs(
+          this.scene,
+          this.report,
+          buffs,
+          this.paintCtx(),
+        );
+        this.root.add(this.buffsLayer);
+      }
+      return this.buffsLayer;
+    }
     const field = this.report.field;
     if (!field) return null;
     if (!this.fieldLayer) {
@@ -235,6 +254,7 @@ export class NightReportPanel {
     this.overviewLayer?.setVisible(tab === "overview");
     this.damageLayer?.setVisible(tab === "damage");
     this.spellsLayer?.setVisible(tab === "spells");
+    this.buffsLayer?.setVisible(tab === "buffs");
     this.fieldLayer?.setVisible(tab === "field");
   }
 

@@ -54,6 +54,10 @@ import {
 import { ENTITY_PHYSICS_BOOT_KEYS } from "./normalizeEntityPhysics";
 import { GAMEPLAY_DOC_KEYS } from "./normalizeGameplay";
 import {
+  WALL_DEFENSE_TIER_BOOT_KEYS,
+  WALL_DEFENSES_ENTRY_BOOT_KEYS,
+} from "./normalizeWallDefenses";
+import {
   DAMAGE_NUMBERS_BOOT_KEYS,
   DAMAGE_NUMBERS_MOTION_BOOT_KEYS,
   DAMAGE_NUMBERS_STYLE_BOOT_KEYS,
@@ -67,6 +71,7 @@ import {
   ITEMS_AFFIX_RAMP_DOC_KEYS,
   ITEMS_AFFIX_RIDER_DOC_KEYS,
   ITEMS_AFFIX_SPLIT_DOC_KEYS,
+  ITEMS_AFFIX_PRICING_DOC_KEYS,
   ITEMS_AFFIX_WINDOW_DOC_KEYS,
   ITEMS_BASE_BOOT_KEYS,
   ITEMS_FILE_BOOT_KEYS,
@@ -155,6 +160,7 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...ITEMS_RANGED_BOOT_KEYS,
     ...ITEMS_WEAPON_EXTRA_KEYS,
     ...ITEMS_AFFIX_BOOT_KEYS,
+    ...ITEMS_AFFIX_PRICING_DOC_KEYS,
     ...ITEMS_AFFIX_WINDOW_DOC_KEYS,
     ...ITEMS_AFFIX_SPLIT_DOC_KEYS,
     ...ITEMS_AFFIX_RIDER_DOC_KEYS,
@@ -217,6 +223,10 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
   ]),
   "waves.json": [...WAVES_DOC_KEYS],
   "gameplay.json": GAMEPLAY_DOC_KEYS,
+  "wall_defenses.json": uniqueSorted([
+    ...WALL_DEFENSES_ENTRY_BOOT_KEYS,
+    ...WALL_DEFENSE_TIER_BOOT_KEYS,
+  ]),
   "damage-numbers.json": uniqueSorted([
     ...DAMAGE_NUMBERS_BOOT_KEYS,
     ...DAMAGE_NUMBERS_STYLE_BOOT_KEYS,

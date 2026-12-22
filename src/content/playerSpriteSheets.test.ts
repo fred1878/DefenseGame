@@ -3,14 +3,30 @@ import { describe, expect, it } from "vitest";
 import {
   PLAYER_ANIM_CLIPS,
   PLAYER_ANIM_SPEC,
-  PLAYER_SHEET_CELL,
+  PLAYER_FEET_BELOW_CENTER_WU,
+  PLAYER_SHEET_CELL_BY_CLIP,
   PLAYER_SPRITE_SHEET_ASSETS,
   playPlayerAnim,
   playerAnimDurationMs,
+  playerAnimFrameCount,
   playerAnimKey,
+  playerAttackPlaybackTimeScale,
+  playerClipPlacement,
   playerClipTexture,
   registerPlayerSpriteSheetAnimations,
 } from "./playerSpriteSheets";
+import type { PlayerDirection } from "./assets";
+
+const ALL_DIRECTIONS: PlayerDirection[] = [
+  "s",
+  "se",
+  "e",
+  "ne",
+  "n",
+  "nw",
+  "w",
+  "sw",
+];
 
 function sceneWith(widths: Record<string, number>) {
   const created: {
@@ -43,61 +59,143 @@ function allSheetWidths(): Record<string, number> {
   return Object.fromEntries(
     PLAYER_ANIM_CLIPS.map((clip) => [
       playerClipTexture(clip),
-      PLAYER_SHEET_CELL * PLAYER_ANIM_SPEC[clip].frames,
+      PLAYER_SHEET_CELL_BY_CLIP[clip] * PLAYER_ANIM_SPEC[clip].frames,
     ]),
   );
 }
 
 describe("player sprite sheet catalog", () => {
-  it("packs one sheet per clip, sized to the 64 px cell", () => {
+  it("packs one sheet per clip", () => {
     const keys = PLAYER_SPRITE_SHEET_ASSETS.map((asset) => asset.key);
 
     expect(keys).toEqual([
       "player_idle",
       "player_walk",
+      "player_run",
       "player_attack",
+      "player_runAttack",
       "player_cast",
+      "player_castInstant",
     ]);
+    expect(
+      PLAYER_SPRITE_SHEET_ASSETS.find((asset) => asset.key === "player_cast")
+        ?.file,
+    ).toBe("sprites/hero/hero-cast_8dir.png");
     for (const asset of PLAYER_SPRITE_SHEET_ASSETS) {
       expect(asset.file).toMatch(
-        /^sprites\/player\/(idle|walk|attack|cast)\.png$/,
+        /^sprites\/hero\/hero-(idle|walk|run-attack|run|sword-swing|instant-cast|cast)_8dir\.png$/,
       );
-      expect(asset.frameWidth).toBe(PLAYER_SHEET_CELL);
-      expect(asset.frameHeight).toBe(PLAYER_SHEET_CELL);
+      expect(asset.frameWidth).toBe(
+        PLAYER_SHEET_CELL_BY_CLIP[
+          asset.key.replace("player_", "") as (typeof PLAYER_ANIM_CLIPS)[number]
+        ],
+      );
+      expect(asset.frameHeight).toBe(asset.frameWidth);
     }
   });
 
   it("names an animation per clip and facing", () => {
     expect(playerAnimKey("walk", "e")).toBe("player_walk_e");
+    expect(playerAnimKey("walk", "se")).toBe("player_walk_se");
     expect(playerAnimKey("cast", "n")).toBe("player_cast_n");
+    expect(playerAnimKey("attack", "nw")).toBe("player_attack_nw");
   });
 
   it("reports clip length from frames and frame rate", () => {
-    expect(playerAnimDurationMs("idle")).toBeCloseTo((1 / 6) * 1000);
-    expect(playerAnimDurationMs("attack")).toBeCloseTo((6 / 12) * 1000);
+    expect(playerAnimDurationMs("idle")).toBeCloseTo((3 / (1000 / 500)) * 1000);
+    expect(playerAnimDurationMs("attack")).toBeCloseTo(
+      (8 / (1000 / 100)) * 1000,
+    );
+    expect(playerAnimDurationMs("attack", "w")).toBeCloseTo(
+      (7 / (1000 / 100)) * 1000,
+    );
+    expect(playerAnimDurationMs("cast")).toBeCloseTo((3 / (1000 / 150)) * 1000);
+    expect(playerAnimFrameCount("attack", "w")).toBe(7);
+    expect(playerAnimFrameCount("attack", "s")).toBe(8);
+  });
+
+  it("places every clip and facing on one foot line", () => {
+    for (const clip of PLAYER_ANIM_CLIPS) {
+      for (const dir of ALL_DIRECTIONS) {
+        const { displayPx, originY, footFraction } = playerClipPlacement(
+          clip,
+          dir,
+        );
+        expect(displayPx).toBeGreaterThan(0);
+        expect((footFraction - originY) * displayPx).toBeCloseTo(
+          PLAYER_FEET_BELOW_CENTER_WU,
+          10,
+        );
+      }
+    }
+  });
+
+  it("retimes melee frames so contact opens the active window", () => {
+    const timings = { windupMs: 120, activeMs: 120, recoveryMs: 260 };
+    expect(playerAttackPlaybackTimeScale("s", "windup", timings)).toBeCloseTo(
+      (4 * 100) / 120,
+    );
+    expect(playerAttackPlaybackTimeScale("s", "strike", timings)).toBeCloseTo(
+      (4 * 100) / 380,
+    );
+    expect(playerAttackPlaybackTimeScale("w", "windup", timings)).toBeCloseTo(
+      (2 * 100) / 120,
+    );
+    expect(playerAttackPlaybackTimeScale("w", "strike", timings)).toBeCloseTo(
+      (5 * 100) / 380,
+    );
+    expect(
+      playerAttackPlaybackTimeScale("s", "strike", {
+        windupMs: 0,
+        activeMs: 0,
+        recoveryMs: 0,
+      }),
+    ).toBe(1);
   });
 });
 
 describe("registerPlayerSpriteSheetAnimations", () => {
-  it("registers four facings per loaded clip, looping idle and walk only", () => {
+  it("registers eight facings per loaded clip, diagonals included", () => {
     const { scene, created } = sceneWith(allSheetWidths());
 
     registerPlayerSpriteSheetAnimations(scene);
 
-    expect(created).toHaveLength(PLAYER_ANIM_CLIPS.length * 4);
+    expect(created).toHaveLength(PLAYER_ANIM_CLIPS.length * 8);
+    // walk: 8 frames, the south-east row is row 1 -> start 8
+    expect(
+      created.find((entry) => entry.key === "player_walk_se"),
+    ).toMatchObject({
+      frames: { texture: "player_walk", start: 8, end: 15 },
+      repeat: -1,
+    });
+    // walk: east row is row 2 -> start 16
     expect(
       created.find((entry) => entry.key === "player_walk_e"),
     ).toMatchObject({
-      frames: { texture: "player_walk", start: 9, end: 17 },
-      frameRate: 9,
+      frames: { texture: "player_walk", start: 16, end: 23 },
       repeat: -1,
     });
+    // attack: west row is row 6 with 7 frames; south-west is row 7 with 8
     expect(
       created.find((entry) => entry.key === "player_attack_w"),
-    ).toMatchObject({ frameRate: 12, repeat: 0 });
+    ).toMatchObject({
+      frames: { texture: "player_attack", start: 48, end: 54 },
+      frameRate: 1000 / 100,
+      repeat: 0,
+    });
     expect(
-      created.find((entry) => entry.key === "player_cast_n"),
-    ).toMatchObject({ frameRate: 10, repeat: 0 });
+      created.find((entry) => entry.key === "player_attack_sw"),
+    ).toMatchObject({
+      frames: { texture: "player_attack", start: 56, end: 63 },
+    });
+    // cast: north-east row is row 3 -> start 9
+    expect(
+      created.find((entry) => entry.key === "player_cast_ne"),
+    ).toMatchObject({
+      frames: { texture: "player_cast", start: 9, end: 11 },
+      frameRate: 1000 / 150,
+      repeat: 0,
+    });
   });
 
   it("skips sheets the scene did not load", () => {
@@ -107,7 +205,7 @@ describe("registerPlayerSpriteSheetAnimations", () => {
 
     registerPlayerSpriteSheetAnimations(scene);
 
-    expect(created.some((entry) => entry.key.startsWith("player_cast"))).toBe(
+    expect(created.some((entry) => entry.key.startsWith("player_cast_"))).toBe(
       false,
     );
     expect(created.some((entry) => entry.key.startsWith("player_idle"))).toBe(
@@ -143,6 +241,14 @@ describe("playPlayerAnim", () => {
       { key: "player_attack_w", ignoreIfPlaying: false },
     ]);
     expect(anims.timeScale).toBe(1);
+  });
+
+  it("plays a diagonal clip", () => {
+    const { sprite, played } = spritePlaying();
+
+    expect(playPlayerAnim(sprite, "walk", "se", false)).toBe(true);
+
+    expect(played).toEqual([{ key: "player_walk_se", ignoreIfPlaying: false }]);
   });
 
   it("repeats a once-through clip when a channel sustains it", () => {

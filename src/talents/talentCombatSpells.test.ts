@@ -4,6 +4,7 @@ import {
   noteTalentEnemyDied,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteSpellDirectHitProcs,
   noteTalentSpellHit,
   noteTalentWeaponHitTalent,
   talentControlCritMult,
@@ -59,7 +60,7 @@ const FREE: TalentControlStatus = {
 function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
   const calls = {
     keg: [] as string[],
-    burn: [] as Array<[string, number]>,
+    burn: [] as Array<[string, number, number]>,
     reflect: [] as Array<[string, number, number]>,
     line: [] as Array<[string, number, number, number]>,
     spellBurn: [] as Array<[string, number, number]>,
@@ -68,7 +69,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
   const h: TalentSceneHooks = {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
     spawnKeg: (id) => calls.keg.push(id),
-    applyBurn: (id, dps) => calls.burn.push([id, dps]),
+    applyBurn: (id, dps, ms) => calls.burn.push([id, dps, ms]),
     applyBleed: () => undefined,
     isBurning: () => false,
     inMeleeRange: () => false,
@@ -179,18 +180,18 @@ describe("stillness", () => {
 describe("deathless shadowform", () => {
   const deathless = {
     durationMs: 50000,
-    spellDamagePct: 20,
     shadowDamagePct: 100,
     boltPowerPct: 100,
+    moveSpeedPct: 8,
   };
 
-  it("applies its spell and shadow bonuses only while Shadowform is up", () => {
+  it("applies its shadow bonus only while Shadowform is up and not to other spells", () => {
     install({ deathlessShadowform: deathless });
     noteTalentShadowform(false);
     expect(talentSpellDamageMult({ damageType: "fire" })).toBe(1);
     noteTalentShadowform(true);
-    expect(talentSpellDamageMult({ damageType: "fire" })).toBeCloseTo(1.2);
-    expect(talentSpellDamageMult({ damageType: "shadow" })).toBeCloseTo(2.4);
+    expect(talentSpellDamageMult({ damageType: "fire" })).toBe(1);
+    expect(talentSpellDamageMult({ damageType: "shadow" })).toBeCloseTo(2);
     noteTalentShadowform(false);
     expect(talentSpellDamageMult({ damageType: "shadow" })).toBe(1);
   });
@@ -211,6 +212,19 @@ const NON_CRIT_WEAPON = {
 const NON_CRIT_SPELL = playerSpellHit(10, "fire", "blast");
 
 describe("combustion and crit hooks", () => {
+  it("shows banked Combustion stacks in the HUD and clears them on a spell crit", () => {
+    install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    noteTalentNonCrit("e1", NON_CRIT_SPELL);
+    expect(
+      talentBuffViews().find((view) => view.id === "combustion"),
+    ).toMatchObject({ label: "Combustion", stacks: 2 });
+    noteTalentCrit("e1", "spell");
+    expect(talentBuffViews().some((view) => view.id === "combustion")).toBe(
+      false,
+    );
+  });
+
   it("builds spell crit chance and damage on spell non-crits and resets on a spell crit", () => {
     install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
     noteTalentNonCrit("e1", NON_CRIT_SPELL);
@@ -253,7 +267,7 @@ describe("combustion and crit hooks", () => {
   });
 
   it("drops a powder keg on a spell crit only", () => {
-    install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
+    install({ powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
@@ -263,8 +277,8 @@ describe("combustion and crit hooks", () => {
     expect(calls.burn).toEqual([]);
   });
 
-  it("burns only on spell crits", () => {
-    install({ spellCritBurn: { dps: 4 } });
+  it("burns only on spell crits, as a share of the hit per second", () => {
+    install({ spellCritBurn: { pctPerSec: 20 } });
     const calls = hooks();
     for (const cause of [
       "weapon",
@@ -275,24 +289,24 @@ describe("combustion and crit hooks", () => {
       "structure",
       undefined,
     ] as const) {
-      noteTalentCrit("e1", cause);
+      noteTalentCrit("e1", cause, 10, 50, 100);
     }
     expect(calls.burn).toEqual([]);
-    noteTalentCrit("e2", "spell");
-    expect(calls.burn).toEqual([["e2", 4]]);
+    noteTalentCrit("e2", "spell", 10, 50, 100);
+    expect(calls.burn).toEqual([["e2", 20, Number.POSITIVE_INFINITY]]);
     expect(calls.keg).toEqual([]);
   });
 
   it("crits safely with no scene hooks installed", () => {
     install({
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
-      spellCritBurn: { dps: 4 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
+      spellCritBurn: { pctPerSec: 20 },
     });
-    expect(() => noteTalentCrit("e1", "spell")).not.toThrow();
+    expect(() => noteTalentCrit("e1", "spell", 10, 50, 100)).not.toThrow();
   });
 
   it("ignites on a spell crit only, never a talent or reflect crit", () => {
-    install({ spellCritBurn: { dps: 4 } });
+    install({ spellCritBurn: { pctPerSec: 20 } });
     const calls = hooks();
     const enemy = (id: string): Damageable => ({
       id,
@@ -314,7 +328,8 @@ describe("combustion and crit hooks", () => {
     } finally {
       applyEffectivePlayerTuning(basePlayerTuning());
     }
-    expect(calls.burn).toEqual([["spell", 4]]);
+    // A 10-damage spell crit at +50% crit damage deals 15; 20% of it is 3 a second.
+    expect(calls.burn).toEqual([["spell", 3, Number.POSITIVE_INFINITY]]);
   });
 });
 
@@ -385,6 +400,26 @@ describe("Kairos rolls", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     noteTalentWeaponHitTalent("e2");
     expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+  });
+
+  it("forwards spell-direct procs to the scene", () => {
+    const applySpellDirectHitProcs = vi.fn();
+    hooks();
+    setTalentSceneHooks({
+      controlStatus: () => FREE,
+      spawnKeg: () => undefined,
+      applyBurn: () => undefined,
+      applyBleed: () => undefined,
+      isBurning: () => false,
+      inMeleeRange: () => false,
+      reflectHit: () => undefined,
+      stunLine: () => undefined,
+      coinFlip: () => undefined,
+      applySpellDirectHitProcs,
+    });
+    setTalentAbilities(emptyAbilities());
+    noteSpellDirectHitProcs("e3");
+    expect(applySpellDirectHitProcs).toHaveBeenCalledWith("e3");
   });
 
   it("leaves a control's own crit roll alone at zero crit chance", () => {

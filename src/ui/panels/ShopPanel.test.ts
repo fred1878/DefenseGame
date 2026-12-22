@@ -130,6 +130,17 @@ describe("ShopPanel", () => {
     h.panel.destroy();
   });
 
+  it("shows a codex toast when a purchase records a new unique", () => {
+    const s = panelSave(1, 5000);
+    s.shops.trader = [emberbrand];
+    const h = open("trader", s);
+    h.tap("shop-card-0");
+    h.tap("shop-buy");
+    expect(h.save().discoveredUniques.emberbrand).toBe(1);
+    expect(h.texts()).toContain("New codex entry: Emberbrand");
+    h.panel.destroy();
+  });
+
   it("keeps the rest of the stock beside a hidden unique", () => {
     // Hiding a repeated unique leaves its neighbours on the grid.
     const s = panelSave(1, 5000);
@@ -301,7 +312,7 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).toMatch(/Press again/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
-    expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 13 items for \d+g/);
   });
 
   it("sells only the filtered bag items from the sell tab", () => {
@@ -316,7 +327,7 @@ describe("ShopPanel", () => {
     h.tap("shop-sellAll");
     // The sword stays: the "armour" chip was active.
     expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
-    expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
+    expect(h.texts().join("\n")).not.toMatch(/Sold 1 item for \d+g/);
   });
 
   it("locks a held bag slip on the Sell tab", () => {
@@ -460,7 +471,7 @@ describe("ShopPanel", () => {
     // the slip answers it with the single word.
     expect(t).toContain("KEEP");
     expect(t).not.toContain("fills your empty helm");
-    expect(t).toMatch(/1 item · worth \d+g/);
+    expect(t).not.toMatch(/worth \d+g/);
     h.tap("shop-tab-buy");
     expect(h.texts().join("\n")).not.toContain("KEEP");
   });

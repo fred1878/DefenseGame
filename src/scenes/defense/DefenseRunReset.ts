@@ -27,6 +27,7 @@ export function resetDefenseRun(
   run.nightSummary = null;
   run.enemies = [];
   run.structures = null;
+  run.wallDefenses = null;
   run.enemyTargetCache.length = 0;
   run.enemyTargetPool.length = 0;
   run.projectiles = [];

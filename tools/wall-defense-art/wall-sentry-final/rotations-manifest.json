@@ -1,0 +1,444 @@
+{
+  "directions": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+  ],
+  "results": [
+    {
+      "tier": "tier1",
+      "jobId": "cfaefc06-0dc2-4d06-b65b-f68feed9777c",
+      "diff": 0,
+      "sizes": [
+        "32x32"
+      ]
+    },
+    {
+      "tier": "tier2plus",
+      "jobId": "814f26ea-9b6e-4a42-8a9f-5d556449427b",
+      "diff": 1,
+      "sizes": [
+        "32x32"
+      ]
+    }
+  ],
+  "quantized": {
+    "script": "outputs/wall-sentry-fix/quantize-rotations.mjs",
+    "maxOpaqueColors": 12,
+    "maxSilhouette": 24,
+    "alphaThreshold": 128,
+    "sharedPalettePerTier": true,
+    "tiers": {
+      "tier1": {
+        "version": "v6",
+        "palette": [
+          "#0b0e1d",
+          "#240b0d",
+          "#32192a",
+          "#6e3829",
+          "#232235",
+          "#373349",
+          "#3b374d",
+          "#a5694c",
+          "#5b5871",
+          "#b0c6cc",
+          "#e09b82"
+        ],
+        "frames": [
+          {
+            "file": "00_south.png",
+            "direction": "south",
+            "colorsBefore": 17,
+            "colorsAfter": 10,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 2,
+              "x1": 29,
+              "y0": 1,
+              "y1": 29,
+              "w": 28,
+              "h": 29
+            },
+            "bboxAfter": {
+              "x0": 4,
+              "x1": 26,
+              "y0": 4,
+              "y1": 27,
+              "w": 23,
+              "h": 24
+            }
+          },
+          {
+            "file": "01_south-east.png",
+            "direction": "south-east",
+            "colorsBefore": 28,
+            "colorsAfter": 10,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 6,
+              "x1": 29,
+              "y0": 1,
+              "y1": 30,
+              "w": 24,
+              "h": 30
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 19,
+              "h": 24
+            }
+          },
+          {
+            "file": "02_east.png",
+            "direction": "east",
+            "colorsBefore": 24,
+            "colorsAfter": 10,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 5,
+              "x1": 29,
+              "y0": 1,
+              "y1": 30,
+              "w": 25,
+              "h": 30
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 20,
+              "h": 24
+            }
+          },
+          {
+            "file": "03_north-east.png",
+            "direction": "north-east",
+            "colorsBefore": 18,
+            "colorsAfter": 8,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 7,
+              "x1": 29,
+              "y0": 1,
+              "y1": 30,
+              "w": 23,
+              "h": 30
+            },
+            "bboxAfter": {
+              "x0": 7,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 18,
+              "h": 24
+            }
+          },
+          {
+            "file": "04_north.png",
+            "direction": "north",
+            "colorsBefore": 14,
+            "colorsAfter": 9,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 5,
+              "x1": 26,
+              "y0": 1,
+              "y1": 28,
+              "w": 22,
+              "h": 28
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 19,
+              "h": 24
+            }
+          },
+          {
+            "file": "05_north-west.png",
+            "direction": "north-west",
+            "colorsBefore": 18,
+            "colorsAfter": 9,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 2,
+              "x1": 24,
+              "y0": 1,
+              "y1": 30,
+              "w": 23,
+              "h": 30
+            },
+            "bboxAfter": {
+              "x0": 7,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 18,
+              "h": 24
+            }
+          },
+          {
+            "file": "06_west.png",
+            "direction": "west",
+            "colorsBefore": 25,
+            "colorsAfter": 10,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 2,
+              "x1": 26,
+              "y0": 1,
+              "y1": 30,
+              "w": 25,
+              "h": 30
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 20,
+              "h": 24
+            }
+          },
+          {
+            "file": "07_south-west.png",
+            "direction": "south-west",
+            "colorsBefore": 28,
+            "colorsAfter": 10,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 2,
+              "x1": 25,
+              "y0": 1,
+              "y1": 30,
+              "w": 24,
+              "h": 30
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 19,
+              "h": 24
+            }
+          }
+        ]
+      },
+      "tier2plus": {
+        "version": "v5",
+        "palette": [
+          "#010108",
+          "#1e1c2b",
+          "#2e1419",
+          "#2e3046",
+          "#343548",
+          "#653b28",
+          "#4a4957",
+          "#9b6b4b",
+          "#595b70",
+          "#b8906e",
+          "#d4c1b1",
+          "#fcfdfc"
+        ],
+        "frames": [
+          {
+            "file": "00_south.png",
+            "direction": "south",
+            "colorsBefore": 48,
+            "colorsAfter": 12,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 6,
+              "x1": 24,
+              "y0": 5,
+              "y1": 28,
+              "w": 19,
+              "h": 24
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 19,
+              "h": 24
+            }
+          },
+          {
+            "file": "01_south-east.png",
+            "direction": "south-east",
+            "colorsBefore": 43,
+            "colorsAfter": 12,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 7,
+              "x1": 28,
+              "y0": 4,
+              "y1": 27,
+              "w": 22,
+              "h": 24
+            },
+            "bboxAfter": {
+              "x0": 5,
+              "x1": 26,
+              "y0": 4,
+              "y1": 27,
+              "w": 22,
+              "h": 24
+            }
+          },
+          {
+            "file": "02_east.png",
+            "direction": "east",
+            "colorsBefore": 40,
+            "colorsAfter": 12,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 7,
+              "x1": 28,
+              "y0": 3,
+              "y1": 28,
+              "w": 22,
+              "h": 26
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 20,
+              "h": 24
+            }
+          },
+          {
+            "file": "03_north-east.png",
+            "direction": "north-east",
+            "colorsBefore": 36,
+            "colorsAfter": 11,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 6,
+              "x1": 27,
+              "y0": 3,
+              "y1": 28,
+              "w": 22,
+              "h": 26
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 20,
+              "h": 24
+            }
+          },
+          {
+            "file": "04_north.png",
+            "direction": "north",
+            "colorsBefore": 29,
+            "colorsAfter": 11,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 6,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 20,
+              "h": 24
+            },
+            "bboxAfter": {
+              "x0": 6,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 20,
+              "h": 24
+            }
+          },
+          {
+            "file": "05_north-west.png",
+            "direction": "north-west",
+            "colorsBefore": 36,
+            "colorsAfter": 10,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 4,
+              "x1": 22,
+              "y0": 3,
+              "y1": 28,
+              "w": 19,
+              "h": 26
+            },
+            "bboxAfter": {
+              "x0": 7,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 18,
+              "h": 24
+            }
+          },
+          {
+            "file": "06_west.png",
+            "direction": "west",
+            "colorsBefore": 37,
+            "colorsAfter": 12,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 3,
+              "x1": 23,
+              "y0": 2,
+              "y1": 29,
+              "w": 21,
+              "h": 28
+            },
+            "bboxAfter": {
+              "x0": 8,
+              "x1": 24,
+              "y0": 4,
+              "y1": 27,
+              "w": 17,
+              "h": 24
+            }
+          },
+          {
+            "file": "07_south-west.png",
+            "direction": "south-west",
+            "colorsBefore": 44,
+            "colorsAfter": 12,
+            "softAlphaPixelsBefore": 0,
+            "bboxBefore": {
+              "x0": 3,
+              "x1": 25,
+              "y0": 4,
+              "y1": 27,
+              "w": 23,
+              "h": 24
+            },
+            "bboxAfter": {
+              "x0": 4,
+              "x1": 26,
+              "y0": 4,
+              "y1": 27,
+              "w": 23,
+              "h": 24
+            }
+          }
+        ]
+      }
+    }
+  }
+}

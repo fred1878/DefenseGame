@@ -14,6 +14,7 @@ import {
   layoutTalentBoard,
   TALENT_LAYOUT,
 } from "./talentPanelLayout";
+import { getTalentCatalog } from "../../talents/talentCatalog";
 
 /**
  * The board the layout tests run on: `src/test/fixtures/talent-layout.json`, a
@@ -175,7 +176,6 @@ describe("talent board layout", () => {
       ["crushing_blow", "heavy_swing"],
       ["sweeping_strikes", "wide_arc"],
       ["counterguard", "riposte"],
-      ["ironclad", "iron_hide"],
     ];
     // One column normally; a full station row can push a chain one further.
     const xs = [...new Set(lay.nodes.map((n) => n.x))].sort((a, b) => a - b);
@@ -399,6 +399,24 @@ describe("talent board layout", () => {
         Math.sign(child.x - parent.x),
       );
     }
+  });
+
+  it("spreads Bone Choir station II across four columns after Bone Armour removal", () => {
+    const cat = getTalentCatalog();
+    const choir = cat.trees.find((t) => t.id === "bonechoir")!;
+    const station2 = choir.nodes.filter((n) => n.station === 2);
+    expect(station2.map((n) => n.id).sort()).toEqual(
+      ["cold_hands", "gravecall", "marrow_gift", "spirit_caller"].sort(),
+    );
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const xs = station2.map((n) => at(n.id).x);
+    expect(new Set(xs).size).toBe(4);
+    const spread = Math.max(...xs) - Math.min(...xs);
+    expect(spread).toBeGreaterThan(80);
+    expect(at("ossuary").x).toBe(at("gravecall").x);
+    expect(at("cold_hands").x).toBe(at("necrotic_bloom").x);
+    expect(at("marrow_gift").x).not.toBe(at("ossuary").x);
   });
 
   it("moves an idle talent out of a chain's column", () => {

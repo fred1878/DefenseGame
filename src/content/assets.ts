@@ -2,6 +2,9 @@
 
 export type PlayerCardinal = "s" | "e" | "n" | "w";
 
+/** 8-direction facing for the hero sheets (diagonals included). */
+export type PlayerDirection = "s" | "se" | "e" | "ne" | "n" | "nw" | "w" | "sw";
+
 export const PLAYER_TEXTURE: Record<PlayerCardinal, string> = {
   s: "player_s",
   e: "player_e",

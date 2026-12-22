@@ -148,6 +148,8 @@ jobs:
       # Same files, checked against the stub the real typings above would hide.
       - name: Lean Phaser stub (types/lean/phaser.d.ts covers src)
         run: npm run typecheck:lean
+      - name: Asset manifest (queued files exist in public/assets)
+        run: npm run check:assets
       - name: Lint (Biome)
         run: npm run lint
       - uses: actions/setup-python@v6

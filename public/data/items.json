@@ -27,7 +27,8 @@
       "learnable": false,
       "pricePoints": 15,
       "effects": {
-        "affixValueMulPct": 30
+        "affixValueMulPct": 30,
+        "cannotUnequip": true
       }
     },
     "keen": {
@@ -167,7 +168,8 @@
       "learnable": false,
       "pricePoints": 6,
       "effects": {
-        "affixCountBonus": 1
+        "affixCountBonus": 1,
+        "cannotUnequip": true
       }
     },
     "twin": {
@@ -5114,6 +5116,7 @@
         "boots"
       ],
       "weight": 10,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "armour"
       },
@@ -5178,6 +5181,7 @@
         "trinket"
       ],
       "weight": 10,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "maxHp"
       },
@@ -5238,6 +5242,7 @@
         "ring"
       ],
       "weight": 8,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "meleeDamage"
       },
@@ -5298,6 +5303,7 @@
         "ring"
       ],
       "weight": 8,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "rangedDamage"
       },
@@ -5349,6 +5355,7 @@
         "trinket"
       ],
       "weight": 6,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "damagePct"
       },
@@ -5410,6 +5417,7 @@
         "trinket"
       ],
       "weight": 7,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "spellPowerPct"
       },
@@ -5472,6 +5480,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "embers",
       "maxItemLevel": 10,
       "tierBands": [
@@ -5521,6 +5530,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "embers",
       "maxItemLevel": 19,
       "tierBands": [
@@ -5571,6 +5581,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "embers",
       "maxItemLevel": 28,
       "tierBands": [
@@ -5621,6 +5632,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "frost",
       "maxItemLevel": 8,
       "tierBands": [
@@ -5670,6 +5682,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "frost",
       "maxItemLevel": 17,
       "tierBands": [
@@ -5720,6 +5733,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "frost",
       "maxItemLevel": 26,
       "tierBands": [
@@ -5770,6 +5784,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "lightning",
       "maxItemLevel": 9,
       "tierBands": [
@@ -5819,6 +5834,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "lightning",
       "maxItemLevel": 18,
       "tierBands": [
@@ -5869,6 +5885,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "lightning",
       "maxItemLevel": 27,
       "tierBands": [
@@ -5917,6 +5934,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 1,
       "maxItemLevel": 8,
       "tierBands": [
         {
@@ -5963,6 +5981,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 1,
       "maxItemLevel": 17,
       "tierBands": [
         {
@@ -6010,6 +6029,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 1,
       "maxItemLevel": 26,
       "tierBands": [
         {
@@ -6059,6 +6079,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "shadow",
       "maxItemLevel": 9,
       "tierBands": [
@@ -6108,6 +6129,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "shadow",
       "maxItemLevel": 18,
       "tierBands": [
@@ -6158,6 +6180,7 @@
         "rangedWeapon"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "shadow",
       "maxItemLevel": 27,
       "tierBands": [
@@ -6208,6 +6231,7 @@
         "trinket"
       ],
       "weight": 7,
+      "priceWeight": 1,
       "maxItemLevel": 10,
       "tierBands": [
         {
@@ -6255,6 +6279,7 @@
         "trinket"
       ],
       "weight": 7,
+      "priceWeight": 1,
       "maxItemLevel": 19,
       "tierBands": [
         {
@@ -6317,6 +6342,7 @@
         "trinket"
       ],
       "weight": 7,
+      "priceWeight": 1,
       "maxItemLevel": 28,
       "tierBands": [
         {
@@ -6377,6 +6403,7 @@
         "trinket"
       ],
       "weight": 7,
+      "priceWeight": 1,
       "effect": {
         "stat": "moveSpeedPct"
       },
@@ -6433,6 +6460,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1.4,
       "effect": {
         "stat": "lifestealPct"
       },
@@ -6483,6 +6511,7 @@
         "hands"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "embers",
       "effect": {
         "proc": "dot",
@@ -6541,6 +6570,7 @@
         "rangedWeapon"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "family": "frost",
       "effect": {
         "proc": "slow",
@@ -6598,6 +6628,7 @@
         "rangedWeapon"
       ],
       "weight": 3,
+      "priceWeight": 1,
       "effect": {
         "proc": "stun",
         "chancePct": 12
@@ -6649,6 +6680,7 @@
         "hands"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "family": "shadow",
       "effect": {
         "proc": "dot",
@@ -6709,6 +6741,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "maxItemLevel": 11,
       "tierBands": [
         {
@@ -6768,6 +6801,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "maxItemLevel": 20,
       "tierBands": [
         {
@@ -6842,6 +6876,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "maxItemLevel": 29,
       "tierBands": [
         {
@@ -6916,6 +6951,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "maxItemLevel": 11,
       "tierBands": [
         {
@@ -6971,6 +7007,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "maxItemLevel": 20,
       "tierBands": [
         {
@@ -7041,6 +7078,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "maxItemLevel": 29,
       "tierBands": [
         {
@@ -7112,6 +7150,7 @@
         "trinket"
       ],
       "weight": 5,
+      "priceWeight": 1.4,
       "effect": {
         "stat": "critChancePct"
       },
@@ -7174,6 +7213,7 @@
         "trinket"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "effect": {
         "stat": "critDamagePct"
       },
@@ -7236,6 +7276,7 @@
         "boots"
       ],
       "weight": 6,
+      "priceWeight": 1.3,
       "effect": {
         "stat": "armourPct"
       },
@@ -7297,6 +7338,7 @@
         "ring"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "effect": {
         "stat": "windupPct"
       },
@@ -7359,6 +7401,7 @@
         "boots"
       ],
       "weight": 5,
+      "priceWeight": 1,
       "effect": {
         "stat": "recoveryPct"
       },
@@ -7419,6 +7462,7 @@
         "hands"
       ],
       "weight": 4,
+      "priceWeight": 0.6,
       "effect": {
         "stat": "knockbackPct"
       },
@@ -7473,6 +7517,7 @@
         "ring"
       ],
       "weight": 4,
+      "priceWeight": 0.6,
       "effect": {
         "stat": "projectileSpeedPct"
       },
@@ -7525,6 +7570,7 @@
         "boots"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "effect": {
         "mechanic": "thorns"
@@ -7587,6 +7633,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -7652,6 +7699,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 1,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -7705,6 +7753,7 @@
         "hands"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -7761,6 +7810,7 @@
         "ring"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -7817,6 +7867,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "trigger": "kill",
       "effect": {
@@ -7870,6 +7921,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 0.6,
       "maxItemLevel": 12,
       "tierBands": [
         {
@@ -7916,6 +7968,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 0.6,
       "maxItemLevel": 21,
       "tierBands": [
         {
@@ -7977,6 +8030,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 0.6,
       "maxItemLevel": 30,
       "tierBands": [
         {
@@ -8038,6 +8092,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 0.6,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -8106,6 +8161,7 @@
         "trinket"
       ],
       "weight": 3,
+      "priceWeight": 0.6,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -8163,6 +8219,7 @@
         "ring"
       ],
       "weight": 3,
+      "priceWeight": 0.6,
       "pool": "mechanic",
       "effect": {
         "mechanic": {
@@ -8223,6 +8280,7 @@
         ]
       },
       "weight": 5,
+      "priceWeight": 0.6,
       "effect": {
         "stat": "meleeRangePct"
       },
@@ -8287,6 +8345,7 @@
         ]
       },
       "weight": 4,
+      "priceWeight": 0.6,
       "effect": {
         "stat": "meleeArcPct"
       },
@@ -8351,6 +8410,7 @@
         ]
       },
       "weight": 4,
+      "priceWeight": 1.4,
       "effect": {
         "stat": "critChancePct"
       },
@@ -8408,6 +8468,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 10,
       "tierBands": [
@@ -8459,6 +8520,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 19,
       "tierBands": [
@@ -8510,6 +8572,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 28,
       "tierBands": [
@@ -8563,6 +8626,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 8,
       "tierBands": [
@@ -8614,6 +8678,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 17,
       "tierBands": [
@@ -8665,6 +8730,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 26,
       "tierBands": [
@@ -8718,6 +8784,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 9,
       "tierBands": [
@@ -8769,6 +8836,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 18,
       "tierBands": [
@@ -8820,6 +8888,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 27,
       "tierBands": [
@@ -8873,6 +8942,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 8,
       "tierBands": [
@@ -8924,6 +8994,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 17,
       "tierBands": [
@@ -8975,6 +9046,7 @@
         "trinket"
       ],
       "weight": 4,
+      "priceWeight": 1,
       "pool": "mechanic",
       "maxItemLevel": 26,
       "tierBands": [

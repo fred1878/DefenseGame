@@ -45,9 +45,9 @@
     "bodyRadiusWu": 24
   },
   "grunt_t2": {
-    "hp": 86,
+    "hp": 103,
     "speedWu": 96,
-    "damage": 15,
+    "damage": 18,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt_t2",
@@ -56,7 +56,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 10,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -86,13 +86,13 @@
       }
     },
     "weight": 110,
-    "challengeRating": 18,
+    "challengeRating": 22,
     "bodyRadiusWu": 24
   },
   "grunt_t3": {
-    "hp": 110,
+    "hp": 160,
     "speedWu": 84,
-    "damage": 22,
+    "damage": 32,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_grunt_t3",
@@ -101,7 +101,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 13,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
@@ -130,26 +130,27 @@
         "critDamagePct": 50
       },
       "charger": {
-        "chargeDamage": 33,
+        "chargeDamage": 48,
         "dashMinRangeWu": 140,
         "dashTriggerRangeWu": 300,
         "dashWindupMs": 380,
-        "dashDurationMs": 1400,
+        "dashDurationMs": 980,
         "dashSpeedMul": 3,
         "dashCooldownMs": 1800,
         "dashOvershootRangeWu": 100,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 130,
-    "challengeRating": 21,
+    "challengeRating": 30,
     "bodyRadiusWu": 26
   },
   "grunt_t4": {
-    "hp": 193,
+    "hp": 309,
     "speedWu": 80,
-    "damage": 34,
+    "damage": 54,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt_t4",
@@ -158,7 +159,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 12,
+        "damage": 19,
         "triggerRangeWu": 54,
         "hitRangeWu": 46
       },
@@ -188,13 +189,13 @@
       }
     },
     "weight": 180,
-    "challengeRating": 34,
+    "challengeRating": 54,
     "bodyRadiusWu": 30
   },
   "grunt_t5": {
-    "hp": 253,
+    "hp": 519,
     "speedWu": 76,
-    "damage": 44,
+    "damage": 90,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_grunt_t5",
@@ -203,7 +204,7 @@
     "breachDetourCells": 28,
     "combat": {
       "wall": {
-        "damage": 17,
+        "damage": 35,
         "triggerRangeWu": 58,
         "hitRangeWu": 50
       },
@@ -232,20 +233,21 @@
         }
       },
       "charger": {
-        "chargeDamage": 70,
+        "chargeDamage": 144,
         "dashMinRangeWu": 100,
         "dashTriggerRangeWu": 380,
         "dashWindupMs": 300,
-        "dashDurationMs": 1400,
+        "dashDurationMs": 980,
         "dashSpeedMul": 4,
         "dashCooldownMs": 1500,
         "dashOvershootRangeWu": 130,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 230,
-    "challengeRating": 45,
+    "challengeRating": 92,
     "bodyRadiusWu": 33
   },
   "bruiser": {
@@ -301,9 +303,9 @@
     "bodyRadiusWu": 28
   },
   "bruiser_t2": {
-    "hp": 437,
+    "hp": 524,
     "speedWu": 51,
-    "damage": 18,
+    "damage": 22,
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser_t2",
@@ -312,7 +314,7 @@
     "breachDetourCells": 20,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 12,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
@@ -349,13 +351,13 @@
       }
     },
     "weight": 220,
-    "challengeRating": 36,
+    "challengeRating": 43,
     "bodyRadiusWu": 30
   },
   "bruiser_t3": {
-    "hp": 598,
+    "hp": 867,
     "speedWu": 53,
-    "damage": 22,
+    "damage": 32,
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser_t3",
@@ -364,7 +366,7 @@
     "breachDetourCells": 18,
     "combat": {
       "wall": {
-        "damage": 12,
+        "damage": 17,
         "triggerRangeWu": 56,
         "hitRangeWu": 48
       },
@@ -401,13 +403,13 @@
       }
     },
     "weight": 260,
-    "challengeRating": 45,
+    "challengeRating": 65,
     "bodyRadiusWu": 34
   },
   "bruiser_t4": {
-    "hp": 1012,
+    "hp": 1619,
     "speedWu": 60,
-    "damage": 40,
+    "damage": 64,
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser_t4",
@@ -416,7 +418,7 @@
     "breachDetourCells": 16,
     "combat": {
       "wall": {
-        "damage": 17,
+        "damage": 27,
         "triggerRangeWu": 60,
         "hitRangeWu": 52
       },
@@ -453,13 +455,13 @@
       }
     },
     "weight": 320,
-    "challengeRating": 75,
+    "challengeRating": 120,
     "bodyRadiusWu": 36
   },
   "bruiser_t5": {
-    "hp": 1380,
+    "hp": 2829,
     "speedWu": 65,
-    "damage": 51,
+    "damage": 105,
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser_t5",
@@ -468,7 +470,7 @@
     "breachDetourCells": 14,
     "combat": {
       "wall": {
-        "damage": 21,
+        "damage": 43,
         "triggerRangeWu": 64,
         "hitRangeWu": 56
       },
@@ -505,7 +507,7 @@
       }
     },
     "weight": 360,
-    "challengeRating": 96,
+    "challengeRating": 197,
     "bodyRadiusWu": 38
   },
   "arrow_rain_archer": {
@@ -551,9 +553,9 @@
     "bodyRadiusWu": 25
   },
   "arrow_rain_archer_t2": {
-    "hp": 55,
+    "hp": 66,
     "speedWu": 50,
-    "damage": 4,
+    "damage": 5,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
     "textureKey": "enemy_arrow_rain_archer_t2",
@@ -562,12 +564,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 10,
         "triggerRangeWu": 42,
         "hitRangeWu": 34
       },
       "arrowRain": {
-        "damage": 7,
+        "damage": 8,
         "preferredRangeWu": 155,
         "attackTriggerRangeWu": 210,
         "kiteBandSlackWu": 24,
@@ -589,13 +591,13 @@
       }
     },
     "weight": 85,
-    "challengeRating": 27,
+    "challengeRating": 32,
     "bodyRadiusWu": 25
   },
   "arrow_rain_archer_t3": {
-    "hp": 64,
+    "hp": 93,
     "speedWu": 52,
-    "damage": 4,
+    "damage": 6,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
     "textureKey": "enemy_arrow_rain_archer_t3",
@@ -604,12 +606,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 13,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
       "arrowRain": {
-        "damage": 8,
+        "damage": 12,
         "preferredRangeWu": 160,
         "attackTriggerRangeWu": 220,
         "kiteBandSlackWu": 26,
@@ -631,13 +633,13 @@
       }
     },
     "weight": 90,
-    "challengeRating": 37,
+    "challengeRating": 54,
     "bodyRadiusWu": 27
   },
   "arrow_rain_archer_t4": {
-    "hp": 85,
+    "hp": 136,
     "speedWu": 54,
-    "damage": 10,
+    "damage": 16,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
     "textureKey": "enemy_arrow_rain_archer_t4",
@@ -646,12 +648,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 16,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
       "arrowRain": {
-        "damage": 10,
+        "damage": 16,
         "preferredRangeWu": 168,
         "attackTriggerRangeWu": 240,
         "kiteBandSlackWu": 26,
@@ -673,13 +675,13 @@
       }
     },
     "weight": 100,
-    "challengeRating": 47,
+    "challengeRating": 75,
     "bodyRadiusWu": 29
   },
   "arrow_rain_archer_t5": {
-    "hp": 113,
+    "hp": 232,
     "speedWu": 56,
-    "damage": 11,
+    "damage": 23,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
     "textureKey": "enemy_arrow_rain_archer_t5",
@@ -688,12 +690,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "arrowRain": {
-        "damage": 11,
+        "damage": 23,
         "preferredRangeWu": 176,
         "attackTriggerRangeWu": 260,
         "kiteBandSlackWu": 28,
@@ -715,7 +717,7 @@
       }
     },
     "weight": 112,
-    "challengeRating": 59,
+    "challengeRating": 121,
     "bodyRadiusWu": 31
   },
   "skirmisher": {
@@ -764,9 +766,9 @@
     "bodyRadiusWu": 27
   },
   "skirmisher_t2": {
-    "hp": 46,
+    "hp": 55,
     "speedWu": 128,
-    "damage": 9,
+    "damage": 11,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_skirmisher_t2",
@@ -775,7 +777,7 @@
     "breachDetourCells": 40,
     "combat": {
       "wall": {
-        "damage": 6,
+        "damage": 7,
         "triggerRangeWu": 38,
         "hitRangeWu": 30
       },
@@ -804,26 +806,27 @@
         "critDamagePct": 0
       },
       "charger": {
-        "chargeDamage": 8,
+        "chargeDamage": 10,
         "critChancePct": 0,
         "critDamagePct": 0,
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 140,
         "dashWindupMs": 120,
-        "dashDurationMs": 220,
+        "dashDurationMs": 154,
         "dashSpeedMul": 3.2,
         "dashCooldownMs": 1700,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
-    "challengeRating": 15,
+    "challengeRating": 18,
     "bodyRadiusWu": 27
   },
   "skirmisher_t3": {
-    "hp": 53,
+    "hp": 77,
     "speedWu": 136,
-    "damage": 10,
+    "damage": 15,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_skirmisher_t3",
@@ -832,7 +835,7 @@
     "breachDetourCells": 40,
     "combat": {
       "wall": {
-        "damage": 6,
+        "damage": 9,
         "triggerRangeWu": 40,
         "hitRangeWu": 32
       },
@@ -861,26 +864,27 @@
         "critDamagePct": 0
       },
       "charger": {
-        "chargeDamage": 9,
+        "chargeDamage": 13,
         "critChancePct": 0,
         "critDamagePct": 0,
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 150,
         "dashWindupMs": 120,
-        "dashDurationMs": 228,
+        "dashDurationMs": 160,
         "dashSpeedMul": 3.2,
         "dashCooldownMs": 1600,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
-    "challengeRating": 19,
+    "challengeRating": 28,
     "bodyRadiusWu": 27
   },
   "skirmisher_t4": {
-    "hp": 71,
+    "hp": 114,
     "speedWu": 144,
-    "damage": 18,
+    "damage": 29,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_skirmisher_t4",
@@ -889,7 +893,7 @@
     "breachDetourCells": 40,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 11,
         "triggerRangeWu": 40,
         "hitRangeWu": 32
       },
@@ -918,26 +922,27 @@
         }
       },
       "charger": {
-        "chargeDamage": 10,
+        "chargeDamage": 16,
         "critChancePct": 0,
         "critDamagePct": 0,
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 160,
         "dashWindupMs": 120,
-        "dashDurationMs": 236,
+        "dashDurationMs": 165,
         "dashSpeedMul": 3.3,
         "dashCooldownMs": 1500,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
-    "challengeRating": 31,
+    "challengeRating": 50,
     "bodyRadiusWu": 27
   },
   "skirmisher_t5": {
-    "hp": 92,
+    "hp": 189,
     "speedWu": 152,
-    "damage": 23,
+    "damage": 47,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_skirmisher_t5",
@@ -946,7 +951,7 @@
     "breachDetourCells": 40,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 16,
         "triggerRangeWu": 42,
         "hitRangeWu": 34
       },
@@ -975,20 +980,21 @@
         }
       },
       "charger": {
-        "chargeDamage": 11,
+        "chargeDamage": 23,
         "critChancePct": 0,
         "critDamagePct": 0,
         "dashMinRangeWu": 70,
         "dashTriggerRangeWu": 170,
         "dashWindupMs": 120,
-        "dashDurationMs": 244,
+        "dashDurationMs": 171,
         "dashSpeedMul": 3.3,
         "dashCooldownMs": 1400,
-        "dashOvershootRangeWu": 8
+        "dashOvershootRangeWu": 8,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 70,
-    "challengeRating": 42,
+    "challengeRating": 86,
     "bodyRadiusWu": 28
   },
   "sentry_archer": {
@@ -1032,9 +1038,9 @@
     "bodyRadiusWu": 20
   },
   "sentry_archer_t2": {
-    "hp": 35,
+    "hp": 42,
     "speedWu": 42,
-    "damage": 17,
+    "damage": 20,
     "damageType": "impact",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_sentry_archer_t2",
@@ -1043,12 +1049,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 8,
         "triggerRangeWu": 40,
         "hitRangeWu": 32
       },
       "stationaryRanged": {
-        "damage": 17,
+        "damage": 20,
         "preferredRangeWu": 230,
         "attackTriggerRangeWu": 310,
         "kiteBandSlackWu": 22,
@@ -1068,13 +1074,13 @@
       }
     },
     "weight": 105,
-    "challengeRating": 20,
+    "challengeRating": 24,
     "bodyRadiusWu": 20
   },
   "sentry_archer_t3": {
-    "hp": 46,
+    "hp": 67,
     "speedWu": 44,
-    "damage": 24,
+    "damage": 35,
     "damageType": "impact",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_sentry_archer_t3",
@@ -1083,12 +1089,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 13,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
       "stationaryRanged": {
-        "damage": 24,
+        "damage": 35,
         "preferredRangeWu": 250,
         "attackTriggerRangeWu": 330,
         "kiteBandSlackWu": 24,
@@ -1108,13 +1114,13 @@
       }
     },
     "weight": 120,
-    "challengeRating": 25,
+    "challengeRating": 36,
     "bodyRadiusWu": 22
   },
   "sentry_archer_t4": {
-    "hp": 69,
+    "hp": 110,
     "speedWu": 46,
-    "damage": 35,
+    "damage": 56,
     "damageType": "impact",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_sentry_archer_t4",
@@ -1123,12 +1129,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 16,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
       "stationaryRanged": {
-        "damage": 35,
+        "damage": 56,
         "preferredRangeWu": 260,
         "attackTriggerRangeWu": 350,
         "kiteBandSlackWu": 24,
@@ -1148,13 +1154,13 @@
       }
     },
     "weight": 132,
-    "challengeRating": 36,
+    "challengeRating": 58,
     "bodyRadiusWu": 24
   },
   "sentry_archer_t5": {
-    "hp": 98,
+    "hp": 201,
     "speedWu": 48,
-    "damage": 44,
+    "damage": 90,
     "damageType": "impact",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_sentry_archer_t5",
@@ -1163,12 +1169,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "stationaryRanged": {
-        "damage": 44,
+        "damage": 90,
         "preferredRangeWu": 270,
         "attackTriggerRangeWu": 370,
         "kiteBandSlackWu": 26,
@@ -1188,7 +1194,7 @@
       }
     },
     "weight": 145,
-    "challengeRating": 47,
+    "challengeRating": 96,
     "bodyRadiusWu": 26
   },
   "javelineer": {
@@ -1230,13 +1236,13 @@
       }
     },
     "weight": 80,
-    "challengeRating": 19,
+    "challengeRating": 27,
     "bodyRadiusWu": 16
   },
   "javelineer_t2": {
-    "hp": 37,
+    "hp": 44,
     "speedWu": 96,
-    "damage": 13,
+    "damage": 16,
     "damageType": "impact",
     "behavior": "javelineer",
     "textureKey": "enemy_javelineer_t2",
@@ -1245,12 +1251,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 10,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "javelineer": {
-        "damage": 13,
+        "damage": 16,
         "minRangeWu": 76,
         "maxRangeWu": 300,
         "kiteBandSlackWu": 28,
@@ -1272,13 +1278,13 @@
       }
     },
     "weight": 80,
-    "challengeRating": 31,
+    "challengeRating": 52,
     "bodyRadiusWu": 16
   },
   "javelineer_t3": {
-    "hp": 44,
+    "hp": 64,
     "speedWu": 100,
-    "damage": 17,
+    "damage": 25,
     "damageType": "impact",
     "behavior": "javelineer",
     "textureKey": "enemy_javelineer_t3",
@@ -1287,12 +1293,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 13,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
       "javelineer": {
-        "damage": 17,
+        "damage": 25,
         "minRangeWu": 70,
         "maxRangeWu": 320,
         "kiteBandSlackWu": 30,
@@ -1314,13 +1320,13 @@
       }
     },
     "weight": 85,
-    "challengeRating": 44,
+    "challengeRating": 119,
     "bodyRadiusWu": 17
   },
   "javelineer_t4": {
-    "hp": 53,
+    "hp": 85,
     "speedWu": 104,
-    "damage": 23,
+    "damage": 37,
     "damageType": "impact",
     "behavior": "javelineer",
     "textureKey": "enemy_javelineer_t4",
@@ -1329,12 +1335,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 16,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
       "javelineer": {
-        "damage": 23,
+        "damage": 37,
         "minRangeWu": 66,
         "maxRangeWu": 330,
         "kiteBandSlackWu": 30,
@@ -1356,13 +1362,13 @@
       }
     },
     "weight": 90,
-    "challengeRating": 54,
+    "challengeRating": 106,
     "bodyRadiusWu": 18
   },
   "javelineer_t5": {
-    "hp": 64,
+    "hp": 131,
     "speedWu": 108,
-    "damage": 29,
+    "damage": 59,
     "damageType": "impact",
     "behavior": "javelineer",
     "textureKey": "enemy_javelineer_t5",
@@ -1371,12 +1377,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 50,
         "hitRangeWu": 42
       },
       "javelineer": {
-        "damage": 29,
+        "damage": 59,
         "minRangeWu": 62,
         "maxRangeWu": 340,
         "kiteBandSlackWu": 32,
@@ -1398,7 +1404,7 @@
       }
     },
     "weight": 95,
-    "challengeRating": 65,
+    "challengeRating": 164,
     "bodyRadiusWu": 19
   },
   "slow_siege": {
@@ -1447,13 +1453,13 @@
       }
     },
     "weight": 300,
-    "challengeRating": 11,
+    "challengeRating": 15,
     "bodyRadiusWu": 25
   },
   "slow_siege_t2": {
-    "hp": 155,
+    "hp": 186,
     "speedWu": 29,
-    "damage": 15,
+    "damage": 18,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_slow_siege_t2",
@@ -1463,7 +1469,7 @@
     "structureDamageMul": 7,
     "combat": {
       "wall": {
-        "damage": 18,
+        "damage": 22,
         "triggerRangeWu": 60,
         "hitRangeWu": 50
       },
@@ -1496,13 +1502,13 @@
       }
     },
     "weight": 340,
-    "challengeRating": 16,
+    "challengeRating": 19,
     "bodyRadiusWu": 27
   },
   "slow_siege_t3": {
-    "hp": 236,
+    "hp": 342,
     "speedWu": 31,
-    "damage": 18,
+    "damage": 26,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_slow_siege_t3",
@@ -1512,7 +1518,7 @@
     "structureDamageMul": 8,
     "combat": {
       "wall": {
-        "damage": 29,
+        "damage": 42,
         "triggerRangeWu": 64,
         "hitRangeWu": 54
       },
@@ -1545,13 +1551,13 @@
       }
     },
     "weight": 400,
-    "challengeRating": 22,
+    "challengeRating": 32,
     "bodyRadiusWu": 30
   },
   "slow_siege_t4": {
-    "hp": 379,
+    "hp": 606,
     "speedWu": 33,
-    "damage": 26,
+    "damage": 42,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_slow_siege_t4",
@@ -1561,7 +1567,7 @@
     "structureDamageMul": 9,
     "combat": {
       "wall": {
-        "damage": 40,
+        "damage": 64,
         "triggerRangeWu": 68,
         "hitRangeWu": 58
       },
@@ -1594,13 +1600,13 @@
       }
     },
     "weight": 480,
-    "challengeRating": 32,
+    "challengeRating": 51,
     "bodyRadiusWu": 32
   },
   "slow_siege_t5": {
-    "hp": 494,
+    "hp": 1013,
     "speedWu": 35,
-    "damage": 36,
+    "damage": 74,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_slow_siege_t5",
@@ -1610,7 +1616,7 @@
     "structureDamageMul": 10,
     "combat": {
       "wall": {
-        "damage": 51,
+        "damage": 105,
         "triggerRangeWu": 72,
         "hitRangeWu": 62
       },
@@ -1643,7 +1649,7 @@
       }
     },
     "weight": 560,
-    "challengeRating": 44,
+    "challengeRating": 90,
     "bodyRadiusWu": 34
   },
   "fast_sapper": {
@@ -1696,9 +1702,9 @@
     "bodyRadiusWu": 18
   },
   "fast_sapper_t2": {
-    "hp": 53,
+    "hp": 64,
     "speedWu": 108,
-    "damage": 7,
+    "damage": 8,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper_t2",
@@ -1708,7 +1714,7 @@
     "structureDamageMul": 7,
     "combat": {
       "wall": {
-        "damage": 14,
+        "damage": 17,
         "triggerRangeWu": 60,
         "hitRangeWu": 55
       },
@@ -1741,13 +1747,13 @@
       }
     },
     "weight": 65,
-    "challengeRating": 10,
+    "challengeRating": 12,
     "bodyRadiusWu": 18
   },
   "fast_sapper_t3": {
-    "hp": 63,
+    "hp": 91,
     "speedWu": 114,
-    "damage": 8,
+    "damage": 12,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper_t3",
@@ -1757,7 +1763,7 @@
     "structureDamageMul": 9,
     "combat": {
       "wall": {
-        "damage": 20,
+        "damage": 29,
         "triggerRangeWu": 64,
         "hitRangeWu": 58
       },
@@ -1790,13 +1796,13 @@
       }
     },
     "weight": 70,
-    "challengeRating": 14,
+    "challengeRating": 68,
     "bodyRadiusWu": 19
   },
   "fast_sapper_t4": {
-    "hp": 184,
+    "hp": 294,
     "speedWu": 119,
-    "damage": 10,
+    "damage": 16,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper_t4",
@@ -1806,7 +1812,7 @@
     "structureDamageMul": 10,
     "combat": {
       "wall": {
-        "damage": 29,
+        "damage": 46,
         "triggerRangeWu": 66,
         "hitRangeWu": 60
       },
@@ -1839,13 +1845,13 @@
       }
     },
     "weight": 82,
-    "challengeRating": 25,
+    "challengeRating": 131,
     "bodyRadiusWu": 20
   },
   "fast_sapper_t5": {
-    "hp": 299,
+    "hp": 613,
     "speedWu": 124,
-    "damage": 12,
+    "damage": 25,
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper_t5",
@@ -1855,7 +1861,7 @@
     "structureDamageMul": 11,
     "combat": {
       "wall": {
-        "damage": 37,
+        "damage": 76,
         "triggerRangeWu": 68,
         "hitRangeWu": 62
       },
@@ -1888,7 +1894,7 @@
       }
     },
     "weight": 94,
-    "challengeRating": 36,
+    "challengeRating": 74,
     "bodyRadiusWu": 21
   },
   "charger": {
@@ -1938,10 +1944,11 @@
         "dashMinRangeWu": 120,
         "dashTriggerRangeWu": 260,
         "dashWindupMs": 400,
-        "dashDurationMs": 2000,
+        "dashDurationMs": 1400,
         "dashSpeedMul": 3.2,
         "dashCooldownMs": 3000,
-        "dashOvershootRangeWu": 100
+        "dashOvershootRangeWu": 100,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 125,
@@ -1949,9 +1956,9 @@
     "bodyRadiusWu": 23
   },
   "charger_t2": {
-    "hp": 121,
+    "hp": 145,
     "speedWu": 92,
-    "damage": 15,
+    "damage": 18,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_charger_t2",
@@ -1960,7 +1967,7 @@
     "breachDetourCells": 14,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 11,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
@@ -1989,26 +1996,27 @@
         "critDamagePct": 0
       },
       "charger": {
-        "chargeDamage": 33,
+        "chargeDamage": 40,
         "dashMinRangeWu": 120,
         "dashTriggerRangeWu": 280,
         "dashWindupMs": 360,
-        "dashDurationMs": 2000,
+        "dashDurationMs": 1400,
         "dashSpeedMul": 3.4,
         "dashCooldownMs": 2600,
         "dashOvershootRangeWu": 100,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 135,
-    "challengeRating": 27,
+    "challengeRating": 49,
     "bodyRadiusWu": 24
   },
   "charger_t3": {
-    "hp": 161,
+    "hp": 233,
     "speedWu": 96,
-    "damage": 19,
+    "damage": 28,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_charger_t3",
@@ -2017,7 +2025,7 @@
     "breachDetourCells": 12,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 15,
         "triggerRangeWu": 50,
         "hitRangeWu": 42
       },
@@ -2046,26 +2054,27 @@
         "critDamagePct": 0
       },
       "charger": {
-        "chargeDamage": 46,
+        "chargeDamage": 67,
         "dashMinRangeWu": 90,
         "dashTriggerRangeWu": 330,
         "dashWindupMs": 320,
-        "dashDurationMs": 2400,
+        "dashDurationMs": 1680,
         "dashSpeedMul": 3.6,
         "dashCooldownMs": 2300,
         "dashOvershootRangeWu": 120,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 160,
-    "challengeRating": 35,
+    "challengeRating": 97,
     "bodyRadiusWu": 26
   },
   "charger_t4": {
-    "hp": 201,
+    "hp": 322,
     "speedWu": 100,
-    "damage": 26,
+    "damage": 42,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_charger_t4",
@@ -2074,7 +2083,7 @@
     "breachDetourCells": 11,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 18,
         "triggerRangeWu": 50,
         "hitRangeWu": 42
       },
@@ -2103,26 +2112,27 @@
         }
       },
       "charger": {
-        "chargeDamage": 55,
+        "chargeDamage": 88,
         "dashMinRangeWu": 90,
         "dashTriggerRangeWu": 300,
         "dashWindupMs": 300,
-        "dashDurationMs": 2000,
+        "dashDurationMs": 1400,
         "dashSpeedMul": 3.8,
         "dashCooldownMs": 2000,
         "dashOvershootRangeWu": 120,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 175,
-    "challengeRating": 46,
+    "challengeRating": 91,
     "bodyRadiusWu": 28
   },
   "charger_t5": {
-    "hp": 265,
+    "hp": 543,
     "speedWu": 104,
-    "damage": 33,
+    "damage": 68,
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_charger_t5",
@@ -2131,7 +2141,7 @@
     "breachDetourCells": 10,
     "combat": {
       "wall": {
-        "damage": 13,
+        "damage": 27,
         "triggerRangeWu": 54,
         "hitRangeWu": 46
       },
@@ -2160,20 +2170,21 @@
         }
       },
       "charger": {
-        "chargeDamage": 68,
+        "chargeDamage": 139,
         "dashMinRangeWu": 85,
         "dashTriggerRangeWu": 330,
         "dashWindupMs": 300,
-        "dashDurationMs": 2200,
+        "dashDurationMs": 1540,
         "dashSpeedMul": 4,
         "dashCooldownMs": 1900,
         "dashOvershootRangeWu": 130,
         "critChancePct": 0,
-        "critDamagePct": 0
+        "critDamagePct": 0,
+        "chargeHitSlackWu": 12
       }
     },
     "weight": 190,
-    "challengeRating": 57,
+    "challengeRating": 146,
     "bodyRadiusWu": 30
   },
   "lobber": {
@@ -2220,9 +2231,9 @@
     "bodyRadiusWu": 14
   },
   "lobber_t2": {
-    "hp": 44,
+    "hp": 53,
     "speedWu": 51,
-    "damage": 10,
+    "damage": 12,
     "damageType": "impact",
     "behavior": "lobber",
     "textureKey": "enemy_lobber_t2",
@@ -2231,12 +2242,12 @@
     "breachDetourCells": 55,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 10,
         "triggerRangeWu": 42,
         "hitRangeWu": 34
       },
       "lobber": {
-        "damage": 15,
+        "damage": 18,
         "preferredRangeWu": 210,
         "attackTriggerRangeWu": 235,
         "kiteBandSlackWu": 22,
@@ -2259,13 +2270,13 @@
       }
     },
     "weight": 120,
-    "challengeRating": 20,
+    "challengeRating": 31,
     "bodyRadiusWu": 15
   },
   "lobber_t3": {
-    "hp": 53,
+    "hp": 77,
     "speedWu": 53,
-    "damage": 11,
+    "damage": 16,
     "damageType": "impact",
     "behavior": "lobber",
     "textureKey": "enemy_lobber_t3",
@@ -2274,12 +2285,12 @@
     "breachDetourCells": 55,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 15,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "lobber": {
-        "damage": 21,
+        "damage": 30,
         "preferredRangeWu": 220,
         "attackTriggerRangeWu": 250,
         "kiteBandSlackWu": 24,
@@ -2303,13 +2314,13 @@
       }
     },
     "weight": 135,
-    "challengeRating": 28,
+    "challengeRating": 59,
     "bodyRadiusWu": 17
   },
   "lobber_t4": {
-    "hp": 67,
+    "hp": 107,
     "speedWu": 55,
-    "damage": 12,
+    "damage": 19,
     "damageType": "impact",
     "behavior": "lobber",
     "textureKey": "enemy_lobber_t4",
@@ -2318,12 +2329,12 @@
     "breachDetourCells": 55,
     "combat": {
       "wall": {
-        "damage": 12,
+        "damage": 19,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
       "lobber": {
-        "damage": 28,
+        "damage": 45,
         "preferredRangeWu": 232,
         "attackTriggerRangeWu": 264,
         "kiteBandSlackWu": 26,
@@ -2347,13 +2358,13 @@
       }
     },
     "weight": 150,
-    "challengeRating": 40,
+    "challengeRating": 93,
     "bodyRadiusWu": 18
   },
   "lobber_t5": {
-    "hp": 83,
+    "hp": 170,
     "speedWu": 57,
-    "damage": 13,
+    "damage": 27,
     "damageType": "impact",
     "behavior": "lobber",
     "textureKey": "enemy_lobber_t5",
@@ -2362,12 +2373,12 @@
     "breachDetourCells": 55,
     "combat": {
       "wall": {
-        "damage": 14,
+        "damage": 29,
         "triggerRangeWu": 50,
         "hitRangeWu": 42
       },
       "lobber": {
-        "damage": 35,
+        "damage": 72,
         "preferredRangeWu": 244,
         "attackTriggerRangeWu": 278,
         "kiteBandSlackWu": 28,
@@ -2391,7 +2402,7 @@
       }
     },
     "weight": 165,
-    "challengeRating": 51,
+    "challengeRating": 105,
     "bodyRadiusWu": 19
   },
   "caster": {
@@ -2436,9 +2447,9 @@
     "bodyRadiusWu": 20
   },
   "caster_t2": {
-    "hp": 57,
+    "hp": 68,
     "speedWu": 72,
-    "damage": 17,
+    "damage": 20,
     "damageType": "arcane",
     "behavior": "caster",
     "textureKey": "enemy_caster_t2",
@@ -2447,12 +2458,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 6,
+        "damage": 7,
         "triggerRangeWu": 42,
         "hitRangeWu": 34
       },
       "caster": {
-        "damage": 17,
+        "damage": 20,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 220,
@@ -2473,13 +2484,13 @@
       }
     },
     "weight": 90,
-    "challengeRating": 27,
+    "challengeRating": 32,
     "bodyRadiusWu": 21
   },
   "caster_t3": {
-    "hp": 74,
+    "hp": 107,
     "speedWu": 74,
-    "damage": 20,
+    "damage": 29,
     "damageType": "arcane",
     "behavior": "caster",
     "textureKey": "enemy_caster_t3",
@@ -2488,12 +2499,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 10,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
       "caster": {
-        "damage": 20,
+        "damage": 29,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 230,
@@ -2514,13 +2525,13 @@
       }
     },
     "weight": 95,
-    "challengeRating": 39,
+    "challengeRating": 83,
     "bodyRadiusWu": 22
   },
   "caster_t4": {
-    "hp": 95,
+    "hp": 152,
     "speedWu": 76,
-    "damage": 28,
+    "damage": 45,
     "damageType": "arcane",
     "behavior": "caster",
     "textureKey": "enemy_caster_t4",
@@ -2529,12 +2540,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 14,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "caster": {
-        "damage": 28,
+        "damage": 45,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 240,
@@ -2555,13 +2566,13 @@
       }
     },
     "weight": 105,
-    "challengeRating": 50,
+    "challengeRating": 80,
     "bodyRadiusWu": 24
   },
   "caster_t5": {
-    "hp": 117,
+    "hp": 240,
     "speedWu": 78,
-    "damage": 35,
+    "damage": 72,
     "damageType": "arcane",
     "behavior": "caster",
     "textureKey": "enemy_caster_t5",
@@ -2570,12 +2581,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
       "caster": {
-        "damage": 35,
+        "damage": 72,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 250,
@@ -2596,7 +2607,7 @@
       }
     },
     "weight": 120,
-    "challengeRating": 63,
+    "challengeRating": 129,
     "bodyRadiusWu": 26
   },
   "artillery": {
@@ -2648,9 +2659,9 @@
     "bodyRadiusWu": 26
   },
   "artillery_t2": {
-    "hp": 90,
+    "hp": 108,
     "speedWu": 36,
-    "damage": 24,
+    "damage": 29,
     "damageType": "impact",
     "behavior": "artillery",
     "textureKey": "enemy_artillery_t2",
@@ -2659,12 +2670,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 12,
         "triggerRangeWu": 50,
         "hitRangeWu": 42
       },
       "artillery": {
-        "damage": 24,
+        "damage": 29,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 250,
@@ -2692,13 +2703,13 @@
       }
     },
     "weight": 450,
-    "challengeRating": 30,
+    "challengeRating": 49,
     "bodyRadiusWu": 27
   },
   "artillery_t3": {
-    "hp": 115,
+    "hp": 167,
     "speedWu": 38,
-    "damage": 29,
+    "damage": 42,
     "damageType": "impact",
     "behavior": "artillery",
     "textureKey": "enemy_artillery_t3",
@@ -2707,12 +2718,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 16,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
       "artillery": {
-        "damage": 29,
+        "damage": 42,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 260,
@@ -2740,13 +2751,13 @@
       }
     },
     "weight": 500,
-    "challengeRating": 43,
+    "challengeRating": 62,
     "bodyRadiusWu": 28
   },
   "artillery_t4": {
-    "hp": 173,
+    "hp": 277,
     "speedWu": 40,
-    "damage": 40,
+    "damage": 64,
     "damageType": "impact",
     "behavior": "artillery",
     "textureKey": "enemy_artillery_t4",
@@ -2755,12 +2766,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 13,
+        "damage": 21,
         "triggerRangeWu": 54,
         "hitRangeWu": 46
       },
       "artillery": {
-        "damage": 40,
+        "damage": 64,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 275,
@@ -2788,13 +2799,13 @@
       }
     },
     "weight": 560,
-    "challengeRating": 54,
+    "challengeRating": 86,
     "bodyRadiusWu": 30
   },
   "artillery_t5": {
-    "hp": 241,
+    "hp": 494,
     "speedWu": 42,
-    "damage": 53,
+    "damage": 109,
     "damageType": "impact",
     "behavior": "artillery",
     "textureKey": "enemy_artillery_t5",
@@ -2803,12 +2814,12 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 17,
+        "damage": 35,
         "triggerRangeWu": 58,
         "hitRangeWu": 50
       },
       "artillery": {
-        "damage": 53,
+        "damage": 109,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 290,
@@ -2836,7 +2847,7 @@
       }
     },
     "weight": 630,
-    "challengeRating": 65,
+    "challengeRating": 187,
     "bodyRadiusWu": 32
   },
   "reaver": {
@@ -2917,9 +2928,9 @@
     "bodyRadiusWu": 14
   },
   "reaver_t2": {
-    "hp": 101,
+    "hp": 121,
     "speedWu": 124,
-    "damage": 15,
+    "damage": 18,
     "damageType": "impact",
     "behavior": "rangedHybrid",
     "textureKey": "enemy_reaver_t2",
@@ -2928,7 +2939,7 @@
     "breachDetourCells": 70,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 8,
         "triggerRangeWu": 40,
         "hitRangeWu": 32
       },
@@ -2964,7 +2975,7 @@
         ]
       },
       "stationaryRanged": {
-        "damage": 12,
+        "damage": 14,
         "preferredRangeWu": 185,
         "attackTriggerRangeWu": 225,
         "kiteBandSlackWu": 22,
@@ -2990,13 +3001,13 @@
       }
     },
     "weight": 90,
-    "challengeRating": 41,
+    "challengeRating": 49,
     "bodyRadiusWu": 15
   },
   "reaver_t3": {
-    "hp": 126,
+    "hp": 183,
     "speedWu": 138,
-    "damage": 19,
+    "damage": 28,
     "damageType": "impact",
     "behavior": "rangedHybrid",
     "textureKey": "enemy_reaver_t3",
@@ -3005,7 +3016,7 @@
     "breachDetourCells": 70,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 12,
         "triggerRangeWu": 42,
         "hitRangeWu": 34
       },
@@ -3041,7 +3052,7 @@
         ]
       },
       "stationaryRanged": {
-        "damage": 14,
+        "damage": 20,
         "preferredRangeWu": 190,
         "attackTriggerRangeWu": 230,
         "kiteBandSlackWu": 22,
@@ -3067,13 +3078,13 @@
       }
     },
     "weight": 100,
-    "challengeRating": 56,
+    "challengeRating": 81,
     "bodyRadiusWu": 16
   },
   "reaver_t4": {
-    "hp": 152,
+    "hp": 243,
     "speedWu": 152,
-    "damage": 22,
+    "damage": 35,
     "damageType": "impact",
     "behavior": "blinkStalker",
     "textureKey": "enemy_reaver_t4",
@@ -3082,7 +3093,7 @@
     "breachDetourCells": 70,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 14,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
@@ -3118,7 +3129,7 @@
         ]
       },
       "stationaryRanged": {
-        "damage": 17,
+        "damage": 27,
         "preferredRangeWu": 195,
         "attackTriggerRangeWu": 235,
         "kiteBandSlackWu": 22,
@@ -3151,13 +3162,13 @@
       }
     },
     "weight": 120,
-    "challengeRating": 68,
+    "challengeRating": 109,
     "bodyRadiusWu": 17
   },
   "reaver_t5": {
-    "hp": 167,
+    "hp": 342,
     "speedWu": 166,
-    "damage": 26,
+    "damage": 53,
     "damageType": "impact",
     "behavior": "blinkStalker",
     "textureKey": "enemy_reaver_t5",
@@ -3166,7 +3177,7 @@
     "breachDetourCells": 70,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 21,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -3202,7 +3213,7 @@
         ]
       },
       "stationaryRanged": {
-        "damage": 21,
+        "damage": 43,
         "preferredRangeWu": 200,
         "attackTriggerRangeWu": 240,
         "kiteBandSlackWu": 22,
@@ -3235,7 +3246,7 @@
       }
     },
     "weight": 140,
-    "challengeRating": 78,
+    "challengeRating": 160,
     "bodyRadiusWu": 18
   },
   "ward": {
@@ -3306,9 +3317,9 @@
     "bodyRadiusWu": 27
   },
   "ward_t2": {
-    "hp": 161,
+    "hp": 193,
     "speedWu": 50,
-    "damage": 18,
+    "damage": 22,
     "damageType": "impact",
     "behavior": "shieldBearer",
     "textureKey": "enemy_ward_t2",
@@ -3317,7 +3328,7 @@
     "breachDetourCells": 45,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 8,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
@@ -3373,13 +3384,13 @@
       }
     },
     "weight": 320,
-    "challengeRating": 19,
+    "challengeRating": 23,
     "bodyRadiusWu": 28
   },
   "ward_t3": {
-    "hp": 224,
+    "hp": 325,
     "speedWu": 52,
-    "damage": 20,
+    "damage": 29,
     "damageType": "impact",
     "behavior": "shieldBearer",
     "textureKey": "enemy_ward_t3",
@@ -3388,7 +3399,7 @@
     "breachDetourCells": 45,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 12,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
@@ -3444,13 +3455,13 @@
       }
     },
     "weight": 380,
-    "challengeRating": 25,
+    "challengeRating": 48,
     "bodyRadiusWu": 30
   },
   "ward_t4": {
-    "hp": 316,
+    "hp": 506,
     "speedWu": 54,
-    "damage": 26,
+    "damage": 42,
     "damageType": "impact",
     "behavior": "shieldBearer",
     "textureKey": "enemy_ward_t4",
@@ -3459,7 +3470,7 @@
     "breachDetourCells": 45,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 14,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -3515,13 +3526,13 @@
       }
     },
     "weight": 460,
-    "challengeRating": 36,
+    "challengeRating": 58,
     "bodyRadiusWu": 32
   },
   "ward_t5": {
-    "hp": 437,
+    "hp": 896,
     "speedWu": 56,
-    "damage": 35,
+    "damage": 72,
     "damageType": "impact",
     "behavior": "shieldBearer",
     "textureKey": "enemy_ward_t5",
@@ -3530,7 +3541,7 @@
     "breachDetourCells": 45,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 21,
         "triggerRangeWu": 50,
         "hitRangeWu": 42
       },
@@ -3586,7 +3597,7 @@
       }
     },
     "weight": 540,
-    "challengeRating": 47,
+    "challengeRating": 96,
     "bodyRadiusWu": 34
   },
   "herald": {
@@ -3738,9 +3749,9 @@
     "bodyRadiusWu": 20
   },
   "herald_t2": {
-    "hp": 121,
+    "hp": 145,
     "speedWu": 72,
-    "damage": 9,
+    "damage": 11,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_herald_t2",
@@ -3748,7 +3759,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 6,
+        "damage": 7,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -3782,13 +3793,13 @@
       }
     },
     "weight": 105,
-    "challengeRating": 23,
+    "challengeRating": 28,
     "bodyRadiusWu": 25
   },
   "splitter_t2": {
-    "hp": 156,
+    "hp": 187,
     "speedWu": 64,
-    "damage": 14,
+    "damage": 17,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_splitter_t2",
@@ -3796,7 +3807,7 @@
     "breachDetourCells": 24,
     "combat": {
       "wall": {
-        "damage": 8,
+        "damage": 10,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
@@ -3832,13 +3843,13 @@
       }
     },
     "weight": 150,
-    "challengeRating": 28,
+    "challengeRating": 34,
     "bodyRadiusWu": 30
   },
   "shaman_t2": {
-    "hp": 67,
+    "hp": 80,
     "speedWu": 46,
-    "damage": 9,
+    "damage": 11,
     "damageType": "shadow",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_shaman_t2",
@@ -3846,14 +3857,14 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 6,
+        "damage": 7,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "stationaryRanged": {
         "critChancePct": 0,
         "critDamagePct": 0,
-        "damage": 12,
+        "damage": 14,
         "preferredRangeWu": 210,
         "attackTriggerRangeWu": 290,
         "kiteBandSlackWu": 22,
@@ -3882,13 +3893,13 @@
       }
     },
     "weight": 95,
-    "challengeRating": 19,
+    "challengeRating": 37,
     "bodyRadiusWu": 21
   },
   "herald_t3": {
-    "hp": 164,
+    "hp": 238,
     "speedWu": 74,
-    "damage": 11,
+    "damage": 16,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_herald_t3",
@@ -3896,7 +3907,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 10,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -3930,13 +3941,13 @@
       }
     },
     "weight": 120,
-    "challengeRating": 31,
+    "challengeRating": 45,
     "bodyRadiusWu": 26
   },
   "splitter_t3": {
-    "hp": 210,
+    "hp": 305,
     "speedWu": 66,
-    "damage": 19,
+    "damage": 28,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_splitter_t3",
@@ -3944,7 +3955,7 @@
     "breachDetourCells": 24,
     "combat": {
       "wall": {
-        "damage": 10,
+        "damage": 15,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
@@ -3980,13 +3991,13 @@
       }
     },
     "weight": 175,
-    "challengeRating": 39,
+    "challengeRating": 57,
     "bodyRadiusWu": 32
   },
   "shaman_t3": {
-    "hp": 85,
+    "hp": 123,
     "speedWu": 48,
-    "damage": 11,
+    "damage": 16,
     "damageType": "shadow",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_shaman_t3",
@@ -3994,14 +4005,14 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 10,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "stationaryRanged": {
         "critChancePct": 0,
         "critDamagePct": 0,
-        "damage": 17,
+        "damage": 25,
         "preferredRangeWu": 220,
         "attackTriggerRangeWu": 300,
         "kiteBandSlackWu": 22,
@@ -4030,13 +4041,13 @@
       }
     },
     "weight": 110,
-    "challengeRating": 27,
+    "challengeRating": 58,
     "bodyRadiusWu": 22
   },
   "herald_t4": {
-    "hp": 235,
+    "hp": 376,
     "speedWu": 76,
-    "damage": 15,
+    "damage": 24,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_herald_t4",
@@ -4044,7 +4055,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 14,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -4078,13 +4089,13 @@
       }
     },
     "weight": 140,
-    "challengeRating": 42,
+    "challengeRating": 104,
     "bodyRadiusWu": 28
   },
   "splitter_t4": {
-    "hp": 283,
+    "hp": 453,
     "speedWu": 68,
-    "damage": 25,
+    "damage": 40,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_splitter_t4",
@@ -4092,7 +4103,7 @@
     "breachDetourCells": 24,
     "combat": {
       "wall": {
-        "damage": 13,
+        "damage": 21,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
@@ -4128,13 +4139,13 @@
       }
     },
     "weight": 205,
-    "challengeRating": 50,
+    "challengeRating": 80,
     "bodyRadiusWu": 34
   },
   "shaman_t4": {
-    "hp": 109,
+    "hp": 174,
     "speedWu": 50,
-    "damage": 15,
+    "damage": 24,
     "damageType": "shadow",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_shaman_t4",
@@ -4142,14 +4153,14 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 14,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "stationaryRanged": {
         "critChancePct": 0,
         "critDamagePct": 0,
-        "damage": 23,
+        "damage": 37,
         "preferredRangeWu": 230,
         "attackTriggerRangeWu": 310,
         "kiteBandSlackWu": 22,
@@ -4178,13 +4189,13 @@
       }
     },
     "weight": 130,
-    "challengeRating": 37,
+    "challengeRating": 59,
     "bodyRadiusWu": 24
   },
   "herald_t5": {
-    "hp": 316,
+    "hp": 648,
     "speedWu": 78,
-    "damage": 20,
+    "damage": 41,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_herald_t5",
@@ -4192,7 +4203,7 @@
     "breachDetourCells": 30,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
@@ -4226,13 +4237,13 @@
       }
     },
     "weight": 165,
-    "challengeRating": 56,
+    "challengeRating": 115,
     "bodyRadiusWu": 30
   },
   "splitter_t5": {
-    "hp": 371,
+    "hp": 761,
     "speedWu": 70,
-    "damage": 33,
+    "damage": 68,
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_splitter_t5",
@@ -4240,7 +4251,7 @@
     "breachDetourCells": 24,
     "combat": {
       "wall": {
-        "damage": 17,
+        "damage": 35,
         "triggerRangeWu": 52,
         "hitRangeWu": 44
       },
@@ -4276,13 +4287,13 @@
       }
     },
     "weight": 240,
-    "challengeRating": 65,
+    "challengeRating": 133,
     "bodyRadiusWu": 36
   },
   "shaman_t5": {
-    "hp": 138,
+    "hp": 283,
     "speedWu": 52,
-    "damage": 20,
+    "damage": 41,
     "damageType": "shadow",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_shaman_t5",
@@ -4290,14 +4301,14 @@
     "breachDetourCells": 50,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "stationaryRanged": {
         "critChancePct": 0,
         "critDamagePct": 0,
-        "damage": 31,
+        "damage": 64,
         "preferredRangeWu": 240,
         "attackTriggerRangeWu": 320,
         "kiteBandSlackWu": 22,
@@ -4326,7 +4337,7 @@
       }
     },
     "weight": 155,
-    "challengeRating": 50,
+    "challengeRating": 102,
     "bodyRadiusWu": 26
   },
   "rime_caster": {
@@ -4378,9 +4389,9 @@
     "bodyRadiusWu": 20
   },
   "rime_caster_t2": {
-    "hp": 57,
+    "hp": 68,
     "speedWu": 72,
-    "damage": 17,
+    "damage": 20,
     "damageType": "frost",
     "behavior": "caster",
     "textureKey": "enemy_caster_t2",
@@ -4389,12 +4400,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 6,
+        "damage": 7,
         "triggerRangeWu": 42,
         "hitRangeWu": 34
       },
       "caster": {
-        "damage": 17,
+        "damage": 20,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 220,
@@ -4422,13 +4433,13 @@
       }
     },
     "weight": 90,
-    "challengeRating": 27,
+    "challengeRating": 32,
     "bodyRadiusWu": 21
   },
   "rime_caster_t3": {
-    "hp": 74,
+    "hp": 107,
     "speedWu": 74,
-    "damage": 20,
+    "damage": 29,
     "damageType": "frost",
     "behavior": "caster",
     "textureKey": "enemy_caster_t3",
@@ -4437,12 +4448,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 7,
+        "damage": 10,
         "triggerRangeWu": 44,
         "hitRangeWu": 36
       },
       "caster": {
-        "damage": 20,
+        "damage": 29,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 230,
@@ -4470,13 +4481,13 @@
       }
     },
     "weight": 95,
-    "challengeRating": 39,
+    "challengeRating": 57,
     "bodyRadiusWu": 22
   },
   "rime_caster_t4": {
-    "hp": 95,
+    "hp": 152,
     "speedWu": 76,
-    "damage": 28,
+    "damage": 45,
     "damageType": "frost",
     "behavior": "caster",
     "textureKey": "enemy_caster_t4",
@@ -4485,12 +4496,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 9,
+        "damage": 14,
         "triggerRangeWu": 46,
         "hitRangeWu": 38
       },
       "caster": {
-        "damage": 28,
+        "damage": 45,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 240,
@@ -4518,13 +4529,13 @@
       }
     },
     "weight": 105,
-    "challengeRating": 50,
+    "challengeRating": 160,
     "bodyRadiusWu": 24
   },
   "rime_caster_t5": {
-    "hp": 117,
+    "hp": 240,
     "speedWu": 78,
-    "damage": 35,
+    "damage": 72,
     "damageType": "frost",
     "behavior": "caster",
     "textureKey": "enemy_caster_t5",
@@ -4533,12 +4544,12 @@
     "breachDetourCells": 60,
     "combat": {
       "wall": {
-        "damage": 11,
+        "damage": 23,
         "triggerRangeWu": 48,
         "hitRangeWu": 40
       },
       "caster": {
-        "damage": 35,
+        "damage": 72,
         "critChancePct": 0,
         "critDamagePct": 0,
         "preferredRangeWu": 250,
@@ -4566,7 +4577,7 @@
       }
     },
     "weight": 120,
-    "challengeRating": 63,
+    "challengeRating": 129,
     "bodyRadiusWu": 26
   }
 }

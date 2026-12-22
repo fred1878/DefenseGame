@@ -145,17 +145,25 @@ export class EnemySpellStatusMap {
     return s;
   }
 
-  applyRoot(enemyId: string, durationMs: number): void {
+  applyRoot(
+    enemyId: string,
+    durationMs: number,
+    opts?: { raw?: boolean },
+  ): void {
     const s = this.ensure(enemyId);
-    s.rootRemainingMs = Math.max(
-      controlDurationMs(durationMs, enemyId),
-      s.rootRemainingMs,
-    );
+    const ms = opts?.raw ? durationMs : controlDurationMs(durationMs, enemyId);
+    s.rootRemainingMs = Math.max(ms, s.rootRemainingMs);
   }
 
-  applyStun(enemyId: string, durationMs: number): void {
+  applyStun(
+    enemyId: string,
+    durationMs: number,
+    opts?: { raw?: boolean },
+  ): void {
     const s = this.ensure(enemyId);
-    const ms = controlDurationMs(talentStunDurationMs(durationMs), enemyId);
+    const ms = opts?.raw
+      ? durationMs
+      : controlDurationMs(talentStunDurationMs(durationMs), enemyId);
     s.stunRemainingMs = Math.max(ms, s.stunRemainingMs);
   }
 

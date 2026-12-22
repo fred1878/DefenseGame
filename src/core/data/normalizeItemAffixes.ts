@@ -482,6 +482,13 @@ export function normalizeAffix(id: string, raw: unknown): AffixDef {
       requires = { subtypes: list };
     }
   }
+  const priceWeight =
+    row.priceWeight === undefined
+      ? 1
+      : requireFiniteNumber(row.priceWeight, `${path}.priceWeight`);
+  if (priceWeight < 0) {
+    throw new ConfigLoadError(`${path}.priceWeight must be >= 0`);
+  }
   return {
     id,
     label: requireString(row.label, `${path}.label`),
@@ -494,6 +501,7 @@ export function normalizeAffix(id: string, raw: unknown): AffixDef {
       requireOneOf<ItemType>(t, ITEM_TYPES, `${path}.types[${i}]`),
     ),
     weight: requireFiniteNumber(row.weight, `${path}.weight`),
+    priceWeight,
     pool,
     trigger,
     ...(requires ? { requires } : {}),

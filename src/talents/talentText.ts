@@ -1,6 +1,7 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
+import { kairosSlowStunHitScope } from "./talentEffects";
 import { nodeEffectAt } from "./talentLogic";
 import {
   lockReason,
@@ -87,7 +88,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "sweepingStrikes":
       return `${round1(ability.chancePct)}% chance to also strike an enemy in reach`;
     case "riposte":
-      return `A hit taken opens ${seconds(ability.windowMs)} to answer with a ${seconds(ability.stunMs)} stun · ${seconds(ability.cooldownMs)} cooldown`;
+      return `A hit taken opens ${seconds(ability.windowMs)} to answer with a ${seconds(ability.stunMs)} stun${ability.damagePct ? ` and ${round1(ability.damagePct)}% weapon damage` : ""} · ${seconds(ability.cooldownMs)} cooldown`;
     case "riposteWard":
       return `${seconds(ability.invulnMs)} invulnerable when the answer lands`;
     case "hangOn":
@@ -109,7 +110,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "combustion":
       return `Each spell hit that fails to crit adds +${round1(ability.critChancePct)}% spell crit chance and +${round1(ability.critDamagePct)}% spell crit damage · resets on a spell crit`;
     case "spellCritBurn":
-      return `Spell crits burn for ${round1(ability.dps)} damage a second until the target dies`;
+      return `Spell crits burn for ${round1(ability.pctPerSec)}% of the hit a second until the target dies`;
     case "powderKeg":
       return `A spell crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
     case "damageVsControlPct":
@@ -152,6 +153,10 @@ export function abilityLine(ability: TalentAbility): string {
       return `Control effects last ${round1(ability.pct)}% longer`;
     case "critMoveSpeed":
       return `A melee crit grants ${round1(ability.meleePct)}% move speed for ${seconds(ability.ms)}, and a direct hit spell crit does the same on its own window; the two stack`;
+    case "critHaste":
+      return `A critical hit grants +${round1(ability.attackSpeedPct)}% attack speed and +${round1(ability.moveSpeedPct)}% move speed for ${seconds(ability.ms)}`;
+    case "loadedDeck":
+      return `Each kill loads a card: +${round1(ability.chancePct)}% crit chance and +${round1(ability.damagePct)}% crit damage for the night, up to ${ability.maxStacks} cards · a full deck adds +${round1(ability.fullDeckCritChancePct)}% crit chance`;
     case "frostCritDamage":
       return `Crit damage equal to ${round1(ability.pctOfFrost)}% of your frost damage bonus`;
     case "controlCrit":
@@ -233,7 +238,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "slowTrail":
       return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.lifeMs)}`;
     case "slowStrength":
-      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% area radius`;
+      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% frost spell range and radius`;
     case "lineStun":
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":
@@ -241,7 +246,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "wildcard":
       return `+${round1(ability.chancePct)}% chance a failed crit still flips the coin`;
     case "coinFlip":
-      return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and half that on a loss`;
+      return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and cuts the same on a loss`;
     case "coinBias":
       return `The coin lands heads ${round1(ability.chancePct)}% more often`;
     case "coinDouble":
@@ -279,11 +284,11 @@ export function abilityLine(ability: TalentAbility): string {
     case "chorusSpeed":
       return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
     case "frostShadowRider":
-      return `Your frost spells also deal ${round1(ability.pct)}% of their damage as shadow`;
+      return `Frost spells deal ${round1(ability.pct)}% additional shadow damage`;
     case "gravePact":
       return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
     case "deathlessShadowform":
-      return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.spellDamagePct)}% spell damage and +${round1(ability.shadowDamagePct)}% shadow damage · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
+      return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.shadowDamagePct)}% shadow damage and +${round1(ability.moveSpeedPct)}% move speed · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
     case "allyDamageHeal":
       return `You heal for ${round1(ability.healPct)}% of the damage your wraiths deal`;
     case "allySlowAura":
@@ -313,7 +318,9 @@ export function effectLines(effect: TalentEffect): string[] {
  * Rank 0 (not learned yet) reads as one rank.
  */
 export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
-  return effectLines(nodeEffectAt(loc.node, rank));
+  const effect = nodeEffectAt(loc.node, rank);
+  const procs = effect.procs.map((p) => kairosSlowStunHitScope(loc.tree.id, p));
+  return effectLines({ ...effect, procs });
 }
 
 /** "RANK 2 / 3". */

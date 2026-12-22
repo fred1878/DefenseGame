@@ -103,6 +103,11 @@ export type DefenseEnemyTickHost = {
   onWallImpact?: (x: number, y: number, material: ImpactMaterial) => void;
   /** HP the night wall actually lost to a hit (structures report separately). */
   onWallDamaged?: (amount: number) => void;
+  /** A hit landed on the town wall: wall defenses may answer (Ward Stones). */
+  onWallDefenseWallHit?: (
+    enemy: EnemyInstance,
+    impactAt: { x: number; y: number },
+  ) => void;
   /** Living zombies: an enemy takes the closer of these and the player. */
   allies?: readonly EnemyAggroAlly[] | undefined;
   /** Rocks and live structure footprints: a body is never left inside one. */
@@ -393,6 +398,7 @@ function wallHitHandler(
       if (isE2EEnabled()) recordEnemyWallHit(e.defId, wallDamage);
     }
     host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
+    host.onWallDefenseWallHit?.(e, impactAt);
   };
 }
 

@@ -37,6 +37,7 @@ import type {
   Button,
   Tap,
   TapEvent,
+  TapPointer,
   Tile,
   TextOpts,
   TileSkin,
@@ -63,6 +64,7 @@ export type {
   Button,
   Tap,
   TapEvent,
+  TapPointer,
   TextOpts,
   Tile,
   TileSkin,
@@ -274,13 +276,17 @@ export class DgKit {
     if (f) img.setTexture(f.key, f.frame).setDisplaySize(px, px);
   }
 
-  /** Invisible hit rectangle (top-left x/y) calling `onTap` on pointerup. */
+  /**
+   * Invisible hit rectangle (top-left x/y) calling `onTap` on pointerup, with
+   * the Phaser pointer (x/y in game coordinates) so a zone can tell where the
+   * tap landed before it closes or swallows the event.
+   */
   tap(
     x: number,
     y: number,
     w: number,
     h: number,
-    onTap: (event?: TapEvent) => void,
+    onTap: (event?: TapEvent, pointer?: TapPointer) => void,
   ): Tap {
     // A zero-sided shape gets no hit area when it is armed, so the zone starts
     // at one pixel: a chip sizes itself from its label on its first paint.
@@ -296,9 +302,14 @@ export class DgKit {
       .setInteractive();
     zone.on(
       "pointerup",
-      (_p: unknown, _x: unknown, _y: unknown, event?: TapEvent) => {
+      (
+        pointer: TapPointer | undefined,
+        _x: unknown,
+        _y: unknown,
+        event?: TapEvent,
+      ) => {
         if (zone.input?.enabled === false) return;
-        onTap(event);
+        onTap(event, pointer);
       },
     );
     this.root.add(zone);

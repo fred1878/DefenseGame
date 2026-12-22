@@ -119,10 +119,58 @@ describe("night drop rows", () => {
     });
   });
 
+  it("compares a ring against either slot and equips into the chosen one", () => {
+    const ringA = owned(1, "band");
+    const ringB = owned(2, "band", {
+      rarity: "magic",
+      affixes: [{ id: "vital", value: 4 }],
+    });
+    const drop = owned(3, "band", { affixes: [{ id: "vital", value: 4 }] });
+    const s = panelSave(3, 100, [ringA, ringB, drop], {
+      ring1: 1,
+      ring2: 2,
+    });
+    const first = nightDropCompare(catalog, s.gear, 3);
+    expect(first.slots?.map((o) => o.selected)).toEqual([true, false]);
+    expect(first.against).toBe("Band (Common)");
+    const second = nightDropCompare(catalog, s.gear, 3, 1, "ring2");
+    expect(second.against).toBe("Vital Band (Magic)");
+    expect(second.slots?.[1]?.selected).toBe(true);
+    const [row] = nightDropRows(catalog, s.gear, [3]);
+    expect(row?.slotVerdicts).toEqual([
+      { slot: "ring1", verdict: "better" },
+      { slot: "ring2", verdict: "equal" },
+    ]);
+    expect(equipNightDrop(catalog, s, 3, "ring1").gear.equipped).toEqual({
+      ring1: 3,
+      ring2: 2,
+    });
+    expect(equipNightDrop(catalog, s, 3, "ring2").gear.equipped).toEqual({
+      ring1: 1,
+      ring2: 3,
+    });
+  });
+
+  it("gives a trinket one verdict per slot", () => {
+    const a = owned(1, "idol", { itemLevel: 4 });
+    const b = owned(2, "idol", { itemLevel: 4 });
+    const drop = owned(3, "idol", { itemLevel: 4 });
+    const s = panelSave(3, 100, [a, b, drop], {
+      trinket1: 1,
+      trinket2: 2,
+    });
+    const [row] = nightDropRows(catalog, s.gear, [3]);
+    expect(row?.slotVerdicts).toEqual([
+      { slot: "trinket1", verdict: "equal" },
+      { slot: "trinket2", verdict: "equal" },
+    ]);
+  });
+
   it("rows carry name, verdict and the compare rows", () => {
     const s = saveWith(owned(1, "cap"), owned(2, "cap", vital));
     const [row] = nightDropRows(catalog, s.gear, [2]);
     expect(row).toMatchObject({ uid: 2, verdict: "better", equipped: false });
+    expect(row?.slotVerdicts).toBeUndefined();
     expect(row?.sub).toContain("ilvl 1");
     const cmp = nightDropCompare(catalog, s.gear, 2);
     expect(cmp.rows.length).toBeGreaterThan(0);

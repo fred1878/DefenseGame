@@ -169,22 +169,32 @@ export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   return parts.join(" · ");
 }
 
+const SOLD_FOR_GOLD_STATUS = /^Sold .+ for \d+g$/;
+
+/** Post-sale gold recap: hidden under footnotes when slips already show prices. */
+export function footnoteStatusText(status: string): string {
+  return SOLD_FOR_GOLD_STATUS.test(status) ? "" : status;
+}
+
 /**
- * Line under the action bar: the last status message, else a hint. The buy tab
- * keeps the bar bare (a card already carries its price and state); the Sell tab
- * spends it on the bag's money, which is the one thing a sale panel owes the
- * player and the grid itself never says.
+ * Line under the action bar: the last status message, else a hint. Buy and Sell
+ * skip the purse and post-sale gold recap; slips and the bar already carry
+ * prices, and other Sell statuses (confirm, lock) still land here.
  */
 export function shopFootnote(
   ctx: GearPanelContext,
   save: SaveGame,
   state: GearPanelState,
 ): { text: string; color: string } {
+  if (state.tab === "bag") {
+    const text = state.status ? footnoteStatusText(state.status) : "";
+    return {
+      text,
+      color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+    };
+  }
   if (state.status)
     return { text: state.status, color: DG_THEME.accentGoldBright };
-  if (state.tab === "bag") {
-    return { text: bagPurseLine(ctx, save), color: DG_THEME.textSecondary };
-  }
   // A full bag greys Buy for the chosen item before the tap: the line says
   // why, since the card's own price is still payable in gold.
   if (state.tab === "shop" && ctx.shop) {
