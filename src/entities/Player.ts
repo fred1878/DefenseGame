@@ -45,6 +45,10 @@ export class Player {
   /** Clip currently on the sprite, and the row it was started for. */
   private animClip: PlayerAnimClip = "idle";
   private animDirection: PlayerDirection = "s";
+  /** Melee swing clip picked at swing start: runAttack while moving, else attack. */
+  private meleeSwingClip: "attack" | "runAttack" = "attack";
+  /** Time left on the one-shot instant-cast pose, in ms. */
+  private instantCastRemainingMs = 0;
   /** Spell windup / channel in progress: the hero is rooted and shows `cast`. */
   private spellCastPhase: "windup" | "channeling" | null = null;
   /** Length of that phase, so a windup pose spans the whole cast bar. */
@@ -194,9 +198,10 @@ export class Player {
     // player sees, and the cast bar is up over it.
     if (this.spellCastPhase !== null) return "cast";
     if (this.attackPhase !== "idle") {
-      return this.strikeMode() === "ranged" ? "cast" : "attack";
+      return this.strikeMode() === "ranged" ? "cast" : this.meleeSwingClip;
     }
-    return this.isMoving() ? "walk" : "idle";
+    if (this.instantCastRemainingMs > 0) return "castInstant";
+    return this.isMoving() ? "run" : "idle";
   }
 
   /** Windup + active + recovery of a ranged strike. */
@@ -249,7 +254,9 @@ export class Player {
     const clip = this.desiredClip();
     const swinging =
       this.attackPhase !== "idle" &&
-      (this.animClip === "attack" || this.animClip === "cast");
+      (this.animClip === "attack" ||
+        this.animClip === "runAttack" ||
+        this.animClip === "cast");
     if (!force && swinging) return;
     if (
       !force &&
@@ -274,7 +281,7 @@ export class Player {
     if (!anims) return;
     anims.timeScale = 1;
     if (looping) return;
-    if (clip === "attack") {
+    if (clip === "attack" || clip === "runAttack") {
       anims.timeScale = this.attackTimeScale("windup");
     } else if (clip === "cast") {
       const total =
@@ -305,6 +312,18 @@ export class Player {
     this.refreshAnim(true);
   }
 
+  /**
+   * Play the one-shot instant-cast clip without rooting or locking the hero.
+   * The pose holds for the clip length, then the FSM returns to movement.
+   */
+  showInstantCast(): void {
+    this.instantCastRemainingMs = playerAnimDurationMs(
+      "castInstant",
+      this.facingDirection,
+    );
+    this.refreshAnim();
+  }
+
   tryStartAttack(strikeMode?: "melee" | "ranged"): boolean {
     if (this.attackPhase !== "idle") return false;
     this.attackPhase = "windup";
@@ -315,6 +334,7 @@ export class Player {
     if (this.strikeMode() === "melee") {
       this.meleeSwingFacingRad = this.facing;
       this.meleeSwingsStarted += 1;
+      this.meleeSwingClip = this.isMoving() ? "runAttack" : "attack";
     }
     this.refreshAnim(true);
     return true;
@@ -327,6 +347,13 @@ export class Player {
   }
 
   updateAttack(deltaMs: number): void {
+    if (this.instantCastRemainingMs > 0) {
+      this.instantCastRemainingMs = Math.max(
+        0,
+        this.instantCastRemainingMs - deltaMs,
+      );
+      if (this.instantCastRemainingMs === 0) this.refreshAnim();
+    }
     if (this.attackPhase === "idle") return;
     this.phaseElapsed += deltaMs;
 
