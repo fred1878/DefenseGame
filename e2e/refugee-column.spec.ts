@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForAdventureActive } from "./helpers/adventure";
+import { attackUntilTown, waitForAdventureActive } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
@@ -15,35 +15,6 @@ async function stageRefugeeMorning(page: Page) {
     });
     api?.setGodMode(true);
   });
-}
-
-/** Fight each leg and continue travel until Town. */
-async function completeRefugeeRoute(page: Page): Promise<void> {
-  const deadline = Date.now() + 180_000;
-  while (Date.now() < deadline) {
-    const state = await page.evaluate(() => {
-      const s = window.__DEFENSEGAME_E2E__;
-      const targets = s?.api?.getUiTapTargets() ?? {};
-      return {
-        scene: s?.scene ?? "",
-        continue: targets["adventure-travel-continue"] != null,
-        attack: targets["adventure-attack"] != null,
-      };
-    });
-    if (state.scene === "Town") return;
-    if (state.continue) {
-      await tapGameButton(page, "adventure-travel-continue");
-      await waitForAdventureActive(page);
-      continue;
-    }
-    if (state.attack) {
-      await tapGameButton(page, "adventure-attack");
-      await page.waitForTimeout(150);
-      continue;
-    }
-    await page.waitForTimeout(100);
-  }
-  throw new Error("Timed out completing refugee_column route");
 }
 
 /**
@@ -71,7 +42,7 @@ test("refugee_column route completes and unlocks debt road patrol", async ({
   ).toBe(true);
   await tapGameButton(page, "day-activity-commit-refugee_column");
   await waitForAdventureActive(page);
-  await completeRefugeeRoute(page);
+  await attackUntilTown(page);
 
   const save = await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.getSave(),

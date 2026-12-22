@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   attackUntilTown,
-  tapAdventureIfPresent,
+  waitForActiveRunCleared,
   waitForAdventureActive,
 } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
@@ -37,9 +37,10 @@ test("mist_hunt win grants activity rewards; Flee spends the segment only", asyn
   await stageMistHuntMorning(page);
   await commitMistHuntFromPlanner(page);
 
-  await tapAdventureIfPresent(page, "adventure-use-chest-grove_cache");
-  await tapAdventureIfPresent(page, "adventure-use-trigger-lanternPostsLit");
-  await attackUntilTown(page);
+  await attackUntilTown(page, 180_000, [
+    "adventure-use-chest-grove_cache",
+    "adventure-use-trigger-lanternPostsLit",
+  ]);
 
   let save = await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.getSave(),
@@ -61,12 +62,7 @@ test("mist_hunt win grants activity rewards; Flee spends the segment only", asyn
 
   await commitMistHuntFromPlanner(page);
   await tapGameButton(page, "adventure-flee");
-  await expect
-    .poll(
-      () => page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town"),
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+  await waitForActiveRunCleared(page);
 
   save = await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getSave());
   expect(save?.day?.spent).toEqual(["morning"]);
