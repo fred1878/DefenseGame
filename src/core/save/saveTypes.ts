@@ -160,10 +160,9 @@ export type SaveNightBuff = {
 
 /**
  * Raised town / Fortify caps bought with cap materials (`town_materials.json`).
- * Stored as a flat record so a save can carry both material-id keys and the
- * semantic cap keys a scene reads; values are raise counts (or 1/0 for flags).
+ * One canonical field per cap; values are raise counts (or a flag for resin).
  */
-export type SaveCaps = Record<string, number | boolean> & {
+export type SaveCaps = {
   /** Raised max upgrade level per town building id (e.g. `wall`). */
   buildings?: Record<string, number>;
   /** Raised structure-slot cap. */

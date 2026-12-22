@@ -626,23 +626,41 @@ describe("GameState daytime calendar", () => {
 });
 
 describe("normalizeSave caps", () => {
-  it("normalizes cap values and drops junk", () => {
+  it("keeps only canonical cap fields and drops junk", () => {
     const save = createNewSave();
     const next = normalizeSave({
       ...save,
       caps: {
-        heartwood: 2.5,
+        structureSlots: 2.5,
+        buildBandRows: -1,
         trapChargeDiscount: true,
         buildings: { wall: 1.2, bad: -1 },
+        heartwood: 2,
         foo: "x",
         bar: null,
       },
     } as unknown as SaveGame);
     expect(next.caps).toEqual({
-      heartwood: 2,
+      structureSlots: 2,
+      buildBandRows: 0,
       trapChargeDiscount: true,
       buildings: { wall: 1 },
     });
+    const invalid = normalizeSave({
+      ...save,
+      caps: { structureSlots: "x", buildBandRows: null, buildings: "x" },
+    } as unknown as SaveGame);
+    expect(invalid.caps).toBeUndefined();
+    const arrayBuildings = normalizeSave({
+      ...save,
+      caps: { buildings: [{ wall: 1 }] },
+    } as unknown as SaveGame);
+    expect(arrayBuildings.caps).toBeUndefined();
+    const emptyBuildings = normalizeSave({
+      ...save,
+      caps: { buildings: { wall: -1 } },
+    } as unknown as SaveGame);
+    expect(emptyBuildings.caps).toBeUndefined();
     const missing = normalizeSave({
       ...save,
       caps: "x",

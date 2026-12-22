@@ -50,9 +50,9 @@ export type FortifyUiHandlers = {
   /** Remove every structure from the sandbox layout. */
   onClearLayout(): void;
   /** Spend one stone to raise the Yard structure slot cap. */
-  onSpendStone?: () => void;
+  onSpendStone(): void;
   /** Spend one mortar to add a Fortify build-band row. */
-  onSpendMortar?: () => void;
+  onSpendMortar(): void;
 };
 
 /** What the footer shows for the current selection. */
@@ -65,9 +65,9 @@ export type FortifyUiView = {
   used: number;
   cap: number;
   /** Stone stacks carried (spend one to raise the Yard slot cap). */
-  stone?: number;
+  stone: number;
   /** Mortar stacks carried (spend one to add a build-band row). */
-  mortar?: number;
+  mortar: number;
   palette: Array<{ typeId: StructureTypeId; cost: number; armed: boolean }>;
   /** Selected structure card, or null. */
   card: {
@@ -200,7 +200,7 @@ export class FortifyUi {
       "",
       "neutral",
       null,
-      () => handlers.onSpendStone?.(),
+      () => handlers.onSpendStone(),
       { size: 11 },
     );
     this.mortarCapBtn = kit.button(
@@ -211,7 +211,7 @@ export class FortifyUi {
       "",
       "neutral",
       null,
-      () => handlers.onSpendMortar?.(),
+      () => handlers.onSpendMortar(),
       { size: 11 },
     );
     // Canvas: a wrapped, centre-aligned hint line (no wrap or align on a BitmapText).
@@ -411,8 +411,8 @@ export class FortifyUi {
         ? `Yard L${view.yardLevel + 1} · ${view.yardUpgradeCost}g`
         : "",
     });
-    const stone = view.stone ?? 0;
-    const mortar = view.mortar ?? 0;
+    const stone = view.stone;
+    const mortar = view.mortar;
     this.fitCapButton(
       this.stoneCapBtn,
       !sandbox && stone > 0,

@@ -322,28 +322,37 @@ function dayAfterWonNight(day: SaveDay | undefined): SaveDay {
   };
 }
 
+function normalizeCapCount(raw: unknown): number | undefined {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return undefined;
+  return Math.max(0, Math.floor(raw));
+}
+
+/** Keep only the canonical cap fields; drop junk and unknown keys. */
 function normalizeSaveCaps(raw: unknown): SaveCaps | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const row = raw as Record<string, unknown>;
   const out: SaveCaps = {};
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof value === "boolean") out[key] = value;
-    else if (typeof value === "number" && Number.isFinite(value)) {
-      out[key] = Math.max(0, Math.floor(value));
-    } else if (
-      key === "buildings" &&
-      value &&
-      typeof value === "object" &&
-      !Array.isArray(value)
-    ) {
-      const buildings: Record<string, number> = {};
-      for (const [id, n] of Object.entries(value as Record<string, unknown>)) {
-        if (typeof n === "number" && Number.isFinite(n) && n >= 0) {
-          buildings[id] = Math.floor(n);
-        }
+  const structureSlots = normalizeCapCount(row.structureSlots);
+  if (structureSlots !== undefined) out.structureSlots = structureSlots;
+  const buildBandRows = normalizeCapCount(row.buildBandRows);
+  if (buildBandRows !== undefined) out.buildBandRows = buildBandRows;
+  if (typeof row.trapChargeDiscount === "boolean") {
+    out.trapChargeDiscount = row.trapChargeDiscount;
+  }
+  if (
+    row.buildings &&
+    typeof row.buildings === "object" &&
+    !Array.isArray(row.buildings)
+  ) {
+    const buildings: Record<string, number> = {};
+    for (const [id, n] of Object.entries(
+      row.buildings as Record<string, unknown>,
+    )) {
+      if (typeof n === "number" && Number.isFinite(n) && n >= 0) {
+        buildings[id] = Math.floor(n);
       }
-      out.buildings = buildings;
     }
+    if (Object.keys(buildings).length > 0) out.buildings = buildings;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
