@@ -54,12 +54,35 @@ export function tapDefense(
   h.tap(t.x, t.y);
 }
 
-/** Tap the start-night building and wait for the Defense scene. */
+/**
+ * Tap the start-night building and wait for the Defense scene. Night 1 starts
+ * directly from Gallows; once a calendar day exists the tap opens the day
+ * planner, so the helper also presses its pinned Start night button (twice
+ * when a committed outing asks to confirm).
+ */
 export async function startNightFromTown(
   h: HeadlessGame,
   town: TownScene,
 ): Promise<DefenseScene> {
   tapTown(h, town, "start-night");
+  await h.stepUntil(
+    () =>
+      h.game.scene.isActive("Defense") ||
+      Boolean(town.e2eGetUiTapTargets()["day-planner-overlay"]),
+    { maxFrames: 3000 },
+  );
+  if (town.e2eGetUiTapTargets()["day-planner-overlay"]) {
+    tapTown(h, town, "day-start-night");
+    await h.stepUntil(
+      () =>
+        h.game.scene.isActive("Defense") ||
+        Boolean(town.e2eGetUiTapTargets()["day-start-night-stay"]),
+      { maxFrames: 3000 },
+    );
+    if (town.e2eGetUiTapTargets()["day-start-night-stay"]) {
+      tapTown(h, town, "day-start-night");
+    }
+  }
   return waitForDefense(h);
 }
 

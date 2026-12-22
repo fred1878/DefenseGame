@@ -3,6 +3,11 @@ import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
 import { wallHpBonusFromBuildings } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { tuning } from "../../tuning/gameTuning";
+import { buildingUpgradeCost } from "../../systems/townBuildingMenu";
+import {
+  effectiveBuildingMaxLevel,
+  hasMaterial,
+} from "../../systems/materialCaps";
 import {
   activeWallDefensesAtLevel,
   wallDefenseChangesAtLevel,
@@ -98,9 +103,61 @@ const VOICE = {
   ready: (cost: number, nextHp: number) =>
     `${cost}g and the wall grows to ${nextHp} HP.`,
   capped: "The wall is as thick as it gets. It will hold.",
+  raiseCap: "1 heartwood raises the mason's cap.",
   bought: (level: number, hp: number) =>
     `Level ${level}. Another course of stone laid — ${hp} HP.`,
 };
+
+function boughtView(
+  costs: readonly number[],
+  boughtLevel: number,
+): UpgradeBought {
+  return {
+    level: boughtLevel,
+    gold: costs[boughtLevel - 1] ?? 0,
+    rows: [
+      wallRow(boughtLevel - 1, boughtLevel),
+      ...defenseRowsAtLevel(boughtLevel),
+    ],
+    roast: VOICE.bought(boughtLevel, wallHpAtLevel(boughtLevel)),
+  };
+}
+
+function wallRowsAtCurrentLevel(
+  level: number,
+  maxed: boolean,
+  canRaiseCap: boolean,
+): UpgradeRow[] {
+  if (!maxed && !canRaiseCap) {
+    return [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
+  }
+  const first = wallRow(level, canRaiseCap ? level + 1 : null);
+  if (canRaiseCap) return [first, ...defenseRowsAtLevel(level + 1)];
+  return [
+    first,
+    ...activeWallDefensesAtLevel(level).map((d) => ({
+      label: d.tier.name,
+      now: wallDefenseTierSummary(d.id, d.tier),
+      next: "",
+    })),
+  ];
+}
+
+function wallRoast(
+  level: number,
+  canRaiseCap: boolean,
+  maxed: boolean,
+  cost: number | null,
+  affordable: boolean,
+  short: number,
+): string {
+  if (canRaiseCap) return VOICE.raiseCap;
+  if (maxed) return VOICE.capped;
+  if (cost !== null && affordable) {
+    return VOICE.ready(cost, wallHpAtLevel(level + 1));
+  }
+  return VOICE.short(short);
+}
 
 /**
  * The wall's upgrade sheet view: the wall's level, the next level's price and
@@ -116,46 +173,29 @@ export function wallUpgradeView(
 ): UpgradeSheetView | null {
   if (!def || def.maxLevel <= 0) return null;
   const level = save.buildings.wall ?? 0;
-  const maxed = level >= def.maxLevel;
+  const maxLevel = effectiveBuildingMaxLevel(save, "wall", def.maxLevel);
+  const atCap = level >= maxLevel;
+  const canRaiseCap = atCap && hasMaterial(save, "heartwood", 1);
+  const maxed = atCap && !canRaiseCap;
   const costs = def.costByLevel;
-  const cost = maxed ? null : (costs[level] ?? null);
-  const affordable = cost !== null && hasEnoughGold(save, cost, policy);
-  const bought: UpgradeBought | undefined =
+  const nextCost = buildingUpgradeCost(costs, level, def.maxLevel);
+  const cost = canRaiseCap ? 0 : maxed ? null : (nextCost ?? null);
+  const affordable =
+    canRaiseCap || (cost !== null && hasEnoughGold(save, cost, policy));
+  const bought =
     opts.bought !== undefined && opts.bought > 0
-      ? {
-          level: opts.bought,
-          gold: costs[opts.bought - 1] ?? 0,
-          rows: [
-            wallRow(opts.bought - 1, opts.bought),
-            ...defenseRowsAtLevel(opts.bought),
-          ],
-          roast: VOICE.bought(opts.bought, wallHpAtLevel(opts.bought)),
-        }
+      ? boughtView(costs, opts.bought)
       : undefined;
-  const rows: UpgradeRow[] = maxed
-    ? [
-        wallRow(level, null),
-        ...activeWallDefensesAtLevel(level).map((d) => ({
-          label: d.tier.name,
-          now: wallDefenseTierSummary(d.id, d.tier),
-          next: "",
-        })),
-      ]
-    : [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
   const short = cost === null ? 0 : Math.max(0, cost - save.gold);
   return {
     title: "Wall",
     level,
-    maxLevel: def.maxLevel,
+    maxLevel,
     cost,
     maxed,
     affordable,
-    rows,
-    roast: maxed
-      ? VOICE.capped
-      : cost !== null && affordable
-        ? VOICE.ready(cost, wallHpAtLevel(level + 1))
-        : VOICE.short(short),
+    rows: wallRowsAtCurrentLevel(level, maxed, canRaiseCap),
+    roast: wallRoast(level, canRaiseCap, maxed, cost, affordable, short),
     ...(bought ? { bought } : {}),
   };
 }

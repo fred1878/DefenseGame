@@ -31,7 +31,7 @@ Verified against the current codebase (not a wish list):
 
 | Area | Detail |
 |------|--------|
-| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
+| **Scenes** | `BootScene` (load JSON + assets), `TownScene`, `DefenseScene`, `AdventureScene`, `FortifyScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene`, `DebugMenuScene` |
 | **Save** | `GameState` persist/restore (autosave); five manual slots from the daylit Market Stall; town reset (tap twice on Town) |
 | **Enemies** | **18 enemy families** (90 tiered rows), JSON-driven stats/behaviors (`public/data/enemies.json`) |
 | **Waves** | **25 authored nights** of scheduled groups + gold rewards; per-group `hpMul` / `damageMul`, elites |
@@ -178,7 +178,19 @@ Loaded at runtime in `BootScene` via `DataStore`:
 | `shops.json` | Trader stock tiers and blacksmith catalogue unlock nights |
 | `talents.json` | Talent tree: branches, ranks, costs, effects |
 | `buildings.json` | Upgrade defs: `wall`, `blacksmith` (`costByLevel`, effects) |
-| `town_buildings.json` | Town menu labels, textures, `upgradeId` / `startsNight` / `opensSpellBar` / `opensShop` / `opensEndlessMode` / `opensWavePlanner` |
+| `town_buildings.json` | Town menu labels, textures, `upgradeId` / `opensDayPlanner` / `opensSpellBar` / `opensShop` / `opensEndlessMode` / `opensWavePlanner` |
+| `day_activities.json` | Day planner activity rows: segment cost, night window and reward lines |
+| `adventure-maps.json` | Adventure map ids, place names and spawn zones (WP0 stubs) |
+| `adventure_routes.json` | Multi-map route legs and travel beats |
+| `adventure_encounters.json` | Per-map encounter objectives, spawn groups and loot |
+| `adventure_random_events.json` | Random event pool gated by activity id |
+| `day_reward_profiles.json` | Night-band reward bundles referenced by activities |
+| `quests.json` | Quest chains, steps and step rewards |
+| `night_buffs.json` | Next-night buff definitions and handler ids |
+| `town_materials.json` | Cap material ids, sources and spend targets |
+| `allies.json` | Ally combat stats and contract metadata |
+| `day_shops.json` | Segment vendor unlocks and stock tables |
+| `permanents.json` | Permanent upgrade id registry |
 | `town_layout.json` | Building slot positions on the town screen |
 | `spells.json` | Full spell catalog (damage, channeling, targeting, per-spell geometry/timing, knockback, icons) |
 | `structures.json` | Wall structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista, catapult): tiers, costs, HP, breach detour, layout limits, wear and repair |

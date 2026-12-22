@@ -31,6 +31,10 @@ export type PlacementRules = {
   yardLevel: number;
   /** Debug sandbox: every type + tier unlocked, widest band, sandbox cap. */
   sandbox: boolean;
+  /** Raised structure cap from cap materials. */
+  capBonus?: number;
+  /** Raised build-band rows from cap materials. */
+  buildBandBonus?: number;
 };
 
 export function tileKey(tileX: number, tileY: number): number {
@@ -46,11 +50,11 @@ export function structureCap(
   rules: PlacementRules,
 ): number {
   if (rules.sandbox) return cfg.sandboxMaxStructures;
-  return (
+  const base =
     cfg.maxStructuresByYardLevel[
       clampYardLevel(rules.yardLevel, cfg.maxStructuresByYardLevel.length) - 1
-    ] ?? 0
-  );
+    ] ?? 0;
+  return base + (rules.capBonus ?? 0);
 }
 
 export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
@@ -81,9 +85,13 @@ export function buildBand(
   rules: PlacementRules,
 ): { rowMin: number; rowMax: number } {
   const wide = rules.sandbox || clampYardLevel(rules.yardLevel) >= 3;
-  return wide
+  const base = wide
     ? { rowMin: cfg.buildRowMinYard3, rowMax: cfg.buildRowMaxYard3 }
     : { rowMin: cfg.buildRowMin, rowMax: cfg.buildRowMax };
+  return {
+    rowMin: base.rowMin,
+    rowMax: base.rowMax + (rules.buildBandBonus ?? 0),
+  };
 }
 
 export function footprintTiles(

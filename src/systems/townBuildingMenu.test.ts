@@ -4,6 +4,7 @@ import { DataStore } from "../core/data/DataStore";
 import type { TownBuildingDef } from "../core/data/townBuildingTypes";
 import { createNewSave } from "../core/save/GameState";
 import {
+  buildingUpgradeCost,
   handleTownBuildingTap,
   townBuildingPlateInfo,
   upgradeShop,
@@ -169,6 +170,24 @@ describe("townBuildingMenu", () => {
     expect(result.kind).toBe("openSpellBar");
   });
 
+  it("Gallows opens the day planner on a calendar day and starts night on night 1", () => {
+    const def: TownBuildingDef = {
+      label: "Gallows Square",
+      width: 96,
+      height: 56,
+      opensDayPlanner: true,
+    };
+    const fresh = createNewSave();
+    expect("day" in fresh).toBe(false);
+    expect(townBuildingPlateInfo(store, fresh, def).action).toBe("Plan day");
+    expect(handleTownBuildingTap(store, fresh, def).result.kind).toBe(
+      "startNight",
+    );
+    const day = { ...fresh, day: { segment: "morning" as const, spent: [] } };
+    const { result } = handleTownBuildingTap(store, day, def);
+    expect(result.kind).toBe("openDayPlanner");
+  });
+
   it("start night building returns startNight tap result", () => {
     const def: TownBuildingDef = {
       label: "Gallows Square",
@@ -181,6 +200,50 @@ describe("townBuildingMenu", () => {
     );
     const { result } = handleTownBuildingTap(store, createNewSave(), def);
     expect(result.kind).toBe("startNight");
+  });
+
+  it("spends heartwood to raise the wall cap once the wall is at its cap", () => {
+    const def: TownBuildingDef = {
+      label: "Witchlight Beacon",
+      width: 80,
+      height: 112,
+      upgradeId: "wall",
+    };
+    const save = {
+      ...createNewSave(),
+      gold: 200,
+      buildings: { ...createNewSave().buildings, wall: 5 },
+      materials: { heartwood: 1 },
+    };
+    const plate = townBuildingPlateInfo(store, save, def);
+    expect(plate.action).toBe("Raise cap");
+    expect(plate.maxLevel).toBe(5);
+    expect(plate.upgradeReady).toBe(true);
+    const opened = handleTownBuildingTap(store, save, def);
+    expect(opened.result.kind).toBe("openWallUpgrade");
+    const { save: next, result } = upgradeWall(store.buildings, save);
+    expect(result.kind).toBe("capRaised");
+    expect(result.message).toContain("heartwood");
+    expect(next.materials?.heartwood).toBe(0);
+    expect(next.gold).toBe(200);
+    expect(townBuildingPlateInfo(store, next, def).maxLevel).toBe(6);
+    expect(townBuildingPlateInfo(store, next, def).action).toBe("Wall");
+    // The raised cap is usable: the next wall level costs above the table.
+    expect(townBuildingPlateInfo(store, next, def).upgradeReady).toBe(true);
+    const bought = upgradeWall(store.buildings, next);
+    expect(bought.result.kind).toBe("upgraded");
+    expect(bought.save.buildings.wall).toBe(6);
+    expect(bought.save.gold).toBe(0);
+  });
+
+  it("prices levels above the authored cost table", () => {
+    expect(buildingUpgradeCost([50, 80], 0)).toBe(50);
+    expect(buildingUpgradeCost([50, 80], 2)).toBe(110);
+    expect(buildingUpgradeCost([50], 1)).toBe(51);
+    expect(buildingUpgradeCost([], 0)).toBeUndefined();
+    const sparse = [50, 80];
+    sparse.length = 3;
+    expect(buildingUpgradeCost(sparse, 2)).toBeUndefined();
   });
 
   it("blocks upgrade when gold is insufficient", () => {

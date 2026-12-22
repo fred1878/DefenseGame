@@ -115,6 +115,8 @@ export type SaveShops = {
   trader: ShopOffer[] | null;
   blacksmith: ShopOffer[] | null;
   requests?: BuyRequest[] | null;
+  /** Day vendors unlocked via `unlockShop` rewards (`day_shops.json`); kept across night restock. */
+  unlockedShopIds?: string[];
 };
 
 let active: ShopsConfig | null = null;
@@ -779,10 +781,12 @@ export function buyOffer(
 /** Saved shop block with bad rows dropped (missing → restock on next visit). */
 export function normalizeSaveShops(raw: unknown): SaveShops {
   const block = raw && typeof raw === "object" ? (raw as SaveShopsRaw) : {};
+  const unlockedShopIds = normalizeUnlockedShopIds(block.unlockedShopIds);
   return {
     trader: normalizeStock(block.trader),
     blacksmith: normalizeStock(block.blacksmith),
     requests: normalizeSaveRequests(block.requests),
+    ...(unlockedShopIds ? { unlockedShopIds } : {}),
   };
 }
 
@@ -790,7 +794,18 @@ type SaveShopsRaw = {
   trader?: unknown;
   blacksmith?: unknown;
   requests?: unknown;
+  unlockedShopIds?: unknown;
 };
+
+/** Non-empty vendor ids, deduped; absent when no usable id remains. */
+function normalizeUnlockedShopIds(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = new Set<string>();
+  for (const id of raw) {
+    if (typeof id === "string" && id.length > 0) out.add(id);
+  }
+  return out.size > 0 ? [...out] : undefined;
+}
 
 function normalizeStock(list: unknown): ShopOffer[] | null {
   if (!Array.isArray(list)) return null;

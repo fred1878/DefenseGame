@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { bustAssetUrl } from "../../buildId";
 import { stripFrame } from "../icons/stripFrames";
 
 /**
@@ -160,7 +161,7 @@ export const TALENT_ICON_SHEET = {
 export function queueTalentIcons(loader: Phaser.Loader.LoaderPlugin): void {
   loader.image(
     TALENT_ICON_SHEET.key,
-    `${TALENT_ICON_ROOT}/${TALENT_ICON_SHEET.file}`,
+    bustAssetUrl(`${TALENT_ICON_ROOT}/${TALENT_ICON_SHEET.file}`),
   );
 }
 

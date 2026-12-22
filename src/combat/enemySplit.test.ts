@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EnemyDef } from "../../core/data/DataStore";
-import type { EnemySplitCombat } from "../../core/enemyTuning";
+import type { EnemyDef } from "../core/data/DataStore";
+import type { EnemySplitCombat } from "../core/enemyTuning";
 import { splitChildren } from "./enemySplit";
 
 // Default world scale (2×) → `worldUnit` is identity, so WU read as pixels here.

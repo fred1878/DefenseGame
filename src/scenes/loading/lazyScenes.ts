@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 
 let defenseScenePromise: Promise<void> | null = null;
+let adventureScenePromise: Promise<void> | null = null;
 let debugMenuScenePromise: Promise<void> | null = null;
 let endlessSetupScenePromise: Promise<void> | null = null;
 let wavePlannerSetupScenePromise: Promise<void> | null = null;
@@ -73,6 +74,23 @@ export async function ensureDefenseScene(game: Phaser.Game): Promise<void> {
     );
   }
   await defenseScenePromise;
+}
+
+export async function ensureAdventureScene(game: Phaser.Game): Promise<void> {
+  const key = "Adventure";
+  if (game.scene.getScene(key)) return;
+  if (!adventureScenePromise) {
+    adventureScenePromise = settleOrForget(
+      import("../AdventureScene").then(({ AdventureScene }) => {
+        if (game.scene.getScene(key)) return;
+        game.scene.add(key, AdventureScene, false);
+      }),
+      () => {
+        adventureScenePromise = null;
+      },
+    );
+  }
+  await adventureScenePromise;
 }
 
 export async function ensureDebugMenuScene(game: Phaser.Game): Promise<void> {
@@ -149,6 +167,7 @@ export async function ensureFortifyScene(game: Phaser.Game): Promise<void> {
 
 export function resetLazyScenesForTests(): void {
   defenseScenePromise = null;
+  adventureScenePromise = null;
   debugMenuScenePromise = null;
   endlessSetupScenePromise = null;
   wavePlannerSetupScenePromise = null;

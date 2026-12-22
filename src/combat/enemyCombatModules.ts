@@ -1,20 +1,20 @@
 import type Phaser from "phaser";
-import { playBruiserMeleeCritHitOnPlayerFx } from "../../combat/fx/BruiserPlayerCritHitFx";
-import { spawnPlayerMeleeHitFx } from "../../combat/fx/ImpactDebrisFx";
-import { attachPvfxProjectileFx } from "../../combat/fx/SpellPvfxProjectileFx";
-import { worldUnit } from "../../config/worldScale";
-import { COMBAT_FX_TEXTURE } from "../../content/assets";
-import { enemyMeleeFxClipId } from "../../content/meleeFxAssets";
+import { playBruiserMeleeCritHitOnPlayerFx } from "../combat/fx/BruiserPlayerCritHitFx";
+import { spawnPlayerMeleeHitFx } from "../combat/fx/ImpactDebrisFx";
+import { attachPvfxProjectileFx } from "../combat/fx/SpellPvfxProjectileFx";
+import { worldUnit } from "../config/worldScale";
+import { COMBAT_FX_TEXTURE } from "../content/assets";
+import { enemyMeleeFxClipId } from "../content/meleeFxAssets";
 import {
   enemyProjectileTextureKey,
   PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
-import type { EnemyBehaviorId } from "../../core/enemyBehaviorIds";
-import type { EnemyOnHitPlayerDebuff } from "../../combat/rules/playerDebuffs";
-import { NO_CRIT_STATS, type EnemyCritStats } from "../../core/enemyTuning";
-import type { EnemyInstance } from "../../entities/Enemy";
-import type { StructureTarget } from "../../entities/EnemyRangedCombat";
-import { updateEnemyCombat } from "../../entities/EnemyCombat";
+} from "../content/combatPvfxAssets";
+import type { EnemyBehaviorId } from "../core/enemyBehaviorIds";
+import type { EnemyOnHitPlayerDebuff } from "../combat/rules/playerDebuffs";
+import { NO_CRIT_STATS, type EnemyCritStats } from "../core/enemyTuning";
+import type { EnemyInstance } from "../entities/Enemy";
+import type { StructureTarget } from "../entities/EnemyRangedCombat";
+import { updateEnemyCombat } from "../entities/EnemyCombat";
 import {
   updateArrowRainCombat,
   updateArtilleryCombat,
@@ -23,13 +23,13 @@ import {
   updateLobberCombat,
   updateRangedHybridCombat,
   updateStationaryRangedCombat,
-} from "../../entities/EnemyRangedCombat";
-import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
+} from "../entities/EnemyRangedCombat";
+import { enemyCollisionBodyRadius } from "../entities/entityPhysics";
 import {
   type EnemyProjectile,
   spawnEnemyLobProjectile,
   spawnEnemyProjectile,
-} from "../../entities/Projectile";
+} from "../entities/Projectile";
 
 export type EnemyAttackTarget = Parameters<typeof updateEnemyCombat>[1];
 
@@ -42,7 +42,7 @@ export type EnemyCombatTickContext = {
   playerX: number;
   playerY: number;
   playerRadius: number;
-  onWallHit: () => void;
+  onWallHit?: (() => void) | undefined;
   nextProjectileId: (prefix: string) => string;
   maskWorldObject?: ((go: Phaser.GameObjects.GameObject) => void) | undefined;
   /** Adds a spawned enemy projectile to the frame's projectile list. */

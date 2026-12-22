@@ -37,6 +37,10 @@ function uiView(): FortifyUiView {
     yardUpgradeCost: 20,
     used: 0,
     cap: 8,
+    stone: 0,
+    mortar: 0,
+    resin: 0,
+    trapChargeDiscount: false,
     palette: [],
     card: null,
     repairCost: 0,
@@ -61,6 +65,9 @@ function uiHandlers(): FortifyUiHandlers {
     onLayouts: vi.fn(),
     onCopyBase: vi.fn(),
     onClearLayout: vi.fn(),
+    onSpendStone: vi.fn(),
+    onSpendMortar: vi.fn(),
+    onSpendResin: vi.fn(),
   };
 }
 

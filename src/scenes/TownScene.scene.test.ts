@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Phaser from "phaser";
 import type { TownScene } from "./TownScene";
-import { getSave } from "../core/registryKeys";
+import { getDataStore, getSave, setSave } from "../core/registryKeys";
+import { normalizeQuests } from "../core/data/normalizeQuests";
 import { TOWN_ISO_ATLAS } from "../content/townIsoAssets";
 import { uiPartKey } from "../content/uiParts";
 import { TOWN_NIGHT_COUNTER } from "../ui/hud/townHudLayout";
@@ -144,6 +145,49 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       const fs = await import("node:fs");
       fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(`${out}/town.png`, png);
+    }
+  });
+
+  it("activates an available story quest when Town opens", async () => {
+    const store = getDataStore(town.registry);
+    const originalQuests = store.quests;
+    store.quests = normalizeQuests({
+      quests: [
+        {
+          id: "quest_story_test",
+          label: "Story Test",
+          giver: "gallows",
+          nightMin: 1,
+          expiresAtNight: 10,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "story",
+          steps: [{ id: "s1", kind: "collectFlag", rewards: [] }],
+        },
+      ],
+    });
+    const current = getSave(town.registry);
+    setSave(town.registry, {
+      ...current,
+      night: 3,
+      day: { segment: "morning", spent: [] },
+      quests: { progress: {} },
+    });
+    try {
+      town.scene.restart();
+      await h.stepUntil(
+        () =>
+          getSave(town.registry).quests?.progress.quest_story_test?.status ===
+          "active",
+        { maxFrames: 600 },
+      );
+      expect(getSave(town.registry).quests?.progress.quest_story_test).toEqual({
+        status: "active",
+        stepIndex: 0,
+        startedNight: 3,
+      });
+    } finally {
+      store.quests = originalQuests;
     }
   });
 });

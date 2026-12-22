@@ -1,0 +1,64 @@
+{
+  "profiles": [
+    {
+      "id": "morning_hunt_standard",
+      "bands": [
+        {
+          "nightMin": 1,
+          "nightMax": 8,
+          "rewards": [
+            { "kind": "gold", "amountNightScale": 20 },
+            { "kind": "loot", "tableId": "adventure-hunt-t1", "rolls": 1 }
+          ]
+        },
+        {
+          "nightMin": 9,
+          "nightMax": 16,
+          "rewards": [
+            { "kind": "gold", "amountNightScale": 35 },
+            { "kind": "loot", "tableId": "adventure-hunt-t2", "rolls": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "afternoon_escort_standard",
+      "bands": [
+        {
+          "nightMin": 6,
+          "nightMax": 16,
+          "rewards": [
+            { "kind": "gold", "amountNightScale": 40 },
+            { "kind": "unlockShop", "shopId": "shop-caravan", "chance": 0.5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evening_witching",
+      "bands": [
+        {
+          "nightMin": 10,
+          "nightMax": 18,
+          "rewards": [
+            { "kind": "loot", "tableId": "adventure-spell-risk", "rolls": 1 },
+            { "kind": "nightBuff", "buffId": "spell_power", "durationNights": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whole_day_delve",
+      "bands": [
+        {
+          "nightMin": 12,
+          "nightMax": 20,
+          "rewards": [
+            { "kind": "loot", "tableId": "adventure-delve-t3", "rolls": 2 },
+            { "kind": "permanentUpgrade" }
+          ]
+        }
+      ]
+    }
+  ]
+}

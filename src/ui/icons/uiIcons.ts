@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { bustAssetUrl } from "../../buildId";
 import type { ConsumableDef } from "../../gear/consumableTypes";
 import type { EquipSlot, ItemType } from "../../gear/gearTypes";
 import { stripFrame } from "./stripFrames";
@@ -82,7 +83,7 @@ export function iconSheetFor(px: number): (typeof UI_ICON_SHEETS)[number] {
 /** Queue both icon strips (town boot: the HUD's gold coins draw in the first frame). */
 export function queueUiIcons(loader: Phaser.Loader.LoaderPlugin): void {
   for (const s of UI_ICON_SHEETS) {
-    loader.image(s.key, `${UI_ICON_ROOT}/${s.file}`);
+    loader.image(s.key, bustAssetUrl(`${UI_ICON_ROOT}/${s.file}`));
   }
 }
 
