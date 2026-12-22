@@ -263,29 +263,34 @@ const seconds = (ms: number) => `${round2(ms / 1000)}s`;
  * A proc line split around the rolled number, so the number can take its roll
  * quality colour while the rest of the line stays plain.
  */
+function procHitScopePrefix(p: OnHitProc): string {
+  return p.hitScope === "weaponAndSpellDirect" ? "weapon or spell hit" : "hit";
+}
+
 export function procLabelParts(p: OnHitProc): {
   before: string;
   value: string;
   after: string;
 } {
+  const on = procHitScopePrefix(p);
   if (p.kind === "dot") {
     const verb =
       p.damageType === "fire" ? "Burn" : `${damageTypeLabel(p.damageType)} DoT`;
     return {
-      before: `${p.chancePct}% on hit: ${verb} `,
+      before: `${p.chancePct}% on ${on}: ${verb} `,
       value: `${round2(p.dps)}`,
       after: `/s for ${seconds(p.ms)}`,
     };
   }
   if (p.kind === "slow") {
     return {
-      before: `${p.chancePct}% on hit: Slow `,
+      before: `${p.chancePct}% on ${on}: Slow `,
       value: `${round2(p.slowPct)}%`,
       after: ` for ${seconds(p.ms)}`,
     };
   }
   return {
-    before: `${p.chancePct}% on hit: Stun `,
+    before: `${p.chancePct}% on ${on}: Stun `,
     value: seconds(p.ms),
     after: "",
   };

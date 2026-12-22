@@ -245,7 +245,8 @@ it.
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
-Slow and stun procs roll on weapon hits — melee swings and shots alike — so a
+Slow and stun procs roll on weapon hits and on spell direct hits — melee
+swings, shots and spell blasts alike, never on a DoT or channel tick — so a
 Kairos build controls whatever it is hitting with, and Stopped Clock pulses
 control on its own timer. Sands of Time scales its bonus from 1% up to its rank
 cap over 4 s of continuous movement and resets the moment you stop. Time Well

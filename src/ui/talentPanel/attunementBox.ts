@@ -6,6 +6,7 @@ import {
   romanNumeral,
   treePointsSpent,
 } from "../../talents/talentRanks";
+import { kairosSlowStunHitScope } from "../../talents/talentEffects";
 import { effectLines } from "../../talents/talentText";
 import {
   ATTUNEMENT_TIERS,
@@ -85,9 +86,11 @@ export function attunementBoxView(
   const tiers = Array.from({ length: ATTUNEMENT_TIERS }, (_, i) => {
     const t = i + 1;
     const need = attunementThreshold(t);
-    const bonus = effectLines(
-      tree.attunement[t - 1] ?? { modifiers: [], procs: [] },
-    ).join(" · ");
+    const tierEffect = tree.attunement[t - 1] ?? { modifiers: [], procs: [] };
+    const bonus = effectLines({
+      ...tierEffect,
+      procs: tierEffect.procs.map((p) => kairosSlowStunHitScope(tree.id, p)),
+    }).join(" · ");
     return {
       tier: t,
       x: left + i * (colW + colGap) + colW / 2,

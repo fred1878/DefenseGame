@@ -47,6 +47,8 @@ export type TalentSceneHooks = {
   healAllies?: (pctOfMaxHp: number) => void;
   /** Burn for `totalDamage` over `ms` as fire (Burning Effigy). */
   applySpellBurn?: (targetId: string, totalDamage: number, ms: number) => void;
+  /** Kairos slow/stun procs on a spell direct hit. */
+  applySpellDirectHitProcs?: (enemyId: string) => void;
   /** The burn's death blast: `damage` in `radiusWu` around the target. */
   detonateBurn?: (targetId: string, damage: number, radiusWu: number) => void;
   /**

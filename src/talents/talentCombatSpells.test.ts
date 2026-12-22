@@ -4,6 +4,7 @@ import {
   noteTalentEnemyDied,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteSpellDirectHitProcs,
   noteTalentSpellHit,
   noteTalentWeaponHitTalent,
   talentControlCritMult,
@@ -399,6 +400,26 @@ describe("Kairos rolls", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     noteTalentWeaponHitTalent("e2");
     expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+  });
+
+  it("forwards spell-direct procs to the scene", () => {
+    const applySpellDirectHitProcs = vi.fn();
+    hooks();
+    setTalentSceneHooks({
+      controlStatus: () => FREE,
+      spawnKeg: () => undefined,
+      applyBurn: () => undefined,
+      applyBleed: () => undefined,
+      isBurning: () => false,
+      inMeleeRange: () => false,
+      reflectHit: () => undefined,
+      stunLine: () => undefined,
+      coinFlip: () => undefined,
+      applySpellDirectHitProcs,
+    });
+    setTalentAbilities(emptyAbilities());
+    noteSpellDirectHitProcs("e3");
+    expect(applySpellDirectHitProcs).toHaveBeenCalledWith("e3");
   });
 
   it("leaves a control's own crit roll alone at zero crit chance", () => {

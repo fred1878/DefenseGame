@@ -16,7 +16,7 @@ import { setTalentHooks } from "../combat/rules/talentHooks";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import { getGearCatalog, setGearCatalog } from "./gearCatalog";
-import { applyWeaponHitEffects } from "./gearProcs";
+import { applySpellDirectHitProcs, applyWeaponHitEffects } from "./gearProcs";
 import { configureRamps, noteRampEvent } from "./affixRamps";
 import {
   applyGearLoadout,
@@ -1577,6 +1577,36 @@ describe("applyWeaponHitEffects", () => {
       player: damageable(10),
     });
     expect(stun).toHaveBeenCalledWith("e2", 300);
+  });
+
+  it("rolls weaponAndSpellDirect procs on spell direct hits only", () => {
+    const before = gearRuntime;
+    const next = emptyRuntime();
+    next.stats.procs = [
+      { kind: "stun", chancePct: 100, ms: 500 },
+      {
+        kind: "slow",
+        chancePct: 100,
+        slowPct: 25,
+        ms: 600,
+        hitScope: "weaponAndSpellDirect",
+      },
+    ];
+    replaceGearRuntime(next);
+    try {
+      const status = new EnemySpellStatusMap();
+      const slow = vi.spyOn(status, "applySlow");
+      const stun = vi.spyOn(status, "applyStun");
+      applySpellDirectHitProcs({
+        enemyId: "e1",
+        status,
+        rng: () => 0,
+      });
+      expect(slow).toHaveBeenCalledWith("e1", 0.25, 600);
+      expect(stun).not.toHaveBeenCalled();
+    } finally {
+      replaceGearRuntime(before);
+    }
   });
 });
 
