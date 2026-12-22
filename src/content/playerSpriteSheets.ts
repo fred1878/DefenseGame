@@ -265,26 +265,23 @@ export const playerAnimKey = (
   dir: PlayerDirection,
 ): string => `${playerClipTexture(clip)}_${dir}`;
 
+/** Packed sheet file per clip, under `public/assets/`. */
+const PLAYER_SHEET_FILE_BY_CLIP: Record<PlayerAnimClip, string> = {
+  idle: "sprites/hero/hero-idle_8dir.png",
+  walk: "sprites/hero/hero-walk_8dir.png",
+  run: "sprites/hero/hero-run_8dir.png",
+  attack: "sprites/hero/hero-sword-swing_8dir.png",
+  runAttack: "sprites/hero/hero-run-attack_8dir.png",
+  cast: "sprites/hero/hero-cast_8dir.png",
+  castInstant: "sprites/hero/hero-instant-cast_8dir.png",
+};
+
 /** One spritesheet per clip, queued by the loader and filtered nearest. */
 export const PLAYER_SPRITE_SHEET_ASSETS = PLAYER_ANIM_CLIPS.map((clip) => {
-  const file =
-    clip === "attack"
-      ? "sprites/hero/hero-sword-swing_8dir.png"
-      : clip === "runAttack"
-        ? "sprites/hero/hero-run-attack_8dir.png"
-        : clip === "run"
-          ? "sprites/hero/hero-run_8dir.png"
-          : clip === "walk"
-            ? "sprites/hero/hero-walk_8dir.png"
-            : clip === "castInstant"
-              ? "sprites/hero/hero-instant-cast_8dir.png"
-              : clip === "cast"
-                ? "sprites/hero/hero-cast_8dir.png"
-                : "sprites/hero/hero-idle_8dir.png";
   const cell = PLAYER_SHEET_CELL_BY_CLIP[clip];
   return {
     key: playerClipTexture(clip),
-    file,
+    file: PLAYER_SHEET_FILE_BY_CLIP[clip],
     frameWidth: cell,
     frameHeight: cell,
   };
