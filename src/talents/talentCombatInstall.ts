@@ -118,6 +118,8 @@ export function setTalentAbilities(next: TalentAbilities): void {
     onWeaponHitTalent: lineStunOnHit,
     onSpellDirectHitProcs: (targetId) =>
       talentSceneHooks()?.applySpellDirectHitProcs?.(targetId),
+    brittleDamageTakenMult: (enemyId, type) =>
+      talentSceneHooks()?.brittleDamageTakenMult?.(enemyId, type) ?? 1,
     incomingDamageMult: damageTakenMult,
     flatReductionBonus,
     healingReceivedMult,

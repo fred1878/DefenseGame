@@ -9,6 +9,7 @@ export type EnemyAfflictionTooltipKind =
   | "stunned"
   | "slowed"
   | "cursed"
+  | "brittled"
   | "burning"
   | "bleeding";
 
@@ -66,6 +67,17 @@ export function enemyAfflictionTooltipDetail(
           { text: "Takes " },
           { text: `${pct}%`, value: true },
           { text: " more damage from every hit while cursed." },
+        ],
+      };
+    }
+    case "brittled": {
+      const pct = pctLabel(status.brittlePct(enemyId));
+      return {
+        valueColor,
+        segments: [
+          { text: "Takes " },
+          { text: `${pct}%`, value: true },
+          { text: " more damage from non-frost hits while Brittle." },
         ],
       };
     }

@@ -60,6 +60,9 @@ export type EnemySpellStatus = {
   /** Curse: extra damage taken, as a percent, while it lasts. */
   cursePct: number;
   curseRemainingMs: number;
+  /** Brittle: extra damage from non-frost hits, as a percent, while it lasts. */
+  brittlePct: number;
+  brittleRemainingMs: number;
 };
 
 /** DoT damage interval (`gameplay.json` combat). */
@@ -139,6 +142,8 @@ export class EnemySpellStatusMap {
         bleedTickAccumMs: 0,
         cursePct: 0,
         curseRemainingMs: 0,
+        brittlePct: 0,
+        brittleRemainingMs: 0,
       };
       this.byEnemyId.set(enemyId, s);
     }
@@ -261,6 +266,43 @@ export class EnemySpellStatusMap {
     const s = this.byEnemyId.get(enemyId);
     if (!s || s.curseRemainingMs <= 0 || s.cursePct <= 0) return 1;
     return 1 + s.cursePct / 100;
+  }
+
+  /**
+   * Brittle: non-frost hits take `pct` percent more damage. Strongest brittle
+   * holds while its timer runs; a weaker one only refreshes the timer.
+   */
+  applyBrittle(enemyId: string, pct: number, durationMs: number): void {
+    if (pct <= 0 || durationMs <= 0) return;
+    const s = this.ensure(enemyId);
+    s.brittlePct = Math.max(pct, s.brittleRemainingMs > 0 ? s.brittlePct : 0);
+    s.brittleRemainingMs = Math.max(durationMs, s.brittleRemainingMs);
+  }
+
+  brittleRemainingMs(enemyId: string): number {
+    return Math.max(0, this.byEnemyId.get(enemyId)?.brittleRemainingMs ?? 0);
+  }
+
+  brittlePct(enemyId: string): number {
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.brittleRemainingMs <= 0) return 0;
+    return s.brittlePct;
+  }
+
+  isBrittle(enemyId: string): boolean {
+    const s = this.byEnemyId.get(enemyId);
+    return s !== undefined && s.brittleRemainingMs > 0 && s.brittlePct > 0;
+  }
+
+  /**
+   * Damage-taken multiplier from brittle for one hit type (1 when inactive or
+   * the hit is frost).
+   */
+  brittleDamageTakenMult(enemyId: string, type: DamageType): number {
+    if (type === "frost") return 1;
+    const s = this.byEnemyId.get(enemyId);
+    if (!s || s.brittleRemainingMs <= 0 || s.brittlePct <= 0) return 1;
+    return 1 + s.brittlePct / 100;
   }
 
   isRooted(enemyId: string): boolean {
@@ -391,6 +433,11 @@ export class EnemySpellStatusMap {
       if (status.slowRemainingMs <= 0) status.slowPct = 0;
       status.curseRemainingMs = Math.max(0, status.curseRemainingMs - deltaMs);
       if (status.curseRemainingMs <= 0) status.cursePct = 0;
+      status.brittleRemainingMs = Math.max(
+        0,
+        status.brittleRemainingMs - deltaMs,
+      );
+      if (status.brittleRemainingMs <= 0) status.brittlePct = 0;
 
       if (applyDotDamage) this.tickDots(id, status, deltaMs, applyDotDamage);
 
@@ -399,6 +446,7 @@ export class EnemySpellStatusMap {
         status.stunRemainingMs <= 0 &&
         status.slowRemainingMs <= 0 &&
         status.curseRemainingMs <= 0 &&
+        status.brittleRemainingMs <= 0 &&
         status.dots.size === 0 &&
         status.bleedRemainingMs <= 0
       ) {

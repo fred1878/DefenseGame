@@ -95,6 +95,7 @@ describe("talentAbilities", () => {
       spellEcho: null,
       stillness: null,
       combustion: null,
+      frostBrittle: null,
       spellCritBurn: null,
       powderKeg: null,
       damageVsControlPct: 0,
