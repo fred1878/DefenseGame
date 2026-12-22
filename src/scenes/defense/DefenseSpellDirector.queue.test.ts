@@ -84,6 +84,7 @@ function spellDirectorTestHost(
     sprite: { x: 0, y: 0, setVelocity: vi.fn() },
     getFacingAngle: () => 0,
     faceToward: vi.fn(),
+    showInstantCast: vi.fn(),
   };
   return {
     scene: {} as Phaser.Scene,
@@ -218,6 +219,7 @@ describe("DefenseSpellDirector spell queue", () => {
         getFacingAngle: () => 0,
         faceToward,
         tryStartAttack,
+        showInstantCast: vi.fn(),
       } as unknown as DefenseSpellDirectorHost["player"],
       targeting: {
         focusEnemyId: null,

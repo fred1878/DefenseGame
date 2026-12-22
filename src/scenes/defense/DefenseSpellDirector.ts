@@ -387,6 +387,7 @@ export class DefenseSpellDirector {
     // False, windup and channel all returned above, so only a definition is
     // left.
     this.aimDirectedSpellCast(def);
+    this.host.player.showInstantCast();
     this.resolveSpellEffect(begun);
     this.host.pendingGroundCast = null;
     if (!spellNeedsGroundAoeTelegraph(def)) {
