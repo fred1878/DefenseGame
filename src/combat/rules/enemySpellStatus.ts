@@ -275,10 +275,7 @@ export class EnemySpellStatusMap {
   applyBrittle(enemyId: string, pct: number, durationMs: number): void {
     if (pct <= 0 || durationMs <= 0) return;
     const s = this.ensure(enemyId);
-    s.brittlePct = Math.max(
-      pct,
-      s.brittleRemainingMs > 0 ? s.brittlePct : 0,
-    );
+    s.brittlePct = Math.max(pct, s.brittleRemainingMs > 0 ? s.brittlePct : 0);
     s.brittleRemainingMs = Math.max(durationMs, s.brittleRemainingMs);
   }
 
@@ -294,9 +291,7 @@ export class EnemySpellStatusMap {
 
   isBrittle(enemyId: string): boolean {
     const s = this.byEnemyId.get(enemyId);
-    return (
-      s !== undefined && s.brittleRemainingMs > 0 && s.brittlePct > 0
-    );
+    return s !== undefined && s.brittleRemainingMs > 0 && s.brittlePct > 0;
   }
 
   /**
@@ -402,7 +397,6 @@ export class EnemySpellStatusMap {
     const s = this.byEnemyId.get(enemyId);
     return s !== undefined && s.curseRemainingMs > 0 && s.cursePct > 0;
   }
-
 
   /** Burning: a live fire damage-over-time tick (the fire-side reaction state). */
   isBurning(enemyId: string): boolean {

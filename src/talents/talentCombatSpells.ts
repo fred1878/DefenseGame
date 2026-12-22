@@ -38,11 +38,7 @@ export function noteTalentSpellHit(
   if (type === "frost" && dealt > 0) {
     const brittle = combatAbilities().frostBrittle;
     if (brittle) {
-      talentSceneHooks()?.applyBrittle?.(
-        targetId,
-        brittle.pct,
-        brittle.ms,
-      );
+      talentSceneHooks()?.applyBrittle?.(targetId, brittle.pct, brittle.ms);
     }
   }
   const burn = combatAbilities().elementSpellBurn;

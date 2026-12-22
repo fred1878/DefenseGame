@@ -55,7 +55,12 @@ describe("DefenseSceneSetup hooks (real Phaser)", { timeout: 60_000 }, () => {
 
   it("wires brittle apply and damage through the night hooks", () => {
     const player = defense.run.player;
-    defense.spawnEnemyAt(player.sprite.x + 80, player.sprite.y, undefined, "grunt");
+    defense.spawnEnemyAt(
+      player.sprite.x + 80,
+      player.sprite.y,
+      undefined,
+      "grunt",
+    );
     const enemy = defense.run.enemies[defense.run.enemies.length - 1]!;
     talentSceneHooks()?.applyBrittle?.(enemy.id, 10, 2000);
     expect(defense.run.enemySpellStatus.brittlePct(enemy.id)).toBe(10);
