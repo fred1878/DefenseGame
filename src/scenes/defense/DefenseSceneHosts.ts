@@ -40,7 +40,6 @@ export function defenseNightEndContext(
     registry: h.scene.registry,
     save: run.save,
     player: run.player,
-    wallHp: run.wallHp,
     hudText: h.hudText,
     safe: run.safe,
     markNightEnded: () => {

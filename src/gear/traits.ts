@@ -24,11 +24,19 @@ export function itemCannotUnequip(
   catalog: GearCatalog,
   item: ItemInstance,
 ): boolean {
+  return unequipLockTrait(catalog, item) !== undefined;
+}
+
+/** First carried trait that locks the item in its slot, if any. */
+export function unequipLockTrait(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): ItemTraitDef | undefined {
   for (const id of item.traits ?? []) {
     const trait = catalog.traits[id];
-    if (trait?.effects.cannotUnequip === true) return true;
+    if (trait?.effects.cannotUnequip === true) return trait;
   }
-  return false;
+  return undefined;
 }
 
 /** Chance (0..100) that a roll of `rarity` carries a trait. */

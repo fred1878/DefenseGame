@@ -134,6 +134,36 @@ describe("inventoryView", () => {
     expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
   });
 
+  it("disables unequip for cursed gear", () => {
+    const catalog = {
+      ...panelCatalog,
+      traits: {
+        ...panelCatalog.traits,
+        cursed: {
+          id: "cursed",
+          label: "Cursed",
+          weight: 1,
+          minRarity: "common" as const,
+          stackable: true,
+          learnable: false,
+          pricePoints: 0,
+          effects: { cannotUnequip: true as const },
+        },
+      },
+    };
+    const cursedCtx = { ...ctx, catalog };
+    const s = panelSave(
+      1,
+      0,
+      [owned(1, "leather_cap", { traits: ["cursed"] })],
+      {
+        helm: 1,
+      },
+    );
+    const v = inventoryView(cursedCtx, s, st({ selectedUid: 1 }));
+    expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: false });
+  });
+
   it("locks a held item against selling", () => {
     const s = panelSave(1, 0, [owned(2, "leather_cap")]);
     s.gear.lockedUids = [2];
@@ -186,5 +216,21 @@ describe("inventoryView", () => {
       text: "Sold",
       color: DG_THEME.accentGoldBright,
     });
+  });
+
+  it("hides post-sale gold recap in the footnote", () => {
+    const s = panelSave(1);
+    s.consumables = { minor_healing_potion: 1 };
+    expect(
+      inventoryView(
+        ctx,
+        s,
+        st({ view: "consumables", status: "Sold Cap for 3g" }),
+      ).footnote.text,
+    ).toBe("");
+    expect(
+      inventoryView(ctx, s, st({ status: "Sell 2 items for 12g? Press again" }))
+        .footnote.text,
+    ).toBe("Sell 2 items for 12g? Press again");
   });
 });

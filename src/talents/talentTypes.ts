@@ -8,7 +8,7 @@ export const ATTUNEMENT_TIERS = 3;
  * than a share of the station ladder, so every tree pays the same for its
  * passives and a ladder change never moves them.
  */
-export const ATTUNEMENT_THRESHOLDS = [6, 12, 18] as const;
+export const ATTUNEMENT_THRESHOLDS = [5, 10, 15] as const;
 
 /** Talent rules (`talents.json` → `config`). */
 export type TalentConfig = {
@@ -18,7 +18,7 @@ export type TalentConfig = {
   startingPoints: number;
   /** Total vigils spent needed to open each station (index 0 = station I). */
   rowGates: number[];
-  /** Attunement tier a station V capstone needs (2 = attunement II). */
+  /** Attunement tier a station V capstone needs (3 = attunement III). */
   capstoneAttunement: number;
   /** Vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. */
   pactGates: number[];
@@ -421,9 +421,9 @@ export type TalentNodeDef = {
   /** Nodes sharing a group at the same station are pick-one. */
   group?: string;
   /**
-   * Attunement tier this node needs in its tree. Omitted = the capstone rule
-   * (a station V node needs `capstoneAttunement`, everything else 0), so a
-   * node can opt out with `attunement: 0` or ask for more.
+   * Attunement tier this node needs in its tree. Omitted = pick-one station V
+   * nodes need `capstoneAttunement`; all other nodes need 0 unless they set a
+   * tier here (station III pick-one use `2`).
    */
   attunement?: number;
   maxRank: number;

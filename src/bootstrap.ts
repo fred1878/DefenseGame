@@ -1,4 +1,5 @@
 import { markBoot, measureBoot } from "./core/bootPerf";
+import { installBootWatch } from "./core/loading/bootScreen";
 import { cleanupLegacyPwa } from "./cleanupLegacyPwa";
 import { ensureFreshBuild } from "./ensureFreshBuild";
 import { networkDebugEnabledFromSearch } from "./debug/networkDebugFlag";
@@ -46,7 +47,9 @@ async function boot(): Promise<void> {
   // reloads onto this build instead of its stale precache.
   await cleanupLegacyPwa();
   checkFreshBuild();
-  void import("phaser");
+  // Warm the vendor chunk beside the app chunk. A failed preload is not fatal:
+  // gameMain imports Phaser too, and its failure reaches the boot watch.
+  void import("phaser").catch(() => undefined);
 
   markBoot("defensegame:gamemain-import-start");
   await import("./gameMain");
@@ -58,4 +61,9 @@ async function boot(): Promise<void> {
   );
 }
 
-void boot();
+// Catch a failed boot attempt, and the floating `start()` promise inside
+// gameMain, while the HTML splash is still on screen.
+const bootWatch = installBootWatch(() => window.location.reload());
+void boot().catch((err: unknown) => {
+  bootWatch.fail(err);
+});

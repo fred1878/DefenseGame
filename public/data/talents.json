@@ -5,12 +5,12 @@
     "startingPoints": 2,
     "rowGates": [
       0,
-      5,
-      10,
-      15,
-      20
+      6,
+      12,
+      18,
+      24
     ],
-    "capstoneAttunement": 2,
+    "capstoneAttunement": 3,
     "pactGates": [
       4,
       8,
@@ -206,7 +206,8 @@
                 "ms": 4000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "riposte",
@@ -232,7 +233,8 @@
                 "damagePct": 100
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "weapon_mastery",
@@ -622,7 +624,8 @@
                 "pctPerSec": 20
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "combustion",
@@ -640,7 +643,8 @@
                 "critDamagePct": 10
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "fuse_cutter",
@@ -652,7 +656,7 @@
           "requires": [
             {
               "node": "short_fuse",
-              "minRank": 1
+              "minRank": 2
             }
           ],
           "perRank": {
@@ -708,7 +712,7 @@
             "abilities": [
               {
                 "kind": "powderKeg",
-                "damage": 30,
+                "damage": 20,
                 "fuseMs": 1500,
                 "radiusWu": 60
               }
@@ -821,6 +825,7 @@
           "name": "Master Artificer",
           "icon": "gear-hammer",
           "station": 5,
+          "attunement": 0,
           "maxRank": 3,
           "description": "The work is never finished.",
           "perRank": {
@@ -993,28 +998,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 2
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
-          "id": "bone_armour",
-          "name": "Bone Armour",
-          "icon": "skull-shield",
-          "station": 2,
-          "maxRank": 2,
-          "description": "Ribs over ribs.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 3
-              },
-              {
-                "stat": "allyFlatReduction",
-                "value": 0.25
+                "value": 1
               }
             ]
           },
@@ -1046,12 +1030,7 @@
           "maxRank": 1,
           "description": "The ground answers when you call.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 4
-              }
-            ],
+            "modifiers": [],
             "abilities": [
               {
                 "kind": "risenZombie",
@@ -1096,7 +1075,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "requiem",
@@ -1116,7 +1096,8 @@
             ]
           },
           "requires": [],
-          "group": "bonechoir_3"
+          "group": "bonechoir_3",
+          "attunement": 2
         },
         {
           "id": "chorus_master",
@@ -1170,17 +1151,17 @@
           "name": "Bone Wall",
           "icon": "ribcage",
           "station": 4,
-          "maxRank": 3,
+          "maxRank": 5,
           "description": "A rampart of the fallen.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "allyFlatReduction",
-                "value": 0.25
+                "value": 1
               },
               {
                 "stat": "allyArmour",
-                "value": 4
+                "value": 5
               },
               {
                 "stat": "allyMaxHpPct",
@@ -1533,7 +1514,8 @@
                 "cooldownMs": 12000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "drift",
@@ -1555,7 +1537,8 @@
                 "kind": "enemyPhase"
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "long_second",
@@ -1580,7 +1563,7 @@
           "icon": "windy-stripes",
           "station": 2,
           "maxRank": 3,
-          "description": "Everything that slows now slows a little more.",
+          "description": "Slows bite harder; frost spells reach farther.",
           "perRank": {
             "abilities": [
               {
@@ -1691,6 +1674,7 @@
           "station": 5,
           "group": "kairos_5",
           "maxRank": 1,
+          "attunement": 3,
           "description": "The night gives the last three seconds back.",
           "perRank": {
             "modifiers": [
@@ -1750,6 +1734,7 @@
           "icon": "duration",
           "station": 5,
           "maxRank": 3,
+          "attunement": 0,
           "description": "Everything you owe comes due at once.",
           "perRank": {
             "modifiers": [
@@ -1771,6 +1756,7 @@
           "name": "Still Field",
           "icon": "temporary-shield",
           "station": 5,
+          "attunement": 0,
           "maxRank": 2,
           "description": "The field takes the edge off every blow.",
           "perRank": {
@@ -2011,7 +1997,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "jackpot",
@@ -2035,7 +2022,8 @@
             ]
           },
           "requires": [],
-          "group": "wager_3"
+          "group": "wager_3",
+          "attunement": 2
         },
         {
           "id": "lucky_seven",
@@ -2630,6 +2618,7 @@
           "id": "sixth_wind",
           "name": "Sixth Wind",
           "icon": "life-in-the-balance",
+          "attunement": 0,
           "maxRank": 1,
           "description": "Still here. Still standing.",
           "perRank": {
@@ -2654,6 +2643,7 @@
           "id": "nine_lives",
           "name": "Nine Lives",
           "icon": "life-support",
+          "attunement": 0,
           "maxRank": 1,
           "description": "Nine times the night tries.",
           "perRank": {
@@ -2789,7 +2779,8 @@
                 "ms": 1500
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "piercing_shot",
@@ -2815,7 +2806,8 @@
                 "ms": 2000
               }
             ]
-          }
+          },
+          "attunement": 2
         },
         {
           "id": "deadeye",

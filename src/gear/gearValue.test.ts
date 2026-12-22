@@ -16,6 +16,9 @@ useTuning("player", {
   rangedDamage: 6,
   critChancePct: 10,
   critDamagePct: 50,
+  meleeStrikeRangeWu: 100,
+  meleeArcDeg: 90,
+  meleeKnockbackWu: 200,
 });
 
 const item = (
@@ -122,6 +125,107 @@ describe("gearValue", () => {
       );
     expect(worn("leech").utility).toBeCloseTo(1.08, 5);
     expect(worn("leech").utility).toBeGreaterThan(worn("swift").utility);
+  });
+
+  it("counts a max HP gain at less than its percent", () => {
+    const cat: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        padded: {
+          ...catalog.bases.cap!,
+          id: "padded",
+          name: "Padded Cap",
+          modifiers: [{ stat: "maxHp", value: 25 }],
+        },
+      },
+    };
+    const bare = gearValue(cat, gear([]));
+    const padded = gearValue(cat, gear([item(1, "padded")], { helm: 1 }));
+    // +25% max HP is worth 1.25 ** 0.8 = +19.5% of defence, not +25%.
+    expect(padded.defence / bare.defence).toBeCloseTo(1.25 ** 0.8, 5);
+  });
+
+  it("counts a weapon's own base reach and arc, not base knockback", () => {
+    const base = catalog.bases.blade!;
+    const variant = (
+      id: string,
+      rangeWu: number,
+      arcDeg: number,
+      knockbackWu: number,
+    ) => ({
+      ...base,
+      id,
+      name: id,
+      melee: { ...base.melee!, rangeWu, arcDeg, knockbackWu },
+    });
+    const cat: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        plain_blade: variant("plain_blade", 100, 90, 200),
+        knock_blade: variant("knock_blade", 100, 90, 400),
+        short_blade: variant("short_blade", 90, 80, 160),
+        long_blade: variant("long_blade", 110, 100, 240),
+      },
+    };
+    const worn = (baseId: string) =>
+      gear([item(1, baseId)], { meleeWeapon: 1 });
+    // A weapon equal to the bare-handed base adds nothing.
+    expect(gearValue(cat, worn("plain_blade")).utility).toBeCloseTo(1, 5);
+    // Base weapon knockback is not counted: only the flat percent affix is.
+    expect(gearValue(cat, worn("knock_blade")).utility).toBeCloseTo(1, 5);
+    // Reach −10% and arc −11.1% on the flat affix scale.
+    const short = gearValue(cat, worn("short_blade"));
+    const long = gearValue(cat, worn("long_blade"));
+    expect(short.utility).toBeCloseTo(1 - 0.02 - (10 / 90) * 0.1, 5);
+    expect(long.utility).toBeCloseTo(1 + 0.02 + (10 / 90) * 0.1, 5);
+    // The swap to the long blade pays that utility difference into the score.
+    const both = gear([item(1, "short_blade"), item(2, "long_blade")], {
+      meleeWeapon: 1,
+    });
+    const swap = swapValue(cat, both, equipItem(cat, both, 2));
+    expect(swap.after.score / swap.before.score).toBeCloseTo(
+      long.utility / short.utility,
+      5,
+    );
+    expect(swap.verdict).toBe("better");
+  });
+
+  it("prices flat knockback percent but leaves base weapon knockback out", () => {
+    const base = catalog.bases.blade!;
+    const variant = (id: string, knockbackWu: number) => ({
+      ...base,
+      id,
+      name: id,
+      melee: { ...base.melee!, knockbackWu },
+    });
+    const withHeavy = catalogWith({
+      heavy: affixDef("Heavy", ["meleeWeapon"], { stat: "knockbackPct" }, 10),
+    });
+    const cat: GearCatalog = {
+      ...withHeavy,
+      bases: {
+        ...withHeavy.bases,
+        soft_blade: variant("soft_blade", 200),
+        hard_blade: variant("hard_blade", 400),
+      },
+    };
+    // A +10% knockback affix still counts at 0.1% per point.
+    const affixed = gearValue(
+      cat,
+      gear([item(1, "soft_blade", { affixes: [{ id: "heavy", value: 10 }] })], {
+        meleeWeapon: 1,
+      }),
+    );
+    expect(affixed.utility).toBeCloseTo(1.01, 5);
+    // A swap that changes only base weapon knockback leaves the score level.
+    const worn = gear([item(1, "soft_blade"), item(2, "hard_blade")], {
+      meleeWeapon: 1,
+    });
+    const swap = swapValue(cat, worn, equipItem(cat, worn, 2));
+    expect(swap.changePct).toBe(0);
+    expect(swap.verdict).toBe("same");
   });
 
   it("prices the stats the two axes cannot read", () => {
@@ -401,7 +505,7 @@ describe("gearValue", () => {
     const warded = cap([{ id: "warded", value: 5 }]);
     // Cap armour 10 + 5 base, plus the 10 rider at 55%: 20.5 armour.
     expect(warded.defence).toBeCloseTo(
-      105 / (1 - armourReduction(cat, 20.5)),
+      105 ** 0.8 / (1 - armourReduction(cat, 20.5)),
       5,
     );
     expect(warded.defence).toBeGreaterThan(plain.defence);
@@ -430,7 +534,10 @@ describe("gearValue", () => {
       }),
     );
     // Cap 10 + 5 base armour, with no rider share: the condition cannot hold.
-    expect(cap.defence).toBeCloseTo(105 / (1 - armourReduction(cat, 15)), 5);
+    expect(cap.defence).toBeCloseTo(
+      105 ** 0.8 / (1 - armourReduction(cat, 15)),
+      5,
+    );
   });
 
   it("counts a rider only in the pass that can see its condition", () => {
@@ -473,12 +580,12 @@ describe("gearValue", () => {
       gearValue(cat, gear([item(1, "cap", { affixes })], { helm: 1 }));
     // Cap 10 + 5 base armour; the 10-armour rider is ignored, as in the game.
     expect(cap([{ id: "blind_ward", value: 5 }]).defence).toBeCloseTo(
-      105 / (1 - armourReduction(cat, 15)),
+      105 ** 0.8 / (1 - armourReduction(cat, 15)),
       5,
     );
     // Cap 10 × base +5% = 10.5, times the rider's 10% × 0.5 = 11.025.
     expect(cap([{ id: "moving_ward", value: 5 }]).defence).toBeCloseTo(
-      105 / (1 - armourReduction(cat, 11.025)),
+      105 ** 0.8 / (1 - armourReduction(cat, 11.025)),
       5,
     );
     const blade = (affixes: ItemInstance["affixes"]) =>
@@ -777,7 +884,10 @@ describe("swapValue", () => {
     const swap = swapValue(cat, worn, equipItem(cat, worn, 2));
     // Cap 5 + Vital 4 max HP before; after adds the Band's Vital 4 and the
     // 2-piece bonus 10, so max HP is 109 → 123 with the same 10 armour.
-    expect(swap.after.defence / swap.before.defence).toBeCloseTo(123 / 109, 5);
+    expect(swap.after.defence / swap.before.defence).toBeCloseTo(
+      (123 / 109) ** 0.8,
+      5,
+    );
     expect(swap.verdict).toBe("better");
   });
 });

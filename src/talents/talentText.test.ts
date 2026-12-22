@@ -196,6 +196,9 @@ describe("talentText", () => {
     expect(abilityLine({ kind: "hangOn", maxMultiplier: 2 })).toBe(
       "Lifesteal rises to ×2 at low health",
     );
+    expect(abilityLine({ kind: "frostShadowRider", pct: 50 })).toBe(
+      "Frost spells deal 50/100% additional shadow damage",
+    );
     expect(
       abilityLine({ kind: "heavyBlow", chancePct: 30, multiplier: 1.7 }),
     ).toBe("30% chance for a heavy blow at +70%");
@@ -239,9 +242,7 @@ describe("talentText", () => {
   });
 
   it("explains a lock with the reason only", () => {
-    expect(lockLine(cat, empty, loc("a2x"))).toBe(
-      "2 vigils to open this station",
-    );
+    expect(lockLine(cat, empty, loc("a2x"))).toBe("Station II needed");
     expect(
       lockLine(cat, { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 }, loc("a2x")),
     ).toBe("Needs A One 0/1");

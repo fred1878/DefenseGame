@@ -1,6 +1,7 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
+import { kairosSlowStunHitScope } from "./talentEffects";
 import { nodeEffectAt } from "./talentLogic";
 import {
   lockReason,
@@ -237,7 +238,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "slowTrail":
       return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.lifeMs)}`;
     case "slowStrength":
-      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% area radius`;
+      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% frost spell range and radius`;
     case "lineStun":
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":
@@ -283,7 +284,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "chorusSpeed":
       return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
     case "frostShadowRider":
-      return `Your frost spells also deal ${round1(ability.pct)}% of their damage as shadow`;
+      return "Frost spells deal 50/100% additional shadow damage";
     case "gravePact":
       return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
     case "deathlessShadowform":
@@ -317,7 +318,9 @@ export function effectLines(effect: TalentEffect): string[] {
  * Rank 0 (not learned yet) reads as one rank.
  */
 export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
-  return effectLines(nodeEffectAt(loc.node, rank));
+  const effect = nodeEffectAt(loc.node, rank);
+  const procs = effect.procs.map((p) => kairosSlowStunHitScope(loc.tree.id, p));
+  return effectLines({ ...effect, procs });
 }
 
 /** "RANK 2 / 3". */

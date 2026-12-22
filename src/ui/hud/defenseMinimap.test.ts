@@ -143,8 +143,14 @@ describe("DefenseMinimap", () => {
     expect(g.fillCircle).toHaveBeenCalledTimes(2);
     map.setVisible(false);
     expect(g.setVisible).toHaveBeenCalledWith(false);
+    g.clear.mockClear();
+    map.draw(layout, 0, 0, [], MINIMAP_REDRAW_MS * 10);
+    expect(g.clear).not.toHaveBeenCalled();
+    map.setVisible(true);
+    map.draw(layout, 0, 0, [], MINIMAP_REDRAW_MS * 20);
+    expect(g.clear).toHaveBeenCalledTimes(1);
     map.clear();
-    expect(g.clear).toHaveBeenCalled();
+    expect(g.clear).toHaveBeenCalledTimes(2);
     map.destroy();
     expect(g.destroy).toHaveBeenCalled();
   });

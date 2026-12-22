@@ -30,6 +30,7 @@ import {
 import { drawAdventureMap } from "./adventure/adventureMapView";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
+import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
 
 /**
  * Daytime adventure scene (`docs/ADVENTURE.md` WP7/WP8): receives the resolved
@@ -275,5 +276,9 @@ export class AdventureScene extends Phaser.Scene {
       legLabel: `Leg ${travel.nextRouteLeg + 1} of ${travel.legCount}`,
       onContinue: () => continueAdventureRoute(this, this.store),
     });
+  }
+
+  e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
+    return adventureSceneE2eTapTargets(this);
   }
 }

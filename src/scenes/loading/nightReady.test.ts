@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   DEFENSE_ASSETS_READY_KEY,
   DEFENSE_FX_READY_KEY,
+  ensureFortifyReady,
+  ensureNightLaunchReady,
   ensureNightReady,
   ensureTownReachableReady,
+  isFortifyReady,
+  isNightLaunchReady,
   isNightReady,
   isTownReachableReady,
   TOWN_FLUFF_READY_KEY,
@@ -97,6 +101,34 @@ describe("isNightReady", () => {
   });
 });
 
+describe("isFortifyReady", () => {
+  it("needs only the town icons, field art and defense data", () => {
+    const registry: Record<string, unknown> = {
+      [TOWN_FLUFF_READY_KEY]: true,
+      [DEFENSE_ASSETS_READY_KEY]: true,
+    };
+    const store = { defenseDataReady: true } as DataStore;
+    // No Defense/DebugMenu scene, SFX or FX: Fortify draws none of them.
+    expect(isFortifyReady(mockGame(registry, {}), store)).toBe(true);
+
+    store.defenseDataReady = false;
+    expect(isFortifyReady(mockGame(registry, {}), store)).toBe(false);
+    store.defenseDataReady = true;
+    delete registry[TOWN_FLUFF_READY_KEY];
+    expect(isFortifyReady(mockGame(registry, {}), store)).toBe(false);
+  });
+
+  it("ensureFortifyReady resolves immediately when Fortify is ready", async () => {
+    const registry: Record<string, unknown> = {
+      [TOWN_FLUFF_READY_KEY]: true,
+      [DEFENSE_ASSETS_READY_KEY]: true,
+    };
+    const store = { defenseDataReady: true } as DataStore;
+    const scene = mockScene(mockGame(registry, {}));
+    await expect(ensureFortifyReady(scene, store)).resolves.toBeUndefined();
+  });
+});
+
 describe("ensureNightReady fast path", () => {
   it("resolves immediately when night is already ready", async () => {
     const registry: Record<string, unknown> = {
@@ -111,6 +143,25 @@ describe("ensureNightReady fast path", () => {
     await expect(ensureNightReady(scene, store)).resolves.toBeUndefined();
     await expect(
       ensureTownReachableReady(scene, store),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe("isNightLaunchReady", () => {
+  it("also needs the deferred FX sheets and SFX, but not the DebugMenu", async () => {
+    const registry: Record<string, unknown> = {
+      [TOWN_FLUFF_READY_KEY]: true,
+      [DEFENSE_ASSETS_READY_KEY]: true,
+    };
+    const store = { defenseDataReady: true } as DataStore;
+    const game = mockGame(registry, { defense: true });
+    expect(isNightLaunchReady(game, store)).toBe(false);
+    registry[TOWN_SFX_READY_KEY] = true;
+    expect(isNightLaunchReady(game, store)).toBe(false);
+    registry[DEFENSE_FX_READY_KEY] = true;
+    expect(isNightLaunchReady(game, store)).toBe(true);
+    await expect(
+      ensureNightLaunchReady(mockScene(game), store),
     ).resolves.toBeUndefined();
   });
 });

@@ -124,9 +124,14 @@ export type TownBuildingTapResult =
   | { kind: "openSaveMenu"; message: string }
   | { kind: "openTraitwright"; message: string }
   | { kind: "openFortify"; message: string }
+  | { kind: "openWallUpgrade"; message: string }
   | { kind: "openShop"; shop: "trader" | "blacksmith"; message: string };
 
-/** Tap handler for a town building menu row (upgrade when wired, else status-only). */
+/**
+ * Tap handler for a town building menu row (upgrade when wired, else
+ * status-only). The wall opens its upgrade confirmation sheet; the purchase
+ * itself runs from `upgradeWall`.
+ */
 export function handleTownBuildingTap(
   store: DataStore,
   save: SaveGame,
@@ -185,6 +190,9 @@ export function handleTownBuildingTap(
       save,
       result: { kind: "noop", message: `${def.label} — not available yet` },
     };
+  }
+  if (upgradeId === "wall") {
+    return { save, result: { kind: "openWallUpgrade", message: "" } };
   }
 
   const attempt = tryApplyBuildingUpgrade(save, up, upgradeId, policy);
@@ -273,6 +281,22 @@ export function upgradeYard(
     };
   }
   return tryApplyBuildingUpgrade(save, up, YARD_BUILDING_ID, policy);
+}
+
+/** Buy the next wall level (price and HP from `buildings.json` and `gameplay.wall`). */
+export function upgradeWall(
+  buildings: Readonly<Record<string, BuildingDef>>,
+  save: SaveGame,
+  policy?: EconomyPolicy,
+): { save: SaveGame; result: TownBuildingTapResult } {
+  const up = buildings.wall;
+  if (!up) {
+    return {
+      save,
+      result: { kind: "blocked", message: "Upgrade unavailable" },
+    };
+  }
+  return tryApplyBuildingUpgrade(save, up, "wall", policy);
 }
 
 function tryApplyBuildingUpgrade(

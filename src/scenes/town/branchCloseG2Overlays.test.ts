@@ -12,7 +12,8 @@ const state = vi.hoisted(() => ({
 vi.mock("../loading/GameAssetLoader", () => ({
   isTownReachableReady: () => state.ready,
   ensureTownReachableReady: () => Promise.resolve(),
-  ensureNightReady: () =>
+  isNightLaunchReady: () => state.ready,
+  ensureNightLaunchReady: () =>
     new Promise<void>((resolve, reject) => {
       state.nights.push({ resolve, reject });
     }),
@@ -43,6 +44,7 @@ function host(): TownOverlaysHost {
     onStartNewSaveSlot: vi.fn(),
     onGearChanged: vi.fn(),
     onShopStockChanged: vi.fn(),
+    onWallUpgraded: vi.fn(),
     onFortifyChanged: vi.fn(),
     onFortifyClosed: vi.fn(),
     onDayChanged: vi.fn(),

@@ -26,6 +26,7 @@ import {
   TOWN_FORTIFY_SCENE_KEY,
   TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
 } from "../scenes/town/townSetupSceneLifecycle";
+import type { AdventureScene } from "../scenes/AdventureScene";
 import type { FortifyScene } from "../scenes/FortifyScene";
 import type { StructureTypeId } from "../structures/structureTypes";
 import { activeTownUiHost, activeEndlessSetupScene } from "./townUiHost";
@@ -277,6 +278,8 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getUiTapTargets() {
       const defense = activeDefense(game);
       if (defense) return e2eOf(defense).getUiTapTargets();
+      const adventure = activeAdventure(game);
+      if (adventure) return adventure.e2eGetUiTapTargets();
       const town = activeTownUiHost(game);
       return town?.e2eGetUiTapTargets() ?? {};
     },
@@ -660,6 +663,11 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
 function activeDefense(game: Phaser.Game): DefenseScene | null {
   const defense = game.scene.getScene("Defense") as DefenseScene | null;
   return defense?.scene.isActive() ? defense : null;
+}
+
+function activeAdventure(game: Phaser.Game): AdventureScene | null {
+  const adventure = game.scene.getScene("Adventure") as AdventureScene | null;
+  return adventure?.scene.isActive() ? adventure : null;
 }
 
 /** Town scene instance for e2e hooks (present under setup overlays; may be paused). */

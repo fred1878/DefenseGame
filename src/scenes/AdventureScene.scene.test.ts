@@ -72,6 +72,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(save.day?.activeRun).toEqual({ activityId: "mist_hunt" });
     expect(save.day?.spent).toEqual(["morning"]);
     expect(save.gold).toBe(0);
+    expect(adv.e2eGetUiTapTargets()["adventure-flee"]).toBeDefined();
 
     tapText(h(), adv, "Flee");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
@@ -109,6 +110,24 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     tapTown(h(), town, "day-activity-commit-mist_hunt");
     return waitForScene<AdventureScene>(h(), "Adventure");
   }
+
+  it("ignores enemy hits while e2eGodMode is on", async () => {
+    town.registry.set("e2eGodMode", true);
+    stageCommittedMistHunt(500);
+    const adv = await enterMistHunt();
+    await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+      maxFrames: 600,
+    });
+    const hpLabel = () => findText(adv, /^HP \d+\/\d+$/)?.text;
+    const before = hpLabel();
+    h().step(900);
+    expect(hpLabel()).toBe(before);
+    tapText(h(), adv, "Flee");
+    await h().stepUntil(() => h().game.scene.isActive("Town"), {
+      maxFrames: 600,
+    });
+    town.registry.set("e2eGodMode", false);
+  });
 
   async function withMistEncounter<T>(
     encounter: EncounterDef,

@@ -1,4 +1,3 @@
-import { tuning } from "../tuning/gameTuning";
 import type { NightResult, SaveGame } from "../core/save/saveTypes";
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
 import {
@@ -56,11 +55,9 @@ export function campaignNightGoldEarned(
   return won ? rewardGold : Math.floor((rewardGold * lostNightGoldPct) / 100);
 }
 
-/** Wall HP left after the night, including the win wear penalty. */
-export function campaignNightFinalWallHp(won: boolean, wallHp: number): number {
-  // Campaign nights wear the wall a little even on a win (`gameplay.json` wall).
-  const penalty = won ? tuning("gameplay").wall.campaignWinWear : 0;
-  return Math.max(0, Math.floor(wallHp) - penalty);
+/** Wall HP left when the night ends (whole HP, no wear penalty). */
+export function campaignNightFinalWallHp(wallHp: number): number {
+  return Math.max(0, Math.floor(wallHp));
 }
 
 /** Green / amber / red fill for the remaining-wall bar. */
@@ -197,9 +194,9 @@ export function resolveCampaignNightEnd(
   input: ResolveCampaignNightEndInput,
 ): CampaignNightEndResolution {
   const loot = input.loot ?? getLootConfig();
-  const finalWallHp = campaignNightFinalWallHp(input.won, input.wallHp);
+  const finalWallHp = campaignNightFinalWallHp(input.wallHp);
   const wallHpMax = input.wallHpMax ?? input.save.townWallHpMax;
-  const wallDamage = input.wallHpStart - finalWallHp;
+  const wallDamage = Math.max(0, input.wallHpStart - finalWallHp);
   // Jackpot gold is its own pot: never cut by a loss (it pays nothing at all
   // then), and never part of the night's reward percentage.
   const jackpotGold = input.won
@@ -229,6 +226,8 @@ export function resolveCampaignNightEnd(
     input.catalog,
     loot,
   );
+  // The wall is rebuilt to full HP for the next night; the summary still
+  // reports the HP it held at the end of this night.
   const next: SaveGame = {
     ...applied.save,
     townWallHp: applied.save.townWallHpMax,

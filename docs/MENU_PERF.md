@@ -586,6 +586,21 @@ seconds. The flat strike/projectile frames stay in the gate, so the opening
 melee and shots are unaffected; a deferred sheet used before it arrives (a spell
 cast in the first ~3 s on a shaped link) simply does not draw.
 
+Later, the Town loading overlay was found to never appear when only those two
+deferred batches were left: `transitionToDefense` built the overlay, then
+`ensureNightReady` resolved at once and tore it down in the same tick. The
+night start now gates on `isNightLaunchReady` / `ensureNightLaunchReady` (the
+night gate plus the deferred FX and SFX), so the overlay stays up and animates
+until the whole night is ready. `ensureNightReady` itself is unchanged.
+
+The deferred FX and SFX are optional in that gate: a failed sound or effect
+file is left out and the night still starts, so the overlay always finishes and
+no "Could not load defense" panel appears for it. A batch fails on its own files
+only, so the error event on the shared Town loader does not fail the field art
+or HUD icons that load beside it. The Town prefetch also treats those batches as
+best-effort, so the same failure cannot open a second panel. `reportFatal` keeps
+one panel per scene and replaces an older panel instead of stacking.
+
 ### A night start no longer hangs after the tab sleeps (14 Dec 2026)
 
 A sleeping tab can lose its connections with no error: the request stays pending

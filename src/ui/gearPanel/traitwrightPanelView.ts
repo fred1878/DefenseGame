@@ -4,6 +4,7 @@
  * so the rules read the same in tests as on screen.
  */
 import type { SaveGame } from "../../core/save/saveTypes";
+import { traitEffectSummary } from "../../gear/gearText";
 import { bagItems, isItemLocked } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
@@ -66,6 +67,8 @@ export function createTraitwrightState(): TraitwrightState {
 export type TraitwrightChipView = {
   id: string;
   label: string;
+  /** Generation and runtime rules, for the chip and footnote. */
+  summary: string;
   selected: boolean;
   /** The imprint would pass for the selected item right now. */
   ready: boolean;
@@ -154,6 +157,46 @@ function refusalText(
   return null;
 }
 
+function traitwrightFootnoteHint(
+  state: TraitwrightState,
+  refusal: string | null,
+  selectedTrait: ItemTraitDef | null,
+  lesson: ItemTraitDef | undefined,
+): string {
+  if (state.note || refusal) return "";
+  if (selectedTrait) return traitEffectSummary(selectedTrait);
+  if (lesson) return traitEffectSummary(lesson);
+  return "";
+}
+
+function traitwrightActions(
+  lesson: ItemTraitDef | undefined,
+  locked: boolean,
+  selectedTrait: ItemTraitDef | null,
+  imprint: ImprintCheck | null,
+): TraitwrightAction[] {
+  return [
+    {
+      id: "salvage",
+      label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
+      style: "sell",
+      icon: "hammer",
+      enabled: !!lesson && !locked,
+    },
+    {
+      id: "imprint",
+      label: !selectedTrait
+        ? "Imprint"
+        : imprint?.ok
+          ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
+          : `Imprint ${selectedTrait.label}`,
+      style: "equip",
+      icon: "sparkles",
+      enabled: !!imprint?.ok,
+    },
+  ];
+}
+
 /** Bag tiles in display order: highest level first, or bag order. */
 function bagOrder(save: SaveGame, sort: TraitwrightSort): ItemInstance[] {
   const items = bagItems(save.gear);
@@ -202,6 +245,7 @@ export function traitwrightView(
     .map((trait) => ({
       id: trait.id,
       label: trait.label,
+      summary: traitEffectSummary(trait),
       selected: trait.id === selectedTrait?.id,
       ready: selected
         ? checkImprint(catalog, save, selected, trait.id).ok
@@ -235,6 +279,13 @@ export function traitwrightView(
     selectedTrait,
   );
 
+  const traitHint = traitwrightFootnoteHint(
+    state,
+    refusal,
+    selectedTrait,
+    lesson,
+  );
+
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
     gold: `${save.gold}g`,
@@ -248,28 +299,9 @@ export function traitwrightView(
     traitPages,
     chips,
     detail,
-    actions: [
-      {
-        id: "salvage",
-        label: lesson ? `Salvage · learn ${lesson.label}` : "Salvage",
-        style: "sell",
-        icon: "hammer",
-        enabled: !!lesson && !locked,
-      },
-      {
-        id: "imprint",
-        label: !selectedTrait
-          ? "Imprint"
-          : imprint?.ok
-            ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
-            : `Imprint ${selectedTrait.label}`,
-        style: "equip",
-        icon: "sparkles",
-        enabled: !!imprint?.ok,
-      },
-    ],
+    actions: traitwrightActions(lesson, locked, selectedTrait, imprint),
     footnote: {
-      text: state.note ?? refusal ?? "",
+      text: state.note ?? refusal ?? traitHint,
       color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
     },
   };

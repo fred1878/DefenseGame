@@ -221,6 +221,7 @@ export class AdventureCombatStage {
       this.hooks.onEscortHit(hit.damage);
       return;
     }
+    if (this.scene.registry.get("e2eGodMode")) return;
     applyDamage(
       this.player.damageable,
       enemyHit(

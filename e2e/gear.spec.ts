@@ -89,6 +89,106 @@ test("gear: open from town, equip a bag item, sell one and close", async ({
   await expect.poll(() => tapTargetIds(page)).toContain("town-gear");
 });
 
+test("gear: cursed equipment cannot unequip or be swapped out", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await gotoE2E(page);
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.setSave({
+      gold: 0,
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "leather_cap",
+            rarity: "rare",
+            itemLevel: 3,
+            affixes: [],
+            traits: ["cursed"],
+          },
+          {
+            uid: 2,
+            baseId: "iron_helm",
+            rarity: "common",
+            itemLevel: 2,
+            affixes: [],
+          },
+        ],
+        equipped: { helm: 1 },
+        nextUid: 3,
+      },
+    });
+  });
+  await waitForTapTargets(page, ["town-gear"]);
+  await tapGameButton(page, "town-gear");
+  await waitForTapTargets(page, ["inv-slot-helm"]);
+  await tapGameButton(page, "inv-slot-helm");
+  await expect.poll(() => tapTargetIds(page)).not.toContain("inv-unequip");
+
+  await waitForTapTargets(page, ["inv-bag-0"]);
+  await tapGameButton(page, "inv-bag-0");
+  await waitForTapTargets(page, ["inv-equip"]);
+  await tapGameButton(page, "inv-equip");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.gear.equipped.helm,
+      ),
+    )
+    .toBe(1);
+});
+
+test("gear: bound equipment cannot unequip or be swapped out", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await gotoE2E(page);
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.setSave({
+      gold: 0,
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "leather_cap",
+            rarity: "magic",
+            itemLevel: 3,
+            affixes: [],
+            traits: ["bound"],
+          },
+          {
+            uid: 2,
+            baseId: "iron_helm",
+            rarity: "common",
+            itemLevel: 2,
+            affixes: [],
+          },
+        ],
+        equipped: { helm: 1 },
+        nextUid: 3,
+      },
+    });
+  });
+  await waitForTapTargets(page, ["town-gear"]);
+  await tapGameButton(page, "town-gear");
+  await waitForTapTargets(page, ["inv-slot-helm"]);
+  await tapGameButton(page, "inv-slot-helm");
+  await expect.poll(() => tapTargetIds(page)).not.toContain("inv-unequip");
+
+  await waitForTapTargets(page, ["inv-bag-0"]);
+  await tapGameButton(page, "inv-bag-0");
+  await waitForTapTargets(page, ["inv-equip"]);
+  await tapGameButton(page, "inv-equip");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__DEFENSEGAME_E2E__?.api?.getSave()?.gear.equipped.helm,
+      ),
+    )
+    .toBe(1);
+});
+
 test("gear: the uniques codex narrows by chip and gives the bag back", async ({
   page,
 }) => {

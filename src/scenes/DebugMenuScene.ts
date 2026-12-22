@@ -4,11 +4,13 @@ import {
   setShowEnemyPaths,
   setShowFpsCounter,
   setShowHitboxes,
+  setShowMinimap,
   setShowTouchInput,
   showCombatRanges,
   showEnemyPaths,
   showFpsCounter,
   showHitboxes,
+  showMinimap,
   showTouchInput,
 } from "../debug/DebugState";
 import { configureSceneInput } from "../input/inputTuning";
@@ -215,6 +217,14 @@ export class DebugMenuScene extends Phaser.Scene {
       "FPS / frame time",
       () => showFpsCounter(this.registry),
       (on) => setShowFpsCounter(this.registry, on),
+    );
+    toggleRow(
+      ctx,
+      "minimap",
+      rowY("minimap"),
+      "Minimap",
+      () => showMinimap(this.registry),
+      (on) => setShowMinimap(this.registry, on),
     );
     segmentedRow(
       ctx,

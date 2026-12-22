@@ -1,0 +1,194 @@
+{
+  "wall_sentry": {
+    "label": "Wall Sentry",
+    "count": 2,
+    "tiers": [
+      {
+        "level": 1,
+        "name": "Twin Sentries",
+        "damage": 5,
+        "cooldownMs": 900,
+        "rangeWu": 180,
+        "slowPct": 0,
+        "slowMs": 0,
+        "aoeRadiusWu": 0
+      },
+      {
+        "level": 4,
+        "name": "Hamstring Bolts",
+        "damage": 7,
+        "cooldownMs": 800,
+        "rangeWu": 200,
+        "slowPct": 25,
+        "slowMs": 1000,
+        "aoeRadiusWu": 0
+      },
+      {
+        "level": 8,
+        "name": "Scatter Bolts",
+        "damage": 9,
+        "cooldownMs": 700,
+        "rangeWu": 220,
+        "slowPct": 25,
+        "slowMs": 1000,
+        "aoeRadiusWu": 36
+      }
+    ]
+  },
+  "pitch_spouts": {
+    "label": "Pitch Spouts",
+    "count": 1,
+    "tiers": [
+      {
+        "level": 2,
+        "name": "Pitch Spouts",
+        "damage": 4,
+        "cooldownMs": 4000,
+        "reachWu": 64,
+        "slowPct": 40,
+        "slowMs": 1500,
+        "burnTickDamage": 0,
+        "burnMs": 0,
+        "burnIntervalMs": 500,
+        "markBonusPct": 0
+      },
+      {
+        "level": 5,
+        "name": "Burning Spray",
+        "damage": 8,
+        "cooldownMs": 3000,
+        "reachWu": 76,
+        "slowPct": 45,
+        "slowMs": 1800,
+        "burnTickDamage": 2,
+        "burnMs": 1000,
+        "burnIntervalMs": 500,
+        "markBonusPct": 0
+      },
+      {
+        "level": 9,
+        "name": "Boiling Pitch",
+        "damage": 12,
+        "cooldownMs": 2400,
+        "reachWu": 88,
+        "slowPct": 50,
+        "slowMs": 2000,
+        "burnTickDamage": 3,
+        "burnMs": 1500,
+        "burnIntervalMs": 500,
+        "markBonusPct": 15
+      }
+    ]
+  },
+  "wall_scorpion": {
+    "label": "Wall Scorpion",
+    "count": 2,
+    "tiers": [
+      {
+        "level": 3,
+        "name": "Gate Scorpions",
+        "damage": 14,
+        "cooldownMs": 2800,
+        "rangeWu": 240,
+        "pierce": 2,
+        "knockbackWu": 48,
+        "bossKnockbackWu": 16,
+        "rootMs": 0,
+        "aoeRadiusWu": 0
+      },
+      {
+        "level": 6,
+        "name": "Stake Bolt",
+        "damage": 20,
+        "cooldownMs": 2500,
+        "rangeWu": 260,
+        "pierce": 3,
+        "knockbackWu": 48,
+        "bossKnockbackWu": 16,
+        "rootMs": 2000,
+        "aoeRadiusWu": 0
+      },
+      {
+        "level": 10,
+        "name": "Shatter Bolt",
+        "damage": 28,
+        "cooldownMs": 2200,
+        "rangeWu": 280,
+        "pierce": 4,
+        "knockbackWu": 48,
+        "bossKnockbackWu": 16,
+        "rootMs": 2000,
+        "aoeRadiusWu": 48
+      }
+    ]
+  },
+  "ward_stones": {
+    "label": "Ward Stones",
+    "count": 1,
+    "tiers": [
+      {
+        "level": 5,
+        "name": "Ward Stones",
+        "procChancePct": 25,
+        "knockbackWu": 48,
+        "bossKnockbackWu": 16,
+        "stunMs": 1500,
+        "bossStunMs": 750
+      }
+    ]
+  },
+  "witchfire_braziers": {
+    "label": "Witchfire Braziers",
+    "count": 1,
+    "tiers": [
+      {
+        "level": 6,
+        "name": "Witchfire Braziers",
+        "cooldownMs": 6000,
+        "reachWu": 44,
+        "damage": 12,
+        "burnDps": 4,
+        "burnMs": 2000
+      }
+    ]
+  },
+  "rallying_cry": {
+    "label": "Rallying Cry",
+    "count": 1,
+    "tiers": [
+      {
+        "level": 7,
+        "name": "Rallying Cry",
+        "triggerEnemies": 3,
+        "buffPct": 25,
+        "buffMs": 15000
+      }
+    ]
+  },
+  "scorched_ground": {
+    "label": "Scorched Ground",
+    "count": 1,
+    "tiers": [
+      {
+        "level": 8,
+        "name": "Scorched Ground",
+        "rows": 4,
+        "slowPct": 20
+      }
+    ]
+  },
+  "beacon_flare": {
+    "label": "Beacon Flare",
+    "count": 1,
+    "tiers": [
+      {
+        "level": 10,
+        "name": "Beacon Flare",
+        "triggerPct": 25,
+        "stunMs": 2000,
+        "bossStunMs": 800,
+        "knockbackWu": 40
+      }
+    ]
+  }
+}

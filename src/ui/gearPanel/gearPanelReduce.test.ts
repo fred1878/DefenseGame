@@ -50,7 +50,7 @@ describe("equipBlockedStatus", () => {
     });
     expect(
       equipBlockedStatus({ ...inventoryPanelCtx, catalog }, gear, "helm"),
-    ).toBe("That piece is cursed — slot locked");
+    ).toBe("That piece is Cursed — slot locked");
   });
 });
 

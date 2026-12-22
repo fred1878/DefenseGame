@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { normalizeQuests } from "../core/data/normalizeQuests";
 import { createNewSave } from "../core/save/GameState";
-import type { SaveGame, SaveQuestProgress } from "../core/save/saveTypes";
+import type {
+  DaySegment,
+  SaveGame,
+  SaveQuestProgress,
+} from "../core/save/saveTypes";
 import type { ItemInstance } from "../gear/gearTypes";
 import {
   acceptQuest,
@@ -726,5 +730,74 @@ describe("questRules expiration, story and won-night hooks", () => {
 
     const quiet = saveWith({ q_wait: { status: "active", stepIndex: 0 } });
     expect(applyWonNightQuestHooks(quiet, CFG)).toBe(quiet);
+  });
+});
+
+describe("quest_courier_lost (WP15)", () => {
+  const COURIER = normalizeQuests({
+    quests: [
+      {
+        id: "quest_courier_lost",
+        label: "The lost courier",
+        giver: "town_market_stall",
+        nightMin: 4,
+        nightMax: 12,
+        expiresAfterNights: 4,
+        prerequisiteQuestIds: [],
+        requiresFlags: [],
+        activate: "side",
+        setsFlagOnComplete: "quest_courier_rescued",
+        steps: [
+          {
+            id: "search",
+            kind: "completeActivity",
+            activityId: "mist_hunt",
+            segments: ["morning", "afternoon"],
+            rewards: [],
+          },
+          {
+            id: "report",
+            kind: "eveningTurnIn",
+            segments: ["evening"],
+            rewards: [
+              { kind: "gold", amount: 90 },
+              { kind: "unlockShop", shopId: "shop-itinerant" },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  it("accepts, advances on mist_hunt, and turns in with shop unlock", () => {
+    const save = saveWith(
+      {},
+      { night: 6, gold: 0, day: { segment: "morning", spent: [] } },
+    );
+    expect(isQuestAvailable(save, COURIER.quests[0]!, 6)).toBe(true);
+    const active = acceptQuest(save, "quest_courier_lost", COURIER);
+    expect(active.quests?.progress.quest_courier_lost?.status).toBe("active");
+
+    const hunted = advanceActivityQuests(active, "mist_hunt", COURIER);
+    expect(hunted.quests?.progress.quest_courier_lost).toMatchObject({
+      status: "active",
+      stepIndex: 1,
+    });
+
+    const evening = {
+      ...hunted,
+      day: {
+        segment: "evening" as DaySegment,
+        spent: ["morning"] as DaySegment[],
+      },
+    };
+    expect(canTurnInEveningQuest(evening, "quest_courier_lost", COURIER)).toBe(
+      true,
+    );
+    const done = turnInEveningQuest(evening, "quest_courier_lost", COURIER);
+    expect(done.gold).toBe(90);
+    expect(done.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
+    expect(done.flags).toContain("quest_courier_rescued");
+    expect(done.quests?.progress.quest_courier_lost?.status).toBe("completed");
   });
 });

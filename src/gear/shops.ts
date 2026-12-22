@@ -115,6 +115,8 @@ export type SaveShops = {
   trader: ShopOffer[] | null;
   blacksmith: ShopOffer[] | null;
   requests?: BuyRequest[] | null;
+  /** Day vendors unlocked via `unlockShop` rewards (`day_shops.json`). */
+  unlockedShopIds?: string[];
 };
 
 let active: ShopsConfig | null = null;

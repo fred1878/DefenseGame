@@ -4,8 +4,9 @@ import type { WaveGroup } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
-  ensureNightReady,
+  ensureNightLaunchReady,
   ensureTownReachableReady,
+  isNightLaunchReady,
   isTownReachableReady,
 } from "../loading/GameAssetLoader";
 import { launchDebugMenuFromHost } from "../../debug/debugMenuLifecycle";
@@ -37,6 +38,8 @@ import {
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
 import { turnInEveningQuest } from "../../systems/questRules";
+import { debugEconomyPolicy } from "../../debug/debugEconomy";
+import { WallUpgradePanel } from "../../ui/panels/WallUpgradePanel";
 
 /** Scene callbacks the Town overlays need (save access + run launch). */
 export type TownOverlaysHost = {
@@ -56,6 +59,8 @@ export type TownOverlaysHost = {
    * from `onGearChanged` so Town can skip the loadout and town re-bake.
    */
   onShopStockChanged(save: SaveGame): void;
+  /** Persist a confirmed wall level and play its purchase feedback. */
+  onWallUpgraded(save: SaveGame, message: string): void;
   /** Persist a Fortify change (layout, gold, Yard level). */
   onFortifyChanged(save: SaveGame): void;
   /** Fortify closed: refresh Town from the (possibly changed) save. */
@@ -87,6 +92,8 @@ export class TownOverlays {
   private keptTalent: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
   dayPlanner: DayPlannerOverlay | null = null;
+  /** The Witchlight Beacon's wall upgrade confirmation sheet. */
+  wallUpgradePanel: WallUpgradePanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
 
   constructor(
@@ -293,6 +300,25 @@ export class TownOverlays {
     );
   }
 
+  /** Witchlight Beacon: confirm the next wall level on its upgrade sheet. */
+  openWallUpgrade(): void {
+    if (this.wallUpgradePanel) return;
+    const store = getDataStore(this.scene.registry);
+    this.wallUpgradePanel = new WallUpgradePanel(
+      this.scene,
+      {
+        getSave: () => this.host.getSave(),
+        buildings: store.buildings,
+        onSaveChange: (save, message) =>
+          this.host.onWallUpgraded(save, message),
+        onDismiss: () => {
+          this.wallUpgradePanel = null;
+        },
+      },
+      debugEconomyPolicy(this.scene.registry),
+    );
+  }
+
   openEndlessPanel(): void {
     if (isEndlessModeSetupActive(this.scene.game)) return;
     openEndlessModeSetupScene(this.scene, {
@@ -359,6 +385,8 @@ export class TownOverlays {
     this.traitwrightPanel = null;
     this.dayPlanner?.destroy();
     this.dayPlanner = null;
+    this.wallUpgradePanel?.destroy();
+    this.wallUpgradePanel = null;
     this.clearSaveMenu();
     this.spellSortPanel?.destroy();
     this.spellSortPanel = null;
@@ -369,14 +397,14 @@ export class TownOverlays {
   /** Run `run` once night assets are ready, showing a loading overlay meanwhile. */
   transitionToDefense(run: () => void): void {
     const store = getDataStore(this.scene.registry);
-    if (isTownReachableReady(this.scene.game, store)) {
+    if (isNightLaunchReady(this.scene.game, store)) {
       run();
       return;
     }
     if (!this.defenseLoadingOverlay) {
       this.defenseLoadingOverlay = new TownDefenseLoadingOverlay(this.scene);
     }
-    void ensureNightReady(this.scene, store)
+    void ensureNightLaunchReady(this.scene, store)
       .then(() => {
         this.defenseLoadingOverlay?.destroy();
         this.defenseLoadingOverlay = null;
@@ -415,6 +443,9 @@ export class TownOverlays {
     }
     if (this.dayPlanner) {
       Object.assign(out, this.dayPlanner.e2eTapTargets());
+    }
+    if (this.wallUpgradePanel) {
+      Object.assign(out, this.wallUpgradePanel.e2eTapTargets());
     }
   }
 }

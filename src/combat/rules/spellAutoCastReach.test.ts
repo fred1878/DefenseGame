@@ -102,4 +102,14 @@ describe("pickNearestEnemyForAoEReach", () => {
     const pick = pickNearestEnemyForAoEReach(0, 0, "b", enemies, 40);
     expect(pick?.id).toBe("b");
   });
+
+  it("picks the nearest enemy when several are in reach", () => {
+    const enemies = [
+      { id: "near", x: 30, y: 0, radius: 5, alive: true },
+      { id: "far", x: 50, y: 0, radius: 5, alive: true },
+    ];
+    expect(pickNearestEnemyForAoEReach(0, 0, null, enemies, 100)?.id).toBe(
+      "near",
+    );
+  });
 });

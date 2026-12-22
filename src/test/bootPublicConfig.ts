@@ -16,6 +16,8 @@ import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { setNightBuffsConfig } from "../content/nightBuffsConfig";
 import { normalizeNightBuffs } from "../core/data/normalizeNightBuffs";
 import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
+import { normalizeWallDefenses } from "../core/data/normalizeWallDefenses";
+import { setWallDefensesConfig } from "../wallDefenses/wallDefensesConfig";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { resetTalentCombat } from "../talents/talentCombat";
 import { emptyAbilities } from "../talents/talentAbilities";
@@ -25,6 +27,8 @@ import {
 } from "../talents/talentCombatState";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { resetNetworkDebugForTests } from "../debug/networkDebug";
+import { resetBootScreenForTests } from "../core/loading/bootScreen";
+import { resetSaveRecoveryForTests } from "../core/save/saveRecovery";
 import { forgetTabChoices } from "../ui/gearPanel/gearPanelState";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
@@ -116,6 +120,8 @@ function resetSharedModuleState(): void {
   resetCombatTally();
   resetEnemyTally();
   resetNetworkDebugForTests();
+  resetBootScreenForTests();
+  resetSaveRecoveryForTests();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must
@@ -133,6 +139,9 @@ function resetSharedModuleState(): void {
     normalizeDayActivities(readPublicJson("day_activities.json")),
   );
   setNightBuffsConfig(normalizeNightBuffs(readPublicJson("night_buffs.json")));
+  setWallDefensesConfig(
+    normalizeWallDefenses(readPublicJson("wall_defenses.json")),
+  );
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
   // Talent runtimes (crit, defence, movement, spells, winds, armour, coin,
   // HUD callouts) start each file at night start.

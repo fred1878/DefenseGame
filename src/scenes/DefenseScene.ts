@@ -46,7 +46,6 @@ import {
   nineLivesState,
   setTalentPlayer,
   setTalentSceneHooks,
-  aoeRadiusMult,
   gearMechanicBuffViews,
   gearRampBuffViews,
   gearStackBuffViews,
@@ -734,13 +733,15 @@ export class DefenseScene extends Phaser.Scene {
     this.time.delayedCall(keg.fuseMs, () => {
       sprite?.destroy();
       if (this.run.nightEnded) return;
+      const empoweredMul =
+        this.consumables?.spendDetonateEmpower(this.time.now) ?? 1;
       applySpellBlastAt(
         this,
         x,
         y,
         def,
         this.enemyTargets(),
-        gearSpellDamageMult(def) * gearBombDamageMult(),
+        gearSpellDamageMult(def) * gearBombDamageMult() * empoweredMul,
         this.run.enemySpellStatus,
       );
       showArcBombDetonationFx(
@@ -876,7 +877,7 @@ export class DefenseScene extends Phaser.Scene {
     const py = this.run.player.sprite.y;
     const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
     const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
-    const radius = this.wu(trail.radiusWu) * aoeRadiusMult();
+    const radius = this.wu(trail.radiusWu);
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
       const sprite = this.slowTrailMarker(px, py, radius);

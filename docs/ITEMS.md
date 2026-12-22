@@ -365,13 +365,19 @@ its own rows, so an authored effect is never stripped. The rest (`modifiers`,
 hero falls: on a campaign night lost by the player's death, a worn piece
 whose trait says `destroy` (Fragile) is torn out of the save and its slot is
 emptied, and the lost-night card names it in a Tip. Endless and custom-wave
-exits are training runs and keep the piece. Shipped: Ancient, Bound,
-Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed (+1 affix
-and cannot be unequipped while worn), Twin, Runed and Fragile. `learnable`
-marks the ones the Traitwright may teach and imprint;
-only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
-so Ancient and Bound — which only shape the roll — are not. `learnedTraits` lives
-on the save (v3).
+exits are training runs and keep the piece. **`cannotUnequip` (Bound, Cursed)**
+blocks unequip and swap in the bag panel while the piece is worn; status text
+names the trait. Salvage refuses equipped items (and bag items the player
+locked). A campaign death removes only pieces with `onDeath: destroy` (Fragile);
+slot-locked gear stays unless it is also Fragile. Shipped: Ancient, Bound (+30%
+affix values and cannot be unequipped while worn), Keen, Swift, Wallforged,
+Nimble, Hollow, Overgrown, Hungry (curse group: vampiric trade, shown in red),
+Cursed (+1 affix, slot lock, shown with a lock icon), Twin, Runed and Fragile.
+`learnable` marks the ones the Traitwright may teach and imprint;
+only a trait with a runtime effect (`modifiers`, `mechanics`, or
+`cannotUnequip`) can be learnable; roll-time-only traits such as Ancient are not.
+Known-trait chips and the footnote show `traitEffectSummary` so slot locks and
+roll rules read before imprint. `learnedTraits` lives on the save (v3).
 
 ### The Traitwright
 

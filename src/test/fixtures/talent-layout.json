@@ -3,8 +3,8 @@
     "pointsPerNightWon": 2,
     "pointsPerNightLost": 0,
     "startingPoints": 2,
-    "rowGates": [0, 5, 10, 15, 20],
-    "capstoneAttunement": 2,
+    "rowGates": [0, 6, 12, 18, 24],
+    "capstoneAttunement": 3,
     "pactGates": [4, 8, 12],
     "freeResetAfterLoss": true
   },
@@ -326,7 +326,7 @@
           "requires": [
             {
               "node": "short_fuse",
-              "minRank": 1
+              "minRank": 2
             }
           ],
           "perRank": {}
@@ -496,16 +496,6 @@
           "requires": []
         },
         {
-          "id": "bone_armour",
-          "name": "Bone Armour",
-          "icon": "skull-shield",
-          "station": 2,
-          "maxRank": 2,
-          "description": ".",
-          "perRank": {},
-          "requires": []
-        },
-        {
           "id": "spirit_caller",
           "name": "Spirit Caller",
           "icon": "spark-spirit",
@@ -583,7 +573,7 @@
           "name": "Bone Wall",
           "icon": "ribcage",
           "station": 4,
-          "maxRank": 3,
+          "maxRank": 5,
           "description": ".",
           "perRank": {},
           "requires": []
@@ -838,6 +828,7 @@
           "station": 5,
           "group": "kairos_5",
           "maxRank": 1,
+          "attunement": 3,
           "description": ".",
           "perRank": {},
           "requires": [
@@ -863,6 +854,7 @@
           "icon": "duration",
           "station": 5,
           "maxRank": 3,
+          "attunement": 0,
           "description": ".",
           "perRank": {}
         },

@@ -108,14 +108,14 @@ describe("night-end save rules", () => {
     expect(survivedPlayerHp(-3)).toBe(0);
   });
 
-  it("resolveRunExitSave carries wall and HP without advancing the night", () => {
+  it("resolveRunExitSave resets the wall full and carries HP without advancing the night", () => {
     const save = createNewSave();
     save.night = 5;
     save.gold = 7;
-    const next = resolveRunExitSave(save, -4, 20.7);
+    const next = resolveRunExitSave(save, 20.7);
     expect(next.night).toBe(5);
     expect(next.gold).toBe(7);
-    expect(next.townWallHp).toBe(0);
+    expect(next.townWallHp).toBe(save.townWallHpMax);
     expect(next.player.hp).toBe(20);
     expect(next).not.toBe(save);
   });

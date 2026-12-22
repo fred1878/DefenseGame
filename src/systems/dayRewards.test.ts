@@ -138,6 +138,21 @@ describe("applyDayRewards", () => {
     );
   });
 
+  it("unlocks day shops once", () => {
+    const save = base();
+    const first = applyDayRewards(save, [
+      { kind: "unlockShop", shopId: "shop-itinerant" },
+    ]);
+    expect(first.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
+    const again = applyDayRewards(first, [
+      { kind: "unlockShop", shopId: "shop-itinerant" },
+    ]);
+    expect(again).toBe(first);
+    expect(applyDayRewards(save, [{ kind: "unlockShop" }]).shops).toEqual(
+      save.shops,
+    );
+  });
+
   it("adds ally contracts and keeps the longer remaining nights", () => {
     const first = applyDayRewards(base(), [
       { kind: "allyContract", allyId: "militia-captain", nights: 1 },

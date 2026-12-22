@@ -9,14 +9,15 @@
  * The sheet is built on each open and torn down on close, so a panel that never
  * upgrades pays nothing for it. The panel under it keeps its look but not its
  * input: while the sheet is up it holds the panel's hit targets, so no tap can
- * also reach a card or the belt behind.
+ * also reach a card or the belt behind. The wall's upgrade confirmation reuses
+ * the same sheet (with no panel behind it, so `panelRoot` is null).
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import { holdInputIn } from "../../input/modalBackdrop";
 import type { ShopSkin } from "../theme/shopTheme";
-import { DgKit, type Tap, type TapEvent } from "./dgPanelKit";
-import type { ShopUpgradeView, UpgradeRow } from "./shopPanelLogic";
+import { DgKit, type Tap, type TapEvent, type TapPointer } from "./dgPanelKit";
+import type { UpgradeRow, UpgradeSheetView } from "./upgradeSheetTypes";
 
 const SHEET_W = 464;
 const SHEET_X = Math.round((GAME.width - SHEET_W) / 2);
@@ -40,7 +41,7 @@ const ROAST_H = 30;
 const DEPTH = 545;
 
 export type ShopUpgradeSheet = {
-  open(view: ShopUpgradeView): void;
+  open(view: UpgradeSheetView): void;
   close(): void;
   destroy(): void;
   /** The sheet's live zones for the panel's e2e map; null while it is closed. */
@@ -50,7 +51,7 @@ export type ShopUpgradeSheet = {
 type SheetHooks = { confirm: () => void; close: () => void };
 
 type Built = {
-  open(view: ShopUpgradeView): void;
+  open(view: UpgradeSheetView): void;
   close(): void;
   destroy(): void;
   taps(): { confirm: Tap | null; close: Tap; done?: Tap } | null;
@@ -64,7 +65,7 @@ export function createShopUpgradeSheet(
   scene: Phaser.Scene,
   skin: ShopSkin,
   hooks: SheetHooks,
-  panelRoot: Phaser.GameObjects.Container,
+  panelRoot: Phaser.GameObjects.Container | null = null,
 ): ShopUpgradeSheet {
   let built: Built | null = null;
   return {
@@ -82,7 +83,7 @@ export function createShopUpgradeSheet(
 }
 
 /** The sheet's title: the shop's name and the level it stands at, out of its cap. */
-function headLine(view: ShopUpgradeView, level: number): string {
+function headLine(view: UpgradeSheetView, level: number): string {
   return `${view.title} · Level ${level} of ${view.maxLevel}`;
 }
 
@@ -90,7 +91,7 @@ function buildSheet(
   scene: Phaser.Scene,
   skin: ShopSkin,
   hooks: SheetHooks,
-  panelRoot: Phaser.GameObjects.Container,
+  panelRoot: Phaser.GameObjects.Container | null,
 ): Built {
   const root = scene.add
     .container(0, 0)
@@ -137,7 +138,7 @@ function buildSheet(
     root.setVisible(false);
   }
 
-  function paint(view: ShopUpgradeView): void {
+  function paint(view: UpgradeSheetView): void {
     // A bought level reports what it changed; the shop's next level is only
     // worth showing once the player asks for it again.
     const bought = view.bought;
@@ -149,22 +150,21 @@ function buildSheet(
     const roastY = rowsTop + rows.length * ROW_H + 8;
     const footY = roastY + ROAST_H + 2;
     const sheetH = footY + 44 + PAD - SHEET_TOP;
-    // The broad zones come first: a tap outside closes the sheet, a tap on its
-    // face does nothing, and the content's own zones (newer) run before both.
-    kit.tap(
-      0,
-      0,
-      GAME.width,
-      GAME.height,
-      stop(() => hooks.close()),
-    );
-    kit.tap(
-      SHEET_X,
-      SHEET_TOP,
-      SHEET_W,
-      sheetH,
-      stop(() => {}),
-    );
+    /** True when a real pointer lies on the sheet's face rather than around it. */
+    const onFace = (pointer?: TapPointer): boolean =>
+      pointer !== undefined &&
+      pointer.x >= SHEET_X &&
+      pointer.x <= SHEET_X + SHEET_W &&
+      pointer.y >= SHEET_TOP &&
+      pointer.y <= SHEET_TOP + sheetH;
+    // The backdrop comes first: it closes only on a tap around the face, so a
+    // tap on the face itself is left to the content's own zones (newer) and is
+    // safe whatever order the input plugin tests them in.
+    kit.tap(0, 0, GAME.width, GAME.height, (event, pointer) => {
+      if (onFace(pointer)) return;
+      event?.stopPropagation?.();
+      hooks.close();
+    });
 
     paintHead(view, bought, sheetH);
     paintRows(rows, rowsTop, view.maxed && !bought);
@@ -199,8 +199,8 @@ function buildSheet(
    * the column headings: which level the two value columns belong to.
    */
   function paintHead(
-    view: ShopUpgradeView,
-    bought: ShopUpgradeView["bought"],
+    view: UpgradeSheetView,
+    bought: UpgradeSheetView["bought"],
     sheetH: number,
   ): void {
     const level = bought ? bought.level : view.level;
@@ -228,7 +228,7 @@ function buildSheet(
   }
 
   /** Column headings, right-aligned over the value columns. */
-  function paintColumns(view: ShopUpgradeView): void {
+  function paintColumns(view: UpgradeSheetView): void {
     const y = SHEET_TOP + 62;
     const colStyle = {
       size: 8,
@@ -309,7 +309,7 @@ function buildSheet(
    * which is null exactly when there is nothing left to buy.
    */
   function paintFooter(
-    view: ShopUpgradeView,
+    view: UpgradeSheetView,
     footY: number,
   ): { confirm: Tap | null; done?: Tap } {
     kit.box(SHEET_X + SHEET_W - 44, SHEET_TOP + 12, 28, 28, {
@@ -392,13 +392,13 @@ function buildSheet(
     return { confirm: confirmTap };
   }
 
-  function open(view: ShopUpgradeView): void {
+  function open(view: UpgradeSheetView): void {
     clear();
     root.setVisible(true);
     // The dim still shows the panel, but the sheet answers every tap itself:
     // hold the panel's zones so nothing behind it stays hittable.
     releasePanelInput();
-    heldPanelInput = holdInputIn(panelRoot);
+    heldPanelInput = panelRoot ? holdInputIn(panelRoot) : null;
     paint(view);
   }
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { GAME } from "../../config";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { shopSkin } from "../theme/shopTheme";
 import type { ShopUpgradeView } from "./shopPanelLogic";
@@ -55,6 +56,34 @@ describe("shop upgrade sheet", () => {
     expect(panel.zone.input.enabled).toBe(false);
     sheet.close();
     expect(panel.zone.input.enabled).toBe(true);
+    sheet.destroy();
+  });
+
+  it("closes on a tap around the face, but not on the face", () => {
+    const scene = fakeScene();
+    const panel = coveredPanel();
+    const close = vi.fn();
+    const sheet = createShopUpgradeSheet(
+      asScene(scene),
+      shopSkin("trader"),
+      { confirm: () => {}, close },
+      panel.root as never,
+    );
+    sheet.open(VIEW);
+    // The dim and the backdrop tap share the full-screen rect; the tap is newer.
+    const backdrop = scene
+      .made("rectangle")
+      .filter((r) => r.width === GAME.width && r.height === GAME.height)
+      .at(-1)!;
+    const event = { stopPropagation: vi.fn() };
+    // On the sheet face: the backdrop ignores the tap.
+    backdrop.emit("pointerup", { x: 270, y: 500 }, 0, 0, event);
+    expect(close).not.toHaveBeenCalled();
+    expect(event.stopPropagation).not.toHaveBeenCalled();
+    // Above the sheet: the backdrop closes it.
+    backdrop.emit("pointerup", { x: 270, y: 50 }, 0, 0, event);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(event.stopPropagation).toHaveBeenCalledTimes(1);
     sheet.destroy();
   });
 

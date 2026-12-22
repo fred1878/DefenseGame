@@ -46,10 +46,10 @@ Status values: `not_started` | `in_progress` | `done`
 | WP12 | Evening tab + board | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | Quests tab + evening board UI (Turn in shows when a handler is wired), `talent_lecture` town row (opens talent panel), `memorial_rite` evening row |
 | WP13 | questRules | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `questRules` pure rules, step requirements (`deliverItem`, `chooseMenu`, evening), adventure/night hooks, planner accept + evening turn-in wiring, data validator `itemId` check |
 | WP14 | Night buffs in Defense | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `applyNightBuffMods` handlers honor `stackRule` for repair discount, wall cap, spell power; Defense wiring, night wall cap in report, won-night duration tick |
-| WP15 | Quest courier content | not_started | | | |
+| WP15 | Quest courier content | done | cursor/wp15-wp19-adventure-1206 | 2026-12-22 | `quest_courier_lost` + evening turn-in + `unlockShop` → `shop-itinerant` |
 | WP16 | Allies in Defense | not_started | | | post-MVP |
 | WP17 | Whole-day barrow | not_started | | | stretch |
 | WP18 | E2E day-planner-start-night | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | helper startDefense retarget + spec |
-| WP19 | E2E adventure-mist-hunt | not_started | | | |
+| WP19 | E2E adventure-mist-hunt | done | cursor/wp15-wp19-adventure-1206 | 2026-12-22 | `e2e/adventure-mist-hunt.spec.ts`; Adventure E2E tap targets + god mode |
 | WP20 | E2E quest-courier-lost | not_started | | | |
 | WP21 | Material caps + spend UI | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | save.caps, material spend helpers, Beacon heartwood / Yard stone / Fortify mortar spend UI; wall cost above table |

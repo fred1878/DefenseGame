@@ -42,13 +42,11 @@ import {
   setGearPlayerLookup,
   takeLifestealHeal,
 } from "../../gear/gearRuntime";
+import { applySpellDirectHitProcs } from "../../gear/gearProcs";
 import { INPUT_MODALITY_CHANGED } from "../../input/inputModality";
 import { configureSceneInput } from "../../input/inputTuning";
 import { getStructuresConfig } from "../../structures/structuresConfig";
-import {
-  applyNightBuffMods,
-  nightStartWallHp,
-} from "../../systems/applyNightBuffMods";
+import { applyNightBuffMods } from "../../systems/applyNightBuffMods";
 import {
   setTalentPlayer,
   setTalentSceneHooks,
@@ -101,6 +99,7 @@ import { publishDefenseE2eState } from "./DefenseSceneHosts";
 import { startDefenseSpawnPlanWhenReady } from "./DefenseSpawnPlan";
 import { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { createRunStructures } from "./DefenseStructures";
+import { DefenseWallDefenses } from "./DefenseWallDefenses";
 import { DefenseTargeting } from "./DefenseTargeting";
 import { fireTurretShot } from "./DefenseTurretShots";
 import {
@@ -213,7 +212,9 @@ function prepareNight(scene: DefenseScene): NightPreparation {
     combat: scene.combat,
     groundAim: scene.groundAimCtl,
   });
-  scene.run.wallHp = nightStartWallHp(scene.run.save, scene.run.nightMods);
+  // Every night starts at full max wall HP (no wall wear or carry-over).
+  scene.run.wallHp = scene.run.save.townWallHpMax;
+  scene.run.save.townWallHp = scene.run.wallHp;
   scene.run.wallHpStart = scene.run.wallHp;
   // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
   const e2eWallHp = e2eWallHpOverride(scene.registry);
@@ -300,6 +301,11 @@ function installTalentHooks(scene: DefenseScene): void {
     healAllies: (healPct) => scene.run.allies?.healAll(healPct),
     applySpellBurn: (targetId, totalDamage, ms) =>
       scene.applySpellBurn(targetId, totalDamage, ms),
+    applySpellDirectHitProcs: (enemyId) =>
+      applySpellDirectHitProcs({
+        enemyId,
+        status: scene.run.enemySpellStatus,
+      }),
     detonateBurn: (targetId, damage, radiusWu) =>
       scene.detonateBurn(targetId, damage, radiusWu),
     castFreeSpell: (spellId, radiusMult) =>
@@ -370,6 +376,19 @@ function placeNightStructures(
     },
   });
   scene.run.structures = runStructures;
+  scene.run.wallDefenses = setup.endless
+    ? null
+    : new DefenseWallDefenses({
+        scene,
+        registry: scene.registry,
+        enemies: () => scene.run.enemies,
+        enemySpellStatus: scene.run.enemySpellStatus,
+        wallLevel: scene.run.save.buildings.wall,
+        wallHp: () => scene.run.wallHp,
+        wallHpStart: scene.run.wallHpStart,
+        wu: (n) => scene.wu(n),
+        registerWorldDraw: world.registerWorldDraw,
+      });
   if (runStructures) {
     // The report names a structure's kind from the uid its hits carry.
     const structureCfg = getStructuresConfig();
