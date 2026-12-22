@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import {
   PLAYER_ANIM_CLIPS,
+  PLAYER_ANIM_SPEC,
   PLAYER_FEET_BELOW_CENTER_WU,
   PLAYER_SHEET_CELL_BY_CLIP,
   PLAYER_SPRITE_SHEET_ASSETS,
@@ -58,8 +59,7 @@ function allSheetWidths(): Record<string, number> {
   return Object.fromEntries(
     PLAYER_ANIM_CLIPS.map((clip) => [
       playerClipTexture(clip),
-      PLAYER_SHEET_CELL_BY_CLIP[clip] *
-        (clip === "idle" || clip === "cast" ? 3 : 8),
+      PLAYER_SHEET_CELL_BY_CLIP[clip] * PLAYER_ANIM_SPEC[clip].frames,
     ]),
   );
 }
@@ -71,8 +71,11 @@ describe("player sprite sheet catalog", () => {
     expect(keys).toEqual([
       "player_idle",
       "player_walk",
+      "player_run",
       "player_attack",
+      "player_runAttack",
       "player_cast",
+      "player_castInstant",
     ]);
     expect(
       PLAYER_SPRITE_SHEET_ASSETS.find((asset) => asset.key === "player_cast")
@@ -80,7 +83,7 @@ describe("player sprite sheet catalog", () => {
     ).toBe("sprites/hero/hero-cast_8dir.png");
     for (const asset of PLAYER_SPRITE_SHEET_ASSETS) {
       expect(asset.file).toMatch(
-        /^sprites\/hero\/hero-(idle|walk|sword-swing|cast)_8dir\.png$/,
+        /^sprites\/hero\/hero-(idle|walk|run-attack|run|sword-swing|instant-cast|cast)_8dir\.png$/,
       );
       expect(asset.frameWidth).toBe(
         PLAYER_SHEET_CELL_BY_CLIP[
@@ -202,7 +205,7 @@ describe("registerPlayerSpriteSheetAnimations", () => {
 
     registerPlayerSpriteSheetAnimations(scene);
 
-    expect(created.some((entry) => entry.key.startsWith("player_cast"))).toBe(
+    expect(created.some((entry) => entry.key.startsWith("player_cast_"))).toBe(
       false,
     );
     expect(created.some((entry) => entry.key.startsWith("player_idle"))).toBe(
