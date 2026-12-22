@@ -2,6 +2,8 @@
 
 **Living tracker** for [ADVENTURE.md](./ADVENTURE.md) work packages (WP) and integration gates (G). Update this file in the **same PR branch** when you start or finish a WP so other agents do not duplicate work.
 
+**Canonical adventure PR branch:** `freebuff/2814ff96a391e7541e2faac7` (PR #969 head; merges `cursor/wp15-wp19-adventure-1206` and `cursor/adventure-mode-1206`).
+
 ## Rules for agents
 
 1. **Before coding:** Read this file. Pick a WP that is `not_started`, whose **depends on** rows are all `done` (see ADVENTURE.md), and that no other row marks `in_progress`.

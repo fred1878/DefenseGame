@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  attackUntilTown,
-  tapAdventureIfPresent,
-  waitForAdventureActive,
-} from "./helpers/adventure";
+import { attackUntilTown, waitForAdventureActive } from "./helpers/adventure";
 import { gotoE2E } from "./helpers/game";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
 
@@ -57,9 +53,10 @@ test("quest_courier_lost accept, mist hunt, evening turn-in unlocks shop", async
   await tapGameButton(page, "day-activity-commit-mist_hunt");
   await waitForAdventureActive(page);
 
-  await tapAdventureIfPresent(page, "adventure-use-chest-grove_cache");
-  await tapAdventureIfPresent(page, "adventure-use-trigger-lanternPostsLit");
-  await attackUntilTown(page);
+  await attackUntilTown(page, 180_000, [
+    "adventure-use-chest-grove_cache",
+    "adventure-use-trigger-lanternPostsLit",
+  ]);
 
   save = await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.getSave());
   expect(save?.quests?.progress?.quest_courier_lost).toMatchObject({
