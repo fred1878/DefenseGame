@@ -1,0 +1,350 @@
+{
+  "tier1/south-east": {
+    "current": {
+      "score": 5.391,
+      "align": 0.999,
+      "mag": 5.39,
+      "vx": 3.95,
+      "vy": 3.68
+    },
+    "candidates": [
+      {
+        "seed": 3,
+        "jobId": "3b4063b6-5d00-46c7-92e9-0c510d6e7724",
+        "score": {
+          "score": 5.379,
+          "align": 0.991,
+          "mag": 5.43,
+          "vx": 4.33,
+          "vy": 3.28
+        }
+      },
+      {
+        "seed": 11,
+        "jobId": "b4e9a338-4f11-4438-87e1-de5ec24d1333",
+        "score": {
+          "score": 5.25,
+          "align": 0.875,
+          "mag": 7.06,
+          "vx": 6.79,
+          "vy": 1.95
+        }
+      }
+    ],
+    "chosen": {
+      "source": "current",
+      "score": {
+        "score": 5.391,
+        "align": 0.999,
+        "mag": 5.39,
+        "vx": 3.95,
+        "vy": 3.68
+      }
+    }
+  },
+  "tier1/north-east": {
+    "current": {
+      "score": 5.459,
+      "align": 0.91,
+      "mag": 7.45,
+      "vx": 6.98,
+      "vy": -2.61
+    },
+    "candidates": [
+      {
+        "seed": 3,
+        "jobId": "caa6af0b-0b05-437f-9537-2f0de627e6d9",
+        "score": {
+          "score": 4.887,
+          "align": 0.814,
+          "mag": 6.94,
+          "vx": 6.84,
+          "vy": -1.15
+        }
+      },
+      {
+        "seed": 11,
+        "jobId": "c6f893b1-d9cd-4770-970a-549f6d0e9c0e",
+        "score": {
+          "score": 3.566,
+          "align": 0.594,
+          "mag": 7.04,
+          "vx": 6.96,
+          "vy": 1.05
+        }
+      }
+    ],
+    "chosen": {
+      "source": "current",
+      "score": {
+        "score": 5.459,
+        "align": 0.91,
+        "mag": 7.45,
+        "vx": 6.98,
+        "vy": -2.61
+      }
+    }
+  },
+  "tier1/north-west": {
+    "current": {
+      "score": 4.983,
+      "align": 0.83,
+      "mag": 6.88,
+      "vx": -6.75,
+      "vy": -1.33
+    },
+    "candidates": [
+      {
+        "seed": 3,
+        "jobId": "293cf0b1-e858-4f27-a21d-09e557cdb0be",
+        "score": {
+          "score": 4.787,
+          "align": 0.798,
+          "mag": 7.3,
+          "vx": -7.23,
+          "vy": -1.01
+        }
+      },
+      {
+        "seed": 11,
+        "jobId": "fd825909-a93c-4e5e-85bc-9ddd6f601227",
+        "score": {
+          "score": 4.465,
+          "align": 0.744,
+          "mag": 6.79,
+          "vx": -6.79,
+          "vy": -0.37
+        }
+      }
+    ],
+    "chosen": {
+      "source": "current",
+      "score": {
+        "score": 4.983,
+        "align": 0.83,
+        "mag": 6.88,
+        "vx": -6.75,
+        "vy": -1.33
+      }
+    }
+  },
+  "tier1/south-west": {
+    "current": {
+      "score": 5.695,
+      "align": 0.949,
+      "mag": 8.59,
+      "vx": -7.67,
+      "vy": 3.85
+    },
+    "candidates": [
+      {
+        "seed": 3,
+        "jobId": "53e122a1-fce5-4f3e-a42b-bfdf138b3261",
+        "score": {
+          "score": 5.51,
+          "align": 0.918,
+          "mag": 8.43,
+          "vx": -7.83,
+          "vy": 3.11
+        }
+      },
+      {
+        "seed": 11,
+        "jobId": "25af24cd-b898-44d3-b014-546088a5dfab",
+        "score": {
+          "score": 5.188,
+          "align": 0.865,
+          "mag": 8.95,
+          "vx": -8.65,
+          "vy": 2.29
+        }
+      }
+    ],
+    "chosen": {
+      "source": "current",
+      "score": {
+        "score": 5.695,
+        "align": 0.949,
+        "mag": 8.59,
+        "vx": -7.67,
+        "vy": 3.85
+      }
+    }
+  },
+  "tier2plus/south-east": {
+    "current": {
+      "score": 0.189,
+      "align": 0.082,
+      "mag": 2.3,
+      "vx": 1.75,
+      "vy": -1.49
+    },
+    "candidates": [
+      {
+        "seed": 11,
+        "jobId": "096b7589-8a14-4efb-881c-c23aea7cea43",
+        "score": {
+          "score": -0.354,
+          "align": -0.087,
+          "mag": 4.07,
+          "vx": 2.62,
+          "vy": -3.12
+        }
+      },
+      {
+        "seed": 3,
+        "jobId": "e98f059f-29d3-4023-bc1a-be5027a8ad2e",
+        "score": {
+          "score": -0.432,
+          "align": -0.156,
+          "mag": 2.77,
+          "vx": 1.63,
+          "vy": -2.24
+        }
+      }
+    ],
+    "chosen": {
+      "source": "current",
+      "score": {
+        "score": 0.189,
+        "align": 0.082,
+        "mag": 2.3,
+        "vx": 1.75,
+        "vy": -1.49
+      }
+    }
+  },
+  "tier2plus/north-east": {
+    "current": {
+      "score": 5.009,
+      "align": 0.967,
+      "mag": 5.18,
+      "vx": 4.47,
+      "vy": -2.61
+    },
+    "candidates": [
+      {
+        "seed": 3,
+        "jobId": "842713d7-71d4-4449-84e3-3ae3edd32487",
+        "score": {
+          "score": 5.496,
+          "align": 0.916,
+          "mag": 6.84,
+          "vx": 6.37,
+          "vy": -2.49
+        }
+      },
+      {
+        "seed": 11,
+        "jobId": "17fd8e9c-67a3-4d4f-9213-8ff6a3cdb5dc",
+        "score": {
+          "score": 4.986,
+          "align": 0.911,
+          "mag": 5.47,
+          "vx": 1.93,
+          "vy": -5.12
+        }
+      }
+    ],
+    "chosen": {
+      "source": "new",
+      "seed": 3,
+      "jobId": "842713d7-71d4-4449-84e3-3ae3edd32487",
+      "score": {
+        "score": 5.496,
+        "align": 0.916,
+        "mag": 6.84,
+        "vx": 6.37,
+        "vy": -2.49
+      }
+    }
+  },
+  "tier2plus/north-west": {
+    "current": {
+      "score": 5.32,
+      "align": 0.958,
+      "mag": 5.55,
+      "vx": -4.89,
+      "vy": -2.63
+    },
+    "candidates": [
+      {
+        "seed": 3,
+        "jobId": "46865c7e-21f2-4cb9-9c09-a0d2e75094aa",
+        "score": {
+          "score": 5.947,
+          "align": 0.991,
+          "mag": 6.08,
+          "vx": -4.83,
+          "vy": -3.69
+        }
+      },
+      {
+        "seed": 11,
+        "jobId": "6ba669d1-51ba-47d2-8f76-e5ba3d830fc5",
+        "score": {
+          "score": 5.571,
+          "align": 0.928,
+          "mag": 6.52,
+          "vx": -5.99,
+          "vy": -2.57
+        }
+      }
+    ],
+    "chosen": {
+      "source": "new",
+      "seed": 3,
+      "jobId": "46865c7e-21f2-4cb9-9c09-a0d2e75094aa",
+      "score": {
+        "score": 5.947,
+        "align": 0.991,
+        "mag": 6.08,
+        "vx": -4.83,
+        "vy": -3.69
+      }
+    }
+  },
+  "tier2plus/south-west": {
+    "current": {
+      "score": 3.537,
+      "align": 0.733,
+      "mag": 4.83,
+      "vx": -4.82,
+      "vy": 0.18
+    },
+    "candidates": [
+      {
+        "seed": 11,
+        "jobId": "2b8d8791-0001-47dd-9481-87526fbb4ec8",
+        "score": {
+          "score": 3.21,
+          "align": 0.682,
+          "mag": 4.71,
+          "vx": -4.7,
+          "vy": -0.16
+        }
+      },
+      {
+        "seed": 3,
+        "jobId": "4fa20d6d-9f72-412e-b7e2-50de6400ede1",
+        "score": {
+          "score": 2.002,
+          "align": 0.597,
+          "mag": 3.35,
+          "vx": -3.32,
+          "vy": -0.49
+        }
+      }
+    ],
+    "chosen": {
+      "source": "current",
+      "score": {
+        "score": 3.537,
+        "align": 0.733,
+        "mag": 4.83,
+        "vx": -4.82,
+        "vy": 0.18
+      }
+    }
+  }
+}

@@ -346,18 +346,44 @@ describe("Player animation clips", () => {
 
     player.tryStartAttack("melee");
     expect(lastPlay(player)).toBe("player_runAttack_se");
-    expect(anims.timeScale).toBeCloseTo((3 * 100) / t.meleeWindupMs);
+    // runAttack's own south-east contact frame is 7, not attack's frame 3.
+    expect(anims.timeScale).toBeCloseTo((7 * 100) / t.meleeWindupMs);
 
     // The swing keeps its runAttack clip even when the stick is released.
     player.setVelocityFromStick(0, 0, 0);
     expect(lastPlay(player)).toBe("player_runAttack_se");
     player.updateAttack(t.meleeWindupMs);
     expect(anims.timeScale).toBeCloseTo(
-      (5 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
+      (1 * 100) / (t.meleeActiveMs + t.meleeRecoveryMs),
     );
     player.updateAttack(t.meleeActiveMs);
     player.updateAttack(t.meleeRecoveryMs);
     expect(lastPlay(player)).toBe("player_idle_se");
+  });
+
+  it("retimes a moving swing from the runAttack row, not the attack row", () => {
+    const t = playerTuning();
+    const durationMs = t.meleeActiveMs + t.meleeRecoveryMs;
+
+    const west = mockPlayer();
+    west.faceToward(-100, 0);
+    west.setVelocityFromStick(-1, 0, 200);
+    west.tryStartAttack("melee");
+    expect(lastPlay(west)).toBe("player_runAttack_w");
+    const westAnims = west.sprite.anims as { timeScale: number };
+    expect(westAnims.timeScale).toBeCloseTo((7 * 100) / t.meleeWindupMs);
+    west.updateAttack(t.meleeWindupMs);
+    expect(westAnims.timeScale).toBeCloseTo((1 * 100) / durationMs);
+
+    const northWest = mockPlayer();
+    northWest.faceToward(-100, -100);
+    northWest.setVelocityFromStick(-1, -1, 200);
+    northWest.tryStartAttack("melee");
+    expect(lastPlay(northWest)).toBe("player_runAttack_nw");
+    const nwAnims = northWest.sprite.anims as { timeScale: number };
+    expect(nwAnims.timeScale).toBeCloseTo((3 * 100) / t.meleeWindupMs);
+    northWest.updateAttack(t.meleeWindupMs);
+    expect(nwAnims.timeScale).toBeCloseTo((5 * 100) / durationMs);
   });
 
   it("keeps a standing melee swing on attack when the hero stops", () => {

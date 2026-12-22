@@ -50,9 +50,10 @@ const PLAYER_DIRECTIONS: readonly PlayerDirection[] = [
 
 /**
  * Foot line and head-to-foot height as fractions of the source cell, measured
- * per clip and direction from the packed sheets (opaque bounds for the
- * full-body clips; the largest eroded body component for the sword swing, so a
- * raised blade does not inflate the hero height).
+ * per clip and direction from the packed sheets. Each frame's hero body is the
+ * solid core (2px erosion, then 3px dilation inside the opaque pixels) so a
+ * raised blade, a sword tip or spell effects do not inflate the height; the
+ * value is the median across the frames of the row.
  */
 const PLAYER_CLIP_FOOT_FRACTION: Record<
   PlayerAnimClip,
@@ -79,14 +80,14 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     sw: 76.5 / 92,
   },
   run: {
-    s: 88 / 108,
-    se: 78 / 108,
-    e: 73 / 108,
-    ne: 86 / 108,
-    n: 79 / 108,
-    nw: 74 / 108,
-    w: 75 / 108,
-    sw: 76 / 108,
+    s: 87 / 108,
+    se: 89.5 / 108,
+    e: 90 / 108,
+    ne: 84 / 108,
+    n: 92 / 108,
+    nw: 89 / 108,
+    w: 91.5 / 108,
+    sw: 89 / 108,
   },
   attack: {
     s: 99 / 128,
@@ -99,14 +100,14 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     sw: 106 / 128,
   },
   runAttack: {
-    s: 93 / 108,
-    se: 78 / 108,
-    e: 74 / 108,
-    ne: 86 / 108,
-    n: 77 / 108,
-    nw: 74 / 108,
-    w: 74 / 108,
-    sw: 78 / 108,
+    s: 87 / 108,
+    se: 90.5 / 108,
+    e: 92 / 108,
+    ne: 85.5 / 108,
+    n: 91 / 108,
+    nw: 89 / 108,
+    w: 90.5 / 108,
+    sw: 92 / 108,
   },
   cast: {
     s: 79 / 96,
@@ -119,14 +120,14 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     sw: 80 / 96,
   },
   castInstant: {
-    s: 90 / 108,
-    se: 80 / 108,
-    e: 74 / 108,
-    ne: 84 / 108,
-    n: 77 / 108,
-    nw: 74 / 108,
-    w: 74 / 108,
-    sw: 79 / 108,
+    s: 85 / 108,
+    se: 91.5 / 108,
+    e: 92 / 108,
+    ne: 85 / 108,
+    n: 89 / 108,
+    nw: 92 / 108,
+    w: 92 / 108,
+    sw: 91 / 108,
   },
 };
 
@@ -146,43 +147,43 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
   },
   walk: {
     s: 64 / 92,
-    se: 61.5 / 92,
+    se: 62 / 92,
     e: 63.5 / 92,
-    ne: 62.5 / 92,
+    ne: 63 / 92,
     n: 63.5 / 92,
     nw: 60.5 / 92,
-    w: 61.5 / 92,
-    sw: 63 / 92,
+    w: 61 / 92,
+    sw: 63.5 / 92,
   },
   run: {
-    s: 71 / 108,
-    se: 66 / 108,
-    e: 59 / 108,
-    ne: 65 / 108,
-    n: 69 / 108,
-    nw: 63 / 108,
-    w: 64 / 108,
-    sw: 63 / 108,
+    s: 62 / 108,
+    se: 72 / 108,
+    e: 70.5 / 108,
+    ne: 61.5 / 108,
+    n: 78.5 / 108,
+    nw: 74 / 108,
+    w: 75.5 / 108,
+    sw: 72 / 108,
   },
   attack: {
-    s: 67.5 / 128,
-    se: 77 / 128,
-    e: 78 / 128,
-    ne: 70 / 128,
-    n: 68.5 / 128,
-    nw: 61 / 128,
-    w: 75 / 128,
-    sw: 76.5 / 128,
+    s: 69 / 128,
+    se: 79 / 128,
+    e: 79 / 128,
+    ne: 71.5 / 128,
+    n: 70.5 / 128,
+    nw: 62 / 128,
+    w: 76 / 128,
+    sw: 78 / 128,
   },
   runAttack: {
-    s: 83 / 108,
-    se: 66 / 108,
-    e: 68 / 108,
-    ne: 69 / 108,
-    n: 66 / 108,
-    nw: 63 / 108,
-    w: 62 / 108,
-    sw: 66 / 108,
+    s: 66 / 108,
+    se: 74.5 / 108,
+    e: 74.5 / 108,
+    ne: 64 / 108,
+    n: 74.5 / 108,
+    nw: 73 / 108,
+    w: 72 / 108,
+    sw: 73 / 108,
   },
   cast: {
     s: 63 / 96,
@@ -195,14 +196,14 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     sw: 64 / 96,
   },
   castInstant: {
-    s: 72 / 108,
-    se: 69 / 108,
-    e: 62 / 108,
-    ne: 62 / 108,
-    n: 64 / 108,
-    nw: 62 / 108,
-    w: 62 / 108,
-    sw: 66 / 108,
+    s: 65 / 108,
+    se: 73.5 / 108,
+    e: 74.5 / 108,
+    ne: 60.5 / 108,
+    n: 70.5 / 108,
+    nw: 73 / 108,
+    w: 73.5 / 108,
+    sw: 74 / 108,
   },
 };
 
@@ -238,23 +239,41 @@ export const PLAYER_ANIM_SPEC: Record<PlayerAnimClip, PlayerClipSpec> = {
   castInstant: { frames: 4, frameRate: 1000 / 200, loop: false },
 };
 
+/** Melee swing clips that retime their frames to the contact frame. */
+export type PlayerMeleeClip = "attack" | "runAttack";
+
 /**
- * First attack frame where the blade reaches the strike. The windup plays the
- * frames before it and the hit window starts on this frame, so the visible
- * contact lines up with the active hitbox.
+ * First frame of each melee swing row where the blade reaches the strike. The
+ * windup plays the frames before it and the hit window starts on this frame,
+ * so the visible contact lines up with the active hitbox. The run-attack rows
+ * keep the run stride and windup before the swing, so their hit lands on the
+ * last frame of every row except north-west (the blade swings through on
+ * frame 3, then recovers behind the hero).
  */
-export const PLAYER_MELEE_CONTACT_FRAME_BY_DIRECTION: Record<
-  PlayerDirection,
-  number
+export const PLAYER_MELEE_CONTACT_FRAME_BY_CLIP: Record<
+  PlayerMeleeClip,
+  Record<PlayerDirection, number>
 > = {
-  s: 4,
-  se: 3,
-  e: 4,
-  ne: 3,
-  n: 4,
-  nw: 2,
-  w: 2,
-  sw: 4,
+  attack: {
+    s: 4,
+    se: 3,
+    e: 4,
+    ne: 3,
+    n: 4,
+    nw: 2,
+    w: 2,
+    sw: 4,
+  },
+  runAttack: {
+    s: 7,
+    se: 7,
+    e: 7,
+    ne: 7,
+    n: 7,
+    nw: 3,
+    w: 7,
+    sw: 7,
+  },
 };
 
 export const playerClipTexture = (clip: PlayerAnimClip): string =>
@@ -322,18 +341,20 @@ export function playerClipPlacement(
 }
 
 /**
- * Playback speed for a melee swing. During windup the frames before contact
- * span the windup; from the active phase on, contact and the remaining frames
- * span the active and recovery windows. `timeScale` 1 when a window is empty.
+ * Playback speed for a melee swing (standing `attack` or moving `runAttack`).
+ * During windup the frames before the clip's contact frame span the windup;
+ * from the active phase on, contact and the remaining frames span the active
+ * and recovery windows. `timeScale` 1 when a window is empty.
  */
 export function playerAttackPlaybackTimeScale(
+  clip: PlayerMeleeClip,
   dir: PlayerDirection,
   phase: "windup" | "strike",
   timings: { windupMs: number; activeMs: number; recoveryMs: number },
 ): number {
-  const frameMs = 1000 / PLAYER_ANIM_SPEC.attack.frameRate;
-  const frames = playerAnimFrameCount("attack", dir);
-  const contact = PLAYER_MELEE_CONTACT_FRAME_BY_DIRECTION[dir];
+  const frameMs = 1000 / PLAYER_ANIM_SPEC[clip].frameRate;
+  const frames = playerAnimFrameCount(clip, dir);
+  const contact = PLAYER_MELEE_CONTACT_FRAME_BY_CLIP[clip][dir];
   const windowMs =
     phase === "windup"
       ? timings.windupMs

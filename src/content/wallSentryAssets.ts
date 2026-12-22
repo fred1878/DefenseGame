@@ -2,12 +2,13 @@
  * Wall Sentry 8-direction sprite strips under
  * `public/assets/sprites/wall_sentry/<tier>/<direction>_<clip>.png`.
  * Each strip is 32x32 px per frame. Directions run clockwise from south, the
- * same order as the rotation stills. Tier 1 (wall L1) uses the hooded v6 art;
- * tier 2+ (wall L4, L8) uses the horned v5 art.
+ * same order as the rotation stills. Tier 1 (wall L1-L3) uses the hooded v6
+ * art; tier 2 (wall L4-L7, Hamstring Bolts) and tier 3 (wall L8+, Scatter
+ * Bolts) use the horned v5 art with a cold blue or amber highlight glint.
  */
 export const WALL_SENTRY_ROOT = "assets/sprites/wall_sentry";
 export const WALL_SENTRY_FRAME_SIZE = 32;
-export const WALL_SENTRY_TIERS = ["tier1", "tier2plus"] as const;
+export const WALL_SENTRY_TIERS = ["tier1", "tier2", "tier3"] as const;
 export type WallSentryTier = (typeof WALL_SENTRY_TIERS)[number];
 
 export const WALL_SENTRY_DIRECTIONS = [
@@ -22,11 +23,13 @@ export const WALL_SENTRY_DIRECTIONS = [
 ] as const;
 export type WallSentryDirection = (typeof WALL_SENTRY_DIRECTIONS)[number];
 
-export const WALL_SENTRY_CLIPS = ["idle", "fire"] as const;
+export const WALL_SENTRY_CLIPS = ["idle", "fire", "broken"] as const;
 export type WallSentryClip = (typeof WALL_SENTRY_CLIPS)[number];
 
 /** Fire clip: rest, 8 action frames, rest, at 12 fps. */
 export const WALL_SENTRY_FIRE_FRAMES = 10;
+/** Broken clip: single static frame for a destroyed sentry. */
+export const WALL_SENTRY_BROKEN_FRAMES = 1;
 /** Idle clip loops once per second. */
 export const WALL_SENTRY_IDLE_LOOP_MS = 1000;
 
@@ -45,7 +48,17 @@ export const WALL_SENTRY_IDLE_FRAMES: Record<
     west: 2,
     "south-west": 2,
   },
-  tier2plus: {
+  tier2: {
+    south: 2,
+    "south-east": 2,
+    east: 2,
+    "north-east": 2,
+    north: 2,
+    "north-west": 2,
+    west: 2,
+    "south-west": 2,
+  },
+  tier3: {
     south: 2,
     "south-east": 2,
     east: 2,
@@ -75,9 +88,13 @@ export const WALL_SENTRY_SHEET_ASSETS = WALL_SENTRY_TIERS.flatMap((tier) =>
   ),
 );
 
-/** Wall level 1-3 uses the hooded tier 1 art; level 4 and up the horned set. */
+/**
+ * Wall level 1-3 uses the hooded tier 1 art; level 4-7 the horned blue-glint
+ * tier 2 set; level 8 and up the horned amber-glint tier 3 set.
+ */
 export function wallSentryTierForWallLevel(wallLevel: number): WallSentryTier {
-  return wallLevel >= 4 ? "tier2plus" : "tier1";
+  if (wallLevel >= 8) return "tier3";
+  return wallLevel >= 4 ? "tier2" : "tier1";
 }
 
 /**

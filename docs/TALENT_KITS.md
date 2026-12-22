@@ -305,10 +305,10 @@ Gift, Requiem, Kindred Bones — and the tree's subtitle changes from
 the risen". Lifesteal stays Blade's and gear's.
 
 **Approved shape:** Grave Gift at station I raises a zombie; Spirit Caller (new,
-station II) raises a wraith; Gravecall (now station III) raises a second zombie
+station II) raises a wraith; Gravecall (station II, gated by Ossuary) raises a second zombie
 and puts a revive charge on the bar; Deathless Vow raises the second wraith;
 Kindred Bones and The Choir carry the ally scaling. The rebuild takes the tree
-from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
+from 18 nodes / 30 ranks to **19 nodes / 33 ranks**.
 
 ### What the nodes would do
 
@@ -319,15 +319,14 @@ from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
 | I | **Choir Initiate** | 1 | +6 max HP per ally summoned this fight, counting every summon including a re-summon |
 | I | **Grave Gift** | 1 | **Raises the zombie at night start**. Moved here from II |
 | II | **Cold Hands** | 2 | +10% frost damage per rank (up from 8%); for 5 s after you cast a frost spell, melee allies' hits slow 40% |
-| II | **Marrow Gift** | 2 | +2% spell vamp per rank (was +2% lifesteal) |
-| II | **Bone Armour** | 2 | +3 armour per rank; allies gain +0.25 flat damage reduction per rank |
+| II | **Marrow Gift** | 2 | +1% spell vamp per rank (was +2% lifesteal) |
 | II | **Spirit Caller** | 1 | **New.** Raises the wraith at night start |
+| II | **Gravecall** | 1 | Raises a second zombie *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
 | III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +3% lifesteal |
 | III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
 | III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
-| III | **Gravecall** | 1 | +4 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
-| IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; your frost spells also deal 50% / 100% of their damage as **shadow** *(needs Cold Hands 2/2)* |
-| IV | **Bone Wall** | 3 | Allies gain +4 armour, +5% max HP and +0.25 flat damage reduction per rank |
+| IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; frost spells deal 50% / 100% **additional shadow damage** *(needs Cold Hands 2/2)* |
+| IV | **Bone Wall** | 5 | Allies gain +1 damage reduction, +5 armour and +5% max HP per rank |
 | IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
 | IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
 | IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |
@@ -339,9 +338,9 @@ Attunement stays frost/spell-power flavoured: I +4% spell power, II +6 max HP,
 III +5% frost damage.
 
 Chains: Necrotic Bloom ← Cold Hands 2/2, Gravecall ← Ossuary 2/2, Deathless
-Vow ← Spirit Caller (replacing Bone Armour 2/2), Rite of Bones none, Grave Pact
+Vow ← Spirit Caller, Rite of Bones none, Grave Pact
 none. The pick-one pairs stay: Dirge / Requiem at III and The Choir / Deathless
-at V. Stations now hold I 4, II 4, III 4, IV 5, V 3.
+at V. Stations now hold I 4, II 4, III 3, IV 5, V 3.
 
 ### The two allies
 
@@ -522,7 +521,7 @@ all.
 
 | # | Question | Draft |
 |---|----------|-------|
-| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 2% per rank (4% at 2/2)? | Yes to the first; 2% per rank |
+| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 1% per rank (2% at 2/2)? | Yes to the first; 1% per rank |
 | 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 3% per rank? | Heals the ally; 3% per rank (6% at 2/2) |
 | 3 | Cold Hands: is the 5 s a buff window after any frost cast, and how long does the 40% slow last? Does the wraith count as a melee ally? | 5 s window, 2 s slow, wraith counts |
 | 4 | Ossuary's ally +15/30% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |

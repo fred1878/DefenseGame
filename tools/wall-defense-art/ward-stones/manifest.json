@@ -1,0 +1,270 @@
+{
+  "generatedBy": "outputs/ward-stones/gen.mjs",
+  "processedBy": "outputs/ward-stones/build.mjs",
+  "directions": [
+    "south",
+    "north"
+  ],
+  "wings": "Shared clips for both wall wings",
+  "clips": {
+    "idle": {
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "proc": {
+      "frames": 5,
+      "fps": 14,
+      "loop": false
+    }
+  },
+  "frameSize": 32,
+  "maxOpaqueColors": 12,
+  "maxSilhouette": 24,
+  "palette": [
+    "#0c0907",
+    "#14100c",
+    "#2a1a12",
+    "#4a483d",
+    "#777365",
+    "#a39c86",
+    "#8a8f96",
+    "#1b2026",
+    "#39434c",
+    "#5a6873",
+    "#a8dceb",
+    "#d3f4ff"
+  ],
+  "directionsData": {
+    "south": {
+      "label": "South (faces down into the field)",
+      "rawJobIds": {
+        "idle": "06d8b245-df07-4708-8c71-9ef69bbeae7f",
+        "proc": "1d236a17-dc11-493e-81ce-27c73ba0b2ed"
+      },
+      "rawFrameCounts": {
+        "idle": 5,
+        "proc": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png"
+      ],
+      "procSelection": [
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "proc": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 23,
+        "h": 29
+      },
+      "scale": 0.8276,
+      "placedSize": {
+        "w": 19,
+        "h": 24
+      },
+      "maxColors": 6,
+      "maxSilhouette": {
+        "w": 19,
+        "h": 24
+      },
+      "idle": {
+        "frames": 4,
+        "stepsPx": [
+          1,
+          5,
+          13,
+          19
+        ],
+        "colors": [
+          5,
+          5,
+          5,
+          4
+        ]
+      },
+      "proc": {
+        "frames": 5,
+        "stepsPx": [
+          39,
+          44,
+          34,
+          36
+        ],
+        "colors": [
+          6,
+          6,
+          5,
+          6,
+          5
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/ward_stones/south_idle.png",
+        "proc": "public/assets/sprites/ward_stones/south_proc.png"
+      }
+    },
+    "north": {
+      "label": "North (faces up into the field)",
+      "rawJobIds": {
+        "idle": "6d279095-92bb-49ca-b446-b831e420467f",
+        "proc": "7ba908c3-abf3-4284-80d6-abbc0005ba3c"
+      },
+      "rawFrameCounts": {
+        "idle": 5,
+        "proc": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png"
+      ],
+      "procSelection": [
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "proc": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 24,
+        "h": 29
+      },
+      "scale": 0.8276,
+      "placedSize": {
+        "w": 20,
+        "h": 24
+      },
+      "maxColors": 6,
+      "maxSilhouette": {
+        "w": 20,
+        "h": 24
+      },
+      "idle": {
+        "frames": 4,
+        "stepsPx": [
+          3,
+          17,
+          17,
+          18
+        ],
+        "colors": [
+          5,
+          5,
+          4,
+          4
+        ]
+      },
+      "proc": {
+        "frames": 5,
+        "stepsPx": [
+          90,
+          49,
+          30,
+          57
+        ],
+        "colors": [
+          6,
+          6,
+          6,
+          4,
+          5
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/ward_stones/north_idle.png",
+        "proc": "public/assets/sprites/ward_stones/north_proc.png"
+      }
+    }
+  }
+}

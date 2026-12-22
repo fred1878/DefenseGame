@@ -1,0 +1,298 @@
+{
+  "generatedBy": "outputs/wall-scorpion/gen.mjs",
+  "processedBy": "outputs/wall-scorpion/build.mjs",
+  "directions": [
+    "south",
+    "north"
+  ],
+  "wings": "Shared clips for both wall wings",
+  "clips": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "loop": true
+    },
+    "fire": {
+      "frames": 5,
+      "fps": 12,
+      "loop": false
+    }
+  },
+  "frameSize": 32,
+  "maxOpaqueColors": 12,
+  "maxSilhouette": 24,
+  "palette": [
+    "#0c0907",
+    "#14100c",
+    "#2a1a12",
+    "#4a483d",
+    "#777365",
+    "#a39c86",
+    "#8a8f96",
+    "#542820",
+    "#8d4326",
+    "#cf6a3f",
+    "#e06b3d",
+    "#f2c27a"
+  ],
+  "directionsData": {
+    "south": {
+      "label": "South (faces down into the field)",
+      "rawJobIds": {
+        "idle": "4bcc2a66-d801-4637-afab-f33262e00abe",
+        "fire": "d84e7144-08d7-43b8-8e9a-d2b968db5aec"
+      },
+      "rawFrameCounts": {
+        "idle": 7,
+        "fire": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png"
+      ],
+      "fireSelection": [
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "fire": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 24,
+        "h": 26
+      },
+      "scale": 0.9231,
+      "placedSize": {
+        "w": 22,
+        "h": 24
+      },
+      "maxColors": 10,
+      "maxSilhouette": {
+        "w": 21,
+        "h": 24
+      },
+      "idle": {
+        "frames": 6,
+        "stepsPx": [
+          19,
+          5,
+          7,
+          36,
+          12,
+          35
+        ],
+        "colors": [
+          9,
+          9,
+          9,
+          9,
+          9,
+          9
+        ]
+      },
+      "fire": {
+        "frames": 5,
+        "stepsPx": [
+          60,
+          154,
+          56,
+          120
+        ],
+        "colors": [
+          9,
+          8,
+          9,
+          10,
+          9
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/wall_scorpion/south_idle.png",
+        "fire": "public/assets/sprites/wall_scorpion/south_fire.png"
+      }
+    },
+    "north": {
+      "label": "North (faces up into the field)",
+      "rawJobIds": {
+        "idle": "24b911a2-78e0-4a97-8b06-478dfb1bb0b7",
+        "fire": "6d2cf33f-98ec-48c0-a706-490b27d40cfb"
+      },
+      "rawFrameCounts": {
+        "idle": 7,
+        "fire": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png"
+      ],
+      "fireSelection": [
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "fire": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 27,
+        "h": 28
+      },
+      "scale": 0.8571,
+      "placedSize": {
+        "w": 23,
+        "h": 24
+      },
+      "maxColors": 11,
+      "maxSilhouette": {
+        "w": 22,
+        "h": 24
+      },
+      "idle": {
+        "frames": 6,
+        "stepsPx": [
+          22,
+          12,
+          16,
+          13,
+          15,
+          17
+        ],
+        "colors": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      "fire": {
+        "frames": 5,
+        "stepsPx": [
+          8,
+          37,
+          25,
+          13
+        ],
+        "colors": [
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/wall_scorpion/north_idle.png",
+        "fire": "public/assets/sprites/wall_scorpion/north_fire.png"
+      }
+    }
+  }
+}

@@ -1473,6 +1473,13 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 | `playerMeleeSlashVolume` | dimensionless | Volume (0–1) of the player melee swing sound. |
 | `enemyMeleeSlashVolume` | dimensionless | Volume (0–1) of enemy melee swing sounds. |
 | `fireWhooshVolume` | dimensionless | Volume (0–1) of the fire spell whoosh. |
+| `wallSentryVolume` | dimensionless | Volume (0–1) of the Wall Sentry shot cue. |
+| `pitchSpoutsVolume` | dimensionless | Volume (0–1) of the Pitch Spouts spray cue. |
+| `wallScorpionVolume` | dimensionless | Volume (0–1) of the Wall Scorpion fire cue. |
+| `wardStonesVolume` | dimensionless | Volume (0–1) of the Ward Stones proc cue. |
+| `witchfireBraziersVolume` | dimensionless | Volume (0–1) of the Witchfire Braziers burst cue. |
+| `rallyingCryVolume` | dimensionless | Volume (0–1) of the Rallying Cry trigger cue. |
+| `beaconFlareVolume` | dimensionless | Volume (0–1) of the Beacon Flare trigger cue. |
 | `coinSpendVolume` | dimensionless | Volume (0–1) of the coin sound when spending gold. |
 | `coinGainVolume` | dimensionless | Volume (0–1) of the coin sound when earning gold. |
 | `uiPanelVolume` | dimensionless | Volume (0–1) of the town menu open / close sounds (book open / shut). |
