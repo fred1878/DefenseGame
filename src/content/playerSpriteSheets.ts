@@ -13,7 +13,15 @@ import type { PlayerDirection } from "./assets";
  */
 
 /** Clip names, in registration order. */
-export const PLAYER_ANIM_CLIPS = ["idle", "walk", "attack", "cast"] as const;
+export const PLAYER_ANIM_CLIPS = [
+  "idle",
+  "walk",
+  "run",
+  "attack",
+  "runAttack",
+  "cast",
+  "castInstant",
+] as const;
 
 export type PlayerAnimClip = (typeof PLAYER_ANIM_CLIPS)[number];
 
@@ -21,8 +29,11 @@ export type PlayerAnimClip = (typeof PLAYER_ANIM_CLIPS)[number];
 export const PLAYER_SHEET_CELL_BY_CLIP: Record<PlayerAnimClip, number> = {
   idle: 96,
   walk: 92,
+  run: 108,
   attack: 128,
+  runAttack: 108,
   cast: 96,
+  castInstant: 108,
 };
 
 /** Packed sheet row order, top to bottom; the index is the row in each sheet. */
@@ -67,6 +78,16 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     w: 77 / 92,
     sw: 76.5 / 92,
   },
+  run: {
+    s: 88 / 108,
+    se: 78 / 108,
+    e: 73 / 108,
+    ne: 86 / 108,
+    n: 79 / 108,
+    nw: 74 / 108,
+    w: 75 / 108,
+    sw: 76 / 108,
+  },
   attack: {
     s: 99 / 128,
     se: 109 / 128,
@@ -77,6 +98,16 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     w: 106 / 128,
     sw: 106 / 128,
   },
+  runAttack: {
+    s: 93 / 108,
+    se: 78 / 108,
+    e: 74 / 108,
+    ne: 86 / 108,
+    n: 77 / 108,
+    nw: 74 / 108,
+    w: 74 / 108,
+    sw: 78 / 108,
+  },
   cast: {
     s: 79 / 96,
     se: 80 / 96,
@@ -86,6 +117,16 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     nw: 79 / 96,
     w: 79 / 96,
     sw: 80 / 96,
+  },
+  castInstant: {
+    s: 90 / 108,
+    se: 80 / 108,
+    e: 74 / 108,
+    ne: 84 / 108,
+    n: 77 / 108,
+    nw: 74 / 108,
+    w: 74 / 108,
+    sw: 79 / 108,
   },
 };
 
@@ -113,6 +154,16 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     w: 61.5 / 92,
     sw: 63 / 92,
   },
+  run: {
+    s: 71 / 108,
+    se: 66 / 108,
+    e: 59 / 108,
+    ne: 65 / 108,
+    n: 69 / 108,
+    nw: 63 / 108,
+    w: 64 / 108,
+    sw: 63 / 108,
+  },
   attack: {
     s: 67.5 / 128,
     se: 77 / 128,
@@ -123,6 +174,16 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     w: 75 / 128,
     sw: 76.5 / 128,
   },
+  runAttack: {
+    s: 83 / 108,
+    se: 66 / 108,
+    e: 68 / 108,
+    ne: 69 / 108,
+    n: 66 / 108,
+    nw: 63 / 108,
+    w: 62 / 108,
+    sw: 66 / 108,
+  },
   cast: {
     s: 63 / 96,
     se: 64 / 96,
@@ -132,6 +193,16 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     nw: 62 / 96,
     w: 62 / 96,
     sw: 64 / 96,
+  },
+  castInstant: {
+    s: 72 / 108,
+    se: 69 / 108,
+    e: 62 / 108,
+    ne: 62 / 108,
+    n: 64 / 108,
+    nw: 62 / 108,
+    w: 62 / 108,
+    sw: 66 / 108,
   },
 };
 
@@ -160,8 +231,11 @@ type PlayerClipSpec = {
 export const PLAYER_ANIM_SPEC: Record<PlayerAnimClip, PlayerClipSpec> = {
   idle: { frames: 3, frameRate: 1000 / 500, loop: true },
   walk: { frames: 8, frameRate: 1000 / 130, loop: true },
+  run: { frames: 8, frameRate: 1000 / 100, loop: true },
   attack: { frames: 8, frameRate: 1000 / 100, loop: false },
+  runAttack: { frames: 8, frameRate: 1000 / 100, loop: false },
   cast: { frames: 3, frameRate: 1000 / 150, loop: false },
+  castInstant: { frames: 4, frameRate: 1000 / 200, loop: false },
 };
 
 /**
@@ -191,20 +265,23 @@ export const playerAnimKey = (
   dir: PlayerDirection,
 ): string => `${playerClipTexture(clip)}_${dir}`;
 
+/** Packed sheet file per clip, under `public/assets/`. */
+const PLAYER_SHEET_FILE_BY_CLIP: Record<PlayerAnimClip, string> = {
+  idle: "sprites/hero/hero-idle_8dir.png",
+  walk: "sprites/hero/hero-walk_8dir.png",
+  run: "sprites/hero/hero-run_8dir.png",
+  attack: "sprites/hero/hero-sword-swing_8dir.png",
+  runAttack: "sprites/hero/hero-run-attack_8dir.png",
+  cast: "sprites/hero/hero-cast_8dir.png",
+  castInstant: "sprites/hero/hero-instant-cast_8dir.png",
+};
+
 /** One spritesheet per clip, queued by the loader and filtered nearest. */
 export const PLAYER_SPRITE_SHEET_ASSETS = PLAYER_ANIM_CLIPS.map((clip) => {
-  const file =
-    clip === "attack"
-      ? "sprites/hero/hero-sword-swing_8dir.png"
-      : clip === "walk"
-        ? "sprites/hero/hero-walk_8dir.png"
-        : clip === "cast"
-          ? "sprites/hero/hero-cast_8dir.png"
-          : "sprites/hero/hero-idle_8dir.png";
   const cell = PLAYER_SHEET_CELL_BY_CLIP[clip];
   return {
     key: playerClipTexture(clip),
-    file,
+    file: PLAYER_SHEET_FILE_BY_CLIP[clip],
     frameWidth: cell,
     frameHeight: cell,
   };

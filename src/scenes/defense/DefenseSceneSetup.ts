@@ -42,6 +42,7 @@ import {
   setGearPlayerLookup,
   takeLifestealHeal,
 } from "../../gear/gearRuntime";
+import { applySpellDirectHitProcs } from "../../gear/gearProcs";
 import { INPUT_MODALITY_CHANGED } from "../../input/inputModality";
 import { configureSceneInput } from "../../input/inputTuning";
 import { getStructuresConfig } from "../../structures/structuresConfig";
@@ -298,6 +299,11 @@ function installTalentHooks(scene: DefenseScene): void {
     healAllies: (healPct) => scene.run.allies?.healAll(healPct),
     applySpellBurn: (targetId, totalDamage, ms) =>
       scene.applySpellBurn(targetId, totalDamage, ms),
+    applySpellDirectHitProcs: (enemyId) =>
+      applySpellDirectHitProcs({
+        enemyId,
+        status: scene.run.enemySpellStatus,
+      }),
     detonateBurn: (targetId, damage, radiusWu) =>
       scene.detonateBurn(targetId, damage, radiusWu),
     castFreeSpell: (spellId, radiusMult) =>
