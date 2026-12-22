@@ -46,7 +46,7 @@ Status values: `not_started` | `in_progress` | `done`
 | WP12 | Evening tab + board | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | Quests tab + evening board UI (Turn in shows when a handler is wired), `talent_lecture` town row (opens talent panel), `memorial_rite` evening row |
 | WP13 | questRules | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `questRules` pure rules, step requirements (`deliverItem`, `chooseMenu`, evening), adventure/night hooks, planner accept + evening turn-in wiring, data validator `itemId` check |
 | WP14 | Night buffs in Defense | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `applyNightBuffMods` handlers honor `stackRule` for repair discount, wall cap, spell power; Defense wiring, night wall cap in report, won-night duration tick |
-| WP15 | Quest courier content | not_started | | | |
+| WP15 | Quest courier content | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | deps WP10/WP12/WP13 implemented on this branch; `unlockShop` reward -> persistent `save.shops.unlockedShopIds`, kept across night restock; courier data + evening turn-in verified |
 | WP16 | Allies in Defense | not_started | | | post-MVP |
 | WP17 | Whole-day barrow | not_started | | | stretch |
 | WP18 | E2E day-planner-start-night | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | helper startDefense retarget + spec |

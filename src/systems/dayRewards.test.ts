@@ -138,6 +138,32 @@ describe("applyDayRewards", () => {
     );
   });
 
+  it("unlocks shops once and keeps existing ids", () => {
+    const added = applyDayRewards(base(), [
+      { kind: "unlockShop", shopId: "shop-itinerant" },
+    ]);
+    expect(added.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
+    const again = applyDayRewards(added, [
+      { kind: "unlockShop", shopId: "shop-itinerant" },
+    ]);
+    expect(again).toBe(added);
+    const second = applyDayRewards(added, [
+      { kind: "unlockShop", shopId: "shop-caravan" },
+    ]);
+    expect(second.shops.unlockedShopIds).toEqual([
+      "shop-itinerant",
+      "shop-caravan",
+    ]);
+    expect(second.shops.trader).toBe(added.shops.trader);
+    const untouched = base();
+    expect(applyDayRewards(untouched, [{ kind: "unlockShop" }])).toBe(
+      untouched,
+    );
+    expect(
+      applyDayRewards(untouched, [{ kind: "unlockShop", shopId: "" }]),
+    ).toBe(untouched);
+  });
+
   it("adds ally contracts and keeps the longer remaining nights", () => {
     const first = applyDayRewards(base(), [
       { kind: "allyContract", allyId: "militia-captain", nights: 1 },

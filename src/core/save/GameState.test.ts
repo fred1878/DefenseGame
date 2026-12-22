@@ -120,6 +120,31 @@ describe("GameState", () => {
     expect(next.gold).toBe(40);
     expect(next.night).toBe(2);
     expect(next.townWallHp).toBe(save.townWallHp - 5);
+    expect(next.shops).toEqual({
+      trader: null,
+      blacksmith: null,
+      requests: null,
+    });
+  });
+
+  it("keeps unlocked shop ids across night restock", () => {
+    const save = {
+      ...createNewSave(),
+      shops: {
+        trader: null,
+        blacksmith: null,
+        requests: null,
+        unlockedShopIds: ["shop-itinerant"],
+      },
+    };
+    const next = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 1,
+    });
+    expect(next.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
+    expect(next.shops.trader).toBeNull();
   });
 
   it("scales building modifiers", () => {

@@ -134,6 +134,17 @@ function applyAreaUnlock(save: SaveGame, reward: DayReward): SaveGame {
   return { ...save, adventure: { unlockedAreaIds: [...list, id] } };
 }
 
+function applyUnlockShop(save: SaveGame, reward: DayReward): SaveGame {
+  const id = nonEmpty(reward.shopId);
+  if (!id) return save;
+  const list = save.shops.unlockedShopIds ?? [];
+  if (list.includes(id)) return save;
+  return {
+    ...save,
+    shops: { ...save.shops, unlockedShopIds: [...list, id] },
+  };
+}
+
 const REWARD_HANDLERS: Record<string, RewardHandler> = {
   gold: applyGold,
   nightBuff: applyNightBuff,
@@ -142,6 +153,7 @@ const REWARD_HANDLERS: Record<string, RewardHandler> = {
   permanentUpgrade: applyPermanentUpgrade,
   allyContract: applyAllyContract,
   unlockArea: applyAreaUnlock,
+  unlockShop: applyUnlockShop,
 };
 
 /** Roll one `loot` line into the bag; overflow sells like a night drop. */

@@ -496,12 +496,13 @@ export function applyNightResultDetailed(
   catalog: GearCatalog = getGearCatalog(),
   loot?: LootConfig,
 ): NightResultApplication {
-  // New day in town: both shops restock on the next visit. A won night starts
-  // a fresh morning; a lost night leaves the calendar day exactly as it was.
+  // New day in town: both shops restock on the next visit; unlocked segment
+  // vendors stay unlocked. A won night starts a fresh morning; a lost night
+  // leaves the calendar day exactly as it was.
   const next: SaveGame = {
     ...save,
     night: save.night + (result.won ? 1 : 0),
-    shops: { trader: null, blacksmith: null, requests: null },
+    shops: { ...save.shops, trader: null, blacksmith: null, requests: null },
     talents: awardNightTalentPoints(
       getTalentCatalog(),
       save.talents,
