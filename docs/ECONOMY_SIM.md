@@ -1795,6 +1795,16 @@ economy-sim check (all 30 strategies), the median model win chance at nights 9
 and 10 rises from 86% and 85% to 90% and 89%, while nights 11 and 14 stay near
 92% and 95%.
 
+That trim was never merged before the 22 December 2026 rebuild replaced nights 5–25,
+so it was re-applied on top of the rebuilt waves: each spawn group on nights 9, 10, 11
+and 14 is cut by the same share the trim cut the original group it came from, and a
+group split across two tiers shares the cut. Bodies go from 46, 62, 74 and 75 to 36,
+41, 63 and 64, and each night's `challenge` in `docs/ENEMY_CHALLENGE.md` falls by 24%,
+34%, 15% and 13%. The cuts land short of the original 26% and 40% on nights 9 and 10
+because the rebuild had already brought several of their groups down to one or two
+bodies. Trimmed multi-body groups again stretch `intervalMs` so their last spawn stays
+put. A new `mode: fight-model` replay is needed to measure the resulting win rates.
+
 ## What the December runs say
 
 Four earlier runs answer most of the balance questions without another
