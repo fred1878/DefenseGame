@@ -1,0 +1,17 @@
+{
+  "direction": "south",
+  "prompt": "Pixel-art game turret seen from above at a steep three-quarter angle: a heavy ballista siege engine on a squat stone and dark iron pedestal, facing south (down toward the bottom edge, into the field). One wide horizontal wooden crossbow bow with bronze spring drums spans the front. A thick rectangular timber bed runs back to a round iron winch wheel. A single thick iron-tipped bolt lies along the top of the bed, pointing down toward the bottom edge. It is a machine, not a person: no head, no body, no limbs, no figure, no animal. Blocky shapes, few details. The whole engine fits inside the central 24x24 pixels of a 32x32 canvas, with at least 4 transparent pixels of empty space on every side. Use only dark iron and stone, bronze, orange, pale hot-edge highlights. Crisp hard pixels, flat lighting, transparent background. Isolated wall-top object only: no wall, no ground, no shadow, no glow, no text, no UI.",
+  "response": {
+    "usage": {
+      "type": "generations",
+      "generations": 1
+    },
+    "image": {
+      "type": "base64",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAD+klEQVR4nO1WXUxbZRh+zqGUAy1lbakFZ8dwLf4gxU3QMPxLjJi5i16ZzSsStyUmi/NmMfFuiYmJNya7W6LT7Y45F6dm8WogkdkwhGUF3EBMcUB72tLTlp5CS0855ntrGzZ7aI34c8GTnPN93/ue8z3v+7zvd3KAHexgB/8xuO3a6ODzvaoUX8PpfTKtj389y/0rAVy/9KF68oMvASWO9x/T4dxYjOzv9tpoPHr5Z+4fDeDqm+0qGz8aDkNfxeOtAw1k/2wigfXcRtlAdH+H/KKnTT07paCpsxPHurNkY/dzN2N451kzzS/+lFdEC/yDBmebmzLSwsAbT6rfn+xSX3LYVTGRQcfBp8n+3kgS58diqAaI3O/qwRXFhdEVYFXZ0NyP08rsY381bvum/+RnxEzat7vNxWxlq6PYfFd8Sbj6XsTAVS9MDbvIFg4FsZKIlOTiShk/9bSRCiyD765d41jWgo7D2agDprvj0DsaEb4nIaVs4LVHBEwsK/Qey3TXE05MzERQUyMU99sqAL6UcXxOxnOdLeiv81OTnZlM4/O1Vjy+5MNSFhDkBL65OwtnvZ7II+n8xZSZnk8ik06jUnBaDkbMSIPiAl7NSRgR18n++j4B06F1jEs5mKpU6vw6HY94Jq/CYrUZKTkJi9WGlUScyiDLSYgBf+UlaG8wUAkO2wVMZvXo7zKDlYBhcC6FX5YzJHfOakIsmkKmtpFIWiFTANlsFkZjPT0vRSOQokHNRLlSxhNH9quLN0XocwpJbhO0T+v4ajV6etwYGhqFINTima4OuJyP4sKFAfJr1b4AXSnjJ5du0UuHWptVp8AjuKagxcgj8kdpWb0NOp6aMJ1W4PX6UGcwUtbpbK4i4i0VeBCnuveq7of1dMQYlhQjOFsjQqJI6/VMGgZjPXV+JpOGxWol++0Jb9n9deUe8PT1qha3E4sADgQGMVSzB9zq/R+WArnBaKBLikapDyoBp+U4c7pfdbXY8cW3N2gdkVLoe7mT5kFxBZPzYSwsRIrZMqTkFHU+A19VBXtTU1klOK2s97udRNTcZMKwdxImQy35Xulph5TK0HzYF8oHFAgjLsWwkcvXv3n37mJATBFWKq1jyGtFxkjFcBjnL3vR8ZQLLCCG695p3PLN4dALblrfmZopkltsjVCULPy/ztGJYGoU+uQvKVBQgSYAzA1GGve25CVlATCMTgVoLEjNwAgLShRKoZU9Q9ku3RzIqWOH8cPYTNH31eBscc4y/m3efx95OHSP25Zj6NkUxOY+GL2zjEBQKsrMyJ0uB34cuVHxjw5X6YObg2EliSVkKgH7BuhrBCKvJONtg6evV33Ivke1WJu3/IHZwf8evwNrotVGlaQDEwAAAABJRU5ErkJggg==",
+      "format": "png"
+    },
+    "enhanced_prompt": null,
+    "enhance_usage": null
+  }
+}

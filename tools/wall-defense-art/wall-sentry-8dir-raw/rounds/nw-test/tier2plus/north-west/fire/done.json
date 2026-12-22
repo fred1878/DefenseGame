@@ -1,0 +1,14 @@
+{
+  "round": "nw-test",
+  "tier": "tier2plus",
+  "dir": "north-west",
+  "clip": "fire",
+  "jobId": "0b448f7b-6359-473c-879f-5a84a180ae0f",
+  "seed": 3,
+  "frames": 9,
+  "frameCount": 8,
+  "model": "animate-with-text-v3",
+  "inputStill": "outputs/wall-sentry-final/tier2plus/rotations/05_north-west.png",
+  "prompt": "Eight-frame one-shot firing animation of the wall-top archer facing north-west (up and left), holding a crossbow. Frames 1 and 2 pull the bowstring back. Frames 3 and 4 snap it forward with a bright flash at the bolt tip. Frames 5 and 6 kick the archer's arms and shoulders back. Frames 7 and 8 settle to the rest pose. Keep the exact 32x32 canvas, position, shape, and colors. No drift, no camera move, no flying projectile, no smoke, no new parts, no extra glow, no wall, no ground, no platform.",
+  "createdAt": "2026-12-18T23:43:46.069Z"
+}

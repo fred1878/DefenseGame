@@ -12,7 +12,7 @@ import { WallSentrySprites } from "./WallSentrySprites";
 const ALL_KEYS = WALL_SENTRY_SHEET_ASSETS.map((a) => a.key);
 
 function makeSprites(
-  opts: { southWall?: boolean; tier?: "tier1" | "tier2plus" } = {},
+  opts: { southWall?: boolean; tier?: "tier1" | "tier2" | "tier3" } = {},
 ) {
   const scene = fakeScene({ textures: ALL_KEYS });
   const register = vi.fn();
@@ -32,18 +32,20 @@ function makeSprites(
 }
 
 describe("wall sentry assets", () => {
-  it("loads both tiers, all 8 directions and both clips", () => {
+  it("loads all three tiers, all 8 directions and every clip", () => {
     expect(WALL_SENTRY_DIRECTIONS).toHaveLength(8);
-    expect(WALL_SENTRY_SHEET_ASSETS).toHaveLength(2 * 8 * 2);
+    expect(WALL_SENTRY_SHEET_ASSETS).toHaveLength(3 * 8 * 3);
     expect(new Set(ALL_KEYS).size).toBe(ALL_KEYS.length);
     for (const key of ALL_KEYS) expect(key).toMatch(/^wall_sentry_/);
   });
 
-  it("picks the hooded tier 1 art at L1-3 and the horned set at L4+", () => {
+  it("picks hooded tier 1 at L1-3, blue tier 2 at L4-7 and amber tier 3 at L8+", () => {
     expect(wallSentryTierForWallLevel(1)).toBe("tier1");
     expect(wallSentryTierForWallLevel(3)).toBe("tier1");
-    expect(wallSentryTierForWallLevel(4)).toBe("tier2plus");
-    expect(wallSentryTierForWallLevel(8)).toBe("tier2plus");
+    expect(wallSentryTierForWallLevel(4)).toBe("tier2");
+    expect(wallSentryTierForWallLevel(7)).toBe("tier2");
+    expect(wallSentryTierForWallLevel(8)).toBe("tier3");
+    expect(wallSentryTierForWallLevel(10)).toBe("tier3");
   });
 
   it("snaps target offsets to the 8 directions in clockwise-from-south order", () => {
@@ -73,8 +75,7 @@ describe("wall sentry assets", () => {
 
 describe("WallSentrySprites", () => {
   it("creates one sprite per anchor at the band depth and scale", () => {
-    const { scene, sprites, register } = makeSprites();
-    expect(sprites.active).toBe(true);
+    const { scene, register } = makeSprites();
     const made = scene.made("sprite");
     expect(made).toHaveLength(2);
     expect(made[0]!.x).toBe(100);
@@ -88,11 +89,10 @@ describe("WallSentrySprites", () => {
   });
 
   it("faces up into the field with flipY on a south wall", () => {
-    const { scene, sprites } = makeSprites({
+    const { scene } = makeSprites({
       southWall: true,
-      tier: "tier2plus",
+      tier: "tier2",
     });
-    expect(sprites.active).toBe(true);
     const sprite = scene.made("sprite")[0]!;
     expect(sprite.last("setFlipY")).toEqual([true]);
   });
@@ -170,7 +170,7 @@ describe("WallSentrySprites", () => {
   });
 
   it("plays every fire frame in order when shots keep arriving mid-clip", () => {
-    const { scene, sprites } = makeSprites({ tier: "tier2plus" });
+    const { scene, sprites } = makeSprites({ tier: "tier3" });
     const left = scene.made("sprite")[0]!;
     // 100 ms shots are far faster than the ~833 ms fire clip.
     for (let t = 0; t < 1800; t += 20) {
@@ -185,7 +185,7 @@ describe("WallSentrySprites", () => {
     // Once the shots stop, the queued clip finishes and idle resumes.
     sprites.tick(1700);
     expect(left.last("setTexture")?.[0]).toBe(
-      wallSentryTextureKey("tier2plus", "north-east", "idle"),
+      wallSentryTextureKey("tier3", "north-east", "idle"),
     );
   });
 
@@ -198,10 +198,43 @@ describe("WallSentrySprites", () => {
     expect(left.callsTo("setTexture")).toHaveLength(before);
   });
 
-  it("stays inactive when the textures are not loaded", () => {
+  it("switches every sentry to the broken clip and back to idle", () => {
+    const { scene, sprites } = makeSprites();
+    const sentries = scene.made("sprite");
+    const expectClip = (clip: "broken" | "idle") => {
+      for (const sentry of sentries) {
+        expect(sentry.last("setTexture")).toEqual([
+          wallSentryTextureKey("tier1", "south", clip),
+          0,
+        ]);
+      }
+    };
+    sprites.setBroken(true);
+    expectClip("broken");
+    sprites.tick(1000);
+    expectClip("broken");
+    sprites.setBroken(false);
+    expectClip("idle");
+  });
+
+  it("bobs while idle and rests on the anchor during other clips", () => {
+    const { scene, sprites } = makeSprites();
+    const left = scene.made("sprite")[0]!;
+    // sin(500 / 300) rounds to +1 px above the anchor at y = 50.
+    sprites.tick(500);
+    expect(left.last("setY")).toEqual([51]);
+    sprites.playFire(0, 150, 0);
+    sprites.tick(100);
+    expect(left.last("setY")).toEqual([50]);
+    sprites.setBroken(true);
+    sprites.tick(100);
+    expect(left.last("setY")).toEqual([50]);
+  });
+
+  it("creates sprites even when the textures are not loaded", () => {
     const scene = fakeScene();
     const register = vi.fn();
-    const sprites = new WallSentrySprites({
+    new WallSentrySprites({
       scene: asScene(scene),
       anchors: [{ x: 0, y: 0 }],
       tier: "tier1",
@@ -210,8 +243,11 @@ describe("WallSentrySprites", () => {
       scale: 1,
       registerWorldDraw: register,
     });
-    expect(sprites.active).toBe(false);
-    expect(scene.made("sprite")).toHaveLength(0);
-    expect(register).not.toHaveBeenCalled();
+    const made = scene.made("sprite");
+    expect(made).toHaveLength(1);
+    expect(made[0]!.args[2]).toBe(
+      wallSentryTextureKey("tier1", "south", "idle"),
+    );
+    expect(register).toHaveBeenCalledWith(made[0]);
   });
 });
