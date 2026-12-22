@@ -109,6 +109,8 @@ export function abilityLine(ability: TalentAbility): string {
       return `Standing still builds up to +${round1(ability.maxSpellDamagePct)}% spell damage over ${seconds(ability.rampMs)} and up to +${round1(ability.lightningKnockbackPct)}% lightning knockback`;
     case "combustion":
       return `Each spell hit that fails to crit adds +${round1(ability.critChancePct)}% spell crit chance and +${round1(ability.critDamagePct)}% spell crit damage · resets on a spell crit`;
+    case "frostBrittle":
+      return `Frost spells make enemies Brittle for ${seconds(ability.ms)}: they take +${round1(ability.pct)}% damage from non-frost sources`;
     case "spellCritBurn":
       return `Spell crits burn for ${round1(ability.pctPerSec)}% of the hit a second until the target dies`;
     case "powderKeg":

@@ -549,12 +549,11 @@
                 "element": "frost"
               }
             ],
-            "procs": [
+            "abilities": [
               {
-                "kind": "slow",
-                "chancePct": 15,
-                "slowPct": 30,
-                "ms": 1500
+                "kind": "frostBrittle",
+                "pct": 5,
+                "ms": 3000
               }
             ]
           }

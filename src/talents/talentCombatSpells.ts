@@ -35,6 +35,16 @@ export function noteTalentSpellHit(
   dealt: number,
   type: DamageType,
 ): void {
+  if (type === "frost" && dealt > 0) {
+    const brittle = combatAbilities().frostBrittle;
+    if (brittle) {
+      talentSceneHooks()?.applyBrittle?.(
+        targetId,
+        brittle.pct,
+        brittle.ms,
+      );
+    }
+  }
   const burn = combatAbilities().elementSpellBurn;
   if (!burn || dealt <= 0) return;
   if (type !== "fire" && type !== "shadow") return;

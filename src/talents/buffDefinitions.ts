@@ -282,6 +282,11 @@ export const ENEMY_AFFLICTIONS = {
     icon: { sheet: "talent", name: "bleeding-wound" },
     category: "affliction",
   },
+  brittled: {
+    label: "Brittle",
+    icon: { sheet: "talent", name: "skull-crack", tint: 0xb8e8ff },
+    category: "affliction",
+  },
 } as const satisfies Record<string, BuffSpec>;
 
 export type EnemyAfflictionKind = keyof typeof ENEMY_AFFLICTIONS;

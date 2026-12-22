@@ -46,6 +46,10 @@ function afflictionRows(
   if (curseMs > 0 && status.cursePct(enemyId) > 0) {
     rows.push({ kind: "cursed", remainingMs: curseMs });
   }
+  const brittleMs = status.brittleRemainingMs(enemyId);
+  if (brittleMs > 0 && status.brittlePct(enemyId) > 0) {
+    rows.push({ kind: "brittled", remainingMs: brittleMs });
+  }
   const burn = status.fireDotHud(enemyId);
   if (burn) rows.push({ kind: "burning", remainingMs: burn.remainingMs });
   const bleedMs = status.bleedRemainingMs(enemyId);
