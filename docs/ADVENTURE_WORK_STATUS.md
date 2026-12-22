@@ -23,7 +23,7 @@ Status values: `not_started` | `in_progress` | `done`
 | G1 Planner playable | not_started | | | WP2–WP5, WP18 |
 | G2 First adventure | not_started | | | WP5, WP6–WP8, WP10, WP19 |
 | G3 Routes + evening | not_started | | | WP9, WP11, WP12, WP21 |
-| G4 Quest loop | not_started | | | WP13, WP14, WP15, WP20 |
+| G4 Quest loop | done | | 2026-12-22 | WP13, WP14, WP15, WP20; quest + night buff Vitest/scene tests green; `quest-courier-lost` E2E spec on PR CI |
 
 ---
 
@@ -44,9 +44,9 @@ Status values: `not_started` | `in_progress` | `done`
 | WP10 | Content mist + loot | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | content complete: `adv-mist-grove`, `enc_mist_grove`, `mist_hunt`, `adventure-hunt-t1`, mist random-event rows; second mist group uses `north_thicket` |
 | WP11 | Content refugee route | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | content complete: refugee maps, route, encounters + `adventure-escort-t2`, `refugee_column`; ally contract handler, `requiresAreaId` planner filter, `debt_road_patrol` follow-up card, and refugee route scene test |
 | WP12 | Evening tab + board | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | Quests tab + evening board UI (Turn in shows when a handler is wired), `talent_lecture` town row (opens talent panel), `memorial_rite` evening row |
-| WP13 | questRules | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `questRules` pure rules, step requirements (`deliverItem`, `chooseMenu`, evening), adventure/night hooks, planner accept + evening turn-in wiring, data validator `itemId` check |
-| WP14 | Night buffs in Defense | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-21 | `applyNightBuffMods` handlers honor `stackRule` for repair discount, wall cap, spell power; Defense wiring, night wall cap in report, won-night duration tick |
-| WP15 | Quest courier content | done | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | `quest_courier_lost` evening turn-in; `unlockShop` → persistent `shop-itinerant`; `dayShopRules` + quest flow tests |
+| WP13 | questRules | done | | 2026-12-22 | `questRules` pure rules, step requirements (`deliverItem`, `chooseMenu`, evening), adventure/night hooks, planner accept + evening turn-in wiring, data validator `itemId` check |
+| WP14 | Night buffs in Defense | done | | 2026-12-22 | `applyNightBuffMods` handlers honor `stackRule` for repair discount, wall cap, spell power; Defense wiring, night start wall HP uses buffed cap, won-night duration tick |
+| WP15 | Quest courier content | done | | 2026-12-22 | `quest_courier_lost` evening turn-in; `unlockShop` → persistent `shop-itinerant`; `dayShopRules` + quest flow tests |
 | WP16 | Allies in Defense | not_started | | | post-MVP |
 | WP17 | Whole-day barrow | not_started | | | stretch |
 | WP18 | E2E day-planner-start-night | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | helper startDefense retarget + spec |

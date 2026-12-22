@@ -3,7 +3,8 @@ import { interactiveObjectScreenRect } from "../../ui/touch/touchButton";
 import { adventureSceneE2eTapTargets } from "./adventureSceneE2E";
 
 vi.mock("../../ui/touch/touchButton", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../ui/touch/touchButton")>();
+  const actual =
+    await importOriginal<typeof import("../../ui/touch/touchButton")>();
   return {
     ...actual,
     interactiveObjectScreenRect: vi.fn(actual.interactiveObjectScreenRect),

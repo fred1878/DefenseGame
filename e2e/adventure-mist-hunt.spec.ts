@@ -30,7 +30,10 @@ async function commitMistHuntFromPlanner(page: Page): Promise<void> {
   await waitForTapTargets(page, ["adventure-flee", "adventure-attack"]);
 }
 
-async function tapAdventureIfPresent(page: Page, testId: string): Promise<void> {
+async function tapAdventureIfPresent(
+  page: Page,
+  testId: string,
+): Promise<void> {
   const has = await page.evaluate((id) => {
     const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
     return targets[id] !== undefined;
@@ -84,8 +87,7 @@ test("mist_hunt win grants activity rewards; Flee spends the segment only", asyn
   await tapGameButton(page, "adventure-flee");
   await expect
     .poll(
-      () =>
-        page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town"),
+      () => page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town"),
       { timeout: 20_000 },
     )
     .toBe(true);

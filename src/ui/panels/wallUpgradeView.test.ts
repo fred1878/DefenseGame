@@ -110,7 +110,11 @@ describe("wallUpgradeView", () => {
     expect(view.cost).toBe(0);
     expect(view.affordable).toBe(true);
     expect(view.roast).toContain("heartwood");
-    expect(view.rows[0]).toEqual({ label: "Wall HP", now: "250 HP", next: "300 HP" });
+    expect(view.rows[0]).toEqual({
+      label: "Wall HP",
+      now: "250 HP",
+      next: "300 HP",
+    });
   });
 
   it("lists the wall's HP and active defenses in force at the top level", () => {

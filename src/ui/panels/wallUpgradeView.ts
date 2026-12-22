@@ -108,6 +108,57 @@ const VOICE = {
     `Level ${level}. Another course of stone laid — ${hp} HP.`,
 };
 
+function boughtView(
+  costs: readonly number[],
+  boughtLevel: number,
+): UpgradeBought {
+  return {
+    level: boughtLevel,
+    gold: costs[boughtLevel - 1] ?? 0,
+    rows: [
+      wallRow(boughtLevel - 1, boughtLevel),
+      ...defenseRowsAtLevel(boughtLevel),
+    ],
+    roast: VOICE.bought(boughtLevel, wallHpAtLevel(boughtLevel)),
+  };
+}
+
+function wallRowsAtCurrentLevel(
+  level: number,
+  maxed: boolean,
+  canRaiseCap: boolean,
+): UpgradeRow[] {
+  if (!maxed && !canRaiseCap) {
+    return [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
+  }
+  const first = wallRow(level, canRaiseCap ? level + 1 : null);
+  if (canRaiseCap) return [first, ...defenseRowsAtLevel(level + 1)];
+  return [
+    first,
+    ...activeWallDefensesAtLevel(level).map((d) => ({
+      label: d.tier.name,
+      now: wallDefenseTierSummary(d.id, d.tier),
+      next: "",
+    })),
+  ];
+}
+
+function wallRoast(
+  level: number,
+  canRaiseCap: boolean,
+  maxed: boolean,
+  cost: number | null,
+  affordable: boolean,
+  short: number,
+): string {
+  if (canRaiseCap) return VOICE.raiseCap;
+  if (maxed) return VOICE.capped;
+  if (cost !== null && affordable) {
+    return VOICE.ready(cost, wallHpAtLevel(level + 1));
+  }
+  return VOICE.short(short);
+}
+
 /**
  * The wall's upgrade sheet view: the wall's level, the next level's price and
  * HP, the defense it unlocks or upgrades, and whether the purse reaches it.
@@ -131,31 +182,10 @@ export function wallUpgradeView(
   const cost = canRaiseCap ? 0 : maxed ? null : (nextCost ?? null);
   const affordable =
     canRaiseCap || (cost !== null && hasEnoughGold(save, cost, policy));
-  const bought: UpgradeBought | undefined =
+  const bought =
     opts.bought !== undefined && opts.bought > 0
-      ? {
-          level: opts.bought,
-          gold: costs[opts.bought - 1] ?? 0,
-          rows: [
-            wallRow(opts.bought - 1, opts.bought),
-            ...defenseRowsAtLevel(opts.bought),
-          ],
-          roast: VOICE.bought(opts.bought, wallHpAtLevel(opts.bought)),
-        }
+      ? boughtView(costs, opts.bought)
       : undefined;
-  const rows: UpgradeRow[] =
-    maxed || canRaiseCap
-      ? [
-          wallRow(level, canRaiseCap ? level + 1 : null),
-          ...(canRaiseCap
-            ? defenseRowsAtLevel(level + 1)
-            : activeWallDefensesAtLevel(level).map((d) => ({
-                label: d.tier.name,
-                now: wallDefenseTierSummary(d.id, d.tier),
-                next: "",
-              }))),
-        ]
-      : [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
   const short = cost === null ? 0 : Math.max(0, cost - save.gold);
   return {
     title: "Wall",
@@ -164,14 +194,8 @@ export function wallUpgradeView(
     cost,
     maxed,
     affordable,
-    rows,
-    roast: canRaiseCap
-      ? VOICE.raiseCap
-      : maxed
-        ? VOICE.capped
-        : cost !== null && affordable
-          ? VOICE.ready(cost, wallHpAtLevel(level + 1))
-          : VOICE.short(short),
+    rows: wallRowsAtCurrentLevel(level, maxed, canRaiseCap),
+    roast: wallRoast(level, canRaiseCap, maxed, cost, affordable, short),
     ...(bought ? { bought } : {}),
   };
 }
