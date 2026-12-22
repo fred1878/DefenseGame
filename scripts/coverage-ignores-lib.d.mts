@@ -9,6 +9,4 @@ export type CoverageIgnoreHit = {
   commentReason: string;
 };
 
-export declare function findCoverageIgnores(
-  root: string,
-): CoverageIgnoreHit[];
+export declare function findCoverageIgnores(root: string): CoverageIgnoreHit[];
