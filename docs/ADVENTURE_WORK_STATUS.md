@@ -20,8 +20,8 @@ Status values: `not_started` | `in_progress` | `done`
 | Gate | Status | Owner | Updated | Notes |
 |------|--------|-------|---------|-------|
 | G0 Foundation | done | | 2026-12-19 | WP0, WP1; `check:data` green; stubs parse at Boot |
-| G1 Planner playable | done | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP2–WP5, WP18; proof `e2e/day-planner-start-night.spec.ts` |
-| G2 First adventure | done | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP5–WP8, WP10, WP19; proof `e2e/adventure-mist-hunt.spec.ts` |
+| G1 Planner playable | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP2–WP5, WP18 done on the branch; proof `e2e/day-planner-start-night.spec.ts` not green on merged code (branch unmerged) — strict gate keeps this in_progress |
+| G2 First adventure | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP5–WP8, WP10, WP19 done on the branch; proof `e2e/adventure-mist-hunt.spec.ts` not green on merged code (branch unmerged) — strict gate keeps this in_progress |
 | G3 Routes + evening | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP9/11/12/21 done; proof `e2e/refugee-column.spec.ts` + cap Vitest — mark `done` when CI green |
 | G4 Quest loop | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | WP13, WP14, WP15, WP20 done. Strict gate: keep in_progress until PR #969 `e2e` check is green and the branch is merged to main. `a16e6cee` was red: `verify` failed on knip (unused `DAY_SEGMENTS` re-export) and e2e failed because the Adventure scene never published `scene: "Adventure"`. Both fixed on the branch; PR still open |
 
