@@ -1349,6 +1349,7 @@ Optional dev helpers (local debugging only, not used in CI night specs):
 | `e2e/day-planner-start-night.spec.ts` | Tap Gallows → overlay → `day-start-night` → Defense |
 | `e2e/adventure-mist-hunt.spec.ts` | Commit `mist_hunt` → **win** (loot) → planner → night; second flow or same spec: **Flee** → segments spent, no activity bundle, return planner |
 | `e2e/quest-courier-lost.spec.ts` | **Accept** side quest → hunt → evening turn-in → `quest_*` flag / shop |
+| `e2e/refugee-column.spec.ts` | Commit `refugee_column` → two-leg route → `unlockArea` + ally; `debt_road_patrol` visible after |
 | `e2e/day-segment-exclusive.spec.ts` | Morning activity greys evening-only row |
 
 ### Menu perf
