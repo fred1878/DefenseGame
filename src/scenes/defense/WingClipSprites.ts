@@ -18,6 +18,8 @@ export type WingClipSpritesInput<TClip extends string> = {
   idleClip: TClip;
   /** Clip played once on both wings when the defense acts. */
   actionClip: TClip;
+  /** Optional clip played after the action clip ends, before idle. */
+  cooldownClip?: TClip;
   frames: Record<TClip, number>;
   fps: Record<TClip, number>;
 };
@@ -103,7 +105,7 @@ export class WingClipSprites<TClip extends string> {
   }
 
   private advanceFrame(state: WingState<TClip>): void {
-    const { actionClip, idleClip, frames } = this.config;
+    const { actionClip, idleClip, cooldownClip, frames } = this.config;
     if (state.frame + 1 < frames[state.clip]) {
       state.frame += 1;
       return;
@@ -111,9 +113,10 @@ export class WingClipSprites<TClip extends string> {
     if (state.clip === actionClip) {
       if (state.pendingAction) {
         state.pendingAction = false;
-        state.frame = 0;
-        return;
+      } else {
+        state.clip = cooldownClip ?? idleClip;
       }
+    } else if (state.clip === cooldownClip) {
       state.clip = idleClip;
     }
     state.frame = 0;

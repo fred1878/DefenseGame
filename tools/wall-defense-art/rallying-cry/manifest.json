@@ -1,0 +1,340 @@
+{
+  "generatedBy": "outputs/rallying-cry/gen.mjs",
+  "processedBy": "outputs/rallying-cry/build.mjs",
+  "directions": [
+    "south",
+    "north"
+  ],
+  "wings": "One banner at the gate center per wall (no left/right copy)",
+  "clips": {
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "loop": true
+    },
+    "rally": {
+      "frames": 8,
+      "fps": 10,
+      "loop": false
+    }
+  },
+  "frameSize": 32,
+  "maxOpaqueColors": 12,
+  "maxSilhouette": 24,
+  "palette": [
+    "#0c0907",
+    "#14100c",
+    "#2a1a12",
+    "#4a201d",
+    "#4a483d",
+    "#777365",
+    "#a39c86",
+    "#8a8f96",
+    "#c99752",
+    "#6e1c1a",
+    "#b8322f",
+    "#f0c66a"
+  ],
+  "directionsData": {
+    "south": {
+      "label": "South (faces down into the field)",
+      "rawJobIds": {
+        "idle": "b54f1d98-6083-4a15-b9f2-a8202ab0e178",
+        "rally": "5dad0413-364c-4269-a05f-6eb2dc7d284d"
+      },
+      "rawFrameCounts": {
+        "idle": 7,
+        "rally": 9
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png"
+      ],
+      "rallySelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png",
+        "frame_07.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "rally": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 23,
+        "h": 28
+      },
+      "scale": 0.8571,
+      "placedSize": {
+        "w": 20,
+        "h": 24
+      },
+      "maxColors": 8,
+      "maxSilhouette": {
+        "w": 20,
+        "h": 24
+      },
+      "idle": {
+        "frames": 6,
+        "stepsPx": [
+          11,
+          12,
+          2,
+          23,
+          10,
+          14
+        ],
+        "colors": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ]
+      },
+      "rally": {
+        "frames": 8,
+        "stepsPx": [
+          134,
+          138,
+          148,
+          123,
+          85,
+          115,
+          200
+        ],
+        "colors": [
+          8,
+          7,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/rallying_cry/south_idle.png",
+        "rally": "public/assets/sprites/rallying_cry/south_rally.png"
+      }
+    },
+    "north": {
+      "label": "North (faces up into the field)",
+      "rawJobIds": {
+        "idle": "c0529cb2-cb95-49a0-acf0-9e3ec685992a",
+        "rally": "533929dd-26e8-4d94-b06e-6d74eb1d279a"
+      },
+      "rawFrameCounts": {
+        "idle": 7,
+        "rally": 9
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png"
+      ],
+      "rallySelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "frame_06.png",
+        "frame_07.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "rally": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 20,
+        "h": 28
+      },
+      "scale": 0.8571,
+      "placedSize": {
+        "w": 17,
+        "h": 24
+      },
+      "maxColors": 8,
+      "maxSilhouette": {
+        "w": 17,
+        "h": 24
+      },
+      "idle": {
+        "frames": 6,
+        "stepsPx": [
+          14,
+          21,
+          23,
+          28,
+          18,
+          31
+        ],
+        "colors": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          6
+        ]
+      },
+      "rally": {
+        "frames": 8,
+        "stepsPx": [
+          63,
+          48,
+          66,
+          53,
+          48,
+          67,
+          58
+        ],
+        "colors": [
+          7,
+          7,
+          7,
+          8,
+          8,
+          7,
+          7,
+          7
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/rallying_cry/north_idle.png",
+        "rally": "public/assets/sprites/rallying_cry/north_rally.png"
+      }
+    }
+  }
+}

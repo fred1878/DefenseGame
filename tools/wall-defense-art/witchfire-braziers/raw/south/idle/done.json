@@ -1,0 +1,8 @@
+{
+  "direction": "south",
+  "clip": "idle",
+  "frameCount": 6,
+  "jobId": "c2583e3f-65f3-4dcd-b65c-1c2d0c7f3366",
+  "frames": 7,
+  "action": "Six-frame looping idle animation of the wall-top dark iron witchfire brazier facing south (turned down toward the bottom edge, into the field). The iron bowl and the tripod stand stay completely still. Only the green flame moves: frames 1 and 2 the green flame flickers taller and sways a little, frames 3 and 4 it dips and curls lower in the bowl, frames 5 and 6 it rises back to the start; a small glowing green ember lifts above the flame and fades. Keep the exact 32x32 canvas, position, shape, and colors. No drift, no camera move, no new parts, no outer glow halo, no smoke, no wall, no ground, no platform. Frame 6 returns close to frame 1 for a seamless loop."
+}

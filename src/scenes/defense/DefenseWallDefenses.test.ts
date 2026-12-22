@@ -19,14 +19,10 @@ import { asScene, fakeScene } from "../../test/fakeScene";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
-import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
-import { WALL_SENTRY_SHEET_ASSETS } from "../../content/wallSentryAssets";
-import { WARD_STONES_SHEET_ASSETS } from "../../content/wardStonesAssets";
+import { WALL_DEFENSE_SFX_ASSETS } from "../../content/audioAssets";
+import { beaconFlareTextureKey } from "../../content/beaconFlareAssets";
+import { wallSentryTextureKey } from "../../content/wallSentryAssets";
 import { DefenseWallDefenses } from "./DefenseWallDefenses";
-
-const SENTRY_ART_KEYS = WALL_SENTRY_SHEET_ASSETS.map((asset) => asset.key);
-const PITCH_ART_KEYS = PITCH_SPOUTS_SHEET_ASSETS.map((asset) => asset.key);
-const WARD_ART_KEYS = WARD_STONES_SHEET_ASSETS.map((asset) => asset.key);
 const mapsFile = JSON.parse(
   readFileSync(
     path.join(process.cwd(), "public/data/defense-maps.json"),
@@ -77,19 +73,9 @@ function withWallRanges(
 function harness(
   level: number | undefined,
   enemies: EnemyInstance[],
-  opts: {
-    sentryArt?: boolean;
-    pitchArt?: boolean;
-    wardArt?: boolean;
-  } = {},
+  opts: { audio?: string[] } = {},
 ) {
-  const scene = fakeScene({
-    textures: [
-      ...(opts.sentryArt ? SENTRY_ART_KEYS : []),
-      ...(opts.pitchArt ? PITCH_ART_KEYS : []),
-      ...(opts.wardArt ? WARD_ART_KEYS : []),
-    ],
-  });
+  const scene = fakeScene({ audio: opts.audio ?? [] });
   const registry = scene.registry as unknown as Phaser.Data.DataManager;
   const status = new EnemySpellStatusMap();
   let wallHp = 100;
@@ -116,12 +102,16 @@ function harness(
 }
 
 /** Texture calls on the left sentry sprite; all calls must be fire frames. */
-function expectSentryClips(scene: ReturnType<typeof fakeScene>, clips: number) {
+function expectSentryClips(
+  scene: ReturnType<typeof fakeScene>,
+  clips: number,
+  tier: "tier2" | "tier3",
+) {
   const calls = scene.made("sprite")[0]?.callsTo("setTexture") ?? [];
   expect(calls.length).toBeGreaterThan(0);
   expect(calls.every(([key]) => String(key).endsWith("_fire"))).toBe(true);
   expect(
-    calls.every(([key]) => String(key).includes("wall_sentry_tier2plus_")),
+    calls.every(([key]) => String(key).includes(`wall_sentry_${tier}_`)),
   ).toBe(true);
   const expected = Array.from({ length: clips }, () => FIRE_CLIP_FRAMES).flat();
   expect(calls.slice(0, expected.length).map(([, frame]) => frame)).toEqual(
@@ -167,13 +157,17 @@ describe("DefenseWallDefenses", () => {
     expect(status.moveSpeedMultiplier("e1")).toBeCloseTo(0.6);
   });
 
-  it("L2 Pitch Spouts draw sprites on both wings and never fall back to the marker", () => {
+  it("L2 Pitch Spouts draw sprites on both wings with no marker fallback", () => {
     const scene = fakeScene();
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const face = northWallAttackY(registry);
     const enemy = makeEnemy("e1", 0, face + 30);
     const { defenses, scene: s } = harness(2, [enemy]);
-    const sprites = s.made("sprite");
+    const sprites = s
+      .made("sprite")
+      .filter((sprite) =>
+        String(sprite.last("setName")?.[0]).startsWith("pitchSpout_"),
+      );
     expect(sprites).toHaveLength(2);
     expect(sprites.map((sprite) => sprite.last("setName"))).toEqual([
       ["pitchSpout_0"],
@@ -196,15 +190,8 @@ describe("DefenseWallDefenses", () => {
       "pitch_spouts_south_spray",
       0,
     ]);
-    // The sentry marker still draws (sentry textures are missing), but the
-    // pitch marker does not: only drawPitch uses fillRect at L2.
-    const marker = s
-      .made("graphics")
-      .find((g) =>
-        g.callsTo("setName").some((args) => args[0] === "wallDefenseMarkers"),
-      );
-    expect(marker).toBeDefined();
-    expect(marker!.callsTo("fillRect")).toHaveLength(0);
+    // No drawn Graphics markers exist, even when sprites have no textures.
+    expect(s.made("graphics")).toHaveLength(0);
   });
 
   it("L2 Pitch Spouts use the north strips on a south wall", () => {
@@ -214,7 +201,11 @@ describe("DefenseWallDefenses", () => {
     const face = northWallAttackY(registry);
     const enemy = makeEnemy("e1", 0, face - 30);
     const { defenses, scene: s } = harness(2, [enemy]);
-    const sprites = s.made("sprite");
+    const sprites = s
+      .made("sprite")
+      .filter((sprite) =>
+        String(sprite.last("setName")?.[0]).startsWith("pitchSpout_"),
+      );
     expect(sprites).toHaveLength(2);
     expect(sprites[0]!.args[2]).toBe("pitch_spouts_north_idle");
     defenses.tick(0);
@@ -224,7 +215,7 @@ describe("DefenseWallDefenses", () => {
     ]);
   });
 
-  it("L3 Wall Scorpion draws sprites on both wings at slot 0 and skips the marker", () => {
+  it("L3 Wall Scorpion draws sprites on both wings at slot 0 with no marker fallback", () => {
     const scene = fakeScene();
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const gate = defenseGateSpan(registry);
@@ -281,16 +272,7 @@ describe("DefenseWallDefenses", () => {
       ]);
     }
 
-    // The bronze scorpion-ring marker does not draw: only drawScorpion uses
-    // the orange fill.
-    const marker = s
-      .made("graphics")
-      .find((g) =>
-        g.callsTo("setName").some((args) => args[0] === "wallDefenseMarkers"),
-      );
-    expect(marker).toBeDefined();
-    const markerColors = marker!.callsTo("fillStyle").map((args) => args[0]);
-    expect(markerColors).not.toContain(0xe06b3d);
+    expect(s.made("graphics")).toHaveLength(0);
   });
 
   it("L3 Wall Scorpion uses the north strips on a south wall", () => {
@@ -317,7 +299,7 @@ describe("DefenseWallDefenses", () => {
     }
   });
 
-  it("L7 Rallying Cry draws one sprite at the gate center and skips the marker", () => {
+  it("L7 Rallying Cry draws one sprite at the gate center with no marker fallback", () => {
     const scene = fakeScene();
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const gate = defenseGateSpan(registry);
@@ -367,15 +349,7 @@ describe("DefenseWallDefenses", () => {
       0,
     ]);
 
-    // The red rally banner marker does not draw: only drawRally uses the red fill.
-    const marker = s
-      .made("graphics")
-      .find((g) =>
-        g.callsTo("setName").some((args) => args[0] === "wallDefenseMarkers"),
-      );
-    expect(marker).toBeDefined();
-    const markerColors = marker!.callsTo("fillStyle").map((args) => args[0]);
-    expect(markerColors).not.toContain(0xb8322f);
+    expect(s.made("graphics")).toHaveLength(0);
   });
 
   it("L7 Rallying Cry uses the north strips on a south wall", () => {
@@ -403,7 +377,7 @@ describe("DefenseWallDefenses", () => {
     ]);
   });
 
-  it("L5 Ward Stones draw sprites on both wings at slot 2 and skip the marker", () => {
+  it("L5 Ward Stones draw sprites on both wings at slot 2 with no marker fallback", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const scene = fakeScene();
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
@@ -411,7 +385,7 @@ describe("DefenseWallDefenses", () => {
     const band = defenseWallBandLayout(registry);
     const face = northWallAttackY(registry);
     const enemy = makeEnemy("e1", 0, face + 24);
-    const { defenses, scene: s } = harness(5, [enemy], { wardArt: true });
+    const { defenses, scene: s } = harness(5, [enemy]);
     const sprites = s
       .made("sprite")
       .filter((sprite) =>
@@ -451,14 +425,7 @@ describe("DefenseWallDefenses", () => {
       expect(sprite.last("setTexture")).toEqual(["ward_stones_south_idle", 0]);
     }
 
-    // The slate ward marker does not draw; only drawWard used rounded rects.
-    const marker = s
-      .made("graphics")
-      .find((g) =>
-        g.callsTo("setName").some((args) => args[0] === "wallDefenseMarkers"),
-      );
-    expect(marker).toBeDefined();
-    expect(marker!.callsTo("fillRoundedRect")).toHaveLength(0);
+    expect(s.made("graphics")).toHaveLength(0);
   });
 
   it("L5 Ward Stones use the north strips on a south wall", () => {
@@ -468,7 +435,7 @@ describe("DefenseWallDefenses", () => {
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const face = northWallAttackY(registry);
     const enemy = makeEnemy("e1", 0, face - 24);
-    const { defenses, scene: s } = harness(5, [enemy], { wardArt: true });
+    const { defenses, scene: s } = harness(5, [enemy]);
     const sprites = s
       .made("sprite")
       .filter((sprite) =>
@@ -489,7 +456,7 @@ describe("DefenseWallDefenses", () => {
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const face = northWallAttackY(registry);
     const enemy = makeEnemy("e1", 0, face + 24);
-    const { defenses, scene: s } = harness(5, [enemy], { wardArt: true });
+    const { defenses, scene: s } = harness(5, [enemy]);
     const sprites = s
       .made("sprite")
       .filter((sprite) =>
@@ -501,7 +468,7 @@ describe("DefenseWallDefenses", () => {
     }
   });
 
-  it("L6 Witchfire Braziers draw sprites on both wings at slot 3 and skip the marker", () => {
+  it("L6 Witchfire Braziers draw sprites on both wings at slot 3 with no marker fallback", () => {
     const scene = fakeScene();
     const registry = scene.registry as unknown as Phaser.Data.DataManager;
     const gate = defenseGateSpan(registry);
@@ -558,17 +525,7 @@ describe("DefenseWallDefenses", () => {
       ]);
     }
 
-    // The green-flame brazier marker does not draw: only drawBrazier uses
-    // the green haze color.
-    const marker = s
-      .made("graphics")
-      .find((g) =>
-        g.callsTo("setName").some((args) => args[0] === "wallDefenseMarkers"),
-      );
-    expect(marker).toBeDefined();
-    const markerColors = marker!.callsTo("fillStyle").map((args) => args[0]);
-    expect(markerColors).not.toContain(0x6fe08a);
-    expect(markerColors).not.toContain(0x62e07b);
+    expect(s.made("graphics")).toHaveLength(0);
   });
 
   it("L6 Witchfire Braziers use the north strips on a south wall", () => {
@@ -714,9 +671,12 @@ describe("DefenseWallDefenses", () => {
     expect(foot - bottom).toBeLessThan(step);
   });
 
-  it.each([4, 8])(
+  it.each([
+    [4, "tier2"],
+    [8, "tier3"],
+  ] as const)(
     "L%i sentry shots queue behind the fire clip instead of cutting it",
-    (level) => {
+    (level, tier) => {
       const scene = fakeScene();
       const registry = scene.registry as unknown as Phaser.Data.DataManager;
       const gate = defenseGateSpan(registry);
@@ -730,11 +690,9 @@ describe("DefenseWallDefenses", () => {
           team: "enemy",
         },
       });
-      const { defenses, scene: s } = harness(level, [target], {
-        sentryArt: true,
-      });
+      const { defenses, scene: s } = harness(level, [target]);
       for (let t = 0; t < 2000; t += 20) defenses.tick(20);
-      expectSentryClips(s, 2);
+      expectSentryClips(s, 2, tier);
     },
   );
 
@@ -754,10 +712,10 @@ describe("DefenseWallDefenses", () => {
         },
       }),
     );
-    const { defenses, scene: s } = harness(8, enemies, { sentryArt: true });
+    const { defenses, scene: s } = harness(8, enemies);
     for (let t = 0; t < 1800; t += 20) defenses.tick(20);
     expect(defenses.isRallyActive()).toBe(true);
-    expectSentryClips(s, 2);
+    expectSentryClips(s, 2, "tier3");
   });
 
   it("Rallying Cry fires once per night and cuts cooldowns while it holds", () => {
@@ -1078,5 +1036,153 @@ describe("DefenseWallDefenses", () => {
     const heavyKb = Math.hypot(heavyMelee.knockbackVx, heavyMelee.knockbackVy);
     expect(bossKb).toBeGreaterThan(0);
     expect(heavyKb).toBeGreaterThan(bossKb);
+  });
+
+  it("L1 Twin Sentries create both sprites even when textures are missing", () => {
+    const { scene } = harness(1, []);
+    const sprites = scene
+      .made("sprite")
+      .filter((sprite) =>
+        String(sprite.last("setName")?.[0]).startsWith("wallSentry_"),
+      );
+    expect(sprites.map((sprite) => sprite.last("setName"))).toEqual([
+      ["wallSentry_0"],
+      ["wallSentry_1"],
+    ]);
+    expect(sprites[0]!.args[2]).toBe("wall_sentry_tier1_south_idle");
+  });
+
+  it("switches the sentries to the broken clip while the wall is down", () => {
+    const registry = fakeScene().registry as unknown as Phaser.Data.DataManager;
+    const face = northWallAttackY(registry);
+    const enemy = makeEnemy("e1", 0, face + 24);
+    const { defenses, setWallHp, scene } = harness(1, [enemy]);
+    const left = scene.made("sprite")[0]!;
+    setWallHp(0);
+    defenses.tick(0);
+    expect(left.last("setTexture")).toEqual([
+      wallSentryTextureKey("tier1", "south", "broken"),
+      0,
+    ]);
+    // A fallen wall keeps the sentries from firing.
+    expect(enemy.damageable.hp).toBe(500);
+    enemy.sprite.x = 5000;
+    enemy.sprite.y = 5000;
+    setWallHp(100);
+    defenses.tick(0);
+    expect(left.last("setTexture")).toEqual([
+      wallSentryTextureKey("tier1", "south", "idle"),
+      0,
+    ]);
+  });
+
+  it("a wall fall with no sentry defense does nothing", () => {
+    const { defenses, setWallHp } = harness(0, []);
+    setWallHp(0);
+    defenses.tick(0);
+  });
+
+  it("L10 Beacon Flare draws one gate-center sprite and flares when it triggers", () => {
+    const probe = fakeScene();
+    const registry = probe.registry as unknown as Phaser.Data.DataManager;
+    const gate = defenseGateSpan(registry);
+    const band = defenseWallBandLayout(registry);
+    const face = northWallAttackY(registry);
+    const enemy = makeEnemy("grunt", gate.centerX, face + 24);
+    const { defenses, setWallHp, scene } = harness(10, [enemy], {
+      audio: ["sfx_beacon_flare_01"],
+    });
+    const sprites = scene
+      .made("sprite")
+      .filter((sprite) =>
+        String(sprite.last("setName")?.[0]).startsWith("beaconFlare_"),
+      );
+    expect(sprites.map((sprite) => sprite.last("setName"))).toEqual([
+      ["beaconFlare_0"],
+    ]);
+    const flare = sprites[0]!;
+    expect(flare.x).toBeCloseTo(gate.centerX);
+    expect(flare.y).toBeCloseTo(band.topY + band.tileSize * 0.72);
+    // South strips face down into the field on this north wall; no flipY.
+    expect(flare.args[2]).toBe(beaconFlareTextureKey("south", "idle"));
+    expect(flare.last("setFlipY")).toBeUndefined();
+
+    // Idle loops on 6 frames at 5 fps.
+    defenses.tick(1000 / 5);
+    expect(flare.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "idle"),
+      1,
+    ]);
+
+    // Below 25% wall HP the flare clip plays once on 8 frames at 12 fps.
+    setWallHp(20);
+    defenses.tick(0);
+    expect(flare.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "flare"),
+      0,
+    ]);
+    expect(scene.sound.play).toHaveBeenCalledWith(
+      "sfx_beacon_flare_01",
+      expect.anything(),
+    );
+    defenses.tick(1000 / 12);
+    expect(flare.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "flare"),
+      1,
+    ]);
+    for (let i = 0; i < 7; i++) defenses.tick(1000 / 12);
+    // After the flare, the dimmed cooldown clip plays before idle returns.
+    expect(flare.last("setTexture")?.[0]).toBe(
+      beaconFlareTextureKey("south", "cooldown"),
+    );
+    for (let i = 0; i < 4; i++) defenses.tick(1000 / 6);
+    expect(flare.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "idle"),
+      0,
+    ]);
+  });
+
+  it("L10 Beacon Flare uses the north strips on a south wall", () => {
+    applyDefenseMaps(mapsFile, "night-crossroads");
+    const { scene } = harness(10, []);
+    const flare = scene
+      .made("sprite")
+      .find((sprite) =>
+        String(sprite.last("setName")?.[0]).startsWith("beaconFlare_"),
+      );
+    expect(flare).toBeDefined();
+    expect(flare!.args[2]).toBe(beaconFlareTextureKey("north", "idle"));
+    expect(flare!.last("setFlipY")).toBeUndefined();
+  });
+
+  it("plays one sound cue for each wall-defense clip start", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const audio = WALL_DEFENSE_SFX_ASSETS.map((asset) => asset.key);
+    const registry = fakeScene().registry as unknown as Phaser.Data.DataManager;
+    const gate = defenseGateSpan(registry);
+    const face = northWallAttackY(registry);
+    const enemies = [-8, 0, 8].map((dx, i) =>
+      makeEnemy(`cue${i}`, gate.centerX + dx, face + 24, {
+        damageable: {
+          id: `cue${i}`,
+          hp: 1e9,
+          maxHp: 1e9,
+          alive: true,
+          team: "enemy",
+        },
+      }),
+    );
+    const { defenses, scene, setWallHp } = harness(10, enemies, { audio });
+    defenses.tick(1);
+    defenses.onWallHit(enemies[0]!, { x: 0, y: face });
+    setWallHp(20);
+    defenses.tick(1);
+    const played = scene.sound.play.mock.calls.map(([key]) => key);
+    for (const asset of WALL_DEFENSE_SFX_ASSETS) {
+      expect(
+        played.filter((key) => key === asset.key),
+        asset.key,
+      ).toHaveLength(1);
+    }
   });
 });

@@ -1,13 +1,10 @@
 # Wall defense art spec
 
-Animated pixel-art sprites for the eight wall defenses. **Wall Sentry, Pitch
-Spouts, Wall Scorpion, Ward Stones, Witchfire Braziers, Rallying Cry and
-Scorched Ground are wired into the game.** Wall
-Sentry's 8-direction
-idle and fire strips for both tiers are under
-`public/assets/sprites/wall_sentry/`, loaded as 32×32 spritesheets by
-`GameAssetLoader`, and drawn by `WallSentrySprites` from
-`DefenseWallDefenses`. Pitch Spouts' south and north idle and spray strips are
+Animated pixel-art sprites for the eight wall defenses. **All eight defenses
+are wired into the game.** Wall Sentry's 8-direction idle and fire strips for
+its three tiers are under `public/assets/sprites/wall_sentry/`, loaded as
+32×32 spritesheets by `GameAssetLoader`, and drawn by `WallSentrySprites`
+from `DefenseWallDefenses`. Pitch Spouts' south and north idle and spray strips are
 under `public/assets/sprites/pitch_spouts/`, loaded as 32×32 spritesheets by
 `GameAssetLoader`, and drawn by `PitchSpoutSprites` from
 `DefenseWallDefenses`. Wall Scorpion's south and north idle and fire strips
@@ -26,8 +23,13 @@ by `GameAssetLoader`, and drawn by `RallyingCrySprites` from
 tiles and its 4-frame ember overlay are under
 `public/assets/sprites/scorched_ground/`, loaded by `GameAssetLoader`, and
 drawn by `ScorchedGroundSprites` from `DefenseWallDefenses` on the scorched
-rows. Beacon Flare still uses a flat
-Graphics marker at its gate slot (`WallDefenseMarkers.ts`).
+rows. Beacon Flare's south and north idle, flare and cooldown strips are under
+`public/assets/sprites/beacon_flare/`, loaded as 32×32 spritesheets by
+`GameAssetLoader`, and drawn by `BeaconFlareSprites` from
+`DefenseWallDefenses`. There are no drawn wall-band markers and no marker
+fallback. The text-only art scripts and manifests are committed in
+`tools/wall-defense-art/`; raw sources and previews stay in the ignored
+`outputs/` workspace.
 
 ## Shared rules
 
@@ -39,8 +41,8 @@ Graphics marker at its gate slot (`WallDefenseMarkers.ts`).
 - **Scale:** draw at the wall-band source scale (the band tiles are 32×32 px).
   Draw sprites at `tileSize / 32`; at the default 60 px band tile, one sprite
   pixel is 1.875 px on screen.
-- **Anchors:** center each sprite frame on its marker anchor. The wall-band
-  layout sets the anchors:
+- **Anchors:** center each sprite frame on its slot anchor. The wall-band
+  layout sets the anchors (`WallDefenseSlots.ts`):
   - Side wings have four slots on each side of the gate. From the gate
     outward: **slot 0** holds Wall Sentry (high, `0.28` tile down) and Wall
     Scorpion (low, `0.72` down). **Slot 1** holds Pitch Spouts (middle, `0.50`).
@@ -56,14 +58,16 @@ Graphics marker at its gate slot (`WallDefenseMarkers.ts`).
   - Author sprites facing down into the field (the north-wall view).
   - On a **north wall**, draw at depth `0.1`: above the wall band, below
     bodies. The field is below the wall.
-  - On a **south wall**, set `flipY = true` so the sprite faces up into the
-    field, and draw at depth `13.1`: above the wall band and bodies. The field
-    is above the wall. `wallDefenseMarkerDepth(southWall)` sets this depth for
-    both markers and the sentry sprites.
+  - On a **south wall**, Wall Sentry sets `flipY = true` so the sprite faces
+    up into the field, and draw at depth `13.1`: above the wall band and
+    bodies. The field is above the wall. `wallDefenseSlotDepth(southWall)`
+    sets this depth for every wall-defense sprite. The other defenses use
+    separate north strips instead of `flipY`.
 - **Clips:** one horizontal strip per clip, left to right, 32×32 px cells. Idle
-  clips loop. Firing, proc and flare clips play once and return to idle.
-  PixelLab clips stay within its 16-frame limit; the final strip may add local
-  in-between frames.
+  clips loop. Firing, proc, flare and cooldown clips play once and return to
+  idle; the Wall Sentry broken clip holds one static frame while the wall is
+  down. PixelLab clips stay within its 16-frame limit; the final strip may add
+  local in-between frames.
 - **PixelLab frame fixes:** PixelLab clips often do not close their loop or
   return to the rest pose, and the returned frames can be out of order. After
   each generation, check the frame order and the loop point. Fix the clip in
@@ -107,46 +111,59 @@ side of the gate. Both wings draw from the same generated 8-direction sprites
   generated frame or a repaired generated frame; no blended or interpolated
   frames. South and north keep the first-generation processed PixelLab frames;
   the four diagonals and east/west use the repaired clips described below.
-- **Palette accent:** the current sprites use the shared tier palette only.
-  The earlier idea of a cold blue glint for Hamstring Bolts (L4) and an amber
-  glint for Scatter Bolts (L8) is not implemented; upgrades reuse the same
-  clips.
+- **Broken:** 1 static frame, shown on both sentries while wall HP is 0 (the
+  wall has fallen). The sentries stop firing and rest on their anchor. The
+  strip is a locally greyed copy of the rest pose for every tier and
+  direction.
+- **Palette accent:** tier 2 (Hamstring Bolts, L4) recolours the `#fcfdfc`
+  highlight and flash pixels to cold blue `#9fe0ff`; tier 3 (Scatter Bolts,
+  L8) recolours them to amber `#ffd36b`. Both are derived from the `tier2plus`
+  horned strip set by
+  `tools/wall-defense-art/wall-sentry-fix/derive-sentry-tiers.mjs`.
 - **Placement:** slot 0 (nearest the gate), high row, on both wings. Center the
-  frame on the marker anchor. Use `flipY = true` on south walls. The game sets
-  scale `tileSize / 32` and depth `wallDefenseMarkerDepth(southWall)`.
+  frame on its slot anchor. Use `flipY = true` on south walls. The game sets
+  scale `tileSize / 32` and depth `wallDefenseSlotDepth(southWall)`.
 - **Direction picking:** the game snaps the target offset from the sentry
   to the nearest 8-way direction in clockwise-from-south order (`south`,
   `south-east`, `east`, `north-east`, `north`, `north-west`, `west`,
   `south-west`). On a south wall the Y offset is mirrored before snapping and
   the sprite is drawn with `flipY = true`. The idle loop keeps the last facing.
 - **Playback:** `WallSentrySprites` plays the fire clip on the sentry side
-  that fired (`playFire(side, tx, ty)`), loops idle for the rest of the time,
-  and returns to idle frame 0 in the same direction after frame 9. Shots that
+  that fired (`playFire(side, tx, ty)`), loops idle with a gentle vertical
+  bob for the rest of the time, and returns to idle frame 0 in the same
+  direction after frame 9. When wall HP reaches 0, `setBroken(true)` swaps
+  every sentry to the broken clip and stops firing until `setBroken(false)`.
+  Shots that
   arrive while the clip is still playing queue behind it: the current facing
   and recoil frames finish first, then the next clip starts at frame 0 aimed
   at the latest queued shot. Fast L4/L8 or Rallying Cry shots therefore never
-  cut the clip mid-recoil. If the texture keys are not loaded,
-  `WallSentrySprites.active` is false and
-  `DefenseWallDefenses` keeps the drawn sentry marker as the fallback.
+  cut the clip mid-recoil. There is no marker fallback: `WallSentrySprites`
+  always creates its sprites when the defense is unlocked, even if the
+  texture keys are not loaded.
 - **Runtime asset check:** `src/content/wallSentryAssets.test.ts` opens every
   strip listed in `WALL_SENTRY_SHEET_ASSETS` and asserts its width is
   `frames × 32` and its height is 32, where `frames` comes from
-  `WALL_SENTRY_IDLE_FRAMES` or `WALL_SENTRY_FIRE_FRAMES`.
+  `WALL_SENTRY_IDLE_FRAMES`, `WALL_SENTRY_FIRE_FRAMES` or
+  `WALL_SENTRY_BROKEN_FRAMES`.
 
 ### Tier art
 
 - **Tier 1 (wall L1–L3):** hooded archer with a smooth rounded hood, from the
   v6 PixelLab set. The base rotations were quantized to 32×32 stills per
   direction.
-- **Tier 2+ (wall L4–L10):** horned-helmet archer from the v5 PixelLab set.
-  The base rotations were quantized the same way.
-- Both sets have raw PixelLab 6-frame idle and 8-frame fire clips per
-  direction. The raw clips are unchanged. The 32 runtime strips (2 tiers × 8
-  directions × idle/fire) are
-  `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire}.png`.
-  Earlier single-direction strips are superseded and are not loaded at
-  runtime. The art scripts and intermediates stayed in the offline art
-  workspace and are not committed.
+- **Tier 2 (wall L4–L7, blue glint) and tier 3 (wall L8+, amber glint):**
+  horned-helmet archer from the v5 PixelLab set, with the `#fcfdfc` highlight
+  and flash pixels recoloured. The unloaded `tier2plus` source folder keeps the
+  plain horned set.
+- The source sets have raw PixelLab 6-frame idle and 8-frame fire clips per
+  direction. The raw clips are unchanged. The 72 runtime strips (3 tiers × 8
+  directions × idle/fire/broken) are
+  `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire,broken}.png`
+  for `tier1`, `tier2` and `tier3`. The broken strips are locally greyed
+  copies of the idle rest pose. Earlier single-direction strips are superseded
+  and are not loaded at runtime. The text-only art scripts and manifests are
+  in `tools/wall-defense-art/`; raw sources and previews stay in the ignored
+  `outputs/` workspace.
 
 ## Wall Sentry PixelLab prompts
 
@@ -237,8 +254,8 @@ alpha-thresholded to hard edges, scaled down only when its silhouette is
 larger than 24×24 px, centered in the 32×32 canvas, and mapped to a shared
 12-color palette per tier. The script also builds the rotation strips, the
 labeled preview sheets, and the per-frame color and bounding-box stats.
-Those scripts and intermediates stayed in the offline art workspace and
-are not committed.
+Those scripts and manifests are in `tools/wall-defense-art/`; raw
+intermediates stay in the ignored `outputs/` workspace.
 
 #### 8-direction animation clips
 
@@ -312,8 +329,9 @@ directions (SE, NE, NW, SW, E, W) for both tiers:
   frame steps, colors, bbox and raw job IDs).
 - Rebuilds the 16 repaired fire preview GIFs and updates
   its local GIF manifest.
-- Copies all 32 runtime strips (idle + fire for all 8 directions, both tiers)
-  to `public/assets/sprites/wall_sentry/`.
+- Copies the 32 source strips (idle + fire for all 8 directions, `tier1` and
+  `tier2plus`) to `public/assets/sprites/wall_sentry/`. Tier 2 and tier 3 are
+  then derived from `tier2plus`.
 
 For the directions it does not repair (south and north fire, and all idle
 clips), the offline build script processes the raw frames:
@@ -329,9 +347,10 @@ clips), the offline build script processes the raw frames:
 - Fire: rest, raw 1–8, rest (10 frames at 12 fps). No blended or interpolated
   frames.
 
-Processed frames, strips, 32 preview GIFs, preview sheets, the GIF manifest
-and the per-direction `8dir-anim-manifest.json` were built in the local art
-workspace. None of them are committed.
+Processed frames, strips, preview GIFs, preview sheets, the GIF manifest and
+the per-direction `8dir-anim-manifest.json` stay in the ignored `outputs/`
+workspace; their scripts and manifests are committed in
+`tools/wall-defense-art/`.
 
 ## 2. Pitch Spouts (L2) — wired
 
@@ -348,20 +367,21 @@ wings use the same generated strips (they are not separate left/right art).
   pitch `#0c0907`, amber `#d9862e`, rim `#b57638`. Every frame uses at most
   12 opaque colors and fits a 24×24 px silhouette.
 - **Placement:** slot 1, middle row, both wings. Center each frame on the
-  marker anchor. Use `flipY = true` on south walls, as with Wall Sentry.
+  slot anchor. Use `flipY = true` on south walls, as with Wall Sentry.
 - **Directions:** only `south` (faces down into the field, north-wall view)
   and `north` (faces up into the field, south-wall view) are generated.
 - **Files:** runtime strips are
   `public/assets/sprites/pitch_spouts/{south,north}_{idle,spray}.png`.
   The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
-  and the manifest stayed in the offline art workspace and are not committed.
+  and the manifest are in `tools/wall-defense-art/`.
 - **Playback:** `PitchSpoutSprites` creates one sprite per wing at the slot 1
   anchors. `pitchSpoutsDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above); the
   strips are not flipped at runtime. Both wings loop the 4-frame idle clip at
   4 fps and play the 6-frame spray clip at 12 fps on each pulse. When the
-  defense is unlocked, `DefenseWallDefenses` always skips the drawn pitch
-  marker: there is no marker fallback when textures are missing.
+  defense is unlocked,   `DefenseWallDefenses` always creates the
+  sprites and plays the sound cue: there is no marker fallback when textures
+  are missing.
 - **PixelLab jobs:** south idle `0bf2d904-ed35-43e0-8b15-bbe13250c361`, south
   spray `34b1ff37-9b73-4d6c-87c5-0e51c9ca4898`, north idle
   `a14d2dd1-c93a-4147-b91b-d68821f4665d`, north spray
@@ -389,22 +409,22 @@ avoids animal words.
   bronze `#cf6a3f`, orange `#e06b3d`, hot edge `#f2c27a`. Every frame uses at
   most 12 opaque colors and fits a 24×24 px silhouette.
 - **Placement:** slot 0, low row, both wings. Center each frame on the
-  marker anchor.
+  slot anchor.
 - **Directions:** both `south` (faces down into the field, north-wall view)
   and `north` (faces up into the field, south-wall view) are generated. The
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/wall_scorpion/{south,north}_{idle,fire}.png`.
   The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
-  and the manifest stayed in the offline art workspace and are not committed.
+  and the manifest are in `tools/wall-defense-art/`.
 - **Playback:** `WallScorpionSprites` creates one sprite per wing at the slot
   0 anchors. `wallScorpionDirectionForWall` picks the `south` strips on a
   north wall (field below) and the `north` strips on a south wall (field
   above); the strips are not flipped at runtime. Both wings loop the 6-frame
   idle clip at 6 fps and play the 5-frame fire clip at 12 fps on both wings
   when the defense shoots. When the defense is unlocked,
-  `DefenseWallDefenses` always skips the drawn scorpion marker: there is no
-  marker fallback when textures are missing.
+  `DefenseWallDefenses` always creates the sprites and plays the fire cue:
+  there is no marker fallback when textures are missing.
 - **PixelLab jobs:** south idle `4bcc2a66-d801-4637-afab-f33262e00abe`, south
   fire `d84e7144-08d7-43b8-8e9a-d2b968db5aec`, north idle
   `24b911a2-78e0-4a97-8b06-478dfb1bb0b7`, north fire
@@ -432,22 +452,22 @@ generated strips.
   and slate lit `#5a6873`). Every frame uses at most 12 opaque colors and fits
   a 24×24 px silhouette.
 - **Placement:** slot 2, middle row, both wings. Center each frame on the
-  marker anchor.
+  slot anchor.
 - **Directions:** both `south` (faces down into the field, north-wall view)
   and `north` (faces up into the field, south-wall view) are generated. The
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/ward_stones/{south,north}_{idle,proc}.png`.
   The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
-  and the manifest stayed in the offline art workspace and are not committed.
+  and the manifest are in `tools/wall-defense-art/`.
 - **Playback:** `WardStoneSprites` creates one sprite per wing at the slot 2
   anchors. `wardStonesDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above); the
   strips are not flipped at runtime. Both wings loop the 4-frame idle clip at
   3 fps and play the 5-frame proc clip at 14 fps on both wings when a wall hit
   procs the defense. When the defense is unlocked, `DefenseWallDefenses`
-  always skips the drawn ward marker: there is no marker fallback when
-  textures are missing.
+  always creates the sprites and plays the proc cue: there is no marker
+  fallback when textures are missing.
 - **PixelLab jobs:** south idle `06d8b245-df07-4708-8c71-9ef69bbeae7f`, south
   proc `1d236a17-dc11-493e-81ce-27c73ba0b2ed`, north idle
   `6d279095-92bb-49ca-b446-b831e420467f`, north proc
@@ -477,22 +497,22 @@ use the same generated strips.
   `#1e4a30` and brass rim `#cdb27a`). Every frame uses at most 12 opaque
   colors and fits a 24×24 px silhouette.
 - **Placement:** slot 3, middle row, both wings. Center each frame on the
-  marker anchor.
+  slot anchor.
 - **Directions:** both `south` (faces down into the field, north-wall view)
   and `north` (faces up into the field, south-wall view) are generated. The
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/witchfire_braziers/{south,north}_{idle,burst}.png`.
   The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
-  and the manifest stayed in the offline art workspace and are not committed.
+  and the manifest are in `tools/wall-defense-art/`.
 - **Playback:** `WitchfireBrazierSprites` creates one sprite per wing at the
   slot 3 anchors. `witchfireBraziersDirectionForWall` picks the `south` strips
   on a north wall (field below) and the `north` strips on a south wall (field
   above); the strips are not flipped at runtime. Both wings loop the 6-frame
   idle clip at 8 fps and play the 6-frame burst clip at 12 fps on both wings
   on each defense pulse. When the defense is unlocked, `DefenseWallDefenses`
-  always skips the drawn brazier marker: there is no marker fallback when
-  textures are missing.
+  always creates the sprites and plays the burst cue: there is no marker
+  fallback when textures are missing.
 - **PixelLab jobs:** south idle `c2583e3f-65f3-4dcd-b65c-1c2d0c7f3366`, south
   burst `1f6939c0-571d-4ab5-b85a-5b0a84abede4`, north idle
   `ce5c7215-3d05-4aaa-a07d-9ed29abeb776`, north burst
@@ -517,21 +537,22 @@ center (no left/right copy).
   red `#b8322f`, gold `#f0c66a`, pole `#2a1a12` (with deep red `#6e1c1a`).
   Every frame uses at most 12 opaque colors and fits a 24×24 px silhouette.
 - **Placement:** gate center, upper row (`0.30`), one sprite per wall. Center
-  each frame on the marker anchor.
+  each frame on the slot anchor.
 - **Directions:** both `south` (faces down into the field, north-wall view)
   and `north` (faces up into the field, south-wall view) are generated. The
   strips are not mirrored left/right and do not use `flipY`.
 - **Files:** runtime strips are
   `public/assets/sprites/rallying_cry/{south,north}_{idle,rally}.png`.
   The art scripts, processed frames, preview sheet/GIFs, raw PixelLab frames
-  and the manifest stayed in the offline art workspace and are not committed.
+  and the manifest are in `tools/wall-defense-art/`.
 - **Playback:** `RallyingCrySprites` creates one sprite at the gate center
   anchor. `rallyingCryDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above); the
   strips are not flipped at runtime. It loops the 6-frame idle clip at 6 fps
   and plays the 8-frame rally clip at 10 fps once when the defense triggers.
-  When the defense is unlocked, `DefenseWallDefenses` always skips the drawn
-  rally marker: there is no marker fallback when textures are missing.
+  When the defense is unlocked, `DefenseWallDefenses` always creates the
+  sprite and plays the rally cue: there is no marker fallback when textures
+  are missing.
 - **PixelLab jobs:** south idle `b54f1d98-6083-4a15-b9f2-a8202ab0e178`, south
   rally `5dad0413-364c-4269-a05f-6eb2dc7d284d`, north idle
   `c0529cb2-cb95-49a0-acf0-9e3ec685992a`, north rally
@@ -541,20 +562,39 @@ center (no left/right copy).
   frames to the base, scales the 23×28 south / 20×28 north union to 20×24 /
   17×24, and quantizes to the shared 12-color palette.
 
-## Other wall-mounted defenses — planned sprites
+## 7. Beacon Flare (L10) — wired
 
-The game currently draws a flat Graphics marker at this slot
-(`WallDefenseMarkers.ts`): a gold beacon lantern on the gate. Wall Sentry,
-Pitch Spouts, Wall Scorpion, Ward Stones, Witchfire Braziers and Rallying Cry
-use their sprites (see sections 1 to 6). The defense below has no animation or
-proc FX yet. The table below is the planned sprite spec for when its art is
-made.
+A gold beacon lantern on a stone base, mounted on the gate center. A wall has
+one beacon (no left/right copy). The art is procedural pixel art built by
+`tools/wall-defense-art/beacon-flare/build.mjs`.
 
-| Defense | Size | Clips (frames) | Accent palette | Placement |
-|---|---|---|---|---|
-| **Beacon Flare** (L10) | 32×32 | Idle: lantern flicker, 6 frames loop at 5 fps. Flare: 8 frames one-shot at 12 fps (bright star flash, then dim back to idle). | Gold `#ffd45a`, bright `#ffe27a`, iron `#a77a3f`, body `#211810` | Gate center, lower row (`0.72`). One sprite, no left/right copy. |
+- **Size:** 32×32 px per frame. Runtime strips are 32×N×32.
+- **Idle:** 6 frames at 5 fps, 1.2 s loop. The lantern flickers and returns
+  to the same pose.
+- **Flare:** 8 frames at 12 fps, one-shot (about 0.67 s): bright star flash
+  with rays toward the field, then dims back to the idle rest pose.
+- **Cooldown:** 4 frames at 6 fps, one-shot after the flare (about 0.67 s):
+  dimmed glass panes with a low flame before idle returns.
+- **Palette:** gold `#ffd45a`, bright `#ffe27a`, iron `#a77a3f`, body
+  `#211810`, with at most 12 opaque colors per frame and a silhouette inside
+  24×24 px.
+- **Placement:** gate center, lower row (`0.72`), one sprite per wall. Center
+  each frame on its slot anchor. The south strips send their flare rays down
+  into the field; the north strips send them up into the field. The strips
+  are not flipped at runtime.
+- **Files:** runtime strips are
+  `public/assets/sprites/beacon_flare/{south,north}_{idle,flare,cooldown}.png`.
+  `beacon-flare/manifest.json` and the build script are in
+  `tools/wall-defense-art/beacon-flare/`.
+- **Playback:** `BeaconFlareSprites` creates one sprite at the gate center
+  anchor. `beaconFlareDirectionForWall` picks the `south` strips on a north
+  wall (field below) and the `north` strips on a south wall (field above). It
+  loops the 6-frame idle clip at 5 fps, plays the 8-frame flare clip at 12 fps
+  when Beacon Flare triggers, then the 4-frame cooldown clip at 6 fps before
+  idle returns. `DefenseWallDefenses` always creates the sprite and plays the
+  flare cue: there is no marker fallback when textures are missing.
 
-## 7. Scorched Ground (L8) — wired
+## 8. Scorched Ground (L8) — wired
 
 Four 64×64 px scorched ground tile variants that cover floor, road and plaza
 tiles, plus a shared 4-frame ember overlay loop. The runtime draws them on
@@ -587,8 +627,8 @@ pathfinding do not change.
   `public/assets/sprites/scorched_ground/tile_00..03.png` and
   `tile_00..03_edge.png`, and the overlay strip is
   `public/assets/sprites/scorched_ground/ember.png` (256×64, 4 frames). Raw
-  tiles, processed frames, previews and the manifest stayed in the offline art
-  workspace and are not committed.
+  tiles, processed frames, previews and the manifest are in
+  `tools/wall-defense-art/`.
 - **Placement:** on the field side of the wall foot, across the full field
   width: the first four tile rows below the wall on north walls, and the
   first four tile rows above the wall on south walls. Drawn above the ground
@@ -624,4 +664,4 @@ pathfinding do not change.
 5. Witchfire Braziers — **done** (south/north idle and burst, wired to both wings)
 6. Rallying Cry — **done** (south/north idle and rally, wired to the gate center)
 7. Scorched Ground — **done** (tiles and ember overlay wired to the scorched rows)
-8. Beacon Flare
+8. Beacon Flare — **done** (south/north idle, flare and cooldown, wired to the gate center)

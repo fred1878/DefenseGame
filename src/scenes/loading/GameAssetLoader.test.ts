@@ -34,6 +34,7 @@ import type { DataStore } from "../../core/data/DataStore";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
 import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
 import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
+import { BEACON_FLARE_SHEET_ASSETS } from "../../content/beaconFlareAssets";
 import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
 import {
   SCORCHED_GROUND_EMBER_ASSET,
@@ -258,6 +259,7 @@ describe("GameAssetLoader queues", () => {
       ...WARD_STONES_SHEET_ASSETS.map((s) => s.key),
       ...WITCHFIRE_BRAZIERS_SHEET_ASSETS.map((s) => s.key),
       ...RALLYING_CRY_SHEET_ASSETS.map((s) => s.key),
+      ...BEACON_FLARE_SHEET_ASSETS.map((s) => s.key),
       SCORCHED_GROUND_EMBER_ASSET.key,
     ]);
 

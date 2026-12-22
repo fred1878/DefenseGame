@@ -1,0 +1,284 @@
+{
+  "generatedBy": "outputs/pitch-spouts/gen.mjs",
+  "processedBy": "outputs/pitch-spouts/build.mjs",
+  "directions": [
+    "south",
+    "north"
+  ],
+  "wings": "Shared clips for both wall wings",
+  "clips": {
+    "idle": {
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "spray": {
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    }
+  },
+  "frameSize": 32,
+  "maxOpaqueColors": 12,
+  "maxSilhouette": 24,
+  "palette": [
+    "#0c0907",
+    "#14100c",
+    "#2a1a12",
+    "#4a483d",
+    "#777365",
+    "#a39c86",
+    "#8a8f96",
+    "#542820",
+    "#8d4a1f",
+    "#b57638",
+    "#d9862e",
+    "#fbe293"
+  ],
+  "directionsData": {
+    "south": {
+      "label": "South (faces down into the field)",
+      "rawJobIds": {
+        "idle": "0bf2d904-ed35-43e0-8b15-bbe13250c361",
+        "spray": "34b1ff37-9b73-4d6c-87c5-0e51c9ca4898"
+      },
+      "rawFrameCounts": {
+        "idle": 5,
+        "spray": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png"
+      ],
+      "spraySelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "spray": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 30,
+        "h": 28
+      },
+      "scale": 0.8,
+      "placedSize": {
+        "w": 24,
+        "h": 22
+      },
+      "maxColors": 11,
+      "maxSilhouette": {
+        "w": 24,
+        "h": 22
+      },
+      "idle": {
+        "frames": 4,
+        "stepsPx": [
+          54,
+          26,
+          31,
+          32
+        ],
+        "colors": [
+          10,
+          11,
+          11,
+          10
+        ]
+      },
+      "spray": {
+        "frames": 6,
+        "stepsPx": [
+          146,
+          114,
+          172,
+          84,
+          69
+        ],
+        "colors": [
+          11,
+          11,
+          10,
+          9,
+          10,
+          10
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/pitch_spouts/south_idle.png",
+        "spray": "public/assets/sprites/pitch_spouts/south_spray.png"
+      }
+    },
+    "north": {
+      "label": "North (faces up into the field)",
+      "rawJobIds": {
+        "idle": "a14d2dd1-c93a-4147-b91b-d68821f4665d",
+        "spray": "3b983a13-de13-41b7-9b37-c2dd95fd5278"
+      },
+      "rawFrameCounts": {
+        "idle": 5,
+        "spray": 7
+      },
+      "idleSelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png"
+      ],
+      "spraySelection": [
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png",
+        "base.png"
+      ],
+      "alignmentShifts": {
+        "idle": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "spray": [
+          [
+            0,
+            -1
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "unionBBox": {
+        "w": 30,
+        "h": 29
+      },
+      "scale": 0.8,
+      "placedSize": {
+        "w": 24,
+        "h": 23
+      },
+      "maxColors": 11,
+      "maxSilhouette": {
+        "w": 24,
+        "h": 23
+      },
+      "idle": {
+        "frames": 4,
+        "stepsPx": [
+          41,
+          15,
+          12,
+          34
+        ],
+        "colors": [
+          10,
+          10,
+          10,
+          10
+        ]
+      },
+      "spray": {
+        "frames": 6,
+        "stepsPx": [
+          207,
+          74,
+          73,
+          58,
+          153
+        ],
+        "colors": [
+          11,
+          10,
+          10,
+          11,
+          10,
+          10
+        ]
+      },
+      "runtimeStrips": {
+        "idle": "public/assets/sprites/pitch_spouts/north_idle.png",
+        "spray": "public/assets/sprites/pitch_spouts/north_spray.png"
+      }
+    }
+  }
+}

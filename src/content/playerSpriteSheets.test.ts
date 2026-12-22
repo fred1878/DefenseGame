@@ -4,6 +4,7 @@ import {
   PLAYER_ANIM_CLIPS,
   PLAYER_ANIM_SPEC,
   PLAYER_FEET_BELOW_CENTER_WU,
+  PLAYER_MELEE_CONTACT_FRAME_BY_CLIP,
   PLAYER_SHEET_CELL_BY_CLIP,
   PLAYER_SPRITE_SHEET_ASSETS,
   playPlayerAnim,
@@ -130,27 +131,61 @@ describe("player sprite sheet catalog", () => {
     }
   });
 
-  it("retimes melee frames so contact opens the active window", () => {
+  it("retimes attack frames so contact opens the active window", () => {
     const timings = { windupMs: 120, activeMs: 120, recoveryMs: 260 };
-    expect(playerAttackPlaybackTimeScale("s", "windup", timings)).toBeCloseTo(
-      (4 * 100) / 120,
-    );
-    expect(playerAttackPlaybackTimeScale("s", "strike", timings)).toBeCloseTo(
-      (4 * 100) / 380,
-    );
-    expect(playerAttackPlaybackTimeScale("w", "windup", timings)).toBeCloseTo(
-      (2 * 100) / 120,
-    );
-    expect(playerAttackPlaybackTimeScale("w", "strike", timings)).toBeCloseTo(
-      (5 * 100) / 380,
-    );
     expect(
-      playerAttackPlaybackTimeScale("s", "strike", {
+      playerAttackPlaybackTimeScale("attack", "s", "windup", timings),
+    ).toBeCloseTo((4 * 100) / 120);
+    expect(
+      playerAttackPlaybackTimeScale("attack", "s", "strike", timings),
+    ).toBeCloseTo((4 * 100) / 380);
+    expect(
+      playerAttackPlaybackTimeScale("attack", "w", "windup", timings),
+    ).toBeCloseTo((2 * 100) / 120);
+    expect(
+      playerAttackPlaybackTimeScale("attack", "w", "strike", timings),
+    ).toBeCloseTo((5 * 100) / 380);
+    expect(
+      playerAttackPlaybackTimeScale("attack", "s", "strike", {
         windupMs: 0,
         activeMs: 0,
         recoveryMs: 0,
       }),
     ).toBe(1);
+  });
+
+  it("retimes runAttack from its own contact frames and 8-frame rows", () => {
+    const timings = { windupMs: 120, activeMs: 120, recoveryMs: 260 };
+    // West runAttack is an 8-frame row with contact on frame 7, not the
+    // 7-frame attack row with contact on frame 2.
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "w", "windup", timings),
+    ).toBeCloseTo((7 * 100) / 120);
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "w", "strike", timings),
+    ).toBeCloseTo((1 * 100) / 380);
+    // North-west swings through on frame 3 and recovers behind the hero.
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "nw", "windup", timings),
+    ).toBeCloseTo((3 * 100) / 120);
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "nw", "strike", timings),
+    ).toBeCloseTo((5 * 100) / 380);
+    expect(
+      playerAttackPlaybackTimeScale("runAttack", "s", "strike", {
+        windupMs: 0,
+        activeMs: 0,
+        recoveryMs: 0,
+      }),
+    ).toBe(1);
+  });
+
+  it("keeps every runAttack contact frame inside its row", () => {
+    for (const dir of ALL_DIRECTIONS) {
+      const contact = PLAYER_MELEE_CONTACT_FRAME_BY_CLIP.runAttack[dir];
+      expect(contact).toBeGreaterThan(0);
+      expect(contact).toBeLessThan(playerAnimFrameCount("runAttack", dir));
+    }
   });
 });
 

@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import {
+  WALL_SENTRY_BROKEN_FRAMES,
   WALL_SENTRY_DIRECTIONS,
   WALL_SENTRY_FIRE_FRAMES,
   WALL_SENTRY_IDLE_FRAMES,
@@ -34,6 +35,8 @@ type SentryState = {
   clip: WallSentryClip;
   frame: number;
   elapsedMs: number;
+  /** Accumulated time used for the idle bob, in ms. */
+  idleMs: number;
   /** Latest shot that arrived while the fire clip was still playing. */
   pendingDirection: number | null;
 };
@@ -41,8 +44,8 @@ type SentryState = {
 /**
  * The two wall-top sentry sprites. They idle-loop toward their last aim and
  * play the one-shot fire clip toward the target when the defense fires.
- * When the art textures are missing the class leaves `active` false and the
- * caller keeps the drawn sentry marker as the fallback.
+ * There is no drawn marker fallback: the sprites are created whenever the
+ * defense is unlocked, even if textures are missing.
  */
 export class WallSentrySprites {
   private readonly tier: WallSentryTier;
@@ -57,7 +60,6 @@ export class WallSentrySprites {
       WALL_SENTRY_DIRECTIONS[0]!,
       "idle",
     );
-    if (!input.scene.textures.exists(defaultKey)) return;
     for (const anchor of input.anchors) {
       const index = this.states.length;
       const sprite = input.scene.add.sprite(anchor.x, anchor.y, defaultKey, 0);
@@ -75,14 +77,10 @@ export class WallSentrySprites {
         clip: "idle",
         frame: 0,
         elapsedMs: 0,
+        idleMs: 0,
         pendingDirection: null,
       });
     }
-  }
-
-  /** True when the sprites were created (the textures are loaded). */
-  get active(): boolean {
-    return this.states.length > 0;
   }
 
   /**
@@ -110,6 +108,17 @@ export class WallSentrySprites {
     this.applyFrame(state);
   }
 
+  /** Switch every sentry to the broken clip when the wall falls, or back. */
+  setBroken(broken: boolean): void {
+    for (const state of this.states) {
+      state.clip = broken ? "broken" : "idle";
+      state.frame = 0;
+      state.elapsedMs = 0;
+      state.pendingDirection = null;
+      this.applyFrame(state);
+    }
+  }
+
   /** Advance both sentries by one tick: loop idle, play fire once. */
   tick(deltaMs: number): void {
     const dt = Math.max(0, deltaMs);
@@ -120,6 +129,7 @@ export class WallSentrySprites {
   /** Advance one sentry by `dt` ms and repaint it when a frame changed. */
   private advance(state: SentryState, dt: number): void {
     state.elapsedMs += dt;
+    state.idleMs += dt;
     let changed = false;
     for (;;) {
       const total = this.frameCount(state);
@@ -134,9 +144,16 @@ export class WallSentrySprites {
       changed = true;
     }
     if (changed) this.applyFrame(state);
+    // Gentle vertical bob while idle so static sentries feel alive.
+    if (state.clip === "idle") {
+      const bob = Math.round(Math.sin(state.idleMs / 300));
+      state.sprite.setY(state.anchor.y + bob);
+    } else {
+      state.sprite.setY(state.anchor.y);
+    }
   }
 
-  /** Loop an idle clip, or finish fire on the queued shot or back to idle. */
+  /** Loop an idle or broken clip, or finish fire on the queued shot or back to idle. */
   private wrapFrame(state: SentryState): void {
     if (state.clip !== "fire") {
       state.frame = 0;
@@ -154,6 +171,7 @@ export class WallSentrySprites {
 
   private frameCount(state: SentryState): number {
     if (state.clip === "fire") return WALL_SENTRY_FIRE_FRAMES;
+    if (state.clip === "broken") return WALL_SENTRY_BROKEN_FRAMES;
     const direction = WALL_SENTRY_DIRECTIONS[state.direction]!;
     return WALL_SENTRY_IDLE_FRAMES[this.tier][direction];
   }
