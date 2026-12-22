@@ -9,6 +9,7 @@ import { DgKit, type Button, type Tap } from "../../ui/gearPanel/dgPanelKit";
 import type { CardLabel } from "../../ui/gearPanel/cardLabelAtlas";
 import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
+import { TRAP_CHARGE_DISCOUNT_PCT } from "../../systems/materialCaps";
 
 /** Screen layout of the Fortify scene (canvas px). */
 export type FortifyLayout = {
@@ -49,6 +50,12 @@ export type FortifyUiHandlers = {
   onCopyBase(): void;
   /** Remove every structure from the sandbox layout. */
   onClearLayout(): void;
+  /** Spend one stone to raise the Yard structure slot cap. */
+  onSpendStone(): void;
+  /** Spend one mortar to add a Fortify build-band row. */
+  onSpendMortar(): void;
+  /** Spend one resin to set the trap charge discount flag. */
+  onSpendResin(): void;
 };
 
 /** What the footer shows for the current selection. */
@@ -60,6 +67,14 @@ export type FortifyUiView = {
   yardUpgradeCost: number | null;
   used: number;
   cap: number;
+  /** Stone stacks carried (spend one to raise the Yard slot cap). */
+  stone: number;
+  /** Mortar stacks carried (spend one to add a build-band row). */
+  mortar: number;
+  /** Resin stacks carried (spend one to set the trap charge discount). */
+  resin: number;
+  /** True once resin has set the trap charge discount. */
+  trapChargeDiscount: boolean;
   palette: Array<{ typeId: StructureTypeId; cost: number; armed: boolean }>;
   /** Selected structure card, or null. */
   card: {
@@ -112,6 +127,9 @@ export class FortifyUi {
   private readonly capLabel: ReturnType<DgKit["section"]>;
   private readonly hintText: Phaser.GameObjects.Text;
   private readonly yardBtn: Button;
+  private readonly stoneCapBtn: Button;
+  private readonly mortarCapBtn: Button;
+  private readonly resinCapBtn: Button;
   private readonly paletteLayer: Phaser.GameObjects.Container;
   private paletteKit: DgKit;
   private paletteCards: PaletteCard[] = [];
@@ -169,18 +187,51 @@ export class FortifyUi {
       radius: 14,
       frame: "dark",
     });
-    this.capLabel = kit.section(fy + 28);
+    this.capLabel = kit.section(fy + 14);
     this.capLabel.right.setVisible(false);
     this.yardBtn = kit.button(
       GAME.width - PAD - 188,
-      fy + 12,
+      fy + 22,
       188,
-      36,
+      32,
       "",
       "buy",
       "arrowUp",
       () => handlers.onUpgradeYard(),
       { size: 14 },
+    );
+    this.stoneCapBtn = kit.button(
+      16,
+      fy + 22,
+      104,
+      32,
+      "",
+      "neutral",
+      null,
+      () => handlers.onSpendStone(),
+      { size: 11 },
+    );
+    this.mortarCapBtn = kit.button(
+      126,
+      fy + 22,
+      96,
+      32,
+      "",
+      "neutral",
+      null,
+      () => handlers.onSpendMortar(),
+      { size: 11 },
+    );
+    this.resinCapBtn = kit.button(
+      228,
+      fy + 22,
+      102,
+      32,
+      "",
+      "neutral",
+      null,
+      () => handlers.onSpendResin(),
+      { size: 11 },
     );
     // Canvas: a wrapped, centre-aligned hint line (no wrap or align on a BitmapText).
     this.hintText = kit.text(GAME.width / 2, fy + 66, "", {
@@ -336,6 +387,9 @@ export class FortifyUi {
     };
     out.close = this.head.close.center();
     add("yard", this.yardBtn);
+    add("stone", this.stoneCapBtn);
+    add("mortar", this.mortarCapBtn);
+    add("resin", this.resinCapBtn);
     add("sell", this.sellBtn);
     add("done", this.doneBtn);
     add("rebuild", this.rebuildBtn);
@@ -377,10 +431,36 @@ export class FortifyUi {
         ? `Yard L${view.yardLevel + 1} · ${view.yardUpgradeCost}g`
         : "",
     });
+    const stone = view.stone;
+    const mortar = view.mortar;
+    const resin = view.resin;
+    this.fitCapButton(
+      this.stoneCapBtn,
+      !sandbox && stone > 0,
+      `Stone ${stone} · Yard +1 slot`,
+    );
+    this.fitCapButton(
+      this.mortarCapBtn,
+      !sandbox && mortar > 0,
+      `Mortar ${mortar} · Band +1`,
+    );
+    this.fitCapButton(
+      this.resinCapBtn,
+      !sandbox && resin > 0 && !view.trapChargeDiscount,
+      `Resin ${resin} · Trap -${TRAP_CHARGE_DISCOUNT_PCT}%`,
+    );
     this.hintText.setText(view.hint);
     this.rebuildPalette(view);
     this.updateCard(view);
     this.updateBottomRow(view);
+  }
+
+  /** Show a cap-spend button and fit its label inside the button. */
+  private fitCapButton(btn: Button, visible: boolean, label: string): void {
+    btn.set({ visible, label: visible ? label : "" });
+    if (!visible) return;
+    btn.label.shrink(label, btn.box.w - 14, 9);
+    btn.set({});
   }
 
   private updateBottomRow(view: FortifyUiView): void {

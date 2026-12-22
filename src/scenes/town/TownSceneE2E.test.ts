@@ -39,6 +39,20 @@ describe("TownSceneE2E tap targets", () => {
     });
   });
 
+  it("keeps the start-night alias for Gallows opening the day planner", () => {
+    const store = {
+      townBuildings: { gallows: { opensDayPlanner: true } },
+    } as unknown as DataStore;
+    const controls = new Map([["gallows", control(3, 4)]]);
+    const overlays = {
+      collectE2eTapTargets: () => undefined,
+    } as unknown as TownOverlays;
+    expect(collectTownUiTapTargets(store, controls, overlays)).toEqual({
+      "town-building-gallows": { x: 3, y: 4 },
+      "start-night": { x: 3, y: 4 },
+    });
+  });
+
   it("only reports the night-start button as pressable", () => {
     expect(isTownTouchButtonPressed(new Map(), "start-night")).toBe(false);
     expect(isTownTouchButtonPressed(new Map(), "other")).toBe(false);

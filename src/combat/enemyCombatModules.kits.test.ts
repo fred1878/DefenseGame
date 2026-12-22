@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { asScene, fakeScene } from "../../test/fakeScene";
-import { mockEnemyInstance } from "../../test/testEnemyInstance";
-import { PVFX_FX_ASSETS, PVFX_TEXTURE } from "../../content/combatPvfxAssets";
+import { asScene, fakeScene } from "../test/fakeScene";
+import { mockEnemyInstance } from "../test/testEnemyInstance";
+import { PVFX_FX_ASSETS, PVFX_TEXTURE } from "../content/combatPvfxAssets";
 
 const javelineer = vi.hoisted(() => ({
   meleeHit: true as boolean,
@@ -25,19 +25,19 @@ const stationary = vi.hoisted(() => ({
 const critFx = vi.hoisted(() => vi.fn());
 const pvfx = vi.hoisted(() => vi.fn());
 
-vi.mock("../../entities/EnemyCombat", async (orig) => ({
-  ...(await orig<typeof import("../../entities/EnemyCombat")>()),
+vi.mock("../entities/EnemyCombat", async (orig) => ({
+  ...(await orig<typeof import("../entities/EnemyCombat")>()),
   updateEnemyCombat: () => true,
 }));
-vi.mock("../../entities/EnemyRangedCombat", async (orig) => ({
-  ...(await orig<typeof import("../../entities/EnemyRangedCombat")>()),
+vi.mock("../entities/EnemyRangedCombat", async (orig) => ({
+  ...(await orig<typeof import("../entities/EnemyRangedCombat")>()),
   updateJavelineerCombat: () => javelineer,
   updateStationaryRangedCombat: () => stationary,
 }));
-vi.mock("../../combat/fx/BruiserPlayerCritHitFx", () => ({
+vi.mock("../combat/fx/BruiserPlayerCritHitFx", () => ({
   playBruiserMeleeCritHitOnPlayerFx: critFx,
 }));
-vi.mock("../../combat/fx/SpellPvfxProjectileFx", () => ({
+vi.mock("../combat/fx/SpellPvfxProjectileFx", () => ({
   attachPvfxProjectileFx: pvfx,
 }));
 

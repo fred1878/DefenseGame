@@ -1,4 +1,5 @@
 import type { DataStore } from "../../core/data/DataStore";
+import { effectiveWallHpMax } from "../../systems/applyNightBuffMods";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
 import { endlessHudHeader } from "./DefenseEndlessSpawn";
 import {
@@ -51,6 +52,7 @@ function campaignEndNight(
     ...(!won && lossReason !== undefined ? { lossReason } : {}),
     wallHp: run.wallHp,
     wallHpStart: run.wallHpStart,
+    wallHpMax: effectiveWallHpMax(run.save.townWallHpMax, run.nightMods),
     rewardGold: run.rewardGold,
     jackpotGold: run.jackpotGold,
     save: run.save,

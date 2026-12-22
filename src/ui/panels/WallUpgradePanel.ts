@@ -81,13 +81,17 @@ export class WallUpgradePanel {
       this.hooks.getSave(),
       this.policy,
     );
-    if (r.result.kind !== "upgraded") {
+    if (r.result.kind !== "upgraded" && r.result.kind !== "capRaised") {
       // Refused (price changed): keep the sheet open on the refusal.
       this.show();
       return;
     }
     this.hooks.onSaveChange(r.save, r.result.message);
-    this.show({ bought: r.save.buildings.wall });
+    if (r.result.kind === "upgraded") {
+      this.show({ bought: r.save.buildings.wall });
+    } else {
+      this.show();
+    }
   }
 
   /** Close and tear the sheet down; safe to call twice (teardown + close tap). */

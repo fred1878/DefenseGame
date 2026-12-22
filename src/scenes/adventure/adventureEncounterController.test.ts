@@ -1,0 +1,394 @@
+import { describe, expect, it } from "vitest";
+import type { EnemyDef } from "../../core/data/DataStore";
+import type {
+  EncounterDef,
+  EncounterLoot,
+} from "../../core/data/normalizeAdventureEncounters";
+import type { AdventureRandomEventsConfig } from "../../core/data/normalizeAdventureRandomEvents";
+import type { LootConfig } from "../../gear/loot";
+import { gearFixture } from "../../test/gearFixture";
+import {
+  AdventureEncounterController,
+  type AdventureEncounterOptions,
+  type AdventureInteractionTarget,
+} from "./adventureEncounterController";
+
+const CATALOG = gearFixture();
+
+const LOOT: LootConfig = {
+  inventoryCapacity: 20,
+  sellBackPct: 50,
+  lostNightGoldPct: 40,
+  tables: {
+    hunt: {
+      minRolls: 1,
+      maxRolls: 1,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 0,
+      rarityByLevel: [{ fromLevel: 1, weights: { common: 100 } }],
+    },
+    double: {
+      minRolls: 2,
+      maxRolls: 2,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 0,
+      rarityByLevel: [{ fromLevel: 1, weights: { common: 100 } }],
+    },
+  },
+};
+
+function enemy(hp: number, damage: number, displayName = "Grunt"): EnemyDef {
+  return {
+    hp,
+    speedWu: 40,
+    damage,
+    damageType: "impact",
+    weight: 1,
+    challengeRating: 1,
+    behavior: "meleeChaser",
+    textureKey: "enemy_grunt",
+    displayName,
+    bodyRadiusWu: 18,
+    combat: {},
+  };
+}
+
+const ENEMIES: Record<string, EnemyDef> = {
+  grunt: enemy(30, 5, "Grunt"),
+};
+
+const ENCOUNTER: EncounterDef = {
+  id: "enc_test",
+  adventureMapId: "adv-a",
+  objective: { kind: "clearGroups" },
+  groups: [{ atSec: 0, enemyId: "grunt" }],
+};
+
+const EVENTS: AdventureRandomEventsConfig = {
+  events: [{ id: "ambush", activityId: "mist_hunt" }],
+};
+
+function makeController(
+  over: Partial<AdventureEncounterOptions> = {},
+): AdventureEncounterController {
+  return new AdventureEncounterController({
+    encounter: ENCOUNTER,
+    activityId: "mist_hunt",
+    randomEvents: EVENTS,
+    rng: () => 0.9,
+    enemyDefs: ENEMIES,
+    catalog: CATALOG,
+    loot: LOOT,
+    ...over,
+  });
+}
+
+function chestLoot(tableId = "hunt", rolls = 1): EncounterLoot {
+  return { tableId, rolls, level: 1 };
+}
+
+describe("AdventureEncounterController", () => {
+  it("owns the runner, labels its objective and queues due spawns", () => {
+    const controller = makeController({ rng: () => 0 });
+    expect(controller.objectiveLabel()).toBe("Defeat all groups (0/1)");
+    expect(controller.eventLabel).toBe("Event: ambush");
+    expect(controller.lootLabel()).toBe("Loot: none");
+    expect(controller.isEscortObjective()).toBe(false);
+    expect(controller.tick(0)).toMatchObject([
+      { type: "spawn", enemyId: "grunt" },
+    ]);
+    expect(controller.tick(0)).toEqual([]);
+    expect(controller.drainSpawns()).toEqual([
+      {
+        id: "e1",
+        slot: 0,
+        groupIndex: 0,
+        enemyId: "grunt",
+        displayName: "Grunt",
+        maxHp: 30,
+        spawnZone: undefined,
+        defeated: false,
+      },
+    ]);
+    expect(controller.drainSpawns()).toEqual([]);
+  });
+
+  it("builds trigger, chest, marking and exit targets once each", () => {
+    const controller = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: {
+          kind: "interact",
+          interactables: ["lever", "ward", "lever"],
+          exitZone: "gate",
+        },
+        groups: [
+          { atSec: 0, enemyId: "grunt", trigger: "lanterns" },
+          { atSec: 0, enemyId: "grunt" },
+        ],
+        chests: [
+          { id: "cache", loot: chestLoot() },
+          { id: "lever", loot: chestLoot() },
+        ],
+      },
+    });
+    expect(controller.interactionTargets()).toEqual([
+      { kind: "trigger", id: "lanterns", label: "Use lanterns" },
+      { kind: "interactable", id: "cache", label: "Open cache" },
+      { kind: "interactable", id: "lever", label: "Open lever" },
+      { kind: "interactable", id: "ward", label: "Use ward" },
+      { kind: "exit", id: "gate", label: "Reach gate" },
+    ]);
+
+    const plain = makeController({ encounter: { ...ENCOUNTER, groups: [] } });
+    expect(plain.interactionTargets()).toEqual([]);
+  });
+
+  it("handles a missing encounter without crashing", () => {
+    const controller = makeController({
+      encounter: undefined,
+      rng: () => 0.9,
+    });
+    expect(controller.objectiveLabel()).toBe("No encounter data.");
+    expect(controller.eventLabel).toBe("");
+    expect(controller.lootLabel()).toBe("Loot: none");
+    expect(controller.isEscortObjective()).toBe(false);
+    expect(controller.tick(16)).toEqual([]);
+    expect(controller.noteEnemyKilled("e1")).toEqual([]);
+    expect(controller.damageEscort(5)).toEqual([]);
+    const target: AdventureInteractionTarget = {
+      kind: "trigger",
+      id: "x",
+      label: "Use x",
+    };
+    expect(controller.useInteraction(target)).toEqual([]);
+    expect(controller.fail()).toEqual([{ type: "lost" }]);
+    expect(controller.fail()).toEqual([]);
+    expect(controller.tick(16)).toEqual([]);
+    expect(controller.damageEscort(5)).toEqual([]);
+    expect(controller.noteEnemyKilled("e1")).toEqual([]);
+    expect(controller.useInteraction(target)).toEqual([]);
+  });
+
+  it("queues spawn descriptors with fallback enemy data and elite HP multipliers", () => {
+    const controller = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        groups: [
+          {
+            atSec: 0,
+            enemyId: "grunt",
+            count: 2,
+            spawn: { zone: "north" },
+            elite: { hpMul: 2 },
+          },
+          { atSec: 0, enemyId: "missing", elite: {} },
+          { atSec: 0, enemyId: "grunt" },
+        ],
+      },
+    });
+    expect(controller.tick(0)).toHaveLength(3);
+    expect(controller.spawnedEnemies).toHaveLength(4);
+    expect(controller.spawnedEnemies[0]).toMatchObject({
+      id: "e1",
+      slot: 0,
+      groupIndex: 0,
+      enemyId: "grunt",
+      displayName: "Grunt",
+      maxHp: 60,
+      spawnZone: "north",
+      defeated: false,
+    });
+    expect(controller.spawnedEnemies[1]).toMatchObject({ id: "e2", maxHp: 60 });
+    expect(controller.spawnedEnemies[2]).toMatchObject({
+      id: "e3",
+      groupIndex: 1,
+      enemyId: "missing",
+      displayName: "missing",
+      maxHp: 1,
+    });
+    expect(controller.spawnedEnemies[3]).toMatchObject({
+      id: "e4",
+      groupIndex: 2,
+      maxHp: 30,
+    });
+    expect(controller.drainSpawns()).toHaveLength(4);
+  });
+
+  it("reports kills once per spawn and ends the encounter when cleared", () => {
+    const controller = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        groups: [{ atSec: 0, enemyId: "grunt", count: 2 }],
+      },
+    });
+    controller.tick(0);
+    expect(controller.noteEnemyKilled("unknown")).toEqual([]);
+    expect(controller.noteEnemyKilled("e1")).toEqual([]);
+    expect(controller.spawnedEnemies[0]!.defeated).toBe(true);
+    expect(controller.noteEnemyKilled("e1")).toEqual([]);
+    expect(controller.noteEnemyKilled("e2")).toEqual([{ type: "won" }]);
+    expect(controller.status).toBe("won");
+    expect(controller.noteEnemyKilled("e2")).toEqual([]);
+    expect(controller.tick(1500)).toEqual([]);
+  });
+
+  it("routes damage to the escort for escortHp objectives", () => {
+    const controller = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: {
+          kind: "escortHp",
+          escortHp: 10,
+          durationSec: 20,
+        },
+        groups: [{ atSec: 0, enemyId: "grunt", count: 1 }],
+      },
+    });
+    expect(controller.isEscortObjective()).toBe(true);
+    controller.tick(0);
+    expect(controller.damageEscort(0)).toEqual([]);
+    expect(controller.damageEscort(5)).toEqual([]);
+    expect(controller.objectiveLabel()).toBe("Protect escort: 5/10 HP");
+    expect(controller.damageEscort(5)).toEqual([{ type: "lost" }]);
+    expect(controller.status).toBe("lost");
+    expect(controller.damageEscort(1)).toEqual([]);
+
+    const failed = makeController();
+    failed.tick(0);
+    failed.fail();
+    expect(failed.damageEscort(1)).toEqual([]);
+  });
+
+  it("emits loot on chest interaction and labels one or many items", () => {
+    const one = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: { kind: "interact", interactables: ["cache"] },
+        groups: [],
+        chests: [{ id: "cache", loot: chestLoot() }],
+      },
+    });
+    one.tick(0);
+    expect(
+      one.useInteraction({
+        kind: "interactable",
+        id: "cache",
+        label: "Open cache",
+      }),
+    ).toMatchObject([{ type: "loot" }, { type: "won" }]);
+    expect(one.drops).toHaveLength(1);
+    expect(one.lootLabel()).toBe("Loot: 1 item");
+
+    const many = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: { kind: "interact", interactables: ["cache"] },
+        groups: [],
+        chests: [{ id: "cache", loot: chestLoot("double") }],
+      },
+    });
+    many.tick(0);
+    expect(
+      many.useInteraction({
+        kind: "interactable",
+        id: "cache",
+        label: "Open cache",
+      }),
+    ).toMatchObject([{ type: "loot" }, { type: "won" }]);
+    expect(many.drops).toHaveLength(2);
+    expect(many.lootLabel()).toBe("Loot: 2 items");
+    expect(
+      many.useInteraction({ kind: "exit", id: "gate", label: "go" }),
+    ).toEqual([]);
+  });
+
+  it("emits completion loot on a kill and stops further actions", () => {
+    const controller = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        lootOnComplete: chestLoot("hunt"),
+      },
+    });
+    controller.tick(0);
+    expect(controller.noteEnemyKilled("e1")).toMatchObject([
+      { type: "loot", source: "objectiveComplete" },
+      { type: "won" },
+    ]);
+    expect(controller.drops).toHaveLength(1);
+    expect(controller.lootLabel()).toBe("Loot: 1 item");
+    expect(
+      controller.useInteraction({ kind: "trigger", id: "x", label: "x" }),
+    ).toEqual([]);
+  });
+
+  it("uses triggers, interactables and exits through the same entry point", () => {
+    const trigger = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        groups: [{ atSec: 0, enemyId: "grunt", trigger: "lanterns" }],
+      },
+    });
+    trigger.tick(0);
+    expect(trigger.spawnedEnemies).toHaveLength(0);
+    expect(
+      trigger.useInteraction({
+        kind: "trigger",
+        id: "lanterns",
+        label: "Use lanterns",
+      }),
+    ).toMatchObject([{ type: "spawn" }]);
+    expect(trigger.spawnedEnemies).toHaveLength(1);
+    expect(trigger.drainSpawns()).toHaveLength(1);
+
+    const lever = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: { kind: "interact", interactables: ["lever"] },
+        groups: [],
+      },
+    });
+    lever.tick(0);
+    expect(
+      lever.useInteraction({
+        kind: "interactable",
+        id: "lever",
+        label: "Use lever",
+      }),
+    ).toEqual([{ type: "won" }]);
+
+    const exit = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: { kind: "reachExit", exitZone: "gate" },
+        groups: [],
+      },
+    });
+    exit.tick(0);
+    expect(
+      exit.useInteraction({ kind: "exit", id: "gate", label: "Reach gate" }),
+    ).toEqual([{ type: "won" }]);
+  });
+
+  it("wins timed objectives during tick and fails on Flee", () => {
+    const timed = makeController({
+      encounter: {
+        ...ENCOUNTER,
+        objective: { kind: "surviveSec", durationSec: 1 },
+        groups: [],
+      },
+    });
+    expect(timed.tick(1000)).toEqual([{ type: "won" }]);
+    expect(timed.status).toBe("won");
+    expect(timed.tick(1)).toEqual([]);
+
+    const fled = makeController();
+    fled.tick(0);
+    expect(fled.fail()).toEqual([{ type: "lost" }]);
+    expect(fled.status).toBe("lost");
+    expect(fled.fail()).toEqual([]);
+    expect(fled.useInteraction({ kind: "exit", id: "x", label: "x" })).toEqual(
+      [],
+    );
+  });
+});

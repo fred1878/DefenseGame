@@ -100,6 +100,10 @@ function uiView(over: Partial<FortifyUiView> = {}): FortifyUiView {
     yardUpgradeCost: 20,
     used: 0,
     cap: 8,
+    stone: 0,
+    mortar: 0,
+    resin: 0,
+    trapChargeDiscount: false,
     palette: [{ typeId: "palisade", cost: 8, armed: false }],
     card: null,
     repairCost: 0,
@@ -125,6 +129,9 @@ function uiHandlers(): FortifyUiHandlers {
     onLayouts: vi.fn(),
     onCopyBase: vi.fn(),
     onClearLayout: vi.fn(),
+    onSpendStone: vi.fn(),
+    onSpendMortar: vi.fn(),
+    onSpendResin: vi.fn(),
   };
 }
 
@@ -310,6 +317,46 @@ describe("FortifyUi edge branches", () => {
     ui.destroy();
   });
 
+  it("shows cap-spend buttons only for carried materials and calls their handlers", () => {
+    const scene = fakeScene();
+    const handlers = uiHandlers();
+    const ui = new FortifyUi(asScene(scene), cfg(), handlers, () => undefined);
+    ui.update(uiView({ stone: 2, mortar: 1, resin: 1 }));
+    const targets = ui.tapTargets();
+    expect(targets.stone).toBeDefined();
+    expect(targets.mortar).toBeDefined();
+    expect(targets.resin).toBeDefined();
+    const inner = ui as unknown as {
+      stoneCapBtn: { tap: { zone: Phaser.GameObjects.Rectangle } };
+      mortarCapBtn: { tap: { zone: Phaser.GameObjects.Rectangle } };
+      resinCapBtn: { tap: { zone: Phaser.GameObjects.Rectangle } };
+    };
+    inner.stoneCapBtn.tap.zone.emit("pointerup");
+    inner.mortarCapBtn.tap.zone.emit("pointerup");
+    inner.resinCapBtn.tap.zone.emit("pointerup");
+    expect(handlers.onSpendStone).toHaveBeenCalledTimes(1);
+    expect(handlers.onSpendMortar).toHaveBeenCalledTimes(1);
+    expect(handlers.onSpendResin).toHaveBeenCalledTimes(1);
+    ui.update(uiView({ stone: 0, mortar: 0, resin: 0 }));
+    expect(ui.tapTargets().stone).toBeUndefined();
+    expect(ui.tapTargets().mortar).toBeUndefined();
+    expect(ui.tapTargets().resin).toBeUndefined();
+    ui.update(
+      uiView({
+        stone: 1,
+        mortar: 1,
+        resin: 1,
+        sandbox: { name: "S" },
+      }),
+    );
+    expect(ui.tapTargets().stone).toBeUndefined();
+    expect(ui.tapTargets().mortar).toBeUndefined();
+    expect(ui.tapTargets().resin).toBeUndefined();
+    ui.update(uiView({ resin: 1, trapChargeDiscount: true }));
+    expect(ui.tapTargets().resin).toBeUndefined();
+    ui.destroy();
+  });
+
   it("uses sandbox labels for a free card and a free upgrade", () => {
     const scene = fakeScene();
     const ui = new FortifyUi(
@@ -359,6 +406,8 @@ describe("fortifySceneView edge branches", () => {
     });
     expect(noYard.yardMax).toBe(0);
     expect(noYard.yardUpgradeCost).toBeNull();
+    expect(noYard.resin).toBe(0);
+    expect(noYard.trapChargeDiscount).toBe(false);
 
     setDataStore(
       scene.registry as unknown as Parameters<typeof setDataStore>[0],
@@ -375,6 +424,28 @@ describe("fortifySceneView edge branches", () => {
       hint: "",
     });
     expect(noCost.yardUpgradeCost).toBeNull();
+    expect(noCost.stone).toBe(0);
+    expect(noCost.mortar).toBe(0);
+
+    const stocked = new FortifyController(
+      cfg(),
+      {
+        ...save,
+        materials: { stone: 2, mortar: 3, resin: 2 },
+        caps: { trapChargeDiscount: true },
+      },
+      () => undefined,
+    );
+    const view = fortifyUiView({
+      ctl: stocked,
+      registry: scene.registry as unknown as Phaser.Data.DataManager,
+      sandbox: null,
+      hint: "",
+    });
+    expect(view.stone).toBe(2);
+    expect(view.mortar).toBe(3);
+    expect(view.resin).toBe(2);
+    expect(view.trapChargeDiscount).toBe(true);
   });
 
   it("uses free sandbox prices and fills missing charges and cooldown", () => {
