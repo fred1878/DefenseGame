@@ -1,9 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  bustAssetUrl,
   getEmbeddedBuildId,
   shortBuildIdLabel,
   townBuildIdLine,
 } from "./buildId";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("bustAssetUrl", () => {
+  it("appends the encoded build id when one is embedded", () => {
+    vi.stubEnv("VITE_BUILD_ID", "abc/123");
+    expect(bustAssetUrl("assets/a.png")).toBe("assets/a.png?v=abc%2F123");
+  });
+
+  it("leaves the path unchanged without a build id", () => {
+    vi.stubEnv("VITE_BUILD_ID", "");
+    expect(bustAssetUrl("assets/a.png")).toBe("assets/a.png");
+  });
+});
 
 describe("shortBuildIdLabel", () => {
   it("keeps short ids intact", () => {
