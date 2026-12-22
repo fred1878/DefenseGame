@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
+import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { setConsumablesConfig } from "../../gear/consumables";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
@@ -56,6 +57,7 @@ type Harness = {
   scene: ReturnType<typeof fakeScene>;
   potionBtn: ReturnType<typeof makeButton>;
   bombBtn: ReturnType<typeof makeButton>;
+  enemy: ReturnType<typeof mockEnemyInstance>;
   texts: () => FakeGameObject[];
   canAct: { value: boolean };
 };
@@ -65,9 +67,10 @@ function makeHarness(
     minor_healing_potion: 1,
     fire_bomb: 1,
   },
+  opts: { textures?: string[] } = {},
 ): Harness {
   setConsumablesConfig(consumablesFixture());
-  const scene = fakeScene();
+  const scene = fakeScene(opts.textures ? { textures: opts.textures } : {});
   const save = { ...createNewSave(), consumables: { ...charges } };
   const enemy = mockEnemyInstance({ behavior: "meleeChaser", id: "grunt" });
   enemy.sprite.x = 10;
@@ -116,6 +119,7 @@ function makeHarness(
     scene,
     potionBtn,
     bombBtn,
+    enemy,
     texts: () =>
       scene.created.filter((go) => go.kind === "text") as FakeGameObject[],
     canAct,
@@ -270,6 +274,39 @@ describe("DefenseConsumables HUD", () => {
     expect(hud.spendDetonateEmpower(500)).toBe(1);
     expect(hud.spendDetonateEmpower(1000)).toBe(4);
     expect(hud.spendDetonateEmpower(1001)).toBe(1);
+    hud.destroy();
+  });
+
+  it("lands the bomb from the scene clock at the throw-time target position", () => {
+    const h = makeHarness(
+      { fire_bomb: 1 },
+      { textures: [COMBAT_FX_TEXTURE.spellArcBomb] },
+    );
+    const hud = new DefenseConsumables(h.host);
+
+    hud.use("bomb");
+
+    const tween = h.scene.tweenConfigs.at(-1)!;
+    expect(tween.duration).toBe(280);
+    expect(tween.onComplete).toBeUndefined();
+    expect(h.scene.delayed).toHaveLength(1);
+    expect(h.scene.delayed[0]!.delay).toBe(280);
+    expect(targetHp(h)).toBe(100);
+
+    // Finishing the visual tween must not fire the blast.
+    finishTween(tween);
+    expect(targetHp(h)).toBe(100);
+    expect(h.host.flashNova).not.toHaveBeenCalled();
+
+    // The target moves away before landing; the blast stays at the throw spot.
+    h.enemy.sprite.x = 500;
+    h.enemy.sprite.y = 500;
+    h.scene.delayed[0]!.fn();
+
+    expect(h.host.flashNova).toHaveBeenCalledWith(10, 0, 90, {
+      blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
+    });
+    expect(targetHp(h)).toBe(100);
     hud.destroy();
   });
 

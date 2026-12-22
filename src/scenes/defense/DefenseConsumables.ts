@@ -184,17 +184,18 @@ export class DefenseConsumables {
         this.toast("No enemy in range");
         return;
       }
-      this.throwBomb(from, target, bomb, () => {
+      const landing = { x: target.x, y: target.y };
+      this.throwBomb(from, landing, bomb, () => {
         applySpellBlastAt(
           h.scene,
-          target.x,
-          target.y,
+          landing.x,
+          landing.y,
           blast,
           h.enemyTargets(),
           gearSpellDamageMult(blast) * gearBombDamageMult() * empoweredMul,
           h.enemySpellStatus(),
         );
-        h.flashNova(target.x, target.y, h.wu(radiusWu), {
+        h.flashNova(landing.x, landing.y, h.wu(radiusWu), {
           blastTextureKey: bomb.blast,
         });
       });
@@ -225,10 +226,10 @@ export class DefenseConsumables {
       y: to.y,
       angle: 360,
       duration: bomb.throwMs,
-      onComplete: () => {
-        sprite.destroy();
-        onLand();
-      },
+    });
+    scene.time.delayedCall(bomb.throwMs, () => {
+      sprite.destroy();
+      onLand();
     });
   }
 
