@@ -1,0 +1,74 @@
+{
+  "routes": [
+    {
+      "id": "route_caravan_escort",
+      "legs": [
+        {
+          "adventureMapId": "adv-trade-road-02",
+          "locationLabel": "Salt Ell Road (west bend)",
+          "objective": "Clear the overlook ambush"
+        },
+        {
+          "travel": { "label": "Wagon descent to the ford", "kind": "cutscene" }
+        },
+        {
+          "adventureMapId": "adv-copper-ford",
+          "locationLabel": "Copper Ford",
+          "objective": "Hold the crossing until the wagon passes"
+        }
+      ]
+    },
+    {
+      "id": "route_refugee_column",
+      "legs": [
+        { "adventureMapId": "adv-west-path", "locationLabel": "West Debt Road", "objective": "Clear the West Debt Road ambush" },
+        { "travel": { "label": "Move the column to Shanty Culvert", "kind": "cutscene" } },
+        { "adventureMapId": "adv-shanty-culvert", "locationLabel": "Shanty Culvert", "objective": "Break the Shanty Culvert ambush" }
+      ]
+    },
+    {
+      "id": "route_smuggler_crawl",
+      "legs": [
+        { "adventureMapId": "adv-smuggler-cellars", "locationLabel": "Market Undercellars" },
+        { "travel": { "kind": "cutscene" } },
+        { "adventureMapId": "adv-smuggler-tunnels", "locationLabel": "Undercroft Slip" },
+        { "travel": { "kind": "cutscene" } },
+        { "adventureMapId": "adv-smuggler-jetty", "locationLabel": "Blackwater Jetty" }
+      ]
+    },
+    {
+      "id": "route_barrow_descent",
+      "legs": [
+        { "adventureMapId": "adv-barrow-approach", "locationLabel": "Kings' Sleeve" },
+        { "travel": { "kind": "cutscene" } },
+        { "adventureMapId": "adv-barrow-deep", "locationLabel": "Barrow Deep" }
+      ]
+    },
+    {
+      "id": "route_hive_burn",
+      "legs": [
+        { "adventureMapId": "adv-hive-rim", "locationLabel": "Resin Hive Rim" },
+        { "travel": { "kind": "cutscene" } },
+        { "adventureMapId": "adv-hive-hollow", "locationLabel": "Brood Hollow" }
+      ]
+    },
+    {
+      "id": "route_cinderford",
+      "legs": [
+        { "adventureMapId": "adv-hamlet-gate", "locationLabel": "Cinderford Gate" },
+        { "travel": { "kind": "cutscene" } },
+        { "adventureMapId": "adv-lost-hamlet", "locationLabel": "Cinderford Forum" },
+        { "travel": { "kind": "cutscene" } },
+        { "adventureMapId": "adv-hamlet-reliquary", "locationLabel": "Cinderford Reliquary" }
+      ]
+    },
+    {
+      "id": "route_pilgrimage",
+      "legs": [
+        { "adventureMapId": "adv-waystone-heath", "locationLabel": "Waystone Heath" },
+        { "travel": { "kind": "menu" } },
+        { "adventureMapId": "adv-sunken-chapel", "locationLabel": "Sunken Chapel of Kairos" }
+      ]
+    }
+  ]
+}

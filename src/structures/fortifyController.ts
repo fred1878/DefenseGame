@@ -1,5 +1,13 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
+import { nightRepairDiscountPct } from "../systems/applyNightBuffMods";
+import {
+  type MaterialSpendResult,
+  spendMortar,
+  spendResin,
+  spendStone,
+  trapChargeRepairDiscountPct,
+} from "../systems/materialCaps";
 import {
   buildBand,
   isTypeUnlocked,
@@ -42,6 +50,8 @@ export type FortifyTapOutcome =
   | { kind: "moved"; uid: string; message: string }
   | { kind: "selected"; uid: string; message: string }
   | { kind: "deselected"; message: string }
+  | { kind: "capRaised"; message: string }
+  | { kind: "discountSet"; message: string }
   | { kind: "refused"; message: string };
 
 /**
@@ -191,13 +201,24 @@ export class FortifyController {
 
   /** Gold "Repair all" costs right now (0: nothing to repair or rebuild). */
   repairCost(): number {
-    return repairAllFullCost(this.cfg, this.save.defense.structures);
+    return repairAllFullCost(
+      this.cfg,
+      this.save.defense.structures,
+      nightRepairDiscountPct(this.save),
+      trapChargeRepairDiscountPct(this.save),
+    );
   }
 
   /** Gold to rebuild the selected ruin, or null when the selection is not a ruin. */
   rebuildCost(): number | null {
     const s = this.selected();
-    return s && s.ruined === true ? structureRebuildCost(this.cfg, s) : null;
+    return s && s.ruined === true
+      ? structureRebuildCost(
+          this.cfg,
+          s,
+          trapChargeRepairDiscountPct(this.save),
+        )
+      : null;
   }
 
   /** Next-tier quote for the selected structure (null: none selected, a ruin, or top tier). */
@@ -224,10 +245,42 @@ export class FortifyController {
     return { kind: "selected", uid: this.selectedUid, message: r.message };
   }
 
+  /** Spend one stone to raise the structure slot cap for the current Yard level. */
+  raiseStoneCap(): FortifyTapOutcome {
+    return this.spendCap(spendStone, "capRaised");
+  }
+
+  /** Spend one mortar to add one build-band row. */
+  raiseMortarCap(): FortifyTapOutcome {
+    return this.spendCap(spendMortar, "capRaised");
+  }
+
+  /** Spend one resin to set the trap charge discount flag. */
+  spendResin(): FortifyTapOutcome {
+    return this.spendCap(spendResin, "discountSet");
+  }
+
+  private spendCap(
+    spend: (save: SaveGame, qty?: number) => MaterialSpendResult,
+    kind: "capRaised" | "discountSet",
+  ): FortifyTapOutcome {
+    const r = spend(this.save, 1);
+    if (!r.ok) return { kind: "refused", message: r.message };
+    this.commit(r.save);
+    return { kind, message: r.message };
+  }
+
   /** Gold repairing just the selected structure costs right now (0: none, a ruin, or undamaged). */
   selectedRepairCost(): number {
     const s = this.selected();
-    return s ? structureRepairCost(this.cfg, s) : 0;
+    return s
+      ? structureRepairCost(
+          this.cfg,
+          s,
+          nightRepairDiscountPct(this.save),
+          trapChargeRepairDiscountPct(this.save),
+        )
+      : 0;
   }
 
   /** Repair the selected structure only (HP and charges), leaving the rest alone. */
@@ -240,6 +293,7 @@ export class FortifyController {
       this.save,
       this.selectedUid,
       this.policy,
+      nightRepairDiscountPct(this.save),
     );
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
@@ -247,7 +301,12 @@ export class FortifyController {
   }
 
   repairAll(): FortifyTapOutcome {
-    const r = repairAllStructures(this.cfg, this.save, this.policy);
+    const r = repairAllStructures(
+      this.cfg,
+      this.save,
+      this.policy,
+      nightRepairDiscountPct(this.save),
+    );
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
     return { kind: "deselected", message: r.message };

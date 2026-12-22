@@ -19116,6 +19116,7 @@ window.CONFIG_MOCK = {
               "name": "Master Artificer",
               "icon": "gear-hammer",
               "station": 5,
+              "attunement": 0,
               "maxRank": 3,
               "description": "The work is never finished.",
               "perRank": {
@@ -19292,28 +19293,7 @@ window.CONFIG_MOCK = {
                 "modifiers": [
                   {
                     "stat": "spellVampPct",
-                    "value": 3
-                  }
-                ]
-              },
-              "requires": []
-            },
-            {
-              "id": "bone_armour",
-              "name": "Bone Armour",
-              "icon": "skull-shield",
-              "station": 2,
-              "maxRank": 2,
-              "description": "Ribs over ribs.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "armour",
-                    "value": 4
-                  },
-                  {
-                    "stat": "allyFlatReduction",
-                    "value": 0.5
+                    "value": 1
                   }
                 ]
               },
@@ -19345,12 +19325,7 @@ window.CONFIG_MOCK = {
               "maxRank": 1,
               "description": "The ground answers when you call.",
               "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "armour",
-                    "value": 6
-                  }
-                ],
+                "modifiers": [],
                 "abilities": [
                   {
                     "kind": "risenZombie",
@@ -19469,13 +19444,13 @@ window.CONFIG_MOCK = {
               "name": "Bone Wall",
               "icon": "ribcage",
               "station": 4,
-              "maxRank": 3,
+              "maxRank": 5,
               "description": "A rampart of the fallen.",
               "perRank": {
                 "modifiers": [
                   {
                     "stat": "allyFlatReduction",
-                    "value": 0.5
+                    "value": 1
                   },
                   {
                     "stat": "allyArmour",
@@ -19990,6 +19965,7 @@ window.CONFIG_MOCK = {
               "station": 5,
               "group": "kairos_5",
               "maxRank": 1,
+              "attunement": 3,
               "description": "The night gives the last three seconds back.",
               "perRank": {
                 "modifiers": [
@@ -20049,6 +20025,7 @@ window.CONFIG_MOCK = {
               "icon": "duration",
               "station": 5,
               "maxRank": 3,
+              "attunement": 0,
               "description": "Everything you owe comes due at once.",
               "perRank": {
                 "modifiers": [
@@ -20070,6 +20047,7 @@ window.CONFIG_MOCK = {
               "name": "Still Field",
               "icon": "temporary-shield",
               "station": 5,
+              "attunement": 0,
               "maxRank": 2,
               "description": "The field takes the edge off every blow.",
               "perRank": {
@@ -20971,6 +20949,7 @@ window.CONFIG_MOCK = {
               "id": "sixth_wind",
               "name": "Sixth Wind",
               "icon": "life-in-the-balance",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Still here. Still standing.",
               "perRank": {
@@ -20995,6 +20974,7 @@ window.CONFIG_MOCK = {
               "id": "nine_lives",
               "name": "Nine Lives",
               "icon": "life-support",
+              "attunement": 0,
               "maxRank": 1,
               "description": "Nine times the night tries.",
               "perRank": {

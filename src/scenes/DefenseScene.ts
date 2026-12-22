@@ -46,7 +46,6 @@ import {
   nineLivesState,
   setTalentPlayer,
   setTalentSceneHooks,
-  aoeRadiusMult,
   gearMechanicBuffViews,
   gearRampBuffViews,
   gearStackBuffViews,
@@ -135,8 +134,9 @@ import {
   transitionDefenseToTown,
 } from "./defense/DefenseNightEnd";
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
+import { effectiveWallHpMax } from "../systems/applyNightBuffMods";
 
-import type { DamageNumberFx } from "./defense/DamageNumberFx";
+import type { DamageNumberFx } from "../combat/fx/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
 import { spawnEnemySpawnFx } from "../combat/fx/ImpactDebrisFx";
 import type { DefenseSpellDirector } from "./defense/DefenseSpellDirector";
@@ -591,7 +591,10 @@ export class DefenseScene extends Phaser.Scene {
           : subtitle,
       livingEnemies: living,
       wallHp: this.run.wallHp,
-      wallHpMax: Math.max(this.run.save.townWallHpMax, this.run.wallHp),
+      wallHpMax: Math.max(
+        effectiveWallHpMax(this.run.save.townWallHpMax, this.run.nightMods),
+        this.run.wallHp,
+      ),
       playerHp: this.run.player.damageable.hp,
       playerHpMax: this.run.player.damageable.maxHp,
       heroTag: this.run.endlessInfiniteHp ? " ∞" : "",
@@ -730,13 +733,15 @@ export class DefenseScene extends Phaser.Scene {
     this.time.delayedCall(keg.fuseMs, () => {
       sprite?.destroy();
       if (this.run.nightEnded) return;
+      const empoweredMul =
+        this.consumables?.spendDetonateEmpower(this.time.now) ?? 1;
       applySpellBlastAt(
         this,
         x,
         y,
         def,
         this.enemyTargets(),
-        gearSpellDamageMult(def) * gearBombDamageMult(),
+        gearSpellDamageMult(def) * gearBombDamageMult() * empoweredMul,
         this.run.enemySpellStatus,
       );
       showArcBombDetonationFx(
@@ -872,7 +877,7 @@ export class DefenseScene extends Phaser.Scene {
     const py = this.run.player.sprite.y;
     const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
     const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
-    const radius = this.wu(trail.radiusWu) * aoeRadiusMult();
+    const radius = this.wu(trail.radiusWu);
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
       const sprite = this.slowTrailMarker(px, py, radius);

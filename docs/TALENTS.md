@@ -30,10 +30,11 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   learning one locks the other. Stations III and V use this in every tree.
 - **Attunement** is free and derived: at 5, 10 and 15 vigils spent in one tree
   the tree grants its next passive.
-  A station V capstone additionally needs `capstoneAttunement` (attunement III)
-  in its own tree, unless the node sets its own `attunement` (`0` opts out, as
-  Ironclad does). Station III pick-one nodes need attunement II (`attunement: 2`
-  on each `*_3` group node).
+  Station V **pick-one** nodes (`group` at station V) need `capstoneAttunement`
+  (attunement III) in their tree. Other station V nodes have no attunement gate
+  unless they set `attunement` (Ironclad and Still Field use `0` for clarity in
+  data). Station III pick-one nodes need attunement II (`attunement: 2` on each
+  `*_3` group node); station III lines have no extra attunement gate.
 - **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
   / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees.
   Ranks stack: every bonus already unlocked keeps applying, so a rank-3 pact
@@ -161,7 +162,7 @@ lift only the flasks.
 | I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +6% bomb radius · **Volatile Mix** 2: +8% blast damage |
 | II | **Static Charge** 1: standing still ramps up to +100% spell damage over 5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage, hits have a 15% chance per rank to slow 30% for 1.5 s · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
 | III | **Ignite** 1: spell crits burn for 20% of the hit a second until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse 2/2)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
-| IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
+| IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 20 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
 | V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +5% crit damage, +10% bomb damage |
 
 Attunement: I +5% spell power · II +8% bomb damage · III +8% blast damage.
@@ -196,9 +197,9 @@ and Blade keeps lifesteal.
 | Station | Nodes |
 |---------|-------|
 | I | **Grave Touch** 2: +4% spell power, allies +3% lifesteal · **Ossuary** 2: +4 armour, allies +15% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: raises a zombie |
-| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +2% spell vamp · **Bone Armour** 2: +3 armour, allies +0.25 damage reduction per rank · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: +4 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
+| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +1% spell vamp · **Spirit Caller** 1: raises a wraith · **Gravecall** 1: raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
 | III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +3% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned |
-| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: allies +4 armour, +5% max HP and +0.25 damage reduction per rank · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
+| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells deal 50% / 100% additional shadow damage *(needs Cold Hands 2/2)* · **Bone Wall** 5: allies +1 damage reduction, +5 armour and +5% max HP per rank · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
 | V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +100% shadow damage and +8% move speed, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +1% spell vamp; each rank cuts the revive charge by 5 kills |
 
 Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
@@ -237,14 +238,15 @@ it.
 | Station | Nodes |
 |---------|-------|
 | I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Echo Step** 2: moving leaves a 26 WU trail that slows 30% for 1 s (60% for 2 s at 2/2) · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
-| II | **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* · **Winds of Change** 3: +2% slow strength and +15% radius on every area you cast — blasts, cones and the Echo Step trail |
+| II | **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* · **Winds of Change** 3: +2% slow strength and +15% frost spell range and radius per rank |
 | III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Long Second** 2: 10% chance to stun 1.2 s *(gates Kairos' Due)* |
 | IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* · **Time Well** 3: 10% chance a stun lasts twice as long *(gates Still Field)* |
-| V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup · **Still Field** 2: +0.5 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* |
+| V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes; pick-one, Attunement III)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup *(no attunement gate)* · **Still Field** 2: +0.5 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3; no attunement gate)* |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
-Slow and stun procs roll on weapon hits — melee swings and shots alike — so a
+Slow and stun procs roll on weapon hits and on spell direct hits — melee
+swings, shots and spell blasts alike, never on a DoT or channel tick — so a
 Kairos build controls whatever it is hitting with, and Stopped Clock pulses
 control on its own timer. Sands of Time scales its bonus from 1% up to its rank
 cap over 4 s of continuous movement and resets the moment you stop. Time Well
@@ -474,7 +476,7 @@ no reminder line), and the town's Talents button badges any unspent vigils.
 | `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
 | `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
 | `rowGates` | 0 / 6 / 12 / 18 / 24 | The station ladder: total vigils spent, wherever they went |
-| `capstoneAttunement` | 3 | A capstone needs attunement III in its own tree, not just the row |
+| `capstoneAttunement` | 3 | Station V pick-one nodes need attunement III in their tree, not just the row gate |
 | `pactGates` | 4 / 8 / 12 | Vigils needed in each tree of a previewed pact pair |
 | Effect values, rank counts, descriptions | see the tables | Tuned so a full build adds roughly 15–20% power |
 

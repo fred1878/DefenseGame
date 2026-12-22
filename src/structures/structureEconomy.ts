@@ -2,6 +2,11 @@ import type { EconomyPolicy } from "../core/economyPolicy";
 import { hasEnoughGold, spendGold } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
 import {
+  buildBandBonus,
+  structureCapBonus,
+  trapChargeRepairDiscountPct,
+} from "../systems/materialCaps";
+import {
   maxTier,
   type PlacementRules,
   placementErrorText,
@@ -35,7 +40,12 @@ export function yardLevel(save: SaveGame): number {
 
 /** Placement rules for the persistent base layout (never the sandbox). */
 export function baseRules(save: SaveGame): PlacementRules {
-  return { yardLevel: Math.max(1, yardLevel(save)), sandbox: false };
+  return {
+    yardLevel: Math.max(1, yardLevel(save)),
+    sandbox: false,
+    capBonus: structureCapBonus(save),
+    buildBandBonus: buildBandBonus(save),
+  };
 }
 
 /** Whether Fortify is available: the Yard is built. */
@@ -222,14 +232,21 @@ export function structureSlotsLeft(
   );
 }
 
-/** Gold to rebuild a ruin: `ruinRebuildPct` of what was invested (a consumed keg: `rebuyPct`). */
+/**
+ * Gold to rebuild a ruin: `ruinRebuildPct` of what was invested (a consumed keg:
+ * `rebuyPct`). A keg's rebuy is its charge refill, so the resin discount applies.
+ */
 export function structureRebuildCost(
   cfg: StructuresConfig,
   s: Pick<PlacedStructure, "typeId" | "level">,
+  trapChargeDiscountPct = 0,
 ): number {
   const def = cfg.types[s.typeId];
   const pct = def.rebuyPct ?? cfg.ruinRebuildPct;
-  return Math.ceil((structureInvestedGold(cfg, s) * pct) / 100);
+  const base = Math.ceil((structureInvestedGold(cfg, s) * pct) / 100);
+  return def.rebuyPct === undefined
+    ? base
+    : discountedRepairCost(base, trapChargeDiscountPct);
 }
 
 /**
@@ -240,6 +257,8 @@ export function structureRebuildCost(
 export function structureRepairCost(
   cfg: StructuresConfig,
   s: PlacedStructure,
+  discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): number {
   if (s.ruined === true) return 0;
   const def = cfg.types[s.typeId];
@@ -252,12 +271,20 @@ export function structureRepairCost(
   }
   if (stats.charges !== undefined && stats.charges > 0) {
     const missing = Math.max(0, stats.charges - (s.charges ?? stats.charges));
-    gold +=
+    const chargeCost =
       (missing / stats.charges) * ((invested * cfg.repairChargePct) / 100);
+    gold += discountedRepairCost(chargeCost, trapChargeDiscountPct);
   }
   const raw = Math.max(0, Math.ceil(gold - 1e-9));
   const cap = structureInvestedGold(cfg, s) - structureSellRefund(cfg, s);
-  return Math.min(raw, Math.max(0, cap));
+  return discountedRepairCost(Math.min(raw, Math.max(0, cap)), discountPct);
+}
+
+/** Apply a repair discount percent (`night_buffs.json`) to a gold cost. */
+function discountedRepairCost(cost: number, discountPct: number): number {
+  if (discountPct <= 0) return cost;
+  const pct = Math.min(100, discountPct);
+  return Math.ceil((cost * (100 - pct)) / 100);
 }
 
 /** Total gold of "Repair all" over the whole base layout. */
@@ -275,15 +302,18 @@ export function repairAllCost(
 export function repairAllFullCost(
   cfg: StructuresConfig,
   structures: readonly PlacedStructure[],
+  discountPct = 0,
+  trapChargeDiscountPct = 0,
 ): number {
-  return structures.reduce(
+  const total = structures.reduce(
     (sum, s) =>
       sum +
       (s.ruined === true
-        ? structureRebuildCost(cfg, s)
-        : structureRepairCost(cfg, s)),
+        ? structureRebuildCost(cfg, s, trapChargeDiscountPct)
+        : structureRepairCost(cfg, s, 0, trapChargeDiscountPct)),
     0,
   );
+  return discountedRepairCost(total, discountPct);
 }
 
 /** Pay for and apply full repair of every standing structure and ruin. */
@@ -291,8 +321,14 @@ export function repairAllStructures(
   cfg: StructuresConfig,
   save: SaveGame,
   policy?: EconomyPolicy,
+  discountPct = 0,
 ): StructureEconomyResult {
-  const cost = repairAllFullCost(cfg, save.defense.structures);
+  const cost = repairAllFullCost(
+    cfg,
+    save.defense.structures,
+    discountPct,
+    trapChargeRepairDiscountPct(save),
+  );
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
@@ -320,11 +356,17 @@ export function repairStructure(
   save: SaveGame,
   uid: string,
   policy?: EconomyPolicy,
+  discountPct = 0,
 ): StructureEconomyResult {
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined === true) return fail(save, "Rebuild it instead");
-  const cost = structureRepairCost(cfg, target);
+  const cost = structureRepairCost(
+    cfg,
+    target,
+    discountPct,
+    trapChargeRepairDiscountPct(save),
+  );
   if (cost <= 0) return fail(save, "Nothing to repair");
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
@@ -356,7 +398,11 @@ export function rebuildStructure(
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined !== true) return fail(save, "Not a ruin");
-  const cost = structureRebuildCost(cfg, target);
+  const cost = structureRebuildCost(
+    cfg,
+    target,
+    trapChargeRepairDiscountPct(save),
+  );
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }

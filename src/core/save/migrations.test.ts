@@ -3,6 +3,7 @@ import saveV1 from "./fixtures/save-v1.json";
 import saveV2 from "./fixtures/save-v2.json";
 import saveV3 from "./fixtures/save-v3.json";
 import saveV4 from "./fixtures/save-v4.json";
+import saveV5 from "./fixtures/save-v5.json";
 import { migrateRawSave, SAVE_MIGRATIONS } from "./migrations";
 import { SAVE_VERSION } from "./saveTypes";
 
@@ -126,6 +127,19 @@ describe("save migrations", () => {
       { typeId: "catapult", level: 1 },
     ]);
     expect(defense.layouts).toEqual([null, { structures: "nope" }]);
+  });
+
+  it("v5 → v6 bumps the version without adding daytime fields", () => {
+    const r = migrateRawSave(5, saveV5.save);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.migratedFrom).toBe(5);
+    // docs/ADVENTURE.md: older saves are not migrated for daytime fields.
+    expect("day" in r.save).toBe(false);
+    expect("tonight" in r.save).toBe(false);
+    expect(r.save.night).toBe(saveV5.save.night);
+    // pure: the fixture is untouched
+    expect("day" in saveV5.save).toBe(false);
   });
 
   it("passes a current-version save through unchanged", () => {

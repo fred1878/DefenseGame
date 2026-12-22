@@ -1,0 +1,429 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { normalizeAdventureEncounters } from "./normalizeAdventureEncounters";
+import { normalizeAdventureMaps } from "./normalizeAdventureMaps";
+import { normalizeAdventureRandomEvents } from "./normalizeAdventureRandomEvents";
+import { normalizeAdventureRoutes } from "./normalizeAdventureRoutes";
+import { normalizeAllies } from "./normalizeAllies";
+import { normalizeDayRewardProfiles } from "./normalizeDayRewardProfiles";
+import { normalizeDayShops } from "./normalizeDayShops";
+import { normalizeNightBuffs } from "./normalizeNightBuffs";
+import { normalizePermanents } from "./normalizePermanents";
+import { normalizeQuests } from "./normalizeQuests";
+import { normalizeTownMaterials } from "./normalizeTownMaterials";
+
+const dataDir = path.join(process.cwd(), "public/data");
+
+function shipped(name: string): unknown {
+  return JSON.parse(readFileSync(path.join(dataDir, name), "utf8"));
+}
+
+describe("shipped daytime stub files", () => {
+  it("normalizes every stub file that Boot loads", () => {
+    const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
+    expect(maps.maps.find((m) => m.id === "adv-mist-grove")).toEqual({
+      id: "adv-mist-grove",
+      locationLabel: "Morrow Copse",
+      spawnZones: ["north_thicket"],
+    });
+
+    const routes = normalizeAdventureRoutes(shipped("adventure_routes.json"));
+    expect(
+      routes.routes.find((r) => r.id === "route_caravan_escort")?.legs,
+    ).toHaveLength(3);
+
+    const encounters = normalizeAdventureEncounters(
+      shipped("adventure_encounters.json"),
+    );
+    expect(
+      encounters.encounters.find((e) => e.id === "enc_mist_grove"),
+    ).toMatchObject({
+      adventureMapId: "adv-mist-grove",
+      objective: { kind: "clearGroups" },
+      chests: [{ id: "grove_cache" }],
+      lootOnComplete: { tableId: "adventure-hunt-t1" },
+    });
+
+    const events = normalizeAdventureRandomEvents(
+      shipped("adventure_random_events.json"),
+    );
+    expect(events.events).toEqual([
+      { id: "ambush", activityId: "mist_hunt" },
+      { id: "shrine_choice", activityId: "mist_hunt" },
+    ]);
+
+    const profiles = normalizeDayRewardProfiles(
+      shipped("day_reward_profiles.json"),
+    );
+    expect(profiles.profiles.map((p) => p.id)).toContain(
+      "morning_hunt_standard",
+    );
+
+    const quests = normalizeQuests(shipped("quests.json"));
+    expect(quests.quests.map((q) => q.id)).toEqual(["quest_courier_lost"]);
+
+    const buffs = normalizeNightBuffs(shipped("night_buffs.json"));
+    expect(buffs.buffs.map((b) => b.id)).toContain("wall_repair_boost");
+
+    const materials = normalizeTownMaterials(shipped("town_materials.json"));
+    expect(materials.materials.map((m) => m.id)).toEqual([
+      "heartwood",
+      "stone",
+      "mortar",
+      "resin",
+    ]);
+
+    const allies = normalizeAllies(shipped("allies.json"));
+    expect(allies.allies.map((a) => a.id)).toEqual(["militia-captain"]);
+
+    const shops = normalizeDayShops(shipped("day_shops.json"));
+    expect(shops.shops.map((s) => s.id)).toContain("shop-itinerant");
+
+    const permanents = normalizePermanents(shipped("permanents.json"));
+    expect(permanents.permanents.map((p) => p.id)).toContain("relic_slot");
+  });
+});
+
+describe("normalizeAdventureMaps", () => {
+  it("dedupes spawn zones and rejects duplicate ids", () => {
+    const cfg = normalizeAdventureMaps({
+      maps: [
+        {
+          id: "adv-test",
+          locationLabel: "Test",
+          spawnZones: ["z", "z"],
+        },
+      ],
+    });
+    expect(cfg.maps[0]!.spawnZones).toEqual(["z"]);
+
+    expect(() =>
+      normalizeAdventureMaps({
+        maps: [
+          { id: "a", locationLabel: "A", spawnZones: [] },
+          { id: "a", locationLabel: "B", spawnZones: [] },
+        ],
+      }),
+    ).toThrow(/Duplicate id "a"/);
+  });
+});
+
+describe("normalizeAdventureRoutes", () => {
+  const mapLeg = { adventureMapId: "adv-a" };
+  const travel = { travel: { kind: "cutscene" } };
+  const run = (legs: unknown[]) =>
+    normalizeAdventureRoutes({
+      routes: [{ id: "route_test", legs }],
+    });
+
+  it("defaults travel kind to cutscene and omits absent labels", () => {
+    const cfg = normalizeAdventureRoutes({
+      routes: [
+        {
+          id: "route_test",
+          legs: [mapLeg, { travel: {} }, { adventureMapId: "adv-b" }],
+        },
+      ],
+    });
+    expect(cfg.routes[0]).toEqual({
+      id: "route_test",
+      legs: [
+        { adventureMapId: "adv-a" },
+        { travel: { kind: "cutscene" } },
+        { adventureMapId: "adv-b" },
+      ],
+    });
+  });
+
+  it("rejects bad leg order, missing map ids and invalid travel kinds", () => {
+    expect(() => run([])).toThrow(/Expected at least one entry/);
+    expect(() => run([travel, mapLeg])).toThrow(
+      /must start with a map and alternate/,
+    );
+    expect(() => run([mapLeg, mapLeg])).toThrow(
+      /must start with a map and alternate/,
+    );
+    expect(() => run([mapLeg, travel])).toThrow(
+      /Route must end with a map leg/,
+    );
+    expect(() => run([{}, mapLeg])).toThrow(
+      /Missing or invalid string at .*adventureMapId/,
+    );
+    expect(() => run([mapLeg, { travel: { kind: "warp" } }, mapLeg])).toThrow(
+      /Invalid value at adventure_routes\.routes\[0\]\.legs\[1\]\.travel\.kind/,
+    );
+  });
+});
+
+describe("normalizeAdventureEncounters", () => {
+  it("normalizes optional group, chest and loot fields", () => {
+    const cfg = normalizeAdventureEncounters({
+      encounters: [
+        {
+          id: "enc_test",
+          adventureMapId: "adv-a",
+          objective: { kind: "clearGroups" },
+          groups: [
+            {
+              atSec: 0,
+              enemyId: "grunt",
+              count: 1,
+              spawn: { zone: "z" },
+              trigger: "t",
+              elite: { hpMul: 1.5 },
+            },
+            {
+              atSec: 0,
+              enemyId: "ward",
+              elite: { affix: "thorn" },
+            },
+          ],
+          chests: [
+            {
+              id: "c1",
+              loot: { tableId: "t1", rolls: 1, level: 1 },
+            },
+          ],
+        },
+        {
+          id: "enc_boss",
+          adventureMapId: "adv-a",
+          objective: { kind: "boss", bossEnemyId: "shaman" },
+          groups: [],
+          lootOnComplete: { tableId: "t2", rolls: 2, level: 3 },
+        },
+        {
+          id: "enc_route",
+          adventureMapId: "adv-a",
+          objective: {
+            kind: "escortHp",
+            escortHp: 40,
+            exitZone: "gate",
+            durationSec: 90,
+            interactables: ["lever", "lever"],
+          },
+          groups: [],
+        },
+      ],
+    });
+    expect(cfg.encounters[0]!.groups[0]).toEqual({
+      atSec: 0,
+      enemyId: "grunt",
+      count: 1,
+      spawn: { zone: "z" },
+      trigger: "t",
+      elite: { hpMul: 1.5 },
+    });
+    expect(cfg.encounters[0]!.groups[1]).toEqual({
+      atSec: 0,
+      enemyId: "ward",
+      elite: { affix: "thorn" },
+    });
+    expect(cfg.encounters[1]).toEqual({
+      id: "enc_boss",
+      adventureMapId: "adv-a",
+      objective: { kind: "boss", bossEnemyId: "shaman" },
+      groups: [],
+      lootOnComplete: { tableId: "t2", rolls: 2, level: 3 },
+    });
+    expect(cfg.encounters[2]!.objective).toEqual({
+      kind: "escortHp",
+      escortHp: 40,
+      exitZone: "gate",
+      durationSec: 90,
+      interactables: ["lever"],
+    });
+  });
+
+  it("rejects objectives missing their required parameters", () => {
+    const run = (objective: Record<string, unknown>) => () =>
+      normalizeAdventureEncounters({
+        encounters: [
+          {
+            id: "enc_test",
+            adventureMapId: "adv-a",
+            objective,
+            groups: [],
+          },
+        ],
+      });
+    expect(run({ kind: "boss" })).toThrow(/A boss objective needs bossEnemyId/);
+    expect(run({ kind: "reachExit" })).toThrow(
+      /A reachExit objective needs exitZone/,
+    );
+    expect(run({ kind: "escortHp", exitZone: "gate" })).toThrow(
+      /An escortHp objective needs escortHp/,
+    );
+    expect(run({ kind: "escortHp", escortHp: 10 })).toThrow(
+      /An escortHp objective needs exitZone or durationSec/,
+    );
+    expect(run({ kind: "surviveSec" })).toThrow(
+      /A surviveSec objective needs durationSec/,
+    );
+  });
+});
+
+describe("normalizeDayRewardProfiles", () => {
+  it("accepts empty rewards and rejects inverted bands", () => {
+    const cfg = normalizeDayRewardProfiles({
+      profiles: [
+        {
+          id: "p1",
+          bands: [{ nightMin: 1, nightMax: 1, rewards: [] }],
+        },
+      ],
+    });
+    expect(cfg.profiles[0]!.bands[0]!.rewards).toEqual([]);
+
+    expect(() =>
+      normalizeDayRewardProfiles({
+        profiles: [
+          {
+            id: "p1",
+            bands: [{ nightMin: 5, nightMax: 4, rewards: [] }],
+          },
+        ],
+      }),
+    ).toThrow(/nightMax must be >= nightMin/);
+  });
+});
+
+describe("normalizeQuests", () => {
+  it("normalizes optional fields, expiresAtNight and dedupes id lists", () => {
+    const cfg = normalizeQuests({
+      quests: [
+        {
+          id: "quest_test",
+          label: "Test",
+          giver: "evening_board",
+          nightMin: 2,
+          expiresAtNight: 5,
+          expiresOnAbandon: true,
+          prerequisiteQuestIds: ["q0", "q0"],
+          requiresFlags: [],
+          chainId: "chain_trade",
+          chainRole: "short",
+          activate: "side",
+          steps: [
+            {
+              id: "s1",
+              kind: "completeActivity",
+              activityId: "mist_hunt",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    expect(cfg.quests[0]).toEqual({
+      id: "quest_test",
+      label: "Test",
+      giver: "evening_board",
+      nightMin: 2,
+      expiresAtNight: 5,
+      expiresOnAbandon: true,
+      prerequisiteQuestIds: ["q0"],
+      requiresFlags: [],
+      chainId: "chain_trade",
+      chainRole: "short",
+      activate: "side",
+      steps: [
+        {
+          id: "s1",
+          kind: "completeActivity",
+          activityId: "mist_hunt",
+          rewards: [],
+        },
+      ],
+    });
+  });
+
+  it("rejects bad windows, expiry and completeActivity steps", () => {
+    const base = {
+      id: "quest_test",
+      label: "Test",
+      giver: "evening_board",
+      nightMin: 2,
+      expiresAfterNights: 4,
+      prerequisiteQuestIds: [],
+      requiresFlags: [],
+      activate: "side",
+      steps: [{ id: "s1", kind: "eveningTurnIn", rewards: [] }],
+    };
+    const run = (quests: unknown[]) => normalizeQuests({ quests });
+
+    expect(() => run([{ ...base, nightMax: 1 }])).toThrow(
+      /nightMax must be >= nightMin/,
+    );
+    expect(() => run([{ ...base, expiresAfterNights: undefined }])).toThrow(
+      /exactly one of expiresAfterNights or expiresAtNight/,
+    );
+    expect(() => run([{ ...base, expiresAtNight: 6 }])).toThrow(
+      /exactly one of expiresAfterNights or expiresAtNight/,
+    );
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "completeActivity", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A completeActivity step needs activityId/);
+    expect(() =>
+      run([
+        {
+          ...base,
+          steps: [{ id: "s1", kind: "deliverItem", rewards: [] }],
+        },
+      ]),
+    ).toThrow(/A deliverItem step needs itemId/);
+  });
+
+  it("keeps itemId on deliverItem steps", () => {
+    const cfg = normalizeQuests({
+      quests: [
+        {
+          id: "quest_test",
+          label: "Test",
+          giver: "evening_board",
+          nightMin: 2,
+          expiresAtNight: 5,
+          prerequisiteQuestIds: [],
+          requiresFlags: [],
+          activate: "side",
+          steps: [
+            {
+              id: "s1",
+              kind: "deliverItem",
+              itemId: "unique_barrow_relic",
+              rewards: [],
+            },
+          ],
+        },
+      ],
+    });
+    expect(cfg.quests[0]?.steps[0]).toEqual({
+      id: "s1",
+      kind: "deliverItem",
+      itemId: "unique_barrow_relic",
+      rewards: [],
+    });
+  });
+});
+
+describe("normalizeDayShops", () => {
+  it("dedupes shop segments", () => {
+    const cfg = normalizeDayShops({
+      shops: [
+        {
+          id: "shop-test",
+          unlock: "quest_test",
+          segments: ["morning", "morning"],
+          stock: [],
+        },
+      ],
+    });
+    expect(cfg.shops[0]!.segments).toEqual(["morning"]);
+  });
+});

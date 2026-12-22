@@ -112,6 +112,12 @@ describe("installE2E", () => {
       e2e: defenseE2e,
     };
     let activeKey = "Town";
+    const adventure = {
+      scene: {
+        isActive: (): boolean => activeKey === "Adventure",
+        key: "Adventure",
+      },
+    };
     const town = {
       scene: {
         isActive: (): boolean => activeKey === "Town",
@@ -136,6 +142,7 @@ describe("installE2E", () => {
         }),
         getScene: vi.fn((key: string) => {
           if (key === "Defense") return defense;
+          if (key === "Adventure") return adventure;
           if (key === "Town") return town;
           return null;
         }),
@@ -160,6 +167,11 @@ describe("installE2E", () => {
 
     defenseE2e.isReady.mockReturnValue(false);
     listeners.get(Phaser.Scenes.Events.TRANSITION_COMPLETE)?.[0]?.();
+    expect(getE2EState().ready).toBe(true);
+
+    activeKey = "Adventure";
+    listeners.get(Phaser.Scenes.Events.CREATE)?.[0]?.();
+    expect(getE2EState().scene).toBe("Adventure");
     expect(getE2EState().ready).toBe(true);
 
     activeKey = "Boot";

@@ -1,0 +1,24 @@
+{
+  "permanents": [
+    {
+      "id": "fortify_cap_+1",
+      "unlocks": "+1 structure count cap (Yard)"
+    },
+    {
+      "id": "trader_request_slot",
+      "unlocks": "+1 concurrent buy request"
+    },
+    {
+      "id": "bag_row_5",
+      "unlocks": "+5 bag slots"
+    },
+    {
+      "id": "well_blessing_both",
+      "unlocks": "Well menu grants both blessing effects"
+    },
+    {
+      "id": "relic_slot",
+      "unlocks": "+1 equip on gear panel Relic row (not shared with ring/amulet)"
+    }
+  ]
+}

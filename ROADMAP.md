@@ -161,7 +161,7 @@ Leave town during the day, then bring the proceeds back for the night's defense.
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Day planner + segments | L | Gallows starts night directly | Segment state on save; menu from Gallows; explicit night start |
+| Day planner + segments | L | Gallows starts night directly | Segment state on save; menu from Gallows; explicit night start (P1 in progress) |
 | Leave town and explore | XL | Town and defense only | `AdventureScene` + `adventure-maps.json` (larger than defense); duration 1–3 segments |
 | Daytime quests | L | No | Quests tied to segment-exclusive boards (e.g. evening) |
 | Money and loot for the night | M | Night gold only | Reward bundles: loot/gold plus buffs, materials, shops, allies, permanents ([ADVENTURE.md](./docs/ADVENTURE.md#reward-archetypes)) |

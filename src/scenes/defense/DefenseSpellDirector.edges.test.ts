@@ -73,6 +73,7 @@ function makeHost(
       getFacingAngle: () => 0,
       faceToward: vi.fn(),
       showSpellCast: vi.fn(),
+      showInstantCast: vi.fn(),
       tryStartAttack: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     projectiles: [],
@@ -182,6 +183,7 @@ describe("DefenseSpellDirector slot and request guards", () => {
         getFacingAngle: () => 0,
         faceToward: vi.fn(),
         showSpellCast: vi.fn(),
+        showInstantCast: vi.fn(),
       } as unknown as DefenseSpellDirectorHost["player"],
     });
     const director = new DefenseSpellDirector(h);

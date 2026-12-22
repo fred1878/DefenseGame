@@ -42,9 +42,14 @@ import {
   setGearPlayerLookup,
   takeLifestealHeal,
 } from "../../gear/gearRuntime";
+import { applySpellDirectHitProcs } from "../../gear/gearProcs";
 import { INPUT_MODALITY_CHANGED } from "../../input/inputModality";
 import { configureSceneInput } from "../../input/inputTuning";
 import { getStructuresConfig } from "../../structures/structuresConfig";
+import {
+  applyNightBuffMods,
+  effectiveWallHpMax,
+} from "../../systems/applyNightBuffMods";
 import {
   setTalentPlayer,
   setTalentSceneHooks,
@@ -191,6 +196,7 @@ function prepareNight(scene: DefenseScene): NightPreparation {
   scene.run.save = { ...getSave(scene.registry) };
   ensureDefenseSaveSpellBar(scene.run.save);
   const store = getDataStore(scene.registry);
+  scene.run.nightMods = applyNightBuffMods(scene.run.save, store.nightBuffs);
   const setup = resolveDefenseRunSetup(
     scene.registry,
     store,
@@ -209,8 +215,11 @@ function prepareNight(scene: DefenseScene): NightPreparation {
     combat: scene.combat,
     groundAim: scene.groundAimCtl,
   });
-  // Every night starts at full max wall HP (no wall wear or carry-over).
-  scene.run.wallHp = scene.run.save.townWallHpMax;
+  // Every night starts at full max wall HP, scaled by active night buffs.
+  scene.run.wallHp = effectiveWallHpMax(
+    scene.run.save.townWallHpMax,
+    scene.run.nightMods,
+  );
   scene.run.save.townWallHp = scene.run.wallHp;
   scene.run.wallHpStart = scene.run.wallHp;
   // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
@@ -298,6 +307,11 @@ function installTalentHooks(scene: DefenseScene): void {
     healAllies: (healPct) => scene.run.allies?.healAll(healPct),
     applySpellBurn: (targetId, totalDamage, ms) =>
       scene.applySpellBurn(targetId, totalDamage, ms),
+    applySpellDirectHitProcs: (enemyId) =>
+      applySpellDirectHitProcs({
+        enemyId,
+        status: scene.run.enemySpellStatus,
+      }),
     detonateBurn: (targetId, damage, radiusWu) =>
       scene.detonateBurn(targetId, damage, radiusWu),
     castFreeSpell: (spellId, radiusMult) =>

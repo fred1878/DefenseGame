@@ -1,0 +1,14 @@
+{
+  "allies": [
+    {
+      "id": "militia-captain",
+      "displayName": "Captain Thess",
+      "defenseSpawn": { "lane": "north", "offsetWu": 120 },
+      "enemyTemplateId": "grunt_t3",
+      "hpMul": 2.5,
+      "damageMul": 0.8,
+      "ai": "escortHold",
+      "contractNightsDefault": 3
+    }
+  ]
+}

@@ -752,6 +752,17 @@ describe("shops", () => {
       normalizeSaveShops({ requests: [{ kind: "base", baseId: "x" }, 3] })
         .requests,
     ).toEqual([{ kind: "base", baseId: "x" }]);
+    expect(
+      normalizeSaveShops({
+        unlockedShopIds: ["shop-itinerant", 3, "", "shop-itinerant"],
+      }).unlockedShopIds,
+    ).toEqual(["shop-itinerant"]);
+    expect(
+      normalizeSaveShops({ unlockedShopIds: "shop-itinerant" }).unlockedShopIds,
+    ).toBeUndefined();
+    expect(
+      normalizeSaveShops({ unlockedShopIds: [1, null] }).unlockedShopIds,
+    ).toBeUndefined();
   });
 
   it("stacks upgrade level rows and caps the saved level", () => {

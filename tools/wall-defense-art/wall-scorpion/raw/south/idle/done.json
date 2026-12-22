@@ -1,0 +1,8 @@
+{
+  "direction": "south",
+  "clip": "idle",
+  "frameCount": 6,
+  "jobId": "4bcc2a66-d801-4637-afab-f33262e00abe",
+  "frames": 7,
+  "action": "Six-frame looping idle animation of the wall-mounted ballista siege engine facing south (down toward the bottom edge, into the field). The stone pedestal, timber bed, winch wheel and loaded bolt stay planted. Only the wooden crossbow bow and string flex a little with tension: frames 1 to 3 the bow limbs ease slightly back, frames 4 to 6 they ease forward to the start. Keep the exact canvas size, position, shape, and colors. No drift, no camera move, no firing, no recoil, no new parts, no extra glow, no person, no figure, no limbs, no animal, no wall, no ground, no platform. Frame 6 returns close to frame 1 for a seamless loop."
+}

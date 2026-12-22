@@ -646,6 +646,13 @@ describe("spell hit report", () => {
     applyPlayerTuning(BASE_TUNING);
   });
 
+  it("rolls spell-direct procs on a direct spell hit", () => {
+    const onSpellDirectHitProcs = vi.fn();
+    setTalentHooks({ onSpellDirectHitProcs });
+    applyDamage(makeTarget(100), playerSpellHit(10, "fire", "instant"));
+    expect(onSpellDirectHitProcs).toHaveBeenCalledWith("t");
+  });
+
   it("reports a direct player spell, and nothing else", () => {
     const onSpellHit = vi.fn();
     setTalentHooks({ onSpellHit });

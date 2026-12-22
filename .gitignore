@@ -28,10 +28,9 @@ dist-profile/
 .lean-install/
 
 # Third-party packs themselves (see CREDITS.md): only the cut sheets ship, so a
-# downloaded pack is never committed. The player packer's `--src` defaults to
-# artifacts/lpc.
+# downloaded pack is never committed.
 artifacts/anim/
-artifacts/lpc/
+artifacts/hero-8dir/
 artifacts/top-down-heroes-v2.1.zip
 artifacts/warrior/
 
@@ -46,3 +45,4 @@ mutation-report.json
 
 # Impact-direction capture frames and videos (scripts/capture/impact-directions-video.mjs)
 captures/
+outputs/

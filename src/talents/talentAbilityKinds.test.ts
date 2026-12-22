@@ -39,7 +39,7 @@ const SAMPLES: TalentAbility[] = [
   },
   { kind: "combustion", critChancePct: 2, critDamagePct: 5 },
   { kind: "spellCritBurn", pctPerSec: 10 },
-  { kind: "powderKeg", damage: 30, fuseMs: 1500, radiusWu: 60 },
+  { kind: "powderKeg", damage: 20, fuseMs: 1500, radiusWu: 60 },
   { kind: "damageVsControlPct", pct: 8 },
   { kind: "critVsControlPct", pct: 6 },
   { kind: "meleeCritChance", pct: 4 },
@@ -512,7 +512,7 @@ describe("talentAbilities (every kind)", () => {
       },
       combustion: { critChancePct: 2, critDamagePct: 5 },
       spellCritBurn: { pctPerSec: 10 },
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
       damageVsControlPct: 8,
       critVsControlPct: 6,
       meleeCritChancePct: 4,
@@ -652,7 +652,7 @@ describe("talentAbilities (every kind)", () => {
     expect(out.dodge).toEqual({ chancePct: 10 });
     expect(out.movingSpeed).toEqual({ rampMs: 2000, minPct: 4, maxPct: 24 });
     expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 20 });
-    expect(out.powderKeg).toEqual({ damage: 30, fuseMs: 1500, radiusWu: 60 });
+    expect(out.powderKeg).toEqual({ damage: 20, fuseMs: 1500, radiusWu: 60 });
     // Due Time: each rank adds 10% mitigation.
     expect(out.castGuard).toEqual({ pct: 20 });
     // Still Hour's multiplier is flat, not per rank.
@@ -783,7 +783,7 @@ const MERGE_RULES: Record<TalentAbility["kind"], Partial<TalentAbilities>> = {
   },
   combustion: { combustion: { critChancePct: 6, critDamagePct: 15 } },
   spellCritBurn: { spellCritBurn: { pctPerSec: 30 } },
-  powderKeg: { powderKeg: { damage: 90, fuseMs: 1500, radiusWu: 120 } },
+  powderKeg: { powderKeg: { damage: 60, fuseMs: 1500, radiusWu: 120 } },
   damageVsControlPct: { damageVsControlPct: 24 },
   critVsControlPct: { critVsControlPct: 18 },
   meleeCritChance: { meleeCritChancePct: 12 },
@@ -1166,7 +1166,7 @@ describe("abilityLine (every kind)", () => {
       "10% chance a spell repeats at 50% power · echoes can echo",
     );
     expect(abilityLine(byKind("powderKeg"))).toBe(
-      "A spell crit leaves a keg that detonates after 1.5 s for 30 damage",
+      "A spell crit leaves a keg that detonates after 1.5 s for 20 damage",
     );
     expect(abilityLine(byKind("movingSpeed"))).toBe(
       "+4–12% move speed while moving · max after 2 s",

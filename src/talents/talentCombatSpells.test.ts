@@ -4,6 +4,7 @@ import {
   noteTalentEnemyDied,
   noteTalentHitIgnored,
   noteTalentNonCrit,
+  noteSpellDirectHitProcs,
   noteTalentSpellHit,
   noteTalentWeaponHitTalent,
   talentControlCritMult,
@@ -266,7 +267,7 @@ describe("combustion and crit hooks", () => {
   });
 
   it("drops a powder keg on a spell crit only", () => {
-    install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
+    install({ powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
     noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
@@ -298,7 +299,7 @@ describe("combustion and crit hooks", () => {
 
   it("crits safely with no scene hooks installed", () => {
     install({
-      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      powderKeg: { damage: 20, fuseMs: 1500, radiusWu: 60 },
       spellCritBurn: { pctPerSec: 20 },
     });
     expect(() => noteTalentCrit("e1", "spell", 10, 50, 100)).not.toThrow();
@@ -399,6 +400,26 @@ describe("Kairos rolls", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     noteTalentWeaponHitTalent("e2");
     expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+  });
+
+  it("forwards spell-direct procs to the scene", () => {
+    const applySpellDirectHitProcs = vi.fn();
+    hooks();
+    setTalentSceneHooks({
+      controlStatus: () => FREE,
+      spawnKeg: () => undefined,
+      applyBurn: () => undefined,
+      applyBleed: () => undefined,
+      isBurning: () => false,
+      inMeleeRange: () => false,
+      reflectHit: () => undefined,
+      stunLine: () => undefined,
+      coinFlip: () => undefined,
+      applySpellDirectHitProcs,
+    });
+    setTalentAbilities(emptyAbilities());
+    noteSpellDirectHitProcs("e3");
+    expect(applySpellDirectHitProcs).toHaveBeenCalledWith("e3");
   });
 
   it("leaves a control's own crit roll alone at zero crit chance", () => {

@@ -15,10 +15,12 @@ import type { SaveTalents } from "../../talents/talentTypes";
  * v4: the siege engine split; an old ballista above L1 becomes a catapult.
  * v5: the palisade ladder lost its middle rung (its L3 art is the L2 again and
  *     the old L2 stone fence is the `wall` type).
+ * v6: the daytime planner (`day`, absent until the first won night; see
+ *     docs/ADVENTURE.md). Older saves are not migrated for daytime fields.
  * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
  * change that cannot be read as-is.
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */
@@ -75,6 +77,22 @@ export type SaveGame = {
   spellBar: SaveSpellBar;
   /** Fortify layout: placed structures and sandbox layouts (see docs/STRUCTURES.md). */
   defense: SaveDefense;
+  /** Day planner calendar day. Absent until the first won night after night 1. */
+  day?: SaveDay;
+  /** Quest progress keyed by quest id (`quests.json`; see docs/ADVENTURE.md). */
+  quests?: { progress: Record<string, SaveQuestProgress> };
+  /** Adventure areas unlocked by day content. */
+  adventure?: { unlockedAreaIds: string[] };
+  /** Cap-raise material stacks (`town_materials.json`). */
+  materials?: Record<string, number>;
+  /** Raised town/Fortify caps bought with cap materials (`save.caps`). */
+  caps?: SaveCaps;
+  /** Next-night buffs from day content (`night_buffs.json`). */
+  nightBuffs?: SaveNightBuff[];
+  /** Support ally contracts (`allies.json`). */
+  allies?: Array<{ allyId: string; nightsLeft: number }>;
+  /** One-time unlock ids (`permanents.json`). */
+  permanents?: string[];
   flags: string[];
   /**
    * Debug-menu settings for this run. Older saves omit it; `normalizeSave`
@@ -105,6 +123,74 @@ export type SaveDebug = {
   infiniteWallHp: boolean;
   /** Debug cheat: the player's palisades, turrets and kegs keep their HP. */
   infiniteStructureHp: boolean;
+};
+
+/** One of the three calendar-day segments (`docs/ADVENTURE.md`). */
+export type DaySegment = "morning" | "afternoon" | "evening";
+
+/** A committed adventure that has not finished yet. */
+export type SaveDayActiveRun = {
+  activityId: string;
+  routeLeg?: number;
+  adventureState?: unknown;
+};
+
+/** Rollback target for abandoning a committed activity. */
+export type SaveDaySnapshot = {
+  segment: DaySegment;
+  spent: DaySegment[];
+};
+
+/** The current calendar day in town; reset on a won night, kept on a loss. */
+export type SaveDay = {
+  segment: DaySegment;
+  spent: DaySegment[];
+  beforeCommit?: SaveDaySnapshot;
+  activeRun?: SaveDayActiveRun;
+  /** Menu branch picks for this day (cleared on the won-night reset). */
+  lastMenuChoices?: Record<string, string>;
+  /** Activity id → campaign night when its cooldown clock started. */
+  activityCooldownAnchor?: Record<string, number>;
+};
+
+export type SaveNightBuff = {
+  buffId: string;
+  nightsLeft: number;
+};
+
+/**
+ * Raised town / Fortify caps bought with cap materials (`town_materials.json`).
+ * One canonical field per cap; values are raise counts (or a flag for resin).
+ */
+export type SaveCaps = {
+  /** Raised max upgrade level per town building id (e.g. `wall`). */
+  buildings?: Record<string, number>;
+  /** Raised structure-slot cap. */
+  structureSlots?: number;
+  /** Raised Fortify build-band row cap. */
+  buildBandRows?: number;
+  /** Trap charge refill discount flag from resin. */
+  trapChargeDiscount?: boolean;
+};
+
+export type SaveQuestProgress = {
+  status: "available" | "active" | "completed" | "expired";
+  stepIndex: number;
+  choices?: Record<string, string>;
+  counters?: Record<string, number>;
+  startedNight?: number;
+};
+
+/** End state of a committed adventure run (`systems/adventureEndRules.ts`). */
+export type AdventureResult = {
+  /** `day_activities.json` id of the committed run. */
+  activityId: string;
+  /** True when the run met its objective; a wipe or Flee is false. */
+  won: boolean;
+  /** Drops from triggers that already fired during the run (kept on a loss too). */
+  drops?: ItemDraft[];
+  /** On a won route leg: next leg index; omit on a single map or final leg. */
+  nextRouteLeg?: number;
 };
 
 export type NightResult = {

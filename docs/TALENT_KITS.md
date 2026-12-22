@@ -105,7 +105,7 @@ No number in the kit has been agreed.
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
 | Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
-| Winds of Change | II | +2% slow strength per rank and +15% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
+| Winds of Change | II | +2% slow strength per rank and +15% frost spell range and radius per rank |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Long Second | III | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun; gates Kairos' Due |
@@ -113,9 +113,9 @@ No number in the kit has been agreed.
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
 | Time Well | IV | 10% chance per rank that any stun the player applies lasts ×2; gates Still Field |
-| Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
+| Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night; needs Attunement III (`attunement: 3`) |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
-| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
+| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`); no attunement gate (`attunement: 0`) |
 | Still Field | V | +0.5 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
@@ -123,8 +123,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 ### Where the behaviours live
 
 - **Stuns and slows:** `EnemySpellStatusMap.applyStun` rolls Time Well's
-  doubling, and `applySlow` multiplies by Winds of Change's slow strength, so
-  procs, spells and the trail all share both.
+  doubling, and `applySlow` multiplies by Winds of Change's slow strength.
+  Frost blast radius and cone reach widen through `spellBlastRadiusWu` /
+  `spellConeRangeWu` when the spell's type is frost.
 - **De-sync and Stolen Frame:** `DamageSystem` checks the dodge before any HP
   is lost and reports the ignored hit through `talentHooks`; the scene returns
   it with `gearSpellDamageMult()` and a stun.
@@ -138,10 +139,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
   collider, and the scene disables it when Drift is learned.
 - **Sands of Time:** `talentCombat.movingSpeedMult()` reads a movement run
   clock fed by `noteTalentMovement`, applied in `DefenseFrameTick`.
-- **Echo Step / Winds of Change:** trail dots live in `DefenseScene`; every
-  spell blast radius goes through `combat/rules/spellRadius.ts`, which widens
-  the area when the spell's on-hit applies a slow, so the damage radius,
-  telegraph and FX always match. Each dot draws the 64-frame frost-patch loop
+- **Echo Step / Winds of Change:** trail dots live in `DefenseScene` at their
+  authored radius; frost spell areas go through `combat/rules/spellRadius.ts`
+  for Winds of Change reach. Each dot draws the 64-frame frost-patch loop
   `fx_kairos_frost_trail` as a fading ground sprite (art credit in
   `CREDITS.md`). A dot slows as soon as it drops, but draws no marker until the
   deferred FX batch has loaded the sheet.
@@ -150,9 +150,8 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
 ### Still open
 
-- Winds of Change now widens every spell area, not only the ones that slow
-  (it used to gate on the spell applying a slow in its area). The Echo Step
-  trail is the one non-spell area it also widens.
+- Winds of Change widens **frost** spell blast radius and cone reach only; slow
+  strength still applies to every slow the player applies.
 - Slowglass's slow duration stacking with other slows is still just
   longest-wins in the status map, not a Kairos-specific rule.
 - None of these behaviours is priced by the economy model, so `power.ts` reads
@@ -306,10 +305,10 @@ Gift, Requiem, Kindred Bones — and the tree's subtitle changes from
 the risen". Lifesteal stays Blade's and gear's.
 
 **Approved shape:** Grave Gift at station I raises a zombie; Spirit Caller (new,
-station II) raises a wraith; Gravecall (now station III) raises a second zombie
+station II) raises a wraith; Gravecall (station II, gated by Ossuary) raises a second zombie
 and puts a revive charge on the bar; Deathless Vow raises the second wraith;
 Kindred Bones and The Choir carry the ally scaling. The rebuild takes the tree
-from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
+from 18 nodes / 30 ranks to **19 nodes / 33 ranks**.
 
 ### What the nodes would do
 
@@ -320,15 +319,14 @@ from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
 | I | **Choir Initiate** | 1 | +6 max HP per ally summoned this fight, counting every summon including a re-summon |
 | I | **Grave Gift** | 1 | **Raises the zombie at night start**. Moved here from II |
 | II | **Cold Hands** | 2 | +10% frost damage per rank (up from 8%); for 5 s after you cast a frost spell, melee allies' hits slow 40% |
-| II | **Marrow Gift** | 2 | +2% spell vamp per rank (was +2% lifesteal) |
-| II | **Bone Armour** | 2 | +3 armour per rank; allies gain +0.25 flat damage reduction per rank |
+| II | **Marrow Gift** | 2 | +1% spell vamp per rank (was +2% lifesteal) |
 | II | **Spirit Caller** | 1 | **New.** Raises the wraith at night start |
+| II | **Gravecall** | 1 | Raises a second zombie *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
 | III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +3% lifesteal |
 | III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
 | III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
-| III | **Gravecall** | 1 | +4 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
-| IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; your frost spells also deal 50% / 100% of their damage as **shadow** *(needs Cold Hands 2/2)* |
-| IV | **Bone Wall** | 3 | Allies gain +4 armour, +5% max HP and +0.25 flat damage reduction per rank |
+| IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; frost spells deal 50% / 100% **additional shadow damage** *(needs Cold Hands 2/2)* |
+| IV | **Bone Wall** | 5 | Allies gain +1 damage reduction, +5 armour and +5% max HP per rank |
 | IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
 | IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
 | IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |
@@ -340,9 +338,9 @@ Attunement stays frost/spell-power flavoured: I +4% spell power, II +6 max HP,
 III +5% frost damage.
 
 Chains: Necrotic Bloom ← Cold Hands 2/2, Gravecall ← Ossuary 2/2, Deathless
-Vow ← Spirit Caller (replacing Bone Armour 2/2), Rite of Bones none, Grave Pact
+Vow ← Spirit Caller, Rite of Bones none, Grave Pact
 none. The pick-one pairs stay: Dirge / Requiem at III and The Choir / Deathless
-at V. Stations now hold I 4, II 4, III 4, IV 5, V 3.
+at V. Stations now hold I 4, II 4, III 3, IV 5, V 3.
 
 ### The two allies
 
@@ -523,7 +521,7 @@ all.
 
 | # | Question | Draft |
 |---|----------|-------|
-| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 2% per rank (4% at 2/2)? | Yes to the first; 2% per rank |
+| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 1% per rank (2% at 2/2)? | Yes to the first; 1% per rank |
 | 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 3% per rank? | Heals the ally; 3% per rank (6% at 2/2) |
 | 3 | Cold Hands: is the 5 s a buff window after any frost cast, and how long does the 40% slow last? Does the wraith count as a melee ally? | 5 s window, 2 s slow, wraith counts |
 | 4 | Ossuary's ally +15/30% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |

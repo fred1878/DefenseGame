@@ -3,7 +3,12 @@ import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { talentFixture } from "../test/talentFixture";
 import { getTalentCatalog } from "./talentCatalog";
 import { requirementLine } from "./talentText";
-import { attunementEffect, talentBonus, talentEffectAt } from "./talentEffects";
+import {
+  attunementEffect,
+  kairosSlowStunHitScope,
+  talentBonus,
+  talentEffectAt,
+} from "./talentEffects";
 import {
   awardNightTalentPoints,
   canLearn,
@@ -282,6 +287,42 @@ describe("talents", () => {
     expect(lockReason(cat, wide, { tree: a3.tree, node: optedOut })).toBeNull();
   });
 
+  it("Kairos Due Time opts out of capstone attunement; Rewind keeps attunement III", () => {
+    const live = getTalentCatalog();
+    const kairos = live.trees.find((t) => t.id === "kairos");
+    expect(kairos).toBeDefined();
+    const dueTime = kairos!.nodes.find((n) => n.id === "due_time");
+    const rewind = kairos!.nodes.find((n) => n.id === "rewind");
+    const stillField = kairos!.nodes.find((n) => n.id === "still_field");
+    expect(dueTime).toBeDefined();
+    expect(rewind).toBeDefined();
+    expect(stillField).toBeDefined();
+    expect(nodeAttunementGate(live, dueTime!)).toBe(0);
+    expect(nodeAttunementGate(live, stillField!)).toBe(0);
+    expect(nodeAttunementGate(live, rewind!)).toBe(3);
+  });
+
+  it("only station-V pick-one nodes need capstone attunement in shipped trees", () => {
+    const live = getTalentCatalog();
+    const top = live.config.rowGates.length;
+    const cap = live.config.capstoneAttunement;
+    for (const tree of live.trees) {
+      for (const node of tree.nodes) {
+        const gate = nodeAttunementGate(live, node);
+        if (node.attunement !== undefined) {
+          expect(gate, `${tree.id}/${node.id}`).toBe(node.attunement);
+        } else if (node.station === top && node.group) {
+          expect(gate, `${tree.id}/${node.id}`).toBe(cap);
+        } else {
+          expect(gate, `${tree.id}/${node.id}`).toBe(0);
+        }
+        if (node.station === 3 && node.group) {
+          expect(node.attunement, `${tree.id}/${node.id}`).toBe(2);
+        }
+      }
+    }
+  });
+
   it("earns pact ranks from spend in both trees, for free", () => {
     expect(pactRank(cat, { ranks: {}, earned: 9 }, cat.pacts[0]!)).toBe(0);
     const one = { ranks: { a1: 1, b1: 1 }, earned: 9 };
@@ -354,6 +395,48 @@ describe("talents", () => {
       { stat: "attackSpeedPct", value: 4 },
     ]);
     expect(bonus.procs).toEqual([]);
+  });
+
+  it("tags only Kairos slow and stun procs", () => {
+    expect(
+      kairosSlowStunHitScope("blade", {
+        kind: "stun",
+        chancePct: 10,
+        ms: 500,
+      }),
+    ).toEqual({ kind: "stun", chancePct: 10, ms: 500 });
+    expect(
+      kairosSlowStunHitScope("kairos", {
+        kind: "dot",
+        damageType: "fire",
+        chancePct: 5,
+        dps: 2,
+        ms: 1000,
+      }).hitScope,
+    ).toBeUndefined();
+    expect(
+      kairosSlowStunHitScope("kairos", {
+        kind: "slow",
+        chancePct: 12,
+        slowPct: 20,
+        ms: 1000,
+      }),
+    ).toMatchObject({ hitScope: "weaponAndSpellDirect" });
+  });
+
+  it("tags Kairos slow and stun procs for spell direct hits", () => {
+    const catalog = getTalentCatalog();
+    const bonus = talentBonus(catalog, {
+      ranks: { slowglass: 2, long_second: 1 },
+      earned: 20,
+    });
+    const slow = bonus.procs.find((p) => p.kind === "slow");
+    const stun = bonus.procs.find((p) => p.kind === "stun");
+    expect(slow).toMatchObject({
+      hitScope: "weaponAndSpellDirect",
+      chancePct: 60,
+    });
+    expect(stun).toMatchObject({ hitScope: "weaponAndSpellDirect" });
   });
 
   it("gives each talent proc its own DoT source, so two burns stack", () => {

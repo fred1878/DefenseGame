@@ -1,0 +1,35 @@
+{
+  "quests": [
+    {
+      "id": "quest_courier_lost",
+      "label": "The lost courier",
+      "giver": "town_market_stall",
+      "nightMin": 4,
+      "nightMax": 12,
+      "expiresAfterNights": 4,
+      "prerequisiteQuestIds": [],
+      "requiresFlags": [],
+      "activate": "side",
+      "setsFlagOnComplete": "quest_courier_rescued",
+      "steps": [
+        {
+          "id": "search",
+          "kind": "completeActivity",
+          "activityId": "mist_hunt",
+          "objective": "Search the mist grove",
+          "segments": ["morning", "afternoon"],
+          "rewards": []
+        },
+        {
+          "id": "report",
+          "kind": "eveningTurnIn",
+          "segments": ["evening"],
+          "rewards": [
+            { "kind": "gold", "amount": 90 },
+            { "kind": "unlockShop", "shopId": "shop-itinerant" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { applySaveLoadout } from "../talents/talentRuntime";
+import { activateStoryQuests } from "../systems/questRules";
 import { pointsAvailable } from "../talents/talentRanks";
 import {
   DEBUG_MENU_CLOSE,
@@ -78,6 +79,7 @@ import {
   type TownHud,
 } from "./town/TownHeader";
 import { TownOverlays } from "./town/TownOverlays";
+import { launchAdventureScene } from "./town/adventureLaunch";
 import { GAME } from "../config";
 import {
   readSafeInsets,
@@ -93,6 +95,7 @@ import { collectTownTouchDebugUiRects } from "./town/TownTouchDebug";
 import { isPointerOverInteractive } from "../input/pointerOverInteractive";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
+import { attachSaveRecovery } from "../ui/panels/SaveRecoveryPanel";
 
 export class TownScene extends Phaser.Scene {
   private save!: SaveGame;
@@ -130,6 +133,10 @@ export class TownScene extends Phaser.Scene {
     onWallUpgraded: (save, message) => this.applyWallUpgrade(save, message),
     onFortifyChanged: (save) => this.applyFortifyChange(save),
     onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
+    onDayChanged: (save) => this.applyDayChange(save),
+    onStartNight: () =>
+      this.overlays.transitionToDefense(() => this.beginDefenseNight()),
+    onStartAdventure: () => launchAdventureScene(this),
   });
   private readonly onInputModalityChanged = (): void =>
     this.syncTownBaseInput();
@@ -151,6 +158,12 @@ export class TownScene extends Phaser.Scene {
     }
     const store = getDataStore(this.registry);
     this.applyCampaignDefenseMap(store);
+    const storySave = activateStoryQuests(this.save, store.quests);
+    if (storySave !== this.save) {
+      this.save = storySave;
+      saveProgress(this.save);
+      setSave(this.registry, this.save);
+    }
     applySaveLoadout(this.save);
 
     this.hud = createTownHeader(this);
@@ -203,6 +216,7 @@ export class TownScene extends Phaser.Scene {
     this.fpsOverlay = new FpsDebugOverlay(this);
     const saveNotice = createSaveFailureNotice(this);
     this.events.once("shutdown", () => saveNotice.destroy());
+    attachSaveRecovery(this);
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     this.events.on("shutdown", () => {
@@ -397,6 +411,14 @@ export class TownScene extends Phaser.Scene {
     setSave(this.registry, this.save);
   }
 
+  /** Planner commit (gold, flags, materials, time spent): persist and refresh the header. */
+  private applyDayChange(save: SaveGame): void {
+    this.save = save;
+    saveProgress(this.save);
+    setSave(this.registry, this.save);
+    this.refreshStatus(getDataStore(this.registry));
+  }
+
   /** Make the slot the live run (autosaves now go there) and restart Town. */
   private applyLoadedSave(save: SaveGame, slotIndex: number): void {
     const next = normalizeSave(save);
@@ -510,6 +532,10 @@ export class TownScene extends Phaser.Scene {
       this.overlays.transitionToDefense(() => this.beginDefenseNight());
       return;
     }
+    if (result.kind === "openDayPlanner") {
+      this.overlays.openDayPlannerPanel();
+      return;
+    }
     if (result.kind === "openSpellBar") {
       this.overlays.openSpellSortPanel();
       return;
@@ -546,7 +572,7 @@ export class TownScene extends Phaser.Scene {
       this.overlays.openGearPanel(result.shop);
       return;
     }
-    if (result.kind === "upgraded") {
+    if (result.kind === "upgraded" || result.kind === "capRaised") {
       this.save = save;
       playCoinDeltaSfx(this, goldBefore, save.gold);
       playUiSfx(this, "upgrade");

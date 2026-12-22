@@ -67,6 +67,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
             name: "A Three",
             icon: "triple-skulls",
             station: 3,
+            group: "a3",
             maxRank: 2,
             description: "Tough.",
             perRank: {

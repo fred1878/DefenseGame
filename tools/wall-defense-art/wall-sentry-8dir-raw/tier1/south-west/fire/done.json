@@ -1,0 +1,18 @@
+{
+  "tier": "tier1",
+  "dir": "south-west",
+  "clip": "fire",
+  "source": "synthetic-directional",
+  "aimLocked": true,
+  "frames": 9,
+  "mode": "planted-lean-pulse",
+  "aim": [
+    -1,
+    1
+  ],
+  "splitY": 25,
+  "flashAnchor": [
+    10,
+    24
+  ]
+}

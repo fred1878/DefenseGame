@@ -911,3 +911,420 @@ describe("Config Studio shops trader spread validation", () => {
     );
   });
 });
+
+type DayRewardRow = {
+  kind?: string;
+  buffId?: string;
+  shopId?: string;
+  materialId?: string;
+  allyId?: string;
+  upgradeId?: string;
+  tableId?: string;
+};
+type DayActivityRow = {
+  id?: string;
+  adventureMapId?: string;
+  routeId?: string;
+  rewardsProfile?: string;
+  setsFlagOnComplete?: string;
+  rewards?: DayRewardRow[];
+};
+type DayRouteRow = {
+  id?: string;
+  legs?: Array<{ adventureMapId?: string; travel?: { kind?: string } }>;
+};
+type DayEncounterRow = {
+  id?: string;
+  adventureMapId?: string;
+  objective?: { kind?: string; bossEnemyId?: string };
+  groups?: Array<{ enemyId?: string; spawn?: { zone?: string } }>;
+  chests?: Array<{ id?: string; loot?: { tableId?: string } }>;
+  lootOnComplete?: { tableId?: string };
+};
+type DayProfileRow = {
+  id?: string;
+  bands?: Array<{ rewards?: DayRewardRow[] }>;
+};
+type DayStepRow = {
+  id?: string;
+  kind?: string;
+  activityId?: string;
+  itemId?: string;
+  rewards?: DayRewardRow[];
+};
+type DayQuestRow = {
+  id?: string;
+  giver?: string;
+  expiresAfterNights?: number;
+  expiresAtNight?: number;
+  activate?: string;
+  setsFlagOnComplete?: string;
+  prerequisiteQuestIds?: string[];
+  steps?: DayStepRow[];
+};
+type DayDocs = {
+  "enemies.json": Record<string, unknown>;
+  "town_buildings.json": Record<string, unknown>;
+  "day_activities.json": { activities: DayActivityRow[] };
+  "adventure-maps.json": {
+    maps: Array<{ id?: string; locationLabel?: string; spawnZones?: string[] }>;
+  };
+  "adventure_routes.json": { routes: DayRouteRow[] };
+  "adventure_encounters.json": { encounters: DayEncounterRow[] };
+  "adventure_random_events.json": {
+    events: Array<{ id?: string; activityId?: string }>;
+  };
+  "day_reward_profiles.json": { profiles: DayProfileRow[] };
+  "quests.json": { quests: DayQuestRow[] };
+  "night_buffs.json": { buffs: Array<{ id?: string; handler?: string }> };
+  "town_materials.json": { materials: Array<{ id?: string }> };
+  "allies.json": { allies: Array<{ id?: string }> };
+  "day_shops.json": { shops: Array<{ id?: string }> };
+  "permanents.json": { permanents: Array<{ id?: string }> };
+  "loot.json": { tables: Record<string, unknown> };
+  "items.json"?: {
+    bases?: Record<string, unknown>;
+    uniques?: Record<string, unknown>;
+    traits?: Record<string, unknown>;
+  };
+};
+
+/** Minimal daytime documents that satisfy every cross-reference rule. */
+function dayDocs(): DayDocs {
+  return {
+    "enemies.json": { skirmisher: {} },
+    "town_buildings.json": { town_market_stall: { label: "Night Market" } },
+    "day_activities.json": {
+      activities: [
+        {
+          id: "mist_hunt",
+          adventureMapId: "adv-mist-grove",
+          rewardsProfile: "morning_hunt_standard",
+          setsFlagOnComplete: "scout_intel",
+          rewards: [
+            { kind: "nightBuff", buffId: "wall_repair_boost" },
+            { kind: "loot", tableId: "adventure_test" },
+          ],
+        },
+      ],
+    },
+    "adventure-maps.json": {
+      maps: [
+        {
+          id: "adv-mist-grove",
+          locationLabel: "Morrow Copse",
+          spawnZones: ["north_thicket"],
+        },
+      ],
+    },
+    "adventure_routes.json": {
+      routes: [
+        {
+          id: "route_caravan_escort",
+          legs: [
+            { adventureMapId: "adv-mist-grove" },
+            { travel: { kind: "cutscene" } },
+          ],
+        },
+      ],
+    },
+    "adventure_encounters.json": {
+      encounters: [
+        {
+          id: "enc_mist_grove",
+          adventureMapId: "adv-mist-grove",
+          objective: { kind: "clearGroups" },
+          groups: [
+            { enemyId: "skirmisher", spawn: { zone: "north_thicket" } },
+          ],
+          chests: [{ id: "cache", loot: { tableId: "adventure_test" } }],
+          lootOnComplete: { tableId: "adventure_test" },
+        },
+      ],
+    },
+    "adventure_random_events.json": {
+      events: [{ id: "ambush", activityId: "mist_hunt" }],
+    },
+    "day_reward_profiles.json": {
+      profiles: [
+        {
+          id: "morning_hunt_standard",
+          bands: [
+            {
+              rewards: [
+                { kind: "nightBuff", buffId: "wall_repair_boost" },
+                { kind: "loot", tableId: "adventure_test" },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    "quests.json": {
+      quests: [
+        {
+          id: "quest_courier_lost",
+          giver: "town_market_stall",
+          expiresAfterNights: 4,
+          activate: "side",
+          prerequisiteQuestIds: [],
+          setsFlagOnComplete: "quest_courier_rescued",
+          steps: [
+            {
+              kind: "completeActivity",
+              activityId: "mist_hunt",
+              rewards: [
+                { kind: "unlockShop", shopId: "shop-itinerant" },
+                { kind: "loot", tableId: "adventure_test" },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    "night_buffs.json": {
+      buffs: [
+        { id: "wall_repair_boost", handler: "structureRepairDiscount25" },
+      ],
+    },
+    "town_materials.json": { materials: [{ id: "heartwood" }] },
+    "allies.json": { allies: [{ id: "militia-captain" }] },
+    "day_shops.json": { shops: [{ id: "shop-itinerant" }] },
+    "permanents.json": { permanents: [{ id: "bag_row_5" }] },
+    "loot.json": {
+      tables: {
+        adventure_test: {
+          minRolls: 1,
+          maxRolls: 1,
+          minItemLevelOffset: 0,
+          maxItemLevelOffset: 0,
+          rarityByLevel: [{ fromLevel: 1, weights: { common: 1 } }],
+        },
+      },
+    },
+  };
+}
+
+const issuesForFile = (docs: DayDocs, file: string): Issue[] =>
+  validator
+    .validateAll(docs as unknown as Record<string, unknown>, {})
+    .filter((issue) => issue.file === file);
+
+describe("Daytime data cross-reference validation", () => {
+  it("accepts the minimal daytime fixture", () => {
+    const docs = dayDocs();
+    for (const file of Object.keys(docs)) {
+      if (file === "enemies.json") continue;
+      expect(issuesForFile(docs, file), file).toEqual([]);
+    }
+  });
+
+  it("reports unknown activity map, route, profile and reward refs", () => {
+    const docs = dayDocs();
+    const row = docs["day_activities.json"].activities[0]!;
+    row.adventureMapId = "adv-nowhere";
+    row.routeId = "route_nowhere";
+    row.rewardsProfile = "profile_nowhere";
+    row.setsFlagOnComplete = "bad_flag";
+    row.rewards = [
+      { kind: "nightBuff", buffId: "no_buff" },
+      { kind: "townMaterial", materialId: "no_material" },
+      { kind: "unlockShop", shopId: "shop-nowhere" },
+      { kind: "allyContract", allyId: "no_ally" },
+      { kind: "permanentUpgrade", upgradeId: "no_permanent" },
+    ];
+    const issues = issuesForFile(docs, "day_activities.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "activities.0.adventureMapId",
+      "activities.0.routeId",
+      "activities.0.rewardsProfile",
+      "activities.0.setsFlagOnComplete",
+      "activities.0.rewards.0.buffId",
+      "activities.0.rewards.1.materialId",
+      "activities.0.rewards.2.shopId",
+      "activities.0.rewards.3.allyId",
+      "activities.0.rewards.4.upgradeId",
+    ]);
+    expect(issues[0]?.message).toMatch(/unknown adventure map/);
+    expect(issues[3]?.message).toMatch(/daytime prefix/);
+  });
+
+  it("reports unknown route map and travel kind", () => {
+    const docs = dayDocs();
+    const legs = docs["adventure_routes.json"].routes[0]!.legs!;
+    legs[0]!.adventureMapId = "adv-nowhere";
+    legs[1]!.travel!.kind = "teleport";
+    const issues = issuesForFile(docs, "adventure_routes.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "routes.0.legs.0.adventureMapId",
+      "routes.0.legs.1.travel.kind",
+    ]);
+  });
+
+  it("reports unknown encounter enemy, boss and spawn zone", () => {
+    const docs = dayDocs();
+    const encounter = docs["adventure_encounters.json"].encounters[0]!;
+    encounter.objective = { kind: "boss", bossEnemyId: "no_boss" };
+    encounter.groups![0]!.enemyId = "no_enemy";
+    encounter.groups![0]!.spawn!.zone = "no_zone";
+    const issues = issuesForFile(docs, "adventure_encounters.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "encounters.0.groups.0.enemyId",
+      "encounters.0.groups.0.spawn.zone",
+      "encounters.0.objective.bossEnemyId",
+    ]);
+  });
+
+  it("reports unknown reward profile and random event refs", () => {
+    const docs = dayDocs();
+    docs["day_reward_profiles.json"].profiles[0]!.bands![0]!.rewards = [
+      { kind: "nightBuff", buffId: "no_buff" },
+      { kind: "unlockShop", shopId: "shop-nowhere" },
+    ];
+    docs["adventure_random_events.json"].events[0]!.activityId =
+      "no_activity";
+    const profileIssues = issuesForFile(docs, "day_reward_profiles.json");
+    expect(profileIssues.map((issue) => issue.path)).toEqual([
+      "profiles.0.bands.0.rewards.0.buffId",
+      "profiles.0.bands.0.rewards.1.shopId",
+    ]);
+    expect(
+      issuesForFile(docs, "adventure_random_events.json").map(
+        (issue) => issue.path,
+      ),
+    ).toEqual(["events.0.activityId"]);
+  });
+
+  it("reports dangling quest activity, giver, expiry, activate and shop refs", () => {
+    const docs = dayDocs();
+    const quest = docs["quests.json"].quests[0]!;
+    delete quest.expiresAfterNights;
+    quest.activate = "auto";
+    quest.giver = "nowhere";
+    quest.prerequisiteQuestIds = ["quest_missing"];
+    quest.setsFlagOnComplete = "flag_x";
+    quest.steps![0]!.activityId = "missing_activity";
+    quest.steps![0]!.rewards = [
+      { kind: "unlockShop", shopId: "shop-nowhere" },
+    ];
+    const issues = issuesForFile(docs, "quests.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "quests.0",
+      "quests.0.activate",
+      "quests.0.giver",
+      "quests.0.prerequisiteQuestIds.0",
+      "quests.0.setsFlagOnComplete",
+      "quests.0.steps.0.activityId",
+      "quests.0.steps.0.rewards.0.shopId",
+    ]);
+    expect(issues[0]?.message).toMatch(/expiresAfterNights/);
+  });
+
+  it("requires and checks gear itemId on deliverItem steps", () => {
+    const docs = dayDocs();
+    docs["items.json"] = {
+      bases: { blade: {} },
+      uniques: { unique_relic: { baseId: "blade" } },
+      traits: { relic_tag: {} },
+    };
+    const quest = docs["quests.json"].quests[0]!;
+    quest.steps = [
+      { id: "s1", kind: "deliverItem", rewards: [] },
+      { id: "s2", kind: "deliverItem", itemId: "missing_id", rewards: [] },
+      { id: "s3", kind: "deliverItem", itemId: "unique_relic", rewards: [] },
+      { id: "s4", kind: "deliverItem", itemId: "blade", rewards: [] },
+      { id: "s5", kind: "deliverItem", itemId: "relic_tag", rewards: [] },
+    ];
+    const issues = issuesForFile(docs, "quests.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "quests.0.steps.0.itemId",
+      "quests.0.steps.1.itemId",
+    ]);
+    expect(issues[0]?.message).toMatch(/needs itemId/);
+    expect(issues[1]?.message).toMatch(/unknown gear id/);
+  });
+
+  it("requires a registered handler on every night buff", () => {
+    const docs = dayDocs();
+    docs["night_buffs.json"].buffs = [
+      { id: "wall_repair_boost", handler: "structureRepairDiscount25" },
+      { id: "spell_power", handler: "no_handler" },
+      { id: "morale_break" },
+    ];
+    const issues = issuesForFile(docs, "night_buffs.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "buffs.1.handler",
+      "buffs.2.handler",
+    ]);
+    expect(issues[0]?.message).toMatch(/unknown night buff handler/);
+    expect(issues[1]?.message).toMatch(/needs a handler id/);
+  });
+
+  it("reports unknown or missing encounter loot tables", () => {
+    const docs = dayDocs();
+    const encounter = docs["adventure_encounters.json"].encounters[0]!;
+    encounter.chests![0]!.loot!.tableId = "missing_cache_table";
+    delete encounter.lootOnComplete!.tableId;
+    const issues = issuesForFile(docs, "adventure_encounters.json");
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "encounters.0.chests.0.loot.tableId",
+      "encounters.0.lootOnComplete.tableId",
+    ]);
+    expect(issues[0]?.message).toMatch(/unknown loot table/);
+    expect(issues[1]?.message).toMatch(/needs a loot table id/);
+  });
+
+  it("reports unknown loot tables in activity, profile and quest rewards", () => {
+    const docs = dayDocs();
+    const activity = docs["day_activities.json"].activities[0]!;
+    activity.rewards!.find((reward) => reward.kind === "loot")!.tableId =
+      "missing_activity_table";
+    const profile = docs["day_reward_profiles.json"].profiles[0]!;
+    profile.bands![0]!.rewards!.find(
+      (reward) => reward.kind === "loot",
+    )!.tableId = "missing_profile_table";
+    const quest = docs["quests.json"].quests[0]!;
+    quest.steps![0]!.rewards!.find((reward) => reward.kind === "loot")!.tableId =
+      "missing_quest_table";
+    expect(
+      issuesForFile(docs, "day_activities.json").map((issue) => issue.path),
+    ).toEqual(["activities.0.rewards.1.tableId"]);
+    expect(
+      issuesForFile(docs, "day_reward_profiles.json").map(
+        (issue) => issue.path,
+      ),
+    ).toEqual(["profiles.0.bands.0.rewards.1.tableId"]);
+    expect(
+      issuesForFile(docs, "quests.json").map((issue) => issue.path),
+    ).toEqual(["quests.0.steps.0.rewards.1.tableId"]);
+  });
+
+  it("finds no dangling refs in the shipped daytime data", () => {
+    const dataDir = path.join(process.cwd(), "public/data");
+    const shipped: Record<string, unknown> = {};
+    for (const name of fs.readdirSync(dataDir)) {
+      if (!name.endsWith(".json")) continue;
+      shipped[name] = JSON.parse(
+        fs.readFileSync(path.join(dataDir, name), "utf8"),
+      );
+    }
+    const files = new Set([
+      "day_activities.json",
+      "adventure-maps.json",
+      "adventure_routes.json",
+      "adventure_encounters.json",
+      "adventure_random_events.json",
+      "day_reward_profiles.json",
+      "quests.json",
+      "night_buffs.json",
+      "town_materials.json",
+      "allies.json",
+      "day_shops.json",
+      "permanents.json",
+    ]);
+    const issues = validator
+      .validateAll(shipped, {})
+      .filter((issue) => files.has(issue.file));
+    expect(issues).toEqual([]);
+  });
+});

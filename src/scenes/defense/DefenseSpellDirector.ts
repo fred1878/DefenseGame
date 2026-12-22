@@ -14,6 +14,7 @@ import {
   type SpellMechanicType,
 } from "../../content/spells";
 import type { SaveGame } from "../../core/save/saveTypes";
+import type { NightBuffMods } from "../../systems/applyNightBuffMods";
 import { saveProgress } from "../../core/save/autoSave";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
@@ -105,6 +106,8 @@ const SPELL_ECHO_DELAY_MS = 120;
 export type DefenseSpellDirectorHost = {
   scene: Phaser.Scene;
   save: SaveGame;
+  /** Active night buff modifiers; absent in hand-built test hosts. */
+  nightMods?: NightBuffMods | undefined;
   player: Player;
   enemies: EnemyInstance[];
   projectiles: PlayerProjectile[];
@@ -387,6 +390,7 @@ export class DefenseSpellDirector {
     // False, windup and channel all returned above, so only a definition is
     // left.
     this.aimDirectedSpellCast(def);
+    this.host.player.showInstantCast();
     this.resolveSpellEffect(begun);
     this.host.pendingGroundCast = null;
     if (!spellNeedsGroundAoeTelegraph(def)) {
@@ -464,7 +468,9 @@ export class DefenseSpellDirector {
    * ride the hit (see `gearDamageTypeMult`).
    */
   spellDamageMult(def?: SpellDefinition): number {
-    return gearSpellDamageMult(def);
+    return (
+      gearSpellDamageMult(def) * (this.host.nightMods?.spellDamageMult ?? 1)
+    );
   }
 
   resolveSpellEffect(def: SpellDefinition): void {

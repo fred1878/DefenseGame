@@ -1,0 +1,34 @@
+{
+  "shops": [
+    {
+      "id": "shop-itinerant",
+      "unlock": "quest_courier_lost",
+      "segments": ["morning"],
+      "stock": []
+    },
+    {
+      "id": "shop-caravan",
+      "unlock": "quest_caravan_rights",
+      "segments": ["afternoon"],
+      "stock": []
+    },
+    {
+      "id": "shop-twilight",
+      "unlock": "shop_twilight_unlock",
+      "segments": ["evening"],
+      "stock": []
+    },
+    {
+      "id": "shop-smuggler",
+      "unlock": "quest_smuggler_debt",
+      "segments": ["afternoon", "evening"],
+      "stock": []
+    },
+    {
+      "id": "shop-ruin-merchant",
+      "unlock": "quest_lost_hamlet_deed",
+      "segments": ["morning", "afternoon", "evening"],
+      "stock": []
+    }
+  ]
+}

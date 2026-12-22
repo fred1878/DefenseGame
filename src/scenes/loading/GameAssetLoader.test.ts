@@ -4,10 +4,13 @@ import {
   BATCH_TIMEOUT_MS,
   DEFENSE_ASSETS_READY_KEY,
   DEFENSE_FX_READY_KEY,
+  OPTIONAL_ASSET_RETRY_MS,
   TOWN_FLUFF_READY_KEY,
   TOWN_SFX_READY_KEY,
   WAKE_STALL_GRACE_MS,
   clearDeferredAssetFailures,
+  failedDeferredAssetKeys,
+  retryFailedOptionalAssets,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
   ensureFortifyReady,
@@ -31,6 +34,7 @@ import type { DataStore } from "../../core/data/DataStore";
 import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
 import { PLAYER_SPRITE_SHEET_ASSETS } from "../../content/playerSpriteSheets";
 import { PITCH_SPOUTS_SHEET_ASSETS } from "../../content/pitchSpoutsAssets";
+import { BEACON_FLARE_SHEET_ASSETS } from "../../content/beaconFlareAssets";
 import { RALLYING_CRY_SHEET_ASSETS } from "../../content/rallyingCryAssets";
 import {
   SCORCHED_GROUND_EMBER_ASSET,
@@ -46,6 +50,7 @@ import { SFX_ASSETS } from "../../content/audioAssets";
 // The loader memos (in-flight promises) outlive a test, so a case that leaves
 // one set would hand its load to the next case in this file.
 beforeEach(resetGameAssetLoaderForTests);
+afterEach(resetGameAssetLoaderForTests);
 
 function fakeLoader(listSize = 0, opts: { iterable?: boolean } = {}) {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
@@ -139,6 +144,7 @@ function fakeScene(
     setOrigin: vi.fn(() => toast),
     setScrollFactor: vi.fn(() => toast),
     setDepth: vi.fn(() => toast),
+    setText: vi.fn(() => toast),
     destroy: vi.fn(),
   };
   const scene = {
@@ -146,10 +152,9 @@ function fakeScene(
     game,
     add: { text: vi.fn(() => toast) },
     time: {
-      delayedCall: vi.fn((_ms: number, fn: () => void) => {
-        fn();
-        return {};
-      }),
+      delayedCall: vi.fn((_ms: number, _fn: () => void) => ({
+        remove: vi.fn(),
+      })),
     },
     sys: { settings: { status: SCENE_STATUS.RUNNING } },
     events: { once: vi.fn() },
@@ -254,6 +259,7 @@ describe("GameAssetLoader queues", () => {
       ...WARD_STONES_SHEET_ASSETS.map((s) => s.key),
       ...WITCHFIRE_BRAZIERS_SHEET_ASSETS.map((s) => s.key),
       ...RALLYING_CRY_SHEET_ASSETS.map((s) => s.key),
+      ...BEACON_FLARE_SHEET_ASSETS.map((s) => s.key),
       SCORCHED_GROUND_EMBER_ASSET.key,
     ]);
 
@@ -1211,5 +1217,234 @@ describe("a night that interrupts the town prefetch", () => {
     loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "ui_coins" });
 
     await expect(gate).rejects.toThrow("Failed to load asset: ui_coins");
+  });
+});
+
+describe("optional asset automatic retries", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  async function flush(): Promise<void> {
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+  }
+
+  function stubRetryEvents() {
+    const online = new Set<() => void>();
+    const visibility = new Set<() => void>();
+    const doc = {
+      hidden: false,
+      addEventListener: (event: string, fn: () => void) => {
+        if (event === "visibilitychange") visibility.add(fn);
+      },
+      removeEventListener: (_event: string, fn: () => void) => {
+        visibility.delete(fn);
+      },
+    };
+    const win = {
+      addEventListener: (event: string, fn: () => void) => {
+        if (event === "online") online.add(fn);
+      },
+      removeEventListener: (_event: string, fn: () => void) => {
+        online.delete(fn);
+      },
+    };
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", win);
+    return {
+      fireOnline: () => {
+        for (const fn of [...online]) fn();
+      },
+      fireVisibility: (hidden: boolean) => {
+        doc.hidden = hidden;
+        for (const fn of [...visibility]) fn();
+      },
+      counts: () => ({ online: online.size, visibility: visibility.size }),
+    };
+  }
+
+  function sfxOnlyScene(loader: ReturnType<typeof fakeLoader>) {
+    return fakeScene(loader, {
+      [TOWN_FLUFF_READY_KEY]: true,
+      [DEFENSE_ASSETS_READY_KEY]: true,
+      [DEFENSE_FX_READY_KEY]: true,
+    });
+  }
+
+  async function failFirstSfx(
+    scene: ReturnType<typeof fakeScene>,
+    loader: ReturnType<typeof fakeLoader>,
+  ): Promise<void> {
+    const load = ensureTownSfxLoaded(scene);
+    await flush();
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: SFX_ASSETS[0].key,
+    });
+    await expect(load).rejects.toThrow(SFX_ASSETS[0].key);
+  }
+
+  it("queues the failed optional files again when the browser comes back online", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const events = stubRetryEvents();
+      const loader = fakeLoader(2);
+      const scene = sfxOnlyScene(loader);
+      await failFirstSfx(scene, loader);
+      expect(failedDeferredAssetKeys()).toEqual([SFX_ASSETS[0].key]);
+      expect(events.counts()).toEqual({ online: 1, visibility: 1 });
+      expect(loader.audio.mock.calls.length).toBe(SFX_ASSETS.length);
+
+      events.fireOnline();
+      // The failed set is cleared before the retry settles: a second call
+      // while the retry is queued must not queue another batch.
+      retryFailedOptionalAssets();
+      await flush();
+      const queued = loader.audio.mock.calls.map((call) => call[0]);
+      expect(queued.filter((key) => key === SFX_ASSETS[0].key)).toHaveLength(2);
+      loader.emit(Phaser.Loader.Events.COMPLETE);
+      await flush();
+      expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
+
+      // Nothing is failed any more: a later online event queues nothing.
+      const afterSuccess = loader.audio.mock.calls.length;
+      events.fireOnline();
+      await flush();
+      expect(loader.audio.mock.calls.length).toBe(afterSuccess);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("waits for an active scene before retrying", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const events = stubRetryEvents();
+      const loader = fakeLoader(2);
+      const scene = sfxOnlyScene(loader);
+      await failFirstSfx(scene, loader);
+      const calls = loader.audio.mock.calls.length;
+      const setStatus = (status: number): void => {
+        (scene.sys.settings as unknown as { status: number }).status = status;
+      };
+
+      // A hidden tab and a paused scene do not queue work that cannot run.
+      events.fireVisibility(true);
+      await flush();
+      expect(loader.audio.mock.calls.length).toBe(calls);
+      setStatus(SCENE_STATUS.PAUSED);
+      events.fireOnline();
+      await flush();
+      expect(loader.audio.mock.calls.length).toBe(calls);
+
+      // A shut-down scene has lost its loader: keep the keys for a later scene.
+      setStatus(SCENE_STATUS.SHUTDOWN);
+      events.fireVisibility(false);
+      await flush();
+      expect(loader.audio.mock.calls.length).toBe(calls);
+      expect(failedDeferredAssetKeys()).toEqual([SFX_ASSETS[0].key]);
+
+      // Creating is still active: the retry queues the missing clip again.
+      setStatus(SCENE_STATUS.CREATING);
+      events.fireVisibility(false);
+      await flush();
+      expect(loader.audio.mock.calls.length).toBeGreaterThan(calls);
+      loader.emit(Phaser.Loader.Events.COMPLETE);
+      await flush();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("retries after the delay, up to three delayed attempts", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      stubRetryEvents();
+      const loader = fakeLoader(2);
+      const scene = sfxOnlyScene(loader);
+      const first = ensureTownSfxLoaded(scene);
+      await flush();
+      loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+        key: SFX_ASSETS[0].key,
+      });
+      await expect(first).rejects.toThrow(SFX_ASSETS[0].key);
+      const initialCalls = loader.audio.mock.calls.length;
+
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        await vi.advanceTimersByTimeAsync(OPTIONAL_ASSET_RETRY_MS);
+        await flush();
+        expect(loader.audio.mock.calls.length).toBe(
+          initialCalls + attempt * SFX_ASSETS.length,
+        );
+        loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+          key: SFX_ASSETS[0].key,
+        });
+        await flush();
+      }
+
+      // No fourth delayed timer is armed; only online or visibility retries now.
+      await vi.advanceTimersByTimeAsync(OPTIONAL_ASSET_RETRY_MS * 2);
+      await flush();
+      expect(loader.audio.mock.calls.length).toBe(
+        initialCalls + 3 * SFX_ASSETS.length,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("shares one toast and one retry timer when both optional batches fail", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const events = stubRetryEvents();
+      const loader = fakeLoader(2);
+      const scene = fakeScene(loader, {
+        [TOWN_FLUFF_READY_KEY]: true,
+        [DEFENSE_ASSETS_READY_KEY]: true,
+      });
+      const sfx = ensureTownSfxLoaded(scene);
+      const fx = ensureDefenseFxLoaded(scene);
+      await flush();
+      loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "both" });
+      await expect(sfx).rejects.toThrow("both");
+      await expect(fx).rejects.toThrow("both");
+      expect(scene.add.text).toHaveBeenCalledTimes(1);
+      const toast = (scene.add.text as ReturnType<typeof vi.fn>).mock
+        .results[0]!.value as { setText: ReturnType<typeof vi.fn> };
+      expect(toast.setText).toHaveBeenCalledWith(
+        "Some sounds and effects could not load.",
+      );
+      expect(vi.getTimerCount()).toBe(1);
+
+      // A retry where both batches fail again stays handled and re-arms one timer.
+      events.fireOnline();
+      await flush();
+      expect(loader.audio.mock.calls.length).toBe(SFX_ASSETS.length * 2);
+      loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "both" });
+      await flush();
+      expect(vi.getTimerCount()).toBe(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("removes retry listeners and timers on reset", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const events = stubRetryEvents();
+      const loader = fakeLoader(2);
+      const scene = sfxOnlyScene(loader);
+      await failFirstSfx(scene, loader);
+      expect(events.counts()).toEqual({ online: 1, visibility: 1 });
+      resetGameAssetLoaderForTests();
+      expect(events.counts()).toEqual({ online: 0, visibility: 0 });
+      expect(failedDeferredAssetKeys()).toEqual([]);
+      // A second reset with no listeners left is a no-op.
+      resetGameAssetLoaderForTests();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

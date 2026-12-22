@@ -176,6 +176,8 @@ export type ResolveCampaignNightEndInput = {
   rewardGold: number;
   /** Gold banked by won coin flips (Jackpot); paid only on a won night. */
   jackpotGold?: number;
+  /** Wall HP max for the night (after night buffs); defaults to the saved max. */
+  wallHpMax?: number;
   save: SaveGame;
   drops: readonly ItemDraft[];
   catalog: GearCatalog;
@@ -193,6 +195,7 @@ export function resolveCampaignNightEnd(
 ): CampaignNightEndResolution {
   const loot = input.loot ?? getLootConfig();
   const finalWallHp = campaignNightFinalWallHp(input.wallHp);
+  const wallHpMax = input.wallHpMax ?? input.save.townWallHpMax;
   const wallDamage = Math.max(0, input.wallHpStart - finalWallHp);
   // Jackpot gold is its own pot: never cut by a loss (it pays nothing at all
   // then), and never part of the night's reward percentage.
@@ -248,7 +251,7 @@ export function resolveCampaignNightEnd(
       goldEarned,
       goldTotal: next.gold,
       wallHp: finalWallHp,
-      wallHpMax: input.save.townWallHpMax,
+      wallHpMax,
       wallDamage,
       drops: input.drops,
       soldCount: applied.soldCount,

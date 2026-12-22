@@ -496,16 +496,6 @@
           "requires": []
         },
         {
-          "id": "bone_armour",
-          "name": "Bone Armour",
-          "icon": "skull-shield",
-          "station": 2,
-          "maxRank": 2,
-          "description": ".",
-          "perRank": {},
-          "requires": []
-        },
-        {
           "id": "spirit_caller",
           "name": "Spirit Caller",
           "icon": "spark-spirit",
@@ -583,7 +573,7 @@
           "name": "Bone Wall",
           "icon": "ribcage",
           "station": 4,
-          "maxRank": 3,
+          "maxRank": 5,
           "description": ".",
           "perRank": {},
           "requires": []
@@ -838,6 +828,7 @@
           "station": 5,
           "group": "kairos_5",
           "maxRank": 1,
+          "attunement": 3,
           "description": ".",
           "perRank": {},
           "requires": [
@@ -863,6 +854,7 @@
           "icon": "duration",
           "station": 5,
           "maxRank": 3,
+          "attunement": 0,
           "description": ".",
           "perRank": {}
         },

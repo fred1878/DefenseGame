@@ -1,0 +1,101 @@
+{
+  "activities": [
+    {
+      "id": "well_blessing",
+      "kind": "menu",
+      "label": "Well Blessing",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 2,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "scout_report",
+      "kind": "meta",
+      "label": "Scout Report",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 0,
+      "nightMin": 6,
+      "mapSize": "none",
+      "setsFlagOnComplete": "scout_intel"
+    },
+    {
+      "id": "mist_hunt",
+      "kind": "adventure",
+      "label": "Mist hunt",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "nightMax": 10,
+      "mapSize": "small",
+      "adventureMapId": "adv-mist-grove",
+      "rewardsProfile": "morning_hunt_standard",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 25 },
+        { "kind": "loot", "tableId": "adventure-hunt-t1", "level": 6, "rolls": 1 }
+      ]
+    },
+    {
+      "id": "debt_road_patrol",
+      "kind": "menu",
+      "label": "Debt road patrol",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 5,
+      "nightMax": 15,
+      "requiresAreaId": "west_debt_road",
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 20 }
+      ]
+    },
+    {
+      "id": "talent_lecture",
+      "kind": "town",
+      "label": "Talent lecture",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 6,
+      "nightMax": 22,
+      "mapSize": "none"
+    },
+    {
+      "id": "memorial_rite",
+      "kind": "menu",
+      "label": "Memorial rite",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 3,
+      "mapSize": "none",
+      "rewards": [
+        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "refugee_column",
+      "kind": "adventure",
+      "label": "Refugee column",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 5,
+      "nightMax": 15,
+      "mapSize": "medium",
+      "routeId": "route_refugee_column",
+      "rewards": [
+        { "kind": "allyContract", "allyId": "militia-captain", "nights": 1 },
+        { "kind": "flag", "flagId": "activity_refugees_admitted" },
+        { "kind": "unlockArea", "areaId": "west_debt_road" }
+      ]
+    }
+  ]
+}

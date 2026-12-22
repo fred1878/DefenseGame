@@ -1,0 +1,33 @@
+{
+  "validator": "tools/wall-defense-art/build-sprite-index.mjs",
+  "frameSize": 32,
+  "sheets": [
+    {
+      "group": "wall_sentry",
+      "root": "public/assets/sprites/wall_sentry",
+      "tiers": ["tier1", "tier2", "tier3"],
+      "directions": [
+        "south", "south-east", "east", "north-east", "north",
+        "north-west", "west", "south-west"
+      ],
+      "clips": {
+        "idle": { "frames": 2, "fps": 2, "loop": true },
+        "fire": { "frames": 10, "fps": 12, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
+      },
+      "frameOverrides": { "tier1/north_idle": 4 },
+      "filePattern": "{tier}/{direction}_{clip}.png"
+    },
+    {
+      "group": "beacon_flare",
+      "root": "public/assets/sprites/beacon_flare",
+      "directions": ["south", "north"],
+      "clips": {
+        "idle": { "frames": 6, "fps": 5, "loop": true },
+        "flare": { "frames": 8, "fps": 12, "loop": false },
+        "cooldown": { "frames": 4, "fps": 6, "loop": false }
+      },
+      "filePattern": "{direction}_{clip}.png"
+    }
+  ]
+}

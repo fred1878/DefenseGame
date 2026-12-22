@@ -37,6 +37,7 @@ function harness(): {
     play: vi.fn(),
     setVelocity: vi.fn(),
     setDisplaySize: vi.fn(),
+    setOrigin: vi.fn(),
     setDepth: vi.fn(),
     setCircle: vi.fn(),
     setBounce: vi.fn(),
