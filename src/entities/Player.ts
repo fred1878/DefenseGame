@@ -16,6 +16,7 @@ import {
   playerAttackPlaybackTimeScale,
   playerClipPlacement,
   type PlayerAnimClip,
+  type PlayerMeleeClip,
 } from "../content/playerSpriteSheets";
 import {
   applyArcadeCircleCollider,
@@ -46,7 +47,7 @@ export class Player {
   private animClip: PlayerAnimClip = "idle";
   private animDirection: PlayerDirection = "s";
   /** Melee swing clip picked at swing start: runAttack while moving, else attack. */
-  private meleeSwingClip: "attack" | "runAttack" = "attack";
+  private meleeSwingClip: PlayerMeleeClip = "attack";
   /** Time left on the one-shot instant-cast pose, in ms. */
   private instantCastRemainingMs = 0;
   /** Spell windup / channel in progress: the hero is rooted and shows `cast`. */
@@ -210,10 +211,13 @@ export class Player {
     return t.rangedWindupMs + t.rangedActiveMs + t.rangedRecoveryMs;
   }
 
-  /** Melee swing playback speed for the current phase (contact-aligned). */
-  private attackTimeScale(phase: "windup" | "strike"): number {
+  /** Melee swing playback speed for the swing clip and phase (contact-aligned). */
+  private attackTimeScale(
+    clip: PlayerMeleeClip,
+    phase: "windup" | "strike",
+  ): number {
     const t = playerTuning();
-    return playerAttackPlaybackTimeScale(this.animDirection, phase, {
+    return playerAttackPlaybackTimeScale(clip, this.animDirection, phase, {
       windupMs: t.meleeWindupMs,
       activeMs: t.meleeActiveMs,
       recoveryMs: t.meleeRecoveryMs,
@@ -282,7 +286,7 @@ export class Player {
     anims.timeScale = 1;
     if (looping) return;
     if (clip === "attack" || clip === "runAttack") {
-      anims.timeScale = this.attackTimeScale("windup");
+      anims.timeScale = this.attackTimeScale(clip, "windup");
     } else if (clip === "cast") {
       const total =
         this.spellCastPhase === "windup"
@@ -372,7 +376,12 @@ export class Player {
       this.attackPhase = "active";
       this.phaseElapsed = 0;
       if (isRanged) this.rangedShotPending = true;
-      else this.sprite.anims.timeScale = this.attackTimeScale("strike");
+      else {
+        this.sprite.anims.timeScale = this.attackTimeScale(
+          this.meleeSwingClip,
+          "strike",
+        );
+      }
     } else if (this.attackPhase === "active" && this.phaseElapsed >= active) {
       // A melee swing that never touched an enemy breaks the consecutive-hit
       // chain. Ranged shots report their own miss when the projectile expires.

@@ -1,0 +1,250 @@
+import type { EnemyDef } from "../../core/data/DataStore";
+import type {
+  EncounterDef,
+  EncounterLoot,
+} from "../../core/data/normalizeAdventureEncounters";
+import type { AdventureRandomEventsConfig } from "../../core/data/normalizeAdventureRandomEvents";
+import type { Rng } from "../../core/rng";
+import type { GearCatalog } from "../../gear/gearTypes";
+import type { ItemDraft } from "../../gear/itemGen";
+import type { LootConfig } from "../../gear/loot";
+import { rollEncounterLootLine } from "../../systems/adventureEncounterLoot";
+import {
+  createEncounterRunner,
+  damageEncounterEscort,
+  encounterObjectiveLabel,
+  failEncounterRunner,
+  fireEncounterTrigger,
+  noteEncounterEnemyKilled,
+  reachEncounterExit,
+  rollAdventureRandomEvent,
+  tickEncounterRunner,
+  triggerEncounterInteractable,
+  type EncounterEvent,
+  type EncounterRunnerState,
+} from "../../systems/adventureEncounterRunner";
+
+export type AdventureEncounterStatus = "running" | "won" | "lost";
+
+export type AdventureInteractionTarget =
+  | { kind: "trigger"; id: string; label: string }
+  | { kind: "interactable"; id: string; label: string }
+  | { kind: "exit"; id: string; label: string };
+
+/** One real enemy body the stage must spawn for a runner group. */
+export type EncounterEnemySpawn = {
+  id: string;
+  slot: number;
+  groupIndex: number;
+  enemyId: string;
+  displayName: string;
+  maxHp: number;
+  spawnZone: string | undefined;
+  defeated: boolean;
+};
+
+export type AdventureEncounterOptions = {
+  encounter: EncounterDef | undefined;
+  activityId: string;
+  randomEvents: AdventureRandomEventsConfig;
+  rng: Rng;
+  enemyDefs: Record<string, EnemyDef>;
+  catalog: GearCatalog;
+  loot: LootConfig;
+  claimedUniques?: ReadonlySet<string>;
+};
+
+function buildInteractionTargets(
+  encounter: EncounterDef | undefined,
+): AdventureInteractionTarget[] {
+  if (!encounter) return [];
+  const targets: AdventureInteractionTarget[] = [];
+  const triggers = new Set<string>();
+  for (const group of encounter.groups) {
+    if (group.trigger !== undefined) triggers.add(group.trigger);
+  }
+  for (const trigger of triggers) {
+    targets.push({ kind: "trigger", id: trigger, label: `Use ${trigger}` });
+  }
+  const chestIds = (encounter.chests ?? []).map((chest) => chest.id);
+  const requiredIds = encounter.objective.interactables ?? chestIds;
+  const ids = new Set([...chestIds, ...requiredIds]);
+  for (const id of ids) {
+    const isChest = chestIds.includes(id);
+    targets.push({
+      kind: "interactable",
+      id,
+      label: `${isChest ? "Open" : "Use"} ${id}`,
+    });
+  }
+  if (encounter.objective.exitZone !== undefined) {
+    const zone = encounter.objective.exitZone;
+    targets.push({ kind: "exit", id: zone, label: `Reach ${zone}` });
+  }
+  return targets;
+}
+
+/**
+ * Scene-side owner of one encounter run: the pure runner, the mist random-event
+ * roll, real-enemy spawn requests, escort damage, loot drops and the end
+ * status. Phaser-free so tests can drive every objective and loot path.
+ */
+export class AdventureEncounterController {
+  private readonly runner: EncounterRunnerState | null;
+  private readonly enemyDefs: Record<string, EnemyDef>;
+  private readonly rng: Rng;
+  private readonly catalog: GearCatalog;
+  private readonly loot: LootConfig;
+  private readonly targets: AdventureInteractionTarget[];
+  private readonly pendingSpawns: EncounterEnemySpawn[] = [];
+  private enemySerial = 0;
+  private claimedUniques: Set<string>;
+  readonly eventLabel: string;
+  readonly spawnedEnemies: EncounterEnemySpawn[] = [];
+  readonly drops: ItemDraft[] = [];
+  status: AdventureEncounterStatus = "running";
+
+  constructor(opts: AdventureEncounterOptions) {
+    this.runner = opts.encounter ? createEncounterRunner(opts.encounter) : null;
+    this.enemyDefs = opts.enemyDefs;
+    this.rng = opts.rng;
+    this.catalog = opts.catalog;
+    this.loot = opts.loot;
+    this.claimedUniques = new Set(opts.claimedUniques ?? []);
+    const event = rollAdventureRandomEvent(
+      opts.activityId,
+      opts.randomEvents,
+      opts.rng,
+    );
+    this.eventLabel = event ? `Event: ${event.id}` : "";
+    this.targets = buildInteractionTargets(opts.encounter);
+  }
+
+  objectiveLabel(): string {
+    return this.runner
+      ? encounterObjectiveLabel(this.runner)
+      : "No encounter data.";
+  }
+
+  lootLabel(): string {
+    const count = this.drops.length;
+    if (count === 0) return "Loot: none";
+    return `Loot: ${count} item${count === 1 ? "" : "s"}`;
+  }
+
+  interactionTargets(): readonly AdventureInteractionTarget[] {
+    return this.targets;
+  }
+
+  /** True when enemy attacks must hit the encounter escort, not the hero. */
+  isEscortObjective(): boolean {
+    return this.runner?.objective.kind === "escortHp";
+  }
+
+  /** Advance the clock and apply due spawns, loot and end transitions. */
+  tick(deltaMs: number): EncounterEvent[] {
+    if (this.status !== "running") return [];
+    const events = this.runner
+      ? tickEncounterRunner(this.runner, Math.max(0, deltaMs))
+      : [];
+    this.applyEvents(events);
+    return events;
+  }
+
+  /** Hand the spawned group members to the scene's real entity stage. */
+  drainSpawns(): EncounterEnemySpawn[] {
+    return this.pendingSpawns.splice(0);
+  }
+
+  /** Report one real enemy body defeated and return the resulting events. */
+  noteEnemyKilled(spawnId: string): EncounterEvent[] {
+    if (this.status !== "running") return [];
+    const spawn = this.spawnedEnemies.find(
+      (entry) => entry.id === spawnId && !entry.defeated,
+    );
+    if (!spawn) return [];
+    spawn.defeated = true;
+    const events = noteEncounterEnemyKilled(this.runner!, spawn.groupIndex);
+    this.applyEvents(events);
+    return events;
+  }
+
+  /** Damage the escort for an escortHp objective. */
+  damageEscort(amount: number): EncounterEvent[] {
+    const runner = this.runner;
+    if (!runner || this.status !== "running") return [];
+    const events = damageEncounterEscort(runner, amount);
+    this.applyEvents(events);
+    return events;
+  }
+
+  /** Use one authored trigger, chest/marking or exit after a tap. */
+  useInteraction(target: AdventureInteractionTarget): EncounterEvent[] {
+    if (this.status !== "running") return [];
+    const runner = this.runner;
+    if (!runner) return [];
+    let events: EncounterEvent[];
+    if (target.kind === "trigger") {
+      events = fireEncounterTrigger(runner, target.id);
+    } else if (target.kind === "interactable") {
+      events = triggerEncounterInteractable(runner, target.id);
+    } else {
+      events = reachEncounterExit(runner, target.id);
+    }
+    this.applyEvents(events);
+    return events;
+  }
+
+  /** Flee: end a running encounter as lost; the caller keeps the spent day. */
+  fail(): EncounterEvent[] {
+    if (this.status !== "running") return [];
+    const events: EncounterEvent[] = this.runner
+      ? failEncounterRunner(this.runner)
+      : [{ type: "lost" }];
+    this.applyEvents(events);
+    return events;
+  }
+
+  private applyEvents(events: readonly EncounterEvent[]): void {
+    for (const event of events) {
+      if (event.type === "spawn") this.spawnGroup(event);
+      else if (event.type === "loot") this.applyLoot(event.loot);
+      else this.status = event.type;
+    }
+  }
+
+  private spawnGroup(event: Extract<EncounterEvent, { type: "spawn" }>): void {
+    const def = this.enemyDefs[event.enemyId];
+    const baseHp = def?.hp ?? 1;
+    const displayName = def?.displayName ?? event.enemyId;
+    const hpMul = event.elite?.hpMul ?? 1;
+    const maxHp = Math.max(1, Math.round(baseHp * hpMul));
+    for (let i = 0; i < event.count; i++) {
+      const slot = this.enemySerial;
+      this.enemySerial += 1;
+      const spawn: EncounterEnemySpawn = {
+        id: `e${slot + 1}`,
+        slot,
+        groupIndex: event.groupIndex,
+        enemyId: event.enemyId,
+        displayName,
+        maxHp,
+        spawnZone: event.spawnZone,
+        defeated: false,
+      };
+      this.spawnedEnemies.push(spawn);
+      this.pendingSpawns.push(spawn);
+    }
+  }
+
+  private applyLoot(lootLine: EncounterLoot): void {
+    const rolled = rollEncounterLootLine(lootLine, {
+      catalog: this.catalog,
+      loot: this.loot,
+      rng: this.rng,
+      claimedUniques: this.claimedUniques,
+    });
+    this.claimedUniques = rolled.claimedUniques;
+    this.drops.push(...rolled.drops);
+  }
+}

@@ -13,6 +13,7 @@ import {
   useStructuresFixture,
 } from "../test/structuresFixture";
 import {
+  repairAllFullCost,
   structureInvestedGold,
   structureRebuildCost,
 } from "./structureEconomy";
@@ -219,6 +220,27 @@ describe("structureNightEnd", () => {
     expect(summary.wearGold).toBe(1);
     expect(structureSummaryText(worn, summary)).toBe(
       "repair 1g (won-night wear)",
+    );
+  });
+
+  it("prices the summary bill and wear share with the night repair discount", () => {
+    const worn = structuresFixture({ structureWinWearPct: 10 });
+    const before = [palisade("a", 120)];
+    const ends = [{ uid: "a", hp: 1, alive: true }];
+    const full = settleStructuresAtNightEnd(worn, before, ends, true);
+    const cut = settleStructuresAtNightEnd(worn, before, ends, true, 25);
+    expect(full.summary.repairGold).toBe(
+      repairAllFullCost(worn, full.structures),
+    );
+    expect(cut.summary.repairGold).toBe(
+      repairAllFullCost(worn, cut.structures, 25),
+    );
+    expect(cut.summary.repairGold).toBeLessThan(full.summary.repairGold);
+    expect(structureSummaryText(worn, cut.summary)).toContain(
+      `repair ${cut.summary.repairGold}g`,
+    );
+    expect(wonNightWearCost(worn, before, 25)).toBeLessThanOrEqual(
+      wonNightWearCost(worn, before),
     );
   });
 

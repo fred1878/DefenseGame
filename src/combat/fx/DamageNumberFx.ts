@@ -12,7 +12,7 @@ import {
   type ActiveDamageNumber,
   type DamageNumberSource,
   type DamageNumberState,
-} from "../../combat/fx/damageNumbers";
+} from "./damageNumbers";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   damageNumbersConfig,

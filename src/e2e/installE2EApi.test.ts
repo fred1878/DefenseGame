@@ -233,6 +233,7 @@ function withEndlessSetup(game: ReturnType<typeof makeGame>) {
 
 function makeGame(opts: {
   defenseActive?: boolean;
+  adventureActive?: boolean;
   townActive?: boolean;
   save?: ReturnType<typeof createNewSave> | undefined;
   textures?: Record<string, { width: number; height: number }>;
@@ -263,12 +264,19 @@ function makeGame(opts: {
     scene: { isActive: () => !!opts.townActive },
     ...townMethods,
   };
+  const adventure = {
+    scene: { isActive: () => !!opts.adventureActive },
+    e2eGetUiTapTargets: vi.fn(() => ({
+      "adventure-flee": { x: 50, y: 60 },
+    })),
+  };
   const textures = opts.textures ?? {};
   const stepListeners: Array<() => void> = [];
   const game = {
     scene: {
       getScene: (key: string) => {
         if (key === "Defense") return defense;
+        if (key === "Adventure") return adventure;
         if (key === "Town") return town;
         return null;
       },
@@ -708,6 +716,14 @@ describe("buildApi", () => {
       spellId: "",
       key: "",
       loaded: false,
+    });
+  });
+
+  it("routes adventure tap targets when Adventure is active", () => {
+    const game = makeGame({ adventureActive: true });
+    const api = buildApi(game as never);
+    expect(api.getUiTapTargets()).toEqual({
+      "adventure-flee": { x: 50, y: 60 },
     });
   });
 

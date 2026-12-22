@@ -120,6 +120,31 @@ describe("GameState", () => {
     expect(next.gold).toBe(40);
     expect(next.night).toBe(2);
     expect(next.townWallHp).toBe(save.townWallHpMax);
+    expect(next.shops).toEqual({
+      trader: null,
+      blacksmith: null,
+      requests: null,
+    });
+  });
+
+  it("keeps unlocked shop ids across night restock", () => {
+    const save = {
+      ...createNewSave(),
+      shops: {
+        trader: null,
+        blacksmith: null,
+        requests: null,
+        unlockedShopIds: ["shop-itinerant"],
+      },
+    };
+    const next = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 1,
+    });
+    expect(next.shops.unlockedShopIds).toEqual(["shop-itinerant"]);
+    expect(next.shops.trader).toBeNull();
   });
 
   it("scales building modifiers", () => {
@@ -434,5 +459,242 @@ describe("discovered uniques", () => {
       } as unknown as SaveGame);
       expect(next.discoveredUniques).toEqual({});
     }
+  });
+});
+
+describe("GameState daytime calendar", () => {
+  it("keeps day absent on a new save and on malformed day data", () => {
+    const save = createNewSave();
+    expect("day" in save).toBe(false);
+    expect("day" in normalizeSave(save)).toBe(false);
+    const bad = normalizeSave({
+      ...save,
+      day: "tomorrow",
+    } as unknown as SaveGame);
+    expect("day" in bad).toBe(false);
+  });
+
+  it("normalizes a full calendar day and drops junk entries", () => {
+    const next = normalizeSave({
+      ...createNewSave(),
+      night: 3,
+      day: {
+        segment: "evening",
+        spent: ["morning", "morning", "afternoon", "evening", "night", 3],
+        beforeCommit: {
+          segment: "morning",
+          spent: ["morning", "morning", "dusk"],
+        },
+        activeRun: {
+          activityId: "hunt",
+          routeLeg: 2.9,
+          adventureState: { leg: 1 },
+        },
+        lastMenuChoices: {
+          "": "x",
+          good: "pick",
+          badNum: 3,
+          badEmpty: "",
+        },
+        activityCooldownAnchor: {
+          "": 3,
+          zero: 0,
+          hunt: 4.8,
+          bad: "x",
+          nan: Number.NaN,
+        },
+      },
+    } as unknown as SaveGame);
+    expect(next.day).toEqual({
+      segment: "evening",
+      spent: ["morning", "afternoon", "evening"],
+      beforeCommit: { segment: "morning", spent: ["morning"] },
+      activeRun: {
+        activityId: "hunt",
+        routeLeg: 2,
+        adventureState: { leg: 1 },
+      },
+      lastMenuChoices: { good: "pick" },
+      activityCooldownAnchor: { zero: 1, hunt: 4 },
+    });
+  });
+
+  it("defaults bad fields and omits empty optional day maps", () => {
+    const base = createNewSave();
+    const one = normalizeSave({
+      ...base,
+      day: {
+        segment: "night",
+        spent: "x",
+        beforeCommit: { segment: "night", spent: [] },
+        activeRun: { activityId: "" },
+        lastMenuChoices: { "": "x" },
+        activityCooldownAnchor: { "": 1 },
+      },
+    } as unknown as SaveGame);
+    expect(one.day).toEqual({ segment: "morning", spent: [] });
+
+    const two = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: ["morning"],
+        beforeCommit: [],
+        activeRun: "x",
+        lastMenuChoices: [],
+        activityCooldownAnchor: [],
+      },
+    } as unknown as SaveGame);
+    expect(two.day).toEqual({ segment: "morning", spent: ["morning"] });
+
+    const three = normalizeSave({
+      ...base,
+      day: {
+        segment: "afternoon",
+        spent: ["afternoon"],
+        beforeCommit: "x",
+        activeRun: [],
+        lastMenuChoices: "x",
+        activityCooldownAnchor: "x",
+      },
+    } as unknown as SaveGame);
+    expect(three.day).toEqual({
+      segment: "afternoon",
+      spent: ["afternoon"],
+    });
+
+    const four = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: [],
+        activeRun: { activityId: "hunt", routeLeg: -2 },
+      },
+    } as unknown as SaveGame);
+    expect(four.day?.activeRun).toEqual({ activityId: "hunt", routeLeg: 0 });
+
+    const five = normalizeSave({
+      ...base,
+      day: {
+        segment: "morning",
+        spent: [],
+        activeRun: { activityId: "hunt", routeLeg: Number.NaN },
+      },
+    } as unknown as SaveGame);
+    expect(five.day?.activeRun).toEqual({ activityId: "hunt" });
+  });
+
+  it("a won night starts a fresh morning and keeps activeRun and cooldown anchors", () => {
+    const save = {
+      ...createNewSave(),
+      night: 2,
+      day: {
+        segment: "afternoon",
+        spent: ["morning"],
+        beforeCommit: { segment: "morning", spent: [] },
+        activeRun: { activityId: "hunt", routeLeg: 1 },
+        lastMenuChoices: { a: "b" },
+        activityCooldownAnchor: { hunt: 2 },
+      },
+    } as SaveGame;
+    const won = applyNightResult(save, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(won.day).toEqual({
+      segment: "morning",
+      spent: [],
+      activeRun: { activityId: "hunt", routeLeg: 1 },
+      activityCooldownAnchor: { hunt: 2 },
+    });
+    expect(won.day).not.toBe(save.day);
+    expect(won.day?.activityCooldownAnchor).not.toBe(
+      save.day?.activityCooldownAnchor,
+    );
+
+    const plain = {
+      ...createNewSave(),
+      night: 2,
+      day: { segment: "evening", spent: ["morning"] },
+    } as SaveGame;
+    const reset = applyNightResult(plain, {
+      won: true,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(reset.day).toEqual({ segment: "morning", spent: [] });
+  });
+
+  it("a lost night leaves the calendar day unchanged", () => {
+    const save = {
+      ...createNewSave(),
+      night: 2,
+      day: {
+        segment: "afternoon",
+        spent: ["morning"],
+        beforeCommit: { segment: "morning", spent: [] },
+        activeRun: { activityId: "hunt" },
+        activityCooldownAnchor: { hunt: 2 },
+      },
+    } as SaveGame;
+    const lost = applyNightResult(save, {
+      won: false,
+      goldEarned: 0,
+      wallDamage: 0,
+      night: 2,
+    });
+    expect(lost.day).toBe(save.day);
+  });
+});
+
+describe("normalizeSave caps", () => {
+  it("keeps only canonical cap fields and drops junk", () => {
+    const save = createNewSave();
+    const next = normalizeSave({
+      ...save,
+      caps: {
+        structureSlots: 2.5,
+        buildBandRows: -1,
+        trapChargeDiscount: true,
+        buildings: { wall: 1.2, bad: -1 },
+        heartwood: 2,
+        foo: "x",
+        bar: null,
+      },
+    } as unknown as SaveGame);
+    expect(next.caps).toEqual({
+      structureSlots: 2,
+      buildBandRows: 0,
+      trapChargeDiscount: true,
+      buildings: { wall: 1 },
+    });
+    const invalid = normalizeSave({
+      ...save,
+      caps: { structureSlots: "x", buildBandRows: null, buildings: "x" },
+    } as unknown as SaveGame);
+    expect(invalid.caps).toBeUndefined();
+    const arrayBuildings = normalizeSave({
+      ...save,
+      caps: { buildings: [{ wall: 1 }] },
+    } as unknown as SaveGame);
+    expect(arrayBuildings.caps).toBeUndefined();
+    const emptyBuildings = normalizeSave({
+      ...save,
+      caps: { buildings: { wall: -1 } },
+    } as unknown as SaveGame);
+    expect(emptyBuildings.caps).toBeUndefined();
+    const missing = normalizeSave({
+      ...save,
+      caps: "x",
+    } as unknown as SaveGame);
+    expect(missing.caps).toBeUndefined();
+    const empty = normalizeSave({
+      ...save,
+      caps: {},
+    } as unknown as SaveGame);
+    expect(empty.caps).toBeUndefined();
   });
 });

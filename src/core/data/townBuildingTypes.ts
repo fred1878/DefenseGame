@@ -6,8 +6,13 @@ export type TownBuildingDef = {
   height: number;
   /** When set, menu tap runs `buildings.json` upgrade for this id. */
   upgradeId?: string;
-  /** When true, tap starts Defense night (e.g. Gallows Square). */
+  /** When true, tap starts Defense night (debug / legacy fixtures). */
   startsNight?: boolean;
+  /**
+   * When true, tap opens the day planner on a calendar day. With no `save.day`
+   * yet (night 1), the same tap starts the night.
+   */
+  opensDayPlanner?: boolean;
   /** When true, tap opens town Spell bar sort panel (e.g. daylit Witchlight Beacon). */
   opensSpellBar?: boolean;
   /** When true, tap opens endless enemy training panel (e.g. Haunted Well). */

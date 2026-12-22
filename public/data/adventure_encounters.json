@@ -1,0 +1,140 @@
+{
+  "encounters": [
+    {
+      "id": "enc_mist_grove",
+      "adventureMapId": "adv-mist-grove",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "skirmisher", "count": 4, "spawn": { "zone": "north_thicket" } },
+        { "atSec": 20, "enemyId": "grunt_t2", "count": 3, "spawn": { "zone": "north_thicket" }, "trigger": "lanternPostsLit", "elite": { "hpMul": 1.4, "affix": "thorn" } }
+      ],
+      "chests": [
+        { "id": "grove_cache", "loot": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8 }, "trigger": "interact" }
+      ],
+      "lootOnComplete": { "tableId": "adventure-hunt-t1", "rolls": 1, "level": 8, "trigger": "objectiveComplete" }
+    },
+    {
+      "id": "enc_pine_edge",
+      "adventureMapId": "adv-pine-edge",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "grunt" },
+        { "atSec": 0, "enemyId": "ward" }
+      ]
+    },
+    {
+      "id": "enc_churchyard",
+      "adventureMapId": "adv-churchyard",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "grunt_t2", "count": 1 }
+      ]
+    },
+    {
+      "id": "enc_west_debt_1",
+      "adventureMapId": "adv-west-path",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "skirmisher", "count": 2, "spawn": { "zone": "west_road_ambush" } },
+        { "atSec": 0, "enemyId": "grunt", "count": 2, "spawn": { "zone": "west_road_ambush" } }
+      ]
+    },
+    {
+      "id": "enc_shanty_culvert",
+      "adventureMapId": "adv-shanty-culvert",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "grunt_t2", "count": 2, "spawn": { "zone": "culvert_ambush" } },
+        { "atSec": 0, "enemyId": "bruiser", "count": 1, "spawn": { "zone": "culvert_ambush" } }
+      ],
+      "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 8, "trigger": "objectiveComplete" }
+    },
+    {
+      "id": "enc_salt_ell",
+      "adventureMapId": "adv-trade-road-02",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "skirmisher" },
+        { "atSec": 0, "enemyId": "sentry_archer" }
+      ]
+    },
+    {
+      "id": "enc_copper_ford",
+      "adventureMapId": "adv-copper-ford",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "grunt_t2" },
+        { "atSec": 0, "enemyId": "bruiser" }
+      ]
+    },
+    {
+      "id": "enc_quarry_pit",
+      "adventureMapId": "adv-quarry-pit",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "ward" },
+        { "atSec": 0, "enemyId": "grunt_t2" }
+      ]
+    },
+    {
+      "id": "enc_duel_pit",
+      "adventureMapId": "adv-pit-circle",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "bruiser" }
+      ]
+    },
+    {
+      "id": "enc_witching_crypt",
+      "adventureMapId": "adv-witching-crypt",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "herald" },
+        { "atSec": 0, "enemyId": "shaman" }
+      ]
+    },
+    {
+      "id": "enc_barrow_approach",
+      "adventureMapId": "adv-barrow-approach",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "ward" },
+        { "atSec": 0, "enemyId": "skirmisher" }
+      ]
+    },
+    {
+      "id": "enc_barrow_deep",
+      "adventureMapId": "adv-barrow-deep",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "bruiser" },
+        { "atSec": 0, "enemyId": "splitter" },
+        { "atSec": 0, "enemyId": "herald_t3" }
+      ]
+    },
+    {
+      "id": "enc_hive_rim",
+      "adventureMapId": "adv-hive-rim",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "fast_sapper" },
+        { "atSec": 0, "enemyId": "grunt_t2" }
+      ]
+    },
+    {
+      "id": "enc_hive_brood",
+      "adventureMapId": "adv-hive-hollow",
+      "objective": { "kind": "boss", "bossEnemyId": "shaman" },
+      "groups": [
+        { "atSec": 0, "enemyId": "splitter" },
+        { "atSec": 0, "enemyId": "shaman" }
+      ]
+    },
+    {
+      "id": "enc_mustermead",
+      "adventureMapId": "adv-rehearsal-field",
+      "objective": { "kind": "clearGroups" },
+      "groups": []
+    }
+  ]
+}

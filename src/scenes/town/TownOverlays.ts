@@ -26,6 +26,7 @@ import type { GearPanelContext } from "../../ui/gearPanel/gearPanelLogic";
 import { SaveMenuPanel } from "../../ui/panels/SaveMenuPanel";
 import { TalentPanel } from "../../ui/panels/TalentPanel";
 import { TraitwrightPanel } from "../../ui/panels/TraitwrightPanel";
+import { DayPlannerOverlay } from "../../ui/panels/DayPlannerOverlay";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   isEndlessModeSetupActive,
@@ -36,6 +37,7 @@ import {
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
+import { turnInEveningQuest } from "../../systems/questRules";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { WallUpgradePanel } from "../../ui/panels/WallUpgradePanel";
 
@@ -63,6 +65,12 @@ export type TownOverlaysHost = {
   onFortifyChanged(save: SaveGame): void;
   /** Fortify closed: refresh Town from the (possibly changed) save. */
   onFortifyClosed(): void;
+  /** Persist a day planner commit (day, gold, flags, buffs). */
+  onDayChanged(save: SaveGame): void;
+  /** Start the night from the planner's Start night button. */
+  onStartNight(): void;
+  /** Commit or resume an outing: load and start AdventureScene. */
+  onStartAdventure(): void;
 };
 
 /**
@@ -83,6 +91,7 @@ export class TownOverlays {
   /** Closed talent tree, kept built so the next open is a refresh. */
   private keptTalent: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
+  dayPlanner: DayPlannerOverlay | null = null;
   /** The Witchlight Beacon's wall upgrade confirmation sheet. */
   wallUpgradePanel: WallUpgradePanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
@@ -264,6 +273,33 @@ export class TownOverlays {
     );
   }
 
+  /** Day planner, opened from Gallows Square on a calendar day. */
+  openDayPlannerPanel(): void {
+    if (this.dayPlanner) return;
+    const startAdventure = (): void => this.host.onStartAdventure();
+    const store = getDataStore(this.scene.registry);
+    this.dayPlanner = new DayPlannerOverlay(
+      this.scene,
+      () => this.host.getSave(),
+      (save) => this.host.onDayChanged(save),
+      () => {
+        this.dayPlanner = null;
+      },
+      () => this.host.onStartNight(),
+      startAdventure,
+      startAdventure,
+      {
+        quests: store.quests,
+        onTalentLecture: () => this.openTalentPanel(),
+        onQuestTurnIn: (questId) => {
+          const save = this.host.getSave();
+          const next = turnInEveningQuest(save, questId, store.quests);
+          this.host.onDayChanged(next);
+        },
+      },
+    );
+  }
+
   /** Witchlight Beacon: confirm the next wall level on its upgrade sheet. */
   openWallUpgrade(): void {
     if (this.wallUpgradePanel) return;
@@ -347,6 +383,8 @@ export class TownOverlays {
     this.talentPanel = null;
     this.traitwrightPanel?.destroy();
     this.traitwrightPanel = null;
+    this.dayPlanner?.destroy();
+    this.dayPlanner = null;
     this.wallUpgradePanel?.destroy();
     this.wallUpgradePanel = null;
     this.clearSaveMenu();
@@ -402,6 +440,9 @@ export class TownOverlays {
     }
     if (this.traitwrightPanel) {
       Object.assign(out, this.traitwrightPanel.e2eTapTargets());
+    }
+    if (this.dayPlanner) {
+      Object.assign(out, this.dayPlanner.e2eTapTargets());
     }
     if (this.wallUpgradePanel) {
       Object.assign(out, this.wallUpgradePanel.e2eTapTargets());

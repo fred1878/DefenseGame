@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { asScene, fakeScene } from "../../test/fakeScene";
-import { mockEnemyInstance } from "../../test/testEnemyInstance";
+import { asScene, fakeScene } from "../test/fakeScene";
+import { mockEnemyInstance } from "../test/testEnemyInstance";
 import {
   enemyCombatTick,
   type EnemyCombatTickContext,

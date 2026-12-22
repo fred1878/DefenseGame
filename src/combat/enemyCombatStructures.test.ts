@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createStructureCastState } from "../../entities/enemyRanged/types";
-import { mockEnemyInstance } from "../../test/testEnemyInstance";
+import { createStructureCastState } from "../entities/enemyRanged/types";
+import { mockEnemyInstance } from "../test/testEnemyInstance";
 import { type EnemyCombatTick, enemyCombatTick } from "./enemyCombatModules";
 
 function sceneStub() {

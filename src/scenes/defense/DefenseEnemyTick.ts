@@ -1,5 +1,8 @@
 import { playerTuning } from "../../config/player";
-import { enemyCombatTick, type EnemyPlayerHit } from "./enemyCombatModules";
+import {
+  enemyCombatTick,
+  type EnemyPlayerHit,
+} from "../../combat/enemyCombatModules";
 import type { EnemyAttackTarget } from "../../entities/EnemyCombat";
 import { tuning } from "../../tuning/gameTuning";
 import Phaser from "phaser";

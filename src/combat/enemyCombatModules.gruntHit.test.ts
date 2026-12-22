@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mockEnemyInstance } from "../../test/testEnemyInstance";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { mockEnemyInstance } from "../test/testEnemyInstance";
+import { asScene, fakeScene } from "../test/fakeScene";
 
 const hits = vi.hoisted(() => ({ connect: true }));
 const spark = vi.hoisted(() => vi.fn());
 
-vi.mock("../../entities/EnemyCombat", async (orig) => ({
-  ...(await orig<typeof import("../../entities/EnemyCombat")>()),
+vi.mock("../entities/EnemyCombat", async (orig) => ({
+  ...(await orig<typeof import("../entities/EnemyCombat")>()),
   updateEnemyCombat: () => hits.connect,
 }));
-vi.mock("../../combat/fx/ImpactDebrisFx", () => ({
+vi.mock("../combat/fx/ImpactDebrisFx", () => ({
   spawnPlayerMeleeHitFx: spark,
 }));
 

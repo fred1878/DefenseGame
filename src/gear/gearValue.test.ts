@@ -19,6 +19,12 @@ useTuning("player", {
   meleeStrikeRangeWu: 100,
   meleeArcDeg: 90,
   meleeKnockbackWu: 200,
+  meleeWindupMs: 100,
+  meleeActiveMs: 100,
+  meleeRecoveryMs: 200,
+  rangedWindupMs: 100,
+  rangedActiveMs: 50,
+  rangedRecoveryMs: 300,
 });
 
 const item = (
@@ -391,7 +397,7 @@ describe("gearValue", () => {
     );
   });
 
-  it("leaves a gen-3 gain splash out, since it lands on another enemy", () => {
+  it("counts a gen-3 gain splash on a second enemy at half weight", () => {
     const cat = catalogWith({
       splashing: affixDef(
         "Splashing",
@@ -406,14 +412,243 @@ describe("gearValue", () => {
         },
         20,
       ),
+      no_splash: affixDef(
+        "No Splash",
+        ["meleeWeapon"],
+        {
+          split: "gain",
+          from: "physical",
+          to: "fire",
+          scope: "any",
+          splashPct: 0,
+          radiusWu: 150,
+        },
+        20,
+      ),
     });
     const blade = (affixes: ItemInstance["affixes"]) =>
       gearValue(cat, gear([item(1, "blade", { affixes })], { meleeWeapon: 1 }));
     const plain = blade([]);
-    // 20% copy on the target; the 50% splash lands on another enemy.
+    // 20% copy on the target, plus 50% of that copy on another enemy half the
+    // time: 1 + 0.2 + 0.2 × 0.5 × 0.5 = 1.25 times the plain hit.
     expect(
       blade([{ id: "splashing", value: 20 }]).offence / plain.offence,
+    ).toBeCloseTo(1.25, 5);
+    // A zero-percent splash adds only the gain copy.
+    expect(
+      blade([{ id: "no_splash", value: 20 }]).offence / plain.offence,
     ).toBeCloseTo(1.2, 5);
+  });
+
+  it("prices damage-over-time procs in offence with dot and type bonuses", () => {
+    const cat = catalogWith({
+      fire_pct: affixDef(
+        "Fire",
+        ["meleeWeapon"],
+        { stat: "elementDamagePct", element: "fire" },
+        20,
+      ),
+      kindling: affixDef(
+        "Kindling",
+        ["meleeWeapon"],
+        { stat: "dotDamagePct" },
+        50,
+      ),
+      smolder: affixDef(
+        "Smolder",
+        ["meleeWeapon"],
+        { proc: "dot", damageType: "fire", chancePct: 50, ms: 2000 },
+        10,
+      ),
+      dud: affixDef(
+        "Dud",
+        ["meleeWeapon"],
+        { proc: "dot", damageType: "fire", chancePct: 0, ms: 1000 },
+        10,
+      ),
+    });
+    const blade = (affixes: ItemInstance["affixes"]) =>
+      gearValue(cat, gear([item(1, "blade", { affixes })], { meleeWeapon: 1 }));
+    const plain = blade([]);
+    const burning = blade([{ id: "of_burning", value: 4 }]);
+    // 4 DPS for 1 s at 100% chance: the 0.4 s swing and 0.45 s shot keep one
+    // channel lit, so it adds 4 DPS to each mode: (4 + 0.5 × 4) × 1.05 = 6.3.
+    expect(burning.offence - plain.offence).toBeCloseTo(6.3, 5);
+    // +20% fire lifts the burn to 4.8 DPS on each mode: (0.8 + 0.4) × 1.05.
+    expect(
+      blade([
+        { id: "of_burning", value: 4 },
+        { id: "fire_pct", value: 20 },
+      ]).offence - burning.offence,
+    ).toBeCloseTo(1.26, 5);
+    // +50% dot damage lifts it to 6 DPS on each mode: (2 + 1) × 1.05.
+    expect(
+      blade([
+        { id: "of_burning", value: 4 },
+        { id: "kindling", value: 50 },
+      ]).offence - burning.offence,
+    ).toBeCloseTo(3.15, 5);
+    // A 50% chance over a 2 s window is lit 1 - 0.5^(hits in window).
+    const uptime = (rate: number) => 1 - 0.5 ** (rate * 2);
+    const expected = (10 * uptime(2.5) + 0.5 * 10 * uptime(1 / 0.45)) * 1.05;
+    expect(
+      blade([{ id: "smolder", value: 10 }]).offence - plain.offence,
+    ).toBeCloseTo(expected, 5);
+    // Slow and stun procs deal no damage, and a zero-chance dot never lands.
+    expect(blade([{ id: "of_jolt", value: 300 }]).offence).toBeCloseTo(
+      plain.offence,
+      5,
+    );
+    expect(blade([{ id: "dud", value: 10 }]).offence).toBeCloseTo(
+      plain.offence,
+      5,
+    );
+    // A dot multiplier that would reach zero falls back to 1, as
+    // `setDotDamageMult` does.
+    const antiCat: GearCatalog = {
+      ...cat,
+      bases: {
+        ...cat.bases,
+        anti_blade: {
+          ...cat.bases.blade!,
+          id: "anti_blade",
+          name: "Anti Blade",
+          modifiers: [{ stat: "dotDamagePct", value: -100 }],
+        },
+      },
+    };
+    const antiBurning = gearValue(
+      antiCat,
+      gear(
+        [item(1, "anti_blade", { affixes: [{ id: "of_burning", value: 4 }] })],
+        { meleeWeapon: 1 },
+      ),
+    );
+    expect(antiBurning.offence).toBeCloseTo(burning.offence, 5);
+  });
+
+  it("prices risen-ally stats at a standard ally share", () => {
+    const cat = catalogWith({
+      ally_damage: affixDef(
+        "Ally Damage",
+        ["meleeWeapon"],
+        { stat: "allyDamagePct" },
+        10,
+      ),
+      ally_speed: affixDef(
+        "Ally Speed",
+        ["meleeWeapon"],
+        { stat: "allyAttackSpeedPct" },
+        10,
+      ),
+      ally_frost: affixDef(
+        "Ally Frost",
+        ["meleeWeapon"],
+        { stat: "allyFrostRiderPct" },
+        10,
+      ),
+      ally_leech: affixDef(
+        "Ally Leech",
+        ["meleeWeapon"],
+        { stat: "allyLifeStealPct" },
+        10,
+      ),
+      ally_hp: affixDef(
+        "Ally HP",
+        ["meleeWeapon"],
+        { stat: "allyMaxHpPct" },
+        10,
+      ),
+      ally_armour: affixDef(
+        "Ally Armour",
+        ["meleeWeapon"],
+        { stat: "allyArmour" },
+        10,
+      ),
+      ally_armour_pct: affixDef(
+        "Ally Armour Percent",
+        ["meleeWeapon"],
+        { stat: "allyArmourPct" },
+        10,
+      ),
+      ally_flat: affixDef(
+        "Ally Flat Reduction",
+        ["meleeWeapon"],
+        { stat: "allyFlatReduction" },
+        10,
+      ),
+    });
+    const blade = (affix: string) =>
+      gearValue(
+        cat,
+        gear([item(1, "blade", { affixes: [{ id: affix, value: 10 }] })], {
+          meleeWeapon: 1,
+        }),
+      );
+    const cases: Array<[string, number]> = [
+      ["ally_damage", 1.025],
+      ["ally_speed", 1.019],
+      ["ally_frost", 1.025],
+      ["ally_leech", 1.02],
+      ["ally_hp", 1.01],
+      ["ally_armour", 1.01],
+      ["ally_armour_pct", 1.002],
+      ["ally_flat", 1.02],
+    ];
+    for (const [affix, utility] of cases) {
+      expect(blade(affix).utility).toBeCloseTo(utility, 5);
+    }
+    expect(blade("ally_damage").utility).toBeGreaterThan(
+      blade("ally_hp").utility,
+    );
+  });
+
+  it("prices bomb stats at a small share of the matching player stat", () => {
+    const cat = catalogWith({
+      bomb_damage: affixDef(
+        "Bomb Damage",
+        ["meleeWeapon"],
+        { stat: "bombDamagePct" },
+        10,
+      ),
+      bomb_radius: affixDef(
+        "Bomb Radius",
+        ["meleeWeapon"],
+        { stat: "bombRadiusPct" },
+        10,
+      ),
+      bomb_range: affixDef(
+        "Bomb Range",
+        ["meleeWeapon"],
+        { stat: "bombRangePct" },
+        10,
+      ),
+      bomb_knockback: affixDef(
+        "Bomb Knockback",
+        ["meleeWeapon"],
+        { stat: "bombKnockbackPct" },
+        10,
+      ),
+    });
+    const blade = (affix: string) =>
+      gearValue(
+        cat,
+        gear([item(1, "blade", { affixes: [{ id: affix, value: 10 }] })], {
+          meleeWeapon: 1,
+        }),
+      );
+    const cases: Array<[string, number]> = [
+      ["bomb_damage", 1.01],
+      ["bomb_radius", 1.002],
+      ["bomb_range", 1.001],
+      ["bomb_knockback", 1.001],
+    ];
+    for (const [affix, utility] of cases) {
+      expect(blade(affix).utility).toBeCloseTo(utility, 5);
+    }
+    expect(blade("bomb_damage").utility).toBeGreaterThan(
+      blade("bomb_radius").utility,
+    );
   });
 
   it("leaves a convert split neutral, as the game does", () => {

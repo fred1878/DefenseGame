@@ -131,6 +131,191 @@
           }
         }
       ]
+    },
+    "adventure-hunt-t1": {
+      "minRolls": 1,
+      "maxRolls": 2,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 40,
+            "magic": 60
+          }
+        },
+        {
+          "fromLevel": 3,
+          "weights": {
+            "common": 30,
+            "magic": 58,
+            "rare": 12
+          }
+        },
+        {
+          "fromLevel": 6,
+          "weights": {
+            "common": 25,
+            "magic": 55,
+            "rare": 16,
+            "epic": 4
+          }
+        },
+        {
+          "fromLevel": 9,
+          "weights": {
+            "common": 22,
+            "magic": 52,
+            "rare": 20,
+            "epic": 6
+          }
+        }
+      ]
+    },
+    "adventure-escort-t2": {
+      "minRolls": 1,
+      "maxRolls": 2,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 25,
+            "magic": 50,
+            "rare": 25
+          }
+        },
+        {
+          "fromLevel": 6,
+          "weights": {
+            "common": 20,
+            "magic": 45,
+            "rare": 30,
+            "epic": 5
+          }
+        },
+        {
+          "fromLevel": 10,
+          "weights": {
+            "common": 15,
+            "magic": 40,
+            "rare": 35,
+            "epic": 10
+          }
+        }
+      ]
+    },
+    "adventure-hunt-t2": {
+      "minRolls": 2,
+      "maxRolls": 3,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 20,
+            "magic": 60,
+            "rare": 20
+          }
+        },
+        {
+          "fromLevel": 9,
+          "weights": {
+            "common": 15,
+            "magic": 55,
+            "rare": 25,
+            "epic": 4,
+            "legendary": 1
+          }
+        },
+        {
+          "fromLevel": 14,
+          "weights": {
+            "common": 12,
+            "magic": 52,
+            "rare": 28,
+            "epic": 6,
+            "legendary": 2
+          }
+        }
+      ]
+    },
+    "adventure-spell-risk": {
+      "minRolls": 1,
+      "maxRolls": 2,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 25,
+            "magic": 65,
+            "rare": 10
+          }
+        },
+        {
+          "fromLevel": 10,
+          "weights": {
+            "common": 18,
+            "magic": 55,
+            "rare": 22,
+            "epic": 4,
+            "legendary": 1
+          }
+        },
+        {
+          "fromLevel": 14,
+          "weights": {
+            "common": 15,
+            "magic": 52,
+            "rare": 25,
+            "epic": 6,
+            "legendary": 2
+          }
+        }
+      ]
+    },
+    "adventure-delve-t3": {
+      "minRolls": 2,
+      "maxRolls": 3,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 15,
+            "magic": 40,
+            "rare": 35,
+            "epic": 8,
+            "legendary": 2
+          }
+        },
+        {
+          "fromLevel": 12,
+          "weights": {
+            "common": 8,
+            "magic": 32,
+            "rare": 42,
+            "epic": 15,
+            "legendary": 3
+          }
+        },
+        {
+          "fromLevel": 18,
+          "weights": {
+            "common": 6,
+            "magic": 28,
+            "rare": 44,
+            "epic": 18,
+            "legendary": 4
+          }
+        }
+      ]
     }
   }
 }
