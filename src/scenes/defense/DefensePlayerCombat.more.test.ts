@@ -84,6 +84,18 @@ describe("DefensePlayerCombat auto attack guards", () => {
     expect(combat.resolveStrikeMode(true)).toBe("ranged");
   });
 
+  it("picks melee in auto mode when a living foe is inside melee range", () => {
+    const { combat } = makeCombat(makePlayer({ mode: "auto" }), {
+      enemies: [
+        {
+          damageable: { alive: true },
+          sprite: { x: 8, y: 0 },
+        },
+      ],
+    });
+    expect(combat.resolveStrikeMode(true)).toBe("melee");
+  });
+
   it("tints a ranged shot when the gear projectile authors one", () => {
     const setTint = vi.fn();
     spawnPlayerProjectile.mockReturnValue({ sprite: { setTint } });

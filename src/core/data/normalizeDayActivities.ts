@@ -17,8 +17,6 @@ import {
   optionalString,
 } from "./normalizeDaytimeRows";
 
-export { DAY_SEGMENTS } from "./normalizeDaytimeRows";
-
 /**
  * Day planner activities (`public/data/day_activities.json`): the rows the
  * Day Planner lists and commits. Every row costs calendar time from the current
