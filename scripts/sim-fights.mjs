@@ -1602,7 +1602,12 @@ function perturbSettings() {
     armours: list("--armour", "1.25,0.8").map(Number).filter(factor),
     control: !flags.has("--no-control"),
     enemies: enemySettings(),
-    strategies: list("--strategies", "balanced"),
+    strategies: (() => {
+      const raw = list("--strategies", "balanced");
+      if (raw.includes("all")) return [...sim.STRATEGY_IDS];
+      if (raw.includes("diverse")) return [...DIVERSE_STRATEGIES];
+      return raw;
+    })(),
     tiers: list("--tiers", "p50"),
     nights: flags.has("--nights") ? list("--nights", "").map(Number) : null,
   };
