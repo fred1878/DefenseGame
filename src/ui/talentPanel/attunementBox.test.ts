@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../../test/talentFixture";
+import { getTalentCatalog } from "../../talents/talentCatalog";
 import { TALENT_LAYOUT as L } from "./talentPanelLayout";
 import { attunementBoxView } from "./attunementBox";
 
@@ -55,6 +56,14 @@ describe("attunementBoxView", () => {
     // The bar spans 0–15, so the first tier fills a third of it.
     expect(view.bar.fillW).toBeCloseTo(view.bar.w / 3);
     expect(view.label).toBe("5 / 15 TO ATTUNE");
+  });
+
+  it("uses spell-direct proc wording on the Kairos attunement box", () => {
+    const catalog = getTalentCatalog();
+    const kairos = catalog.trees.find((t) => t.id === "kairos");
+    if (!kairos) throw new Error("kairos tree missing");
+    const view = attunementBoxView(catalog, { ranks: {}, earned: 0 }, kairos);
+    expect(view.tiers[2]!.bonus).toContain("weapon or spell hit");
   });
 
   it("leaves the payoff line off a tier the tree has no entry for", () => {

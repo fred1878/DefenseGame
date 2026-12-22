@@ -49,7 +49,7 @@ import {
   refuseLethal,
   resetRefusal,
 } from "./talentCombatRefusal";
-import { maxHpShare } from "./talentCombatScene";
+import { maxHpShare, talentSceneHooks } from "./talentCombatScene";
 import {
   meleeElementalRiderPct,
   noteTalentEnemyDied,
@@ -116,6 +116,8 @@ export function setTalentAbilities(next: TalentAbilities): void {
     dodgePlayerHit,
     onPlayerHitIgnored: reflectIgnoredHit,
     onWeaponHitTalent: lineStunOnHit,
+    onSpellDirectHitProcs: (targetId) =>
+      talentSceneHooks()?.applySpellDirectHitProcs?.(targetId),
     incomingDamageMult: damageTakenMult,
     flatReductionBonus,
     healingReceivedMult,

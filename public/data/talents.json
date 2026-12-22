@@ -998,28 +998,7 @@
             "modifiers": [
               {
                 "stat": "spellVampPct",
-                "value": 2
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
-          "id": "bone_armour",
-          "name": "Bone Armour",
-          "icon": "skull-shield",
-          "station": 2,
-          "maxRank": 2,
-          "description": "Ribs over ribs.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 3
-              },
-              {
-                "stat": "allyFlatReduction",
-                "value": 0.25
+                "value": 1
               }
             ]
           },
@@ -1051,12 +1030,7 @@
           "maxRank": 1,
           "description": "The ground answers when you call.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 4
-              }
-            ],
+            "modifiers": [],
             "abilities": [
               {
                 "kind": "risenZombie",
@@ -1177,17 +1151,17 @@
           "name": "Bone Wall",
           "icon": "ribcage",
           "station": 4,
-          "maxRank": 3,
+          "maxRank": 5,
           "description": "A rampart of the fallen.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "allyFlatReduction",
-                "value": 0.25
+                "value": 1
               },
               {
                 "stat": "allyArmour",
-                "value": 4
+                "value": 5
               },
               {
                 "stat": "allyMaxHpPct",

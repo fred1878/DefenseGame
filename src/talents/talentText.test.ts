@@ -196,6 +196,9 @@ describe("talentText", () => {
     expect(abilityLine({ kind: "hangOn", maxMultiplier: 2 })).toBe(
       "Lifesteal rises to ×2 at low health",
     );
+    expect(abilityLine({ kind: "frostShadowRider", pct: 50 })).toBe(
+      "Frost spells deal 50/100% additional shadow damage",
+    );
     expect(
       abilityLine({ kind: "heavyBlow", chancePct: 30, multiplier: 1.7 }),
     ).toBe("30% chance for a heavy blow at +70%");
