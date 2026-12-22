@@ -1,5 +1,7 @@
 import type Phaser from "phaser";
 import {
+  BEACON_FLARE_COOLDOWN_FPS,
+  BEACON_FLARE_COOLDOWN_FRAMES,
   BEACON_FLARE_FLARE_FPS,
   BEACON_FLARE_FLARE_FRAMES,
   BEACON_FLARE_IDLE_FPS,
@@ -24,9 +26,10 @@ export type BeaconFlareSpritesInput = {
 };
 
 /**
- * The wall-top Beacon Flare lantern sprite at the gate center. It idle-loops
- * and plays the flare clip when the defense triggers. There is no drawn marker
- * fallback: the sprite is created whenever the defense is unlocked.
+ * The wall-top Beacon Flare lantern sprite at the gate center. It idle-loops,
+ * plays the flare clip when the defense triggers, then a dimmed cooldown clip
+ * before idle returns. There is no drawn marker fallback: the sprite is
+ * created whenever the defense is unlocked.
  */
 export class BeaconFlareSprites extends WingClipSprites<BeaconFlareClip> {
   constructor(input: BeaconFlareSpritesInput) {
@@ -39,13 +42,16 @@ export class BeaconFlareSprites extends WingClipSprites<BeaconFlareClip> {
       textureKey: (clip) => beaconFlareTextureKey(direction, clip),
       idleClip: "idle",
       actionClip: "flare",
+      cooldownClip: "cooldown",
       frames: {
         idle: BEACON_FLARE_IDLE_FRAMES,
         flare: BEACON_FLARE_FLARE_FRAMES,
+        cooldown: BEACON_FLARE_COOLDOWN_FRAMES,
       },
       fps: {
         idle: BEACON_FLARE_IDLE_FPS,
         flare: BEACON_FLARE_FLARE_FPS,
+        cooldown: BEACON_FLARE_COOLDOWN_FPS,
       },
     });
   }

@@ -53,6 +53,20 @@ describe("BeaconFlareSprites", () => {
     ]);
   });
 
+  it("queues a flare that lands mid-clip and restarts the flare", () => {
+    const { scene, sprites } = makeSprites();
+    const sprite = scene.made("sprite")[0]!;
+    sprites.playFlare();
+    for (let i = 0; i < 3; i++) sprites.tick(1000 / 12);
+    sprites.playFlare();
+    // Frames 4-7 finish, then the queued flare restarts at frame 0.
+    for (let i = 0; i < 5; i++) sprites.tick(1000 / 12);
+    expect(sprite.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "flare"),
+      0,
+    ]);
+  });
+
   it("flares for 8 frames at 12 fps and returns to idle", () => {
     const { scene, sprites } = makeSprites();
     const sprite = scene.made("sprite")[0]!;
@@ -67,6 +81,11 @@ describe("BeaconFlareSprites", () => {
       1,
     ]);
     for (let i = 0; i < 7; i++) sprites.tick(1000 / 12);
+    // After the flare, the dimmed cooldown clip plays before idle returns.
+    expect(sprite.last("setTexture")?.[0]).toBe(
+      beaconFlareTextureKey("south", "cooldown"),
+    );
+    for (let i = 0; i < 4; i++) sprites.tick(1000 / 6);
     expect(sprite.last("setTexture")).toEqual([
       beaconFlareTextureKey("south", "idle"),
       0,

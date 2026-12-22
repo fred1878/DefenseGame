@@ -27,6 +27,11 @@
       "frames": 8,
       "fps": 12,
       "loop": false
+    },
+    "cooldown": {
+      "frames": 4,
+      "fps": 6,
+      "loop": false
     }
   },
   "strips": {
@@ -198,6 +203,57 @@
         }
       ]
     },
+    "south_cooldown": {
+      "file": "south_cooldown.png",
+      "width": 128,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
     "north_idle": {
       "file": "north_idle.png",
       "width": 192,
@@ -355,6 +411,57 @@
         },
         {
           "colors": 9,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        }
+      ]
+    },
+    "north_cooldown": {
+      "file": "north_cooldown.png",
+      "width": 128,
+      "height": 32,
+      "frames": [
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
+          "bbox": {
+            "minX": 9,
+            "minY": 4,
+            "maxX": 22,
+            "maxY": 27,
+            "width": 14,
+            "height": 24
+          }
+        },
+        {
+          "colors": 8,
           "bbox": {
             "minX": 9,
             "minY": 4,

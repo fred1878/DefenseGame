@@ -12,8 +12,12 @@ The game does not load anything from this folder.
   recolouring the `#fcfdfc` highlight and flash pixels; output in
   `tier-accents-manifest.json`.
 - `beacon-flare/build.mjs`: procedural generator for the Beacon Flare south
-  and north idle/flare strips (32×32 px, 6-frame idle at 5 fps, 8-frame flare
-  at 12 fps) plus `manifest.json`.
+  and north idle/flare/cooldown strips (32×32 px, 6-frame idle at 5 fps,
+  8-frame flare at 12 fps, 4-frame cooldown at 6 fps) plus `manifest.json`.
+- `sprite-sheet-index.json` and `build-sprite-index.mjs`: the wall-defense
+  strip table (clips, frame counts, fps and loop flags) and a validator that
+  checks every listed PNG exists with the expected frame count and 32 px
+  height.
 - `audio-sfx/generate_sfx.py`: Pygame-free standard-library synth for the
   seven wall-defense WAV cues (22.05 kHz mono 16-bit), written to
   `public/assets/audio/sfx/`.
@@ -23,6 +27,7 @@ Run from the repo root, for example:
 ```bash
 node tools/wall-defense-art/beacon-flare/build.mjs
 node tools/wall-defense-art/wall-sentry-fix/derive-sentry-tiers.mjs
+node tools/wall-defense-art/build-sprite-index.mjs
 python3 tools/wall-defense-art/audio-sfx/generate_sfx.py
 ```
 

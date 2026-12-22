@@ -32,9 +32,9 @@ function makeSprites(
 }
 
 describe("wall sentry assets", () => {
-  it("loads all three tiers, all 8 directions and both clips", () => {
+  it("loads all three tiers, all 8 directions and every clip", () => {
     expect(WALL_SENTRY_DIRECTIONS).toHaveLength(8);
-    expect(WALL_SENTRY_SHEET_ASSETS).toHaveLength(3 * 8 * 2);
+    expect(WALL_SENTRY_SHEET_ASSETS).toHaveLength(3 * 8 * 3);
     expect(new Set(ALL_KEYS).size).toBe(ALL_KEYS.length);
     for (const key of ALL_KEYS) expect(key).toMatch(/^wall_sentry_/);
   });
@@ -196,6 +196,39 @@ describe("WallSentrySprites", () => {
     sprites.tick(0);
     sprites.playFire(5, 150, 0);
     expect(left.callsTo("setTexture")).toHaveLength(before);
+  });
+
+  it("switches every sentry to the broken clip and back to idle", () => {
+    const { scene, sprites } = makeSprites();
+    const sentries = scene.made("sprite");
+    const expectClip = (clip: "broken" | "idle") => {
+      for (const sentry of sentries) {
+        expect(sentry.last("setTexture")).toEqual([
+          wallSentryTextureKey("tier1", "south", clip),
+          0,
+        ]);
+      }
+    };
+    sprites.setBroken(true);
+    expectClip("broken");
+    sprites.tick(1000);
+    expectClip("broken");
+    sprites.setBroken(false);
+    expectClip("idle");
+  });
+
+  it("bobs while idle and rests on the anchor during other clips", () => {
+    const { scene, sprites } = makeSprites();
+    const left = scene.made("sprite")[0]!;
+    // sin(500 / 300) rounds to +1 px above the anchor at y = 50.
+    sprites.tick(500);
+    expect(left.last("setY")).toEqual([51]);
+    sprites.playFire(0, 150, 0);
+    sprites.tick(100);
+    expect(left.last("setY")).toEqual([50]);
+    sprites.setBroken(true);
+    sprites.tick(100);
+    expect(left.last("setY")).toEqual([50]);
   });
 
   it("creates sprites even when the textures are not loaded", () => {

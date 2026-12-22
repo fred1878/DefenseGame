@@ -21,6 +21,7 @@ import type { EnemyInstance } from "../../entities/Enemy";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { WALL_DEFENSE_SFX_ASSETS } from "../../content/audioAssets";
 import { beaconFlareTextureKey } from "../../content/beaconFlareAssets";
+import { wallSentryTextureKey } from "../../content/wallSentryAssets";
 import { DefenseWallDefenses } from "./DefenseWallDefenses";
 const mapsFile = JSON.parse(
   readFileSync(
@@ -1051,6 +1052,36 @@ describe("DefenseWallDefenses", () => {
     expect(sprites[0]!.args[2]).toBe("wall_sentry_tier1_south_idle");
   });
 
+  it("switches the sentries to the broken clip while the wall is down", () => {
+    const registry = fakeScene().registry as unknown as Phaser.Data.DataManager;
+    const face = northWallAttackY(registry);
+    const enemy = makeEnemy("e1", 0, face + 24);
+    const { defenses, setWallHp, scene } = harness(1, [enemy]);
+    const left = scene.made("sprite")[0]!;
+    setWallHp(0);
+    defenses.tick(0);
+    expect(left.last("setTexture")).toEqual([
+      wallSentryTextureKey("tier1", "south", "broken"),
+      0,
+    ]);
+    // A fallen wall keeps the sentries from firing.
+    expect(enemy.damageable.hp).toBe(500);
+    enemy.sprite.x = 5000;
+    enemy.sprite.y = 5000;
+    setWallHp(100);
+    defenses.tick(0);
+    expect(left.last("setTexture")).toEqual([
+      wallSentryTextureKey("tier1", "south", "idle"),
+      0,
+    ]);
+  });
+
+  it("a wall fall with no sentry defense does nothing", () => {
+    const { defenses, setWallHp } = harness(0, []);
+    setWallHp(0);
+    defenses.tick(0);
+  });
+
   it("L10 Beacon Flare draws one gate-center sprite and flares when it triggers", () => {
     const probe = fakeScene();
     const registry = probe.registry as unknown as Phaser.Data.DataManager;
@@ -1100,6 +1131,11 @@ describe("DefenseWallDefenses", () => {
       1,
     ]);
     for (let i = 0; i < 7; i++) defenses.tick(1000 / 12);
+    // After the flare, the dimmed cooldown clip plays before idle returns.
+    expect(flare.last("setTexture")?.[0]).toBe(
+      beaconFlareTextureKey("south", "cooldown"),
+    );
+    for (let i = 0; i < 4; i++) defenses.tick(1000 / 6);
     expect(flare.last("setTexture")).toEqual([
       beaconFlareTextureKey("south", "idle"),
       0,

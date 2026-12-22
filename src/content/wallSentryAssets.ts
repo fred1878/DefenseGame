@@ -23,11 +23,13 @@ export const WALL_SENTRY_DIRECTIONS = [
 ] as const;
 export type WallSentryDirection = (typeof WALL_SENTRY_DIRECTIONS)[number];
 
-export const WALL_SENTRY_CLIPS = ["idle", "fire"] as const;
+export const WALL_SENTRY_CLIPS = ["idle", "fire", "broken"] as const;
 export type WallSentryClip = (typeof WALL_SENTRY_CLIPS)[number];
 
 /** Fire clip: rest, 8 action frames, rest, at 12 fps. */
 export const WALL_SENTRY_FIRE_FRAMES = 10;
+/** Broken clip: single static frame for a destroyed sentry. */
+export const WALL_SENTRY_BROKEN_FRAMES = 1;
 /** Idle clip loops once per second. */
 export const WALL_SENTRY_IDLE_LOOP_MS = 1000;
 

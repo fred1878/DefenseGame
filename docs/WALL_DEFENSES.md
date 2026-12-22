@@ -159,7 +159,7 @@ Visuals: Witchfire Braziers' south and north idle (6 frames at 8 fps) and burst 
 
 Visuals: Rallying Cry's south and north idle (6 frames at 6 fps) and rally (8 frames at 10 fps) strips are in `public/assets/sprites/rallying_cry/`. They show a tall red rally banner with gold edge trim and a gold emblem on a dark pole. `RallyingCrySprites` draws one sprite at the gate center upper-row anchor, loops the idle clip at 6 fps, plays the rally clip at 10 fps when the defense triggers, and has no marker fallback.
 
-Visuals: Beacon Flare's south and north idle (6 frames at 5 fps) and flare (8 frames at 12 fps) strips are in `public/assets/sprites/beacon_flare/`. They show a gold lantern on a stone base; the flare clip sends rays toward the field. `BeaconFlareSprites` draws one sprite at the gate center lower-row anchor, loops the idle clip at 5 fps, plays the flare clip at 12 fps when the defense triggers, and has no marker fallback.
+Visuals: Beacon Flare's south and north idle (6 frames at 5 fps), flare (8 frames at 12 fps) and cooldown (4 frames at 6 fps) strips are in `public/assets/sprites/beacon_flare/`. They show a gold lantern on a stone base; the flare clip sends rays toward the field, and the cooldown clip dims the glass. `BeaconFlareSprites` draws one sprite at the gate center lower-row anchor, loops the idle clip at 5 fps, plays the flare clip at 12 fps when the defense triggers, then the cooldown clip once before idle returns, and has no marker fallback.
 
 ### Sound cues
 
@@ -299,18 +299,21 @@ Track rules:
   `WallUpgradePanel.ts`.
 - **Wall Sentry art:**
   - `src/content/wallSentryAssets.ts` holds tier lists, directions, clips,
-    texture keys, the 48 spritesheet entries, tier-by-wall-level mapping
+    texture keys, the 72 spritesheet entries, tier-by-wall-level mapping
     (L1-3 `tier1`, L4-7 `tier2`, L8+ `tier3`) and the direction helper. Frame
-    counts live in `WALL_SENTRY_IDLE_FRAMES` and `WALL_SENTRY_FIRE_FRAMES`.
+    counts live in `WALL_SENTRY_IDLE_FRAMES`, `WALL_SENTRY_FIRE_FRAMES` and
+    `WALL_SENTRY_BROKEN_FRAMES`.
   - `src/scenes/defense/WallSentrySprites.ts` creates one sprite per sentry
     anchor, sets scale `tileSize / 32`, depth `wallDefenseSlotDepth(south)`
-    and `flipY` on south walls, loops idle per 1.0 s, and plays fire at 12 fps
-    when `playFire` is called. It has no `active` check and no marker fallback.
-  - `src/scenes/loading/GameAssetLoader.ts` queues all 48 strips as 32×32
+    and `flipY` on south walls, loops idle per 1.0 s with a gentle vertical
+    bob, plays fire at 12 fps when `playFire` is called, and swaps to the
+    static broken clip while wall HP is 0 (`setBroken`; sentries do not fire
+    while the wall is down). It has no `active` check and no marker fallback.
+  - `src/scenes/loading/GameAssetLoader.ts` queues all 72 strips as 32×32
     spritesheets.
   - `src/scenes/defense/WallDefenseSlots.ts` computes the wall-band sprite
     anchors and depth; it draws nothing.
-  - Runtime strips are `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire}.png`
+  - Runtime strips are `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire,broken}.png`
     for `tier1`, `tier2` and `tier3`. The `tier2plus` folder is the unloaded
     source set for the tier 2 and tier 3 glints (cold blue `#9fe0ff`, amber
     `#ffd36b`), derived by
@@ -380,16 +383,17 @@ Track rules:
     The art scripts, manifests and previews are in `tools/wall-defense-art/`.
 - **Beacon Flare art:**
   - `src/content/beaconFlareAssets.ts` holds the south/north directions,
-    idle/flare frame counts, texture keys, sheet entries and
+    idle/flare/cooldown frame counts, texture keys, sheet entries and
     `beaconFlareDirectionForWall` (south strips on north walls, north strips on
     south walls).
   - `src/scenes/defense/BeaconFlareSprites.ts` creates one sprite at the gate
-    center lower-row anchor, loops idle at 5 fps, and plays the 12 fps flare
-    clip when `playFlare` is called. `DefenseWallDefenses` creates it whenever
-    the defense is unlocked, calls `playFlare` when Beacon Flare triggers, and
-    plays the flare cue.
+    center lower-row anchor, loops idle at 5 fps, plays the 12 fps flare clip
+    when `playFlare` is called, then the one-shot 6 fps cooldown clip before
+    idle returns. `DefenseWallDefenses` creates it whenever the defense is
+    unlocked, calls `playFlare` when Beacon Flare triggers, and plays the
+    flare cue.
   - Runtime strips are
-    `public/assets/sprites/beacon_flare/{south,north}_{idle,flare}.png`.
+    `public/assets/sprites/beacon_flare/{south,north}_{idle,flare,cooldown}.png`.
     `tools/wall-defense-art/beacon-flare/build.mjs` generates them.
 - **Tests:** `src/systems/wallDefenses.test.ts`,
   `src/core/data/normalizeWallDefenses.test.ts`,
@@ -398,8 +402,9 @@ Track rules:
   `src/scenes/defense/DefenseWallSlots.scene.test.ts`,
   `src/scenes/defense/WallSentrySprites.test.ts`,
   `src/content/wallSentryAssets.test.ts` (checks every runtime strip's frame
-  count against `WALL_SENTRY_IDLE_FRAMES` / `WALL_SENTRY_FIRE_FRAMES` and
-  `WALL_SENTRY_FRAME_SIZE`), `src/scenes/defense/WardStoneSprites.test.ts`,
+  count against `WALL_SENTRY_IDLE_FRAMES` / `WALL_SENTRY_FIRE_FRAMES` /
+  `WALL_SENTRY_BROKEN_FRAMES` and `WALL_SENTRY_FRAME_SIZE`),
+  `src/scenes/defense/WardStoneSprites.test.ts`,
   `src/content/wardStonesAssets.test.ts`,
   `src/scenes/defense/WitchfireBrazierSprites.test.ts`,
   `src/content/witchfireBraziersAssets.test.ts`,

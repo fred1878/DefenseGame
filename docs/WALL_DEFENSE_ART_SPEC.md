@@ -23,7 +23,7 @@ by `GameAssetLoader`, and drawn by `RallyingCrySprites` from
 tiles and its 4-frame ember overlay are under
 `public/assets/sprites/scorched_ground/`, loaded by `GameAssetLoader`, and
 drawn by `ScorchedGroundSprites` from `DefenseWallDefenses` on the scorched
-rows. Beacon Flare's south and north idle and flare strips are under
+rows. Beacon Flare's south and north idle, flare and cooldown strips are under
 `public/assets/sprites/beacon_flare/`, loaded as 32×32 spritesheets by
 `GameAssetLoader`, and drawn by `BeaconFlareSprites` from
 `DefenseWallDefenses`. There are no drawn wall-band markers and no marker
@@ -64,9 +64,10 @@ fallback. The text-only art scripts and manifests are committed in
     sets this depth for every wall-defense sprite. The other defenses use
     separate north strips instead of `flipY`.
 - **Clips:** one horizontal strip per clip, left to right, 32×32 px cells. Idle
-  clips loop. Firing, proc and flare clips play once and return to idle.
-  PixelLab clips stay within its 16-frame limit; the final strip may add local
-  in-between frames.
+  clips loop. Firing, proc, flare and cooldown clips play once and return to
+  idle; the Wall Sentry broken clip holds one static frame while the wall is
+  down. PixelLab clips stay within its 16-frame limit; the final strip may add
+  local in-between frames.
 - **PixelLab frame fixes:** PixelLab clips often do not close their loop or
   return to the rest pose, and the returned frames can be out of order. After
   each generation, check the frame order and the loop point. Fix the clip in
@@ -110,6 +111,10 @@ side of the gate. Both wings draw from the same generated 8-direction sprites
   generated frame or a repaired generated frame; no blended or interpolated
   frames. South and north keep the first-generation processed PixelLab frames;
   the four diagonals and east/west use the repaired clips described below.
+- **Broken:** 1 static frame, shown on both sentries while wall HP is 0 (the
+  wall has fallen). The sentries stop firing and rest on their anchor. The
+  strip is a locally greyed copy of the rest pose for every tier and
+  direction.
 - **Palette accent:** tier 2 (Hamstring Bolts, L4) recolours the `#fcfdfc`
   highlight and flash pixels to cold blue `#9fe0ff`; tier 3 (Scatter Bolts,
   L8) recolours them to amber `#ffd36b`. Both are derived from the `tier2plus`
@@ -124,8 +129,11 @@ side of the gate. Both wings draw from the same generated 8-direction sprites
   `south-west`). On a south wall the Y offset is mirrored before snapping and
   the sprite is drawn with `flipY = true`. The idle loop keeps the last facing.
 - **Playback:** `WallSentrySprites` plays the fire clip on the sentry side
-  that fired (`playFire(side, tx, ty)`), loops idle for the rest of the time,
-  and returns to idle frame 0 in the same direction after frame 9. Shots that
+  that fired (`playFire(side, tx, ty)`), loops idle with a gentle vertical
+  bob for the rest of the time, and returns to idle frame 0 in the same
+  direction after frame 9. When wall HP reaches 0, `setBroken(true)` swaps
+  every sentry to the broken clip and stops firing until `setBroken(false)`.
+  Shots that
   arrive while the clip is still playing queue behind it: the current facing
   and recoil frames finish first, then the next clip starts at frame 0 aimed
   at the latest queued shot. Fast L4/L8 or Rallying Cry shots therefore never
@@ -135,7 +143,8 @@ side of the gate. Both wings draw from the same generated 8-direction sprites
 - **Runtime asset check:** `src/content/wallSentryAssets.test.ts` opens every
   strip listed in `WALL_SENTRY_SHEET_ASSETS` and asserts its width is
   `frames × 32` and its height is 32, where `frames` comes from
-  `WALL_SENTRY_IDLE_FRAMES` or `WALL_SENTRY_FIRE_FRAMES`.
+  `WALL_SENTRY_IDLE_FRAMES`, `WALL_SENTRY_FIRE_FRAMES` or
+  `WALL_SENTRY_BROKEN_FRAMES`.
 
 ### Tier art
 
@@ -147,10 +156,11 @@ side of the gate. Both wings draw from the same generated 8-direction sprites
   and flash pixels recoloured. The unloaded `tier2plus` source folder keeps the
   plain horned set.
 - The source sets have raw PixelLab 6-frame idle and 8-frame fire clips per
-  direction. The raw clips are unchanged. The 48 runtime strips (3 tiers × 8
-  directions × idle/fire) are
-  `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire}.png` for
-  `tier1`, `tier2` and `tier3`. Earlier single-direction strips are superseded
+  direction. The raw clips are unchanged. The 72 runtime strips (3 tiers × 8
+  directions × idle/fire/broken) are
+  `public/assets/sprites/wall_sentry/<tier>/<direction>_{idle,fire,broken}.png`
+  for `tier1`, `tier2` and `tier3`. The broken strips are locally greyed
+  copies of the idle rest pose. Earlier single-direction strips are superseded
   and are not loaded at runtime. The text-only art scripts and manifests are
   in `tools/wall-defense-art/`; raw sources and previews stay in the ignored
   `outputs/` workspace.
@@ -563,6 +573,8 @@ one beacon (no left/right copy). The art is procedural pixel art built by
   to the same pose.
 - **Flare:** 8 frames at 12 fps, one-shot (about 0.67 s): bright star flash
   with rays toward the field, then dims back to the idle rest pose.
+- **Cooldown:** 4 frames at 6 fps, one-shot after the flare (about 0.67 s):
+  dimmed glass panes with a low flame before idle returns.
 - **Palette:** gold `#ffd45a`, bright `#ffe27a`, iron `#a77a3f`, body
   `#211810`, with at most 12 opaque colors per frame and a silhouette inside
   24×24 px.
@@ -571,16 +583,16 @@ one beacon (no left/right copy). The art is procedural pixel art built by
   into the field; the north strips send them up into the field. The strips
   are not flipped at runtime.
 - **Files:** runtime strips are
-  `public/assets/sprites/beacon_flare/{south,north}_{idle,flare}.png`.
+  `public/assets/sprites/beacon_flare/{south,north}_{idle,flare,cooldown}.png`.
   `beacon-flare/manifest.json` and the build script are in
   `tools/wall-defense-art/beacon-flare/`.
 - **Playback:** `BeaconFlareSprites` creates one sprite at the gate center
   anchor. `beaconFlareDirectionForWall` picks the `south` strips on a north
   wall (field below) and the `north` strips on a south wall (field above). It
-  loops the 6-frame idle clip at 5 fps and plays the 8-frame flare clip at
-  12 fps when Beacon Flare triggers. `DefenseWallDefenses` always creates the
-  sprite and plays the flare cue: there is no marker fallback when textures
-  are missing.
+  loops the 6-frame idle clip at 5 fps, plays the 8-frame flare clip at 12 fps
+  when Beacon Flare triggers, then the 4-frame cooldown clip at 6 fps before
+  idle returns. `DefenseWallDefenses` always creates the sprite and plays the
+  flare cue: there is no marker fallback when textures are missing.
 
 ## 8. Scorched Ground (L8) — wired
 
@@ -652,4 +664,4 @@ pathfinding do not change.
 5. Witchfire Braziers — **done** (south/north idle and burst, wired to both wings)
 6. Rallying Cry — **done** (south/north idle and rally, wired to the gate center)
 7. Scorched Ground — **done** (tiles and ember overlay wired to the scorched rows)
-8. Beacon Flare — **done** (south/north idle and flare, wired to the gate center)
+8. Beacon Flare — **done** (south/north idle, flare and cooldown, wired to the gate center)

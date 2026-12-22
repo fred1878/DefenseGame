@@ -137,6 +137,7 @@ export class DefenseWallDefenses {
 
   private elapsedMs = 0;
   private sentryTimer = 0;
+  private sentriesBroken = false;
   private pitchTimer = 0;
   private scorpionTimer = 0;
   private brazierTimer = 0;
@@ -393,6 +394,7 @@ export class DefenseWallDefenses {
   tick(deltaMs: number): void {
     const dt = Math.max(0, deltaMs);
     this.elapsedMs += dt;
+    this.syncSentriesBroken();
     this.sentries?.tick(dt);
     this.scorpions?.tick(dt);
     this.pitchSpouts?.tick(dt);
@@ -509,8 +511,16 @@ export class DefenseWallDefenses {
     return best;
   }
 
+  /** Switch the sentries to the broken clip when the wall falls, and back. */
+  private syncSentriesBroken(): void {
+    const broken = this.input.wallHp() <= 0;
+    if (broken === this.sentriesBroken) return;
+    this.sentriesBroken = broken;
+    this.sentries?.setBroken(broken);
+  }
+
   private tickSentry(cooldownDelta: number): void {
-    if (!this.sentry) return;
+    if (!this.sentry || this.sentriesBroken) return;
     this.sentryTimer -= cooldownDelta;
     if (this.sentryTimer > 0) return;
     const cooldown = this.tierValue(this.sentry, "cooldownMs");

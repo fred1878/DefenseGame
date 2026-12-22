@@ -32,6 +32,8 @@ const IDLE_FRAMES = 6;
 const IDLE_FPS = 5;
 const FLARE_FRAMES = 8;
 const FLARE_FPS = 12;
+const COOLDOWN_FRAMES = 4;
+const COOLDOWN_FPS = 6;
 
 function canvas() {
   return new Uint8Array(SIZE * SIZE * 4);
@@ -156,6 +158,26 @@ function idleFrame(index) {
   const p = IDLE_PARAMS[index];
   drawFlame(buf, p);
   if (p.spark) put(buf, p.spark[0], p.spark[1], C.core);
+  return buf;
+}
+
+/** One cooldown frame: lantern with a dimmed glass and low flame. */
+function cooldownFrame(index) {
+  const buf = canvas();
+  drawLantern(buf);
+  // Dim the glass panes by overpainting with a darker amber.
+  for (let y = 10; y <= 22; y++) {
+    for (let x = 13; x <= 19; x++) {
+      if (!inPane(x, y)) continue;
+      const i = (y * SIZE + x) * 4;
+      if (buf[i + 3] === 0) continue;
+      buf[i] = 120;
+      buf[i + 1] = 90;
+      buf[i + 2] = 40;
+    }
+  }
+  const p = IDLE_PARAMS[index % IDLE_PARAMS.length];
+  drawFlame(buf, { cx: p.cx, top: 16, bottom: 20, half: 1.4 });
   return buf;
 }
 
@@ -345,6 +367,7 @@ function main() {
     clips: {
       idle: { frames: IDLE_FRAMES, fps: IDLE_FPS, loop: true },
       flare: { frames: FLARE_FRAMES, fps: FLARE_FPS, loop: false },
+      cooldown: { frames: COOLDOWN_FRAMES, fps: COOLDOWN_FPS, loop: false },
     },
     strips: {},
   };
@@ -355,8 +378,11 @@ function main() {
     const flare = Array.from({ length: FLARE_FRAMES }, (_, i) =>
       flareFrame(i, towardField),
     );
+    const cooldown = Array.from({ length: COOLDOWN_FRAMES }, (_, i) =>
+      cooldownFrame(i),
+    );
     // Validate every frame against the shared sprite rules.
-    for (const frame of [...idle, ...flare]) {
+    for (const frame of [...idle, ...flare, ...cooldown]) {
       const s = stats(frame);
       if (s.colors > 12) throw new Error(`too many colors: ${s.colors}`);
       if (s.bbox.width > 24 || s.bbox.height > 24) {
@@ -366,6 +392,7 @@ function main() {
     for (const [clip, frames] of [
       ["idle", idle],
       ["flare", flare],
+      ["cooldown", cooldown],
     ]) {
       const strip = framesToStrip(frames);
       const file = `${direction}_${clip}.png`;
@@ -380,7 +407,7 @@ function main() {
     }
   }
   fs.writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`wrote ${OUT_DIR}/{south,north}_{idle,flare}.png`);
+  console.log(`wrote ${OUT_DIR}/{south,north}_{idle,flare,cooldown}.png`);
   if (process.argv.includes("--preview")) {
     fs.mkdirSync(PREVIEW_DIR, { recursive: true });
     const sheet = previewSheet(previews);
