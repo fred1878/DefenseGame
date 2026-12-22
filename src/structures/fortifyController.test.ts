@@ -355,6 +355,39 @@ describe("FortifyController", () => {
     );
     expect(all.repairAll().kind).toBe("deselected");
     expect(all.save.gold).toBe(300 - cutCost);
+
+    const kegDefense = {
+      ...base.defense,
+      structures: [
+        {
+          uid: "k1",
+          typeId: "powder_keg" as const,
+          tileX: a,
+          tileY: 6,
+          level: 1,
+          hp: 0,
+          ruined: true,
+        },
+      ],
+    };
+    const plainKeg = new FortifyController(
+      cfg(),
+      { ...base, defense: kegDefense },
+      () => {},
+    );
+    plainKeg.select("k1");
+    const resinKeg = new FortifyController(
+      cfg(),
+      { ...base, defense: kegDefense, caps: { trapChargeDiscount: true } },
+      () => {},
+    );
+    resinKeg.select("k1");
+    const fullKeg = plainKeg.rebuildCost()!;
+    const cutKeg = resinKeg.rebuildCost()!;
+    expect(cutKeg).toBeLessThan(fullKeg);
+    const kegGold = resinKeg.save.gold;
+    expect(resinKeg.rebuildSelected().kind).toBe("selected");
+    expect(resinKeg.save.gold).toBe(kegGold - cutKeg);
   });
 });
 

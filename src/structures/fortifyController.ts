@@ -212,7 +212,13 @@ export class FortifyController {
   /** Gold to rebuild the selected ruin, or null when the selection is not a ruin. */
   rebuildCost(): number | null {
     const s = this.selected();
-    return s && s.ruined === true ? structureRebuildCost(this.cfg, s) : null;
+    return s && s.ruined === true
+      ? structureRebuildCost(
+          this.cfg,
+          s,
+          trapChargeRepairDiscountPct(this.save),
+        )
+      : null;
   }
 
   /** Next-tier quote for the selected structure (null: none selected, a ruin, or top tier). */

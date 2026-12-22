@@ -335,6 +335,36 @@ describe("structureEconomy", () => {
       expect(one.save.gold).toBe(500 - cut);
     });
 
+    it("applies the resin discount to a consumed keg's rebuy, not a wall ruin", () => {
+      const keg: PlacedStructure = {
+        uid: "k",
+        typeId: "powder_keg",
+        tileX: 1,
+        tileY: 6,
+        level: 2,
+        hp: 0,
+        ruined: true,
+      };
+      const wallRuin = palisade({ uid: "w", tileX: 2, hp: 0, ruined: true });
+      const save = withLayout([keg, wallRuin]);
+      const fullKeg = structureRebuildCost(cfg(), keg);
+      const cutKeg = structureRebuildCost(cfg(), keg, 25);
+      expect(cutKeg).toBeLessThan(fullKeg);
+      expect(structureRebuildCost(cfg(), wallRuin, 25)).toBe(
+        structureRebuildCost(cfg(), wallRuin),
+      );
+      const full = repairAllFullCost(cfg(), save.defense.structures);
+      const cut = repairAllFullCost(cfg(), save.defense.structures, 0, 25);
+      expect(cut).toBe(full - fullKeg + cutKeg);
+      const resin = { ...save, caps: { trapChargeDiscount: true } };
+      const all = repairAllStructures(cfg(), resin);
+      expect(all.ok).toBe(true);
+      expect(all.save.gold).toBe(500 - cut);
+      const one = rebuildStructure(cfg(), resin, "k");
+      expect(one.ok).toBe(true);
+      expect(one.save.gold).toBe(500 - cutKeg);
+    });
+
     it("refuses to repair a ruin, a missing uid, or an undamaged structure", () => {
       const save = withLayout([palisade({ hp: 0, ruined: true })]);
       expect(repairStructure(cfg(), save, "s1").message).toBe(

@@ -232,14 +232,21 @@ export function structureSlotsLeft(
   );
 }
 
-/** Gold to rebuild a ruin: `ruinRebuildPct` of what was invested (a consumed keg: `rebuyPct`). */
+/**
+ * Gold to rebuild a ruin: `ruinRebuildPct` of what was invested (a consumed keg:
+ * `rebuyPct`). A keg's rebuy is its charge refill, so the resin discount applies.
+ */
 export function structureRebuildCost(
   cfg: StructuresConfig,
   s: Pick<PlacedStructure, "typeId" | "level">,
+  trapChargeDiscountPct = 0,
 ): number {
   const def = cfg.types[s.typeId];
   const pct = def.rebuyPct ?? cfg.ruinRebuildPct;
-  return Math.ceil((structureInvestedGold(cfg, s) * pct) / 100);
+  const base = Math.ceil((structureInvestedGold(cfg, s) * pct) / 100);
+  return def.rebuyPct === undefined
+    ? base
+    : discountedRepairCost(base, trapChargeDiscountPct);
 }
 
 /**
@@ -302,7 +309,7 @@ export function repairAllFullCost(
     (sum, s) =>
       sum +
       (s.ruined === true
-        ? structureRebuildCost(cfg, s)
+        ? structureRebuildCost(cfg, s, trapChargeDiscountPct)
         : structureRepairCost(cfg, s, 0, trapChargeDiscountPct)),
     0,
   );
@@ -391,7 +398,11 @@ export function rebuildStructure(
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined !== true) return fail(save, "Not a ruin");
-  const cost = structureRebuildCost(cfg, target);
+  const cost = structureRebuildCost(
+    cfg,
+    target,
+    trapChargeRepairDiscountPct(save),
+  );
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
