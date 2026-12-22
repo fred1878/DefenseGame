@@ -51,5 +51,5 @@ Status values: `not_started` | `in_progress` | `done`
 | WP17 | Whole-day barrow | not_started | | | stretch |
 | WP18 | E2E day-planner-start-night | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-19 | helper startDefense retarget + spec |
 | WP19 | E2E adventure-mist-hunt | done | cursor/wp15-wp19-adventure-1206 | 2026-12-22 | `e2e/adventure-mist-hunt.spec.ts`; Adventure E2E tap targets + god mode |
-| WP20 | E2E quest-courier-lost | not_started | | | |
+| WP20 | E2E quest-courier-lost | done | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | `e2e/quest-courier-lost.spec.ts` accept → mist_hunt → evening turn-in |
 | WP21 | Material caps + spend UI | in_progress | freebuff/2814ff96a391e7541e2faac7 | 2026-12-22 | canonical save.caps, material spend helpers, Beacon heartwood / Fortify stone, mortar and resin spend UI (resin: trap charge refills -25%); wall cost above table |
