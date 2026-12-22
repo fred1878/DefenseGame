@@ -65,6 +65,7 @@ function makeHost(
       getFacingAngle: () => 0,
       faceToward: vi.fn(),
       showSpellCast: vi.fn(),
+      showInstantCast: vi.fn(),
     } as unknown as DefenseSpellDirectorHost["player"],
     projectiles: [],
     targeting: {
