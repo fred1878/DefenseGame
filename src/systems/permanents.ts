@@ -1,4 +1,6 @@
+import type { PermanentsConfig } from "../core/data/normalizePermanents";
 import type { SaveGame } from "../core/save/saveTypes";
+import { getPermanentsConfig } from "../content/permanentsConfig";
 
 /** Extra bag slots granted by the `bag_row_5` permanent. */
 export const BAG_ROW_5_SLOTS = 5;
@@ -32,4 +34,28 @@ export function traderRequestCount(baseCount: number, save: SaveGame): number {
 /** Whether the gear panel's separate Relic slot is unlocked. */
 export function relicSlotUnlocked(save: SaveGame): boolean {
   return hasPermanent(save, "relic_slot");
+}
+
+/** Player-facing effect text for permanent `id` (`permanents.json` unlocks). */
+export function permanentUnlockLabel(
+  id: string,
+  config: PermanentsConfig = getPermanentsConfig(),
+): string {
+  return (
+    config.permanents.find((permanent) => permanent.id === id)?.unlocks ?? id
+  );
+}
+
+/**
+ * One short line naming the permanents `after` owns that `before` did not,
+ * or an empty string when the activity granted no new permanent.
+ */
+export function unlockedPermanentLine(
+  before: SaveGame,
+  after: SaveGame,
+): string {
+  const owned = new Set(before.permanents ?? []);
+  const gained = (after.permanents ?? []).filter((id) => !owned.has(id));
+  if (gained.length === 0) return "";
+  return `Permanent unlocked: ${gained.map((id) => permanentUnlockLabel(id)).join(" · ")}`;
 }

@@ -588,7 +588,9 @@ export class DayPlannerOverlay {
       return;
     }
     cell.chips.setText(card.chips);
-    cell.detail.setText(resume ? "On the outing." : card.detail);
+    cell.detail.setText(
+      resume ? "On the outing." : card.detail || card.preview,
+    );
     cell.button.set({
       visible: true,
       label: resume ? "Resume" : "Commit",
