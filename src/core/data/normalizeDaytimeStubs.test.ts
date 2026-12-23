@@ -423,6 +423,121 @@ describe("normalizeQuests", () => {
   });
 });
 
+describe("shipped adventure route activities", () => {
+  it("points a day activity at every route and gives every leg map an encounter", () => {
+    const routes = normalizeAdventureRoutes(shipped("adventure_routes.json"));
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const encounters = normalizeAdventureEncounters(
+      shipped("adventure_encounters.json"),
+    );
+    const encounterMaps = new Set(
+      encounters.encounters.map((encounter) => encounter.adventureMapId),
+    );
+    const activityRoutes = new Set(
+      activities.activities
+        .map((activity) => activity.routeId)
+        .filter((routeId): routeId is string => routeId !== undefined),
+    );
+    for (const route of routes.routes) {
+      expect(
+        activityRoutes.has(route.id),
+        `no activity reaches ${route.id}`,
+      ).toBe(true);
+      for (const leg of route.legs) {
+        if (!("adventureMapId" in leg)) continue;
+        const mapId = leg.adventureMapId;
+        expect(encounterMaps.has(mapId), `no encounter on ${mapId}`).toBe(true);
+      }
+    }
+
+    const byId = new Map(
+      activities.activities.map((activity) => [activity.id, activity]),
+    );
+    const expected = [
+      ["caravan_escort", "route_caravan_escort", "afternoon", 2],
+      ["smugglers_crawl", "route_smuggler_crawl", "afternoon", 2],
+      ["burn_the_hive", "route_hive_burn", "morning", 3],
+      ["lost_settlement", "route_cinderford", "morning", 3],
+      ["pilgrimage_loop", "route_pilgrimage", "morning", 3],
+    ] as const;
+    for (const [id, routeId, segment, duration] of expected) {
+      expect(byId.get(id), id).toMatchObject({
+        kind: "adventure",
+        routeId,
+        segments: [segment],
+        durationSegments: duration,
+      });
+      expect(byId.get(id)?.rewards.length, id).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("shipped single-map activities", () => {
+  it("points every single-map activity at a shipped map with an encounter", () => {
+    const maps = normalizeAdventureMaps(shipped("adventure-maps.json"));
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const encounters = normalizeAdventureEncounters(
+      shipped("adventure_encounters.json"),
+    );
+    const mapIds = new Set(maps.maps.map((map) => map.id));
+    const encounterMaps = new Set(
+      encounters.encounters.map((encounter) => encounter.adventureMapId),
+    );
+    for (const activity of activities.activities) {
+      const mapId = activity.adventureMapId;
+      if (mapId === undefined) continue;
+      expect(
+        mapIds.has(mapId),
+        `${activity.id} uses unknown map ${mapId}`,
+      ).toBe(true);
+      expect(
+        encounterMaps.has(mapId),
+        `no encounter on ${mapId} (${activity.id})`,
+      ).toBe(true);
+    }
+
+    const byId = new Map(
+      activities.activities.map((activity) => [activity.id, activity]),
+    );
+    const expected = [
+      ["heartwood_cutting", "adv-pine-edge", "morning", 1, "small", 3, 14],
+      ["grave_plot_survey", "adv-churchyard", "morning", 1, "tiny", 8, 18],
+      ["quarry_run", "adv-quarry-pit", "afternoon", 2, "medium", 5, 14],
+      ["duelling_pit", "adv-pit-circle", "afternoon", 1, "tiny", 10, 22],
+      [
+        "witching_hour_delve",
+        "adv-witching-crypt",
+        "evening",
+        1,
+        "small",
+        10,
+        18,
+      ],
+      [
+        "siege_rehearsal",
+        "adv-rehearsal-field",
+        "morning",
+        3,
+        "xlarge",
+        10,
+        18,
+      ],
+    ] as const;
+    for (const [id, mapId, segment, duration, mapSize, min, max] of expected) {
+      expect(byId.get(id), id).toMatchObject({
+        kind: "adventure",
+        adventureMapId: mapId,
+        segments: [segment],
+        durationSegments: duration,
+        mapSize,
+        nightMin: min,
+        nightMax: max,
+      });
+      expect(byId.get(id)?.rewards.length, id).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe("normalizeDayShops", () => {
   it("dedupes shop segments and defaults optional fields", () => {
     const cfg = normalizeDayShops({
