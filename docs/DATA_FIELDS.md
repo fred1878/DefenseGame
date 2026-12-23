@@ -1640,9 +1640,10 @@ Each activity row:
 | `mapSize` | Map size: `none` (town/menu) or `tiny` through `xlarge` (adventure maps). |
 | `adventureMapId` | Optional adventure map id for adventure rows. |
 | `routeId` | Optional route id from the route catalog. |
+| `shopId` | Optional `day_shops.json` vendor id for a `shopSession` row; the row needs the shop unlocked and open in the current segment. |
 | `requiresAreaId` | Optional area id from `save.adventure.unlockedAreaIds`; the planner hides the row until that area is unlocked. |
 | `rewardsProfile` | Optional named reward profile reference for designers. |
-| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`) plus kind-specific keys. |
+| `rewards` | Array of reward lines resolved on completion; each line has a `kind` (`gold`, `loot`, `nightBuff`, `townMaterial`, `unlockShop`, `allyContract`, `permanentUpgrade`, `talentPoint`, `flag`, `unlockArea`) plus kind-specific keys. A line may carry `requiresPermanent` (a `permanents.json` id); the line is skipped when the save does not own it. |
 | `cooldownNights` | Optional cooldown in nights after a commit; the anchor night is stored on the save day. |
 | `setsFlagOnComplete` | Optional save flag id set when a non-adventure activity completes. |
 | `flags` | Optional object of flag gates for the row. |
@@ -1802,6 +1803,7 @@ Night-band reward bundles (`docs/ADVENTURE.md`) referenced by activity `rewardsP
 | `chance` | Optional probability in the 0 to 1 range for the reward line. |
 | `buffId` | Night buff id from `night_buffs.json` granted by a `nightBuff` line. |
 | `durationNights` | Nights the granted night buff lasts. |
+| `requiresPermanent` | Optional `permanents.json` id; the reward line is skipped when the save does not own it. |
 
 ---
 
@@ -1906,9 +1908,15 @@ Segment vendor definitions (`docs/ADVENTURE.md`). Stock tables and roll rules ar
 |-------|---------|
 | `shops` | Array of day shop rows; each row defines one special vendor. |
 | `id` | Stable shop id (`shop-*`) referenced by reward lines and unlocks. |
-| `unlock` | Quest id or flag id that unlocks the shop for the save. |
+| `unlock` | Quest id or flag id that can unlock the shop; `unlockShop` rewards also store the shop id in `save.shops.unlockedShopIds`. |
 | `segments` | Array of segments where the vendor may appear: `morning`, `afternoon`, `evening`. |
-| `stock` | Array of stock table rows for the shop; empty in WP0 stubs. |
+| `title` | Optional player-facing shop title; falls back to the shop id when omitted. |
+| `priceMulPct` | Optional price multiplier in percent (100 = base price). |
+| `stock` | Array of fixed stock rows rolled once per session. |
+| `kind` | Stock row kind: `item` (gear base) or `consumable` (consumable id). |
+| `baseId` | Item base id from `items.json` for an `item` stock row. |
+| `id` | Consumable id from `consumables.json` for a `consumable` stock row. |
+| `qty` | Optional stock quantity per line; defaults to 1. |
 
 ---
 

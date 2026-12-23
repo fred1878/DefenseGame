@@ -5,11 +5,13 @@ import type {
 } from "../../core/data/normalizeDayActivities";
 import type { QuestsConfig } from "../../core/data/normalizeQuests";
 import type { DaySegment, SaveGame } from "../../core/save/saveTypes";
+import { getDayShopsConfig } from "../../content/dayShopsConfig";
 import {
   DAY_SEGMENT_ORDER,
   areaUnlocked,
   canStartActivity,
 } from "../../systems/dayRules";
+import { isDayShopUnlocked } from "../../systems/dayShopRules";
 import {
   canTurnInEveningQuest,
   questBoard,
@@ -129,6 +131,10 @@ function activityListed(save: SaveGame, def: DayActivityDef): boolean {
   // calendar past its night window, so the player can still resume it.
   if (day?.activeRun?.activityId === def.id) return true;
   if (!areaUnlocked(save, def)) return false;
+  if (def.shopId) {
+    const shop = getDayShopsConfig().shops.find((row) => row.id === def.shopId);
+    if (!shop || !isDayShopUnlocked(save, shop)) return false;
+  }
   if (save.night < def.nightMin) return false;
   if (def.nightMax !== undefined && save.night > def.nightMax) return false;
   if (!day || !def.exclusive) return true;
@@ -149,7 +155,12 @@ function cardFor(
       def.segments.map(segmentLabel).join(" / "),
       durationLabel(def.durationSegments),
     ].join(" · "),
-    chips: def.rewards.map(rewardChip).join(" · "),
+    chips:
+      def.rewards.length > 0
+        ? def.rewards.map(rewardChip).join(" · ")
+        : def.kind === "shopSession"
+          ? "Shop"
+          : "",
     detail: check.ok ? "" : check.message,
     ready: check.ok,
   };

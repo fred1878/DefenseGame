@@ -167,6 +167,8 @@ jobs:
         run: npm run check:arch
       - name: Shared module state (reset in bootPublicConfig or exempted with a reason)
         run: npm run check:shared-state
+      - name: Coverage ignore pragmas (listed with a reason or removed)
+        run: npm run check:coverage-ignores
       - name: Complexity ratchet (functions at/above 20 per file)
         # Only a changed file can grow, so a PR measures its diff; a push to main
         # and a merge-queue entry re-check the whole tree.

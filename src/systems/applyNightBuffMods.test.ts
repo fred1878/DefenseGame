@@ -153,6 +153,26 @@ describe("applyNightBuffMods", () => {
     expect(summed.structureRepairDiscountPct).toBe(50);
   });
 
+  it("applies Well Ward's wall HP bonus", () => {
+    const cfg = normalizeNightBuffs({
+      buffs: [
+        {
+          id: "well_ward",
+          label: "Well's ward",
+          scope: "defense",
+          durationNights: 1,
+          stackRule: "max",
+          handler: "wellWard",
+        },
+      ],
+    });
+    const mods = applyNightBuffMods(
+      withBuffs([{ buffId: "well_ward", nightsLeft: 1 }]),
+      cfg,
+    );
+    expect(mods.wallHpMaxMul).toBeCloseTo(1.05);
+  });
+
   it("skips expired, out-of-scope and unknown-handler buffs", () => {
     const mods = applyNightBuffMods(
       withBuffs([

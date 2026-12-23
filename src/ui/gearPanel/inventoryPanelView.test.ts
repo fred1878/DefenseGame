@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GearCatalog } from "../../gear/gearTypes";
 import { sellValue, resolveItem } from "../../gear/itemStats";
 import {
   inventoryPanelCtx as ctx,
@@ -34,7 +35,7 @@ describe("inventoryView", () => {
       pages: 1,
       detail: null,
     });
-    expect(v.slots).toHaveLength(11);
+    expect(v.slots).toHaveLength(12);
     expect(v.slots.every((s) => s.tile === null && !s.selected)).toBe(true);
     expect(v.slots.every((s) => s.info === null)).toBe(true);
     expect(v.tiles).toHaveLength(21);
@@ -101,6 +102,37 @@ describe("inventoryView", () => {
     expect(view.detail?.compareSlots).toEqual([
       { slot: "ring1", label: "Ring 1", selected: false },
       { slot: "ring2", label: "Ring 2", selected: true },
+    ]);
+  });
+
+  it("compares a trinket against the unlocked relic slot", () => {
+    const catalog: GearCatalog = {
+      ...panelCatalog,
+      bases: {
+        ...panelCatalog.bases,
+        charm: {
+          id: "charm",
+          name: "Charm",
+          type: "trinket",
+          minItemLevel: 1,
+          price: 10,
+          modifiers: [],
+        },
+      },
+    };
+    const save = panelSave(2, 0, [owned(1, "charm"), owned(2, "charm")], {
+      trinket1: 1,
+    });
+    save.permanents = ["relic_slot"];
+    const view = inventoryView(
+      { catalog, loot: panelLoot },
+      save,
+      st({ selectedUid: 2, compareSlot: "relic" }),
+    );
+    expect(view.detail?.compareSlots).toEqual([
+      { slot: "trinket1", label: "Trinket 1", selected: false },
+      { slot: "trinket2", label: "Trinket 2", selected: false },
+      { slot: "relic", label: "Relic", selected: true },
     ]);
   });
 

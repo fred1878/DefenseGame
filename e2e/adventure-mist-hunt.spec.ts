@@ -34,6 +34,8 @@ async function commitMistHuntFromPlanner(page: Page): Promise<void> {
 test("mist_hunt win grants activity rewards; Flee spends the segment only", async ({
   page,
 }) => {
+  // Two outings and combat can exceed the 90s default on slow CI runners.
+  test.setTimeout(240_000);
   await stageMistHuntMorning(page);
   await commitMistHuntFromPlanner(page);
 

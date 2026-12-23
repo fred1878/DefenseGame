@@ -31,6 +31,14 @@
       "durationNights": 1,
       "stackRule": "max",
       "handler": "memorialCourage"
+    },
+    {
+      "id": "well_ward",
+      "label": "Well's ward",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "max",
+      "handler": "wellWard"
     }
   ]
 }

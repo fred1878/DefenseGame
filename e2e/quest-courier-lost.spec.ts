@@ -33,6 +33,8 @@ async function openPlanner(page: Page): Promise<void> {
 test("quest_courier_lost accept, mist hunt, evening turn-in unlocks shop", async ({
   page,
 }) => {
+  // Mist hunt combat and several overlays can exceed the 90s default on slow CI runners.
+  test.setTimeout(240_000);
   await stageCourierDay(page);
   await openPlanner(page);
 

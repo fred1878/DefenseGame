@@ -33,6 +33,10 @@ import {
   shopOffers,
 } from "../../gear/shops";
 import { upgradeShop } from "../../systems/townBuildingMenu";
+import {
+  bagCapacityWithPermanents,
+  relicSlotUnlocked,
+} from "../../systems/permanents";
 import { clampPage } from "./gearPanelActions";
 import { filteredBagEntries, selectedItem } from "./gearPanelEntries";
 import type {
@@ -298,13 +302,21 @@ function reduceBagEquip({
       state: { ...state, status: `${sel.name} is already worn` },
     };
   const item = findItem(save.gear, sel.item.uid)!;
+  const unlocked = relicSlotUnlocked(save);
   const target = equipTargetSlot(
     ctx.catalog,
     save.gear,
     item,
     state.compareSlot,
+    unlocked,
   );
-  const gear = equipItem(ctx.catalog, save.gear, sel.item.uid, target);
+  const gear = equipItem(
+    ctx.catalog,
+    save.gear,
+    sel.item.uid,
+    target,
+    unlocked,
+  );
   if (gear === save.gear) {
     return {
       save,
@@ -344,7 +356,10 @@ function reduceBagUnequip({
       },
     };
   }
-  if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
+  if (
+    bagItems(save.gear).length >=
+    bagCapacityWithPermanents(ctx.loot.inventoryCapacity, save)
+  ) {
     return {
       save,
       state: { ...state, status: "Bag is full — sell something first" },
@@ -447,13 +462,15 @@ function reduceGearPanelBuy(
     // addItem gives the new item the save's nextUid.
     const uid = save.gear.nextUid;
     const bought = findItem(next.gear, uid)!;
+    const unlocked = relicSlotUnlocked(next);
     const target = equipTargetSlot(
       ctx.catalog,
       next.gear,
       bought,
       state.compareSlot,
+      unlocked,
     );
-    const gearAfter = equipItem(ctx.catalog, next.gear, uid, target);
+    const gearAfter = equipItem(ctx.catalog, next.gear, uid, target, unlocked);
     if (gearAfter !== next.gear) {
       next = { ...next, gear: gearAfter };
       status = `${r.message} and equipped it`;

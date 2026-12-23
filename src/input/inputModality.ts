@@ -86,6 +86,7 @@ export const INPUT_MODALITY = {
   townSaves: { id: "town:saves", layer: "modal" as const },
   townGear: { id: "town:gear", layer: "modal" as const },
   townDayPlanner: { id: "town:day-planner", layer: "modal" as const },
+  townDayShop: { id: "town:day-shop", layer: "modal" as const },
   townWallUpgrade: { id: "town:wall-upgrade", layer: "modal" as const },
   townTalents: { id: "town:talents", layer: "modal" as const },
   townDefenseLoading: { id: "town:defense-loading", layer: "modal" as const },

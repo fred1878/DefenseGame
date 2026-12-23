@@ -1,4 +1,4 @@
-import { equipSlotsForType, type ItemDraft } from "./itemGen";
+import { fittingEquipSlots, type ItemDraft } from "./itemGen";
 import { resolveItem, type ResolvedItem } from "./itemStats";
 import { itemCannotUnequip } from "./traits";
 import {
@@ -101,10 +101,11 @@ export function equipTargetSlot(
   gear: SaveGear,
   item: ItemInstance,
   preferred?: EquipSlot | null,
+  relicUnlocked = false,
 ): EquipSlot | undefined {
   const base = catalog.bases[item.baseId];
   if (!base) return undefined;
-  const slots = equipSlotsForType(base.type);
+  const slots = fittingEquipSlots(base.type, relicUnlocked);
   const current = equippedSlotOf(gear, item.uid);
   if (current) return current;
   if (preferred && slots.includes(preferred)) return preferred;
@@ -116,8 +117,9 @@ export function targetSlotFor(
   catalog: GearCatalog,
   gear: SaveGear,
   item: ItemInstance,
+  relicUnlocked = false,
 ): EquipSlot | undefined {
-  return equipTargetSlot(catalog, gear, item);
+  return equipTargetSlot(catalog, gear, item, undefined, relicUnlocked);
 }
 
 /** Equip an owned item; whatever was in the slot goes back to the bag. */
@@ -126,13 +128,15 @@ export function equipItem(
   gear: SaveGear,
   uid: number,
   slot?: EquipSlot,
+  relicUnlocked = false,
 ): SaveGear {
   const item = findItem(gear, uid);
   if (!item) return gear;
   const base = catalog.bases[item.baseId];
   if (!base) return gear;
-  const target = slot ?? targetSlotFor(catalog, gear, item);
-  if (!target || !equipSlotsForType(base.type).includes(target)) return gear;
+  const target = slot ?? targetSlotFor(catalog, gear, item, relicUnlocked);
+  if (!target || !fittingEquipSlots(base.type, relicUnlocked).includes(target))
+    return gear;
   const occupant = gear.equipped[target];
   if (occupant !== undefined && occupant !== uid) {
     const worn = findItem(gear, occupant);

@@ -5,7 +5,7 @@ import {
 } from "../core/economyPolicy";
 import bundledShops from "../../public/data/shops.json";
 import { normalizeShops } from "../core/data/normalizeShops";
-import type { SaveGame } from "../core/save/saveTypes";
+import type { DaySegment, SaveGame } from "../core/save/saveTypes";
 import { addConsumable, getConsumablesConfig } from "./consumables";
 import type { ConsumablesConfig } from "./consumableTypes";
 import {
@@ -34,6 +34,10 @@ import {
   ITEM_TYPES_BY_SHOP_CATEGORY,
 } from "./itemCategories";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
+import {
+  bagCapacityWithPermanents,
+  traderRequestCount,
+} from "../systems/permanents";
 
 export const SHOP_IDS = ["trader", "blacksmith"] as const;
 export type ShopId = (typeof SHOP_IDS)[number];
@@ -111,12 +115,21 @@ export type ShopOffer =
  * trader stock, the blacksmith's masterwork stock and the trader's buy
  * requests (missing / null = roll on next visit).
  */
+export type SaveDayShopSession = {
+  shopId: string;
+  /** Segment the session was rolled in; it ends when the day leaves it. */
+  segment: DaySegment;
+  stock: ShopOffer[];
+};
+
 export type SaveShops = {
   trader: ShopOffer[] | null;
   blacksmith: ShopOffer[] | null;
   requests?: BuyRequest[] | null;
   /** Day vendors unlocked via `unlockShop` rewards (`day_shops.json`); kept across night restock. */
   unlockedShopIds?: string[];
+  /** Today's rolled segment vendor sessions; cleared on night restock and next commit. */
+  segmentShops?: SaveDayShopSession[];
 };
 
 let active: ShopsConfig | null = null;
@@ -535,7 +548,10 @@ export function ensureShopStock(
               rollBuyRequests(
                 ctx.catalog,
                 ctx.shops.trader.requests,
-                traderAt(ctx, traderLevel).requestCount,
+                traderRequestCount(
+                  traderAt(ctx, traderLevel).requestCount,
+                  save,
+                ),
                 rng,
                 {
                   itemLevel: save.night,
@@ -704,7 +720,10 @@ function takeItemOffer(
       fail: { save, ok: false, message: "You already own that unique" },
     };
   }
-  if (bagItems(save.gear).length >= ctx.loot.inventoryCapacity) {
+  if (
+    bagItems(save.gear).length >=
+    bagCapacityWithPermanents(ctx.loot.inventoryCapacity, save)
+  ) {
     return {
       fail: { save, ok: false, message: "Bag is full — sell something first" },
     };
@@ -782,11 +801,13 @@ export function buyOffer(
 export function normalizeSaveShops(raw: unknown): SaveShops {
   const block = raw && typeof raw === "object" ? (raw as SaveShopsRaw) : {};
   const unlockedShopIds = normalizeUnlockedShopIds(block.unlockedShopIds);
+  const segmentShops = normalizeSegmentShops(block.segmentShops);
   return {
     trader: normalizeStock(block.trader),
     blacksmith: normalizeStock(block.blacksmith),
     requests: normalizeSaveRequests(block.requests),
     ...(unlockedShopIds ? { unlockedShopIds } : {}),
+    ...(segmentShops ? { segmentShops } : {}),
   };
 }
 
@@ -795,7 +816,29 @@ type SaveShopsRaw = {
   blacksmith?: unknown;
   requests?: unknown;
   unlockedShopIds?: unknown;
+  segmentShops?: unknown;
 };
+
+const DAY_SEGMENTS: readonly DaySegment[] = ["morning", "afternoon", "evening"];
+
+function normalizeSegmentShops(raw: unknown): SaveDayShopSession[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: SaveDayShopSession[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    const session = row as Partial<SaveDayShopSession>;
+    if (typeof session.shopId !== "string" || session.shopId.length === 0) {
+      continue;
+    }
+    if (!DAY_SEGMENTS.includes(session.segment as DaySegment)) continue;
+    out.push({
+      shopId: session.shopId,
+      segment: session.segment as DaySegment,
+      stock: normalizeStock(session.stock) ?? [],
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
 
 /** Non-empty vendor ids, deduped; absent when no usable id remains. */
 function normalizeUnlockedShopIds(raw: unknown): string[] | undefined {

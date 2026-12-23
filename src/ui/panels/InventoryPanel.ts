@@ -56,6 +56,7 @@ const SLOT_POS: Record<EquipSlot, { x: number; y: number }> = {
   ring2: { x: 206, y: 492 },
   trinket1: { x: 280, y: 492 },
   trinket2: { x: 348, y: 492 },
+  relic: { x: 416, y: 492 },
 };
 const BAG_TILE = 64;
 const BAG_PITCH = 74;

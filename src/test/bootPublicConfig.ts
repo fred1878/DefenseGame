@@ -14,6 +14,8 @@ import { setStructuresConfig } from "../structures/structuresConfig";
 import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { setNightBuffsConfig } from "../content/nightBuffsConfig";
+import { setDayShopsConfig } from "../content/dayShopsConfig";
+import { normalizeDayShops } from "../core/data/normalizeDayShops";
 import { normalizeNightBuffs } from "../core/data/normalizeNightBuffs";
 import { normalizeDayActivities } from "../core/data/normalizeDayActivities";
 import { normalizeWallDefenses } from "../core/data/normalizeWallDefenses";
@@ -139,6 +141,7 @@ function resetSharedModuleState(): void {
     normalizeDayActivities(readPublicJson("day_activities.json")),
   );
   setNightBuffsConfig(normalizeNightBuffs(readPublicJson("night_buffs.json")));
+  setDayShopsConfig(normalizeDayShops(readPublicJson("day_shops.json")));
   setWallDefensesConfig(
     normalizeWallDefenses(readPublicJson("wall_defenses.json")),
   );

@@ -11,6 +11,7 @@ import type { ItemDraft } from "./itemGen";
 import { resolveItem } from "./itemStats";
 import type { GearCatalog } from "./gearTypes";
 import { getLootConfig, type LootConfig } from "./loot";
+import { bagCapacityWithPermanents } from "../systems/permanents";
 
 export type NightLootSummaryItem = {
   name: string;
@@ -218,7 +219,8 @@ export function resolveCampaignNightEnd(
   };
   const bagFreeSlots = Math.max(
     0,
-    loot.inventoryCapacity - bagItems(input.save.gear).length,
+    bagCapacityWithPermanents(loot.inventoryCapacity, input.save) -
+      bagItems(input.save.gear).length,
   );
   const applied = applyNightResultDetailed(
     input.save,

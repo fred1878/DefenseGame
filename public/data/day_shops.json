@@ -2,33 +2,68 @@
   "shops": [
     {
       "id": "shop-itinerant",
+      "title": "Itinerant Stall",
       "unlock": "quest_courier_lost",
+      "priceMulPct": 100,
       "segments": ["morning"],
-      "stock": []
+      "stock": [
+        { "kind": "consumable", "id": "minor_healing_potion", "qty": 3 },
+        { "kind": "item", "baseId": "hand_axe", "qty": 1 },
+        { "kind": "item", "baseId": "leather_cap", "qty": 1 },
+        { "kind": "item", "baseId": "padded_vest", "qty": 1 }
+      ]
     },
     {
       "id": "shop-caravan",
+      "title": "Caravan Factor",
       "unlock": "quest_caravan_rights",
+      "priceMulPct": 95,
       "segments": ["afternoon"],
-      "stock": []
+      "stock": [
+        { "kind": "consumable", "id": "healing_potion", "qty": 2 },
+        { "kind": "item", "baseId": "short_bow", "qty": 1 },
+        { "kind": "item", "baseId": "spear", "qty": 1 },
+        { "kind": "item", "baseId": "leather_gloves", "qty": 1 }
+      ]
     },
     {
       "id": "shop-twilight",
+      "title": "Twilight Peddler",
       "unlock": "shop_twilight_unlock",
+      "priceMulPct": 110,
       "segments": ["evening"],
-      "stock": []
+      "stock": [
+        { "kind": "consumable", "id": "fire_bomb", "qty": 2 },
+        { "kind": "consumable", "id": "frost_bomb", "qty": 2 },
+        { "kind": "item", "baseId": "lucky_charm", "qty": 1 },
+        { "kind": "item", "baseId": "spell_focus", "qty": 1 }
+      ]
     },
     {
       "id": "shop-smuggler",
+      "title": "Smuggler's Cache",
       "unlock": "quest_smuggler_debt",
+      "priceMulPct": 115,
       "segments": ["afternoon", "evening"],
-      "stock": []
+      "stock": [
+        { "kind": "consumable", "id": "thunder_bomb", "qty": 1 },
+        { "kind": "item", "baseId": "dagger", "qty": 1 },
+        { "kind": "item", "baseId": "crossbow", "qty": 1 },
+        { "kind": "item", "baseId": "chainmail", "qty": 1 }
+      ]
     },
     {
       "id": "shop-ruin-merchant",
+      "title": "Ruin Merchant",
       "unlock": "quest_lost_hamlet_deed",
+      "priceMulPct": 120,
       "segments": ["morning", "afternoon", "evening"],
-      "stock": []
+      "stock": [
+        { "kind": "consumable", "id": "healing_potion", "qty": 3 },
+        { "kind": "item", "baseId": "ember_idol", "qty": 1 },
+        { "kind": "item", "baseId": "storm_charm", "qty": 1 },
+        { "kind": "item", "baseId": "runed_blade", "qty": 1 }
+      ]
     }
   ]
 }
