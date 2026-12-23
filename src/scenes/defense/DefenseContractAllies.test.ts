@@ -330,7 +330,9 @@ describe("DefenseContractAllies", () => {
     expect(allies.livingAllies()).toHaveLength(0);
     expect(allies.aliveCount()).toBe(0);
     expect(contracts).toEqual([{ allyId: "militia-captain", nightsLeft: 2 }]);
-    expect(ally.sprite.destroyed).toBe(true);
+    expect((ally.sprite as unknown as { destroyed: boolean }).destroyed).toBe(
+      true,
+    );
 
     // With no enemies the idle disposition is follow, not attack.
     allies.spawnNight(contracts, ALLIES_CFG, ENEMY_DEFS);
