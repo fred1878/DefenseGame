@@ -38,6 +38,12 @@ describe("enemySpellStatusBuffEntries", () => {
     const entries = enemySpellStatusBuffEntries("e1", status);
     expect(entries.map((e) => e.id)).toEqual(["enemy_afflict_brittled"]);
     expect(entries[0]?.detail).toContain("non-frost");
+    expect(entries[0]?.pulse).toBe(true);
+    expect(entries[0]?.icon).toEqual({
+      sheet: "talent",
+      name: "snowflake-2",
+      tint: 0x5eb0f0,
+    });
   });
 
   it("lists a bleed on its own channel", () => {

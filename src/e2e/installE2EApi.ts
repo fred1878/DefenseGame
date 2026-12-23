@@ -220,6 +220,15 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     primeDeathlessShadowform() {
       activeDefenseE2e(game)?.primeDeathlessShadowform();
     },
+    primeBrittleTalent() {
+      activeDefenseE2e(game)?.primeBrittleTalent();
+    },
+    getFocusAfflictionIds() {
+      return activeDefenseE2e(game)?.focusAfflictionIds() ?? [];
+    },
+    getEnemyTintTopLeft(enemyId: string) {
+      return activeDefenseE2e(game)?.enemyTintTopLeft(enemyId) ?? null;
+    },
     getAttackMode() {
       return activeDefenseE2e(game)?.attackMode() ?? null;
     },
