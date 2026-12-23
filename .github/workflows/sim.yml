@@ -321,7 +321,10 @@ jobs:
     runs-on: ubuntu-24.04
     # A full replay (30 strategies, nights 7-20, 150 campaigns each) is about
     # 100 minutes on a 4-vCPU runner; the fights are CPU-bound fixed steps.
-    timeout-minutes: 300
+    # The night 1-25 enemy-power sweep (1,000 fights) ran past 300 minutes on a
+    # slow runner (run 51068612376, 22 Dec 2026), so the job takes GitHub's
+    # 360-minute maximum for a hosted runner.
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -430,7 +433,7 @@ jobs:
         # 8 builds x 14 nights x 5 tiers = 560 fights. That is 4/7 of the old
         # 980-fight sample, which took 100 minutes at the fast rate and over
         # four hours at the slow one. This sample measured 1 hour 43 minutes on
-        # run 120 (12 Dec 2026), inside the job's 300-minute timeout. `nights`
+        # run 120 (12 Dec 2026), inside the job's 360-minute timeout. `nights`
         # defaults to the whole campaign span the refit scores on.
         env:
           NIGHTS: ${{ inputs.nights }}

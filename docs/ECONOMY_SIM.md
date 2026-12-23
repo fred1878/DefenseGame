@@ -57,11 +57,13 @@ blank writes the shipped model's table there — the 7–20 counterpart of
 `fights-nights-5-12.md`. `fight_runs: 150`
 campaigns per strategy is the same runner budget as the default 600 over eight
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
-100 minutes on a 4-vCPU runner, against the job's 300-minute timeout. The
+100 minutes on a 4-vCPU runner, against the job's 360-minute timeout. The
 default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
 fights, measured at 1 hour 43 minutes on run 120 (12 Dec 2026) — about a third
-of the job's 300-minute timeout, and well under the 2¼ hours the slow per-fight
-rate that put the 980-fight sweep past four hours would predict.
+of the job's 360-minute timeout, and well under the 2¼ hours the slow per-fight
+rate that put the 980-fight sweep past four hours would predict. The fights job
+uses GitHub's 360-minute maximum: the 1,000-fight nights 1–25 sweep ran past
+300 minutes on a slow runner (run 51068612376, 22 Dec 2026).
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
