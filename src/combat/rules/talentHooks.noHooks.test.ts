@@ -8,7 +8,7 @@ import {
   noteTalentNonCrit,
   noteTalentPlayerHitTaken,
   noteTalentSpellHit,
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   setTalentHooks,
   talentAoeRadiusMult,
   talentControlCritMult,
@@ -101,7 +101,7 @@ describe("talent hooks with no talents", () => {
       noteTalentDeathRefused();
       noteTalentPlayerHitTaken();
       noteTalentHitIgnored(4, "e1");
-      noteTalentWeaponHitTalent("e1");
+      talentApplyStunFromProc("e1", 500, "node:long_second:0", () => undefined);
     }).not.toThrow();
   });
 });

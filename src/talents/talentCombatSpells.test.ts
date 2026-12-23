@@ -6,7 +6,7 @@ import {
   noteTalentNonCrit,
   noteSpellDirectHitProcs,
   noteTalentSpellHit,
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   talentControlCritMult,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
@@ -390,18 +390,17 @@ describe("Kairos rolls", () => {
     expect(calls.reflect).toEqual([["e1", 12, 400]]);
   });
 
-  it("stuns a line behind the target on a landed roll", () => {
+  it("stuns a line behind the target when a Long Second proc spreads", () => {
     const calls = hooks();
-    noteTalentWeaponHitTalent("e1");
     install({
-      lineStun: { chancePct: 25, stunMs: 600, widthWu: 20, lengthWu: 80 },
+      lineStun: { chancePct: 25, widthWu: 20, lengthWu: 80 },
     });
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    noteTalentWeaponHitTalent("e1");
+    talentApplyStunFromProc("e1", 1200, "node:long_second:0", () => undefined);
     expect(calls.line).toEqual([]);
     vi.spyOn(Math, "random").mockReturnValue(0.1);
-    noteTalentWeaponHitTalent("e2");
-    expect(calls.line).toEqual([["e2", 600, 20, 80]]);
+    talentApplyStunFromProc("e2", 1200, "node:long_second:0", () => undefined);
+    expect(calls.line).toEqual([["e2", 1200, 20, 80]]);
   });
 
   it("forwards spell-direct procs to the scene", () => {

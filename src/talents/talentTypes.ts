@@ -286,11 +286,14 @@ export type TalentAbility =
     }
   /** Every slow applied is stronger, and slowing areas are wider. */
   | { kind: "slowStrength"; pctPerRank: number; aoeRadiusPct: number }
-  /** A hit may stun its target and everyone in a line behind it. */
+  /**
+   * When Long Second's stun proc fires, this chance per rank spreads that stun
+   * down a line behind the target instead of only the one enemy.
+   */
   | {
       kind: "lineStun";
       chancePct: number;
-      stunMs: number;
+      stunMs?: number;
       widthWu: number;
       lengthWu: number;
     }

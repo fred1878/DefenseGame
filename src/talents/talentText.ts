@@ -242,7 +242,9 @@ export function abilityLine(ability: TalentAbility): string {
     case "slowStrength":
       return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% frost spell range and radius`;
     case "lineStun":
-      return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
+      return ability.stunMs === undefined
+        ? `${round1(ability.chancePct)}% chance a Long Second stun hits a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind the target instead`
+        : `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":
       return `+${round1(ability.chancePct)}% chance a failed crit roll is taken again`;
     case "wildcard":

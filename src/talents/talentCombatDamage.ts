@@ -83,14 +83,28 @@ export function stunAfterRoll(ms: number): number {
   return gameplayRandom() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
 }
 
-/** Kairos' Due: a weapon hit may stun the target and the line behind it. */
-export function lineStunOnHit(targetId: string): void {
+const LONG_SECOND_STUN_PROC = "node:long_second:";
+
+/** Kairos' Due: Long Second's stun proc may stun a line behind the target. */
+export function stunProcFromTalent(
+  enemyId: string,
+  ms: number,
+  source: string | undefined,
+  applyStun: (enemyId: string, ms: number) => void,
+): void {
   const line = combatAbilities().lineStun;
-  if (!line || gameplayRandom() * 100 >= line.chancePct) return;
-  talentSceneHooks()?.stunLine(
-    targetId,
-    line.stunMs,
-    line.widthWu,
-    line.lengthWu,
-  );
+  if (
+    line &&
+    source?.startsWith(LONG_SECOND_STUN_PROC) &&
+    gameplayRandom() * 100 < line.chancePct
+  ) {
+    talentSceneHooks()?.stunLine(
+      enemyId,
+      ms,
+      line.widthWu,
+      line.lengthWu,
+    );
+    return;
+  }
+  applyStun(enemyId, ms);
 }

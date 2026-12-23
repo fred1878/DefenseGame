@@ -223,6 +223,20 @@ function learnedAt(abilities: TalentAbility[], rank: number) {
   return talentAbilities(catalog, { ranks, earned: 999 });
 }
 
+it("merges spread-only lineStun without stunMs on the row", () => {
+  const spreadOnly: TalentAbility = {
+    kind: "lineStun",
+    chancePct: 50,
+    widthWu: 35,
+    lengthWu: 200,
+  };
+  expect(learnedAt([spreadOnly], 1).lineStun).toEqual({
+    chancePct: 50,
+    widthWu: 35,
+    lengthWu: 200,
+  });
+});
+
 /** The one sample of a kind; a missing one fails with the kind's name. */
 function byKind(kind: TalentAbility["kind"]): TalentAbility {
   const found = SAMPLES.find((a) => a.kind === kind);
@@ -1181,6 +1195,16 @@ describe("abilityLine (every kind)", () => {
     );
     expect(abilityLine(byKind("lineStun"))).toBe(
       "10% chance to stun for 0.6 s · also stuns a 20 wide, 80 long line behind",
+    );
+    expect(
+      abilityLine({
+        kind: "lineStun",
+        chancePct: 50,
+        widthWu: 35,
+        lengthWu: 200,
+      }),
+    ).toBe(
+      "50% chance a Long Second stun hits a 35 wide, 200 long line behind the target instead",
     );
     expect(abilityLine(byKind("coinFlip"))).toBe(
       "50% heads: the coin pays crit chance × crit damage ÷ 50 for 2.5 s, and cuts the same on a loss",

@@ -17,8 +17,8 @@ import {
 import {
   aoeRadiusMult,
   controlDurationMult,
-  lineStunOnHit,
   slowStrength,
+  stunProcFromTalent,
   stunAfterRoll,
   talentDamageMult,
 } from "./talentCombatDamage";
@@ -115,7 +115,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     stunDurationMs: stunAfterRoll,
     dodgePlayerHit,
     onPlayerHitIgnored: reflectIgnoredHit,
-    onWeaponHitTalent: lineStunOnHit,
+    applyStunFromProc: stunProcFromTalent,
     onSpellDirectHitProcs: (targetId) =>
       talentSceneHooks()?.applySpellDirectHitProcs?.(targetId),
     brittleDamageTakenMult: (enemyId, type) =>

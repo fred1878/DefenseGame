@@ -592,7 +592,7 @@ function expectedProcs(stats: GearStats, hitsPerSec: number) {
 /**
  * Share of a fight the learned talents hold enemies slowed or stunned. Procs
  * are the baseline; the Kairos behaviours add timed stops (Stopped Clock), a
- * line stun on weapon hits (Kairos' Due), a slowing trail (Echo Step) and
+ * Long Second line stuns (Kairos' Due), a slowing trail (Echo Step) and
  * stronger / longer control (Winds of Change, Time Well).
  */
 function crowdControlUptime(
@@ -615,14 +615,6 @@ function crowdControlUptime(
   if (timeStop) {
     // Every `cooldownMs` the nearby wave stops: uptime is the stop's share.
     stun += (timeStop.stunMs / timeStop.cooldownMs) * stunMultiplier;
-  }
-  const lineStun = abilities.lineStun;
-  if (lineStun) {
-    stun +=
-      (lineStun.chancePct / 100) *
-      (lineStun.stunMs / 1000) *
-      hitsPerSec *
-      stunMultiplier;
   }
   const trail = abilities.slowTrail;
   if (trail) {
