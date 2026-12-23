@@ -116,6 +116,7 @@ export const SLOT_LABELS: Record<EquipSlot, string> = {
   ring2: "Ring",
   trinket1: "Trinket",
   trinket2: "Trinket",
+  relic: "Relic",
 };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

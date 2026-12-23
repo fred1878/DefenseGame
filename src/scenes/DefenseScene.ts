@@ -528,6 +528,7 @@ export class DefenseScene extends Phaser.Scene {
     this.allyNameplates.sync({
       scene: this,
       allies: this.run.allies,
+      contractAllies: this.run.contractAllies,
       maskWorldObject: (go) => this.registerWorldDraw(go),
     });
     this.damageNumbers.update();

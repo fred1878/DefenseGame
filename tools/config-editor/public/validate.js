@@ -1370,6 +1370,7 @@ window.CONFIG_VALIDATE = (() => {
       "townWallHpMaxMul095",
       "spellDamagePct15",
       "memorialCourage",
+      "wellWard",
     ]);
     listOf("night_buffs.json", "buffs").forEach((buff, i) => {
       const at = `buffs.${i}.handler`;

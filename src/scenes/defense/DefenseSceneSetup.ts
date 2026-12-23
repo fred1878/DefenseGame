@@ -77,6 +77,7 @@ import {
   isNightReady,
 } from "../loading/GameAssetLoader";
 import { DefenseAllies } from "./DefenseAllies";
+import { DefenseContractAllies } from "./DefenseContractAllies";
 import { DefenseConsumables } from "./DefenseConsumables";
 import { DefenseDebugOverlays } from "./DefenseDebugOverlays";
 import { createEnemyBreachInfoLookup } from "./DefenseEnemyBreach";
@@ -176,7 +177,7 @@ export function runNightSetup(
   adopt({ step: "world", world });
   placeNightStructures(scene, store, setup, world);
   const night = buildNightHud(scene, world, setup, access);
-  raiseNightAllies(scene);
+  raiseNightAllies(scene, store);
   adopt({ step: "hud", hud: createHudHandles(scene, world, night, access) });
   const services = createCombatServices(scene, world, night.hud);
   adopt({ step: "services", services });
@@ -522,11 +523,12 @@ function installGearEffects(
 }
 
 /** Bone Choir: the night's allies and the combat sinks the trees read. */
-function raiseNightAllies(scene: DefenseScene): void {
+function raiseNightAllies(scene: DefenseScene, store: DataStore): void {
   // Bone Choir: raise the night's roster from the gear and talent state the
   // run already applied, and wire the two combat sinks the tree's identity
   // hangs on (spell vamp heals, and the wraith's held target).
   scene.run.allies?.clear();
+  scene.run.contractAllies?.clear();
   scene.allyNameplates.clear();
   resetAllyTalentState();
   // Undying: every living ally carries a share of the player's max HP. The
@@ -576,6 +578,21 @@ function raiseNightAllies(scene: DefenseScene): void {
     bounds: () => scene.physics.world.bounds,
   });
   scene.run.allies.spawnNight();
+  scene.run.contractAllies = new DefenseContractAllies({
+    scene,
+    wu: (n) => scene.wu(n),
+    player: () => ({
+      x: scene.run.player.sprite.x,
+      y: scene.run.player.sprite.y,
+    }),
+    enemies: () => scene.run.enemies,
+    bounds: () => scene.physics.world.bounds,
+  });
+  scene.run.contractAllies.spawnNight(
+    scene.run.save.allies ?? [],
+    store.allies,
+    store.enemies,
+  );
   setPlayerDamagedEnemySink((enemyId) =>
     scene.run.allies?.notePlayerDamaged(enemyId),
   );

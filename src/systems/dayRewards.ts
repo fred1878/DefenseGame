@@ -10,6 +10,7 @@ import {
   type LootConfig,
 } from "../gear/loot";
 import { foundUniqueIds } from "../gear/uniqueCodex";
+import { hasPermanent } from "./permanents";
 
 /** Options for loot lines and deterministic tests. */
 export type DayRewardOptions = {
@@ -205,6 +206,8 @@ export function applyDayRewardsDetailed(
     level: opts.level ?? save.night,
   };
   for (const reward of rewards) {
+    const requires = nonEmpty(reward.requiresPermanent);
+    if (requires && !hasPermanent(ctx.save, requires)) continue;
     if (reward.kind === "loot") {
       resolveLootLine(ctx, reward);
       continue;

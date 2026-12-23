@@ -413,17 +413,28 @@ describe("normalizeQuests", () => {
 });
 
 describe("normalizeDayShops", () => {
-  it("dedupes shop segments", () => {
+  it("dedupes shop segments and defaults optional fields", () => {
     const cfg = normalizeDayShops({
       shops: [
         {
           id: "shop-test",
           unlock: "quest_test",
           segments: ["morning", "morning"],
-          stock: [],
+          stock: [
+            { kind: "item", baseId: "copper_ring" },
+            { kind: "consumable", id: "healing_potion", qty: 2 },
+          ],
         },
       ],
     });
-    expect(cfg.shops[0]!.segments).toEqual(["morning"]);
+    expect(cfg.shops[0]).toMatchObject({
+      title: "shop-test",
+      priceMulPct: 100,
+      segments: ["morning"],
+      stock: [
+        { kind: "item", baseId: "copper_ring", qty: 1 },
+        { kind: "consumable", id: "healing_potion", qty: 2 },
+      ],
+    });
   });
 });

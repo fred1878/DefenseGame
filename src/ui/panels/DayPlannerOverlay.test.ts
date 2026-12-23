@@ -165,6 +165,22 @@ const QUESTS_CFG = normalizeQuests({
   ],
 });
 
+const SHOP_CFG = normalizeDayActivities({
+  activities: [
+    {
+      id: "stall",
+      kind: "shopSession",
+      label: "Stall",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 2,
+      mapSize: "none",
+      shopId: "shop-itinerant",
+    },
+  ],
+});
+
 const EMPTY_CFG = normalizeDayActivities({ activities: [] });
 
 function withDay(
@@ -188,6 +204,7 @@ type OpenOpts = {
   quests?: typeof QUESTS_CFG;
   onTalentLecture?: () => void;
   onQuestTurnIn?: (questId: string) => void;
+  onOpenShopSession?: (shopId: string) => void;
 };
 
 function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
@@ -206,11 +223,13 @@ function open(start: SaveGame, cfg: typeof BASIC_CFG, opts: OpenOpts = {}) {
   const extra =
     opts.quests !== undefined ||
     opts.onTalentLecture !== undefined ||
-    opts.onQuestTurnIn !== undefined
+    opts.onQuestTurnIn !== undefined ||
+    opts.onOpenShopSession !== undefined
       ? {
           quests: opts.quests,
           onTalentLecture: opts.onTalentLecture,
           onQuestTurnIn: opts.onQuestTurnIn,
+          onOpenShopSession: opts.onOpenShopSession,
         }
       : undefined;
   const panel = new DayPlannerOverlay(
@@ -453,6 +472,25 @@ describe("DayPlannerOverlay overview, tabs and commit", () => {
     stale.tap("day-quest-accept-quest_available");
     expect(stale.onChange).not.toHaveBeenCalled();
     expect(stale.texts()).toContain("This quest cannot be accepted.");
+  });
+
+  it("commits a shopSession and opens the vendor when wired", () => {
+    const onOpenShopSession = vi.fn();
+    const save = withDay(
+      { segment: "morning" },
+      { flags: ["quest_courier_lost"] },
+    );
+    const wired = open(save, SHOP_CFG, { onOpenShopSession });
+    wired.tap("day-activity-commit-stall");
+    expect(wired.onChange).toHaveBeenCalledTimes(1);
+    expect(wired.onDismiss).toHaveBeenCalledTimes(1);
+    expect(onOpenShopSession).toHaveBeenCalledWith("shop-itinerant");
+    expect(wired.save().shops.segmentShops?.[0]?.shopId).toBe("shop-itinerant");
+
+    const plain = open(save, SHOP_CFG);
+    plain.tap("day-activity-commit-stall");
+    expect(plain.onChange).toHaveBeenCalledTimes(1);
+    expect(plain.onDismiss).not.toHaveBeenCalled();
   });
 
   it("commits talent_lecture and opens the talent panel when wired", () => {

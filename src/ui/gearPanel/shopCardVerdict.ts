@@ -9,6 +9,7 @@ import { equipItem, equipTargetSlot, isItemLocked } from "../../gear/inventory";
 import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
 import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import { setProgressDetails } from "../../gear/setBonuses";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import type { GearPanelContext, PanelEntry } from "./gearPanelLogic";
 import {
   draftItemCompare,
@@ -171,11 +172,18 @@ export function sellVerdict(
     const spare = uniqueOwnership(save.gear, r.unique.id, uid) !== null;
     return { action: spare ? "sell" : "keep" };
   }
-  const target = equipTargetSlot(ctx.catalog, save.gear, r.item, compareSlot);
+  const unlocked = relicSlotUnlocked(save);
+  const target = equipTargetSlot(
+    ctx.catalog,
+    save.gear,
+    r.item,
+    compareSlot,
+    unlocked,
+  );
   const swap = swapValue(
     ctx.catalog,
     save.gear,
-    equipItem(ctx.catalog, save.gear, uid, target),
+    equipItem(ctx.catalog, save.gear, uid, target, unlocked),
     undefined,
     save.night,
   );
@@ -224,6 +232,7 @@ export function itemBand(
     entry.key,
     save.night,
     compareSlot,
+    relicSlotUnlocked(save),
   );
   return {
     lead: "",

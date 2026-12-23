@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   },
   lifecycle: [] as string[],
   quests: { quests: [] as unknown[] },
+  dayShops: { shops: [] as unknown[] },
 }));
 
 type Panel = {
@@ -125,6 +126,7 @@ vi.mock("../../core/registryKeys", () => ({
     buildings: { wall: 1 },
     enemies: {},
     quests: state.quests,
+    dayShops: state.dayShops,
   }),
 }));
 
@@ -158,6 +160,9 @@ vi.mock("../../ui/panels/TraitwrightPanel", () => ({
 }));
 vi.mock("../../ui/panels/DayPlannerOverlay", () => ({
   DayPlannerOverlay: panelClass("dayPlanner"),
+}));
+vi.mock("../../ui/panels/DayShopPanel", () => ({
+  DayShopPanel: panelClass("dayShop"),
 }));
 vi.mock("../../ui/panels/TownDefenseLoadingOverlay", () => ({
   TownDefenseLoadingOverlay: panelClass("loadingOverlay"),
@@ -229,6 +234,7 @@ beforeEach(() => {
   state.open.fatal = 0;
   state.lifecycle.length = 0;
   state.quests = { quests: [] };
+  state.dayShops = { shops: [] };
 });
 
 function setUp() {
@@ -741,6 +747,45 @@ describe("TownOverlays teardown and e2e targets", () => {
     expect(overlays.dayPlanner).toBeNull();
     expect(overlays.saveMenuPanel).toBeNull();
     expect(overlays.spellSortPanel).toBeNull();
+  });
+
+  it("opens one day shop panel from the planner, wires it and tears it down", () => {
+    state.dayShops = { shops: [{ id: "shop-itinerant" }] };
+    const { overlays, spies } = setUp();
+    overlays.openDayPlannerPanel();
+    const planner = lastPanel("dayPlanner");
+    const extra = planner.args[7] as {
+      onOpenShopSession: (shopId: string) => void;
+    };
+    extra.onOpenShopSession("shop-itinerant");
+    expect(state.created.filter((c) => c.kind === "dayShop")).toHaveLength(1);
+
+    // A second tap while open builds nothing new.
+    overlays.openDayShopPanel("shop-itinerant");
+    expect(state.created.filter((c) => c.kind === "dayShop")).toHaveLength(1);
+    const panel = lastPanel("dayShop");
+    const hooks = panel.args[1] as {
+      getSave: () => SaveGame;
+      onSaveChange: (save: SaveGame) => void;
+      onDismiss: () => void;
+    };
+    expect(hooks.getSave()).toBe(SAVE);
+    hooks.onSaveChange(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
+
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out["dayShop-close"]).toEqual({ x: 1, y: 2 });
+
+    hooks.onDismiss();
+    expect(overlays.dayShopPanel).toBeNull();
+    overlays.openDayShopPanel("missing");
+    expect(state.created.filter((c) => c.kind === "dayShop")).toHaveLength(1);
+
+    overlays.openDayShopPanel("shop-itinerant");
+    expect(overlays.dayShopPanel).not.toBeNull();
+    overlays.teardown();
+    expect(state.destroyed).toContain("dayShop");
   });
 
   it("merges each open panel's tap targets", () => {

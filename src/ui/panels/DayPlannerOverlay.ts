@@ -69,6 +69,8 @@ export type DayPlannerOverlayOptions = {
   onTalentLecture?: (() => void) | undefined;
   /** Runs a ready evening turn-in; the Turn in button hides without it. */
   onQuestTurnIn?: ((questId: string) => void) | undefined;
+  /** Opens the rolled special shop overlay after a shopSession commit. */
+  onOpenShopSession?: ((shopId: string) => void) | undefined;
 };
 
 type CellCard = DayPlannerCard | DayPlannerQuestCard;
@@ -442,6 +444,14 @@ export class DayPlannerOverlay {
       this.destroy();
       this.onStartAdventure?.(id);
       return;
+    }
+    if (result.def.kind === "shopSession") {
+      const shopId = result.def.shopId;
+      if (shopId && this.options.onOpenShopSession) {
+        this.destroy();
+        this.options.onOpenShopSession(shopId);
+        return;
+      }
     }
     if (result.def.id === "talent_lecture") {
       this.destroy();

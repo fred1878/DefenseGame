@@ -66,6 +66,7 @@ export function iconForItemType(type: ItemType): UiIconName {
 export function iconForSlot(slot: EquipSlot): UiIconName {
   if (slot === "ring1" || slot === "ring2") return "ring";
   if (slot === "trinket1" || slot === "trinket2") return "gem";
+  if (slot === "relic") return "star";
   return TYPE_ICON[slot];
 }
 

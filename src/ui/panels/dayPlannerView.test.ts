@@ -629,4 +629,46 @@ describe("dayPlannerView", () => {
       ready: false,
     });
   });
+
+  it("hides locked shop rows and shows the Shop chip once unlocked", () => {
+    const shopCfg = normalizeDayActivities({
+      activities: [
+        {
+          id: "stall",
+          kind: "shopSession",
+          label: "Stall",
+          segments: ["morning"],
+          exclusive: true,
+          durationSegments: 1,
+          nightMin: 1,
+          mapSize: "none",
+          shopId: "shop-itinerant",
+        },
+        {
+          id: "ghost_stall",
+          kind: "shopSession",
+          label: "Ghost Stall",
+          segments: ["morning"],
+          exclusive: true,
+          durationSegments: 1,
+          nightMin: 1,
+          mapSize: "none",
+          shopId: "shop-missing",
+        },
+      ],
+    });
+    const locked = dayPlannerView(
+      withDay({}, { flags: [] }),
+      shopCfg,
+      "activities",
+    );
+    expect(locked.cards).toEqual([]);
+    const unlocked = dayPlannerView(
+      withDay({}, { flags: ["quest_courier_lost"] }),
+      shopCfg,
+      "activities",
+    );
+    expect(unlocked.cards.map((c) => c.id)).toEqual(["stall"]);
+    expect(unlocked.cards[0]?.chips).toBe("Shop");
+  });
 });

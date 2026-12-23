@@ -2,6 +2,7 @@ import type {
   DayActivitiesConfig,
   DayActivityDef,
 } from "../core/data/normalizeDayActivities";
+import type { DayShopsConfig } from "../core/data/normalizeDayShops";
 import type {
   DaySegment,
   SaveDay,
@@ -9,7 +10,15 @@ import type {
   SaveGame,
 } from "../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { getDayShopsConfig } from "../content/dayShopsConfig";
 import { applyDayRewards } from "./dayRewards";
+import {
+  type DayShopContext,
+  defaultDayShopContext,
+  ensureDayShopSession,
+  isDayShopUnlocked,
+  pruneDayShopSessions,
+} from "./dayShopRules";
 
 /**
  * Day planner rules (`docs/ADVENTURE.md`): canStart, commit (charge time on
@@ -111,10 +120,66 @@ function segmentsNeeded(duration: number): number {
 }
 
 /** Whether `id` can be committed right now (night window, flags, area, time, cooldown). */
+export type DayStartOptions = {
+  /** Override the loaded day shop catalog (tests). */
+  dayShops?: DayShopsConfig;
+};
+
+function shopSessionBlock(
+  save: SaveGame,
+  def: DayActivityDef,
+  day: SaveDay,
+  options: DayStartOptions,
+): DayStartCheck | null {
+  if (!def.shopId) return null;
+  const shops = options.dayShops ?? getDayShopsConfig();
+  const shop = shops.shops.find((row) => row.id === def.shopId);
+  if (!shop || !isDayShopUnlocked(save, shop)) {
+    return block("flags", def, "Locked for now.");
+  }
+  if (!shop.segments.includes(day.segment)) {
+    const when = shop.segments.join(" or ");
+    return block("segment", def, `Only in the ${when}.`);
+  }
+  return null;
+}
+
+function timeBlock(day: SaveDay, def: DayActivityDef): DayStartCheck | null {
+  if (!def.segments.includes(day.segment)) {
+    const when = def.segments.join(" or ");
+    return block("segment", def, `Only in the ${when}.`);
+  }
+  if (day.spent.includes(day.segment)) {
+    return block("segment-spent", def, "That time is spent.");
+  }
+  if (def.durationSegments === 3 && day.segment !== "morning") {
+    return block("segment", def, "A whole-day activity starts in the morning.");
+  }
+  if (freeSegments(day).length < segmentsNeeded(def.durationSegments)) {
+    return block("not-enough-time", def, "Not enough time left today.");
+  }
+  return null;
+}
+
+function cooldownBlock(
+  day: SaveDay,
+  def: DayActivityDef,
+  night: number,
+): DayStartCheck | null {
+  const left = cooldownLeft(day, def, night);
+  if (left <= 0) return null;
+  return block(
+    "cooldown",
+    def,
+    `Available in ${left} ${left === 1 ? "night" : "nights"}.`,
+  );
+}
+
 export function canStartActivity(
   save: SaveGame,
   id: string,
   cfg: DayActivitiesConfig = getDayActivitiesConfig(),
+  options: DayStartOptions = {},
 ): DayStartCheck {
   const def = activityById(cfg, id);
   if (!def) return block("unknown", undefined, "Unknown activity.");
@@ -138,27 +203,12 @@ export function canStartActivity(
   if (!areaUnlocked(save, def)) {
     return block("area", def, "Explore this area first.");
   }
-  if (!def.segments.includes(day.segment)) {
-    const when = def.segments.join(" or ");
-    return block("segment", def, `Only in the ${when}.`);
-  }
-  if (day.spent.includes(day.segment)) {
-    return block("segment-spent", def, "That time is spent.");
-  }
-  if (def.durationSegments === 3 && day.segment !== "morning") {
-    return block("segment", def, "A whole-day activity starts in the morning.");
-  }
-  if (freeSegments(day).length < segmentsNeeded(def.durationSegments)) {
-    return block("not-enough-time", def, "Not enough time left today.");
-  }
-  const left = cooldownLeft(day, def, save.night);
-  if (left > 0) {
-    return block(
-      "cooldown",
-      def,
-      `Available in ${left} ${left === 1 ? "night" : "nights"}.`,
-    );
-  }
+  const shopBlock = shopSessionBlock(save, def, day, options);
+  if (shopBlock) return shopBlock;
+  const blockedTime = timeBlock(day, def);
+  if (blockedTime) return blockedTime;
+  const blockedCooldown = cooldownBlock(day, def, save.night);
+  if (blockedCooldown) return blockedCooldown;
   return { ok: true, def };
 }
 
@@ -208,47 +258,94 @@ export type DayCommitResult =
  * set `activeRun` for an adventure, start the cooldown clock, and resolve
  * non-adventure rows (flag + reward lines) at once.
  */
+export type DayCommitOptions = DayStartOptions & {
+  /** Shop context for rolling a `shopSession` vendor's stock. */
+  shopCtx?: DayShopContext;
+};
+
+function nextDayAfterCommit(
+  day: SaveDay,
+  def: DayActivityDef,
+  charged: SaveDaySnapshot,
+  night: number,
+): SaveDay {
+  const snapshot =
+    def.durationSegments > 0 || def.kind === "adventure"
+      ? { segment: day.segment, spent: [...day.spent] }
+      : undefined;
+  const anchors =
+    def.cooldownNights !== undefined
+      ? { ...day.activityCooldownAnchor, [def.id]: night }
+      : day.activityCooldownAnchor;
+  const activeRun =
+    def.kind === "adventure" ? { activityId: def.id } : day.activeRun;
+  return {
+    segment: charged.segment,
+    spent: charged.spent,
+    ...(snapshot ? { beforeCommit: snapshot } : {}),
+    ...(activeRun ? { activeRun } : {}),
+    ...(day.lastMenuChoices ? { lastMenuChoices: day.lastMenuChoices } : {}),
+    ...(anchors ? { activityCooldownAnchor: anchors } : {}),
+  };
+}
+
+function completeNonAdventure(next: SaveGame, def: DayActivityDef): SaveGame {
+  if (def.kind === "adventure") return next;
+  const flag = def.setsFlagOnComplete;
+  const withFlag =
+    flag && !next.flags.includes(flag)
+      ? { ...next, flags: [...next.flags, flag] }
+      : next;
+  return applyDayRewards(withFlag, def.rewards);
+}
+
+function openShopSession(
+  next: SaveGame,
+  def: DayActivityDef,
+  day: SaveDay,
+  options: DayCommitOptions,
+): SaveGame {
+  if (def.kind !== "shopSession" || !def.shopId) return next;
+  const shops = options.dayShops ?? getDayShopsConfig();
+  const shop = shops.shops.find((row) => row.id === def.shopId)!;
+  return ensureDayShopSession(
+    next,
+    shop,
+    day.segment,
+    options.shopCtx ?? defaultDayShopContext(),
+  );
+}
+
 export function commitActivity(
   save: SaveGame,
   id: string,
   cfg: DayActivitiesConfig = getDayActivitiesConfig(),
+  options: DayCommitOptions = {},
 ): DayCommitResult {
-  const check = canStartActivity(save, id, cfg);
+  const check = canStartActivity(
+    save,
+    id,
+    cfg,
+    options.dayShops ? { dayShops: options.dayShops } : {},
+  );
   if (!check.ok) {
     return { ok: false, reason: check.reason, message: check.message };
   }
   const def = check.def;
   const day = save.day!;
   const duration = def.durationSegments;
-  const charged = chargeSegments(day, duration);
-  const snapshot: SaveDaySnapshot | undefined =
-    duration > 0 || def.kind === "adventure"
-      ? { segment: day.segment, spent: [...day.spent] }
-      : undefined;
-  const anchors =
-    def.cooldownNights !== undefined
-      ? { ...day.activityCooldownAnchor, [def.id]: save.night }
-      : day.activityCooldownAnchor;
-  const nextDay: SaveDay = {
-    segment: charged.segment,
-    spent: charged.spent,
-    ...(snapshot ? { beforeCommit: snapshot } : {}),
-    ...(def.kind === "adventure"
-      ? { activeRun: { activityId: def.id } }
-      : day.activeRun
-        ? { activeRun: day.activeRun }
-        : {}),
-    ...(day.lastMenuChoices ? { lastMenuChoices: day.lastMenuChoices } : {}),
-    ...(anchors ? { activityCooldownAnchor: anchors } : {}),
-  };
-  let next: SaveGame = { ...save, day: nextDay };
-  if (def.kind !== "adventure") {
-    const flag = def.setsFlagOnComplete;
-    if (flag && !next.flags.includes(flag)) {
-      next = { ...next, flags: [...next.flags, flag] };
-    }
-    next = applyDayRewards(next, def.rewards);
-  }
+  const nextDay = nextDayAfterCommit(
+    day,
+    def,
+    chargeSegments(day, duration),
+    save.night,
+  );
+  let next: SaveGame = pruneDayShopSessions(
+    { ...save, day: nextDay },
+    nextDay.segment,
+  );
+  next = completeNonAdventure(next, def);
+  next = openShopSession(next, def, day, options);
   const spent = duration > 0 ? "Time spent." : "Done.";
   return { ok: true, save: next, def, message: `${def.label} — ${spent}` };
 }

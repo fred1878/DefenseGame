@@ -763,6 +763,31 @@ describe("shops", () => {
     expect(
       normalizeSaveShops({ unlockedShopIds: [1, null] }).unlockedShopIds,
     ).toBeUndefined();
+    expect(
+      normalizeSaveShops({
+        segmentShops: [
+          null,
+          { shopId: "", segment: "morning", stock: [] },
+          { shopId: "shop-bad", segment: "night", stock: [] },
+          {
+            shopId: "shop-itinerant",
+            segment: "morning",
+            stock: [{ kind: "consumable", id: "minor_healing_potion", qty: 2 }],
+          },
+          { shopId: "shop-twilight", segment: "evening" },
+        ],
+      }).segmentShops,
+    ).toEqual([
+      {
+        shopId: "shop-itinerant",
+        segment: "morning",
+        stock: [{ kind: "consumable", id: "minor_healing_potion", qty: 2 }],
+      },
+      { shopId: "shop-twilight", segment: "evening", stock: [] },
+    ]);
+    expect(
+      normalizeSaveShops({ segmentShops: [null] }).segmentShops,
+    ).toBeUndefined();
   });
 
   it("stacks upgrade level rows and caps the saved level", () => {
