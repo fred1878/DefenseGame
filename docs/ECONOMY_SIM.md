@@ -383,7 +383,7 @@ than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressur
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-The tar pit, the ballista and the catapult need Yard 3, so a Yard-2 fortifier
+The tar pit needs Yard 3; the ballista and catapult unlock at Yard 2 but their L2 tiers need Yard 3, so a Yard-2 fortifier
 buys palisades, spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,

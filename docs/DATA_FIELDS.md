@@ -982,6 +982,7 @@ Level row (`levels[i]`):
 |-------|---------|
 | `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
 | `cost` | Gold: the build price on level 1, the upgrade price on later levels. |
+| `yardLevel` | Optional on tier 2 and above: Yard level required for that tier when it differs from the global `tierByYardLevel` gate (ballista and catapult L2 need Yard 3). |
 | `damage` | Damage per trap trigger, turret shot or keg blast. |
 | `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
 | `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |

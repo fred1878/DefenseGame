@@ -211,6 +211,7 @@ function baseRaw(): Record<string, unknown> {
           {
             hp: 240,
             cost: 60,
+            yardLevel: 3,
             damage: 65,
             cooldownMs: 2200,
             rangeWu: 420,
@@ -239,6 +240,7 @@ function baseRaw(): Record<string, unknown> {
           {
             hp: 340,
             cost: 80,
+            yardLevel: 3,
             damage: 75,
             cooldownMs: 2400,
             rangeWu: 440,

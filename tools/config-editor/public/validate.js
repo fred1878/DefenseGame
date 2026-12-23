@@ -449,6 +449,7 @@ window.CONFIG_VALIDATE = (() => {
     "slowMs",
     "radiusWu",
     "triggerWu",
+    "yardLevel",
   ];
 
   /** Mirrors `normalizeStructures`: at least 1 level per type, three or more Yard cap/tier rows. */
@@ -544,6 +545,10 @@ window.CONFIG_VALIDATE = (() => {
         for (const key of LEVEL_OPTIONAL) {
           const v = lv?.[key];
           if (v === undefined) continue;
+          if (key === "yardLevel") {
+            if (!whole(v) || v < 1) out.push({ path: `${at}.yardLevel`, message: "must be a whole number, 1 or more" });
+            continue;
+          }
           if (Number.isFinite(v) && v < 0) out.push({ path: `${at}.${key}`, message: "must be 0 or more" });
           if (key === "slowPct" && Number.isFinite(v) && v > 100) out.push({ path: `${at}.${key}`, message: "must be at most 100" });
         }
