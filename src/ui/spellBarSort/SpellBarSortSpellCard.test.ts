@@ -593,6 +593,23 @@ describe("spellCardModel extras", () => {
     const { labels } = render(cardFor(shadow!));
     expect(labels).toContain("Homing");
   });
+
+  it("shows Movement and the dash distance on the shipped dash spell card", () => {
+    const dash = spellById("dash");
+    expect(dash).toBeDefined();
+    const { labels } = render(cardFor(dash!));
+    expect(labels).toContain("Movement");
+    expect(spellCardModel(dash!, ctx).description).toContain(
+      "Dashes 200 paces.",
+    );
+    const noDistance = synthetic({
+      id: "fixture_dash",
+      mechanicType: "dash",
+    });
+    expect(spellCardModel(noDistance, ctx).description).toContain(
+      "Dashes 0 paces.",
+    );
+  });
 });
 
 describe("spellCardModel modifier routing", () => {

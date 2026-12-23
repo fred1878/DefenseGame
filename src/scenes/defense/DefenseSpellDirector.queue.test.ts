@@ -81,6 +81,7 @@ function spellDirectorTestHost(
 ): DefenseSpellDirectorHost {
   const player = {
     canAttack: () => true,
+    isDashing: () => false,
     sprite: { x: 0, y: 0, setVelocity: vi.fn() },
     getFacingAngle: () => 0,
     faceToward: vi.fn(),
@@ -174,6 +175,21 @@ describe("DefenseSpellDirector spell queue", () => {
     director.onSpellCastRequest("fire_nova");
 
     expect(peekSpellId(spellInputQueue)).toBe("fire_nova");
+  });
+
+  it("enqueues a tap while a dash is active", () => {
+    const spellInputQueue = new SpellInputQueue();
+    const spellCaster = new SpellCastController();
+    const host = spellDirectorTestHost({ spellInputQueue, spellCaster });
+    (host.player as unknown as { isDashing: () => boolean }).isDashing = () =>
+      true;
+    const director = new DefenseSpellDirector(host);
+    const beginSpy = vi.spyOn(director, "beginSpellCast");
+
+    director.onSpellCastRequest("fire_nova");
+
+    expect(peekSpellId(spellInputQueue)).toBe("fire_nova");
+    expect(beginSpy).not.toHaveBeenCalled();
   });
 
   it("flushes a queued spell once channeling and attacks are idle", () => {

@@ -25,7 +25,7 @@ function host(): DefenseSpellDirectorHost {
     enemies: [],
     projectiles: [],
     targeting: { facingTarget: vi.fn(() => undefined) },
-    spellCaster: { isChanneling: () => false },
+    spellCaster: { isChanneling: () => false, castAllowsMovement: () => false },
     enemySpellStatus: { applyDot: vi.fn() },
     castBar: {
       setVisible: vi.fn(),
@@ -164,6 +164,7 @@ describe("updateDefenseSpellChanneling completion", () => {
     const def = areaDef();
     h.spellCaster = {
       isChanneling: () => true,
+      castAllowsMovement: () => false,
       getActiveSpellId: () => def.id,
       getCastPhase: () => "channeling",
       updateChannel: () => ({
@@ -194,6 +195,7 @@ describe("updateDefenseSpellChanneling completion", () => {
     const h = host();
     h.spellCaster = {
       isChanneling: () => true,
+      castAllowsMovement: () => false,
       getActiveSpellId: () => null,
       getCastPhase: () => "windup",
       updateChannel: () => ({ type: "idle" }),
@@ -216,6 +218,7 @@ describe("updateDefenseSpellChanneling completion", () => {
     const def = areaDef();
     h.spellCaster = {
       isChanneling: () => true,
+      castAllowsMovement: () => false,
       getActiveSpellId: () => def.id,
       getCastPhase: () => "channeling",
       updateChannel: () => ({
@@ -235,5 +238,25 @@ describe("updateDefenseSpellChanneling completion", () => {
       () => false,
     );
     expect(d.resumeMovementFromStick).not.toHaveBeenCalled();
+  });
+
+  it("lets a moving cast keep walking instead of zeroing velocity", () => {
+    const h = host();
+    h.spellCaster = {
+      isChanneling: () => true,
+      castAllowsMovement: () => true,
+      getActiveSpellId: () => null,
+      getCastPhase: () => "windup",
+      updateChannel: () => ({ type: "idle" }),
+    } as unknown as DefenseSpellDirectorHost["spellCaster"];
+    const d = director();
+    updateDefenseSpellChanneling(
+      h,
+      d as unknown as Parameters<typeof updateDefenseSpellChanneling>[1],
+      16,
+      { x: 1, y: 0 },
+      () => false,
+    );
+    expect(h.player.sprite.setVelocity).not.toHaveBeenCalled();
   });
 });

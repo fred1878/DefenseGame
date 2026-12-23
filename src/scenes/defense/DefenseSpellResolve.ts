@@ -418,6 +418,7 @@ const SPELL_MECHANIC_HANDLERS: Record<SpellMechanicType, SpellMechanicHandler> =
     instant_targeted: resolveInstantTargeted,
     heal: resolveHeal,
     blink: (f) => castDefenseBlink(f.host, f.angle, f.def),
+    dash: (f) => castDefenseDash(f.host, f.angle, f.def),
     buff: resolveBuff,
     shield: resolveShield,
     ice_wall: (f) => {
@@ -533,12 +534,12 @@ function queueDeathlessBoltProjectile(
   host.projectiles.push(projectile);
 }
 
-/** Motion velocity when moving; otherwise caster facing (blink aim). */
+/** Motion velocity when moving; otherwise caster facing (blink / dash aim). */
 export function blinkAimRad(
   host: DefenseSpellDirectorHost,
   def: SpellDefinition,
 ): number {
-  if (def.mechanicType !== "blink") {
+  if (def.mechanicType !== "blink" && def.mechanicType !== "dash") {
     return host.player.getFacingAngle();
   }
   const body = host.player.sprite.body as Phaser.Physics.Arcade.Body;
@@ -558,20 +559,25 @@ export function blinkObstacleAABBs(
   return rects;
 }
 
-export function castDefenseBlink(
+/** Landing point for a blink or dash from the caster along `facingRad`. */
+function resolveMovementLanding(
   host: DefenseSpellDirectorHost,
   facingRad: number,
-  def: SpellDefinition,
-): void {
+  distanceWu: number,
+  edgeInsetWu: number,
+  binarySearchIterations: number,
+  partialMoveEpsilonWu: number,
+): { x: number; y: number; moved: boolean } {
   const reg = host.scene.registry;
   const halfW = defenseHalfWidth(reg);
   const halfH = defenseHalfHeight(reg);
-  const inset = host.wu(def.blinkEdgeInsetWu ?? 0);
+  const inset = host.wu(edgeInsetWu);
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const playerR = host.wu(playerBodyRadiusPx());
-  // A blink is a move the physics step never sees: keep its landing on the
-  // field side of the wall foot, or the hero would land inside the masonry.
+  // A blink or dash is a move the physics step never sees: keep its landing
+  // on the field side of the wall foot, or the hero would land inside the
+  // masonry.
   const wallStop = defenseWallFaceActive(reg) ? heroWallStopY(reg) : null;
   const offWall = (y: number) =>
     wallStop === null ? y : clampYOffWall(y, wallStop);
@@ -590,19 +596,36 @@ export function castDefenseBlink(
       y: e.y,
       radius: e.radius,
     }));
-  const landing = resolveBlinkLanding(
+  return resolveBlinkLanding(
     px,
     py,
     facingRad,
-    host.wu(def.blinkDistanceWu!),
+    host.wu(distanceWu),
     bounds,
     playerR,
     blinkObstacleAABBs(host),
     enemies,
     {
-      binarySearchIterations: def.blinkResolveBinarySearchIterations!,
-      partialMoveEpsilonPx: host.wu(def.blinkPartialMoveEpsilonWu!),
+      binarySearchIterations,
+      partialMoveEpsilonPx: host.wu(partialMoveEpsilonWu),
     },
+  );
+}
+
+export function castDefenseBlink(
+  host: DefenseSpellDirectorHost,
+  facingRad: number,
+  def: SpellDefinition,
+): void {
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  const landing = resolveMovementLanding(
+    host,
+    facingRad,
+    def.blinkDistanceWu!,
+    def.blinkEdgeInsetWu ?? 0,
+    def.blinkResolveBinarySearchIterations!,
+    def.blinkPartialMoveEpsilonWu!,
   );
   playBlinkDepartFx(host.scene, px, py, host.maskWorldObject);
   host.player.sprite.setPosition(landing.x, landing.y);
@@ -616,6 +639,32 @@ export function castDefenseBlink(
   if (landing.moved) {
     playBlinkArriveFx(host.scene, landing.x, landing.y, host.maskWorldObject);
   }
+}
+
+/** Dash spell: resolve the landing, then glide there over `dashDurationMs`. */
+export function castDefenseDash(
+  host: DefenseSpellDirectorHost,
+  facingRad: number,
+  def: SpellDefinition,
+): void {
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  const landing = resolveMovementLanding(
+    host,
+    facingRad,
+    def.dashDistanceWu!,
+    def.dashEdgeInsetWu ?? 0,
+    def.dashResolveBinarySearchIterations!,
+    def.dashPartialMoveEpsilonWu!,
+  );
+  host.player.startDash(
+    px,
+    py,
+    landing.x,
+    landing.y,
+    def.dashDurationMs!,
+    facingRad,
+  );
 }
 
 export function spawnDefenseIceWall(

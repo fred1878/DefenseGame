@@ -40,7 +40,9 @@
       "damageType": "shadow",
       "castMs": 380,
       "knockbackWu": 50,
-      "projectileMaxTravelWu": 480
+      "projectileMaxTravelWu": 480,
+      "castWhileMoving": true,
+      "castMoveSpeedPct": 55
     },
     {
       "id": "ice_bolt",
@@ -495,6 +497,23 @@
       "blinkResolveBinarySearchIterations": 24,
       "blinkPartialMoveEpsilonWu": 0.5,
       "blinkEdgeInsetWu": 24
+    },
+    {
+      "id": "dash",
+      "name": "Dash",
+      "shortLabel": "Dash",
+      "mechanicType": "dash",
+      "castableInDefense": true,
+      "implementationPhase": 4,
+      "cooldownMs": 5000,
+      "channelMs": 0,
+      "iconFile": "dash.png",
+      "damageType": "impact",
+      "dashDistanceWu": 200,
+      "dashDurationMs": 200,
+      "dashResolveBinarySearchIterations": 24,
+      "dashPartialMoveEpsilonWu": 0.5,
+      "dashEdgeInsetWu": 24
     },
     {
       "id": "combustion",

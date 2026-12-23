@@ -54,6 +54,15 @@ export class Player {
   private spellCastPhase: "windup" | "channeling" | null = null;
   /** Length of that phase, so a windup pose spans the whole cast bar. */
   private spellCastMs = 0;
+  /** The windup lets the hero move: moving plays `walk` instead of `cast`. */
+  private spellCastMoving = false;
+  /** Dash spell glide in progress: remaining ms, total ms and endpoints. */
+  private dashRemainingMs = 0;
+  private dashDurationMs = 0;
+  private dashFromX = 0;
+  private dashFromY = 0;
+  private dashToX = 0;
+  private dashToY = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, hpMax: number) {
     this.sprite = scene.physics.add.sprite(x, y, PLAYER_TEXTURE.s);
@@ -195,9 +204,13 @@ export class Player {
 
   /** The clip the FSM and movement currently call for. */
   private desiredClip(): PlayerAnimClip {
+    // The dash glide outranks everything: it is the whole of the cast.
+    if (this.dashRemainingMs > 0) return "dash";
     // A rooted spell outranks the strike FSM: it is the whole of what the
-    // player sees, and the cast bar is up over it.
-    if (this.spellCastPhase !== null) return "cast";
+    // player sees, and the cast bar is up over it. A moving cast walks instead.
+    if (this.spellCastPhase !== null) {
+      return this.spellCastMoving && this.isMoving() ? "walk" : "cast";
+    }
     if (this.attackPhase !== "idle") {
       return this.strikeMode() === "ranged" ? "cast" : this.meleeSwingClip;
     }
@@ -306,14 +319,100 @@ export class Player {
    * The hero is rooted for a spell. A windup stretches `cast` over the cast time
    * so its release pose lands with the cast; a channel repeats the cast clip
    * while the cast bar is held. `null` — the spell finished, was
-   * interrupted, or the hero stopped casting — returns to movement. Idempotent
-   * per phase, so the frame tick can call it every frame.
+   * interrupted, or the hero stopped casting — returns to movement. When
+   * `moving` is true the hero may keep walking during the windup: a moving body
+   * plays `walk` at 1x instead of the rooted `cast` pose. Idempotent per phase
+   * and movement flag, so the frame tick can call it every frame.
    */
-  showSpellCast(phase: "windup" | "channeling" | null, phaseMs = 0): void {
-    if (this.spellCastPhase === phase) return;
+  showSpellCast(
+    phase: "windup" | "channeling" | null,
+    phaseMs = 0,
+    moving = false,
+  ): void {
+    const nextMoving = phase !== null && moving;
+    if (this.spellCastPhase === phase && this.spellCastMoving === nextMoving) {
+      return;
+    }
     this.spellCastPhase = phase;
     this.spellCastMs = phase === null ? 0 : phaseMs;
+    this.spellCastMoving = nextMoving;
     this.refreshAnim(true);
+  }
+
+  /**
+   * Start the dash spell glide: the hero plays `dash` for the facing of travel
+   * and moves straight from the start to the landing point over `durationMs`.
+   * The landing was already resolved against walls, obstacles and enemies.
+   */
+  startDash(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    durationMs: number,
+    angleRad: number,
+  ): void {
+    this.facing = angleRad;
+    const dir =
+      directionFromDelta(toX - fromX, toY - fromY, this.facingDirection) ??
+      directionFromAngle(angleRad, this.facingDirection);
+    this.facingDirection = dir;
+    this.instantCastRemainingMs = 0;
+    this.dashDurationMs = Math.max(1, durationMs);
+    this.dashRemainingMs = this.dashDurationMs;
+    this.dashFromX = fromX;
+    this.dashFromY = fromY;
+    this.dashToX = toX;
+    this.dashToY = toY;
+    this.sprite.setVelocity(0, 0);
+    this.refreshAnim(true);
+  }
+
+  /** True while the dash glide is still moving the hero. */
+  isDashing(): boolean {
+    return this.dashRemainingMs > 0;
+  }
+
+  /**
+   * Advance the dash glide. Returns true while the dash still owns this frame's
+   * movement; the last frame moves the hero onto the landing point, syncs the
+   * body and returns false so stick movement resumes.
+   */
+  tickDash(deltaMs: number): boolean {
+    if (this.dashRemainingMs <= 0) return false;
+    this.dashRemainingMs = Math.max(0, this.dashRemainingMs - deltaMs);
+    const t = 1 - this.dashRemainingMs / this.dashDurationMs;
+    const x = this.dashFromX + (this.dashToX - this.dashFromX) * t;
+    const y = this.dashFromY + (this.dashToY - this.dashFromY) * t;
+    // Move the sprite, then keep the arcade body on the same spot with the
+    // clip's circle offset and a matching previous frame, so the physics
+    // post-update sees no delta to add to the sprite. (`body.reset` drops the
+    // offset, so the idle clip's offset would shift the hero at the end.)
+    this.sprite.setPosition(x, y);
+    if (this.dashRemainingMs > 0) {
+      this.syncBodyToSprite();
+      return true;
+    }
+    this.syncAnimation();
+    this.syncBodyToSprite();
+    return false;
+  }
+
+  /** Align the arcade body with the sprite after a direct position change. */
+  private syncBodyToSprite(): void {
+    const body = this.sprite.body as unknown as {
+      position: { x: number; y: number };
+      prev: { copy: (p: { x: number; y: number }) => void };
+      prevFrame: { copy: (p: { x: number; y: number }) => void };
+      autoFrame: { copy: (p: { x: number; y: number }) => void };
+      updateFromGameObject: () => void;
+    } | null;
+    if (!body) return;
+    body.updateFromGameObject();
+    const pos = body.position;
+    body.prev.copy(pos);
+    body.prevFrame.copy(pos);
+    body.autoFrame.copy(pos);
   }
 
   /**

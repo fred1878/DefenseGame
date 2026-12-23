@@ -45,7 +45,7 @@ Verified against the current codebase (not a wish list):
 | **Audio** | SFX for melee slashes, fire whoosh and coin gain/spend (`src/audio/`, `public/assets/audio/sfx/`) |
 | **Performance** | Enemy and projectile pooling in Defense |
 | **Combat** | Melee arcs, ranged shots, enemy melee/ranged/lob/arrow-rain behaviors, A* pathing, knockback, focus target |
-| **Spells** | **28 spells** in `spells.json`; **8 equipped slots** (4×2); channeling, ground targeting, auto-cast (long-press); cooldown UI |
+| **Spells** | **29 spells** in `spells.json`; **8 equipped slots** (4×2); channeling, ground targeting, auto-cast (long-press); cooldown UI |
 | **HUD** | Combat chrome, spell bar, cast bar under player, minimap (debug toggle, off by default), mode/auto toggles, wall/night status text |
 | **Debug** | Hitboxes, touch overlay, enemy paths, minimap toggle (session-only); world pixel scale and cheats (stored in the save) |
 | **Deploy** | Versioned bundles + `version.json` cache bust on Pages |

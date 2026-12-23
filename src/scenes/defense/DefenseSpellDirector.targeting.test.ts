@@ -61,6 +61,7 @@ function makeHost(
     save: { buildings: {} } as DefenseSpellDirectorHost["save"],
     player: {
       canAttack: () => true,
+      isDashing: () => false,
       sprite: { x: 0, y: 0, setVelocity: vi.fn() },
       getFacingAngle: () => 0,
       faceToward: vi.fn(),

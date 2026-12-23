@@ -338,6 +338,7 @@ export const SPELL_ICON_ASSETS = [
   { key: "spell_icon_deep_freeze", file: "deep_freeze.png" },
   { key: "spell_icon_chain_lightning", file: "chain_lightning.png" },
   { key: "spell_icon_blink", file: "blink.png" },
+  { key: "spell_icon_dash", file: "dash.png" },
   { key: "spell_icon_combustion", file: "combustion.png" },
   { key: "spell_icon_heal", file: "heal.png" },
   { key: "spell_icon_flash_heal", file: "flash_heal.png" },

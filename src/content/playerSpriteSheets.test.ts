@@ -75,6 +75,7 @@ describe("player sprite sheet catalog", () => {
       "player_run",
       "player_attack",
       "player_runAttack",
+      "player_dash",
       "player_cast",
       "player_castInstant",
     ]);
@@ -84,7 +85,7 @@ describe("player sprite sheet catalog", () => {
     ).toBe("sprites/hero/hero-cast_8dir.png");
     for (const asset of PLAYER_SPRITE_SHEET_ASSETS) {
       expect(asset.file).toMatch(
-        /^sprites\/hero\/hero-(idle|walk|run-attack|run|sword-swing|instant-cast|cast)_8dir\.png$/,
+        /^sprites\/hero\/hero-(idle|walk|run-attack|run|sword-swing|instant-cast|dash|cast)_8dir\.png$/,
       );
       expect(asset.frameWidth).toBe(
         PLAYER_SHEET_CELL_BY_CLIP[
@@ -100,6 +101,7 @@ describe("player sprite sheet catalog", () => {
     expect(playerAnimKey("walk", "se")).toBe("player_walk_se");
     expect(playerAnimKey("cast", "n")).toBe("player_cast_n");
     expect(playerAnimKey("attack", "nw")).toBe("player_attack_nw");
+    expect(playerAnimKey("dash", "se")).toBe("player_dash_se");
   });
 
   it("reports clip length from frames and frame rate", () => {
@@ -111,6 +113,8 @@ describe("player sprite sheet catalog", () => {
       (7 / (1000 / 100)) * 1000,
     );
     expect(playerAnimDurationMs("cast")).toBeCloseTo((3 / (1000 / 150)) * 1000);
+    expect(playerAnimDurationMs("dash")).toBeCloseTo(200);
+    expect(playerAnimFrameCount("dash", "s")).toBe(4);
     expect(playerAnimFrameCount("attack", "w")).toBe(7);
     expect(playerAnimFrameCount("attack", "s")).toBe(8);
   });
