@@ -125,6 +125,56 @@ export type DayStartOptions = {
   dayShops?: DayShopsConfig;
 };
 
+function shopSessionBlock(
+  save: SaveGame,
+  def: DayActivityDef,
+  day: SaveDay,
+  options: DayStartOptions,
+): DayStartCheck | null {
+  if (!def.shopId) return null;
+  const shops = options.dayShops ?? getDayShopsConfig();
+  const shop = shops.shops.find((row) => row.id === def.shopId);
+  if (!shop || !isDayShopUnlocked(save, shop)) {
+    return block("flags", def, "Locked for now.");
+  }
+  if (!shop.segments.includes(day.segment)) {
+    const when = shop.segments.join(" or ");
+    return block("segment", def, `Only in the ${when}.`);
+  }
+  return null;
+}
+
+function timeBlock(day: SaveDay, def: DayActivityDef): DayStartCheck | null {
+  if (!def.segments.includes(day.segment)) {
+    const when = def.segments.join(" or ");
+    return block("segment", def, `Only in the ${when}.`);
+  }
+  if (day.spent.includes(day.segment)) {
+    return block("segment-spent", def, "That time is spent.");
+  }
+  if (def.durationSegments === 3 && day.segment !== "morning") {
+    return block("segment", def, "A whole-day activity starts in the morning.");
+  }
+  if (freeSegments(day).length < segmentsNeeded(def.durationSegments)) {
+    return block("not-enough-time", def, "Not enough time left today.");
+  }
+  return null;
+}
+
+function cooldownBlock(
+  day: SaveDay,
+  def: DayActivityDef,
+  night: number,
+): DayStartCheck | null {
+  const left = cooldownLeft(day, def, night);
+  if (left <= 0) return null;
+  return block(
+    "cooldown",
+    def,
+    `Available in ${left} ${left === 1 ? "night" : "nights"}.`,
+  );
+}
+
 export function canStartActivity(
   save: SaveGame,
   id: string,
@@ -153,38 +203,12 @@ export function canStartActivity(
   if (!areaUnlocked(save, def)) {
     return block("area", def, "Explore this area first.");
   }
-  if (def.shopId) {
-    const shops = options.dayShops ?? getDayShopsConfig();
-    const shop = shops.shops.find((row) => row.id === def.shopId);
-    if (!shop || !isDayShopUnlocked(save, shop)) {
-      return block("flags", def, "Locked for now.");
-    }
-    if (!shop.segments.includes(day.segment)) {
-      const when = shop.segments.join(" or ");
-      return block("segment", def, `Only in the ${when}.`);
-    }
-  }
-  if (!def.segments.includes(day.segment)) {
-    const when = def.segments.join(" or ");
-    return block("segment", def, `Only in the ${when}.`);
-  }
-  if (day.spent.includes(day.segment)) {
-    return block("segment-spent", def, "That time is spent.");
-  }
-  if (def.durationSegments === 3 && day.segment !== "morning") {
-    return block("segment", def, "A whole-day activity starts in the morning.");
-  }
-  if (freeSegments(day).length < segmentsNeeded(def.durationSegments)) {
-    return block("not-enough-time", def, "Not enough time left today.");
-  }
-  const left = cooldownLeft(day, def, save.night);
-  if (left > 0) {
-    return block(
-      "cooldown",
-      def,
-      `Available in ${left} ${left === 1 ? "night" : "nights"}.`,
-    );
-  }
+  const shopBlock = shopSessionBlock(save, def, day, options);
+  if (shopBlock) return shopBlock;
+  const blockedTime = timeBlock(day, def);
+  if (blockedTime) return blockedTime;
+  const blockedCooldown = cooldownBlock(day, def, save.night);
+  if (blockedCooldown) return blockedCooldown;
   return { ok: true, def };
 }
 
@@ -239,6 +263,59 @@ export type DayCommitOptions = DayStartOptions & {
   shopCtx?: DayShopContext;
 };
 
+function nextDayAfterCommit(
+  day: SaveDay,
+  def: DayActivityDef,
+  charged: SaveDaySnapshot,
+  night: number,
+): SaveDay {
+  const snapshot =
+    def.durationSegments > 0 || def.kind === "adventure"
+      ? { segment: day.segment, spent: [...day.spent] }
+      : undefined;
+  const anchors =
+    def.cooldownNights !== undefined
+      ? { ...day.activityCooldownAnchor, [def.id]: night }
+      : day.activityCooldownAnchor;
+  const activeRun =
+    def.kind === "adventure" ? { activityId: def.id } : day.activeRun;
+  return {
+    segment: charged.segment,
+    spent: charged.spent,
+    ...(snapshot ? { beforeCommit: snapshot } : {}),
+    ...(activeRun ? { activeRun } : {}),
+    ...(day.lastMenuChoices ? { lastMenuChoices: day.lastMenuChoices } : {}),
+    ...(anchors ? { activityCooldownAnchor: anchors } : {}),
+  };
+}
+
+function completeNonAdventure(next: SaveGame, def: DayActivityDef): SaveGame {
+  if (def.kind === "adventure") return next;
+  const flag = def.setsFlagOnComplete;
+  const withFlag =
+    flag && !next.flags.includes(flag)
+      ? { ...next, flags: [...next.flags, flag] }
+      : next;
+  return applyDayRewards(withFlag, def.rewards);
+}
+
+function openShopSession(
+  next: SaveGame,
+  def: DayActivityDef,
+  day: SaveDay,
+  options: DayCommitOptions,
+): SaveGame {
+  if (def.kind !== "shopSession" || !def.shopId) return next;
+  const shops = options.dayShops ?? getDayShopsConfig();
+  const shop = shops.shops.find((row) => row.id === def.shopId)!;
+  return ensureDayShopSession(
+    next,
+    shop,
+    day.segment,
+    options.shopCtx ?? defaultDayShopContext(),
+  );
+}
+
 export function commitActivity(
   save: SaveGame,
   id: string,
@@ -257,46 +334,18 @@ export function commitActivity(
   const def = check.def;
   const day = save.day!;
   const duration = def.durationSegments;
-  const charged = chargeSegments(day, duration);
-  const snapshot: SaveDaySnapshot | undefined =
-    duration > 0 || def.kind === "adventure"
-      ? { segment: day.segment, spent: [...day.spent] }
-      : undefined;
-  const anchors =
-    def.cooldownNights !== undefined
-      ? { ...day.activityCooldownAnchor, [def.id]: save.night }
-      : day.activityCooldownAnchor;
-  const nextDay: SaveDay = {
-    segment: charged.segment,
-    spent: charged.spent,
-    ...(snapshot ? { beforeCommit: snapshot } : {}),
-    ...(def.kind === "adventure"
-      ? { activeRun: { activityId: def.id } }
-      : day.activeRun
-        ? { activeRun: day.activeRun }
-        : {}),
-    ...(day.lastMenuChoices ? { lastMenuChoices: day.lastMenuChoices } : {}),
-    ...(anchors ? { activityCooldownAnchor: anchors } : {}),
-  };
-  let next: SaveGame = { ...save, day: nextDay };
-  next = pruneDayShopSessions(next, nextDay.segment);
-  if (def.kind !== "adventure") {
-    const flag = def.setsFlagOnComplete;
-    if (flag && !next.flags.includes(flag)) {
-      next = { ...next, flags: [...next.flags, flag] };
-    }
-    next = applyDayRewards(next, def.rewards);
-  }
-  if (def.kind === "shopSession" && def.shopId) {
-    const shops = options.dayShops ?? getDayShopsConfig();
-    const shop = shops.shops.find((row) => row.id === def.shopId)!;
-    next = ensureDayShopSession(
-      next,
-      shop,
-      day.segment,
-      options.shopCtx ?? defaultDayShopContext(),
-    );
-  }
+  const nextDay = nextDayAfterCommit(
+    day,
+    def,
+    chargeSegments(day, duration),
+    save.night,
+  );
+  let next: SaveGame = pruneDayShopSessions(
+    { ...save, day: nextDay },
+    nextDay.segment,
+  );
+  next = completeNonAdventure(next, def);
+  next = openShopSession(next, def, day, options);
   const spent = duration > 0 ? "Time spent." : "Done.";
   return { ok: true, save: next, def, message: `${def.label} — ${spent}` };
 }
