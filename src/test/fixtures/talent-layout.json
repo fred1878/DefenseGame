@@ -354,12 +354,6 @@
           "station": 4,
           "maxRank": 1,
           "description": ".",
-          "requires": [
-            {
-              "node": "combustion",
-              "minRank": 1
-            }
-          ],
           "perRank": {}
         },
         {
@@ -1037,7 +1031,12 @@
           "maxRank": 2,
           "description": ".",
           "perRank": {},
-          "requires": []
+          "requires": [
+            {
+              "node": "lucky_coin",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "oddsmaker",
@@ -1215,15 +1214,6 @@
           "name": "Bulwark Stance",
           "icon": "riot-shield",
           "maxRank": 2,
-          "description": ".",
-          "perRank": {}
-        },
-        {
-          "station": 3,
-          "id": "stubborn",
-          "name": "Stubborn",
-          "icon": "rock",
-          "maxRank": 1,
           "description": ".",
           "perRank": {}
         },

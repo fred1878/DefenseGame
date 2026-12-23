@@ -419,8 +419,8 @@ into an empty seat, or swapping with a neighbour that gates nothing — and the
 step is kept only when it clears at least one jog without pushing any link
 further from its parent. So a talent that gates another moves too, with its
 children, rather than leaving their chains to elbow around it; a talent that
-gates nothing gives up its seat the same way, which is what made Combustion
-stand over Powder Keg instead of over Shatterpoint. The air
+gates nothing gives up its seat the same way when a straight drop from a
+neighbour needs the column. The air
 above an orb whose own link drops down its column belongs to that link: a run
 that would otherwise come back down that column beside it steps aside at the
 neck just under the parent orb and takes a lane of its own, since two elbows
