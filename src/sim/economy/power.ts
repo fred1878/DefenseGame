@@ -598,7 +598,6 @@ function expectedProcs(stats: GearStats, hitsPerSec: number) {
 function crowdControlUptime(
   abilities: TalentAbilities,
   control: { slow: number; stun: number; knockback: number },
-  hitsPerSec: number,
   model: PowerModel,
 ): number {
   const slowStrength = abilities.slowStrength
@@ -1302,7 +1301,6 @@ export function playerPower(
       stun: procs.stun + barPower.stun,
       knockback: barPower.knockback,
     },
-    hitsPerSec,
     model,
   );
   const weaponCycle = meleeBest ? meleeCycle : rangedCycle;
