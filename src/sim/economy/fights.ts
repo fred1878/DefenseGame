@@ -12,6 +12,7 @@ import {
   type PowerModel,
 } from "./power";
 import type { NightDifficulty, SimData } from "./simData";
+import { wallDefensePower } from "./wallDefensePower";
 
 /**
  * Real-fight harness helpers (`npm run sim:fights`): the power model's view
@@ -21,6 +22,26 @@ import type { NightDifficulty, SimData } from "./simData";
 /** Potions and bombs the save carries (the fight bot uses them all). */
 export function carriedBoost(data: SimData, save: SaveGame): ConsumableBoost {
   return consumableBoost(data.consumables.items, save.consumables);
+}
+
+/** Add the save's wall-level defense power to a night boost. */
+function withWallDefense(
+  data: SimData,
+  save: SaveGame,
+  boost: ConsumableBoost,
+  night: NightDifficulty,
+): ConsumableBoost {
+  return {
+    ...boost,
+    wallDefense: wallDefensePower(
+      data.wallDefenses,
+      save.buildings.wall ?? 0,
+      night,
+      save.townWallHpMax,
+      undefined,
+      save.wallDefenseChoices,
+    ),
+  };
 }
 
 /** The night a save starts (clamped to the last defined night). */
@@ -45,12 +66,13 @@ export function savePressure(
     undefined,
     save.night,
   );
+  const night = nightFor(data, save.night);
   return nightPressure(
     power,
-    nightFor(data, save.night),
+    night,
     save.townWallHpMax,
     model,
-    carriedBoost(data, save),
+    withWallDefense(data, save, carriedBoost(data, save), night),
     strategy,
   );
 }
@@ -980,6 +1002,7 @@ export function fightSample(
   save: SaveGame,
   strategy?: string,
 ): FightSample {
+  const night = nightFor(data, save.night);
   return {
     power: playerPower(
       data.catalog,
@@ -990,9 +1013,9 @@ export function fightSample(
       undefined,
       save.night,
     ),
-    night: nightFor(data, save.night),
+    night,
     wallHpMax: save.townWallHpMax,
-    boost: carriedBoost(data, save),
+    boost: withWallDefense(data, save, carriedBoost(data, save), night),
     ...(strategy !== undefined ? { strategy } : {}),
   };
 }

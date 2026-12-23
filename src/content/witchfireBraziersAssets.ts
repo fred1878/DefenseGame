@@ -12,7 +12,7 @@ export const WITCHFIRE_BRAZIERS_DIRECTIONS = ["south", "north"] as const;
 export type WitchfireBraziersDirection =
   (typeof WITCHFIRE_BRAZIERS_DIRECTIONS)[number];
 
-export const WITCHFIRE_BRAZIERS_CLIPS = ["idle", "burst"] as const;
+export const WITCHFIRE_BRAZIERS_CLIPS = ["idle", "burst", "broken"] as const;
 export type WitchfireBraziersClip = (typeof WITCHFIRE_BRAZIERS_CLIPS)[number];
 
 /** Idle clip: 6 frames at 8 fps, 0.75 s loop. */
@@ -21,6 +21,8 @@ export const WITCHFIRE_BRAZIERS_IDLE_FPS = 8;
 /** Burst clip: 6 frames at 12 fps, one-shot. */
 export const WITCHFIRE_BRAZIERS_BURST_FRAMES = 6;
 export const WITCHFIRE_BRAZIERS_BURST_FPS = 12;
+/** Broken clip: one static frame while wall HP is 0. */
+export const WITCHFIRE_BRAZIERS_BROKEN_FRAMES = 1;
 
 export const witchfireBraziersTextureKey = (
   direction: WitchfireBraziersDirection,

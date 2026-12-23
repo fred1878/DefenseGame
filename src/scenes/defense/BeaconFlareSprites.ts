@@ -43,15 +43,18 @@ export class BeaconFlareSprites extends WingClipSprites<BeaconFlareClip> {
       idleClip: "idle",
       actionClip: "flare",
       cooldownClip: "cooldown",
+      brokenClip: "broken",
       frames: {
         idle: BEACON_FLARE_IDLE_FRAMES,
         flare: BEACON_FLARE_FLARE_FRAMES,
         cooldown: BEACON_FLARE_COOLDOWN_FRAMES,
+        broken: 1,
       },
       fps: {
         idle: BEACON_FLARE_IDLE_FPS,
         flare: BEACON_FLARE_FLARE_FPS,
         cooldown: BEACON_FLARE_COOLDOWN_FPS,
+        broken: 1,
       },
     });
   }

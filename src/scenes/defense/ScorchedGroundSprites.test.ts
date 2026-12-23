@@ -150,4 +150,37 @@ describe("ScorchedGroundSprites", () => {
       expect(ember.last("setFrame")).toEqual([(i + phase) % 4]);
     }
   });
+
+  it("dims the tiles and stops the embers while the wall is down", () => {
+    const { scene, sprites } = makeSprites();
+    const tile = scene
+      .made("image")
+      .find((t) => t.last("setName")?.[0] === "scorchedGroundTile_0")!;
+    const ember = scene
+      .made("sprite")
+      .find((s) => s.last("setName")?.[0] === "scorchedGroundEmber_0")!;
+    // Calling setBroken(false) on a standing wall changes nothing.
+    sprites.setBroken(false);
+    expect(tile.last("setTint")).toBeUndefined();
+    expect(ember.last("setVisible")).toBeUndefined();
+    sprites.tick(1000 / 4);
+    const frameBefore = ember.last("setFrame");
+    expect(frameBefore).toBeDefined();
+
+    sprites.setBroken(true);
+    expect(tile.last("setTint")).toEqual([0x6b6b6b]);
+    expect(ember.last("setVisible")).toEqual([false]);
+    sprites.tick(250);
+    sprites.tick(250);
+    expect(ember.last("setFrame")).toEqual(frameBefore);
+    // A second broken call is a no-op.
+    const tintCalls = tile.callsTo("setTint").length;
+    sprites.setBroken(true);
+    expect(tile.callsTo("setTint")).toHaveLength(tintCalls);
+
+    sprites.setBroken(false);
+    expect(tile.last("clearTint")).toBeDefined();
+    expect(ember.last("setVisible")).toEqual([true]);
+    expect(ember.last("setFrame")).toEqual(frameBefore);
+  });
 });

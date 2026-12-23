@@ -63,6 +63,7 @@ import {
 } from "./structurePower";
 import { resolveNightStages, type NightOutcome } from "./stages";
 import type { NightDifficulty, SimData } from "./simData";
+import { wallDefensePower, type WallDefensePower } from "./wallDefensePower";
 import { talentBonus } from "../../talents/talentEffects";
 import { canLearn, learnTalent } from "../../talents/talentLearning";
 import {
@@ -1097,6 +1098,7 @@ class Run {
       talents: SaveTalents;
       night: number;
       wall: number;
+      wallLevel: number;
       consumables: SaveGame["consumables"];
       value: number;
     }>
@@ -1202,11 +1204,28 @@ class Run {
     return entry;
   }
 
+  /** Wall-defense power for `wallLevel` against `night`, with the save's tier choices. */
+  wallDefenseFor(
+    night: NightDifficulty,
+    wallLevel: number,
+    wallHpMax = this.save.townWallHpMax,
+  ): WallDefensePower {
+    return wallDefensePower(
+      this.data.wallDefenses,
+      wallLevel,
+      night,
+      wallHpMax,
+      undefined,
+      this.save.wallDefenseChoices,
+    );
+  }
+
   /** Gear / wall choice score: power ratio, tilted toward the profile's focus stat. */
   score(
     gear: SaveGear,
     wallHpMax = this.save.townWallHpMax,
     talents: SaveTalents = this.save.talents,
+    wallLv = wallLevel(this.save),
   ): number {
     const cached = this.scoreCache.get(gear);
     const night = this.save.night;
@@ -1216,11 +1235,19 @@ class Run {
         e.talents === talents &&
         e.night === night &&
         e.wall === wallHpMax &&
+        e.wallLevel === wallLv &&
         e.consumables === consumables,
     );
     if (hit) return hit.value;
-    const value = this.computeScore(gear, wallHpMax, talents);
-    const entry = { talents, night, wall: wallHpMax, consumables, value };
+    const value = this.computeScore(gear, wallHpMax, talents, wallLv);
+    const entry = {
+      talents,
+      night,
+      wall: wallHpMax,
+      wallLevel: wallLv,
+      consumables,
+      value,
+    };
     if (cached) cached.push(entry);
     else this.scoreCache.set(gear, [entry]);
     return value;
@@ -1230,23 +1257,30 @@ class Run {
     gear: SaveGear,
     wallHpMax: number,
     talents: SaveTalents,
+    wallLv: number,
   ): number {
     const power = this.power(gear, talents);
     // A bomb build is scored with the bombs it carries, so Detonate and Fuse
     // Cutter show their worth on them. Other profiles' potions are a resource
     // for the night, not a gear stat.
-    const boost = this.profile.fillBombs
+    const baseBoost = this.profile.fillBombs
       ? consumableBoost(this.data.consumables.items, this.save.consumables)
       : undefined;
-    const pressureAt = (offset: number) =>
-      nightPressure(
+    const boostAt = (night: NightDifficulty): ConsumableBoost => ({
+      ...(baseBoost ?? { healHp: 0, bombDamage: 0 }),
+      wallDefense: this.wallDefenseFor(night, wallLv, wallHpMax),
+    });
+    const pressureAt = (offset: number) => {
+      const night = this.difficultyAt(offset);
+      return nightPressure(
         power,
-        this.difficultyAt(offset),
+        night,
         wallHpMax,
         this.opts.model,
-        boost,
+        boostAt(night),
         this.opts.strategy,
       );
+    };
     const here = pressureAt(0);
     let ratio = here.powerRatio;
     if (this.profile.lookahead) {
@@ -1425,8 +1459,12 @@ class Run {
     /* v8 ignore next -- wallCost already checked level and cost */
     if (r.result.kind !== "upgraded") return null;
     const gain =
-      this.score(this.save.gear, r.save.townWallHpMax) -
-      this.score(this.save.gear);
+      this.score(
+        this.save.gear,
+        r.save.townWallHpMax,
+        this.save.talents,
+        wallLevel(r.save),
+      ) - this.score(this.save.gear);
     if (gain <= 1e-9) return null;
     return { kind: "wall", cost, gain };
   }
@@ -1696,26 +1734,25 @@ class Run {
     }
   }
 
-  /** Structure power for the coming night (zero until something is built). */
+  /** Structure and wall-defense power for the coming night (wall level -> active tiers). */
   fortBoost(): ConsumableBoost {
-    const b = structureBoost(
-      this.data.structures,
-      this.fort.items,
-      this.difficulty(),
-    );
+    const night = this.difficulty();
+    const b = structureBoost(this.data.structures, this.fort.items, night);
     return {
       healHp: 0,
       bombDamage: 0,
       structureDamage: b.damage,
       structureWallHp: b.wallHp,
+      wallDefense: this.wallDefenseFor(night, wallLevel(this.save)),
     };
   }
 
   private fortScore(items: FortState["items"]): number {
-    const b = structureBoost(this.data.structures, items, this.difficulty());
+    const night = this.difficulty();
+    const b = structureBoost(this.data.structures, items, night);
     return nightPressure(
       this.power(),
-      this.difficulty(),
+      night,
       this.save.townWallHpMax,
       this.opts.model,
       {
@@ -1723,6 +1760,7 @@ class Run {
         bombDamage: 0,
         structureDamage: b.damage,
         structureWallHp: b.wallHp,
+        wallDefense: this.wallDefenseFor(night, wallLevel(this.save)),
       },
       this.opts.strategy,
     ).powerRatio;

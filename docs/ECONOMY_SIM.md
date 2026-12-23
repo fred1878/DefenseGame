@@ -173,7 +173,7 @@ check, and send big sweeps to `sim.yml` rather than an agent container.
 | `--win-model` | power | `power` (power vs difficulty) or `fixed` |
 | `--win-rate P` | 0.85 | Win chance per attempt for `--win-model fixed` |
 | `--jobs N` | 1 | Worker threads pulling strategies from one queue; 1 runs in-thread |
-| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`, `structures`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
+| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`, `structures`, `wall_defenses`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
 | `--overrides file.json` | – | `{ "loot": { "sellBackPct": 30 }, ... }` deep-merged (arrays replace) |
 | `--no-sell` | – | Never sell surplus drops |
 | `--no-talents` | – | Never spend talent points (compare against talent builds) |
@@ -393,6 +393,70 @@ Structure prices are the shipped ones (`structures.json` costs, including the
 (0.1) of the solid base's rebuild value, the ruins that "Repair all" would
 rebuild; traps are excluded because they never become ruins. That share is an
 assumption, not a measurement: refit it from real fights with structure saves.
+
+### Wall defenses (follow-up 10)
+
+Wall defenses are modelled without tiles
+(`src/sim/economy/wallDefensePower.ts`). They follow the save's wall level:
+`activeWallDefensesAtLevel(wallLevel, cfg, save.wallDefenseChoices)` picks the
+tier of each defense in `wall_defenses.json`, and `wallDefensePower` returns a
+night average from the same tier values the game uses:
+
+- **Cooldown defenses** (Wall Sentry, Pitch Spouts, Wall Scorpion, Witchfire
+  Braziers) fire at their own cadence for `reachShare` (0.8) of the active
+  window (`spawn span + firingGraceSec` 8 s — defenses only fire while enemies
+  are on the field, not over the model's 45 s post-wave grace). Both emitters
+  fire for the two-emitter defenses (`count: 2`). Rallying Cry cuts their
+  cooldown by `buffPct` for `min(rallyUptime 0.25, buffMs ÷ active window)` of
+  the active window.
+- **Targets:** an area band pulse (Pitch Spouts, Witchfire Braziers) hits
+  `bandTargets` (2.5) enemies; an area bolt (Scatter / Shatter) hits
+  `aoeTargets` (1.8); a piercing bolt adds `pierceHitShare` (0.3) per pierce
+  slot past the first. Pitch burn ticks
+  (`burnTickDamage × burnMs ÷ burnIntervalMs`) and Witchfire burn
+  (`burnDps × burnMs`) add to each pulse. Boiling Pitch's mark bonus lifts
+  Wall Sentry and Wall Scorpion damage by `markBonusPct` × the mark uptime
+  (`slowMs ÷ cooldownMs`). Damage is capped at `maxKillShare` (45%) of the
+  night's enemy HP.
+- **Control** is the share of the night's enemy-seconds removed: a slow counts
+  its `slowPct × slowMs`, a root or stun its full `ms`, and a knockback
+  counts the walk back (`knockbackWu ÷ knockbackSpeedWu` 75; elites use
+  `bossKnockbackWu` weighted by `eliteHpShare`). Ward Stones procs count
+  `procChancePct × wallHitsPerEnemy` (1) with `rangedHitShare` (0.4) stunned
+  and the rest knocked back. Scorched Ground's terrain slow counts
+  `slowPct × scorchedShare` (0.6) of the night.
+- **Beacon Flare** saves `triggerPct` × `beaconSaveShare` (0.5) of max wall HP
+  as effective wall HP once a night, and its stun counts as control.
+
+The result is `ConsumableBoost.wallDefense` (`damage`, `wallHp`,
+`wallDamageCut`, `control`): kill damage is added to effective DPS like
+`structureDamage` (damage ÷ fight time), `wallHp` joins the wall pool, and
+`wallDamageCut` lowers wall damage by `control × controlWallCut` (0.5), capped
+at `controlMaxCut` (0.4). `simulate.ts` builds the boost from the save's wall
+level for the current and offset nights, and counts a wall purchase's
+unlocked defenses in `wallOption`'s gain; `fights.ts` adds it to `savePressure`
+and `fightSample`. `resolveNightStages` splits the kill damage across stages by
+each stage's HP share and keeps the wall HP and cut for the whole night.
+`node scripts/sim-wall-defenses.mjs` prints the per-level, per-night table for
+balance work. On small nights the 45% cap binds: wall defenses already clear
+the cap from early-mid wall levels, so tier changes there show in control and
+wall HP rather than in damage. The model knobs are modelled assumptions, not a
+refit; the mid/late nights are where damage differences are visible.
+
+**Wall-defense balance pass (23 Dec 2026).** The per-level table on night 25
+showed Rallying Cry's L7 tier as dead (184 damage for 400 gold, 0.5 damage per
+gold against 1.5–10.8 for the other levels) and Wall Scorpion III at L10 as the
+largest jump (2,512 damage for 610 gold, 4.1 per gold). Retuned
+`wall_defenses.json`: Rallying Cry `triggerEnemies` 3 → 2, `buffPct` 25 → 40,
+`buffMs` 15000 → 20000; Wall Sentry II (Hamstring Bolts) `damage` 7 → 8; Pitch
+Spouts I `damage` 4 → 5; Wall Scorpion III (Shatter Bolt) `damage` 28 → 26.
+The retuned L7 marginal gain is 312 damage (0.8 per gold) and L10 is 2,306
+(3.8 per gold). 30-run paired sims (seed 1): with the model added and the
+retune, `balanced` ends with median 3 losses (p90 6) and `walls-first` with
+median 9 (p90 13, was 10 / 15 without wall defenses), and both finish 100% of
+runs; wall spending is unchanged at 3,020 gold per run. The model knobs and
+the 45% kill cap are still assumptions: early and mid nights saturate the cap
+from wall L8–L10, so those levels show mainly in control and wall HP there.
 
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
 `fortifier` strategy. The full roster was re-recorded on **10 Dec 2026** for
@@ -711,7 +775,8 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
-  - wall = wall HP ÷ (wall damage × `threat` × exposure).
+  - wall = (wall HP + structure wall HP + Beacon Flare wall HP) ÷ (wall
+    damage × `threat` × exposure × (1 − wall-defense control cut)).
   - ratio = offence^1.3 × defence^0.2 × wall^0.5 with the **wall gate**:
     when `wallRatio` < 1 and `wallWeight` > 0, the defence term is capped at
     1, so a large defence ratio cannot cancel a wall deficit; offence still

@@ -8,6 +8,7 @@ import type {
   SaveDefense,
 } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
+import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
 
 /**
  * v2: gear (items + equipped slots) added; `player.weaponId` removed.
@@ -93,6 +94,12 @@ export type SaveGame = {
   allies?: Array<{ allyId: string; nightsLeft: number }>;
   /** One-time unlock ids (`permanents.json`). */
   permanents?: string[];
+  /**
+   * Chosen tier level per multi-tier wall defense (Wall Sentry, Pitch Spouts,
+   * Wall Scorpion). Absent entry = use the highest unlocked tier. Older saves
+   * omit it; `normalizeSave` drops unknown, locked and malformed entries.
+   */
+  wallDefenseChoices?: Partial<Record<WallDefenseId, number>>;
   flags: string[];
   /**
    * Debug-menu settings for this run. Older saves omit it; `normalizeSave`

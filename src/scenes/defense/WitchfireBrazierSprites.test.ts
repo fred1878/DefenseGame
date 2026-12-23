@@ -79,7 +79,32 @@ describe("WitchfireBrazierSprites", () => {
       witchfireBraziersTextureKey("south", "idle"),
       0,
     ]);
+    // The right wing returns to its half-loop idle frame.
     expect(right!.last("setTexture")).toEqual([
+      witchfireBraziersTextureKey("south", "idle"),
+      3,
+    ]);
+    // The second wing starts half a loop later (frame 3 of 6).
+    expect(left!.args[3]).toBe(0);
+    expect(right!.args[3]).toBe(3);
+  });
+
+  it("holds the broken frame while the wall is down and ignores bursts", () => {
+    const { scene, sprites } = makeSprites();
+    const left = scene.made("sprite")[0]!;
+    sprites.setBroken(true);
+    expect(left.last("setTexture")).toEqual([
+      witchfireBraziersTextureKey("south", "broken"),
+      0,
+    ]);
+    sprites.playBurst();
+    sprites.tick(200);
+    expect(left.last("setTexture")).toEqual([
+      witchfireBraziersTextureKey("south", "broken"),
+      0,
+    ]);
+    sprites.setBroken(false);
+    expect(left.last("setTexture")).toEqual([
       witchfireBraziersTextureKey("south", "idle"),
       0,
     ]);

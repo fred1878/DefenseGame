@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   WALL_SENTRY_DIRECTIONS,
+  WALL_SENTRY_FIRE_FPS,
   WALL_SENTRY_SHEET_ASSETS,
   wallSentryDirectionIndex,
   wallSentryTextureKey,
@@ -215,6 +216,36 @@ describe("WallSentrySprites", () => {
     expectClip("broken");
     sprites.setBroken(false);
     expectClip("idle");
+  });
+
+  it("speeds the fire clip up per tier so it ends before the next shot", () => {
+    for (const tier of ["tier2", "tier3"] as const) {
+      const { scene, sprites } = makeSprites({ tier });
+      const left = scene.made("sprite")[0]!;
+      sprites.playFire(0, 150, 0);
+      const fireKey = wallSentryTextureKey(tier, "north-east", "fire");
+      const idleKey = wallSentryTextureKey(tier, "north-east", "idle");
+      // Tier 2 plays at 14 fps (about 714 ms); tier 3 at 16 fps (625 ms).
+      const clipMs = 10000 / WALL_SENTRY_FIRE_FPS[tier];
+      sprites.tick(clipMs - 20);
+      expect(left.last("setTexture")).toEqual([fireKey, 9]);
+      // A small margin clears the floating-point frame length.
+      sprites.tick(30);
+      expect(left.last("setTexture")).toEqual([idleKey, 0]);
+    }
+  });
+
+  it("starts the two sentries half an idle loop apart", () => {
+    const { scene, sprites } = makeSprites();
+    const [left, right] = scene.made("sprite");
+    // 2-frame idle loop: 500 ms per frame. The right sentry starts 500 ms in.
+    if (!left || !right) throw new Error("expected two sentry sprites");
+    sprites.tick(10);
+    expect(left.last("setTexture")).toBeUndefined();
+    expect(right.last("setTexture")).toEqual([
+      wallSentryTextureKey("tier1", "south", "idle"),
+      1,
+    ]);
   });
 
   it("bobs while idle and rests on the anchor during other clips", () => {

@@ -11,7 +11,7 @@ export const RALLYING_CRY_FRAME_SIZE = 32;
 export const RALLYING_CRY_DIRECTIONS = ["south", "north"] as const;
 export type RallyingCryDirection = (typeof RALLYING_CRY_DIRECTIONS)[number];
 
-export const RALLYING_CRY_CLIPS = ["idle", "rally"] as const;
+export const RALLYING_CRY_CLIPS = ["idle", "rally", "spent", "broken"] as const;
 export type RallyingCryClip = (typeof RALLYING_CRY_CLIPS)[number];
 
 /** Idle clip: 6 frames at 6 fps, 1.0 s loop. */
@@ -20,6 +20,11 @@ export const RALLYING_CRY_IDLE_FPS = 6;
 /** Rally clip: 8 frames at 10 fps, one-shot. */
 export const RALLYING_CRY_RALLY_FRAMES = 8;
 export const RALLYING_CRY_RALLY_FPS = 10;
+/** Spent clip: one static frame once the once-per-night rally is used. */
+export const RALLYING_CRY_SPENT_FRAMES = 1;
+export const RALLYING_CRY_SPENT_FPS = 1;
+/** Broken clip: one static frame while wall HP is 0. */
+export const RALLYING_CRY_BROKEN_FRAMES = 1;
 
 export const rallyingCryTextureKey = (
   direction: RallyingCryDirection,

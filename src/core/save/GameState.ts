@@ -36,6 +36,7 @@ import { normalizeSaveTalents } from "../../talents/talentNormalize";
 import { createEmptyTalents } from "../../talents/talentRanks";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { UNIQUE_SETS } from "../../gear/uniqueSets";
+import { normalizeWallDefenseChoices } from "../../systems/wallDefenses";
 
 export function createNewSave(): SaveGame {
   const wallMax = tuning("gameplay").wall.baseHp;
@@ -129,9 +130,19 @@ function migrateSave(
 ): SaveGame {
   const base = createNewSave();
   const spellBar = normalizeSpellBar(save.spellBar);
-  const { day: rawDay, caps: rawCaps, ...rest } = save;
+  const {
+    day: rawDay,
+    caps: rawCaps,
+    wallDefenseChoices: rawChoices,
+    ...rest
+  } = save;
   const day = normalizeSaveDay(rawDay);
   const caps = normalizeSaveCaps(rawCaps);
+  const buildings = { ...base.buildings, ...save.buildings };
+  const wallDefenseChoices = normalizeWallDefenseChoices(
+    rawChoices,
+    buildings.wall ?? 0,
+  );
   const relicUnlocked =
     Array.isArray(save.permanents) && save.permanents.includes("relic_slot");
   return syncPlayerHpMax({
@@ -151,7 +162,8 @@ function migrateSave(
       getTalentCatalog(),
       (save.night ?? 1) - 1,
     ),
-    buildings: { ...base.buildings, ...save.buildings },
+    buildings,
+    ...(wallDefenseChoices ? { wallDefenseChoices } : {}),
     learnedTraits: normalizeLearnedTraits(save.learnedTraits),
     defense: normalizeSaveDefense(save.defense),
     spellBar,

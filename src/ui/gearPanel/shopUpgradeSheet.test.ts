@@ -87,6 +87,94 @@ describe("shop upgrade sheet", () => {
     sheet.destroy();
   });
 
+  it("draws tier chips and passes a chip tap to choose", () => {
+    const scene = fakeScene();
+    const choose = vi.fn();
+    const sheet = createShopUpgradeSheet(
+      asScene(scene),
+      shopSkin("blacksmith"),
+      {
+        confirm: () => {},
+        close: () => {},
+        choose,
+      },
+    );
+    const choices = [
+      {
+        label: "Wall Sentry",
+        options: [
+          {
+            defenseId: "wall_sentry",
+            level: 1,
+            label: "Twin Sentries",
+            selected: true,
+          },
+          {
+            defenseId: "wall_sentry",
+            level: 4,
+            label: "Hamstring Bolts",
+            selected: false,
+          },
+        ],
+      },
+    ];
+    sheet.open({ ...VIEW, maxed: true, cost: null, choices });
+    const texts = scene
+      .made("text")
+      .map(
+        (t) =>
+          (t.last("setText")?.[0] as string | undefined) ??
+          String(t.args[2] ?? ""),
+      );
+    expect(texts).toContain("PICK TIER");
+    expect(texts).toContain("Wall Sentry");
+    expect(texts).toContain("Twin Sentries");
+    expect(texts).toContain("Hamstring Bolts");
+    const chips = sheet.taps()?.choices ?? [];
+    expect(chips.map((c) => `${c.defenseId}-${c.level}`)).toEqual([
+      "wall_sentry-1",
+      "wall_sentry-4",
+    ]);
+    const event = { stopPropagation: vi.fn() };
+    chips[1]!.tap.zone.emit("pointerup", undefined, 0, 0, event);
+    expect(choose).toHaveBeenCalledWith("wall_sentry", 4);
+    expect(event.stopPropagation).toHaveBeenCalledTimes(1);
+    // The bought report hides the picker and clears its taps.
+    sheet.open({
+      ...VIEW,
+      bought: { level: 2, gold: 120, rows: VIEW.rows, roast: "Bought." },
+    });
+    expect(sheet.taps()?.choices).toEqual([]);
+    sheet.destroy();
+  });
+
+  it("ignores a chip tap when no choose hook is given", () => {
+    const scene = fakeScene();
+    const sheet = createShopUpgradeSheet(asScene(scene), shopSkin("trader"), {
+      confirm: () => {},
+      close: () => {},
+    });
+    sheet.open({
+      ...VIEW,
+      choices: [
+        {
+          label: "Wall Sentry",
+          options: [
+            {
+              defenseId: "wall_sentry",
+              level: 1,
+              label: "Twin Sentries",
+              selected: true,
+            },
+          ],
+        },
+      ],
+    });
+    const chip = sheet.taps()!.choices[0]!;
+    expect(() => chip.tap.zone.emit("pointerup")).not.toThrow();
+    sheet.destroy();
+  });
+
   it("releases the panel's hit areas when destroyed with the sheet up", () => {
     // A shop closing or a scene change tears the sheet down while it is open:
     // the held zones must come back instead of staying unclickable.

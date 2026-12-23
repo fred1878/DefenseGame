@@ -441,4 +441,25 @@ describe("TownScene flows (real Phaser)", () => {
     expect(bought.buildings.wall).toBe(11);
     expect(bought.gold).toBe(320);
   });
+
+  it("Witchlight Beacon picks a wall tier and saves it in wallDefenseChoices", async () => {
+    const save = getSave(town.registry);
+    save.buildings = { ...save.buildings, wall: 10 };
+    save.materials = { ...save.materials, heartwood: 0 };
+    save.gold = 500;
+    delete save.wallDefenseChoices;
+    delete save.caps;
+    await restartTown();
+    tapTown(h(), town, "town-building-town_special_witchlight_beacon");
+    h().step(2);
+    tapTown(h(), town, "wall-upgrade-tier-wall_sentry-1");
+    h().step(2);
+    const picked = getSave(town.registry);
+    expect(picked.wallDefenseChoices).toEqual({ wall_sentry: 1 });
+    expect(picked.gold).toBe(500);
+    // The sheet repaints with the picked tier listed in force.
+    expect(town.children.list.flatMap(textsUnder)).toContain(
+      "Twin Sentries (chosen)",
+    );
+  });
 });

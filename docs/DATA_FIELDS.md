@@ -1509,7 +1509,7 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 
 **TypeScript:** [WallDefensesConfig](../src/wallDefenses/wallDefenseTypes.ts), [WallDefenseDef](../src/wallDefenses/wallDefenseTypes.ts), [WallDefenseTier](../src/wallDefenses/wallDefenseTypes.ts) — [wallDefenseTypes.ts](../src/wallDefenses/wallDefenseTypes.ts), [wallDefensesConfig.ts](../src/wallDefenses/wallDefensesConfig.ts), [normalizeWallDefenses.ts](../src/core/data/normalizeWallDefenses.ts), [wallDefenses.ts](../src/systems/wallDefenses.ts).
 
-Top-level object: **defense id** → defense. Ids are `wall_sentry`, `pitch_spouts`, `wall_scorpion`, `ward_stones`, `witchfire_braziers`, `rallying_cry`, `scorched_ground` and `beacon_flare`. Every defense is granted automatically by `save.buildings.wall`; there are no per-defense save fields.
+Top-level object: **defense id** → defense. Ids are `wall_sentry`, `pitch_spouts`, `wall_scorpion`, `ward_stones`, `witchfire_braziers`, `rallying_cry`, `scorched_ground` and `beacon_flare`. Every defense is granted automatically by `save.buildings.wall`; the only per-defense save data is the optional `save.wallDefenseChoices` map described at the end of this section.
 
 ### Defense entry
 
@@ -1551,6 +1551,14 @@ Each tier stores its numbers flat on the tier object (normalized into `values` a
 | `buffMs` | ms | Duration of the Rallying Cry cooldown window (once per night). |
 | `rows` | dimensionless | Number of ground tile rows in front of the wall painted Scorched Ground. |
 | `triggerPct` | percent | Wall HP percent below which Beacon Flare fires (once per night). |
+
+### Upgrade choice (`save.wallDefenseChoices`)
+
+Wall Sentry, Pitch Spouts and Wall Scorpion each have three tiers. By default the highest tier unlocked by `save.buildings.wall` is active. The optional top-level save field `save.wallDefenseChoices` pins an unlocked tier per defense: the key is the defense id and the value is that tier's `level` from this file (for example `{ "wall_sentry": 4 }` for Hamstring Bolts). Older saves omit the field.
+
+`normalizeSave` keeps only known multi-tier defense ids with a whole-number value that matches a tier unlocked at the save's wall level. Unknown ids, single-tier defenses, locked tiers and malformed values are dropped; when nothing valid remains the field is absent. `wallDefenseTierAt` and `activeWallDefensesAtLevel` take the map as an optional last argument, and a choice for a tier that is not unlocked (or does not exist) falls back to the highest unlocked tier.
+
+Switching between unlocked tiers is free: it costs no gold and only changes the stored choice (the gold paid for wall levels still unlocks every tier). A chosen lower tier stays active when the wall rises until the player picks another. `wallDefenseChoiceOptions(id, wallLevel, cfg, choices)` lists the unlocked tiers with a `selected` flag; the wall sheet draws them as tap chips (`PICK TIER`), and `withWallDefenseChoice` returns the updated map for a valid pick. Picking the already-active tier changes nothing.
 
 ---
 

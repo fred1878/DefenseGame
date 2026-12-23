@@ -4,6 +4,7 @@ import {
   RALLYING_CRY_IDLE_FRAMES,
   RALLYING_CRY_RALLY_FPS,
   RALLYING_CRY_RALLY_FRAMES,
+  RALLYING_CRY_SPENT_FPS,
   rallyingCryDirectionForWall,
   rallyingCryTextureKey,
   type RallyingCryClip,
@@ -39,13 +40,19 @@ export class RallyingCrySprites extends WingClipSprites<RallyingCryClip> {
       textureKey: (clip) => rallyingCryTextureKey(direction, clip),
       idleClip: "idle",
       actionClip: "rally",
+      cooldownClip: "spent",
+      brokenClip: "broken",
       frames: {
         idle: RALLYING_CRY_IDLE_FRAMES,
         rally: RALLYING_CRY_RALLY_FRAMES,
+        spent: 1,
+        broken: 1,
       },
       fps: {
         idle: RALLYING_CRY_IDLE_FPS,
         rally: RALLYING_CRY_RALLY_FPS,
+        spent: RALLYING_CRY_SPENT_FPS,
+        broken: 1,
       },
     });
   }

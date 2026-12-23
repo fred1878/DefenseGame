@@ -1166,4 +1166,27 @@ describe("gear mechanics", () => {
     };
     expect(nightPressure(big, busy, 100).defenceRatio).toBeGreaterThan(100);
   });
+
+  it("adds wall-defense damage, control and wall HP to the night", () => {
+    const base = nightPressure(bare, busy, 100);
+    const zero = nightPressure(bare, busy, 100, DEFAULT_POWER_MODEL, {
+      healHp: 0,
+      bombDamage: 0,
+      wallDefense: { damage: 0, wallHp: 0, wallDamageCut: 0, control: 0 },
+    });
+    expect(zero.powerRatio).toBeCloseTo(base.powerRatio, 9);
+    const defended = nightPressure(bare, busy, 100, DEFAULT_POWER_MODEL, {
+      healHp: 0,
+      bombDamage: 0,
+      wallDefense: {
+        damage: 400,
+        wallHp: 200,
+        wallDamageCut: 0.4,
+        control: 0.8,
+      },
+    });
+    expect(defended.effectiveDps).toBeGreaterThan(base.effectiveDps);
+    expect(defended.wallRatio).toBeGreaterThan(base.wallRatio);
+    expect(defended.powerRatio).toBeGreaterThan(base.powerRatio);
+  });
 });
