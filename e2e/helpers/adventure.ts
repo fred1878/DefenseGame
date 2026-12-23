@@ -62,12 +62,14 @@ export async function attackUntilTown(
     });
 
     if (state.continue) {
-      await tapGameButton(page, "adventure-travel-continue");
+      await tapGameButton(page, "adventure-travel-continue", {
+        timeout: 60_000,
+      });
       await waitForAdventureActive(page);
       continue;
     }
     if (state.attack) {
-      await tapGameButton(page, "adventure-attack");
+      await tapGameButton(page, "adventure-attack", { timeout: 60_000 });
       await page.waitForTimeout(150);
       continue;
     }

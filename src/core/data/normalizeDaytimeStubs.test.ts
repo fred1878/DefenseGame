@@ -6,6 +6,7 @@ import { normalizeAdventureMaps } from "./normalizeAdventureMaps";
 import { normalizeAdventureRandomEvents } from "./normalizeAdventureRandomEvents";
 import { normalizeAdventureRoutes } from "./normalizeAdventureRoutes";
 import { normalizeAllies } from "./normalizeAllies";
+import { normalizeDayActivities } from "./normalizeDayActivities";
 import { normalizeDayRewardProfiles } from "./normalizeDayRewardProfiles";
 import { normalizeDayShops } from "./normalizeDayShops";
 import { normalizeNightBuffs } from "./normalizeNightBuffs";
@@ -82,6 +83,16 @@ describe("shipped daytime stub files", () => {
 
     const permanents = normalizePermanents(shipped("permanents.json"));
     expect(permanents.permanents.map((p) => p.id)).toContain("relic_slot");
+
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const granted = activities.activities.flatMap((a) =>
+      a.rewards.flatMap((r) =>
+        r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
+      ),
+    );
+    expect([...new Set(granted)].sort()).toEqual(
+      permanents.permanents.map((p) => p.id).sort(),
+    );
   });
 });
 
