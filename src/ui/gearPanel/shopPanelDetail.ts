@@ -23,6 +23,7 @@ import {
   type DetailLine,
   type TileView,
 } from "./gearPanelView";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import { shopUpgradeInfo } from "./shopPanelLogic";
 import { tabEntries } from "./shopPanelTabs";
 
@@ -129,6 +130,7 @@ export function shopDetail(
         entry.key,
         save.night,
         state.compareSlot,
+        relicSlotUnlocked(save),
       )
     : draftItemCompare(
         ctx.catalog,
@@ -136,6 +138,7 @@ export function shopDetail(
         r,
         save.night,
         state.compareSlot,
+        relicSlotUnlocked(save),
       );
   d.compareTitle = cmp.title;
   d.against = cmp.against;

@@ -166,6 +166,32 @@ describe("night drop rows", () => {
     ]);
   });
 
+  it("uses the unlocked relic slot for trinket verdicts and compares", () => {
+    const a = owned(1, "idol", { itemLevel: 4 });
+    const b = owned(2, "idol", { itemLevel: 4 });
+    const drop = owned(3, "idol", { itemLevel: 4 });
+    const s = panelSave(3, 100, [a, b, drop], {
+      trinket1: 1,
+      trinket2: 2,
+    });
+    s.permanents = ["relic_slot"];
+    expect(dropVerdict(catalog, s.gear, 3, 1, true)).toBe("better");
+    const [row] = nightDropRows(catalog, s.gear, [3], 1, true);
+    expect(row?.verdict).toBe("better");
+    expect(row?.slotVerdicts).toEqual([
+      { slot: "trinket1", verdict: "equal" },
+      { slot: "trinket2", verdict: "equal" },
+    ]);
+    const cmp = nightDropCompare(catalog, s.gear, 3, 1, "relic", true);
+    expect(cmp.against).toBe("Empty slot");
+    expect(cmp.slots?.map((o) => o.slot)).toEqual([
+      "trinket1",
+      "trinket2",
+      "relic",
+    ]);
+    expect(cmp.slots?.find((o) => o.selected)?.slot).toBe("relic");
+  });
+
   it("rows carry name, verdict and the compare rows", () => {
     const s = saveWith(owned(1, "cap"), owned(2, "cap", vital));
     const [row] = nightDropRows(catalog, s.gear, [2]);

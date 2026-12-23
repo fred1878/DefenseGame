@@ -295,14 +295,25 @@ export function tickDefenseWorld(
   // Risen allies swing before the enemies do, so a killing blow this frame is
   // already applied when the enemy loop reads the living list.
   run.allies?.tick(delta);
+  run.contractAllies?.tick(delta);
   // One body row per living ally: an enemy swing catches every body in its arc,
   // a shot flies through whichever body it reaches first (a wraith can
   // intercept one by accident) and a blast damages whatever stands in its
   // radius. Enemies still only aim at the player or a targetable zombie.
-  const allyBodies = (run.allies?.livingAllies() ?? []).map((a) => ({
-    ...allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
-    sprite: a.sprite,
-  }));
+  const allyBodies = [
+    ...(run.allies?.livingAllies() ?? []).map((a) => ({
+      ...allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
+      sprite: a.sprite,
+    })),
+    ...(run.contractAllies?.livingAllies() ?? []).map((a) => ({
+      id: a.id,
+      x: a.sprite.x,
+      y: a.sprite.y,
+      radius: h.wu(a.spec.bodyRadiusWu),
+      damageable: a.damageable,
+      sprite: a.sprite,
+    })),
+  ];
   const applyDebuffs = (
     debuffs: readonly import("../../combat/rules/playerDebuffs").EnemyOnHitPlayerDebuff[],
   ) => {
@@ -410,12 +421,23 @@ export function tickDefenseWorld(
       onPlayerHit: () => notePlayerHit(h.scene.time.now),
       onPlayerDebuffs: applyDebuffs,
       obstacleBlockers: run.obstacleBlockers,
-      allies: run.allies
-        ?.targetableAllies()
-        .map((a) => allyBody(a, h.wu(ALLY_BODY_RADIUS_WU))),
+      allies: [
+        ...(run.allies?.targetableAllies() ?? []).map((a) =>
+          allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
+        ),
+        ...(run.contractAllies?.targetableAllies() ?? []).map((a) => ({
+          id: a.id,
+          x: a.sprite.x,
+          y: a.sprite.y,
+          radius: h.wu(a.spec.bodyRadiusWu),
+          damageable: a.damageable,
+        })),
+      ],
       swingAllies: allyBodies,
       damageAlly: (id, amount, damageType) => {
-        const dealt = run.allies?.hurtAllyById(id, amount, damageType) ?? 0;
+        const dealt =
+          (run.allies?.hurtAllyById(id, amount, damageType) ?? 0) +
+          (run.contractAllies?.hurtAllyById(id, amount, damageType) ?? 0);
         run.telemetry.recordLanded("allies", dealt);
       },
       onWallImpact: (x, y, material) =>
@@ -462,6 +484,9 @@ function syncFieldFootDepths(h: DefenseFrameHost, run: DefenseRunState): void {
   const halfH = defenseHalfHeight(h.scene.registry);
   syncFootDepth(run.player.sprite, halfH);
   for (const ally of run.allies?.livingAllies() ?? []) {
+    syncFootDepth(ally.sprite, halfH);
+  }
+  for (const ally of run.contractAllies?.livingAllies() ?? []) {
     syncFootDepth(ally.sprite, halfH);
   }
   for (const enemy of run.enemies) {

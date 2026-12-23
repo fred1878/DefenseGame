@@ -544,4 +544,47 @@ describe("tickDefenseWorld", () => {
     const telemetry = run.telemetry as { recordLanded: Mock };
     expect(telemetry.recordLanded).toHaveBeenCalledWith("allies", 0);
   });
+
+  it("routes contract allies through bodies, aggro, depth and damage", () => {
+    const hurt = vi.fn(() => 3);
+    const ally = {
+      id: "c1",
+      sprite: { x: 30, y: 40, setDepth: vi.fn(() => 1) },
+      damageable: {
+        id: "c1",
+        hp: 10,
+        maxHp: 10,
+        alive: true,
+        team: "ally",
+      },
+      spec: { bodyRadiusWu: 12 },
+    };
+    const contractAllies = {
+      tick: vi.fn(),
+      livingAllies: () => [ally],
+      targetableAllies: () => [ally],
+      hurtAllyById: hurt,
+    };
+    const run = makeRun({ contractAllies });
+    const host = makeHost(run);
+    tickDefenseWorld(host, 16, 10, 20);
+
+    expect(contractAllies.tick).toHaveBeenCalledWith(16);
+    expect(ally.sprite.setDepth).toHaveBeenCalled();
+    const enemyHost = callOf<
+      [
+        {
+          allies: Array<{ id: string }>;
+          swingAllies: Array<{ id: string }>;
+          damageAlly: (id: string, amount: number, type: string) => void;
+        },
+      ]
+    >(mocks.tickEnemies)[0];
+    expect(enemyHost.allies.map((a) => a.id)).toContain("c1");
+    expect(enemyHost.swingAllies.map((a) => a.id)).toContain("c1");
+    enemyHost.damageAlly("c1", 4, "slashing");
+    expect(hurt).toHaveBeenCalledWith("c1", 4, "slashing");
+    const telemetry = run.telemetry as { recordLanded: Mock };
+    expect(telemetry.recordLanded).toHaveBeenCalledWith("allies", 3);
+  });
 });

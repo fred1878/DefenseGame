@@ -116,6 +116,7 @@ export const SLOT_LABELS: Record<EquipSlot, string> = {
   ring2: "Ring",
   trinket1: "Trinket",
   trinket2: "Trinket",
+  relic: "Relic",
 };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -809,8 +810,13 @@ export function equipDiff(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  relicUnlocked = false,
 ): StatDiff[] {
-  return diffGear(catalog, gear, equipItem(catalog, gear, uid));
+  return diffGear(
+    catalog,
+    gear,
+    equipItem(catalog, gear, uid, undefined, relicUnlocked),
+  );
 }
 
 /** Lines appended to the night-end summary for gear drops. */

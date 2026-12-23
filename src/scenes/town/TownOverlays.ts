@@ -27,6 +27,8 @@ import { SaveMenuPanel } from "../../ui/panels/SaveMenuPanel";
 import { TalentPanel } from "../../ui/panels/TalentPanel";
 import { TraitwrightPanel } from "../../ui/panels/TraitwrightPanel";
 import { DayPlannerOverlay } from "../../ui/panels/DayPlannerOverlay";
+import { DayShopPanel } from "../../ui/panels/DayShopPanel";
+import { defaultDayShopContext } from "../../systems/dayShopRules";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   isEndlessModeSetupActive,
@@ -92,6 +94,8 @@ export class TownOverlays {
   private keptTalent: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
   dayPlanner: DayPlannerOverlay | null = null;
+  /** Segment vendor session opened by a shopSession activity commit. */
+  dayShopPanel: DayShopPanel | null = null;
   /** The Witchlight Beacon's wall upgrade confirmation sheet. */
   wallUpgradePanel: WallUpgradePanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
@@ -296,8 +300,28 @@ export class TownOverlays {
           const next = turnInEveningQuest(save, questId, store.quests);
           this.host.onDayChanged(next);
         },
+        onOpenShopSession: (shopId) => this.openDayShopPanel(shopId),
       },
     );
+  }
+
+  /** Special day vendor: shows today's rolled stock until dismissed. */
+  openDayShopPanel(shopId: string): void {
+    if (this.dayShopPanel) return;
+    const store = getDataStore(this.scene.registry);
+    const shop = store.dayShops.shops.find((row) => row.id === shopId);
+    if (!shop) return;
+    const ctx = defaultDayShopContext();
+    this.dayShopPanel = new DayShopPanel(this.scene, {
+      getSave: () => this.host.getSave(),
+      onSaveChange: (save) => this.host.onGearChanged(save),
+      onDismiss: () => {
+        this.dayShopPanel = null;
+      },
+      shop,
+      ctx,
+      policy: debugEconomyPolicy(this.scene.registry),
+    });
   }
 
   /** Witchlight Beacon: confirm the next wall level on its upgrade sheet. */
@@ -385,6 +409,8 @@ export class TownOverlays {
     this.traitwrightPanel = null;
     this.dayPlanner?.destroy();
     this.dayPlanner = null;
+    this.dayShopPanel?.destroy();
+    this.dayShopPanel = null;
     this.wallUpgradePanel?.destroy();
     this.wallUpgradePanel = null;
     this.clearSaveMenu();
@@ -443,6 +469,9 @@ export class TownOverlays {
     }
     if (this.dayPlanner) {
       Object.assign(out, this.dayPlanner.e2eTapTargets());
+    }
+    if (this.dayShopPanel) {
+      Object.assign(out, this.dayShopPanel.e2eTapTargets());
     }
     if (this.wallUpgradePanel) {
       Object.assign(out, this.wallUpgradePanel.e2eTapTargets());

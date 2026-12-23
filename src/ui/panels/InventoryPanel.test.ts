@@ -80,10 +80,10 @@ describe("InventoryPanel", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows 11 slots, an empty bag and disabled actions", () => {
+  it("shows 12 slots (relic included), an empty bag and disabled actions", () => {
     const h = open();
     const ids = h.ids();
-    expect(ids.filter((i) => i.startsWith("inv-slot-"))).toHaveLength(11);
+    expect(ids.filter((i) => i.startsWith("inv-slot-"))).toHaveLength(12);
     expect(ids.filter((i) => /^inv-bag-\d+$/.test(i))).toEqual([]);
     expect(ids.filter((i) => i.startsWith("inv-bag-info-"))).toEqual([]);
     expect(ids).not.toContain("inv-equip");
@@ -503,6 +503,34 @@ describe("InventoryPanel", () => {
     h.tap("inv-stats-prev");
     expect(h.texts()).toContain("1/2");
     expect(h.texts()).not.toContain("Lifesteal");
+    h.panel.destroy();
+  });
+
+  it("pages the unique codex with its own arrows", () => {
+    const template = panelCatalog.uniques.emberbrand!;
+    const uniques = { ...panelCatalog.uniques };
+    const found: Record<string, number> = {};
+    for (let i = 0; i < 20; i++) {
+      const id = `unique_${i}`;
+      uniques[id] = { ...template, name: `Unique ${i}`, price: 100 };
+      found[id] = 2;
+    }
+    const save = panelSave(2, 0);
+    save.discoveredUniques = found;
+    const h = openPanel(
+      save,
+      (scene, get, change, dismiss) =>
+        new InventoryPanel(scene, get, change, dismiss, {
+          ...inventoryPanelCtx,
+          catalog: { ...panelCatalog, uniques },
+        }),
+    );
+    h.tap("inv-tab-uniques");
+    expect(h.ids()).toContain("inv-codex-next");
+    h.tap("inv-codex-next");
+    expect(h.texts().join("\n")).toContain("2/2");
+    h.tap("inv-codex-prev");
+    expect(h.texts().join("\n")).toContain("1/2");
     h.panel.destroy();
   });
 

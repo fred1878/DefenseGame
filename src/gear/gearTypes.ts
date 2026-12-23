@@ -2,7 +2,10 @@ import type { DamageType } from "../combat/rules/DamageSystem";
 import type { DamageClass } from "../combat/rules/damageTypes";
 import type { SpellPoolSchool } from "../content/spellPoolSchools";
 
-/** Player equipment slots (11). Rings and trinkets have two slots each. */
+/**
+ * Player equipment slots (12). Rings and trinkets have two slots each; the
+ * Relic slot takes a trinket only when the `relic_slot` permanent unlocks it.
+ */
 export const EQUIP_SLOTS = [
   "meleeWeapon",
   "rangedWeapon",
@@ -15,6 +18,7 @@ export const EQUIP_SLOTS = [
   "ring2",
   "trinket1",
   "trinket2",
+  "relic",
 ] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 

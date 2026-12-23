@@ -314,22 +314,25 @@ export function defenseSceneE2eClearWallHpOverride(
   scene.registry.remove(E2E_WALL_HP_OVERRIDE_KEY);
 }
 
+/**
+ * Melee tap that keeps the facing movement left on the hero, as a real tap
+ * does. With no enemy on the field, one spawns in front of the hero so the
+ * swing has a target.
+ */
 export function defenseSceneE2eTapMelee(scene: DefenseSceneE2eDelegate): void {
   scene.run.player.setAttackMode("melee");
   scene.refreshModeToggle("melee");
   if (scene.run.enemies.length === 0) {
+    const player = scene.run.player;
+    const bearing = player.getFacingAngle();
     scene.spawnEnemyAt(
-      scene.run.player.sprite.x + 48,
-      scene.run.player.sprite.y,
+      player.sprite.x + Math.cos(bearing) * 48,
+      player.sprite.y + Math.sin(bearing) * 48,
       undefined,
       "grunt",
       1,
     );
   }
-  scene.run.player.faceToward(
-    scene.run.player.sprite.x + 48,
-    scene.run.player.sprite.y,
-  );
   scene.run.player.tryStartAttack();
 }
 

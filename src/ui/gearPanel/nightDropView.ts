@@ -24,6 +24,7 @@ import {
   equipTargetSlot,
 } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import type { UiIconName } from "../icons/uiIcons";
 import {
   itemKeyStatParts,
@@ -70,17 +71,18 @@ function dropValue(
   uid: number,
   armourNight = 1,
   preferred?: EquipSlot | null,
+  relicUnlocked = false,
 ): DropValue {
   const item = gear.items.find((i) => i.uid === uid);
   if (!item) return EQUAL;
-  const slot = equipTargetSlot(catalog, gear, item, preferred);
+  const slot = equipTargetSlot(catalog, gear, item, preferred, relicUnlocked);
   if (slot && gear.equipped[slot] === undefined) {
     return { verdict: "better" };
   }
   const swap = swapValue(
     catalog,
     gear,
-    equipItem(catalog, gear, uid, slot),
+    equipItem(catalog, gear, uid, slot, relicUnlocked),
     undefined,
     armourNight,
   );
@@ -98,8 +100,10 @@ export function dropVerdict(
   gear: SaveGear,
   uid: number,
   armourNight = 1,
+  relicUnlocked = false,
 ): DropVerdict {
-  return dropValue(catalog, gear, uid, armourNight).verdict;
+  return dropValue(catalog, gear, uid, armourNight, undefined, relicUnlocked)
+    .verdict;
 }
 
 /** One ring / trinket slot's verdict on the drop row. */
@@ -127,18 +131,28 @@ export function nightDropRow(
   gear: SaveGear,
   uid: number,
   armourNight = 1,
+  relicUnlocked = false,
 ): NightDropRow | null {
   const item = gear.items.find((i) => i.uid === uid);
   const r = item ? resolveItem(catalog, item) : null;
   if (!r) return null;
   const equipped = equippedSlotOf(gear, uid) !== undefined;
-  const value = equipped ? EQUAL : dropValue(catalog, gear, uid, armourNight);
+  const value = equipped
+    ? EQUAL
+    : dropValue(catalog, gear, uid, armourNight, undefined, relicUnlocked);
   const slots = equipSlotsForType(r.base.type);
   const slotVerdicts =
     slots.length > 1
       ? slots.map((slot) => ({
           slot,
-          verdict: dropValue(catalog, gear, uid, armourNight, slot).verdict,
+          verdict: dropValue(
+            catalog,
+            gear,
+            uid,
+            armourNight,
+            slot,
+            relicUnlocked,
+          ).verdict,
         }))
       : undefined;
   return {
@@ -163,10 +177,11 @@ export function nightDropRows(
   gear: SaveGear,
   uids: readonly number[],
   armourNight = 1,
+  relicUnlocked = false,
 ): NightDropRow[] {
   const out: NightDropRow[] = [];
   for (const uid of uids) {
-    const row = nightDropRow(catalog, gear, uid, armourNight);
+    const row = nightDropRow(catalog, gear, uid, armourNight, relicUnlocked);
     if (row) out.push(row);
   }
   return out;
@@ -179,8 +194,16 @@ export function nightDropCompare(
   uid: number,
   armourNight = 1,
   compareSlot?: EquipSlot | null,
+  relicUnlocked = false,
 ): CompareView {
-  return ownedItemCompare(catalog, gear, uid, armourNight, compareSlot);
+  return ownedItemCompare(
+    catalog,
+    gear,
+    uid,
+    armourNight,
+    compareSlot,
+    relicUnlocked,
+  );
 }
 
 /**
@@ -194,7 +217,13 @@ export function equipNightDrop(
   uid: number,
   slot?: EquipSlot,
 ): SaveGame {
-  const gear = equipItem(catalog, save.gear, uid, slot);
+  const gear = equipItem(
+    catalog,
+    save.gear,
+    uid,
+    slot,
+    relicSlotUnlocked(save),
+  );
   return gear === save.gear ? save : { ...save, gear };
 }
 

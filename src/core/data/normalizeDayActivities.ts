@@ -66,6 +66,8 @@ export type DayActivityDef = {
   mapSize: DayActivityMapSize;
   adventureMapId?: string;
   routeId?: string;
+  /** `day_shops.json` vendor opened by a `shopSession` row. */
+  shopId?: string;
   requiresAreaId?: string;
   rewardsProfile?: string;
   rewards: DayReward[];
@@ -94,6 +96,7 @@ export const DAY_ACTIVITY_ROW_BOOT_KEYS = [
   "mapSize",
   "adventureMapId",
   "routeId",
+  "shopId",
   "requiresAreaId",
   "rewardsProfile",
   "rewards",
@@ -228,6 +231,7 @@ function normalizeActivity(
     `${path}.adventureMapId`,
   );
   const routeId = optionalString(row.routeId, `${path}.routeId`);
+  const shopId = optionalString(row.shopId, `${path}.shopId`);
   const requiresAreaId = optionalString(
     row.requiresAreaId,
     `${path}.requiresAreaId`,
@@ -271,6 +275,7 @@ function normalizeActivity(
     ...(nightMax !== undefined ? { nightMax } : {}),
     ...(adventureMapId !== undefined ? { adventureMapId } : {}),
     ...(routeId !== undefined ? { routeId } : {}),
+    ...(shopId !== undefined ? { shopId } : {}),
     ...(requiresAreaId !== undefined ? { requiresAreaId } : {}),
     ...(rewardsProfile !== undefined ? { rewardsProfile } : {}),
     ...(cooldownNights !== undefined ? { cooldownNights } : {}),

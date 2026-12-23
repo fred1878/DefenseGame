@@ -46,6 +46,7 @@ export function defenseNightEndContext(
       run.nightEnded = true;
       // The risen dead fall with the night: no more swings, shots or ally kills.
       run.allies?.killAll();
+      run.contractAllies?.clear();
       h.topHud.setVisible(false);
     },
     setEndlessSelectionsNull: () => {

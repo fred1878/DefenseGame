@@ -6,6 +6,7 @@ import { normalizeAdventureMaps } from "./normalizeAdventureMaps";
 import { normalizeAdventureRandomEvents } from "./normalizeAdventureRandomEvents";
 import { normalizeAdventureRoutes } from "./normalizeAdventureRoutes";
 import { normalizeAllies } from "./normalizeAllies";
+import { normalizeDayActivities } from "./normalizeDayActivities";
 import { normalizeDayRewardProfiles } from "./normalizeDayRewardProfiles";
 import { normalizeDayShops } from "./normalizeDayShops";
 import { normalizeNightBuffs } from "./normalizeNightBuffs";
@@ -82,6 +83,16 @@ describe("shipped daytime stub files", () => {
 
     const permanents = normalizePermanents(shipped("permanents.json"));
     expect(permanents.permanents.map((p) => p.id)).toContain("relic_slot");
+
+    const activities = normalizeDayActivities(shipped("day_activities.json"));
+    const granted = activities.activities.flatMap((a) =>
+      a.rewards.flatMap((r) =>
+        r.kind === "permanentUpgrade" && r.upgradeId ? [r.upgradeId] : [],
+      ),
+    );
+    expect([...new Set(granted)].sort()).toEqual(
+      permanents.permanents.map((p) => p.id).sort(),
+    );
   });
 });
 
@@ -413,17 +424,28 @@ describe("normalizeQuests", () => {
 });
 
 describe("normalizeDayShops", () => {
-  it("dedupes shop segments", () => {
+  it("dedupes shop segments and defaults optional fields", () => {
     const cfg = normalizeDayShops({
       shops: [
         {
           id: "shop-test",
           unlock: "quest_test",
           segments: ["morning", "morning"],
-          stock: [],
+          stock: [
+            { kind: "item", baseId: "copper_ring" },
+            { kind: "consumable", id: "healing_potion", qty: 2 },
+          ],
         },
       ],
     });
-    expect(cfg.shops[0]!.segments).toEqual(["morning"]);
+    expect(cfg.shops[0]).toMatchObject({
+      title: "shop-test",
+      priceMulPct: 100,
+      segments: ["morning"],
+      stock: [
+        { kind: "item", baseId: "copper_ring", qty: 1 },
+        { kind: "consumable", id: "healing_potion", qty: 2 },
+      ],
+    });
   });
 });

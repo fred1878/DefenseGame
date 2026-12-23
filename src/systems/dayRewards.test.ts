@@ -199,6 +199,24 @@ describe("applyDayRewards", () => {
     expect(next.flags).toEqual(save.flags);
     expect(next.nightBuffs).toBeUndefined();
   });
+
+  it("skips rewards whose required permanent is not owned", () => {
+    const locked = base();
+    expect(
+      applyDayRewards(locked, [
+        { kind: "gold", amount: 10, requiresPermanent: "well_blessing_both" },
+      ]).gold,
+    ).toBe(100);
+    const owned: SaveGame = {
+      ...base(),
+      permanents: ["well_blessing_both"],
+    };
+    expect(
+      applyDayRewards(owned, [
+        { kind: "gold", amount: 10, requiresPermanent: "well_blessing_both" },
+      ]).gold,
+    ).toBe(110);
+  });
 });
 
 const catalog = gearFixture();

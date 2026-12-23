@@ -10,7 +10,9 @@
       "nightMin": 2,
       "mapSize": "none",
       "rewards": [
-        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 }
+        { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 },
+        { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1, "requiresPermanent": "well_blessing_both" },
+        { "kind": "permanentUpgrade", "upgradeId": "well_blessing_both" }
       ]
     },
     {
@@ -53,7 +55,9 @@
       "requiresAreaId": "west_debt_road",
       "mapSize": "none",
       "rewards": [
-        { "kind": "gold", "amountNightScale": 20 }
+        { "kind": "gold", "amountNightScale": 20 },
+        { "kind": "unlockShop", "shopId": "shop-smuggler" },
+        { "kind": "permanentUpgrade", "upgradeId": "trader_request_slot" }
       ]
     },
     {
@@ -77,7 +81,8 @@
       "nightMin": 3,
       "mapSize": "none",
       "rewards": [
-        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 }
+        { "kind": "nightBuff", "buffId": "morale_break", "durationNights": 1 },
+        { "kind": "unlockShop", "shopId": "shop-twilight" }
       ]
     },
     {
@@ -94,7 +99,84 @@
       "rewards": [
         { "kind": "allyContract", "allyId": "militia-captain", "nights": 1 },
         { "kind": "flag", "flagId": "activity_refugees_admitted" },
-        { "kind": "unlockArea", "areaId": "west_debt_road" }
+        { "kind": "unlockArea", "areaId": "west_debt_road" },
+        { "kind": "unlockShop", "shopId": "shop-caravan" }
+      ]
+    },
+    {
+      "id": "itinerant_stall",
+      "kind": "shopSession",
+      "label": "Itinerant stall",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 4,
+      "mapSize": "none",
+      "shopId": "shop-itinerant"
+    },
+    {
+      "id": "caravan_factor",
+      "kind": "shopSession",
+      "label": "Caravan factor",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 6,
+      "mapSize": "none",
+      "shopId": "shop-caravan"
+    },
+    {
+      "id": "twilight_peddler",
+      "kind": "shopSession",
+      "label": "Twilight peddler",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 9,
+      "mapSize": "none",
+      "shopId": "shop-twilight"
+    },
+    {
+      "id": "smuggler_cache",
+      "kind": "shopSession",
+      "label": "Smuggler's cache",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 12,
+      "mapSize": "none",
+      "shopId": "shop-smuggler"
+    },
+    {
+      "id": "ruin_merchant",
+      "kind": "shopSession",
+      "label": "Ruin merchant",
+      "segments": ["morning", "afternoon", "evening"],
+      "exclusive": false,
+      "durationSegments": 1,
+      "nightMin": 16,
+      "mapSize": "none",
+      "shopId": "shop-ruin-merchant"
+    },
+    {
+      "id": "barrow_descent",
+      "kind": "adventure",
+      "label": "Barrow descent",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 12,
+      "nightMax": 20,
+      "mapSize": "large",
+      "routeId": "route_barrow_descent",
+      "rewardsProfile": "whole_day_delve",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-delve-t3", "level": 16, "rolls": 1 },
+        { "kind": "loot", "tableId": "adventure-delve-t3", "level": 18, "rolls": 1 },
+        { "kind": "permanentUpgrade", "upgradeId": "relic_slot" },
+        { "kind": "permanentUpgrade", "upgradeId": "bag_row_5" },
+        { "kind": "permanentUpgrade", "upgradeId": "fortify_cap_+1" },
+        { "kind": "unlockShop", "shopId": "shop-ruin-merchant" }
       ]
     }
   ]
