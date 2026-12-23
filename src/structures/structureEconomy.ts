@@ -7,7 +7,9 @@ import {
   trapChargeRepairDiscountPct,
 } from "../systems/materialCaps";
 import {
+  maxAllowedLevelForType,
   maxTier,
+  yardLevelForStructureTier,
   type PlacementRules,
   placementErrorText,
   structureCap,
@@ -212,7 +214,10 @@ export function moveStructure(
     typeId: target.typeId,
     tileX,
     tileY,
-    level: Math.min(target.level, maxTier(cfg, rules)),
+    level: Math.min(
+      target.level,
+      maxAllowedLevelForType(cfg, target.typeId, rules),
+    ),
   });
   if (error) return fail(save, placementErrorText(error));
   const moved = save.defense.structures.map((s) =>
@@ -453,9 +458,14 @@ export function structureUpgradeQuote(
   const next = levels[s.level];
   if (!next) return null;
   const toLevel = s.level + 1;
-  const need = yardLevelForTier(cfg, toLevel);
-  const blocked =
-    toLevel > maxTier(cfg, rules) ? `Needs Yard L${need ?? "?"}` : null;
+  const need = yardLevelForStructureTier(cfg, s.typeId, toLevel);
+  let blocked: string | null = null;
+  if (toLevel > maxTier(cfg, rules)) {
+    const global = yardLevelForTier(cfg, toLevel);
+    blocked = `Needs Yard L${global ?? "?"}`;
+  } else if (rules.yardLevel < need) {
+    blocked = `Needs Yard L${need}`;
+  }
   return { cost: next.cost, toLevel, blocked };
 }
 
