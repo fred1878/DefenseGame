@@ -36,6 +36,7 @@ npm run check:data       # public/data refs + shop/building level drift, via con
 npm run check:assets     # every asset queued by the loader exists under public/assets (CI gate)
 npm run check:artifacts  # Actions uploads: allowlisted names, retention ceilings, unique names per workflow, 3-day names match PRUNE (CI gate)
 npm run check:shared-state # module-level state audit: reset in bootPublicConfig.ts (directly or via reset/clear helpers it calls) or exempted with a reason in scripts/data/shared-state-allowlist.json (CI gate)
+npm run check:coverage-ignores # inline v8 ignore audit: every pragma in scanned src/** must be listed with a reason in scripts/data/coverage-ignores.json (CI gate)
 npm run docs:sync        # rewrite the config-derived doc rows that docParity.test.ts checks
 npm run docs:check       # every doc test file: parity, links + heading anchors, DATA_FIELDS, coverage claims
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)

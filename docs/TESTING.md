@@ -6,11 +6,11 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 ## Layers
 
-**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts`, `check:shared-state`, `test:coverage`, `test:isolation -- --seed 4242` and the build; `npm run verify` runs everything except `knip`, coverage and isolation. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `check:artifacts`, `check:shared-state`, `check:coverage-ignores`, `test:coverage`, `test:isolation -- --seed 4242` and the build; `npm run verify` runs everything except `knip`, coverage and isolation. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
-| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → `check:shared-state` → Vitest |
+| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:complexity` → `check:data` → `check:artifacts` → `check:shared-state` → `check:coverage-ignores` → Vitest |
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
@@ -18,6 +18,7 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
 | `npm run check:artifacts` | Actions artifact policy on `.github/workflows/*`: every upload declares a numeric `retention-days`, its name or `${{ ... }}` template is in the explicit allowlist in `scripts/check-artifact-retention.mjs` and stays within that type's retention ceiling, no workflow repeats a name or template (a second upload fails with 409 Conflict), and `cleanup-artifacts.yml`'s PRUNE list matches every 3-day artifact with no stale entry. Static file read, no network. Part of `verify` and CI |
 | `npm run check:shared-state` | Module-level state audit: every `src/**` module with top-level mutable state (`let`/`var`, empty maps/sets/objects/arrays) must be imported and used in `src/test/bootPublicConfig.ts` (directly or through a `reset*`/`clear*` helper it calls) or listed with a reason in `scripts/data/shared-state-allowlist.json` (stale entries fail). Part of `verify` and CI |
+| `npm run check:coverage-ignores` | Inline `v8 ignore` audit: every coverage pragma in scanned `src/**` must be listed with a reason in `scripts/data/coverage-ignores.json` (stale rows fail). Prefer tests over new pragmas. Part of `verify` and CI |
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **100%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run coverage:gaps:extra` | The same ranking for **partly** covered branches: an `if` whose `else` never runs has hits `[1, 0]`, which `coverage:gaps` skips, so this report counts each un-hit path instead. Same weight (paths × (1 + importers)), `--limit N`, `--json`. It also prints a table of each area's branch total (global, save, combat rules, gear, talents, defense scenes, ui, DataStore, economy policy) against its floor from `vitest.config.ts`, and the number of points above or below it. Needs the same `coverage-final.json` |
@@ -40,7 +41,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `check:shared-state`, `test:coverage`, `check:coverage`, `test:isolation -- --seed 4242`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `check:artifacts`, `check:shared-state`, `check:coverage-ignores`, `test:coverage`, `check:coverage`, `test:isolation -- --seed 4242`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -190,6 +191,16 @@ afterEach(resetGearPanelMemory); // optional belt-and-suspenders for the next fi
 | `src/test/bootPublicConfig.ts` | Gear/talent/combat runtimes (`resetGearRuntime`, `resetTalentCombat`), catalogs, E2E tallies, `forgetTabChoices` | Cleared each test **file** |
 
 When adding new module-level UI or tuning memory, either reset it in `bootPublicConfig.ts` (if it should not survive across files) or add it to `scripts/data/shared-state-allowlist.json` with a reason and reset it in the suites that touch it. `npm run check:shared-state` fails until one of those is done.
+
+**Coverage-ignore audit (`npm run check:coverage-ignores`).** `scripts/check-coverage-ignores.mjs` scans `src/**` (excluding `*.test.ts`, `src/test/**` and the production entries) for `v8 ignore` pragmas in `//` and `/* */` comments. Each hit must have a matching `path:line` row with a non-empty reason in `scripts/data/coverage-ignores.json`; stale rows fail. Whole modules excluded in `vitest.config.ts` (`src/sim/**`, E2E adapters, and so on) are a separate knob — this audit is only for inline ignores that would otherwise hide gaps inside measured code. The table below is generated from that JSON and checked by `src/build/coverageIgnoresDoc.test.ts`.
+
+<!-- coverage-ignores:start -->
+| Location | Reason |
+|:--|:--|
+| `src/sim/economy/simulate.ts:1410` | buyWall already returned false when upgradeWall cannot upgrade: wallCost checked max level, cost and gold |
+| `src/sim/economy/simulate.ts:1425` | wallOption already returned null when upgradeWall cannot upgrade: wallCost checked max level and cost |
+| `src/ui/gearPanel/dgKit/tile.ts:220` | lock icon kit.icon can be null until the icon atlas loads; paintLock no-ops until the strip exists |
+<!-- coverage-ignores:end -->
 
 ## Vitest suites (representative)
 
