@@ -80,6 +80,16 @@ function seconds(ms: number): string {
   return `${round1(ms / 1000)} s`;
 }
 
+function lineStunAbilityLine(
+  ability: Extract<TalentAbility, { kind: "lineStun" }>,
+): string {
+  const geo = `${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
+  if (ability.stunMs === undefined) {
+    return `${round1(ability.chancePct)}% chance a Long Second stun hits a ${geo} the target instead`;
+  }
+  return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${geo}`;
+}
+
 /** One runtime behaviour as a short line; a description, never advice. */
 export function abilityLine(ability: TalentAbility): string {
   switch (ability.kind) {
@@ -242,9 +252,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "slowStrength":
       return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% frost spell range and radius`;
     case "lineStun":
-      return ability.stunMs === undefined
-        ? `${round1(ability.chancePct)}% chance a Long Second stun hits a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind the target instead`
-        : `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
+      return lineStunAbilityLine(ability);
     case "critReroll":
       return `+${round1(ability.chancePct)}% chance a failed crit roll is taken again`;
     case "wildcard":
