@@ -12,6 +12,7 @@ import type {
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
 import { getDayShopsConfig } from "../content/dayShopsConfig";
 import { applyDayRewards } from "./dayRewards";
+import { unlockedPermanentLine } from "./permanents";
 import {
   type DayShopContext,
   defaultDayShopContext,
@@ -347,7 +348,11 @@ export function commitActivity(
   next = completeNonAdventure(next, def);
   next = openShopSession(next, def, day, options);
   const spent = duration > 0 ? "Time spent." : "Done.";
-  return { ok: true, save: next, def, message: `${def.label} — ${spent}` };
+  const unlocked = unlockedPermanentLine(save, next);
+  const message = unlocked
+    ? `${def.label} — ${spent}\n${unlocked}`
+    : `${def.label} — ${spent}`;
+  return { ok: true, save: next, def, message };
 }
 
 export type DayAbandonResult =

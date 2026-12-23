@@ -267,7 +267,7 @@ export class AdventureScene extends Phaser.Scene {
       this.showTravelBeat(travel);
       return;
     }
-    this.scene.start("Town");
+    this.scene.start("Town", { statusMessage: resolved.unlockedLine });
   }
 
   private showTravelBeat(

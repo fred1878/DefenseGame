@@ -1370,8 +1370,8 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 | `heartwood_cutting` | 3–14 | adventure | morning | 1 | yes | small | `adv-pine-edge` | `townMaterial` `heartwood`×2–4 | Tapers when quarry opens |
 | `refugee_column` | 5–15 | adventure | morning | 1 | yes | medium | `route_refugee_column` (West Debt → Shanty Culvert) | `allyContract` `militia-captain` 1n; `flag` `activity_refugees_admitted`; `unlockArea` `west_debt_road` | Two maps + travel |
 | `dawn_auction` | 8–18 | menu | morning | 1 | yes | none | — | Win: `loot`×1 auction pool; Lose: `gold` −bid | No combat |
-| `well_blessing` | 2+ | menu | morning | 1 | yes | none | — | Choice `nightBuff`: `wall_repair_boost` **or** `adventure_regen` | Staple; no `nightMax` |
-| `scout_report` | 6+ | meta | morning | 0 | yes | none | — | `flag` `scout_intel_n{N}` (UI wave hint) | Requires prior win streak optional |
+| `well_blessing` | 2+ | menu | morning | 1 | yes | none | — | Choice `nightBuff`: `wall_repair_boost` **or** `adventure_regen` | Staple; no `nightMax`; cooldown 2 nights (shipped) |
+| `scout_report` | 6+ | meta | morning | 0 | yes | none | — | `flag` `scout_intel_n{N}` (UI wave hint) | Shipped; cooldown 1 night |
 | `grave_plot_survey` | 8–18 | adventure | morning | 1 | yes | tiny | `adv-churchyard` | `townMaterial` `mortar`×1; 15% `permanentUpgrade` `fortify_cap_+1` | After Yard online (~3+) |
 
 ### Afternoon-only (heat, trade roads, workers in the yard)
@@ -1393,7 +1393,7 @@ Backlog for designers and implementers. Not a commitment to ship every row. Each
 |------|--------|--------|-------|-----|------|-----------|------------------|---------------------|-------|
 | `twilight_peddler` | 9+ | shopSession | evening | 1 | yes | none | — | Opens `shop-twilight` this segment; buy `nightBuff` scroll consumables | `unlockShop` prerequisite flag |
 | `town_council` | 8–18 | menu | evening | 1 | yes | none | — | Pick 1: `flag` trader_discount_10 / `townMaterial` quota +2 / `nightBuff` `wall_hp_tomorrow` | Civic boon |
-| `memorial_rite` | 3+ | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break` | Shipped evening activity |
+| `memorial_rite` | 3+ | menu | evening | 1 | yes | none | — | `nightBuff` `morale_break` | Shipped evening activity; cooldown 2 nights |
 | `witching_hour_delve` | 10–18 | adventure | evening | 1 | yes | small | `adv-witching-crypt` | `loot` `adventure-spell-risk`; `nightBuff` `spell_power` | Spell-build window |
 | `buy_request_deadline` | 6+ | meta | evening | 0 | no | none | — | `gold` +15% on fulfilled Wants turn-in | Hooks trader UI |
 | `night_watch_briefing` | 8–20 | menu | evening | 0 | yes | none | — | Sets `allyContract` spawn lane `north` \| `south` | Requires active ally |
@@ -1443,7 +1443,7 @@ Profile bands apply only when `save.night` is inside both the **activity window*
 | Evening shop / council / rite | evening | 1 | none |
 | 0-duration briefing / oath / scout | matching segment | 0 | none |
 
-After a **3-segment** activity, **evening** may still be unspent (per open follow-up); only morning+afternoon are consumed by the activity start rules.
+After a **3-segment** activity, **evening** still stays unspent; only morning+afternoon are consumed by the activity start rules (`dayRules.test.ts`).
 
 ### Things that can happen **during** an adventure (events)
 
@@ -1469,9 +1469,9 @@ Placed on `adventureMapId` node graph or random tables. Events **modify** the pa
 | `id` | Nights | `kind` | Start | Dur | `mapSize` | `rewards` | Notes |
 |------|--------|--------|-------|-----|-----------|-----------|-------|
 | `fortify_inspector` | 4+ | meta | any | 0 | none | — (UI hint only) | Yard era |
-| `talent_lecture` | 6–22 | town | afternoon | 1 | none | Opens the talent panel | **Commit** → talent panel (G3 ship) |
+| `talent_lecture` | 6–22 | town | afternoon | 1 | none | Opens the talent panel | **Commit** → talent panel; cooldown 2 nights (shipped) |
 | `blacksmith_rush_order` | 8+ | town | morning | 1 | none | `flag` `blacksmith_masterwork_reroll` | Gold sink in blacksmith UI |
-| `rumour_at_stall` | 5+ | meta | evening | 1 | none | `flag` `activity_{id}_unlocked` tomorrow | Reveals one row in planner |
+| `rumour_at_stall` | 5+ | meta | evening | 1 | none | `flag` `activity_smuggler_cache_unlocked` | Shipped; unlocks Smuggler's cache (shown locked until then) |
 | `wall_mourning` | 2+ | menu | evening | 1 | none | `nightBuff` `comeback_morale` | `flags` lost previous night |
 
 ### Pairing segments with tone
@@ -1490,8 +1490,8 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 
 ## Open follow-ups (not blocking P0)
 
-- **Evening after whole-day:** confirmed in segment rules — evening remains unless spent (activity only consumes morning+afternoon for `durationSegments: 3`).
-- Music / title for planner vs town.
+- **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
+- Music: no music system or audio track ships yet. The planner already has its own title ("Day Planner") and the town keeps its night header; add planner music when an audio track exists.
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
 
 ## Related docs

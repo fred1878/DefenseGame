@@ -701,12 +701,6 @@
           "station": 4,
           "maxRank": 1,
           "description": "A crit leaves something behind.",
-          "requires": [
-            {
-              "node": "combustion",
-              "minRank": 1
-            }
-          ],
           "perRank": {
             "abilities": [
               {
@@ -1884,7 +1878,7 @@
           "icon": "bowie-knife",
           "station": 4,
           "maxRank": 3,
-          "description": "Every ten percent of crit chance sharpens the blade.",
+          "description": "Every eight percent of crit chance sharpens the blade.",
           "perRank": {
             "abilities": [
               {
@@ -1953,7 +1947,7 @@
           "icon": "charm",
           "station": 2,
           "maxRank": 1,
-          "description": "A second flip, never seen.",
+          "description": "The coin remembers your name more often than fate should allow.",
           "perRank": {
             "modifiers": [
               {
@@ -2047,17 +2041,23 @@
           "requires": []
         },
         {
-          "id": "roulette",
-          "name": "Roulette",
-          "icon": "bullseye",
+          "id": "stubborn",
+          "name": "Stubborn",
+          "icon": "rock",
           "station": 2,
           "maxRank": 2,
-          "description": "Every hit spins the wheel.",
+          "description": "Their lucky blow does not always land.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "critChancePct",
                 "value": 3
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "critIgnore",
+                "chancePct": 12
               }
             ]
           },
@@ -2119,7 +2119,12 @@
               }
             ]
           },
-          "requires": []
+          "requires": [
+            {
+              "node": "lucky_coin",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "oddsmaker",
@@ -2597,16 +2602,14 @@
           "name": "Hold the Line",
           "icon": "spears",
           "maxRank": 3,
-          "description": "Nothing gets past you tonight.",
+          "description": "Stand your ground and the blows hurt less.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 3
-              },
-              {
-                "stat": "maxHp",
-                "value": 4
+                "kind": "holdTheLine",
+                "stepMs": 500,
+                "decayMs": 250,
+                "maxSteps": 1
               }
             ]
           },

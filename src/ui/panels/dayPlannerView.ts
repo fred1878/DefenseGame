@@ -12,6 +12,7 @@ import {
   canStartActivity,
 } from "../../systems/dayRules";
 import { isDayShopUnlocked } from "../../systems/dayShopRules";
+import { hasPermanent, permanentUnlockLabel } from "../../systems/permanents";
 import {
   canTurnInEveningQuest,
   questBoard,
@@ -37,6 +38,8 @@ export type DayPlannerCard = {
   chips: string;
   /** Why the card cannot be committed yet (empty when ready). */
   detail: string;
+  /** Permanent effects this activity grants that the save does not own yet. */
+  preview: string;
   ready: boolean;
 };
 
@@ -115,6 +118,21 @@ function rewardChip(reward: DayReward): string {
   return REWARD_LABEL[reward.kind] ?? humanize(reward.kind);
 }
 
+function permanentPreview(
+  save: SaveGame,
+  rewards: readonly DayReward[],
+): string {
+  const ids = rewards.flatMap((reward) =>
+    reward.kind === "permanentUpgrade" &&
+    typeof reward.upgradeId === "string" &&
+    !hasPermanent(save, reward.upgradeId)
+      ? [reward.upgradeId]
+      : [],
+  );
+  if (ids.length === 0) return "";
+  return `Permanent: ${ids.map((id) => permanentUnlockLabel(id)).join(" · ")}`;
+}
+
 function locationLine(def: DayActivityDef): string {
   if (def.routeId) return humanize(def.routeId);
   if (def.adventureMapId) return humanize(def.adventureMapId);
@@ -162,6 +180,7 @@ function cardFor(
           ? "Shop"
           : "",
     detail: check.ok ? "" : check.message,
+    preview: permanentPreview(save, def.rewards),
     ready: check.ok,
   };
 }
