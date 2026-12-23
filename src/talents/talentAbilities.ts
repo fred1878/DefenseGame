@@ -1019,9 +1019,7 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         lengthWu: atLeast(prev?.lengthWu, a.lengthWu),
       };
       const stunMs =
-        a.stunMs === undefined
-          ? prev?.stunMs
-          : atLeast(prev?.stunMs, a.stunMs);
+        a.stunMs === undefined ? prev?.stunMs : atLeast(prev?.stunMs, a.stunMs);
       if (stunMs !== undefined) next.stunMs = stunMs;
       out.lineStun = next;
       return true;

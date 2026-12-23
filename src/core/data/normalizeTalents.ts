@@ -242,8 +242,7 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         aoeRadiusPct: n("aoeRadiusPct"),
       };
     case "lineStun": {
-      const stunMs =
-        row.stunMs === undefined ? undefined : whole("stunMs");
+      const stunMs = row.stunMs === undefined ? undefined : whole("stunMs");
       return {
         kind,
         chancePct: n("chancePct"),

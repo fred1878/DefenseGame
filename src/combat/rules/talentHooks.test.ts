@@ -43,8 +43,11 @@ describe("talentHooks defaults", () => {
       noteTalentEnemyDied(0, "enemy-1");
       noteTalentHitIgnored(4, "enemy-1");
       noteTalentHitIgnored(4);
-      talentApplyStunFromProc("enemy-1", 500, "node:long_second:0", () =>
-        undefined,
+      talentApplyStunFromProc(
+        "enemy-1",
+        500,
+        "node:long_second:0",
+        () => undefined,
       );
     }).not.toThrow();
   });

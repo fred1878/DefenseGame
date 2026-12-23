@@ -98,12 +98,7 @@ export function stunProcFromTalent(
     source?.startsWith(LONG_SECOND_STUN_PROC) &&
     gameplayRandom() * 100 < line.chancePct
   ) {
-    talentSceneHooks()?.stunLine(
-      enemyId,
-      ms,
-      line.widthWu,
-      line.lengthWu,
-    );
+    talentSceneHooks()?.stunLine(enemyId, ms, line.widthWu, line.lengthWu);
     return;
   }
   applyStun(enemyId, ms);
