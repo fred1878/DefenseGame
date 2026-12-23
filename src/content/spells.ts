@@ -30,6 +30,7 @@ export type SpellMechanicType =
   | "totem"
   | "buff"
   | "blink"
+  | "dash"
   | "instant_targeted"
   | "heal"
   | "shield";
@@ -46,6 +47,13 @@ export type SpellDefinition = {
   castMs?: number;
   /** Windup that a stick/aim change cannot cancel (Swing's 0.15 s cast). */
   castUninterruptible?: boolean;
+  /**
+   * Windup that keeps the hero moving: the stick does not cancel it, and a
+   * moving body walks (walk clip and `castMoveSpeedPct` speed) during it.
+   */
+  castWhileMoving?: boolean;
+  /** Move speed percent of the hero's normal speed while a moving cast walks. */
+  castMoveSpeedPct?: number;
   channelMs: number;
   channelTickMs?: number;
   targetMode?: SpellTargetMode;
@@ -73,6 +81,16 @@ export type SpellDefinition = {
   blinkPartialMoveEpsilonWu?: number;
   /** Distance (WU) the blink landing point is kept from the field edges. */
   blinkEdgeInsetWu?: number;
+  /** Attempted dash travel distance in WU. */
+  dashDistanceWu?: number;
+  /** Time in ms the hero glides to the dash landing point. */
+  dashDurationMs?: number;
+  /** Binary-search steps when sliding a partial dash away from blockers. */
+  dashResolveBinarySearchIterations?: number;
+  /** Minimum WU travel to treat a partial dash as having moved. */
+  dashPartialMoveEpsilonWu?: number;
+  /** WU the dash landing point is kept inside the field edges. */
+  dashEdgeInsetWu?: number;
   iceWallDistanceWu?: number;
   iceWallDurationMs?: number;
   /** Summoned totem lifetime in ms; it despawns once this has passed. */

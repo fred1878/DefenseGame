@@ -9,6 +9,7 @@ export function spellTargetMode(def: SpellDefinition): SpellTargetMode {
     case "buff":
     case "shield":
     case "blink":
+    case "dash":
       return "self";
     case "instant_targeted":
     case "tracking_projectile":
@@ -47,6 +48,7 @@ export function spellCastMs(def: SpellDefinition): number {
 /** Channeled or cast-windup spells (auto-cast skips these while moving). */
 export function spellRequiresStationary(def: SpellDefinition): boolean {
   if (def.channelMs > 0) return true;
+  if (def.castWhileMoving === true) return false;
   return spellCastMs(def) > 0 && def.castUninterruptible !== true;
 }
 

@@ -131,6 +131,8 @@ function makeRun(over: Run = {}): Run {
       },
       showSpellCast: vi.fn(),
       syncAnimation: vi.fn(),
+      tickDash: vi.fn(() => false),
+      isDashing: vi.fn(() => false),
       setVelocityFromStick: vi.fn(),
       updateAttack: vi.fn(),
       damageEnemiesInArc: vi.fn(),
@@ -149,6 +151,8 @@ function makeRun(over: Run = {}): Run {
       isChanneling: vi.fn(() => false),
       getCastPhase: vi.fn(() => "idle"),
       getCastPhaseMs: vi.fn(() => 0),
+      castAllowsMovement: vi.fn(() => false),
+      castMoveSpeedPct: vi.fn(() => 100),
       cancelChannel: vi.fn(),
     },
     stick: { getDirection: () => ({ x: 1, y: 0 }) },
@@ -283,7 +287,7 @@ describe("tickDefensePlayer", () => {
     tickDefensePlayer(host, 16);
 
     const player = run.player as { showSpellCast: Mock };
-    expect(player.showSpellCast).toHaveBeenCalledWith("idle", 0);
+    expect(player.showSpellCast).toHaveBeenCalledWith("idle", 0, false);
     expect(host.spellDirector.updateChanneling).toHaveBeenCalledTimes(1);
     const [, , aimLock] = callOf<[number, { x: number }, () => boolean]>(
       host.spellDirector.updateChanneling,
@@ -341,6 +345,61 @@ describe("tickDefensePlayer", () => {
       expect.closeTo(100 * 0.6 * 1.2 * 1.1, 4),
       expect.anything(),
     );
+  });
+
+  it("walks at the moving-cast speed and shows the walk clip during Shadow Bolt", () => {
+    const run = makeRun();
+    const caster = run.spellCaster as {
+      isChanneling: Mock;
+      getCastPhase: Mock;
+      getCastPhaseMs: Mock;
+      castAllowsMovement: Mock;
+      castMoveSpeedPct: Mock;
+    };
+    caster.isChanneling.mockReturnValue(true);
+    caster.getCastPhase.mockReturnValue("windup");
+    caster.getCastPhaseMs.mockReturnValue(380);
+    caster.castAllowsMovement.mockReturnValue(true);
+    caster.castMoveSpeedPct.mockReturnValue(55);
+    const host = makeHost(run);
+
+    tickDefensePlayer(host, 16);
+
+    const player = run.player as {
+      showSpellCast: Mock;
+      setVelocityFromStick: Mock;
+    };
+    expect(player.showSpellCast).toHaveBeenCalledWith("windup", 380, true);
+    expect(player.setVelocityFromStick).toHaveBeenCalledWith(
+      1,
+      0,
+      expect.closeTo(55, 4),
+      { lockMeleeAim: false },
+    );
+    expect(host.spellDirector.updateChanneling).toHaveBeenCalledTimes(1);
+    expect(host.combat.tryAutoAttack).not.toHaveBeenCalled();
+  });
+
+  it("skips stick movement, attacks and casts while a dash is active", () => {
+    const run = makeRun();
+    const player = run.player as { tickDash: Mock; isDashing: Mock };
+    player.tickDash.mockReturnValue(true);
+    player.isDashing.mockReturnValue(true);
+    const host = makeHost(run);
+
+    tickDefensePlayer(host, 16);
+
+    const playerMock = run.player as {
+      setVelocityFromStick: Mock;
+      showSpellCast: Mock;
+    };
+    expect(playerMock.setVelocityFromStick).not.toHaveBeenCalled();
+    expect(playerMock.showSpellCast).toHaveBeenCalledWith(null);
+    expect(host.combat.tryAutoAttack).not.toHaveBeenCalled();
+    expect(host.spellDirector.tryFlushQueuedSpellCast).not.toHaveBeenCalled();
+    expect(host.spellDirector.tryAutoCastSpells).not.toHaveBeenCalled();
+    const castBar = run.castBar as { setVisible: Mock };
+    expect(castBar.setVisible).toHaveBeenCalledWith(false);
   });
 });
 

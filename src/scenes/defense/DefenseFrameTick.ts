@@ -112,6 +112,63 @@ export type DefenseFrameHost = {
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
 };
 
+/** Move the body and face a locked melee target when the combat rules ask. */
+function movePlayerFromStick(
+  h: DefenseFrameHost,
+  dir: { x: number; y: number },
+  speed: number,
+): void {
+  const lockMeleeAim = h.combat.shouldLockMeleeAimFacing();
+  h.run.player.setVelocityFromStick(dir.x, dir.y, speed, { lockMeleeAim });
+  if (!lockMeleeAim) return;
+  const target = h.run.targeting.facingTarget("melee", false);
+  if (target) h.run.player.faceToward(target.x, target.y);
+}
+
+/**
+ * Stick movement, cast pose and dash glide for one frame: a dash moves the
+ * body itself (no stick, auto attack or new cast), a moving cast walks at
+ * `castMoveSpeedPct`, and a rooted cast holds its pose under the cast bar.
+ */
+function stepPlayerMovement(
+  h: DefenseFrameHost,
+  delta: number,
+  dir: { x: number; y: number },
+  moveSpeed: number,
+  dashing: boolean,
+  casting: boolean,
+): void {
+  const { run } = h;
+  if (dashing) {
+    run.castBar.setVisible(false);
+    run.player.showSpellCast(null);
+    return;
+  }
+  const baseSpeed = h.wu(playerTuning().moveSpeedWu) * moveSpeed;
+  if (!casting) {
+    run.player.showSpellCast(null);
+    movePlayerFromStick(h, dir, baseSpeed);
+    run.castBar.setVisible(false);
+    return;
+  }
+  const movingCast = run.spellCaster.castAllowsMovement();
+  run.player.showSpellCast(
+    run.spellCaster.getCastPhase(),
+    run.spellCaster.getCastPhaseMs(),
+    movingCast,
+  );
+  if (movingCast) {
+    movePlayerFromStick(
+      h,
+      dir,
+      baseSpeed * (run.spellCaster.castMoveSpeedPct() / 100),
+    );
+  }
+  h.spellDirector.updateChanneling(delta, dir, () =>
+    h.combat.shouldLockMeleeAimFacing(),
+  );
+}
+
 /**
  * Player step of `DefenseScene.update`: cooldowns, shadowform, movement or
  * channeling, auto attack, queued / auto spells, melee arc and ranged shot.
@@ -212,42 +269,19 @@ export function tickDefensePlayer(
     (1 + critSpeed.meleePct / 100) *
     (1 + critSpeed.spellPct / 100);
 
-  if (run.spellCaster.isChanneling()) {
-    // The rooted hero holds the cast pose under the cast bar: the windup spans
-    // the cast time, a channel repeats the clip for as long as it sustains.
-    run.player.showSpellCast(
-      run.spellCaster.getCastPhase(),
-      run.spellCaster.getCastPhaseMs(),
-    );
-    h.spellDirector.updateChanneling(delta, dir, () =>
-      h.combat.shouldLockMeleeAimFacing(),
-    );
-  } else {
-    run.player.showSpellCast(null);
-    const lockMeleeAim = h.combat.shouldLockMeleeAimFacing();
-    run.player.setVelocityFromStick(
-      dir.x,
-      dir.y,
-      h.wu(playerTuning().moveSpeedWu) * moveSpeed,
-      {
-        lockMeleeAim,
-      },
-    );
-    if (lockMeleeAim) {
-      const target = run.targeting.facingTarget("melee", false);
-      if (target) run.player.faceToward(target.x, target.y);
-    }
-    run.castBar.setVisible(false);
-  }
+  const dashing = run.player.tickDash(delta);
+  const casting = run.spellCaster.isChanneling();
+  stepPlayerMovement(h, delta, dir, moveSpeed, dashing, casting);
   // The movement step above can carry the hero into the wall, so clamp again
   // before the attacks read the body.
   clampPlayerOffWall(run.player.sprite, h.scene.registry);
 
-  if (!run.spellCaster.isChanneling()) {
+  const busy = run.spellCaster.isChanneling() || run.player.isDashing();
+  if (!busy) {
     h.combat.tryAutoAttack();
   }
   run.player.updateAttack(delta);
-  if (!run.spellCaster.isChanneling()) {
+  if (!busy) {
     h.spellDirector.tryFlushQueuedSpellCast(dir.x, dir.y);
     h.spellDirector.tryAutoCastSpells(dir.x, dir.y);
   }

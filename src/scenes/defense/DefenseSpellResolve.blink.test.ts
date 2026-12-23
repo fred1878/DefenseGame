@@ -7,6 +7,8 @@ import {
   blinkAimRad,
   blinkObstacleAABBs,
   castDefenseBlink,
+  castDefenseDash,
+  resolveDefenseSpellEffect,
 } from "./DefenseSpellResolve";
 
 const pvfxTextures = PVFX_FX_ASSETS.map((a) => a.key);
@@ -44,12 +46,15 @@ function blinkHost(
   };
   return {
     scene: asScene(scene),
-    player: { sprite, getFacingAngle: () => 0.5 },
+    player: { sprite, getFacingAngle: () => 0.5, startDash: vi.fn() },
     wu: (n: number) => n,
     obstacleBlockers: [] as Phaser.GameObjects.GameObject[],
     iceWallExpires: [],
     totems: [],
     enemyTargets: () => [],
+    filterDeadEnemies: vi.fn(),
+    timeNow: () => 0,
+    shadowformEndsAt: 0,
     maskWorldObject: vi.fn(),
     flashNova: vi.fn(),
   } as unknown as DefenseSpellDirectorHost;
@@ -105,6 +110,61 @@ describe("blinkObstacleAABBs", () => {
         cy: 70,
       },
     ]);
+  });
+});
+
+describe("castDefenseDash", () => {
+  it("resolves the dash landing and starts the hero glide with the spell's timing", () => {
+    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
+    const host = blinkHost(scene);
+    const def = spellById("dash")!;
+
+    castDefenseDash(host, 0, def);
+
+    expect(host.player.startDash).toHaveBeenCalledWith(
+      0,
+      0,
+      200,
+      expect.closeTo(0, 6),
+      200,
+      0,
+    );
+    expect(scene.made("sprite")).toHaveLength(0);
+  });
+
+  it("treats a missing dash edge inset as zero", () => {
+    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
+    const host = blinkHost(scene);
+    const def = { ...spellById("dash")! };
+    delete def.dashEdgeInsetWu;
+
+    castDefenseDash(host, 0, def);
+
+    expect(host.player.startDash).toHaveBeenCalledWith(
+      0,
+      0,
+      200,
+      expect.closeTo(0, 6),
+      200,
+      0,
+    );
+  });
+
+  it("runs from the resolve handler and aims along the caster facing when still", () => {
+    const scene = fakeScene({ textures: pvfxTextures, anims: pvfxAnims });
+    const host = blinkHost(scene);
+    const def = spellById("dash")!;
+
+    resolveDefenseSpellEffect(host, def, 1);
+
+    const [fromX, fromY, toX, toY, durationMs, angle] = (
+      host.player.startDash as unknown as { mock: { calls: number[][] } }
+    ).mock.calls[0]!;
+    expect(fromX).toBe(0);
+    expect(fromY).toBe(0);
+    expect(Math.hypot(toX! - fromX!, toY! - fromY!)).toBeCloseTo(200, 3);
+    expect(durationMs).toBe(200);
+    expect(angle).toBeCloseTo(0.5);
   });
 });
 

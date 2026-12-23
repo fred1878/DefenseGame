@@ -22,6 +22,7 @@
     "check:complexity": "node scripts/check-complexity.mjs",
     "check:data": "node scripts/check-config-data.mjs",
     "check:assets": "vitest run src/content/assetManifest.test.ts",
+    "check:hero-clips": "node scripts/assets/validate-hero-clip-metrics.mjs",
     "check:artifacts": "node scripts/check-artifact-retention.mjs",
     "check:shared-state": "node scripts/check-shared-state.mjs",
     "check:coverage-ignores": "node scripts/check-coverage-ignores.mjs",

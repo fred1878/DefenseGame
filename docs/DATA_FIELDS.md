@@ -1232,6 +1232,13 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `blinkResolveBinarySearchIterations` | Binary search steps for partial blink path resolution. |
 | `blinkPartialMoveEpsilonWu` | Minimum WU travel to treat blink as having moved. |
 | `blinkEdgeInsetWu` | WU the blink landing point is kept inside the field edges. |
+| `dashDistanceWu` | Attempted dash travel distance in WU. |
+| `dashDurationMs` | Time in ms the hero glides to the dash landing point. |
+| `dashResolveBinarySearchIterations` | Binary search steps for partial dash path resolution. |
+| `dashPartialMoveEpsilonWu` | Minimum WU travel to treat a partial dash as having moved. |
+| `dashEdgeInsetWu` | WU the dash landing point is kept inside the field edges. |
+| `castWhileMoving` | Optional boolean. When true, the windup keeps the hero moving: the stick does not cancel it, and a moving hero plays the walk clip at `castMoveSpeedPct` of normal speed. |
+| `castMoveSpeedPct` | Move speed percent in (0, 100] while a `castWhileMoving` windup walks; required with `castWhileMoving: true`. |
 | `iceWallDistanceWu` | WU offset where ice wall is placed ahead of caster. |
 | `iceWallDurationMs` | Duration in ms before ice wall despawns. |
 | `iceWallBlockGapWu` | WU spacing between the three ice wall blocks. |
@@ -1263,13 +1270,13 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 
 ### Runtime spell row fields (not in boot parity CI)
 
-Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves.
+Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves. `castWhileMoving: true` (Shadow Bolt) does the same and also keeps the hero walking: movement continues at `castMoveSpeedPct` of normal speed with the walk clip, and the cast resolves when its windup ends.
 
 For **channeled** and **channeled_area** ground zones, `baseDamage` is the **total damage budget over the channel** (before spell damage mult); tick damage splits that budget evenly across channel ticks (`channelMs` / `channelTickMs`, minimum one tick), with any remainder on the final tick. `burstDamage` remains a separate one-shot. Post-channel **linger** DoT uses `onHit.dotDps`, not `baseDamage`. **channeled_cone** strikes `channelMs / channelTickMs` times (minimum one).
 
 #### `damageType` (string; required on damaging spells)
 
-Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `impact` for metadata only.
+Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`, `dash`) may set `impact` for metadata only.
 
 `poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`. Water Totem sets `frost` and keeps `damageType: water`.
 
@@ -1284,6 +1291,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in `public/data/h
 | swing, tracking_swing | baseDamage, swingRangeWu, swingArcDeg, swingFxSizePx, knockback |
 | cone, channeled_cone | baseDamage, coneRangeWu, coneArcDeg, knockback |
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
+| dash | dashDistanceWu, dashDurationMs, dashResolveBinarySearchIterations, dashPartialMoveEpsilonWu, dashEdgeInsetWu (no knockback fields) |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
 | totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
 | buff | shadowformDurationMs (generic buff duration); shadowform row also needs shadowform*Mult fields; frost_armor row needs frostArmor* fields plus baseDamage, blastRadiusWu, blastKnockbackWu for Shatter |

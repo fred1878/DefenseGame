@@ -290,7 +290,11 @@ export class DefenseSpellDirector {
     const def = spellById(spellId);
     if (!def) return;
     if (!this.prepareManualCastTargeting(def)) return;
-    if (!this.host.player.canAttack() || this.host.spellCaster.isChanneling()) {
+    if (
+      !this.host.player.canAttack() ||
+      this.host.spellCaster.isChanneling() ||
+      this.host.player.isDashing()
+    ) {
       this.host.spellInputQueue.enqueue(spellId);
       return;
     }
@@ -376,7 +380,10 @@ export class DefenseSpellDirector {
     this.host.channelAreaStarted = false;
     this.channelTicks.reset();
     if (begun === "windup" || begun === "channel") {
-      this.host.player.sprite.setVelocity(0, 0);
+      // A moving cast keeps the stick's velocity: the hero walks while the
+      // windup runs, and the stick never cancels it.
+      const movingCast = def.castWhileMoving === true;
+      if (!movingCast) this.host.player.sprite.setVelocity(0, 0);
       const target = this.host.targeting.facingTarget("ranged", true);
       if (target) this.host.player.faceToward(target.x, target.y);
       // The cast FX and the cast pose start here, not on the first frame that
@@ -385,6 +392,7 @@ export class DefenseSpellDirector {
       this.host.player.showSpellCast(
         phase,
         this.host.spellCaster.getCastPhaseMs(),
+        movingCast,
       );
       showDefenseCastStartFx(this.host, this, def, phase);
       return;

@@ -61,6 +61,28 @@ describe("SpellCastController", () => {
     expect(c.isChanneling()).toBe(false);
   });
 
+  it("lets a moving cast (Shadow Bolt) keep its windup while the stick turns", () => {
+    const c = new SpellCastController();
+    expect(c.tryBeginCast("shadow_bolt", "manual", 0.6, 0)).toBe("windup");
+    expect(c.castAllowsMovement()).toBe(true);
+    expect(c.castMoveSpeedPct()).toBe(55);
+    expect(c.updateChannel(100, 0, 0.6).type).toBe("windup");
+    expect(c.updateChannel(100, -0.6, 0).type).toBe("windup");
+    const done = c.updateChannel(200, -0.6, 0);
+    expect(done.type).toBe("completed");
+    expect(c.isChanneling()).toBe(false);
+    expect(c.castAllowsMovement()).toBe(false);
+    expect(c.castMoveSpeedPct()).toBe(100);
+  });
+
+  it("reports a rooted windup as not allowing movement", () => {
+    const c = new SpellCastController();
+    expect(c.castAllowsMovement()).toBe(false);
+    c.tryBeginCast("fire_bolt", "manual");
+    expect(c.castAllowsMovement()).toBe(false);
+    expect(c.castMoveSpeedPct()).toBe(100);
+  });
+
   it("interrupts auto cast windup when stick moves", () => {
     const c = new SpellCastController();
     expect(c.tryBeginCast("fire_bolt", "auto")).toBe("windup");

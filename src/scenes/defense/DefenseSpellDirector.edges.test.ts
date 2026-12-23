@@ -68,6 +68,7 @@ function makeHost(
     } as unknown as DefenseSpellDirectorHost["save"],
     player: {
       canAttack: () => true,
+      isDashing: () => false,
       mode: "melee",
       sprite: { x: 0, y: 0, setVelocity: vi.fn() },
       getFacingAngle: () => 0,
@@ -180,6 +181,7 @@ describe("DefenseSpellDirector slot and request guards", () => {
     const h = makeHost({
       player: {
         canAttack: () => false,
+        isDashing: () => false,
         sprite: { x: 0, y: 0, setVelocity: vi.fn() },
         getFacingAngle: () => 0,
         faceToward: vi.fn(),

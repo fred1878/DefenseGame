@@ -87,7 +87,7 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| 28 spells in JSON | L | Yes | Balance, tooltips, VFX per spell |
+| 29 spells in JSON | L | Yes | Balance, tooltips, VFX per spell |
 | 8-slot spell bar + channeling | M | Yes | Cooldown UX, errors |
 | Town spell sort panel | M | Yes | Mobile drag edge cases |
 | Minimap + HUD chrome | M | Yes | Icons, scaling |

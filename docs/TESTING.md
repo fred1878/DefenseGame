@@ -312,25 +312,71 @@ CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/4` 
 ## Hero clip playtest
 
 The hero must keep one body height for every clip and facing. The measured
-sheet for the last playtest is [screenshots/hero-clip-playtest.png](./screenshots/hero-clip-playtest.png).
+sheet for the last playtest is [screenshots/hero-clip-playtest.png](./screenshots/hero-clip-playtest.png)
+(walk during a moving Shadow Bolt, rooted cast windup, and the dash glide).
 
-To repeat it in the running game:
+To check the clip tables against the packed PNGs:
+
+```bash
+node scripts/assets/validate-hero-clip-metrics.mjs   # or: npm run check:hero-clips
+```
+
+It parses the fraction tables in `src/content/playerSpriteSheets.ts`, measures
+each sheet row (alpha > 128, median over frames), prints the table and exits 1
+on any mismatch. The last run printed
+`All 64 clip/facing entries match the sheets.`
+
+To repeat the playtest in the running game:
 
 1. Run `npm run dev` and open the app with `?e2e=1`.
-2. Start a Defense night and set god mode (the hero cannot die).
+2. Start a Defense night and set god mode (`api.setGodMode(true)`), turn off
+   auto attack (`api.setAutoAttackEnabled(false)`) and set zero cooldown
+   (`api.setZeroSpellCooldown(true)`). A fixed step
+   (`api.startFixedStep(1000/60, 11, 1)`) makes frames repeatable;
+   `api.stepGame(n)` advances them.
 3. For each of the 8 facings, hold the stick (`api.setStick(dx, dy)`) and:
-   - let `run` play (the hero's moving clip; `walk` is registered but the
-     hero does not play it);
-   - release the stick and let `idle` play;
-   - click the real ATK button while moving (`runAttack`) and while standing (`attack`);
+   - let `run` play, then release the stick and let `idle` play;
+   - tap the real ATK button (or `api.tapMelee()`) while moving (`runAttack`)
+     and while standing (`attack`); with no enemy alive, `tapMelee()` spawns a
+     grunt 48 units ahead along the hero's facing and keeps that facing;
+   - cast a windup spell while standing (`cast`, e.g. `ice_bolt` or
+     `shadow_bolt`), and a ranged strike (`api.tapRanged()`, also `cast`);
+   - cast `shadow_bolt` while holding the stick (`walk`): the windup is not
+     cancelled, the hero walks at 55% speed and the bolt still fires;
+   - cast `dash` standing (`dash`): the hero glides 200 units along its facing
+     in 200 ms (12 fixed-step frames), then returns to `idle`;
    - cast an instant spell while moving and while standing (`castInstant`).
 4. Read the live hero sprite: `anims.currentAnim.key` shows the clip and
    facing, and `displayHeight * (body height fraction for that clip and facing)`
    gives the drawn body height. It must match the facing target
    (`PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION`, 58.2–60.1 px) for every clip.
-5. Snap the stick to the opposite facing while running, and let auto-attack
-   or `api.tapMelee()` turn the hero, to check the height across a facing
-   switch. `api.tapMelee()` keeps the current facing; it does not force east.
+   The foot offset `(footFraction - originY) * displayHeight` stays 30 world
+   units below the sprite anchor for every clip.
+5. Snap the stick to the opposite facing while running, and while a melee swing
+   is active, to check the height and facing across a switch: a melee swing
+   keeps its `attack` / `runAttack` row until the swing ends, then takes the
+   new facing.
+6. Check the melee contact frames: the swing's `attackPhase` becomes `active`
+   on the row's contact frame (`PLAYER_MELEE_CONTACT_FRAME_BY_CLIP`, 1-based
+   frame index: attack s5, se4, e5, ne4, n5, nw3, w3, sw5; runAttack 8 except
+   nw 4).
+
+Last playtest (fixed step): all 64 clip/facing samples showed the expected
+anim key with 0 px body-height and foot-line error; melee contact frames
+matched on all 8 facings; moving Shadow Bolt walked at 55% of the 100 wu/s run
+speed for every facing and fired the bolt; standing casts and ranged strikes
+held `cast` with 0 movement; `castInstant` held for 48 frames while the hero
+kept running; dash moved exactly 200 units along each facing in 12 frames and
+landed with the body center on the sprite anchor. Validator rows show per-frame
+stride spread up to 8 px (walk/run/runAttack/dash/castInstant); the declared
+fraction is the row median, so the shared foot line is the median pose, not
+every in-between stride frame. `walk` was never played before the moving
+Shadow Bolt change; it now runs at its 130 ms frame rate. The real-Phaser scene
+test `src/scenes/defense/heroClipMetrics.scene.test.ts` checks the same clip
+key, body height, size, origin and foot line for all 64 clip/facing pairs with
+the shipped sheets. The Playwright spec `e2e/tap-melee.spec.ts` covers
+`api.tapMelee()` (facing kept, grunt 48 units ahead, one swing, no extra spawn
+when an enemy is already alive).
 
 ## Adding a Playwright spec
 
