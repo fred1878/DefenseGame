@@ -151,6 +151,7 @@
       "exclusive": true,
       "durationSegments": 1,
       "nightMin": 9,
+      "cooldownNights": 2,
       "mapSize": "none",
       "shopId": "shop-twilight"
     },
@@ -198,6 +199,182 @@
         { "kind": "permanentUpgrade", "upgradeId": "fortify_cap_+1" },
         { "kind": "unlockShop", "shopId": "shop-ruin-merchant" }
       ]
+    },
+    {
+      "id": "caravan_escort",
+      "kind": "adventure",
+      "label": "Caravan escort",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 6,
+      "nightMax": 16,
+      "mapSize": "medium",
+      "routeId": "route_caravan_escort",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 40 },
+        { "kind": "unlockShop", "shopId": "shop-caravan" }
+      ]
+    },
+    {
+      "id": "smugglers_crawl",
+      "kind": "adventure",
+      "label": "Smugglers crawl",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 12,
+      "nightMax": 22,
+      "mapSize": "medium",
+      "routeId": "route_smuggler_crawl",
+      "rewards": [
+        { "kind": "unlockShop", "shopId": "shop-smuggler" },
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 12, "rolls": 1 }
+      ]
+    },
+    {
+      "id": "burn_the_hive",
+      "kind": "adventure",
+      "label": "Burn the hive",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 14,
+      "nightMax": 22,
+      "mapSize": "large",
+      "routeId": "route_hive_burn",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "resin", "qty": 8 },
+        { "kind": "flag", "flagId": "activity_hive_burned" }
+      ]
+    },
+    {
+      "id": "lost_settlement",
+      "kind": "adventure",
+      "label": "Lost settlement",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 16,
+      "nightMax": 25,
+      "mapSize": "large",
+      "routeId": "route_cinderford",
+      "rewards": [
+        { "kind": "unlockShop", "shopId": "shop-ruin-merchant" },
+        { "kind": "permanentUpgrade", "upgradeId": "trader_request_slot" }
+      ]
+    },
+    {
+      "id": "pilgrimage_loop",
+      "kind": "adventure",
+      "label": "Pilgrimage loop",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 8,
+      "nightMax": 16,
+      "mapSize": "large",
+      "routeId": "route_pilgrimage",
+      "rewards": [
+        { "kind": "gold", "amountNightScale": 30 },
+        { "kind": "townMaterial", "materialId": "mortar", "qty": 2 },
+        { "kind": "loot", "tableId": "adventure-hunt-t2", "level": 10, "rolls": 1 }
+      ]
+    },
+    {
+      "id": "heartwood_cutting",
+      "kind": "adventure",
+      "label": "Heartwood cutting",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 3,
+      "nightMax": 14,
+      "mapSize": "small",
+      "adventureMapId": "adv-pine-edge",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "heartwood", "qty": 3 }
+      ]
+    },
+    {
+      "id": "grave_plot_survey",
+      "kind": "adventure",
+      "label": "Grave plot survey",
+      "segments": ["morning"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 8,
+      "nightMax": 18,
+      "mapSize": "tiny",
+      "adventureMapId": "adv-churchyard",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "mortar", "qty": 1 }
+      ]
+    },
+    {
+      "id": "quarry_run",
+      "kind": "adventure",
+      "label": "Quarry run",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 2,
+      "nightMin": 5,
+      "nightMax": 14,
+      "mapSize": "medium",
+      "adventureMapId": "adv-quarry-pit",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "stone", "qty": 5 }
+      ]
+    },
+    {
+      "id": "duelling_pit",
+      "kind": "adventure",
+      "label": "Duelling pit",
+      "segments": ["afternoon"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 10,
+      "nightMax": 22,
+      "mapSize": "tiny",
+      "adventureMapId": "adv-pit-circle",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-weapons-bias", "level": 14, "rolls": 1 }
+      ]
+    },
+    {
+      "id": "witching_hour_delve",
+      "kind": "adventure",
+      "label": "Witching hour delve",
+      "segments": ["evening"],
+      "exclusive": true,
+      "durationSegments": 1,
+      "nightMin": 10,
+      "nightMax": 18,
+      "mapSize": "small",
+      "adventureMapId": "adv-witching-crypt",
+      "rewardsProfile": "evening_witching",
+      "rewards": [
+        { "kind": "loot", "tableId": "adventure-spell-risk", "level": 12, "rolls": 1 },
+        { "kind": "nightBuff", "buffId": "spell_power", "durationNights": 1 }
+      ]
+    },
+    {
+      "id": "siege_rehearsal",
+      "kind": "adventure",
+      "label": "Siege rehearsal",
+      "segments": ["morning"],
+      "exclusive": false,
+      "durationSegments": 3,
+      "nightMin": 10,
+      "nightMax": 18,
+      "mapSize": "xlarge",
+      "adventureMapId": "adv-rehearsal-field",
+      "rewards": [
+        { "kind": "townMaterial", "materialId": "stone", "qty": 4 },
+        { "kind": "townMaterial", "materialId": "heartwood", "qty": 4 },
+        { "kind": "nightBuff", "buffId": "rehearsal_focus", "durationNights": 1 }
+      ]
     }
+
   ]
 }

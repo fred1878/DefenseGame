@@ -119,6 +119,28 @@ describe("AdventureScene route handoff (real Phaser)", {
     await boot?.teardown();
   });
 
+  /** Open the planner and page forward until the test activity's card shows. */
+  async function openPlannerOnActivity(): Promise<void> {
+    tapTown(h(), town, "town-building-town_special_gallows_square");
+    await h().stepUntil(
+      () =>
+        Object.keys(town.e2eGetUiTapTargets()).some((id) =>
+          id.startsWith("day-activity-"),
+        ),
+      { maxFrames: 600 },
+    );
+    for (let page = 0; page < 8; page++) {
+      if (
+        town.e2eGetUiTapTargets()[`day-activity-commit-${ACTIVITY_ID}`] !==
+        undefined
+      ) {
+        return;
+      }
+      tapTown(h(), town, "day-pager-next");
+      h().step(2);
+    }
+  }
+
   async function attackUntil(
     adv: AdventureScene,
     stop: () => boolean,
@@ -138,13 +160,7 @@ describe("AdventureScene route handoff (real Phaser)", {
 
   it("commits a route, shows the travel card after leg 1, and finishes on leg 2", async () => {
     const goldBefore = peekSave(town.registry)!.gold;
-    tapTown(h(), town, "town-building-town_special_gallows_square");
-    await h().stepUntil(
-      () =>
-        town.e2eGetUiTapTargets()[`day-activity-commit-${ACTIVITY_ID}`] !==
-        undefined,
-      { maxFrames: 600 },
-    );
+    await openPlannerOnActivity();
     tapTown(h(), town, `day-activity-commit-${ACTIVITY_ID}`);
 
     const adv = await waitForScene<AdventureScene>(h(), "Adventure");
@@ -222,13 +238,7 @@ describe("AdventureScene route handoff (real Phaser)", {
       },
     });
 
-    tapTown(h(), town, "town-building-town_special_gallows_square");
-    await h().stepUntil(
-      () =>
-        town.e2eGetUiTapTargets()[`day-activity-commit-${ACTIVITY_ID}`] !==
-        undefined,
-      { maxFrames: 600 },
-    );
+    await openPlannerOnActivity();
     tapTown(h(), town, `day-activity-commit-${ACTIVITY_ID}`);
     const adv = await waitForScene<AdventureScene>(h(), "Adventure");
     await h().stepUntil(
