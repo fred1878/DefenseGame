@@ -4,7 +4,7 @@ import { BRITTLE_ENEMY_TINT, EnemyBrittleFxController } from "./EnemyBrittleFx";
 
 describe("EnemyBrittleFxController", () => {
   it("tints a brittle enemy with cool ice blue", () => {
-    const fx = new EnemyBrittleFxController({} as never);
+    const fx = new EnemyBrittleFxController();
     const status = new EnemySpellStatusMap();
     const enemySprite = {
       x: 5,
@@ -27,7 +27,7 @@ describe("EnemyBrittleFxController", () => {
   });
 
   it("reset() clears tint tracking", () => {
-    const fx = new EnemyBrittleFxController({} as never);
+    const fx = new EnemyBrittleFxController();
     const status = new EnemySpellStatusMap();
     const enemySprite = {
       x: 0,
@@ -45,7 +45,7 @@ describe("EnemyBrittleFxController", () => {
   });
 
   it("drops tint tracking when the enemy sprite is inactive", () => {
-    const fx = new EnemyBrittleFxController({} as never);
+    const fx = new EnemyBrittleFxController();
     const status = new EnemySpellStatusMap();
     const enemySprite = {
       x: 0,
@@ -65,7 +65,7 @@ describe("EnemyBrittleFxController", () => {
   });
 
   it("does not clear tint while cursed if brittle falls off", () => {
-    const fx = new EnemyBrittleFxController({} as never);
+    const fx = new EnemyBrittleFxController();
     const status = new EnemySpellStatusMap();
     const enemySprite = {
       x: 0,
@@ -83,7 +83,7 @@ describe("EnemyBrittleFxController", () => {
   });
 
   it("does not clear tint while stunned if brittle falls off", () => {
-    const fx = new EnemyBrittleFxController({} as never);
+    const fx = new EnemyBrittleFxController();
     const status = new EnemySpellStatusMap();
     const enemySprite = {
       x: 0,
@@ -101,7 +101,7 @@ describe("EnemyBrittleFxController", () => {
   });
 
   it("does not fight stun or curse tints", () => {
-    const fx = new EnemyBrittleFxController({} as never);
+    const fx = new EnemyBrittleFxController();
     const status = new EnemySpellStatusMap();
     const enemySprite = {
       x: 0,

@@ -174,6 +174,7 @@ export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
 }
 
 const SOLD_FOR_GOLD_STATUS = /^Sold .+ for \d+g$/;
+const SELL_ALL_CONFIRM = /^Sell .+ for \d+g\? Press again$/;
 
 /** Post-sale gold recap: hidden under footnotes when slips already show prices. */
 export function footnoteStatusText(status: string): string {
@@ -191,7 +192,8 @@ export function shopFootnote(
   state: GearPanelState,
 ): { text: string; color: string } {
   if (state.tab === "bag") {
-    const text = state.status ? footnoteStatusText(state.status) : "";
+    let text = state.status ? footnoteStatusText(state.status) : "";
+    if (SELL_ALL_CONFIRM.test(text)) text = "";
     return {
       text,
       color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,

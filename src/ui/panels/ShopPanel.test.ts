@@ -309,7 +309,7 @@ describe("ShopPanel", () => {
     // The first press marks the pieces and asks; the second sells them.
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(14);
-    expect(h.texts().join("\n")).toMatch(/Press again/);
+    expect(h.texts().join("\n")).toMatch(/Confirm · \d+g/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
     expect(h.texts().join("\n")).not.toMatch(/Sold 13 items for \d+g/);
@@ -339,12 +339,10 @@ describe("ShopPanel", () => {
     // The first slip is the sword: a weapon sorts before a cap.
     h.hold("shop-card-0");
     expect(h.save().gear.lockedUids).toEqual([2]);
-    expect(h.texts().join("\n")).toMatch(/Locked Iron Sword/);
     // The hold does not select, so the bar has no Sell for it.
     expect(h.ids()).not.toContain("shop-sell");
     h.hold("shop-card-0");
     expect(h.save().gear.lockedUids).toEqual([]);
-    expect(h.texts().join("\n")).toMatch(/Unlocked/);
   });
 
   it("drops the Sell all confirm when the shop closes", () => {
@@ -354,7 +352,7 @@ describe("ShopPanel", () => {
     );
     h.tap("shop-tab-sell");
     h.tap("shop-sellAll");
-    expect(h.texts().join("\n")).toMatch(/Press again/);
+    expect(h.texts().join("\n")).toMatch(/Confirm · \d+g/);
     // A confirm must not outlive the visit: reopening needs both presses.
     h.panel.close();
     h.panel.reopen();
@@ -416,7 +414,7 @@ describe("ShopPanel", () => {
     const h = open("trader", s);
     expect(h.ids()).toContain("shop-tab-wants");
     h.tap("shop-tab-wants");
-    let t = h.texts().join("\n");
+    const t = h.texts().join("\n");
     expect(t).toMatch(/TRADER WANTS/i);
     expect(t).not.toMatch(/Requests pay \d+%/);
     expect(h.ids()).not.toContain("shop-chip-all");
@@ -431,8 +429,6 @@ describe("ShopPanel", () => {
     expect(h.save().gold).toBeGreaterThan(0);
     expect(h.save().gear.items).toHaveLength(0);
     expect(h.save().shops.requests).toHaveLength(1);
-    t = h.texts().join("\n");
-    expect(t).toMatch(/Trader paid \d+g/);
     const none = panelSave(2, 0);
     none.shops.trader = [];
     none.shops.requests = [];

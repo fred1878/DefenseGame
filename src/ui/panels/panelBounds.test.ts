@@ -318,14 +318,13 @@ function cardBottom(scene: FakeScene): number {
   );
 }
 
-/** The lowest label the panel draws: its footnote. */
-function footY(scene: FakeScene): number {
-  return Math.max(
-    ...scene
-      .made("text")
-      .filter((t) => !t.destroyed && t.visible !== false)
-      .map((t) => Number(t.y)),
-  );
+/** Footnote label anchor (hidden when empty, still laid out on the band). */
+function footnoteAnchorY(scene: FakeScene): number {
+  const foot = scene
+    .made("text")
+    .find((t) => !t.destroyed && Number(t.y) === ACTION_BAND.footnoteY);
+  expect(foot).toBeDefined();
+  return ACTION_BAND.footnoteY;
 }
 
 /** The list's clip rect: the mask the roster panels draw the viewport with. */
@@ -485,7 +484,7 @@ describe("gear overlay panels stay inside the 540×1200 canvas", () => {
   ];
 
   it.each(stackCases)(
-    "stacks the $name card, bar and footnote inside the canvas",
+    "stacks the $name card and action bar inside the canvas",
     ({ open, card }) => {
       const h = open();
       h.tap(card);
@@ -496,12 +495,33 @@ describe("gear overlay panels stay inside the 540×1200 canvas", () => {
       expect(bar.bottom).toBeLessThanOrEqual(GAME.height - 8);
       expect(cardBottom(h.scene)).toBe(ACTION_BAND.detailBottom);
       expect(cardBottom(h.scene)).toBeLessThanOrEqual(bar.top);
-      // The footnote is under the bar, not on it, and still inside the canvas.
-      const foot = footY(h.scene);
-      expect(foot).toBe(ACTION_BAND.footnoteY);
-      expect(foot - 8).toBeGreaterThanOrEqual(bar.bottom);
-      expect(foot + 8).toBeLessThanOrEqual(GAME.height);
       h.panel.destroy();
     },
   );
+
+  it("keeps the inventory footnote under the bar", () => {
+    const h = openInventory(panelSave(2, 0, [owned(1, "leather_cap")]));
+    h.tap("inv-bag-0");
+    const bar = barBand(h);
+    const foot = footnoteAnchorY(h.scene);
+    expect(foot).toBe(ACTION_BAND.footnoteY);
+    expect(foot - 8).toBeGreaterThanOrEqual(bar.bottom);
+    expect(foot + 8).toBeLessThanOrEqual(GAME.height);
+    h.panel.destroy();
+  });
+
+  it("draws no shop footnote label under the bar", () => {
+    const h = openShop(
+      "blacksmith",
+      panelSave(1, 5000, [owned(1, "leather_cap")]),
+    );
+    h.tap("shop-tab-sell");
+    h.tap("shop-sellAll");
+    expect(
+      h.scene
+        .made("text")
+        .some((t) => !t.destroyed && Number(t.y) === ACTION_BAND.footnoteY),
+    ).toBe(false);
+    h.panel.destroy();
+  });
 });

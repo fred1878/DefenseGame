@@ -48,7 +48,6 @@ import {
   shopActions,
   shopCards,
   shopDetail,
-  shopFootnote,
   shopHeader,
   shopSections,
 } from "../gearPanel/shopPanelView";
@@ -56,7 +55,7 @@ import {
   createShopUpgradeSheet,
   type ShopUpgradeSheet,
 } from "../gearPanel/shopUpgradeSheet";
-import { shopSkin, skinInk, type ShopSkin } from "../theme/shopTheme";
+import { shopSkin, type ShopSkin } from "../theme/shopTheme";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { ShopCardGrid } from "./shopCardGrid";
 import { ShopFilterChips } from "./shopFilterChips";
@@ -98,7 +97,6 @@ export class ShopPanel {
   private readonly grid: ShopCardGrid;
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
-  private readonly footnote: CardLabel;
   private readonly codexToast: ReturnType<typeof createCodexToast>;
   private readonly itemInfo: ItemInfoOverlay;
   /** The mockup's upgrade sheet: the belt's Upgrade opens it instead of buying. */
@@ -192,12 +190,6 @@ export class ShopPanel {
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.label(270, ACTION_BAND.footnoteY, "", {
-      size: 13,
-      color: skin.inkSoft,
-      originX: 0.5,
-      originY: 0.5,
-    });
     this.codexToast = createCodexToast(kit, {
       x: 70,
       y: 1076,
@@ -345,7 +337,6 @@ export class ShopPanel {
     });
     if (key === this.paintKey) return;
     this.paintKey = key;
-    const skin = this.skin;
     const head = shopHeader(ctx, save, st);
     // The material header runs the purse at 20px, so it gets the room between
     // the title and the coin before it shrinks a digit at all.
@@ -403,9 +394,6 @@ export class ShopPanel {
     this.actionBar.show(
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
     );
-    const foot = shopFootnote(ctx, save, st);
-    this.footnote.setText(foot.text);
-    this.footnote.setColor(skinInk(skin, foot.color));
   }
 
   /** Grid heading: the section, how much it holds, the sort and the page. */

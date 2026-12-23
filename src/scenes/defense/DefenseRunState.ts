@@ -220,7 +220,7 @@ export class DefenseRunState
     this.enemyIceRootFx = new EnemyIceRootFxController(scene);
     this.enemyIceStunFx = new EnemyIceStunFxController(scene);
     this.enemyBurnFx = new EnemyBurnFxController(scene);
-    this.enemyBrittleFx = new EnemyBrittleFxController(scene);
+    this.enemyBrittleFx = new EnemyBrittleFxController();
     this.enemyCurseFx = new EnemyCurseFxController(scene);
     this.wu = services.wu;
     this.enemyTargets = services.enemyTargets;

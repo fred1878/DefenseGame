@@ -12,7 +12,7 @@ function tickEnemyBodyFx(
   enemies: Array<{ id: string; sprite: { active: boolean } }>,
   status: EnemySpellStatusMap,
 ) {
-  const brittleFx = new EnemyBrittleFxController({} as never);
+  const brittleFx = new EnemyBrittleFxController();
   const curseFx = new EnemyCurseFxController(
     asScene(
       fakeScene({
