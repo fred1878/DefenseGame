@@ -172,42 +172,56 @@ export async function waitForTapTargets(
 }
 
 /**
- * Tap a game button through the real Phaser input path: wait until the game reports
- * the button's tap target (it only reports buttons that are on screen) at the same
- * spot on two reads in a row (no tween / layout still moving it), then press and
- * release on the canvas there. A broken button handler fails the caller's assertion,
- * unlike calling the e2e API directly.
+ * Tap a game button through the real Phaser input path: wait in-page until
+ * the game reports the button's tap target (it only reports buttons that are
+ * on screen) at the same spot on two reads in a row (no tween / layout still
+ * moving it), then press and release on the canvas there. A broken button
+ * handler fails the caller's assertion, unlike calling the e2e API directly.
+ *
+ * One in-page wait replaces a Playwright poll that paid a protocol round trip
+ * per read; on a slow software-WebGL runner that made a visible button look
+ * missing. A timeout now says whether the target never appeared or kept
+ * moving, with its last position.
  */
 export async function tapGameButton(
   page: Page,
   testId: string,
   { timeout = 20_000 }: { timeout?: number } = {},
 ): Promise<{ x: number; y: number }> {
-  let last: { x: number; y: number } | null = null;
-  let stable: { x: number; y: number } | null = null;
-  await expect
-    .poll(
-      async () => {
-        const pt = await page.evaluate(
-          (id) =>
-            window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null,
-          testId,
-        );
-        if (pt && last && pt.x === last.x && pt.y === last.y) {
-          stable = pt;
-          return true;
+  const res = await page.evaluate(
+    async ({ id, timeoutMs }) => {
+      type Point = { x: number; y: number };
+      const read = (): Point | null =>
+        window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets()?.[id] ?? null;
+      const start = performance.now();
+      let last: Point | null = null;
+      let seen = false;
+      while (performance.now() - start < timeoutMs) {
+        const pt = read();
+        if (pt) {
+          seen = true;
+          if (last && pt.x === last.x && pt.y === last.y) {
+            return { pt, seen: true, last: pt };
+          }
         }
         last = pt;
-        return false;
-      },
-      {
-        timeout,
-        intervals: [50, 100, 200],
-        message: `tap target "${testId}" never settled on screen`,
-      },
-    )
-    .toBe(true);
-  const pt = stable as unknown as { x: number; y: number };
-  await tapCanvas(page, pt.x, pt.y);
-  return pt;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return { pt: null, seen, last };
+    },
+    { id: testId, timeoutMs: timeout },
+  );
+  if (res.pt) {
+    await tapCanvas(page, res.pt.x, res.pt.y);
+    return res.pt;
+  }
+  if (!res.seen) {
+    throw new Error(
+      `tap target "${testId}" never appeared after ${timeout} ms`,
+    );
+  }
+  const where = res.last ? ` at (${res.last.x}, ${res.last.y})` : "";
+  throw new Error(
+    `tap target "${testId}" did not settle after ${timeout} ms (last seen${where})`,
+  );
 }

@@ -76,7 +76,7 @@ Bone Choir is the second exception: its rebuild below moves two nodes between
 stations, changes three rank counts and two prerequisites, retires every
 lifesteal line and adds two nodes, so it ships as data v4 with a
 Bone-Choir-only refund migration.
-The Wager review pass moved Sharp Edge to station IV and Roulette to II, raised
+The Wager review pass moved Sharp Edge to station IV and Stubborn to II, raised
 Loaded Deck to five ranks and added Lucky 7; its table in `TALENTS.md` is the
 current source.
 Anything that changes what a node *does* gets its table row in `TALENTS.md`
@@ -110,7 +110,7 @@ No number in the kit has been agreed.
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Long Second | III | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun; gates Kairos' Due |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
-| Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
+| Kairos' Due | IV | When Long Second's stun procs, 50% per rank chance to stun a 35 × 200 WU line behind the target instead of only that enemy |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
 | Time Well | IV | 10% chance per rank that any stun the player applies lasts ×2; gates Still Field |
 | Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night; needs Attunement III (`attunement: 3`) |
@@ -145,8 +145,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
   `fx_kairos_frost_trail` as a fading ground sprite (art credit in
   `CREDITS.md`). A dot slows as soon as it drops, but draws no marker until the
   deferred FX batch has loaded the sheet.
-- **Kairos' Due:** a weapon-hit hook (`gearProcs`) calls back into the talent
-  runtime, which asks the scene to stun the target and the line behind it.
+- **Kairos' Due:** when a Long Second stun proc applies (`gearProcs`), the talent
+  runtime may ask the scene to stun the line behind the target instead of only
+  that enemy.
 
 ### Still open
 
@@ -188,14 +189,14 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
 | House Odds | II | +1.5% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
 | Lucky Coin | II | +4% crit damage; the coin is 60/40 (needs Copper Coin) |
-| Roulette | II | +3% crit chance/rank |
+| Stubborn | II | +3% crit chance/rank · 12% chance to ignore an enemy crit |
 | Snake Eyes | III | +6% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
 | Jackpot | III | +4% crit chance; every won flip banks 1 gold, paid only if the night is won — the pick-one pair |
 | Card Sharp | III | +4% attack speed and +4% move speed per rank |
 | Lucky 7 | III | every 7th crit deals +50 / +100 / +777% crit damage at ranks 1–3 |
 | Sharp Edge | IV | +1 weapon damage per rank for every 8% crit chance |
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
-| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs a learned coin; does not deal crit damage) |
+| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs Lucky Coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
 | Loaded Deck | IV | each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
@@ -591,7 +592,7 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
 | V | **Undying Will** | 1 | +45% melee damage, rising from 60% HP to 0 (pick-one) |
-| V | **Hold the Line** | 3 | +3 armour, +4 max HP per rank |
+| V | **Hold the Line** | 3 | +1 flat reduction every 0.5 s planted (to +3 at 3/3); one planted step decays every 0.25 s moving |
 | V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* |
 | V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
@@ -621,7 +622,7 @@ Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.
 - **`mailRangedGuard`** — the resolver already tells melee from ranged by the
   attacker id, so the guard multiplies only the ranged branch, and
   `gearArmourIsAllMail()` reads the five armour slots at loadout time.
-- **`critIgnore`** — `rollEnemyCrit` re-rolls a landed crit as a plain hit.
+- **`critIgnore`** — **Stubborn** (Wager): `rollEnemyCrit` re-rolls a landed crit as a plain hit.
 - **`thunderousRebuke`** — `{ hits, weaponDamagePct, knockbackWu, radiusWu }`;
   the hit-taken report counts to five and asks the scene for the shockwave,
   which damages and knocks back everything in radius.

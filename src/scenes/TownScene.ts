@@ -109,6 +109,7 @@ export class TownScene extends Phaser.Scene {
   private setTalentVigils: ((n: number) => void) | null = null;
   private buildingControls = new Map<string, TownBuildingControl>();
   private statusFlashEvent: Phaser.Time.TimerEvent | null = null;
+  private pendingStatusMessage: string | null = null;
   private touchDebug!: TouchInputDebugDraw;
   private fpsOverlay!: FpsDebugOverlay;
   private readonly overlays = new TownOverlays(this, {
@@ -147,6 +148,11 @@ export class TownScene extends Phaser.Scene {
 
   constructor() {
     super({ key: "Town" });
+  }
+
+  /** `statusMessage` is a one-shot line passed by the scene that returns here. */
+  init(data?: { statusMessage?: string }): void {
+    this.pendingStatusMessage = data?.statusMessage ?? null;
   }
 
   create(): void {
@@ -190,6 +196,11 @@ export class TownScene extends Phaser.Scene {
       this.buildingControls.set(c.buildingId, c);
     }
     this.refreshStatus(store);
+    if (this.pendingStatusMessage) {
+      const message = this.pendingStatusMessage;
+      this.pendingStatusMessage = null;
+      this.flashTransientStatus(message, store);
+    }
 
     const buttons = createTownHeaderButtons(this, {
       vigils: pointsAvailable(

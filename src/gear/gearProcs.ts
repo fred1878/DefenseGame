@@ -4,7 +4,7 @@ import { applyHealAmount } from "../combat/rules/SpellEffects";
 import type { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import {
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   talentLifestealScale,
 } from "../combat/rules/talentHooks";
 import { noteLifeStealHeal } from "../combat/rules/lifeSteal";
@@ -45,7 +45,9 @@ function applyOneProc(
     // Procs author the slow as a percent; the status map stores a fraction.
     status.applySlow(enemyId, proc.slowPct / 100, proc.ms);
   } else {
-    status.applyStun(enemyId, proc.ms);
+    talentApplyStunFromProc(enemyId, proc.ms, proc.source, (id, ms) =>
+      status.applyStun(id, ms),
+    );
   }
 }
 
@@ -101,6 +103,4 @@ export function applyWeaponHitEffects(opts: {
     include: rollsOnWeaponHit,
     rng,
   });
-  // Talent reactions that need the hit's target (Kairos' Due line stun).
-  noteTalentWeaponHitTalent(opts.enemyId);
 }

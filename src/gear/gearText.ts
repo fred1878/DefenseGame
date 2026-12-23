@@ -810,8 +810,13 @@ export function equipDiff(
   catalog: GearCatalog,
   gear: SaveGear,
   uid: number,
+  relicUnlocked = false,
 ): StatDiff[] {
-  return diffGear(catalog, gear, equipItem(catalog, gear, uid));
+  return diffGear(
+    catalog,
+    gear,
+    equipItem(catalog, gear, uid, undefined, relicUnlocked),
+  );
 }
 
 /** Lines appended to the night-end summary for gear drops. */

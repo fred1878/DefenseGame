@@ -42,6 +42,18 @@ const CFG = normalizeDayActivities({
       adventureMapId: "adv-plain",
       rewards: [{ kind: "gold", amount: 5 }],
     },
+    {
+      id: "relic_run",
+      kind: "adventure",
+      label: "Relic Run",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 1,
+      mapSize: "small",
+      adventureMapId: "adv-relic",
+      rewards: [{ kind: "permanentUpgrade", upgradeId: "bag_row_5" }],
+    },
   ],
 });
 
@@ -246,6 +258,22 @@ describe("resolveAdventureEndSave", () => {
     expect(leg.save.quests?.progress.quest_hunt).toEqual(
       activeQuest.quests.progress.quest_hunt,
     );
+  });
+
+  it("reports a newly unlocked permanent in unlockedLine once", () => {
+    const fresh = resolveAdventureEndSave({
+      save: withDay(),
+      result: { activityId: "relic_run", won: true },
+      ...opts,
+    });
+    expect(fresh.save.permanents).toEqual(["bag_row_5"]);
+    expect(fresh.unlockedLine).toBe("Permanent unlocked: +5 bag slots");
+    const owned = resolveAdventureEndSave({
+      save: withDay({}, { permanents: ["bag_row_5"] }),
+      result: { activityId: "relic_run", won: true },
+      ...opts,
+    });
+    expect(owned.unlockedLine).toBe("");
   });
 
   it("pays an activity with no completion flag and ignores an unknown activity", () => {

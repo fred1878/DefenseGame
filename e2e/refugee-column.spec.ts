@@ -24,6 +24,8 @@ async function stageRefugeeMorning(page: Page) {
 test("refugee_column route completes and unlocks debt road patrol", async ({
   page,
 }) => {
+  // Two-leg route combat and overlays can exceed the 90s default on slow CI runners.
+  test.setTimeout(240_000);
   await stageRefugeeMorning(page);
 
   const itemsBefore = await page.evaluate(

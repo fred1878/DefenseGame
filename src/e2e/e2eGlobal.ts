@@ -82,6 +82,12 @@ export type DefenseGameE2EApi = {
   setFocusEnemyId(enemyId: string | null): void;
   /** Deathless Shadowform + talent bolt procs for the rest of the defense run. */
   primeDeathlessShadowform(): void;
+  /** Frost Brittle talent ability for the rest of the defense run (E2E). */
+  primeBrittleTalent(): void;
+  /** Focus-target affliction strip tile ids (`enemy_afflict_*`). */
+  getFocusAfflictionIds(): string[];
+  /** Sprite `tintTopLeft` for a living enemy; null when missing. */
+  getEnemyTintTopLeft(enemyId: string): number | null;
   /** "melee" | "ranged" | "auto" in Defense; null outside Defense. */
   getAttackMode(): string | null;
   /** HP of each living enemy in the active Defense scene. */

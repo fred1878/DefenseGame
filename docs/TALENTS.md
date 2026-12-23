@@ -162,10 +162,15 @@ lift only the flasks.
 | I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +6% bomb radius · **Volatile Mix** 2: +8% blast damage |
 | II | **Static Charge** 1: standing still ramps up to +100% spell damage over 5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage, frost spells mark Brittle for 3 s (+5/10% damage taken from non-frost sources per rank) · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* |
 | III | **Ignite** 1: spell crits burn for 20% of the hit a second until the target dies · **Combustion** 1: each spell hit that fails to crit adds +5% spell crit chance and +10% spell crit damage, resetting on a spell crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse 2/2)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* |
-| IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 20 damage *(needs Combustion)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
+| IV | **Powder Keg** 1: spell crits leave a keg that detonates after 1.5 s for 20 damage · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
 | V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +5% crit damage, +10% bomb damage |
 
 Attunement: I +5% spell power · II +8% bomb damage · III +8% blast damage.
+
+Brittle shows on the focus-target affliction strip (snowflake icon, pulses in its
+last seconds) and tints the enemy sprite ice blue while no stronger body tint
+owns the sprite; deep-freeze stun and curse keep their tints when they overlap,
+and brittle will not call `clearTint` on expiry if either debuff is still up.
 
 Destruction replaces Marksman on the bar and in six pacts; the ranged nodes
 moved to Defender, below. Spell power and element damage apply to every spell
@@ -240,7 +245,7 @@ it.
 | I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Echo Step** 2: moving leaves a 26 WU trail that slows 30% for 1 s (60% for 2 s at 2/2) · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
 | II | **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* · **Winds of Change** 3: +2% slow strength and +15% frost spell range and radius per rank |
 | III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Long Second** 2: 10% chance to stun 1.2 s *(gates Kairos' Due)* |
-| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* · **Time Well** 3: 10% chance a stun lasts twice as long *(gates Still Field)* |
+| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Kairos' Due** 2: when Long Second stuns, 50/100% chance per rank to stun a 35 × 200 WU line behind the target instead of only that enemy *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* · **Time Well** 3: 10% chance a stun lasts twice as long *(gates Still Field)* |
 | V | **Rewind** 1: +15 max HP, −5% spell cooldowns — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes; pick-one, Attunement III)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup *(no attunement gate)* · **Still Field** 2: +0.5 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3; no attunement gate)* |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
@@ -297,9 +302,9 @@ twice and pays a bonus when both land.
 | Station | Nodes |
 |---------|-------|
 | I | **Loaded Dice** 1: +1% crit chance · 40% chance a failed crit roll is taken again · **Copper Coin** 1: +2% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +5% crit damage |
-| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +1.5% crit chance/rank · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +3% crit chance · **Card Sharp** 2: a crit grants +4% attack speed and +4% move speed per rank for 2 s |
+| II | **Double or Nothing** 2: +2% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +1.5% crit chance/rank · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +4% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Stubborn** 2: +3% crit chance · 12% chance to ignore an enemy crit · **Card Sharp** 2: a crit grants +4% attack speed and +4% move speed per rank for 2 s |
 | III | **Snake Eyes** 1: +6% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +1% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
-| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs a learned coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
+| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 8% crit chance · **All In** 1: up to +30% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +15% chance/rank a failed crit still flips the coin *(needs Lucky Coin)* · **Oddsmaker** 2: +5% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
 | V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
@@ -338,7 +343,7 @@ is the busiest tree in the game and the one that most needs a feel pass.
 | II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
 | III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +0.5 reduction · **Bulwark Stance** 2: +5 armour while the melee weapon deals slashing damage · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Iron Grit** 2: +1% lifesteal, +1 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
-| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +45% melee damage, rising from 60% HP to 0 — pick one · **Hold the Line** 3: +3 armour, +4 max HP per rank · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
+| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +45% melee damage, rising from 60% HP to 0 — pick one · **Hold the Line** 3: +1 flat reduction every 0.5 s planted (to +3 at 3/3); one planted step decays every 0.25 s moving · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
 The five winds are one chain and stack: each fires once a night when its own
 threshold is crossed, and their heals overlap. Each pays 5% of max HP a second
@@ -419,8 +424,8 @@ into an empty seat, or swapping with a neighbour that gates nothing — and the
 step is kept only when it clears at least one jog without pushing any link
 further from its parent. So a talent that gates another moves too, with its
 children, rather than leaving their chains to elbow around it; a talent that
-gates nothing gives up its seat the same way, which is what made Combustion
-stand over Powder Keg instead of over Shatterpoint. The air
+gates nothing gives up its seat the same way when a straight drop from a
+neighbour needs the column. The air
 above an orb whose own link drops down its column belongs to that link: a run
 that would otherwise come back down that column beside it steps aside at the
 neck just under the parent orb and takes a lane of its own, since two elbows

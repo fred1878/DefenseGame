@@ -390,6 +390,35 @@ describe("DayPlannerOverlay overview, tabs and commit", () => {
     expect(texts()).toContain("That time is spent.");
   });
 
+  it("shows the permanent preview on a ready card and the unlocked line after commit", () => {
+    const cfg = normalizeDayActivities({
+      activities: [
+        {
+          id: "perm",
+          kind: "menu",
+          label: "Perm Menu",
+          segments: ["morning"],
+          exclusive: true,
+          durationSegments: 1,
+          nightMin: 2,
+          mapSize: "none",
+          rewards: [{ kind: "permanentUpgrade", upgradeId: "relic_slot" }],
+        },
+      ],
+    });
+    const { onChange, tap, texts } = open(withDay({}), cfg);
+    expect(texts()).toContain(
+      "Permanent: +1 equip on gear panel Relic row (not shared with ring/amulet)",
+    );
+    tap("day-activity-commit-perm");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const next = onChange.mock.calls[0]![0] as SaveGame;
+    expect(next.permanents).toEqual(["relic_slot"]);
+    expect(texts()).toContain(
+      "Perm Menu — Time spent.\nPermanent unlocked: +1 equip on gear panel Relic row (not shared with ring/amulet)",
+    );
+  });
+
   it("lists quests and calls onQuestTurnIn for a ready evening turn-in", () => {
     const onQuestTurnIn = vi.fn();
     const progress = {

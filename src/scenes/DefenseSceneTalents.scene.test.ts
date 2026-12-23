@@ -22,9 +22,14 @@ import {
 import {
   noteTalentCrit,
   noteTalentHitIgnored,
-  noteTalentWeaponHitTalent,
   talentIgnoreEnemyCrit,
 } from "../combat/rules/talentHooks";
+import { applyWeaponHitEffects } from "../gear/gearProcs";
+import {
+  emptyRuntime,
+  gearRuntime,
+  replaceGearRuntime,
+} from "../gear/gearRuntimeState";
 import {
   emptyAbilities,
   type TalentAbilities,
@@ -188,20 +193,41 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
   it("Kairos' Due stuns the target and the line behind it only", () => {
     quietField();
     install({
-      lineStun: { chancePct: 100, stunMs: 3000, widthWu: 40, lengthWu: 200 },
+      lineStun: { chancePct: 100, widthWu: 40, lengthWu: 200 },
     });
+    const beforeRt = gearRuntime;
+    const rt = emptyRuntime();
+    rt.stats.procs = [
+      {
+        kind: "stun",
+        chancePct: 100,
+        ms: 3000,
+        source: "node:long_second:0",
+        hitScope: "weaponAndSpellDirect",
+      },
+    ];
+    replaceGearRuntime(rt);
     const target = spawnTank(60, 0);
     const behind = spawnTank(120, 0);
     const beside = spawnTank(60, 200);
     const front = spawnTank(-80, 0);
     h().step(1);
     vi.spyOn(Math, "random").mockReturnValue(0);
-    noteTalentWeaponHitTalent("nobody");
-    noteTalentWeaponHitTalent(target.id);
-    expect(stunned(target.id)).toBe(true);
-    expect(stunned(behind.id)).toBe(true);
-    expect(stunned(beside.id)).toBe(false);
-    expect(stunned(front.id)).toBe(false);
+    try {
+      applyWeaponHitEffects({
+        enemyId: target.id,
+        damage: 1,
+        status: defense.run.enemySpellStatus,
+        player: defense.run.player.damageable,
+        rng: () => 0,
+      });
+      expect(stunned(target.id)).toBe(true);
+      expect(stunned(behind.id)).toBe(true);
+      expect(stunned(beside.id)).toBe(false);
+      expect(stunned(front.id)).toBe(false);
+    } finally {
+      replaceGearRuntime(beforeRt);
+    }
   });
 
   it("one swing that catches three enemies refunds Second Cut once", () => {
@@ -244,6 +270,7 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     const hp1 = enemy.damageable.hp;
     applyDamage(enemy.damageable, playerSpellHit(100, "fire", "blast"));
     expect(hp1 - enemy.damageable.hp).toBeGreaterThan(100);
+    bleed.mockClear();
     // A melee crit bleeds on its own channel: half the hit over three seconds.
     noteTalentCrit(enemy.id, "weapon", 10, 50, 200, "melee");
     expect(bleed).toHaveBeenCalledTimes(1);

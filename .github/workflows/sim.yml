@@ -321,10 +321,18 @@ jobs:
     runs-on: ubuntu-24.04
     # A full replay (30 strategies, nights 7-20, 150 campaigns each) is about
     # 100 minutes on a 4-vCPU runner; the fights are CPU-bound fixed steps.
-    # The night 1-25 enemy-power sweep (1,000 fights) ran past 300 minutes on a
-    # slow runner (run 51068612376, 22 Dec 2026), so the job takes GitHub's
-    # 360-minute maximum for a hosted runner.
+    # The night 1-25 enemy-power sweep (1,000 fights plus the paired enemy
+    # replay) filled the 360-minute limit (runs 51068612376 and 51214123267,
+    # 22-23 Dec 2026), so enemy-power splits its nights across five parallel
+    # jobs; each part replays a fifth of the sample and stays inside the limit.
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        # Five parts of the nights for enemy-power; every other fight task
+        # keeps one job with the whole nights list (see "Select this part's
+        # nights").
+        part: ${{ fromJSON(inputs.task == 'enemy-power' && '[1,2,3,4,5]' || '[1]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -388,10 +396,37 @@ jobs:
             console.log(`inputs ok: ${nights.length} nights x ${tiers.length} tiers, ${process.env.RUNS} campaigns, seed ${process.env.SEED}`);
           '
 
+      # Enemy-power runs one job per part: the nights list is cut into five
+      # contiguous parts so the replay and the paired enemy replay of each part
+      # fit inside the job's 360-minute limit. Every other fight task is one
+      # job with the whole list. `PART_NIGHTS` is exported to the replay and
+      # the enemy-power steps; a part with no nights (fewer than five nights
+      # asked for) passes through and plays nothing.
+      - name: Select this part's nights
+        env:
+          NIGHTS: ${{ inputs.nights }}
+          PART: ${{ matrix.part }}
+          SPLIT: ${{ inputs.task == 'enemy-power' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const nights = String(process.env.NIGHTS).split(",");
+            const part = Number(process.env.PART);
+            const parts = process.env.SPLIT === "true" ? 5 : 1;
+            const start = Math.floor(((part - 1) * nights.length) / parts);
+            const end = Math.floor((part * nights.length) / parts);
+            const slice = nights.slice(start, end).join(",");
+            fs.appendFileSync(process.env.GITHUB_ENV, `PART_NIGHTS=${slice}\n`);
+            console.log(`part ${part}/${parts}: ${slice ? `nights ${slice}` : "no nights"}`);
+          '
+
       # An earlier dispatch keeps its sweep saves in the `fight-model-<task>`
       # corpus artifact for 90 days (at most the newest two copies per task
       # name); the replay reads them instead of playing the sim again, so a
-      # report and a refit can be scored on the very same fights.
+      # report and a refit can be scored on the very same fights. An
+      # enemy-power run keeps one corpus per part, so all of their snapshots
+      # are merged into one file.
       - name: Download the earlier run's saves
         if: inputs.fight_corpus != ''
         env:
@@ -401,9 +436,17 @@ jobs:
           set -euo pipefail
           mkdir -p sim-output/corpus
           gh run download "$RUN" --dir sim-output/corpus
-          saves=$(find sim-output/corpus -name snapshots.json -print -quit)
-          if [ -z "$saves" ]; then echo "no snapshots.json in run $RUN"; exit 1; fi
-          echo "saves: $saves"
+          mapfile -t parts < <(find sim-output/corpus -name snapshots.json | sort)
+          if [ "${#parts[@]}" -eq 0 ]; then echo "no snapshots.json in run $RUN"; exit 1; fi
+          saves=sim-output/corpus/snapshots.json
+          node -e '
+            const fs = require("node:fs");
+            const [out, ...files] = process.argv.slice(1);
+            const rows = [];
+            for (const file of files) rows.push(...JSON.parse(fs.readFileSync(file, "utf8")));
+            fs.writeFileSync(out, JSON.stringify(rows));
+            console.log(`merged ${rows.length} saves from ${files.length} file(s)`);
+          ' "$saves" "${parts[@]}"
           echo "FIGHT_SAVES=$saves" >> "$GITHUB_ENV"
 
       - name: Cache Playwright browsers
@@ -445,6 +488,8 @@ jobs:
           TASK: ${{ inputs.task }}
         run: |
           set -euo pipefail
+          nights="${PART_NIGHTS:-$NIGHTS}"
+          if [ -z "$nights" ]; then echo "no nights in this part"; exit 0; fi
           mkdir -p sim-output/fights
           # A corpus from an earlier dispatch replays its saves; the filters
           # still apply, so the strategies, tiers and nights have to be a
@@ -456,7 +501,7 @@ jobs:
           arms_args=()
           if [ "${TASK}" = "arms" ]; then arms_args=(--arms both,gear,talents); fi
           npm run sim:fights -- run \
-            --nights "${NIGHTS}" \
+            --nights "${nights}" \
             --strategies "${STRATEGIES}" \
             --tiers "${TIERS}" \
             --runs "${CAMPAIGNS}" \
@@ -627,13 +672,15 @@ jobs:
           TIERS: ${{ inputs.fight_tiers }}
         run: |
           set -euo pipefail
+          nights="${PART_NIGHTS:-$NIGHTS}"
+          if [ -z "$nights" ]; then echo "no nights in this part"; exit 0; fi
           out=sim-output/fights/sweep
           npm run sim:fights -- nights "$out" | tee "$out/nights.log"
 
           # Scale the body with the largest priced count on the sampled nights,
           # so the perturb replay changes the budget by a readable amount and
           # needs no extra dispatch input to name it.
-          read -r body night < <(NIGHTS="$NIGHTS" node -e '
+          read -r body night < <(NIGHTS="$nights" node -e '
             const fs = require("node:fs");
             const waves = JSON.parse(fs.readFileSync("public/data/waves.json", "utf8"));
             const enemies = JSON.parse(fs.readFileSync("public/data/enemies.json", "utf8"));
@@ -654,7 +701,7 @@ jobs:
             --wall 1 --armour 1 --no-control \
             --strategies "$STRATEGIES" \
             --tiers "$TIERS" \
-            --nights "$NIGHTS" \
+            --nights "$nights" \
             --enemy "${body}@${night}=0.5,${body}@${night}=2" \
             --out sim-output/perturb/enemy | tee sim-output/perturb/enemy.log
 
@@ -762,22 +809,26 @@ jobs:
       # only. Its rebuild is a 100-minute run, so it outlives the 14-day
       # default. `cleanup-artifacts.yml` keeps at most the newest two copies of
       # each task name. `perturb` has no sweep saves, so it uploads nothing here.
+      # Enemy-power runs five jobs, so each part carries `-part-<n>` in its
+      # artifact names (`fight-model-enemy-power-part-1`, ...); every other
+      # task keeps the plain `fight-model-<task>` name.
       - name: Upload the fight corpus
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: fight-model-${{ inputs.task }}
+          name: "fight-model-${{ inputs.task }}${{ inputs.task == 'enemy-power' && format('-part-{0}', matrix.part) || '' }}"
           path: sim-output/fights/sweep/snapshots.json
           if-no-files-found: ignore
           retention-days: 90
 
       # Reports, fit results and logs: 7 days. The sweep saves are already in
-      # the corpus artifact above, so they are left out here.
+      # the corpus artifact above, so they are left out here. A part's results
+      # carry the night factors for its five nights (`fights/sweep/enemy-power.md`).
       - name: Upload the fight reports and logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: fight-model-${{ inputs.task }}-results
+          name: "fight-model-${{ inputs.task }}${{ inputs.task == 'enemy-power' && format('-part-{0}', matrix.part) || '' }}-results"
           path: |
             sim-output/
             !sim-output/fights/sweep/snapshots.json

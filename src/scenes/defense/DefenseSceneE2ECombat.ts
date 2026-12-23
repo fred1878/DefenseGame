@@ -51,6 +51,7 @@ import {
 } from "../../gear/gearRuntime";
 import { setTalentAbilities } from "../../talents/talentCombat";
 import { emptyAbilities } from "../../talents/talentAbilities";
+import { enemySpellStatusBuffEntries } from "../../ui/hud/enemySpellStatusHud";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
 import type { ReportTab } from "../../ui/panels/NightReportPanel";
 
@@ -273,6 +274,39 @@ export function defenseSceneE2ePrimeDeathlessShadowform(
     },
   });
   scene.run.shadowformEndsAt = scene.time.now + 50_000;
+}
+
+/** Destruction Brittle for frost-spell-hit E2E (no full talent tree). */
+export function defenseSceneE2ePrimeBrittleTalent(
+  _scene: DefenseSceneE2eDelegate,
+): void {
+  setTalentAbilities({
+    ...emptyAbilities(),
+    frostBrittle: { pct: 10, ms: 3000 },
+  });
+}
+
+/** Affliction strip ids for the focused enemy (Brittle, curse, stun, …). */
+export function defenseSceneE2eFocusAfflictionIds(
+  scene: DefenseSceneE2eDelegate,
+): string[] {
+  const focusId = scene.run.targeting.focusEnemyId;
+  if (!focusId) return [];
+  return enemySpellStatusBuffEntries(focusId, scene.run.enemySpellStatus).map(
+    (e) => e.id,
+  );
+}
+
+/** Phaser sprite tint on a living enemy (`0xffffff` when untinted). */
+export function defenseSceneE2eEnemyTintTopLeft(
+  scene: DefenseSceneE2eDelegate,
+  enemyId: string,
+): number | null {
+  const enemy = scene.run.enemies.find(
+    (e) => e.id === enemyId && e.damageable.alive,
+  );
+  if (!enemy) return null;
+  return enemy.sprite.tintTopLeft;
 }
 
 export function defenseSceneE2eEnemyCount(
