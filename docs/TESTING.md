@@ -116,7 +116,9 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
 ### API (`__DEFENSEGAME_E2E__.api`)
 
 - `startNight()`, `setStick(dx, dy, ms?)`, `clearStick()`
-- `tapMelee()`, `tapRanged()`, `castSpell(slot)`
+- `tapMelee()`, `tapRanged()`, `castSpell(slot)` — `tapMelee()` keeps the
+  facing that movement left on the hero (it never turns the hero east); with no
+  enemy on the field it spawns one 48 units in front along that facing
 - `getSave()` / `setSave(partial)`
 - `setDefenseWallHp(hp)` / `clearDefenseWallHpOverride()` — wall HP pin that
   survives the night start (the frame tick keeps it from dropping), for
@@ -306,6 +308,29 @@ CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/4` 
 
 - **CI:** No `toHaveScreenshot` and **no committed snapshot PNGs** under `e2e/`. UI correctness is covered by tap targets, layout probes, texture audits, and related specs.
 - **Human review:** After intentional UI changes, run `scripts/capture/capture-ui-visual.mjs` (or `capture-defense-hud.mjs`). See **[MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md)** for paths, md5 checks, and stale-hash policy.
+
+## Hero clip playtest
+
+The hero must keep one body height for every clip and facing. The measured
+sheet for the last playtest is [screenshots/hero-clip-playtest.png](./screenshots/hero-clip-playtest.png).
+
+To repeat it in the running game:
+
+1. Run `npm run dev` and open the app with `?e2e=1`.
+2. Start a Defense night and set god mode (the hero cannot die).
+3. For each of the 8 facings, hold the stick (`api.setStick(dx, dy)`) and:
+   - let `run` play (the hero's moving clip; `walk` is registered but the
+     hero does not play it);
+   - release the stick and let `idle` play;
+   - click the real ATK button while moving (`runAttack`) and while standing (`attack`);
+   - cast an instant spell while moving and while standing (`castInstant`).
+4. Read the live hero sprite: `anims.currentAnim.key` shows the clip and
+   facing, and `displayHeight * (body height fraction for that clip and facing)`
+   gives the drawn body height. It must match the facing target
+   (`PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION`, 58.2–60.1 px) for every clip.
+5. Snap the stick to the opposite facing while running, and let auto-attack
+   or `api.tapMelee()` turn the hero, to check the height across a facing
+   switch. `api.tapMelee()` keeps the current facing; it does not force east.
 
 ## Adding a Playwright spec
 
