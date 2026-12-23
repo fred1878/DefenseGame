@@ -167,6 +167,11 @@ lift only the flasks.
 
 Attunement: I +5% spell power · II +8% bomb damage · III +8% blast damage.
 
+Brittle shows on the focus-target affliction strip (snowflake icon, pulses in its
+last seconds) and tints the enemy sprite ice blue while no stronger body tint
+owns the sprite; deep-freeze stun and curse keep their tints when they overlap,
+and brittle will not call `clearTint` on expiry if either debuff is still up.
+
 Destruction replaces Marksman on the bar and in six pacts; the ranged nodes
 moved to Defender, below. Spell power and element damage apply to every spell
 on the bar, and bombs take `gearSpellDamageMult` at the blast so a flask scales

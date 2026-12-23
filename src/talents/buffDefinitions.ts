@@ -284,8 +284,9 @@ export const ENEMY_AFFLICTIONS = {
   },
   brittled: {
     label: "Brittle",
-    icon: { sheet: "talent", name: "skull-crack", tint: 0xb8e8ff },
+    icon: { sheet: "talent", name: "snowflake-2", tint: 0x5eb0f0 },
     category: "affliction",
+    pulse: "ending",
   },
 } as const satisfies Record<string, BuffSpec>;
 

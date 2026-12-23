@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { fakeGameObject, fakeScene } from "../../test/fakeScene";
 import {
   defenseSceneE2eBottomChromeTextureKey,
@@ -8,8 +9,11 @@ import {
   defenseSceneE2eDamagePlayer,
   defenseSceneE2eEndlessEnemyId,
   defenseSceneE2eEndlessEnemyIds,
+  defenseSceneE2eEnemyTintTopLeft,
+  defenseSceneE2eFocusAfflictionIds,
   defenseSceneE2eForceWinNight,
   defenseSceneE2eFrostArmorState,
+  defenseSceneE2ePrimeBrittleTalent,
   defenseSceneE2eGetUiTapTargets,
   defenseSceneE2eHasLeaveEndlessButton,
   defenseSceneE2eIsTouchButtonPressed,
@@ -371,6 +375,29 @@ describe("spell cast state", () => {
       phase: "channeling",
       readyWindupSpellIds: ["fire_bolt", "rend"],
     });
+  });
+});
+
+describe("brittle affliction probes", () => {
+  it("lists focus afflictions and reads enemy sprite tint", () => {
+    const scene = makeScene();
+    const enemy = makeEnemy("e1", "grunt");
+    (enemy.sprite as { tintTopLeft?: number }).tintTopLeft = 0x5eb0f0;
+    setEnemies(scene, [enemy]);
+    const status = new EnemySpellStatusMap();
+    status.applyBrittle("e1", 10, 3000);
+    (
+      scene.run as unknown as { enemySpellStatus: EnemySpellStatusMap }
+    ).enemySpellStatus = status;
+    (
+      scene.run as unknown as { targeting: { focusEnemyId: string | null } }
+    ).targeting = { focusEnemyId: "e1" };
+    expect(defenseSceneE2eFocusAfflictionIds(scene)).toEqual([
+      "enemy_afflict_brittled",
+    ]);
+    expect(defenseSceneE2eEnemyTintTopLeft(scene, "e1")).toBe(0x5eb0f0);
+    expect(defenseSceneE2eEnemyTintTopLeft(scene, "missing")).toBeNull();
+    defenseSceneE2ePrimeBrittleTalent(scene);
   });
 });
 
