@@ -994,9 +994,9 @@
           "requires": []
         },
         {
-          "id": "roulette",
-          "name": "Roulette",
-          "icon": "bullseye",
+          "id": "stubborn",
+          "name": "Stubborn",
+          "icon": "rock",
           "station": 2,
           "maxRank": 2,
           "description": ".",

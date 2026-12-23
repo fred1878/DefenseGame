@@ -40,7 +40,7 @@ single-owner rules, not budgets.
 | Attack speed as a stacking resource | **Blade** | a heads-up buff or an ally line may add flat attack speed |
 | Flat attack speed (not a stack) | nobody | any tree may use it to serve its mechanic; Defender leans on it hardest today |
 | Raw damage percentage | nobody | five trees carry it; it is the shared axis and never a headline |
-| Dodging or negating a hit | **Kairos** (De-sync) | Wager (Snake Eyes) keeps one; no fourth tree |
+| Dodging or negating a hit | **Kairos** (De-sync) | Wager (Snake Eyes, Stubborn) keeps one or two; no fourth tree |
 | Answering a hit (counter or reflect) | **Blade** (riposte) | Kairos' Stolen Frame is the reflect; each keeps its own one |
 | A counter that builds from an event | shared | every tree uses one; only Blade and Survivor build a fight around it |
 | Move speed as a resource | **Kairos** | a tree may add flat move speed for positioning |
@@ -165,12 +165,12 @@ are left out: a pact is supposed to mix two trees.
 | Attack speed | 5 trees: Blade, Bone Choir, Kairos (Borrowed Hour), Wager (Card Sharp), Defender (attunement, Quick Nock, Suppressing Fire, Volley) | Blade owns the stack; flat haste is seasoning. Defender leaning on it is a warning for its kit, not an identity. |
 | Raw damage percentage | 5 trees: Blade (attunement, Executioner), Bone Choir (Rite of Bones, The Choir), Wager (attunement, Copper Coin, The Twenty-First), Survivor (Last Stand), Defender (attunement, Deadeye, Hunter's Mark) | Shared axis, nobody owns it. Keep it under a fifth of a tree, and never in the capstone slot unless the capstone is about something else. |
 | Spell power | Destruction (attunement, Overcharge, Master Artificer) and Bone Choir (attunement, Grave Touch) | Destruction owns spell damage. Bone Choir's spell power is a support stat: the tree's spells feed its spell vamp. Keep it that way; no new spell-power node in Bone Choir. |
-| Dodge or negate a hit | Kairos (De-sync), Wager (Snake Eyes) | Kairos owns it. Wager's is a crit roll, tied to that tree's own roll. No fourth tree. |
+| Dodge or negate a hit | Kairos (De-sync), Wager (Snake Eyes, Stubborn) | Kairos owns dodge. Wager keeps Snake Eyes (player crit roll) and Stubborn (ignore enemy crit). No fourth tree. |
 | Answer a hit | Blade (Riposte, Counterguard), Kairos (Stolen Frame) | Blade answers with a stun; Kairos reflects. Two different answers are fine. Do not copy one into the other's tree. |
 | A counter that builds | Blade (flurry, momentum, wide arc), Destruction (Combustion, The Twenty-First), Survivor (Adaptive Armor, Grit, Hold the Line), Kairos (Sands of Time) | Shared pattern, keep it. Only Blade and Survivor may make it the tree's core. Kairos' ramp is tempo, not stacks, so it stays one node. |
 | Threshold heals and restore | Survivor (five winds), Bone Choir (Grave Pact), Kairos (Rewind), Blade (Undying) | Survivor owns healing. Each other tree keeps one recovery line; none adds a second. |
 | Kill payoff | Blade (Blood Fury, Bloodthirsty), Bone Choir (revive charge), Wager (Jackpot gold) | Blade owns "a kill makes you stronger this fight". Bone Choir's charge and Wager's gold are their own resources, not a second kill tree. |
-| On-hit control outside Kairos | Blade (Executioner, 15% stun), Defender (Frost Tips, slow) | Kairos owns control. Blade's capstone rider stays one node; no third tree adds one. Defender's slow leaves with the parked nodes. |
+| On-hit control outside Kairos | Blade (Executioner, +15% vs controlled), Defender (Frost Tips, slow) | Kairos owns control. Blade's capstone rider stays one node; no third tree adds one. Defender's slow leaves with the parked nodes. |
 
 ## Fixes for the worst overlaps, ranked
 
