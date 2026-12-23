@@ -76,7 +76,7 @@ Bone Choir is the second exception: its rebuild below moves two nodes between
 stations, changes three rank counts and two prerequisites, retires every
 lifesteal line and adds two nodes, so it ships as data v4 with a
 Bone-Choir-only refund migration.
-The Wager review pass moved Sharp Edge to station IV and Roulette to II, raised
+The Wager review pass moved Sharp Edge to station IV and Stubborn to II, raised
 Loaded Deck to five ranks and added Lucky 7; its table in `TALENTS.md` is the
 current source.
 Anything that changes what a node *does* gets its table row in `TALENTS.md`
@@ -188,14 +188,14 @@ special crits. A cut never takes a hit that would land below 1 damage.
 | Double or Nothing | II | +2% crit damage/rank; the coin's payout and cut are ×2 per rank (×2, then ×4) |
 | House Odds | II | +1.5% crit chance/rank, +30% chance/rank a failed crit roll is taken again (70% then 100% with Loaded Dice; needs Loaded Dice) |
 | Lucky Coin | II | +4% crit damage; the coin is 60/40 (needs Copper Coin) |
-| Roulette | II | +3% crit chance/rank |
+| Stubborn | II | +3% crit chance/rank · 12% chance to ignore an enemy crit |
 | Snake Eyes | III | +6% crit damage; an enemy crit rolls your crit chance and a success takes no damage |
 | Jackpot | III | +4% crit chance; every won flip banks 1 gold, paid only if the night is won — the pick-one pair |
 | Card Sharp | III | +4% attack speed and +4% move speed per rank |
 | Lucky 7 | III | every 7th crit deals +50 / +100 / +777% crit damage at ranks 1–3 |
 | Sharp Edge | IV | +1 weapon damage per rank for every 8% crit chance |
 | All In | IV | up to +30% crit damage as health falls from 50% to 0 |
-| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs a learned coin; does not deal crit damage) |
+| Wildcard | IV | +15% chance/rank a failed crit still flips the wager coin (needs Lucky Coin; does not deal crit damage) |
 | Oddsmaker | IV | +5% crit damage/rank; crit is rolled twice every hit, and both landing adds 30%/rank of the crit's damage (needs House Odds) |
 | Loaded Deck | IV | each kill loads a card: +0.2% crit chance and +0.2% crit damage per rank per card for the night, up to 52 cards; a full deck adds +100% crit chance |
 | The House Always Wins | V | the coin is 75/25, or 85/15 with Lucky Coin; while the coin is heads, +10% attack speed and +10% move speed |
@@ -591,7 +591,7 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 | IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
 | V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
 | V | **Undying Will** | 1 | +45% melee damage, rising from 60% HP to 0 (pick-one) |
-| V | **Hold the Line** | 3 | +3 armour, +4 max HP per rank |
+| V | **Hold the Line** | 3 | +1 flat reduction every 0.5 s planted (to +3 at 3/3); one planted step decays every 0.25 s moving |
 | V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* |
 | V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
@@ -621,7 +621,7 @@ Attunement: I +3 armour, II +10 max HP, III +1 flat reduction.
 - **`mailRangedGuard`** — the resolver already tells melee from ranged by the
   attacker id, so the guard multiplies only the ranged branch, and
   `gearArmourIsAllMail()` reads the five armour slots at loadout time.
-- **`critIgnore`** — `rollEnemyCrit` re-rolls a landed crit as a plain hit.
+- **`critIgnore`** — **Stubborn** (Wager): `rollEnemyCrit` re-rolls a landed crit as a plain hit.
 - **`thunderousRebuke`** — `{ hits, weaponDamagePct, knockbackWu, radiusWu }`;
   the hit-taken report counts to five and asks the scene for the shockwave,
   which damages and knocks back everything in radius.

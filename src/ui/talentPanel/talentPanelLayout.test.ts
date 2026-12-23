@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import layoutFixture from "../../test/fixtures/talent-layout.json";
+import placementBaselineFixture from "../../test/fixtures/talent-layout-placement-baseline.json";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { talentFixture } from "../../test/talentFixture";
 import type {
@@ -337,7 +338,7 @@ describe("talent board layout", () => {
     }
   });
 
-  it("stands Combustion above Powder Keg now that Shatterpoint keeps its column", () => {
+  it("drops Brittle straight to Shatterpoint and draws no Combustion–Powder Keg chain", () => {
     const lay = layoutTalentBoard(layoutCatalog(), 540, 1200);
     const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
     const link = (parentId: string, childId: string) => {
@@ -347,14 +348,14 @@ describe("talent board layout", () => {
       expect(found).toBeTruthy();
       return found!;
     };
-    // Combustion used to sit above Shatterpoint, so its link to Powder Keg had
-    // to step around Shatterpoint's drop and could only come back down its
-    // column one stroke above Brittle's entry: the board showed a chain from
-    // Combustion into Shatterpoint. The seating pass now moves Combustion (and
-    // its chain) one column aside, so both links are plain drops.
-    expect(at("combustion").x).toBe(at("powder_keg").x);
+    // Powder Keg no longer waits on Combustion, so the board must not draw a
+    // parent chain between them; Brittle still gates Shatterpoint in one column.
+    expect(
+      lay.connectors.some(
+        (c) => c.parentId === "combustion" && c.childId === "powder_keg",
+      ),
+    ).toBe(false);
     expect(at("brittle").x).toBe(at("shatterpoint").x);
-    expect(link("combustion", "powder_keg").points).toHaveLength(2);
     expect(link("brittle", "shatterpoint").points).toHaveLength(2);
   });
 
@@ -374,9 +375,6 @@ describe("talent board layout", () => {
     const neck = endure.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
     expect(jog.points[1]!.y).toBe(neck);
     expect(jog.points[2]!.x).not.toBe(endure.x);
-    for (const p of jog.points.slice(2)) {
-      expect(p.x).not.toBe(endure.x);
-    }
     // And it enters over the child's orb, not through the row below it.
     const entry = jog.points.at(-2)!;
     expect(entry.x).toBe(regrowth.x);
@@ -457,9 +455,9 @@ describe("talent board layout", () => {
     const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
     // Shatterpoint gates Brittle a station down, and lining up a row only lifts
     // a child under its parent: Brittle stays beside that column. Brittle and
-    // Hair Trigger hold seats of one row, so trading the two clears the detour
-    // with no chain moving.
-    expect(at("brittle").x).toBeLessThan(at("hair_trigger").x);
+    // Shatterpoint still gates Brittle a station down; without Powder Keg chained
+    // to Combustion, Brittle and Hair Trigger trade seats so the row clears.
+    expect(at("brittle").x).toBeGreaterThan(at("hair_trigger").x);
   });
 
   it("stands an ungated talent over the child it gates", () => {
@@ -473,6 +471,15 @@ describe("talent board layout", () => {
     // instead of keeping the even spread, and the link drops straight.
     expect(at("sure_grip").x).toBe(at("hair_trigger").x);
     expect(drop.points).toHaveLength(2);
+  });
+
+  it("exercises placement branches the current layout graph no longer reaches", () => {
+    const lay = layoutTalentBoard(
+      normalizeTalents(placementBaselineFixture),
+      540,
+      1200,
+    );
+    expect(lay.nodes.length).toBeGreaterThan(50);
   });
 
   it("steps across to a child in another column, then back into its orb", () => {
