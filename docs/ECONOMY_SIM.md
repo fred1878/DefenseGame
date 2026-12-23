@@ -1286,19 +1286,18 @@ the measured `spellUptime`.
 
 Fix applied in `DEFAULT_POWER_MODEL`: `savePressure` and `fightSample` now
 price the save's own bar (`save.spellBar.slots`); bonus DPS is multiplied by
-`spellUptime` in `nightPressure`; and the eight strategy offsets were refitted
-on the 1,000-fight tuned sweep with the night factor kept as a separate
+`spellUptime` in `nightPressure`; and the night factor stays a separate
 additive term. The fit stays level-only (additive log-odds per build): a
 per-build steepness was considered and rejected, since it is not reproducible
 by `fitCalibrationOffsets`, overfits on roughly 25 fights per (build, tier)
 cell, and was applied inconsistently (the stage resolver used the global
-steepness). The intercepts below are the post-structural values that were fitted alongside
-the steepness; without the steepness they are a placeholder, and a level-only
-re-fit of the intercepts is pending on the next corpus.
-The reported sweep result (log loss 0.415 → 0.347, overall 74% → 78%
-against 79% real, every build within 2 points) was measured with the steepness
-included; the level-only result is pending re-measurement on the next corpus.
-Night residuals remain and are tracked by the separate night factor.
+steepness). The strategy offsets were fitted alongside the steepness, so they
+are not valid without it; they were reverted to the pre-change baseline (run
+130) and a real level-only re-fit is pending on the next corpus. The reported
+sweep result (log loss 0.415 → 0.347, overall 74% → 78% against 79% real,
+every build within 2 points) was measured with the steepness included; the
+level-only result is pending re-measurement on the next corpus. Night
+residuals remain and are tracked by the separate night factor.
 
 ### The `crowdControl` 0
 
