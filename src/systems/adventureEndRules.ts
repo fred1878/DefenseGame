@@ -8,6 +8,7 @@ import { getGearCatalog } from "../gear/gearCatalog";
 import type { GearCatalog } from "../gear/gearTypes";
 import { getLootConfig, type LootConfig } from "../gear/loot";
 import { applyDayRewardsDetailed } from "./dayRewards";
+import { unlockedPermanentLine } from "./permanents";
 import { advanceActivityQuests, EMPTY_QUESTS } from "./questRules";
 
 /**
@@ -31,6 +32,8 @@ export type AdventureEndResolution = {
   save: SaveGame;
   soldGold: number;
   soldCount: number;
+  /** Short "Permanent unlocked" line, or empty when the run granted none. */
+  unlockedLine: string;
 };
 
 export function resolveAdventureEndSave(
@@ -53,18 +56,21 @@ export function resolveAdventureEndSave(
   const def = cfg.activities.find(
     (activity) => activity.id === input.result.activityId,
   );
+  let unlockedLine = "";
   const completed = input.result.won && input.result.nextRouteLeg === undefined;
   if (completed && def) {
     const flag = def.setsFlagOnComplete;
     if (flag && !save.flags.includes(flag)) {
       save = { ...save, flags: [...save.flags, flag] };
     }
+    const beforeRewards = save;
     const rewarded = applyDayRewardsDetailed(save, def.rewards, {
       rng,
       catalog,
       loot,
       level: save.night,
     });
+    unlockedLine = unlockedPermanentLine(beforeRewards, rewarded.save);
     save = advanceActivityQuests(
       rewarded.save,
       input.result.activityId,
@@ -73,5 +79,5 @@ export function resolveAdventureEndSave(
     soldGold += rewarded.soldGold;
     soldCount += rewarded.soldCount;
   }
-  return { result: input.result, save, soldGold, soldCount };
+  return { result: input.result, save, soldGold, soldCount, unlockedLine };
 }

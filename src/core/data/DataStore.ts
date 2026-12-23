@@ -100,6 +100,7 @@ import {
 } from "./normalizePermanents";
 import { setDayActivitiesConfig } from "../../content/dayActivitiesConfig";
 import { setNightBuffsConfig } from "../../content/nightBuffsConfig";
+import { setPermanentsConfig } from "../../content/permanentsConfig";
 import { setDayShopsConfig } from "../../content/dayShopsConfig";
 import { normalizeWallDefenses } from "./normalizeWallDefenses";
 import { setWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
@@ -275,6 +276,7 @@ export class DataStore {
     this.dayShops = normalizeDayShops(dayShopsFile);
     setDayShopsConfig(this.dayShops);
     this.permanents = normalizePermanents(permanentsFile);
+    setPermanentsConfig(this.permanents);
     setWallDefensesConfig(normalizeWallDefenses(wallDefensesFile));
     this.talents = normalizeTalents(await talentsFile);
     setTalentCatalog(this.talents);

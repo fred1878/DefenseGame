@@ -62,8 +62,15 @@ default sample is 8 builds × 5 evenly spaced power tiers × 14 nights = 560
 fights, measured at 1 hour 43 minutes on run 120 (12 Dec 2026) — about a third
 of the job's 360-minute timeout, and well under the 2¼ hours the slow per-fight
 rate that put the 980-fight sweep past four hours would predict. The fights job
-uses GitHub's 360-minute maximum: the 1,000-fight nights 1–25 sweep ran past
-300 minutes on a slow runner (run 51068612376, 22 Dec 2026).
+uses GitHub's 360-minute maximum. `task: enemy-power` cuts its nights list into
+five contiguous parts and runs one job per part, because the 1,000-fight
+nights 1–25 sweep plus its paired enemy replay filled the limit on a slow
+runner (runs 51068612376 and 51214123267, 22–23 Dec 2026). Each part plays and
+replays a fifth of the nights and writes its own night factors to
+`fights/sweep/enemy-power.md` in its `fight-model-enemy-power-part-<n>-results`
+artifact (the corpus saves are `fight-model-enemy-power-part-<n>`); read the
+five parts together for the full nights 1–25 table. Every other fight task is
+still one job with the whole nights list.
 
 For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
@@ -87,10 +94,14 @@ ranks by the summed item levels the run carries, a model-independent axis, so a
 `fight_seed` is the fight RNG seed, and `fight_corpus` names an earlier
 dispatch's run id: its `fight-model-<task>` artifact carries only the sweep
 saves (`fights/sweep/snapshots.json`) and keeps them 90 days, and the cleanup
-keeps at most the newest two copies per task name. The replay scores that
-run's fights again instead of playing the sim, which is how a report and a
-refit are compared on one sample. The run's reports, fit results and logs are
-in the `fight-model-<task>-results` artifact, kept 7 days.
+keeps at most the newest two copies per task name. An `enemy-power` run splits
+into five parts, so its corpus artifacts are `fight-model-enemy-power-part-1`
+to `-part-5`, and the download merges their snapshots into one file. The
+replay scores that run's fights again instead of playing the sim, which is how
+a report and a refit are compared on one sample. The run's reports, fit
+results and logs are in the `fight-model-<task>-results` artifact (the five
+`fight-model-enemy-power-part-<n>-results` artifacts for `enemy-power`), kept
+7 days.
 
 The run checks its inputs before the replay: a model path that does not parse,
 a malformed `nights` or `fight_tiers` list, or a corpus id that is not a run

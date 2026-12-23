@@ -57,13 +57,13 @@ const ARTIFACT_POLICY = [
   { name: "mobilerpg-spell-pngs", ceiling: 7 },
   { name: "artifact-storage-trend", ceiling: 7 },
   {
-    name: `fight-model-\${{ inputs.task }}`,
-    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})$`),
+    name: `fight-model-\${{ inputs.task }}\${{ inputs.task == 'enemy-power' && format('-part-{0}', matrix.part) || '' }}`,
+    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})(-part-[1-5])?$`),
     ceiling: 90,
   },
   {
-    name: `fight-model-\${{ inputs.task }}-results`,
-    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})-results$`),
+    name: `fight-model-\${{ inputs.task }}\${{ inputs.task == 'enemy-power' && format('-part-{0}', matrix.part) || '' }}-results`,
+    pattern: new RegExp(`^fight-model-(${FIGHT_TASKS})(-part-[1-5])?-results$`),
     ceiling: 7,
   },
 ];

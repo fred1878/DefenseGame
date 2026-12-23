@@ -191,6 +191,17 @@ const CFG = normalizeDayActivities({
       nightMin: 1,
       mapSize: "none",
     },
+    {
+      id: "permanent_row",
+      kind: "menu",
+      label: "Permanent",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 1,
+      mapSize: "none",
+      rewards: [{ kind: "permanentUpgrade", upgradeId: "relic_slot" }],
+    },
   ],
 });
 
@@ -510,6 +521,40 @@ describe("commitActivity", () => {
       beforeCommit: { segment: "morning", spent: [] },
       activeRun: { activityId: "whole" },
     });
+  });
+
+  it("keeps the evening free after a whole-day activity and lets it be spent", () => {
+    const morning = commitActivity(withDay({}, { gold: 100 }), "whole", CFG);
+    expect(morning.ok).toBe(true);
+    if (!morning.ok) return;
+    expect(morning.save.day?.segment).toBe("evening");
+    expect(morning.save.day?.spent).toEqual(["morning", "afternoon"]);
+
+    const evening = commitActivity(morning.save, "evening_only", CFG);
+    expect(evening.ok).toBe(true);
+    if (!evening.ok) return;
+    expect(evening.save.day?.segment).toBe("evening");
+    expect(evening.save.day?.spent).toEqual([
+      "morning",
+      "afternoon",
+      "evening",
+    ]);
+  });
+
+  it("names a newly unlocked permanent in the commit message once", () => {
+    const first = commitActivity(withDay({}), "permanent_row", CFG);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.save.permanents).toEqual(["relic_slot"]);
+    expect(first.message).toBe(
+      "Permanent — Time spent.\nPermanent unlocked: +1 equip on gear panel Relic row (not shared with ring/amulet)",
+    );
+    const again = commitActivity(
+      withDay({}, { permanents: ["relic_slot"] }),
+      "permanent_row",
+      CFG,
+    );
+    expect(again.ok && again.message).toBe("Permanent — Time spent.");
   });
 
   it("commits an adventure as activeRun with cooldown and no immediate payout", () => {
