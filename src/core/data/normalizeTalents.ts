@@ -93,6 +93,8 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         critChancePct: n("critChancePct"),
         critDamagePct: n("critDamagePct"),
       };
+    case "frostBrittle":
+      return { kind, pct: n("pct"), ms: whole("ms") };
     case "spellCritBurn":
       return { kind, pctPerSec: n("pctPerSec") };
     case "powderKeg":

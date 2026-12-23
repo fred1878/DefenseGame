@@ -313,6 +313,10 @@ function installTalentHooks(scene: DefenseScene): void {
         enemyId,
         status: scene.run.enemySpellStatus,
       }),
+    applyBrittle: (enemyId, pct, ms) =>
+      scene.run.enemySpellStatus.applyBrittle(enemyId, pct, ms),
+    brittleDamageTakenMult: (enemyId, type) =>
+      scene.run.enemySpellStatus.brittleDamageTakenMult(enemyId, type),
     detonateBurn: (targetId, damage, radiusWu) =>
       scene.detonateBurn(targetId, damage, radiusWu),
     castFreeSpell: (spellId, radiusMult) =>

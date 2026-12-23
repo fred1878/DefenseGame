@@ -65,6 +65,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     line: [] as Array<[string, number, number, number]>,
     spellBurn: [] as Array<[string, number, number]>,
     detonate: [] as Array<[string, number, number]>,
+    brittle: [] as Array<[string, number, number]>,
   };
   const h: TalentSceneHooks = {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
@@ -80,6 +81,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     applySpellBurn: (id, total, ms) => calls.spellBurn.push([id, total, ms]),
     detonateBurn: (id, damage, radiusWu) =>
       calls.detonate.push([id, damage, radiusWu]),
+    applyBrittle: (id, pct, ms) => calls.brittle.push([id, pct, ms]),
   };
   setTalentSceneHooks(h);
   return calls;
@@ -456,6 +458,18 @@ describe("Burning Effigy", () => {
     explodePct: 50,
     radiusWu: 30,
     ...patch,
+  });
+
+  it("applies brittle on a frost spell hit when learned", () => {
+    install({ frostBrittle: { pct: 10, ms: 3000 } });
+    const calls = hooks();
+    noteTalentSpellHit("e1", 8, "frost");
+    expect(calls.brittle).toEqual([["e1", 10, 3000]]);
+    noteTalentSpellHit("e1", 8, "fire");
+    expect(calls.brittle).toHaveLength(1);
+    install({ frostBrittle: { pct: 10, ms: 3000 } });
+    noteTalentSpellHit("e2", 0, "frost");
+    expect(calls.brittle).toHaveLength(1);
   });
 
   it("lights no burn for a spell outside fire and shadow", () => {

@@ -53,6 +53,25 @@ describe("DefenseSceneSetup hooks (real Phaser)", { timeout: 60_000 }, () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
+  it("wires brittle apply and damage through the night hooks", () => {
+    const player = defense.run.player;
+    defense.spawnEnemyAt(
+      player.sprite.x + 80,
+      player.sprite.y,
+      undefined,
+      "grunt",
+    );
+    const enemy = defense.run.enemies[defense.run.enemies.length - 1]!;
+    talentSceneHooks()?.applyBrittle?.(enemy.id, 10, 2000);
+    expect(defense.run.enemySpellStatus.brittlePct(enemy.id)).toBe(10);
+    expect(
+      talentSceneHooks()?.brittleDamageTakenMult?.(enemy.id, "fire"),
+    ).toBeCloseTo(1.1);
+    expect(
+      talentSceneHooks()?.brittleDamageTakenMult?.(enemy.id, "frost"),
+    ).toBe(1);
+  });
+
   it("banks a jackpot on a won coin flip", () => {
     defense.run.jackpotGold = 0;
     talentSceneHooks()!.coinFlip(false, 500);

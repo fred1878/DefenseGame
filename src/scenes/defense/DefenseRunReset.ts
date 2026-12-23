@@ -48,6 +48,7 @@ export function resetDefenseRun(
   run.enemyIceRootFx.reset();
   run.enemyIceStunFx.reset();
   run.enemyBurnFx.reset();
+  run.enemyBrittleFx.reset();
   run.enemyCurseFx.reset();
   run.castWindupFx?.stop();
   run.castWindupFx = null;

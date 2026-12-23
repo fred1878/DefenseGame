@@ -125,6 +125,11 @@ export type TalentHooks = {
   onWeaponHitTalent: (targetId: string) => void;
   /** A spell direct hit landed; roll scoped on-hit procs (Kairos slow/stun). */
   onSpellDirectHitProcs: (targetId: string) => void;
+  /**
+   * Extra damage taken from brittle on non-frost hits (1 = none). Wired from
+   * the scene's enemy status map.
+   */
+  brittleDamageTakenMult: (enemyId: string, type: DamageType) => number;
 };
 
 const NO_HOOKS: TalentHooks = {
@@ -172,6 +177,7 @@ const NO_HOOKS: TalentHooks = {
   onPlayerHitIgnored: () => undefined,
   onWeaponHitTalent: () => undefined,
   onSpellDirectHitProcs: () => undefined,
+  brittleDamageTakenMult: () => 1,
 };
 
 let hooks: TalentHooks = NO_HOOKS;
@@ -432,4 +438,12 @@ export function noteTalentWeaponHitTalent(targetId: string): void {
 /** Report a spell direct hit for scoped on-hit procs. */
 export function noteSpellDirectHitProcs(targetId: string): void {
   hooks.onSpellDirectHitProcs(targetId);
+}
+
+/** Brittle damage-taken multiplier for one hit (1 when none applies). */
+export function talentBrittleDamageTakenMult(
+  enemyId: string,
+  type: DamageType,
+): number {
+  return hooks.brittleDamageTakenMult(enemyId, type);
 }

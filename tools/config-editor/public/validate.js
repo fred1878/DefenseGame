@@ -634,6 +634,7 @@ window.CONFIG_VALIDATE = (() => {
     spellEcho: { nums: ["chancePct", "powerPct"], bools: ["chain"] },
     stillness: { ints: ["rampMs"], nums: ["maxSpellDamagePct", "lightningKnockbackPct"] },
     combustion: { nums: ["critChancePct", "critDamagePct"] },
+    frostBrittle: { ints: ["ms"], nums: ["pct"] },
     spellCritBurn: { nums: ["pctPerSec"] },
     powderKeg: { ints: ["fuseMs"], nums: ["damage", "radiusWu"] },
     damageVsControlPct: { nums: ["pct"] },

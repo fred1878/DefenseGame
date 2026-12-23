@@ -73,6 +73,7 @@ function host(
       curseDamageTakenMult: () => 1,
     },
     enemyIceRootFx: { tick: () => {} },
+    enemyBrittleFx: { tick: () => {} },
     enemyCurseFx: { tick: () => {} },
     enemyIceStunFx: { tick: () => {} },
     enemyBurnFx: { tick: () => {} },
