@@ -35,6 +35,7 @@ type TownPrivate = {
   overlays: { traitwrightPanel: unknown };
   buildingControls: Map<string, unknown>;
   statusFlashEvent: unknown;
+  hud: { statusText: { text: string } };
 };
 
 type DebugPrivate = {
@@ -115,6 +116,15 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
     await restartTown();
 
     expect((town as unknown as TownPrivate).statusFlashEvent).toBeNull();
+  });
+
+  it("shows a status line handed over when Town starts", async () => {
+    town.scene.restart({ statusMessage: "Permanent unlocked: +5 bag slots" });
+    h().step(2);
+    town = await waitForScene<TownScene>(h(), "Town");
+    expect((town as unknown as TownPrivate).hud.statusText.text).toBe(
+      "Permanent unlocked: +5 bag slots",
+    );
   });
 
   it("skips the prefetch completion when the scene manager is gone", async () => {
@@ -325,6 +335,7 @@ describe("G2 TownScene and DebugMenuScene branches (real Phaser)", () => {
       segment: "afternoon",
       spent: ["morning"],
       beforeCommit: { segment: "morning", spent: [] },
+      activityCooldownAnchor: { well_blessing: 2 },
     });
     expect(saved.nightBuffs).toEqual([
       { buffId: "wall_repair_boost", nightsLeft: 1 },

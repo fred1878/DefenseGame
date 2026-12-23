@@ -320,6 +320,7 @@ describe("dayPlannerView", () => {
       meta: "Town · Morning · Instant",
       chips: "",
       detail: "",
+      preview: "",
       ready: true,
     });
     expect(v.cards[1]).toEqual({
@@ -329,6 +330,7 @@ describe("dayPlannerView", () => {
       chips:
         "Gold · Night buff · Material · Shop unlock · Ally · Permanent · Talent point · Unlock · New area · Loot · Mystery reward x",
       detail: "",
+      preview: "Permanent: u",
       ready: true,
     });
     expect(v.cards[2]).toEqual({
@@ -337,6 +339,7 @@ describe("dayPlannerView", () => {
       meta: "Adv mist grove · Morning / Afternoon · 2 segments",
       chips: "",
       detail: "",
+      preview: "",
       ready: true,
     });
     expect(v.cards[3]).toEqual({
@@ -345,6 +348,7 @@ describe("dayPlannerView", () => {
       meta: "Salt road · Morning · Whole day",
       chips: "",
       detail: "",
+      preview: "",
       ready: true,
     });
     expect(v.cards[5]).toMatchObject({
@@ -626,8 +630,22 @@ describe("dayPlannerView", () => {
       meta: "Town · Morning · Instant",
       chips: "",
       detail: "The day planner opens after your first won night.",
+      preview: "",
       ready: false,
     });
+  });
+
+  it("previews unowned permanent rewards and hides owned ones", () => {
+    const fresh = dayPlannerView(withDay({}), CFG, "activities").cards.find(
+      (card) => card.id === "menu_town",
+    );
+    expect(fresh?.preview).toBe("Permanent: u");
+    const owned = dayPlannerView(
+      withDay({}, { permanents: ["u"] }),
+      CFG,
+      "activities",
+    ).cards.find((card) => card.id === "menu_town");
+    expect(owned?.preview).toBe("");
   });
 
   it("hides locked shop rows and shows the Shop chip once unlocked", () => {
