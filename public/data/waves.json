@@ -115,7 +115,7 @@
       {
         "atMs": 0,
         "enemyId": "grunt",
-        "count": 2,
+        "count": 1,
         "intervalMs": 4170
       },
       {
@@ -133,13 +133,13 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
-        "count": 5,
+        "count": 3,
         "intervalMs": 4170
       },
       {
         "atMs": 7000,
         "enemyId": "javelineer",
-        "count": 2,
+        "count": 4,
         "intervalMs": 1300
       },
       {
@@ -941,8 +941,8 @@
       },
       {
         "atMs": 3360,
-        "enemyId": "javelineer_t2",
-        "count": 5,
+        "enemyId": "bruiser_t2",
+        "count": 6,
         "intervalMs": 704
       },
       {
@@ -1045,7 +1045,7 @@
       {
         "atMs": 9600,
         "enemyId": "charger_t2",
-        "count": 4,
+        "count": 1,
         "intervalMs": 1600
       },
       {
@@ -1075,7 +1075,7 @@
       {
         "atMs": 17600,
         "enemyId": "bruiser_t2",
-        "count": 3,
+        "count": 7,
         "intervalMs": 1440
       },
       {
@@ -1123,7 +1123,7 @@
       {
         "atMs": 24000,
         "enemyId": "caster_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 3040
       },
       {
@@ -1355,7 +1355,7 @@
       {
         "atMs": 8800,
         "enemyId": "charger_t3",
-        "count": 4,
+        "count": 1,
         "intervalMs": 1280
       },
       {
@@ -1415,7 +1415,7 @@
       {
         "atMs": 22400,
         "enemyId": "javelineer_t2",
-        "count": 4,
+        "count": 2,
         "intervalMs": 1280
       },
       {
@@ -1439,7 +1439,7 @@
       {
         "atMs": 27000,
         "enemyId": "bruiser_t3",
-        "count": 6,
+        "count": 12,
         "intervalMs": 1600
       },
       {
@@ -1725,7 +1725,7 @@
       {
         "atMs": 6400,
         "enemyId": "charger_t3",
-        "count": 6,
+        "count": 3,
         "intervalMs": 1280
       },
       {
@@ -1737,7 +1737,7 @@
       {
         "atMs": 12000,
         "enemyId": "arrow_rain_archer_t3",
-        "count": 3,
+        "count": 2,
         "intervalMs": 1760
       },
       {
@@ -1773,7 +1773,7 @@
       {
         "atMs": 33600,
         "enemyId": "grunt_t3",
-        "count": 10,
+        "count": 12,
         "intervalMs": 880
       },
       {
@@ -1785,7 +1785,7 @@
       {
         "atMs": 42600,
         "enemyId": "charger_t3",
-        "count": 3,
+        "count": 1,
         "intervalMs": 1600
       },
       {
@@ -1839,7 +1839,7 @@
       {
         "atMs": 20000,
         "enemyId": "bruiser_t4",
-        "count": 1,
+        "count": 5,
         "intervalMs": 1200
       },
       {
