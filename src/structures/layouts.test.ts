@@ -136,7 +136,7 @@ describe("layout storage rules", () => {
       { typeId: "palisade", tileX: -1, tileY: 6, level: 1 }, // off the field
     ];
     const out = sanitizeLayoutStructures(cfg(), items);
-    expect(out).toEqual([{ typeId: "palisade", tileX: a, tileY: 6, level: 3 }]);
+    expect(out).toEqual([{ typeId: "palisade", tileX: a, tileY: 6, level: 2 }]);
     const many: LayoutStructure[] = [];
     for (let y = 2; y <= 17; y++) {
       for (const x of freeTiles(y, 9)) {
@@ -153,7 +153,7 @@ describe("layout storage rules", () => {
     expect(save.buildings.yard ?? 0).toBe(0);
     const row = freeTiles(8, 2);
     const items: LayoutStructure[] = [
-      { typeId: "ballista", tileX: row[0]!, tileY: 8, level: 3 },
+      { typeId: "ballista", tileX: row[0]!, tileY: 8, level: 2 },
     ];
     expect(sanitizeLayoutStructures(cfg(), items)).toHaveLength(1);
   });

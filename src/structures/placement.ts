@@ -66,6 +66,43 @@ export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
   );
 }
 
+function globalTierYardLevel(
+  cfg: StructuresConfig,
+  tier: number,
+): number | null {
+  const i = cfg.tierByYardLevel.findIndex((t) => t >= tier);
+  return i < 0 ? null : i + 1;
+}
+
+/** Yard level required to build or upgrade to structure tier `tier`. */
+export function yardLevelForStructureTier(
+  cfg: StructuresConfig,
+  typeId: StructureTypeId,
+  tier: number,
+): number {
+  if (tier <= 1) return cfg.types[typeId].yardLevel;
+  const row = cfg.types[typeId].levels[tier - 1];
+  if (row?.yardLevel !== undefined) return row.yardLevel;
+  return globalTierYardLevel(cfg, tier) ?? tier;
+}
+
+/** Highest tier of `typeId` allowed under the Yard (and sandbox ignores gates). */
+export function maxAllowedLevelForType(
+  cfg: StructuresConfig,
+  typeId: StructureTypeId,
+  rules: PlacementRules,
+): number {
+  const def = cfg.types[typeId];
+  if (rules.sandbox) return def.levels.length;
+  const globalCap = Math.min(maxTier(cfg, rules), def.levels.length);
+  for (let level = globalCap; level >= 1; level--) {
+    if (rules.yardLevel >= yardLevelForStructureTier(cfg, typeId, level)) {
+      return level;
+    }
+  }
+  return 0;
+}
+
 /** Highest tier any type authors; the sandbox unlocks all of them. */
 function topTier(cfg: StructuresConfig): number {
   return Math.max(3, ...Object.values(cfg.types).map((t) => t.levels.length));
@@ -197,7 +234,9 @@ export function validatePlacement(
 ): PlacementError | null {
   if (!isTypeUnlocked(cfg, draft.typeId, rules)) return "locked";
   const level = draft.level ?? 1;
-  if (level < 1 || level > maxTier(cfg, rules)) return "badLevel";
+  if (level < 1 || level > maxAllowedLevelForType(cfg, draft.typeId, rules)) {
+    return "badLevel";
+  }
   const band = buildBand(cfg, rules);
   const tiles = footprintTiles(cfg, draft.typeId, draft.tileX, draft.tileY);
   for (const t of tiles) {

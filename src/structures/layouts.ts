@@ -1,7 +1,11 @@
 import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
 import { normalizeLayoutName } from "./saveDefense";
-import { type PlacementRules, validatePlacement } from "./placement";
+import {
+  maxAllowedLevelForType,
+  type PlacementRules,
+  validatePlacement,
+} from "./placement";
 import {
   type DefenseLayoutRef,
   freshStats,
@@ -102,7 +106,10 @@ export function sanitizeLayoutStructures(
 ): LayoutStructure[] {
   const out: LayoutStructure[] = [];
   for (const item of items) {
-    const level = Math.min(3, Math.max(1, Math.floor(item.level) || 1));
+    const level = Math.min(
+      maxAllowedLevelForType(cfg, item.typeId, SANDBOX_RULES),
+      Math.max(1, Math.floor(item.level) || 1),
+    );
     const draft = { ...item, level };
     const problem = validatePlacement(cfg, SANDBOX_RULES, out, draft);
     if (problem === null) out.push(draft);

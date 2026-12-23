@@ -29,6 +29,11 @@ export type StructureLevelStats = {
   hp: number;
   /** Gold: level 1 = build price, level 2/3 = upgrade increment. */
   cost: number;
+  /**
+   * Yard level required for this tier (level row index + 1). When absent, the
+   * global `tierByYardLevel` table applies.
+   */
+  yardLevel?: number | undefined;
   /** Damage per trigger / shot / blast. */
   damage?: number | undefined;
   /** Per-target (trap) or per-shot (turret) cooldown. */
