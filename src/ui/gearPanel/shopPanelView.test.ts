@@ -594,6 +594,12 @@ describe("shopPanelView", () => {
         sell({ status: "Sell 2 items for 12g? Press again" }),
       ).text,
     ).toBe("");
+    expect(
+      shopFootnote(smith, bag, sell({ status: "Locked Iron Sword" })),
+    ).toEqual({
+      text: "Locked Iron Sword",
+      color: DG_THEME.accentGoldBright,
+    });
     expect(shopFootnote(smith, bag, buy({ status: "Bought X" }))).toEqual({
       text: "Bought X",
       color: DG_THEME.accentGoldBright,
