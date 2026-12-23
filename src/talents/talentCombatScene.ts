@@ -1,4 +1,8 @@
-import type { DamageHit, Damageable } from "../combat/rules/DamageSystem";
+import type {
+  DamageHit,
+  DamageType,
+  Damageable,
+} from "../combat/rules/DamageSystem";
 import { liveArmour } from "./talentArmour";
 
 /**
@@ -49,6 +53,10 @@ export type TalentSceneHooks = {
   applySpellBurn?: (targetId: string, totalDamage: number, ms: number) => void;
   /** Kairos slow/stun procs on a spell direct hit. */
   applySpellDirectHitProcs?: (enemyId: string) => void;
+  /** Brittle after a frost spell direct hit (Brittle). */
+  applyBrittle?: (enemyId: string, pct: number, ms: number) => void;
+  /** Non-frost damage amp while an enemy is Brittle. */
+  brittleDamageTakenMult?: (enemyId: string, type: DamageType) => number;
   /** The burn's death blast: `damage` in `radiusWu` around the target. */
   detonateBurn?: (targetId: string, damage: number, radiusWu: number) => void;
   /**

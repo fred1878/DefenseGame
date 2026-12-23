@@ -93,6 +93,11 @@ export type TalentAbility =
     }
   /** Each spell hit that fails to crit banks spell crit chance and damage. */
   | { kind: "combustion"; critChancePct: number; critDamagePct: number }
+  /**
+   * Frost spells mark the target Brittle: non-frost damage taken is amplified
+   * for `ms` (Brittle).
+   */
+  | { kind: "frostBrittle"; pct: number; ms: number }
   /** Spell crits burn for a share of the hit every second until the target dies. */
   | { kind: "spellCritBurn"; pctPerSec: number }
   /** A spell crit leaves a keg that detonates after `fuseMs`. */

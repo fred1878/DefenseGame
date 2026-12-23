@@ -32,6 +32,14 @@ describe("enemySpellStatusBuffEntries", () => {
     expect(cursed.remainingMs).toBe(4000);
   });
 
+  it("lists brittle after a frost spell marks the target", () => {
+    const status = new EnemySpellStatusMap();
+    status.applyBrittle("e1", 10, 2500);
+    const entries = enemySpellStatusBuffEntries("e1", status);
+    expect(entries.map((e) => e.id)).toEqual(["enemy_afflict_brittled"]);
+    expect(entries[0]?.detail).toContain("non-frost");
+  });
+
   it("lists a bleed on its own channel", () => {
     // A bleed ticks apart from the elemental DoT, so the strip needs its own
     // row with the whole seconds the other afflictions use.

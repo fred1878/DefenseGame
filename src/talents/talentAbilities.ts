@@ -37,6 +37,8 @@ export type TalentAbilities = {
     lightningKnockbackPct: number;
   } | null;
   combustion: { critChancePct: number; critDamagePct: number } | null;
+  /** Brittle: non-frost damage amp after a frost spell direct hit (Brittle). */
+  frostBrittle: { pct: number; ms: number } | null;
   spellCritBurn: { pctPerSec: number } | null;
   powderKeg: { damage: number; fuseMs: number; radiusWu: number } | null;
   damageVsControlPct: number;
@@ -299,6 +301,7 @@ export function emptyAbilities(): TalentAbilities {
     spellEcho: null,
     stillness: null,
     combustion: null,
+    frostBrittle: null,
     spellCritBurn: null,
     powderKeg: null,
     damageVsControlPct: 0,
@@ -424,6 +427,7 @@ export function abilityAtRank(
       return { ...ability, hpPerKill: ability.hpPerKill * rank };
     case "damageVsControlPct":
     case "critVsControlPct":
+    case "frostBrittle":
       return { ...ability, pct: ability.pct * rank };
     case "dodgeHit":
     case "stunDurationDouble":
@@ -669,6 +673,12 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.combustion = {
         critChancePct: add(out.combustion?.critChancePct, a.critChancePct),
         critDamagePct: add(out.combustion?.critDamagePct, a.critDamagePct),
+      };
+      return true;
+    case "frostBrittle":
+      out.frostBrittle = {
+        pct: add(out.frostBrittle?.pct, a.pct),
+        ms: atLeast(out.frostBrittle?.ms, a.ms),
       };
       return true;
     case "spellCritBurn":

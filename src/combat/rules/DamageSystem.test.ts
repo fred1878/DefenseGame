@@ -626,6 +626,18 @@ describe("split hits", () => {
     expect(resolver).not.toHaveBeenCalled();
   });
 
+  it("applies brittle only to non-frost damage on enemies", () => {
+    setTalentHooks({
+      brittleDamageTakenMult: (id, type) =>
+        id === "t" && type !== "frost" ? 1.1 : 1,
+    });
+    const t = makeTarget(100);
+    applyDamage(t, playerSpellHit(10, "frost", "instant"));
+    expect(t.hp).toBe(90);
+    applyDamage(t, playerSpellHit(10, "fire", "instant"));
+    expect(t.hp).toBe(79);
+  });
+
   it("keeps a split's extra hit one step deep", () => {
     const onSpellHit = vi.fn();
     setTalentHooks({ onSpellHit });

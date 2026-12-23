@@ -44,6 +44,7 @@ import {
   talentStunDurationMs,
   talentWeaponDamageMult,
   talentWeaponFlatDamage,
+  talentBrittleDamageTakenMult,
 } from "./talentHooks";
 
 beforeEach(() => {
@@ -87,6 +88,7 @@ describe("talent hooks with no talents", () => {
     expect(talentAoeRadiusMult()).toBe(1);
     expect(talentStunDurationMs(250)).toBe(250);
     expect(talentDodgePlayerHit()).toBe(false);
+    expect(talentBrittleDamageTakenMult("e1", "fire")).toBe(1);
   });
 
   it("swallows the events no talent listens for", () => {

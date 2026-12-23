@@ -109,9 +109,12 @@ describe("EnemySpellStatusMap branches", () => {
     m.applyBleed("e1", 5, 0);
     m.applyCurse("e1", 0, 1000);
     m.applyCurse("e1", 10, 0);
+    m.applyBrittle("e1", 0, 1000);
+    m.applyBrittle("e1", 10, 0);
     expect(m.isBurning("e1")).toBe(false);
     expect(m.bleedDps("e1")).toBe(0);
     expect(m.isCursed("e1")).toBe(false);
+    expect(m.isBrittle("e1")).toBe(false);
   });
 
   it("keeps the strongest DoT on a channel and reports the strongest burn", () => {
@@ -126,6 +129,7 @@ describe("EnemySpellStatusMap branches", () => {
     const m = new EnemySpellStatusMap();
     expect(m.slowFraction("nobody")).toBe(0);
     expect(m.cursePct("nobody")).toBe(0);
+    expect(m.brittlePct("nobody")).toBe(0);
     expect(m.bleedDps("nobody")).toBe(0);
   });
 

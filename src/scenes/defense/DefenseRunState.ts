@@ -11,6 +11,7 @@ import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellCastWindupFx } from "../../combat/fx/SpellCastWindupFx";
 import type { FrostArmorShellFx } from "../../combat/fx/FrostArmorShellFx";
 import { EnemyBurnFxController } from "../../combat/fx/EnemyBurnFx";
+import { EnemyBrittleFxController } from "../../combat/fx/EnemyBrittleFx";
 import { EnemyCurseFxController } from "../../combat/fx/EnemyCurseFx";
 import { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
 import { EnemyIceStunFxController } from "../../combat/fx/EnemyIceStunFx";
@@ -177,6 +178,7 @@ export class DefenseRunState
   readonly enemyIceRootFx: EnemyIceRootFxController;
   readonly enemyIceStunFx: EnemyIceStunFxController;
   readonly enemyBurnFx: EnemyBurnFxController;
+  readonly enemyBrittleFx: EnemyBrittleFxController;
   readonly enemyCurseFx: EnemyCurseFxController;
   channelAreaStarted = false;
   shadowformEndsAt = 0;
@@ -215,6 +217,7 @@ export class DefenseRunState
     this.enemyIceRootFx = new EnemyIceRootFxController(scene);
     this.enemyIceStunFx = new EnemyIceStunFxController(scene);
     this.enemyBurnFx = new EnemyBurnFxController(scene);
+    this.enemyBrittleFx = new EnemyBrittleFxController(scene);
     this.enemyCurseFx = new EnemyCurseFxController(scene);
     this.wu = services.wu;
     this.enemyTargets = services.enemyTargets;
