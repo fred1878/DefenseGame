@@ -27,6 +27,9 @@ const E2E_METHODS = [
   "offsetEnemyById",
   "setFocusEnemyId",
   "primeDeathlessShadowform",
+  "primeBrittleTalent",
+  "focusAfflictionIds",
+  "enemyTintTopLeft",
   "attackMode",
   "livingEnemyHps",
   "livingEnemyPositions",
@@ -552,9 +555,17 @@ describe("buildApi", () => {
     api.setAttackMode("ranged");
     api.setFocusEnemyId("grunt");
     api.primeDeathlessShadowform();
+    api.primeBrittleTalent();
     expect(game.defenseMethods.setAttackMode).toHaveBeenCalledWith("ranged");
     expect(game.defenseMethods.setFocusEnemyId).toHaveBeenCalledWith("grunt");
     expect(game.defenseMethods.primeDeathlessShadowform).toHaveBeenCalledOnce();
+    expect(game.defenseMethods.primeBrittleTalent).toHaveBeenCalledOnce();
+    game.defenseMethods.focusAfflictionIds = vi.fn(() => [
+      "enemy_afflict_brittled",
+    ]);
+    game.defenseMethods.enemyTintTopLeft = vi.fn(() => 0x5eb0f0);
+    expect(api.getFocusAfflictionIds()).toEqual(["enemy_afflict_brittled"]);
+    expect(api.getEnemyTintTopLeft("e1")).toBe(0x5eb0f0);
     expect(api.getEnemyCount()).toBe(2);
     expect(api.nightEnded()).toBe(false);
     expect(api.hasReturnButton()).toBe(false);
@@ -1004,6 +1015,8 @@ describe("buildApi remaining scene hooks", () => {
       charges: 0,
     });
     expect(api.getLivingEnemyStunMs()).toEqual([]);
+    expect(api.getFocusAfflictionIds()).toEqual([]);
+    expect(api.getEnemyTintTopLeft("e1")).toBeNull();
     expect(api.countSpritesByTexture("spark")).toBe(0);
   });
 
