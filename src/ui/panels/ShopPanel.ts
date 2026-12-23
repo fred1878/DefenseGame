@@ -404,6 +404,7 @@ export class ShopPanel {
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
     );
     const foot = shopFootnote(ctx, save, st);
+    this.footnote.setVisible(foot.text.length > 0);
     this.footnote.setText(foot.text);
     this.footnote.setColor(skinInk(skin, foot.color));
   }

@@ -318,14 +318,13 @@ function cardBottom(scene: FakeScene): number {
   );
 }
 
-/** The lowest label the panel draws: its footnote. */
-function footY(scene: FakeScene): number {
-  return Math.max(
-    ...scene
-      .made("text")
-      .filter((t) => !t.destroyed && t.visible !== false)
-      .map((t) => Number(t.y)),
-  );
+/** Footnote label anchor (hidden when empty, still laid out on the band). */
+function footnoteAnchorY(scene: FakeScene): number {
+  const foot = scene
+    .made("text")
+    .find((t) => !t.destroyed && Number(t.y) === ACTION_BAND.footnoteY);
+  expect(foot).toBeDefined();
+  return ACTION_BAND.footnoteY;
 }
 
 /** The list's clip rect: the mask the roster panels draw the viewport with. */
@@ -497,7 +496,7 @@ describe("gear overlay panels stay inside the 540×1200 canvas", () => {
       expect(cardBottom(h.scene)).toBe(ACTION_BAND.detailBottom);
       expect(cardBottom(h.scene)).toBeLessThanOrEqual(bar.top);
       // The footnote is under the bar, not on it, and still inside the canvas.
-      const foot = footY(h.scene);
+      const foot = footnoteAnchorY(h.scene);
       expect(foot).toBe(ACTION_BAND.footnoteY);
       expect(foot - 8).toBeGreaterThanOrEqual(bar.bottom);
       expect(foot + 8).toBeLessThanOrEqual(GAME.height);

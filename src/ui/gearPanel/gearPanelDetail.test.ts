@@ -265,8 +265,9 @@ describe("createDetailBox tall compare", () => {
 describe("createDetailBox corner buttons", () => {
   it("builds them for a growing item and keeps them on the card", () => {
     const { scene, detail, glyph } = makeDetail();
-    // An idle card draws neither button.
+    // An idle card draws neither button and hides the sheet.
     detail.show(null, "");
+    expect(scene.made("graphics").some((g) => g.visible === false)).toBe(true);
     expect(glyph("i")).toHaveLength(0);
     expect(glyph("–")).toHaveLength(0);
 
