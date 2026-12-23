@@ -188,16 +188,18 @@ export function createDetailBox(
     );
   };
   /** The card's plan for this view; `atBaseTop` asks for the un-grown height. */
-  const planFor = (d: DetailView, atBaseTop: boolean) =>
-    planCard({
-      baseTop: card.baseTop,
-      bottom: card.bottom,
-      header: d.tile ? HEADER_TILE : HEADER_PLAIN,
-      lineCount: d.lines.length,
-      rowCount: d.rows.length,
-      hasTable: !!d.compareTitle,
-      grow: !atBaseTop,
-    });
+  const planFor = (d: DetailView | null, atBaseTop: boolean) =>
+    d
+      ? planCard({
+          baseTop: card.baseTop,
+          bottom: card.bottom,
+          header: d.tile ? HEADER_TILE : HEADER_PLAIN,
+          lineCount: d.lines.length,
+          rowCount: d.rows.length,
+          hasTable: !!d.compareTitle,
+          grow: !atBaseTop,
+        })
+      : null;
   /** Corner buttons: built on first need, then kept in sync with the card. */
   const paintCorners = (
     atTop: number,
@@ -217,34 +219,20 @@ export function createDetailBox(
     card.shrinkGlyph?.setText(shrunk ? "+" : "–").setVisible(canShrink);
     card.shrinkTap?.setEnabled(canShrink);
   };
-  const setCardVisible = (visible: boolean): void => {
-    card.panel.g.setVisible(visible);
-    card.blockTap.setEnabled(visible);
-    card.tile.setVisible(visible);
-    card.name.obj.setVisible(visible);
-    card.subline.obj.setVisible(visible);
-  };
   const repaint = (): void => {
     const d = shown;
-    if (!d) {
-      resetCard(card, null, shownHint, skin);
-      setCardVisible(false);
-      currentInfo = null;
-      paintCorners(card.top, false, false, false);
-      return;
-    }
-    setCardVisible(true);
-    currentInfo = d.infoView ?? null;
+    currentInfo = d?.infoView ?? null;
     const showInfo = !!currentInfo && !!onInfo;
     const open = planFor(d, false);
     // The button only earns its place when growing actually shows more.
-    const canShrink = open.top < card.baseTop;
+    const canShrink = !!open && open.top < card.baseTop;
     const plan = shrunk ? planFor(d, true) : open;
-    setCardTop(card, plan.top);
+    setCardTop(card, plan?.top ?? card.baseTop);
     resetCard(card, d, shownHint, skin);
     // Painted before the corners so the info button knows whether a line was
     // cut; the buttons are built on top of the text either way.
-    const trimmed = paintCard(card, d, showInfo, canShrink, plan, skin);
+    const trimmed =
+      d && plan ? paintCard(card, d, showInfo, canShrink, plan, skin) : false;
     paintCorners(card.top, showInfo, canShrink, trimmed);
   };
   const shrinkTap = kit.tap(

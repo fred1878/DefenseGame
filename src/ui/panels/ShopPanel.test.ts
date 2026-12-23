@@ -309,7 +309,7 @@ describe("ShopPanel", () => {
     // The first press marks the pieces and asks; the second sells them.
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(14);
-    expect(h.texts().join("\n")).toMatch(/Press again/);
+    expect(h.texts().join("\n")).toMatch(/Confirm · \d+g/);
     h.tap("shop-sellAll");
     expect(h.save().gear.items).toHaveLength(1);
     expect(h.texts().join("\n")).not.toMatch(/Sold 13 items for \d+g/);
@@ -354,7 +354,7 @@ describe("ShopPanel", () => {
     );
     h.tap("shop-tab-sell");
     h.tap("shop-sellAll");
-    expect(h.texts().join("\n")).toMatch(/Press again/);
+    expect(h.texts().join("\n")).toMatch(/Confirm · \d+g/);
     // A confirm must not outlive the visit: reopening needs both presses.
     h.panel.close();
     h.panel.reopen();
@@ -498,11 +498,6 @@ describe("ShopPanel", () => {
     const texts = h.texts().join("\n");
     expect(texts).not.toContain("Tap a card to see its stats and compare.");
     expect(texts).not.toContain("Stock changes after every night.");
-    // Idle buy: the detail sheet stays hidden (no plate in the card band).
-    expect(
-      h.scene.made("graphics").filter((g) => g.y >= 700 && g.visible !== false)
-        .length,
-    ).toBe(0);
     const atOpen = h.scene.made("text").length;
     h.tap("shop-card-0");
     // Selecting builds the lines, pills, compare rows and info paragraph.
