@@ -190,7 +190,11 @@ function makeScene(opts: { textures?: string[] } = {}) {
       mode: "melee",
       attackPhaseNow: "idle",
       meleeSwings: 0,
+      facingRad: 0,
       setAttackMode: vi.fn(),
+      getFacingAngle: vi.fn(
+        () => (run.player as unknown as { facingRad: number }).facingRad,
+      ),
       faceToward: vi.fn(),
       tryStartAttack: vi.fn(),
     },
@@ -394,7 +398,7 @@ describe("enemy helpers", () => {
     expect(mocks.refreshDefenseEnemyTargets).not.toHaveBeenCalled();
   });
 
-  it("tapMelee spawns when empty and faces forward when populated", () => {
+  it("tapMelee keeps the movement facing and spawns in front when empty", () => {
     const scene = makeScene();
     defenseSceneE2eTapMelee(scene);
     expect(scene.spawnEnemyAt).toHaveBeenCalledWith(
@@ -404,16 +408,28 @@ describe("enemy helpers", () => {
       "grunt",
       1,
     );
-    expect(scene.run.player.faceToward).toHaveBeenCalledWith(
-      scene.run.player.sprite.x + 48,
-      scene.run.player.sprite.y,
-    );
+    expect(scene.run.player.faceToward).not.toHaveBeenCalled();
     expect(scene.run.player.tryStartAttack).toHaveBeenCalled();
 
     scene.spawnEnemyAt.mockClear();
     setEnemies(scene, [makeEnemy("e1", "grunt")]);
     defenseSceneE2eTapMelee(scene);
     expect(scene.spawnEnemyAt).not.toHaveBeenCalled();
+    expect(scene.run.player.faceToward).not.toHaveBeenCalled();
+    expect(scene.run.player.tryStartAttack).toHaveBeenCalledTimes(2);
+
+    const facingWest = makeScene();
+    (facingWest.run.player as unknown as { facingRad: number }).facingRad =
+      Math.PI / 2;
+    defenseSceneE2eTapMelee(facingWest);
+    expect(facingWest.spawnEnemyAt).toHaveBeenCalledWith(
+      expect.closeTo(facingWest.run.player.sprite.x, 5),
+      expect.closeTo(facingWest.run.player.sprite.y + 48, 5),
+      undefined,
+      "grunt",
+      1,
+    );
+    expect(facingWest.run.player.faceToward).not.toHaveBeenCalled();
   });
 
   it("tapRanged spawns a grunt and aims at the first enemy", () => {
