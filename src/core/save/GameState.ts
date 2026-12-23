@@ -132,6 +132,8 @@ function migrateSave(
   const { day: rawDay, caps: rawCaps, ...rest } = save;
   const day = normalizeSaveDay(rawDay);
   const caps = normalizeSaveCaps(rawCaps);
+  const relicUnlocked =
+    Array.isArray(save.permanents) && save.permanents.includes("relic_slot");
   return syncPlayerHpMax({
     ...base,
     ...rest,
@@ -139,7 +141,7 @@ function migrateSave(
     ...(caps ? { caps } : {}),
     player: mergePlayerWithoutLegacyMoveSpeed(base.player, save.player),
     runSeed: normalizeRunSeed(save.runSeed),
-    gear: normalizeSaveGear(save.gear, getGearCatalog()),
+    gear: normalizeSaveGear(save.gear, getGearCatalog(), relicUnlocked),
     discoveredUniques: normalizeDiscoveredUniques(save.discoveredUniques),
     claimedUniqueSets: normalizeClaimedUniqueSets(save.claimedUniqueSets),
     consumables: normalizeSaveConsumables(save.consumables),
@@ -489,6 +491,15 @@ function tickNightBuffDurations(list: SaveNightBuff[]): SaveNightBuff[] {
     .filter((buff) => buff.nightsLeft > 0);
 }
 
+/** Won-night tick: every ally contract loses one night and expired ones drop. */
+function tickAllyContracts(
+  list: NonNullable<SaveGame["allies"]>,
+): NonNullable<SaveGame["allies"]> {
+  return list
+    .map((ally) => ({ ...ally, nightsLeft: ally.nightsLeft - 1 }))
+    .filter((ally) => ally.nightsLeft > 0);
+}
+
 /** Apply gold, wall damage, night advance and bag drops; keep overflow-sale totals. */
 export function applyNightResultDetailed(
   save: SaveGame,
@@ -499,10 +510,17 @@ export function applyNightResultDetailed(
   // New day in town: both shops restock on the next visit; unlocked segment
   // vendors stay unlocked. A won night starts a fresh morning; a lost night
   // leaves the calendar day exactly as it was.
+  const { segmentShops, ...baseShops } = save.shops;
   const next: SaveGame = {
     ...save,
     night: save.night + (result.won ? 1 : 0),
-    shops: { ...save.shops, trader: null, blacksmith: null, requests: null },
+    shops: {
+      ...baseShops,
+      ...(result.won || !segmentShops ? {} : { segmentShops }),
+      trader: null,
+      blacksmith: null,
+      requests: null,
+    },
     talents: awardNightTalentPoints(
       getTalentCatalog(),
       save.talents,
@@ -514,6 +532,11 @@ export function applyNightResultDetailed(
     const nightBuffs = tickNightBuffDurations(save.nightBuffs);
     if (nightBuffs.length > 0) next.nightBuffs = nightBuffs;
     else delete next.nightBuffs;
+  }
+  if (result.won && save.allies?.length) {
+    const allies = tickAllyContracts(save.allies);
+    if (allies.length > 0) next.allies = allies;
+    else delete next.allies;
   }
   next.gold = save.gold + result.goldEarned;
   // Wall damage matters during the night; the next night starts at full HP.

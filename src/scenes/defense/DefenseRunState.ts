@@ -37,6 +37,7 @@ import type {
 } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
 import type { DefenseAllies } from "./DefenseAllies";
+import type { DefenseContractAllies } from "./DefenseContractAllies";
 import type { CastBar } from "../../ui/hud/CastBar";
 import type { SpellBar } from "../../ui/hud/SpellBar";
 import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
@@ -119,6 +120,8 @@ export class DefenseRunState
   enemies: EnemyInstance[] = [];
   /** Bone Choir's risen roster (empty when the tree is not learned). */
   allies!: DefenseAllies;
+  /** Contracted support allies (`save.allies`) fighting beside the hero. */
+  contractAllies!: DefenseContractAllies;
   /** Combat targets for the current frame (see `refreshDefenseEnemyTargets`). */
   enemyTargetCache: EnemyTarget[] = [];
   /** Target objects dropped by the last refresh, reused by the next one. */

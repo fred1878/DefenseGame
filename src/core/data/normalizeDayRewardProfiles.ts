@@ -27,6 +27,7 @@ export const DAY_REWARD_LINE_BOOT_KEYS = [
   "chance",
   "buffId",
   "durationNights",
+  "requiresPermanent",
 ] as const;
 
 export type DayRewardProfileBand = {

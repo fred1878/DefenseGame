@@ -58,6 +58,7 @@ import {
 } from "./normalizeAllies";
 import {
   DAY_SHOP_ROW_BOOT_KEYS,
+  DAY_SHOP_STOCK_ROW_BOOT_KEYS,
   DAY_SHOPS_FILE_BOOT_KEYS,
 } from "./normalizeDayShops";
 import {
@@ -336,6 +337,7 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
   "day_shops.json": uniqueSorted([
     ...DAY_SHOPS_FILE_BOOT_KEYS,
     ...DAY_SHOP_ROW_BOOT_KEYS,
+    ...DAY_SHOP_STOCK_ROW_BOOT_KEYS,
   ]),
   "permanents.json": uniqueSorted([
     ...PERMANENTS_FILE_BOOT_KEYS,

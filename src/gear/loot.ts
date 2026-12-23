@@ -7,6 +7,7 @@ import { resolveItem, sellValue } from "./itemStats";
 import { RARITY_IDS, type GearCatalog, type RarityId } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
 import { recordUniqueDiscovery } from "./uniqueCodex";
+import { bagCapacityWithPermanents } from "../systems/permanents";
 
 /** One step of a table's roll-count ramp, keyed by the drop's level. */
 export type RollCountBand = {
@@ -198,8 +199,9 @@ export function addLootToSave(
   let soldGold = 0;
   let soldCount = 0;
   const found: string[] = [];
+  const capacity = bagCapacityWithPermanents(loot.inventoryCapacity, save);
   for (const draft of drops) {
-    if (bagItems(gear).length >= loot.inventoryCapacity) {
+    if (bagItems(gear).length >= capacity) {
       const r = resolveItem(catalog, { ...draft, uid: 0 });
       soldGold += r ? sellValue(r.price, loot.sellBackPct) : 0;
       soldCount += 1;

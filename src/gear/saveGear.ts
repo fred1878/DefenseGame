@@ -1,4 +1,4 @@
-import { equipSlotsForType } from "./itemGen";
+import { fittingEquipSlots } from "./itemGen";
 import { resolveItem } from "./itemStats";
 import {
   EQUIP_SLOTS,
@@ -72,17 +72,22 @@ function normalizeLocks(
 export function normalizeSaveGear(
   raw: Partial<SaveGear> | undefined,
   catalog: GearCatalog,
+  relicUnlocked = false,
 ): SaveGear {
   const items = normalizeItems(raw, catalog);
   const equipped: SaveGear["equipped"] = {};
   const usedUids = new Set<number>();
   const rawEquipped = raw?.equipped ?? {};
   for (const slot of EQUIP_SLOTS) {
+    if (slot === "relic" && !relicUnlocked) continue;
     const uid = rawEquipped[slot];
     if (typeof uid !== "number" || usedUids.has(uid)) continue;
     const item = items.find((i) => i.uid === uid);
     const base = item ? catalog.bases[item.baseId] : undefined;
-    if (!base || !equipSlotsForType(base.type).includes(slot as EquipSlot)) {
+    if (
+      !base ||
+      !fittingEquipSlots(base.type, relicUnlocked).includes(slot as EquipSlot)
+    ) {
       continue;
     }
     equipped[slot] = uid;

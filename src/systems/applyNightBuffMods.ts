@@ -42,6 +42,9 @@ export const NIGHT_BUFF_HANDLERS: Record<string, NightBuffHandler> = {
   memorialCourage: (mods) => {
     mods.wallHpMaxMul *= 1.1;
   },
+  wellWard: (mods) => {
+    mods.wallHpMaxMul *= 1.05;
+  },
 };
 
 function defenseBuff(def: NightBuffDef): boolean {

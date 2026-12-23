@@ -2,6 +2,7 @@ import type {
   DayActivitiesConfig,
   DayActivityDef,
 } from "../core/data/normalizeDayActivities";
+import type { DayShopsConfig } from "../core/data/normalizeDayShops";
 import type {
   DaySegment,
   SaveDay,
@@ -9,7 +10,15 @@ import type {
   SaveGame,
 } from "../core/save/saveTypes";
 import { getDayActivitiesConfig } from "../content/dayActivitiesConfig";
+import { getDayShopsConfig } from "../content/dayShopsConfig";
 import { applyDayRewards } from "./dayRewards";
+import {
+  type DayShopContext,
+  defaultDayShopContext,
+  ensureDayShopSession,
+  isDayShopUnlocked,
+  pruneDayShopSessions,
+} from "./dayShopRules";
 
 /**
  * Day planner rules (`docs/ADVENTURE.md`): canStart, commit (charge time on
@@ -111,10 +120,16 @@ function segmentsNeeded(duration: number): number {
 }
 
 /** Whether `id` can be committed right now (night window, flags, area, time, cooldown). */
+export type DayStartOptions = {
+  /** Override the loaded day shop catalog (tests). */
+  dayShops?: DayShopsConfig;
+};
+
 export function canStartActivity(
   save: SaveGame,
   id: string,
   cfg: DayActivitiesConfig = getDayActivitiesConfig(),
+  options: DayStartOptions = {},
 ): DayStartCheck {
   const def = activityById(cfg, id);
   if (!def) return block("unknown", undefined, "Unknown activity.");
@@ -137,6 +152,17 @@ export function canStartActivity(
   }
   if (!areaUnlocked(save, def)) {
     return block("area", def, "Explore this area first.");
+  }
+  if (def.shopId) {
+    const shops = options.dayShops ?? getDayShopsConfig();
+    const shop = shops.shops.find((row) => row.id === def.shopId);
+    if (!shop || !isDayShopUnlocked(save, shop)) {
+      return block("flags", def, "Locked for now.");
+    }
+    if (!shop.segments.includes(day.segment)) {
+      const when = shop.segments.join(" or ");
+      return block("segment", def, `Only in the ${when}.`);
+    }
   }
   if (!def.segments.includes(day.segment)) {
     const when = def.segments.join(" or ");
@@ -208,12 +234,23 @@ export type DayCommitResult =
  * set `activeRun` for an adventure, start the cooldown clock, and resolve
  * non-adventure rows (flag + reward lines) at once.
  */
+export type DayCommitOptions = DayStartOptions & {
+  /** Shop context for rolling a `shopSession` vendor's stock. */
+  shopCtx?: DayShopContext;
+};
+
 export function commitActivity(
   save: SaveGame,
   id: string,
   cfg: DayActivitiesConfig = getDayActivitiesConfig(),
+  options: DayCommitOptions = {},
 ): DayCommitResult {
-  const check = canStartActivity(save, id, cfg);
+  const check = canStartActivity(
+    save,
+    id,
+    cfg,
+    options.dayShops ? { dayShops: options.dayShops } : {},
+  );
   if (!check.ok) {
     return { ok: false, reason: check.reason, message: check.message };
   }
@@ -242,12 +279,23 @@ export function commitActivity(
     ...(anchors ? { activityCooldownAnchor: anchors } : {}),
   };
   let next: SaveGame = { ...save, day: nextDay };
+  next = pruneDayShopSessions(next, nextDay.segment);
   if (def.kind !== "adventure") {
     const flag = def.setsFlagOnComplete;
     if (flag && !next.flags.includes(flag)) {
       next = { ...next, flags: [...next.flags, flag] };
     }
     next = applyDayRewards(next, def.rewards);
+  }
+  if (def.kind === "shopSession" && def.shopId) {
+    const shops = options.dayShops ?? getDayShopsConfig();
+    const shop = shops.shops.find((row) => row.id === def.shopId)!;
+    next = ensureDayShopSession(
+      next,
+      shop,
+      day.segment,
+      options.shopCtx ?? defaultDayShopContext(),
+    );
   }
   const spent = duration > 0 ? "Time spent." : "Done.";
   return { ok: true, save: next, def, message: `${def.label} — ${spent}` };

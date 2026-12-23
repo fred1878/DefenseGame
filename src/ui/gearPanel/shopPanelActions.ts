@@ -16,6 +16,7 @@ import {
 
 import { plural, shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
 import { requestAsks } from "./shopCardVerdict";
+import { bagCapacityWithPermanents } from "../../systems/permanents";
 
 export type ActionStyle = "buy" | "equip" | "sell" | "neutral";
 
@@ -84,7 +85,10 @@ function bagActions(
 
 /** Whether the bag holds as many items as it can carry. */
 function bagIsFull(ctx: GearPanelContext, save: SaveGame): boolean {
-  return bagItems(save.gear).length >= ctx.loot.inventoryCapacity;
+  return (
+    bagItems(save.gear).length >=
+    bagCapacityWithPermanents(ctx.loot.inventoryCapacity, save)
+  );
 }
 
 /** Bottom action bar for the shop panel (1–3 buttons). */

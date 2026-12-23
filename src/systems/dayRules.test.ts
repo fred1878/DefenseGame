@@ -3,7 +3,13 @@ import {
   normalizeDayActivities,
   type DayActivitiesConfig,
 } from "../core/data/normalizeDayActivities";
+import { normalizeDayShops } from "../core/data/normalizeDayShops";
 import { createNewSave } from "../core/save/GameState";
+import {
+  panelCatalog,
+  panelConsumables,
+  panelLoot,
+} from "../test/gearPanelFixture";
 import type { SaveDay, SaveGame } from "../core/save/saveTypes";
 import {
   DAY_SEGMENT_ORDER,
@@ -11,6 +17,51 @@ import {
   canStartActivity,
   commitActivity,
 } from "./dayRules";
+
+const DAY_SHOPS = normalizeDayShops({
+  shops: [
+    {
+      id: "shop-test",
+      unlock: "test_unlock",
+      segments: ["morning"],
+      priceMulPct: 100,
+      stock: [{ kind: "item", baseId: "copper_ring", qty: 1 }],
+    },
+  ],
+});
+
+const SHOP_CTX = {
+  catalog: panelCatalog,
+  consumables: panelConsumables,
+  loot: panelLoot,
+};
+
+const SHOP_CFG = normalizeDayActivities({
+  activities: [
+    {
+      id: "stall",
+      kind: "shopSession",
+      label: "Stall",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 1,
+      mapSize: "none",
+      shopId: "shop-test",
+    },
+    {
+      id: "stall_default",
+      kind: "shopSession",
+      label: "Default Stall",
+      segments: ["morning"],
+      exclusive: true,
+      durationSegments: 1,
+      nightMin: 1,
+      mapSize: "none",
+      shopId: "shop-itinerant",
+    },
+  ],
+});
 
 const CFG = normalizeDayActivities({
   activities: [
@@ -548,5 +599,80 @@ describe("abandonRun", () => {
       segment: "afternoon",
       spent: ["morning"],
     });
+  });
+});
+
+describe("shopSession activities", () => {
+  it("locks a missing or locked vendor and checks its segment", () => {
+    expect(
+      canStartActivity(withDay({}), "stall", SHOP_CFG, {
+        dayShops: { shops: [] },
+      }),
+    ).toMatchObject({ ok: false, reason: "flags" });
+    expect(
+      canStartActivity(withDay({}), "stall", SHOP_CFG, {
+        dayShops: DAY_SHOPS,
+      }),
+    ).toMatchObject({ ok: false, reason: "flags" });
+
+    const eveningShop = normalizeDayShops({
+      shops: [
+        {
+          id: "shop-test",
+          unlock: "test_unlock",
+          segments: ["evening"],
+          stock: [],
+        },
+      ],
+    });
+    const unlocked = withDay({}, { flags: ["test_unlock"] });
+    expect(
+      canStartActivity(unlocked, "stall", SHOP_CFG, {
+        dayShops: eveningShop,
+      }),
+    ).toMatchObject({
+      ok: false,
+      reason: "segment",
+      message: "Only in the evening.",
+    });
+    expect(
+      canStartActivity(unlocked, "stall", SHOP_CFG, {
+        dayShops: DAY_SHOPS,
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("rolls the shop session on commit with explicit and default contexts", () => {
+    const save = withDay({}, { flags: ["test_unlock"] });
+    const r = commitActivity(save, "stall", SHOP_CFG, {
+      dayShops: DAY_SHOPS,
+      shopCtx: SHOP_CTX,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.save.shops.segmentShops).toEqual([
+      {
+        shopId: "shop-test",
+        segment: "morning",
+        stock: [
+          {
+            kind: "item",
+            item: expect.objectContaining({ baseId: "copper_ring" }),
+            qty: 1,
+          },
+        ],
+      },
+    ]);
+
+    const defaultSave = withDay({}, { flags: ["quest_courier_lost"] });
+    const fallback = commitActivity(defaultSave, "stall_default", SHOP_CFG);
+    expect(fallback.ok).toBe(true);
+    if (!fallback.ok) return;
+    expect(fallback.save.shops.segmentShops?.[0]?.shopId).toBe(
+      "shop-itinerant",
+    );
+    expect(fallback.save.shops.segmentShops?.[0]?.stock.length).toBeGreaterThan(
+      0,
+    );
   });
 });

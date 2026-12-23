@@ -898,7 +898,7 @@ MVP uses **one handler function per buff id** — no open-ended `mods` object. D
 
 **Order on night start:** `normalizeSave` → `applyNightBuffMods` (dispatch handlers for active `save.nightBuffs`) → enter Defense. New buff = **new handler** + JSON row (no generic mod keys in v1).
 
-Shipped handlers: `structureRepairDiscount25` (25% off structure repair costs), `townWallHpMaxMul095` (-5% wall HP max for the night), `spellDamagePct15` (+15% spell damage in Defense), `memorialCourage` (+10% wall HP max for the night; the earlier enemy-morale-break idea has no morale system yet, so the rite steadies the wall instead). The night-end summary shows the night's wall HP max after these modifiers.
+Shipped handlers: `structureRepairDiscount25` (25% off structure repair costs), `townWallHpMaxMul095` (-5% wall HP max for the night), `spellDamagePct15` (+15% spell damage in Defense), `memorialCourage` (+10% wall HP max for the night; the earlier enemy-morale-break idea has no morale system yet, so the rite steadies the wall instead), `wellWard` (+5% wall HP max for the night; `well_blessing_both` grants it with the first blessing). The night-end summary shows the night's wall HP max after these modifiers.
 
 ### `town_materials.json` + cap spends
 
@@ -946,7 +946,7 @@ Grant once via `applyDayRewards`; duplicates no-op. Checked in shop/talent/gear 
 
 | Rule | MVP behaviour |
 |------|----------------|
-| Contract | `save.allies[]`: `{ allyId, nightsLeft }`; decrement each `prepareDefenseNight` |
+| Contract | `save.allies[]`: `{ allyId, nightsLeft }`; decrement on a **won** night only and drop at zero |
 | Adventure | Allies **optional P5+** on adventure routes; MVP defense-only |
 | Death | Ally despawn; contract unchanged (not killed permanently) |
 | Briefing step | `night_watch_briefing` sets `save.allies[].spawnLane` override |

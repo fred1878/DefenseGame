@@ -24,6 +24,7 @@ import {
   equipTargetSlot,
 } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import type { UiIconName } from "../icons/uiIcons";
 import {
   itemKeyStatParts,
@@ -194,7 +195,13 @@ export function equipNightDrop(
   uid: number,
   slot?: EquipSlot,
 ): SaveGame {
-  const gear = equipItem(catalog, save.gear, uid, slot);
+  const gear = equipItem(
+    catalog,
+    save.gear,
+    uid,
+    slot,
+    relicSlotUnlocked(save),
+  );
   return gear === save.gear ? save : { ...save, gear };
 }
 

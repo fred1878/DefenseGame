@@ -19,6 +19,10 @@ import { iconForSlot, type UiIconName } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
 import { footnoteStatusText } from "./shopPanelActions";
 import {
+  bagCapacityWithPermanents,
+  relicSlotUnlocked,
+} from "../../systems/permanents";
+import {
   BAG_TILES_PER_PAGE,
   carriedConsumables,
   listEntries,
@@ -133,6 +137,7 @@ function itemDetail(
     r.item.uid,
     save.night,
     state.compareSlot,
+    relicSlotUnlocked(save),
   );
   const locked = isItemLocked(save.gear, r.item.uid);
   return {
@@ -266,7 +271,7 @@ export function inventoryView(
       };
     },
   );
-  const cap = ctx.loot.inventoryCapacity;
+  const cap = bagCapacityWithPermanents(ctx.loot.inventoryCapacity, save);
   return {
     title: "Inventory",
     subtitle: `Night ${save.night} · ${bag}/${cap} items in bag`,

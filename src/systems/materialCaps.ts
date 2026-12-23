@@ -1,4 +1,5 @@
 import type { SaveCaps, SaveGame } from "../core/save/saveTypes";
+import { structureSlotCapBonus } from "./permanents";
 
 export type MaterialSpendResult =
   | { ok: true; save: SaveGame; message: string }
@@ -116,7 +117,7 @@ export function effectiveBuildingMaxLevel(
 }
 
 export function structureCapBonus(save: SaveGame): number {
-  return save.caps?.structureSlots ?? 0;
+  return structureSlotCapBonus(save);
 }
 
 export function buildBandBonus(save: SaveGame): number {

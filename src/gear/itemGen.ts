@@ -28,6 +28,15 @@ export function equipSlotsForType(type: ItemType): EquipSlot[] {
   return [type];
 }
 
+/** Fitting equip slots, including the gated Relic slot for trinkets. */
+export function fittingEquipSlots(
+  type: ItemType,
+  relicUnlocked = false,
+): EquipSlot[] {
+  const slots = equipSlotsForType(type);
+  return relicUnlocked && type === "trinket" ? [...slots, "relic"] : slots;
+}
+
 /**
  * Highest affix tier unlocked at `itemLevel`, or undefined when none is.
  * Compares `minItemLevel` rather than relying on the tiers being stored in

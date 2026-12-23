@@ -1,0 +1,349 @@
+import { describe, expect, it } from "vitest";
+import type { EnemyDef } from "../../core/data/DataStore";
+import type { AlliesConfig, AllyDef } from "../../core/data/normalizeAllies";
+import { playerTuning } from "../../config/player";
+import {
+  contractAllySpec,
+  faceContractAlly,
+} from "../../entities/ContractAlly";
+import type { EnemyInstance } from "../../entities/Enemy";
+import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import {
+  DefenseContractAllies,
+  type DefenseContractAlliesHost,
+} from "./DefenseContractAllies";
+
+type FakeEnemy = EnemyInstance & { damageable: EnemyInstance["damageable"] };
+
+function makeEnemy(id: string, x: number, y: number, hp = 100): FakeEnemy {
+  return {
+    id,
+    defId: "grunt",
+    behavior: "melee",
+    sprite: { x, y },
+    damageable: {
+      id,
+      hp,
+      maxHp: hp,
+      alive: true,
+      team: "enemy",
+      damageTakenMult: 1,
+      flatDamageTaken: 0,
+    },
+  } as unknown as FakeEnemy;
+}
+
+function enemyDef(over: Partial<EnemyDef> = {}): EnemyDef {
+  return {
+    hp: 100,
+    speedWu: 100,
+    damage: 10,
+    damageType: "slashing",
+    weight: 1,
+    challengeRating: 1,
+    behavior: "melee",
+    textureKey: "enemy_grunt",
+    displayName: "Grunt",
+    bodyRadiusWu: 12,
+    combat: {},
+    ...over,
+  } as EnemyDef;
+}
+
+const CAPTAIN: AllyDef = {
+  id: "militia-captain",
+  displayName: "Captain Thess",
+  defenseSpawn: { lane: "north", offsetWu: 120 },
+  enemyTemplateId: "grunt",
+  hpMul: 2.5,
+  damageMul: 0.8,
+  ai: "escortHold",
+  contractNightsDefault: 3,
+};
+
+const SOUTH: AllyDef = {
+  ...CAPTAIN,
+  id: "south-guard",
+  displayName: "South Guard",
+  defenseSpawn: { lane: "south", offsetWu: 30 },
+  enemyTemplateId: "south",
+  hpMul: 1,
+  damageMul: 1,
+};
+
+const BROKEN: AllyDef = {
+  ...CAPTAIN,
+  id: "broken",
+  enemyTemplateId: "ghost_template",
+};
+
+const ALLIES_CFG: AlliesConfig = {
+  allies: [CAPTAIN, SOUTH, BROKEN],
+};
+
+const ENEMY_DEFS: Record<string, EnemyDef> = {
+  grunt: enemyDef(),
+  south: enemyDef({ hp: 40, damage: 5, speedWu: 80 }),
+};
+
+function setUp() {
+  const scene = fakeScene();
+  const sprites: Array<ReturnType<typeof fakeGameObject>> = [];
+  const sprite = (x: number, y: number, key: string) => {
+    const go = fakeGameObject("physics.sprite", [x, y, key]);
+    go.scene = scene;
+    const body = go.body as Record<string, unknown>;
+    body.setCircle = () => go.body;
+    sprites.push(go);
+    return go;
+  };
+  (scene as unknown as { physics: unknown }).physics = { add: { sprite } };
+  const player = { x: 500, y: 500 };
+  const enemies: FakeEnemy[] = [];
+  const host: DefenseContractAlliesHost = {
+    scene: asScene(scene),
+    wu: (n) => n,
+    player: () => player,
+    enemies: () => enemies,
+    bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+  };
+  const allies = new DefenseContractAllies(host);
+  return { scene, sprites, player, enemies, host, allies };
+}
+
+describe("ContractAlly", () => {
+  it("builds specs from the ally row and enemy template", () => {
+    const spec = contractAllySpec(CAPTAIN, ENEMY_DEFS.grunt!);
+    const t = playerTuning();
+    expect(spec).toMatchObject({
+      allyId: "militia-captain",
+      displayName: "Captain Thess",
+      textureKey: "enemy_grunt",
+      maxHp: 250,
+      damage: 8,
+      damageType: "slashing",
+      moveSpeedWu: 100,
+      bodyRadiusWu: 12,
+      windupMs: t.meleeWindupMs,
+      activeMs: t.meleeActiveMs,
+      recoveryMs: t.meleeRecoveryMs,
+      rangeWu: t.meleeStrikeRangeWu,
+      arcDeg: t.meleeArcDeg,
+    });
+    expect(
+      contractAllySpec(SOUTH, enemyDef({ hp: 0.1, damage: 5 })),
+    ).toMatchObject({ maxHp: 1, damage: 5 });
+  });
+
+  it("ignores an empty facing vector", () => {
+    const { allies } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const ally = allies.livingAllies()[0]!;
+    const facing = ally.facing;
+    faceContractAlly(ally, 0, 0);
+    expect(ally.facing).toBe(facing);
+  });
+
+  it("creates with no arcade body when physics returns none", () => {
+    const scene = fakeScene();
+    const sprite = (x: number, y: number, key: string) => {
+      const go = fakeGameObject("physics.sprite", [x, y, key]);
+      go.body = null;
+      go.scene = scene;
+      return go;
+    };
+    (scene as unknown as { physics: unknown }).physics = { add: { sprite } };
+    const allies = new DefenseContractAllies({
+      scene: asScene(scene),
+      wu: (n) => n,
+      player: () => ({ x: 100, y: 100 }),
+      enemies: () => [],
+      bounds: () => ({ x: 0, y: 0, width: 500, height: 500 }),
+    });
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    expect(allies.aliveCount()).toBe(1);
+  });
+});
+
+describe("DefenseContractAllies", () => {
+  it("spawns only active contracts with known ally and enemy rows", () => {
+    const { allies, sprites, player } = setUp();
+    allies.spawnNight(
+      [
+        { allyId: "expired", nightsLeft: 0 },
+        { allyId: "missing", nightsLeft: 2 },
+        { allyId: "broken", nightsLeft: 2 },
+        { allyId: "militia-captain", nightsLeft: 3 },
+        { allyId: "south-guard", nightsLeft: 1 },
+      ],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const living = allies.livingAllies();
+    expect(living).toHaveLength(2);
+    expect(sprites).toHaveLength(2);
+    expect(living[0]).toMatchObject({
+      allyId: "militia-captain",
+      displayName: "Captain Thess",
+    });
+    expect(living[0]!.damageable).toMatchObject({
+      maxHp: 250,
+      hp: 250,
+      alive: true,
+      team: "ally",
+    });
+    expect(living[0]!.sprite.x).toBe(player.x);
+    expect(living[0]!.sprite.y).toBe(player.y - 120);
+    expect(living[1]!.sprite.x).toBe(player.x + 44);
+    expect(living[1]!.sprite.y).toBe(player.y + 30);
+    expect(living[1]!.damageable.maxHp).toBe(40);
+    expect(allies.targetableAllies()).toHaveLength(2);
+  });
+
+  it("follows the hero within the standoff and clamps to the field", () => {
+    const { allies, host, player, sprites } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const ally = allies.livingAllies()[0]!;
+    // Inside the 60wu standoff: no movement.
+    ally.sprite.x = player.x + 30;
+    ally.sprite.y = player.y;
+    allies.tick(100);
+    expect(ally.sprite.x).toBe(player.x + 30);
+    expect(ally.sprite.y).toBe(player.y);
+
+    // Outside it: walks toward the hero and flips toward the move.
+    ally.sprite.x = player.x + 200;
+    ally.sprite.y = player.y;
+    allies.tick(100);
+    expect(ally.sprite.x).toBeCloseTo(player.x + 190);
+    expect(sprites[0]!.last("setFlipX")?.[0]).toBe(true);
+
+    // Small field bounds keep the body inside it.
+    const small = new DefenseContractAllies({
+      ...host,
+      bounds: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+    });
+    small.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const trapped = small.livingAllies()[0]!;
+    trapped.sprite.x = 90;
+    trapped.sprite.y = 90;
+    small.tick(1_000);
+    expect(trapped.sprite.x).toBeGreaterThanOrEqual(0);
+    expect(trapped.sprite.y).toBeGreaterThanOrEqual(0);
+    small.clear();
+  });
+
+  it("picks a live target, walks into reach, swings through all phases and hits", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const ally = allies.livingAllies()[0]!;
+    ally.sprite.x = player.x;
+    ally.sprite.y = player.y;
+    const dead = makeEnemy("dead", player.x + 5, player.y);
+    dead.damageable.alive = false;
+    const far = makeEnemy("far", player.x + 300, player.y);
+    const farther = makeEnemy("farther", player.x + 310, player.y);
+    enemies.push(dead, far, farther);
+    expect(allies.dispositionFor(ally)).toBe("attacking");
+
+    // Out of melee range: walks toward the target.
+    allies.tick(100);
+    expect(ally.sprite.x).toBeGreaterThan(player.x);
+    expect(ally.phase).toBe("idle");
+
+    // Within reach: starts and lands one swing.
+    far.sprite.x = ally.sprite.x + 10;
+    far.sprite.y = ally.sprite.y;
+    const hpBefore = far.damageable.hp;
+    allies.tick(0);
+    expect(ally.phase).toBe("windup");
+    const t = playerTuning();
+    allies.tick(t.meleeWindupMs);
+    expect(ally.phase).toBe("active");
+    expect(far.damageable.hp).toBeLessThan(hpBefore);
+    expect(ally.hitThisSwing).toBe(true);
+
+    // Active phase after the hit does not hit twice.
+    const hpAfterHit = far.damageable.hp;
+    allies.tick(1);
+    expect(far.damageable.hp).toBe(hpAfterHit);
+
+    allies.tick(t.meleeActiveMs);
+    expect(ally.phase).toBe("recovery");
+    allies.tick(t.meleeRecoveryMs);
+    expect(ally.phase).toBe("idle");
+  });
+
+  it("misses when the target leaves the arc during windup", () => {
+    const { allies, enemies, player } = setUp();
+    allies.spawnNight(
+      [{ allyId: "militia-captain", nightsLeft: 1 }],
+      ALLIES_CFG,
+      ENEMY_DEFS,
+    );
+    const ally = allies.livingAllies()[0]!;
+    ally.sprite.x = player.x;
+    ally.sprite.y = player.y;
+    const enemy = makeEnemy("dodger", player.x + 10, player.y);
+    enemies.push(enemy);
+    allies.tick(0);
+    expect(ally.phase).toBe("windup");
+    enemy.sprite.x = player.x - 10;
+    allies.tick(playerTuning().meleeWindupMs);
+    expect(ally.phase).toBe("active");
+    expect(ally.hitThisSwing).toBe(false);
+    expect(enemy.damageable.hp).toBe(100);
+  });
+
+  it("takes damage, dies without touching its contract and clears cleanly", () => {
+    const { allies } = setUp();
+    const contracts = [{ allyId: "militia-captain", nightsLeft: 2 }];
+    allies.spawnNight(contracts, ALLIES_CFG, ENEMY_DEFS);
+    const ally = allies.livingAllies()[0]!;
+    expect(allies.hurtAllyById("nobody", 10, "slashing")).toBe(0);
+    expect(allies.hurtAllyById(ally.id, 10, "slashing")).toBe(10);
+    expect(ally.damageable.hp).toBe(240);
+    expect(allies.aliveCount()).toBe(1);
+    expect(allies.hurtAllyById(ally.id, 100_000, "slashing")).toBe(240);
+    expect(ally.damageable.alive).toBe(false);
+    allies.tick(16);
+    expect(allies.livingAllies()).toHaveLength(0);
+    expect(allies.aliveCount()).toBe(0);
+    expect(contracts).toEqual([{ allyId: "militia-captain", nightsLeft: 2 }]);
+    expect(ally.sprite.destroyed).toBe(true);
+
+    // With no enemies the idle disposition is follow, not attack.
+    allies.spawnNight(contracts, ALLIES_CFG, ENEMY_DEFS);
+    expect(allies.dispositionFor(allies.livingAllies()[0]!)).toBe(
+      "idle_follow",
+    );
+    // Drop the living one on the next tick while a second stays alive.
+    allies.spawnNight(contracts, ALLIES_CFG, ENEMY_DEFS);
+    const living = allies.livingAllies();
+    living[0]!.damageable.alive = false;
+    allies.tick(16);
+    expect(allies.livingAllies()).toHaveLength(1);
+    allies.clear();
+    expect(allies.livingAllies()).toHaveLength(0);
+  });
+});
