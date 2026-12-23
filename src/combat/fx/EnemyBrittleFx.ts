@@ -14,8 +14,6 @@ export class EnemyBrittleFxController {
   /** Enemy ids we tinted this frame cycle (for clean clear). */
   private readonly tinted = new Set<string>();
 
-  constructor(_scene: Phaser.Scene) {}
-
   reset(): void {
     this.tinted.clear();
   }

@@ -500,9 +500,8 @@ describe("ShopPanel", () => {
     expect(texts).not.toContain("Stock changes after every night.");
     // Idle buy: the detail sheet stays hidden (no plate in the card band).
     expect(
-      h.scene
-        .made("graphics")
-        .filter((g) => g.y >= 700 && g.visible !== false).length,
+      h.scene.made("graphics").filter((g) => g.y >= 700 && g.visible !== false)
+        .length,
     ).toBe(0);
     const atOpen = h.scene.made("text").length;
     h.tap("shop-card-0");
