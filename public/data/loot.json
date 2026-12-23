@@ -316,6 +316,17 @@
           }
         }
       ]
+    },
+    "adventure-weapons-bias": {
+      "minRolls": 1,
+      "maxRolls": 1,
+      "minItemLevelOffset": -1,
+      "maxItemLevelOffset": 0,
+      "rarityByLevel": [
+        { "fromLevel": 1, "weights": { "common": 20, "magic": 50, "rare": 25, "epic": 5 } },
+        { "fromLevel": 10, "weights": { "common": 12, "magic": 45, "rare": 30, "epic": 10, "legendary": 3 } },
+        { "fromLevel": 14, "weights": { "common": 8, "magic": 40, "rare": 35, "epic": 14, "legendary": 3 } }
+      ]
     }
   }
 }
