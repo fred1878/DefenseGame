@@ -272,14 +272,14 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     "20": 0.768,
   },
   strategyOffsets: {
-    destruction: -0.623,
-    "gear-first": 0.257,
-    kairos: 2.087,
-    "no-spend": -1.528,
-    ranged: -1.244,
-    survivor: 2.384,
-    tank: -0.058,
-    "walls-first": -1.137,
+    destruction: 0.161,
+    "gear-first": 1.215,
+    kairos: 2.221,
+    "no-spend": -0.914,
+    ranged: -0.797,
+    survivor: 2.588,
+    tank: 1.112,
+    "walls-first": 0.764,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
@@ -1678,6 +1678,9 @@ export function nightPressure(
     for (const b of power.bonusDps) {
       bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);
     }
+    // Powder Keg / Ignite ride the bar's casts; price them at the same share
+    // of the paper rotation that spells actually reach in a fight.
+    bonus *= model.spellUptime;
     // Bombs take spell and bomb gear; Detonate makes one every cooldown worth
     // `multiplier` times its damage, so only the extra share is counted.
     const bombMult = power.bombDamageMult * power.spellMult;
