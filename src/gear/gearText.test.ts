@@ -665,6 +665,16 @@ describe("gear diffs", () => {
     );
   });
 
+  it("uses the unlocked relic slot for a third trinket diff", () => {
+    const gear: SaveGear = {
+      items: [inst(1, "idol"), inst(2, "idol"), inst(3, "idol")],
+      equipped: { trinket1: 1, trinket2: 2 },
+      nextUid: 4,
+    };
+    expect(equipDiff(catalog, gear, 3)).toEqual([]);
+    expect(equipDiff(catalog, gear, 3, true).length).toBeGreaterThan(0);
+  });
+
   it("formats ranged shot time in whole tenths", () => {
     const gear: SaveGear = {
       items: [inst(1, "bow", { itemLevel: 2 })],

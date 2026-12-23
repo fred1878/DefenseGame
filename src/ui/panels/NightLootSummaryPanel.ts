@@ -7,6 +7,7 @@ import {
 } from "../../gear/nightReportView";
 import type { EquipSlot, GearCatalog } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { relicSlotUnlocked } from "../../systems/permanents";
 import { playUiSfx } from "../../audio/uiSfx";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
 import type { TouchButtonHandle } from "../touch/touchButton";
@@ -286,6 +287,7 @@ export class NightLootSummaryPanel {
             dropsSave.gear,
             extras.drops.uids,
             dropsSave.night,
+            relicSlotUnlocked(dropsSave),
           )
         : null;
     const fallbackRows = summary.items.filter((i) => !i.sold);
@@ -447,7 +449,13 @@ export class NightLootSummaryPanel {
     const ctx = this.drops;
     if (!ctx) return;
     const save = ctx.getSave();
-    const rows = nightDropRows(ctx.catalog, save.gear, ctx.uids, save.night);
+    const rows = nightDropRows(
+      ctx.catalog,
+      save.gear,
+      ctx.uids,
+      save.night,
+      relicSlotUnlocked(save),
+    );
     for (const view of this.rows) {
       const row = rows.find((r) => r.uid === view.uid);
       if (row) paintDropRow(view, row);
@@ -474,7 +482,14 @@ export class NightLootSummaryPanel {
     const view = this.rows.find((r) => r.uid === uid);
     if (!view) return;
     const save = ctx.getSave();
-    const row = nightDropRows(ctx.catalog, save.gear, [uid], save.night)[0];
+    const relicUnlocked = relicSlotUnlocked(save);
+    const row = nightDropRows(
+      ctx.catalog,
+      save.gear,
+      [uid],
+      save.night,
+      relicUnlocked,
+    )[0];
     if (!row) return;
     const cmp = nightDropCompare(
       ctx.catalog,
@@ -482,6 +497,7 @@ export class NightLootSummaryPanel {
       uid,
       save.night,
       compareSlot,
+      relicUnlocked,
     );
     // Equip goes into the slot the tooltip compared against (single-slot items
     // and worn drops have no choices, so Equip uses its default target).

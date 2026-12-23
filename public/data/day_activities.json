@@ -11,7 +11,8 @@
       "mapSize": "none",
       "rewards": [
         { "kind": "nightBuff", "buffId": "wall_repair_boost", "durationNights": 1 },
-        { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1, "requiresPermanent": "well_blessing_both" }
+        { "kind": "nightBuff", "buffId": "well_ward", "durationNights": 1, "requiresPermanent": "well_blessing_both" },
+        { "kind": "permanentUpgrade", "upgradeId": "well_blessing_both" }
       ]
     },
     {
@@ -55,7 +56,8 @@
       "mapSize": "none",
       "rewards": [
         { "kind": "gold", "amountNightScale": 20 },
-        { "kind": "unlockShop", "shopId": "shop-smuggler" }
+        { "kind": "unlockShop", "shopId": "shop-smuggler" },
+        { "kind": "permanentUpgrade", "upgradeId": "trader_request_slot" }
       ]
     },
     {
@@ -172,6 +174,8 @@
         { "kind": "loot", "tableId": "adventure-delve-t3", "level": 16, "rolls": 1 },
         { "kind": "loot", "tableId": "adventure-delve-t3", "level": 18, "rolls": 1 },
         { "kind": "permanentUpgrade", "upgradeId": "relic_slot" },
+        { "kind": "permanentUpgrade", "upgradeId": "bag_row_5" },
+        { "kind": "permanentUpgrade", "upgradeId": "fortify_cap_+1" },
         { "kind": "unlockShop", "shopId": "shop-ruin-merchant" }
       ]
     }
