@@ -121,8 +121,13 @@ export type TalentHooks = {
   dodgePlayerHit: () => boolean;
   /** A hit was ignored; return it to its attacker (Stolen Frame). */
   onPlayerHitIgnored: (amount: number, attackerId?: string) => void;
-  /** A weapon hit landed; roll talent hit reactions (Kairos' Due). */
-  onWeaponHitTalent: (targetId: string) => void;
+  /** Apply a stunned on-hit proc, with Kairos' Due line spread when it applies. */
+  applyStunFromProc: (
+    enemyId: string,
+    ms: number,
+    source: string | undefined,
+    apply: (enemyId: string, ms: number) => void,
+  ) => void;
   /** A spell direct hit landed; roll scoped on-hit procs (Kairos slow/stun). */
   onSpellDirectHitProcs: (targetId: string) => void;
   /**
@@ -175,7 +180,7 @@ const NO_HOOKS: TalentHooks = {
   stunDurationMs: (ms) => ms,
   dodgePlayerHit: () => false,
   onPlayerHitIgnored: () => undefined,
-  onWeaponHitTalent: () => undefined,
+  applyStunFromProc: (_enemyId, _ms, _source, apply) => apply(_enemyId, _ms),
   onSpellDirectHitProcs: () => undefined,
   brittleDamageTakenMult: () => 1,
 };
@@ -430,9 +435,14 @@ export function noteTalentHitIgnored(
   hooks.onPlayerHitIgnored(amount, attackerId);
 }
 
-/** Report a weapon hit for talent on-hit reactions. */
-export function noteTalentWeaponHitTalent(targetId: string): void {
-  hooks.onWeaponHitTalent(targetId);
+/** Apply a stunned on-hit proc through the talent runtime (Kairos' Due). */
+export function talentApplyStunFromProc(
+  enemyId: string,
+  ms: number,
+  source: string | undefined,
+  apply: (enemyId: string, ms: number) => void,
+): void {
+  hooks.applyStunFromProc(enemyId, ms, source, apply);
 }
 
 /** Report a spell direct hit for scoped on-hit procs. */

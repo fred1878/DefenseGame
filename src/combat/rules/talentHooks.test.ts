@@ -4,7 +4,7 @@ import {
   noteTalentEnemyDied,
   noteTalentEnemyKilled,
   noteTalentHitIgnored,
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   setTalentHooks,
   talentAoeRadiusMult,
   talentFlatReductionBonus,
@@ -43,7 +43,12 @@ describe("talentHooks defaults", () => {
       noteTalentEnemyDied(0, "enemy-1");
       noteTalentHitIgnored(4, "enemy-1");
       noteTalentHitIgnored(4);
-      noteTalentWeaponHitTalent("enemy-1");
+      talentApplyStunFromProc(
+        "enemy-1",
+        500,
+        "node:long_second:0",
+        () => undefined,
+      );
     }).not.toThrow();
   });
 });

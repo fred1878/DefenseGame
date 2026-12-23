@@ -110,7 +110,7 @@ No number in the kit has been agreed.
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Long Second | III | 10% on hit: stun 1.2 s per rank — the tree's long, low-chance stun; gates Kairos' Due |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
-| Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
+| Kairos' Due | IV | When Long Second's stun procs, 50% per rank chance to stun a 35 × 200 WU line behind the target instead of only that enemy |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
 | Time Well | IV | 10% chance per rank that any stun the player applies lasts ×2; gates Still Field |
 | Rewind | V | +15 max HP, −5% spell cooldowns; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night; needs Attunement III (`attunement: 3`) |
@@ -145,8 +145,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
   `fx_kairos_frost_trail` as a fading ground sprite (art credit in
   `CREDITS.md`). A dot slows as soon as it drops, but draws no marker until the
   deferred FX batch has loaded the sheet.
-- **Kairos' Due:** a weapon-hit hook (`gearProcs`) calls back into the talent
-  runtime, which asks the scene to stun the target and the line behind it.
+- **Kairos' Due:** when a Long Second stun proc applies (`gearProcs`), the talent
+  runtime may ask the scene to stun the line behind the target instead of only
+  that enemy.
 
 ### Still open
 

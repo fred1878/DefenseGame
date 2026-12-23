@@ -200,7 +200,7 @@ export type TalentAbilities = {
   slowStrength: { pct: number; aoeRadiusPct: number } | null;
   lineStun: {
     chancePct: number;
-    stunMs: number;
+    stunMs?: number;
     widthWu: number;
     lengthWu: number;
   } | null;
@@ -1011,14 +1011,19 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         aoeRadiusPct: atLeast(out.slowStrength?.aoeRadiusPct, a.aoeRadiusPct),
       };
       return true;
-    case "lineStun":
-      out.lineStun = {
-        chancePct: addChance(out.lineStun?.chancePct, a.chancePct),
-        stunMs: atLeast(out.lineStun?.stunMs, a.stunMs),
-        widthWu: atLeast(out.lineStun?.widthWu, a.widthWu),
-        lengthWu: atLeast(out.lineStun?.lengthWu, a.lengthWu),
+    case "lineStun": {
+      const prev = out.lineStun;
+      const next: NonNullable<TalentAbilities["lineStun"]> = {
+        chancePct: addChance(prev?.chancePct, a.chancePct),
+        widthWu: atLeast(prev?.widthWu, a.widthWu),
+        lengthWu: atLeast(prev?.lengthWu, a.lengthWu),
       };
+      const stunMs =
+        a.stunMs === undefined ? prev?.stunMs : atLeast(prev?.stunMs, a.stunMs);
+      if (stunMs !== undefined) next.stunMs = stunMs;
+      out.lineStun = next;
       return true;
+    }
     case "critReroll":
       out.critReroll = {
         chancePct: addChance(out.critReroll?.chancePct, a.chancePct),
