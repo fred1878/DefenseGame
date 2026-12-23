@@ -64,6 +64,24 @@ describe("EnemyBrittleFxController", () => {
     expect(enemySprite.clearTint).not.toHaveBeenCalled();
   });
 
+  it("does not clear tint while cursed if brittle falls off", () => {
+    const fx = new EnemyBrittleFxController({} as never);
+    const status = new EnemySpellStatusMap();
+    const enemySprite = {
+      x: 0,
+      y: 0,
+      active: true,
+      setTint: vi.fn(),
+      clearTint: vi.fn(),
+    };
+    status.applyCurse("e1", 20, 4000);
+    status.applyBrittle("e1", 10, 200);
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    status.tick(300);
+    fx.tick([{ id: "e1", sprite: enemySprite as never }], status);
+    expect(enemySprite.clearTint).not.toHaveBeenCalled();
+  });
+
   it("does not clear tint while stunned if brittle falls off", () => {
     const fx = new EnemyBrittleFxController({} as never);
     const status = new EnemySpellStatusMap();
