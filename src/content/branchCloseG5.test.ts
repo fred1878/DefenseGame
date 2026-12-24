@@ -77,9 +77,7 @@ describe("spellBarPages branch closure", () => {
 describe("structureAssets branch closure", () => {
   it("treats a non-finite link mask as no links", () => {
     expect(wallConnectTexture("wall", 1, Number.NaN)).toBeNull();
-    expect(
-      wallConnectTexture("wall", 2, Number.POSITIVE_INFINITY),
-    ).toBeNull();
+    expect(wallConnectTexture("wall", 2, Number.POSITIVE_INFINITY)).toBeNull();
   });
 });
 

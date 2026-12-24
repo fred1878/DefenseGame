@@ -104,24 +104,16 @@ describe("ensureWallTexture", () => {
     // A turn draws both walls, each cut to its own half of the tile.
     const { ctx, draws } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
     const { scene } = sceneWith([WALL_L2], ctx);
-    expect(ensureWallTexture(scene, "wall", 2, 0b0110)).toBe(
-      `${WALL_L2}_c6`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 0b0110)).toBe(`${WALL_L2}_c6`);
     expect(draws).toHaveLength(3);
   });
 
   it("gives corner, T and four-way masks their own textures", () => {
     const { ctx } = paintContext({ x: 2, y: 2, w: 4, h: 4 });
     const { scene } = sceneWith([WALL_L2], ctx);
-    expect(ensureWallTexture(scene, "wall", 2, 0b0110)).toBe(
-      `${WALL_L2}_c6`,
-    );
-    expect(ensureWallTexture(scene, "wall", 2, 0b0111)).toBe(
-      `${WALL_L2}_c7`,
-    );
-    expect(ensureWallTexture(scene, "wall", 2, 0b1111)).toBe(
-      `${WALL_L2}_c15`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 0b0110)).toBe(`${WALL_L2}_c6`);
+    expect(ensureWallTexture(scene, "wall", 2, 0b0111)).toBe(`${WALL_L2}_c7`);
+    expect(ensureWallTexture(scene, "wall", 2, 0b1111)).toBe(`${WALL_L2}_c15`);
   });
 
   it("bakes a linked wall from the wall's own sprite", () => {
@@ -351,9 +343,7 @@ describe("cut corners", () => {
       clip,
     };
     const { scene } = sceneWith([WALL_L2], ctx);
-    expect(ensureWallTexture(scene, "wall", 2, 0b0110)).toBe(
-      `${WALL_L2}_c6`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 0b0110)).toBe(`${WALL_L2}_c6`);
     // 8 px tile, 4 px art, 3 px leg: the horizontal arm reaches 2 px (half the
     // leg) back over the middle, the leg stops at it.
     expect(rect).toHaveBeenCalledWith(2, 0, 6, 8);

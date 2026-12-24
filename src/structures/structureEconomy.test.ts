@@ -505,7 +505,9 @@ describe("upgradeStructure", () => {
       cost: cfg().types.wall.levels[1]!.cost,
     });
     expect(q1.blocked).toBe("Needs Yard L2");
-    expect(structureUpgradeQuote(cfg(), saveWall(2, 500), s)!.blocked).toBeNull();
+    expect(
+      structureUpgradeQuote(cfg(), saveWall(2, 500), s)!.blocked,
+    ).toBeNull();
     expect(
       structureUpgradeQuote(cfg(), saveWall(3, 500), { ...s, level: 2 }),
     ).toBeNull();

@@ -155,8 +155,7 @@ export function structureReportText(data: SimData, raw: SimRawData): string {
   lines.push(
     "Breach decision per enemy (T = detour in cells above which it bashes a full-HP L1 palisade; columns are palisade L1 then each wall tier)",
   );
-  const tierCols =
-    1 + data.structures.types.wall.levels.length;
+  const tierCols = 1 + data.structures.types.wall.levels.length;
   const tierHead = Array.from({ length: tierCols }, (_, i) =>
     `L${i + 1}(s)`.padStart(7),
   ).join("");

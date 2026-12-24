@@ -220,9 +220,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
     );
   });
 
-  test("Yard 1: one palisade lands with no upgrade tier", async ({
-    page,
-  }) => {
+  test("Yard 1: one palisade lands with no upgrade tier", async ({ page }) => {
     await gotoE2E(page, { mapId: "night-field" });
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.setSave({

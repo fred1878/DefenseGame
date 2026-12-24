@@ -95,9 +95,7 @@ describe("wallArt branch closure", () => {
       keys: [WALL_L2],
       createCanvas: () => ({ getContext: () => ({}), refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
-      `${WALL_L2}_c2`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(`${WALL_L2}_c2`);
   });
 
   it("returns early when the sprite has no opaque pixels", () => {
@@ -106,9 +104,7 @@ describe("wallArt branch closure", () => {
       keys: [WALL_L2],
       createCanvas: () => ({ getContext: () => ctx, refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
-      `${WALL_L2}_c2`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(`${WALL_L2}_c2`);
   });
 
   it("falls back when the DOM canvas has no 2D context", () => {
@@ -120,9 +116,7 @@ describe("wallArt branch closure", () => {
       keys: [WALL_L2],
       createCanvas: () => ({ getContext: () => fallback, refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
-      `${WALL_L2}_c2`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(`${WALL_L2}_c2`);
     expect(createCanvas).toHaveBeenCalled();
   });
 
@@ -141,9 +135,7 @@ describe("wallArt branch closure", () => {
       addCanvas: () => null,
       createCanvas: () => ({ getContext: () => fallback, refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
-      `${WALL_L2}_c2`,
-    );
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(`${WALL_L2}_c2`);
     expect(addCanvas).toHaveBeenCalled();
     expect(createCanvas).toHaveBeenCalled();
   });

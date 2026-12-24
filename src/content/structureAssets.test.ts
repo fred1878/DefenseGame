@@ -109,7 +109,9 @@ describe("structureBodyTexture", () => {
     expect(structureBodyTexture("palisade", 1, 0b0101)).toBe(
       "structure_palisade_l1",
     );
-    expect(structureBodyTexture("palisade", 1, 0)).toBe("structure_palisade_l1");
+    expect(structureBodyTexture("palisade", 1, 0)).toBe(
+      "structure_palisade_l1",
+    );
   });
 
   it("draws a linked wall from its connection variant", () => {
@@ -132,9 +134,7 @@ describe("wallConnectTexture", () => {
     expect(wallConnectTexture("wall", 1, 0b0010)).toBe("structure_wall_c2");
     expect(wallConnectTexture("wall", 1, 0b1111)).toBe("structure_wall_c15");
     expect(wallConnectTexture("wall", 2, 0b0010)).toBe("structure_wall_l2_c2");
-    expect(wallConnectTexture("wall", 2, 0b1111)).toBe(
-      "structure_wall_l2_c15",
-    );
+    expect(wallConnectTexture("wall", 2, 0b1111)).toBe("structure_wall_l2_c15");
   });
 
   it("has no variant for an isolated tile or a type that is not a wall", () => {
