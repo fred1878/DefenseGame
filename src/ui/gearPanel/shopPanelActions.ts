@@ -169,4 +169,3 @@ export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   if (upgrades > 0) parts.push(`${plural(upgrades, "upgrade")} waiting`);
   return parts.join(" · ");
 }
-

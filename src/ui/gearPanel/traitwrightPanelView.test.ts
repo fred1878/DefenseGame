@@ -155,9 +155,9 @@ describe("Traitwright view", () => {
       selectedTrait: "keen",
     });
     expect(unlearned.actions[1]?.enabled).toBe(false);
-    expect(imprintRefusalText(catalog, "not-learned", catalog.traits.keen)).toMatch(
-      /Learn Keen first/,
-    );
+    expect(
+      imprintRefusalText(catalog, "not-learned", catalog.traits.keen),
+    ).toMatch(/Learn Keen first/);
   });
 
   it("pages the bag and the known traits, clamping both", () => {
