@@ -462,12 +462,43 @@ refits the wall knobs with `fitWallDefenseModel` (coordinate descent on
 the 1,000-fight corpus (996 valid; nights 1–25, wall levels 0–10) the shipped
 knobs scored log loss 0.2550 and the fit 0.2535. The fit pushed nine of the
 fourteen knobs to their grid bounds and a late→early held-out split barely
-moved (0.23378 → 0.23374), so the shipped defaults stay unchanged; the fit
-routine and its bound report are there for a larger corpus. Tier choices are
+moved (0.23378 → 0.23374), so the shipped defaults stayed unchanged. A second
+fit used 2,618 valid real fights from four compatible runs (11 strategies,
+nights 1–25, wall levels 0–10; 2,370 from the pre-wall-retune runs plus 248
+fresh report fights on the retuned data) and widened `WALL_DEFENSE_FIT_GRID`:
+`reachShare` 0–1, `bandTargets` 0.5–12, `aoeTargets` 0.5–8,
+`wallHitsPerEnemy` 0–8, `knockbackSpeedWu` 10–300, `firingGraceSec` 0–200,
+with finer steps for the physical 0–1 shares. The full fit moved training log
+loss 0.28994 → 0.28743 but put eight knobs on a bound (including the new
+`bandTargets`/`aoeTargets` 0.5, `knockbackSpeedWu` 300 and `firingGraceSec`
+160). Out-of-fold log loss on many parallel fits was small and mixed: 17
+artifact-part folds 0.28994 → 0.28896 (11/17 better; the old grid scored
+0.28879), 4 run folds 0.28994 → 0.28820 (4/4 better; the 248 fresh-wall
+report fights 0.36376 → 0.35690, driven by spell-caster while melee-dps got
+worse), 11 strategy folds 0.28994 → 0.28861 (4/11 better), 25 night folds
+0.28994 → 0.28907 (18/25 better), 25 random 5-fold runs (5 seeds) 0.28994 →
+0.28794 (22/25 better), and late→early/early→late splits −0.00104 / −0.00199.
+Eight shuffled-order restarts found different local optima (training log loss
+0.28750–0.28813), so the shipped defaults stay unchanged. Tier choices are
 checked with `node scripts/sim-wall-defenses.mjs -- --tiers [--night 20]
 [--choose wall_sentry=1]`, which lists Auto and every unlocked tier per
 tiered defense with capped damage, raw damage, cap flag, control, wall-cut
 and wall HP.
+
+**Wall-model refit on the retuned corpus (24 Dec 2026).** A fresh 1,000-fight
+corpus was played on `main` at `9bb12973` with the eight diverse builds, nights
+1–25, five power tiers and 150 campaigns per build (8 parallel `sim.yml` report
+runs: 51588832313, 51588832390, 51588832451, 51588832454, 51588832466,
+51588832473, 51588832484, 51588832560; all 1,000 fights valid). The shipped
+wall knobs scored log loss 0.32378. The wide-grid full fit moved training loss
+to 0.32076 (old grid 0.32071) and put `reachShare`, `scorchedShare` and
+`beaconSaveShare` on 0. The 83-fit parallel held-out check found small, mixed
+changes: 8 strategy folds 0.32378 → 0.32201 (4/8 better; old grid 0.32203), 25
+night folds 0.32378 → 0.32133 (17/25 better), 25 random 5-fold runs (5 seeds)
+0.32378 → 0.32124 (18/25 better), 5 five-night block folds 0.32378 → 0.32277
+(3/5 better), and early→late / late→early splits −0.00161 / +0.00258. Eight
+shuffled-order restarts ended at training log loss 0.32047–0.32076 with
+different models and bounds. The shipped defaults stay unchanged.
 
 **Wall-defense balance pass (23 Dec 2026).** The per-level table on night 25
 showed Rallying Cry's L7 tier as dead (184 damage for 400 gold, 0.5 damage per
