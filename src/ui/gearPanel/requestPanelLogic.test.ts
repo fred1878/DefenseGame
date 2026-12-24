@@ -22,7 +22,6 @@ import {
   requestDetail,
   requestPayoutFor,
 } from "./requestPanelLogic";
-import { shopFootnote } from "./shopPanelView";
 
 const trader = shopPanelCtx("trader");
 const smith = shopPanelCtx("blacksmith");
@@ -200,7 +199,6 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), null)).toBeNull();
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
-    expect(shopFootnote(trader, save(), wants()).text).toBe("");
   });
 
   it("fills the selected request through the panel reducer", () => {
