@@ -11,7 +11,12 @@ export const BEACON_FLARE_FRAME_SIZE = 32;
 export const BEACON_FLARE_DIRECTIONS = ["south", "north"] as const;
 export type BeaconFlareDirection = (typeof BEACON_FLARE_DIRECTIONS)[number];
 
-export const BEACON_FLARE_CLIPS = ["idle", "flare", "cooldown"] as const;
+export const BEACON_FLARE_CLIPS = [
+  "idle",
+  "flare",
+  "cooldown",
+  "broken",
+] as const;
 export type BeaconFlareClip = (typeof BEACON_FLARE_CLIPS)[number];
 
 /** Idle clip: 6 frames at 5 fps, 1.2 s loop. */
@@ -20,9 +25,11 @@ export const BEACON_FLARE_IDLE_FPS = 5;
 /** Flare clip: 8 frames at 12 fps, one-shot. */
 export const BEACON_FLARE_FLARE_FRAMES = 8;
 export const BEACON_FLARE_FLARE_FPS = 12;
-/** Cooldown clip: 4 frames at 6 fps, one-shot dimmed bulb after the flare. */
+/** Cooldown clip: 4 frames at 6 fps; the last frame holds while the flare is spent. */
 export const BEACON_FLARE_COOLDOWN_FRAMES = 4;
 export const BEACON_FLARE_COOLDOWN_FPS = 6;
+/** Broken clip: one static frame while wall HP is 0. */
+export const BEACON_FLARE_BROKEN_FRAMES = 1;
 
 export const beaconFlareTextureKey = (
   direction: BeaconFlareDirection,

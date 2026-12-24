@@ -39,13 +39,16 @@ export class WardStoneSprites extends WingClipSprites<WardStonesClip> {
       textureKey: (clip) => wardStonesTextureKey(direction, clip),
       idleClip: "idle",
       actionClip: "proc",
+      brokenClip: "broken",
       frames: {
         idle: WARD_STONES_IDLE_FRAMES,
         proc: WARD_STONES_PROC_FRAMES,
+        broken: 1,
       },
       fps: {
         idle: WARD_STONES_IDLE_FPS,
         proc: WARD_STONES_PROC_FPS,
+        broken: 1,
       },
     });
   }

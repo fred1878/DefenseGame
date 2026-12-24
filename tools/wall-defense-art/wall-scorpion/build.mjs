@@ -18,7 +18,7 @@ const OUT_DIR = 'outputs/wall-scorpion';
 const RAW_DIR = path.join(OUT_DIR, 'raw');
 const FINAL_DIR = path.join(OUT_DIR, 'final');
 const PREVIEW_DIR = path.join(OUT_DIR, 'preview');
-const PUBLIC_DIR = 'public/assets/sprites/wall_scorpion';
+const PUBLIC_DIR = 'public/assets/sprites/wall_scorpion/tier1';
 const SIZE = 32;
 const MAX_SILHOUETTE = 24;
 const MAX_COLORS = 12;
@@ -566,8 +566,8 @@ for (const { dir, label } of DIRECTIONS) {
     idle: { frames: idleFrames.length, stepsPx: idleSteps, colors: idleFrames.map((f) => f.colors) },
     fire: { frames: fireFrames.length, stepsPx: fireSteps, colors: fireFrames.map((f) => f.colors) },
     runtimeStrips: {
-      idle: `public/assets/sprites/wall_scorpion/${dir}_idle.png`,
-      fire: `public/assets/sprites/wall_scorpion/${dir}_fire.png`,
+      idle: `public/assets/sprites/wall_scorpion/tier1/${dir}_idle.png`,
+      fire: `public/assets/sprites/wall_scorpion/tier1/${dir}_fire.png`,
     },
   };
 

@@ -19,13 +19,72 @@
       "filePattern": "{tier}/{direction}_{clip}.png"
     },
     {
+      "group": "pitch_spouts",
+      "root": "public/assets/sprites/pitch_spouts",
+      "tiers": ["tier1", "tier2", "tier3"],
+      "directions": ["south", "north"],
+      "clips": {
+        "idle": { "frames": 4, "fps": 4, "loop": true },
+        "spray": { "frames": 6, "fps": 12, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
+      },
+      "filePattern": "{tier}/{direction}_{clip}.png"
+    },
+    {
+      "group": "wall_scorpion",
+      "root": "public/assets/sprites/wall_scorpion",
+      "tiers": ["tier1", "tier2", "tier3"],
+      "directions": ["south", "north"],
+      "clips": {
+        "idle": { "frames": 6, "fps": 6, "loop": true },
+        "fire": { "frames": 5, "fps": 12, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
+      },
+      "filePattern": "{tier}/{direction}_{clip}.png"
+    },
+    {
+      "group": "ward_stones",
+      "root": "public/assets/sprites/ward_stones",
+      "directions": ["south", "north"],
+      "clips": {
+        "idle": { "frames": 4, "fps": 3, "loop": true },
+        "proc": { "frames": 5, "fps": 14, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
+      },
+      "filePattern": "{direction}_{clip}.png"
+    },
+    {
+      "group": "witchfire_braziers",
+      "root": "public/assets/sprites/witchfire_braziers",
+      "directions": ["south", "north"],
+      "clips": {
+        "idle": { "frames": 6, "fps": 8, "loop": true },
+        "burst": { "frames": 6, "fps": 12, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
+      },
+      "filePattern": "{direction}_{clip}.png"
+    },
+    {
+      "group": "rallying_cry",
+      "root": "public/assets/sprites/rallying_cry",
+      "directions": ["south", "north"],
+      "clips": {
+        "idle": { "frames": 6, "fps": 6, "loop": true },
+        "rally": { "frames": 8, "fps": 10, "loop": false },
+        "spent": { "frames": 1, "fps": 1, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
+      },
+      "filePattern": "{direction}_{clip}.png"
+    },
+    {
       "group": "beacon_flare",
       "root": "public/assets/sprites/beacon_flare",
       "directions": ["south", "north"],
       "clips": {
         "idle": { "frames": 6, "fps": 5, "loop": true },
         "flare": { "frames": 8, "fps": 12, "loop": false },
-        "cooldown": { "frames": 4, "fps": 6, "loop": false }
+        "cooldown": { "frames": 4, "fps": 6, "loop": false },
+        "broken": { "frames": 1, "fps": 1, "loop": false }
       },
       "filePattern": "{direction}_{clip}.png"
     }

@@ -11,13 +11,18 @@ import {
 import {
   activeWallDefensesAtLevel,
   wallDefenseChangesAtLevel,
+  wallDefenseChoiceOptions,
+  type WallDefenseChoices,
 } from "../../systems/wallDefenses";
-import type {
-  WallDefenseId,
-  WallDefenseTier,
+import { getWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
+import {
+  WALL_DEFENSE_IDS,
+  type WallDefenseId,
+  type WallDefenseTier,
 } from "../../wallDefenses/wallDefenseTypes";
 import type {
   UpgradeBought,
+  UpgradeChoiceGroup,
   UpgradeRow,
   UpgradeSheetView,
 } from "../gearPanel/upgradeSheetTypes";
@@ -86,6 +91,30 @@ function wallDefenseTierSummary(
   }
 }
 
+/** Tier pickers for every defense with more than one unlocked tier. */
+function wallChoiceGroups(
+  level: number,
+  choices: WallDefenseChoices | undefined,
+): UpgradeChoiceGroup[] | undefined {
+  const cfg = getWallDefensesConfig();
+  const groups: UpgradeChoiceGroup[] = [];
+  for (const id of WALL_DEFENSE_IDS) {
+    if (cfg[id].tiers.length < 2) continue;
+    const options = wallDefenseChoiceOptions(id, level, cfg, choices);
+    if (options.length < 2) continue;
+    groups.push({
+      label: cfg[id].label,
+      options: options.map((o) => ({
+        defenseId: id,
+        level: o.level,
+        label: o.name,
+        selected: o.selected,
+      })),
+    });
+  }
+  return groups.length > 0 ? groups : undefined;
+}
+
 /** The sheet's rows for all wall changes at `level` (defense unlock / upgrade rows). */
 function defenseRowsAtLevel(level: number): UpgradeRow[] {
   return wallDefenseChangesAtLevel(level).map((change) => ({
@@ -127,6 +156,7 @@ function wallRowsAtCurrentLevel(
   level: number,
   maxed: boolean,
   canRaiseCap: boolean,
+  choices: WallDefenseChoices | undefined,
 ): UpgradeRow[] {
   if (!maxed && !canRaiseCap) {
     return [wallRow(level, level + 1), ...defenseRowsAtLevel(level + 1)];
@@ -135,11 +165,17 @@ function wallRowsAtCurrentLevel(
   if (canRaiseCap) return [first, ...defenseRowsAtLevel(level + 1)];
   return [
     first,
-    ...activeWallDefensesAtLevel(level).map((d) => ({
-      label: d.tier.name,
-      now: wallDefenseTierSummary(d.id, d.tier),
-      next: "",
-    })),
+    ...activeWallDefensesAtLevel(level, undefined, choices).map((d) => {
+      // Mark a lower tier the player picked instead of the newest one.
+      const options = wallDefenseChoiceOptions(d.id, level, undefined, choices);
+      const lowerChosen =
+        options.length > 1 && !options[options.length - 1]!.selected;
+      return {
+        label: lowerChosen ? `${d.tier.name} (chosen)` : d.tier.name,
+        now: wallDefenseTierSummary(d.id, d.tier),
+        next: "",
+      };
+    }),
   ];
 }
 
@@ -187,6 +223,7 @@ export function wallUpgradeView(
       ? boughtView(costs, opts.bought)
       : undefined;
   const short = cost === null ? 0 : Math.max(0, cost - save.gold);
+  const choices = wallChoiceGroups(level, save.wallDefenseChoices);
   return {
     title: "Wall",
     level,
@@ -194,8 +231,14 @@ export function wallUpgradeView(
     cost,
     maxed,
     affordable,
-    rows: wallRowsAtCurrentLevel(level, maxed, canRaiseCap),
+    rows: wallRowsAtCurrentLevel(
+      level,
+      maxed,
+      canRaiseCap,
+      save.wallDefenseChoices,
+    ),
     roast: wallRoast(level, canRaiseCap, maxed, cost, affordable, short),
     ...(bought ? { bought } : {}),
+    ...(choices ? { choices } : {}),
   };
 }

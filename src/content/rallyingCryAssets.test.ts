@@ -35,7 +35,9 @@ describe("rallying cry assets", () => {
         const frames =
           clip === "rally"
             ? RALLYING_CRY_RALLY_FRAMES
-            : RALLYING_CRY_IDLE_FRAMES;
+            : clip === "spent" || clip === "broken"
+              ? 1
+              : RALLYING_CRY_IDLE_FRAMES;
         expect(pngSize(asset.file), asset.file).toEqual([
           frames * asset.frameWidth,
           asset.frameHeight,

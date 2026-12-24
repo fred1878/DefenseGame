@@ -16,7 +16,7 @@
       {
         "level": 4,
         "name": "Hamstring Bolts",
-        "damage": 7,
+        "damage": 8,
         "cooldownMs": 800,
         "rangeWu": 200,
         "slowPct": 25,
@@ -42,7 +42,7 @@
       {
         "level": 2,
         "name": "Pitch Spouts",
-        "damage": 4,
+        "damage": 5,
         "cooldownMs": 4000,
         "reachWu": 64,
         "slowPct": 40,
@@ -111,7 +111,7 @@
       {
         "level": 10,
         "name": "Shatter Bolt",
-        "damage": 28,
+        "damage": 26,
         "cooldownMs": 2200,
         "rangeWu": 280,
         "pierce": 4,
@@ -159,9 +159,9 @@
       {
         "level": 7,
         "name": "Rallying Cry",
-        "triggerEnemies": 3,
-        "buffPct": 25,
-        "buffMs": 15000
+        "triggerEnemies": 2,
+        "buffPct": 40,
+        "buffMs": 20000
       }
     ]
   },

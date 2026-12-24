@@ -26,8 +26,18 @@ export type WallSentryDirection = (typeof WALL_SENTRY_DIRECTIONS)[number];
 export const WALL_SENTRY_CLIPS = ["idle", "fire", "broken"] as const;
 export type WallSentryClip = (typeof WALL_SENTRY_CLIPS)[number];
 
-/** Fire clip: rest, 8 action frames, rest, at 12 fps. */
+/** Fire clip: rest, 8 action frames, rest, 10 frames. */
 export const WALL_SENTRY_FIRE_FRAMES = 10;
+/**
+ * Fire clip speed per art tier. Tier 1 plays at 12 fps (about 0.83 s, faster
+ * than the 0.9 s cooldown); tier 2 at 14 fps (0.71 s vs 0.8 s) and tier 3 at
+ * 16 fps (0.63 s vs 0.7 s) so the recoil finishes before the next shot.
+ */
+export const WALL_SENTRY_FIRE_FPS: Record<WallSentryTier, number> = {
+  tier1: 12,
+  tier2: 14,
+  tier3: 16,
+};
 /** Broken clip: single static frame for a destroyed sentry. */
 export const WALL_SENTRY_BROKEN_FRAMES = 1;
 /** Idle clip loops once per second. */

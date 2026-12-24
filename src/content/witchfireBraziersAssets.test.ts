@@ -37,7 +37,9 @@ describe("witchfire braziers assets", () => {
         const frames =
           clip === "burst"
             ? WITCHFIRE_BRAZIERS_BURST_FRAMES
-            : WITCHFIRE_BRAZIERS_IDLE_FRAMES;
+            : clip === "broken"
+              ? 1
+              : WITCHFIRE_BRAZIERS_IDLE_FRAMES;
         expect(pngSize(asset.file), asset.file).toEqual([
           frames * asset.frameWidth,
           asset.frameHeight,

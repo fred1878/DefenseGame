@@ -42,6 +42,7 @@ import {
   type GearStats,
 } from "../../gear/itemStats";
 import type { NightDifficulty, SimData } from "./simData";
+import type { WallDefensePower } from "./wallDefensePower";
 
 /**
  * Knobs for the power model (all exposed on the CLI). The model is
@@ -1463,6 +1464,11 @@ export type ConsumableBoost = {
   structureDamage?: number;
   /** Extra wall HP from palisades (P11). */
   structureWallHp?: number;
+  /**
+   * Wall-defense power for the night (wall level -> active tiers, see
+   * `wallDefensePower.ts`): kill damage, extra wall HP and control.
+   */
+  wallDefense?: WallDefensePower;
 };
 
 const NO_BOOST: ConsumableBoost = {
@@ -1713,6 +1719,8 @@ export function nightPressure(
       (bombDamage * crowdTargets(crowdAlive(alive), bombArea, model)) /
       fightSec;
     const structures = (boost.structureDamage ?? 0) / fightSec;
+    // Wall defenses kill like structures: extra effective DPS over the night.
+    const wallDefense = (boost.wallDefense?.damage ?? 0) / fightSec;
     // Enemies that die fast hit less often, so Rebuke's wave count follows the
     // same kill time the rest of this estimate uses.
     const exposure = (killSec / fightSec) ** model.exposure;
@@ -1729,6 +1737,7 @@ export function nightPressure(
         reflectedDps +
         thornsDps +
         structures +
+        wallDefense +
         rebuke,
     };
   };
@@ -1827,9 +1836,16 @@ export function nightPressure(
     survivorIncomingMult(power, rangedShare, model);
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
+  // Wall defenses add Beacon Flare's effective wall HP and cut wall damage
+  // by the share their slow / root / stun / knockback control buys.
+  const wallDefense = boost.wallDefense;
+  const wallDefenseCut = Math.max(
+    0,
+    Math.min(1, wallDefense?.wallDamageCut ?? 0),
+  );
   const wallRatio = ratio(
-    wallHpMax + (boost.structureWallHp ?? 0),
-    night.totalWallDamage * model.threatScale * exposure,
+    wallHpMax + (boost.structureWallHp ?? 0) + (wallDefense?.wallHp ?? 0),
+    night.totalWallDamage * model.threatScale * exposure * (1 - wallDefenseCut),
   );
   const powerRatio = combinedPressureRatio(
     offenceRatio,

@@ -11,7 +11,7 @@ export const WARD_STONES_FRAME_SIZE = 32;
 export const WARD_STONES_DIRECTIONS = ["south", "north"] as const;
 export type WardStonesDirection = (typeof WARD_STONES_DIRECTIONS)[number];
 
-export const WARD_STONES_CLIPS = ["idle", "proc"] as const;
+export const WARD_STONES_CLIPS = ["idle", "proc", "broken"] as const;
 export type WardStonesClip = (typeof WARD_STONES_CLIPS)[number];
 
 /** Idle clip: 4 frames at 3 fps, about 1.33 s loop. */
@@ -20,6 +20,8 @@ export const WARD_STONES_IDLE_FPS = 3;
 /** Proc clip: 5 frames at 14 fps, one-shot. */
 export const WARD_STONES_PROC_FRAMES = 5;
 export const WARD_STONES_PROC_FPS = 14;
+/** Broken clip: one static frame while wall HP is 0. */
+export const WARD_STONES_BROKEN_FRAMES = 1;
 
 export const wardStonesTextureKey = (
   direction: WardStonesDirection,

@@ -698,3 +698,67 @@ describe("normalizeSave caps", () => {
     expect(empty.caps).toBeUndefined();
   });
 });
+
+describe("normalizeSave wallDefenseChoices", () => {
+  it("keeps a valid unlocked choice and omits the field on old saves", () => {
+    const save = createNewSave();
+    expect("wallDefenseChoices" in normalizeSave(save)).toBe(false);
+    const next = normalizeSave({
+      ...save,
+      buildings: { wall: 8 },
+      wallDefenseChoices: {
+        wall_sentry: 1,
+        pitch_spouts: 5,
+        wall_scorpion: 10,
+        ward_stones: 5,
+        nope: 2,
+      },
+    } as unknown as SaveGame);
+    expect(next.wallDefenseChoices).toEqual({
+      wall_sentry: 1,
+      pitch_spouts: 5,
+    });
+  });
+
+  it("drops locked, unknown and malformed entries", () => {
+    const save = createNewSave();
+    const next = normalizeSave({
+      ...save,
+      buildings: { wall: 4 },
+      wallDefenseChoices: {
+        wall_sentry: 8,
+        pitch_spouts: 5.5,
+        wall_scorpion: "6",
+        ward_stones: 5,
+      },
+    } as unknown as SaveGame);
+    expect(next.wallDefenseChoices).toBeUndefined();
+    expect(
+      normalizeSave({
+        ...save,
+        buildings: { wall: 8 },
+        wallDefenseChoices: "x",
+      } as unknown as SaveGame).wallDefenseChoices,
+    ).toBeUndefined();
+    // A save without buildings has wall level 0, so no tier choice unlocks.
+    const noBuildings = normalizeSave({
+      ...save,
+      buildings: undefined,
+      wallDefenseChoices: { wall_sentry: 1 },
+    } as unknown as SaveGame);
+    expect(noBuildings.wallDefenseChoices).toBeUndefined();
+    expect(noBuildings.buildings).toEqual({ wall: 0 });
+  });
+
+  it("treats an explicit undefined wall level as 0", () => {
+    const save = createNewSave();
+    const next = normalizeSave({
+      ...save,
+      buildings: { ...save.buildings, wall: undefined },
+      wallDefenseChoices: { wall_sentry: 1 },
+    } as unknown as SaveGame);
+    // The wall level reads as 0, so no tier choice unlocks.
+    expect(next.wallDefenseChoices).toBeUndefined();
+    expect(next.buildings.wall ?? 0).toBe(0);
+  });
+});

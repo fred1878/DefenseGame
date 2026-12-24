@@ -39,13 +39,16 @@ export class WitchfireBrazierSprites extends WingClipSprites<WitchfireBraziersCl
       textureKey: (clip) => witchfireBraziersTextureKey(direction, clip),
       idleClip: "idle",
       actionClip: "burst",
+      brokenClip: "broken",
       frames: {
         idle: WITCHFIRE_BRAZIERS_IDLE_FRAMES,
         burst: WITCHFIRE_BRAZIERS_BURST_FRAMES,
+        broken: 1,
       },
       fps: {
         idle: WITCHFIRE_BRAZIERS_IDLE_FPS,
         burst: WITCHFIRE_BRAZIERS_BURST_FPS,
+        broken: 1,
       },
     });
   }

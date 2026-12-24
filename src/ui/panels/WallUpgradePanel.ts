@@ -9,6 +9,9 @@ import {
   type ModalInputLease,
 } from "../../input/modalBackdrop";
 import { upgradeWall } from "../../systems/townBuildingMenu";
+import { withWallDefenseChoice } from "../../systems/wallDefenses";
+import { getWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
+import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
 import {
   createShopUpgradeSheet,
   type ShopUpgradeSheet,
@@ -21,7 +24,7 @@ export type WallUpgradePanelHooks = {
   getSave: () => SaveGame;
   /** Building defs from `buildings.json`. */
   buildings: Readonly<Record<string, BuildingDef>>;
-  /** The level just bought: persist it and play the purchase feedback. */
+  /** A purchase or a tier pick: persist it and play the feedback. */
   onSaveChange: (save: SaveGame, message: string) => void;
   onDismiss?: () => void;
 };
@@ -45,6 +48,7 @@ export class WallUpgradePanel {
     this.sheet = createShopUpgradeSheet(scene, SHOP_SKINS.blacksmith, {
       confirm: () => this.confirm(),
       close: () => this.destroy(),
+      choose: (defenseId, level) => this.choose(defenseId, level),
     });
     const view = this.sheetView();
     if (!view) {
@@ -94,6 +98,28 @@ export class WallUpgradePanel {
     }
   }
 
+  /**
+   * Pick an unlocked tier for a multi-tier defense: free, saved at once, and
+   * the sheet repaints on the new tier.
+   */
+  private choose(defenseId: string, level: number): void {
+    const id = defenseId as WallDefenseId;
+    const save = this.hooks.getSave();
+    const next = withWallDefenseChoice(
+      save.wallDefenseChoices,
+      id,
+      level,
+      save.buildings.wall ?? 0,
+    );
+    // The pure rule returns the saved map unchanged on a no-op pick.
+    if (next === save.wallDefenseChoices) return;
+    this.hooks.onSaveChange(
+      { ...save, wallDefenseChoices: next! },
+      choiceMessage(id, level),
+    );
+    this.show();
+  }
+
   /** Close and tear the sheet down; safe to call twice (teardown + close tap). */
   destroy(): void {
     if (this.tornDown) return;
@@ -112,6 +138,20 @@ export class WallUpgradePanel {
     addTapTarget(out, "wall-upgrade-close", taps.close);
     addTapTarget(out, "wall-upgrade-confirm", taps.confirm);
     addTapTarget(out, "wall-upgrade-done", taps.done);
+    for (const choice of taps.choices) {
+      addTapTarget(
+        out,
+        `wall-upgrade-tier-${choice.defenseId}-${choice.level}`,
+        choice.tap,
+      );
+    }
     return out;
   }
+}
+
+/** Status line for a picked tier ("Wall Sentry set to Twin Sentries."). */
+function choiceMessage(id: WallDefenseId, level: number): string {
+  const cfg = getWallDefensesConfig();
+  const tier = cfg[id].tiers.find((t) => t.level === level)!;
+  return `${cfg[id].label} set to ${tier.name}.`;
 }

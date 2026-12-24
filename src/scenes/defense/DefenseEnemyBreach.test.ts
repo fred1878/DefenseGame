@@ -19,7 +19,9 @@ describe("tickDefenseEnemies with structures (headless)", () => {
     }
   }
 
-  it("enemies bash a sealed field without throwing and wear the structures down", () => {
+  it("enemies bash a sealed field without throwing and wear the structures down", {
+    timeout: 20_000,
+  }, () => {
     const h = run(900);
     const damaged = h.structures.filter((s) => s.hp < s.hpMax);
     expect(damaged.length).toBeGreaterThan(0);

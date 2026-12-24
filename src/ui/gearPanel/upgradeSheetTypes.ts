@@ -16,6 +16,22 @@ export type UpgradeBought = {
   roast: string;
 };
 
+/** One unlocked tier a player may pick for a multi-tier wall defense. */
+export type UpgradeChoiceOption = {
+  /** Wall defense id (`wall_sentry`, `pitch_spouts`, `wall_scorpion`). */
+  defenseId: string;
+  /** Tier unlock level from `wall_defenses.json`. */
+  level: number;
+  label: string;
+  selected: boolean;
+};
+
+/** One multi-tier defense's unlocked tiers, shown as a row of chips. */
+export type UpgradeChoiceGroup = {
+  label: string;
+  options: UpgradeChoiceOption[];
+};
+
 /**
  * What the upgrade sheet shows: the building's rank, what the next level costs
  * and whether the purse reaches it, one row per benefit the level changes and
@@ -36,4 +52,6 @@ export type UpgradeSheetView = {
   roast: string;
   /** Set while the sheet is reporting a level the player just paid for. */
   bought?: UpgradeBought;
+  /** Tier pickers (wall sheet only); absent when nothing can be picked. */
+  choices?: UpgradeChoiceGroup[];
 };

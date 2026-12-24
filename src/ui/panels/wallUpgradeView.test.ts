@@ -61,7 +61,7 @@ describe("wallUpgradeView", () => {
       { label: "Wall HP", now: "300 HP", next: "350 HP" },
       {
         label: "Burning Spray",
-        now: "4dmg/4s slow40%/1.5s",
+        now: "5dmg/4s slow40%/1.5s",
         next: "8dmg/3s slow45%/1.8s burn2/1s",
       },
       {
@@ -87,14 +87,14 @@ describe("wallUpgradeView", () => {
       {
         label: "Hamstring Bolts",
         now: "5dmg/0.9s",
-        next: "7dmg/0.8s slow25%/1s",
+        next: "8dmg/0.8s slow25%/1s",
       },
     ]);
     expect(wallUpgradeView(saveWith(200, 7), WALL_10)!.rows).toEqual([
       { label: "Wall HP", now: "450 HP", next: "500 HP" },
       {
         label: "Scatter Bolts",
-        now: "7dmg/0.8s slow25%/1s",
+        now: "8dmg/0.8s slow25%/1s",
         next: "9dmg/0.7s slow25%/1s AoE36",
       },
       { label: "New: Scorched Ground", now: "—", next: "4 rows · slow 20%" },
@@ -140,7 +140,7 @@ describe("wallUpgradeView", () => {
         },
         {
           label: "Shatter Bolt",
-          now: "28dmg/2.2s pierce4 kb48 root2s AoE48",
+          now: "26dmg/2.2s pierce4 kb48 root2s AoE48",
           next: "",
         },
         { label: "Ward Stones", now: "25% · kb48/stun1.5s", next: "" },
@@ -149,7 +149,7 @@ describe("wallUpgradeView", () => {
           now: "12dmg/6s · burn4/s 2s",
           next: "",
         },
-        { label: "Rallying Cry", now: "3 foes · cd −25% 15s", next: "" },
+        { label: "Rallying Cry", now: "2 foes · cd −40% 20s", next: "" },
         { label: "Scorched Ground", now: "4 rows · slow 20%", next: "" },
         {
           label: "Beacon Flare",
@@ -158,7 +158,118 @@ describe("wallUpgradeView", () => {
         },
       ],
       roast: "The wall is as thick as it gets. It will hold.",
+      choices: [
+        {
+          label: "Wall Sentry",
+          options: [
+            {
+              defenseId: "wall_sentry",
+              level: 1,
+              label: "Twin Sentries",
+              selected: false,
+            },
+            {
+              defenseId: "wall_sentry",
+              level: 4,
+              label: "Hamstring Bolts",
+              selected: false,
+            },
+            {
+              defenseId: "wall_sentry",
+              level: 8,
+              label: "Scatter Bolts",
+              selected: true,
+            },
+          ],
+        },
+        {
+          label: "Pitch Spouts",
+          options: [
+            {
+              defenseId: "pitch_spouts",
+              level: 2,
+              label: "Pitch Spouts",
+              selected: false,
+            },
+            {
+              defenseId: "pitch_spouts",
+              level: 5,
+              label: "Burning Spray",
+              selected: false,
+            },
+            {
+              defenseId: "pitch_spouts",
+              level: 9,
+              label: "Boiling Pitch",
+              selected: true,
+            },
+          ],
+        },
+        {
+          label: "Wall Scorpion",
+          options: [
+            {
+              defenseId: "wall_scorpion",
+              level: 3,
+              label: "Gate Scorpions",
+              selected: false,
+            },
+            {
+              defenseId: "wall_scorpion",
+              level: 6,
+              label: "Stake Bolt",
+              selected: false,
+            },
+            {
+              defenseId: "wall_scorpion",
+              level: 10,
+              label: "Shatter Bolt",
+              selected: true,
+            },
+          ],
+        },
+      ],
     });
+  });
+
+  it("offers tier pickers only once a defense has two unlocked tiers", () => {
+    // Level 3: each tiered defense has exactly one unlocked tier.
+    expect(wallUpgradeView(saveWith(200, 3), WALL_10)!.choices).toBeUndefined();
+    // Level 6: sentry 1/4, pitch 2/5, scorpion 3/6; a pin marks its chip.
+    const save = saveWith(200, 6);
+    save.wallDefenseChoices = { wall_sentry: 1 };
+    const view = wallUpgradeView(save, WALL_10)!;
+    expect(view.choices?.map((g) => g.label)).toEqual([
+      "Wall Sentry",
+      "Pitch Spouts",
+      "Wall Scorpion",
+    ]);
+    expect(view.choices?.[0]?.options.map((o) => o.selected)).toEqual([
+      true,
+      false,
+    ]);
+    expect(view.choices?.[2]?.options.map((o) => o.selected)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("shows the tier the player picked when it is below the newest one", () => {
+    const save = saveWith(0, 10);
+    save.wallDefenseChoices = { wall_sentry: 4, pitch_spouts: 5 };
+    const view = wallUpgradeView(save, WALL_10)!;
+    expect(view.rows).toContainEqual({
+      label: "Hamstring Bolts (chosen)",
+      now: "8dmg/0.8s slow25%/1s",
+      next: "",
+    });
+    expect(view.rows).toContainEqual({
+      label: "Burning Spray (chosen)",
+      now: "8dmg/3s slow45%/1.8s burn2/1s",
+      next: "",
+    });
+    // A choice at the newest tier adds no marker.
+    expect(view.rows.some((row) => row.label === "Shatter Bolt")).toBe(true);
   });
 
   it("reports a level just bought", () => {

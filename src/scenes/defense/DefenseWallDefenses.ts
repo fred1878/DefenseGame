@@ -23,9 +23,14 @@ import type {
   WallDefenseTier,
 } from "../../wallDefenses/wallDefenseTypes";
 import { getWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
-import { activeWallDefensesAtLevel } from "../../systems/wallDefenses";
+import {
+  activeWallDefensesAtLevel,
+  type WallDefenseChoices,
+} from "../../systems/wallDefenses";
 import { scorchedGroundRoadCells } from "../../content/scorchedGroundAssets";
 import { wallSentryTierForWallLevel } from "../../content/wallSentryAssets";
+import { pitchSpoutsTierForWallLevel } from "../../content/pitchSpoutsAssets";
+import { wallScorpionTierForWallLevel } from "../../content/wallScorpionAssets";
 import { playWallDefenseSfx } from "../../audio/wallDefenseSfx";
 import {
   wallDefenseSlotDepth,
@@ -71,6 +76,8 @@ export type DefenseWallDefensesInput = {
   enemySpellStatus: EnemySpellStatusMap;
   /** Wall level from the save (undefined counts as level 0). */
   wallLevel: number | undefined;
+  /** Chosen tier level per defense (`save.wallDefenseChoices`). */
+  wallDefenseChoices?: WallDefenseChoices | undefined;
   wallHp: () => number;
   wallHpStart: number;
   wu: (n: number) => number;
@@ -137,7 +144,7 @@ export class DefenseWallDefenses {
 
   private elapsedMs = 0;
   private sentryTimer = 0;
-  private sentriesBroken = false;
+  private wallBroken = false;
   private pitchTimer = 0;
   private scorpionTimer = 0;
   private brazierTimer = 0;
@@ -157,6 +164,7 @@ export class DefenseWallDefenses {
     const active = activeWallDefensesAtLevel(
       wallLevel,
       getWallDefensesConfig(),
+      input.wallDefenseChoices,
     );
     const tierById = new Map(active.map((d) => [d.id, d.tier]));
     const tier = (id: WallDefenseId): WallDefenseTier | null =>
@@ -203,7 +211,7 @@ export class DefenseWallDefenses {
         new WallSentrySprites({
           scene: this.scene,
           anchors,
-          tier: wallSentryTierForWallLevel(wallLevel),
+          tier: wallSentryTierForWallLevel(this.sentry!.level),
           southWall: this.sign < 0,
           depth,
           scale: band.tileSize / 32,
@@ -222,12 +230,22 @@ export class DefenseWallDefenses {
     this.scorpions = createWingSprites(
       this.scorpion,
       wingAnchors("scorpion"),
-      (anchors) => new WallScorpionSprites({ ...wingBase, anchors }),
+      (anchors) =>
+        new WallScorpionSprites({
+          ...wingBase,
+          anchors,
+          tier: wallScorpionTierForWallLevel(this.scorpion!.level),
+        }),
     );
     this.pitchSpouts = createWingSprites(
       this.pitch,
       wingAnchors("pitch"),
-      (anchors) => new PitchSpoutSprites({ ...wingBase, anchors }),
+      (anchors) =>
+        new PitchSpoutSprites({
+          ...wingBase,
+          anchors,
+          tier: pitchSpoutsTierForWallLevel(this.pitch!.level),
+        }),
     );
     this.wardStones = createWingSprites(
       this.ward,
@@ -394,7 +412,7 @@ export class DefenseWallDefenses {
   tick(deltaMs: number): void {
     const dt = Math.max(0, deltaMs);
     this.elapsedMs += dt;
-    this.syncSentriesBroken();
+    this.syncWallBroken();
     this.sentries?.tick(dt);
     this.scorpions?.tick(dt);
     this.pitchSpouts?.tick(dt);
@@ -511,16 +529,26 @@ export class DefenseWallDefenses {
     return best;
   }
 
-  /** Switch the sentries to the broken clip when the wall falls, and back. */
-  private syncSentriesBroken(): void {
+  /**
+   * Switch every wall-defense sprite (and the Scorched Ground embers) to its
+   * broken state when the wall falls, and back when it is standing.
+   */
+  private syncWallBroken(): void {
     const broken = this.input.wallHp() <= 0;
-    if (broken === this.sentriesBroken) return;
-    this.sentriesBroken = broken;
+    if (broken === this.wallBroken) return;
+    this.wallBroken = broken;
     this.sentries?.setBroken(broken);
+    this.scorpions?.setBroken(broken);
+    this.pitchSpouts?.setBroken(broken);
+    this.wardStones?.setBroken(broken);
+    this.braziers?.setBroken(broken);
+    this.rallySprites?.setBroken(broken);
+    this.beaconSprites?.setBroken(broken);
+    this.scorchedGround?.setBroken(broken);
   }
 
   private tickSentry(cooldownDelta: number): void {
-    if (!this.sentry || this.sentriesBroken) return;
+    if (!this.sentry || this.wallBroken) return;
     this.sentryTimer -= cooldownDelta;
     if (this.sentryTimer > 0) return;
     const cooldown = this.tierValue(this.sentry, "cooldownMs");
@@ -700,6 +728,7 @@ export class DefenseWallDefenses {
     this.beaconTriggered = true;
     this.beaconSprites?.playFlare();
     playWallDefenseSfx(this.scene, "beacon_flare");
+    this.beaconFlashFx();
     const stunMs = this.tierValue(this.beacon, "stunMs");
     const bossStunMs = this.tierValue(this.beacon, "bossStunMs");
     const knock = this.tierValue(this.beacon, "knockbackWu");
@@ -710,6 +739,43 @@ export class DefenseWallDefenses {
       });
       if (!boss) this.knockBackFromWall(e, knock);
     }
+  }
+
+  /**
+   * Beacon Flare flash: a gold wash across the wall face and a stun ring at
+   * the gate, both short-lived. Sprites handle the lantern clip; this is the
+   * field flash the art spec asks for.
+   */
+  private beaconFlashFx(): void {
+    const width = defenseHalfWidth(this.input.registry) * 2;
+    const gate = defenseGateSpan(this.input.registry);
+    const flash = this.scene.add
+      .rectangle(
+        gate.centerX,
+        this.faceY,
+        width,
+        this.tileStep * 1.2,
+        0xffe27a,
+        0.45,
+      )
+      .setDepth(DEFENSE_RENDER_DEPTH.projectile)
+      .setName("beaconFlareFlash");
+    const ring = this.scene.add
+      .ellipse(
+        gate.centerX,
+        this.faceY,
+        this.tileStep * 4,
+        this.tileStep * 1.6,
+        0xffe27a,
+        0,
+      )
+      .setStrokeStyle(3, 0xffe27a, 0.9)
+      .setDepth(DEFENSE_RENDER_DEPTH.projectile)
+      .setName("beaconFlareRing");
+    this.input.registerWorldDraw(flash);
+    this.input.registerWorldDraw(ring);
+    this.scene.time.delayedCall(160, () => flash.destroy());
+    this.scene.time.delayedCall(240, () => ring.destroy());
   }
 
   /** A hit landed on the wall: Ward Stones may shove (melee) or stun (ranged). */

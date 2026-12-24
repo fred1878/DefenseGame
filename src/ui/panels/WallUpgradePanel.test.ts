@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuildingDef } from "../../core/data/DataStore";
 import { createNewSave } from "../../core/save/GameState";
+import type { SaveGame } from "../../core/save/saveTypes";
 import { blocksBaseLayerInput } from "../../input/inputModality";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { useTuning } from "../../test/tuningFixture";
@@ -14,13 +15,21 @@ const WALL: BuildingDef = {
   effect: "wallHpMax",
 };
 
+const WALL_10: BuildingDef = {
+  maxLevel: 10,
+  costByLevel: [50, 80, 120, 170, 230, 300, 380, 470, 570, 680],
+  effect: "wallHpMax",
+};
+
 function setup(
   gold = 200,
   buildings: Record<string, BuildingDef> = { wall: WALL },
+  prepare?: (save: SaveGame) => void,
 ) {
   const scene = fakeScene();
   let save = createNewSave();
   save.gold = gold;
+  prepare?.(save);
   const onSaveChange = vi.fn((next: typeof save, _message: string) => {
     save = next;
   });
@@ -163,6 +172,91 @@ describe("WallUpgradePanel", () => {
     expect(h.onSaveChange).not.toHaveBeenCalled();
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
     expect(blocksBaseLayerInput(h.scene as never)).toBe(false);
+  });
+
+  it("offers tier chips and saves a picked tier in wallDefenseChoices", () => {
+    const h = setup(200, { wall: WALL_10 }, (save) => {
+      save.buildings.wall = 10;
+    });
+    const texts = h.texts().join("\n");
+    expect(texts).toContain("PICK TIER");
+    expect(texts).toContain("Scatter Bolts");
+    expect(texts).toContain("Twin Sentries");
+    for (const id of [
+      "wall-upgrade-tier-wall_sentry-1",
+      "wall-upgrade-tier-wall_sentry-4",
+      "wall-upgrade-tier-wall_sentry-8",
+      "wall-upgrade-tier-pitch_spouts-9",
+      "wall-upgrade-tier-wall_scorpion-10",
+    ]) {
+      expect(h.at(id)).toBeDefined();
+    }
+    // The newest tier is active by default: tapping it changes nothing.
+    h.tap("wall-upgrade-tier-wall_sentry-8");
+    expect(h.onSaveChange).not.toHaveBeenCalled();
+    // Picking a lower tier is free, saves at once and repaints with (chosen).
+    h.tap("wall-upgrade-tier-wall_sentry-1");
+    expect(h.onSaveChange).toHaveBeenCalledTimes(1);
+    expect(h.save().wallDefenseChoices).toEqual({ wall_sentry: 1 });
+    expect(h.save().gold).toBe(200);
+    expect(h.onSaveChange.mock.calls[0]![1]).toBe(
+      "Wall Sentry set to Twin Sentries.",
+    );
+    expect(h.texts().join("\n")).toContain("Twin Sentries (chosen)");
+    // Tapping the chosen chip again is a no-op.
+    h.tap("wall-upgrade-tier-wall_sentry-1");
+    expect(h.onSaveChange).toHaveBeenCalledTimes(1);
+    // A second defense adds to the map without losing the first choice.
+    h.tap("wall-upgrade-tier-wall_scorpion-6");
+    expect(h.save().wallDefenseChoices).toEqual({
+      wall_sentry: 1,
+      wall_scorpion: 6,
+    });
+    expect(h.onSaveChange.mock.calls[1]![1]).toBe(
+      "Wall Scorpion set to Stake Bolt.",
+    );
+    expect(h.texts().join("\n")).toContain("Stake Bolt (chosen)");
+  });
+
+  it("shows tier chips on a wall below its cap", () => {
+    const h = setup(200, { wall: WALL_10 }, (save) => {
+      save.buildings.wall = 6;
+    });
+    expect(h.texts().join("\n")).toContain("PICK TIER");
+    expect(h.at("wall-upgrade-tier-wall_scorpion-3")).toBeDefined();
+    // Tier 3 of the sentry (L8) is still locked at wall level 6.
+    expect(() => h.at("wall-upgrade-tier-wall_sentry-8")).toThrow();
+    h.tap("wall-upgrade-tier-wall_scorpion-3");
+    expect(h.save().wallDefenseChoices).toEqual({ wall_scorpion: 3 });
+  });
+
+  it("hides tier chips until a second tier unlocks and on the bought report", () => {
+    const h = setup(200, { wall: WALL_10 }, (save) => {
+      save.buildings.wall = 3;
+    });
+    const tierTargets = () =>
+      Object.keys(h.panel.e2eTapTargets()).filter((id) =>
+        id.startsWith("wall-upgrade-tier-"),
+      );
+    expect(h.texts().join("\n")).not.toContain("PICK TIER");
+    expect(tierTargets()).toEqual([]);
+    // Buying L4 unlocks the second sentry tier, but the report stays clean.
+    h.tap("wall-upgrade-confirm");
+    expect(h.save().buildings.wall).toBe(4);
+    expect(h.at("wall-upgrade-done")).toBeDefined();
+    expect(h.texts().join("\n")).not.toContain("PICK TIER");
+    expect(tierTargets()).toEqual([]);
+  });
+
+  it("ignores a chip tap when the saved wall level has gone", () => {
+    const h = setup(200, { wall: WALL_10 }, (save) => {
+      save.buildings.wall = 10;
+    });
+    // The sheet still shows L10 chips, but the save has no wall level now.
+    delete h.save().buildings.wall;
+    h.tap("wall-upgrade-tier-wall_sentry-1");
+    expect(h.onSaveChange).not.toHaveBeenCalled();
+    expect(h.save().wallDefenseChoices).toBeUndefined();
   });
 
   it("releases the modal input when torn down while open", () => {

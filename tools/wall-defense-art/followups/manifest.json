@@ -1,0 +1,3381 @@
+{
+  "generatedBy": "tools/wall-defense-art/followups/build-followups.mjs",
+  "method": "derived locally from the shipped tier1 strips: palette-map accent recolouring plus fixed/ animated detail pixels; broken = greyscale x0.45 (+6 blue) of idle frame 0; spent = 55% grey mix x0.72 of idle frame 0",
+  "size": 32,
+  "maxColors": 12,
+  "maxSilhouette": 24,
+  "tiers": {
+    "pitch_spouts": {
+      "tier2": {
+        "name": "Burning Spray",
+        "accent": "#ff8a3d",
+        "recolourMap": {
+          "217,134,46": "#ff8a3d",
+          "251,226,147": "#ffd08a",
+          "141,74,31": "#a83e20",
+          "181,118,56": "#cb6030"
+        },
+        "detail": "floating ember/steam pixels in the centre gap or above the mount"
+      },
+      "tier3": {
+        "name": "Boiling Pitch",
+        "accent": "#b7f2ff",
+        "recolourMap": {
+          "217,134,46": "#7fd4f0",
+          "251,226,147": "#b7f2ff",
+          "141,74,31": "#3a7296",
+          "181,118,56": "#5c9cbe"
+        },
+        "detail": "floating ember/steam pixels in the centre gap or above the mount"
+      }
+    },
+    "wall_scorpion": {
+      "tier2": {
+        "name": "Stake Bolt",
+        "accent": "#8fe36b",
+        "recolourMap": {
+          "207,106,63": "#80ba66",
+          "224,107,61": "#8fe36b",
+          "242,194,122": "#d8ffc4",
+          "141,67,38": "#4e7042"
+        },
+        "detail": "three muzzle-glow pixels per clip",
+        "detailPositions": {
+          "south": {
+            "idle": [
+              [
+                23,
+                7
+              ],
+              [
+                24,
+                8
+              ],
+              [
+                24,
+                9
+              ]
+            ],
+            "fire": [
+              [
+                24,
+                4
+              ],
+              [
+                25,
+                5
+              ],
+              [
+                25,
+                7
+              ]
+            ]
+          },
+          "north": {
+            "idle": [
+              [
+                21,
+                4
+              ],
+              [
+                22,
+                4
+              ],
+              [
+                24,
+                5
+              ]
+            ],
+            "fire": [
+              [
+                20,
+                5
+              ],
+              [
+                21,
+                5
+              ],
+              [
+                26,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      "tier3": {
+        "name": "Shatter Bolt",
+        "accent": "#ff6b5a",
+        "recolourMap": {
+          "207,106,63": "#ff8068",
+          "224,107,61": "#ff6b5a",
+          "242,194,122": "#ffdcc8",
+          "141,67,38": "#96382c"
+        },
+        "detail": "three muzzle-glow pixels per clip",
+        "detailPositions": {
+          "south": {
+            "idle": [
+              [
+                23,
+                7
+              ],
+              [
+                24,
+                8
+              ],
+              [
+                24,
+                9
+              ]
+            ],
+            "fire": [
+              [
+                24,
+                4
+              ],
+              [
+                25,
+                5
+              ],
+              [
+                25,
+                7
+              ]
+            ]
+          },
+          "north": {
+            "idle": [
+              [
+                21,
+                4
+              ],
+              [
+                22,
+                4
+              ],
+              [
+                24,
+                5
+              ]
+            ],
+            "fire": [
+              [
+                20,
+                5
+              ],
+              [
+                21,
+                5
+              ],
+              [
+                26,
+                5
+              ]
+            ]
+          }
+        }
+      }
+    }
+  },
+  "broken": {
+    "source": "idle frame 0",
+    "formula": "lum=(0.299r+0.587g+0.114b); v=max(8,round(lum*0.45)); rgb=(v,v,min(255,v+6))"
+  },
+  "spent": {
+    "source": "idle frame 0",
+    "formula": "lum=(0.299r+0.587g+0.114b); out=round((0.55*c+0.45*lum)*0.72)"
+  },
+  "strips": {
+    "pitch_spouts": {
+      "tier1/south_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier1/south_spray": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 20
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier1/south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier1/north_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier1/north_spray": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier1/north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier2/south_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier2/south_spray": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier2/south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier2/north_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier2/north_spray": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier2/north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier3/south_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier3/south_spray": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 24,
+              "width": 24,
+              "height": 20
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier3/south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier3/north_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "tier3/north_spray": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 25,
+              "width": 24,
+              "height": 22
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier3/north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 27,
+              "maxY": 26,
+              "width": 24,
+              "height": 23
+            }
+          }
+        ]
+      }
+    },
+    "wall_scorpion": {
+      "tier1/south_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 8,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 20
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 5,
+              "minY": 8,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 20
+            }
+          }
+        ]
+      },
+      "tier1/south_fire": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 9,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 19
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 9,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 19
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 5,
+              "minY": 8,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 20
+            }
+          }
+        ]
+      },
+      "tier1/south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier1/north_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "tier1/north_fire": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 6,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 6,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 22
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 22,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 22,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier1/north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier2/south_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier2/south_fire": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "tier2/south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier2/north_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "tier2/north_fire": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 22,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 22,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 23,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier2/north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "tier3/south_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier3/south_fire": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "tier3/south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          }
+        ]
+      },
+      "tier3/north_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 21,
+              "height": 24
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "tier3/north_fire": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 21,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 22,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 5,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 22,
+              "height": 23
+            }
+          },
+          {
+            "colors": 11,
+            "bbox": {
+              "minX": 4,
+              "minY": 5,
+              "maxX": 26,
+              "maxY": 27,
+              "width": 23,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "tier3/north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 5,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          }
+        ]
+      }
+    },
+    "ward_stones": {
+      "south_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 4,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "south_proc": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "north_idle": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 4,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 4,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "north_proc": {
+        "width": 160,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 4,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          },
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 5,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 20,
+              "height": 23
+            }
+          }
+        ]
+      }
+    },
+    "witchfire_braziers": {
+      "south_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 6,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 22
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 6,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 22
+            }
+          }
+        ]
+      },
+      "south_burst": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 8,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 20
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "north_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 8,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 20
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 9,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 19
+            }
+          }
+        ]
+      },
+      "north_burst": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 10,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 6,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 22
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 7,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 21
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          }
+        ]
+      }
+    },
+    "rallying_cry": {
+      "south_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 18,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 18,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 24,
+              "maxY": 26,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 27,
+              "width": 19,
+              "height": 23
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 18,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "south_rally": {
+        "width": 256,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 22,
+              "maxY": 26,
+              "width": 17,
+              "height": 22
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 20,
+              "maxY": 26,
+              "width": 15,
+              "height": 22
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 22,
+              "maxY": 26,
+              "width": 17,
+              "height": 22
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 24,
+              "maxY": 24,
+              "width": 19,
+              "height": 20
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 24,
+              "width": 20,
+              "height": 20
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 24,
+              "width": 20,
+              "height": 20
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 25,
+              "maxY": 24,
+              "width": 20,
+              "height": 20
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 18,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 18,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "south_spent": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 6,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 18,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          },
+          {
+            "colors": 6,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "north_rally": {
+        "width": 256,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 7,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 17,
+              "height": 24
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 9,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 23
+            }
+          },
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          }
+        ]
+      },
+      "north_spent": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 7,
+            "bbox": {
+              "minX": 8,
+              "minY": 5,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 16,
+              "height": 23
+            }
+          }
+        ]
+      }
+    },
+    "beacon_flare": {
+      "south_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "south_flare": {
+        "width": 256,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 7,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "south_cooldown": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "south_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_idle": {
+        "width": 192,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_flare": {
+        "width": 256,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 23,
+              "maxY": 27,
+              "width": 15,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 7,
+              "minY": 4,
+              "maxX": 25,
+              "maxY": 27,
+              "width": 19,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_cooldown": {
+        "width": 128,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          },
+          {
+            "colors": 8,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      },
+      "north_broken": {
+        "width": 32,
+        "height": 32,
+        "frames": [
+          {
+            "colors": 9,
+            "bbox": {
+              "minX": 9,
+              "minY": 4,
+              "maxX": 22,
+              "maxY": 27,
+              "width": 14,
+              "height": 24
+            }
+          }
+        ]
+      }
+    }
+  }
+}

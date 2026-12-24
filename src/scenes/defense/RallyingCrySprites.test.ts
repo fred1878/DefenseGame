@@ -53,7 +53,7 @@ describe("RallyingCrySprites", () => {
     ]);
   });
 
-  it("rallies for 8 frames at 10 fps and returns to idle", () => {
+  it("rallies for 8 frames at 10 fps and then holds the spent banner", () => {
     const { scene, sprites } = makeSprites();
     const sprite = scene.made("sprite")[0]!;
     sprites.playRally();
@@ -67,8 +67,34 @@ describe("RallyingCrySprites", () => {
       1,
     ]);
     for (let i = 0; i < 7; i++) sprites.tick(1000 / 10);
+    // The once-per-night rally leaves the banner spent for the rest of the night.
     expect(sprite.last("setTexture")).toEqual([
-      rallyingCryTextureKey("south", "idle"),
+      rallyingCryTextureKey("south", "spent"),
+      0,
+    ]);
+    sprites.tick(5000);
+    expect(sprite.last("setTexture")).toEqual([
+      rallyingCryTextureKey("south", "spent"),
+      0,
+    ]);
+  });
+
+  it("holds the broken frame while the wall is down, even when spent", () => {
+    const { scene, sprites } = makeSprites();
+    const sprite = scene.made("sprite")[0]!;
+    sprites.playRally();
+    for (let i = 0; i < 8; i++) sprites.tick(1000 / 10);
+    expect(sprite.last("setTexture")?.[0]).toBe(
+      rallyingCryTextureKey("south", "spent"),
+    );
+    sprites.setBroken(true);
+    expect(sprite.last("setTexture")).toEqual([
+      rallyingCryTextureKey("south", "broken"),
+      0,
+    ]);
+    sprites.setBroken(false);
+    expect(sprite.last("setTexture")).toEqual([
+      rallyingCryTextureKey("south", "spent"),
       0,
     ]);
   });

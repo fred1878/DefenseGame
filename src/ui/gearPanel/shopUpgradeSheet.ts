@@ -10,14 +10,22 @@
  * upgrades pays nothing for it. The panel under it keeps its look but not its
  * input: while the sheet is up it holds the panel's hit targets, so no tap can
  * also reach a card or the belt behind. The wall's upgrade confirmation reuses
- * the same sheet (with no panel behind it, so `panelRoot` is null).
+ * the same sheet (with no panel behind it, so `panelRoot` is null) and adds a
+ * tier picker: one row of chips per multi-tier defense. A chip tap calls
+ * `hooks.choose(defenseId, level)`; the shop sheets pass no choices and no
+ * choose hook.
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import { holdInputIn } from "../../input/modalBackdrop";
+import { hexToInt } from "../theme/dgTheme";
 import type { ShopSkin } from "../theme/shopTheme";
 import { DgKit, type Tap, type TapEvent, type TapPointer } from "./dgPanelKit";
-import type { UpgradeRow, UpgradeSheetView } from "./upgradeSheetTypes";
+import type {
+  UpgradeChoiceGroup,
+  UpgradeRow,
+  UpgradeSheetView,
+} from "./upgradeSheetTypes";
 
 const SHEET_W = 464;
 const SHEET_X = Math.round((GAME.width - SHEET_W) / 2);
@@ -34,27 +42,54 @@ const NEXT_R = SHEET_X + SHEET_W - PAD;
 const LABEL_W = 176;
 const NOW_W = 100;
 const NEXT_W = 130;
+/** The maxed sheet's single "in force" column: wide enough for a full summary. */
+const IN_FORCE_W = 230;
 const ROW_PX = 11;
 /** Room under the rows for the shopkeeper's line, wrapped over two at most. */
 const ROAST_H = 30;
 /** Above the shop panel (depth 500), below the item info card (560). */
 const DEPTH = 545;
+/** The wall's tier picker: gap after the rows, heading, and one row per defense. */
+const CHOICE_GAP_TOP = 10;
+const CHOICE_HEAD_H = 14;
+const CHOICE_GROUP_H = 46;
+const CHOICE_CHIP_H = 26;
+const CHOICE_CHIP_GAP = 6;
+
+/** One tier chip: the defense it belongs to, its tier level and its tap zone. */
+export type UpgradeChoiceTap = {
+  defenseId: string;
+  level: number;
+  tap: Tap;
+};
+
+type SheetTaps = {
+  confirm: Tap | null;
+  close: Tap;
+  done?: Tap;
+  choices: UpgradeChoiceTap[];
+};
 
 export type ShopUpgradeSheet = {
   open(view: UpgradeSheetView): void;
   close(): void;
   destroy(): void;
   /** The sheet's live zones for the panel's e2e map; null while it is closed. */
-  taps(): { confirm: Tap | null; close: Tap; done?: Tap } | null;
+  taps(): SheetTaps | null;
 };
 
-type SheetHooks = { confirm: () => void; close: () => void };
+type SheetHooks = {
+  confirm: () => void;
+  close: () => void;
+  /** A tier chip tap on the wall sheet (not used by the shop sheets). */
+  choose?: (defenseId: string, level: number) => void;
+};
 
 type Built = {
   open(view: UpgradeSheetView): void;
   close(): void;
   destroy(): void;
-  taps(): { confirm: Tap | null; close: Tap; done?: Tap } | null;
+  taps(): SheetTaps | null;
 };
 
 /**
@@ -112,7 +147,7 @@ function buildSheet(
   );
   /** Everything above the backdrop is a build; closing destroys it again. */
   const base = root.list.length;
-  let taps: { confirm: Tap | null; close: Tap; done?: Tap } | null = null;
+  let taps: SheetTaps | null = null;
   /** Undo of the panel's held hit targets; null while the sheet is closed. */
   let heldPanelInput: (() => void) | null = null;
 
@@ -147,7 +182,13 @@ function buildSheet(
       ? listed
       : [{ label: "This level changes nothing", now: "", next: "" }];
     const rowsTop = SHEET_TOP + HEAD_H;
-    const roastY = rowsTop + rows.length * ROW_H + 8;
+    const rowsEnd = rowsTop + rows.length * ROW_H;
+    // The bought report only shows what the purchase changed.
+    const choices = bought ? [] : (view.choices ?? []);
+    const choicesH = choices.length
+      ? CHOICE_GAP_TOP + CHOICE_HEAD_H + choices.length * CHOICE_GROUP_H
+      : 0;
+    const roastY = rowsEnd + choicesH + (choices.length ? 6 : 8);
     const footY = roastY + ROAST_H + 2;
     const sheetH = footY + 44 + PAD - SHEET_TOP;
     /** True when a real pointer lies on the sheet's face rather than around it. */
@@ -168,6 +209,7 @@ function buildSheet(
 
     paintHead(view, bought, sheetH);
     paintRows(rows, rowsTop, view.maxed && !bought);
+    const choiceTaps = paintChoices(choices, rowsEnd + CHOICE_GAP_TOP);
 
     // The shopkeeper's line: the sheet's purchase feedback, and its answer to a
     // purse that cannot reach the price.
@@ -190,6 +232,7 @@ function buildSheet(
     taps = {
       confirm: footer.confirm,
       close: closeTap,
+      choices: choiceTaps,
       ...(footer.done !== undefined ? { done: footer.done } : {}),
     };
   }
@@ -279,7 +322,7 @@ function buildSheet(
             originX: 1,
             originY: 0.5,
           })
-          .fit(row.now, NEXT_W);
+          .fit(row.now, IN_FORCE_W);
         return;
       }
       // Today's value is quiet; what the level becomes is the sheet's gold.
@@ -301,6 +344,71 @@ function buildSheet(
         })
         .fit(row.next, NEXT_W);
     });
+  }
+
+  /**
+   * The wall's tier picker: one chip per unlocked tier, the active one lit in
+   * the material's chosen-chip face with a brass underrule. Tapping another
+   * chip calls `hooks.choose`. Empty (and draws nothing) without choices.
+   */
+  function paintChoices(
+    groups: readonly UpgradeChoiceGroup[],
+    top: number,
+  ): UpgradeChoiceTap[] {
+    if (groups.length === 0) return [];
+    const out: UpgradeChoiceTap[] = [];
+    kit.label(SHEET_X + PAD, top, "PICK TIER", {
+      size: 8,
+      bold: true,
+      color: skin.inkFaint,
+      letterSpacing: 1,
+    });
+    groups.forEach((group, g) => {
+      const groupTop = top + CHOICE_HEAD_H + g * CHOICE_GROUP_H;
+      kit
+        .label(SHEET_X + PAD, groupTop + 6, group.label, {
+          size: 11,
+          color: skin.ink,
+          originY: 0.5,
+        })
+        .fit(group.label, SHEET_W - PAD * 2);
+      const chipW = Math.floor(
+        (SHEET_W - PAD * 2 - CHOICE_CHIP_GAP * (group.options.length - 1)) /
+          group.options.length,
+      );
+      const chipY = groupTop + CHOICE_HEAD_H;
+      group.options.forEach((option, i) => {
+        const x = SHEET_X + PAD + i * (chipW + CHOICE_CHIP_GAP);
+        const box = kit.box(x, chipY, chipW, CHOICE_CHIP_H, {
+          fill: option.selected ? skin.chipOn : skin.chipFace,
+          stroke: skin.chipEdge,
+          strokeWidth: 2,
+          radius: 0,
+        });
+        if (option.selected) {
+          box.g.fillStyle(hexToInt(skin.accent), 1);
+          box.g.fillRect(x + 1, chipY + CHOICE_CHIP_H - 4, chipW - 2, 2);
+        }
+        kit
+          .label(x + chipW / 2, chipY + CHOICE_CHIP_H / 2 - 1, option.label, {
+            size: 10,
+            bold: option.selected,
+            color: option.selected ? skin.chipOnInk : skin.chipInk,
+            originX: 0.5,
+            originY: 0.5,
+          })
+          .fit(option.label, chipW - 10);
+        const tap = kit.tap(
+          x,
+          chipY,
+          chipW,
+          CHOICE_CHIP_H,
+          stop(() => hooks.choose?.(option.defenseId, option.level)),
+        );
+        out.push({ defenseId: option.defenseId, level: option.level, tap });
+      });
+    });
+    return out;
   }
 
   /**

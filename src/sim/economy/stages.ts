@@ -121,13 +121,26 @@ export function resolveNightStages(
   const pNight = clampP(pressure.winChance);
   const totalHp = stages.reduce((a, s) => a + Math.max(0, s.totalHp), 0);
   // Consumables are spread over the night (bombs land where the crowd is).
-  const stageBoost: ConsumableBoost = {
-    healHp: boost.healHp / stages.length,
-    bombDamage: boost.bombDamage / stages.length,
-    bombCount: (boost.bombCount ?? 0) / stages.length,
-    bombKnockbackWu: (boost.bombKnockbackWu ?? 0) / stages.length,
-    structureDamage: (boost.structureDamage ?? 0) / stages.length,
-    structureWallHp: boost.structureWallHp ?? 0,
+  // Wall-defense kill damage is spread by each stage's HP share; its wall HP
+  // and control apply to the whole night.
+  const stageBoostFor = (stage: NightStage): ConsumableBoost => {
+    const hpShare =
+      totalHp > 0 ? Math.max(0, stage.totalHp) / totalHp : 1 / stages.length;
+    const wallDefense = boost.wallDefense
+      ? {
+          ...boost.wallDefense,
+          damage: boost.wallDefense.damage * hpShare,
+        }
+      : undefined;
+    return {
+      healHp: boost.healHp / stages.length,
+      bombDamage: boost.bombDamage / stages.length,
+      bombCount: (boost.bombCount ?? 0) / stages.length,
+      bombKnockbackWu: (boost.bombKnockbackWu ?? 0) / stages.length,
+      structureDamage: (boost.structureDamage ?? 0) / stages.length,
+      structureWallHp: boost.structureWallHp ?? 0,
+      ...(wallDefense ? { wallDefense } : {}),
+    };
   };
 
   // Deterministic pass: each stage's margin while the player spends the night's
@@ -146,7 +159,7 @@ export function resolveNightStages(
       stageDifficulty(night, stage),
       wallHpMax * Math.max(EPS, wall),
       model,
-      stageBoost,
+      stageBoostFor(stage),
       strategy,
     );
     const score = combinedPressureRatio(

@@ -8,6 +8,7 @@ import shopsJson from "../../../public/data/shops.json";
 import spellsJson from "../../../public/data/spells.json";
 import talentsJson from "../../../public/data/talents.json";
 import structuresJson from "../../../public/data/structures.json";
+import wallDefensesJson from "../../../public/data/wall_defenses.json";
 import wavesJson from "../../../public/data/waves.json";
 import { applyPlayerTuning } from "../../config/player";
 import { applyGameplay } from "../../config/gameplay";
@@ -23,8 +24,11 @@ import { normalizeShops } from "../../core/data/normalizeShops";
 import { normalizeSpellCatalog } from "../../core/data/normalizeSpells";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { normalizeStructures } from "../../core/data/normalizeStructures";
+import { normalizeWallDefenses } from "../../core/data/normalizeWallDefenses";
 import { setStructuresConfig } from "../../structures/structuresConfig";
 import type { StructuresConfig } from "../../structures/structureTypes";
+import { setWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
+import type { WallDefensesConfig } from "../../wallDefenses/wallDefenseTypes";
 import { setTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { setConsumablesConfig } from "../../gear/consumables";
@@ -47,6 +51,7 @@ export const SIM_FILE_IDS = [
   "spells",
   "talents",
   "structures",
+  "wall_defenses",
 ] as const;
 export type SimFileId = (typeof SIM_FILE_IDS)[number];
 export type SimRawData = Record<SimFileId, unknown>;
@@ -65,6 +70,7 @@ export function defaultRawData(): SimRawData {
     spells: spellsJson,
     talents: talentsJson,
     structures: structuresJson,
+    wall_defenses: wallDefensesJson,
   });
 }
 
@@ -356,6 +362,8 @@ export type SimData = {
   spells: SpellDefinition[];
   talents: TalentCatalog;
   structures: StructuresConfig;
+  /** Wall defense tiers from `wall_defenses.json` (follow-up 10). */
+  wallDefenses: WallDefensesConfig;
 };
 
 /**
@@ -377,6 +385,8 @@ export function loadSimData(raw: SimRawData): SimData {
   );
   const structures = normalizeStructures(raw.structures);
   setStructuresConfig(structures);
+  const wallDefenses = normalizeWallDefenses(raw.wall_defenses);
+  setWallDefensesConfig(wallDefenses);
   if (!isRecord(raw.buildings))
     throw new Error("buildings.json must be an object");
   const buildings = raw.buildings as Record<string, BuildingDef>;
@@ -398,5 +408,6 @@ export function loadSimData(raw: SimRawData): SimData {
     spells,
     talents,
     structures,
+    wallDefenses,
   };
 }
