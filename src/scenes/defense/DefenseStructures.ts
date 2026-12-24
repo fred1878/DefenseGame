@@ -63,7 +63,11 @@ import {
   type NavBreachField,
   type SapperTurretTarget,
 } from "../../structures/breach";
-import { wallLinkMasks, wallTileKey } from "../../structures/wallConnections";
+import {
+  isWallTileType,
+  wallLinkMasks,
+  wallTileKey,
+} from "../../structures/wallConnections";
 
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
@@ -723,7 +727,7 @@ export class DefenseStructures {
   private syncWallConnections(): void {
     this.wallMasks = this.computeWallMasks();
     for (const entry of this.entries.values()) {
-      if (entry.runtime.alive && entry.runtime.typeId === "palisade") {
+      if (entry.runtime.alive && isWallTileType(entry.runtime.typeId)) {
         this.refreshArt(entry);
       }
     }
@@ -761,7 +765,7 @@ export class DefenseStructures {
     // A keg broken by enemies still goes off (a no-op once already spent).
     if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
     else this.spawnSmoke(entry.runtime);
-    if (entry.runtime.typeId === "palisade") this.syncWallConnections();
+    if (isWallTileType(entry.runtime.typeId)) this.syncWallConnections();
     if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
   }
 }

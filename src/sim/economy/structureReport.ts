@@ -40,7 +40,10 @@ export function breachRows(
     string,
     Parameters<typeof normalizeEnemyRow>[1]
   >;
-  const hp = cfg.types.palisade.levels.map((l) => l.hp);
+  const hp = [
+    cfg.types.palisade.levels[0]!.hp,
+    ...cfg.types.wall.levels.map((l) => l.hp),
+  ];
   return Object.entries(enemies).map(([id, row]) => {
     const def = normalizeEnemyRow(id, row);
     const info = resolveEnemyBreachInfo(
@@ -150,10 +153,10 @@ export function structureReportText(data: SimData, raw: SimRawData): string {
   }
   lines.push("");
   lines.push(
-    "Breach decision per enemy (T = detour in cells above which it bashes a full-HP L1 palisade)",
+    "Breach decision per enemy (T = detour in cells above which it bashes a full-HP L1 palisade; columns are palisade L1 then each wall tier)",
   );
-  // One column per palisade tier, so a two-rung ladder still fits the table.
-  const tierCols = data.structures.types.palisade.levels.length;
+  const tierCols =
+    1 + data.structures.types.wall.levels.length;
   const tierHead = Array.from({ length: tierCols }, (_, i) =>
     `L${i + 1}(s)`.padStart(7),
   ).join("");
@@ -168,11 +171,12 @@ export function structureReportText(data: SimData, raw: SimRawData): string {
   if (grunt) {
     const hold = grunt.breakSec.map((t) => f(t / 3, 1)).join(" / ");
     lines.push("");
-    const tiers = data.structures.types.palisade.levels
-      .map((_, i) => `L${i + 1}`)
-      .join(" / ");
+    const tiers = [
+      "palisade L1",
+      ...data.structures.types.wall.levels.map((_, i) => `wall L${i + 1}`),
+    ].join(" / ");
     lines.push(
-      `Three grunts on one palisade (${tiers}): ${hold} s (plan: a lone row holds a standard wave about 8-12 s)`,
+      `Three grunts on one fort wall (${tiers}): ${hold} s (plan: a lone row holds a standard wave about 8-12 s)`,
     );
   }
   return lines.join("\n");

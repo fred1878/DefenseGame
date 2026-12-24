@@ -78,7 +78,7 @@ describe("structureAssets branch closure", () => {
   it("treats a non-finite link mask as no links", () => {
     expect(wallConnectTexture("wall", 1, Number.NaN)).toBeNull();
     expect(
-      wallConnectTexture("palisade", 2, Number.POSITIVE_INFINITY),
+      wallConnectTexture("wall", 2, Number.POSITIVE_INFINITY),
     ).toBeNull();
   });
 });

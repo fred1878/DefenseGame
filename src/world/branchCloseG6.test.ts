@@ -27,7 +27,7 @@ import {
 } from "./structureArt";
 import { ensureWallTexture, opaqueBounds } from "./wallArt";
 
-const PALISADE_L2 = "structure_palisade_l2";
+const WALL_L2 = "structure_wall_l2";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -92,22 +92,22 @@ describe("wallArt branch closure", () => {
 
   it("returns early when the paint context cannot draw", () => {
     const { scene } = sceneWith({
-      keys: [PALISADE_L2],
+      keys: [WALL_L2],
       createCanvas: () => ({ getContext: () => ({}), refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "palisade", 2, 2)).toBe(
-      `${PALISADE_L2}_c2`,
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
+      `${WALL_L2}_c2`,
     );
   });
 
   it("returns early when the sprite has no opaque pixels", () => {
     const ctx = ctxWith({ x: 0, y: 0, w: 0, h: 0 });
     const { scene } = sceneWith({
-      keys: [PALISADE_L2],
+      keys: [WALL_L2],
       createCanvas: () => ({ getContext: () => ctx, refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "palisade", 2, 2)).toBe(
-      `${PALISADE_L2}_c2`,
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
+      `${WALL_L2}_c2`,
     );
   });
 
@@ -117,11 +117,11 @@ describe("wallArt branch closure", () => {
     });
     const fallback = ctxWith();
     const { scene, createCanvas } = sceneWith({
-      keys: [PALISADE_L2],
+      keys: [WALL_L2],
       createCanvas: () => ({ getContext: () => fallback, refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "palisade", 2, 2)).toBe(
-      `${PALISADE_L2}_c2`,
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
+      `${WALL_L2}_c2`,
     );
     expect(createCanvas).toHaveBeenCalled();
   });
@@ -137,20 +137,20 @@ describe("wallArt branch closure", () => {
     });
     const fallback = ctxWith();
     const { scene, createCanvas, addCanvas } = sceneWith({
-      keys: [PALISADE_L2],
+      keys: [WALL_L2],
       addCanvas: () => null,
       createCanvas: () => ({ getContext: () => fallback, refresh: vi.fn() }),
     });
-    expect(ensureWallTexture(scene, "palisade", 2, 2)).toBe(
-      `${PALISADE_L2}_c2`,
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBe(
+      `${WALL_L2}_c2`,
     );
     expect(addCanvas).toHaveBeenCalled();
     expect(createCanvas).toHaveBeenCalled();
   });
 
   it("returns null when the scene cannot create a canvas", () => {
-    const { scene } = sceneWith({ keys: [PALISADE_L2] });
-    expect(ensureWallTexture(scene, "palisade", 2, 2)).toBeNull();
+    const { scene } = sceneWith({ keys: [WALL_L2] });
+    expect(ensureWallTexture(scene, "wall", 2, 2)).toBeNull();
   });
 
   it("returns null for a missing or zero-sized source image", () => {
@@ -159,8 +159,8 @@ describe("wallArt branch closure", () => {
       { width: 0, height: 8 },
       { width: 8, height: 0 },
     ]) {
-      const { scene } = sceneWith({ keys: [PALISADE_L2], image });
-      expect(ensureWallTexture(scene, "palisade", 2, 2)).toBeNull();
+      const { scene } = sceneWith({ keys: [WALL_L2], image });
+      expect(ensureWallTexture(scene, "wall", 2, 2)).toBeNull();
     }
   });
 });

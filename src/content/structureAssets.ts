@@ -12,6 +12,7 @@ export const STRUCTURE_IMAGE_ASSETS = [
   { key: "structure_palisade_l1", file: "palisade_l1.png" },
   { key: "structure_palisade_l2", file: "palisade_l2.png" },
   { key: "structure_wall", file: "wall_low.png" },
+  { key: "structure_wall_l2", file: "palisade_l2.png" },
   { key: "structure_wall_damaged", file: "wall_damaged.png" },
   { key: "structure_wall_ruin", file: "wall_ruin.png" },
   { key: "structure_debris_wood", file: "debris_wood.png" },
@@ -194,7 +195,8 @@ export const STRUCTURE_TEXTURE = {
  * link mask (`wallLinkMasks`), baked at runtime by `ensureWallTexture`. Only the
  * autotiling types have one (`isWallTileType`); a palisade L1 has none (it is a
  * fence row, not a wall) and an isolated tile (mask 0) keeps the plain sprite.
- * The `wall` type has a single tier, so its key carries no level.
+ * The `wall` type uses bare `structure_wall` at L1 and `structure_wall_l2` at L2
+ * for connected segments (the castle-wall art that used to sit on palisade L2).
  */
 export function wallConnectTexture(
   typeId: StructureTypeId,
@@ -204,10 +206,10 @@ export function wallConnectTexture(
   if (!isWallTileType(typeId)) return null;
   const links = Number.isFinite(mask) ? Math.trunc(mask) & 0b1111 : 0;
   if (links === 0) return null;
-  if (typeId === "wall") return `structure_wall_c${links}`;
-  const t = Math.min(ART_TIERS.palisade, tier(level));
-  if (t === 1) return null;
-  return `structure_palisade_l${t}_c${links}`;
+  if (typeId === "palisade") return null;
+  const t = artTier("wall", level);
+  if (t === 1) return `structure_wall_c${links}`;
+  return `structure_wall_l2_c${links}`;
 }
 
 /** Tier (1..3) of a structure level, clamped; junk levels read as L1. */
@@ -223,8 +225,8 @@ function tier(level: number): number {
  * step with the level ladders in `structures.json`.
  */
 const ART_TIERS: Record<StructureTypeId, number> = {
-  palisade: 2,
-  wall: 1,
+  palisade: 1,
+  wall: 2,
   spike_trap: 3,
   tar_pit: 3,
   powder_keg: 3,

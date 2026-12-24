@@ -18,10 +18,12 @@ import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
  *     the old L2 stone fence is the `wall` type).
  * v6: the daytime planner (`day`, absent until the first won night; see
  *     docs/ADVENTURE.md). Older saves are not migrated for daytime fields.
+ * v7: castle-wall tier is `wall` L2 only; a saved `palisade` above L1 becomes
+ *     `wall` at the same level.
  * Bump this and add a `SAVE_MIGRATIONS` step (with a fixture) for any save
  * change that cannot be read as-is.
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */

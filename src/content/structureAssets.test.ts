@@ -105,47 +105,41 @@ describe("structureBodyTexture", () => {
     );
   });
 
-  it("draws a linked palisade from its connection variant", () => {
-    expect(structureBodyTexture("palisade", 2, 0b0101)).toBe(
-      "structure_palisade_l2_c5",
+  it("keeps a palisade on its plain sprite (no autotile tier)", () => {
+    expect(structureBodyTexture("palisade", 1, 0b0101)).toBe(
+      "structure_palisade_l1",
     );
-    // Two art tiers now: a higher level clamps to the top sprite.
-    expect(structureBodyTexture("palisade", 3, 0b1111)).toBe(
-      "structure_palisade_l2_c15",
-    );
-    expect(structureBodyTexture("palisade", 2, 0)).toBe(
-      "structure_palisade_l2",
-    );
+    expect(structureBodyTexture("palisade", 1, 0)).toBe("structure_palisade_l1");
   });
 
   it("draws a linked wall from its connection variant", () => {
     expect(structureBodyTexture("wall", 1, 0b0101)).toBe("structure_wall_c5");
     expect(structureBodyTexture("wall", 1, 0)).toBe("structure_wall");
+    expect(structureBodyTexture("wall", 2, 0b0101)).toBe(
+      "structure_wall_l2_c5",
+    );
+    expect(structureBodyTexture("wall", 2, 0)).toBe("structure_wall_l2");
   });
 });
 
 describe("wallConnectTexture", () => {
-  it("names a palisade variant per tier and link mask", () => {
-    expect(wallConnectTexture("palisade", 2, 0b0010)).toBe(
-      "structure_palisade_l2_c2",
-    );
-    expect(wallConnectTexture("palisade", 3, 0b1000)).toBe(
-      "structure_palisade_l2_c8",
-    );
-    expect(wallConnectTexture("palisade", 9, 0b0001)).toBe(
-      "structure_palisade_l2_c1",
-    );
+  it("has no palisade connection variants", () => {
+    expect(wallConnectTexture("palisade", 1, 0b0010)).toBeNull();
+    expect(wallConnectTexture("palisade", 2, 0b1000)).toBeNull();
   });
 
-  it("names one variant per link mask for the wall, which has one tier", () => {
+  it("names one variant per link mask for each wall tier", () => {
     expect(wallConnectTexture("wall", 1, 0b0010)).toBe("structure_wall_c2");
     expect(wallConnectTexture("wall", 1, 0b1111)).toBe("structure_wall_c15");
+    expect(wallConnectTexture("wall", 2, 0b0010)).toBe("structure_wall_l2_c2");
+    expect(wallConnectTexture("wall", 2, 0b1111)).toBe(
+      "structure_wall_l2_c15",
+    );
   });
 
-  it("has no variant for level 1, an isolated tile or a type that is not a wall", () => {
+  it("has no variant for an isolated tile or a type that is not a wall", () => {
     expect(wallConnectTexture("palisade", 1, 0b1111)).toBeNull();
-    expect(wallConnectTexture("palisade", 2, 0)).toBeNull();
-    expect(wallConnectTexture("palisade", Number.NaN, 0b0011)).toBeNull();
+    expect(wallConnectTexture("palisade", 1, 0)).toBeNull();
     expect(wallConnectTexture("wall", 1, 0)).toBeNull();
     expect(wallConnectTexture("arrow_turret", 2, 0b1111)).toBeNull();
   });
