@@ -1,193 +1,188 @@
-Fights: 560. Predicted 87%, real 86%. Log loss 0.393 (95% CI 0.334–0.451), Brier 0.115 (95% CI 0.094–0.135).
+Fights: 125. Predicted 55%, real 41%. Log loss 0.561 (95% CI 0.485–0.642), Brier 0.188 (95% CI 0.155–0.223).
 
 | Night | Fights | Predicted | Real | Residual |
 |---|---|---|---|---|
-| 7 | 40 | 73% | 85% | -12 pts |
-| 8 | 40 | 83% | 83% | +0 pts |
-| 9 | 40 | 80% | 73% | +7 pts |
-| 10 | 40 | 79% | 70% | +9 pts |
-| 11 | 40 | 85% | 78% | +8 pts |
-| 12 | 40 | 89% | 75% | +14 pts |
-| 13 | 40 | 87% | 80% | +7 pts |
-| 14 | 40 | 89% | 90% | -1 pts |
-| 15 | 40 | 89% | 95% | -6 pts |
-| 16 | 40 | 90% | 90% | 0 pts |
-| 17 | 40 | 92% | 93% | -1 pts |
-| 18 | 40 | 92% | 95% | -3 pts |
-| 19 | 40 | 93% | 98% | -4 pts |
-| 20 | 40 | 94% | 100% | -6 pts |
+| 1 | 5 | 87% | 100% | -13 pts |
+| 2 | 5 | 86% | 100% | -14 pts |
+| 3 | 5 | 83% | 100% | -17 pts |
+| 4 | 5 | 77% | 80% | -3 pts |
+| 5 | 5 | 42% | 40% | +2 pts |
+| 6 | 5 | 15% | 20% | -5 pts |
+| 7 | 5 | 58% | 0% | +58 pts |
+| 8 | 5 | 26% | 0% | +26 pts |
+| 9 | 5 | 21% | 0% | +21 pts |
+| 10 | 5 | 33% | 20% | +13 pts |
+| 11 | 5 | 33% | 0% | +33 pts |
+| 12 | 5 | 33% | 0% | +33 pts |
+| 13 | 5 | 25% | 0% | +25 pts |
+| 14 | 5 | 52% | 20% | +32 pts |
+| 15 | 5 | 36% | 20% | +16 pts |
+| 16 | 5 | 47% | 20% | +27 pts |
+| 17 | 5 | 44% | 60% | -16 pts |
+| 18 | 5 | 58% | 60% | -2 pts |
+| 19 | 5 | 84% | 40% | +44 pts |
+| 20 | 5 | 75% | 60% | +15 pts |
+| 21 | 5 | 78% | 40% | +38 pts |
+| 22 | 5 | 59% | 60% | -1 pts |
+| 23 | 5 | 71% | 40% | +31 pts |
+| 24 | 5 | 81% | 60% | +21 pts |
+| 25 | 5 | 71% | 80% | -9 pts |
 
 | Night | Losses | Wall fell | Player died |
 |---|---|---|---|
-| 7 | 6 | 1 | 5 |
-| 8 | 7 | 2 | 5 |
-| 9 | 11 | 1 | 10 |
-| 10 | 12 | 6 | 6 |
-| 11 | 9 | 2 | 7 |
-| 12 | 10 | 1 | 9 |
-| 13 | 8 | 2 | 6 |
-| 14 | 4 | 1 | 3 |
-| 15 | 2 | 1 | 1 |
+| 1 | 0 | 0 | 0 |
+| 2 | 0 | 0 | 0 |
+| 3 | 0 | 0 | 0 |
+| 4 | 1 | 0 | 1 |
+| 5 | 3 | 0 | 3 |
+| 6 | 4 | 0 | 4 |
+| 7 | 5 | 0 | 5 |
+| 8 | 5 | 0 | 5 |
+| 9 | 5 | 0 | 5 |
+| 10 | 4 | 0 | 4 |
+| 11 | 5 | 0 | 5 |
+| 12 | 5 | 0 | 5 |
+| 13 | 5 | 0 | 5 |
+| 14 | 4 | 0 | 4 |
+| 15 | 4 | 0 | 4 |
 | 16 | 4 | 0 | 4 |
-| 17 | 3 | 2 | 1 |
-| 18 | 2 | 1 | 1 |
-| 19 | 1 | 1 | 0 |
-| 20 | 0 | 0 | 0 |
+| 17 | 2 | 0 | 2 |
+| 18 | 2 | 0 | 2 |
+| 19 | 3 | 0 | 3 |
+| 20 | 2 | 0 | 2 |
+| 21 | 3 | 0 | 3 |
+| 22 | 2 | 0 | 2 |
+| 23 | 3 | 0 | 3 |
+| 24 | 2 | 0 | 2 |
+| 25 | 1 | 0 | 1 |
 
 | Strategy | Fights | Predicted | Real | Residual |
 |---|---|---|---|---|
-| destruction | 70 | 96% | 81% | +14 pts |
-| gear-first | 70 | 93% | 93% | +0 pts |
-| kairos | 70 | 78% | 100% | -22 pts |
-| no-spend | 70 | 85% | 71% | +14 pts |
-| ranged | 70 | 76% | 59% | +17 pts |
-| survivor | 70 | 82% | 100% | -18 pts |
-| tank | 70 | 91% | 94% | -3 pts |
-| walls-first | 70 | 92% | 89% | +4 pts |
+| ranged | 125 | 55% | 41% | +14 pts |
 
 | Night | Strategy | Fights | Predicted | Real | Residual |
 |---|---|---|---|---|---|
-| 7 | destruction | 5 | 71% | 60% | +11 pts |
-| 7 | gear-first | 5 | 83% | 100% | -17 pts |
-| 7 | kairos | 5 | 64% | 100% | -36 pts |
-| 7 | no-spend | 5 | 71% | 80% | -9 pts |
-| 7 | ranged | 5 | 60% | 40% | +20 pts |
-| 7 | survivor | 5 | 70% | 100% | -30 pts |
-| 7 | tank | 5 | 81% | 100% | -19 pts |
-| 7 | walls-first | 5 | 81% | 100% | -19 pts |
-| 8 | destruction | 5 | 96% | 40% | +56 pts |
-| 8 | gear-first | 5 | 89% | 100% | -11 pts |
-| 8 | kairos | 5 | 74% | 100% | -26 pts |
-| 8 | no-spend | 5 | 81% | 60% | +21 pts |
-| 8 | ranged | 5 | 70% | 60% | +10 pts |
-| 8 | survivor | 5 | 78% | 100% | -22 pts |
-| 8 | tank | 5 | 87% | 100% | -13 pts |
-| 8 | walls-first | 5 | 88% | 100% | -12 pts |
-| 9 | destruction | 5 | 97% | 40% | +57 pts |
-| 9 | gear-first | 5 | 88% | 80% | +8 pts |
-| 9 | kairos | 5 | 68% | 100% | -32 pts |
-| 9 | no-spend | 5 | 78% | 80% | -2 pts |
-| 9 | ranged | 5 | 65% | 0% | +65 pts |
-| 9 | survivor | 5 | 73% | 100% | -27 pts |
-| 9 | tank | 5 | 85% | 100% | -15 pts |
-| 9 | walls-first | 5 | 87% | 80% | +7 pts |
-| 10 | destruction | 5 | 96% | 60% | +36 pts |
-| 10 | gear-first | 5 | 88% | 80% | +8 pts |
-| 10 | kairos | 5 | 66% | 100% | -34 pts |
-| 10 | no-spend | 5 | 78% | 40% | +38 pts |
-| 10 | ranged | 5 | 61% | 20% | +41 pts |
-| 10 | survivor | 5 | 72% | 100% | -28 pts |
-| 10 | tank | 5 | 86% | 80% | +6 pts |
-| 10 | walls-first | 5 | 86% | 80% | +6 pts |
-| 11 | destruction | 5 | 97% | 80% | +17 pts |
-| 11 | gear-first | 5 | 93% | 100% | -7 pts |
-| 11 | kairos | 5 | 74% | 100% | -26 pts |
-| 11 | no-spend | 5 | 85% | 40% | +45 pts |
-| 11 | ranged | 5 | 70% | 40% | +30 pts |
-| 11 | survivor | 5 | 79% | 100% | -21 pts |
-| 11 | tank | 5 | 91% | 100% | -9 pts |
-| 11 | walls-first | 5 | 91% | 60% | +31 pts |
-| 12 | destruction | 5 | 98% | 100% | -2 pts |
-| 12 | gear-first | 5 | 95% | 80% | +15 pts |
-| 12 | kairos | 5 | 80% | 100% | -20 pts |
-| 12 | no-spend | 5 | 90% | 40% | +50 pts |
-| 12 | ranged | 5 | 76% | 20% | +56 pts |
-| 12 | survivor | 5 | 85% | 100% | -15 pts |
-| 12 | tank | 5 | 94% | 100% | -6 pts |
-| 12 | walls-first | 5 | 95% | 60% | +35 pts |
-| 13 | destruction | 5 | 98% | 80% | +18 pts |
-| 13 | gear-first | 5 | 94% | 80% | +14 pts |
-| 13 | kairos | 5 | 77% | 100% | -23 pts |
-| 13 | no-spend | 5 | 87% | 60% | +27 pts |
-| 13 | ranged | 5 | 75% | 60% | +15 pts |
-| 13 | survivor | 5 | 81% | 100% | -19 pts |
-| 13 | tank | 5 | 91% | 80% | +11 pts |
-| 13 | walls-first | 5 | 92% | 80% | +12 pts |
-| 14 | destruction | 5 | 98% | 80% | +18 pts |
-| 14 | gear-first | 5 | 95% | 100% | -5 pts |
-| 14 | kairos | 5 | 79% | 100% | -21 pts |
-| 14 | no-spend | 5 | 88% | 80% | +8 pts |
-| 14 | ranged | 5 | 79% | 80% | -1 pts |
-| 14 | survivor | 5 | 84% | 100% | -16 pts |
-| 14 | tank | 5 | 93% | 100% | -7 pts |
-| 14 | walls-first | 5 | 94% | 80% | +14 pts |
-| 15 | destruction | 5 | 98% | 100% | -2 pts |
-| 15 | gear-first | 5 | 95% | 80% | +15 pts |
-| 15 | kairos | 5 | 81% | 100% | -19 pts |
-| 15 | no-spend | 5 | 89% | 100% | -11 pts |
-| 15 | ranged | 5 | 80% | 100% | -20 pts |
-| 15 | survivor | 5 | 85% | 100% | -15 pts |
-| 15 | tank | 5 | 93% | 80% | +13 pts |
-| 15 | walls-first | 5 | 94% | 100% | -6 pts |
-| 16 | destruction | 5 | 98% | 100% | -2 pts |
-| 16 | gear-first | 5 | 95% | 100% | -5 pts |
-| 16 | kairos | 5 | 82% | 100% | -18 pts |
-| 16 | no-spend | 5 | 88% | 60% | +28 pts |
-| 16 | ranged | 5 | 81% | 60% | +21 pts |
-| 16 | survivor | 5 | 86% | 100% | -14 pts |
-| 16 | tank | 5 | 93% | 100% | -7 pts |
-| 16 | walls-first | 5 | 95% | 100% | -5 pts |
-| 17 | destruction | 5 | 98% | 100% | -2 pts |
-| 17 | gear-first | 5 | 96% | 100% | -4 pts |
-| 17 | kairos | 5 | 85% | 100% | -15 pts |
-| 17 | no-spend | 5 | 90% | 80% | +10 pts |
-| 17 | ranged | 5 | 85% | 60% | +25 pts |
-| 17 | survivor | 5 | 88% | 100% | -12 pts |
-| 17 | tank | 5 | 95% | 100% | -5 pts |
-| 17 | walls-first | 5 | 96% | 100% | -4 pts |
-| 18 | destruction | 5 | 98% | 100% | -2 pts |
-| 18 | gear-first | 5 | 97% | 100% | -3 pts |
-| 18 | kairos | 5 | 87% | 100% | -13 pts |
-| 18 | no-spend | 5 | 89% | 100% | -11 pts |
-| 18 | ranged | 5 | 85% | 80% | +5 pts |
-| 18 | survivor | 5 | 89% | 100% | -11 pts |
-| 18 | tank | 5 | 96% | 80% | +16 pts |
-| 18 | walls-first | 5 | 97% | 100% | -3 pts |
-| 19 | destruction | 5 | 98% | 100% | -2 pts |
-| 19 | gear-first | 5 | 97% | 100% | -3 pts |
-| 19 | kairos | 5 | 89% | 100% | -11 pts |
-| 19 | no-spend | 5 | 90% | 80% | +10 pts |
-| 19 | ranged | 5 | 87% | 100% | -13 pts |
-| 19 | survivor | 5 | 91% | 100% | -9 pts |
-| 19 | tank | 5 | 96% | 100% | -4 pts |
-| 19 | walls-first | 5 | 98% | 100% | -2 pts |
-| 20 | destruction | 5 | 98% | 100% | -2 pts |
-| 20 | gear-first | 5 | 98% | 100% | -2 pts |
-| 20 | kairos | 5 | 91% | 100% | -9 pts |
-| 20 | no-spend | 5 | 90% | 100% | -10 pts |
-| 20 | ranged | 5 | 90% | 100% | -10 pts |
-| 20 | survivor | 5 | 91% | 100% | -9 pts |
-| 20 | tank | 5 | 97% | 100% | -3 pts |
-| 20 | walls-first | 5 | 98% | 100% | -2 pts |
+| 1 | ranged | 5 | 87% | 100% | -13 pts |
+| 2 | ranged | 5 | 86% | 100% | -14 pts |
+| 3 | ranged | 5 | 83% | 100% | -17 pts |
+| 4 | ranged | 5 | 77% | 80% | -3 pts |
+| 5 | ranged | 5 | 42% | 40% | +2 pts |
+| 6 | ranged | 5 | 15% | 20% | -5 pts |
+| 7 | ranged | 5 | 58% | 0% | +58 pts |
+| 8 | ranged | 5 | 26% | 0% | +26 pts |
+| 9 | ranged | 5 | 21% | 0% | +21 pts |
+| 10 | ranged | 5 | 33% | 20% | +13 pts |
+| 11 | ranged | 5 | 33% | 0% | +33 pts |
+| 12 | ranged | 5 | 33% | 0% | +33 pts |
+| 13 | ranged | 5 | 25% | 0% | +25 pts |
+| 14 | ranged | 5 | 52% | 20% | +32 pts |
+| 15 | ranged | 5 | 36% | 20% | +16 pts |
+| 16 | ranged | 5 | 47% | 20% | +27 pts |
+| 17 | ranged | 5 | 44% | 60% | -16 pts |
+| 18 | ranged | 5 | 58% | 60% | -2 pts |
+| 19 | ranged | 5 | 84% | 40% | +44 pts |
+| 20 | ranged | 5 | 75% | 60% | +15 pts |
+| 21 | ranged | 5 | 78% | 40% | +38 pts |
+| 22 | ranged | 5 | 59% | 60% | -1 pts |
+| 23 | ranged | 5 | 71% | 40% | +31 pts |
+| 24 | ranged | 5 | 81% | 60% | +21 pts |
+| 25 | ranged | 5 | 71% | 80% | -9 pts |
 
-Regime shift at 16 → 17: the wall's share of losses moves 0% → 67% while the real win rate moves 90% → 93%.
-
-| Strategy | Before | After | Δ | z |
-|---|---|---|---|---|
-| kairos | 100% | 100% | +0 pts | 0.0 |
-| survivor | 100% | 100% | +0 pts | 0.0 |
-| tank | 94% | 95% | +1 pts | 0.2 |
-| gear-first | 90% | 100% | +10 pts | 1.5 |
-| walls-first | 84% | 100% | +16 pts | 1.9 |
-| no-spend | 64% | 90% | +26 pts | 2.2 |
-| destruction | 74% | 100% | +26 pts | 2.5 |
-| ranged | 48% | 85% | +37 pts | 2.8 |
-
-Residuals (predicted minus real): +1 pts overall, mean absolute +6 pts per night and +11 pts per strategy.
+Residuals (predicted minus real): +14 pts overall, mean absolute +21 pts per night and +14 pts per strategy.
 
 
 | Strategy | Fights | Real damage/s | Model offence DPS | Real ÷ model |
 |---|---|---|---|---|
-| walls-first | 70 | 657 | 924 | 0.71 |
-| gear-first | 70 | 754 | 980 | 0.77 |
-| no-spend | 70 | 508 | 699 | 0.73 |
-| destruction | 70 | 1400 | 1668 | 0.84 |
-| ranged | 70 | 453 | 798 | 0.57 |
-| tank | 70 | 629 | 821 | 0.77 |
-| survivor | 70 | 482 | 700 | 0.69 |
-| kairos | 70 | 487 | 684 | 0.71 |
+| ranged | 125 | 717 | 598 | 1.20 |
 
 Real damage/s is the damage the player's weapon, spells, bombs and potions dealt, over the fight's game seconds (a fight that hits the time cap counts its capped seconds).
 
-Content: waves@83439884 enemies@2f457973 player@8c6c0688 spells@a2ea9318 items@1886ed8d model@shipped
+| Enemy | Fights | Bodies | Player hits/body | Player dmg/body | Wall dmg/body | Mean alive s | Damage per alive s |
+|---|---|---|---|---|---|---|---|
+| javelineer_t3 | 40 | 165 | 2.1 | 22.1 | 0.0 | 5.0 | 4.5 |
+| bruiser_t4 | 42 | 277 | 0.4 | 11.7 | 0.0 | 4.9 | 2.4 |
+| bruiser_t3 | 40 | 379 | 0.5 | 7.6 | 0.0 | 4.8 | 1.6 |
+| bruiser_t2 | 50 | 196 | 0.9 | 14.7 | 0.0 | 12.1 | 1.2 |
+| grunt_t2 | 54 | 635 | 0.4 | 4.5 | 0.0 | 6.5 | 0.7 |
+| javelineer_t2 | 39 | 87 | 3.3 | 30.6 | 0.0 | 10.1 | 3.0 |
+| reaver_t3 | 25 | 78 | 3.2 | 32.3 | 0.0 | 6.1 | 5.3 |
+| grunt | 59 | 400 | 0.9 | 5.8 | 0.0 | 7.3 | 0.8 |
+| javelineer_t4 | 34 | 129 | 1.4 | 17.2 | 0.0 | 5.0 | 3.4 |
+| lobber_t2 | 53 | 118 | 1.5 | 17.1 | 0.0 | 17.1 | 1.0 |
+| grunt_t3 | 39 | 565 | 0.2 | 3.5 | 0.0 | 3.0 | 1.2 |
+| lobber_t4 | 30 | 166 | 0.7 | 11.8 | 0.0 | 6.8 | 1.7 |
+| bruiser_t5 | 22 | 126 | 0.3 | 13.9 | 0.0 | 3.4 | 4.1 |
+| javelineer_t5 | 20 | 60 | 1.3 | 28.1 | 0.0 | 5.7 | 4.9 |
+| grunt_t5 | 21 | 276 | 0.1 | 5.9 | 0.0 | 1.9 | 3.1 |
+| charger_t3 | 35 | 171 | 0.3 | 9.2 | 0.0 | 2.3 | 3.9 |
+| charger_t2 | 50 | 77 | 1.1 | 20.5 | 0.0 | 5.9 | 3.5 |
+| sentry_archer_t2 | 30 | 35 | 3.3 | 42.4 | 0.0 | 21.3 | 2.0 |
+| sentry_archer | 10 | 25 | 5.2 | 45.8 | 0.0 | 25.1 | 1.8 |
+| sentry_archer_t4 | 25 | 75 | 0.7 | 15.1 | 0.0 | 12.7 | 1.2 |
+| caster_t3 | 25 | 60 | 1.3 | 16.2 | 1.5 | 7.0 | 2.5 |
+| charger_t4 | 34 | 196 | 0.2 | 5.2 | 0.0 | 3.2 | 1.6 |
+| charger_t5 | 18 | 67 | 0.2 | 12.6 | 0.0 | 1.8 | 7.0 |
+| artillery_t2 | 33 | 66 | 0.5 | 8.9 | 3.6 | 12.5 | 1.0 |
+| bruiser | 15 | 34 | 1.8 | 24.0 | 0.0 | 14.6 | 1.6 |
+| reaver_t2 | 24 | 34 | 3.6 | 23.2 | 0.0 | 9.0 | 2.6 |
+| rime_caster_t2 | 29 | 58 | 1.2 | 12.1 | 0.7 | 8.9 | 1.4 |
+| reaver_t4 | 28 | 89 | 0.6 | 8.2 | 0.0 | 1.2 | 6.8 |
+| caster_t2 | 39 | 48 | 1.2 | 12.6 | 2.6 | 11.6 | 1.3 |
+| arrow_rain_archer_t2 | 50 | 93 | 2.9 | 7.8 | 0.0 | 13.8 | 0.6 |
+| caster_t4 | 17 | 32 | 1.2 | 19.1 | 2.6 | 6.7 | 3.3 |
+| reaver | 4 | 8 | 8.6 | 78.2 | 2.5 | 20.0 | 4.0 |
+| shaman_t4 | 28 | 66 | 0.7 | 9.1 | 0.0 | 8.1 | 1.1 |
+| skirmisher | 20 | 70 | 1.4 | 8.6 | 0.0 | 5.0 | 1.7 |
+| shaman_t2 | 40 | 50 | 1.6 | 11.8 | 0.0 | 16.0 | 0.7 |
+| rime_caster_t3 | 15 | 30 | 1.3 | 17.1 | 2.3 | 8.2 | 2.4 |
+| skirmisher_t2 | 10 | 34 | 2.0 | 16.6 | 0.0 | 4.7 | 3.5 |
+| lobber_t5 | 15 | 30 | 0.6 | 18.1 | 0.0 | 5.9 | 3.1 |
+| javelineer | 10 | 24 | 3.0 | 21.6 | 0.0 | 12.2 | 1.8 |
+| grunt_t4 | 37 | 683 | 0.0 | 0.7 | 0.0 | 4.2 | 0.2 |
+| sentry_archer_t3 | 35 | 40 | 0.7 | 10.9 | 0.0 | 13.2 | 0.8 |
+| shaman_t3 | 25 | 40 | 1.1 | 10.9 | 0.0 | 9.3 | 1.2 |
+| reaver_t5 | 14 | 27 | 0.7 | 15.6 | 0.0 | 1.2 | 13.3 |
+| arrow_rain_archer | 25 | 45 | 4.9 | 9.0 | 0.0 | 18.0 | 0.5 |
+| splitter_t2 | 45 | 65 | 0.5 | 6.0 | 0.0 | 8.2 | 0.7 |
+| lobber_t3 | 35 | 95 | 0.3 | 3.7 | 0.0 | 4.5 | 0.8 |
+| artillery_t4 | 14 | 32 | 0.3 | 8.2 | 2.6 | 6.6 | 1.6 |
+| arrow_rain_archer_t4 | 25 | 98 | 1.7 | 3.4 | 0.0 | 8.9 | 0.4 |
+| herald_t2 | 45 | 68 | 0.6 | 4.2 | 0.0 | 8.6 | 0.5 |
+| sentry_archer_t5 | 10 | 10 | 0.8 | 27.9 | 0.0 | 9.3 | 3.0 |
+| arrow_rain_archer_t5 | 15 | 35 | 2.0 | 6.8 | 0.0 | 7.0 | 1.0 |
+| skirmisher_t3 | 17 | 110 | 0.3 | 2.1 | 0.0 | 1.5 | 1.4 |
+| artillery_t3 | 15 | 35 | 0.3 | 5.3 | 0.5 | 3.7 | 1.6 |
+| lobber | 10 | 25 | 1.5 | 6.5 | 0.0 | 17.0 | 0.4 |
+| shaman_t5 | 12 | 25 | 0.3 | 6.4 | 0.0 | 3.1 | 2.0 |
+| slow_siege_t2 | 55 | 125 | 0.1 | 1.3 | 0.0 | 17.9 | 0.1 |
+| skirmisher_t4 | 23 | 95 | 0.1 | 1.4 | 0.0 | 1.2 | 1.2 |
+| skirmisher_t5 | 13 | 38 | 0.2 | 2.8 | 0.0 | 0.9 | 3.2 |
+| arrow_rain_archer_t3 | 25 | 55 | 1.0 | 1.7 | 0.0 | 5.1 | 0.3 |
+| rime_caster_t4 | 6 | 9 | 0.4 | 7.9 | 1.6 | 2.8 | 3.4 |
+| ward_t2 | 47 | 121 | 0.0 | 0.7 | 0.0 | 12.8 | 0.1 |
+| caster_t5 | 5 | 9 | 0.3 | 8.3 | 0.0 | 0.8 | 10.2 |
+| fast_sapper_t2 | 55 | 134 | 0.0 | 0.0 | 0.5 | 6.5 | 0.1 |
+| splitter_t5 | 8 | 15 | 0.1 | 3.7 | 0.0 | 0.9 | 4.1 |
+| herald_t5 | 7 | 14 | 0.3 | 3.8 | 0.0 | 0.8 | 4.9 |
+| ward_t4 | 34 | 105 | 0.0 | 0.5 | 0.0 | 5.4 | 0.1 |
+| splitter_t3 | 25 | 55 | 0.1 | 0.8 | 0.0 | 2.9 | 0.3 |
+| ward_t3 | 30 | 99 | 0.0 | 0.4 | 0.0 | 4.5 | 0.1 |
+| fast_sapper | 17 | 39 | 0.1 | 0.6 | 0.5 | 8.5 | 0.1 |
+| slow_siege_t4 | 35 | 141 | 0.0 | 0.3 | 0.0 | 7.0 | 0.0 |
+| charger | 4 | 4 | 0.8 | 9.5 | 0.0 | 7.2 | 1.3 |
+| herald_t3 | 25 | 45 | 0.2 | 0.8 | 0.0 | 3.3 | 0.2 |
+| ward | 10 | 15 | 0.2 | 2.1 | 0.0 | 16.2 | 0.1 |
+| slow_siege_t5 | 20 | 45 | 0.0 | 0.7 | 0.0 | 6.5 | 0.1 |
+| ward_t5 | 15 | 42 | 0.0 | 0.7 | 0.0 | 4.1 | 0.2 |
+| artillery_t5 | 4 | 12 | 0.1 | 2.5 | 0.0 | 2.1 | 1.2 |
+| rime_caster_t5 | 4 | 4 | 0.0 | 0.0 | 5.8 | 1.8 | 3.2 |
+| fast_sapper_t3 | 40 | 180 | 0.0 | 0.1 | 0.0 | 3.9 | 0.0 |
+| slow_siege_t3 | 30 | 175 | 0.0 | 0.1 | 0.0 | 4.5 | 0.0 |
+| fast_sapper_t4 | 34 | 156 | 0.0 | 0.1 | 0.0 | 3.9 | 0.0 |
+| splitter_t4 | 19 | 51 | 0.0 | 0.3 | 0.0 | 2.6 | 0.1 |
+| herald_t4 | 24 | 60 | 0.0 | 0.2 | 0.0 | 3.4 | 0.0 |
+| slow_siege | 10 | 15 | 0.0 | 0.0 | 0.0 | 22.4 | 0.0 |
+| fast_sapper_t5 | 20 | 73 | 0.0 | 0.0 | 0.0 | 3.2 | 0.0 |
+
+Content: waves@e8395eea enemies@a85b58a2 player@8c6c0688 spells@017283d8 items@fce2036b model@shipped
 
