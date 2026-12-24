@@ -50,7 +50,7 @@ Verified against the current codebase (not a wish list):
 | **Debug** | Hitboxes, touch overlay, enemy paths, minimap toggle (session-only); world pixel scale and cheats (stored in the save) |
 | **Deploy** | Versioned bundles + `version.json` cache bust on Pages |
 
-**Not implemented yet:** title/settings/pause menus, tutorial, music (SFX are partial), walk-cycle animation, **campaign nights past 25** (25 is the content limit, not the end; the night-25 wave repeats until 26+ are authored), spell combos, full upgradeable-town economy, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
+**Not implemented yet:** title/settings/pause menus, tutorial, music for Town and Defense (SFX are partial), walk-cycle animation, **campaign nights past 25** (25 is the content limit, not the end; the night-25 wave repeats until 26+ are authored), spell combos, full upgradeable-town economy, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
 
 See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 

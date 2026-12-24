@@ -43,12 +43,27 @@ export const UI_SFX_ASSETS = [
   { key: "sfx_ui_error", file: "ui_error_01.mp3" },
 ] as const;
 
+/** Looping screen music under `public/assets/audio/music/` (generated for the project). */
+export const MUSIC_ASSETS = [
+  {
+    key: "music_day_planner",
+    file: "day_planner_theme.mp3",
+    root: "assets/audio/music",
+  },
+  {
+    key: "music_adventure",
+    file: "adventure_theme.mp3",
+    root: "assets/audio/music",
+  },
+] as const;
+
 export const SFX_ASSETS = [
   ...COMBAT_SFX_ASSETS,
   ...ECONOMY_SFX_ASSETS,
   ...SPELL_SFX_ASSETS,
   ...WALL_DEFENSE_SFX_ASSETS,
   ...UI_SFX_ASSETS,
+  ...MUSIC_ASSETS,
 ] as const;
 
 export const SFX_ASSET_ROOT = "assets/audio/sfx";

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, vi } from "vitest";
+import { stopMusic } from "../audio/music";
 import { resetShadowformRuntimeMults } from "../combat/rules/shadowformRuntime";
 import { resetFrostArmorRuntime } from "../combat/rules/frostArmorRuntime";
 import { setVertexSnapScale } from "../core/render/phaser3PixelParity";
@@ -126,6 +127,7 @@ function resetSharedModuleState(): void {
   resetNetworkDebugForTests();
   resetBootScreenForTests();
   resetSaveRecoveryForTests();
+  stopMusic();
   setVertexSnapScale(1);
   setE2EStorageIsolation(() => false);
   // A panel writes the chip and sort its tab was left on; the next file must

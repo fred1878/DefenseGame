@@ -1,6 +1,7 @@
 import { playerTuning } from "../../config/player";
 import { tuning } from "../../tuning/gameTuning";
 import type Phaser from "phaser";
+import { runCombatTickOrder } from "../../combat/combatTickOrder";
 import {
   shadowformActive,
   shadowformMoveSpeedMultiplier,
@@ -269,22 +270,32 @@ export function tickDefensePlayer(
     (1 + critSpeed.meleePct / 100) *
     (1 + critSpeed.spellPct / 100);
 
-  const dashing = run.player.tickDash(delta);
-  const casting = run.spellCaster.isChanneling();
-  stepPlayerMovement(h, delta, dir, moveSpeed, dashing, casting);
-  // The movement step above can carry the hero into the wall, so clamp again
-  // before the attacks read the body.
-  clampPlayerOffWall(run.player.sprite, h.scene.registry);
-
-  const busy = run.spellCaster.isChanneling() || run.player.isDashing();
-  if (!busy) {
-    h.combat.tryAutoAttack();
-  }
-  run.player.updateAttack(delta);
-  if (!busy) {
-    h.spellDirector.tryFlushQueuedSpellCast(dir.x, dir.y);
-    h.spellDirector.tryAutoCastSpells(dir.x, dir.y);
-  }
+  // The status setup runs above; move, attack and spell share the canonical
+  // runner so their order stays in step with Adventure.
+  let busy = false;
+  runCombatTickOrder({
+    move: () => {
+      const dashing = run.player.tickDash(delta);
+      const casting = run.spellCaster.isChanneling();
+      stepPlayerMovement(h, delta, dir, moveSpeed, dashing, casting);
+      // The movement step above can carry the hero into the wall, so clamp again
+      // before the attacks read the body.
+      clampPlayerOffWall(run.player.sprite, h.scene.registry);
+      busy = run.spellCaster.isChanneling() || run.player.isDashing();
+    },
+    attack: () => {
+      if (!busy) {
+        h.combat.tryAutoAttack();
+      }
+      run.player.updateAttack(delta);
+    },
+    spell: () => {
+      if (!busy) {
+        h.spellDirector.tryFlushQueuedSpellCast(dir.x, dir.y);
+        h.spellDirector.tryAutoCastSpells(dir.x, dir.y);
+      }
+    },
+  });
   h.combat.syncMeleeSwipeFx();
 
   // Skips dead enemies itself; no per-frame filtered copy needed.
