@@ -3,9 +3,10 @@
  * `public/assets/sprites/wall_scorpion/<tier>/<direction>_<clip>.png`.
  * Each strip is 32x32 px per frame. Only south (faces down into the field)
  * and north (faces up into the field) are authored. Both wall wings share the
- * same strips. Tier 1 is the base art; tier 2 (Stake Bolt, wall L6-L9) adds a
- * root-green glint and tier 3 (Shatter Bolt, L10+) a red-hot muzzle glow. The
- * broken clip is one static dimmed frame while the wall is down.
+ * same strips. Tier 1 is the base art; tier 2 (Stake Bolt, wall L6-L9) is a
+ * twin-bow ballista with green-fletched stake bolts, and tier 3 (Shatter Bolt,
+ * L10+) is a wide iron-plated ballista with a split red-hot bolt. The broken
+ * clip is one static dimmed frame while the wall is down.
  */
 export const WALL_SCORPION_ROOT = "assets/sprites/wall_scorpion";
 export const WALL_SCORPION_FRAME_SIZE = 32;

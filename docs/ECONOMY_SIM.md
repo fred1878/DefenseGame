@@ -439,8 +439,9 @@ night average from the same tier values the game uses:
 - **Beacon Flare** saves `triggerPct` × `beaconSaveShare` (0.5) of max wall HP
   as effective wall HP once a night, and its stun counts as control.
 
-The result is `ConsumableBoost.wallDefense` (`damage`, `wallHp`,
-`wallDamageCut`, `control`): kill damage is added to effective DPS like
+The result is `ConsumableBoost.wallDefense` (`damage`, `rawDamage`, `wallHp`,
+`wallDamageCut`, `control`): `rawDamage` is the uncapped value, kill damage
+is added to effective DPS like
 `structureDamage` (damage ÷ fight time), `wallHp` joins the wall pool, and
 `wallDamageCut` lowers wall damage by `control × controlWallCut` (0.5), capped
 at `controlMaxCut` (0.4). `simulate.ts` builds the boost from the save's wall
@@ -451,8 +452,22 @@ each stage's HP share and keeps the wall HP and cut for the whole night.
 `node scripts/sim-wall-defenses.mjs` prints the per-level, per-night table for
 balance work. On small nights the 45% cap binds: wall defenses already clear
 the cap from early-mid wall levels, so tier changes there show in control and
-wall HP rather than in damage. The model knobs are modelled assumptions, not a
-refit; the mid/late nights are where damage differences are visible.
+wall HP rather than in damage. The mid/late nights are where damage
+differences are visible.
+
+**Wall-model fit (24 Dec 2026).** `npm run sim:fights -- wall DIR [DIR...]`
+refits the wall knobs with `fitWallDefenseModel` (coordinate descent on
+`WALL_DEFENSE_FIT_GRID`, power model held at the shipped defaults;
+`--min-night` default 1, `--fix knob=v` pins, `--out` writes JSON + `.md`). On
+the 1,000-fight corpus (996 valid; nights 1–25, wall levels 0–10) the shipped
+knobs scored log loss 0.2550 and the fit 0.2535. The fit pushed nine of the
+fourteen knobs to their grid bounds and a late→early held-out split barely
+moved (0.23378 → 0.23374), so the shipped defaults stay unchanged; the fit
+routine and its bound report are there for a larger corpus. Tier choices are
+checked with `node scripts/sim-wall-defenses.mjs -- --tiers [--night 20]
+[--choose wall_sentry=1]`, which lists Auto and every unlocked tier per
+tiered defense with capped damage, raw damage, cap flag, control, wall-cut
+and wall HP.
 
 **Wall-defense balance pass (23 Dec 2026).** The per-level table on night 25
 showed Rallying Cry's L7 tier as dead (184 damage for 400 gold, 0.5 damage per

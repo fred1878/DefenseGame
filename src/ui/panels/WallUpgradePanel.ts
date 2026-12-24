@@ -9,7 +9,10 @@ import {
   type ModalInputLease,
 } from "../../input/modalBackdrop";
 import { upgradeWall } from "../../systems/townBuildingMenu";
-import { withWallDefenseChoice } from "../../systems/wallDefenses";
+import {
+  WALL_DEFENSE_AUTO_LABEL,
+  withWallDefenseChoice,
+} from "../../systems/wallDefenses";
 import { getWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
 import type { WallDefenseId } from "../../wallDefenses/wallDefenseTypes";
 import {
@@ -99,10 +102,10 @@ export class WallUpgradePanel {
   }
 
   /**
-   * Pick an unlocked tier for a multi-tier defense: free, saved at once, and
-   * the sheet repaints on the new tier.
+   * Pick an unlocked tier (or Auto) for a multi-tier defense: free, saved at
+   * once, and the sheet repaints on the new tier.
    */
-  private choose(defenseId: string, level: number): void {
+  private choose(defenseId: string, level: number | null): void {
     const id = defenseId as WallDefenseId;
     const save = this.hooks.getSave();
     const next = withWallDefenseChoice(
@@ -113,10 +116,10 @@ export class WallUpgradePanel {
     );
     // The pure rule returns the saved map unchanged on a no-op pick.
     if (next === save.wallDefenseChoices) return;
-    this.hooks.onSaveChange(
-      { ...save, wallDefenseChoices: next! },
-      choiceMessage(id, level),
-    );
+    const nextSave: SaveGame = { ...save };
+    if (next === undefined) delete nextSave.wallDefenseChoices;
+    else nextSave.wallDefenseChoices = next;
+    this.hooks.onSaveChange(nextSave, choiceMessage(id, level));
     this.show();
   }
 
@@ -139,9 +142,10 @@ export class WallUpgradePanel {
     addTapTarget(out, "wall-upgrade-confirm", taps.confirm);
     addTapTarget(out, "wall-upgrade-done", taps.done);
     for (const choice of taps.choices) {
+      const suffix = choice.level === null ? "auto" : choice.level;
       addTapTarget(
         out,
-        `wall-upgrade-tier-${choice.defenseId}-${choice.level}`,
+        `wall-upgrade-tier-${choice.defenseId}-${suffix}`,
         choice.tap,
       );
     }
@@ -150,8 +154,11 @@ export class WallUpgradePanel {
 }
 
 /** Status line for a picked tier ("Wall Sentry set to Twin Sentries."). */
-function choiceMessage(id: WallDefenseId, level: number): string {
+function choiceMessage(id: WallDefenseId, level: number | null): string {
   const cfg = getWallDefensesConfig();
+  if (level === null) {
+    return `${cfg[id].label} set to ${WALL_DEFENSE_AUTO_LABEL}.`;
+  }
   const tier = cfg[id].tiers.find((t) => t.level === level)!;
   return `${cfg[id].label} set to ${tier.name}.`;
 }

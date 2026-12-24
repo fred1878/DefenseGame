@@ -182,7 +182,11 @@ describe("WallUpgradePanel", () => {
     expect(texts).toContain("PICK TIER");
     expect(texts).toContain("Scatter Bolts");
     expect(texts).toContain("Twin Sentries");
+    expect(texts).toContain("Auto (newest)");
+    expect(texts).toContain("9dmg/0.7s slow25%/1s AoE36");
+    expect(texts).toContain("Active: Scatter Bolts · Auto (newest)");
     for (const id of [
+      "wall-upgrade-tier-wall_sentry-auto",
       "wall-upgrade-tier-wall_sentry-1",
       "wall-upgrade-tier-wall_sentry-4",
       "wall-upgrade-tier-wall_sentry-8",
@@ -203,6 +207,9 @@ describe("WallUpgradePanel", () => {
       "Wall Sentry set to Twin Sentries.",
     );
     expect(h.texts().join("\n")).toContain("Twin Sentries (chosen)");
+    expect(h.texts().join("\n")).toContain(
+      "Active: Twin Sentries · newest: Scatter Bolts",
+    );
     // Tapping the chosen chip again is a no-op.
     h.tap("wall-upgrade-tier-wall_sentry-1");
     expect(h.onSaveChange).toHaveBeenCalledTimes(1);
@@ -216,6 +223,24 @@ describe("WallUpgradePanel", () => {
       "Wall Scorpion set to Stake Bolt.",
     );
     expect(h.texts().join("\n")).toContain("Stake Bolt (chosen)");
+    expect(h.texts().join("\n")).toContain(
+      "Active: Stake Bolt · newest: Shatter Bolt",
+    );
+    // Auto clears only this defense's pin.
+    h.tap("wall-upgrade-tier-wall_sentry-auto");
+    expect(h.onSaveChange).toHaveBeenCalledTimes(3);
+    expect(h.onSaveChange.mock.calls[2]![1]).toBe(
+      "Wall Sentry set to Auto (newest).",
+    );
+    expect(h.save().wallDefenseChoices).toEqual({ wall_scorpion: 6 });
+    // Picking the newest unlocked tier also returns to Auto.
+    h.tap("wall-upgrade-tier-wall_scorpion-10");
+    expect(h.onSaveChange).toHaveBeenCalledTimes(4);
+    expect(h.onSaveChange.mock.calls[3]![1]).toBe(
+      "Wall Scorpion set to Shatter Bolt.",
+    );
+    expect(h.save().wallDefenseChoices).toBeUndefined();
+    expect(h.texts().join("\n")).not.toContain(" (chosen)");
   });
 
   it("shows tier chips on a wall below its cap", () => {

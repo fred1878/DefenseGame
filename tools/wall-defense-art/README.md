@@ -13,13 +13,16 @@ The game does not load anything from this folder.
   wall L4) and `tier3` (amber, wall L8) sentry strips from `tier2plus` by
   recolouring the `#fcfdfc` highlight and flash pixels; output in
   `tier-accents-manifest.json`.
-- `followups/build-followups.mjs`: derives the Pitch Spouts `tier2`
-  (Burning Spray, hot orange `#ff8a3d`) and `tier3` (Boiling Pitch,
-  white-hot blue `#b7f2ff`) sets, and the Wall Scorpion `tier2`
-  (Stake Bolt, root green `#8fe36b`) and `tier3` (Shatter Bolt, shatter
-  red-hot `#ff6b5a`) sets from their `tier1` strips, plus one-frame `broken`
-  strips for every wall defense and a one-frame `spent` strip for Rallying
-  Cry. Output layout:
+- `tier-art/build.mjs`: builds the distinct generated Pitch Spouts tier 2
+  (Burning Spray) and tier 3 (Boiling Pitch) strips and Wall Scorpion tier 2
+  (Stake Bolt) and tier 3 (Shatter Bolt) strips from raw stills/clips in
+  `outputs/wall-defense-art-tiers/`. Base stills come from the
+  ArtGenerationPipeline CLI (`create-image-pixen`), animation from PixelLab
+  `animate-with-text-v3`. Manifest: `tier-art/manifest.json`.
+- `followups/build-followups.mjs`: validates the existing Pitch Spouts and
+  Wall Scorpion tier strips and rebuilds one-frame `broken` strips for every
+  wall defense, plus a one-frame `spent` strip for Rallying Cry. It never
+  overwrites the generated tier 2/3 clips. Output layout:
   - `pitch_spouts/{tier1,tier2,tier3}/{south,north}_{idle,spray,broken}.png`
   - `wall_scorpion/{tier1,tier2,tier3}/{south,north}_{idle,fire,broken}.png`
   - `ward_stones`, `witchfire_braziers`, `rallying_cry`, `beacon_flare`:
@@ -44,6 +47,7 @@ Run from the repo root, for example:
 ```bash
 node tools/wall-defense-art/beacon-flare/build.mjs
 node tools/wall-defense-art/wall-sentry-fix/derive-sentry-tiers.mjs
+node tools/wall-defense-art/tier-art/build.mjs
 node tools/wall-defense-art/followups/build-followups.mjs
 node tools/wall-defense-art/build-sprite-index.mjs
 python3 tools/wall-defense-art/audio-sfx/generate_sfx.py

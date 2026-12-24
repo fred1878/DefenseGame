@@ -21,6 +21,8 @@ export type DefenseTopHudState = {
   spawnTotal: number;
   /** Nine Lives' buffer: one pip per charge, under the hero bar. */
   nineLives?: { armed: boolean; charges: number; max: number } | null;
+  /** Active tier names of the tiered wall defenses (";"-free, dot separated). */
+  wallTiers?: string;
   /** Scene clock, so a wind heal can pulse the hero bar for a moment. */
   now?: number;
 };
@@ -266,6 +268,15 @@ export function createDefenseTopHud(
     return { fill, innerX, innerW, value, lastW: -1, lastText: "" };
   };
   const wall = makeBar(L.pad, half, "da-fill-gold-hi", 0xc9a35a, "WALL", null);
+  // Active tier names of the tiered defenses, tucked under the wall bar.
+  const wallTiers = text(
+    L.pad + 4,
+    L.barsY + L.barH + 6,
+    8,
+    GOLD,
+    0,
+    0.5,
+  ).setVisible(false);
   const hero = makeBar(
     L.pad + half + 8,
     half,
@@ -398,6 +409,7 @@ export function createDefenseTopHud(
     enemies: "",
     spawned: "",
     slain: "",
+    wallTiers: "",
   };
 
   /** Every pip from the last state drawn (also after a blanket show). */
@@ -480,6 +492,11 @@ export function createDefenseTopHud(
       shown.spawned = spawnedLabel;
       spawnedCount.setText(spawnedLabel);
     }
+    const tiers = s.wallTiers ?? "";
+    if (tiers !== shown.wallTiers) {
+      shown.wallTiers = tiers;
+      wallTiers.setText(tiers).setVisible(hudShown && tiers.length > 0);
+    }
   };
 
   return {
@@ -507,6 +524,7 @@ export function createDefenseTopHud(
       for (const b of [wall, hero]) if (b.lastW === 0) b.fill.setVisible(false);
       if (progShown.spawned === 0) spawnedFill.setVisible(false);
       if (progShown.slain === 0) slainFill.setVisible(false);
+      if (!shown.wallTiers) wallTiers.setVisible(false);
     },
   };
 }
