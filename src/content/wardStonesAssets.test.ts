@@ -27,7 +27,11 @@ describe("ward stones assets", () => {
         expect(asset.frameWidth, key).toBe(WARD_STONES_FRAME_SIZE);
         expect(asset.frameHeight, key).toBe(WARD_STONES_FRAME_SIZE);
         const frames =
-          clip === "proc" ? WARD_STONES_PROC_FRAMES : WARD_STONES_IDLE_FRAMES;
+          clip === "proc"
+            ? WARD_STONES_PROC_FRAMES
+            : clip === "broken"
+              ? 1
+              : WARD_STONES_IDLE_FRAMES;
         expect(pngSize(asset.file), asset.file).toEqual([
           frames * asset.frameWidth,
           asset.frameHeight,

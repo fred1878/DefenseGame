@@ -154,8 +154,8 @@
         ]
       },
       "runtimeStrips": {
-        "idle": "public/assets/sprites/pitch_spouts/south_idle.png",
-        "spray": "public/assets/sprites/pitch_spouts/south_spray.png"
+        "idle": "public/assets/sprites/pitch_spouts/tier1/south_idle.png",
+        "spray": "public/assets/sprites/pitch_spouts/tier1/south_spray.png"
       }
     },
     "north": {
@@ -276,8 +276,8 @@
         ]
       },
       "runtimeStrips": {
-        "idle": "public/assets/sprites/pitch_spouts/north_idle.png",
-        "spray": "public/assets/sprites/pitch_spouts/north_spray.png"
+        "idle": "public/assets/sprites/pitch_spouts/tier1/north_idle.png",
+        "spray": "public/assets/sprites/pitch_spouts/tier1/north_spray.png"
       }
     }
   }

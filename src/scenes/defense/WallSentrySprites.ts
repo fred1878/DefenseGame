@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import {
   WALL_SENTRY_BROKEN_FRAMES,
   WALL_SENTRY_DIRECTIONS,
+  WALL_SENTRY_FIRE_FPS,
   WALL_SENTRY_FIRE_FRAMES,
   WALL_SENTRY_IDLE_FRAMES,
   WALL_SENTRY_IDLE_LOOP_MS,
@@ -10,9 +11,6 @@ import {
   type WallSentryClip,
   type WallSentryTier,
 } from "../../content/wallSentryAssets";
-
-/** Fire clip plays at 12 fps (10 frames, about 0.83 s), then returns to idle. */
-const FIRE_FRAME_MS = 1000 / 12;
 
 export type WallSentryAnchor = { x: number; y: number };
 
@@ -70,14 +68,17 @@ export class WallSentrySprites {
         .setFlipY(input.southWall)
         .setName(`wallSentry_${index}`);
       input.registerWorldDraw(sprite);
+      // The second sentry starts half an idle loop later so the pair does
+      // not bob and loop in lockstep.
+      const phaseMs = index === 0 ? 0 : WALL_SENTRY_IDLE_LOOP_MS / 2;
       this.states.push({
         sprite,
         anchor,
         direction: 0,
         clip: "idle",
         frame: 0,
-        elapsedMs: 0,
-        idleMs: 0,
+        elapsedMs: phaseMs,
+        idleMs: phaseMs,
         pendingDirection: null,
       });
     }
@@ -135,7 +136,7 @@ export class WallSentrySprites {
       const total = this.frameCount(state);
       const hold =
         state.clip === "fire"
-          ? FIRE_FRAME_MS
+          ? 1000 / WALL_SENTRY_FIRE_FPS[this.tier]
           : WALL_SENTRY_IDLE_LOOP_MS / total;
       if (state.elapsedMs < hold) break;
       state.elapsedMs -= hold;

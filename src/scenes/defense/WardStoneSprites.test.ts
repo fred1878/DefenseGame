@@ -31,8 +31,8 @@ function makeSprites(opts: { southWall?: boolean } = {}) {
 describe("ward stones assets", () => {
   it("loads both directions and both clips", () => {
     expect(WARD_STONES_DIRECTIONS).toEqual(["south", "north"]);
-    expect(WARD_STONES_CLIPS).toEqual(["idle", "proc"]);
-    expect(WARD_STONES_SHEET_ASSETS).toHaveLength(4);
+    expect(WARD_STONES_CLIPS).toEqual(["idle", "proc", "broken"]);
+    expect(WARD_STONES_SHEET_ASSETS).toHaveLength(6);
     expect(new Set(ALL_KEYS).size).toBe(ALL_KEYS.length);
     for (const key of ALL_KEYS) expect(key).toMatch(/^ward_stones_/);
   });
@@ -102,7 +102,29 @@ describe("WardStoneSprites", () => {
       wardStonesTextureKey("south", "idle"),
       0,
     ]);
+    // The right wing returns to its half-loop idle frame.
     expect(right!.last("setTexture")).toEqual([
+      wardStonesTextureKey("south", "idle"),
+      2,
+    ]);
+  });
+
+  it("holds the broken frame while the wall is down and ignores procs", () => {
+    const { scene, sprites } = makeSprites();
+    const left = scene.made("sprite")[0]!;
+    sprites.setBroken(true);
+    expect(left.last("setTexture")).toEqual([
+      wardStonesTextureKey("south", "broken"),
+      0,
+    ]);
+    sprites.playProc();
+    sprites.tick(200);
+    expect(left.last("setTexture")).toEqual([
+      wardStonesTextureKey("south", "broken"),
+      0,
+    ]);
+    sprites.setBroken(false);
+    expect(left.last("setTexture")).toEqual([
       wardStonesTextureKey("south", "idle"),
       0,
     ]);

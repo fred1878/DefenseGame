@@ -161,8 +161,8 @@
         ]
       },
       "runtimeStrips": {
-        "idle": "public/assets/sprites/wall_scorpion/south_idle.png",
-        "fire": "public/assets/sprites/wall_scorpion/south_fire.png"
+        "idle": "public/assets/sprites/wall_scorpion/tier1/south_idle.png",
+        "fire": "public/assets/sprites/wall_scorpion/tier1/south_fire.png"
       }
     },
     "north": {
@@ -290,8 +290,8 @@
         ]
       },
       "runtimeStrips": {
-        "idle": "public/assets/sprites/wall_scorpion/north_idle.png",
-        "fire": "public/assets/sprites/wall_scorpion/north_fire.png"
+        "idle": "public/assets/sprites/wall_scorpion/tier1/north_idle.png",
+        "fire": "public/assets/sprites/wall_scorpion/tier1/north_fire.png"
       }
     }
   }

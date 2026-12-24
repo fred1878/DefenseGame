@@ -22,6 +22,7 @@ function pngSize(file: string): [number, number] {
 function frameCountFor(clip: BeaconFlareClip): number {
   if (clip === "flare") return BEACON_FLARE_FLARE_FRAMES;
   if (clip === "cooldown") return BEACON_FLARE_COOLDOWN_FRAMES;
+  if (clip === "broken") return 1;
   return BEACON_FLARE_IDLE_FRAMES;
 }
 

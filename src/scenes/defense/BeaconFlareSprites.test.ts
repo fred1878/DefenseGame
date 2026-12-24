@@ -67,7 +67,7 @@ describe("BeaconFlareSprites", () => {
     ]);
   });
 
-  it("flares for 8 frames at 12 fps and returns to idle", () => {
+  it("flares for 8 frames at 12 fps, plays cooldown and holds the dim frame", () => {
     const { scene, sprites } = makeSprites();
     const sprite = scene.made("sprite")[0]!;
     sprites.playFlare();
@@ -81,14 +81,37 @@ describe("BeaconFlareSprites", () => {
       1,
     ]);
     for (let i = 0; i < 7; i++) sprites.tick(1000 / 12);
-    // After the flare, the dimmed cooldown clip plays before idle returns.
+    // After the flare, the dimmed cooldown clip plays.
     expect(sprite.last("setTexture")?.[0]).toBe(
       beaconFlareTextureKey("south", "cooldown"),
     );
-    for (let i = 0; i < 4; i++) sprites.tick(1000 / 6);
+    for (let i = 0; i < 3; i++) sprites.tick(1000 / 6);
+    // The last cooldown frame holds for the rest of the night (spent).
     expect(sprite.last("setTexture")).toEqual([
-      beaconFlareTextureKey("south", "idle"),
+      beaconFlareTextureKey("south", "cooldown"),
+      3,
+    ]);
+    sprites.tick(5000);
+    expect(sprite.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "cooldown"),
+      3,
+    ]);
+  });
+
+  it("holds the broken frame while the wall is down, even when spent", () => {
+    const { scene, sprites } = makeSprites();
+    const sprite = scene.made("sprite")[0]!;
+    sprites.playFlare();
+    for (let i = 0; i < 12; i++) sprites.tick(1000 / 6);
+    sprites.setBroken(true);
+    expect(sprite.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "broken"),
       0,
+    ]);
+    sprites.setBroken(false);
+    expect(sprite.last("setTexture")).toEqual([
+      beaconFlareTextureKey("south", "cooldown"),
+      3,
     ]);
   });
 });

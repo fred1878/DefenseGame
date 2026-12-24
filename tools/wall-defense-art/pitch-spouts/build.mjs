@@ -15,7 +15,7 @@ const OUT_DIR = 'outputs/pitch-spouts';
 const RAW_DIR = path.join(OUT_DIR, 'raw');
 const FINAL_DIR = path.join(OUT_DIR, 'final');
 const PREVIEW_DIR = path.join(OUT_DIR, 'preview');
-const PUBLIC_DIR = 'public/assets/sprites/pitch_spouts';
+const PUBLIC_DIR = 'public/assets/sprites/pitch_spouts/tier1';
 const SIZE = 32;
 const MAX_SILHOUETTE = 24;
 const MAX_COLORS = 12;
@@ -479,8 +479,8 @@ for (const { dir, label } of DIRECTIONS) {
     idle: { frames: idleFrames.length, stepsPx: idleSteps, colors: idleFrames.map((f) => f.colors) },
     spray: { frames: sprayFrames.length, stepsPx: spraySteps, colors: sprayFrames.map((f) => f.colors) },
     runtimeStrips: {
-      idle: `public/assets/sprites/pitch_spouts/${dir}_idle.png`,
-      spray: `public/assets/sprites/pitch_spouts/${dir}_spray.png`,
+      idle: `public/assets/sprites/pitch_spouts/tier1/${dir}_idle.png`,
+      spray: `public/assets/sprites/pitch_spouts/tier1/${dir}_spray.png`,
     },
   };
 

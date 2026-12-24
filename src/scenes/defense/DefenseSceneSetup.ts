@@ -395,6 +395,7 @@ function placeNightStructures(
         enemies: () => scene.run.enemies,
         enemySpellStatus: scene.run.enemySpellStatus,
         wallLevel: scene.run.save.buildings.wall,
+        wallDefenseChoices: scene.run.save.wallDefenseChoices,
         wallHp: () => scene.run.wallHp,
         wallHpStart: scene.run.wallHpStart,
         wu: (n) => scene.wu(n),

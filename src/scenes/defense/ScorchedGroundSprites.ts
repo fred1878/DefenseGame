@@ -39,9 +39,11 @@ type Ember = { sprite: Phaser.GameObjects.Sprite; phase: number };
  * and pathfinding do not change.
  */
 export class ScorchedGroundSprites {
+  private readonly tiles: Phaser.GameObjects.Image[] = [];
   private readonly embers: Ember[] = [];
   private frame = 0;
   private elapsedMs = 0;
+  private broken = false;
 
   constructor(input: ScorchedGroundSpritesInput) {
     const topRow = Math.min(...input.scorchedRows);
@@ -79,6 +81,7 @@ export class ScorchedGroundSprites {
     if (placement.flipX) tile.setFlipX(true);
     if (placement.flipY) tile.setFlipY(true);
     input.registerWorldDraw(tile);
+    this.tiles.push(tile);
 
     const emberPlacement = scorchedGroundEmberPlacement(col, row);
     const ember = scene.add
@@ -96,10 +99,31 @@ export class ScorchedGroundSprites {
     this.embers.push({ sprite: ember, phase: emberPlacement.phase });
   }
 
+  /**
+   * Dim the scorched tiles and stop the embers while the wall is down; clear
+   * the tint and restart the ember loop when the wall is back.
+   */
+  setBroken(broken: boolean): void {
+    if (broken === this.broken) return;
+    this.broken = broken;
+    for (const tile of this.tiles) {
+      if (broken) tile.setTint(0x6b6b6b);
+      else tile.clearTint();
+    }
+    for (const ember of this.embers) {
+      ember.sprite.setVisible(!broken);
+      if (!broken) {
+        ember.sprite.setFrame(
+          (this.frame + ember.phase) % SCORCHED_GROUND_EMBER_FRAMES,
+        );
+      }
+    }
+  }
+
   /** Advance the ember overlay loop at 4 fps. */
   tick(deltaMs: number): void {
     const dt = Math.max(0, deltaMs);
-    if (dt === 0 || this.embers.length === 0) return;
+    if (dt === 0 || this.broken || this.embers.length === 0) return;
     this.elapsedMs += dt;
     const frameMs = 1000 / SCORCHED_GROUND_EMBER_FPS;
     let changed = false;

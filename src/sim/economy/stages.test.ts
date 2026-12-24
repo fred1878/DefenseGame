@@ -226,4 +226,41 @@ describe("staged night resolution", () => {
       hard.winChance,
     );
   });
+
+  it("carries wall-defense power across stages by HP share", () => {
+    const wallDefense = {
+      damage: 300,
+      wallHp: 50,
+      wallDamageCut: 0.2,
+      control: 0.4,
+    };
+    const plain = resolveNightStages(
+      power,
+      night,
+      100,
+      DEFAULT_POWER_MODEL,
+      { healHp: 0, bombDamage: 0 },
+      () => 0,
+      nightPressure(power, night, 100),
+    );
+    const boost = { healHp: 0, bombDamage: 0, wallDefense };
+    const defended = resolveNightStages(
+      power,
+      night,
+      100,
+      DEFAULT_POWER_MODEL,
+      boost,
+      () => 0,
+      nightPressure(power, night, 100, DEFAULT_POWER_MODEL, boost),
+    );
+    expect(defended.stages[0]!.wallRatio).toBeGreaterThan(
+      plain.stages[0]!.wallRatio,
+    );
+    expect(defended.stages[1]!.wallRatio).toBeGreaterThan(
+      plain.stages[1]!.wallRatio,
+    );
+    expect(defended.stages[0]!.offenceRatio).toBeGreaterThan(
+      plain.stages[0]!.offenceRatio,
+    );
+  });
 });
