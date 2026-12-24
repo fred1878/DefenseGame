@@ -10,6 +10,9 @@ import {
   PITCH_SPOUTS_SHEET_ASSETS,
   PITCH_SPOUTS_SPRAY_FRAMES,
   PITCH_SPOUTS_TIERS,
+  type PitchSpoutsClip,
+  type PitchSpoutsDirection,
+  type PitchSpoutsTier,
   pitchSpoutsDirectionForWall,
   pitchSpoutsTextureKey,
   pitchSpoutsTierForWallLevel,
@@ -18,6 +21,31 @@ import {
 function pngSize(file: string): [number, number] {
   const png = readFileSync(`public/${PITCH_SPOUTS_ROOT}/${file}`);
   return [png.readUInt32BE(16), png.readUInt32BE(20)];
+}
+
+function framesForClip(clip: PitchSpoutsClip): number {
+  if (clip === "spray") return PITCH_SPOUTS_SPRAY_FRAMES;
+  if (clip === "broken") return PITCH_SPOUTS_BROKEN_FRAMES;
+  return PITCH_SPOUTS_IDLE_FRAMES;
+}
+
+function expectStrip(
+  tier: PitchSpoutsTier,
+  direction: PitchSpoutsDirection,
+  clip: PitchSpoutsClip,
+): void {
+  const key = pitchSpoutsTextureKey(tier, direction, clip);
+  const asset = PITCH_SPOUTS_SHEET_ASSETS.find((a) => a.key === key);
+  expect(asset, key).toBeDefined();
+  if (!asset) return;
+  expect(asset.file, key).toBe(`${tier}/${direction}_${clip}.png`);
+  expect(asset.frameWidth, key).toBe(PITCH_SPOUTS_FRAME_SIZE);
+  expect(asset.frameHeight, key).toBe(PITCH_SPOUTS_FRAME_SIZE);
+  const frames = framesForClip(clip);
+  expect(pngSize(asset.file), asset.file).toEqual([
+    frames * asset.frameWidth,
+    asset.frameHeight,
+  ]);
 }
 
 describe("pitch spouts assets", () => {
@@ -42,23 +70,7 @@ describe("pitch spouts assets", () => {
     for (const tier of PITCH_SPOUTS_TIERS) {
       for (const direction of PITCH_SPOUTS_DIRECTIONS) {
         for (const clip of PITCH_SPOUTS_CLIPS) {
-          const key = pitchSpoutsTextureKey(tier, direction, clip);
-          const asset = PITCH_SPOUTS_SHEET_ASSETS.find((a) => a.key === key);
-          expect(asset, key).toBeDefined();
-          if (!asset) continue;
-          expect(asset.file, key).toBe(`${tier}/${direction}_${clip}.png`);
-          expect(asset.frameWidth, key).toBe(PITCH_SPOUTS_FRAME_SIZE);
-          expect(asset.frameHeight, key).toBe(PITCH_SPOUTS_FRAME_SIZE);
-          const frames =
-            clip === "spray"
-              ? PITCH_SPOUTS_SPRAY_FRAMES
-              : clip === "broken"
-                ? PITCH_SPOUTS_BROKEN_FRAMES
-                : PITCH_SPOUTS_IDLE_FRAMES;
-          expect(pngSize(asset.file), asset.file).toEqual([
-            frames * asset.frameWidth,
-            asset.frameHeight,
-          ]);
+          expectStrip(tier, direction, clip);
         }
       }
     }

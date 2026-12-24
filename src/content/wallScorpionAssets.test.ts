@@ -10,6 +10,9 @@ import {
   WALL_SCORPION_ROOT,
   WALL_SCORPION_SHEET_ASSETS,
   WALL_SCORPION_TIERS,
+  type WallScorpionClip,
+  type WallScorpionDirection,
+  type WallScorpionTier,
   wallScorpionDirectionForWall,
   wallScorpionTextureKey,
   wallScorpionTierForWallLevel,
@@ -18,6 +21,31 @@ import {
 function pngSize(file: string): [number, number] {
   const png = readFileSync(`public/${WALL_SCORPION_ROOT}/${file}`);
   return [png.readUInt32BE(16), png.readUInt32BE(20)];
+}
+
+function framesForClip(clip: WallScorpionClip): number {
+  if (clip === "fire") return WALL_SCORPION_FIRE_FRAMES;
+  if (clip === "broken") return WALL_SCORPION_BROKEN_FRAMES;
+  return WALL_SCORPION_IDLE_FRAMES;
+}
+
+function expectStrip(
+  tier: WallScorpionTier,
+  direction: WallScorpionDirection,
+  clip: WallScorpionClip,
+): void {
+  const key = wallScorpionTextureKey(tier, direction, clip);
+  const asset = WALL_SCORPION_SHEET_ASSETS.find((a) => a.key === key);
+  expect(asset, key).toBeDefined();
+  if (!asset) return;
+  expect(asset.file, key).toBe(`${tier}/${direction}_${clip}.png`);
+  expect(asset.frameWidth, key).toBe(WALL_SCORPION_FRAME_SIZE);
+  expect(asset.frameHeight, key).toBe(WALL_SCORPION_FRAME_SIZE);
+  const frames = framesForClip(clip);
+  expect(pngSize(asset.file), asset.file).toEqual([
+    frames * asset.frameWidth,
+    asset.frameHeight,
+  ]);
 }
 
 describe("wall scorpion assets", () => {
@@ -41,23 +69,7 @@ describe("wall scorpion assets", () => {
     for (const tier of WALL_SCORPION_TIERS) {
       for (const direction of WALL_SCORPION_DIRECTIONS) {
         for (const clip of WALL_SCORPION_CLIPS) {
-          const key = wallScorpionTextureKey(tier, direction, clip);
-          const asset = WALL_SCORPION_SHEET_ASSETS.find((a) => a.key === key);
-          expect(asset, key).toBeDefined();
-          if (!asset) continue;
-          expect(asset.file, key).toBe(`${tier}/${direction}_${clip}.png`);
-          expect(asset.frameWidth, key).toBe(WALL_SCORPION_FRAME_SIZE);
-          expect(asset.frameHeight, key).toBe(WALL_SCORPION_FRAME_SIZE);
-          const frames =
-            clip === "fire"
-              ? WALL_SCORPION_FIRE_FRAMES
-              : clip === "broken"
-                ? WALL_SCORPION_BROKEN_FRAMES
-                : WALL_SCORPION_IDLE_FRAMES;
-          expect(pngSize(asset.file), asset.file).toEqual([
-            frames * asset.frameWidth,
-            asset.frameHeight,
-          ]);
+          expectStrip(tier, direction, clip);
         }
       }
     }
