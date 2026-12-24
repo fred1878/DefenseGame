@@ -103,6 +103,10 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 - Combat, coin spend / gain and spell clips: Zapsplat (Standard Licence).
 - Wall-defense cues in `public/assets/audio/sfx/` (`wall_sentry_shot_01`, `pitch_spray_01`, `wall_scorpion_fire_01`, `ward_proc_01`, `brazier_burst_01`, `rally_cry_01`, `beacon_flare_01`): synthesized locally for this project by `tools/wall-defense-art/audio-sfx/generate_sfx.py`, CC0 1.0 (public domain). No third-party samples.
 
+## Music
+
+`public/assets/audio/music/` holds two looping tracks made for this project with a music generation model: `day_planner_theme.mp3` (day planner) and `adventure_theme.mp3` (adventures). No third-party samples.
+
 ## Fonts
 
 - **Pixelify Sans** by The Pixelify Sans Project Authors, SIL Open Font License 1.1 (`public/fonts/pixelify-sans/`; the `liga` feature is emptied so "fi" does not read as "A", see its README).

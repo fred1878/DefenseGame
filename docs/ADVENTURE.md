@@ -1491,7 +1491,7 @@ Additional content knobs (post-v1): rumour flags rotating evening vendors; seaso
 ## Open follow-ups (not blocking P0)
 
 - **Evening after whole-day:** confirmed and tested (`dayRules.test.ts`): a whole-day activity consumes morning+afternoon, so an evening activity still fits.
-- Music: no music system or audio track ships yet. The planner already has its own title ("Day Planner") and the town keeps its night header; add planner music when an audio track exists.
+- Music: the day planner and Adventure scenes loop their own tracks through `src/audio/music.ts`; Town and Defense stay without a track. The debug menu's SFX volume also scales music.
 - Eventually: fail state beyond wasted time (durability, injury) — explicitly out of v1.
 
 ## Related docs

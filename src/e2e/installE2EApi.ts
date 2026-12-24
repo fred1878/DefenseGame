@@ -233,7 +233,11 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       return activeDefenseE2e(game)?.attackMode() ?? null;
     },
     getLivingEnemyHps() {
-      return activeDefenseE2e(game)?.livingEnemyHps() ?? [];
+      return (
+        activeDefenseE2e(game)?.livingEnemyHps() ??
+        activeAdventure(game)?.e2eLivingEnemyHps() ??
+        []
+      );
     },
     setAttackMode(mode: AttackMode) {
       activeDefenseE2e(game)?.setAttackMode(mode);
@@ -303,10 +307,16 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       return false;
     },
     getAutoAttackEnabled() {
-      return activeDefenseE2e(game)?.autoAttackEnabled() ?? false;
+      return (
+        activeDefenseE2e(game)?.autoAttackEnabled() ??
+        activeAdventure(game)?.e2eAutoAttackEnabled() ??
+        false
+      );
     },
     setAutoAttackEnabled(on: boolean) {
-      activeDefenseE2e(game)?.setAutoAttackEnabled(on);
+      const defense = activeDefenseE2e(game);
+      if (defense) defense.setAutoAttackEnabled(on);
+      else activeAdventure(game)?.e2eSetAutoAttackEnabled(on);
     },
     useReadyGearActives() {
       return activeDefenseE2e(game)?.useReadyGearActives() ?? [];
@@ -552,6 +562,8 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     getPlayerHp() {
       const defense = activeDefense(game);
       if (defense) return e2eOf(defense).playerHp();
+      const adventure = activeAdventure(game);
+      if (adventure) return adventure.e2ePlayerHp();
       const town = game.scene.getScene("Town") as TownScene | null;
       if (!town?.scene.isActive()) return 0;
       const save = peekSave(game.registry);

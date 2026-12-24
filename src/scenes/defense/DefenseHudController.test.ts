@@ -36,6 +36,8 @@ const buildAdventure = (
   opts: {
     scene?: ReturnType<typeof fakeScene>;
     onUseActive?: (abilityId: string) => void;
+    getAutoAttackEnabled?: () => boolean;
+    setAutoAttackEnabled?: (on: boolean) => void;
   } = {},
 ) => {
   gear.actives = actives;
@@ -58,6 +60,8 @@ const buildAdventure = (
     onUsePotion: () => undefined,
     onUseBomb: () => undefined,
     onUseActive: opts.onUseActive ?? (() => undefined),
+    getAutoAttackEnabled: opts.getAutoAttackEnabled ?? (() => true),
+    setAutoAttackEnabled: opts.setAutoAttackEnabled ?? (() => undefined),
   });
 };
 
@@ -155,6 +159,32 @@ describe("createAdventureHudController", () => {
     });
     scene.input.emit("pointerup", pointer);
     expect(used).toEqual(["rally"]);
+  });
+
+  it("toggles the adventure auto-attack button", () => {
+    let enabled = false;
+    const setEnabled = vi.fn((on: boolean) => {
+      enabled = on;
+    });
+    const scene = fakeScene();
+    const hud = buildAdventure([], {
+      scene,
+      getAutoAttackEnabled: () => enabled,
+      setAutoAttackEnabled: setEnabled,
+    });
+    const container = hud.autoToggle.container as unknown as FakeGameObject;
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    scene.input.hitTestPointer.mockReturnValue([container]);
+    const tap = () => {
+      container.emit("pointerdown", pointer, 0, 0, {
+        stopPropagation: () => undefined,
+      });
+      scene.input.emit("pointerup", pointer);
+    };
+    tap();
+    expect(setEnabled).toHaveBeenCalledWith(true);
+    tap();
+    expect(setEnabled).toHaveBeenCalledWith(false);
   });
 });
 

@@ -42,6 +42,7 @@ import {
 import {
   createTouchButton,
   createTouchCircleButton,
+  createTouchToggleButton,
 } from "../../ui/touch/touchButton";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
@@ -151,11 +152,15 @@ export type AdventureHudControllerDeps = {
   onUseBomb: () => void;
   /** Gear-granted active ability tapped (one button per ability). */
   onUseActive: (abilityId: string) => void;
+  getAutoAttackEnabled: () => boolean;
+  setAutoAttackEnabled: (on: boolean) => void;
 };
 
 export type AdventureHudBuild = {
   attackButton: Phaser.GameObjects.Container;
   fleeBtn: TouchButtonHandle;
+  /** Auto-attack toggle (ON/OFF). */
+  autoToggle: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
@@ -214,17 +219,35 @@ function buildAdventureHudController(
   registerUi(attackButton);
   addBlocker(attackButton);
 
-  const fleeW = chrome.modeX - chrome.autoX + chrome.toggleW;
-  const fleeH = chrome.toggleH;
+  const autoToggle = createTouchToggleButton(
+    scene,
+    chrome.autoX,
+    chrome.modeY,
+    deps.getAutoAttackEnabled() ? "AUTO ON" : "AUTO OFF",
+    chrome.toggleW,
+    chrome.toggleH,
+    () => {
+      deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
+      const on = deps.getAutoAttackEnabled();
+      autoToggle.setOn(on);
+      autoToggle.setLabel(on ? "AUTO ON" : "AUTO OFF");
+    },
+    DEFENSE_UI_DEPTH.hudOverlayButton,
+  );
+  autoToggle.setOn(deps.getAutoAttackEnabled());
+  autoToggle.container.setData("testid", "adventure-auto-attack");
+  registerUi(autoToggle.container);
+  addBlocker(autoToggle.container);
+
   const flee = createTouchButton(
     scene,
-    (chrome.autoX + chrome.modeX) / 2,
+    chrome.modeX,
     chrome.modeY,
     "Flee",
     deps.onFlee,
     {
-      width: fleeW,
-      height: fleeH,
+      width: chrome.toggleW,
+      height: chrome.toggleH,
       depth: DEFENSE_UI_DEPTH.hudOverlayButton,
       fontSize: "16px",
       fillColor: 0x3f3f46,
@@ -276,6 +299,7 @@ function buildAdventureHudController(
   return {
     attackButton,
     fleeBtn: flee,
+    autoToggle,
     potionBtn,
     bombBtn,
     activeAbilityBtns,

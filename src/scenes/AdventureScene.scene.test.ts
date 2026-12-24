@@ -67,6 +67,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
       maxFrames: 120,
     });
+    expect(adv.e2eLivingEnemyHps().length).toBeGreaterThan(0);
 
     expect(h().game.scene.isActive("Adventure")).toBe(true);
     expect(findText(adv, "Mist hunt")).not.toBeNull();
@@ -81,6 +82,12 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(save.day?.spent).toEqual(["morning"]);
     expect(save.gold).toBe(0);
     expect(adv.e2eGetUiTapTargets()["adventure-flee"]).toBeDefined();
+    expect(adv.e2eGetUiTapTargets()["spell-slot-0"]).toBeDefined();
+    expect(adv.e2eAutoAttackEnabled()).toBe(true);
+    adv.e2eSetAutoAttackEnabled(false);
+    expect(adv.e2eAutoAttackEnabled()).toBe(false);
+    adv.e2eSetAutoAttackEnabled(true);
+    expect(adv.e2ePlayerHp()).toBeGreaterThan(0);
     const attackTap = adv.e2eGetUiTapTargets()["adventure-attack"];
     expect(attackTap).toBeDefined();
     expect(attackTap!.x).toBeGreaterThan(420);
@@ -363,7 +370,10 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         x: number;
         y: number;
         setPosition(x: number, y: number): void;
-        body: { reset(x: number, y: number): void } | null;
+        body: {
+          reset(x: number, y: number): void;
+          velocity: { x: number; y: number };
+        } | null;
       };
       damageable: { hp: number; maxHp: number };
     }>;
@@ -406,7 +416,7 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     onFrostArmorShatter(): void;
     requestAttack(): void;
     updateEnemies(delta: number): void;
-    landEnemyHit(enemy: unknown, hit: unknown): void;
+    landEnemyHit(enemy: unknown, hit: unknown, allyId?: string | null): void;
     flushDeaths(): void;
     pendingDeaths: unknown[];
     hooks: { canAct: () => boolean };
@@ -539,6 +549,11 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
           enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
           tapTarget("adventure-bomb");
           h().step(40);
+          // Auto-attack toggle: off then back on through the HUD button.
+          tapTarget("adventure-auto-attack");
+          expect(adv.e2eAutoAttackEnabled()).toBe(false);
+          tapTarget("adventure-auto-attack");
+          expect(adv.e2eAutoAttackEnabled()).toBe(true);
           expect(
             peekSave(town.registry)?.consumables.thunder_bomb,
           ).toBeUndefined();
@@ -795,6 +810,93 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
         await h().stepUntil(() => h().game.scene.isActive("Town"), {
           maxFrames: 600,
         });
+      },
+    );
+  });
+
+  it("spawns contract allies that fight beside the hero", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const before = peekSave(town.registry)!;
+        setSave(town.registry, {
+          ...before,
+          allies: [{ allyId: "militia-captain", nightsLeft: 2 }],
+        });
+        try {
+          const adv = await enterMistHunt();
+          await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+            maxFrames: 600,
+          });
+          const stage = (
+            adv as unknown as {
+              stage: StageDebug & {
+                pickEnemyTarget(enemy: unknown): { allyId: string | null };
+                allyBodies(): unknown[];
+                contractAllies: {
+                  aliveCount(): number;
+                  livingAllies(): Array<{
+                    id: string;
+                    spec: { bodyRadiusWu: number };
+                    sprite: { x: number; y: number };
+                    damageable: {
+                      hp: number;
+                      maxHp: number;
+                      alive: boolean;
+                    };
+                  }>;
+                };
+              };
+            }
+          ).stage;
+          expect(stage.contractAllies.aliveCount()).toBe(1);
+          const ally = stage.contractAllies.livingAllies()[0]!;
+          expect(stage.allyBodies()).toHaveLength(1);
+          const enemy = stage.enemies[0]!;
+          enemy.sprite.setPosition(
+            stage.player.sprite.x + 4,
+            stage.player.sprite.y,
+          );
+          const playerTarget = stage.pickEnemyTarget(enemy);
+          expect(playerTarget.allyId).toBeNull();
+          // Heading for the hero with the ally as a peer still moves the enemy.
+          enemy.sprite.setPosition(
+            stage.player.sprite.x - 100,
+            stage.player.sprite.y,
+          );
+          stage.updateEnemies(16);
+          const velocity = enemy.sprite.body?.velocity;
+          expect(
+            Math.hypot(velocity?.x ?? 0, velocity?.y ?? 0),
+          ).toBeGreaterThan(0);
+          enemy.sprite.setPosition(ally.sprite.x + 20, ally.sprite.y);
+          enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
+          expect(stage.pickEnemyTarget(enemy).allyId).toBe(ally.id);
+          const allyHp = ally.damageable.hp;
+          const enemyHp = enemy.damageable.hp;
+          await h().stepUntil(() => enemy.damageable.hp < enemyHp, {
+            maxFrames: 1200,
+          });
+          expect(enemy.damageable.hp).toBeLessThan(enemyHp);
+          stage.landEnemyHit(
+            enemy,
+            { damage: 10, critChancePct: 0, critDamagePct: 0 },
+            ally.id,
+          );
+          expect(ally.damageable.hp).toBeLessThan(allyHp);
+          tapText(h(), adv, "Flee");
+          await h().stepUntil(() => h().game.scene.isActive("Town"), {
+            maxFrames: 600,
+          });
+        } finally {
+          setSave(town.registry, before);
+        }
       },
     );
   });

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { CombatHostBase } from "../../combat/combatHost";
+import { runCombatTickOrder } from "../../combat/combatTickOrder";
 import {
   enemyCombatTick,
   type EnemyPlayerHit,
@@ -26,6 +27,7 @@ import {
   applyDamage,
   enemyHit,
   playerSpellHit,
+  type Damageable,
   type DamageHit,
 } from "../../combat/rules/DamageSystem";
 import {
@@ -71,15 +73,25 @@ import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { playerTuning } from "../../config/player";
 import { SPRITE_DISPLAY } from "../../content/assets";
 import type { EnemyDef } from "../../core/data/DataStore";
+import type { AlliesConfig } from "../../core/data/normalizeAllies";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { debugZeroSpellCooldown } from "../../debug/debugCombat";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { spawnEnemy, updateEnemySpriteFacing } from "../../entities/Enemy";
-import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import {
+  enemyCollisionBodyRadius,
+  playerBodyRadiusPx,
+} from "../../entities/entityPhysics";
+import {
+  createSolidRectIndex,
+  settleSolidBody,
+  type CircleBody,
+} from "../../entities/allyBodySeparation";
 import { Player } from "../../entities/Player";
 import {
   destroyProjectilePool,
   type EnemyProjectile,
+  type EnemyProjectileBody,
   type PlayerProjectile,
 } from "../../entities/Projectile";
 import {
@@ -100,6 +112,7 @@ import {
   destroyEnemyNameplate,
   updateEnemyNameplate,
 } from "../../ui/hud/enemyNameplate";
+import { DefenseContractAllies } from "../defense/DefenseContractAllies";
 import { DefensePlayerCombat } from "../defense/DefensePlayerCombat";
 import {
   DefenseSpellDirector,
@@ -123,6 +136,21 @@ import {
   adventurePlayerStart,
 } from "./adventureLayout";
 import type { EncounterEnemySpawn } from "./adventureEncounterController";
+import {
+  steerAdventureEnemy,
+  type SteeringBounds,
+  type SteeringCircleBody,
+} from "./adventureEnemySteering";
+
+/** Stage bounds inset by one body radius, shared by steering and settling. */
+function adventureBounds(radius: number): SteeringBounds {
+  return {
+    minX: ADVENTURE_MAP_RECT.x + radius,
+    maxX: ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - radius,
+    minY: ADVENTURE_MAP_RECT.y + radius,
+    maxY: ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h - radius,
+  };
+}
 
 /** Scene callbacks for real combat outcomes. */
 export type AdventureCombatHooks = {
@@ -132,6 +160,17 @@ export type AdventureCombatHooks = {
   onEscortHit: (damage: number) => void;
   /** False once the encounter has ended (no more casts, potions or attacks). */
   canAct: () => boolean;
+};
+
+/** What one Adventure enemy walks toward and swings at this frame. */
+type AdventureEnemyTarget = {
+  /** Contract ally instance id, or null when the hero is the target. */
+  allyId: string | null;
+  kind: "player";
+  x: number;
+  y: number;
+  radius: number;
+  damageable: Damageable;
 };
 
 /** Delivery a direct enemy kit hit uses: melee kits swing, ranged kits cast. */
@@ -164,7 +203,7 @@ export class AdventureCombatStage
   readonly projectiles: PlayerProjectile[] = [];
   enemyProjectiles: EnemyProjectile[] = [];
   private projectileSerial = 0;
-  readonly autoAttackEnabled = true;
+  autoAttackEnabled = true;
   playerInvulnMs = 0;
 
   // Shared Defense spell systems.
@@ -179,6 +218,7 @@ export class AdventureCombatStage
   readonly groundReticle: GroundTargetReticle;
   readonly obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
   readonly obstacleBlockers: DefenseObstacleRect[] = [];
+  readonly contractAllies: DefenseContractAllies;
   readonly uiBlockers: Phaser.GameObjects.GameObject[] = [];
   spellChannelArea: { x: number; y: number } | null = null;
   spellGroundZones: SpellGroundZone[] = [];
@@ -215,6 +255,10 @@ export class AdventureCombatStage
   readonly totems: DefenseTotem[] = [];
   private readonly enemyTargetCache: EnemyTarget[] = [];
   private readonly enemyTargetPool: EnemyTarget[] = [];
+  private readonly enemySafeSpots = new WeakMap<
+    EnemyInstance,
+    { x: number; y: number }
+  >();
   private readonly spellDirector: DefenseSpellDirector;
   private readonly combat: DefensePlayerCombat;
   private readonly gearEnemyLookup = (id: string) =>
@@ -251,6 +295,21 @@ export class AdventureCombatStage
     };
     this.player.damageable.onDeath = () => this.hooks.onPlayerDied();
     this.enemyGroup = scene.physics.add.group();
+    this.contractAllies = new DefenseContractAllies({
+      scene,
+      wu: this.wu,
+      player: () => ({
+        x: this.player.sprite.x,
+        y: this.player.sprite.y,
+      }),
+      enemies: () => this.enemies,
+      bounds: () => ({
+        x: ADVENTURE_MAP_RECT.x,
+        y: ADVENTURE_MAP_RECT.y,
+        width: ADVENTURE_MAP_RECT.w,
+        height: ADVENTURE_MAP_RECT.h,
+      }),
+    });
     this.obstacleGroup = scene.physics.add.staticGroup();
     scene.physics.add.collider(this.player.sprite, this.enemyGroup);
     scene.physics.add.collider(this.enemyGroup, this.enemyGroup);
@@ -305,6 +364,7 @@ export class AdventureCombatStage
       absorbPerCharge: 0,
     });
 
+    const stage = this;
     this.combat = new DefensePlayerCombat({
       scene,
       player: this.player,
@@ -313,7 +373,9 @@ export class AdventureCombatStage
       targeting: this.targeting,
       spellCaster: this.spellCaster,
       spellInputQueue: this.spellInputQueue,
-      autoAttackEnabled: this.autoAttackEnabled,
+      get autoAttackEnabled() {
+        return stage.autoAttackEnabled;
+      },
       wu: this.wu,
       nextPlayerProjectileId: this.nextPlayerProjectileId,
       registerWorldDraw: () => {},
@@ -392,6 +454,28 @@ export class AdventureCombatStage
   ): void => {
     applyPlayerDebuffsFromList(this.playerStatus, debuffs, this.spellCaster);
   };
+
+  /** Contract allies are valid bodies for enemy shots. */
+  readonly allyBodies = (): EnemyProjectileBody[] =>
+    this.contractAllies.targetableAllies().map((ally) => ({
+      x: ally.sprite.x,
+      y: ally.sprite.y,
+      radius: this.wu(ally.spec.bodyRadiusWu),
+      damageable: ally.damageable,
+      sprite: ally.sprite,
+    }));
+
+  /** Spawn the save's active contracts beside the hero for this encounter. */
+  spawnContractAllies(
+    alliesCfg: AlliesConfig,
+    enemyDefs: Readonly<Record<string, EnemyDef>>,
+  ): void {
+    this.contractAllies.spawnNight(
+      this.save.allies ?? [],
+      alliesCfg,
+      enemyDefs,
+    );
+  }
 
   // --- Stage surface --------------------------------------------------------
 
@@ -478,95 +562,106 @@ export class AdventureCombatStage
   /** Frame step: statuses, movement, attack, spells, enemies and shots. */
   tick(delta: number): void {
     const now = this.scene.time.now;
-    tickPlayerStatus(delta);
-    this.spellCaster.tickCooldowns(delta);
-    gearTick(now);
-    this.syncFrostArmorClock(now);
-    syncShadowformRuntime(this.player, this.shadowformEndsAt, now);
-    setGearSpellArmourBonus(
-      lightningShieldArmourBonus(
-        this.lightningShieldEndsAt,
-        this.lightningShieldArmour,
-        now,
-      ),
-    );
-    this.targeting.syncFocusTarget();
     const dir = this.stick.getDirection();
-    gearNotePlayerMotion(now, Math.hypot(dir.x, dir.y) > 0.01);
-    const shadowUp = shadowformActive(this.shadowformEndsAt, now);
-    if (this.spellCaster.isChanneling()) {
-      this.player.showSpellCast(
-        this.spellCaster.getCastPhase(),
-        this.spellCaster.getCastPhaseMs(),
-      );
-      this.spellDirector.updateChanneling(delta, dir, () =>
-        this.combat.shouldLockMeleeAimFacing(),
-      );
-    } else {
-      this.player.showSpellCast(null);
-      const lockMeleeAim = this.combat.shouldLockMeleeAimFacing();
-      const speed =
-        worldUnit(playerTuning().moveSpeedWu, this.scene.registry) *
-        shadowformMoveSpeedMultiplier(
-          shadowUp,
-          tuning("shadowform"),
-          playerStatusMoveSpeedMult(),
+    runCombatTickOrder({
+      status: () => {
+        tickPlayerStatus(delta);
+        this.spellCaster.tickCooldowns(delta);
+        gearTick(now);
+        this.syncFrostArmorClock(now);
+        syncShadowformRuntime(this.player, this.shadowformEndsAt, now);
+        setGearSpellArmourBonus(
+          lightningShieldArmourBonus(
+            this.lightningShieldEndsAt,
+            this.lightningShieldArmour,
+            now,
+          ),
         );
-      this.player.setVelocityFromStick(dir.x, dir.y, speed, {
-        lockMeleeAim,
-      });
-      if (lockMeleeAim) {
-        const target = this.targeting.facingTarget("melee", false);
-        if (target) this.player.faceToward(target.x, target.y);
-      }
-      this.castBar.setVisible(false);
-    }
-    this.player.updateAttack(delta);
-    this.combat.syncMeleeSwipeFx();
-    if (this.player.consumeRangedShot()) {
-      this.combat.fireProjectile(
-        playerTuning().rangedDamage * playerStatusWeaponDamageMult(),
-      );
-    }
-    this.player.damageEnemiesInArc(
-      this.enemies,
-      playerTuning().meleeDamage * playerStatusWeaponDamageMult(),
-      worldUnit(playerTuning().meleeKnockbackWu, this.scene.registry),
-      () => gearNoteWeaponHit(now, "melee"),
-    );
-    this.flushDeaths();
-    if (!this.spellCaster.isChanneling()) {
-      this.spellDirector.tryFlushQueuedSpellCast(dir.x, dir.y);
-      this.spellDirector.tryAutoCastSpells(dir.x, dir.y);
-    }
-    this.flushDeaths();
-    tickDefenseSpellWorld(this, this.spellDirector, delta);
-    this.flushDeaths();
-    this.updateEnemies(delta);
-    this.flushDeaths();
-    const proj = tickDefenseProjectiles(this, delta);
-    this.projectiles.splice(0, this.projectiles.length, ...proj.projectiles);
-    this.enemyProjectiles.splice(
-      0,
-      this.enemyProjectiles.length,
-      ...proj.enemyProjectiles,
-    );
-    this.playerInvulnMs = Math.max(0, proj.playerInvulnMs - delta);
-    this.flushDeaths();
-    this.syncEnemyVisuals();
+        this.targeting.syncFocusTarget();
+        gearNotePlayerMotion(now, Math.hypot(dir.x, dir.y) > 0.01);
+      },
+      move: () => {
+        const shadowUp = shadowformActive(this.shadowformEndsAt, now);
+        if (this.spellCaster.isChanneling()) {
+          this.player.showSpellCast(
+            this.spellCaster.getCastPhase(),
+            this.spellCaster.getCastPhaseMs(),
+          );
+          this.spellDirector.updateChanneling(delta, dir, () =>
+            this.combat.shouldLockMeleeAimFacing(),
+          );
+        } else {
+          this.player.showSpellCast(null);
+          const lockMeleeAim = this.combat.shouldLockMeleeAimFacing();
+          const speed =
+            worldUnit(playerTuning().moveSpeedWu, this.scene.registry) *
+            shadowformMoveSpeedMultiplier(
+              shadowUp,
+              tuning("shadowform"),
+              playerStatusMoveSpeedMult(),
+            );
+          this.player.setVelocityFromStick(dir.x, dir.y, speed, {
+            lockMeleeAim,
+          });
+          if (lockMeleeAim) {
+            const target = this.targeting.facingTarget("melee", false);
+            if (target) this.player.faceToward(target.x, target.y);
+          }
+          this.castBar.setVisible(false);
+        }
+      },
+      attack: () => {
+        this.player.updateAttack(delta);
+        this.combat.syncMeleeSwipeFx();
+        if (this.player.consumeRangedShot()) {
+          this.combat.fireProjectile(
+            playerTuning().rangedDamage * playerStatusWeaponDamageMult(),
+          );
+        }
+        this.player.damageEnemiesInArc(
+          this.enemies,
+          playerTuning().meleeDamage * playerStatusWeaponDamageMult(),
+          worldUnit(playerTuning().meleeKnockbackWu, this.scene.registry),
+          () => gearNoteWeaponHit(now, "melee"),
+        );
+        this.flushDeaths();
+      },
+      spell: () => {
+        if (!this.spellCaster.isChanneling()) {
+          this.spellDirector.tryFlushQueuedSpellCast(dir.x, dir.y);
+          this.spellDirector.tryAutoCastSpells(dir.x, dir.y);
+        }
+        this.flushDeaths();
+        tickDefenseSpellWorld(this, this.spellDirector, delta);
+        this.flushDeaths();
+      },
+      enemy: () => {
+        this.contractAllies.tick(delta);
+        this.updateEnemies(delta);
+        this.flushDeaths();
+      },
+      projectile: () => {
+        const proj = tickDefenseProjectiles(this, delta);
+        this.projectiles.splice(
+          0,
+          this.projectiles.length,
+          ...proj.projectiles,
+        );
+        this.enemyProjectiles.splice(
+          0,
+          this.enemyProjectiles.length,
+          ...proj.enemyProjectiles,
+        );
+        this.playerInvulnMs = Math.max(0, proj.playerInvulnMs - delta);
+        this.flushDeaths();
+        this.syncEnemyVisuals();
+      },
+    });
   }
 
   private updateEnemies(delta: number): void {
-    const px = this.player.sprite.x;
-    const py = this.player.sprite.y;
-    const radius = worldUnit(playerBodyRadiusPx(), this.scene.registry);
-    const target = {
-      kind: "player" as const,
-      x: px,
-      y: py,
-      radius,
-      damageable: this.player.damageable,
-    };
+    const registry = this.scene.registry;
+    const playerRadius = worldUnit(playerBodyRadiusPx(), registry);
     for (const enemy of this.enemies) {
       if (!enemy.damageable.alive) continue;
       if (this.enemySpellStatus.isStunned(enemy.id)) {
@@ -574,46 +669,174 @@ export class AdventureCombatStage
         decayEnemyKnockback(enemy, delta);
         continue;
       }
-      this.steerEnemy(enemy);
+      const target = this.pickEnemyTarget(enemy);
+      this.steerEnemy(enemy, target);
       const hit = enemyCombatTick(enemy.behavior)({
         scene: this.scene,
         enemy,
         target,
         delta,
-        playerX: px,
-        playerY: py,
-        playerRadius: radius,
+        playerX: target.x,
+        playerY: target.y,
+        playerRadius: target.radius,
         nextProjectileId: (prefix) => `${prefix}${this.projectileSerial++}`,
         addProjectile: (projectile) => this.enemyProjectiles.push(projectile),
         maskWorldObject: this.maskWorldObject,
       });
-      if (hit.damage > 0) this.landEnemyHit(enemy, hit);
+      if (hit.damage > 0) this.landEnemyHit(enemy, hit, target.allyId);
       decayEnemyKnockback(enemy, delta);
     }
+    this.settleEnemies(playerRadius);
   }
 
-  private steerEnemy(enemy: EnemyInstance): void {
+  /** Nearest living body: the hero or a contract ally. */
+  private pickEnemyTarget(enemy: EnemyInstance): AdventureEnemyTarget {
+    const registry = this.scene.registry;
+    let best: AdventureEnemyTarget = {
+      allyId: null,
+      kind: "player",
+      x: this.player.sprite.x,
+      y: this.player.sprite.y,
+      radius: worldUnit(playerBodyRadiusPx(), registry),
+      damageable: this.player.damageable,
+    };
+    let bestD = Math.hypot(best.x - enemy.sprite.x, best.y - enemy.sprite.y);
+    for (const ally of this.contractAllies.targetableAllies()) {
+      const d = Math.hypot(
+        ally.sprite.x - enemy.sprite.x,
+        ally.sprite.y - enemy.sprite.y,
+      );
+      if (d < bestD) {
+        bestD = d;
+        best = {
+          allyId: ally.id,
+          kind: "player",
+          x: ally.sprite.x,
+          y: ally.sprite.y,
+          radius: worldUnit(ally.spec.bodyRadiusWu, registry),
+          damageable: ally.damageable,
+        };
+      }
+    }
+    return best;
+  }
+
+  private steerEnemy(enemy: EnemyInstance, target: AdventureEnemyTarget): void {
+    const registry = this.scene.registry;
     const melee = enemy.combatTuning.melee;
     if (!melee || this.enemySpellStatus.isRooted(enemy.id)) {
       setEnemyChaseVelocity(enemy, 0, 0);
       return;
     }
-    const dx = this.player.sprite.x - enemy.sprite.x;
-    const dy = this.player.sprite.y - enemy.sprite.y;
-    const dist = Math.hypot(dx, dy);
-    const trigger = worldUnit(melee.triggerRangeWu, this.scene.registry);
+    const dist = Math.hypot(
+      target.x - enemy.sprite.x,
+      target.y - enemy.sprite.y,
+    );
+    const trigger = worldUnit(melee.triggerRangeWu, registry);
     if (dist <= trigger) {
       setEnemyChaseVelocity(enemy, 0, 0);
       return;
     }
-    const speed =
-      worldUnit(enemy.speedWu, this.scene.registry) * enemy.statusSpeedMul;
-    setEnemyChaseVelocity(enemy, (dx / dist) * speed, (dy / dist) * speed);
+    const radius = worldUnit(enemyCollisionBodyRadius(enemy.defId), registry);
+    const peers: SteeringCircleBody[] = [];
+    for (const other of this.enemies) {
+      if (other === enemy || !other.damageable.alive) continue;
+      peers.push({
+        x: other.sprite.x,
+        y: other.sprite.y,
+        radius: worldUnit(enemyCollisionBodyRadius(other.defId), registry),
+      });
+    }
+    for (const ally of this.contractAllies
+      .targetableAllies()
+      .filter((a) => a.id !== target.allyId)) {
+      peers.push({
+        x: ally.sprite.x,
+        y: ally.sprite.y,
+        radius: worldUnit(ally.spec.bodyRadiusWu, registry),
+      });
+    }
+    const speed = worldUnit(enemy.speedWu, registry) * enemy.statusSpeedMul;
+    const steer = steerAdventureEnemy({
+      from: { x: enemy.sprite.x, y: enemy.sprite.y },
+      to: target,
+      radius,
+      speed,
+      bounds: adventureBounds(radius),
+      obstacles: this.obstacleBlockers,
+      peers,
+    });
+    setEnemyChaseVelocity(enemy, steer.vx, steer.vy);
   }
 
-  private landEnemyHit(enemy: EnemyInstance, hit: EnemyPlayerHit): void {
+  /** Push bodies out of props and apart from the hero and each other. */
+  private settleEnemies(playerRadius: number): void {
+    const registry = this.scene.registry;
+    const living = this.enemies.filter((enemy) => enemy.damageable.alive);
+    const bodies = living.map((enemy) => ({
+      enemy,
+      radius: worldUnit(enemyCollisionBodyRadius(enemy.defId), registry),
+    }));
+    const allyBodies = this.contractAllies.targetableAllies().map((ally) => ({
+      x: ally.sprite.x,
+      y: ally.sprite.y,
+      radius: worldUnit(ally.spec.bodyRadiusWu, registry),
+    }));
+    const rectIndex = createSolidRectIndex(this.obstacleBlockers);
+    for (const entry of bodies) {
+      const enemy = entry.enemy;
+      const body = {
+        x: enemy.sprite.x,
+        y: enemy.sprite.y,
+        radius: entry.radius,
+      };
+      const blockers: CircleBody[] = [
+        {
+          x: this.player.sprite.x,
+          y: this.player.sprite.y,
+          radius: playerRadius,
+        },
+        ...allyBodies,
+        ...bodies
+          .filter((other) => other !== entry)
+          .map((other) => ({
+            x: other.enemy.sprite.x,
+            y: other.enemy.sprite.y,
+            radius: other.radius,
+          })),
+      ];
+      let safe = this.enemySafeSpots.get(enemy);
+      if (!safe) {
+        safe = { x: body.x, y: body.y };
+        this.enemySafeSpots.set(enemy, safe);
+      }
+      settleSolidBody(
+        body,
+        {
+          bounds: adventureBounds(entry.radius),
+          obstacles: this.obstacleBlockers,
+          rectIndex,
+          blockers,
+        },
+        safe,
+      );
+      if (body.x !== enemy.sprite.x || body.y !== enemy.sprite.y) {
+        enemy.sprite.setPosition(body.x, body.y);
+      }
+    }
+  }
+
+  private landEnemyHit(
+    enemy: EnemyInstance,
+    hit: EnemyPlayerHit,
+    allyId?: string | null,
+  ): void {
     if (this.hooks.escortTargeted()) {
       this.hooks.onEscortHit(hit.damage);
+      return;
+    }
+    if (allyId) {
+      this.contractAllies.hurtAllyById(allyId, hit.damage, enemy.damageType);
       return;
     }
     if (this.scene.registry.get("e2eGodMode")) return;
@@ -787,6 +1010,7 @@ export class AdventureCombatStage
       totem.sprite.destroy();
     }
     this.totems.length = 0;
+    this.contractAllies.clear();
     this.obstacleGroup.destroy(true, true);
     this.targetIndicator.destroy();
     this.groundReticle.destroy();
