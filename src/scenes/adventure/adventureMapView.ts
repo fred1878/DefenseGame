@@ -9,6 +9,17 @@ export type AdventureMapViewHandle = {
   playerHpText: Phaser.GameObjects.Text;
 };
 
+/** Top HUD rows, kept inside the Defense top band above its frame edge. */
+export const ADVENTURE_TOP_HUD_Y = {
+  title: 36,
+  activity: 64,
+  route: 84,
+  hpRoute: 101,
+  hp: 92,
+  objective: 120,
+  info: 142,
+} as const;
+
 /**
  * Draw the WP7/WP8 adventure stage: new adventure art (dark moss plate, trail,
  * zone markers), not a defense field or wall kit. Zone markers come from
@@ -19,9 +30,25 @@ export function drawAdventureMap(
   boot: AdventureBootstrapOk,
 ): AdventureMapViewHandle {
   scene.cameras.main.setBackgroundColor("#0d1612");
-  const g = scene.add.graphics().setDepth(0);
-  g.fillStyle(0x14231b, 1).fillRect(0, 0, GAME.width, GAME.height);
-  g.fillStyle(0x1d3328, 1).fillRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
+  const bg = scene.add.graphics().setDepth(0);
+  bg.fillStyle(0x14231b, 1).fillRect(0, 0, GAME.width, GAME.height);
+  // Mist hunt map art: use the generated grove background when it is loaded,
+  // falling back to the flat moss plate otherwise.
+  if (scene.textures.exists("adv_mist_hunt_map")) {
+    const img = scene.add
+      .image(MAP.x + MAP.w / 2, MAP.y + MAP.h / 2, "adv_mist_hunt_map")
+      .setDepth(1);
+    const scale = Math.max(MAP.w / img.width, MAP.h / img.height);
+    img.setScale(scale);
+    const maskG = scene.add.graphics();
+    maskG
+      .fillStyle(0xffffff, 1)
+      .fillRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
+    img.setMask(maskG.createGeometryMask());
+  } else {
+    bg.fillStyle(0x1d3328, 1).fillRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
+  }
+  const g = scene.add.graphics().setDepth(2);
   g.lineStyle(3, 0x3f6b52, 1).strokeRoundedRect(MAP.x, MAP.y, MAP.w, MAP.h, 28);
 
   const startX = MAP.x + 70;
@@ -45,60 +72,66 @@ export function drawAdventureMap(
         zone,
         uiTextStyle(scene, { fontSize: "13px", color: PALETTE_CSS.amber200 }),
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(3);
   });
 
+  // Top HUD band copy (depth 200, over the combat chrome at depth 40).
   const centerX = GAME.width / 2;
   const routeObjective = boot.route?.objective;
   scene.add
     .text(
       centerX,
-      routeObjective ? 56 : 66,
+      ADVENTURE_TOP_HUD_Y.title,
       boot.map.locationLabel,
       uiTextStyle(scene, {
-        fontSize: "28px",
-        color: PALETTE_CSS.zinc100,
+        fontSize: "26px",
+        color: "#e8c46a",
         align: "center",
       }),
     )
-    .setOrigin(0.5);
+    .setOrigin(0.5)
+    .setDepth(200);
   scene.add
     .text(
       centerX,
-      routeObjective ? 86 : 106,
+      ADVENTURE_TOP_HUD_Y.activity,
       boot.activity.label,
       uiTextStyle(scene, {
-        fontSize: "18px",
+        fontSize: "16px",
         color: PALETTE_CSS.zinc300,
         align: "center",
       }),
     )
-    .setOrigin(0.5);
+    .setOrigin(0.5)
+    .setDepth(200);
   if (routeObjective) {
     scene.add
       .text(
         centerX,
-        108,
+        ADVENTURE_TOP_HUD_Y.route,
         routeObjective,
         uiTextStyle(scene, {
-          fontSize: "13px",
+          fontSize: "12px",
           color: PALETTE_CSS.amber200,
           align: "center",
         }),
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(200);
   }
   const playerHpText = scene.add
     .text(
       centerX,
-      134,
+      routeObjective ? ADVENTURE_TOP_HUD_Y.hpRoute : ADVENTURE_TOP_HUD_Y.hp,
       `HP ${boot.playerHp}/${boot.playerHpMax}`,
       uiTextStyle(scene, {
-        fontSize: "14px",
+        fontSize: "13px",
         color: PALETTE_CSS.green400,
         align: "center",
       }),
     )
-    .setOrigin(0.5);
+    .setOrigin(0.5)
+    .setDepth(200);
   return { playerHpText };
 }

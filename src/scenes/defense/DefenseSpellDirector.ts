@@ -177,6 +177,13 @@ export type DefenseSpellDirectorHost = {
   timeNow: () => number;
   delayedCall: (ms: number, fn: () => void) => void;
   maskWorldObject?: (go: Phaser.GameObjects.GameObject) => void;
+  /** Playfield bounds for blink / totem clamping; absent = the defense field. */
+  fieldBounds?: {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  } | null;
 };
 
 export class DefenseSpellDirector {

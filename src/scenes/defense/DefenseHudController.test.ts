@@ -4,7 +4,11 @@ import { setShowMinimap } from "../../debug/DebugState";
 import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import type { ActiveAbilityDef } from "../../gear/gearTypes";
 import { SpellBar } from "../../ui/hud/SpellBar";
-import { createDefenseHudController } from "./DefenseHudController";
+import { SpellCastController } from "../../combat/rules/SpellCastController";
+import {
+  createAdventureHudController,
+  createDefenseHudController,
+} from "./DefenseHudController";
 
 /** The gear abilities the HUD build sees; one entry means a single button. */
 const gear = vi.hoisted(() => ({ actives: [] as ActiveAbilityDef[] }));
@@ -26,6 +30,36 @@ const ability = (id: string, name: string): ActiveAbilityDef =>
       durationMs: 3000,
     },
   }) as ActiveAbilityDef;
+
+const buildAdventure = (
+  actives: ActiveAbilityDef[],
+  opts: {
+    scene?: ReturnType<typeof fakeScene>;
+    onUseActive?: (abilityId: string) => void;
+  } = {},
+) => {
+  gear.actives = actives;
+  const raw = opts.scene ?? fakeScene();
+  // The aim edge tint asks for a canvas texture; the fake has no canvas.
+  Object.assign(raw.textures, { createCanvas: () => null });
+  const scene = asScene(raw);
+  const spellBar = new SpellBar(scene, [], [], new SpellCastController(), {
+    onCastRequest: () => undefined,
+    onAutoCastToggle: () => undefined,
+    onGroundCastArm: () => undefined,
+    onGroundCastCancel: () => undefined,
+  });
+  return createAdventureHudController({
+    scene,
+    registerUiDraw: () => undefined,
+    spellBar,
+    onManualAttack: () => undefined,
+    onFlee: () => undefined,
+    onUsePotion: () => undefined,
+    onUseBomb: () => undefined,
+    onUseActive: opts.onUseActive ?? (() => undefined),
+  });
+};
 
 const build = (
   actives: ActiveAbilityDef[],
@@ -86,6 +120,43 @@ describe("createDefenseHudController E2E spell slot probe", () => {
 });
 
 type MinimapGraphics = { g: FakeGameObject };
+
+describe("createAdventureHudController", () => {
+  it("builds the adventure HUD buttons and spell bar blockers", () => {
+    const scene = fakeScene();
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const hud = buildAdventure([], { scene });
+    expect(hud.attackButton).toBeTruthy();
+    expect(hud.fleeBtn.container).toBeTruthy();
+    expect(hud.potionBtn.container).toBeTruthy();
+    expect(hud.bombBtn.container).toBeTruthy();
+    expect(hud.uiBlockers.length).toBeGreaterThan(0);
+  });
+
+  it("creates adventure active ability buttons", () => {
+    const used: string[] = [];
+    const scene = fakeScene();
+    Object.assign(scene.textures, { createCanvas: () => null });
+    const hud = buildAdventure([ability("rally", "Rally")], {
+      scene,
+      onUseActive: (id) => used.push(id),
+    });
+    expect(hud.activeAbilityBtns).toHaveLength(1);
+    const container = hud.activeAbilityBtns[0]!
+      .container as unknown as FakeGameObject;
+    expect(container.last("setData")).toEqual([
+      "testid",
+      "adventure-active-ability",
+    ]);
+    const pointer = { id: 1, x: 0, y: 0, isDown: true } as never;
+    scene.input.hitTestPointer.mockReturnValue([container]);
+    container.emit("pointerdown", pointer, 0, 0, {
+      stopPropagation: () => undefined,
+    });
+    scene.input.emit("pointerup", pointer);
+    expect(used).toEqual(["rally"]);
+  });
+});
 
 describe("createDefenseHudController active ability buttons", () => {
   it("gives a lone gear active the plain test id", () => {

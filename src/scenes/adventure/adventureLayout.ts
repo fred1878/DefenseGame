@@ -3,9 +3,9 @@ import { GAME } from "../../config";
 /** Stage rectangle inside the 540×1200 UI canvas. */
 export const ADVENTURE_MAP_RECT = {
   x: 24,
-  y: 156,
+  y: 164,
   w: GAME.width - 48,
-  h: 680,
+  h: 672,
 } as const;
 
 /** Where the real Player entity starts, near the trail foot. */

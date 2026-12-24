@@ -4,6 +4,10 @@ import type { DataStore } from "../core/data/DataStore";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { gameplayRandom } from "../core/rng";
 import { saveProgress } from "../core/save/autoSave";
+import {
+  gearActiveCooldownRemaining,
+  gearUseActiveAbility,
+} from "../gear/gearRuntime";
 import { foundUniqueIds } from "../gear/uniqueCodex";
 import { configureSceneInput } from "../input/inputTuning";
 import { resolveAdventureEndSave } from "../systems/adventureEndRules";
@@ -20,6 +24,11 @@ import { PALETTE, PALETTE_CSS } from "../ui/theme/uiPalette";
 import { createTouchButton } from "../ui/touch/touchButton";
 import { AdventureCombatStage } from "./adventure/adventureCombatStage";
 import {
+  createAdventureHudController,
+  type AdventureHudBuild,
+} from "./defense/DefenseHudController";
+import { DefenseConsumables } from "./defense/DefenseConsumables";
+import {
   AdventureEncounterController,
   type AdventureInteractionTarget,
 } from "./adventure/adventureEncounterController";
@@ -27,17 +36,22 @@ import {
   ADVENTURE_MAP_RECT,
   adventureInteractionPosition,
 } from "./adventure/adventureLayout";
-import { drawAdventureMap } from "./adventure/adventureMapView";
+import {
+  ADVENTURE_TOP_HUD_Y,
+  drawAdventureMap,
+} from "./adventure/adventureMapView";
 import { continueAdventureRoute } from "./adventure/adventureRouteContinuation";
 import { showAdventureTravelCard } from "./adventure/adventureTravelCard";
 import { adventureSceneE2eTapTargets } from "./adventure/adventureSceneE2E";
+import { ensureDefenseSaveSpellBar } from "./defense/DefenseRunSetup";
 import { isE2EEnabled } from "../e2e/e2eMode";
 import { publishE2E } from "../e2e/e2eGlobal";
 
 /**
  * Daytime adventure scene (`docs/ADVENTURE.md` WP7/WP8): receives the resolved
  * map payload from `launchAdventureScene`, draws the map stage, runs the
- * encounter with real Player/Enemy combat entities, and returns to Town on win,
+ * encounter with real Player/Enemy combat entities and the shared Defense
+ * spell, consumable and active-ability systems, and returns to Town on win,
  * wipe, escort loss or Flee. Route wins persist `activeRun.routeLeg`, show a
  * travel beat, then restart on the next map leg.
  */
@@ -46,6 +60,8 @@ export class AdventureScene extends Phaser.Scene {
   private store!: DataStore;
   private encounter!: AdventureEncounterController;
   private stage!: AdventureCombatStage;
+  private combatHud!: AdventureHudBuild;
+  private consumables!: DefenseConsumables;
   private routeRunner: AdventureRouteRunnerState | null = null;
   private objectiveText!: Phaser.GameObjects.Text;
   private lootText!: Phaser.GameObjects.Text;
@@ -54,6 +70,16 @@ export class AdventureScene extends Phaser.Scene {
 
   constructor() {
     super({ key: "Adventure" });
+  }
+
+  preload(): void {
+    this.load.setBaseURL(import.meta.env.BASE_URL);
+    if (!this.textures.exists("adv_mist_hunt_map")) {
+      this.load.image(
+        "adv_mist_hunt_map",
+        "assets/adventure/mist_hunt_map.jpg",
+      );
+    }
   }
 
   init(data: AdventureBootstrapOk): void {
@@ -68,6 +94,7 @@ export class AdventureScene extends Phaser.Scene {
       ? createRouteRunner(this.boot.route.def, this.boot.route.legIndex)
       : null;
     const save = getSave(this.registry);
+    ensureDefenseSaveSpellBar(save);
     this.encounter = new AdventureEncounterController({
       encounter: this.boot.encounter,
       activityId: this.boot.activityId,
@@ -78,20 +105,62 @@ export class AdventureScene extends Phaser.Scene {
       loot: this.store.loot,
       claimedUniques: foundUniqueIds(save),
     });
-    this.stage = new AdventureCombatStage(this, this.boot.playerHp, {
-      onEnemyDefeated: (spawnId) => {
-        this.encounter.noteEnemyKilled(spawnId);
-        this.syncSpawns();
+    const canAct = () => this.encounter.status === "running";
+    this.stage = new AdventureCombatStage(
+      this,
+      this.boot.playerHp,
+      {
+        onEnemyDefeated: (spawnId) => {
+          this.encounter.noteEnemyKilled(spawnId);
+          this.syncSpawns();
+        },
+        onPlayerDied: () => {
+          this.encounter.fail();
+        },
+        escortTargeted: () => this.encounter.isEscortObjective(),
+        onEscortHit: (damage) => {
+          this.encounter.damageEscort(damage);
+        },
+        canAct,
       },
-      onPlayerDied: () => {
-        this.encounter.fail();
-      },
-      escortTargeted: () => this.encounter.isEscortObjective(),
-      onEscortHit: (damage) => {
-        this.encounter.damageEscort(damage);
-      },
+      save,
+    );
+    this.combatHud = createAdventureHudController({
+      scene: this,
+      registerUiDraw: () => undefined,
+      spellBar: this.stage.spellBar,
+      onManualAttack: () => this.stage.requestAttack(),
+      onUsePotion: () => this.consumables.use("heal"),
+      onUseBomb: () => this.consumables.use("bomb"),
+      onUseActive: (id) => this.onUseActiveAbility(id),
+      onFlee: () => this.onFlee(),
     });
-    this.events.once("shutdown", () => this.stage.destroy());
+    for (const go of this.combatHud.uiBlockers) {
+      this.stage.addUiBlocker(go);
+    }
+    this.consumables = new DefenseConsumables({
+      scene: this,
+      save,
+      player: this.stage.player,
+      potionBtn: this.combatHud.potionBtn,
+      bombBtn: this.combatHud.bombBtn,
+      enemyTargets: () => this.stage.enemyTargets(),
+      focusEnemyId: () => this.stage.targeting.focusEnemyId,
+      enemySpellStatus: () => this.stage.enemySpellStatus,
+      wu: this.stage.wu,
+      flashNova: (x, y, radius, def) => this.stage.flashNova(x, y, radius, def),
+      registerWorldDraw: () => undefined,
+      registerUiDraw: () => undefined,
+      canAct: canAct,
+      onUsed: () => saveProgress(getSave(this.registry)),
+    });
+    this.events.once("shutdown", () => {
+      this.consumables.destroy();
+      for (const btn of this.combatHud.activeAbilityBtns) btn.destroy();
+      this.combatHud.attackButton.destroy();
+      this.combatHud.fleeBtn.container.destroy();
+      this.stage.destroy();
+    });
     this.playerHpText = mapView.playerHpText;
     this.finished = false;
     // E2E: `installE2E` only sees Town, Defense and Boot here; an adventure run
@@ -101,14 +170,13 @@ export class AdventureScene extends Phaser.Scene {
     }
 
     const centerX = GAME.width / 2;
-    const hudY = ADVENTURE_MAP_RECT.y + ADVENTURE_MAP_RECT.h;
     this.objectiveText = this.add
       .text(
         centerX,
-        hudY + 130,
+        ADVENTURE_TOP_HUD_Y.objective,
         this.encounter.objectiveLabel(),
         uiTextStyle(this, {
-          fontSize: "17px",
+          fontSize: "16px",
           color: PALETTE_CSS.amber200,
           align: "center",
         }),
@@ -117,29 +185,27 @@ export class AdventureScene extends Phaser.Scene {
       .setDepth(200);
     this.add
       .text(
-        centerX,
-        hudY + 156,
+        ADVENTURE_MAP_RECT.x + 8,
+        ADVENTURE_TOP_HUD_Y.info,
         this.encounter.eventLabel,
         uiTextStyle(this, {
-          fontSize: "14px",
+          fontSize: "12px",
           color: PALETTE_CSS.zinc300,
-          align: "center",
         }),
       )
-      .setOrigin(0.5)
+      .setOrigin(0, 0.5)
       .setDepth(200);
     this.lootText = this.add
       .text(
-        centerX,
-        hudY + 180,
+        ADVENTURE_MAP_RECT.x + ADVENTURE_MAP_RECT.w - 8,
+        ADVENTURE_TOP_HUD_Y.info,
         this.encounter.lootLabel(),
         uiTextStyle(this, {
-          fontSize: "14px",
+          fontSize: "12px",
           color: PALETTE_CSS.zinc200,
-          align: "center",
         }),
       )
-      .setOrigin(0.5)
+      .setOrigin(1, 0.5)
       .setDepth(200);
 
     this.encounter.interactionTargets().forEach((target, index) => {
@@ -163,44 +229,11 @@ export class AdventureScene extends Phaser.Scene {
         "testid",
         `adventure-use-${target.kind}-${target.id}`,
       );
+      this.stage.addUiBlocker(button.container);
     });
-
-    const attack = createTouchButton(
-      this,
-      160,
-      hudY + 236,
-      "Attack",
-      () => this.stage.requestAttack(),
-      {
-        width: 200,
-        height: 56,
-        depth: 210,
-        fontSize: "18px",
-        fillColor: PALETTE.zinc700,
-        strokeColor: PALETTE.zinc400,
-      },
-    );
-    attack.container.setData("testid", "adventure-attack");
-
-    const flee = createTouchButton(
-      this,
-      380,
-      hudY + 236,
-      "Flee",
-      () => this.onFlee(),
-      {
-        width: 200,
-        height: 56,
-        depth: 210,
-        fontSize: "18px",
-        fillColor: PALETTE.zinc700,
-        strokeColor: PALETTE.zinc400,
-      },
-    );
-    flee.container.setData("testid", "adventure-flee");
   }
 
-  override update(_time: number, delta: number): void {
+  override update(time: number, delta: number): void {
     this.encounter.tick(delta);
     this.syncSpawns();
     if (this.encounter.status === "running") {
@@ -208,6 +241,12 @@ export class AdventureScene extends Phaser.Scene {
       this.syncSpawns();
     }
     this.syncEncounterView();
+    this.stage.spellBar.refreshCooldownOverlays();
+    for (const btn of this.combatHud.activeAbilityBtns) {
+      btn.refresh(gearActiveCooldownRemaining(time, btn.abilityId));
+    }
+    this.consumables.update(time);
+    this.consumables.refresh();
     this.finishIfEnded();
   }
 
@@ -223,6 +262,16 @@ export class AdventureScene extends Phaser.Scene {
     this.playerHpText.setText(
       `HP ${Math.ceil(this.stage.playerHp)}/${this.stage.playerHpMax}`,
     );
+  }
+
+  private onUseActiveAbility(abilityId: string): void {
+    if (this.encounter.status !== "running") return;
+    gearUseActiveAbility(
+      this.time.now,
+      this.stage.player.damageable,
+      abilityId,
+    );
+    this.syncEncounterView();
   }
 
   private onUseInteraction(

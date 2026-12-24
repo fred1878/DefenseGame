@@ -559,6 +559,40 @@ export function blinkObstacleAABBs(
   return rects;
 }
 
+/**
+ * Landing rectangle: the host's playfield when it defines one (the adventure
+ * map), otherwise the defense field, kept inside the wall face.
+ */
+function movementBounds(
+  host: DefenseSpellDirectorHost,
+  inset: number,
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  const field = host.fieldBounds ?? null;
+  if (field) {
+    return {
+      minX: field.minX + inset,
+      maxX: field.maxX - inset,
+      minY: field.minY + inset,
+      maxY: field.maxY - inset,
+    };
+  }
+  const reg = host.scene.registry;
+  const halfW = defenseHalfWidth(reg);
+  const halfH = defenseHalfHeight(reg);
+  // A blink or dash is a move the physics step never sees: keep its landing
+  // on the field side of the wall foot, or the hero would land inside the
+  // masonry.
+  const wallStop = defenseWallFaceActive(reg) ? heroWallStopY(reg) : null;
+  const offWall = (y: number) =>
+    wallStop === null ? y : clampYOffWall(y, wallStop);
+  return {
+    minX: -halfW + inset,
+    maxX: halfW - inset,
+    minY: offWall(-halfH + inset),
+    maxY: offWall(halfH - inset),
+  };
+}
+
 /** Landing point for a blink or dash from the caster along `facingRad`. */
 function resolveMovementLanding(
   host: DefenseSpellDirectorHost,
@@ -568,25 +602,11 @@ function resolveMovementLanding(
   binarySearchIterations: number,
   partialMoveEpsilonWu: number,
 ): { x: number; y: number; moved: boolean } {
-  const reg = host.scene.registry;
-  const halfW = defenseHalfWidth(reg);
-  const halfH = defenseHalfHeight(reg);
   const inset = host.wu(edgeInsetWu);
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   const playerR = host.wu(playerBodyRadiusPx());
-  // A blink or dash is a move the physics step never sees: keep its landing
-  // on the field side of the wall foot, or the hero would land inside the
-  // masonry.
-  const wallStop = defenseWallFaceActive(reg) ? heroWallStopY(reg) : null;
-  const offWall = (y: number) =>
-    wallStop === null ? y : clampYOffWall(y, wallStop);
-  const bounds = {
-    minX: -halfW + inset,
-    maxX: halfW - inset,
-    minY: offWall(-halfH + inset),
-    maxY: offWall(halfH - inset),
-  };
+  const bounds = movementBounds(host, inset);
   const enemies = host
     .enemyTargets()
     .filter((e) => e.damageable.alive)
@@ -778,16 +798,21 @@ function totemSpot(
   const offset = totemSideOffsetPx(host, size);
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
+  const field = host.fieldBounds ?? null;
   const reg = host.scene.registry;
   const halfW = Math.max(defenseHalfWidth(reg) - size / 2, 0);
   const halfH = Math.max(defenseHalfHeight(reg) - size / 2, 0);
+  const minX = field ? field.minX + size / 2 : -halfW;
+  const maxX = field ? field.maxX - size / 2 : halfW;
+  const minY = field ? field.minY + size / 2 : -halfH;
+  const maxY = field ? field.maxY - size / 2 : halfH;
   // Screen left of the facing: quarter turn from the facing vector, matching
   // the ice wall's right-side perpendicular with the opposite sign.
   const leftX = Math.sin(facingRad);
   const leftY = -Math.cos(facingRad);
   const at = (sign: number) => ({
-    x: Math.min(Math.max(px + leftX * offset * sign, -halfW), halfW),
-    y: Math.min(Math.max(py + leftY * offset * sign, -halfH), halfH),
+    x: Math.min(Math.max(px + leftX * offset * sign, minX), maxX),
+    y: Math.min(Math.max(py + leftY * offset * sign, minY), maxY),
   });
   const left = at(1);
   if (Math.hypot(left.x - px, left.y - py) >= offset * 0.9) return left;
