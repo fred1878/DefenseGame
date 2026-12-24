@@ -36,7 +36,7 @@ import { normalizeSaveTalents } from "../../talents/talentNormalize";
 import { createEmptyTalents } from "../../talents/talentRanks";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { UNIQUE_SETS } from "../../gear/uniqueSets";
-import { normalizeWallDefenseChoices } from "../../systems/wallDefenses";
+import { normalizeWallDefenseChoices } from "./wallDefenseChoices";
 
 export function createNewSave(): SaveGame {
   const wallMax = tuning("gameplay").wall.baseHp;
