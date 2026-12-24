@@ -318,15 +318,6 @@ function cardBottom(scene: FakeScene): number {
   );
 }
 
-/** Footnote label anchor (hidden when empty, still laid out on the band). */
-function footnoteAnchorY(scene: FakeScene): number {
-  const foot = scene
-    .made("text")
-    .find((t) => !t.destroyed && Number(t.y) === ACTION_BAND.footnoteY);
-  expect(foot).toBeDefined();
-  return ACTION_BAND.footnoteY;
-}
-
 /** The list's clip rect: the mask the roster panels draw the viewport with. */
 function listClip(scene: FakeScene): Box {
   const mask = scene
@@ -499,14 +490,14 @@ describe("gear overlay panels stay inside the 540×1200 canvas", () => {
     },
   );
 
-  it("keeps the inventory footnote under the bar", () => {
+  it("draws no inventory footnote label under the bar", () => {
     const h = openInventory(panelSave(2, 0, [owned(1, "leather_cap")]));
     h.tap("inv-bag-0");
-    const bar = barBand(h);
-    const foot = footnoteAnchorY(h.scene);
-    expect(foot).toBe(ACTION_BAND.footnoteY);
-    expect(foot - 8).toBeGreaterThanOrEqual(bar.bottom);
-    expect(foot + 8).toBeLessThanOrEqual(GAME.height);
+    expect(
+      h.scene
+        .made("text")
+        .some((t) => !t.destroyed && Number(t.y) === ACTION_BAND.footnoteY),
+    ).toBe(false);
     h.panel.destroy();
   });
 

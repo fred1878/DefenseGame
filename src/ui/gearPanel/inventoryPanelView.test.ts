@@ -8,7 +8,6 @@ import {
   panelLoot,
   panelSave,
 } from "../../test/gearPanelFixture";
-import { DG_THEME } from "../theme/dgTheme";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
 import { inventoryView } from "./inventoryPanelView";
 
@@ -47,7 +46,6 @@ describe("inventoryView", () => {
     ]);
     // The sell-back rate is not repeated here; the Sell button labels carry
     // the real sale value.
-    expect(v.footnote.text).toBe("");
     expect(v.chips.map((chip) => chip.id)).toEqual([
       "all",
       "weapons",
@@ -233,7 +231,6 @@ describe("inventoryView", () => {
     expect(none.bagLabel).toBe("Potions & bombs");
     expect(none.actions).toEqual([]);
     expect(none.detail).toBeNull();
-    expect(none.footnote.text).toBe("");
     expect(none.chips).toEqual([]);
     const v = inventoryView(
       ctx,
@@ -244,25 +241,5 @@ describe("inventoryView", () => {
     expect(v.tiles[0]!.tile?.badge).toBe("×3");
     expect(v.detail?.name).toMatch(/Potion/);
     expect(v.detail?.rows).toEqual([]);
-    expect(inventoryView(ctx, s, st({ status: "Sold" })).footnote).toEqual({
-      text: "Sold",
-      color: DG_THEME.accentGoldBright,
-    });
-  });
-
-  it("hides post-sale gold recap in the footnote", () => {
-    const s = panelSave(1);
-    s.consumables = { minor_healing_potion: 1 };
-    expect(
-      inventoryView(
-        ctx,
-        s,
-        st({ view: "consumables", status: "Sold Cap for 3g" }),
-      ).footnote.text,
-    ).toBe("");
-    expect(
-      inventoryView(ctx, s, st({ status: "Sell 2 items for 12g? Press again" }))
-        .footnote.text,
-    ).toBe("Sell 2 items for 12g? Press again");
   });
 });

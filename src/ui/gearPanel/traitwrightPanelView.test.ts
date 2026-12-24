@@ -74,7 +74,6 @@ describe("Traitwright view", () => {
         enabled: false,
       }),
     ]);
-    expect(v.footnote.text).toBe("");
     expect(v.sortLabel).toBe("Level");
     expect(v.subtitle).toBe("0 traits known · 0 in bag");
   });
@@ -85,7 +84,6 @@ describe("Traitwright view", () => {
       label: "Salvage · learn Keen",
       enabled: true,
     });
-    expect(v.footnote.text).toMatch(/Crit/i);
   });
 
   it("shows trait summaries on known-trait chips and when a chip is selected", () => {
@@ -94,9 +92,6 @@ describe("Traitwright view", () => {
       (c) => c.id === "keen",
     );
     expect(chip?.summary).toMatch(/Crit/i);
-    expect(view(save, { selectedTrait: "keen" }).footnote.text).toMatch(
-      /Crit/i,
-    );
   });
 
   it("turns salvage off on a locked piece and still imprints it", () => {
@@ -108,19 +103,16 @@ describe("Traitwright view", () => {
       label: "Salvage · learn Keen",
       enabled: false,
     });
-    expect(v.footnote.text).toMatch(/Locked/);
     const imprinting = view(learned(locked, "runed"), {
       selectedUid: 1,
       selectedTrait: "runed",
     });
     expect(imprinting.actions[1]?.enabled).toBe(true);
-    // A refused imprint explains itself first; the lock is only the fallback.
     const refused = view(learned(locked, "runed"), {
       selectedUid: 1,
       selectedTrait: "keen",
     });
-    expect(refused.footnote.text).toMatch(/Learn Keen first/);
-    expect(refused.footnote.text).not.toMatch(/Locked/);
+    expect(refused.actions[1]?.enabled).toBe(false);
   });
 
   it("lists only learnable traits the player knows and stops offering salvage", () => {
@@ -141,20 +133,21 @@ describe("Traitwright view", () => {
     expect(v.chips.find((c) => c.id === "runed")?.ready).toBe(true);
   });
 
-  it("refuses a legacy roll-time trait with the reason in the footnote", () => {
+  it("refuses a legacy roll-time trait at imprint", () => {
     // A save from before the runtime gate can still hold Ancient.
     const save = learned(panelSave(1, 1000, [withTrait(1, [])]), "ancient");
     const v = view(save, { selectedUid: 1, selectedTrait: "ancient" });
     expect(v.actions[1]?.enabled).toBe(false);
-    expect(v.footnote.text).toMatch(/only shapes how an item rolls/);
+    expect(
+      imprintRefusalText(catalog, "roll-time", catalog.traits.ancient),
+    ).toMatch(/only shapes how an item rolls/);
   });
 
-  it("says why an imprint cannot happen yet", () => {
+  it("disables imprint when gold or knowledge is missing", () => {
     const poor = view(learned(panelSave(1, 0, [withTrait(1, [])]), "runed"), {
       selectedUid: 1,
       selectedTrait: "runed",
     });
-    expect(poor.footnote.text).toBe("Not enough gold.");
     expect(poor.actions[1]?.enabled).toBe(false);
 
     const unlearned = view(panelSave(1, 999, [withTrait(1, [])]), {
@@ -162,12 +155,9 @@ describe("Traitwright view", () => {
       selectedTrait: "keen",
     });
     expect(unlearned.actions[1]?.enabled).toBe(false);
-    expect(unlearned.footnote.text).toMatch(/Learn Keen first/);
-  });
-
-  it("shows the last action's note over the hint", () => {
-    const v = view(panelSave(1, 100), { note: "Learned Keen." });
-    expect(v.footnote.text).toBe("Learned Keen.");
+    expect(imprintRefusalText(catalog, "not-learned", catalog.traits.keen)).toMatch(
+      /Learn Keen first/,
+    );
   });
 
   it("pages the bag and the known traits, clamping both", () => {

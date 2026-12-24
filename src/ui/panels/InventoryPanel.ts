@@ -125,7 +125,6 @@ export class InventoryPanel {
   private readonly tiles: BagCell[] = [];
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
-  private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
   /** Built on the first Uniques tab open; a save with no look costs nothing. */
   private codex: CodexGrid | null = null;
@@ -311,12 +310,6 @@ export class InventoryPanel {
       ACTION_BAND.actionH,
       (id) => this.onAction(id),
     );
-    this.footnote = kit.label(270, ACTION_BAND.footnoteY, "", {
-      size: 12,
-      color: DG_THEME.textSecondary,
-      originX: 0.5,
-      originY: 0.5,
-    });
     this.itemInfo = createItemInfoOverlay(scene, this.modal.root);
     this.refresh();
     kit.whenTitleFontReady(() => {
@@ -458,7 +451,6 @@ export class InventoryPanel {
     // card is shown. The codex (no card) keeps its own cards and pager live.
     this.detail.blockTap.setEnabled(v.detail !== null);
     this.actionBar.show(v.actions);
-    this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
   }
 
   /**

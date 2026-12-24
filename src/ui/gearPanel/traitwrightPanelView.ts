@@ -20,7 +20,6 @@ import {
   type ImprintRefusal,
 } from "../../gear/traitSmith";
 import type { UiIconName } from "../icons/uiIcons";
-import { DG_THEME } from "../theme/dgTheme";
 import {
   itemDetailLines,
   itemSubline,
@@ -67,7 +66,7 @@ export function createTraitwrightState(): TraitwrightState {
 export type TraitwrightChipView = {
   id: string;
   label: string;
-  /** Generation and runtime rules, for the chip and footnote. */
+  /** Generation and runtime rules, for the trait chips. */
   summary: string;
   selected: boolean;
   /** The imprint would pass for the selected item right now. */
@@ -103,7 +102,6 @@ export type TraitwrightView = {
   chips: TraitwrightChipView[];
   detail: DetailView;
   actions: TraitwrightAction[];
-  footnote: { text: string; color: string };
 };
 
 /** Why an imprint is refused, in the panel's words. */
@@ -137,36 +135,6 @@ export function imprintRefusalText(
     case "unknown-trait":
       return "That trait is not in the item data.";
   }
-}
-
-/** Why the panel will not act on the selected item, in the panel's words. */
-function refusalText(
-  catalog: GearCatalog,
-  selected: ItemInstance | undefined,
-  locked: boolean,
-  imprint: ImprintCheck | null,
-  trait: ItemTraitDef | null,
-): string | null {
-  if (!selected) return null;
-  // The imprint refusal wins: it explains the selected trait. The lock is the
-  // fallback for a piece that would otherwise act.
-  if (imprint && !imprint.ok && trait) {
-    return imprintRefusalText(catalog, imprint.reason, trait);
-  }
-  if (locked) return "Locked — hold it to unlock it in the gear bag.";
-  return null;
-}
-
-function traitwrightFootnoteHint(
-  state: TraitwrightState,
-  refusal: string | null,
-  selectedTrait: ItemTraitDef | null,
-  lesson: ItemTraitDef | undefined,
-): string {
-  if (state.note || refusal) return "";
-  if (selectedTrait) return traitEffectSummary(selectedTrait);
-  if (lesson) return traitEffectSummary(lesson);
-  return "";
 }
 
 function traitwrightActions(
@@ -271,21 +239,6 @@ export function traitwrightView(
     detail.infoView = itemInfoView(catalog, resolved);
   }
 
-  const refusal = refusalText(
-    catalog,
-    selected,
-    locked,
-    imprint,
-    selectedTrait,
-  );
-
-  const traitHint = traitwrightFootnoteHint(
-    state,
-    refusal,
-    selectedTrait,
-    lesson,
-  );
-
   return {
     subtitle: `${known.length} traits known · ${bag.length} in bag`,
     gold: `${save.gold}g`,
@@ -300,9 +253,5 @@ export function traitwrightView(
     chips,
     detail,
     actions: traitwrightActions(lesson, locked, selectedTrait, imprint),
-    footnote: {
-      text: state.note ?? refusal ?? traitHint,
-      color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-    },
   };
 }
