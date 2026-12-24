@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AdventureScene } from "./AdventureScene";
 import type { TownScene } from "./TownScene";
+import {
+  frostArmorMitigateMelee,
+  syncFrostArmorFromRun,
+} from "../combat/rules/frostArmorRuntime";
 import type { EncounterDef } from "../core/data/normalizeAdventureEncounters";
+import { getSpellCatalog, setSpellCatalog } from "../content/spells";
 import { getDataStore, getSave, peekSave, setSave } from "../core/registryKeys";
 import { getE2EState } from "../e2e/e2eGlobal";
 import {
@@ -15,6 +20,8 @@ import {
   tapTown,
   waitForScene,
 } from "../test/scene/sceneFlow";
+import { applySaveLoadout } from "../talents/talentRuntime";
+import { drawAdventureMap } from "./adventure/adventureMapView";
 
 describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
   let boot: TownBoot;
@@ -74,6 +81,12 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     expect(save.day?.spent).toEqual(["morning"]);
     expect(save.gold).toBe(0);
     expect(adv.e2eGetUiTapTargets()["adventure-flee"]).toBeDefined();
+    const attackTap = adv.e2eGetUiTapTargets()["adventure-attack"];
+    expect(attackTap).toBeDefined();
+    expect(attackTap!.x).toBeGreaterThan(420);
+    expect(attackTap!.x).toBeLessThan(540);
+    expect(attackTap!.y).toBeGreaterThan(1080);
+    expect(attackTap!.y).toBeLessThan(1200);
 
     tapText(h(), adv, "Flee");
     await h().stepUntil(() => h().game.scene.isActive("Town"), {
@@ -344,6 +357,448 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     );
   });
 
+  type StagePriv = {
+    enemies: Array<{
+      sprite: {
+        x: number;
+        y: number;
+        setPosition(x: number, y: number): void;
+        body: { reset(x: number, y: number): void } | null;
+      };
+      damageable: { hp: number; maxHp: number };
+    }>;
+    player: {
+      sprite: { x: number; y: number };
+      damageable: { hp: number; maxHp: number };
+    };
+    spellDirector: {
+      onSpellCastRequest(spellId: string, x?: number, y?: number): void;
+    };
+  };
+  type HudPriv = {
+    consumables: { use(kind: "heal" | "bomb"): void };
+  };
+  type HudControls = HudPriv & {
+    consumables: {
+      resetCooldowns(): void;
+      host: {
+        enemyTargets(): unknown[];
+        focusEnemyId(): string | null;
+        enemySpellStatus(): unknown;
+        registerWorldDraw(go: unknown): void;
+        registerUiDraw(go: unknown): void;
+        flashNova(x: number, y: number, r: number, def: unknown): void;
+      };
+    };
+  };
+  type StageDebug = StagePriv & {
+    fieldBounds: { minX: number; maxX: number; minY: number; maxY: number };
+    registry: unknown;
+    findEnemy(id: string): unknown;
+    findEnemyInstance(id: string): unknown;
+    onWeaponHit(enemyId: string, damage: number): void;
+    onPlayerProjectileDebuffs(debuffs: unknown[]): void;
+    gearEnemyLookup(id: string): unknown;
+    nextPlayerProjectileId(): string;
+    flashNova(x: number, y: number, r: number, def?: unknown): void;
+    delayedCall(ms: number, fn: () => void): void;
+    resolveStrikeMode(auto: boolean): "melee" | "ranged";
+    onFrostArmorShatter(): void;
+    requestAttack(): void;
+    updateEnemies(delta: number): void;
+    landEnemyHit(enemy: unknown, hit: unknown): void;
+    flushDeaths(): void;
+    pendingDeaths: unknown[];
+    hooks: { canAct: () => boolean };
+    enemySpellStatus: {
+      isStunned(id: string): boolean;
+      applyStun(id: string, ms: number): void;
+    };
+    spellBar: unknown;
+    pendingGroundCast: string | null;
+    spellCaster: { isChanneling(): boolean };
+    totems: unknown[];
+    iceWallExpires: unknown[];
+    lightningShieldCharges: number;
+    lightningShieldStunMs: number;
+    lightningShieldShockDamage: number;
+    lightningShieldEndsAt: number;
+    frostArmorChargesLeft: number;
+    player: StagePriv["player"] & {
+      setAttackMode(mode: "melee" | "ranged" | "auto"): void;
+      canAttack(): boolean;
+    };
+    stick: { setE2eOverride(x: number, y: number): void };
+    enemies: Array<
+      StagePriv["enemies"][number] & {
+        id: string;
+        damageable: { hp: number; maxHp: number; alive: boolean };
+      }
+    >;
+  };
+
+  it("casts a spell from the shared spell bar and hurts an enemy", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const before = peekSave(town.registry)!;
+        setSave(town.registry, {
+          ...before,
+          spellBar: {
+            slots: ["fire_bolt", "", "", "", "", "", "", ""],
+            autoCastSpellIds: [],
+          },
+        });
+        try {
+          const adv = await enterMistHunt();
+          await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+            maxFrames: 600,
+          });
+          const stage = (adv as unknown as { stage: StagePriv }).stage;
+          const enemy = stage.enemies[0]!;
+          enemy.sprite.setPosition(
+            stage.player.sprite.x,
+            stage.player.sprite.y - 60,
+          );
+          enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
+          const hpBefore = enemy.damageable.hp;
+          stage.spellDirector.onSpellCastRequest("fire_bolt", 0, 0);
+          await h().stepUntil(
+            () =>
+              stage.enemies.length === 0 ||
+              stage.enemies[0]!.damageable.hp < hpBefore,
+            { maxFrames: 300 },
+          );
+          expect(
+            stage.enemies.length === 0 ||
+              stage.enemies[0]!.damageable.hp < hpBefore,
+          ).toBe(true);
+          tapText(h(), adv, "Flee");
+          await h().stepUntil(() => h().game.scene.isActive("Town"), {
+            maxFrames: 600,
+          });
+        } finally {
+          setSave(town.registry, before);
+        }
+      },
+    );
+  });
+
+  it("spends shared consumable charges and keeps the spend after Flee", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const before = peekSave(town.registry)!;
+        setSave(town.registry, {
+          ...before,
+          consumables: { healing_potion: 2, thunder_bomb: 1 },
+        });
+        try {
+          const adv = await enterMistHunt();
+          await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+            maxFrames: 600,
+          });
+          const priv = adv as unknown as {
+            stage: StageDebug;
+            combatHud: HudControls;
+            consumables: HudControls["consumables"];
+          };
+          const tapTarget = (id: string): void => {
+            const target = adv.e2eGetUiTapTargets()[id];
+            expect(target, id).toBeDefined();
+            h().tap(target!.x, target!.y);
+          };
+          // At full HP the potion button shows its toast and spends nothing.
+          tapTarget("adventure-potion");
+          expect(peekSave(town.registry)?.consumables.healing_potion).toBe(2);
+          priv.consumables.resetCooldowns();
+          priv.stage.player.damageable.hp = 400;
+          tapTarget("adventure-potion");
+          expect(priv.stage.player.damageable.hp).toBeGreaterThan(400);
+          expect(peekSave(town.registry)?.consumables.healing_potion).toBe(1);
+
+          const enemy = priv.stage.enemies[0]!;
+          enemy.damageable.maxHp = 500;
+          enemy.damageable.hp = 500;
+          enemy.sprite.setPosition(
+            priv.stage.player.sprite.x,
+            priv.stage.player.sprite.y - 60,
+          );
+          enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
+          tapTarget("adventure-bomb");
+          h().step(40);
+          expect(
+            peekSave(town.registry)?.consumables.thunder_bomb,
+          ).toBeUndefined();
+          expect(enemy.damageable.hp).toBeLessThan(500);
+          expect(priv.stage.enemySpellStatus.isStunned(enemy.id)).toBe(true);
+
+          tapText(h(), adv, "Flee");
+          await h().stepUntil(() => h().game.scene.isActive("Town"), {
+            maxFrames: 600,
+          });
+          expect(peekSave(town.registry)?.consumables.healing_potion).toBe(1);
+          expect(
+            peekSave(town.registry)?.consumables.thunder_bomb,
+          ).toBeUndefined();
+        } finally {
+          setSave(town.registry, before);
+        }
+      },
+    );
+  });
+
+  it("shows and uses a gear active ability in an adventure", async () => {
+    const original = peekSave(town.registry)!;
+    const withRelic = {
+      ...original,
+      permanents: [...new Set([...(original.permanents ?? []), "relic_slot"])],
+      gear: {
+        items: [
+          {
+            uid: 1,
+            baseId: "war_relic",
+            rarity: "legendary" as const,
+            itemLevel: 14,
+            uniqueId: "warbanner",
+            affixes: [],
+          },
+        ],
+        equipped: { relic: 1 },
+        nextUid: 2,
+      },
+    };
+    setSave(town.registry, withRelic);
+    applySaveLoadout(withRelic);
+    try {
+      await withMistEncounter(
+        {
+          id: "enc_mist_grove",
+          adventureMapId: "adv-mist-grove",
+          objective: { kind: "clearGroups" },
+          groups: [{ atSec: 0, enemyId: "skirmisher" }],
+        },
+        async () => {
+          stageCommittedMistHunt(1000);
+          const adv = await enterMistHunt();
+          await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+            maxFrames: 600,
+          });
+          expect(
+            adv.e2eGetUiTapTargets()["adventure-active-ability"],
+          ).toBeDefined();
+          const stage = (adv as unknown as { stage: StagePriv }).stage;
+          stage.player.damageable.hp = 400;
+          tapText(h(), adv, "Rally");
+          expect(stage.player.damageable.hp).toBeGreaterThan(400);
+          const guard = adv as unknown as {
+            encounter: { status: string };
+            onUseActiveAbility(id: string): void;
+          };
+          const status = guard.encounter.status;
+          guard.encounter.status = "lost";
+          guard.onUseActiveAbility("rally");
+          guard.encounter.status = status;
+          tapText(h(), adv, "Flee");
+          await h().stepUntil(() => h().game.scene.isActive("Town"), {
+            maxFrames: 600,
+          });
+        },
+      );
+    } finally {
+      setSave(town.registry, original);
+      applySaveLoadout(original);
+    }
+  });
+
+  it("hosts shared Defense spell, status and destroy adapters", async () => {
+    await withMistEncounter(
+      {
+        id: "enc_mist_grove",
+        adventureMapId: "adv-mist-grove",
+        objective: { kind: "clearGroups" },
+        groups: [{ atSec: 0, enemyId: "skirmisher" }],
+      },
+      async () => {
+        stageCommittedMistHunt(1000);
+        const adv = await enterMistHunt();
+        await h().stepUntil(() => findText(adv, "Skirmisher") !== null, {
+          maxFrames: 600,
+        });
+        const priv = adv as unknown as {
+          stage: StageDebug;
+          combatHud: HudControls;
+          consumables: HudControls["consumables"];
+        };
+        const stage = priv.stage;
+        const enemy = stage.enemies[0]!;
+        enemy.damageable.maxHp = 100_000;
+        enemy.damageable.hp = 100_000;
+        enemy.sprite.setPosition(
+          stage.player.sprite.x,
+          stage.player.sprite.y - 60,
+        );
+        enemy.sprite.body?.reset(enemy.sprite.x, enemy.sprite.y);
+        const bar = stage.spellBar as unknown as {
+          onCastRequest(id: string, slot: number): void;
+          onAutoCastToggle(slot: number): void;
+          onGroundCastArm(id: string, pointer: unknown): void;
+          onGroundCastCancel(): void;
+        };
+
+        const bounds = stage.fieldBounds;
+        expect(bounds.maxX).toBeGreaterThan(bounds.minX);
+        expect(stage.registry).toBe(adv.registry);
+        expect(stage.findEnemy("missing")).toBeUndefined();
+        expect(stage.findEnemy(enemy.id)).toBeDefined();
+        expect(stage.findEnemyInstance("missing")).toBeUndefined();
+        expect(stage.findEnemyInstance(enemy.id)).toBeDefined();
+        expect(stage.gearEnemyLookup("missing")).toBeUndefined();
+        expect(stage.gearEnemyLookup(enemy.id)).toBeDefined();
+        stage.onWeaponHit(enemy.id, 1);
+        stage.onPlayerProjectileDebuffs([]);
+        stage.nextPlayerProjectileId();
+        stage.flashNova(enemy.sprite.x, enemy.sprite.y, 10, {
+          blastTextureKey: "missing",
+        });
+        stage.delayedCall(1, () => {});
+        h().step(2);
+        expect(["melee", "ranged"]).toContain(stage.resolveStrikeMode(false));
+        expect(["melee", "ranged"]).toContain(stage.resolveStrikeMode(true));
+
+        const host = priv.consumables.host;
+        expect(host.enemyTargets().length).toBeGreaterThan(0);
+        expect(host.focusEnemyId()).not.toBeUndefined();
+        expect(host.enemySpellStatus()).toBeDefined();
+        const drawable = adv.add.rectangle(0, 0, 1, 1);
+        host.registerWorldDraw(drawable);
+        host.registerUiDraw(drawable);
+        host.flashNova(enemy.sprite.x, enemy.sprite.y, 10, {
+          blastTextureKey: "missing",
+        });
+        drawable.destroy();
+
+        bar.onGroundCastArm("flamestrike", {});
+        expect(stage.pendingGroundCast).toBe("flamestrike");
+        bar.onGroundCastCancel();
+        expect(stage.pendingGroundCast).toBeNull();
+        bar.onAutoCastToggle(99);
+        bar.onCastRequest("fire_bolt", 0);
+        h().step(30);
+
+        const hooks = stage.hooks;
+        const originalCanAct = hooks.canAct;
+        hooks.canAct = () => false;
+        stage.requestAttack();
+        bar.onCastRequest("fire_bolt", 0);
+        bar.onGroundCastArm("flamestrike", {});
+        hooks.canAct = originalCanAct;
+        expect(stage.pendingGroundCast).toBeNull();
+
+        stage.player.damageable.hp = 400;
+        stage.spellDirector.onSpellCastRequest("heal", 0, 0);
+        h().step(2);
+        expect(stage.spellCaster.isChanneling()).toBe(true);
+        stage.requestAttack();
+        stage.stick.setE2eOverride(0, -1);
+        h().step(2);
+        stage.stick.setE2eOverride(0, 0);
+        expect(stage.spellCaster.isChanneling()).toBe(false);
+
+        enemy.damageable.alive = false;
+        stage.updateEnemies(16);
+        stage.requestAttack();
+        enemy.damageable.alive = true;
+        await h().stepUntil(() => stage.player.canAttack(), {
+          maxFrames: 300,
+        });
+
+        stage.player.setAttackMode("auto");
+        stage.requestAttack();
+        await h().stepUntil(() => stage.player.canAttack(), {
+          maxFrames: 300,
+        });
+        stage.player.setAttackMode("ranged");
+        stage.requestAttack();
+        await h().stepUntil(() => stage.player.canAttack(), {
+          maxFrames: 300,
+        });
+        stage.player.setAttackMode("melee");
+
+        stage.spellDirector.onSpellCastRequest("lightning_shield", 0, 0);
+        expect(stage.lightningShieldCharges).toBeGreaterThan(0);
+        const hit = { damage: 5, critChancePct: 0, critDamagePct: 0 };
+        stage.landEnemyHit(enemy, hit);
+        stage.lightningShieldStunMs = 0;
+        stage.lightningShieldShockDamage = 0;
+        stage.lightningShieldCharges = 1;
+        stage.lightningShieldEndsAt = adv.time.now + 8000;
+        stage.landEnemyHit(enemy, hit);
+
+        stage.spellDirector.onSpellCastRequest("frost_armor", 0, 0);
+        h().step(30);
+        expect(stage.frostArmorChargesLeft).toBe(3);
+        syncFrostArmorFromRun({
+          endsAt: adv.time.now - 1,
+          chargesLeft: 1,
+          absorbPerCharge: 10,
+        });
+        h().step(2);
+        expect(stage.frostArmorChargesLeft).toBe(0);
+        syncFrostArmorFromRun({
+          endsAt: adv.time.now - 1,
+          chargesLeft: 0,
+          absorbPerCharge: 10,
+        });
+        h().step(2);
+        syncFrostArmorFromRun({
+          endsAt: adv.time.now + 10_000,
+          chargesLeft: 3,
+          absorbPerCharge: 100,
+        });
+        h().step(2);
+        frostArmorMitigateMelee(100);
+        frostArmorMitigateMelee(100);
+        frostArmorMitigateMelee(100);
+        h().step(2);
+        const catalog = getSpellCatalog();
+        setSpellCatalog(catalog.filter((s) => s.id !== "frost_armor"));
+        try {
+          stage.onFrostArmorShatter();
+        } finally {
+          setSpellCatalog(catalog);
+        }
+
+        stage.spellDirector.onSpellCastRequest("blink", 0, 0);
+        stage.spellDirector.onSpellCastRequest("water_totem", 0, 0);
+        stage.spellDirector.onSpellCastRequest("ice_wall", 0, 0);
+        h().step(2);
+        expect(stage.totems.length).toBeGreaterThan(0);
+        expect(stage.iceWallExpires.length).toBeGreaterThan(0);
+
+        stage.pendingDeaths.push({ id: "ghost" });
+        stage.flushDeaths();
+
+        tapText(h(), adv, "Flee");
+        await h().stepUntil(() => h().game.scene.isActive("Town"), {
+          maxFrames: 600,
+        });
+      },
+    );
+  });
+
   it("publishes the Adventure scene to the E2E hook", async () => {
     vi.stubEnv("VITE_E2E", "true");
     const current = getSave(town.registry);
@@ -355,6 +810,13 @@ describe("AdventureScene (real Phaser)", { timeout: 60_000 }, () => {
     try {
       const adv = await enterMistHunt();
       expect(getE2EState().scene).toBe("Adventure");
+      const bootData = (
+        adv as unknown as {
+          boot: Parameters<typeof drawAdventureMap>[1];
+        }
+      ).boot;
+      adv.textures.remove("adv_mist_hunt_map");
+      drawAdventureMap(adv, bootData);
       tapText(h(), adv, "Flee");
       await h().stepUntil(() => h().game.scene.isActive("Town"), {
         maxFrames: 600,

@@ -50,6 +50,7 @@ import { DefenseNightEndHold } from "./DefenseNightEndHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
 import type { DefenseGroundAimHost } from "./DefenseGroundAim";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { CombatHostBase } from "../../combat/combatHost";
 import type { DefenseTotem } from "./DefenseSpellResolve";
 import type { SpellBlastFxDef } from "./DefensePlayerCombat";
 
@@ -93,6 +94,7 @@ export type DefenseServices = {
  * the same fields directly.
  */
 export class DefenseRunState
+  extends CombatHostBase
   implements
     DefenseSpellDirectorHost,
     DefensePlayerCombatHost,
@@ -202,21 +204,15 @@ export class DefenseRunState
   private pendingGroundCastId: string | null = null;
 
   // Services (see DefenseServices).
-  readonly wu: DefenseServices["wu"];
   readonly enemyTargets: DefenseServices["enemyTargets"];
   readonly resolveStrikeMode: DefenseServices["resolveStrikeMode"];
   readonly flashNova: DefenseServices["flashNova"];
-  readonly timeNow: DefenseServices["timeNow"];
-  readonly delayedCall: DefenseServices["delayedCall"];
-  readonly registerWorldDraw: DefenseServices["registerWorldDraw"];
-  readonly maskWorldObject: DefenseServices["registerWorldDraw"];
   readonly beginSpellCast: DefenseServices["beginSpellCast"];
   private readonly onPendingGroundCastChanged: DefenseServices["onPendingGroundCastChanged"];
+  // wu, timeNow, delayedCall, registerWorldDraw, maskWorldObject inherited from CombatHostBase and assigned in constructor.
 
-  constructor(
-    readonly scene: Phaser.Scene,
-    services: DefenseServices,
-  ) {
+  constructor(scene: Phaser.Scene, services: DefenseServices) {
+    super(scene, null);
     this.enemyIceRootFx = new EnemyIceRootFxController(scene);
     this.enemyIceStunFx = new EnemyIceStunFxController(scene);
     this.enemyBurnFx = new EnemyBurnFxController(scene);

@@ -79,6 +79,7 @@ import {
   publishHudDebug,
 } from "./DefenseHudButtons";
 import { AllyReviveButton } from "../../ui/hud/AllyReviveButton";
+import { adventureActiveAbilityTestId } from "../adventure/adventureCombatHudIds";
 
 export type DefenseHudControllerDeps = {
   scene: Phaser.Scene;
@@ -118,6 +119,7 @@ export type DefenseHudBuild = {
   topHud: DefenseTopHud;
   /** Live talent buffs (stacks and seconds) packed into the top bar. */
   talentBuffBar: TalentBuffBar;
+
   debugBtn: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
@@ -137,11 +139,148 @@ export type DefenseHudBuild = {
   setGroundAim: (spellId: string | null) => void;
 };
 
+/** Adventure combat HUD inputs: stage-owned spell bar plus the shared buttons. */
+export type AdventureHudControllerDeps = {
+  scene: Phaser.Scene;
+  registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
+  /** Spell bar owned by `AdventureCombatStage`. */
+  spellBar: SpellBar;
+  onManualAttack: () => void;
+  onFlee: () => void;
+  onUsePotion: () => void;
+  onUseBomb: () => void;
+  /** Gear-granted active ability tapped (one button per ability). */
+  onUseActive: (abilityId: string) => void;
+};
+
+export type AdventureHudBuild = {
+  attackButton: Phaser.GameObjects.Container;
+  fleeBtn: TouchButtonHandle;
+  potionBtn: TouchButtonHandle;
+  bombBtn: TouchButtonHandle;
+  /** Present only while the equipped gear grants an active ability. */
+  activeAbilityBtns: ActiveAbilityButton[];
+  uiBlockers: Phaser.GameObjects.GameObject[];
+};
+
 /** Combat HUD chrome, toggles, spell bar, stick mask; action buttons in `DefenseHudButtons`. */
 export function createDefenseHudController(
   deps: DefenseHudControllerDeps,
 ): DefenseHudBuild {
   return runDefenseUiFactory(deps.scene, () => buildDefenseHudController(deps));
+}
+
+/** Adventure combat HUD: same chrome, buttons and stage spell bar as Defense. */
+export function createAdventureHudController(
+  deps: AdventureHudControllerDeps,
+): AdventureHudBuild {
+  return runDefenseUiFactory(deps.scene, () =>
+    buildAdventureHudController(deps),
+  );
+}
+
+const ACTIVE_ROW_START_DESIGN_X = 148;
+const ACTIVE_ROW_STEP_DESIGN_X = 96;
+
+function buildAdventureHudController(
+  deps: AdventureHudControllerDeps,
+): AdventureHudBuild {
+  const { scene } = deps;
+  const registerUi = deps.registerUiDraw;
+  const safe = readSafeInsets();
+  const chrome = combatChromeLayout(scene, safe);
+  const hudChrome = createCombatHudChrome(scene, safe);
+  for (const root of hudChrome.roots) registerUi(root);
+  const strip = bottomHudStripLayout(scene, safe);
+
+  const uiBlockers: Phaser.GameObjects.GameObject[] = [];
+  const addBlocker = (go: Phaser.GameObjects.GameObject) => {
+    uiBlockers.push(go);
+  };
+
+  for (const slot of deps.spellBar.getUiContainers()) addBlocker(slot);
+
+  const attackButton = createTouchCircleButton(
+    scene,
+    chrome.atkX,
+    chrome.btnY,
+    "Attack",
+    chrome.atkRadius,
+    deps.onManualAttack,
+    DEFENSE_UI_DEPTH.hudOverlayButton,
+    UI_TEXTURE.atkCircle,
+  );
+  attackButton.setData("testid", "adventure-attack");
+  registerUi(attackButton);
+  addBlocker(attackButton);
+
+  const fleeW = chrome.modeX - chrome.autoX + chrome.toggleW;
+  const fleeH = chrome.toggleH;
+  const flee = createTouchButton(
+    scene,
+    (chrome.autoX + chrome.modeX) / 2,
+    chrome.modeY,
+    "Flee",
+    deps.onFlee,
+    {
+      width: fleeW,
+      height: fleeH,
+      depth: DEFENSE_UI_DEPTH.hudOverlayButton,
+      fontSize: "16px",
+      fillColor: 0x3f3f46,
+      strokeColor: 0xa1a1aa,
+      tapPadding: scaleUiX(2),
+    },
+  );
+  flee.container.setData("testid", "adventure-flee");
+  registerUi(flee.container);
+  addBlocker(flee.container);
+
+  const activeAbilities = gearActiveAbilities();
+  // Keep the ornate plate clear of the bottom strip's top border (debugY sits
+  // on it, which clips the plate's lower rim at 540x1200).
+  const activeRowY = chrome.debugY - scaleUiY(8);
+  const activeAbilityBtns = activeAbilities.map((ability, index) => {
+    const btn = new ActiveAbilityButton(
+      scene,
+      scaleUiX(ACTIVE_ROW_START_DESIGN_X + index * ACTIVE_ROW_STEP_DESIGN_X),
+      activeRowY,
+      ability.name,
+      () => deps.onUseActive(ability.id),
+      adventureActiveAbilityTestId(activeAbilities.length, ability.id),
+    );
+    btn.abilityId = ability.id;
+    btn.setVisible(true);
+    registerUi(btn.container);
+    addBlocker(btn.container);
+    return btn;
+  });
+
+  const { potionBtn, bombBtn } = createDefenseHudActionButtons(
+    {
+      scene,
+      safe,
+      rowY: strip.stripTop - scaleUiY(8) - DEFENSE_CONSUMABLE_BUTTON.height / 2,
+      showLeave: false,
+      onUsePotion: deps.onUsePotion,
+      onUseBomb: deps.onUseBomb,
+    },
+    (go) => {
+      registerUi(go);
+      addBlocker(go);
+    },
+  );
+  potionBtn.container.setData("testid", "adventure-potion");
+  bombBtn.container.setData("testid", "adventure-bomb");
+
+  return {
+    attackButton,
+    fleeBtn: flee,
+    potionBtn,
+    bombBtn,
+    activeAbilityBtns,
+    uiBlockers,
+  };
 }
 
 /** Mirrors DEFENSE_TOP_CHROME_TRIM_PX: the visible top band is the HUD band minus this. */
@@ -246,7 +385,7 @@ function buildDefenseHudController(
       onCastRequest: (id) => deps.onSpellCastRequest(id),
       onAutoCastToggle: (slot) => deps.onSpellAutoCastToggle(slot),
       onGroundCastArm: (id, pointer) => deps.onGroundCastArm(id, pointer),
-      onGroundCastCancel: () => deps.onGroundCastCancel(),
+      onGroundCastCancel: deps.onGroundCastCancel,
     },
   );
   spellBar.refreshAutoCastBorders(

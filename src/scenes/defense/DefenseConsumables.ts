@@ -56,6 +56,8 @@ export type DefenseConsumablesHost = {
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   /** False once the night has ended or a modal pauses play. */
   canAct: () => boolean;
+  /** Called after a charge is spent (e.g. persist a shared save). */
+  onUsed?: (() => void) | undefined;
 };
 
 /**
@@ -204,6 +206,7 @@ export class DefenseConsumables {
     if (spent) h.save.consumables = spent.consumables;
     this.readyAt[kind] = now + def.cooldownMs;
     this.refresh(true);
+    h.onUsed?.();
   }
 
   private throwBomb(
