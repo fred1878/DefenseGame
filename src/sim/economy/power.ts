@@ -1678,6 +1678,9 @@ export function nightPressure(
     for (const b of power.bonusDps) {
       bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);
     }
+    // Powder Keg / Ignite ride the bar's casts; price them at the same share
+    // of the paper rotation that spells actually reach in a fight.
+    bonus *= model.spellUptime;
     // Bombs take spell and bomb gear; Detonate makes one every cooldown worth
     // `multiplier` times its damage, so only the extra share is counted.
     const bombMult = power.bombDamageMult * power.spellMult;

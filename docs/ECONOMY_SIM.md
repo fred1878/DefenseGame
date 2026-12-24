@@ -1274,6 +1274,31 @@ and 0.397 held out, and 1.067 on the 13-fight validation sample (96%
 predicted, 77% real). This refit lowers the overall, train and validation log
 loss, but raises the held-out log loss slightly (0.397 → 0.449).
 
+### Refit (December 2026, tuned sweep 51352990644)
+
+After the wave tuning, the by-build miss stayed: destruction 71% predicted
+against 56% real (+15 pts) and no-spend 37% against 52% (−15 pts), with the
+errors cancelling in the overall total (74% vs 79%). The cause was the stale
+16 December strategy offsets plus two pricing bugs: `savePressure` and
+`fightSample` priced the default starting bar instead of the save's own bar,
+and Powder Keg / Ignite bonus DPS was priced from the paper cast rate without
+the measured `spellUptime`.
+
+Fix applied in `DEFAULT_POWER_MODEL`: `savePressure` and `fightSample` now
+price the save's own bar (`save.spellBar.slots`); bonus DPS is multiplied by
+`spellUptime` in `nightPressure`; and the night factor stays a separate
+additive term. The fit stays level-only (additive log-odds per build): a
+per-build steepness was considered and rejected, since it is not reproducible
+by `fitCalibrationOffsets`, overfits on roughly 25 fights per (build, tier)
+cell, and was applied inconsistently (the stage resolver used the global
+steepness). The strategy offsets were fitted alongside the steepness, so they
+are not valid without it; they were reverted to the pre-change baseline (run
+130) and a real level-only re-fit is pending on the next corpus. The reported
+sweep result (log loss 0.415 → 0.347, overall 74% → 78% against 79% real,
+every build within 2 points) was measured with the steepness included; the
+level-only result is pending re-measurement on the next corpus. Night
+residuals remain and are tracked by the separate night factor.
+
 ### The `crowdControl` 0
 
 The shipped model carries `crowdControl` 0.3; harness refits pin it at 0

@@ -42,7 +42,7 @@ export function savePressure(
     model,
     talentBonus(data.talents, save.talents),
     talentAbilities(data.talents, save.talents),
-    undefined,
+    save.spellBar.slots,
     save.night,
   );
   return nightPressure(
@@ -987,7 +987,7 @@ export function fightSample(
       DEFAULT_POWER_MODEL,
       talentBonus(data.talents, save.talents),
       talentAbilities(data.talents, save.talents),
-      undefined,
+      save.spellBar.slots,
       save.night,
     ),
     night: nightFor(data, save.night),
