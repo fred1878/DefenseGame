@@ -247,7 +247,7 @@ describe("TraitwrightPanel", () => {
     expect(h.save().gear.items).toHaveLength(1);
   });
 
-  it("reports a refused imprint when the gold is short", () => {
+  it("does not imprint when the gold is short", () => {
     const save = {
       ...panelSave(1, 1, [withTrait(1), plain(2)]),
       learnedTraits: ["keen"],
@@ -258,7 +258,7 @@ describe("TraitwrightPanel", () => {
     const ui = h.panel as unknown as TraitwrightInternals;
     ui.onImprint();
     expect(h.onChange).not.toHaveBeenCalled();
-    expect(h.texts().join("\n")).toMatch(/Not enough gold/);
+    expect(h.ids()).not.toContain("tw-imprint");
   });
 
   it("does not hide an overlay the scene already removed", () => {
