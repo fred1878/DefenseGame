@@ -19905,8 +19905,7 @@ window.CONFIG_MOCK = {
                 "abilities": [
                   {
                     "kind": "lineStun",
-                    "chancePct": 10,
-                    "stunMs": 500,
+                    "chancePct": 50,
                     "widthWu": 35,
                     "lengthWu": 200
                   }

@@ -25,5 +25,4 @@ export {
   type ActionStyle,
   type ActionView,
   shopActions,
-  shopFootnote,
 } from "./shopPanelActions";

@@ -452,6 +452,35 @@ describe("upgradeStructure", () => {
     expect(yardLevelForTier(cfg(), 4)).toBeNull();
   });
 
+  it("gates ballista L2 on Yard 3 while the type unlocks at Yard 2", () => {
+    const pick = { typeId: "ballista", level: 1, ruined: false } as const;
+    const hp = cfg().types.ballista.levels[0]!.hp;
+    const saveY2 = {
+      ...saveWith(2, 500),
+      defense: {
+        ...saveWith(2, 500).defense,
+        structures: [
+          {
+            uid: "b1",
+            typeId: "ballista",
+            tileX: 6,
+            tileY: 12,
+            level: 1,
+            hp,
+          },
+        ],
+      },
+    } as SaveGame;
+    expect(structureUpgradeQuote(cfg(), saveY2, pick)!.blocked).toBe(
+      "Needs Yard L3",
+    );
+    const saveY3 = {
+      ...saveY2,
+      buildings: { ...saveY2.buildings, yard: 3 },
+    };
+    expect(structureUpgradeQuote(cfg(), saveY3, pick)!.blocked).toBeNull();
+  });
+
   it("quotes the next tier and gates it by the Yard level", () => {
     const s = { typeId: "palisade", level: 1, ruined: false } as const;
     const q1 = structureUpgradeQuote(cfg(), withPalisade(1, 500), s)!;

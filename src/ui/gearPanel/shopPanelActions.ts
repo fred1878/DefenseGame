@@ -1,11 +1,8 @@
-/**
- * Bottom action bar, the bag purse line and the panel footnote.
- */
+/** Bottom action bar and the bag purse line. */
 import type { SaveGame } from "../../core/save/saveTypes";
 import { hasEnoughGold } from "../../core/economyPolicy";
 import { bagItems, isItemLocked } from "../../gear/inventory";
 import type { UiIconName } from "../icons/uiIcons";
-import { DG_THEME } from "../theme/dgTheme";
 import {
   bagEntries,
   filteredBagEntries,
@@ -171,54 +168,4 @@ export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
   const upgrades = upgradesInReach(ctx, save);
   if (upgrades > 0) parts.push(`${plural(upgrades, "upgrade")} waiting`);
   return parts.join(" · ");
-}
-
-const SOLD_FOR_GOLD_STATUS = /^Sold .+ for \d+g$/;
-
-/** Post-sale gold recap: hidden under footnotes when slips already show prices. */
-export function footnoteStatusText(status: string): string {
-  return SOLD_FOR_GOLD_STATUS.test(status) ? "" : status;
-}
-
-/**
- * Line under the action bar: the last status message, else a hint. Buy and Sell
- * skip the purse and post-sale gold recap; slips and the bar already carry
- * prices, and other Sell statuses (confirm, lock) still land here.
- */
-export function shopFootnote(
-  ctx: GearPanelContext,
-  save: SaveGame,
-  state: GearPanelState,
-): { text: string; color: string } {
-  if (state.tab === "bag") {
-    const text = state.status ? footnoteStatusText(state.status) : "";
-    return {
-      text,
-      color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-    };
-  }
-  if (state.status)
-    return { text: state.status, color: DG_THEME.accentGoldBright };
-  // A full bag greys Buy for the chosen item before the tap: the line says
-  // why, since the card's own price is still payable in gold.
-  if (state.tab === "shop" && ctx.shop) {
-    const entry =
-      state.selectedOffer === null
-        ? undefined
-        : shopEntries(ctx, save).find((e) => e.key === state.selectedOffer);
-    if (entry?.kind === "item" && bagIsFull(ctx, save)) {
-      // A locked piece holds a cell it cannot be sold out of, so the line
-      // counts it: "sell something" is not an option for those.
-      const locked = bagEntries(ctx, save).filter((e) =>
-        isItemLocked(save.gear, e.key),
-      ).length;
-      return {
-        text: `Bag is full — sell something first${locked > 0 ? ` (${locked} locked)` : ""}`,
-        color: DG_THEME.stateNegative,
-      };
-    }
-  }
-  // The mockup ends on the action bar: a card already carries its price and
-  // state, so the buy tab has nothing left to say under it.
-  return { text: "", color: DG_THEME.textSecondary };
 }

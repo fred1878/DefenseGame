@@ -19,6 +19,7 @@ export const PLAYER_ANIM_CLIPS = [
   "run",
   "attack",
   "runAttack",
+  "dash",
   "cast",
   "castInstant",
 ] as const;
@@ -32,6 +33,7 @@ export const PLAYER_SHEET_CELL_BY_CLIP: Record<PlayerAnimClip, number> = {
   run: 108,
   attack: 128,
   runAttack: 108,
+  dash: 92,
   cast: 96,
   castInstant: 108,
 };
@@ -51,9 +53,11 @@ const PLAYER_DIRECTIONS: readonly PlayerDirection[] = [
 /**
  * Foot line and head-to-foot height as fractions of the source cell, measured
  * per clip and direction from the packed sheets. Each frame's hero body is the
- * solid core (2px erosion, then 3px dilation inside the opaque pixels) so a
- * raised blade, a sword tip or spell effects do not inflate the height; the
- * value is the median across the frames of the row.
+ * solid core (2px erosion, then 3px dilation inside the opaque pixels, alpha
+ * greater than 128) so a raised blade, a sword tip or spell effects do not
+ * inflate the height; the value is the median across the frames of the row.
+ * `scripts/assets/validate-hero-clip-metrics.mjs` checks these tables against
+ * the packed sheets.
  */
 const PLAYER_CLIP_FOOT_FRACTION: Record<
   PlayerAnimClip,
@@ -108,6 +112,16 @@ const PLAYER_CLIP_FOOT_FRACTION: Record<
     nw: 89 / 108,
     w: 90.5 / 108,
     sw: 92 / 108,
+  },
+  dash: {
+    s: 80 / 92,
+    se: 76.5 / 92,
+    e: 76 / 92,
+    ne: 76 / 92,
+    n: 78 / 92,
+    nw: 73 / 92,
+    w: 77 / 92,
+    sw: 79 / 92,
   },
   cast: {
     s: 79 / 96,
@@ -185,6 +199,16 @@ const PLAYER_CLIP_BODY_HEIGHT_FRACTION: Record<
     w: 72 / 108,
     sw: 73 / 108,
   },
+  dash: {
+    s: 58.5 / 92,
+    se: 54.5 / 92,
+    e: 56 / 92,
+    ne: 57 / 92,
+    n: 59.5 / 92,
+    nw: 54 / 92,
+    w: 59 / 92,
+    sw: 58.5 / 92,
+  },
   cast: {
     s: 63 / 96,
     se: 64 / 96,
@@ -235,6 +259,7 @@ export const PLAYER_ANIM_SPEC: Record<PlayerAnimClip, PlayerClipSpec> = {
   run: { frames: 8, frameRate: 1000 / 100, loop: true },
   attack: { frames: 8, frameRate: 1000 / 100, loop: false },
   runAttack: { frames: 8, frameRate: 1000 / 100, loop: false },
+  dash: { frames: 4, frameRate: 1000 / 50, loop: false },
   cast: { frames: 3, frameRate: 1000 / 150, loop: false },
   castInstant: { frames: 4, frameRate: 1000 / 200, loop: false },
 };
@@ -291,6 +316,7 @@ const PLAYER_SHEET_FILE_BY_CLIP: Record<PlayerAnimClip, string> = {
   run: "sprites/hero/hero-run_8dir.png",
   attack: "sprites/hero/hero-sword-swing_8dir.png",
   runAttack: "sprites/hero/hero-run-attack_8dir.png",
+  dash: "sprites/hero/hero-dash_8dir.png",
   cast: "sprites/hero/hero-cast_8dir.png",
   castInstant: "sprites/hero/hero-instant-cast_8dir.png",
 };
@@ -322,6 +348,27 @@ export function playerAnimDurationMs(
 ): number {
   const spec = PLAYER_ANIM_SPEC[clip];
   return (playerAnimFrameCount(clip, dir) / spec.frameRate) * 1000;
+}
+
+/** Drawn body height as a fraction of the clip cell, for this clip and facing. */
+export function playerClipBodyHeightFraction(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+): number {
+  return PLAYER_CLIP_BODY_HEIGHT_FRACTION[clip][dir];
+}
+
+/** Foot line as a fraction of the clip cell, for this clip and facing. */
+export function playerClipFootFraction(
+  clip: PlayerAnimClip,
+  dir: PlayerDirection,
+): number {
+  return PLAYER_CLIP_FOOT_FRACTION[clip][dir];
+}
+
+/** Shared head-to-foot display height for a facing (baseline art px). */
+export function playerBodyHeightDisplayPx(dir: PlayerDirection): number {
+  return PLAYER_BODY_HEIGHT_DISPLAY_BY_DIRECTION[dir];
 }
 
 /**

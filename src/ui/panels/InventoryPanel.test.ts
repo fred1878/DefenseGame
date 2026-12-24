@@ -104,15 +104,17 @@ describe("InventoryPanel", () => {
   });
 
   it("locks a held bag item and greys its Sell", () => {
-    const h = open(panelSave(1, 0, [owned(1, "leather_cap")]));
+    const h = open(
+      panelSave(2, 0, [owned(1, "leather_cap"), owned(2, "iron_sword")]),
+    );
     h.hold("inv-bag-0");
-    expect(h.save().gear.lockedUids).toEqual([1]);
-    expect(h.texts().join("\n")).toMatch(/Locked Leather Cap/);
-    // A hold is not a tap: the item is not selected, so Sell has no target.
+    expect(h.save().gear.lockedUids).toHaveLength(1);
+    h.tap("inv-bag-0");
     expect(h.ids()).not.toContain("inv-sell");
+    h.tap("inv-bag-1");
+    expect(h.ids()).toContain("inv-sell");
     h.hold("inv-bag-0");
     expect(h.save().gear.lockedUids).toEqual([]);
-    expect(h.texts().join("\n")).toMatch(/Unlocked Leather Cap/);
   });
 
   it("selects, equips, unequips and sells", () => {

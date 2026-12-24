@@ -220,7 +220,10 @@ export function updateDefenseSpellChanneling(
   shouldLockMeleeAimFacing: () => boolean,
 ): void {
   if (!host.spellCaster.isChanneling()) return;
-  host.player.sprite.setVelocity(0, 0);
+  // A moving cast keeps walking; a rooted windup / channel holds the hero still.
+  if (!host.spellCaster.castAllowsMovement()) {
+    host.player.sprite.setVelocity(0, 0);
+  }
   tickChanneledDamage(host, director, delta);
   const channel = host.spellCaster.updateChannel(delta, dir.x, dir.y);
   if (channel.type === "windup" || channel.type === "channeling") {

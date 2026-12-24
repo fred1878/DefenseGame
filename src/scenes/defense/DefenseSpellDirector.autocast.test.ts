@@ -84,6 +84,7 @@ function spellDirectorTestHost(
 ): DefenseSpellDirectorHost {
   const player = {
     canAttack: () => true,
+    isDashing: () => false,
     mode: "auto" as const,
     sprite: { x: 0, y: 0, setVelocity: vi.fn() },
     getFacingAngle: () => 0,

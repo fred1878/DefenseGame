@@ -187,6 +187,7 @@ describe("spellTargeting", () => {
     ).toBe("ground");
     expect(spellTargetMode(def({ mechanicType: "channeled" }))).toBe("none");
     expect(spellTargetMode(def({ mechanicType: "projectile" }))).toBe("none");
+    expect(spellTargetMode(def({ mechanicType: "dash" }))).toBe("self");
     expect(
       spellRequiresManualTarget(
         def({
@@ -202,6 +203,11 @@ describe("spellTargeting", () => {
     expect(spellRequiresStationary(def({ channelMs: 0 }))).toBe(false);
     expect(spellRequiresStationary(def({ channelMs: 500 }))).toBe(true);
     expect(spellRequiresStationary(def({ castMs: 200 }))).toBe(true);
+    expect(
+      spellRequiresStationary(
+        def({ castMs: 200, castWhileMoving: true, castMoveSpeedPct: 55 }),
+      ),
+    ).toBe(false);
     expect(
       spellRequiresStationary(def({ castMs: 150, castUninterruptible: true })),
     ).toBe(false);

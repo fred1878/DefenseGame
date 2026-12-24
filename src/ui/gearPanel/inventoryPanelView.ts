@@ -17,7 +17,6 @@ import { codexPageView, type CodexPageView } from "./codexView";
 import { saveTalentBonus } from "../../talents/talentRuntime";
 import { iconForSlot, type UiIconName } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
-import { footnoteStatusText } from "./shopPanelActions";
 import {
   bagCapacityWithPermanents,
   relicSlotUnlocked,
@@ -86,7 +85,6 @@ export type InventoryView = {
   tiles: BagTileView[];
   detail: DetailView | null;
   actions: ActionView[];
-  footnote: { text: string; color: string };
   /** Gear tab's category filter chips; empty on the other tabs. */
   chips: ChipView[];
   /** Uniques tab badge: found / total over every authored unique. */
@@ -303,13 +301,6 @@ export function inventoryView(
         ? consumableDetail(ctx, save, state)
         : itemDetail(ctx, save, state),
     actions: uniques ? [] : actions(ctx, save, state),
-    footnote: (() => {
-      const text = state.status ? footnoteStatusText(state.status) : "";
-      return {
-        text,
-        color: text ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-      };
-    })(),
     codexBadge: `${codexProgress.found}/${codexProgress.total}`,
     codex: uniques
       ? codexPageView(

@@ -13,6 +13,14 @@ import { Player } from "./Player";
 function mockPlayer(hpMax = 100): Player {
   const body = {
     velocity: { x: 0, y: 0 },
+    position: { x: 0, y: 0 },
+    prev: { copy: vi.fn() },
+    prevFrame: { copy: vi.fn() },
+    autoFrame: { copy: vi.fn() },
+    updateFromGameObject: vi.fn(() => {
+      body.position.x = sprite.x;
+      body.position.y = sprite.y;
+    }),
     setVelocity: vi.fn((x: number, y: number) => {
       body.velocity.x = x;
       body.velocity.y = y;
@@ -32,6 +40,10 @@ function mockPlayer(hpMax = 100): Player {
     }),
     setDisplaySize: vi.fn(),
     setOrigin: vi.fn(),
+    setPosition: vi.fn((x: number, y: number) => {
+      sprite.x = x;
+      sprite.y = y;
+    }),
     displayOriginX: 0,
     displayOriginY: 0,
     setDepth: vi.fn(),
@@ -487,6 +499,70 @@ describe("Player spell cast animation", () => {
     player.setVelocityFromStick(1, 0, 200);
 
     expect(lastPlay(player)).toBe("player_cast_e");
+  });
+
+  it("walks during a moving cast and shows the cast pose when it stops", () => {
+    const player = mockPlayer();
+    player.setVelocityFromStick(1, 0, 200);
+    player.showSpellCast("windup", 380, true);
+    expect(lastPlay(player)).toBe("player_walk_e");
+    expect((player.sprite.anims as { timeScale: number }).timeScale).toBe(1);
+
+    player.setVelocityFromStick(0, 0, 200);
+    expect(lastPlay(player)).toBe("player_cast_e");
+
+    player.showSpellCast(null);
+    expect(lastPlay(player)).toBe("player_idle_e");
+  });
+});
+
+describe("Player dash", () => {
+  it("plays the dash clip and glides to the landing point over its duration", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+
+    player.startDash(0, 0, 200, 0, 200, 0);
+    expect(lastPlay(player)).toBe("player_dash_e");
+    expect(player.isDashing()).toBe(true);
+
+    expect(player.tickDash(100)).toBe(true);
+    expect(player.sprite.x).toBeCloseTo(100);
+    expect(player.sprite.y).toBeCloseTo(0);
+    expect(player.isDashing()).toBe(true);
+
+    expect(player.tickDash(100)).toBe(false);
+    expect(player.sprite.x).toBeCloseTo(200);
+    expect(player.isDashing()).toBe(false);
+    expect(lastPlay(player)).toBe("player_idle_e");
+  });
+
+  it("keeps the dash clip over an instant cast pose started by the same tap", () => {
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+    player.showInstantCast();
+    expect(lastPlay(player)).toBe("player_castInstant_e");
+
+    player.startDash(0, 0, 50, 50, 200, Math.PI / 4);
+
+    expect(lastPlay(player)).toBe("player_dash_se");
+    expect(player.getFacingAngle()).toBeCloseTo(Math.PI / 4);
+  });
+
+  it("does not tick when no dash is active", () => {
+    const player = mockPlayer();
+    expect(player.tickDash(16)).toBe(false);
+    expect(player.isDashing()).toBe(false);
+  });
+
+  it("still moves the sprite when the body is missing", () => {
+    const player = mockPlayer();
+    (player.sprite as unknown as { body: unknown }).body = null;
+
+    player.startDash(0, 0, 200, 0, 200, 0);
+    expect(player.tickDash(100)).toBe(true);
+    expect(player.sprite.x).toBeCloseTo(100);
+    expect(player.tickDash(100)).toBe(false);
+    expect(player.sprite.x).toBeCloseTo(200);
   });
 });
 

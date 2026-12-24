@@ -383,7 +383,7 @@ than `maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressur
 through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
 fight time), so defaults of zero leave every other strategy unchanged.
 
-The tar pit, the ballista and the catapult need Yard 3, so a Yard-2 fortifier
+The tar pit needs Yard 3; the ballista and catapult unlock at Yard 2 but their L2 tiers need Yard 3, so a Yard-2 fortifier
 buys palisades, spike traps, arrow turrets and powder kegs only. After each night the
 fortifier pays `nightRepairGold` (wear on solids, a share of trap charges, the
 tar pit's `wonNightChargeWearPct` as a floor under that share, keg re-buys,
@@ -1338,6 +1338,30 @@ gate and no damage calibration) scores log loss 0.384 overall, 0.377 on train
 and 0.397 held out, and 1.067 on the 13-fight validation sample (96%
 predicted, 77% real). This refit lowers the overall, train and validation log
 loss, but raises the held-out log loss slightly (0.397 → 0.449).
+
+### Refit (December 2026, tuned sweep 51352990644)
+
+After the wave tuning, the by-build miss stayed: destruction 71% predicted
+against 56% real (+15 pts) and no-spend 37% against 52% (−15 pts), with the
+errors cancelling in the overall total (74% vs 79%). The cause was the stale
+16 December strategy offsets plus two pricing bugs: `savePressure` and
+`fightSample` priced the default starting bar instead of the save's own bar,
+and Powder Keg / Ignite bonus DPS was priced from the paper cast rate without
+the measured `spellUptime`.
+
+Fix applied in `DEFAULT_POWER_MODEL`: `savePressure` and `fightSample` now
+price the save's own bar (`save.spellBar.slots`); bonus DPS is multiplied by
+`spellUptime` in `nightPressure`; and the eight strategy offsets were refitted
+level-only on the same 1,000-fight sweep, jointly with night offsets at ridge
+1 each and with the night factor kept as a separate additive term. The fit
+stays additive log-odds per build: a per-build steepness was considered and
+rejected, since it is not reproducible by `fitCalibrationOffsets`, overfits on
+roughly 25 fights per (build, tier) cell, and was applied inconsistently (the
+stage resolver used the global steepness). On that sweep the shipped model
+scores log loss 0.366 (was 0.415), predicts 77% overall against 79% real, and
+every build is within 2 points (destruction 54/56, no-spend 51/52); these are
+in-sample scores for the offsets. Night residuals remain and are tracked by
+the separate night factor.
 
 ### The `crowdControl` 0
 

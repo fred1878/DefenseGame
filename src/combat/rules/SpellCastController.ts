@@ -44,6 +44,9 @@ export class SpellCastController {
   private castInputMode: SpellCastInputMode = "auto";
   /** Windup a stick/aim change cannot cancel (Swing). */
   private activeUninterruptible = false;
+  /** Windup that keeps the hero moving (walks during the cast). */
+  private activeCastWhileMoving = false;
+  private activeCastMoveSpeedPct = 100;
   /** Stick deflection when windup/channel started; interrupt only on aim angle change. */
   private moveInterruptBaselineX = 0;
   private moveInterruptBaselineY = 0;
@@ -55,6 +58,20 @@ export class SpellCastController {
 
   getCastInputMode(): SpellCastInputMode {
     return this.castInputMode;
+  }
+
+  /** True while a windup lets the hero keep moving (a moving cast). */
+  castAllowsMovement(): boolean {
+    return (
+      this.activeSpellId !== null &&
+      this.activeCastWhileMoving &&
+      !this.inChannel
+    );
+  }
+
+  /** Move speed percent during a moving cast (100 when the cast is rooted). */
+  castMoveSpeedPct(): number {
+    return this.activeCastMoveSpeedPct;
   }
 
   isChanneling(): boolean {
@@ -141,6 +158,8 @@ export class SpellCastController {
 
     this.castInputMode = inputMode;
     this.activeUninterruptible = def.castUninterruptible === true;
+    this.activeCastWhileMoving = def.castWhileMoving === true;
+    this.activeCastMoveSpeedPct = def.castMoveSpeedPct ?? 100;
     this.moveInterruptBaselineX = stickX;
     this.moveInterruptBaselineY = stickY;
     this.activeSpellId = spellId;
@@ -224,6 +243,7 @@ export class SpellCastController {
    * combines the two) would still be interruptible.
    */
   private stickAimChangeCancelsCast(stickX: number, stickY: number): boolean {
+    if (this.activeCastWhileMoving && !this.inChannel) return false;
     if (this.activeUninterruptible && !this.inChannel) return false;
     return stickDeflectionInterruptsCast(
       stickX,
@@ -269,6 +289,8 @@ export class SpellCastController {
   private clearCast(): void {
     this.activeSpellId = null;
     this.activeUninterruptible = false;
+    this.activeCastWhileMoving = false;
+    this.activeCastMoveSpeedPct = 100;
     this.windupElapsedMs = 0;
     this.windupDurationMs = 0;
     this.channelElapsedMs = 0;

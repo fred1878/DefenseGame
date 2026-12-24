@@ -50,6 +50,81 @@
       "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 8, "trigger": "objectiveComplete" }
     },
     {
+      "id": "enc_smuggler_cellars",
+      "adventureMapId": "adv-smuggler-cellars",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "grunt_t2", "count": 2 },
+        { "atSec": 0, "enemyId": "skirmisher" }
+      ]
+    },
+    {
+      "id": "enc_smuggler_tunnels",
+      "adventureMapId": "adv-smuggler-tunnels",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "sentry_archer" },
+        { "atSec": 0, "enemyId": "bruiser" }
+      ]
+    },
+    {
+      "id": "enc_smuggler_jetty",
+      "adventureMapId": "adv-smuggler-jetty",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "fast_sapper" },
+        { "atSec": 0, "enemyId": "bruiser_t2" }
+      ],
+      "lootOnComplete": { "tableId": "adventure-escort-t2", "rolls": 1, "level": 12, "trigger": "objectiveComplete" }
+    },
+    {
+      "id": "enc_hamlet_gate",
+      "adventureMapId": "adv-hamlet-gate",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "ward_t2" },
+        { "atSec": 0, "enemyId": "grunt_t3" }
+      ]
+    },
+    {
+      "id": "enc_lost_hamlet",
+      "adventureMapId": "adv-lost-hamlet",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "bruiser_t3" },
+        { "atSec": 0, "enemyId": "herald_t2" }
+      ]
+    },
+    {
+      "id": "enc_hamlet_reliquary",
+      "adventureMapId": "adv-hamlet-reliquary",
+      "objective": { "kind": "boss", "bossEnemyId": "shaman_t3" },
+      "groups": [
+        { "atSec": 0, "enemyId": "splitter_t2" },
+        { "atSec": 0, "enemyId": "shaman_t3" }
+      ],
+      "lootOnComplete": { "tableId": "adventure-delve-t3", "rolls": 1, "level": 18, "trigger": "objectiveComplete" }
+    },
+    {
+      "id": "enc_waystone_heath",
+      "adventureMapId": "adv-waystone-heath",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "skirmisher_t2" },
+        { "atSec": 0, "enemyId": "charger" }
+      ]
+    },
+    {
+      "id": "enc_sunken_chapel",
+      "adventureMapId": "adv-sunken-chapel",
+      "objective": { "kind": "clearGroups" },
+      "groups": [
+        { "atSec": 0, "enemyId": "herald_t2" },
+        { "atSec": 0, "enemyId": "ward_t2" }
+      ],
+      "lootOnComplete": { "tableId": "adventure-hunt-t2", "rolls": 1, "level": 10, "trigger": "objectiveComplete" }
+    },
+    {
       "id": "enc_salt_ell",
       "adventureMapId": "adv-trade-road-02",
       "objective": { "kind": "clearGroups" },

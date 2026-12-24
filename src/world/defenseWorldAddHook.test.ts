@@ -49,6 +49,7 @@ function makeScene() {
     image: (...args: unknown[]) => obj(`${prefix}image`, args),
     text: (...args: unknown[]) => obj(`${prefix}text`, args),
     sprite: (...args: unknown[]) => obj(`${prefix}sprite`, args),
+    bitmapText: (...args: unknown[]) => obj(`${prefix}bitmapText`, args),
   });
   return {
     add: factory("add."),
@@ -83,6 +84,18 @@ describe("installDefenseWorldLayerHook", () => {
     expect(layer.list).toContain(image);
   });
 
+  it("adopts new BitmapText labels (damage numbers) into the world layer", () => {
+    const scene = makeScene();
+    const layer = makeLayer();
+    install(scene, layer);
+
+    const label = (
+      scene.add as unknown as { bitmapText: (...args: unknown[]) => unknown }
+    ).bitmapText(0, 0, "dg-damage-physical-hit-out-25", "3");
+
+    expect(layer.list).toContain(label);
+  });
+
   it("re-patches the rebuilt factories on the next Defense run", () => {
     const scene = makeScene();
     const firstLayer = makeLayer();
@@ -96,12 +109,16 @@ describe("installDefenseWorldLayerHook", () => {
       image: (...args: unknown[]) => fakeGameObject("add.image", args),
       text: (...args: unknown[]) => fakeGameObject("add.text", args),
       sprite: (...args: unknown[]) => fakeGameObject("add.sprite", args),
+      bitmapText: (...args: unknown[]) =>
+        fakeGameObject("add.bitmapText", args),
     };
     scene.physics = {
       add: {
         image: (...args: unknown[]) => fakeGameObject("physics.image", args),
         text: (...args: unknown[]) => fakeGameObject("physics.text", args),
         sprite: (...args: unknown[]) => fakeGameObject("physics.sprite", args),
+        bitmapText: (...args: unknown[]) =>
+          fakeGameObject("physics.bitmapText", args),
       },
     };
     const secondLayer = makeLayer();

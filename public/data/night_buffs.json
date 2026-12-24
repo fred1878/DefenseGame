@@ -39,6 +39,14 @@
       "durationNights": 1,
       "stackRule": "max",
       "handler": "wellWard"
+    },
+    {
+      "id": "rehearsal_focus",
+      "label": "Rehearsal focus",
+      "scope": "defense",
+      "durationNights": 1,
+      "stackRule": "replace",
+      "handler": "structureRepairDiscount25"
     }
   ]
 }

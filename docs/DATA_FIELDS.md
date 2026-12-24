@@ -982,6 +982,7 @@ Level row (`levels[i]`):
 |-------|---------|
 | `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
 | `cost` | Gold: the build price on level 1, the upgrade price on later levels. |
+| `yardLevel` | Optional on tier 2 and above: Yard level required for that tier when it differs from the global `tierByYardLevel` gate (ballista and catapult L2 need Yard 3). |
 | `damage` | Damage per trap trigger, turret shot or keg blast. |
 | `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
 | `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
@@ -1053,10 +1054,10 @@ Each ability entry (`abilities[]`):
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`; `critDamageOnMeleeKill`: crit damage percent each melee kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: most stacks that can be held at once (integer ≥ 1); `gritStacks`: most stacks Grit banks; `loadedDeck`: the deck size (52 cards). |
 | `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks` / `critDamageOnMeleeKill`: how long each stack lives before it expires; `meleeCritBleed`: how long the bleed takes to pay out; `meleeHasteOnHit`: the haste window; `meleeCooldownRefund`: cooldown taken off every cooling spell, paid once per landing swing (not once per enemy the arc catches); `critMoveSpeed`: how long the move-speed window stays up; `frostBrittle`: how long Brittle lasts on the target. |
-| `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: percent chance a weapon hit stuns in a line. Multiplied by the node's rank. |
+| `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: chance a Long Second stun proc spreads down a line instead of stunning one enemy. Multiplied by the node's rank. |
 | `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled. |
 | `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken); `timeStop`: time between stop pulses; `cooldownReset`: time between full spell-cooldown resets. |
-| `stunMs` | `riposte`: stun applied by the answer; `timeStop`: how long nearby enemies and their shots stop; `reflectIgnoredHit`: stun on the attacker a reflected hit punishes; `lineStun`: stun on the target and the line behind it. |
+| `stunMs` | `riposte`: stun applied by the answer; `timeStop`: how long nearby enemies and their shots stop; `reflectIgnoredHit`: stun on the attacker a reflected hit punishes; `lineStun`: optional legacy duration when `lineStun` is a standalone weapon hit (Kairos' Due omits this and uses the Long Second proc's stun). |
 | `invulnMs` | `riposteWard`: invulnerability granted when a riposte lands. |
 | `maxMultiplier` | `hangOn`: lifesteal multiplier reached near 0 HP (1 = flat, 2 = double). |
 | `knockbackPct` | `crushingBlow`: extra knockback on a heavy blow (100 = twice as far). |
@@ -1232,6 +1233,13 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 | `blinkResolveBinarySearchIterations` | Binary search steps for partial blink path resolution. |
 | `blinkPartialMoveEpsilonWu` | Minimum WU travel to treat blink as having moved. |
 | `blinkEdgeInsetWu` | WU the blink landing point is kept inside the field edges. |
+| `dashDistanceWu` | Attempted dash travel distance in WU. |
+| `dashDurationMs` | Time in ms the hero glides to the dash landing point. |
+| `dashResolveBinarySearchIterations` | Binary search steps for partial dash path resolution. |
+| `dashPartialMoveEpsilonWu` | Minimum WU travel to treat a partial dash as having moved. |
+| `dashEdgeInsetWu` | WU the dash landing point is kept inside the field edges. |
+| `castWhileMoving` | Optional boolean. When true, the windup keeps the hero moving: the stick does not cancel it, and a moving hero plays the walk clip at `castMoveSpeedPct` of normal speed. |
+| `castMoveSpeedPct` | Move speed percent in (0, 100] while a `castWhileMoving` windup walks; required with `castWhileMoving: true`. |
 | `iceWallDistanceWu` | WU offset where ice wall is placed ahead of caster. |
 | `iceWallDurationMs` | Duration in ms before ice wall despawns. |
 | `iceWallBlockGapWu` | WU spacing between the three ice wall blocks. |
@@ -1263,13 +1271,13 @@ Root object requires a `spells` array (non-empty): `{ "spells": [ ... ] }`.
 
 ### Runtime spell row fields (not in boot parity CI)
 
-Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves.
+Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authored per row but not listed in the boot parity set—see `SpellDefinition` in `src/content/spells.ts`. `castUninterruptible: true` marks a windup a stick/aim change cannot cancel (Swing's 0.15 s cast); such a spell is not treated as "requires stationary", so auto-cast may start it while the player moves. `castWhileMoving: true` (Shadow Bolt) does the same and also keeps the hero walking: movement continues at `castMoveSpeedPct` of normal speed with the walk clip, and the cast resolves when its windup ends.
 
 For **channeled** and **channeled_area** ground zones, `baseDamage` is the **total damage budget over the channel** (before spell damage mult); tick damage splits that budget evenly across channel ticks (`channelMs` / `channelTickMs`, minimum one tick), with any remainder on the final tick. `burstDamage` remains a separate one-shot. Post-channel **linger** DoT uses `onHit.dotDps`, not `baseDamage`. **channeled_cone** strikes `channelMs / channelTickMs` times (minimum one).
 
 #### `damageType` (string; required on damaging spells)
 
-Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `impact` for metadata only.
+Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`, `dash`) may set `impact` for metadata only.
 
 `poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`. Water Totem sets `frost` and keeps `damageType: water`.
 
@@ -1284,6 +1292,7 @@ Hit-flash timing and per-family `colorFade` / `alphaFade` live in `public/data/h
 | swing, tracking_swing | baseDamage, swingRangeWu, swingArcDeg, swingFxSizePx, knockback |
 | cone, channeled_cone | baseDamage, coneRangeWu, coneArcDeg, knockback |
 | blink | blinkDistanceWu, blinkResolveBinarySearchIterations, blinkPartialMoveEpsilonWu, blinkEdgeInsetWu |
+| dash | dashDistanceWu, dashDurationMs, dashResolveBinarySearchIterations, dashPartialMoveEpsilonWu, dashEdgeInsetWu (no knockback fields) |
 | ice_wall | iceWallDistanceWu, iceWallDurationMs, iceWallBlockGapWu, iceWallBlockSizeWu |
 | totem | baseDamage, projectileSpeedWu, projectileMaxTravelWu, totemDurationMs, totemFireIntervalMs, totemRangeWu, knockback |
 | buff | shadowformDurationMs (generic buff duration); shadowform row also needs shadowform*Mult fields; frost_armor row needs frostArmor* fields plus baseDamage, blastRadiusWu, blastKnockbackWu for Shatter |

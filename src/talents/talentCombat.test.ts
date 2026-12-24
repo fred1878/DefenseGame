@@ -11,7 +11,7 @@ import {
   noteTalentCrit,
   noteTalentDeathRefused,
   noteTalentNonCrit,
-  noteTalentWeaponHitTalent,
+  talentApplyStunFromProc,
   talentFlatReductionMult,
   talentPlayerWarding,
   talentRefuseLethal,
@@ -30,6 +30,7 @@ import {
   talentStunDurationMs,
 } from "../combat/rules/talentHooks";
 import { configureRamps, noteRampEvent, rampTick } from "../gear/affixRamps";
+import * as rng from "../core/rng";
 import type { RampSource, StatModifier } from "../gear/gearTypes";
 import { emptyAbilities, type TalentAbilities } from "./talentAbilities";
 import {
@@ -882,17 +883,44 @@ describe("time well and winds of change", () => {
 });
 
 describe("kairos' due", () => {
-  it("stuns the target and the line behind it through the scene", () => {
+  it("spreads a Long Second stun proc down a line through the scene", () => {
     install({
-      lineStun: { chancePct: 100, stunMs: 500, widthWu: 35, lengthWu: 200 },
+      lineStun: { chancePct: 100, widthWu: 35, lengthWu: 200 },
     });
     const calls: Array<[string, number, number, number]> = [];
+    const singles: Array<[string, number]> = [];
     installSceneHooks({
       stunLine: (id, stunMs, widthWu, lengthWu) =>
         calls.push([id, stunMs, widthWu, lengthWu]),
     });
-    noteTalentWeaponHitTalent("e1");
-    expect(calls).toEqual([["e1", 500, 35, 200]]);
+    talentApplyStunFromProc("e1", 1200, "node:long_second:0", (id, ms) =>
+      singles.push([id, ms]),
+    );
+    expect(calls).toEqual([["e1", 1200, 35, 200]]);
+    expect(singles).toEqual([]);
+    talentApplyStunFromProc("e2", 1200, "node:other:0", (id, ms) =>
+      singles.push([id, ms]),
+    );
+    expect(singles).toEqual([["e2", 1200]]);
+  });
+
+  it("stuns one target when the spread roll fails", () => {
+    install({
+      lineStun: { chancePct: 50, widthWu: 35, lengthWu: 200 },
+    });
+    const lineCalls: unknown[] = [];
+    installSceneHooks({
+      stunLine: (...args) => {
+        lineCalls.push(args);
+      },
+    });
+    vi.spyOn(rng, "gameplayRandom").mockReturnValue(0.99);
+    const singles: Array<[string, number]> = [];
+    talentApplyStunFromProc("e3", 1200, "node:long_second:0", (id, ms) =>
+      singles.push([id, ms]),
+    );
+    expect(lineCalls).toEqual([]);
+    expect(singles).toEqual([["e3", 1200]]);
   });
 });
 

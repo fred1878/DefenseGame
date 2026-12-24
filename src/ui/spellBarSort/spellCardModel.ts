@@ -489,6 +489,9 @@ function describeSpell(spell: SpellDefinition, rows: SpellCardRow[]): string {
   if (spell.mechanicType === "blink") {
     out.push(`Blinks ${formatAmount(spell.blinkDistanceWu ?? 0)} paces.`);
   }
+  if (spell.mechanicType === "dash") {
+    out.push(`Dashes ${formatAmount(spell.dashDistanceWu ?? 0)} paces.`);
+  }
   return out.join(" ") || "Utility spell.";
 }
 

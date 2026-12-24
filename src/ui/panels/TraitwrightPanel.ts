@@ -82,7 +82,6 @@ export class TraitwrightPanel {
   private readonly emptyArt: Phaser.GameObjects.Image;
   private readonly salvage: Button;
   private readonly imprint: Button;
-  private readonly footnote: Phaser.GameObjects.Text;
   private readonly itemInfo: ItemInfoOverlay;
   private state = createTraitwrightState();
   private tornDown = false;
@@ -213,14 +212,6 @@ export class TraitwrightPanel {
       "sparkles",
       () => this.onImprint(),
     );
-    // Canvas Text: the footnote wraps, which only a canvas Text lays out.
-    this.footnote = kit.text(270, 986, "", {
-      size: 12,
-      color: DG_THEME.textSecondary,
-      originX: 0.5,
-      originY: 0.5,
-      wrap: 500,
-    });
     this.itemInfo = createItemInfoOverlay(scene, this.root);
     this.refresh();
     kit.whenTitleFontReady(() => {
@@ -332,7 +323,6 @@ export class TraitwrightPanel {
     this.emptyArt.setVisible(this.artReady && !v.detail.tile);
     this.setAction(this.salvage, v, "salvage");
     this.setAction(this.imprint, v, "imprint");
-    this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
   }
 
   private setAction(

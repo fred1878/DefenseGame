@@ -241,14 +241,16 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         pctPerRank: n("pctPerRank"),
         aoeRadiusPct: n("aoeRadiusPct"),
       };
-    case "lineStun":
+    case "lineStun": {
+      const stunMs = row.stunMs === undefined ? undefined : whole("stunMs");
       return {
         kind,
         chancePct: n("chancePct"),
-        stunMs: whole("stunMs"),
+        ...(stunMs === undefined ? {} : { stunMs }),
         widthWu: n("widthWu"),
         lengthWu: n("lengthWu"),
       };
+    }
     case "critReroll":
     case "wildcard":
       return { kind, chancePct: n("chancePct") };

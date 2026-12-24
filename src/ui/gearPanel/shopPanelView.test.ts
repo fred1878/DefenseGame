@@ -23,7 +23,6 @@ import {
   shopActions,
   shopCards,
   shopDetail,
-  shopFootnote,
   shopHeader,
   shopSections,
 } from "./shopPanelView";
@@ -531,7 +530,7 @@ describe("shopPanelView", () => {
     });
   });
 
-  it("greys Buy when the bag has no room, and says why", () => {
+  it("greys Buy when the bag has no room", () => {
     // The fixture bag holds 12, so 12 free items fill it.
     const items = Array.from({ length: panelLoot.inventoryCapacity }, (_, i) =>
       owned(i + 1, "leather_cap"),
@@ -542,16 +541,6 @@ describe("shopPanelView", () => {
     expect(item).toBeDefined();
     const actions = shopActions(smith, full, buy({ selectedOffer: item!.key }));
     expect(actions[0]).toMatchObject({ id: "buy", enabled: false });
-    // The line is about the chosen item, so it waits for one to be picked.
-    expect(shopFootnote(smith, full, buy()).text).toBe("");
-    expect(
-      shopFootnote(smith, full, buy({ selectedOffer: item!.key })).text,
-    ).toBe("Bag is full — sell something first");
-    // Locked pieces hold a cell they cannot be sold out of: the line counts them.
-    const held = { ...full, gear: { ...full.gear, lockedUids: [1, 2] } };
-    expect(
-      shopFootnote(smith, held, buy({ selectedOffer: item!.key })).text,
-    ).toBe("Bag is full — sell something first (2 locked)");
     // A potion still stacks in the satchel, so Buy stays live for it.
     const pot = cards.find((c) => c.band?.lead?.includes("in your bag"));
     if (pot) {
@@ -564,7 +553,6 @@ describe("shopPanelView", () => {
     expect(
       shopActions(smith, roomy, buy({ selectedOffer: item!.key }))[0]!.enabled,
     ).toBe(true);
-    expect(shopFootnote(smith, roomy, buy()).text).toBe("");
   });
 
   it("treats shop offers as affordable when debug infinite gold is on", () => {
@@ -576,28 +564,6 @@ describe("shopPanelView", () => {
     expect(dear!.priceColor).toBe(DG_THEME.accentGoldBright);
     const actions = shopActions(ctx, broke, buy({ selectedOffer: dear!.key }));
     expect(actions[0]!.enabled).toBe(true);
-  });
-
-  it("shows the status or a hint under the bar", () => {
-    // Buy and Sell end on the action bar: no footnote helper on either tab.
-    expect(shopFootnote(smith, panelSave(1), buy()).text).toBe("");
-    const bag = panelSave(1, 0, [owned(2, "iron_sword")]);
-    expect(shopFootnote(smith, bag, sell()).text).toBe("");
-    expect(shopFootnote(smith, panelSave(1, 0), sell()).text).toBe("");
-    expect(
-      shopFootnote(smith, bag, sell({ status: "Sold X for 5g" })).text,
-    ).toBe("");
-    expect(
-      shopFootnote(
-        smith,
-        bag,
-        sell({ status: "Sell 2 items for 12g? Press again" }),
-      ).text,
-    ).toBe("Sell 2 items for 12g? Press again");
-    expect(shopFootnote(smith, bag, buy({ status: "Bought X" }))).toEqual({
-      text: "Bought X",
-      color: DG_THEME.accentGoldBright,
-    });
   });
 
   it("names what a stall asks for out of the bag in the purse line", () => {

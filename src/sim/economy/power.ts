@@ -245,16 +245,19 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   offenceWeight: 1.3,
   defenceWeight: 0.2,
   wallWeight: 0.5,
-  // Fitted on the 560-fight corpus of run 130 (16 Dec 2026) on the
-  // post-balance content (waves@8638d7b0 enemies@e990c7b1 items@0bb891ad): 8
-  // diverse builds on nights 7–20, five power tiers a night (see
+  // Night offsets: fitted on the 560-fight corpus of run 130 (16 Dec 2026) on
+  // the post-balance content (waves@8638d7b0 enemies@e990c7b1 items@0bb891ad):
+  // 8 diverse builds on nights 7–20, five power tiers a night (see
   // docs/ECONOMY_SIM.md, "Night and strategy calibration (16 December 2026)").
-  // Both maps are calibrated log-odds offsets from `fitCalibrationOffsets`
-  // (night ridge 1, strategy ridge 1); the night ridge was chosen by
-  // leave-one-night-out: held-out log loss 0.360 with strategy offsets only,
-  // 0.349 at ridge 0.5–1, 0.350 at 2, and higher at heavier ridges. Nights
-  // outside 7–20 have no fights in the corpus and use 0. Only the eight
-  // corpus builds carry a strategy offset; other strategies use 0.
+  // Strategy offsets: fitted level-only (additive log-odds, no per-build
+  // steepness) on the 1,000-fight tuned sweep of run 51352990644 (23 Dec 2026)
+  // with the own-bar and bonus-uptime fixes in place, jointly with night
+  // offsets at ridge 1 each. Both maps are calibrated log-odds offsets from
+  // `fitCalibrationOffsets`; the night ridge was chosen by leave-one-night-out:
+  // held-out log loss 0.360 with strategy offsets only, 0.349 at ridge 0.5–1,
+  // 0.350 at 2, and higher at heavier ridges. Nights outside 7–20 have no
+  // fights in the night corpus and use 0. Only the eight corpus builds carry a
+  // strategy offset; other strategies use 0.
   nightOffsets: {
     "7": 1.155,
     "8": -0.016,
@@ -273,14 +276,14 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     "20": 0.768,
   },
   strategyOffsets: {
-    destruction: -0.623,
-    "gear-first": 0.257,
-    kairos: 2.087,
-    "no-spend": -1.528,
-    ranged: -1.244,
-    survivor: 2.384,
-    tank: -0.058,
-    "walls-first": -1.137,
+    destruction: -0.805,
+    "gear-first": 0.116,
+    kairos: 2.95,
+    "no-spend": -0.866,
+    ranged: -1.275,
+    survivor: 2.92,
+    tank: 0.997,
+    "walls-first": 0.064,
   },
   crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
@@ -593,13 +596,12 @@ function expectedProcs(stats: GearStats, hitsPerSec: number) {
 /**
  * Share of a fight the learned talents hold enemies slowed or stunned. Procs
  * are the baseline; the Kairos behaviours add timed stops (Stopped Clock), a
- * line stun on weapon hits (Kairos' Due), a slowing trail (Echo Step) and
+ * Long Second line stuns (Kairos' Due), a slowing trail (Echo Step) and
  * stronger / longer control (Winds of Change, Time Well).
  */
 function crowdControlUptime(
   abilities: TalentAbilities,
   control: { slow: number; stun: number; knockback: number },
-  hitsPerSec: number,
   model: PowerModel,
 ): number {
   const slowStrength = abilities.slowStrength
@@ -616,14 +618,6 @@ function crowdControlUptime(
   if (timeStop) {
     // Every `cooldownMs` the nearby wave stops: uptime is the stop's share.
     stun += (timeStop.stunMs / timeStop.cooldownMs) * stunMultiplier;
-  }
-  const lineStun = abilities.lineStun;
-  if (lineStun) {
-    stun +=
-      (lineStun.chancePct / 100) *
-      (lineStun.stunMs / 1000) *
-      hitsPerSec *
-      stunMultiplier;
   }
   const trail = abilities.slowTrail;
   if (trail) {
@@ -1311,7 +1305,6 @@ export function playerPower(
       stun: procs.stun + barPower.stun,
       knockback: barPower.knockback,
     },
-    hitsPerSec,
     model,
   );
   const weaponCycle = meleeBest ? meleeCycle : rangedCycle;
@@ -1694,6 +1687,9 @@ export function nightPressure(
     for (const b of power.bonusDps) {
       bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);
     }
+    // Powder Keg / Ignite ride the bar's casts; price them at the same share
+    // of the paper rotation that spells actually reach in a fight.
+    bonus *= model.spellUptime;
     // Bombs take spell and bomb gear; Detonate makes one every cooldown worth
     // `multiplier` times its damage, so only the extra share is counted.
     const bombMult = power.bombDamageMult * power.spellMult;

@@ -243,6 +243,8 @@ export type OnHitProc = {
       kind: "stun";
       chancePct: number;
       ms: number;
+      /** Talent node id when the proc comes from a node (e.g. Long Second). */
+      source?: string;
     }
 );
 

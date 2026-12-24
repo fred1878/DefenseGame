@@ -208,7 +208,7 @@
       "w": 2,
       "h": 2,
       "solid": true,
-      "yardLevel": 3,
+      "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
         {
@@ -223,6 +223,7 @@
         {
           "hp": 240,
           "cost": 90,
+          "yardLevel": 3,
           "damage": 65,
           "cooldownMs": 2200,
           "rangeWu": 420,
@@ -236,7 +237,7 @@
       "w": 2,
       "h": 2,
       "solid": true,
-      "yardLevel": 3,
+      "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
         {
@@ -251,6 +252,7 @@
         {
           "hp": 340,
           "cost": 120,
+          "yardLevel": 3,
           "damage": 75,
           "cooldownMs": 2400,
           "rangeWu": 440,
