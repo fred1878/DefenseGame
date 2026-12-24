@@ -383,11 +383,16 @@ wings use the same generated strips (they are not separate left/right art).
   pitch `#0c0907`, amber `#d9862e`, rim `#b57638`. Every frame uses at most
   12 opaque colors and fits a 24×24 px silhouette.
 - **Tiers:** tier 1 (L2–L4) is the base amber set. Tier 2 (L5–L8, Burning
-  Spray) recolours the amber accents to hot orange `#ff8a3d`; tier 3 (L9+,
-  Boiling Pitch) recolours them to white-hot blue `#b7f2ff`. The tier 2 and
-  tier 3 strips are derived from tier 1 by
-  `tools/wall-defense-art/followups/build-followups.mjs`. The runtime picks the
-  art tier from the active defense tier (so a pinned choice in
+  Spray) is a new wide low iron trough with three spout holes, side vents and
+  hot orange pitch (palette `#ff8a3d`, `#ffd08a`, `#cb6030`, `#a83e20`). Tier 3
+  (L9+, Boiling Pitch) is a new tall blue-steel manifold with stacked spout
+  holes, a top pressure valve, side steam vents and pale blue-white boiling
+  pitch (palette `#3a7296`, `#5c9cbe`, `#7fd4f0`, `#b7f2ff`, `#e8fbff`). The
+  tier 2 and tier 3 base stills were generated with the ArtGenerationPipeline
+  CLI (`create-image-pixen`) and animated with PixelLab; the strips are built
+  by `tools/wall-defense-art/tier-art/build.mjs` (sources under
+  `outputs/wall-defense-art-tiers/pitch-spouts/`). The runtime picks the art
+  tier from the active defense tier (so a pinned choice in
   `save.wallDefenseChoices` changes the art).
 - **Placement:** slot 1, middle row, both wings. Center each frame on the
   slot anchor. The strips are not flipped at runtime (no `flipY`).
@@ -410,12 +415,21 @@ wings use the same generated strips (they are not separate left/right art).
   textures are missing.
 - **PixelLab jobs:** south idle `0bf2d904-ed35-43e0-8b15-bbe13250c361`, south
   spray `34b1ff37-9b73-4d6c-87c5-0e51c9ca4898`, north idle
-  `a14d2dd1-c93a-4147-b91b-d68821f4665d`, north spray
-  `3b983a13-de13-41b7-9b37-c2dd95fd5278`. Raw clips are 5 frames (echo + 4)
+  `a14d2dd1-c93a-4147-b91b-d68821f4665d`,   north spray `3b983a13-de13-41b7-9b37-c2dd95fd5278`. Raw clips are 5 frames (echo + 4)
   for idle and 7 frames (echo + 6) for spray. The build drops the echo, uses
   idle frames 1–4, uses spray frames 1–5 plus the base rest pose, aligns
   north spray frames by 1 px, scales the 30×28/30×29 union to 24×22/24×23,
-  and quantizes to the shared 12-color palette.
+  and quantizes to the shared 12-color palette. Tier 2/3 jobs: tier 2 south
+  idle `1c356c70-0a17-4872-8ade-83838dee061e`, spray
+  `3d649d12-63bb-4dfa-9128-e5acdbb1f4e8`; tier 2 north idle
+  `3f7e951d-a63b-4aa1-8f10-74987e5f4ddd`, spray
+  `25addcca-e5b1-410c-b808-5e0875479273`; tier 3 south idle
+  `6ac7652a-53f0-46a1-8462-66e314ad4ad1`, spray
+  `02bc1ded-4486-4d06-b11d-ff49ff2b7e32`; tier 3 north idle
+  `dba0cb85-e94e-4fde-9600-2df51f10bd9d`, spray
+  `b8b90880-b2ae-459d-8e09-86c7b8b8f045`. Raw frames are 5 (idle) and 7
+  (spray); scaling gives 24×22 for tier 2 and 18×24 for tier 3, with at most
+  11 opaque colors.
 
 ## 3. Wall Scorpion (L3, L6, L10) — wired
 
@@ -437,11 +451,16 @@ avoids animal words.
   bronze `#cf6a3f`, orange `#e06b3d`, hot edge `#f2c27a`. Every frame uses at
   most 12 opaque colors and fits a 24×24 px silhouette.
 - **Tiers:** tier 1 (L3–L5) is the base bronze/orange set. Tier 2 (L6–L9,
-  Stake Bolt) recolours the accents to root green `#8fe36b`; tier 3 (L10,
-  Shatter Bolt) recolours them to shatter red-hot `#ff6b5a`. The tier 2 and
-  tier 3 strips are derived from tier 1 by
-  `tools/wall-defense-art/followups/build-followups.mjs`. The runtime picks the
-  art tier from the active defense tier (so a pinned choice in
+  Stake Bolt) is a new reinforced twin-bow ballista with green-fletched stake
+  bolts and root-green spring drums (palette `#4e7042`, `#80ba66`, `#8fe36b`,
+  `#c8f5a8`, `#e8ffdd`). Tier 3 (L10, Shatter Bolt) is a new wide iron-plated
+  ballista with a split double-tipped red-hot bolt and glowing muzzle ring
+  (palette `#96382c`, `#c94c3a`, `#ff6b5a`, `#ff9a7a`, `#ffe0c8`). The tier 2
+  and tier 3 base stills were generated with the ArtGenerationPipeline CLI
+  (`create-image-pixen`) and animated with PixelLab; the strips are built by
+  `tools/wall-defense-art/tier-art/build.mjs` (sources under
+  `outputs/wall-defense-art-tiers/wall-scorpion/`). The runtime picks the art
+  tier from the active defense tier (so a pinned choice in
   `save.wallDefenseChoices` changes the art).
 - **Placement:** slot 0, low row, both wings. Center each frame on the
   slot anchor.
@@ -471,7 +490,18 @@ avoids animal words.
   drops the echo, uses idle frames 1–6, uses fire frames 2–5 (skipping the
   near-rest frame 1) plus the base rest pose, aligns idle frames to the base,
   scales the 24×26 south / 27×28 north union to 22×24 / 23×24, and quantizes to
-  the shared 12-color palette.
+  the shared 12-color palette. Tier 2/3 jobs: tier 2 south idle
+  `8c7262e2-0307-4528-b52d-63c57f37e260`, fire
+  `925c31a6-3bb7-4c0f-beba-561712d0cbd2`; tier 2 north idle
+  `aa7345ef-5a5f-4825-ba0d-c982048eddeb`, fire
+  `d23b6e44-dd9d-4529-9ccd-4e7bfcb84794`; tier 3 south idle
+  `051daedd-1df1-4872-9b4c-4ad36f0ac19b`, fire
+  `7c30f0d3-42b2-4bb0-b57a-4471eac458e8`; tier 3 north idle
+  `26e6602e-a2d3-45b2-b9ea-79b9dfb90398`, fire
+  `79ebcc8f-f576-4526-8b66-5b49d0c404cb`. The build scales tier 2 to 20×24
+  south / 22×24 north and tier 3 to 22×24 both, with at most 12 opaque colors;
+  job IDs, frame selections and alignment shifts are in
+  `tools/wall-defense-art/tier-art/manifest.json`.
 
 ## 4. Ward Stones (L5) — wired
 
@@ -724,10 +754,10 @@ pathfinding do not change.
 7. Scorched Ground — **done** (tiles and ember overlay wired to the scorched rows, broken dim state)
 8. Beacon Flare — **done** (south/north idle, flare, cooldown and broken, wired to the gate center, flash FX)
 
-Follow-ups (tier recolours for Pitch Spouts and Wall Scorpion, broken/spent
-strips, sentry fire speed per tier) are built by
-`tools/wall-defense-art/followups/build-followups.mjs`; the validator index
-lives in `tools/wall-defense-art/sprite-sheet-index.json`.
-
-Hand-drawn tier art for Pitch Spouts and Wall Scorpion is still open if the
-recoloured tiers need more visual difference.
+Follow-ups (broken/spent strips, sentry fire speed per tier) are built by
+`tools/wall-defense-art/followups/build-followups.mjs`. Distinct tier 2/3 art
+for Pitch Spouts and Wall Scorpion was generated with the ArtGenerationPipeline
+CLI (`create-image-pixen`) and PixelLab animation, and is built by
+`tools/wall-defense-art/tier-art/build.mjs` with job IDs and stats in
+`tools/wall-defense-art/tier-art/manifest.json`; the validator index lives in
+`tools/wall-defense-art/sprite-sheet-index.json`.

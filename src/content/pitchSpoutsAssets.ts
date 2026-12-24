@@ -3,9 +3,10 @@
  * `public/assets/sprites/pitch_spouts/<tier>/<direction>_<clip>.png`.
  * Each strip is 32x32 px per frame. Only south (faces down into the field)
  * and north (faces up into the field) are authored. Both wall wings share the
- * same strips. Tier 1 is the base art; tier 2 (Burning Spray, wall L5-L8) adds
- * hot orange embers and tier 3 (Boiling Pitch, L9+) adds blue-white steam
- * sparks. The broken clip is one static dimmed frame while the wall is down.
+ * same strips. Tier 1 is the base art; tier 2 (Burning Spray, wall L5-L8) is
+ * a wide three-hole trough with hot orange pitch, and tier 3 (Boiling Pitch,
+ * L9+) is a tall blue-steel manifold with pale blue-white steam and pitch.
+ * The broken clip is one static dimmed frame while the wall is down.
  */
 export const PITCH_SPOUTS_ROOT = "assets/sprites/pitch_spouts";
 export const PITCH_SPOUTS_FRAME_SIZE = 32;

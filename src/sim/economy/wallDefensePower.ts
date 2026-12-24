@@ -91,6 +91,8 @@ export const DEFAULT_WALL_DEFENSE_MODEL: WallDefenseModel = {
 export type WallDefensePower = {
   /** Enemy HP the wall defenses are modelled to kill over the night. */
   damage: number;
+  /** Uncapped damage before `maxKillShare` (absent for an empty defense set). */
+  rawDamage?: number;
   /** Extra effective wall HP from Beacon Flare. */
   wallHp: number;
   /** Share (0..1) of wall damage removed by control at the wall. */
@@ -101,6 +103,7 @@ export type WallDefensePower = {
 
 export const NO_WALL_DEFENSE_POWER: WallDefensePower = {
   damage: 0,
+  rawDamage: 0,
   wallHp: 0,
   wallDamageCut: 0,
   control: 0,
@@ -276,5 +279,5 @@ export function wallDefensePower(
     model.controlMaxCut,
     control * model.controlWallCut,
   );
-  return { damage, wallHp, wallDamageCut, control };
+  return { damage, rawDamage, wallHp, wallDamageCut, control };
 }

@@ -20,15 +20,19 @@ export type UpgradeBought = {
 export type UpgradeChoiceOption = {
   /** Wall defense id (`wall_sentry`, `pitch_spouts`, `wall_scorpion`). */
   defenseId: string;
-  /** Tier unlock level from `wall_defenses.json`. */
-  level: number;
+  /** Tier unlock level from `wall_defenses.json`; null is Auto (newest). */
+  level: number | null;
   label: string;
+  /** Compact stat line under the chip label. */
+  summary: string;
   selected: boolean;
 };
 
 /** One multi-tier defense's unlocked tiers, shown as a row of chips. */
 export type UpgradeChoiceGroup = {
   label: string;
+  /** Active tier line (and the newest tier when a lower tier is pinned). */
+  note?: string;
   options: UpgradeChoiceOption[];
 };
 

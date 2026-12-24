@@ -102,17 +102,27 @@ describe("shop upgrade sheet", () => {
     const choices = [
       {
         label: "Wall Sentry",
+        note: "Active: Twin Sentries · newest: Hamstring Bolts",
         options: [
+          {
+            defenseId: "wall_sentry",
+            level: null,
+            label: "Auto (newest)",
+            summary: "newest unlocked",
+            selected: false,
+          },
           {
             defenseId: "wall_sentry",
             level: 1,
             label: "Twin Sentries",
+            summary: "5dmg/0.9s",
             selected: true,
           },
           {
             defenseId: "wall_sentry",
             level: 4,
             label: "Hamstring Bolts",
+            summary: "8dmg/0.8s slow25%/1s",
             selected: false,
           },
         ],
@@ -128,17 +138,25 @@ describe("shop upgrade sheet", () => {
       );
     expect(texts).toContain("PICK TIER");
     expect(texts).toContain("Wall Sentry");
+    expect(texts).toContain("Active: Twin Sentries · newest: Hamstring Bolts");
+    expect(texts).toContain("Auto (newest)");
     expect(texts).toContain("Twin Sentries");
+    expect(texts).toContain("5dmg/0.9s");
     expect(texts).toContain("Hamstring Bolts");
+    expect(texts).toContain("8dmg/0.8s slow25%/1s");
     const chips = sheet.taps()?.choices ?? [];
     expect(chips.map((c) => `${c.defenseId}-${c.level}`)).toEqual([
+      "wall_sentry-null",
       "wall_sentry-1",
       "wall_sentry-4",
     ]);
     const event = { stopPropagation: vi.fn() };
-    chips[1]!.tap.zone.emit("pointerup", undefined, 0, 0, event);
+    chips[2]!.tap.zone.emit("pointerup", undefined, 0, 0, event);
     expect(choose).toHaveBeenCalledWith("wall_sentry", 4);
     expect(event.stopPropagation).toHaveBeenCalledTimes(1);
+    chips[0]!.tap.zone.emit("pointerup", undefined, 0, 0, event);
+    expect(choose).toHaveBeenCalledWith("wall_sentry", null);
+    expect(event.stopPropagation).toHaveBeenCalledTimes(2);
     // The bought report hides the picker and clears its taps.
     sheet.open({
       ...VIEW,
@@ -164,6 +182,7 @@ describe("shop upgrade sheet", () => {
               defenseId: "wall_sentry",
               level: 1,
               label: "Twin Sentries",
+              summary: "5dmg/0.9s",
               selected: true,
             },
           ],

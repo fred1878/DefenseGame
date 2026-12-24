@@ -3,11 +3,14 @@ import path from "node:path";
 import { decodePng, encodePng } from "../wall-sentry-fix/png-lib.mjs";
 
 // Wall-defense follow-up art:
-//   - Pitch Spouts and Wall Scorpion tier sets (tier1 = shipped strips,
-//     tier2/tier3 derived by accent recolouring plus a small new detail).
 //   - Broken strips (1 static frame, desaturated and darkened idle frame 0)
-//     for every defense that can stand on a fallen wall.
+//     for every defense that can stand on a fallen wall, including the
+//     generated Pitch Spouts / Wall Scorpion tier 2 and tier 3 strips.
 //   - Rallying Cry spent strip (1 static frame, muted red banner).
+//   - Validation of the existing tiered strips. Tier 2/3 Pitch Spouts and
+//     Wall Scorpion shapes are generated art built by
+//     tools/wall-defense-art/tier-art/build.mjs; this script never recolours
+//     or overwrites them.
 //
 // Run from the repo root:
 //   node tools/wall-defense-art/followups/build-followups.mjs
@@ -27,110 +30,11 @@ const DIRS = ["south", "north"];
 const TIERED = {
   pitch_spouts: {
     clips: ["idle", "spray"],
-    palettes: {
-      tier2: {
-        name: "Burning Spray",
-        accent: "#ff8a3d",
-        map: {
-          "217,134,46": [255, 138, 61],
-          "251,226,147": [255, 208, 138],
-          "141,74,31": [168, 62, 32],
-          "181,118,56": [203, 96, 48],
-        },
-      },
-      tier3: {
-        name: "Boiling Pitch",
-        accent: "#b7f2ff",
-        map: {
-          "217,134,46": [127, 212, 240],
-          "251,226,147": [183, 242, 255],
-          "141,74,31": [58, 114, 150],
-          "181,118,56": [92, 156, 190],
-        },
-      },
-    },
+    tiers: { tier2: "Burning Spray", tier3: "Boiling Pitch" },
   },
   wall_scorpion: {
     clips: ["idle", "fire"],
-    palettes: {
-      tier2: {
-        name: "Stake Bolt",
-        accent: "#8fe36b",
-        map: {
-          "207,106,63": [128, 186, 102],
-          "224,107,61": [143, 227, 107],
-          "242,194,122": [216, 255, 196],
-          "141,67,38": [78, 112, 66],
-        },
-      },
-      tier3: {
-        name: "Shatter Bolt",
-        accent: "#ff6b5a",
-        map: {
-          "207,106,63": [255, 128, 104],
-          "224,107,61": [255, 107, 90],
-          "242,194,122": [255, 220, 200],
-          "141,67,38": [150, 56, 44],
-        },
-      },
-    },
-  },
-};
-
-/** Extra tier detail pixels. Every coordinate must be transparent in all
- *  frames of that direction and clip, and stay inside the 24x24 silhouette. */
-const DETAIL = {
-  pitch_spouts: {
-    tier2: {
-      // Falling embers in the centre gap under the two spout holes.
-      south: (f) => [
-        { x: 15, y: 23 + (f % 3), color: "accent" },
-        { x: 16, y: 25 - (f % 2), color: "pale" },
-      ],
-      north: (f) => [
-        { x: 16, y: 25, color: "accent" },
-        { x: 15 + (f % 2), y: 26, color: "pale" },
-      ],
-    },
-    tier3: {
-      // Cold steam: a flickering spark above the mount and a falling drop.
-      south: (f) => [
-        { x: f % 2 === 0 ? 6 : 25, y: 5, color: "accent" },
-        { x: 15 + (f % 2), y: 24, color: "pale" },
-      ],
-      north: (f) => [
-        { x: f % 2 === 0 ? 6 : 25, y: 4, color: "accent" },
-        { x: 15 + (f % 2), y: 25, color: "pale" },
-      ],
-    },
-  },
-};
-
-/** Coordinates for the scorpion muzzle glow, transparent in every frame. */
-const SCORPION_GLOW_POS = {
-  south: {
-    idle: [
-      [23, 7],
-      [24, 8],
-      [24, 9],
-    ],
-    fire: [
-      [24, 4],
-      [25, 5],
-      [25, 7],
-    ],
-  },
-  north: {
-    idle: [
-      [21, 4],
-      [22, 4],
-      [24, 5],
-    ],
-    fire: [
-      [20, 5],
-      [21, 5],
-      [26, 5],
-    ],
+    tiers: { tier2: "Stake Bolt", tier3: "Shatter Bolt" },
   },
 };
 
@@ -154,71 +58,6 @@ function writePng(file, png) {
 
 function pixelOffset(png, frame, x, y) {
   return (y * png.w + frame * SIZE + x) * 4;
-}
-
-function rgba(c) {
-  return [c[0], c[1], c[2], 255];
-}
-
-function mapColors(png, map) {
-  const data = new Uint8Array(png.data);
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0) continue;
-    const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
-    const to = map[key];
-    if (!to) continue;
-    data[i] = to[0];
-    data[i + 1] = to[1];
-    data[i + 2] = to[2];
-  }
-  return { w: png.w, h: png.h, data };
-}
-
-function hexToRgb(hex) {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
-}
-
-function applyDetail(png, pointsForFrame, colors) {
-  const data = new Uint8Array(png.data);
-  const frames = png.w / SIZE;
-  for (let f = 0; f < frames; f++) {
-    for (const point of pointsForFrame(f)) {
-      const i = pixelOffset(png, f, point.x, point.y);
-      if (data[i + 3] !== 0) {
-        throw new Error(
-          `detail pixel ${point.x},${point.y} is occupied in frame ${f}`,
-        );
-      }
-      const c = rgba(colors[point.color]);
-      data[i] = c[0];
-      data[i + 1] = c[1];
-      data[i + 2] = c[2];
-      data[i + 3] = 255;
-    }
-  }
-  return { w: png.w, h: png.h, data };
-}
-
-function applyFixedGlow(png, positions, colors) {
-  const data = new Uint8Array(png.data);
-  const frames = png.w / SIZE;
-  for (let f = 0; f < frames; f++) {
-    positions.forEach(([x, y], index) => {
-      const i = pixelOffset(png, f, x, y);
-      if (data[i + 3] !== 0) {
-        throw new Error(
-          `glow pixel ${x},${y} is occupied in frame ${f}`,
-        );
-      }
-      const c = rgba(colors[index % 2 === 0 ? "accent" : "pale"]);
-      data[i] = c[0];
-      data[i + 1] = c[1];
-      data[i + 2] = c[2];
-      data[i + 3] = 255;
-    });
-  }
-  return { w: png.w, h: png.h, data };
 }
 
 /** 1-frame strip from frame 0 of a strip, transformed per opaque pixel. */
@@ -252,7 +91,8 @@ function spentPixel(r, g, b) {
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
   const mix = 0.55;
   const dim = 0.72;
-  const out = (c) => Math.max(0, Math.round((mix * c + (1 - mix) * lum) * dim));
+  const out = (c) =>
+    Math.max(0, Math.round((mix * c + (1 - mix) * lum) * dim));
   return [out(r), out(g), out(b)];
 }
 
@@ -302,44 +142,14 @@ function validateStrip(label, png) {
   return { width: png.w, height: png.h, frames: out };
 }
 
-/** Resolve a tier's detail colours from its palette map: accent = the mapped
- *  hot pixel, pale = the mapped bright pixel. */
-function detailColors(group, tier) {
-  const pal = TIERED[group].palettes[tier];
-  const accent = hexToRgb(pal.accent);
-  const mapped = Object.values(pal.map);
-  const pale = mapped.find(
-    (c) => c[0] + c[1] + c[2] > accent[0] + accent[1] + accent[2],
-  );
-  return { accent, pale: pale ?? accent };
-}
-
 function buildTiered(group) {
-  const spec = TIERED[group];
   const root = path.join(SPRITES, group);
   const strips = {};
   for (const tier of ["tier1", "tier2", "tier3"]) {
     for (const dir of DIRS) {
-      for (const clip of spec.clips) {
+      for (const clip of TIERED[group].clips) {
         const file = path.join(root, tier, `${dir}_${clip}.png`);
-        const source = path.join(root, "tier1", `${dir}_${clip}.png`);
-        let png = readPng(source);
-        if (tier !== "tier1") {
-          const pal = spec.palettes[tier];
-          png = mapColors(png, pal.map);
-          const colors = detailColors(group, tier);
-          if (group === "pitch_spouts") {
-            png = applyDetail(
-              png,
-              DETAIL[group][tier][dir],
-              colors,
-            );
-          } else {
-            const positions = SCORPION_GLOW_POS[dir][clip];
-            png = applyFixedGlow(png, positions, colors);
-          }
-        }
-        writePng(file, png);
+        const png = readPng(file);
         strips[`${tier}/${dir}_${clip}`] = validateStrip(
           `${group}/${tier}/${dir}_${clip}`,
           png,
@@ -390,10 +200,6 @@ function buildFlat() {
   return summary;
 }
 
-function hex(c) {
-  return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
-
 function previewSheet() {
   const rows = [];
   for (const group of ["pitch_spouts", "wall_scorpion"]) {
@@ -413,7 +219,11 @@ function previewSheet() {
   }
   for (const [group, clips] of FLAT_BROKEN) {
     for (const dir of ["south", "north"]) {
-      const names = [...clips, "broken", ...(SPENT.includes(group) ? ["spent"] : [])];
+      const names = [
+        ...clips,
+        "broken",
+        ...(SPENT.includes(group) ? ["spent"] : []),
+      ];
       rows.push({
         label: `${group}/${dir}`,
         cells: names.map((clip) => ({
@@ -424,7 +234,11 @@ function previewSheet() {
     }
   }
   const scale = 5;
-  const cols = Math.max(...rows.map((r) => r.cells.reduce((n, c) => n + c.png.w / SIZE, 0)));
+  const cols = Math.max(
+    ...rows.map((r) =>
+      r.cells.reduce((n, c) => n + c.png.w / SIZE, 0),
+    ),
+  );
   const cellW = SIZE * scale;
   const w = cols * cellW;
   const h = rows.length * cellW;
@@ -460,15 +274,18 @@ function previewSheet() {
 }
 
 function main() {
-  // Tier1 must hold the shipped base strips.
+  // Tier1 must hold the shipped base strips; tier2/3 hold the generated art.
   for (const group of Object.keys(TIERED)) {
     for (const dir of DIRS) {
       for (const clip of TIERED[group].clips) {
-        const tier1 = path.join(SPRITES, group, "tier1", `${dir}_${clip}.png`);
-        if (!fs.existsSync(tier1)) {
-          throw new Error(
-            `missing ${tier1} (move the shipped flat strips into tier1/ first)`,
+        for (const tier of ["tier1", "tier2", "tier3"]) {
+          const strip = path.join(
+            SPRITES,
+            group,
+            tier,
+            `${dir}_${clip}.png`,
           );
+          if (!fs.existsSync(strip)) throw new Error(`missing ${strip}`);
         }
       }
     }
@@ -476,38 +293,25 @@ function main() {
   const manifest = {
     generatedBy: "tools/wall-defense-art/followups/build-followups.mjs",
     method:
-      "derived locally from the shipped tier1 strips: palette-map accent recolouring plus fixed/ animated detail pixels; broken = greyscale x0.45 (+6 blue) of idle frame 0; spent = 55% grey mix x0.72 of idle frame 0",
+      "validates existing tier strips and rebuilds broken = greyscale x0.45 (+6 blue) of idle frame 0; spent = 55% grey mix x0.72 of idle frame 0. Tier 2/3 Pitch Spouts and Wall Scorpion shapes come from tools/wall-defense-art/tier-art/build.mjs",
     size: SIZE,
     maxColors: MAX_COLORS,
     maxSilhouette: MAX_SIDE,
     tiers: {},
     broken: {
       source: "idle frame 0",
-      formula: "lum=(0.299r+0.587g+0.114b); v=max(8,round(lum*0.45)); rgb=(v,v,min(255,v+6))",
+      formula:
+        "lum=(0.299r+0.587g+0.114b); v=max(8,round(lum*0.45)); rgb=(v,v,min(255,v+6))",
     },
     spent: {
       source: "idle frame 0",
-      formula: "lum=(0.299r+0.587g+0.114b); out=round((0.55*c+0.45*lum)*0.72)",
+      formula:
+        "lum=(0.299r+0.587g+0.114b); out=round((0.55*c+0.45*lum)*0.72)",
     },
     strips: {},
   };
   for (const group of Object.keys(TIERED)) {
-    manifest.tiers[group] = {};
-    for (const [tier, pal] of Object.entries(TIERED[group].palettes)) {
-      manifest.tiers[group][tier] = {
-        name: pal.name,
-        accent: pal.accent,
-        recolourMap: Object.fromEntries(
-          Object.entries(pal.map).map(([from, to]) => [from, hex(to)]),
-        ),
-        detail:
-          group === "pitch_spouts"
-            ? "floating ember/steam pixels in the centre gap or above the mount"
-            : "three muzzle-glow pixels per clip", 
-        detailPositions:
-          group === "wall_scorpion" ? SCORPION_GLOW_POS : undefined,
-      };
-    }
+    manifest.tiers[group] = { ...TIERED[group].tiers };
     manifest.strips[group] = buildTiered(group);
   }
   manifest.strips = { ...manifest.strips, ...buildFlat() };

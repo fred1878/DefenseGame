@@ -63,6 +63,10 @@ describe("wallDefensePower", () => {
     const tiny = { ...night, totalHp: 10 };
     const p = wallDefensePower(cfg, 10, tiny, 500);
     expect(p.damage).toBeCloseTo(10 * DEFAULT_WALL_DEFENSE_MODEL.maxKillShare);
+    expect(p.rawDamage).toBeGreaterThan(p.damage);
+    // A late night is below the cap, so raw and capped damage agree.
+    const late = wallDefensePower(cfg, 10, lateNight, 600);
+    expect(late.rawDamage).toBeCloseTo(late.damage);
   });
 
   it("prices elite knockback and terrain slow from the night", () => {
