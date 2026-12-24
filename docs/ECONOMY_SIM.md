@@ -1408,6 +1408,13 @@ absolute night residual 2 points). The strategy offsets are unchanged; on this
 corpus `ranged` is the only build residual above 4 points (+7 predicted
 against real, with the other seven builds within 4 points).
 
+A later holdout on builds not used for the fit (balanced, melee-dps,
+spell-caster; run 51572771774/51572771340/51572771500, 372 fights) showed
+spell-caster overpredicting by +9 pts overall (86% predicted vs 20% real on
+night 7, all losses player deaths), so `spell-caster` gained a strategy
+offset of −0.5 in `DEFAULT_POWER_MODEL`. balanced and melee-dps generalise
+(0 and −2 pts).
+
 ### The `crowdControl` 0
 
 The shipped model carries `crowdControl` 0.3; harness refits pin it at 0

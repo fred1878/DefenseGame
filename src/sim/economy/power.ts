@@ -257,8 +257,10 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // Strategy offsets: fitted level-only (additive log-odds, no per-build
   // steepness) on the 1,000-fight tuned sweep of run 51352990644 (23 Dec 2026)
   // with the own-bar and bonus-uptime fixes in place. Both maps are calibrated
-  // log-odds offsets; only the eight corpus builds carry a strategy offset,
-  // and other strategies use 0.
+  // log-odds offsets; the eight corpus builds carry a strategy offset, plus
+  // `spell-caster` added from the holdout run 51572771500 (24 Dec 2026),
+  // which overpredicted by +9 pts (86% predicted vs 20% real on night 7);
+  // other strategies use 0.
   nightOffsets: {
     "1": 1.613,
     "2": 1.497,
@@ -292,6 +294,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
     kairos: 2.95,
     "no-spend": -0.866,
     ranged: -1.275,
+    "spell-caster": -0.5,
     survivor: 2.92,
     tank: 0.997,
     "walls-first": 0.064,
