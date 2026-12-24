@@ -635,7 +635,7 @@ function createHudHandles(
   access: NightSceneAccess,
 ): NightHudHandles {
   scene.run.leaveEndlessBtn = night.hud.leaveEndlessBtn;
-  scene.run.stick = night.hud.stick!;
+  scene.run.stick = night.hud.stick;
   access.consumables()?.destroy();
   const consumables = new DefenseConsumables({
     scene,
