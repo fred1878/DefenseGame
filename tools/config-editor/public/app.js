@@ -432,6 +432,22 @@
     return String(pathStr).split(".").reduce((node, seg) => (node == null ? undefined : node[seg]), root);
   }
 
+  /** Remove a leaf key (optional fields); returns false when nothing was deleted. */
+  function deletePathIn(root, pathStr) {
+    const segs = String(pathStr).split(".");
+    let node = root;
+    for (let i = 0; i < segs.length - 1; i += 1) {
+      if (node == null) return false;
+      node = node[segs[i]];
+    }
+    const last = segs[segs.length - 1];
+    if (node == null || !(last in node)) return false;
+    delete node[last];
+    return true;
+  }
+
+  const deletePath = (pathStr) => deletePathIn(dataRoot(), pathStr);
+
   const clone = (value) => JSON.parse(JSON.stringify(value));
 
   /** `base`, or `base_2`, `base_3`… so a duplicate never overwrites its source. */
@@ -462,7 +478,14 @@
    * and a blank number box is refused instead of written as 0.
    */
   function commitInput(el) {
-    if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
+    if (el.type === "number" && el.value.trim() === "") {
+      if (el.hasAttribute("data-optional-clear") && deletePath(el.dataset.path)) {
+        markDirty(el);
+        return refresh();
+      }
+      return markFieldInvalid(el, "must be a number");
+    }
+    if (el.type === "number" && !Number.isFinite(Number(el.value))) {
       return markFieldInvalid(el, "must be a number");
     }
     if (el.hasAttribute("data-create-path") && valueAt(dataRoot(), el.dataset.path) === undefined) {
@@ -1552,16 +1575,20 @@
     const typeRows = Object.entries(s.types || {});
     const columns = Math.max(0, ...typeRows.map(([, t]) => (t.levels || []).length));
     const yardLevels = (s.maxStructuresByYardLevel || []).length;
-    const ladderHead = Array.from({ length: columns }, (_, i) => `<th class="num">L${i + 1} hp / cost</th>`).join("");
+    const ladderHead = Array.from({ length: columns }, (_, i) => (i === 0
+      ? `<th class="num">L1 hp / cost</th>`
+      : `<th class="num" title="Optional Yard for this tier; blank uses tierByYardLevel">L${i + 1} hp / cost / yard</th>`)).join("");
 
-    // hp and cost per tier are one editable pair, so a wide ladder still fits.
+    // hp and cost per tier are one editable pair; L2+ may set an optional yard override.
     const ladderCells = (id, levels) => Array.from({ length: columns }, (_, i) => {
       const lv = levels[i];
       if (!lv) return `<td class="num"><span class="k">—</span></td>`;
       const base = `types.${id}.levels.${i}`;
+      const yard = i === 0 ? "" : `<label class="ladder-pair"><span>yard</span><input class="cell-input" type="number" min="1" step="1" value="${lv.yardLevel !== undefined ? fmt(lv.yardLevel) : ""}" placeholder="—"${lv.yardLevel === undefined ? " data-create-path" : " data-optional-clear"} data-dirty-input data-path="${esc(`${base}.yardLevel`)}" aria-label="${esc(id)} L${i + 1} yard (optional)" title="Clear to use global tierByYardLevel"></label>`;
       return `<td class="num"><div class="pair">
         <label class="ladder-pair"><span>hp</span><input class="cell-input" type="number" min="0" step="1" value="${fmt(lv.hp)}" data-dirty-input data-path="${esc(`${base}.hp`)}" aria-label="${esc(id)} L${i + 1} HP"></label>
         <label class="ladder-pair"><span>cost</span><input class="cell-input" type="number" min="0" step="1" value="${fmt(lv.cost)}" data-dirty-input data-path="${esc(`${base}.cost`)}" aria-label="${esc(id)} L${i + 1} cost"></label>
+        ${yard}
       </div></td>`;
     }).join("");
 
@@ -1605,7 +1632,7 @@
         ${s.breach ? card("Breach", rowsOf(s.breach, [], ["breach"]), "breach") : ""}
         <div class="wide">${table}</div>
       </div>
-      ${note(`Each type needs at least <b>1</b> ladder rung (boot). <b>− Level</b> stops at one; <b>+ Yard level</b> adds a cap/tier row (at least <b>3</b> yard rows). Yard top level is <code class="k">buildings.json → yard.maxLevel</code>.`)}`;
+      ${note(`Each type needs at least <b>1</b> ladder rung (boot). <b>L2+ yard</b> on a level row overrides <code class="k">tierByYardLevel</code> for that tier only (e.g. ballista L2 at Yard 3); leave blank for the global gate. <b>+ Yard level</b> adds cap/tier rows (at least <b>3</b>). Yard top level is <code class="k">buildings.json → yard.maxLevel</code>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: spells */
