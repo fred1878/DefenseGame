@@ -1298,6 +1298,36 @@ every build is within 2 points (destruction 54/56, no-spend 51/52); these are
 in-sample scores for the offsets. Night residuals remain and are tracked by
 the separate night factor.
 
+### Night offsets refit (December 2026, nights 1–25)
+
+The night factor was still the 16 December fit from run 130 (nights 7–20), and
+on the fresh 1,000-fight corpus of run 51476234240 it was the largest error
+left. That run replayed the eight diverse builds on nights 1–25, five power
+tiers a night (p05, p25, p50, p75, p95), 150 campaigns, seed 1, on the current
+content (`waves@e8395eea enemies@a85b58a2 player@8c6c0688 spells@017283d8
+items@fce2036b`). The report scores 996 fights after dropping four time-capped
+fights.
+
+Before the refit the shipped model predicts 77% against 82% real, with log
+loss 0.325. Nights 1–5 have no fights in the old night corpus and use 0, so
+they read 15–38 points too hard (night 1 −15, night 2 −17, night 3 −35,
+night 4 −38, night 5 −19); the nights the old table covers range from −11 to
++11 points (night 10 −11, night 13 +11, night 17 +11, night 19 −10).
+
+Only the night offsets were refitted, with the eight strategy offsets held
+fixed and night ridge 1, using the same additive shrinkage as
+`fitCalibrationOffsets`. The leave-one-night-out check on this corpus gives
+held-out log loss 0.299 at ridge 0.5 and ridge 1, 0.301 at 2, 0.305 at 4,
+0.313 at 10 and 0.322 at 25; ridge 1 matches the strategy-offset fit. All 25
+nights had 40 fights, so the table covers nights 1–25 with no gap. On the same
+1,000 fights the fitted model lowers log loss from 0.328 to 0.258; the report
+on the 996 scored fights predicts 81% against 82% real, log loss 0.255 (95% CI
+0.228–0.280), Brier 0.078. Every night is within 6 points: nights 1–5 read −4,
+−4, −6, −6 and −5 points, and nights 6–25 range from −4 to +2 points (mean
+absolute night residual 2 points). The strategy offsets are unchanged; on this
+corpus `ranged` is the only build residual above 4 points (+7 predicted
+against real, with the other seven builds within 4 points).
+
 ### The `crowdControl` 0
 
 The shipped model carries `crowdControl` 0.3; harness refits pin it at 0
