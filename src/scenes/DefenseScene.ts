@@ -18,6 +18,7 @@ import {
   type DefenseObstacleRect,
 } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
+import { activeWallDefenseTierNames } from "../systems/wallDefenses";
 
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showArcBombDetonationFx } from "../combat/fx/ArcBombDetonationFx";
@@ -595,6 +596,11 @@ export class DefenseScene extends Phaser.Scene {
       wallHpMax: Math.max(
         effectiveWallHpMax(this.run.save.townWallHpMax, this.run.nightMods),
         this.run.wallHp,
+      ),
+      wallTiers: activeWallDefenseTierNames(
+        this.run.save.buildings.wall,
+        undefined,
+        this.run.save.wallDefenseChoices,
       ),
       playerHp: this.run.player.damageable.hp,
       playerHpMax: this.run.player.damageable.maxHp,

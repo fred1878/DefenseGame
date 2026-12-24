@@ -52,14 +52,15 @@ const DEPTH = 545;
 /** The wall's tier picker: gap after the rows, heading, and one row per defense. */
 const CHOICE_GAP_TOP = 10;
 const CHOICE_HEAD_H = 14;
-const CHOICE_GROUP_H = 46;
-const CHOICE_CHIP_H = 26;
+const CHOICE_CHIP_H = 40;
+const CHOICE_GROUP_H = CHOICE_HEAD_H + CHOICE_CHIP_H + 8;
 const CHOICE_CHIP_GAP = 6;
 
 /** One tier chip: the defense it belongs to, its tier level and its tap zone. */
 export type UpgradeChoiceTap = {
   defenseId: string;
-  level: number;
+  /** Tier unlock level; null for the Auto (newest) chip. */
+  level: number | null;
   tap: Tap;
 };
 
@@ -82,7 +83,7 @@ type SheetHooks = {
   confirm: () => void;
   close: () => void;
   /** A tier chip tap on the wall sheet (not used by the shop sheets). */
-  choose?: (defenseId: string, level: number) => void;
+  choose?: (defenseId: string, level: number | null) => void;
 };
 
 type Built = {
@@ -347,9 +348,10 @@ function buildSheet(
   }
 
   /**
-   * The wall's tier picker: one chip per unlocked tier, the active one lit in
-   * the material's chosen-chip face with a brass underrule. Tapping another
-   * chip calls `hooks.choose`. Empty (and draws nothing) without choices.
+   * The wall's tier picker: one chip per choice (Auto first, then each unlocked
+   * tier with its stat line), the active one lit in the material's chosen-chip
+   * face with a brass underrule. Tapping another chip calls `hooks.choose`.
+   * Empty (and draws nothing) without choices.
    */
   function paintChoices(
     groups: readonly UpgradeChoiceGroup[],
@@ -366,12 +368,23 @@ function buildSheet(
     groups.forEach((group, g) => {
       const groupTop = top + CHOICE_HEAD_H + g * CHOICE_GROUP_H;
       kit
-        .label(SHEET_X + PAD, groupTop + 6, group.label, {
+        .label(SHEET_X + PAD, groupTop + 7, group.label, {
           size: 11,
           color: skin.ink,
           originY: 0.5,
         })
         .fit(group.label, SHEET_W - PAD * 2);
+      if (group.note) {
+        kit
+          .label(SHEET_X + SHEET_W - PAD, groupTop + 7, group.note, {
+            size: 8,
+            bold: true,
+            color: skin.accentHi,
+            originX: 1,
+            originY: 0.5,
+          })
+          .fit(group.note, SHEET_W - PAD * 2 - 100);
+      }
       const chipW = Math.floor(
         (SHEET_W - PAD * 2 - CHOICE_CHIP_GAP * (group.options.length - 1)) /
           group.options.length,
@@ -389,15 +402,24 @@ function buildSheet(
           box.g.fillStyle(hexToInt(skin.accent), 1);
           box.g.fillRect(x + 1, chipY + CHOICE_CHIP_H - 4, chipW - 2, 2);
         }
+        const ink = option.selected ? skin.chipOnInk : skin.chipInk;
         kit
-          .label(x + chipW / 2, chipY + CHOICE_CHIP_H / 2 - 1, option.label, {
+          .label(x + chipW / 2, chipY + 10, option.label, {
             size: 10,
             bold: option.selected,
-            color: option.selected ? skin.chipOnInk : skin.chipInk,
+            color: ink,
             originX: 0.5,
             originY: 0.5,
           })
-          .fit(option.label, chipW - 10);
+          .fit(option.label, chipW - 8);
+        kit.label(x + chipW / 2, chipY + 25, option.summary, {
+          size: 7,
+          color: option.selected ? ink : skin.inkSoft,
+          originX: 0.5,
+          originY: 0.5,
+          wrap: chipW - 8,
+          lineSpacing: 0,
+        });
         const tap = kit.tap(
           x,
           chipY,

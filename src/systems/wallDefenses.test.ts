@@ -3,6 +3,7 @@ import { normalizeWallDefenses } from "../core/data/normalizeWallDefenses";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  activeWallDefenseTierNames,
   activeWallDefensesAtLevel,
   combinedSlowSpeedMultiplier,
   normalizeWallDefenseChoices,
@@ -121,19 +122,41 @@ describe("wall defense tier choices", () => {
     expect(active.find((d) => d.id === "ward_stones")?.tier.level).toBe(5);
   });
 
-  it("lists unlocked choice options with the selected one marked", () => {
+  it("lists unlocked choice options with Auto and the selected one marked", () => {
     expect(wallDefenseChoiceOptions("wall_sentry", 0, cfg)).toEqual([]);
     expect(wallDefenseChoiceOptions("wall_sentry", 4, cfg)).toEqual([
+      { level: null, name: "Auto (newest)", selected: true },
       { level: 1, name: "Twin Sentries", selected: false },
-      { level: 4, name: "Hamstring Bolts", selected: true },
+      { level: 4, name: "Hamstring Bolts", selected: false },
     ]);
     expect(
       wallDefenseChoiceOptions("wall_sentry", 10, cfg, { wall_sentry: 1 }),
     ).toEqual([
+      { level: null, name: "Auto (newest)", selected: false },
       { level: 1, name: "Twin Sentries", selected: true },
       { level: 4, name: "Hamstring Bolts", selected: false },
       { level: 8, name: "Scatter Bolts", selected: false },
     ]);
+    // A legacy pin on the newest tier is the same as Auto.
+    expect(
+      wallDefenseChoiceOptions("wall_sentry", 10, cfg, { wall_sentry: 8 })[0]
+        ?.selected,
+    ).toBe(true);
+  });
+
+  it("names the active tiers of the multi-tier defenses", () => {
+    expect(activeWallDefenseTierNames(0, cfg)).toBe("");
+    expect(activeWallDefenseTierNames(undefined, cfg)).toBe("");
+    expect(activeWallDefenseTierNames(1, cfg)).toBe("Twin Sentries");
+    expect(activeWallDefenseTierNames(10, cfg)).toBe(
+      "Scatter Bolts · Boiling Pitch · Shatter Bolt",
+    );
+    expect(
+      activeWallDefenseTierNames(10, cfg, {
+        wall_sentry: 1,
+        wall_scorpion: 6,
+      }),
+    ).toBe("Twin Sentries · Boiling Pitch · Stake Bolt");
   });
 
   it("normalizes choices: known multi-tier ids and unlocked tier levels only", () => {
@@ -179,6 +202,23 @@ describe("wall defense tier choices", () => {
     );
   });
 
+  it("clears the pin for Auto or the newest unlocked tier", () => {
+    const both = { wall_sentry: 1, pitch_spouts: 5 };
+    expect(withWallDefenseChoice(both, "wall_sentry", null, 10, cfg)).toEqual({
+      pitch_spouts: 5,
+    });
+    expect(withWallDefenseChoice(both, "wall_sentry", 8, 10, cfg)).toEqual({
+      pitch_spouts: 5,
+    });
+    // The only pin cleared returns undefined, so the save drops the map.
+    expect(
+      withWallDefenseChoice({ wall_sentry: 1 }, "wall_sentry", null, 10, cfg),
+    ).toBeUndefined();
+    expect(
+      withWallDefenseChoice(undefined, "wall_sentry", null, 10, cfg),
+    ).toBeUndefined();
+  });
+
   it("leaves the choices unchanged for one-tier defenses, locked tiers and the active tier", () => {
     const choices = { wall_sentry: 1 };
     // One-tier defense.
@@ -191,6 +231,10 @@ describe("wall defense tier choices", () => {
     );
     // A tier still locked at this wall level.
     expect(withWallDefenseChoice(choices, "wall_sentry", 8, 4, cfg)).toBe(
+      choices,
+    );
+    // A locked defense has no unlocked tier to pick.
+    expect(withWallDefenseChoice(choices, "wall_sentry", 1, 0, cfg)).toBe(
       choices,
     );
     // Picking the pinned tier again.

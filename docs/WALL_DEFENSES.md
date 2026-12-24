@@ -141,9 +141,10 @@ slow and does not stack with itself above the tier's percentage.
 Visuals: two sprites sit at the slot 1 middle-row anchors, one on each wing.
 They loop a 4-frame idle clip at 4 fps and play a 6-frame spray clip at 12 fps
 on each pulse. The two wings start half an idle loop apart. Art tiers: tier 1
-at wall L2-4 (base amber pitch), tier 2 at wall L5-8 (Burning Spray, hot
-orange `#ff8a3d` accent) and tier 3 at wall L9+ (Boiling Pitch, white-hot blue
-`#b7f2ff` accent); a pinned tier in `save.wallDefenseChoices` picks its art.
+at wall L2-4 (base amber pitch), tier 2 at wall L5-8 (Burning Spray, a new
+wide three-hole trough with hot orange pitch) and tier 3 at wall L9+ (Boiling
+Pitch, a new tall blue-steel manifold with pale blue-white boiling pitch); a
+pinned tier in `save.wallDefenseChoices` picks its art.
 While wall HP is 0 both wings hold the static `broken` frame. Runtime strips
 are `public/assets/sprites/pitch_spouts/<tier>/<south|north>_{idle,spray,broken}.png`
 for `tier1`, `tier2` and `tier3`. The south strips are used on a north wall
@@ -171,9 +172,10 @@ timber bed, an iron winch wheel and a loaded bolt on a squat stone pedestal.
 loops the idle clip at 6 fps (the right wing starts half a loop later), plays
 the fire clip on both wings at 12 fps when the defense shoots, and holds the
 static `broken` frame while wall HP is 0. Art tiers: tier 1 at wall L3-5, tier
-2 at wall L6-9 (Stake Bolt, root green `#8fe36b` accent) and tier 3 at wall
-L10 (Shatter Bolt, shatter red-hot `#ff6b5a` accent); a pinned tier in
-`save.wallDefenseChoices` picks its art. Runtime strips are
+2 at wall L6-9 (Stake Bolt, a new twin-bow ballista with green-fletched stake
+bolts) and tier 3 at wall L10 (Shatter Bolt, a new wide iron-plated ballista
+with a split red-hot bolt); a pinned tier in `save.wallDefenseChoices` picks
+its art. Runtime strips are
 `public/assets/sprites/wall_scorpion/<tier>/<south|north>_{idle,fire,broken}.png`
 for `tier1`, `tier2` and `tier3`. There is no marker fallback.
 
@@ -266,13 +268,24 @@ from the same data the night uses.
   `save.wallDefenseChoices` below the newest one is listed with its chosen
   name and summary plus a `(chosen)` marker.
 - **Tier picker:** when a defense has more than one unlocked tier (Wall
-  Sentry, Pitch Spouts, Wall Scorpion), a `PICK TIER` section lists one chip
-  per unlocked tier under the rows, the active one lit with a brass underrule.
-  A tap on another chip saves that tier in `save.wallDefenseChoices` at once
-  (no gold, no respec cost), flashes `"<Defense> set to <tier>."` and,
-  repaints the sheet; tapping the active chip is a no-op. The bought report
+  Sentry, Pitch Spouts, Wall Scorpion), a `PICK TIER` section lists one group
+  per defense under the rows. Each group has an active line (`Active: Twin
+  Sentries · newest: Hamstring Bolts`, or `Active: Scatter Bolts · Auto
+  (newest)`), an
+  `Auto (newest)` chip plus one chip per unlocked tier, and every tier chip
+  shows its compact stat line under the name. The active chip is lit with a
+  brass underrule. A tap on another chip saves that tier in
+  `save.wallDefenseChoices` at once (no gold, no respec cost), flashes
+  `"<Defense> set to <tier>."` and repaints the sheet; tapping the active chip
+  is a no-op. Picking `Auto (newest)` or the newest unlocked tier clears that
+  defense's pin (so it follows new tiers as the wall rises). The bought report
   hides the picker. E2E tap targets are `wall-upgrade-tier-<defense>-<level>`
-  (for example `wall-upgrade-tier-wall_sentry-1`).
+  and `wall-upgrade-tier-<defense>-auto` (for example
+  `wall-upgrade-tier-wall_sentry-1`).
+- **Night HUD:** `activeWallDefenseTierNames` feeds the active tier names of
+  the three multi-tier defenses to `DefenseTopHudState.wallTiers`; the night
+  top bar draws them in a small gold line under the WALL bar, so a pinned
+  choice is visible during the fight.
 - **Bought report:** after a purchase the confirmation reports the same
   `Wall HP` row and defense rows for that level, plus the mason's line.
 - The sheet's price, affordability and roast lines are unchanged. Summaries
@@ -562,10 +575,13 @@ Track rules:
   South and north keep the first-generation processed PixelLab frames. Tier 2
   and tier 3 runtime strips are recoloured copies of `tier2plus`. The runtime
   strips are checked against the frame-count table by the asset test.
-- **Tier art is procedural.** Pitch Spouts and Wall Scorpion tier 2 and tier 3
-  strips are recoloured copies of tier 1 with a tinted accent, not separate
-  hand-drawn sets. All broken strips are desaturated, darkened copies of idle
-  frame 0. `tools/wall-defense-art/build-sprite-index.mjs` checks every strip
+- **Tier art is distinct.** Pitch Spouts tier 2/3 and Wall Scorpion tier 2/3
+  strips are new shapes and palettes generated with the ArtGenerationPipeline
+  CLI (`create-image-pixen`) and PixelLab animation, not recoloured copies of
+  tier 1 (Burning Spray: wide three-hole orange trough; Boiling Pitch: tall
+  blue-steel steam manifold; Stake Bolt: twin-bow green-fletched ballista;
+  Shatter Bolt: wide iron-plated ballista with a split red-hot bolt). All
+  broken strips are desaturated, darkened copies of idle frame 0. `tools/wall-defense-art/build-sprite-index.mjs` checks every strip
   (file exists, frame count, hard alpha, at most 12 opaque colours, silhouette
   within 24×24 px) and `wallDefenseSpriteIndex.test.ts` keeps the index in sync
   with the content modules.
@@ -579,8 +595,9 @@ Track rules:
   [ECONOMY_SIM.md](ECONOMY_SIM.md).
 - **Individual upgrade choice:** `save.wallDefenseChoices`, the pure rules
   (`wallDefenseTierAt`, `wallDefenseChoiceOptions`, `withWallDefenseChoice`),
-  runtime art, the `(chosen)` marker and the wall-sheet tier chips exist.
-  Switching tiers is free; there is no respec cost or cooldown.
+  runtime art, the `(chosen)` marker, the wall-sheet tier chips with stat lines
+  and Auto, and the night HUD tier line exist. Switching tiers is free; there
+  is no respec cost or cooldown.
 - **Balance:** the values in `wall_defenses.json` are from the second pass
   (paired 30-run sims, see [ECONOMY_SIM.md](ECONOMY_SIM.md)); they are still
   not final balance commitments.

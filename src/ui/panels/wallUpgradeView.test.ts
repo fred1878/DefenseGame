@@ -161,70 +161,103 @@ describe("wallUpgradeView", () => {
       choices: [
         {
           label: "Wall Sentry",
+          note: "Active: Scatter Bolts · Auto (newest)",
           options: [
+            {
+              defenseId: "wall_sentry",
+              level: null,
+              label: "Auto (newest)",
+              summary: "newest unlocked",
+              selected: true,
+            },
             {
               defenseId: "wall_sentry",
               level: 1,
               label: "Twin Sentries",
+              summary: "5dmg/0.9s",
               selected: false,
             },
             {
               defenseId: "wall_sentry",
               level: 4,
               label: "Hamstring Bolts",
+              summary: "8dmg/0.8s slow25%/1s",
               selected: false,
             },
             {
               defenseId: "wall_sentry",
               level: 8,
               label: "Scatter Bolts",
-              selected: true,
+              summary: "9dmg/0.7s slow25%/1s AoE36",
+              selected: false,
             },
           ],
         },
         {
           label: "Pitch Spouts",
+          note: "Active: Boiling Pitch · Auto (newest)",
           options: [
+            {
+              defenseId: "pitch_spouts",
+              level: null,
+              label: "Auto (newest)",
+              summary: "newest unlocked",
+              selected: true,
+            },
             {
               defenseId: "pitch_spouts",
               level: 2,
               label: "Pitch Spouts",
+              summary: "5dmg/4s slow40%/1.5s",
               selected: false,
             },
             {
               defenseId: "pitch_spouts",
               level: 5,
               label: "Burning Spray",
+              summary: "8dmg/3s slow45%/1.8s burn2/1s",
               selected: false,
             },
             {
               defenseId: "pitch_spouts",
               level: 9,
               label: "Boiling Pitch",
-              selected: true,
+              summary: "12dmg/2.4s slow50%/2s burn3/1.5s +15%",
+              selected: false,
             },
           ],
         },
         {
           label: "Wall Scorpion",
+          note: "Active: Shatter Bolt · Auto (newest)",
           options: [
+            {
+              defenseId: "wall_scorpion",
+              level: null,
+              label: "Auto (newest)",
+              summary: "newest unlocked",
+              selected: true,
+            },
             {
               defenseId: "wall_scorpion",
               level: 3,
               label: "Gate Scorpions",
+              summary: "14dmg/2.8s pierce2 kb48",
               selected: false,
             },
             {
               defenseId: "wall_scorpion",
               level: 6,
               label: "Stake Bolt",
+              summary: "20dmg/2.5s pierce3 kb48 root2s",
               selected: false,
             },
             {
               defenseId: "wall_scorpion",
               level: 10,
               label: "Shatter Bolt",
-              selected: true,
+              summary: "26dmg/2.2s pierce4 kb48 root2s AoE48",
+              selected: false,
             },
           ],
         },
@@ -245,12 +278,18 @@ describe("wallUpgradeView", () => {
       "Wall Scorpion",
     ]);
     expect(view.choices?.[0]?.options.map((o) => o.selected)).toEqual([
+      false,
       true,
       false,
     ]);
+    expect(view.choices?.[0]?.note).toBe(
+      "Active: Twin Sentries · newest: Hamstring Bolts",
+    );
+    expect(view.choices?.[0]?.options[1]?.summary).toBe("5dmg/0.9s");
     expect(view.choices?.[2]?.options.map((o) => o.selected)).toEqual([
-      false,
       true,
+      false,
+      false,
     ]);
   });
 
@@ -270,6 +309,12 @@ describe("wallUpgradeView", () => {
     });
     // A choice at the newest tier adds no marker.
     expect(view.rows.some((row) => row.label === "Shatter Bolt")).toBe(true);
+    expect(view.choices?.[0]?.note).toBe(
+      "Active: Hamstring Bolts · newest: Scatter Bolts",
+    );
+    expect(view.choices?.[1]?.note).toBe(
+      "Active: Burning Spray · newest: Boiling Pitch",
+    );
   });
 
   it("reports a level just bought", () => {

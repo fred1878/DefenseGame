@@ -20,6 +20,7 @@ import {
   fitDeltaMarkdown,
   fitPowerModel,
   fitPowerModelPerRegime,
+  fitWallDefenseModel,
   invalidReason,
   leaveOneNightOutCalibration,
   logLoss,
@@ -40,12 +41,17 @@ import {
   validFights,
   variantPairs,
   variantWinsByFight,
+  WALL_DEFENSE_FIT_GRID,
+  type WallFitSample,
+  wallFitDeltaMarkdown,
+  wallFitLogLoss,
   WEIGHT_GRID,
 } from "./fights";
 import { createEmptyGear } from "../../gear/saveGear";
 import { emptyAbilities } from "../../talents/talentAbilities";
 import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import { defaultRawData, loadSimData } from "./simData";
+import { DEFAULT_WALL_DEFENSE_MODEL } from "./wallDefensePower";
 
 const data = loadSimData(defaultRawData());
 
@@ -922,5 +928,53 @@ describe("enemyPowerMarkdown", () => {
   it("is empty when no row carries the tally", () => {
     expect(enemyPowerMarkdown([])).toBe("");
     expect(enemyPowerMarkdown([fight()])).toBe("");
+  });
+});
+
+describe("wall model fit", () => {
+  it("fits wall knobs on real-fight samples, honours pins and reports bounds", () => {
+    const base = fightSample(data, createNewSave());
+    const samples: WallFitSample[] = [1, 5, 10, 20].flatMap((night) =>
+      [1, 6, 10].map((wallLevel) => ({
+        ...base,
+        night: nightFor(data, night),
+        won: wallLevel >= 6,
+        wallLevel,
+        ...(wallLevel === 10 ? { wallChoices: { wall_sentry: 1 } } : {}),
+      })),
+    );
+    const start = { ...DEFAULT_WALL_DEFENSE_MODEL };
+    expect(wallFitLogLoss(samples, data, start)).toBeGreaterThan(0);
+    const fit = fitWallDefenseModel(
+      samples,
+      data,
+      start,
+      DEFAULT_POWER_MODEL,
+      { reachShare: [0.5, 0.8, 0.95], maxKillShare: [0.45] },
+      3,
+    );
+    expect(fit.logLoss).toBeLessThanOrEqual(fit.startLogLoss);
+    expect(fit.logLoss).toBeCloseTo(
+      wallFitLogLoss(samples, data, fit.model),
+      12,
+    );
+    expect(fit.atBound).toContain("maxKillShare=0.45");
+    const md = wallFitDeltaMarkdown(start, fit);
+    expect(md).toContain("| reachShare | 0.8 |");
+    expect(md).toContain("At search bound:");
+    expect(wallFitDeltaMarkdown(start, { ...fit, atBound: [] })).toContain(
+      "No knob at search bound.",
+    );
+    const pinned = fitWallDefenseModel(
+      samples,
+      data,
+      start,
+      DEFAULT_POWER_MODEL,
+      WALL_DEFENSE_FIT_GRID,
+      2,
+      ["reachShare"],
+    );
+    expect(pinned.model.reachShare).toBe(start.reachShare);
+    expect(pinned.atBound.some((k) => k.startsWith("reachShare"))).toBe(false);
   });
 });

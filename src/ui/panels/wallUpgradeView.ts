@@ -9,9 +9,11 @@ import {
   hasMaterial,
 } from "../../systems/materialCaps";
 import {
+  WALL_DEFENSE_AUTO_LABEL,
   activeWallDefensesAtLevel,
   wallDefenseChangesAtLevel,
   wallDefenseChoiceOptions,
+  wallDefenseTierAt,
   type WallDefenseChoices,
 } from "../../systems/wallDefenses";
 import { getWallDefensesConfig } from "../../wallDefenses/wallDefensesConfig";
@@ -100,16 +102,30 @@ function wallChoiceGroups(
   const groups: UpgradeChoiceGroup[] = [];
   for (const id of WALL_DEFENSE_IDS) {
     if (cfg[id].tiers.length < 2) continue;
+    const unlocked = cfg[id].tiers.filter((tier) => tier.level <= level);
+    if (unlocked.length < 2) continue;
     const options = wallDefenseChoiceOptions(id, level, cfg, choices);
-    if (options.length < 2) continue;
+    const active = wallDefenseTierAt(id, level, cfg, choices)!;
+    const newest = unlocked[unlocked.length - 1]!;
     groups.push({
       label: cfg[id].label,
-      options: options.map((o) => ({
-        defenseId: id,
-        level: o.level,
-        label: o.name,
-        selected: o.selected,
-      })),
+      note:
+        active.level === newest.level
+          ? `Active: ${active.name} · ${WALL_DEFENSE_AUTO_LABEL}`
+          : `Active: ${active.name} · newest: ${newest.name}`,
+      options: options.map((o) => {
+        const tier =
+          o.level === null
+            ? null
+            : cfg[id].tiers.find((tier) => tier.level === o.level)!;
+        return {
+          defenseId: id,
+          level: o.level,
+          label: o.name,
+          summary: tier ? wallDefenseTierSummary(id, tier) : "newest unlocked",
+          selected: o.selected,
+        };
+      }),
     });
   }
   return groups.length > 0 ? groups : undefined;
@@ -167,9 +183,15 @@ function wallRowsAtCurrentLevel(
     first,
     ...activeWallDefensesAtLevel(level, undefined, choices).map((d) => {
       // Mark a lower tier the player picked instead of the newest one.
-      const options = wallDefenseChoiceOptions(d.id, level, undefined, choices);
+      const tierOptions = wallDefenseChoiceOptions(
+        d.id,
+        level,
+        undefined,
+        choices,
+      ).filter((option) => option.level !== null);
+      const newestLevel = tierOptions[tierOptions.length - 1]?.level;
       const lowerChosen =
-        options.length > 1 && !options[options.length - 1]!.selected;
+        tierOptions.length > 1 && d.tier.level !== newestLevel;
       return {
         label: lowerChosen ? `${d.tier.name} (chosen)` : d.tier.name,
         now: wallDefenseTierSummary(d.id, d.tier),

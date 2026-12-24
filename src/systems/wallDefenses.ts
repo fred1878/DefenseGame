@@ -27,11 +27,15 @@ export type ActiveWallDefense = {
   tier: WallDefenseTier;
 };
 
+/** Label of the automatic (highest unlocked) tier choice. */
+export const WALL_DEFENSE_AUTO_LABEL = "Auto (newest)";
+
 /** One unlocked tier a player can choose from the wall sheet. */
 export type WallDefenseChoiceOption = {
-  level: number;
+  /** Tier unlock level; null is the Auto (newest) choice. */
+  level: number | null;
   name: string;
-  /** True for the tier that is active now (chosen, or the highest unlocked). */
+  /** True for the choice that is active now. */
   selected: boolean;
 };
 
@@ -74,9 +78,9 @@ export function activeWallDefensesAtLevel(
 }
 
 /**
- * The tiers a wall sheet may offer for `id`: every tier unlocked at
- * `wallLevel`, each marked selected when it is the active one. Empty when the
- * defense is locked.
+ * The choices a wall sheet may offer for `id`: Auto (newest) first, then every
+ * tier unlocked at `wallLevel`, each marked selected when it is active. Empty
+ * when the defense is locked.
  */
 export function wallDefenseChoiceOptions(
   id: WallDefenseId,
@@ -84,36 +88,71 @@ export function wallDefenseChoiceOptions(
   cfg: WallDefensesConfig = getWallDefensesConfig(),
   choices?: WallDefenseChoices,
 ): WallDefenseChoiceOption[] {
-  const active = wallDefenseTierAt(id, wallLevel, cfg, choices);
-  if (!active) return [];
-  return cfg[id].tiers
-    .filter((tier) => tier.level <= wallLevel)
-    .map((tier) => ({
+  if (!wallDefenseTierAt(id, wallLevel, cfg, choices)) return [];
+  const unlocked = cfg[id].tiers.filter((tier) => tier.level <= wallLevel);
+  const newest = unlocked[unlocked.length - 1]!;
+  const pinned = unlocked.find(
+    (tier) => tier.level === choices?.[id] && tier.level !== newest.level,
+  );
+  return [
+    {
+      level: null,
+      name: WALL_DEFENSE_AUTO_LABEL,
+      selected: pinned === undefined,
+    },
+    ...unlocked.map((tier) => ({
       level: tier.level,
       name: tier.name,
-      selected: tier.level === active.level,
-    }));
+      selected: pinned?.level === tier.level,
+    })),
+  ];
 }
 
 /**
  * Pin unlocked tier `level` for `id` at `wallLevel` in a copy of `choices`.
- * Returns `choices` unchanged when the defense has one tier, the tier is not
- * unlocked, or the tier is already active.
+ * `null` picks Auto (newest), and picking the newest unlocked tier also clears
+ * the pin. Returns `choices` unchanged when the defense has one tier, the tier
+ * is not unlocked, or the choice already matches.
  */
 export function withWallDefenseChoice(
   choices: WallDefenseChoices | undefined,
   id: WallDefenseId,
-  level: number,
+  level: number | null,
   wallLevel: number,
   cfg: WallDefensesConfig = getWallDefensesConfig(),
 ): WallDefenseChoices | undefined {
   if (cfg[id].tiers.length < 2) return choices;
-  const picked = cfg[id].tiers.find(
-    (tier) => tier.level === level && tier.level <= wallLevel,
-  );
-  const active = wallDefenseTierAt(id, wallLevel, cfg, choices);
-  if (!picked || !active || picked.level === active.level) return choices;
+  const unlocked = cfg[id].tiers.filter((tier) => tier.level <= wallLevel);
+  const newest = unlocked[unlocked.length - 1];
+  if (!newest) return choices;
+  const picked =
+    level === null
+      ? null
+      : (unlocked.find((tier) => tier.level === level) ?? null);
+  if (level !== null && picked === null) return choices;
+  if (picked === null || picked.level === newest.level) {
+    if (choices?.[id] === undefined) return choices;
+    const { [id]: _removed, ...rest } = choices;
+    return Object.keys(rest).length > 0 ? rest : undefined;
+  }
+  if (choices?.[id] === picked.level) return choices;
   return { ...choices, [id]: picked.level };
+}
+
+/** Active tier names of the multi-tier defenses, in data order. */
+export function activeWallDefenseTierNames(
+  wallLevel: number | undefined,
+  cfg: WallDefensesConfig = getWallDefensesConfig(),
+  choices?: WallDefenseChoices,
+): string {
+  const level = wallLevel ?? 0;
+  const names: string[] = [];
+  for (const id of WALL_DEFENSE_IDS) {
+    if (cfg[id].tiers.length < 2) continue;
+    const tier = wallDefenseTierAt(id, level, cfg, choices);
+    if (tier) names.push(tier.name);
+  }
+  return names.join(" · ");
 }
 
 /** Every unlock and upgrade that lands on exactly `level`. */

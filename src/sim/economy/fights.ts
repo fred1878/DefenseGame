@@ -12,7 +12,11 @@ import {
   type PowerModel,
 } from "./power";
 import type { NightDifficulty, SimData } from "./simData";
-import { wallDefensePower } from "./wallDefensePower";
+import {
+  DEFAULT_WALL_DEFENSE_MODEL,
+  wallDefensePower,
+  type WallDefenseModel,
+} from "./wallDefensePower";
 
 /**
  * Real-fight harness helpers (`npm run sim:fights`): the power model's view
@@ -1641,6 +1645,147 @@ export function fitPowerModel(
     coefficients: logitCoefficients(model),
     atBound: knobsAtBound(model, grid, pinned),
   };
+}
+
+/** A fit sample with the save's wall level and tier choices, for the wall model fit. */
+export type WallFitSample = FitSample & {
+  wallLevel: number;
+  wallChoices?: SaveGame["wallDefenseChoices"];
+};
+
+export type WallFitResult = {
+  model: WallDefenseModel;
+  logLoss: number;
+  startLogLoss: number;
+  /** Knobs left on the edge of their search grid, as `name=value`. */
+  atBound: string[];
+};
+
+/** Grid each wall-model knob is searched over. */
+export const WALL_DEFENSE_FIT_GRID: Record<keyof WallDefenseModel, number[]> = {
+  reachShare: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+  bandTargets: [1, 1.5, 2, 2.5, 3, 3.5, 4],
+  aoeTargets: [1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.5],
+  pierceHitShare: [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1],
+  rallyUptime: [0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1],
+  scorchedShare: [0, 0.1, 0.2, 0.4, 0.6, 0.8, 1],
+  wallHitsPerEnemy: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2],
+  rangedHitShare: [0, 0.2, 0.4, 0.6, 0.8, 1],
+  knockbackSpeedWu: [40, 50, 60, 75, 90, 110, 130],
+  controlWallCut: [0, 0.25, 0.5, 0.75, 1],
+  controlMaxCut: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1],
+  maxKillShare: [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1],
+  beaconSaveShare: [0, 0.25, 0.5, 0.75, 1],
+  firingGraceSec: [0, 4, 8, 12, 16, 24, 32],
+};
+
+/** Log loss of one wall model with the power model held at `powerModel`. */
+export function wallFitLogLoss(
+  samples: readonly WallFitSample[],
+  data: SimData,
+  wallModel: WallDefenseModel,
+  powerModel: PowerModel = DEFAULT_POWER_MODEL,
+): number {
+  return modelLogLoss(
+    samples.map((sample) => ({
+      ...sample,
+      boost: {
+        ...sample.boost,
+        wallDefense: wallDefensePower(
+          data.wallDefenses,
+          sample.wallLevel,
+          sample.night,
+          sample.wallHpMax,
+          wallModel,
+          sample.wallChoices,
+        ),
+      },
+    })),
+    powerModel,
+  );
+}
+
+/** One knob's best value at the current model. */
+function fitWallKnob(
+  model: WallDefenseModel,
+  knob: keyof WallDefenseModel,
+  values: readonly number[],
+  loss: (wallModel: WallDefenseModel) => number,
+): { model: WallDefenseModel; logLoss: number } {
+  let bestModel = model;
+  let best = loss(model);
+  for (const value of values) {
+    const candidate = { ...model, [knob]: value };
+    const ll = loss(candidate);
+    if (ll < best - 1e-9) {
+      best = ll;
+      bestModel = candidate;
+    }
+  }
+  return { model: bestModel, logLoss: best };
+}
+
+/** Coordinate descent on the wall model's knobs, minimising real-fight log loss. */
+export function fitWallDefenseModel(
+  samples: readonly WallFitSample[],
+  data: SimData,
+  start: WallDefenseModel = DEFAULT_WALL_DEFENSE_MODEL,
+  powerModel: PowerModel = DEFAULT_POWER_MODEL,
+  grid: Partial<
+    Record<keyof WallDefenseModel, readonly number[]>
+  > = WALL_DEFENSE_FIT_GRID,
+  passes = 3,
+  pinned: readonly (keyof WallDefenseModel)[] = [],
+): WallFitResult {
+  const loss = (wallModel: WallDefenseModel) =>
+    wallFitLogLoss(samples, data, wallModel, powerModel);
+  let model = { ...start };
+  const startLogLoss = loss(model);
+  let best = startLogLoss;
+  for (let pass = 0; pass < passes; pass++) {
+    let improved = false;
+    for (const [knob, values] of Object.entries(grid) as Array<
+      [keyof WallDefenseModel, readonly number[]]
+    >) {
+      if (pinned.includes(knob)) continue;
+      const step = fitWallKnob(model, knob, values, loss);
+      if (step.logLoss < best - 1e-9) {
+        best = step.logLoss;
+        model = step.model;
+        improved = true;
+      }
+    }
+    if (!improved) break;
+  }
+  const atBound: string[] = [];
+  for (const [knob, values] of Object.entries(grid) as Array<
+    [keyof WallDefenseModel, readonly number[]]
+  >) {
+    if (pinned.includes(knob)) continue;
+    const value = model[knob];
+    if (value === Math.min(...values) || value === Math.max(...values)) {
+      atBound.push(`${knob}=${value}`);
+    }
+  }
+  return { model, logLoss: best, startLogLoss, atBound };
+}
+
+/** Before/after table for a wall-model fit. */
+export function wallFitDeltaMarkdown(
+  start: WallDefenseModel,
+  result: WallFitResult,
+): string {
+  const keys = Object.keys(start) as Array<keyof WallDefenseModel>;
+  return [
+    "| Knob | Start | Fitted |",
+    "|---|---|---|",
+    ...keys.map((key) => `| ${key} | ${start[key]} | ${result.model[key]} |`),
+    "",
+    `Log loss ${result.startLogLoss.toFixed(3)} → ${result.logLoss.toFixed(3)} (change ${(result.logLoss - result.startLogLoss).toFixed(3)}). Positive change = worse.`,
+    result.atBound.length
+      ? `At search bound: ${result.atBound.join(", ")}.`
+      : "No knob at search bound.",
+  ].join("\n");
 }
 
 /** A fit sample with what ended the fight, for splitting it by regime. */

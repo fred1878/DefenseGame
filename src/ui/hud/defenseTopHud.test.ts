@@ -174,8 +174,9 @@ describe("defenseTopHud", () => {
       (r) => (r as unknown as FakeGameObject).visible === false,
     );
     // Wall, hero, spawned and slain fills are all empty, the eight Nine Lives
-    // pips stay hidden until the buffer arms, and so does the heal flash.
-    expect(hiddenAfterUpdate).toHaveLength(13);
+    // pips stay hidden until the buffer arms, the heal flash stays hidden,
+    // and so does the empty wall tier line.
+    expect(hiddenAfterUpdate).toHaveLength(14);
     expect(hud.roots).toHaveLength(before);
 
     hud.setVisible(false);
@@ -206,13 +207,52 @@ describe("defenseTopHud", () => {
       ),
     ).toBe(true);
     hud.setVisible(true);
-    // One empty fill stays hidden, plus the eight Nine Lives pips (unarmed)
-    // and the hero-bar heal flash.
+    // One empty fill stays hidden, plus the eight Nine Lives pips (unarmed),
+    // the hero-bar heal flash and the empty wall tier line.
     expect(
       hud.roots.filter(
         (r) => (r as unknown as FakeGameObject).visible === false,
       ),
-    ).toHaveLength(10);
+    ).toHaveLength(11);
+  });
+
+  it("shows the active wall tier names under the wall bar", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+    );
+    const state = {
+      title: "Night 6",
+      subtitle: "Campaign",
+      livingEnemies: 1,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 60,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 4,
+    };
+    hud.update({ ...state, wallTiers: "Twin Sentries · Gate Scorpions" });
+    const tiers = hud.roots.find(
+      (r) =>
+        (r as unknown as FakeGameObject).last?.("setText")?.[0] ===
+        "Twin Sentries · Gate Scorpions",
+    ) as unknown as FakeGameObject | undefined;
+    expect(tiers).toBeDefined();
+    expect(tiers!.visible).toBe(true);
+    // Showing the HUD again leaves a filled tier line visible.
+    hud.setVisible(false);
+    hud.setVisible(true);
+    expect(tiers!.visible).toBe(true);
+    hud.update({ ...state, wallTiers: "" });
+    expect(tiers!.visible).toBe(false);
+    // Showing the HUD again leaves an empty tier line hidden.
+    hud.setVisible(false);
+    hud.setVisible(true);
+    expect(tiers!.visible).toBe(false);
   });
 
   it("flashes the hero bar when a wind heals, then fades", () => {

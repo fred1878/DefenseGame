@@ -20,6 +20,9 @@
 //       [--per-regime] [--out fitted.json]
 //   npm run sim:fights -- sweep DIR [DIR...]    one knob's log-loss curve, others pinned
 //       [--knob crowdControl] [--values 0,0.1,...] [--min-night 13] [--model x.json] [--out sweep.json]
+//   npm run sim:fights -- wall DIR [DIR...]     refit the wall-defense model
+//       (power model held at shipped defaults) [--min-night 1] [--fix knob=v]
+//       [--out fitted-wall.json]
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
 //   npm run sim:fights -- nights DIR [DIR...]  measured night difficulty and
 //       per-base power from the run's fights (needs saves + results)
@@ -102,6 +105,7 @@ fs.writeFileSync(
     "schoolTalentPresets",
     "perturb",
     "nightPower",
+    "wallDefensePower",
   ]
     .map(
       (m) =>
@@ -124,6 +128,7 @@ const {
   schoolTalentPresets,
   perturb,
   nightPower,
+  wallDefensePower: wallModel,
 } = lib;
 
 const argv = process.argv.slice(2);
@@ -131,6 +136,7 @@ const command = [
   "run",
   "report",
   "fit",
+  "wall",
   "sweep",
   "tally",
   "perturb",
@@ -410,6 +416,10 @@ function endedOn(r) {
   return undefined;
 }
 
+function wallLevelOf(save) {
+  return save.buildings.wall ?? 0;
+}
+
 function outcomes(dirs, model) {
   const rows = [];
   for (const dir of dirs) {
@@ -444,6 +454,8 @@ function outcomes(dirs, model) {
         predicted: fights.savePressure(data, snap.save, model, snap.strategy)
           .winChance,
         sample: fights.fightSample(data, snap.save, snap.strategy),
+        wallLevel: wallLevelOf(snap.save),
+        wallChoices: snap.save.wallDefenseChoices,
         tally,
         enemies: r.enemies,
         damage,
@@ -1213,6 +1225,72 @@ function runFit(dirs) {
     `Held out: base log loss ${result.heldOutBaseLogLoss === null ? "–" : result.heldOutBaseLogLoss.toFixed(3)} → with calibration ${result.heldOutLogLoss === null ? "–" : result.heldOutLogLoss.toFixed(3)}.`,
     "",
     ...nightCvMarkdown(nightCv),
+    contentStamp(root, modelFiles()[0] ?? "").text,
+    "",
+  ].join("\n");
+  if (out) fs.writeFileSync(`${out}.md`, md);
+  console.log(md);
+}
+
+/**
+ * Refit the wall-defense strength model on real fights. The power model stays
+ * at the shipped defaults, so the wall knobs are read against a fixed night
+ * model; `--fix knob=v` pins knobs and `--min-night` holds later nights out.
+ */
+function runWallFit(dirs) {
+  const fixed = Object.fromEntries(
+    list("--fix", "").map((kv) => {
+      const [k, v] = kv.split("=");
+      return [k, Number(v)];
+    }),
+  );
+  const start = { ...wallModel.DEFAULT_WALL_DEFENSE_MODEL, ...fixed };
+  const pinned = Object.keys(fixed);
+  const { data } = loadData(dirs.length ? readOverrides(dirs[0]) : null);
+  const rows = fights.validFights(outcomes(dirs, power.DEFAULT_POWER_MODEL));
+  const sample = (r) => ({
+    ...r.sample,
+    won: r.won,
+    wallLevel: r.wallLevel,
+    ...(r.wallChoices ? { wallChoices: r.wallChoices } : {}),
+  });
+  const minNight = Number(flag("--min-night", "1"));
+  const train = rows.filter((r) => r.night >= minNight).map(sample);
+  const held = rows.filter((r) => r.night < minNight).map(sample);
+  if (!train.length) throw new Error("no fights selected");
+  const fit = fights.fitWallDefenseModel(
+    train,
+    data,
+    start,
+    power.DEFAULT_POWER_MODEL,
+    fights.WALL_DEFENSE_FIT_GRID,
+    3,
+    pinned,
+  );
+  const result = {
+    ...fit,
+    trainFights: train.length,
+    heldOutFights: held.length,
+    heldOutStartLogLoss: held.length
+      ? fights.wallFitLogLoss(held, data, start)
+      : null,
+    heldOutLogLoss: held.length
+      ? fights.wallFitLogLoss(held, data, fit.model)
+      : null,
+  };
+  const text = `${JSON.stringify(result, null, 1)}\n`;
+  const out = flag("--out", "");
+  if (out) fs.writeFileSync(out, text);
+  console.log(text);
+  const md = [
+    `Fitted wall-defense model on ${train.length} valid fights (nights >= ${minNight}); held out ${held.length}.`,
+    "",
+    fights.wallFitDeltaMarkdown(start, fit),
+    "",
+    held.length
+      ? `Held out: start log loss ${result.heldOutStartLogLoss.toFixed(3)} → fitted ${result.heldOutLogLoss.toFixed(3)}.`
+      : "No held-out nights.",
+    "",
     contentStamp(root, modelFiles()[0] ?? "").text,
     "",
   ].join("\n");
@@ -2235,5 +2313,6 @@ else if (command === "tally") tally(positional);
 else if (command === "perturb") await runPerturb(positional);
 else if (command === "recover") recoverResults(positional);
 else if (command === "report") report(positional);
+else if (command === "wall") runWallFit(positional);
 else if (command === "sweep") sweepKnob(positional);
 else runFit(positional);
